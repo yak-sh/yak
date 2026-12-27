@@ -31,10 +31,10 @@ export let NOREPLY: string = 'noreply@bot.yak.sh'
 // The box pulls it as routine mail (@yaks/session). Alerts go to INTERNAL.
 export let FEEDBACK: string = 'feedback@bot.yak.sh'
 
-// OWNER is Shep's address on the box, the one he writes to himself: the
-// completed platform support thread its owner opened is relayed there
-// (support.ts `relayed`), so Shep hears how it was settled even when another
-// session completes it. Answers that leave the thread open are not mailed.
+// OWNER is Shep's address on the box, the one he writes to himself: a platform
+// support thread its owner opened is relayed there (support.ts `relayed`) when
+// somebody outside the fleet completes it. The fleet's own answers, and those
+// that leave the thread open, are not mailed.
 export let OWNER: string = 'shep@bot.yak.sh'
 
 /** A platform letter's words and envelope: who it reads as from (`name`,

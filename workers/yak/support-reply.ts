@@ -17,10 +17,10 @@
 //     question starts a turn there on the `support` channel, and any other
 //     answer is a line it reads on its next turn. Neither is drawn to the
 //     person (operator-draw.ts);
-//   - for a completed thread the platform's owner opened, a letter to Shep
-//     (support.ts `relayed`), as his feedback's own letter went: whichever
-//     session completes it, Shep hears how it was settled. Open-thread answers
-//     stay with the person's Operator or connector without mailing Shep.
+//   - for a thread the platform's owner opened and somebody outside the fleet
+//     completed, a letter to Shep (support.ts `relayed`). An answer written
+//     from the fleet's own account is Shep's already, so it is not mailed back
+//     to him, and neither is one that leaves the thread open.
 //
 // A thread said signed out has nobody to carry it to.
 import { type Row } from '@yaks/platform/directory-row'
@@ -35,7 +35,7 @@ import { Stale } from '@yaks/graph/errors'
 import type { Env } from './env.ts'
 import { KERNEL, type Meta } from '@yaks/store/meta'
 import { directoryOf, ownOf, seatsLine } from './directory.ts'
-import { answering, link, owns, read, relayed } from './support.ts'
+import { answering, byFleet, link, owns, read, relayed } from './support.ts'
 import type { Carried } from '@yaks/operator/operator-support'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Operator } from './operator-lent.ts'
@@ -175,6 +175,7 @@ export let carry = async (
   let c = carried(t, eid, what.m, env)
   if (
     t.completed && !forApp(t) &&
+    !await byFleet(dir, c.answer.by) &&
     await owns(dir, t.person, await dir.emailAt(t.person!))
   ) {
     await store.apply(relayed(env, t, what.m, eid), KERNEL)

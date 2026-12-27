@@ -443,8 +443,8 @@ export let answer = async (
 
 /** The platform's answer `m` (none: the thread was only marked completed),
  * or the completion `eid` names, as a letter to Shep for a thread its
- * owner opened (@yaks/mail/platform-letter `OWNER`): his signal reaches Shep even
- * when another session answers and closes the thread. Derived from `eid`, so
+ * owner opened (@yaks/mail/platform-letter `OWNER`) and somebody outside the
+ * fleet completed (support-reply.ts `carry`). Derived from `eid`, so
  * carrying it again writes the same letter. */
 export let relayed = (
   env: Host,
@@ -506,6 +506,12 @@ export let signer = async (
       : 'someone, signed out',
   }
 }
+
+/** Whether `by`, who wrote an answer, is one of the fleet's own accounts. */
+export let byFleet = async (
+  dir: Pick<Directory, 'emailAt'>,
+  by: string | null,
+): Promise<boolean> => !!by && isFleetAddress(await dir.emailAt(by) ?? '')
 
 /** Whether `person` is the platform's owner: an owner of its meta space
  * (tool.ts `admin`) who is a person, not the fleet's own admin account. */

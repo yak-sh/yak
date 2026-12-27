@@ -198,3 +198,54 @@ test("somebody else's conversation never takes it", async () => {
     0,
   )
 })
+
+test("the platform owner's thread is mailed to Shep only when somebody outside the fleet completed it", async () => {
+  let yak = (await dir.platform())!.eid
+  let fleet = crypto.randomUUID(), partner = crypto.randomUUID()
+  await dir.apply({
+    entities: [
+      { entity: { eid: person }, email: { address: 'ada@example.com' } },
+      {
+        entity: { eid: fleet },
+        person: {},
+        email: { address: 'admin@bot.yak.sh' },
+      },
+      {
+        entity: { eid: partner },
+        person: {},
+        email: { address: 'grace@example.com' },
+      },
+      {
+        entity: { eid: crypto.randomUUID() },
+        member: { person, space: yak, role: 'owner' },
+      },
+    ],
+  }, owner)
+  // The letters about what `by` completed, and whether the Operator heard it.
+  let settled = async (by: string, words: string) => {
+    let thread = await open(
+      kept,
+      { words: 'The menu is cut off.', person, session: root },
+      { space, release: 'r', at: new Date().toISOString() },
+      null,
+      { 'x-yak-person': person },
+    )
+    let eid = (await answer(kept, thread, { words, complete: true }, {
+      'x-yak-person': by,
+    }))!
+    await carry(env, kept, eid)
+    await service.drain()
+    let heard = await store.g.read(
+      line`.entry.session=${root}&.channel.name=support&*`,
+    )
+    return {
+      mailed: (await kept.query(line`.mail.target=${eid}`)).length,
+      heard: heard.some((b) => JSON.stringify(b).includes(words)),
+    }
+  }
+  equal(await settled(fleet, 'The menu fits now.'), { mailed: 0, heard: true })
+  equal(await settled(partner, 'The menu wraps now.'), {
+    mailed: 1,
+    heard: true,
+  })
+})
