@@ -149,6 +149,8 @@ them.
 `@yaks/face/store-faces` (`storeFaces`) runs an app's face work outside the
 store that owes it, over that store's door. The store judges the caller and
 keeps the vectors; the host lends the face store and its directory.
+`@yaks/face/kept-faces` (`keptFaces`) is the store's side: it judges the caller,
+holds the index and answers a page asking for matches.
 
 ## Cost and speed
 

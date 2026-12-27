@@ -240,23 +240,9 @@ import {
   writeOptions,
 } from '@yaks/api'
 import { blobRead, patient, sqliteBlobs } from '@yaks/blob'
-import {
-  answer as faceAnswer,
-  forget,
-  keeping,
-  recognition,
-} from '@yaks/face/host'
-import { FACE_MODEL } from '@yaks/face/protocol'
-import type { Access as FaceAccess } from '@yaks/face/tools'
-import {
-  faceDoor,
-  type Faces,
-  type Standing as FaceStanding,
-} from '@yaks/face/door'
-import type { App, Space } from '@yaks/platform/directory-types'
+import { keptFaces } from '@yaks/face/kept-faces'
+import { faceDoor } from '@yaks/face/door'
 import { faceStore } from './faces.ts'
-import { consenting } from '@yaks/face/app-store'
-import { CallError } from '@yaks/tools/errors'
 import {
   type Driver,
   populated,
@@ -315,8 +301,6 @@ import { lexiconOf } from '@yaks/store/lexicons'
 import {
   type Field as Text,
   hasImages,
-  type ImageIndex,
-  imageIndex,
   type Outage,
   owing,
   queueOf,
@@ -359,7 +343,6 @@ import type {
   Plugin,
   ReadOpts,
 } from '@yaks/graph'
-import { who } from '@yaks/graph/call'
 import { applyOptions, graph } from '@yaks/graph'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { Refused, status } from '@yaks/graph/errors'
@@ -2026,7 +2009,7 @@ export class Store extends Durable {
             ...vectors,
             // No model, no runs.
             pooled: !!this.#bind.AI,
-            image: () => this.#faceReads.getStore(),
+            image: () => this.#faces.searching(),
           }
         }
         // Only a store whose words are searched from outside owes their telling.
@@ -2053,7 +2036,7 @@ export class Store extends Durable {
         if (plugin == '@yaks/face') {
           return {
             ...options,
-            access: this.#faces,
+            access: this.#faces.access,
             clock: clockOf(this.#time),
           }
         }
@@ -2495,7 +2478,7 @@ export class Store extends Durable {
           ...doors(() => this.#effects, saying),
           ...standDoor(() => this.#host),
           ...turnDoor(() => this.#modelTurns),
-          ...faceDoor(() => this.#faceWork),
+          ...faceDoor(() => this.#faces.work),
           ...callDoor(() => this.#callWork),
           ...queueDoor(() => this.#owedTexts),
           ...lexiconDoor(() => this.#lexicon),
@@ -3432,42 +3415,6 @@ export class Store extends Durable {
     this.#graph.storage.tx((tx) => tx.patch(bundles))
   }
 
-  #faceReads = new AsyncLocalStorage<ImageIndex>()
-  #faceIndexes = new WeakMap<Graph['storage'], ImageIndex>()
-
-  #faceIndex(graph: Graph): ImageIndex {
-    let index = this.#faceIndexes.get(graph.storage)
-    if (!index) {
-      index = imageIndex(
-        storageStatements(graph.storage as { statements?: Statements }),
-        FACE_MODEL,
-      )
-      this.#faceIndexes.set(graph.storage, index)
-    }
-    return index
-  }
-
-  async #faceMatches(request: Request, graph: Graph): Promise<Response> {
-    if (request.headers.get('x-yak-kernel') != '1') {
-      return json({ error: 'NotFound', message: 'no route' }, 404)
-    }
-    let actor = signer(vouchOf(request))
-    try {
-      let store = await this.#faces({
-        entity: { eid: crypto.randomUUID() },
-        ...actor ? { $actor: actor } : {},
-      }, graph)
-      let query = new URL(request.url).searchParams
-      return Response.json(await faceAnswer(query, graph, store))
-    } catch (error) {
-      if (!(error instanceof CallError)) throw error
-      return json(
-        { error: error.code, message: error.message },
-        error.code == 'access' ? 403 : 400,
-      )
-    }
-  }
-
   // What an app's store spends past its windows, bought from its space's one
   // budget at what Cloudflare charges for the rows (@yaks/durable-object
   // `pays`): a person's import of their own rows is a cost their space pays,
@@ -3524,21 +3471,24 @@ export class Store extends Durable {
 
   // Face tools use the same app prefix and quota as uploads, and the same
   // budget as the app's models. This binding is private to the Store.
-  // The app whose faces these are, live or previewed.
-  async #faceApp() {
-    let env = this.#bind as Env
-    let eid = this.#get('app')
-    if (!eid || !env.STORE || !env.BLOBS) {
-      throw new Error('Face inference is unbound in this store')
-    }
-    let dir = this.#directory()
-    let found = this.#expires?.context ?? await dir.appAt(eid)
-    if (!found || found.space.trashed || found.app.trashed) {
-      throw new CallError('app', 'This app is unavailable')
-    }
-    let { app, space } = found
-    return { env, dir, app, space, consent: consenting(dir, space) }
-  }
+  #faces = keptFaces<Env>({
+    app: () => this.#get('app'),
+    env: () => {
+      let env = this.#bind as Env
+      return env.STORE && env.BLOBS ? env : null
+    },
+    directory: () => this.#directory(),
+    context: () => this.#expires?.context,
+    store: faceStore,
+    graph: () => this.#graph,
+    statements: (graph) =>
+      storageStatements(graph.storage as { statements?: Statements }),
+    person: (actor) => this.#authority(actor)?.person,
+    level: async (space, app, person) =>
+      (await this.#standing(this.#directory(), space, app, person, mayWrite))
+        .role,
+    signer: (request) => signer(vouchOf(request)),
+  })
 
   // Who an actor is in the app this store holds, and their level there.
   async #appCaller(app: string, actor: Actor | undefined) {
@@ -3556,61 +3506,6 @@ export class Store extends Durable {
         (await dir.grant(held.app, person))?.access ?? null
       : null
     return { held, person, level }
-  }
-
-  // Whom a face call runs as: an app editor, or the app itself.
-  async #faceCaller(
-    call: Bundle,
-    { dir, space, app }: {
-      dir: ReturnType<typeof directory>
-      space: Space
-      app: App
-    },
-  ): Promise<FaceStanding> {
-    let actor = instrumentActor(who(call))
-    let person = this.#authority(actor)?.person ?? actor?.by ?? null
-    let level = person == app.eid
-      ? 'editor'
-      : (await this.#standing(dir, space, app, person, mayWrite)).role
-    if (level != 'editor' && level != 'owner') {
-      throw new CallError('access', 'An app editor can work with faces')
-    }
-    return { person, level }
-  }
-
-  #faces: FaceAccess = async (call, graph) => {
-    let at = await this.#faceApp()
-    let caller = await this.#faceCaller(call, at)
-    return faceStore({
-      ...at,
-      call,
-      graph,
-      person: caller.person,
-      read: graph.scope(caller),
-      recognition: recognition(
-        at.consent,
-        () => this.#faceIndex(graph),
-        (index, run) => this.#faceReads.run(index, run),
-      ),
-    })
-  }
-
-  // What this store answers a kernel that runs its face work: the index and
-  // the caller's standing are here, and it waits on no inference.
-  #faceWork: Faces = {
-    standing: async (call) =>
-      await this.#faceCaller(call, await this.#faceApp()),
-    has: (eids) => {
-      let index = this.#faceIndex(this.#graph)
-      return Promise.resolve(new Set(eids.filter((eid) => index.get(eid))))
-    },
-    keep: async (accepted, vectors) => {
-      let { consent } = await this.#faceApp()
-      return await keeping(consent, accepted, this.#faceIndex(this.#graph))(
-        vectors,
-      )
-    },
-    search: (run) => this.#faceReads.run(this.#faceIndex(this.#graph), run),
   }
 
   // ---- the calls (T-37605) -------------------------------------------------
@@ -4507,7 +4402,7 @@ export class Store extends Durable {
     uses: (request) => this.#slot(request, 'uses'),
     doors: (id, request) => this.#doorsOn(id, request),
     form: async (request, g, id) => await this.#form(request, g, id),
-    faces: (request, g) => this.#faceMatches(request, g),
+    faces: (request, g) => this.#faces.matches(request, g),
     paged: (request, read) => this.#appQueryPage(request, read),
     authenticate: (request) => this.#auth(request),
     reader: (request) => this.#callerRead(request),
@@ -6487,11 +6382,11 @@ export class Store extends Durable {
     if (path == '/face/clear' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
       let graph = this.#kernelGraph(this.#graph)
-      await forget(graph, this.#faceIndex(graph))
+      await this.#faces.forget(graph)
       return Response.json({ ok: true })
     }
     if (path == '/face/matches' && request.method == 'GET') {
-      return await this.#faceMatches(request, this.#graph)
+      return await this.#faces.matches(request, this.#graph)
     }
     if (path == '/documents/search' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound' }, 404)
