@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
-import { assert, assertEquals } from '@std/assert'
-import type { Mark, Model, Request } from '@yaks/model'
+import { assert, assertEquals, assertRejects } from '@std/assert'
+import { accountEid, type Mark, type Model, type Request } from '@yaks/model'
 import { type Comp, identityEid } from '@yaks/graph'
 import { link } from '@yaks/edge'
 import { toolEid } from '@yaks/tools'
@@ -140,9 +140,9 @@ test('fork and spawn selecting an existing model are served by a provider that s
       const input = (await a.transcript(String(child))).find((b) =>
         (b.content as { body?: string })?.body === 'child task'
       )!
-      // openai does not serve the child's model, so the provider is left to
-      // the one that does
-      assertEquals((input.using as Comp).provider, undefined)
+      // openai does not serve the child's model, so it is given the one that
+      // does
+      assertEquals((input.using as Comp).provider, P('openrouter'))
     }
     assertEquals(seen.filter((p) => p == 'openrouter').length, 2)
   } finally {
@@ -236,6 +236,114 @@ test('a model two providers serve is asked by the named one, by its name for it'
       ['openrouter', 'openai/gpt-6-astra'],
       ['openai', 'gpt-6-astra'],
     ])
+  } finally {
+    await a.close()
+  }
+})
+
+// A session on `openai`, on a machine signed in to Codex, whose helpers may
+// name `both` (served by openai and by the Codex subscription) or `paid`
+// (served by two providers, neither a subscription).
+const helpers = async () => {
+  const h = memory()
+  const asked: [string, string, string | undefined][] = []
+  const fake = (provider: string): Model => (req) => {
+    asked.push([provider, req.model, req.account])
+    return Promise.resolve({
+      id: 'r' + asked.length,
+      model: req.model,
+      items: [{ kind: 'assistant', text: 'ok' }],
+    })
+  }
+  const codex = fake('codex')
+  const a = await local({
+    h,
+    env: (name) => name == 'HOME' ? '/u' : undefined,
+    providers: {
+      openai: fake('openai'),
+      openrouter: fake('openrouter'),
+      codex: Object.assign(codex, {
+        subscription: { plan: 'codex' as const, model: codex },
+      }),
+    },
+  })
+  await h.g.apply([
+    ...seed({ provider: 'openai', model: 'own' }),
+    ...seed({ provider: 'openai', model: 'both' }),
+    ...seed({ provider: 'codex', model: 'both' }),
+    ...seed({ provider: 'openai', model: 'paid' }),
+    ...seed({ provider: 'openrouter', model: 'paid' }),
+    {
+      entity: { eid: P('codex') },
+      provider: { name: 'codex', transport: 'process' },
+    },
+    {
+      entity: { eid: accountEid('/u/.codex') },
+      account: { home: '/u/.codex', provider: P('codex'), offered: true },
+    },
+  ], { trusted: true })
+  // The parent runs where neither model is served, so no provider carries over.
+  await h.g.apply(seed({ provider: 'claude', model: 'opus' }))
+  const parent = crypto.randomUUID()
+  const call = crypto.randomUUID()
+  await h.g.apply([
+    { entity: { eid: parent }, session: {} },
+    {
+      entity: { eid: call },
+      entry: { session: parent },
+      call: { to: toolEid('spawn'), id: call, args: {} },
+    },
+  ], { trusted: true })
+  const spawn = (model: string) =>
+    a.tools.find((t) => t.name == 'spawn')!.run({ prompt: 'child', model }, {
+      session: parent,
+      entries: () => a.transcript(parent),
+      call: { entity: { eid: call } },
+    })
+  return { h, a, asked, spawn }
+}
+
+test('a helper on a model several providers serve runs on the subscription and its account', async () => {
+  const { a, asked, spawn } = await helpers()
+  try {
+    await a.idle(String(await spawn('both')))
+    assertEquals(asked, [['codex', 'both', '/u/.codex']])
+  } finally {
+    await a.close()
+  }
+})
+
+test('a session started on such a model with no provider named takes the subscription too', async () => {
+  const { h, a, asked } = await helpers()
+  try {
+    const s = crypto.randomUUID()
+    await h.g.apply([
+      { entity: { eid: s }, session: {} },
+      {
+        entity: { eid: crypto.randomUUID() },
+        entry: { session: s },
+        content: { body: 'go' },
+        using: { model: M('both') },
+      },
+    ], { trusted: true })
+    await a.idle(s)
+    assertEquals(asked, [['codex', 'both', '/u/.codex']])
+  } finally {
+    await a.close()
+  }
+})
+
+test('a helper whose provider cannot be settled is refused to its parent, and no session is made', async () => {
+  const { h, a, asked, spawn } = await helpers()
+  try {
+    const before = (await h.g.read('.session')).length
+    await assertRejects(
+      async () => await spawn('paid'),
+      Error,
+      'Several providers serve this model',
+    )
+    assertEquals((await h.g.read('.session')).length, before)
+    assertEquals(asked, [])
   } finally {
     await a.close()
   }

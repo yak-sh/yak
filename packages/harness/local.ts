@@ -31,7 +31,7 @@ import { codeTool } from './code.ts'
 import { graphTools, harnessTools, skillTools } from './tools.ts'
 import { skillItems } from './skills.ts'
 import { pooledHttp } from './http.ts'
-import { accounts, configured, lending } from './providers.ts'
+import { accounts, configured, helperUsing, lending } from './providers.ts'
 import { kindsIndex } from '@yaks/vocab/runtime'
 
 export { type Harness, hosted } from './store.ts'
@@ -181,6 +181,8 @@ export let here = async (
     tools: opts.tools ??
       [
         ...harnessTools(h.g, {
+          // One model lent for every provider leaves nothing to settle.
+          ...opts.model ? {} : { using: helperUsing(h.g, providers) },
           ...opts,
           machines: binding,
           workspaces: opts.workspaces ?? h.workspaces,

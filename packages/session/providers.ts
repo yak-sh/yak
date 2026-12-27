@@ -30,6 +30,21 @@ import {
 } from '@yaks/model'
 import type { Served } from './react.ts'
 
+/** `using` with its provider named, where it names a model alone: the one
+ * `offerFor` finds, or why there is none. The account a step signs in with is
+ * its provider's, so this is settled before one is chosen. */
+export let provided = async (
+  g: Graph,
+  using: Comp,
+  implementations: Readonly<Record<string, Model>>,
+): Promise<Comp | string> => {
+  if (using.provider || using.grade || !using.model) return using
+  let found = offerFor(await offers(g, String(using.model), implementations))
+  return typeof found == 'string'
+    ? found
+    : { ...using, provider: found.provider }
+}
+
 /** The resolver a runner asks with (./react.ts `Deps.resolveModel`). One
  * `override` for every provider (a test's, an embedder's) still asks by the
  * provider's name for the model, and still refuses a provider that does not

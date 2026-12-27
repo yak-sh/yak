@@ -984,8 +984,10 @@ The default tool table includes `fork`, `spawn`, `wait`, and `stop`:
   session id. It inherits the serving configuration, not the transcript. `model`
   accepts a model name or an existing model entity id; the inherited provider
   stays while it serves that model, and otherwise the provider that serves it
-  answers. A name no model has yet becomes a model the inherited provider serves
-  under that name.
+  answers: where several do, the one on a subscription (`Model.subscription`).
+  Where that settles on none, the call is refused and no child is made. A name
+  no model has yet becomes a model the inherited provider serves under that
+  name.
 - `spawn({task, instructions?, model?, effort?})` instead accepts a task eid or
   `T-<number>`. The child's first input records its title and body when
   submitted; its claim commits with the child, so the task is wip as soon as it

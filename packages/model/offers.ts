@@ -70,7 +70,9 @@ export let offers = async (
 }
 
 /** The offer a `using` resolves to: the named provider's, which must serve the
- * model, or else the one provider this host can reach that serves it. */
+ * model, or else the one provider this host can reach that serves it. Where
+ * several can, it is the one that spends a subscription (`Model.subscription`):
+ * the others may spend paid credits, which nobody chose. */
 export let offerFor = (
   all: Offer[],
   provider?: unknown,
@@ -83,9 +85,13 @@ export let offerFor = (
       : 'No implementation configured for the selected provider'
   }
   let reachable = all.filter((o) => o.serve)
+  let plans = reachable.filter((o) => o.serve!.subscription)
   if (reachable.length == 1) return reachable[0]
+  if (plans.length == 1) return plans[0]
   return reachable.length
-    ? 'Several providers serve this model; name one'
+    ? `Several providers serve this model, ${
+      plans.length ? 'more than one' : 'none'
+    } on a subscription; name one`
     : 'No implementation configured for a provider of this model'
 }
 

@@ -6,7 +6,7 @@
 import { given, subpaths, used } from '@yaks/cli/config'
 import { artifactStore } from '@yaks/blob/identify'
 import type { SignIns } from '@yaks/connections'
-import type { Comp } from '@yaks/graph'
+import type { Comp, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { isNotFound, readTextFile } from '@yaks/file/io'
 import type { Plug } from '@yaks/host'
@@ -19,6 +19,7 @@ import {
   type Runner,
 } from '@yaks/model'
 import { providerModels } from '@yaks/model/providers'
+import { provided, ToolError } from '@yaks/session'
 import { accountUsing, tokenOf } from '@yaks/session/accounts'
 import { revealOf } from '@yaks/secrets'
 import { cached } from '@yaks/session/usage'
@@ -37,8 +38,14 @@ export let accounts = (
   models: Readonly<Record<string, Model>> = {},
 ) => {
   let login = (runner: string) => accountHome(runner as Runner, env)
-  let account = (using: Comp | undefined, step?: { continuing?: boolean }) =>
-    using?.grade
+  let account = async (
+    asked: Comp | undefined,
+    step?: { continuing?: boolean },
+  ) => {
+    // What cannot be settled is refused where the model is resolved.
+    let found = asked && await provided(h.g, asked, models)
+    let using = typeof found == 'string' ? asked : found
+    return using?.grade
       ? subscriptionUsing(
         h.g,
         using,
@@ -49,6 +56,7 @@ export let accounts = (
         step?.continuing,
       )
       : accountUsing(h.g, using, Date.now(), cached, login, step?.continuing)
+  }
   let signIn = async (runner: string) => {
     let provider = identityEid('provider', [runner])
     let { home, spent } = await account({ provider })
@@ -57,6 +65,22 @@ export let accounts = (
   }
   return h.g.vocab.comp('account') ? { account, signIn } : {}
 }
+
+/** The model a helper is started on, its provider settled while whoever
+ * starts it can still be told that none can be. */
+export let helperUsing =
+  (g: Graph, models: Readonly<Record<string, Model>>) =>
+  async (using: Comp): Promise<Comp> => {
+    let found = await provided(g, using, models)
+    if (typeof found != 'string') return found
+    let [row] = await g.get([String(using.model)], ['model'])
+    let name = (row?.model as Comp | undefined)?.name ?? 'That model'
+    throw new ToolError(
+      'model',
+      `${name}: ${found}. Nothing was started. Ask for a tier or another ` +
+        'model, or name the provider with session_spawn.',
+    )
+  }
 
 /** What this machine lends its providers: `fetch`, the configured person's
  * sign-ins, the account a CLI signs in with (`accounts`), the graph's
