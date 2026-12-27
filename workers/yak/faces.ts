@@ -1,4 +1,6 @@
 // What yaks.app lends an app's face work (@yaks/face/app-store).
+import { storeFaces } from '@yaks/face/store-faces'
+import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { outside } from '@yaks/workerd/defects'
 import { tabbed } from './model-spend.ts'
@@ -25,4 +27,10 @@ export let faceStore = appFaces<Env>({
       call,
       { source: 'onnx', person },
     ),
+})
+
+/** An app's face work, run here for the store that owes it. */
+export let { facesAt, facing } = storeFaces<Env>({
+  store: faceStore,
+  directory: (env) => directoryOf(env.STORE),
 })

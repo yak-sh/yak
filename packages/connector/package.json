@@ -3,6 +3,8 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./store-commands": "./store-commands.ts",
+    "./store-calls": "./store-calls.ts",
     "./vocab": "./vocab.ts",
     "./tools": "./tools.ts",
     "./anon": "./anon.ts",

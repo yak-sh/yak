@@ -68,6 +68,8 @@ approved calls. `app-guide` builds that guide from one release and caller, and
   command's
 - `app-command-run`: an app's commands as every door runs them (`appCommands`),
   over the declarations, app workers and customer record a host lends
+- `store-commands` and `store-calls`: the commands and recorded calls an app's
+  store owes, run outside it over its door (`storeCommands`, `storeCalls`)
 - `app-roster`: what those apps say about themselves (`appRoster`): each one's
   address, what it holds, its commands and its notes, with a space's memories
 - `app-reach`: the apps a caller reaches (`appReach`): those of their spaces,

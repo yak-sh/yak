@@ -146,6 +146,10 @@ its one inference slot. The service downloads the pinned,
 [MIT-licensed YuNet weights][yunet] and checks their SHA-256 before loading
 them.
 
+`@yaks/face/store-faces` (`storeFaces`) runs an app's face work outside the
+store that owes it, over that store's door. The store judges the caller and
+keeps the vectors; the host lends the face store and its directory.
+
 ## Cost and speed
 
 The native process scanned the first 100 sorted JPEGs from [COCO128][coco] with

@@ -8,6 +8,7 @@
   "type": "module",
   "license": "Apache-2.0",
   "exports": {
+    "./store-faces": "./store-faces.ts",
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",

@@ -1,6 +1,7 @@
 // Lend an app's commands (@yaks/connector/app-command-run) this Worker's
 // declarations, app workers and record of customers.
 import { appCommands } from '@yaks/connector/app-command-run'
+import { storeCommands } from '@yaks/connector/store-commands'
 import type { App } from '@yaks/platform/directory-types'
 import type { Who } from '@yaks/platform/caller'
 import { remember } from '@yaks/selling/customers'
@@ -36,3 +37,6 @@ export let { commandsIn, commandAt, commandIn } = appCommands<Env>({
   broke: workerBreak,
   used: usedBy,
 })
+
+/** The commands an app's store owes, run here. */
+export let commanding = storeCommands<Env>(commandAt)

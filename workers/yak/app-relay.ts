@@ -160,10 +160,15 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
     let handlers = turn
       ? await Promise.all([
         import('@yaks/session/model-effects'),
-        import('./app-commanding.ts'),
+        import('./app-command.ts'),
         import('./models.ts'),
       ]).then(([{ forInvocation }, { commanding }, { appModels }]) => {
-        let { turns, command } = commanding({ env, space, app, door })
+        let { turns, command } = commanding({
+          env,
+          space,
+          app,
+          go: reaching(door),
+        })
         return forInvocation(() =>
           appModels({
             ...at,
@@ -179,12 +184,12 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
         )
       })
       : FACES.has(effect)
-      ? (await import('./app-faces.ts')).facing({
+      ? (await import('./faces.ts')).facing({
         env,
         store: of.store,
         space,
         app,
-        door,
+        go: reaching(door),
         graph: at.graph,
       })
       : CALLS.has(effect)
@@ -193,7 +198,7 @@ export let appRelay = (env: Env): Relays<AppAbout> => ({
         store: of.store,
         space,
         app,
-        door,
+        go: reaching(door),
         graph: at.graph,
         claim,
       })
