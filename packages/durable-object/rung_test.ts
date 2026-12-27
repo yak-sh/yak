@@ -333,6 +333,50 @@ test('a claim the store refused unserved is sent again, and its run is done', as
   equal(s.errors, [])
 })
 
+// What a store's replaced instance throws to its caller, as the runtime hands
+// it over.
+let reset = () =>
+  Object.assign(
+    new Error('Durable Object reset because its code was updated.'),
+    { retryable: true, durableObjectReset: true, remote: true },
+  )
+for (let path of ['/effects/claim', '/effects/land']) {
+  let again = path == '/effects/claim'
+  test(`a deploy that cuts off ${path} has it sent ${again ? 'again' : 'only once'}`, async () => {
+    let time = clock(1_000_000)
+    let s = made(
+      async ({ entity }, _tx, _write, attempt) => {
+        await attempt!.land!([{ entity, letter: { sent: true } }])
+      },
+      false,
+      0,
+      { clock: time },
+    )
+    s.line.cut = true
+    await s.send('/apply', letter)
+    await s.settled()
+    s.errors.length = 0
+    let store = s.at.object, cut = Promise.withResolvers<void>(), calls = 0
+    s.at.object = {
+      fetch: (request: Request) => {
+        if (!request.url.endsWith(path) || ++calls > 1) {
+          return store.fetch(request)
+        }
+        cut.resolve()
+        return Promise.reject(reset())
+      },
+    } as unknown as Durable
+    let done = s.consume({ kind: '', name: 'shop' })
+    await cut.promise
+    await time.advance(1000)
+    await done
+    s.at.object = store
+    equal(calls > 1, again)
+    equal((await sent(s.read))[0] ?? false, again)
+    if (again) equal(s.errors, [])
+  })
+}
+
 for (let queued of [false, true]) {
   test(`a ring its room's reset lost is sent again, rung ${queued ? 'through a Queue' : 'as a service'}`, async () => {
     let time = clock(1_000_000)

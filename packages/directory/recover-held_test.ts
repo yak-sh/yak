@@ -13,6 +13,7 @@ import { type Checkpoint, durable } from '../durable-object/testing.ts'
 import { directoryDerived } from './directory-derived.ts'
 import { beforeDirectory, restoreHold } from './object-backup.ts'
 import { RECOVER_METHOD } from './object-hosts.ts'
+import { RESTORE_PATH, restoreDoor } from './restore-door.ts'
 import { heldDoor, type Plan, recoverHeld } from './recover-held.ts'
 import { stagedStore } from './restore-stores.ts'
 import { vocab } from './restore_fixture_test.ts'
@@ -244,4 +245,42 @@ test('a run after one cut off takes the later file by its bookmark, never the fi
   equal((await h.recover({ later: 'later' }))!.from, 'later')
   ok((await h.one('bo-seat')).tombstone)
   ok((await h.one('cy-seat')).member)
+})
+
+test('a deploy that resets the held directory costs its reads a resend, and is told of a rewind', async () => {
+  for (let op of ['bookmark', 'copy', 'rewind', 'land', 'finish']) {
+    let calls = 0
+    let env = {
+      RESTORE_KEY: 'key',
+      STORE: {
+        idFromName: (name: string) => name,
+        get: () => ({
+          [RECOVER_METHOD]: () =>
+            ++calls > 1
+              ? Promise.resolve(Response.json({ op }))
+              : Promise.reject(
+                Object.assign(
+                  new Error(
+                    'Durable Object reset because its code was updated.',
+                  ),
+                  { retryable: true, durableObjectReset: true },
+                ),
+              ),
+        }),
+      },
+    }
+    let ask = () =>
+      restoreDoor(
+        env,
+        new Request(`https://held.test${RESTORE_PATH}directory`, {
+          method: 'POST',
+          headers: { authorization: 'Bearer key' },
+          body: JSON.stringify({ op }),
+        }),
+      )
+    let reads = op == 'bookmark' || op == 'copy'
+    if (reads) equal(await (await ask()).json(), { op })
+    else await throws(ask, 'code was updated')
+    equal(calls, reads ? 2 : 1)
+  }
 })

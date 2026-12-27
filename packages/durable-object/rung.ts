@@ -5,6 +5,7 @@
 // (`Rung.rooms`), each in an isolate of its own as far as the runtime allows.
 // An object that holds all it can rings the next, so as many work as there is
 // work for, and no count is configured.
+import { PATHS } from '@yaks/effects'
 import { type Clock, system } from '@yaks/fp'
 import type { Load } from '@yaks/host'
 import type { Children } from '@yaks/host/children'
@@ -14,6 +15,7 @@ import { type Namespace, stubOf } from './door.ts'
 import {
   jittered,
   killed,
+  moved,
   retried,
   stalled,
   starved,
@@ -53,6 +55,25 @@ export type Rung = Omit<Lent, 'report'> & {
   /** A failure nobody else hears, by what it was in (default: the console). */
   report?: (error: unknown, entry: string, work?: WorkFailure) => unknown
 }
+
+// What a stack's door may be asked twice: its reads, and a claim. Each claim
+// takes runs under fresh tokens, so one whose answer was lost leaves its runs
+// to lapse whether or not another is sent. A run's writes are never among them.
+let TWICE = new Set([
+  PATHS.claim,
+  PATHS.read,
+  PATHS.rows,
+  PATHS.bindings,
+  PATHS.scoped,
+])
+let repeatable = (request: Request): boolean =>
+  request.method == 'GET' || TWICE.has(new URL(request.url).pathname)
+
+// A deploy can reset the store partway through a call, and the store then says
+// so itself, which `untouched` takes for a call that may have written. A stall
+// is our own code's, so it is reported rather than sent again.
+let cutOff = (error: unknown): boolean =>
+  untouched(error) || moved(error) && !stalled(error)
 
 // The slice of `DurableObjectState` a room uses.
 type State = {
@@ -153,14 +174,14 @@ export let rung = <Env extends object>(
         fetch: async (request, init) => {
           try {
             // A busy or restarting object refuses calls it never ran, so they
-            // are sent again: one refused claim would end the room's work.
+            // are sent again: one lost claim would end the room's work.
             return await retried(
               () => {
                 init?.signal?.throwIfAborted()
                 return child.fetch(request.clone() as Request, init)
               },
               true,
-              untouched,
+              repeatable(request) ? cutOff : untouched,
               jittered(clock),
             )
           } catch (error) {

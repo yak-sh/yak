@@ -1263,6 +1263,10 @@ hands back `of(ring)`: what it is lent for the object that rang, by the ring's
 `name` and `about`, over the rest. The worker is composed anew for each such
 ring; where `of` answers nothing, one composition serves the whole kind.
 
+A deploy can reset the object partway through a call. The Worker sends a claim
+or a read again, as `retried` paces it; a run's writes are not repeated by the
+door, since they may have landed.
+
 The object serves claims only to requests it trusts, which `composed` is told by
 `trust(request, graph)`. The object's alarm rings again for what is still ready
 (its `workers` work).

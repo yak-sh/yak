@@ -6,6 +6,7 @@
 import { type Bucket, bucketObjects } from '@yaks/blob'
 import type { Multipart } from '@yaks/blob'
 import { type Namespace, stubOf } from '@yaks/durable-object/door'
+import { retried } from '@yaks/durable-object/resets'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Classes } from '@yaks/sandbox/backup'
 import type { Head } from '@yaks/sandbox/recovery'
@@ -123,13 +124,20 @@ let workbench = async (
   return done()
 }
 
-// The directory where it stands, copied, put back or reconciled.
+// The directory where it stands, copied, put back or reconciled. A deploy that
+// resets it under a call loses the answer: what only reads is asked again of
+// the instance that took its place. A rewind or a landing may have happened, so
+// it is asked once and its caller told.
 let directory = async (env: Host, ask: DirectoryAsk): Promise<Response> =>
-  await (stubOf(env.STORE, PLATFORM_OBJECT) as
-    & ReturnType<typeof stubOf>
-    & { [RECOVER_METHOD](ask: DirectoryAsk): Promise<Response> })[
-    RECOVER_METHOD
-  ](ask)
+  await retried(
+    () =>
+      (stubOf(env.STORE, PLATFORM_OBJECT) as
+        & ReturnType<typeof stubOf>
+        & { [RECOVER_METHOD](ask: DirectoryAsk): Promise<Response> })[
+        RECOVER_METHOD
+      ](ask),
+    ask.op == 'bookmark' || ask.op == 'copy',
+  )
 
 /** Answer the restore command, and tell anyone else the platform is not up. */
 export let restoreDoor = async (
