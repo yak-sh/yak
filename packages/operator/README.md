@@ -64,6 +64,10 @@ filed it, and a visitor's words to an app's owners. `support-title` titles a new
 thread and sends its letter, and `support-door` is where the platform's owner
 reads threads and answers. The threads are @yaks/feedback's.
 
+`feedback-door` is where a person writes to support and reads the answer: the
+feedback tool, feedback sent from a page and its screenshot, and a thread's own
+page. `feedbackDoor` takes the host's store, sign-in and tracker reads.
+
 ## The Operator store
 
 The `@yaks/operator` facets supply the store's vocabulary and graph rules;
