@@ -10,7 +10,7 @@ import { beforeBackup, restoreHold } from '@yaks/directory/object-backup'
 // first imported: an isolate that wakes a Store evaluates the Store's code, one
 // that answers a page from Site evaluates Site's, and neither the other's.
 // The legacy module registry loads them (wrangler.toml, T-148980).
-import { lentStore } from '../machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 import { dispatchIn, incoming } from '@yaks/serving/app-outbound'
 import { DurableObject, waitUntil, WorkerEntrypoint } from 'cloudflare:workers'
 import { type Deferred, type WorkerFacet, workerUpgrade } from '@yaks/workerd'

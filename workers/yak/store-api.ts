@@ -2,7 +2,7 @@
 import * as dirPart from './directory.ts'
 import { appStore, directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { lentStore } from './machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 import { inviteFriend, queryFriends } from '@yaks/friends/app-friends-door'
 import { titling } from '@yaks/identity/session'
 import type { Who } from '@yaks/platform/caller'

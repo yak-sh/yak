@@ -11,7 +11,7 @@ import { tracked } from './app-errors.ts'
 import { ceilingLine } from '@yaks/billing/ceiling-line'
 import { appStore, directory, directoryOf, fetch, stamp } from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { lentStore } from './machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 import { sessionAt } from './session.ts'
 import { scheduleMark } from '@yaks/directory/used'
 

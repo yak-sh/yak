@@ -1,5 +1,5 @@
 import { appEntry } from './standing.ts'
-import { lentStore } from './machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 import { connectorOf } from '@yaks/connector/connector-roster'
 import { permit } from '@yaks/directory/newcomer'
 import type { Supporting } from '@yaks/connector/support-tools'

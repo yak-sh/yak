@@ -1,6 +1,6 @@
 // The tool context shared by Operator turns and calls resumed by Outlast.
 import { gitLoan } from '@yaks/directory/directory-git'
-import { lentStore } from './machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 import type { Held } from './build-door.ts'
 import { type Directory, directory, fetch } from './directory.ts'
 import type { Reach, Role, Space } from '@yaks/platform/directory-types'

@@ -1,5 +1,5 @@
 import { KIND } from '@yaks/durable-object/kind'
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { keyed } from '@yaks/sqlite/beside'
 import { secretEid } from '@yaks/secrets'

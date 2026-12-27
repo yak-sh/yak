@@ -7,7 +7,7 @@ import { type Config, configured, holding, overlaid } from '@yaks/host/config'
 import { lending } from '@yaks/host/lending'
 import type { Namespace } from '@yaks/durable-object/door'
 import * as durable from '@yaks/durable-object/graph'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import { PLATFORM_STORE } from './names.ts'
 
 /** The object that holds the platform directory, placed near Chicago. An
  * object never moves, so a new name here needs its data copied first. */
@@ -17,7 +17,7 @@ export let PLATFORM_OBJECT = 'yak/platform/ord'
  * create them. A placed object keeps its location (T-149707). */
 export let STORES_AT = 'enam'
 
-export let machine: Config = {
+let machine: Config = {
   plugins: [{
     use: '@yaks/durable-object',
     facets: ['graph'],
@@ -54,7 +54,7 @@ export let stacksOf = (
   env: { STORE: Namespace; BUILDER: Namespace },
 ): Children => lend(env)
 
-/** A space's stack (config.ts `operatorConfig`), named by the space's eid,
+/** A space's stack (the Operator config), named by the space's eid,
  * which never moves. */
 export let spaceOf = (env: { BUILDER: Namespace }, eid: string): ChildDoor =>
   lend(env).child('space', eid)

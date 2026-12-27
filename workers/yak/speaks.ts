@@ -24,7 +24,7 @@ import {
   meta as directory,
 } from '@yaks/store/meta'
 import type { Child } from '@yaks/durable-object/kind'
-import { childrenOf } from './machine.ts'
+import { childrenOf } from '@yaks/platform/hosted-children'
 
 let speaks: QueryVocab = async () =>
   (await import('./vocab.ts')).platformVocab()

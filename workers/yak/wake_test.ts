@@ -1,5 +1,5 @@
 import { KIND } from '@yaks/durable-object/kind'
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { line } from '@yaks/query'
 import { system } from '@yaks/fp'
 // The clock, as every store now keeps it (D-37562): a wake row is owed at an

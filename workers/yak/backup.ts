@@ -14,7 +14,7 @@ import { caught } from '@yaks/workerd/defects'
 import { exported, recipientsOf } from './connections.ts'
 import { directoryAt } from './directory.ts'
 import type { Env } from './env.ts'
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { keyed, workerKeys } from './platform-keys.ts'
 import { excluding, meta } from './speaks.ts'
 

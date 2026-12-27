@@ -9,7 +9,7 @@ import {
   type PublicServingHost,
 } from '@yaks/release/public-serving'
 import type { Env } from '../env.ts'
-import { childrenOf } from '../machine.ts'
+import { childrenOf } from '@yaks/platform/hosted-children'
 
 type Bound = PublicServingEnv & Pick<Env, 'STORE'>
 

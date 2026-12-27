@@ -1,5 +1,5 @@
 import { KIND } from '@yaks/durable-object/kind'
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { assertEquals } from '@std/assert'
 import { rehearsal } from '@yaks/admin/mover'
 import { DIRECT_CAP, messageEid, type Said } from '@yaks/chat'

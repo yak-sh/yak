@@ -9,7 +9,7 @@ import { d1Vault, vaultKey } from '@yaks/d1'
 import { localWorkspace } from '@yaks/directory/restore-local'
 import { type Found, restoreNight } from '@yaks/directory/restore-run'
 import { spaceHost } from '@yaks/platform/host'
-import { STORES_AT } from '../workers/yak/machine.ts'
+import { STORES_AT } from '@yaks/platform/hosted-children'
 import { objectName, stagedWords } from '../workers/yak/restore-words.ts'
 
 let USAGE =

@@ -1,6 +1,6 @@
 import { meta } from './speaks.ts'
 import { line } from '@yaks/query'
-import { childrenOf } from './machine.ts'
+import { childrenOf } from '@yaks/platform/hosted-children'
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { resolvers } from '@yaks/fp'

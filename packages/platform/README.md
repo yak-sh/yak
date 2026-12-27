@@ -285,6 +285,8 @@ its callers use. Three documents only point at another package's words:
 - `access`: `Level`, `Mode`, `MODES`, `writes` and `Personal`, the access words
   a file here reads without [@yaks/member](../member/README.md), which sits
   above this package and re-exports them
+- `hosted-children`: the hosted stack configuration for STORE and BUILDER
+  namespaces, including the directory object name and the store location hint
 - `config`: `appConfig`, what an app's store composes, and `appVersionsConfig`
   with `versions`, the journal a store that keeps versions adds; `THROUGH` and
   the parts every platform store's config shares (`spine`, `provenance`,

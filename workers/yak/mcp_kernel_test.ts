@@ -42,7 +42,7 @@ import {
   wrote,
 } from './probe.ts'
 import { hearing, HELLO, minted } from './mcp-probe.ts'
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { storeName } from './directory.ts'
 import { mint } from '@yaks/graph'
 import { GRANT } from '@yaks/platform/routes'

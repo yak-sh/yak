@@ -1,5 +1,5 @@
 // Construction, lifecycle and RPC wrappers keep their invocation's reports.
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { equal, test, throws } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import { instrument } from './defects-runtime.ts'

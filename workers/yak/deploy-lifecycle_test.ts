@@ -1,4 +1,4 @@
-import { lentStore } from './machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 import { recordingIn } from '@yaks/directory/directory-git'
 import { meta } from './speaks.ts'
 import { BROWSER_UA } from './report-testing.ts'

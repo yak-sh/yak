@@ -1,5 +1,5 @@
 import { KIND } from '@yaks/durable-object/kind'
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { clock, equal, test } from '@yaks/testing'
 import { ownedBy } from './directory-fixture.ts'
 import { evicted } from '@yaks/durable-object'

@@ -149,7 +149,7 @@ export let spaceLetters = async (env: Env): Promise<Spaces> => {
   let [{ handing }, { chatters }, { spaceOf }] = await Promise.all([
     import('@yaks/store/space-letters-handed'),
     import('./chat.ts'),
-    import('./machine.ts'),
+    import('@yaks/platform/hosted-children'),
   ])
   // Whether yaks.app owes the letter, which its store says
   // (@yaks/operator/operator-mail `owedRows`).

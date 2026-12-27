@@ -1,6 +1,6 @@
 // The kernel and its network boundaries, driven in process. Each fixture
 // owns a synthetic origin; requests to it dispatch directly to its handler.
-import { childrenOf, PLATFORM_OBJECT } from './machine.ts'
+import { childrenOf, PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { markOf } from '@yaks/mail/sent'
 import './runtime-resolve.ts'
 import { settingsEid as spaceEid } from '@yaks/dashboard/space-pages'

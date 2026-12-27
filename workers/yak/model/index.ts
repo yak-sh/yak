@@ -7,7 +7,7 @@ import type { Namespace } from '@yaks/durable-object/door'
 import { modelWorker } from '@yaks/operator/operator-model-worker'
 import { type Bindings, caught } from '@yaks/workerd/defects'
 import { observed } from '../defects-runtime.ts'
-import { stacksOf } from '../machine.ts'
+import { stacksOf } from '@yaks/platform/hosted-children'
 
 type Env = Bindings & {
   STORE: Namespace

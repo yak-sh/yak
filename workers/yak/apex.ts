@@ -1,4 +1,4 @@
-import { lentStore } from './machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 import { gitLoan } from '@yaks/directory/directory-git'
 import { connectorPath } from '@yaks/connector/listings'
 import { MANAGED_BROWSER } from '@yaks/browser/managed-wire'

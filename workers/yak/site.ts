@@ -8,7 +8,7 @@ import { directory, fetch as door } from './directory.ts'
 import * as docs from './docs.ts'
 import { bound, type Env } from './env.ts'
 import { galleryPage, integrationsPage } from './listing-pages.ts'
-import { childrenOf } from './machine.ts'
+import { childrenOf } from '@yaks/platform/hosted-children'
 import { textable } from './phones.ts'
 import { askEmail } from './signin-pages.ts'
 

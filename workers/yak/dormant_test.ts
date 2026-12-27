@@ -1,4 +1,4 @@
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { equal, match, test, until } from '@yaks/testing'
 import { keyed } from '@yaks/sqlite/beside'
 import { ownedBy } from './directory-fixture.ts'

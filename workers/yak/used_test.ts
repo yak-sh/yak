@@ -1,4 +1,4 @@
-import { childrenOf, PLATFORM_OBJECT } from './machine.ts'
+import { childrenOf, PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { DIRECTORY } from '@yaks/platform/names'
 import { line } from '@yaks/query'
 import { equal, ok, test, until } from '@yaks/testing'

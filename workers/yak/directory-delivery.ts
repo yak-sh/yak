@@ -3,7 +3,7 @@ import { admitDirect } from '@yaks/chat'
 import type { Lent } from '@yaks/store/lent'
 import type { Env } from './env.ts'
 import { PLATFORMS } from './chat.ts'
-import { childrenOf } from './machine.ts'
+import { childrenOf } from '@yaks/platform/hosted-children'
 
 /** What directory commits can deliver through this Worker's bindings. */
 export let directoryDelivery = (

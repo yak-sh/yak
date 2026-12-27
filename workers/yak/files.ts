@@ -4,7 +4,7 @@ import { children } from '@yaks/durable-object/children'
 import { overlaid } from '@yaks/host/config'
 import * as door from '@yaks/serving/upload-permission'
 import type { Env, Fetcher } from './env.ts'
-import { childrenOf, STORES_AT } from './machine.ts'
+import { childrenOf, STORES_AT } from '@yaks/platform/hosted-children'
 
 let lent = (env: Env): door.PermissionEnv =>
   overlaid(env, () => ({

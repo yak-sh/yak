@@ -1,7 +1,7 @@
 // The page graph's door (reach-door.ts): a signed-in tab reads and writes
 // across every store its person reaches, as its own session, and a tab drawn
 // for someone else writes nothing.
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { posted } from './operator-event-probe.ts'
 import { clock, equal, ok, test, until } from '@yaks/testing'
 import type { Frame } from '@yaks/api'

@@ -1,7 +1,7 @@
 // What a release (@yaks/platform/app-release) is lent here, as its caller.
 // tools.ts is first: it and the modules below load one another, and its roster
 // is made as it loads.
-import { lentStore } from './machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 import { call } from './tools.ts'
 import { TOOLKIT } from '../../plugins/yaks-app/content.ts'
 import type { Releasing } from '@yaks/release/app-release'

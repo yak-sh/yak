@@ -1,4 +1,4 @@
-import { lentStore, PLATFORM_OBJECT } from './machine.ts'
+import { lentStore, PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { gitLoan } from '@yaks/directory/directory-git'
 import { type Row } from '@yaks/platform/directory-row'
 import { directoryDelivery } from './directory-delivery.ts'

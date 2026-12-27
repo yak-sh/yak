@@ -6,7 +6,7 @@ import { ram } from '@yaks/ram'
 import { platformVocab } from './vocab.ts'
 import { effects as trashEffects } from '@yaks/directory/effects'
 import { bare } from '@yaks/store/lent'
-import { childrenOf } from './machine.ts'
+import { childrenOf } from '@yaks/platform/hosted-children'
 import type { Namespace } from '@yaks/durable-object/door'
 
 // Persistent directory rows, fresh effect registry each incarnation, and a

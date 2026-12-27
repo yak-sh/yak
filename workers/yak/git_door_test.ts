@@ -1,7 +1,7 @@
 // Which app a repository is and who is cloning it, through the in-memory
 // door. Its addresses, refusals and protocol are covered through @yaks/git's
 // own interface (door_test.ts, http_test.ts).
-import { lentStore, PLATFORM_OBJECT } from './machine.ts'
+import { lentStore, PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { DIRECTORY } from '@yaks/platform/names'
 import { gitLoan, recordingIn } from '@yaks/directory/directory-git'
 import { test, until } from '@yaks/testing'

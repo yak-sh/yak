@@ -9,7 +9,7 @@
 // because the whole claim is that a deploy mints a commit: the plugin list, the
 // registration, the cross-store write and the vocabulary all have to be right
 // for this file to pass.
-import { lentStore } from './machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 import { gitLoan, recordingIn } from '@yaks/directory/directory-git'
 import { line } from '@yaks/query'
 import type { Comp } from '@yaks/graph'

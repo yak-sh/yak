@@ -1,4 +1,4 @@
-import { childrenOf } from '../machine.ts'
+import { childrenOf } from '@yaks/platform/hosted-children'
 import { clock, test } from '@yaks/testing'
 import {
   assert,

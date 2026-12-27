@@ -24,6 +24,7 @@
     "./directory-names": "./directory-names.ts",
     "./directory-space": "./directory-space.ts",
     "./config": "./config.ts",
+    "./hosted-children": "./hosted-children.ts",
     "./journal-move": "./journal-move.ts",
     "./aim": "./aim.ts",
     "./tool-reach": "./tool-reach.ts",

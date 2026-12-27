@@ -3,7 +3,7 @@ import { scheduleUse } from '@yaks/directory/used'
 import { type PageCache, pageCache } from '@yaks/serving/page-cache'
 import { wake } from '@yaks/store/starting'
 import type { Env } from './env.ts'
-import { lentStore } from './machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 
 export let { shown, asked, data }: PageCache<Env> = pageCache<Env>({
   used: (env, app) => scheduleUse(lentStore(env), app),

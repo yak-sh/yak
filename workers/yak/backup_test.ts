@@ -32,7 +32,7 @@ import { connector } from './probe.ts'
 import { stagedWords } from './restore-words.ts'
 import { ownedBy } from './directory-fixture.ts'
 import { directory, fetch as directoryFetch } from './directory.ts'
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { ai, platform, signedInAs } from './testing.ts'
 import { backups } from './upkeep.ts'
 

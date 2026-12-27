@@ -27,7 +27,7 @@ import {
 import type { Env } from './env.ts'
 import type { DeclarationStorage } from './declaration.ts'
 import { directoryStore, meta, storeOf } from './speaks.ts'
-import { lentStore } from './machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 
 /** What Git storage needs of this Worker's env, its STORE still the binding. */
 type GitEnv = Omit<GitStorage, 'STORE'> & { STORE?: Namespace }

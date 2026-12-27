@@ -13,7 +13,7 @@ import {
 import { chatApp, threadChat } from '@yaks/operator/operator-replies'
 import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'
-import { childrenOf } from './machine.ts'
+import { childrenOf } from '@yaks/platform/hosted-children'
 import { recordTurn } from '@yaks/operator/operator-measure'
 import { operatorVectors } from './operator-vectors.ts'
 import { keyed, keysOn } from './platform-keys.ts'

@@ -8,7 +8,7 @@ import {
   observed as observing,
 } from '@yaks/workerd/defects-runtime'
 import { timedOut } from '@yaks/platform/routes'
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 
 faults((error, where, tags) => caught(error, { ...tags, request: where }))
 

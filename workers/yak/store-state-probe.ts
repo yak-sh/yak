@@ -1,5 +1,5 @@
 // A Store's initial private SQLite bytes, shared by object and graph hosts.
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { keyed } from '@yaks/sqlite/beside'
 import { writeLog } from '@yaks/sqlite/writes'
 import { durable as raw } from '../../packages/durable-object/testing.ts'

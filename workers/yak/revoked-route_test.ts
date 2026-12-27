@@ -1,7 +1,7 @@
 // A signed-out reader's app data while neither the directory nor the app's
 // Store answers: the gateway, the directory, its serving copy and the kept
 // Store answers are the real ones, and only the pause is a fixture.
-import { PLATFORM_OBJECT } from './machine.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { clock, equal, ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { KEPT_WAIT } from '@yaks/store/door'

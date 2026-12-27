@@ -1,7 +1,7 @@
 // What an app's copy (@yaks/platform/copy-files) is lent here: the bucket, the
 // space's room, the files it serves and the model its budget pays for.
 import { gitLoan } from '@yaks/directory/directory-git'
-import { lentStore } from './machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import type { Copies } from '@yaks/release/copy-files'
 import { served } from '@yaks/release/written'

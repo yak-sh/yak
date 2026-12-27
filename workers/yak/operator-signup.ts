@@ -5,7 +5,7 @@ import * as signup from '@yaks/operator/operator-signup'
 import { kernelOf, tell } from './build-door.ts'
 import { appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
-import { lentStore } from './machine.ts'
+import { lentStore } from '@yaks/platform/hosted-children'
 import { countedTexts } from './meter.ts'
 import { phonedIn, textedOperator } from './operator-texts.ts'
 
