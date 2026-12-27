@@ -8,6 +8,7 @@
 // offering runs on is chosen here too ({@link freest}).
 
 import type { Eid } from '@yaks/graph'
+import { elapsed } from './elapsed.ts'
 
 /** One offering a default may run on. */
 export type Route = {
@@ -318,9 +319,6 @@ export type Pace = {
    * pace */
   under: number
 }
-
-let elapsed = (window: number, resets: number, now: number): number =>
-  100 * Math.min(1, Math.max(0, 1 - (resets - now) / (window * 60_000)))
 
 /**
  * A window's usage as read, set against the share of the window gone by `now`.

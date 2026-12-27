@@ -15,6 +15,7 @@
     "./step": "./step.ts",
     "./machine": "./machine.ts",
     "./route": "./route.ts",
+    "./elapsed": "./elapsed.ts",
     "./providers": "./providers.ts",
     "./image": "./image.ts",
     "./executor": "./executor.ts",
