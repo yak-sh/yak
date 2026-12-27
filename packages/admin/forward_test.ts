@@ -105,6 +105,35 @@ test('forwarding limits Connections inspection to a read with the admin bearer',
   equal(sent.at(-1)?.headers.get('cookie'), null)
 })
 
+test('a web page in a browser on the machine cannot have a request signed', async () => {
+  let before = sent.length
+  let ask = (host: string, init: RequestInit = {}) =>
+    handler(
+      new Request(
+        `http://${host}/?${new URLSearchParams({
+          url: 'https://yaks.app/mcp',
+        })}`,
+        {
+          ...init,
+          headers: { 'x-yak-credential': 'bearer', ...init.headers },
+        },
+      ),
+    )
+  let rebound = 'evil.example:5176'
+  let origin = `http://${rebound}`
+  let answers = await Promise.all([
+    ask(rebound),
+    ask(rebound, { method: 'POST', headers: { origin } }),
+    ask('127.0.0.1:5176', { method: 'POST', headers: { origin } }),
+  ])
+  equal(answers.map((r) => r.status), [403, 403, 403])
+  equal(sent.length, before)
+  let program = await ask('127.0.0.1:5176', { method: 'POST' })
+  equal(program.status, 200)
+  await program.body?.cancel()
+  equal(sent.length, before + 1)
+})
+
 let browse = (url: string, credential = 'session') =>
   new Request(request('https://yaks.app/api/browse').url, {
     method: 'POST',

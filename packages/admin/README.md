@@ -390,7 +390,10 @@ read-only sign-in that the kernel records (look.ts). The service never follows
 redirects and strips credential headers and plaintext credential echoes from
 responses.
 
-The forwarder does not check who calls it. Any process on the box, a test run or
+The forwarder refuses a web page open in a browser on the box: a request for a
+public hostname pointed at `127.0.0.1` (DNS rebinding), or a write from another
+origin, gets a 403 before anything else is read (`foreign`, `@yaks/api/access`).
+It does not check which program calls it. Any process on the box, a test run or
 a package's install script included, can send a request through `127.0.0.1:5176`
 and have it signed as the platform admin, within the paths `forward.ts` allows.
 Unix ownership keeps the credentials out of agents' files, logs and environment,

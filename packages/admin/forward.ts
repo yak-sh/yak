@@ -2,6 +2,7 @@
 // That service runs a root-owned bundle of this file that neither `yak land`
 // nor a box restart replaces: after landing a change here, rebuild and install
 // it (README.md, Keeping the platform admin private).
+import { foreign } from '@yaks/api/access'
 import {
   BROWSE_ID,
   mapped,
@@ -46,8 +47,15 @@ let allowed = (url: URL) => {
 }
 
 /** One private service's HTTP door. It never follows redirects or returns a
- * credential-bearing header. The account provider owns refresh and storage. */
+ * credential-bearing header. The account provider owns refresh and storage.
+ * It serves no pages, so a web page asking is another site's, one whose name
+ * was pointed at this machine (DNS rebinding) included. */
 export let forward = (doors: Forwarding) => async (request: Request) => {
+  if (foreign(request)) {
+    return new Response('Only a program on this machine may ask', {
+      status: 403,
+    })
+  }
   let target: URL
   try {
     target = new URL(new URL(request.url).searchParams.get('url') ?? '')
