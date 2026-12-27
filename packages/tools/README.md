@@ -235,7 +235,11 @@ The call stays with its arguments, when it ran, how it ended and how long it
 took. The row that held the output wears `expired{at, days, size}`, and
 `expiredNote(row)` from `@yaks/tools/expired` is what a reader or a resumed
 session is given instead. Text that anything else holds, such as a document
-quoting it, stays there. So do rows marked as feedback and attached files.
+quoting it, stays there. So do rows marked as feedback.
+
+A file an MCP tool returned goes too: its attachment row lets go of it, and its
+bytes leave the byte store once no row, version, saved deletion or text names
+them. A file a person attached or a model generated stays.
 
 `expire(o, {check: true})` from `@yaks/tools/expire` counts what would go and
 writes nothing.

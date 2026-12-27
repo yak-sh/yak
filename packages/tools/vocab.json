@@ -263,7 +263,7 @@
         "size": {
           "$id": "urn:uuid:dae92edd-fae0-48c9-9218-2b7efae7e629",
           "type": "number",
-          "description": "how long the output was, in characters"
+          "description": "how long the output was, in characters; absent for a file"
         }
       }
     },

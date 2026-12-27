@@ -5,7 +5,10 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { BindOpts, Driver } from '@yaks/sql'
 import { erase, eraseTrash, type Keeper, sweep, warm } from '@yaks/sqlite/erase'
+import { eraseFiles } from '@yaks/sqlite/erase-files'
 import type { Holder } from '@yaks/sqlite/archive'
+import type { Blobs } from '@yaks/blob'
+import { line } from '@yaks/query'
 import { unit } from '@yaks/sqlite/unit'
 import { CUT } from '@yaks/fts'
 import {
@@ -16,6 +19,7 @@ import {
   marking,
   outputFields,
   resting,
+  written,
 } from '@yaks/tools/expire'
 import { sleep } from '@yaks/fp'
 
@@ -39,6 +43,8 @@ export type OutputAge = {
   /** every column that may name a text (@yaks/blob `holders`) */
   holders: Holder[]
   days: number
+  /** where files are kept; one that can't remove an object keeps them all */
+  files?: Pick<Blobs, 'remove'>
   /** take a piece of these entities' long texts out of a search index ahead of
    * the write that clears them; false when none is left */
   shed?: (eids: string[]) => boolean
@@ -46,8 +52,14 @@ export type OutputAge = {
   now?: () => number
 }
 
-/** What a pass did: live rows, saved deletions, and texts let go of. */
-export type Aged = { live: Expired; saved: Expired; freed: number }
+/** What a pass did: live rows, saved deletions, and the texts and files let go
+ * of. */
+export type Aged = {
+  live: Expired
+  saved: Expired
+  freed: number
+  files: number
+}
 
 /** One pass over live rows and saved deletions, then the texts only they
  * named. With `check` it counts and writes nothing. */
@@ -61,7 +73,7 @@ export let expireOutput = async (
     p.erase && p.naming
       ? [{
         erase: (eids, fields) => p.erase!(g, eids, fields),
-        naming: (values, ids) => p.naming!(g, values, ids),
+        naming: (values, ids, but) => p.naming!(g, values, ids, but),
       }]
       : []
   )
@@ -109,6 +121,36 @@ export let expireOutput = async (
     signal,
     check,
   })
+  let files = 0
+  if (!check && !signal?.aborted && g.vocab.comp('artifact')) {
+    let remove = o.files?.remove
+    // Words that link to a file name it too, unless a tool returned them.
+    let spared = async (sha: string) =>
+      (await g.get([sha])).some(written) ||
+      (await g.rows(
+          line`${sha} !result !context_output .limit=1 .fields=entity.eid`,
+        )).length > 0
+    if (remove) {
+      files = await eraseFiles(on, {
+        file: { comp: 'artifact', prop: 'address' },
+        holders: o.holders,
+        mark: () => ({
+          expired: { at: new Date(now).toISOString(), days },
+        }),
+        spared,
+        tx: async (body) =>
+          await g.storage.tx((tx) =>
+            body((shas) =>
+              void (tx.book ?? tx.patch)(
+                shas.map((eid) => ({ entity: { eid }, artifact: null })),
+              )
+            )
+          ),
+        remove,
+        signal,
+      })
+    }
+  }
   let freed = 0
   let turn = o.turn ?? ((body) => body())
   while (!check && !signal?.aborted) {
@@ -116,7 +158,7 @@ export let expireOutput = async (
     if (!did) break
     freed += did.freed
   }
-  return { live, saved, freed }
+  return { live, saved, freed, files }
 }
 
 let DAY = 24 * 60 * 60 * 1000

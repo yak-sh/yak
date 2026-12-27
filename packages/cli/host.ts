@@ -1337,6 +1337,7 @@ let composed = async (
             opts: { derived, kept },
             holders: named,
             days: ends.days,
+            files: artifacts,
             shed: (eids) => unpiece(sql, text, eids),
             turn,
           }, { signal, report }),

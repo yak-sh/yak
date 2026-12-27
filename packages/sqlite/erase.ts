@@ -71,8 +71,8 @@ export type Keeper = {
   /** take these fields of these entities out, answering what they held */
   erase: (eids: string[], fields: Holder[]) => unknown[]
   /** which of these strings it still holds, of every entity or of those with
-   * these spine ids */
-  naming: (values: string[], ids?: number[]) => string[]
+   * these spine ids, leaving out those with the ids in `but` */
+  naming: (values: string[], ids?: number[], but?: number[]) => string[]
 }
 
 export type Erasing = {
@@ -84,6 +84,21 @@ export type Erasing = {
 
 /** A saved row as {@link eraseSaved} reads it. */
 export type SavedRow = { rowid: number; body: string }
+
+// The addresses among what a column held. A reference is held by spine id, and
+// one to a file names it by the file's address, its eid.
+let addressed = (
+  { driver, vocab }: Erasing,
+  { comp, prop }: Holder,
+  held: unknown[],
+): string[] =>
+  (held.length && vocab.prop(comp, prop)?.category == 'ref'
+    ? driver.query(select({
+      cols: [col('eid')],
+      from: table('entity'),
+      where: among(col('id'), array(held.map(Number))),
+    })).map((r) => r.eid)
+    : held).map(String).filter((v) => ADDRESS.test(v))
 
 let sized = (value: unknown): number =>
   typeof value == 'string' ? value.length : JSON.stringify(value).length
@@ -130,6 +145,9 @@ export let eraseSaved = (
       let held = row[comp] as Comp | undefined
       let sha = names[path]
       if (sha != null) gone.push(String(sha))
+      else if (ADDRESS.test(String(held?.[prop]))) {
+        gone.push(String(held![prop]))
+      }
       delete names[path]
       if (held) {
         let { [prop]: _, ...rest } = held
@@ -226,15 +244,12 @@ export let erase = (
     let live = stood(driver, (name) => fields.some((f) => f.comp == name))
     for (let { comp, prop } of fields) {
       if (!live[comp]?.cols.some((c) => c.name == field(prop))) continue
-      for (
-        let row of driver.query(select({
-          cols: [as(col(field(prop)), 'held')],
-          from: table(comp),
-          where: and(mine, not(isNull(col(field(prop))))),
-        }))
-      ) {
-        if (ADDRESS.test(String(row.held))) gone.push(String(row.held))
-      }
+      let held = driver.query(select({
+        cols: [as(col(field(prop)), 'held')],
+        from: table(comp),
+        where: and(mine, not(isNull(col(field(prop))))),
+      })).map((r) => r.held)
+      gone.push(...addressed(o, { comp, prop }, held))
     }
     clear()
     // A saved row may name one of these versions in place of a value.
@@ -245,16 +260,13 @@ export let erase = (
       let name = `${comp}$versions`
       if (!shapes[name]?.cols.some((c) => c.name == field(prop))) continue
       let where = and(mine, not(isNull(col(field(prop)))))
-      for (
-        let row of driver.query(select({
-          cols: [as(col(field(prop)), 'held')],
-          from: table(name),
-          distinct: true,
-          where,
-        }))
-      ) {
-        if (ADDRESS.test(String(row.held))) gone.push(String(row.held))
-      }
+      let held = driver.query(select({
+        cols: [as(col(field(prop)), 'held')],
+        from: table(name),
+        distinct: true,
+        where,
+      })).map((r) => r.held)
+      gone.push(...addressed(o, { comp, prop }, held))
       driver.query({
         t: 'update',
         table: name,
@@ -312,6 +324,38 @@ let holding = (driver: Driver, eids: string[], fields: Holder[]) => {
   )
 }
 
+/** Whether an entity, live or in a saved deletion, wears a component. Each
+ * answer is remembered. */
+export let wearing = (
+  { driver, vocab, opts }: Erasing,
+): (eid: string, comp: string) => boolean => {
+  let known = new Map<string, boolean>()
+  return (eid, comp) => {
+    let key = `${comp} ${eid}`
+    let had = known.get(key)
+    if (had !== undefined) return had
+    let id = select({
+      cols: [col('id')],
+      from: table('entity'),
+      where: eq(col('eid'), val(eid)),
+    })
+    let found = !!vocab.comp(comp) && tables(driver).includes(comp) &&
+        driver.query(select({
+            cols: [col('entity')],
+            from: table(comp),
+            where: among(col('entity'), id),
+          })).length > 0 ||
+      driver.query(select({
+        cols: [col('body')],
+        from: table(TRASH),
+        where: among(col('entity'), id),
+      })).some((r) => !!savedBody(opts.kept, String(r.body))[comp])
+    if (known.size > 50_000) known.clear()
+    known.set(key, found)
+    return found
+  }
+}
+
 /** Take `fields` out of every saved deletion that `goes` and was made before
  * `before`, and out of its entity's versions and journal, a few rows to a
  * transaction. An entity whose live row still holds one is left to whoever
@@ -349,31 +393,7 @@ export let eraseTrash = async (
   let { driver, vocab, opts } = o
   let did = { read: 0, rows: 0, size: 0 }
   if (!tables(driver).includes(TRASH)) return did
-  let known = new Map<string, boolean>()
-  let wears = (eid: string, comp: string): boolean => {
-    let key = `${comp} ${eid}`
-    let had = known.get(key)
-    if (had !== undefined) return had
-    let id = select({
-      cols: [col('id')],
-      from: table('entity'),
-      where: eq(col('eid'), val(eid)),
-    })
-    let found = !!vocab.comp(comp) && tables(driver).includes(comp) &&
-        driver.query(select({
-            cols: [col('entity')],
-            from: table(comp),
-            where: among(col('entity'), id),
-          })).length > 0 ||
-      driver.query(select({
-        cols: [col('body')],
-        from: table(TRASH),
-        where: among(col('entity'), id),
-      })).some((r) => !!savedBody(opts.kept, String(r.body))[comp])
-    if (known.size > 50_000) known.clear()
-    known.set(key, found)
-    return found
-  }
+  let wears = wearing(o)
   let at = Number(meta(driver).get(CURSOR) ?? 0), waiting = false
   while (!signal?.aborted) {
     let page = driver.query(select({

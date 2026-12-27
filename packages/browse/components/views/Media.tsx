@@ -4,6 +4,7 @@
 import { type Ent } from '../../types.ts'
 import { ent } from '../../live.ts'
 import { block, el } from '@yaks/ui'
+import { expiredNote } from '@yaks/tools/expired'
 
 let Img = el('img', 'Media')
 let Audio = el('audio', 'Media')
@@ -22,6 +23,8 @@ let size = (n?: number | null) =>
     : `${(n / 1024 ** 2).toFixed(1)} MB`
 
 export let Media = ({ e }: { e: Ent }) => {
+  let gone = expiredNote({ entity: { eid: e.eid }, expired: e.expired })
+  if (gone) return <>{gone}</>
   let b = e.attachment ? ent(e.attachment.artifact) : e
   let address = b.artifact?.address ?? e.attachment?.artifact
   let src = `/blob/${address}`

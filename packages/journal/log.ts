@@ -304,8 +304,9 @@ export type Log = {
    * that they were written, and answer the values they held. */
   erase: (eids: Eid[], fields: { comp: string; prop: string }[]) => unknown[]
   /** Which of these strings a recorded value is exactly, of every entity or
-   * of those with these spine ids. Without ids it reads every value. */
-  naming: (values: string[], ids?: number[]) => string[]
+   * of those with these spine ids, leaving out those with the ids in `but`.
+   * Without ids it reads every value. */
+  naming: (values: string[], ids?: number[], but?: number[]) => string[]
   /** Candidate strings still named by surviving recorded values. */
   retained: (values: string[]) => string[]
   /** the host this log writes as ({@link LogOpts.host}) */
@@ -1164,20 +1165,27 @@ export let log = (opts: LogOpts): Log => {
       })
       return held
     })
-  let naming = (values: string[], ids?: number[]): string[] =>
+  let naming = (
+    values: string[],
+    ids?: number[],
+    but?: number[],
+  ): string[] =>
     rows(select({
       cols: [col('value')],
       from: table('journal_field'),
       distinct: true,
       where: and(
         among(col('value'), array(values.map((v) => JSON.stringify(v)))),
-        ...ids
+        ...ids || but
           ? [among(
             col('change'),
             select({
               cols: [jc('id')],
               from: table('journal_change', 'jc'),
-              where: among(jc('entity'), array(ids)),
+              where: and(
+                ...ids ? [among(jc('entity'), array(ids))] : [],
+                ...but ? [not(among(jc('entity'), array(but)))] : [],
+              ),
             }),
           )]
           : [],
@@ -1301,7 +1309,7 @@ export let journal = (
     namespace: null,
     purge: (_graph, eids) => n.purge(eids),
     erase: (_graph, eids, fields) => n.erase(eids, fields),
-    naming: (_graph, values, ids) => n.naming(values, ids),
+    naming: (_graph, values, ids, but) => n.naming(values, ids, but),
     retained: (_graph, values) => n.retained(values),
     admission: () => true,
     requests: ['$journal_from'],

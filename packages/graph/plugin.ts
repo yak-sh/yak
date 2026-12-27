@@ -384,8 +384,14 @@ export type Plugin = {
     fields: { comp: string; prop: string }[],
   ) => unknown[]
   /** Which of these strings this plugin's history holds as a whole value, of
-   * every entity or of those with these spine ids. */
-  naming?: (graph: Graph, values: string[], ids?: number[]) => string[]
+   * every entity or of those with these spine ids, leaving out those with the
+   * ids in `but`. */
+  naming?: (
+    graph: Graph,
+    values: string[],
+    ids?: number[],
+    but?: number[],
+  ) => string[]
   /** Candidate strings still referenced by this plugin's surviving history. */
   retained?: (graph: Graph, values: string[]) => string[] | Promise<string[]>
   /** Release orphaned content after an explicit purge removed its references. */

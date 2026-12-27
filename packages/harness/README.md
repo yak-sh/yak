@@ -606,8 +606,10 @@ session. The transcript shows an artifact label rather than base64. Generated
 images are replayed as textual artifact references unless explicitly inspected
 with `image_view`. See
 [inline generated images](#inline-generated-images-experimental) and
-[`image_view`](#file-import-attachment-and-viewing). Automatic blob cleanup and
-an image-editing tool are not implemented.
+[`image_view`](#file-import-attachment-and-viewing). Generated media are never
+deleted automatically; a file an MCP tool returned is, where
+[@yaks/tools](../tools/README.md) is given `expire`. There is no image-editing
+tool.
 
 Here a stand-in answers in place of the Responses API, with one generated image.
 The request offers both hosted tools, and the image is kept as an artifact and

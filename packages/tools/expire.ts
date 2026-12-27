@@ -24,6 +24,8 @@ let FIELDS: Field[] = [
   { comp: 'output', prop: 'value' },
   { comp: 'output', prop: 'images' },
   { comp: 'context_output', prop: 'body' },
+  { comp: 'attachment', prop: 'artifact' },
+  { comp: 'attachment', prop: 'text' },
 ]
 
 /** The properties of this vocabulary that hold a tool's output, on a row that
@@ -33,29 +35,32 @@ export let outputFields = (vocab: Vocab): Field[] =>
 
 // Beside an answer, these say somebody keeps the row for itself: a person's
 // words marked as feedback, a file, something built or written down.
-let KEPT = [
-  'feedback',
-  'attachment',
-  'artifact',
-  'built',
-  'doc',
-  'memory',
-  'comment',
-]
+let WRITTEN = ['feedback', 'built', 'doc', 'memory', 'comment']
+let KEPT = [...WRITTEN, 'artifact']
+
+/** Whether somebody keeps this row for itself, whatever it came from. */
+export let written = (b: Bundle): boolean => WRITTEN.some((c) => b[c])
 
 /** The rows holding a tool's output: the result, the text a tool said, what a
- * running call had said so far, and a long answer's kept copy. */
+ * running call had said so far, a long answer's kept copy, and a file a tool
+ * returned. An attachment goes only when a call is its source: any other is a
+ * person's, or a model's own. */
 export let answered = (vocab: Vocab): Built => {
+  let called = vocab.comp('output') && vocab.comp('call')
+    ? [line`.output.source.call`]
+    : []
   let arms = [
     ...['result', 'context_output', 'tool_progress']
       .filter((c) => vocab.comp(c)).map((c) => line`.${c}`),
-    ...vocab.comp('output') && vocab.comp('call')
-      ? [line`.output.source.call`]
-      : [],
+    ...called,
   ].reduce((q, arm) => line`${sub(q)}|${sub(arm)}`)
+  let filed = [line`!attachment`, ...called]
+    .reduce((q, arm) => line`${sub(q)}|${sub(arm)}`)
   return KEPT.filter((c) => vocab.comp(c)).reduce<Built>(
     (q, c) => line`${sub(q)} !${c}`,
-    line`(${sub(arms)})`,
+    vocab.comp('attachment')
+      ? line`(${sub(arms)}) (${sub(filed)})`
+      : line`(${sub(arms)})`,
   )
 }
 
@@ -67,7 +72,9 @@ export let answeredRow = (
   wears: (eid: string, comp: string) => boolean,
 ): boolean => {
   if (b.expired || KEPT.some((c) => b[c])) return false
-  if (b.result || b.context_output || b.tool_progress) return true
+  if (!b.attachment && (b.result || b.context_output || b.tool_progress)) {
+    return true
+  }
   let source = (b.output as Comp | undefined)?.source
   return source != null && wears(String(source), 'call')
 }
@@ -76,12 +83,15 @@ let length = (v: unknown): number =>
   typeof v == 'string' ? v.length : v == null ? 0 : JSON.stringify(v).length
 
 /** What a row says once its output is gone, from how long each field was. A
- * value beside its words is the same answer twice, so the longest counts. */
+ * value beside its words is the same answer twice, so the longest counts. A
+ * file has no length in characters, so its row says none. */
 export let marking =
   (days: number, now: string) => (sizes: Record<string, number>): Comp => ({
     at: now,
     days,
-    size: Math.max(0, ...Object.values(sizes)),
+    ...'attachment.artifact' in sizes
+      ? {}
+      : { size: Math.max(0, ...Object.values(sizes)) },
   })
 
 export type Expiring = {
@@ -118,7 +128,7 @@ export let resting = (ms: number, hold = 200): number =>
 let portions = (patches: Bundle[], most: number): Bundle[][] => {
   let runs: Bundle[][] = [], held = 0
   for (let b of patches) {
-    let size = Number((b.expired as Comp).size)
+    let size = Number((b.expired as Comp).size ?? 0)
     if (!runs.length || held + size > most) {
       runs.push([])
       held = 0
@@ -179,7 +189,7 @@ export let expire = async (
           if (!Object.keys(sizes).length) return []
           let expired = mark(sizes)
           did.rows++
-          did.size += Number(expired.size)
+          did.size += Number(expired.size ?? 0)
           return [{ ...patch, expired }]
         })
       if (check || !patches.length) continue

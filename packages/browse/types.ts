@@ -1177,6 +1177,7 @@ export type EntCore = {
   web?: Web
   artifact?: Artifact
   attachment?: Attachment
+  expired?: { eid: string; at?: string; days?: number; size?: number }
   image?: Image
   card?: CardComp
   pin?: Pin

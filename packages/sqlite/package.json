@@ -17,6 +17,7 @@
     "./archive": "./archive.ts",
     "./archive-live": "./archive-live.ts",
     "./erase": "./erase.ts",
+    "./erase-files": "./erase-files.ts",
     "./reader": "./reader.ts",
     "./read-db": "./read-db.ts",
     "./budget": "./budget.ts",

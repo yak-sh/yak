@@ -1,5 +1,6 @@
 /** Terminal transcript trees selected by query specificity, not a kind switch. */
 import type { Comp } from '@yaks/graph'
+import { expiredNote } from '@yaks/tools/expired'
 import { toolEid } from '@yaks/tools/result'
 import { parse } from '@yaks/query'
 import { showing } from '@yaks/tui'
@@ -108,6 +109,8 @@ export let transcriptViews = define([
     view: 'Transcript',
     match: parse('.entry&.attachment&.content'),
     render: (b, h, ctx) => {
+      let gone = expiredNote(b)
+      if (gone) return h('div', { wrap: '1' }, gone)
       let eid = String((b.attachment as Comp).artifact ?? '')
       let alt = String((b.content as Comp).body ?? 'Image artifact')
       let load = ctx.image as

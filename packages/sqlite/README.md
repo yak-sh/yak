@@ -1696,6 +1696,12 @@ lets go of each text there that no row, version, branch, saved deletion or
 keeper names, and `repack` rewrites the packs without them. This can't be
 undone, except from a backup.
 
+An erased reference to a whole file is written down there too, by the file's
+address. `eraseFiles(o, {file, holders, tx, remove, …})` from
+`@yaks/sqlite/erase-files` deletes each such file nothing names any longer: its
+bytes, and its address in its own row, versions and saved deletions. Run it
+before `sweep`, which empties the list.
+
 `store.trash(eids, {after, id, limit})` reads complete retained transactions as
 `{id, at, bundles}`; `restoreTrash(graph, entry, options)` from
 `@yaks/graph/trash` restores them through ordinary graph writes.
