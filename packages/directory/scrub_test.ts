@@ -7,6 +7,7 @@ import { browserRevision, savedId } from '@yaks/browser/managed-identity'
 import { vaultEids } from '@yaks/connections'
 import { effects } from '@yaks/effects'
 import { type Bundle, dead, type Graph, graph } from '@yaks/graph'
+import { keyed } from '@yaks/key'
 import { keyId } from '@yaks/mail/mail-senders'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ram } from '@yaks/ram'
@@ -146,6 +147,15 @@ test('an erased person takes their sign-ins and visits', async () => {
   equal(await saved(g, all), 0)
   equal(await one(g, 'visited', 'visit'), undefined)
   equal(await live(g, ['gone', 'ann']), ['ann', 'gone'])
+})
+
+test('an erased person takes the address they signed in with before', async () => {
+  let was = keyed('signin_email', 'bob', 'bob-old@example.com')
+  let g = await directory(was)
+  await scrubbed(g, named('person', 'bob'))
+  let { eid } = was.entity
+  equal(await live(g, [eid]), [])
+  equal(await saved(g, [eid]), 0)
 })
 
 test('a space keeps an owner when its last one was erased', async () => {

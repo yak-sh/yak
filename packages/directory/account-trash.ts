@@ -180,8 +180,10 @@ export let trashedAccount: Kind<Closing, ErasingHost> = {
 
 // A person gone: their credentials before their row, so none of them can
 // write the row back, then the row, whose death cascades to every seat,
-// grant and invite naming them, then the stores their browsers were given
-// and they never installed, which nobody else can reach.
+// grant and invite naming them, and with it each address they signed in with
+// before (`signin_email`, which would only let go of them), then the stores
+// their browsers were given and they never installed, which nobody else can
+// reach.
 export let buried = async (
   host: ErasingHost,
   dir: Directory,
@@ -197,9 +199,11 @@ export let buried = async (
   let held = await dir.read(
     line`(.browser_session.person=${person} | .oauth_grant.person=${person} | .cli_grant.person=${person} | .standing_link.person=${person} | .grant.person=${person} | .app_customer.person=${person})`,
   )
+  let earlier = await dir.read(line`.signin_email&.key.of=${person}`)
   await host.signedOut(person)
   let gone = await dir.stamp({
-    entities: [{ entity: { eid: person }, tombstone: {} }],
+    entities: [person, ...earlier.map((b) => b.entity.eid)]
+      .map((eid) => ({ entity: { eid }, tombstone: {} })),
   }, vouched(who))
   await purgedRows(dir, gone, [person, ...held.map((b) => b.entity.eid)])
   for (let given of await visits(ledger(host), { by: person })) {

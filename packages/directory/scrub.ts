@@ -272,6 +272,10 @@ let burial = async (
     )
   }
   for (let b of await standing(people)) gone.add(eidOf(b))
+  // An address a person signed in with before only lets go of them as they die.
+  for (
+    let b of await read((some) => line`.signin_email&.key.of=${some}`, people)
+  ) gone.add(eidOf(b))
 
   // A line outlives its space until the carrier takes the number back, which
   // it had: neither the line nor that work comes back.

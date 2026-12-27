@@ -6,7 +6,7 @@ import { draftDoc } from '@yaks/draft/vocab'
 import { edgeDoc, edgeKeywords } from '@yaks/edge/vocab'
 import { effectDoc } from '@yaks/effects'
 import { gitDoc } from '@yaks/git/vocab'
-import { attributionDoc } from '@yaks/identity/vocab'
+import { attributionDoc, docs as identity } from '@yaks/identity/vocab'
 import { keyDoc, keyKeywords } from '@yaks/key/vocab'
 import { kernelDoc, spineDoc } from '@yaks/kernel/vocab'
 import { mcpDoc } from '@yaks/mcp-client/vocab'
@@ -48,6 +48,7 @@ export let vocab: ReturnType<typeof loadVocab> = loadVocab(
     gitDoc,
     keyDoc,
     attributionDoc,
+    ...identity.filter((d) => d.$defs?.signin_email),
     draftDoc,
     ...docs_,
     provenanceDoc,

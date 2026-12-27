@@ -8,6 +8,7 @@
 // call, so nothing is bought.
 import { updatesFound, updatesRead } from '@yaks/dashboard/updates-read'
 import { line as q } from '@yaks/query'
+import { keyed } from '@yaks/key'
 import { test, until } from '@yaks/testing'
 import {
   assert,
@@ -41,7 +42,7 @@ import { monthly } from '@yaks/phone/number-tools'
 import { returnNumber } from '@yaks/phone/number-release'
 import { released } from '@yaks/phone/number-tools'
 import { keeping } from './numbers.ts'
-import { excluding } from './speaks.ts'
+import { excluding, meta } from './speaks.ts'
 import {
   allowed,
   minutes,
@@ -1161,8 +1162,9 @@ test('account purge reports its pending number return and still removes the acco
   let { k, env, space, line, person, stop } = await localLine()
   try {
     let address = `${space.slug}@bot.yak.sh`
+    let earlier = keyed('signin_email', person, `old-${address}`)
     await stamp(env, {
-      entities: [{ entity: { eid: person }, email: { address } }],
+      entities: [{ entity: { eid: person }, email: { address } }, earlier],
     })
     let [owner] = await k.dir.owners((await k.dir.space('yak'))!)
     let who = { person: owner, role: 'owner' as const }
@@ -1186,6 +1188,11 @@ test('account purge reports its pending number return and still removes the acco
     assertEquals(vms.asked.length, before)
     assertEquals(await k.dir.at(space.eid), null)
     assertEquals(await k.dir.emailAt(person), null)
+    // The address they signed in with before goes with them.
+    assertEquals(
+      await meta(env).query(q`.entity.eid=${earlier.entity.eid}`),
+      [],
+    )
     vms.slowCancel = null
     await retryRelease(k, env, line.eid)
     assertEquals(vms.held.size, 0)
