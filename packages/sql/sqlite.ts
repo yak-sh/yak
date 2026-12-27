@@ -66,6 +66,9 @@ export type Dialect = {
   // A spine lookup for keys already selected by this dialect's scoped
   // relations. Omitted when the spine also transforms visible values.
   admitted?: string
+  /** The unscreened spine where the scope masks archetypes, so `admitted` is
+   * omitted: for a selection of ids that a screened read then joins. */
+  unmasked?: string
   // Components joined to an owner the spine already admitted, as `table`.
   joined?: (comp: string, cols?: readonly string[]) => string
   // A declared ordinary index, used to drive a required scalar selection.

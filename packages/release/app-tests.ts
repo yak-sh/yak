@@ -11,6 +11,8 @@ import {
 } from '@yaks/tools/errors'
 import { past } from '@yaks/benchmark/ratchet'
 import { own } from '@yaks/platform/versions'
+import { GRANT } from '@yaks/platform/routes'
+import { shim } from './app-worker-shim.ts'
 
 export type TestResult = { path: string; name: string; error?: string }
 
@@ -40,15 +42,163 @@ export let ENTRY = '.yak-tests.js'
  * )
  * ```
  */
-export let testEntry = (suite: string[]): string =>
+export let testEntry = (suite: string[], worker?: string): string =>
   'export let files = {\n' +
   suite.map((path) =>
     `  ${JSON.stringify(path)}: () => import(${JSON.stringify('./' + path)}),\n`
-  ).join('') + '}\n'
+  ).join('') + '}\n' +
+  (worker
+    ? `export let worker = () => import(${JSON.stringify('./' + worker)})\n`
+    : '')
 
-export let testProgram = (path: string, main: string): string => `
+/** The modules one test file's Worker runs: its program, the suite as
+ * compiled, and the app's own worker, inside the wrapper it is released in
+ * (./app-worker-shim.ts), loaded when a test first asks it something. */
+export let testModules = (
+  path: string,
+  code: string,
+  worker?: Source['worker'],
+): Record<string, string> => ({
+  'script.js': testProgram(path, 'tests.js', worker),
+  'tests.js': code,
+  ...worker
+    ? {
+      'worker.js': shim('app.js'),
+      'app.js': `import { worker } from './tests.js'
+export default {
+  fetch: async (...asked) => (await worker()).default.fetch(...asked),
+}
+`,
+    }
+    : {},
+})
+
+// What a test's callback is handed beside `store`: made-up people, letters and
+// roles. The app's worker answers here, in the isolate, and each call it makes
+// of the app goes over the bridge to the test's own branch (./app-test-draft.ts).
+let trying = `
+    let ask = async (name, args) => (await call(name, args, 'app')).result;
+    let to64 = (bytes) => {
+      let text = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(text);
+    };
+    let from64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    let bytesOf = async (body) => new Uint8Array(await new Response(body).arrayBuffer());
+    let send = async (input, init) => {
+      let req = new Request(input, init);
+      let got = await ask('fetch', {
+        as: req.headers.get(GRANT),
+        url: req.url,
+        method: req.method,
+        headers: [...req.headers],
+        body: to64(new Uint8Array(await req.arrayBuffer())),
+      });
+      let empty = [204, 205, 304].includes(got.status);
+      return new Response(empty ? null : from64(got.body), {
+        status: got.status,
+        headers: got.headers,
+      });
+    };
+    let work = async (req) => {
+      if (!VARS) return new Response('Not found', { status: 404 });
+      let { default: wrapped } = await import("./worker.js");
+      let waits = [];
+      let ctx = {
+        waitUntil: (work) => void waits.push(work),
+        passThroughOnException: () => {},
+      };
+      let res = await wrapped.fetch(req, { ...VARS }, ctx, send);
+      await Promise.allSettled(waits);
+      return res;
+    };
+    let as = async (given) => {
+      let { eid, headers, root, reads } = await ask(
+        'person',
+        given ? { ...given } : { stranger: true },
+      );
+      let go = async (input, init) => {
+        let asked = input instanceof Request ? input : null;
+        let at = asked ? asked.url : String(input);
+        let url = /^https?:/i.test(at) ? at : root + at.replace(/^(\\.?\\/)+/, '');
+        let req = new Request(new Request(url, asked ?? init), asked ? init : undefined);
+        let own = new Headers(req.headers);
+        for (let [name, value] of Object.entries(headers)) own.set(name, value);
+        req = new Request(req, { headers: own });
+        if (url.startsWith(root + 'api/')) return send(req);
+        if (!reads) {
+          return Response.json({ error: { code: 'not_a_reader' } }, {
+            status: eid ? 403 : 401,
+          });
+        }
+        let page = ['GET', 'HEAD'].includes(req.method);
+        let res = await work(page ? new Request(req) : req);
+        return res.status == 404 && page ? send(req) : res;
+      };
+      let read = async (res) => {
+        let said = await res.text();
+        if (!res.ok) {
+          let message = said;
+          try { message = JSON.parse(said).error?.message ?? JSON.parse(said).message ?? said; } catch {}
+          throw Object.assign(new Error(message), { status: res.status });
+        }
+        return { result: JSON.parse(said) };
+      };
+      return {
+        eid,
+        fetch: go,
+        store: {
+          query: async (q) => read(await go('api/query?q=' + encodeURIComponent(q))),
+          apply: async (entities) => read(await go('api/apply', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(Array.isArray(entities) ? entities : [entities]),
+          })),
+        },
+      };
+    };
+    let mail = async ({ attachments = [], ...said }) => {
+      let { letter, asks, ran } = await ask('mail', {
+        ...said,
+        attachments: await Promise.all(attachments.map(async (one) => ({
+          ...one,
+          body: to64(await bytesOf(one.body)),
+        }))),
+      });
+      for (let n = 0; asks.length; n++) {
+        if (n == 64) throw new Error('This letter woke builders 64 times without settling');
+        let { call: id, url, headers, body } = asks.shift();
+        let answer;
+        try {
+          let res = await work(new Request(url, { method: 'POST', headers, body }));
+          answer = {
+            status: res.status,
+            type: res.headers.get('content-type'),
+            body: await res.text(),
+          };
+        } catch (error) {
+          answer = { status: 500, body: String(error?.stack ?? error).slice(0, 2048) };
+        }
+        let next = await ask('answered', { call: id, ...answer });
+        asks.push(...next.asks);
+        ran.push(...next.ran);
+      }
+      return { letter, ran };
+    };
+    let role = (name, given = {}) => ask('role', { ...given, name });
+`
+
+export let testProgram = (
+  path: string,
+  main: string,
+  worker?: Source['worker'],
+): string => `
 import { WorkerEntrypoint } from 'cloudflare:workers';
 let path = ${JSON.stringify(path)};
+let GRANT = ${JSON.stringify(GRANT)};
+let VARS = ${JSON.stringify(worker ? worker.vars ?? {} : null)};
 export default class extends WorkerEntrypoint {
   async run(bridge) {
     let tests = [];
@@ -61,8 +211,8 @@ export default class extends WorkerEntrypoint {
       tests.push({ name: name.slice(0, 256), run });
     }
     let current = '';
-    async function call(name, args) {
-      let response = await bridge.call('store', name, JSON.stringify({ ...args, test: current }));
+    async function call(name, args, set = 'store') {
+      let response = await bridge.call(set, name, JSON.stringify({ ...args, test: current }));
       if (response.isError) throw new Error(response.content.map(c => c.text).join(' '));
       return response.structuredContent;
     }
@@ -70,6 +220,7 @@ export default class extends WorkerEntrypoint {
       query: (q) => call('query', { q }),
       apply: (entities) => call('apply', { entities }),
     };
+${trying}
     globalThis.test = test;
     globalThis.Deno = { test };
     globalThis.store = store;
@@ -84,7 +235,7 @@ export default class extends WorkerEntrypoint {
     for (let { name, run } of tests) {
       current = name;
       try {
-        await run({ store });
+        await run({ store, as, mail, role });
         results.push({ path, name });
       } catch (error) {
         results.push({ path, name, error: explain(error) });
@@ -149,8 +300,12 @@ let REFUSED = 'A test store call takes a query or bundles'
  * its own branch of the app's store, all at once; the branches are dropped
  * afterward. A file's tests run in order, so what each has the store do is
  * the same on every run. Results keep the suite's order. */
-export let runSuite = async (suite: string[], doors: Doors): Promise<Run> => {
-  let compiled = doors.compile(testEntry(suite))
+export let runSuite = async (
+  suite: string[],
+  doors: Doors,
+  worker?: Source['worker'],
+): Promise<Run> => {
+  let compiled = doors.compile(testEntry(suite, worker?.main))
   let branched = suite.map(() => doors.branch())
   // Branches start alongside compilation and may fail before it finishes.
   for (let branch of branched) branch.catch(() => {})
@@ -173,7 +328,7 @@ export let runSuite = async (suite: string[], doors: Doors): Promise<Run> => {
   ): Bridge => ({
     read: () => Promise.reject(new Error(REFUSED)),
     call: async (set, name, args) => {
-      if (set != 'store') throw new Error(REFUSED)
+      if (set != 'store' && set != 'app') throw new Error(REFUSED)
       let { test } = JSON.parse(args) as { test?: unknown }
       let done = await store.call(name, args)
       let key = typeof test == 'string' && test ? testKey(path, test) : path
@@ -201,10 +356,10 @@ export let runSuite = async (suite: string[], doors: Doors): Promise<Run> => {
       doors.doing?.(path)
       try {
         return JSON.parse(
-          await doors.run({
-            'script.js': testProgram(path, 'tests.js'),
-            'tests.js': code,
-          }, bridgeOf(path, store)),
+          await doors.run(
+            testModules(path, code, worker),
+            bridgeOf(path, store),
+          ),
         ) as TestResult[]
       } catch (error) {
         if (doors.fatal(error)) throw error
@@ -341,6 +496,8 @@ export type Source = {
   paths: string[]
   read: (path: string) => Promise<Uint8Array<ArrayBuffer> | null>
   words: boolean
+  /** the app's own worker, where it has one, which its tests can ask */
+  worker?: { main: string; vars?: Record<string, unknown> }
 }
 
 export type Ran = Run & { ms: number }

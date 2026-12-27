@@ -316,6 +316,29 @@ abilities apply in every access mode.
 gives the role names. Installed copies carry the role definitions. Each copy has
 its own assignments.
 
+#### Testing what each role can see
+
+An [app test](./code.md#testing-roles-the-worker-and-incoming-email) reads and
+writes a draft as a made-up person in each role, as an owner and as a signed-out
+stranger. Nobody is invited and the live app's roles do not change:
+
+    test('finance papers stay with finance', async ({ as, role }) => {
+      await role('finance', { level: 'viewer', abilities: [
+        { act: 'read', query: '.paper.team=finance' },
+      ] })
+      await role('youth', { level: 'viewer', abilities: [
+        { act: 'read', query: '.paper.team=youth' },
+      ] })
+      let owner = await as({ role: 'owner' })
+      await owner.store.apply({
+        entity: { eid: '$budget' }, paper: { team: 'finance' } })
+      let sam = await as({ role: 'youth' })
+      let { result } = await sam.store.query('.paper.team=finance')
+      if (result.length) throw new Error('Youth can read a finance paper')
+    })
+
+Leave out `role(...)` for a role the live app already defines.
+
 ### Invitation emails
 
 The `app` argument also decides the link in the invitation email. With `app`, it

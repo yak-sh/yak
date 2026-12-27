@@ -98,6 +98,167 @@ test('app_test distinguishes an empty suite from a missing requested file', asyn
   }
 })
 
+// A hub as a church's teams would use it: each letter's attachments are filed
+// under the team its subject names, and a team reads only its own papers.
+let HUB = {
+  'vocab.json': JSON.stringify({
+    $defs: {
+      paper: {
+        properties: {
+          team: { type: 'string' },
+          file: { type: 'string', ref: 'entity', death: 'detach' },
+        },
+      },
+      on_email: {
+        tool: true,
+        description: 'File an email that arrived',
+        worker: '/on-email',
+        input: { binding: { type: 'object' } },
+        discoverable: false,
+      },
+    },
+  }),
+  'worker.js': `
+    let read = async (door, q) => {
+      let r = await door.fetch('/query?q=' + encodeURIComponent(q))
+      if (!r.ok) throw new Error(await r.text())
+      return await r.json()
+    }
+    export default {
+      async fetch(request, env) {
+        let { pathname } = new URL(request.url)
+        if (pathname.endsWith('/hub/state')) {
+          if (!request.headers.get('x-yak-person')) {
+            return new Response('Sign in', { status: 401 })
+          }
+          return Response.json({
+            role: request.headers.get('x-yak-role'),
+            papers: (await read(env.STORE, '.paper')).map((r) => r.paper.team),
+          })
+        }
+        if (!pathname.endsWith('/on-email')) {
+          return new Response('Not found', { status: 404 })
+        }
+        let { binding } = await request.json()
+        let id = binding.entities[0]
+        let [letter] = await read(env.APP, '.entity.eid=' + id + '&.mail&?doc')
+        let links = await read(env.APP, '.edge.from=' + id + '&.contains&.edge')
+        let ids = links.map(({ edge }) => edge.to)
+        let files = await read(env.APP, '.entity.eid=' + ids.join(',') + '&.attachment')
+        let team = letter.doc.title.split(':')[0].trim().toLowerCase()
+        return Response.json({
+          outputs: files.map(({ attachment }, i) => ({
+            slot: 'file-' + i,
+            inputs: [id],
+            components: {
+              doc: {
+                title: attachment.name,
+                body: JSON.stringify([
+                  request.headers.get('x-yak-person') ==
+                    request.headers.get('x-yak-app-eid'),
+                  request.headers.get('x-yak-role'),
+                  !!request.headers.get('x-yak-command-call'),
+                  !!request.headers.get('x-yak-command-at'),
+                  !!request.headers.get('x-yak-command-source'),
+                ]),
+              },
+              paper: { team, file: attachment.blob },
+            },
+          })),
+        })
+      },
+    }`,
+  'hub_test.ts': `
+    let is = (a, b, why) => {
+      if (JSON.stringify(a) != JSON.stringify(b)) {
+        throw Error(why + ': ' + JSON.stringify(a) + ' is not ' + JSON.stringify(b))
+      }
+    }
+    test('a letter is filed for its team alone', async ({ store, as, mail, role }) => {
+      let owner = await as({ role: 'owner' })
+      let { result: [command] } = await owner.store.query('.tool.name=on_email')
+      await owner.store.apply({
+        entity: { eid: '$inbox' },
+        doc: { title: 'Each email' },
+        builder: {
+          query: '$t .mail.from=ana@example.com',
+          to: command.entity.eid,
+          immediate: true,
+        },
+      })
+      let { letter, ran } = await mail({
+        from: 'ana@example.com',
+        subject: 'Finance: the budget',
+        text: 'Attached.',
+        attachments: [{ name: 'budget.txt', type: 'text/plain', body: 'Ten dollars' }],
+      })
+      is(ran.map((r) => [r.command, r.outputs.length, r.failed]), [['on_email', 1, undefined]], 'ran')
+      for (let name of ['finance', 'youth']) {
+        await role(name, { level: 'viewer', abilities: [
+          { act: 'read', query: '.paper.team=' + name },
+          { act: 'read', query: '.blob&.papers.paper.team=' + name },
+          { act: 'read', query: '.attachment.blob.papers.paper.team=' + name },
+        ] })
+      }
+      let ruth = await as({ role: 'finance' }), sam = await as({ role: 'youth' })
+      let state = async (who) => (await who.fetch('hub/state')).json()
+      is(await state(owner), { role: 'owner', papers: ['finance'] }, 'owner')
+      is(await state(ruth), { role: 'viewer', papers: ['finance'] }, 'finance')
+      is(await state(sam), { role: 'viewer', papers: [] }, 'youth')
+      is((await (await as()).fetch('hub/state')).status, 401, 'a stranger')
+      let { result: [paper] } = await owner.store.query('.paper')
+      let sha = paper.paper.file
+      let { result: reps } = await owner.store.query('.representation')
+      let at = 'api/blob/' + sha + '/' + reps[0]?.entity.eid
+      is(await (await ruth.fetch(at)).text(), 'Ten dollars', 'her file')
+      is((await sam.fetch(at)).status, 404, 'not his file')
+      let refused = await ruth.store.apply({ entity: { eid: '$x' }, paper: { team: 'finance' } })
+        .then(() => 'written', (e) => e.status)
+      is(refused, 403, 'a viewer writes nothing')
+      let { result: [told] } = await owner.store.query('.paper&?doc')
+      is(JSON.parse(told.doc.body), [true, 'editor', true, true, true], 'the call is the app\\'s')
+      is((await owner.fetch('api/choose', { method: 'POST' })).status, 501, 'a door no test runs')
+      let { result: tools } = await owner.store.query('.tool')
+      let other = tools.find((t) => t.tool.name != 'on_email')
+      await owner.store.apply({
+        entity: { eid: '$other' },
+        doc: { title: 'Not a worker command' },
+        builder: {
+          query: '$t .mail.from=bo@example.com',
+          to: other.entity.eid,
+          immediate: true,
+        },
+      })
+      let second = await mail({ from: 'bo@example.com', subject: 'Hello' })
+      is(second.ran.map((r) => [r.outputs.length, !!r.failed]), [[0, true]], 'not run')
+      let { result: mine } = await sam.store.query('.mail')
+      is(mine, [], 'a team reads no letters')
+    })`,
+}
+
+test("app_test delivers a made-up letter to the draft's worker and reads it as each role", async () => {
+  let { bindings } = testing()
+  let k = await fresh(bindings)
+  try {
+    let agent = connector(k, k.owner.cookie)
+    let space = k.owner.name, app = 'hub'
+    await agent.tool('app_new', { space, slug: app, title: 'Hub' })
+    await agent.tool('app_files', {
+      space,
+      app,
+      files: Object.entries(HUB).map(([path, content]) => ({ path, content })),
+    })
+    let out = await agent.answer('app_test', { space, app })
+    equal([out.value?.passed, out.value?.failed], [1, 0], out.text)
+    let live = await agent.answer('graph_query', {
+      q: `.in=${space}/${app}&.mail|.app_role|.blob|.builder`,
+    })
+    equal(live.rows, [])
+  } finally {
+    await k.stop()
+  }
+})
+
 // An app whose deploys run its tests, as its `tests` setting says. Each
 // deploy writes one test file; the answer is what app_deploy said.
 let deploying = async () => {

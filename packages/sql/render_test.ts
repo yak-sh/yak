@@ -352,6 +352,51 @@ test('a relation that names its columns, or leaves the planner to choose, stays 
   }
 })
 
+test('a relation sharing its name with a column is written out where it is a source', () => {
+  let person: Cte = {
+    name: 'person',
+    materialized: false,
+    q: select({ cols: [col('id')], from: table('item') }),
+  }
+  let naming = (where: Parameters<typeof exists>[0]) =>
+    limited(select({
+      with: [person],
+      cols: [col('person', 'grant'), col('person')],
+      from: table('grant'),
+      where: exists(where),
+    })).sql
+  let source = select({
+    cols: [lit(1)],
+    from: table('person'),
+    where: eq(col('person', 'grant'), lit(1)),
+  })
+  let sql = naming(source)
+  equal(
+    [sql.startsWith('with'), sql.includes('from (select "id" from "item")')],
+    [false, true],
+  )
+})
+
+test('a name defined again below with another body reads its own rows there', () => {
+  let person = (from: string): Cte => ({
+    name: 'person',
+    materialized: false,
+    q: select({ cols: [col('id')], from: table(from) }),
+  })
+  let { sql } = limited(select({
+    with: [person('item')],
+    cols: [col('id')],
+    from: table('person'),
+    where: exists(select({
+      with: [person('grant')],
+      cols: [lit(1)],
+      from: table('person'),
+    })),
+  }))
+  let below = sql.slice(sql.indexOf('exists'))
+  equal([below.includes('"grant"'), below.includes('"item"')], [true, false])
+})
+
 test('a statement that would pass the engine’s length keeps its relation in the with', () => {
   let wide: Cte = {
     ...seen,

@@ -6,7 +6,7 @@ import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { clock } from '@yaks/workerd/timing'
 import { ranSaid, testPaths } from './app-tests.ts'
 import type { Answer, AppWork } from './app-tools.ts'
-import { configured } from '@yaks/store/app-worker-config'
+import { configured, sourceOf } from '@yaks/store/app-worker-config'
 import type { Reach } from '@yaks/platform/tool-reach'
 import { anew, drafting, draftsOf, NEW, selecting } from './written.ts'
 
@@ -79,11 +79,17 @@ export let tested = async (
   let read = (path: string) => draft.view.read(`${draft.root}/${path}`)
   let { config, refused } = await configured(read)
   if (refused.length) throw refuse('arguments', refused.join('\n'))
+  let main = sourceOf(config, (path) => paths.includes(path))
   let run = await lent.tests.run(
     space,
     app,
     who,
-    { paths, read, words: !!draft.of },
+    {
+      paths,
+      read,
+      words: !!draft.of,
+      ...paths.includes(main) ? { worker: { main, vars: config.vars } } : {},
+    },
     suite,
     config.compatibility_flags,
   )

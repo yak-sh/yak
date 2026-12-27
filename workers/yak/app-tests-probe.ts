@@ -41,6 +41,21 @@ export let testing = () => {
           `class WorkerEntrypoint {}\nconst globalThis = ${own};`,
         )
         .replace('"./tests.js"', JSON.stringify(tests))
+        .replace(
+          '"./worker.js"',
+          () =>
+            JSON.stringify(url(
+              (modules['worker.js'] ?? '').replaceAll(
+                '"./app.js"',
+                JSON.stringify(
+                  url(
+                    (modules['app.js'] ?? '')
+                      .replace("'./tests.js'", JSON.stringify(tests)),
+                  ),
+                ),
+              ),
+            )),
+        )
       let program = await import(url(source))
       return await new program.default().run(bridge)
     } finally {

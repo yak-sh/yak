@@ -223,6 +223,10 @@ it, as the member who asked from a page.
 serve: `suiteRan` compiles it once and runs each file in its own isolated
 Worker, on a private branch of the app's store, and `testsLanded` records what a
 live release's tests found and rolls it back where the app asks for that.
+`@yaks/release/app-test-draft` answers what a test asks beyond its rows: made-up
+people in the app's roles, the store and upload doors its worker reaches as each
+of them, and a made-up letter its immediate builders answer. The worker runs in
+the test's isolate, and everything it reaches is the test's branch.
 
 ## Retired storage
 

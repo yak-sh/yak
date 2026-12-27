@@ -25,11 +25,25 @@ import type { Branches } from './written.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { type Clock, clock } from '@yaks/workerd/timing'
+import type { Blobs } from '@yaks/blob'
+import { commandsOf } from '@yaks/connector/app-commands'
+import { type Host, mailFrom } from '@yaks/platform/host'
+import { KERNEL, metaOf } from '@yaks/store/meta'
+import { declares, graphOver } from '@yaks/store/store-graph'
+import type { Vocab, VocabDoc } from '@yaks/vocab'
+import { read as parsed } from '@yaks/yaml'
+import { commandRows, counting, trying } from './app-test-draft.ts'
 
 /** What a host lends an app's tests, as the caller running them. */
 export type Testing = {
   clock?: Clock
   readonly directory: Directory
+  /** the deployment's addresses, which an app's worker and mailbox are at */
+  host: Host
+  /** an app's words composed with the platform's, as its store speaks them */
+  vocabOf: (manifest: VocabDoc) => Vocab
+  /** the bytes the live app's uploads name, which a run only reads */
+  uploads: (space: Space, app: App) => Pick<Blobs, 'has' | 'get'>
   store: (space: Space, app: App & { branch?: number }) => Door
   /** the private branches of an app's store a run takes and drops */
   branches: (space: Space, app: App) => Branches
@@ -76,7 +90,7 @@ export type Testing = {
 
 // A test's call to the branch: a query or bundles, answered as the Worker
 // reads a tool's answer, with the statements and rows the store counted.
-let callOn = (
+let storeCall = (
   store: Door,
   headers: Record<string, string>,
   signal: AbortSignal,
@@ -119,6 +133,71 @@ async (name: string, json: string): Promise<Answered> => {
     init,
     headers,
   )
+}
+
+let vocabFile = (paths: string[]) =>
+  paths.includes('vocab.yml') ? 'vocab.yml' : 'vocab.json'
+
+// Every call a test file may make: its store's, as the caller running the
+// tests, and its app's, as the people it makes up (./app-test-draft.ts). The
+// commands its files declare get their rows first, as a release writes them.
+let callOn = async (
+  host: Testing,
+  space: Space,
+  app: App,
+  store: Door,
+  who: Who,
+  { paths, read }: Source,
+  signal: AbortSignal,
+) => {
+  let file = vocabFile(paths)
+  let manifest = JSON.parse(await declares(store, '/vocab')) as VocabDoc
+  let vocab = host.vocabOf(manifest)
+  let source = await read(file)
+  let tools = commandsOf(
+    source ? parsed(new TextDecoder().decode(source), file) : {},
+    manifest,
+    `${space.slug}/${app.slug}`,
+    vocab.all,
+    file,
+  )
+  let door = counting(store)
+  let graph = graphOver(metaOf(store, KERNEL))
+  let rows = commandRows(tools)
+  let held = new Set(
+    (await graph.get(rows.map((b) => b.entity.eid)))
+      .flatMap((b) => b.tool ? [b.entity.eid] : []),
+  )
+  let missing = rows.filter((b) => !held.has(b.entity.eid))
+  if (missing.length) await graph.apply(missing)
+  let acts = trying({
+    space,
+    app,
+    store: door,
+    host: host.host,
+    manifest,
+    vocab,
+    tools,
+    read,
+    live: host.uploads(space, app),
+    address: mailFrom(space.slug, app.home ? null : app.slug, host.host),
+  })
+  let query = storeCall(store, vouched(who), signal)
+  return async (name: string, json: string): Promise<Answered> => {
+    if (!Object.hasOwn(acts, name)) return await query(name, json)
+    signal.throwIfAborted()
+    if (json.length > HOSTED_LIMITS.systemBytes) {
+      throw refuse('arguments', 'A test sends at most 32 MiB in one call')
+    }
+    let before = door.spent()
+    let result = await acts[name](JSON.parse(json))
+    let after = door.spent()
+    return {
+      statements: after.statements - before.statements,
+      rows: after.rows - before.rows,
+      answer: { content: [], structuredContent: { result } },
+    }
+  }
 }
 
 // A refusal of the app's own code, which fails its suite and lets the rest
@@ -169,7 +248,15 @@ export let suiteRan = async (
             if (source.words) {
               await host.branchWords(space, app, store, who, paths, read)
             }
-            let call = callOn(store, vouched(who), signal)
+            let call = await callOn(
+              host,
+              space,
+              { ...app, branch },
+              store,
+              who,
+              source,
+              signal,
+            )
             return { call, drop }
           } catch (error) {
             await drop()
@@ -189,7 +276,7 @@ export let suiteRan = async (
         ),
       fatal: (error) => signal.aborted || !failing(error),
       doing: (path) => host.doing?.(`running ${path}`),
-    })
+    }, source.worker)
     return { ...run, ms: Date.now() - began }
   } catch (error) {
     if (signal.aborted) {

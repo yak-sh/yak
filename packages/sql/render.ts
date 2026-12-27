@@ -1407,6 +1407,31 @@ let unfolded = (
 // is given another name there, and the place of an index hint after it.
 type Use = { at: number; end: number; alias: boolean; hint?: number[] }
 
+// The clauses whose names are columns, never sources.
+let COLUMNS = new Set(['select', 'where', 'having', 'by', 'set'])
+
+// Whether the name at piece `k` is surely a column that shares a relation's
+// name (`"grant"."person"` beside a relation `person`): qualified, or in a
+// clause that names no source. `in "name"` reads a relation.
+let isColumn = (t: Piece[], k: number): boolean => {
+  let before = t[k - 1]
+  if (before?.kind == 'other' && before.text == '.') return true
+  if (before?.kind == 'word' && before.text == 'in') return false
+  for (let i = k - 1, inner = 0; i >= 0; i--) {
+    let { kind, text } = t[i]
+    if (kind == 'close') inner++
+    else if (kind == 'open') inner = Math.max(0, inner - 1)
+    else if (kind == 'word' && !inner) {
+      if (text == 'with') return false
+      if (COLUMNS.has(text)) return true
+      if (
+        ENDS.has(text) || ['from', 'join', 'into', 'update'].includes(text)
+      ) return false
+    }
+  }
+  return false
+}
+
 // Where the statement names `d` as a source before piece `until`, each with
 // whether it gives the source another name there, or nothing where it is
 // named in a way that is not read.
@@ -1422,9 +1447,10 @@ let named = (
   for (let k = d.from; k < until; k++) {
     let p = t[k]
     if (p.kind != 'name' || p.text != d.name) continue
+    let before = t[k - 1], after = t[k + 1]
+    if (isColumn(t, k)) continue
     // Its own body naming it is a recursion.
     if (k < d.to) return undefined
-    let before = t[k - 1], after = t[k + 1]
     if (after?.kind == 'other' && after.text == '.') continue
     let source = before.kind == 'word' &&
       (before.text == 'from' || before.text == 'join')

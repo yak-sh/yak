@@ -15,7 +15,7 @@ import {
 import { actorOf, PROVENANCE } from '@yaks/graph/provenance'
 import { absent, type And, and, eq, or, type Query } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
-import { abilityQuery } from './ability.ts'
+import { abilityQuery, newAbility } from './ability.ts'
 import { Denied } from './deny.ts'
 import { PASS, passReads } from './passes.ts'
 import { modeOn } from './policy.ts'
@@ -51,7 +51,7 @@ export let roleLevel = (
   return LEVELS.findLast((level) => levels.has(level)) ?? null
 }
 
-export { abilityQuery }
+export { abilityQuery, newAbility }
 
 let none = and(absent('entity.eid'))
 let fits = (

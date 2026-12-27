@@ -143,6 +143,33 @@ selected draft or live files, the answer says no tests ran. It does not mean the
 app passed a suite. Tests kept only in a source repository run there, not in
 `app_test`.
 
+### Testing roles, the worker and incoming email
+
+Beside `store`, the callback receives `as`, `mail` and `role`. They act on the
+test's own branch, so a draft can be tried as each person it serves before it is
+released. The people and emails are made up: none reaches the live app, and
+nothing is sent (packages/release/app-test-draft.ts `trying`).
+
+- `await as({ role: 'finance' })` is a made-up person holding that app role. Use
+  `roles` for several, `'owner'`, `'editor'` or `'viewer'` for a built-in one,
+  and `as()` for a signed-out stranger. The person has `eid`,
+  `store.query(line)`, `store.apply(bundles)` and `fetch(path, init)`. A refused
+  `store` call throws an error with the HTTP `status`.
+- `person.fetch('hub/state')` asks the app's own `worker.js`, with the same
+  `x-yak-person`, `x-yak-role` and `x-yak-roles` headers a released worker gets.
+  Its `env.STORE` acts as that person and its `env.APP` as the app. A path under
+  `api/` reaches `query`, `apply`, `who`, `me`, `vocab`, `vocab.json` and
+  `blob`, uploads included. Other `api/` paths answer 501.
+- `await role('finance', { level, abilities })` defines or replaces a role for
+  this test, with the arguments `role_set` takes. The live app's roles are
+  already on the branch.
+- `await mail({ from, subject, text, attachments })` delivers an email. See
+  [Testing incoming email](./mail.md#testing-incoming-email).
+
+The worker runs in the test's isolate, which has no network. Calls to other
+services, connections and AI models fail there. Uploaded bytes are kept for the
+run only.
+
 ### Tests on every deploy
 
 Every `app_deploy` runs the release's tests. They compile and run beside the

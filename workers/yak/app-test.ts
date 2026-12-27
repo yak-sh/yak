@@ -8,6 +8,8 @@ import { compileEntry } from './esbuild.ts'
 import { branches, branchWords } from './preview.ts'
 import type { Ctx } from './tool.ts'
 import { noted } from './unseen.ts'
+import { uploadBlobs } from '@yaks/serving/app-uploads'
+import { appVocab } from './vocab.ts'
 
 export let testHost = (ctx: Ctx): Testing => {
   let { env, clock } = ctx
@@ -18,6 +20,9 @@ export let testHost = (ctx: Ctx): Testing => {
     get directory() {
       return ctx.dir
     },
+    host: env,
+    vocabOf: appVocab,
+    uploads: (space, app) => uploadBlobs(env.BLOBS, space, app),
     store: (space, app) => appStore(env.STORE, space, app, env),
     branches: (space, app) => branches(env, space, app),
     branchWords: (...words) => branchWords(env, ...words),

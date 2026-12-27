@@ -118,11 +118,11 @@ let reading =
   (graph: Pick<Meta, 'query'>, signal?: AbortSignal): Read => (said) =>
     graph.query(said as Line, signal ? { signal } : undefined)
 
-// A refusal of the door's (@yaks/api `Refusal`, with the door's `code` for
-// it), in the page's envelope as the gateway's own are:
-// `{error: {code, message}}` (@yaks/tracker/refused), with its status and
-// the wait it asks for.
-let enveloped = async (answer: Response) => {
+/** A refusal of the door's (@yaks/api `Refusal`, with the door's `code` for
+ * it), in the page's envelope as the gateway's own are:
+ * `{error: {code, message}}` (@yaks/tracker/refused), with its status and
+ * the wait it asks for. */
+export let enveloped = async (answer: Response): Promise<Response> => {
   if (answer.ok || [302, 304, 416].includes(answer.status)) return answer
   if (!answer.headers.get('content-type')?.includes('json')) return answer
   let said: Refusal & { code?: string } = await answer.json()

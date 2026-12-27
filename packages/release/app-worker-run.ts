@@ -79,6 +79,30 @@ let uncredited = (headers: Headers) => {
   else headers.delete('cookie')
 }
 
+/** Tell an app's worker, in its request's headers, which app it is, where that
+ * is mounted and who is asking, and for a command the call it answers. */
+export let introduce = (
+  headers: Headers,
+  app: Pick<App, 'slug' | 'eid'>,
+  who: Who,
+  mount?: string | null,
+  { call, at, source }: { call?: string; at?: string; source?: string } = {},
+): void => {
+  headers.set('x-yak-app', app.slug)
+  headers.set('x-yak-app-eid', app.eid)
+  if (mount) headers.set(MOUNT, mount)
+  if (who.person) {
+    headers.set('x-yak-person', who.person)
+    headers.set('x-yak-browsers', (who.browsers ?? []).join(','))
+  }
+  if (who.role) headers.set('x-yak-role', who.role)
+  if (who.roles) headers.set(APP_ROLES, who.roles.join(','))
+  if (who.via) headers.set('x-yak-via', who.via)
+  if (call) headers.set(COMMAND_CALL, call)
+  if (at) headers.set(COMMAND_AT, at)
+  if (source) headers.set(COMMAND_SOURCE, source)
+}
+
 // The request an app's worker is handed: the visitor's own, minus what only
 // the kernel may say and minus the visitor's credentials, plus who is looking
 // (caller.ts `vouched`, said the same way everything else the kernel serves
@@ -121,22 +145,10 @@ let handed = async (
     headers.delete(h)
   }
   uncredited(headers)
-  headers.set('x-yak-app', app.slug)
-  headers.set('x-yak-app-eid', app.eid)
-  if (mount) headers.set(MOUNT, mount)
-  if (who.person) {
-    headers.set('x-yak-person', who.person)
-    headers.set('x-yak-browsers', (who.browsers ?? []).join(','))
-  }
-  if (who.role) headers.set('x-yak-role', who.role)
-  if (who.roles) headers.set(APP_ROLES, who.roles.join(','))
-  if (who.via) headers.set('x-yak-via', who.via)
+  introduce(headers, app, who, mount, { call, at, source })
   let came = heard(headers.get('cookie'), app.eid)
   let arrived = came ? packed(came) : undefined
   if (arrived) headers.set(ARRIVED_HEADER, arrived)
-  if (call) headers.set(COMMAND_CALL, call)
-  if (at) headers.set(COMMAND_AT, at)
-  if (source) headers.set(COMMAND_SOURCE, source)
   let grant = await granting(secret, store, who, app.policy)
   headers.set(GRANT, grant)
   headers.set(

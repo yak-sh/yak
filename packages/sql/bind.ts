@@ -2587,18 +2587,29 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
       where = clause(branch, x)
       joins = joinsOf(branch)
     }
-    return indexedRelation(
-      branch,
-      [x],
-      ctx.d.spine,
-      {
-        cols,
-        joins,
-        where: owned?.after ? and(where, cond(owned.after)) : where,
-      },
-      undefined,
-      true,
-    )
+    let arm = (spine: string) =>
+      indexedRelation(
+        spine == branch.d.spine
+          ? branch
+          : { ...branch, d: { ...branch.d, spine } },
+        [x],
+        spine,
+        {
+          cols,
+          joins,
+          where: owned?.after ? and(where, cond(owned.after)) : where,
+        },
+        undefined,
+        true,
+      )
+    // An arm only picks ids, and the entity they are joined or tested against
+    // is screened. Screened in each arm too, a role's read of an upload on a
+    // branch passed workerd's statement limit. An arm that reads the
+    // archetype keeps the screen, which masks it.
+    let bare = ctx.d.unmasked && arm(ctx.d.unmasked)
+    return bare && !render(bare, ctx.v).sql.includes('archetype"')
+      ? bare
+      : arm(ctx.d.spine)
   })
   // Arms that each read the same rows, every row of one table or one range of
   // one index, read them once and test every alternative on each row:
@@ -8838,6 +8849,7 @@ let visible = (
     // A read asking for graves selects the deleted the scope admits too.
     spine: `${opts.graves ? named() : entity} as "entity"`,
     admitted: !masked ? base.spine : undefined,
+    unmasked: masked ? base.spine : undefined,
     joined: (comp, cols) =>
       visibility.components?.[comp]
         ? `${source(comp)} as ${q(comp)}`

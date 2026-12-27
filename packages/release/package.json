@@ -65,6 +65,7 @@
     "./app-drop": "./app-drop.ts",
     "./durable-retirement": "./durable-retirement.ts",
     "./app-test-run": "./app-test-run.ts",
+    "./app-test-draft": "./app-test-draft.ts",
     "./draft-actions": "./draft-actions.ts",
     "./app-preview": "./app-preview.ts",
     "./remake": "./remake.ts",

@@ -636,6 +636,18 @@ let booked = async (request: Request, graph: Access) => {
   return told(await graph.book(decode(graph.vocab, bundles)))
 }
 
+/** The reads alone, for a graph that owes no runs, such as a branch's: served,
+ * like {@link doors}, only to requests the host trusts. */
+export let readDoors: Record<
+  string,
+  (request: Request, graph: Access) => Promise<Response>
+> = {
+  [PATHS.read]: wholly,
+  [PATHS.bindings]: matched,
+  [PATHS.rows]: rowed,
+  [PATHS.scoped]: scoped,
+}
+
 /** Whether `token` is a claim that still stands at `now`: the holder of what a
  * worker took under its run's token (a lease, a call) is over once it is not. */
 export let claimed = async (
@@ -683,10 +695,7 @@ export let doors = (
       fx().look?.()
       return Promise.resolve(told(null))
     },
-    [PATHS.read]: wholly,
-    [PATHS.bindings]: matched,
-    [PATHS.rows]: rowed,
+    ...readDoors,
     [PATHS.book]: booked,
-    [PATHS.scoped]: scoped,
   }
 }

@@ -527,6 +527,49 @@ records each run, and what a failed one leaves, is in
 To show each team only its own papers, give each team an app role
 ([Teams that read only their own rows and files](./sharing.md#teams-that-read-only-their-own-rows-and-files)).
 
+### Testing incoming email
+
+An [app test](./code.md#app-tests) can deliver a made-up email to a draft before
+it is released. `mail` stores the email and its attachments on the test's own
+branch, runs each `immediate` builder that matches it, has the draft's
+`worker.js` answer, and stores the outputs. The live app receives nothing, and a
+`deliver` row written by the test is not sent:
+
+    test('an email is filed for its team', async ({ as, mail }) => {
+      let owner = await as({ role: 'owner' })
+      let { result: [command] } =
+        await owner.store.query('.tool.name=on_email')
+      await owner.store.apply({
+        entity: { eid: '$inbox' },
+        doc: { title: 'Each email that arrives' },
+        builder: {
+          query: '$t .mail.from=ana@example.com',
+          to: command.entity.eid,
+          immediate: true,
+        },
+      })
+      let { letter, ran } = await mail({
+        from: 'ana@example.com',
+        subject: 'Finance: the budget',
+        text: 'Attached.',
+        attachments: [
+          { name: 'budget.txt', type: 'text/plain', body: 'Ten dollars' },
+        ],
+      })
+      if (ran[0].failed) throw new Error(ran[0].failed)
+    })
+
+`letter` is the email's id. `ran` has one `{builder, command, outputs, failed}`
+for each builder that ran, with the ids of the rows it made. A builder whose
+tool is not one of the app's worker commands, such as a model, is listed with
+`failed` and not run. `to` defaults to the app's address at yaks.app, `html` and
+`verified` can be set, and an attachment's `body` is text or bytes. Write the
+builder in the test when the live app does not have it yet.
+
+The worker is asked as the app: `x-yak-person` is the app's own id, `x-yak-role`
+is `editor`, `x-yak-command-call` is the call's id and `x-yak-command-source` is
+the build's id.
+
 ## Replies and threading
 
 A reply is an outgoing email that names the email it answers:

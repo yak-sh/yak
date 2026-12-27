@@ -720,6 +720,9 @@ let published = async (
   // a branch of its store given the release's words (app-test-run.ts
   // `suiteRan`): a gate waits on them before the rows that select the
   // release, and everything else once it is live.
+  let present = new Set(paths)
+  let main = sourceOf(parsed.config, (p) => present.has(p))
+  let scripted = present.has(main)
   let suite = tests && host.tests ? testPaths(paths) : []
   let fails = app.testing?.fail ?? 'report'
   let testing = suite.length
@@ -729,15 +732,17 @@ let published = async (
       // as app_test's takes a draft's: the candidate has none of its own yet.
       standing,
       who,
-      { paths, read: bytesAt, words: true },
+      {
+        paths,
+        read: bytesAt,
+        words: true,
+        ...scripted ? { worker: { main, vars: parsed.config.vars } } : {},
+      },
       suite,
       parsed.config.compatibility_flags,
     )
     : undefined
   testing?.catch(() => {})
-  let present = new Set(paths)
-  let main = sourceOf(parsed.config, (p) => present.has(p))
-  let scripted = present.has(main)
   let broken = target || keep || preserve || scripted
     ? Promise.resolve([])
     : c.time('references', () =>

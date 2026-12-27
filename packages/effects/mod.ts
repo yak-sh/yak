@@ -93,6 +93,7 @@ export {
   doors,
   type Ended,
   PATHS,
+  readDoors,
 } from './door.ts'
 export * from './lease.ts'
 export type { Hired } from './ring.ts'

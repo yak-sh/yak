@@ -313,6 +313,7 @@ import {
   type Effects,
   effects,
   PATHS as EFFECT_PATHS,
+  readDoors,
 } from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
 import { standDoor } from '@yaks/tools/stand'
@@ -2384,8 +2385,14 @@ export class Store extends Durable {
             plugins: [
               ...options.plugins ?? [],
               ...catalogue,
+              this.#vouching,
               ...app
                 ? [
+                  this.#guarding(
+                    app,
+                    words.vocab,
+                    meant(said ?? this.#get('vocab')),
+                  ),
                   sessionAccess(
                     app,
                     (actor) => this.#authority(actor),
@@ -3156,7 +3163,8 @@ export class Store extends Durable {
       graph: g,
       subs,
       // What this store's workers claim its runs through. The kernel's alone,
-      // since `trust` answers for no one else, and main's: a branch owes none.
+      // since `trust` answers for no one else, and main's: a branch owes none,
+      // and answers only the reads (an app's tests run its builders there).
       ...branch == null
         ? {
           trusted: {
@@ -3169,7 +3177,7 @@ export class Store extends Durable {
             ...lexiconDoor(() => this.#lexicon),
           },
         }
-        : {},
+        : { trusted: readDoors },
       list: appListing({
         vocab: g.vocab,
         read,
@@ -5543,6 +5551,10 @@ export class Store extends Durable {
       headers.delete(IDEMPOTENCY)
       return await branchRun(() => on.route(new Request(request, { headers })))
     }
+    if (
+      Object.hasOwn(readDoors, path) &&
+      request.headers.get('x-yak-kernel') == '1'
+    ) return await branchRun(() => on.route(request))
     return missing()
   }
 
@@ -7635,9 +7647,17 @@ export class Store extends Durable {
     return name ? { store: name } : {}
   }
 
+  // The branch a request is on (`#onBranch`), whose own role definitions say
+  // what a role there may do.
+  #branched = new AsyncLocalStorage<number>()
+
   #roleDefinitions(names: string[]) {
-    let rows = names.some((name) => !builtIn(name)) && this.#graph
-      ? roleRows(this.#graph.storage)
+    let branch = this.#branched.getStore()
+    let g = branch == null
+      ? this.#graph
+      : this.#forks.get(branch) ?? this.#graph
+    let rows = names.some((name) => !builtIn(name)) && g
+      ? roleRows(g.storage)
       : []
     return Array.isArray(rows) ? rows : []
   }
@@ -7776,7 +7796,11 @@ export class Store extends Durable {
       return streamChat(request, subs)
     }
     if (branch != null) {
-      return await this.#onBranch(request, path, Number(branch))
+      let id = Number(branch)
+      return await this.#branched.run(
+        id,
+        () => this.#onBranch(request, path, id),
+      )
     }
     if (
       kernel && (path == '/uploads/servable' && request.method == 'GET' ||
