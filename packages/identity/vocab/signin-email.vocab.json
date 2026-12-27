@@ -1,0 +1,16 @@
+{
+  "$id": "urn:uuid:c12a9abc-9f5e-4214-872c-f66099e69483",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true,
+    "https://yak.sh/vocab/key": true
+  },
+  "$defs": {
+    "signin_email": {
+      "$id": "urn:uuid:95487f5e-f3b0-44c3-928b-ac455cadff1e",
+      "component": true,
+      "type": "object",
+      "key": true,
+      "description": "the kind of key whose value is an email address a person proved earlier and still signs in with, after another took its place as their `email{address}`"
+    }
+  }
+}

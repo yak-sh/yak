@@ -50,6 +50,7 @@ import {
   type Via,
 } from './signin-rules.ts'
 import { CONSENT } from './consent.ts'
+import { keyed } from '@yaks/key'
 import { agreeing } from '@yaks/phone/consent-rows'
 import { consentEid } from '@yaks/phone'
 import { idOf } from '@yaks/platform/listing'
@@ -264,11 +265,20 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [{
                 )
               }
               if (g.email) {
-                return [{
-                  entity: { eid: g.person! },
-                  email: { address },
-                  $alias: b.$alias,
-                }]
+                // The address it replaces still signs them in (T-11508).
+                return after(tx.get([g.person!], ['email']), ([before]) => {
+                  let was = (before as Row | undefined)?.email?.address
+                  return [
+                    {
+                      entity: { eid: g.person! },
+                      email: { address },
+                      $alias: b.$alias,
+                    },
+                    ...was && was != address
+                      ? [keyed('signin_email', g.person!, was)]
+                      : [],
+                  ]
+                })
               }
               return after(
                 tx.read(line`.entity.eid=${consentEid(g.person!)}`),

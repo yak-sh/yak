@@ -177,6 +177,7 @@ let confirmed = async (
   store: OperatorStore,
   row: Bundle,
   source: string,
+  before?: string | null,
 ) => {
   let c = row.operator_contact as Contact
   await available(ctx, c.address)
@@ -211,6 +212,12 @@ let confirmed = async (
     person: ctx.person,
     stored: 'directory person',
     channel: sms ? 'text' : 'email',
+    ...before && before != c.address
+      ? {
+        next:
+          `Tell them your email now goes to ${c.address} instead of ${before}, and that either address signs them in to this account.`,
+      }
+      : {},
   })
 }
 
@@ -231,7 +238,7 @@ export let contactAdd = (
     icon: 'edit',
   },
   description:
-    'Add the email address or US mobile number the person asked you to reach them at, including in an anonymous conversation. source is their own entry id: find it with graph_query(self:true). A mobile number shows an inline optional consent form and texts an ownership code for them to enter; you cannot agree for them. An email receives an ownership verification code. Ask them to type it here, then call with code and source naming their code entry. Until confirmed it is not a contact and receives no work or alerts. On confirmation it becomes their directory email{address} or phone{number} + sms_consent{person,consent,at,space,source}, and chosen notification channel. Use notification_send for their requested completion, even while verification is pending; it waits for confirmation. Read confirmed contacts by calling without address. Never use mail_send to bypass verification of their own new address. Pending requests are operator_contact{person,address,source,session,expires} in your graph; only this confirmation path changes directory contacts.',
+    'Add the email address or US mobile number the person asked you to reach them at, including in an anonymous conversation. source is their own entry id: find it with graph_query(self:true). A mobile number shows an inline optional consent form and texts an ownership code for them to enter; you cannot agree for them. An email receives an ownership verification code. Ask them to type it here, then call with code and source naming their code entry. Until confirmed it is not a contact and receives no work or alerts. On confirmation it becomes their directory email{address} or phone{number} + sms_consent{person,consent,at,space,source}, and chosen notification channel. A new email address takes the place of the one they had, which still signs them in. Use notification_send for their requested completion, even while verification is pending; it waits for confirmation. Read confirmed contacts by calling without address. Never use mail_send to bypass verification of their own new address. Pending requests are operator_contact{person,address,source,session,expires} in your graph; only this confirmation path changes directory contacts.',
   parameters: {
     type: 'object',
     properties: {
@@ -289,6 +296,7 @@ export let contactAdd = (
       if (!row || row.verified || row.cancelled) {
         throw refuse('missing', 'Ask for a contact verification code first.')
       }
+      let before = await ctx.dir.emailAt(ctx.person)
       await checked(
         host,
         ctx,
@@ -297,7 +305,7 @@ export let contactAdd = (
         String(args.code).trim(),
         source.words,
       )
-      return confirmed(host, ctx, space, store, row, source.eid)
+      return confirmed(host, ctx, space, store, row, source.eid, before)
     }
     let id = open?.entity.eid ?? crypto.randomUUID()
     let request = comp(open, 'operator_contact')?.request ??

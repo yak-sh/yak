@@ -13,6 +13,10 @@ provider's settings.
   spent once (`./signin`, `./signin-rules`).
 - A **sign-in link** is one click in place of a code, once or standing
   (`./link`).
+- A **sign-in email** is an address a person proved earlier and still signs in
+  with after another took its place as their `email{address}`. It is a
+  [@yaks/key](../key/README.md) row, `key{of, value}` with `signin_email{}`, and
+  `emailLine` (`./signin-rules`) finds a person by either.
 - A **session token** is the sealed `{person, space, exp}` a platform cookie
   carries (`./token`), over @yaks/platform's seal.
 - A **grant** is the short-lived bearer the CLI and a sandbox sign in with,
@@ -38,10 +42,10 @@ equal(await verify(session, 'secret', (exp + 1) * 1000), null)
 ## Plugin
 
 The package is the store plugin a hosting platform lists. `./vocab` declares
-guest-write registration and directory attribution. `./graph` asks and guesses a
-sign-in code inside the directory's own write. A host adds `./effects` over
-`./attribution-effects`, which records a browser's guest writes and gives them
-their author once it signs in.
+guest-write registration, directory attribution and `signin_email`. `./graph`
+asks and guesses a sign-in code inside the directory's own write. A host adds
+`./effects` over `./attribution-effects`, which records a browser's guest writes
+and gives them their author once it signs in.
 
 ## Modules
 

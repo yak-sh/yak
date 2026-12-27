@@ -22,7 +22,8 @@ import { letterFor } from '@yaks/operator/operator-letters'
 import { operatorPost } from './metered.ts'
 import { consentEid } from '@yaks/phone'
 import { meta } from './speaks.ts'
-import { LIFE, spend } from '@yaks/identity/signin'
+import { KERNEL } from '@yaks/store/meta'
+import { arrive, LIFE, mint, spend } from '@yaks/identity/signin'
 import { seenBy } from '@yaks/operator/operator-access'
 
 let setup = async (name: string, email?: string, time?: Clock) => {
@@ -341,6 +342,69 @@ test('an anonymous person verifies email in the same conversation before complet
     email: 'contacts-guest@yaks.app',
   })
   assertStringIncludes(String(guestLetters[1].text), 'Reply to this email')
+})
+
+let swap = await setup('swap', 'first@example.com')
+let swapAdd = async (address: string) => {
+  await swap.invoke({
+    address,
+    source: await swap.entry(`Email me at ${address}.`),
+  })
+  let code = String(swap.letters.at(-1)!.subject).match(/\d{6}/)![0]
+  return swap.invoke({ address, code, source: await swap.entry(code) })
+}
+let swapped = await swapAdd('second@example.com')
+let swapEmail = await swap.dir.emailAt(swap.person)
+let swapCode = await mint(
+  meta(swap.env),
+  swap.env.SESSION_SECRET!,
+  'first@example.com',
+  '',
+)
+let swapTyped = await spend(
+  meta(swap.env),
+  swap.env.SESSION_SECRET!,
+  'first@example.com',
+  swapCode!,
+)
+let swapVouched = await arrive(meta(swap.env), 'First@example.com', 'google')
+let swapFound = await Promise.all(
+  ['first@example.com', 'second@example.com'].map(swap.dir.personAt),
+)
+let swapTaken = await assertRejects(async () => {
+  let other = crypto.randomUUID()
+  await meta(swap.env).apply([{ entity: { eid: other }, person: {} }], KERNEL)
+  let scope = { person: other, space: swap.space.eid }
+  let code = await mint(
+    meta(swap.env),
+    swap.env.SESSION_SECRET!,
+    'first@example.com',
+    '',
+    scope,
+  )
+  await spend(
+    meta(swap.env),
+    swap.env.SESSION_SECRET!,
+    'first@example.com',
+    code!,
+    scope,
+  )
+})
+await swapAdd('first@example.com')
+let swapBack = [
+  await swap.dir.emailAt(swap.person),
+  await swap.dir.personAt('second@example.com'),
+]
+test('an email contact that replaces another leaves the old address signing the same person in', () => {
+  assertEquals(swapEmail, 'second@example.com')
+  assertEquals([swapTyped?.person, swapVouched.person], [
+    swap.person,
+    swap.person,
+  ])
+  assertEquals(swapFound, [swap.person, swap.person])
+  assertStringIncludes(swapped.next, 'first@example.com')
+  assertStringIncludes((swapTaken as Error).message, 'another account')
+  assertEquals(swapBack, ['first@example.com', swap.person])
 })
 
 let expiry = await setup('expiry')

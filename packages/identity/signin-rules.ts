@@ -1,6 +1,7 @@
 // The directory's sign-in rules: code lifetimes, attempts, and person rows.
 import { type Bundle, mint as uuid } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
+import { keyEid } from '@yaks/key'
 import { type Built, line, sub } from '@yaks/query'
 import { mobile } from '@yaks/phone/mobile'
 import {
@@ -333,7 +334,16 @@ export let stamped = (
 ): NonNullable<Person['signed_in']> =>
   before ? { at, via } : { at, via, first: at }
 
-/** The filter line that reads the person wearing an address, what they are
+/** Who an email address signs in: the person whose `email{address}` it is, or
+ * who proved it before another took its place (`signin_email`). */
+export let emailLine = (typed: string): Built => {
+  let address = canon(typed)
+  return line`.person&(.email.address=${address}|.key.of<-${
+    keyEid('signin_email', address)
+  })`
+}
+
+/** The filter line that reads the person an address signs in, what they are
  * called, and when they last got in. The address is one operand: a local
  * part may hold `|`, `&` or `=`, as mail allows, and bare it would be query
  * text naming someone else. */
@@ -341,7 +351,7 @@ export let personLine = (typed: string, arrived = false): Built => {
   let address = canon(typed)
   let person = texted(address)
     ? line`.person&.phone.number=${address}&?doc&?person_name&?signed_in`
-    : line`.person&.email.address=${address}&?doc&?person_name&?signed_in`
+    : line`${sub(emailLine(address))}&?doc&?person_name&?signed_in`
   return arrived ? line`${sub(person)}&?arrived` : person
 }
 

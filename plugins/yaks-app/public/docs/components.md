@@ -1020,8 +1020,8 @@ The complete list of reserved names:
     serves service_checkout service_quote session session_access
     session_input session_result session_resume session_run sessions_ended
     sfu shared shell shell_job sign_up signed_in signed_up signin
-    signin_miss signin_page signup_source skill sms_consent snoozed
-    softphone_revocation space space_logo space_name_public speech
+    signin_email signin_miss signin_page signup_source skill sms_consent
+    snoozed softphone_revocation space space_logo space_name_public speech
     speech_hear spend staged standing_link started starter step step_due
     step_fire step_run stop stream_item submitted subscribed subscription
     supersedes supervises support support_contract support_contract_billing

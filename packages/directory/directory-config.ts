@@ -241,7 +241,10 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     // Its tools are the connector's.
     { use: '@yaks/domains', facets: storeFacets },
     git,
-    { use: '@yaks/identity', words: ['browser', 'attribute_writes'] },
+    {
+      use: '@yaks/identity',
+      words: ['browser', 'attribute_writes', 'signin_email'],
+    },
     ...behind,
   ],
 })

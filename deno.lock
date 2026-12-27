@@ -5426,6 +5426,7 @@
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/html@0.2.43",
+            "npm:@yaks/key@0.2.43",
             "npm:@yaks/mail@0.2.43",
             "npm:@yaks/member@0.2.43",
             "npm:@yaks/model@0.2.43",

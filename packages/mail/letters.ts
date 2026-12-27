@@ -171,9 +171,10 @@ export let contactCode = (space: Writer, code: string): {
 } => ({
   subject: `${code} is your yaks.app contact code`,
   body: `Your contact code is ${code}.\n\n` +
-    'Type it in our conversation to confirm this email address. It expires ' +
-    'in ten minutes. If you did not ask for this, ignore it; no contact has ' +
-    `changed.\n\n${signed(space)}`,
+    'Type it in our conversation to confirm this email address. My email to ' +
+    'you will come here, and you can sign in with it as well as with any ' +
+    'address you already use. The code expires in ten minutes. If you did ' +
+    `not ask for this, ignore it; no contact has changed.\n\n${signed(space)}`,
 })
 
 /** The security notice for a connector whose shared MCP servers lost their

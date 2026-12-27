@@ -234,6 +234,7 @@ import { type Id, idOf, unnamed } from '@yaks/platform/listing'
 import type { Payment } from '@yaks/billing/plan-payment'
 import { type AppDraft, withLegacy } from '@yaks/platform/draft-row'
 import type { BrowserSession } from '@yaks/identity/browser-session-rows'
+import { emailLine } from '@yaks/identity/signin-rules'
 
 import type { InviteLink } from '@yaks/platform/directory-types'
 export type { InviteLink } from '@yaks/platform/directory-types'
@@ -4063,7 +4064,7 @@ export let directoryRows = (rows: {
     // nobody, which is how an invited person's later sign-in finds the row
     // the invite made.
     personAt: async (email: string) =>
-      (await one(line`.person&.email.address=${email}`))
+      (await one(emailLine(email)))
         ?.entity.eid ?? null,
     // Who has this mobile number (@yaks/phone `mobile`'s form), if anyone:
     // where a text that arrived is from.

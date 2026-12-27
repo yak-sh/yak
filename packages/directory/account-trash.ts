@@ -8,7 +8,8 @@ import type { Directory } from '@yaks/platform/directory-client'
 import type { Row as DirRow } from '@yaks/platform/directory-row'
 import type { Space, Trashed } from '@yaks/platform/directory-types'
 import { platformSpace, protectedSpace } from '@yaks/platform/names'
-import { line } from '@yaks/query'
+import { emailLine } from '@yaks/identity/signin-rules'
+import { line, sub } from '@yaks/query'
 import { refuse } from '@yaks/tools/arguments'
 import { visits } from '@yaks/visits/visits'
 import { doomed, returnsOf } from './erase.ts'
@@ -44,7 +45,7 @@ let accountRow = async (host: ErasingHost, named: string) => {
   let [row] = await host.meta().query(
     minted(named)
       ? line`.entity.eid=${named}&.person ?email ?phone ?newcomer ?trashed`
-      : line`.person&.email.address=${named} ?trashed`,
+      : line`${sub(emailLine(named))} ?email ?trashed`,
   ) as unknown as DirRow[]
   return row ?? null
 }
