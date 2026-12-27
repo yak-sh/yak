@@ -353,19 +353,35 @@ export let trying = (
     let env = { ...host, TESTED: store } as unknown as
       & StoreApiEnv
       & { TESTED: Door }
-    return await said(
-      await api(
-        req,
-        env,
-        NOBODY,
-        space,
-        app,
-        door,
-        who,
-        clock(),
-        root.pathname,
-      ),
+    let response = await api(
+      req,
+      env,
+      NOBODY,
+      space,
+      app,
+      door,
+      who,
+      clock(),
+      root.pathname,
     )
+    // An owner should clear the app-level read check. Keep the harness's
+    // view of the request in the trace without keeping the query or identity.
+    if (door == '/query' && who.role == 'owner' && response.status == 403) {
+      let body = await response.clone().json().catch(() => null) as
+        | { error?: { name?: string } }
+        | null
+      console.warn(
+        'yak app test owner query refused',
+        JSON.stringify({
+          branch: app.branch,
+          version: app.version,
+          access: app.access,
+          namedRoles: !!who.roles,
+          storeDenied: body?.error?.name == 'Denied',
+        }),
+      )
+    }
+    return await said(response)
   }
 
   // The builders what arrived wakes, each asking for its command: the calls
