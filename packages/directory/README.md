@@ -57,6 +57,10 @@ storage or transport; the client does not own either.
   good drops and records
 - `store-eids`: `storeEids(host)`, that keeper over the store object of an app:
   whether it keeps a filter, when one is owed, and what follows each write
+- `store-uses`: `storeUses(host)`, the receipts an app's store sends of its use,
+  and whose work each request is
+- `store-frames`: `storeFrames(host)`, what a store notes of each frame its page
+  sockets send
 - `store-kernel`: `storeKernel(host)`, what an app's store tells the directory
   of itself, its bytes and that its data changed
 - `used` keeps the hourly receipts of an app's or person's last use, an app's

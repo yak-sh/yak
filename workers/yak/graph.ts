@@ -193,7 +193,6 @@ import {
   applier,
   type Applying,
   type Authenticate,
-  decode,
   type Handler,
   json,
   type PeerWriter,
@@ -340,16 +339,8 @@ import { expireDirect, nextDirect } from '@yaks/chat'
 import { mailTags } from '@yaks/mail/sending'
 import { appAddress, outgoing, platformPost, sendsFrom } from './mail-host.ts'
 import type { Env } from './env.ts'
-import { tabSaid } from '@yaks/notify/whereabouts'
 import { ledger } from '@yaks/connector/call-ledger'
-import {
-  ACROSS,
-  BRANCH,
-  doorOf,
-  HEARD,
-  STORE_STALL,
-  WARM,
-} from '@yaks/store/door'
+import { ACROSS, BRANCH, doorOf, HEARD, WARM } from '@yaks/store/door'
 import { meta as directoryMeta, storeOf } from './speaks.ts'
 import { type Namespace, yielding } from '@yaks/durable-object/door'
 import { borrowedDocs, homesOf, read, written } from './reach.ts'
@@ -366,16 +357,9 @@ import { borrows } from '@yaks/reach'
 import { BEAT, versionOf } from '@yaks/directory/running'
 import { type Relocating, relocation } from '@yaks/durable-object/relocate'
 import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
-import {
-  caught,
-  defect,
-  reported as onRecord,
-  stopped,
-} from '@yaks/workerd/defects'
-import { stalled as fileStall } from '@yaks/workerd/stalls'
+import { caught, defect, stopped } from '@yaks/workerd/defects'
 import { waiting as waitingOn } from '@yaks/workerd/waits'
 import { held, type Ran } from '@yaks/durable-object/held'
-import { mask } from '@yaks/query/core'
 import {
   ambient,
   apart,
@@ -396,15 +380,12 @@ import { fetch as directoryFetch, inTrash } from './directory.ts'
 import { pagePresence } from '@yaks/directory/page-presence'
 import { personLine } from '@yaks/directory/person-lines'
 import { personWatch } from '@yaks/directory/person-watch'
-import {
-  retiredIn,
-  scheduleRetired,
-  scheduleUse,
-  USED,
-  using,
-} from '@yaks/directory/used'
+import { USED, using } from '@yaks/directory/used'
 import { eidDoor } from '@yaks/directory/eid-door'
 import { storeEids } from '@yaks/directory/store-eids'
+import { asked, storeFrames } from '@yaks/directory/store-frames'
+import { storeUses } from '@yaks/directory/store-uses'
+import { storeStall } from '@yaks/store/store-stall'
 import { storeKernel } from '@yaks/directory/store-kernel'
 import { writeLog } from '@yaks/sqlite/writes'
 import { graphCommands } from '@yaks/connector/graph-commands'
@@ -437,15 +418,6 @@ type Uses = Record<string, string>
 //   again, and a call or request that was fails to its caller, who holds them;
 // - a hosted model call's frozen request is kept before its ask names it, and
 //   is put only where none is kept.
-
-// What a request or a subscription asked, as what this object ran says it
-// (@yaks/durable-object/held): the query lines of its address, values hidden,
-// so a stall names the query that read the rows and never what a person typed.
-// A batch of reads (`/reads`) carries many; `ABOUT` keeps the said line short.
-let ABOUT = 320
-
-let asked = (url: URL): string =>
-  url.searchParams.getAll('q').map(mask).join(' + ').slice(0, ABOUT)
 
 // Which plan a store composes: its kind's, or, for an app store whose data
 // requires @yaks/journal, `versions` (config.ts `appVersionsConfig`).
@@ -988,58 +960,20 @@ export class Store extends Durable {
   // Other requests and alarms wait for that request to restore the serving
   // release; ordinary requests still run together.
   #visits = storeVisits(() => this.#rewinds.rewound())
-  #useScope = new AsyncLocalStorage<
-    {
-      kernel: boolean
-      administrative: boolean
-      observe?: boolean
-      maintenance?: boolean
-    }
-  >()
+  // Its app's use, told to the directory (@yaks/directory/store-uses).
+  #usage = storeUses({
+    app: () => this.#bind.STORE && this.kind == 'app' ? this.#get('app') : null,
+    preview: () => !!this.#expires?.context,
+    sender: () => lentStore(this.#bind),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+  })
 
-  #used(domain = false): void {
-    let ns = this.#bind.STORE, app = this.#get('app')
-    let scope = this.#useScope.getStore()
-    if (
-      !ns || !app ||
-      this.#expires?.context ||
-      this.kind != 'app' ||
-      scope?.maintenance ||
-      (!domain && (scope?.administrative || scope?.kernel || scope?.observe))
-    ) return
-    scheduleUse(
-      lentStore(this.#bind),
-      app,
-      (work) => this.#ctx.waitUntil?.(work),
-    )
-  }
-
-  // A query this app's code sent in a retired spelling (T-123000): the grammar
-  // reads it, and the platform store notes who still sends it. A line that does
-  // not parse is the door's to refuse, not this one's.
-  #spoke(line: unknown): void {
-    let ns = this.#bind.STORE, app = this.#get('app')
-    if (
-      typeof line != 'string' || !ns || !app ||
-      this.kind != 'app'
-    ) return
-    let old = retiredIn(line)
-    if (!old.length) return
-    scheduleRetired(
-      lentStore(this.#bind),
-      app,
-      old,
-      (work) => this.#ctx.waitUntil?.(work),
-    )
-  }
-
-  #maintenance<T>(run: () => T): T {
-    return this.#useScope.run({
-      kernel: true,
-      maintenance: true,
-      administrative: this.#useScope.getStore()?.administrative ?? false,
-    }, run)
-  }
+  // A binding's call that never answered (@yaks/store/store-stall).
+  #stall = storeStall({
+    name: () => this.#name(),
+    clock: () => clockOf(this.#time),
+    abort: (why) => this.#ctx.abort?.(why),
+  })
 
   constructor(
     ctx: State,
@@ -1155,7 +1089,7 @@ export class Store extends Durable {
         try {
           await this.#stage(
             'start',
-            () => this.#maintenance(() => this.#start(request)),
+            () => this.#usage.maintenance(() => this.#start(request)),
           )
         } catch (e) {
           this.#refusal.failed(e)
@@ -1224,7 +1158,7 @@ export class Store extends Durable {
       open: () => this.ceiling.free(() => this.#open(request)),
       ready: () => !this.#refused && !this.#dormancy.asleep(),
       after: () => new Promise<void>((turn) => setTimeout(turn, 0)),
-      maintenance: (run) => this.#maintenance(run),
+      maintenance: (run) => this.#usage.maintenance(run),
       arm: this.#schedule.arm,
       due: () => this.#schedule.recovery.full(),
       analyze: () => !!this.#analyze(0),
@@ -1765,7 +1699,7 @@ export class Store extends Durable {
           directory: () =>
             meta
               ? [
-                using(() => !this.#useScope.getStore()?.administrative),
+                using(() => !this.#usage.administrative()),
                 connectionAccess(
                   (actor) =>
                     this.#vouches.authority(actor)?.person ?? actor.by ?? null,
@@ -2002,7 +1936,7 @@ export class Store extends Durable {
       speak: this.#rowNames.speak,
       authenticate: this.#auth,
       read: (request) => this.#callers.read(request),
-      spoke: (line) => this.#spoke(line),
+      spoke: (line) => this.#usage.spoke(line),
       kernel: () => this.#kernelWrites.graph(g, branch),
       taught: (answer) => this.#taught(answer, g.vocab),
     })
@@ -2318,7 +2252,7 @@ export class Store extends Durable {
           ...(via ? { via, turn: via } : {}),
         }),
       )
-      this.#used(true)
+      this.#usage.used(true)
       return applied
     },
     commands: () => readTools(this.#get('tools') || '{}'),
@@ -2413,7 +2347,7 @@ export class Store extends Durable {
     vouch: (value) => this.#vouches.vouch(value),
     commandAt: async (...args) =>
       (await import('./app-command.ts')).commandAt(this.#bind as Env, ...args),
-    used: () => this.#used(true),
+    used: () => this.#usage.used(true),
     turn: this.#ownTurn,
   })
 
@@ -2474,7 +2408,7 @@ export class Store extends Durable {
     read: (q, o) => (this.#subs ?? this.#graph).read(q, o),
     write: async (rows, o) => {
       let applied = await this.#kernelWrites.trust(rows, null, o)
-      this.#used(true)
+      this.#usage.used(true)
       return applied
     },
     storage: () => this.#ctx.storage,
@@ -2672,38 +2606,14 @@ export class Store extends Durable {
     return await this.#doorsOn(branch).then((on) => on.live, () => undefined)
   }
 
-  // A frame the sockets took, as this store notes it: a query in a retired
-  // spelling (`#spoke`), and an app's page asking or relaying, which is its
-  // use (`#used`). A page saying its tab is kept on its socket, for its
-  // person's whereabouts (`#presence`), and asks the sockets nothing.
-  #framed = async (
-    ws: Wire,
-    data: string | ArrayBuffer,
-    take: () => Promise<boolean>,
-  ) => {
-    let input = decode(data)
-    let message = 'value' in input ? input.value : null
-    // What a subscription asked, for what this object ran
-    // (@yaks/durable-object/held).
-    let doing = this.#doing.getStore()
-    if (
-      doing && message && typeof message == 'object' &&
-      'subscribe' in message && typeof message.subscribe == 'string'
-    ) doing.about = mask(message.subscribe).slice(0, ABOUT)
-    let tab = tabSaid(message)
-    if (tab) return await this.#presence.said(ws, tab)
-    if (!await take()) return
-    if (!message || typeof message != 'object') return
-    if ('subscribe' in message) this.#spoke(message.subscribe)
-    if ('ask' in message) this.#spoke(message.ask)
-    let held = ws.deserializeAttachment() as { read?: ReadOpts } | null
-    let active = this.kind == 'app' &&
-      !held?.read?.administrative &&
-      (('ask' in message && typeof message.ask == 'string') ||
-        ('relay' in message && Array.isArray(message.relay) &&
-          message.relay.length))
-    if (active && ws.readyState == 1) this.#used()
-  }
+  // A frame the sockets took, as this store notes it
+  // (@yaks/directory/store-frames).
+  #framed = storeFrames({
+    doing: () => this.#doing.getStore(),
+    app: () => this.kind == 'app',
+    presence: () => this.#presence,
+    uses: this.#usage,
+  })
 
   // Where a person is on this store's pages. The directory's own counts the
   // pages its sockets follow.
@@ -2779,7 +2689,7 @@ export class Store extends Durable {
     version: () => this.#version(),
     read: (key) => this.#get(key),
     write: (key, value) => this.#put(key, value),
-    maintenance: (run) => this.#maintenance(run),
+    maintenance: (run) => this.#usage.maintenance(run),
     free: (run) => this.#releasing(run),
     graph: () => this.#graph,
     lenses: () =>
@@ -3134,7 +3044,7 @@ export class Store extends Durable {
   // A few batches, yielding the object between them, then the alarm again for
   // whatever is left.
   #moving = (): Promise<number | null> =>
-    this.#maintenance(() => this.#moves.run())
+    this.#usage.maintenance(() => this.#moves.run())
 
   // The alarm rings again for the runs a write owed, however the ring sent as
   // it committed fared (@yaks/effects `ringer`).
@@ -3210,7 +3120,7 @@ export class Store extends Durable {
       get: () => this.#get('weighed'),
       put: (bytes) => this.#put('weighed', bytes),
     },
-    maintenance: () => !!this.#useScope.getStore()?.maintenance,
+    maintenance: () => this.#usage.maintaining(),
     sender: () => lentStore(this.#bind),
     keep: (work) => this.#ctx.waitUntil?.(work),
     failed: (error, request) => defect(error, { request, store: this.#name() }),
@@ -3282,19 +3192,12 @@ export class Store extends Durable {
    */
   override fetch(request: Request): Promise<Response> {
     this.#openedAs ??= request.headers.get(KIND)
-    return this.#useScope.run(
-      {
-        kernel: request.headers.get('x-yak-kernel') == '1',
-        administrative: request.headers.get('x-yak-administrative') == '1',
-        observe: request.headers.get('x-yak-observe') == '1',
-      },
-      () =>
-        this.#traced(
-          routeKind(request),
-          () => this.#holding(request),
-          request,
-        ),
-    )
+    return this.#usage.serving(request, () =>
+      this.#traced(
+        routeKind(request),
+        () => this.#holding(request),
+        request,
+      ))
   }
 
   // A request held until its answer is confirmed (@yaks/store/store-held).
@@ -3429,7 +3332,7 @@ export class Store extends Durable {
       speak: (rows, g) => this.#rowNames.speak(rows, g),
       vouch: (v) => this.#vouches.vouch(v),
       ignore: this.#vouches.stale,
-      spoke: (line) => this.#spoke(line),
+      spoke: (line) => this.#usage.spoke(line),
       taught: (answer) => this.#taught(answer, shape.vocab),
       tags: () => this.#tags(),
       report: (error, request) => defect(error, { request, store: name }),
@@ -3442,7 +3345,7 @@ export class Store extends Durable {
           : null, this.#eids.owed),
     listed: (request, read) => this.#queries.listed(request, read),
     copy: (request, g) => this.#queries.forCopy(request, g),
-    used: () => this.#used(),
+    used: () => this.#usage.used(),
     unwritten: () => this.#unwritten.size > 0,
     flush: () => this.#behind(this.#writeHeld),
     fell: (store, why) =>
@@ -3541,7 +3444,7 @@ export class Store extends Durable {
     serve: (request, notice) => this.#serve(request, notice),
     restoreRelease: (base) => this.#restoreRelease(base),
     owed: () => void this.#owedEffects(),
-    used: () => this.#used(),
+    used: () => this.#usage.used(),
     profile: () => this.#profile,
     routeKind,
   })
@@ -4240,23 +4143,6 @@ export class Store extends Durable {
     },
     failed: (error, request) => caught(error, { request, store: this.#name() }),
   })
-
-  #stalling?: Promise<void>
-
-  // A call that never answered: file it, then restart the object. Calls that
-  // stall together are one stall. `error` is what the call fails with, on file
-  // here, so no catch it passes files it again.
-  #stall(call: string, key: unknown, error: Error): Promise<void> {
-    onRecord(error)
-    return this.#stalling ??= (async () => {
-      await fileStall(
-        new Error(`The Store restarted: ${call} did not answer`),
-        { fault: STORE_STALL, call, key, tags: { store: this.#name() } },
-        clockOf(this.#time),
-      )
-      this.#ctx.abort?.(STALLED)
-    })()
-  }
 
   // The platform's providers, stood up before a seed is checked or applied.
   // A seed names one by name (`using.provider: "workers-ai"`), which names

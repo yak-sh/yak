@@ -27,6 +27,7 @@
     "./store-effects": "./store-effects.ts",
     "./store-opening": "./store-opening.ts",
     "./store-works": "./store-works.ts",
+    "./store-stall": "./store-stall.ts",
     "./store-start": "./store-start.ts",
     "./store-schedule": "./store-schedule.ts",
     "./store-answer": "./store-answer.ts",

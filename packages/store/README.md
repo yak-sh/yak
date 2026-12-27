@@ -347,6 +347,8 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   storage and no serving fence.
 - `store-opening`: prepares the write log and binds the graph in a transaction
   with the first request's capabilities.
+- `store-stall`: `storeStall(host)`, a binding's call that never answered:
+  filed, then the object restarted
 - `store-start`: after opening, recovers the alarm and outstanding runs without
   making the first request wait for them.
 - `store-works`: runs the store's alarm obligations in order, taking account of
