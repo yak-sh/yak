@@ -20,6 +20,7 @@ import { storeFences } from '@yaks/directory/store-fences'
 import { callerLeft } from '@yaks/store/caller-left'
 import { slowRequests } from '@yaks/directory/slow-requests'
 import { mending } from '@yaks/durable-object/directory-protocol'
+import { confirmations, storeHeld } from '@yaks/store/store-held'
 import { storeAnswer } from '@yaks/store/store-answer'
 import { gitLoan } from '@yaks/directory/directory-git'
 import { type Erasing, TRASH_DOORS, trashDoors } from '@yaks/store/graph-trash'
@@ -41,12 +42,7 @@ import {
   stands,
   unmoved,
 } from '@yaks/store/store-schema'
-import {
-  copyOf,
-  EPOCH,
-  READS,
-  servingDirectory,
-} from '@yaks/directory/directory-copy'
+import { copyOf, READS, servingDirectory } from '@yaks/directory/directory-copy'
 import { recoverDirectory } from '@yaks/directory/directory-rewind'
 import { lightListing } from '@yaks/store/light-listing'
 import { storeSchedule } from '@yaks/store/store-schedule'
@@ -347,9 +343,7 @@ import {
   BRANCH,
   doorOf,
   HEARD,
-  SENT,
   STORE_STALL,
-  WAKE,
   WARM,
 } from '@yaks/store/door'
 import { meta as directoryMeta, storeOf } from './speaks.ts'
@@ -359,42 +353,36 @@ import type { Who } from '@yaks/platform/caller'
 import { stamp } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import type { Reached } from '@yaks/api/reached'
-import { FILED } from '@yaks/api/refuse'
 import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
 import type { StoreKind } from '@yaks/store/store-words'
 import { childrenOf, lentStore } from '@yaks/platform/hosted-children'
 import { KIND, settled } from '@yaks/durable-object/kind'
 import { type Mark } from '@yaks/store/mover'
 import { borrows } from '@yaks/reach'
-import { BEAT, skewed, versionOf } from '@yaks/directory/running'
+import { BEAT, versionOf } from '@yaks/directory/running'
 import { type Relocating, relocation } from '@yaks/durable-object/relocate'
 import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
 import {
   caught,
   defect,
-  filed,
   invocationKey,
   reported as onRecord,
   stopped,
 } from '@yaks/workerd/defects'
 import { stalled as fileStall } from '@yaks/workerd/stalls'
 import { waiting as waitingOn } from '@yaks/workerd/waits'
-import { held, lateness, type Ran } from '@yaks/durable-object/held'
+import { held, type Ran } from '@yaks/durable-object/held'
 import { mask } from '@yaks/query/core'
 import {
   ambient,
   apart,
   elapsed,
   heavy,
-  HELD,
   hop,
-  LOWER,
   type Tally,
   tallying,
-  WAITS,
 } from '@yaks/workerd/hops'
 import { once, timed } from '@yaks/durable-object/stage'
-import { headed } from '@yaks/workerd/upgrade'
 import { RULES } from './mover.ts'
 import { born, type Moving, PAUSE, type Rule } from '@yaks/store/mover'
 import { weighed } from './meter.ts'
@@ -458,16 +446,6 @@ let ABOUT = 320
 
 let asked = (url: URL): string =>
   url.searchParams.getAll('q').map(mask).join(' + ').slice(0, ABOUT)
-
-// A wait an answer made after its headers were counted, added to them
-// (`x-yak-waits`): the copy's confirmation of the revision it answers at.
-let withWait = (answer: Response, name: string, ms: number): Response => {
-  if (ms <= 0) return answer
-  let headers = new Headers(answer.headers)
-  let said = headers.get(WAITS)
-  headers.set(WAITS, `${said ? `${said},` : ''}${name}=${ms}`)
-  return headed(answer, headers)
-}
 
 // Which plan a store composes: its kind's, or, for an app store whose data
 // requires @yaks/journal, `versions` (config.ts `appVersionsConfig`).
@@ -807,15 +785,14 @@ export class Store extends Durable {
   // (`#slow`).
   #lately = held()
   #doing = new AsyncLocalStorage<Ran>()
-  // How long each request waited on confirmations the runtime owes it: the
-  // storage's that its write is durable, the serving copy's that it holds the
-  // revision answered, and the bucket's whether a restore is owed
-  // (`#confirming`).
-  #confirms = new WeakMap<Ran, number>()
-  // The writes the storage is confirming now, and when it last confirmed one:
-  // the runtime holds this object's answers meanwhile (`#unsynced`).
-  #syncing = 0
-  #synced = -Infinity
+  // The confirmations its requests wait on (@yaks/store/store-held): the
+  // storage's that a write is durable, the serving copy's that it holds the
+  // revision answered, and the bucket's whether a restore is owed.
+  #confirms = confirmations({
+    now: () => this.#now(),
+    doing: () => this.#doing.getStore(),
+    sync: () => this.#ctx.storage.sync?.(),
+  })
   // The directory's requests held too long (@yaks/directory/slow-requests), and
   // a request whose caller left at its deadline (@yaks/store/caller-left).
   #slow = slowRequests({
@@ -825,7 +802,7 @@ export class Store extends Durable {
     doing: () => this.#doing.getStore(),
     lately: this.#lately,
     fenceWaits: (doing) => this.#fences.waits(doing),
-    confirmed: (doing) => this.#confirms.get(doing),
+    confirmed: (doing) => this.#confirms.waited(doing),
   })
   #leaving = callerLeft({
     directory: () => this.kind == 'directory',
@@ -1211,7 +1188,7 @@ export class Store extends Durable {
       // Each request that waits on this start times the bucket's answer for
       // itself, whichever of them began the start.
       if (this.kind == 'directory' && this.#restored.holds) {
-        await this.#confirming(() => this.#directoryRewind()?.heard())
+        await this.#confirms.confirming(() => this.#directoryRewind()?.heard())
       }
       await this.#restored.run(() =>
         this.ceiling.free(() => this.#replayRewind()).catch((error) => {
@@ -3770,120 +3747,27 @@ export class Store extends Durable {
       () =>
         this.#traced(
           routeKind(request),
-          async () => {
-            let forget = this.#leaving(request)
-            let slow = this.#slow(request)
-            let taken = this.#now(), since = this.#unsynced()
-            // The wait from this request's send to its being taken, once this
-            // object had started: its input gate's queue and the way there.
-            // The caller takes it as `gate` in HELD (hops.ts `outside`).
-            let queued = lateness(
-              Number(request.headers.get(SENT) ?? NaN),
-              this.#born,
-              taken,
-            ).late
-            try {
-              let answer = await this.#fetch(request)
-              // A read or write can arrange the filter's first publication.
-              // Any write that withdraws one leaves a rebuild on the alarm.
-              let path = new URL(request.url).pathname
-              let lowering = this.#now()
-              // A wake or a warm writes nothing for the filter to follow, and
-              // the next read or write tells the directory what it would. So
-              // neither queues behind the filter's call to the directory,
-              // which after a deploy can wait on a directory still starting
-              // (bug 955a0e44).
-              if (path != WAKE && path != WARM) {
-                await waitingOn('eid filter', () =>
-                  this.#eidsAfter(
-                    request.method != 'GET' && request.method != 'HEAD',
-                    path == '/query' || path == '/apply',
-                  ))
-              }
-              if (this.kind == 'directory' && this.#bind.SERVING_COPY) {
-                let url = new URL(request.url)
-                if (
-                  answer.status < 500 && !mending(request, url) &&
-                  !await this.#confirming(() =>
-                    this.#fences.confirmed(answer.headers.get(EPOCH))
-                  )
-                ) {
-                  void answer.body?.cancel()
-                  let occurrence = filed(
-                    new Error(
-                      'The directory copy did not confirm the revision',
-                    ),
-                    {
-                      request: 'directory serving fence',
-                      route: routeKind(request),
-                      method: request.method,
-                      revision: answer.headers.get(EPOCH) ??
-                        String(this.#fences.committed()),
-                    },
-                  )
-                  // The write receipt is already stored. Send a transport
-                  // failure, so clients keep the write pending instead of
-                  // treating it as a refusal or sending a different mutation.
-                  return new Response(
-                    request.method == 'GET' || request.method == 'HEAD'
-                      ? 'The directory is taking longer than usual. Try again shortly.'
-                      : 'The Store has not confirmed the write. Check its state before trying again.',
-                    {
-                      status: 504,
-                      headers: {
-                        'cache-control': 'no-store',
-                        ...occurrence ? { [FILED]: '1' } : {},
-                      },
-                    },
-                  )
-                }
-              } else {
-                await waitingOn('fence lowered', () =>
-                  this.#confirming(() =>
-                    this.#fences.turns.lowered(clockOf(this.#time))
-                  ))
-              }
-              // The copy's confirmation, named to the caller: bounded by
-              // LOWERED, the same 2 s as a tool's budget, so a copy stall
-              // otherwise shows only as directory_wait (bugs bdf40021 and
-              // c02ee7b4, T-7986).
-              answer = withWait(answer, LOWER, this.#now() - lowering)
-              answer = await this.#unskewed(request, answer)
-              // How long this object held the request, for the caller to take
-              // from its round trip (hops.ts `outside`), and whether a write
-              // was unconfirmed as it was taken or as it is answered.
-              let headers = new Headers(answer.headers)
-              headers.set(
-                HELD,
-                `${this.#now() - taken},${this.#syncing ? 0 : since},${queued}`,
-              )
-              return headed(answer, headers)
-            } finally {
-              forget?.()
-              slow?.()
-            }
-          },
+          () => this.#holding(request),
           request,
         ),
     )
   }
 
-  /** The answer, unless it refuses a caller on a later deploy than this
-   * object runs (running.ts `skewed`): then a failure the caller's door sends
-   * again until newer code answers it (running.ts `settled`). */
-  async #unskewed(request: Request, answer: Response): Promise<Response> {
-    let e = await skewed(
-      request.headers,
-      this.#bind.CF_VERSION_METADATA,
-      answer,
-    )
-    if (!e) return answer
-    let { name, message, retryable, running, caller, refusal } = e
-    return json(
-      { error: name, message, retryable, running, caller, refusal },
-      503,
-    )
-  }
+  // A request held until its answer is confirmed (@yaks/store/store-held).
+  #holding = storeHeld({
+    now: () => this.#now(),
+    born: () => this.#born,
+    confirms: this.#confirms,
+    watches: [this.#leaving, this.#slow],
+    serve: (request) => this.#fetch(request),
+    eids: (wrote, remake) => this.#eidsAfter(wrote, remake),
+    copied: () => this.kind == 'directory' && !!this.#bind.SERVING_COPY,
+    confirmed: (revision) => this.#fences.confirmed(revision),
+    committed: () => this.#fences.committed(),
+    lowered: () => this.#fences.turns.lowered(clockOf(this.#time)),
+    routeKind,
+    version: () => this.#bind.CF_VERSION_METADATA,
+  })
 
   // The object's move to a new address (relocate.ts). Answers before anything
   // boots, so an object being copied out or into runs nothing of a store's.
@@ -3934,9 +3818,9 @@ export class Store extends Durable {
     // moves only across I/O, so that is the waiting, never the compute.
     let waking = this.#started.holds, woke = this.#now()
     // A newer caller is answered on the code this object has, never by a
-    // restart, which would cut every call in flight here and come back on
-    // the same code (running.ts). Its refusals retry through #unskewed while
-    // Cloudflare moves it. A release's and a draft's requests run free
+    // restart, which would cut every call in flight here and come back on the
+    // same code (running.ts). Its refusals retry through its caller's door
+    // while Cloudflare moves it. A release's and a draft's requests run free
     // (`#releasing`): a store past its rows, its space paying for none, still
     // takes a deploy, and a test of the fix on its branch.
     let door = () => this.#door(request, waking, woke)
@@ -4112,8 +3996,8 @@ export class Store extends Durable {
       settle: () => this.#log.settle(),
     },
     syncs: () => !!this.#ctx.storage.sync,
-    confirm: (run) => this.#confirming(run),
-    durable: () => this.#durable(),
+    confirm: (run) => this.#confirms.confirming(run),
+    durable: () => this.#confirms.durable(),
     ready: (request) => this.#ready(request),
     serve: (request, notice) => this.#serve(request, notice),
     restoreRelease: (base) => this.#restoreRelease(base),
@@ -4642,34 +4526,6 @@ export class Store extends Durable {
     name: () => this.#name(),
     tags: () => this.#tags(),
   })
-
-  // Time spent waiting on a confirmation the runtime owes this request, which
-  // `#slow` leaves out of the object's hold: the object is free meanwhile.
-  async #confirming<T>(work: () => T | Promise<T>): Promise<T> {
-    let at = this.#now(), doing = this.#doing.getStore()
-    try {
-      return await work()
-    } finally {
-      if (doing) {
-        let before = this.#confirms.get(doing) ?? 0
-        this.#confirms.set(doing, before + this.#now() - at)
-      }
-    }
-  }
-
-  // The storage's confirmation that what this object wrote is durable.
-  async #durable() {
-    this.#syncing++
-    try {
-      await this.#ctx.storage.sync?.()
-    } finally {
-      this.#syncing--
-      this.#synced = this.#now()
-    }
-  }
-
-  // How long ago a write here was last unconfirmed: 0 while one is.
-  #unsynced = () => this.#syncing ? 0 : this.#now() - this.#synced
 
   #taught = (answer: Response, vocab: Vocab): Promise<Response> =>
     teachQuery(answer, vocab, {
