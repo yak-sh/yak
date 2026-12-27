@@ -36,6 +36,8 @@ storage or transport; the client does not own either.
 - `deaths` tells a death to the space's other apps: `mourning(host)` posts it to
   the `MOURN` door of each whose release declares a reference with a death rule,
   read from the declaration so no other store wakes.
+- `eid-door`: `eidDoor(host)`, the directory's `/eids` door, where stores say
+  which eids they may hold and a read across apps asks
 - `eid-filter` tells the directory which eids a store may hold (`tell`) and
   reads back what a reach's stores say (`namedFilters`, `holding`), so a read by
   eid asks only the stores that may hold it. `eid-keeper` keeps a store's own.

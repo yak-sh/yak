@@ -63,6 +63,7 @@
     "./directory-rewind": "./directory-rewind.ts",
     "./directory-git": "./directory-git.ts",
     "./directory-eid-filter": "./directory-eid-filter.ts",
+    "./eid-door": "./eid-door.ts",
     "./deaths": "./deaths.ts",
     "./eid-filter": "./eid-filter.ts",
     "./directory-graph": "./directory-graph.ts",

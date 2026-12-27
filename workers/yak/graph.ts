@@ -589,14 +589,7 @@ import {
   USED,
   using,
 } from '@yaks/directory/used'
-import {
-  checkedInline,
-  EIDS_INLINE,
-  FILL,
-  filterBackfill,
-  filterReply,
-  published,
-} from '@yaks/directory/directory-eid-filter'
+import { eidDoor } from '@yaks/directory/eid-door'
 import { tell as tellEids } from '@yaks/directory/eid-filter'
 import { keeper } from '@yaks/directory/eid-keeper'
 import { added, eids as everyEid } from '@yaks/sqlite/meta'
@@ -5963,8 +5956,16 @@ export class Store extends Durable {
     behind: (work) => this.#ctx.waitUntil?.(apart(work)),
     report: (error, request) => defect(error, { request, store: this.#name() }),
   })
-  #eidsFilling?: Promise<void>
-  #eidsFillOffset = 0
+  #eidDoor = eidDoor({
+    read: (q) => this.#graph.read(q),
+    write: (rows) => this.#asIs(rows, { stamp: false }),
+    bucket: () => this.#bind.BLOBS,
+    behind: (work) => {
+      let done = apart(work)
+      this.#ctx.waitUntil?.(done)
+    },
+    failed: (error) => defect(error, { request: 'eid filter backfill' }),
+  })
 
   #keepsEids(): boolean {
     if (!this.#sql || !this.#bind.STORE || !this.#bind.BLOBS) return false
@@ -7418,96 +7419,12 @@ export class Store extends Durable {
         write: (rows) => this.#asIs(rows, { stamp: false }),
       })
     }
-    // Which eids an app's store may hold, as the store says it (@yaks/directory/eid-filter):
-    // the key of its filter's bytes (with inline bytes for small filters),
-    // or null when it holds an eid the filter lacks. The store waits for this
-    // before it answers the write that moved it, so a read across the reach
-    // never trusts a filter missing an eid that write made. A read across a
-    // reach asks it as the read begins
-    // (`GET`, the keys of the apps named), so what it trusts is what the
-    // stores say now, however long ago the reach was read.
-    if (
-      path == '/eids' && request.method == 'GET' && kernel &&
-      this.kind == 'directory'
-    ) {
-      let params = new URL(request.url).searchParams
-      let apps = (params.get('apps') ?? '')
-        .split(',')
-        .filter((eid) => /^[a-zA-Z0-9_-]+$/.test(eid))
-      let rows = apps.length
-        ? await this.#graph.read(line`.entity.eid=${apps} ?eids`)
-        : []
-      let inline = params.has('inline'), bucket = this.#bind.BLOBS
-      if (
-        inline && bucket && !this.#eidsFilling && rows.some((r) => {
-          let value = published(r.eids)
-          return value && value.inline == null
-        })
-      ) {
-        // Old stores may never be touched (their filters keep them asleep).
-        // Fill the directory behind the lookup, without waiting for a store
-        // to republish. A concurrent write can supersede any of these rows.
-        let offset = this.#eidsFillOffset
-        this.#eidsFillOffset += FILL
-        let fill = this.#eidsFilling = apart(() =>
-          filterBackfill(rows, bucket, async (patch) => {
-            try {
-              await this.#asIs([patch], { stamp: false })
-            } catch (error) {
-              if (!(error instanceof Stale)) throw error
-            }
-          }, offset).catch((error) => {
-            defect(error, { request: 'eid filter backfill' })
-          }).finally(() => {
-            this.#eidsFilling = undefined
-          })
-        )
-        this.#ctx.waitUntil?.(fill)
-      }
-      return Response.json(filterReply(rows, inline))
-    }
+    // Which eids each app's store may hold (@yaks/directory/eid-door).
     if (path == '/eids') {
-      if (
-        !kernel || request.method != 'POST' ||
-        this.kind != 'directory'
-      ) {
+      if (!kernel || this.kind != 'directory') {
         return json({ error: 'NotFound', message: 'no route' }, 404)
       }
-      let { eid, store, filter, inline } = await request.json() as {
-        eid?: unknown
-        store?: unknown
-        filter?: unknown
-        inline?: unknown
-      }
-      if (
-        typeof eid != 'string' || !/^[a-zA-Z0-9_-]+$/.test(eid) ||
-        typeof store != 'string' ||
-        (filter !== null &&
-          (typeof filter != 'string' || !/^[0-9a-f]{64}$/.test(filter)))
-      ) {
-        return json(
-          {
-            error: 'Refused',
-            message: 'an app id, its store and a filter key, or null, are ' +
-              'required',
-          },
-          400,
-        )
-      }
-      // Only the store the app's row names says what the app holds: a
-      // preview's or a copy's store holds other rows.
-      let [app] = await this.#graph.read(line`.entity.eid=${eid} ?app`)
-      if ((app?.app as { store?: string } | undefined)?.store != store) {
-        return json({ error: 'NotFound', message: 'no such app store' }, 404)
-      }
-      let eids = filter
-        ? { filter, inline: checkedInline(filter, inline) }
-        : null
-      await this.#asIs([{ entity: { eid }, eids }], { stamp: false })
-      return new Response(null, {
-        status: 204,
-        headers: { [EIDS_INLINE]: '1' },
-      })
+      return await this.#eidDoor(request)
     }
     // A release belongs to the store, not a subscription. Tell even sockets
     // whose page has not subscribed yet; the page decides when to reload.
