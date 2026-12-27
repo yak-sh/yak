@@ -14,13 +14,14 @@ let PAGE =
   '<!doctype html><head><title>Week 1</title></head><body>Psalm 23</body>'
 
 // Ada's private cookbook, and what she published to it as the file loads.
-// Site's cache is purged through a Purger that writes down each tag.
+// Site's cache is purged through a Purger that writes down each tag. A worker
+// purges after the write has answered, so each list is read once that settles.
 let purged: string[] = []
 let PURGER: Purgers = {
   idFromName: () => 'purger',
   get: () => ({ purge: (tags) => Promise.resolve(void purged.push(...tags)) }),
 }
-let { env, files } = platform({ PURGER } as Partial<Env>)
+let { env, files, settled } = platform({ PURGER } as Partial<Env>)
 let { app } = await seeded(env, 'private')
 let ada = await as(ADA)
 
@@ -61,13 +62,17 @@ let together = await Promise.all(
 await hops('recipes/soup')
 let publishedHops = await hops('recipes/soup')
 await publish('gone')
+await settled()
 purged.length = 0
 let ungone = await ask('api/public/gone', { method: 'DELETE' }, ada)
+await settled()
 let ungonePurged = [...purged]
 // Week 2 replaced in place: its path stays on the app's list.
 await publish('notes/week-2')
+await settled()
 purged.length = 0
 await publish('notes/week-2', PAGE.replace('Psalm 23', 'Psalm 24'))
+await settled()
 let replacedPurged = [...purged]
 // Two paths share bytes `one`, and `a` then moves on to `two`.
 let kept = () =>
