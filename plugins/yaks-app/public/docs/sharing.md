@@ -282,9 +282,11 @@ invitation to one app. An app's Operator can make the same assignments with
 
 Use `role_set(app, name, title, body, level, abilities, reviewer?)` to define a
 role and its abilities. Each ability has an `act` of `read` or `write` and a
-graph `query` that selects its rows. Omit the query to select every row. Use
-`app_roles(app)` to inspect the definitions, assignments and reviewer settings.
-Use `role_remove(app, name)` to retire a definition.
+graph `query` that selects its rows. Omit the query to select every row. Queries
+are checked against the app's live release, so deploy a new component before you
+define a role that names it. Use `app_roles(app)` to inspect the definitions,
+assignments and reviewer settings. Use `role_remove(app, name)` to retire a
+definition.
 
 The optional `reviewer` setting chooses who receives code proposals from the
 role. Use a space owner's or full editor's email address, or use `'operator'` to

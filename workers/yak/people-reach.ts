@@ -18,6 +18,9 @@ import {
 } from '@yaks/member/app-roles'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import { refuse, text } from '@yaks/tools/arguments'
+import { r2RawObjects } from '@yaks/platform/bucket'
+import { draftWord } from '@yaks/release/draft-word'
+import { at } from '@yaks/store/store-reach'
 import { background, caught } from '@yaks/workerd/defects'
 import { declarationOf } from './declaration.ts'
 import { reachChanged } from './declared.ts'
@@ -201,10 +204,23 @@ let roles = (ctx: Ctx): RoleReach['roles'] => ({
     return {
       app: app.eid,
       slug: app.slug,
+      address: at({ space, app }),
       definitions: () => appRoleRows(ctx.env, space, app),
       holders: () => roleHolders(ctx, space, app),
       vocab: async () =>
         appVocab((await declarationOf(ctx.env, space, app)).vocab),
+      drafted: (word) =>
+        draftWord(
+          r2RawObjects(ctx.env.BLOBS),
+          ctx.dir,
+          app,
+          who,
+          at({ space, app }),
+          word,
+        ).catch((error) => {
+          caught(error, { request: 'read draft vocabulary' })
+          return undefined
+        }),
       write: (rows) => roleWrite(ctx, space, app, who, rows),
       reach: (person, roles) =>
         store.consume(

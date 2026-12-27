@@ -5,7 +5,31 @@ import type { App } from '@yaks/platform/directory-types'
 import type { Directory } from '@yaks/directory/directory'
 import type { Who } from '@yaks/platform/caller'
 import { manifest, VOCABS } from '@yaks/store/manifest'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { drafting, draftsOf, guessed } from './written.ts'
+
+/** Whether a manifest declares `word` as something a query names: a component,
+ * a kind, or the back-reference one of its references gives a component.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { declares } from '@yaks/release/draft-word'
+ * let photo = { type: 'string', ref: 'entity' }
+ * let doc = { $defs: { plant: { component: true, properties: { photo } } } }
+ * equal(['plant', 'plants', 'seed'].map((word) => declares(doc, word)), [
+ *   true,
+ *   true,
+ *   false,
+ * ])
+ * ```
+ */
+export let declares = (doc: VocabDoc, word: string): boolean => {
+  let def = Object.hasOwn(doc.$defs ?? {}, word) ? doc.$defs?.[word] : undefined
+  return !!def && def.tool !== true && def.lens !== true &&
+      def.effect !== true && def.rule !== true ||
+    Object.hasOwn(doc.kinds ?? {}, word) ||
+    !!loadVocab([{ $defs: doc.$defs }]).assoc(word)
+}
 
 export let draftWord = async (
   raw: Objects,
@@ -48,18 +72,11 @@ export let draftWord = async (
   })
   try {
     let doc = manifest(new TextDecoder().decode(bytes), path)
-    let def = Object.hasOwn(doc.$defs ?? {}, word)
-      ? doc.$defs?.[word]
-      : undefined
-    if (
-      def && def.tool !== true && def.lens !== true && def.effect !== true &&
-        def.rule !== true ||
-      Object.hasOwn(doc.kinds ?? {}, word)
-    ) {
+    if (declares(doc, word)) {
       return refusalWords(
         `.${word} is declared in the draft's ${path}. Release it with `,
         commandRef('app_deploy', targetArgs),
-        ', then retry the query.',
+        ', then retry.',
       )
     }
   } catch (error) {

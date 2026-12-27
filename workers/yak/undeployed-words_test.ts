@@ -18,7 +18,12 @@ test('a word of an app never deployed is installed by app_deploy, and one it doe
       app: 'guestbook',
       path: 'vocab.json',
       op: 'write',
-      content: vocabFile({ thanks_contact: { name: txt } }),
+      content: vocabFile({
+        thanks_contact: {
+          name: txt,
+          photo: { type: 'string', ref: 'entity', death: 'detach' },
+        },
+      }),
     })
     let read = (q: string, scoped = true) =>
       agent.tool('graph_query', { ...scoped ? { app: 'guestbook' } : {}, q })
@@ -35,6 +40,21 @@ test('a word of an app never deployed is installed by app_deploy, and one it doe
       Error,
       ".thanks_card is missing from the draft's vocab.json. Read the draft with app_files",
     )
+    let role = (query: string) =>
+      agent.tool('role_set', {
+        app: 'guestbook',
+        name: 'greeter',
+        title: 'Greeter',
+        level: 'viewer',
+        abilities: [{ act: 'read', query }],
+      })
+    for (let word of ['thanks_contact', 'thanks_contacts']) {
+      await assertRejects(
+        () => role(`.${word}`),
+        Error,
+        `.${word} is declared in the draft's vocab.json. Release it with app_deploy`,
+      )
+    }
     let platform = await assertRejects(() => read('.budget'), Error)
     if (
       !platform.message.includes(
@@ -70,6 +90,8 @@ test('a word of an app never deployed is installed by app_deploy, and one it doe
     await agent.tool('app_deploy', { app: 'guestbook' })
     await write('thanks_contact')
     await read('.thanks_contact')
+    await role('.thanks_contact')
+    await role('.thanks_contacts.thanks_contact.name=Ada')
     await assertRejects(
       () => write('thanks_card'),
       Error,

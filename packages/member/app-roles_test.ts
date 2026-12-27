@@ -149,6 +149,12 @@ test('a role reads the files the rows it is given reference, and no others', asy
   equal(seen.map((b) => b.entity.eid).sort(), [budget, budgetScan].sort())
 })
 
+test('an ability query naming a word the app does not declare is refused', () =>
+  throws(
+    () => abilityQuery(vocab, '.sandwich'),
+    'no component called sandwich',
+  ))
+
 test('an ability query the store cannot screen rows by is refused', async () => {
   await throws(
     () => abilityQuery(vocab, '.scan&.scans.papers.paper.area=finance'),

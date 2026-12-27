@@ -4,9 +4,14 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { abilityQuery, builtIn, LEVELS } from './mod.ts'
 import { refuse, text } from '@yaks/tools/arguments'
-import { commandRef, refusalWords } from '@yaks/tools/errors'
+import {
+  CallError,
+  commandRef,
+  type RefusalText,
+  refusalWords,
+} from '@yaks/tools/errors'
 import { saying } from '@yaks/tools/value'
-import type { Vocab } from '@yaks/vocab'
+import { missingComponent, type Vocab } from '@yaks/vocab'
 import {
   type AppGrant,
   knownRoles,
@@ -19,9 +24,14 @@ type Holder = { person: string; email?: string; role: string }
 export type Target = {
   app: string
   slug: string
+  /** the app as a call names it, `space/app` */
+  address: string
   definitions: () => Promise<Bundle[]>
   holders: () => Promise<Holder[]>
+  /** the live release's words */
   vocab: () => Promise<Vocab>
+  /** what the app's open draft says of a word its live release lacks */
+  drafted: (word: string) => Promise<RefusalText | undefined>
   write: (rows: Bundle[]) => Promise<void>
   reach: (person: string, roles: string[]) => Promise<unknown>
   personAt: (email: string) => Promise<string | null>
@@ -40,6 +50,24 @@ export type RoleReach = {
     /** an address in the one spelling the platform stores, or a refusal */
     address: (value: unknown) => string
   }
+}
+
+// A word the live release lacks is refused naming the app that was read, and
+// what its draft says of the word: a role is checked against live words alone.
+let unread = async (
+  error: unknown,
+  { address, drafted }: Pick<Target, 'address' | 'drafted'>,
+): Promise<CallError> => {
+  let message = error instanceof Error ? error.message : String(error)
+  let word = missingComponent(message)
+  if (!word) return refuse('arguments', message)
+  let live = `A role is checked against the live vocabulary of ${address}.`
+  let draft = await drafted(word)
+  return new CallError(
+    'arguments',
+    message,
+    draft ? refusalWords(`${live} `, draft) : live,
+  )
 }
 
 /** Define, inspect and assign the roles kept by an app: the tools
@@ -69,6 +97,8 @@ export let runs = (
   role_set: async (call) => {
     let args = argsOf(call)
     let {
+      address: named,
+      drafted,
       definitions,
       holders: roster,
       vocab: readVocab,
@@ -113,10 +143,7 @@ export let runs = (
         try {
           abilityQuery(vocab, text(ability.query, 'query'))
         } catch (error) {
-          throw refuse(
-            'arguments',
-            error instanceof Error ? error.message : String(error),
-          )
+          throw await unread(error, { address: named, drafted })
         }
       }
     }
