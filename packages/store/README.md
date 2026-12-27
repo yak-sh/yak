@@ -349,6 +349,8 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   with the first request's capabilities.
 - `store-start`: after opening, recovers the alarm and outstanding runs without
   making the first request wait for them.
+- `store-works`: runs the store's alarm obligations in order, taking account of
+  expiry, pending writes, dormancy and exclusive draft bindings.
 - `store-schedule`: fires a store's wakes from its own alarm, arms it for the
   next instant its rows owe, and answers the directory's hourly check.
 - `store-merge`, `store-listing`, `query-refusal`, `write-owner`: the plan of

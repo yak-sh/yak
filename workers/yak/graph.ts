@@ -33,6 +33,7 @@ import { recoveryDoor } from '@yaks/session/recovery-door'
 import { outbox, rowsErased, rowsKey } from '@yaks/directory/erasure-outbox'
 import { marked } from '@yaks/cloudflare/alarm-logs'
 import { openStore } from '@yaks/store/store-opening'
+import { storeWorks } from '@yaks/store/store-works'
 import { startStore } from '@yaks/store/store-start'
 import { servingAuthority, told } from '@yaks/directory/app-serving-authority'
 import { shapeOf } from './store-schema.ts'
@@ -100,7 +101,6 @@ import { vouching } from '@yaks/store/app-writes'
 export { grantEid } from '@yaks/member/app-authority'
 import {
   type Context as AppContext,
-  expired,
   type Expiry,
 } from '@yaks/store/store-expiry'
 import { spoken } from '@yaks/store/lenses'
@@ -247,7 +247,7 @@ import {
 } from '@yaks/durable-object/branch-sockets'
 import { restoreSockets } from '@yaks/durable-object/restore-sockets'
 import { storeVisits } from '@yaks/durable-object/store-visits'
-import { earliest, type Work } from '@yaks/durable-object/alarm'
+import { earliest } from '@yaks/durable-object/alarm'
 import {
   Durable,
   type Spec,
@@ -2809,66 +2809,35 @@ export class Store extends Durable {
   #friendsWatch?: Reached
   #pageWatchesReady: void | Promise<void> = undefined
 
-  // A work of the store's own: worked once it is awake and started, inside
-  // the draft gate (`#enter`), and only while `may` holds. A dormant store
-  // opens nothing but for the mover it was let in for (`#dormancy`).
-  #own = (
-    run: (until: number) => Promise<number | null> | number | null,
-    may = () => !this.#dormancy.asleep() && !this.#refused,
-  ): Work =>
-  async (until) => {
-    if (!await this.#dormancy.awake() && !this.#dormancy.moving()) return null
-    await this.#ensureStarted()
-    if (!may()) return null
-    let leave = await this.#visits.enter(false)
-    try {
-      return await run(until)
-    } finally {
-      leave()
-    }
-  }
-
-  // What the alarm works, in this order.
-  #works: Record<string, Work> = {
-    // A temporary store (`/expires`) enters retained trash at its instant:
-    // every work after this one finds it dormant.
-    expiry: async () => {
-      let expires = await this.#ctx.storage.get<Expiry>?.('expires')
-      if (!expires) return null
-      if (expires.at > this.#now()) return expires.at
-      await this.#expiring(expires)
-      return null
+  #works = storeWorks({
+    storage: () => this.#ctx.storage,
+    now: this.#now,
+    retry: Store.RETRY,
+    awake: () => this.#dormancy.awake(),
+    moving: () => this.#dormancy.moving(),
+    dormant: () => this.#dormancy.asleep(),
+    refused: () => !!this.#refused,
+    start: () => this.#ensureStarted(),
+    enter: this.#visits.enter,
+    sleep: () => this.#dormancy.sleep(),
+    expired: () => this.#expires = undefined,
+    waiting: () => this.#writes.waiting(),
+    retrying: () => this.#refusal.waits(),
+    replay: () => this.#log.mend(),
+    directory: () => this.kind == 'directory',
+    keepsEids: () => this.#keepsEids(),
+    work: {
+      deploy: () => this.#deployment.work(),
+      workers: () => this.#ring(),
+      wakes: () => this.#schedule.wakes(),
+      direct: () => expireDirect(this.#graph, this.#now()),
+      eidFilter: () => this.#eids.work(),
+      moves: () => this.#moving(),
+      credentialDrafts: this.#migrateCredentialDrafts,
+      statistics: () => this.#deployment.statistics(),
+      versions: () => this.#firstVersions.pass(),
     },
-    // Writes the log still holds are replayed first, which is what makes the
-    // replay need nobody after a deploy. A refused store only comes back for
-    // them, or to start again after the runtime failed its start.
-    replay: this.#own(async () => {
-      let kept = this.#writes.waiting()
-      if (this.#refused) {
-        return kept || this.#refusal.waits() ? this.#now() + Store.RETRY : null
-      }
-      if (kept) await this.#log.mend()
-      return null
-    }, () => !this.#dormancy.asleep()),
-    deploy: this.#own(() => this.#deployment.work()),
-    // The runs a stack's workers have not come for, rung for again.
-    workers: this.#own(() => this.#ring()),
-    // Firing is a write; what a wake asks for is a run its commit owes.
-    wakes: this.#own(() => this.#schedule.wakes()),
-    direct: this.#own(
-      () => expireDirect(this.#graph, this.#now()),
-      () =>
-        this.kind == 'directory' && !this.#dormancy.asleep() && !this.#refused,
-    ),
-    eidFilter: this.#own(
-      () => this.#eids.work(),
-      () => this.#keepsEids() && !this.#refused,
-    ),
-    moves: this.#own(() => this.#moving(), () => true),
-    credentialDrafts: this.#own(this.#migrateCredentialDrafts),
-    statistics: this.#own(() => this.#deployment.statistics()),
-    versions: this.#own(() => this.#firstVersions.pass()),
-  }
+  })
 
   // One packet to every socket, subscribed or not: a page decides what to do
   // with a release or a draft write.
@@ -2876,19 +2845,6 @@ export class Store extends Durable {
     broadcast(socketsOn(this.#ctx, id).getWebSockets(), packet, (error) => {
       caught(error, { request, store: this.#name() })
     })
-  }
-
-  // Trashed, once it sleeps: one that fails is the alarm's to report and
-  // try again, still asleep.
-  async #expiring(expires: Expiry) {
-    await this.#dormancy.sleep()
-    let leave = await this.#visits.enter(true)
-    try {
-      await expired(this.#ctx.storage, expires)
-      this.#expires = undefined
-    } finally {
-      leave()
-    }
   }
 
   // What a release installs here, and the statistics it leaves the alarm
