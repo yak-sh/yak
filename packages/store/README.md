@@ -302,6 +302,8 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   Object migrations
 - `graph-pages`: `graphPages(host)`, the sockets and the write and read doors a
   page reaches of one graph, main's or a branch's
+- `row-names`, `teach-query`: person names and kinds on query results and
+  subscription frames, and advice for refused app queries
 - `first-versions`: `firstVersions(host)` takes a store's live rows as their
   first versions, a page at a time, once it makes its first branch
 - `lens-install`: `owedLenses(graph, doc)`, the lens rows a deployment pass

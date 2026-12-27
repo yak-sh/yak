@@ -301,15 +301,7 @@ import {
   queueOf,
   texts,
 } from '@yaks/embedding'
-import {
-  after,
-  type Clock,
-  isPromise,
-  lazy,
-  sleep,
-  system,
-  within,
-} from '@yaks/fp'
+import { type Clock, isPromise, lazy, sleep, system, within } from '@yaks/fp'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import '@yaks/trace/local'
 import { setImmediate } from 'node:timers'
@@ -327,7 +319,8 @@ import {
   drafted,
   releaseVersion,
 } from '@yaks/store/page-notice'
-import { kinded, naming } from '@yaks/store/app-subs'
+import { rowNames } from '@yaks/store/row-names'
+import { teachQuery } from '@yaks/store/teach-query'
 import type {
   Actor,
   AdmitOpts,
@@ -358,17 +351,7 @@ import {
   reads,
   writes as mayWrite,
 } from '@yaks/member'
-import {
-  and,
-  eq as equals,
-  fields as projecting,
-  type Line,
-  line,
-  list,
-  present,
-  sub,
-  whole as wholeLine,
-} from '@yaks/query'
+import { type Line, line, sub, whole as wholeLine } from '@yaks/query'
 import { type Vocab, type VocabDoc } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { storeAnatomy } from '@yaks/host/store-anatomy'
@@ -385,14 +368,6 @@ import type { ToolDef, Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/connector/app-commands'
 import { rousing, soonest, tick, type Ticked } from '@yaks/wake'
 import { armed } from '@yaks/wake/cloudflare'
-import {
-  asking,
-  mentions,
-  named,
-  type Names,
-  refsIn,
-  type Row,
-} from '@yaks/platform/listing'
 import { type Assembling, lent, planned } from '@yaks/durable-object/compose'
 import { type Host as PluginHost, type Load } from '@yaks/host'
 import type { Words } from '@yaks/host/words'
@@ -531,11 +506,10 @@ import { logged, rekey, writes } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from '@yaks/store/write-log'
 import { apex, mailNaming } from '@yaks/platform/host'
-import { appWordAdvice, inAppWords } from '@yaks/store/app-words'
 
 import { appDoc, lentDocs, meant, taught } from './vocab.ts'
 import * as manifestWords from './vocab.ts'
-import { componentsOf, teach, widened } from '@yaks/store/manifest-words'
+import { teach, widened } from '@yaks/store/manifest-words'
 
 // The doors a store answers across the homes of the words its app borrows
 // (`#spanning`), and what each is answered with.
@@ -986,7 +960,11 @@ export class Store extends Durable {
     if (rowsWritten != null) hop('rowsWritten', rowsWritten)
     this.#traces.counted(rowsRead, rowsWritten, shape)
   }
-  #people = new Map<string, string | null>()
+  #rowNames = rowNames({
+    graph: () => this.#graph,
+    vocab: () => this.#vocab,
+    personal: () => this.#personal,
+  })
   #live!: Sockets
   #afar!: Reached
   // Opens this graph's raw feed to the news it owes (`#pages`).
@@ -1722,7 +1700,7 @@ export class Store extends Durable {
   #build(teachUnknown?: string) {
     let rebinding = !!this.#subs
     let ctx = this.#ctx
-    this.#people.clear()
+    this.#rowNames.clear()
     // Which words this object speaks is a question of which object it is
     // (`kind`). One store on the platform is the directory (the meta
     // space, T-33814); one is the git object graph (D-34943); every other
@@ -2196,15 +2174,7 @@ export class Store extends Durable {
               ]
               : []),
             ...(!meta && app ? [this.#posting()] : []),
-            {
-              name: 'yak/names',
-              hooks: {
-                effect: (bundles) => {
-                  for (let b of bundles) this.#people.delete(b.entity.eid)
-                  return bundles
-                },
-              },
-            },
+            this.#rowNames.plugin,
           ],
         })
         // Trusted plugin writes use the same kernel boundary as store bookkeeping.
@@ -2457,7 +2427,7 @@ export class Store extends Durable {
         : readDoors,
       across: this.#spanning,
       uses: () => this.#uses(),
-      naming: (subs, words) => this.#naming(subs, words),
+      naming: (subs, words) => this.#rowNames.watches(subs, words),
       person: person && { watch: person, line: personLine },
       news: () => {
         if (main) this.#heralds.herald()
@@ -2472,7 +2442,7 @@ export class Store extends Durable {
       found: main
         ? (text, opts, limit) => this.#found(text, opts, { limit })
         : undefined,
-      speak: this.#speak,
+      speak: this.#rowNames.speak,
       authenticate: this.#auth,
       read: (request) => this.#callerRead(request),
       spoke: (line) => this.#spoke(line),
@@ -4683,9 +4653,6 @@ export class Store extends Durable {
   // The watches whose refusal this incarnation filed: a page asks the same
   // watch again on every reconnect, and its mistake is one break.
   #mistakes = new Set<string>()
-  // Each watch's line as the page wrote it, by the line the registry holds,
-  // which carries this store's screen (`#naming`).
-  #watched = new Map<string, string>()
 
   // A watch the store refused in its own words, the page's code wrong about
   // them (an unknown word, a line that does not parse), filed as the app's
@@ -4700,7 +4667,7 @@ export class Store extends Durable {
   // reported (@yaks/api `fault`).
   #mistook(error: unknown, held: string, branch?: number) {
     let app = this.#said('app')
-    let query = this.#watched.get(held) ?? held
+    let query = this.#rowNames.original(held)
     if (!app || status(error) != 400) return
     let message = error instanceof Error ? error.message : String(error)
     let key = `${query}\n${message}`
@@ -5187,7 +5154,7 @@ export class Store extends Durable {
       manifest: () => meant(this.#get('vocab')),
       clock: clockOf(this.#time),
       read: (req) => this.#callerRead(req),
-      speak: (rows, g) => this.#speak(rows, g),
+      speak: (rows, g) => this.#rowNames.speak(rows, g),
       vouch: (v) => this.#vouch(v),
       ignore: this.#staleGrant,
       spoke: (line) => this.#spoke(line),
@@ -6345,7 +6312,7 @@ export class Store extends Durable {
       return vouch
     },
     speaks: (comp) => !!this.#graph.vocab.comp(comp),
-    speak: (rows) => this.#speak(rows),
+    speak: (rows) => this.#rowNames.speak(rows),
   })
 
   // `/query`, watched as @yaks/api watches its own doors (`served`): a
@@ -6613,90 +6580,15 @@ export class Store extends Durable {
     onceRead,
   )
 
-  // The word a row is named by. `kind` is not a property and no client can
-  // derive it: it is the most specific component this vocabulary says the
-  // entity wears (@yaks/vocab `kindOf`), and only a store holding the
-  // vocabulary can say which that is. Every caller above reads it — the
-  // composing read calls a row by it (reach.ts), a page's listing draws with
-  // it, and the guide documents it on every row.
-  #kind = (row: Bundle): Bundle => kinded(this.#vocab, row)
-
-  // Outputs speak human (listing.ts `named`): a property that references a
-  // person answers `{eid, name}` on a query, and the name rides beside the eid
-  // on a socket. Which properties reference is the vocabulary's word
-  // (`refProps`), and who among the eids is a person is this store's own rows —
-  // the writer it minted when they first wrote here, wearing what the kernel
-  // said to call them.
-  #names = (rows: Bundle[], graph = this.#graph): Names | Promise<Names> => {
-    let { eids, refs } = mentions(rows as Row[], refsIn(graph.vocab))
-    if (!eids.length) return { refs, names: {} }
-    let missing = eids.filter((eid) => !this.#people.has(eid))
-    // Only a person is named, so the read asks for one: a query that
-    // requires `person` can match no description of the vocabulary, which
-    // the graph would otherwise derive on an isolate's first answer to rule
-    // the eids out (@yaks/code `describing`). A name is the title alone: the
-    // read is charged to the page it names (@yaks/durable-object
-    // `queryRows`), and a person's whole doc can outweigh any page. A store
-    // without `doc` holds no titles to read.
-    let read = missing.length && graph.vocab.comp('doc')
-      ? graph.read(and(
-        equals('entity.eid', list(...missing)),
-        present('person'),
-        projecting('doc.title'),
-      ))
-      : []
-    return after(read, (found) => {
-      for (let eid of missing) this.#people.set(eid, null)
-      for (let b of found) {
-        let title = (b.doc as { title?: string } | undefined)?.title
-        if (title) this.#people.set(b.entity.eid, title)
-      }
-      let names: Record<string, string> = {}
-      for (let eid of eids) {
-        let name = this.#people.get(eid)
-        if (name) names[eid] = name
-      }
-      return { refs, names }
+  #taught = (answer: Response, vocab: Vocab): Promise<Response> =>
+    teachQuery(answer, vocab, {
+      env: this.#bind,
+      directory: () => this.kind == 'directory',
+      manifest: () => meant(this.#get('vocab')),
+      released: this.#released,
+      lentDocs,
+      taught,
     })
-  }
-
-  #speak = (
-    rows: Bundle[],
-    graph = this.#graph,
-  ): Bundle[] | Promise<Bundle[]> =>
-    after(
-      this.#names(rows, graph),
-      (said) => named(rows as Row[], said) as Bundle[],
-    )
-
-  // The read door's half of the graph's `teach`: `no component called recipe` is true and
-  // useless on its own, so the store that holds the vocabulary adds where a
-  // word of your own comes from, and which words the app declares. The
-  // directory says nothing of the kind — its callers are the kernel's own —
-  // and nor does a word no vocab.json can declare (`.$was`).
-  async #taught(answer: Response, vocab: Vocab): Promise<Response> {
-    if (answer.status != 400 || this.kind == 'directory') {
-      return answer
-    }
-    let said = await answer.json() as { error?: string; message?: string }
-    let manifest = meant(this.#get('vocab'))
-    let own = [...new Set(componentsOf([manifest, ...lentDocs(manifest)]))]
-      .sort()
-    let message = inAppWords(
-      said.message ?? '',
-      own,
-      (c) => vocab.props(c),
-    )
-    let help = taught(message, this.#bind, own, this.#released())
-    let advice = help == message && appWordAdvice(message)
-    return Response.json({
-      ...said,
-      ...(said.message == null ? {} : { message: help }),
-      ...(advice && advice.commands.length
-        ? { commands: advice.commands }
-        : {}),
-    }, { status: answer.status, headers: answer.headers })
-  }
 
   // The full-text hits for words, best first, over the text this reader may
   // see: what a bare word in a query matches by, and what search and ask
@@ -6712,30 +6604,6 @@ export class Store extends Durable {
       ...opts,
       vocab: this.#vocab,
       scope: this.#graph.scope(readOpts),
-    })
-  }
-
-  // The same rows on a subscription's frames, because a subscription is that
-  // query still answering; @yaks/api already cuts each frame to what its query
-  // names. A frame keeps each row in the store's own words and says the names
-  // beside them, since a page's @yaks/client lands a row only in the words the
-  // store speaks, where `created.by` is an eid; the served client paints them,
-  // so a page that swaps `query()` for `subscribe()` gets the same rows
-  // (@yaks/store/client.js). Its question is asked the way the app's door asks a
-  // page's query (listing.ts `asking`): the platform's own rows `words` names
-  // are left out unless the line names one. The sink a socket hands in is
-  // wrapped once per sink, since `close` and `drop` find a subscription by the
-  // sink it was opened with.
-  #naming(subs: Subs, words: string[]): Subs {
-    return naming(subs, {
-      query: (line) => {
-        let asked = asking(line, words, this.#personal)
-        if (this.#watched.size >= 256) this.#watched.clear()
-        this.#watched.set(asked, line)
-        return asked
-      },
-      kind: this.#kind,
-      names: this.#names,
     })
   }
 
