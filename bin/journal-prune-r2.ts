@@ -1,11 +1,9 @@
 // T-11489. Upload an already verified archive to the private backup
 // bucket, outside the rotating snapshots, then download-verify its SHA-256.
 import { createHash } from 'node:crypto'
-import { createInterface } from 'node:readline'
-import { Readable } from 'node:stream'
 import { vaultOf } from '../packages/cli/vault.ts'
 import { reveal } from '@yaks/secrets'
-import { verify } from './journal-prune-export.ts'
+import { lf, verify } from './journal-prune-export.ts'
 
 let sha256 = async (bytes: ReadableStream<Uint8Array>) => {
   let hash = createHash('sha256'), size = 0
@@ -22,12 +20,8 @@ let archive = async (path: string) => {
     stdout: 'piped',
     stderr: 'null',
   }).spawn()
-  let lines = createInterface({
-    input: Readable.from(zstd.stdout),
-    crlfDelay: Infinity,
-  })
   try {
-    let body = await verify(lines)
+    let body = await verify(lf(zstd.stdout))
     if (!(await zstd.status).success) {
       throw new Error('archive decompression failed')
     }
@@ -38,8 +32,6 @@ let archive = async (path: string) => {
     } catch { /* Already exited. */ }
     await zstd.status
     throw error
-  } finally {
-    lines.close()
   }
 }
 
@@ -77,6 +69,9 @@ if (import.meta.main) {
   if (mode == 'check') {
     console.log(JSON.stringify({ ...verified, ...local }))
   } else {
+    if (Object.keys(verified.credentials).length) {
+      throw new Error('the archive still holds credentials')
+    }
     let remote =
       `r2:yak-graph-backups/journal-prune/T-11489/${local.sha256}.ndjson.zst`
     let env = await envOf()

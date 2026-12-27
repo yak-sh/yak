@@ -3,6 +3,8 @@
 // reference are kept as recorded, packed-text addresses included, unless it
 // holds command output or nobody has said what it holds. Those are left out in
 // SQLite, marked `omitted`, and counted by name in the archive's last line.
+// A credential inside a kept value is replaced (./journal-prune-redact.ts) and
+// counted there by field and kind.
 import {
   among,
   and,
@@ -25,11 +27,9 @@ import {
   table,
   val,
 } from '@yaks/sql'
-import { createInterface } from 'node:readline'
-import { stdin } from 'node:process'
 import { open } from '@yaks/sqlite/db'
-import { scrub } from '../packages/session/scrub.ts'
 import { gone, recorded } from './journal-prune.ts'
+import { type Kinds, redact } from './journal-prune-redact.ts'
 import { meta } from '@yaks/sqlite'
 import tools from '../packages/tools/vocab.json' with { type: 'json' }
 import runtime from '../packages/harness/runtime/vocab.json' with {
@@ -113,7 +113,17 @@ let tallied = (named: Named, label: string, f: Row) => {
   if (at.longest != null) at.longest = Math.max(at.longest, Number(f.length))
 }
 
-let schema = 't11489-journal-without-output-v2'
+type Redacted = Record<string, Kinds>
+let redacted = (all: Redacted, name: string, value: string) => {
+  let out = redact(value)
+  for (let [kind, n] of Object.entries(out.kinds)) {
+    let at = all[name] ??= {}
+    at[kind] = (at[kind] ?? 0) + n
+  }
+  return out.value
+}
+
+let schema = 't11489-journal-without-output-v3'
 let changes = ['id', 'tx', 'ordinal', 'entity', 'component', 'operation']
 let fields = ['id', 'change', 'ordinal', 'field', 'present']
 let cols = (a: string[]) => a.map((k) => col(k))
@@ -183,7 +193,8 @@ export let stream = async (
     let bound = boundary(d),
       words = recorded(d),
       counts = buckets(),
-      named: Named = {}
+      named: Named = {},
+      taken: Redacted = {}
     await write(
       JSON.stringify({ schema, ...bound, words: Object.fromEntries(words) }) +
         '\n',
@@ -208,13 +219,19 @@ export let stream = async (
         let count = counts[words.get(String(r.component))!]
         count.changes++
         count.fields += fs.length
-        for (let f of fs) tallied(named, words.get(String(r.component))!, f)
+        let label = words.get(String(r.component))!
+        for (let f of fs) {
+          tallied(named, label, f)
+          if (typeof f.value == 'string') {
+            f.value = redacted(taken, nameOf(label, String(f.field)), f.value)
+          }
+        }
         lines.push(JSON.stringify({ ...history(changes, r), fields: fs }))
       }
       await write(lines.join('\n') + '\n')
       at = Number(rows.at(-1)!.id)
     }
-    await write(JSON.stringify({ counts, named }) + '\n')
+    await write(JSON.stringify({ counts, named, redacted: taken }) + '\n')
     return bound
   } finally {
     d.query({ t: 'rollback' })
@@ -278,14 +295,29 @@ export let inventory = (d: Driver, b: Bound) => {
   }
 }
 
+/** Lines of a byte stream, split at LF alone: JSON leaves U+2028 and U+2029
+ * bare inside a string, and node's readline splits there. */
+export let lf = async function* (bytes: ReadableStream<Uint8Array>) {
+  let decoder = new TextDecoder('utf-8', { fatal: true }), rest = ''
+  for await (let chunk of bytes) {
+    let parts = (rest + decoder.decode(chunk, { stream: true })).split('\n')
+    rest = parts.pop()!
+    yield* parts
+  }
+  rest += decoder.decode()
+  if (rest) yield rest
+}
+
 // Read the complete decompressed stream. Only names, counts and bounds go to
-// stdout, with how many kept values look like a credential (`credentials`).
+// stdout: what the export replaced (`redacted`), and any credential it missed
+// (`credentials`), which is empty in an archive fit to upload.
 export let verify = async (lines: AsyncIterable<string>) => {
   let bound: Bound | undefined,
     words: Record<string, string> = {},
     counts = buckets(),
     named: Named = {},
-    credentials: Record<string, number> = {}
+    taken: Redacted = {},
+    credentials: Redacted = {}
   let last = 0, ended = false, n = 0
   let id = (v: unknown) =>
     typeof v == 'number' && Number.isSafeInteger(v) && v > 0
@@ -319,10 +351,11 @@ export let verify = async (lines: AsyncIterable<string>) => {
     }
     if (Object.hasOwn(r, 'counts')) {
       require(
-        keys(r, ['counts', 'named']) &&
+        keys(r, ['counts', 'named', 'redacted']) &&
           JSON.stringify(r.counts) == JSON.stringify(counts) &&
           JSON.stringify(r.named) == JSON.stringify(named),
       )
+      taken = r.redacted as Redacted
       ended = true
       continue
     }
@@ -358,9 +391,8 @@ export let verify = async (lines: AsyncIterable<string>) => {
           : (f.value === null || typeof f.value == 'string') &&
             (f.ref === null || id(f.ref)),
       )
-      if (typeof f.value == 'string' && scrub(f.value) != f.value) {
-        let name = nameOf(label, key)
-        credentials[name] = (credentials[name] ?? 0) + 1
+      if (typeof f.value == 'string') {
+        redacted(credentials, nameOf(label, key), f.value)
       }
       tallied(named, label, f)
     }
@@ -368,15 +400,11 @@ export let verify = async (lines: AsyncIterable<string>) => {
     counts[label].fields += (r.fields as Row[]).length
   }
   require(bound && ended)
-  return { ...bound!, counts, named, credentials }
+  return { ...bound!, counts, named, redacted: taken, credentials }
 }
 
 if (import.meta.main && Deno.args[0] == 'verify') {
-  console.log(
-    JSON.stringify(
-      await verify(createInterface({ input: stdin, crlfDelay: Infinity })),
-    ),
-  )
+  console.log(JSON.stringify(await verify(lf(Deno.stdin.readable))))
 } else if (import.meta.main) {
   let [mode, path, a, t] = Deno.args
   if (!path || !['export', 'inventory'].includes(mode)) {

@@ -17,8 +17,9 @@ import tools from '../packages/tools/vocab.json' with { type: 'json' }
 import session from '../packages/session/vocab.json' with { type: 'json' }
 import { METADATA } from '../packages/sqlite/layout.ts'
 import { SPINE } from '../packages/sqlite/testing.ts'
-import { inventory, stream, verify } from './journal-prune-export.ts'
+import { inventory, lf, stream, verify } from './journal-prune-export.ts'
 import { gone, prune, recorded } from './journal-prune.ts'
+import { redact } from './journal-prune-redact.ts'
 
 let d = open(':memory:')
 let vocab = loadVocab([tools, session])
@@ -50,7 +51,10 @@ recordPack(
   await storePack(blobs, new Map([[sha, secret], [saidSha, said]])),
   [sha, saidSha],
 )
-let args = JSON.stringify({ command: 'ls -la', token: 'fixture-token' })
+// Literal U+2028 and U+2029, as JSON leaves them.
+let separated = 'ls -la \u2028 next \u2029 last'
+let args = JSON.stringify({ command: separated, token: 'fixture-token' })
+let cleared = JSON.stringify({ command: separated, token: '[redacted]' })
 let reads = 0
 ok(packedScalar(d, (address) => {
   reads++
@@ -145,7 +149,7 @@ test('the archive keeps arguments, words, addresses and references', () => {
     [JSON.stringify(saidSha), null, null],
     [JSON.stringify('an older row holds its eid'), null, null],
   ])
-  equal(held(2), [[args, null, null], [null, 1, null]])
+  equal(held(2), [[cleared, null, null], [null, 1, null]])
   equal(held(5), [['"done"', null, null]])
 })
 
@@ -174,7 +178,101 @@ test('the reader counts every field by name, unknown ones among them', async () 
       ['attempt.stdout', { count: 1, omitted: 'unknown', longest }],
     ],
   )
-  equal(read.credentials, { 'call.args': 1 })
+  equal(read.redacted, { 'call.args': { assignment: 1 } })
+  equal(read.credentials, {})
+})
+
+test('the reader finds a credential the export missed', async () => {
+  let read = await verify(all(edited(2, { value: args })))
+  equal(read.credentials, { 'call.args': { assignment: 1 } })
+})
+
+test('an archive splits at LF alone, wherever its bytes are cut', async () => {
+  let bytes = new TextEncoder().encode(lines.join('\n') + '\n')
+  let cut = new ReadableStream<Uint8Array>({
+    start(c) {
+      for (let i = 0; i < bytes.length; i += 7) c.enqueue(bytes.slice(i, i + 7))
+      c.close()
+    },
+  })
+  ok(lines[2].includes('\u2028') && lines[2].includes('\u2029'))
+  equal(await Array.fromAsync(lf(cut)), lines)
+})
+
+// Joined here, so no scanner takes a fixture for a key.
+let key = ['sk', 'ant', 'fixture0123456789'].join('-')
+let pem = (body: string, end = true) =>
+  ['-----BEGIN RSA ', `PRIVATE KEY-----\n${body}`]
+    .concat(end ? ['\n-----END RSA ', 'PRIVATE KEY-----'] : []).join('')
+let h = 'yak_secret_fixture-sk-0123456789'
+let cleaned = (s: string) => {
+  let once = redact(JSON.stringify(s))
+  // What is left holds nothing more to take.
+  equal(redact(once.value), { value: once.value, kinds: {} })
+  return [JSON.parse(once.value), once.kinds]
+}
+
+test('a credential goes and the words around it stay', () => {
+  equal(
+    [
+      `run ${key} now`,
+      `a\n${pem('MIIfixture')}\nb`,
+      `a ${pem('MIIfixture', false)}`,
+      'curl -H "Authorization: Bearer abc.def" https://a.test',
+      'curl -H "Authorization: Token abc" https://a.test',
+      'A_PASSWORD="two words" B=1',
+      'AWS_SECRET_ACCESS_KEY=abc/def+1 next',
+      'https://a.test/?token=abc&page=2',
+      'tool --api-key abc --page 2',
+      String.raw`echo "{\"token\":\"abc\",\"page\":2}"`,
+    ].map(cleaned),
+    [
+      ['run [redacted] now', { provider_key: 1 }],
+      ['a\n[redacted]\nb', { private_key: 1 }],
+      ['a [redacted]', { private_key: 1 }],
+      ['curl -H "Authorization: [redacted]" https://a.test', { bearer: 1 }],
+      ['curl -H "Authorization: [redacted]" https://a.test', { assignment: 1 }],
+      ['A_PASSWORD="[redacted]" B=1', { assignment: 1 }],
+      ['AWS_SECRET_ACCESS_KEY=[redacted] next', { assignment: 1 }],
+      ['https://a.test/?token=[redacted]&page=2', { assignment: 1 }],
+      ['tool --api-key [redacted] --page 2', { assignment: 1 }],
+      [
+        String.raw`echo "{\"token\":\"[redacted]\",\"page\":2}"`,
+        { assignment: 1 },
+      ],
+    ],
+  )
+})
+
+test('a credential goes from arguments at any depth', () => {
+  let inner = (value: unknown) => ({
+    secret: { name: 'A', value },
+    list: [{ password: value }],
+    page: 2,
+  })
+  let mark = '[redacted]'
+  equal(
+    redact(JSON.stringify({ args: JSON.stringify(inner('abc')) })),
+    {
+      value: JSON.stringify({ args: JSON.stringify(inner(mark)) }),
+      kinds: { assignment: 2 },
+    },
+  )
+})
+
+test('a vault handle and ordinary words stay exactly as they were', () => {
+  for (
+    let s of [
+      h,
+      `token=${h}`,
+      `"token": "${h}", "page": 2`,
+      `Authorization: Bearer ${h}`,
+      `Authorization: Bearer ${h.replace('secret', 'sentinel')}`,
+      'a task-0123456789 and max_tokens: 5',
+    ]
+  ) equal(redact(JSON.stringify(s)), { value: JSON.stringify(s), kinds: {} })
+  let spaced = `{ "token": "${h}", "n": 1.0 }`
+  equal(redact(spaced), { value: spaced, kinds: {} })
 })
 
 test('the reader refuses output, an unlisted unknown value and a cut archive', async () => {

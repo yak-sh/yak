@@ -16,7 +16,16 @@ of packed text. It leaves out command output, which T-11507 deletes:
 A field nobody has classified is left out too, but counted by name. It does not
 hold the packed text itself, only the address.
 
+A credential inside a kept value is replaced with `[redacted]`: provider keys,
+JWTs, bearer and basic values, whole private-key blocks, and values assigned to
+a name such as `token` or `password`. The rest of the value stays, and so do
+vault handles. `bin/journal-prune-redact.ts` has the rules, which take too much
+rather than too little.
+
 ## Export and pilot
+
+Run these from a checkout with its dependencies installed, which
+`deno task check:types` does.
 
 1. Use the real live graph path, not the tracker or a backup. Hold the pool lock
    for the handoff's window. Check the free-space floor from the handoff (the
@@ -55,8 +64,9 @@ hold the packed text itself, only the address.
    value's length. Record the unknown names and counts on T-11489. For each one,
    find out what it holds, add it to `kept` or `output` there, and export again.
    If you cannot tell, say so on T-11489 and do not delete until that is
-   answered. `credentials` counts kept values shaped like a credential, by
-   field. Record those counts too, never the values.
+   answered. `redacted` counts what the export replaced, by field and kind;
+   record it, never a value. `credentials` counts what the same rules still
+   find, and must be `{}`: `put` refuses an archive where it is not.
 4. Run `deno run -A bin/journal-prune-r2.ts put "$work/journal.ndjson.zst"`.
    This validates the local file again, uploads to the private backup bucket
    outside `snapshots/`, then downloads all compressed bytes and compares size
