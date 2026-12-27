@@ -605,20 +605,20 @@ seated in the spaces we run so agents use their apps as him (the
 support.
 
 `deploys` joins uploads to deployments and reads each commit’s `BOUNDARIES` from
-`migrate.ts` (`MARKS` in older commits). Rollback retains every boundary main
-has carried, even after its deployment ages out of Cloudflare’s history. This
-conservatively includes failed builds. A secret change's version has no message
-and carries the commit of the upload it copied, the one just before it
-(`sourceOf`, which deploy catch-up reads too when such a version serves); once
-that upload ages out of the list, the copy's commit is inferred, which refuses
-rolling back to it but to no other version. An inferred commit or incomplete
-migration history cannot authorize rollback. `errors` reads every unresolved
-platform bug (not resolved or archived), however old, newest first, through the
-tracker's signed door. There is no time window by default; `--since` optionally
-narrows by last seen. The header counts the matching bugs and each line gives
-lifetime counts. The tracker connection in this box's config supplies the URL
-and signing key. `tail` watches live traffic, using the box's GNU `timeout` to
-stop Wrangler and its launcher together.
+`packages/admin/migration-boundaries.ts` (`MARKS` in older commits). Rollback
+retains every boundary main has carried, even after its deployment ages out of
+Cloudflare’s history. This conservatively includes failed builds. A secret
+change's version has no message and carries the commit of the upload it copied,
+the one just before it (`sourceOf`, which deploy catch-up reads too when such a
+version serves); once that upload ages out of the list, the copy's commit is
+inferred, which refuses rolling back to it but to no other version. An inferred
+commit or incomplete migration history cannot authorize rollback. `errors` reads
+every unresolved platform bug (not resolved or archived), however old, newest
+first, through the tracker's signed door. There is no time window by default;
+`--since` optionally narrows by last seen. The header counts the matching bugs
+and each line gives lifetime counts. The tracker connection in this box's config
+supplies the URL and signing key. `tail` watches live traffic, using the box's
+GNU `timeout` to stop Wrangler and its launcher together.
 
 `revert` requires main to match its remote, creates a fresh worktree, and uses
 the same primitive as `task land` to publish. It returns after the push; main's
@@ -906,13 +906,14 @@ the same reason.
 - Creating an index before its column existed broke directory boot.
 - Rollback boot failed on an old vocabulary index the migrated rows violated.
 
-`migrate.ts` lists every stored-shape pass in `BOUNDARIES`, in marker order; a
-pass that writes only columns the build before it already reads is not one. A
-pass deleted once it has run everywhere keeps its name in the list, because the
-code after it still reads the shape it made. A refused pass is not a boundary
-either: its transaction rolls back, the data did not move, and its marker stays
-unchanged. `yak admin deploys` still treats a version carrying that pass as a
-potential boundary, because another Store may have completed it.
+`packages/admin/migration-boundaries.ts` lists every stored-shape pass in
+`BOUNDARIES`, in marker order; a pass that writes only columns the build before
+it already reads is not one. A pass deleted once it has run everywhere keeps its
+name in the list, because the code after it still reads the shape it made. A
+refused pass is not a boundary either: its transaction rolls back, the data did
+not move, and its marker stays unchanged. `yak admin deploys` still treats a
+version carrying that pass as a potential boundary, because another Store may
+have completed it.
 
 Rows move with the store mover (@yaks/store/mover, D-45640), never inside boot.
 A Store moves from its alarm once it serves, one transaction of fifty rows at a

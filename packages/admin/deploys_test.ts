@@ -455,6 +455,22 @@ test('the deployment history reads its files in two git runs, however many commi
   assertEquals(reads.length, 2)
 })
 
+test('rollback retains boundaries across the move into @yaks/admin', async () => {
+  let { from } = box({
+    ...two,
+    files: {
+      [`${NEW}:packages/admin/migration-boundaries.ts`]: source('one', 'two'),
+      [migrate(OLD)]: source('one'),
+      [compiler(NEW)]: ask1,
+      [compiler(OLD)]: ask1,
+    },
+  })
+  let [current, older] = await deploys(from)
+  assertEquals(current.marks, ['yak/store/one', 'yak/store/two'])
+  assertEquals(older.marks, ['yak/store/one'])
+  assertEquals(older.refusal, 'no rollback: data moved (yak/store/two)')
+})
+
 test('a commit before migrate.ts has no passes, and one git cannot read is unknown', async () => {
   let files = { [migrate(NEW)]: source('one') }
   let marks = async (tree: string) =>

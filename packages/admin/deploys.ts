@@ -657,7 +657,12 @@ export let sources = (
   }
 }
 
-let MIGRATE = 'workers/yak/migrate.ts'
+// Read both paths so moving the list cannot hide a past boundary.
+let MIGRATIONS = [
+  'packages/admin/migration-boundaries.ts',
+  'workers/yak/migrate.ts',
+]
+let migrationFiles = (sha: string) => MIGRATIONS.map((path) => `${sha}:${path}`)
 
 // How many uploads the history shows beside every version a retained
 // deployment serves. Cloudflare lists a hundred.
@@ -681,8 +686,8 @@ export let deploys = async ({ ask, run, read }: Sources): Promise<Deploy[]> => {
   // The commits that moved data, and what each declared, wait on nothing
   // Cloudflare says, so they are read while it answers.
   let moving = async () => {
-    let shas = await lines('--format=%H', '--', MIGRATE)
-    return { shas, files: await filesAt(shas.map((s) => `${s}:${MIGRATE}`)) }
+    let shas = await lines('--format=%H', '--', ...MIGRATIONS)
+    return { shas, files: await filesAt(shas.flatMap(migrationFiles)) }
   }
   let [vs, ds, log, moved, shallow] = await Promise.all([
     measured('versions_ms', () => ask('/versions?deployable=true')),
@@ -718,17 +723,20 @@ export let deploys = async ({ ask, run, read }: Sources): Promise<Deploy[]> => {
       'files_ms',
       () =>
         filesAt(
-          shas.flatMap((sha) =>
-            [MIGRATE, ...COMPILERS].map((path) => `${sha}:${path}`)
-          ),
+          shas.flatMap((
+            sha,
+          ) => [
+            ...migrationFiles(sha),
+            ...COMPILERS.map((path) => `${sha}:${path}`),
+          ]),
         ),
     ),
   ])
-  // A commit predating migrate.ts has no passes; a missing commit is
+  // A commit predating the boundaries list has no passes; a missing commit is
   // unknown. Ask git about the tree, not about its error wording.
   let without = async (sha: string): Promise<string[] | null> => {
     try {
-      return await run(['ls-tree', sha, '--', MIGRATE]) ? null : []
+      return await run(['ls-tree', sha, '--', ...MIGRATIONS]) ? null : []
     } catch (error) {
       if (error instanceof GitFailure) return null
       throw error
@@ -736,8 +744,18 @@ export let deploys = async ({ ask, run, read }: Sources): Promise<Deploy[]> => {
   }
   let marks = new Map<string, string[] | null>()
   for (let sha of new Set([...shas, ...moves])) {
-    let source = files.get(`${sha}:${MIGRATE}`)
-    marks.set(sha, source != null ? marksIn(source) : await without(sha))
+    let sources = migrationFiles(sha).flatMap((spec) => {
+      let source = files.get(spec)
+      return source == null ? [] : [marksIn(source)]
+    })
+    marks.set(
+      sha,
+      !sources.length
+        ? await without(sha)
+        : sources.includes(null)
+        ? null
+        : sources.flatMap((marks) => marks!),
+    )
   }
   for (let row of rows) {
     if (row.commit) row.marks = marks.get(row.commit.sha)!

@@ -36,7 +36,7 @@
 // store's answer from outside (`yak admin move --rehearse`). It runs for
 // real only where `live` names: nowhere until every rehearsal is clean, then
 // the app stores, then every store, the directory last. The release that
-// makes a rule live adds its mark to migrate.ts `BOUNDARIES`, so a rollback
+// makes a rule live adds its mark to `BOUNDARIES` in @yaks/admin, so a rollback
 // never lands on code that cannot read what it moved.
 import { type Bundle, dead, Refused, type Row } from '@yaks/graph'
 import { isPromise } from '@yaks/fp'

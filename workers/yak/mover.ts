@@ -109,7 +109,7 @@ export let RULES: Rule[] = [
   },
   trialCompMove,
   // These delete leftovers and change no shape, so a rollback may cross them:
-  // their marks stay out of migrate.ts `BOUNDARIES`.
+  // their marks stay out of `BOUNDARIES` in @yaks/admin.
   ...erasedMoves.map((rule): Rule => ({
     ...rule,
     stores: 'directory',

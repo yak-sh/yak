@@ -156,7 +156,7 @@ alarm once it serves, fifty rows to a transaction. workers/yak/README.md,
   every store inside a transaction the store rolls back, and reports what each
   store found, moved and failed. A space or `space/app` narrows it.
 - A clean rule goes `live: 'apps'`, then `'all'`, the directory last; its mark
-  joins `BOUNDARIES` in workers/yak/migrate.ts in that release, so a rollback
+  joins `BOUNDARIES` in packages/admin/migration-boundaries.ts in that release, so a rollback
   never lands on code that can't read the moved rows.
 - A migration a declared lens covers expands while source rows remain, then
   contracts in the mover's final transaction. The store keeps its newest
