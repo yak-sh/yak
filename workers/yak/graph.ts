@@ -1,5 +1,6 @@
+import { storeFences } from '@yaks/directory/store-fences'
 import { callerLeft } from '@yaks/store/caller-left'
-import { SLOW, slowRequests } from '@yaks/directory/slow-requests'
+import { slowRequests } from '@yaks/directory/slow-requests'
 import { mending } from '@yaks/durable-object/directory-protocol'
 import { readBatch } from '@yaks/api/read-batches'
 import { gitLoan } from '@yaks/directory/directory-git'
@@ -27,19 +28,10 @@ import {
   unmoved,
 } from '@yaks/store/store-schema'
 import {
-  appCopyOf,
-  COPY,
   copyOf,
   EPOCH,
-  fenceTurns,
-  FORMER,
-  handover,
-  LOWERED,
   MEND_PATH,
-  RAISING,
   READS,
-  regionalOf,
-  type ServingCopyDoor,
   servingDirectory,
   Unfenced,
 } from '@yaks/directory/directory-copy'
@@ -48,10 +40,6 @@ import {
   directoryRewind,
   recoverDirectory,
 } from '@yaks/directory/directory-rewind'
-import {
-  RegionalAuthority,
-  type RegionalJournal,
-} from '@yaks/serving/regional-route'
 import { queryCache } from '@yaks/store/query-cache'
 import { answers, recalling } from '@yaks/durable-object/answered'
 import {
@@ -63,12 +51,7 @@ import {
 import { plainRead } from '@yaks/store/store-listing'
 import { lightListing } from '@yaks/store/light-listing'
 import { alarmRecovery } from '@yaks/store/alarm-recovery'
-import {
-  appFence,
-  directoryFence,
-  fenceScope,
-  NONE,
-} from '@yaks/store/fenced-graph'
+import { appFence, directoryFence, NONE } from '@yaks/store/fenced-graph'
 import { type GraphPages, graphPages } from '@yaks/store/graph-pages'
 import { branchStorage, mainStorage } from '@yaks/store/store-binding'
 import { type Kernel, type Lend, lends, type Lent } from '@yaks/store/lent'
@@ -472,15 +455,7 @@ import {
 import { pagePresence } from '@yaks/directory/page-presence'
 import { personLine } from '@yaks/directory/person-lines'
 import { personWatch } from '@yaks/directory/person-watch'
-import {
-  type Committed,
-  DECIDES,
-  fenceActivity,
-  type FenceWaits,
-  fenceWaits,
-  raisedAt,
-  unconfirmed,
-} from '@yaks/directory/fence'
+import { DECIDES } from '@yaks/directory/fence'
 import {
   retiredIn,
   scheduleMark,
@@ -754,7 +729,7 @@ type Word =
   // The newest revision the serving copy has confirmed (directory-copy.ts
   // `fenceTurns`), kept across incarnations.
   | 'directory-confirmed'
-  // The committed fences it has not confirmed (`#outlasted`).
+  // The committed fences it has not confirmed (@yaks/directory/store-fences).
   | 'directory-fences'
   | 'app-copy-revision'
   // The eid filter this store last made and told (@yaks/directory/eid-keeper `Kept`).
@@ -913,7 +888,6 @@ export class Store extends Durable {
   // request it held long says what held it (`#slow`).
   #lately = held()
   #doing = new AsyncLocalStorage<Ran>()
-  #fenceWaits = new WeakMap<Ran, FenceWaits>()
   // How long each request waited on confirmations the runtime owes it: the
   // storage's that its write is durable, the serving copy's that it holds the
   // revision answered, and the bucket's whether a restore is owed
@@ -931,7 +905,7 @@ export class Store extends Durable {
     born: () => this.#born,
     doing: () => this.#doing.getStore(),
     lately: this.#lately,
-    fenceWaits: (doing) => this.#fenceWaits.get(doing),
+    fenceWaits: (doing) => this.#fences.waits(doing),
     confirmed: (doing) => this.#confirms.get(doing),
   })
   #leaving = callerLeft({
@@ -969,40 +943,23 @@ export class Store extends Durable {
   #reading!: Handler
   #auth!: Authenticate
   #meta!: Meta
-  // The serving fence each write under way commits under
-  // (@yaks/store/fenced-graph).
-  #fence = fenceScope()
-  // This object's write turns and the fences they hold: the isolate can
-  // outlive the object, and a turn the reset one held must not hold this one
-  // (directory-copy.ts `fenceTurns`).
-  #turns = fenceTurns({
-    // Only the directory keeps one: an app store's copy has none to read.
-    read: () => {
-      try {
-        return Number(this.#get('directory-confirmed') ?? 0)
-      } catch {
-        // Unread, the copy is asked again, as before it was kept.
-        return undefined
-      }
-    },
-    write: (revision) => {
-      try {
-        if (this.kind != 'directory') return
-        let before = Number(this.#get('directory-confirmed') ?? 0)
-        this.#put('directory-confirmed', String(revision))
-        this.#outlasted(before, revision)
-      } catch (error) {
-        // Unkept, the next incarnation asks the copy, as before it was kept.
-        if (!stopped(error)) {
-          caught(error, { request: 'keep confirmed directory revision' })
-        }
-      }
-    },
+  // The serving copy's fences over this object's writes
+  // (@yaks/directory/store-fences).
+  #fences = storeFences({
+    kind: () => this.kind,
+    read: (key) => this.#get(key as Word),
+    write: (key, value) => this.#put(key as Word, value),
+    drop: (key) => this.#kv.delete(key as Word),
+    bind: () => this.#bind as Env,
+    open: () => !!this.#sql,
+    tx: (body) => this.#tx(body),
+    forgetting: (body) => this.#forgetting(body),
+    doing: () => this.#doing.getStore(),
+    now: () => this.#now(),
+    clock: () => clockOf(this.#time),
+    trust: (rows) => this.#trust(rows, null),
+    keep: (work) => this.#ctx.waitUntil?.(work),
   })
-  #regionalHeld = new Map<number, () => void>()
-  // When the copy was asked for each fence a write holds.
-  #raised = new Map<number, number>()
-  #regionalRoutes?: RegionalAuthority
   #bind: Bindings
   // The bindings as the runtime gave them, for the one bucket read whose stall
   // must not restart the object (`#directoryRewind`).
@@ -1537,7 +1494,7 @@ export class Store extends Durable {
     if (this.kind == 'directory') this.ceiling.spare()
     else this.#paying(name)
     await this.#prepare()
-    await this.#mutateApp('open app data', () =>
+    await this.#fences.mutate('open app data', () =>
       this.#atomic(() => {
         // The waking request supplies the capabilities the first binding needs.
         // Remember them before building, rather than replacing that binding in
@@ -2086,28 +2043,28 @@ export class Store extends Durable {
     }
     let fence = meta
       ? directoryFence(vocab, {
-        scope: this.#fence,
+        scope: this.#fences.scope,
         decides: DECIDES,
-        copy: this.#copy,
-        fenced: (...said) => this.#fenced(...said),
+        copy: this.#fences.copy,
+        fenced: (...said) => this.#fences.fenced(...said),
         committed: () => Number(this.#get('directory-revision') ?? 0),
         // The transaction commits synchronously from here, so the write holds
         // its fence no longer, though its effects may run on for a while.
         commit: (revision, words) => {
           this.#put('directory-revision', String(revision))
-          this.#fenceCommitted(revision, words)
-          this.#releasedFence(revision)
+          this.#fences.kept(revision, words)
+          this.#fences.released(revision)
         },
       })
       : app
       ? appFence(vocab, {
-        scope: this.#fence,
-        copy: this.#appCopy,
-        fenced: (...said) => this.#fenced(...said),
-        committed: this.#committed,
+        scope: this.#fences.scope,
+        copy: this.#fences.appCopy,
+        fenced: (...said) => this.#fences.fenced(...said),
+        committed: this.#fences.committed,
         commit: (revision) => {
           this.#put('app-copy-revision', String(revision))
-          this.#turns.released(revision)
+          this.#fences.turns.released(revision)
         },
       })
       : undefined
@@ -2138,8 +2095,8 @@ export class Store extends Durable {
           ...options,
           clock: clockOf(this.#time),
           observing: (effects) => {
-            let revision = this.#fence.at()
-            if (revision != null) this.#turns.committed(revision)
+            let revision = this.#fences.scope.at()
+            if (revision != null) this.#fences.turns.committed(revision)
             return effectsTimed(effects)
           },
           report: (error, { phase, plugin }) =>
@@ -2192,7 +2149,7 @@ export class Store extends Durable {
         }
         if (!meta && app && this.#bind.SERVING_COPY) {
           g.book = (...args) =>
-            this.#mutateApp('book app data', () => {
+            this.#fences.mutate('book app data', () => {
               let written = book(...args)
               if (isPromise(written)) {
                 throw new Error('App bookkeeping must be synchronous')
@@ -2208,7 +2165,7 @@ export class Store extends Durable {
         }
         g.admit = (bundles, opts) => {
           let run = () => trusted(opts, () => admit(bundles, opts))
-          return fence ? this.#fence.write.run(NONE, run) : run()
+          return fence ? this.#fences.scope.write.run(NONE, run) : run()
         }
         return g
       },
@@ -2377,7 +2334,7 @@ export class Store extends Durable {
     if (main && this.kind == 'directory') {
       let env = this.#bind as Env, { storage } = this.#ctx
       this.#friendsWatch = person = personWatch(g, {
-        committed: this.#committed,
+        committed: this.#fences.committed,
         revision: () => revision(this.#sql, 'data'),
         whereabouts: (people) => this.#presence.whereabouts(g, people),
         // What these lines take from outside the graph (a domain's DNS and
@@ -2508,213 +2465,6 @@ export class Store extends Durable {
 
   #get(k: Word): string | null {
     return this.#slots.read(k)
-  }
-
-  /** The directory's door to its serving copy, handed over from the one it
-   * fenced before: a directory that has committed under a fence and holds no
-   * mark of which copy fenced it under the former one. */
-  #copy = () =>
-    handover(
-      this.#bind as Env,
-      () =>
-        this.#get('serving-copy') ??
-          (this.#get('directory-revision') ? FORMER : null),
-      () => this.#put('serving-copy', COPY),
-    )
-
-  #appCopy = (): ServingCopyDoor | undefined => {
-    if (!this.#bind.SERVING_COPY || this.#get('app-copy-revision') == null) {
-      return
-    }
-    let store = this.#get('name')
-    if (!store || this.kind != 'app') return
-    return appCopyOf(this.#bind.SERVING_COPY, store)
-  }
-
-  #copyClosed = false
-  async #forgetAppCopy(store?: string) {
-    let copy = store && this.kind == 'app'
-      ? appCopyOf(this.#bind.SERVING_COPY, store)
-      : !store
-      ? this.#appCopy()
-      : undefined
-    if (!copy) return
-    this.#copyClosed = true
-    try {
-      await copy.begin(this.#sql && !store ? this.#committed() : undefined)
-    } catch (error) {
-      this.#copyClosed = false
-      throw error
-    }
-  }
-
-  /** The Store's synchronous mutations that do not enter through graph.apply. */
-  #mutateApp = <T extends Settled>(
-    name: string,
-    write: () => T,
-  ): T | Promise<T> => {
-    let copy = this.#appCopy()
-    if (!copy || this.#fence.batch.getStore() != null) return write()
-    return this.#fenced(copy, (at) => {
-      let result = this.#fence.batch.run(
-        at,
-        () =>
-          this.#forgetting(() =>
-            this.#tx(() => {
-              if (at <= this.#committed()) throw new Unfenced('App write')
-              this.#put('app-copy-revision', String(at))
-              return write()
-            })
-          ),
-      )
-      this.#turns.released(at)
-      this.#turns.committed(at)
-      return result
-    }, name)
-  }
-
-  #leases(): RegionalJournal | undefined {
-    let body = this.#get('regional-route-leases')
-    return body ? JSON.parse(body) as RegionalJournal : undefined
-  }
-
-  get #regional(): RegionalAuthority {
-    return this.#regionalRoutes ??= new RegionalAuthority({
-      read: () => this.#leases(),
-      write: (journal) =>
-        this.#put('regional-route-leases', JSON.stringify(journal)),
-      committed: this.#committed,
-      door: (region) => {
-        let door = regionalOf(this.#bind.SERVING_COPY, region)
-        if (!door) throw new Error(`Regional route door missing in ${region}`)
-        return door
-      },
-      clock: clockOf(this.#time),
-      failed: (e, region) =>
-        caught(e, { request: 'regional route invalidation', region }),
-    })
-  }
-
-  #fenced<T>(
-    copy: ServingCopyDoor,
-    write: (revision: number) => T | Promise<T>,
-    name: string,
-    standing = false,
-  ) {
-    let doing = this.#doing.getStore()
-    let activity = fenceActivity(doing?.entry ?? 'store work', name, this.#now)
-    let waits = doing && this.#fenceWaits.get(doing)
-    if (doing && !waits) {
-      this.#fenceWaits.set(doing, waits = fenceWaits(this.#now))
-    }
-    waits?.mine(activity)
-    if (this.kind != 'directory') {
-      return this.#turns.fenced(
-        copy,
-        write,
-        this.#committed,
-        clockOf(this.#time),
-        { activity, waits },
-      )
-    }
-    // The regional copies are fenced beside the write's turn, not in it: a
-    // trip to each region holding a lease, across an ocean, which every write
-    // queued behind this one would wait on too. The hold taken first keeps
-    // any lease from being granted until this write commits, so the fence it
-    // starts, or joins, covers every lease it must.
-    let release = this.#regional.hold()
-    let regional = elapsed('regional_fence_wait', () => this.#regional.fence())
-    regional.catch(() => {})
-    let at: number | undefined
-    return this.#turns.fenced(
-      copy,
-      async (revision) => {
-        if (at !== undefined) this.#regionalHeld.delete(at)
-        if (at !== undefined) this.#raised.delete(at)
-        at = revision
-        this.#raised.set(revision, raisedAt(activity))
-        this.#regionalHeld.set(revision, release)
-        activity.step('regional fence', revision)
-        await regional
-        activity.step('write', revision)
-        return await write(revision)
-      },
-      this.#committed,
-      clockOf(this.#time),
-      { activity, waits, standing },
-    ).finally(() => {
-      if (at !== undefined) this.#regionalHeld.delete(at)
-      if (at !== undefined) this.#raised.delete(at)
-      release()
-    })
-  }
-
-  // Kept in the commit's own transaction, so a directory that stops before
-  // the copy confirms the fence still knows when it was raised.
-  #fenceCommitted(revision: number, words: string[]) {
-    let now = this.#now()
-    this.#put(
-      'directory-fences',
-      JSON.stringify(unconfirmed(
-        this.#unconfirmed(),
-        {
-          revision,
-          words,
-          raised: this.#raised.get(revision) ?? now,
-          committed: now,
-        },
-        Number(this.#get('directory-confirmed') ?? 0),
-      )),
-    )
-  }
-
-  // Read past a rolled-back write's memory of it, as `#committed` is.
-  #unconfirmed = (): Committed[] => {
-    this.#kv.delete('directory-fences')
-    return JSON.parse(this.#get('directory-fences') ?? '[]')
-  }
-
-  // The fences just confirmed that stood past RAISING, each kept as a row, so
-  // a withdrawal can be held against the time its fence was unconfirmed
-  // (T-8720). The row raises no fence of its own, and is written outside the
-  // write whose effects may have lowered this one.
-  #outlasted(before: number, revision: number) {
-    let now = this.#now(), iso = (ms: number) => new Date(ms).toISOString()
-    let rows = this.#unconfirmed().filter((f) =>
-      f.revision > before && f.revision <= revision && now - f.raised > RAISING
-    ).map((f) => ({
-      entity: { eid: mint() },
-      serving_fence: {
-        revision: f.revision,
-        words: f.words.join(', '),
-        raised: iso(f.raised),
-        committed: iso(f.committed),
-        confirmed: iso(now),
-      },
-    }))
-    if (!rows.length) return
-    this.#ctx.waitUntil?.(
-      this.#fence.batch.run(
-        undefined as unknown as number,
-        async () => void await this.#trust(rows, null),
-      ).catch((e) => caught(e, { request: 'keep slow serving fence' })),
-    )
-  }
-
-  #releasedFence(revision: number) {
-    this.#regionalHeld.get(revision)?.()
-    this.#regionalHeld.delete(revision)
-    this.#turns.released(revision)
-  }
-
-  /** The revision the directory holds committed, read past a rolled-back
-   * write's memory of it. */
-  #committed = () => {
-    let key: Word = this.kind == 'directory'
-      ? 'directory-revision'
-      : 'app-copy-revision'
-    this.#kv.delete(key)
-    return Number(this.#get(key) ?? 0)
   }
 
   // A copy owes none of the work its source owed (relocate.ts `copy`): every
@@ -2852,7 +2602,7 @@ export class Store extends Durable {
         },
       })
     return selectingDeclaration(req, standing)
-      ? this.#mutateApp('serve release', select)
+      ? this.#fences.mutate('serve release', select)
       : select()
   }
 
@@ -4295,17 +4045,20 @@ export class Store extends Durable {
     let failed: unknown
     try {
       await this.#prepare()
-      await this.#mutateApp('enable branch versions', () =>
-        this.#atomic(() => {
-          requires(this.#sql, [versions.use])
-          this.#build()
-        }, (e) => failed = e))
+      await this.#fences.mutate(
+        'enable branch versions',
+        () =>
+          this.#atomic(() => {
+            requires(this.#sql, [versions.use])
+            this.#build()
+          }, (e) => failed = e),
+      )
     } catch (e) {
       failed ??= e
     }
     if (failed === undefined) return
     this.#versioned = false
-    await this.#mutateApp('restore serving schema', () => this.#boot())
+    await this.#fences.mutate('restore serving schema', () => this.#boot())
     throw failed
   }
 
@@ -4359,7 +4112,7 @@ export class Store extends Durable {
       await this.#bind.ERRORS.send([record])
     },
     commit: (rule, write) => this.#commitMove(rule, write),
-    apart: (run) => this.#fence.batch.run(-1, run),
+    apart: (run) => this.#fences.scope.batch.run(-1, run),
     forget: () => this.#kv.clear(),
     boot: () => this.#boot(),
     refused: () => !!this.#refused,
@@ -4377,19 +4130,19 @@ export class Store extends Durable {
   #commitMove = async (rule: Rule, write: () => Stamp): Promise<Stamp> => {
     let name = `move ${rule.mark}`
     let versionedWas = this.#versioned
-    let copy = this.kind == 'directory' ? this.#copy() : undefined
+    let copy = this.kind == 'directory' ? this.#fences.copy() : undefined
     let moved = (revision = -1) =>
-      this.#fence.batch.run(revision, () =>
+      this.#fences.scope.batch.run(revision, () =>
         this.#tx(() => {
           if (revision != -1) {
             if (revision < Number(this.#get('directory-revision') ?? 0)) {
               throw new Unfenced('Mover')
             }
             this.#put('directory-revision', String(revision))
-            this.#fenceCommitted(revision, [name])
+            this.#fences.kept(revision, [name])
           }
           let s = write()
-          if (revision != -1) this.#releasedFence(revision)
+          if (revision != -1) this.#fences.released(revision)
           // The last page and the switch are one transaction, so no change
           // falls between the values and the versions.
           if (rule.work && s.done && !this.#versioned) {
@@ -4401,8 +4154,8 @@ export class Store extends Durable {
         }))
     try {
       return copy
-        ? await this.#fenced(copy, moved, name)
-        : await this.#mutateApp(name, moved)
+        ? await this.#fences.fenced(copy, moved, name)
+        : await this.#fences.mutate(name, moved)
     } catch (e) {
       this.#kv.clear()
       if (this.#versioned != versionedWas) {
@@ -4793,7 +4546,7 @@ export class Store extends Durable {
                 if (
                   answer.status < 500 && !mending(request, url) &&
                   !await this.#confirming(() =>
-                    this.#confirmedDirectory(answer.headers.get(EPOCH))
+                    this.#fences.confirmed(answer.headers.get(EPOCH))
                   )
                 ) {
                   void answer.body?.cancel()
@@ -4806,7 +4559,7 @@ export class Store extends Durable {
                       route: routeKind(request),
                       method: request.method,
                       revision: answer.headers.get(EPOCH) ??
-                        String(this.#committed()),
+                        String(this.#fences.committed()),
                     },
                   )
                   // The write receipt is already stored. Send a transport
@@ -4828,7 +4581,7 @@ export class Store extends Durable {
               } else {
                 await waitingOn('fence lowered', () =>
                   this.#confirming(() =>
-                    this.#turns.lowered(clockOf(this.#time))
+                    this.#fences.turns.lowered(clockOf(this.#time))
                   ))
               }
               // The copy's confirmation, named to the caller: bounded by
@@ -4879,7 +4632,7 @@ export class Store extends Durable {
     slots: KV,
     storage: () => this.#ctx.storage as unknown as Relocating,
     object: (name) => childrenOf(this.#bind.STORE!).child(this.kind, name),
-    beforeHold: (store) => this.#forgetAppCopy(store),
+    beforeHold: (store) => this.#fences.forget(store),
     leave: async () => {
       await this.#sleep()
       // Made durable first: a restart drops what is still being written. The
@@ -4888,7 +4641,7 @@ export class Store extends Durable {
       this.#ctx.abort?.('Durable Object reset because the store is moving')
     },
     resume: () => {
-      this.#copyClosed = false
+      this.#fences.reopen()
       this.#dormant = null
       this.#moveOnly = false
     },
@@ -5148,7 +4901,7 @@ export class Store extends Durable {
         }
       }
       if (kernel && path == '/' && request.method == 'DELETE') {
-        await this.#forgetAppCopy(name ?? '')
+        await this.#fences.forget(name ?? '')
         await clearStorage(this.#ctx.storage)
         return json({ ok: true })
       }
@@ -5681,8 +5434,8 @@ export class Store extends Durable {
       authenticate: (request) => this.#auth(request),
       drop: (shas) => this.#dropUploads(shas),
       purge: (write) => {
-        if (!this.#appCopy()) return write()
-        return this.#mutateApp('purge app history', () => {
+        if (!this.#fences.appCopy()) return write()
+        return this.#fences.mutate('purge app history', () => {
           let done = write()
           if (isPromise(done)) throw new Error('App purge must be synchronous')
         })
@@ -5785,8 +5538,8 @@ export class Store extends Durable {
       path == MEND_PATH && kernel && request.method == 'POST' &&
       this.kind == 'directory'
     ) {
-      let copy = this.#copy()
-      if (copy) await this.#mend(copy)
+      let copy = this.#fences.copy()
+      if (copy) await this.#fences.mend(copy)
       return new Response(null, { status: 204 })
     }
     if (kernel && path == '/role-reach' && request.method == 'GET') {
@@ -5925,9 +5678,9 @@ export class Store extends Durable {
   #asked = served(async (request) => {
     // Capture before any yield: a read begun before a mutation cannot fill the
     // copy at the newer revision, even if its response arrives afterwards.
-    let copy = this.kind == 'directory' ? this.#copy() : undefined
+    let copy = this.kind == 'directory' ? this.#fences.copy() : undefined
     if (copy && new URL(request.url).searchParams.get('mend') == '1') {
-      await this.#mend(copy)
+      await this.#fences.mend(copy)
     }
     let revision = this.kind == 'directory'
       ? this.#get('directory-revision') ?? '0'
@@ -5951,12 +5704,17 @@ export class Store extends Durable {
       this.#ctx.waitUntil?.(
         apart(async () => {
           await yielded()
-          if (!await this.#confirmedDirectory(revision)) return
+          if (!await this.#fences.confirmed(revision)) return
           let body = await snapshot.text()
           if (
             regionalPageRows(JSON.parse(body) as DirectoryRow[], space, app)
           ) {
-            await this.#regional.publish(region, Number(revision), key, body)
+            await this.#fences.regional().publish(
+              region,
+              Number(revision),
+              key,
+              body,
+            )
           }
         }).catch((e) => caught(e, { request: 'regional route fill', region })),
       )
@@ -5973,7 +5731,7 @@ export class Store extends Durable {
   #readForCopy = async (request: Request, graph: Graph) => {
     let store = this.#get('name')
     if (
-      this.#copyClosed || !store || !this.#bind.SERVING_COPY ||
+      this.#fences.closed() || !store || !this.#bind.SERVING_COPY ||
       this.kind != 'app' ||
       this.#get('app') !== request.headers.get('x-yak-app') ||
       this.#get('release') !== request.headers.get('x-yak-release')
@@ -5993,45 +5751,30 @@ export class Store extends Durable {
       ) return
       if (this.#get('app-copy-revision') == null) {
         this.#put('app-copy-revision', '0')
-        await this.#mutateApp('open app query copy', () => {})
+        await this.#fences.mutate('open app query copy', () => {})
       }
     } catch (error) {
       caught(error, { request: 'open app query copy' })
       return
     }
-    let copy = this.#appCopy()
+    let copy = this.#fences.appCopy()
     if (!copy) return
-    let at = this.#committed(), { key } = signed
+    let at = this.#fences.committed(), { key } = signed
     return (answer: Response) => {
-      if (!answer.ok || at !== this.#committed() || this.#copyClosed) return
+      if (
+        !answer.ok || at !== this.#fences.committed() || this.#fences.closed()
+      ) return
       let snapshot = answer.clone()
       this.#ctx.waitUntil?.(
         apart(async () => {
           let body = await snapshot.text()
-          if (body.length > 64 * 1024 || this.#copyClosed) return
+          if (body.length > 64 * 1024 || this.#fences.closed()) return
           if (await copy.put(at, key, body)) return
-          await this.#mend(copy)
+          await this.#fences.mend(copy)
           await copy.put(at, key, body)
         }).catch((error) => caught(error, { request: 'app copy fill' })),
       )
     }
-  }
-
-  // One mend at a time: the reads that ask for one while it runs join it. A
-  // fenced deploy's blob reads each refill the copy and each asks for a mend,
-  // and 31 of them sent 31 `revision` and `settle` calls to the copy at once,
-  // which kept every one waiting 670-750 ms (T-4201). `mend` never throws.
-  #mending: Promise<void> | null = null
-  #mend = (copy: ServingCopyDoor): Promise<void> => {
-    if (this.#copyClosed) return Promise.resolve()
-    if (this.#mending) return this.#mending
-    let work = this.#turns.mend(copy, this.#committed)
-    if (this.kind == 'directory') {
-      // A request may leave without its RPC returning. The next request can
-      // send a repair of its own after that wait lapses.
-      work = within(work, LOWERED, clockOf(this.#time)).then(() => {})
-    }
-    return this.#mending = work.finally(() => this.#mending = null)
   }
 
   // Time spent waiting on a confirmation the runtime owes this request, which
@@ -6061,33 +5804,6 @@ export class Store extends Durable {
 
   // How long ago a write here was last unconfirmed: 0 while one is.
   #unsynced = () => this.#syncing ? 0 : this.#now() - this.#synced
-
-  #confirmedDirectory(revision: string | null) {
-    let copy = this.#copy()
-    if (!copy) return true
-    let at = revision == null ? this.#committed() : Number(revision)
-    // The stages of this confirm, in ms from its start (directory-copy.ts). A
-    // confirm that took SLOW or more says them in the Workers log.
-    let stages: Record<string, number> = {}
-    return Promise.resolve(
-      this.#turns.confirmed(
-        at,
-        () => this.#mend(copy),
-        clockOf(this.#time),
-        (name, ms) => {
-          stages[name] = ms
-        },
-      ),
-    ).then((ok) => {
-      if (Math.max(0, ...Object.values(stages)) >= SLOW) {
-        console.log(
-          'yak directory confirm slow',
-          JSON.stringify({ revision: at, ok, ...stages }),
-        )
-      }
-      return ok
-    })
-  }
 
   #directoryRead = queryCache(
     () => revision(this.#sql, 'data'),
@@ -6230,7 +5946,7 @@ export class Store extends Durable {
   #declare(word: 'uses' | 'tools', key: string, value: string) {
     return this.#releasing(() =>
       key == 'uses' || key == 'tools'
-        ? this.#mutateApp(`declare ${word}`, () => this.#put(key, value))
+        ? this.#fences.mutate(`declare ${word}`, () => this.#put(key, value))
         : this.#put(key as Word, value)
     )
   }
@@ -6262,7 +5978,7 @@ export class Store extends Durable {
   // with it, so the name it answers to is written back before it boots — that
   // word is what says which vocabulary it speaks.
   async #erase(): Promise<Response> {
-    await this.#forgetAppCopy()
+    await this.#fences.forget()
     if (this.#lexicon) {
       let store = this.#name() ?? ''
       await lexiconOf(this.#bind.LEXICON!).forget(store).catch((e) =>
@@ -6275,7 +5991,7 @@ export class Store extends Durable {
       close: (page) => this.#live.close(page),
       clear: () => clearStorage(this.#ctx.storage),
       plant: (name) => {
-        this.#copyClosed = false
+        this.#fences.reopen()
         this.#kv.clear()
         // The erased database's connection is gone. Bind the empty file
         // before planting its schema.
@@ -6302,7 +6018,7 @@ export class Store extends Durable {
         rewind: this.#directoryRewind,
         storage: this.#ctx.storage,
         restarts: !!this.#ctx.abort,
-        revision: () => this.#committed(),
+        revision: () => this.#fences.committed(),
       })
       if (restored) return restored
     }
@@ -6314,7 +6030,7 @@ export class Store extends Durable {
       request,
       (e) => caught(e, { request: 'restore', store: name }),
       async () => {
-        await this.#forgetAppCopy()
+        await this.#fences.forget()
         await this.#forgetLexicon()
       },
       this.notes,
@@ -6341,24 +6057,24 @@ export class Store extends Durable {
         this.#put('rewind', JSON.stringify(mark))
         await storage.sync?.()
       },
-      epoch: () => this.#leases()?.epoch ?? 0,
+      epoch: () => this.#fences.leases()?.epoch ?? 0,
       fence: (write) => {
-        let copy = this.#copy()
+        let copy = this.#fences.copy()
         return copy
-          ? this.#fenced(copy, write, 'directory restore')
-          : write(this.#committed() + 1)
+          ? this.#fences.fenced(copy, write, 'directory restore')
+          : write(this.#fences.committed() + 1)
       },
       stand: ({ revision, epoch }, mark) =>
         this.#forgetting(() =>
           this.#tx(() => {
             this.#put(
               'directory-revision',
-              String(Math.max(revision, this.#committed())),
+              String(Math.max(revision, this.#fences.committed())),
             )
             if (!mark) return
             // The fences the file came back with were confirmed long ago.
             this.#put('directory-fences', '[]')
-            let was = this.#leases()
+            let was = this.#fences.leases()
             this.#put(
               'regional-route-leases',
               JSON.stringify({
@@ -6413,13 +6129,13 @@ export class Store extends Durable {
       // lacks: it names none until the store makes one of the rows it holds.
       let keeps = this.#keepsEids()
       this.#rewinding = true
-      await this.#forgetAppCopy()
+      await this.#fences.forget()
       if (keeps) await this.#eids.forgot()
       await this.#forgetLexicon()
     },
     abandon: () => {
       this.#rewinding = false
-      this.#copyClosed = false
+      this.#fences.reopen()
       this.#restored.forget()
     },
     moved: () => this.#rewound = true,
@@ -6509,7 +6225,7 @@ export class Store extends Durable {
     tx: (body) => this.#tx(body),
     atomic: (body) => this.#atomic(body),
     free: (body) => this.#releasing(body),
-    declaring: (body) => this.#mutateApp('declare vocabulary', body),
+    declaring: (body) => this.#fences.mutate('declare vocabulary', body),
     forget: () => this.#kv.clear(),
     schema: (declared) => this.#schema(this.#shape(declared)),
     bound: (declared) => this.#shape(declared).vocab == this.#vocab,
