@@ -75,7 +75,8 @@ let directoryAddress: StoreAddress = {
   kind: 'directory',
   handle: PLATFORM_STORE,
 }
-let allowed = new Set([
+/** What an exclusion can name (@yaks/backup/exclusions). */
+export let ERASABLE: ReadonlySet<string> = new Set([
   'app',
   'space',
   'person',
@@ -163,7 +164,7 @@ export let stagePlatform = async (
     !exclusions || !cut || cut.ledger !== PLATFORM_STORE ||
     Date.parse(inventory.expiresAt) - cut.at > 12 * RUN_MS + RUN_MS ||
     inventory.missing ||
-    exclusions.addresses.some(({ kind }) => !allowed.has(kind))
+    exclusions.addresses.some(({ kind }) => !ERASABLE.has(kind))
   ) {
     return refuse('not a complete platform night with supported exclusions')
   }

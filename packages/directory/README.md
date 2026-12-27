@@ -62,6 +62,15 @@ storage or transport; the client does not own either.
   zone, the same exclusion includes `domain_zone` by eid. The cut cannot pass it
   until retained trash has been purged. Releases made as part of a space erasure
   use the `space` exclusion.
+- `scrub` takes what was erased since a backup's cut out of what was restored
+  from it, given the `Exclusions` the restore returns. Ask `erasedSecrets`
+  first: it writes nothing, and names the vault rows that go with an erased
+  space, person or domain, for `keptVaultRows` (@yaks/d1) to leave out. Then
+  `scrubDirectory` removes the directory's live rows, saved copies and history,
+  and moves the outbox on. `scrubStore` does the same for one app's store.
+  Running either again changes nothing, and an unknown kind is refused. An app
+  that had moved out of an erased space is kept in no space and named in
+  `unplaced`, since the backup doesn't say where it went.
 - `whereabouts` keeps where each person is available now, and `located` roughly
   where they are, over the directory its host lends.
 - `trashing` puts an app, a space or a number in the trash and takes it back out

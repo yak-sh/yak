@@ -14,6 +14,14 @@ export let browserId = (s: unknown): s is string =>
 export let browserRevision = (connection: string, who: Member): string =>
   identityEid('browser_sign_in', [connection, who.space, who.person])
 
+/** Where the vault keeps the sign-in state of a {@link browserRevision}. */
+export let savedId = (revision: string): string =>
+  identityEid('browser_sign_in', [revision])
+
+/** Where the vault keeps a run's cookies while it is open. */
+export let checkpointId = (run: string): string =>
+  identityEid('browser_checkpoint', [run])
+
 /** An extension run is its person's in its space, apart from any connection:
  * it signs in to nothing. */
 export let extensionRun = (who: Member): string =>

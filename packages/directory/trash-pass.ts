@@ -21,7 +21,7 @@ import { buried } from './account-trash.ts'
 import { clamped, lineOf } from './directory.ts'
 import { gitLoan, held } from './directory-git.ts'
 import type { TrashPiece } from './effects.ts'
-import { doomed, nobodys } from './erase.ts'
+import { diedWith, doomed, nobodys } from './erase.ts'
 import { claimed, erase, erased, filesOf, refused, under } from './erasing.ts'
 import type { ErasingHost, Pinned } from './erasing-host.ts'
 import { rowsAt, rowsNamed } from './erasure-outbox.ts'
@@ -360,19 +360,12 @@ export let abandoned = async (
 // The saved copies an erasure cut off after its row died left behind: every row
 // that died in the same commit and has not come back.
 let leftovers = async (host: ErasingHost, dir: Directory, eids: string[]) => {
-  let died = new Set(eids)
-  for (let after: string | undefined;;) {
-    let page = await dir.trash(eids, { limit: 100, after })
-    for (let { bundles } of page) {
-      let whole = bundles.some((b) =>
-        eids.includes(b.entity.eid) && (b.app || b.space || b.person)
-      )
-      if (whole) { for (let b of bundles) died.add(b.entity.eid) }
-    }
-    if (page.length < 100) break
-    after = page.at(-1)!.id
-  }
-  let all = [...died]
+  let died = await diedWith((of, page) => dir.trash(of, page), eids)
+  // What was named goes last, since its copy is what finds the others again.
+  let all = [
+    ...new Set(died.map((b) => b.entity.eid)).difference(new Set(eids)),
+    ...eids,
+  ]
   for (let n = 0; n < all.length; n += 50) {
     let some = all.slice(n, n + 50)
     let back = new Set(

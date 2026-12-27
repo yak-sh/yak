@@ -24,6 +24,9 @@ import { dollars, perUnit } from '@yaks/text/money'
 import { planSettings } from '@yaks/platform/routes'
 import { opened, seal } from '@yaks/platform/seal'
 import { goes, goesOn } from '@yaks/store/trash-expiry'
+import { erasure } from '@yaks/store/erasure'
+import type { Bundle } from '@yaks/graph'
+import type { Trash, TrashPage } from '@yaks/graph/trash'
 
 /** The inventory reads used by a space's confirmation. */
 export type Directory = Owning<Space> & {
@@ -113,6 +116,88 @@ export type Doomed = {
 // which stay, so the name is nobody else's to claim.
 export let going = (d: Doomed): Doomed['hosts'] =>
   d.hosts.filter((h) => !boughtName(h.name, d.bought))
+
+/** What a burial reads of an app or space. */
+export type Buried = { eid: string; trashed?: { at: string } | null }
+
+/** What one commit writes to erase a space: its own death, which cascades to
+ * whatever names it, the record that it and its apps went, and the hostnames it
+ * leaves by. A domain it bought is marked for `place_domains` to move to
+ * `person`, and that domain's hostnames leave the space first, so its death
+ * doesn't take them. */
+export let spaceBurial = (
+  d: {
+    space: Buried
+    apps: Buried[]
+    hosts: { eid: string; name: string; space?: string }[]
+    bought: Bought[]
+  },
+  person: string | null | undefined,
+  now: number,
+): Bundle[] => {
+  let at = new Date(now).toISOString()
+  let [kept, gone] = [true, false].map((bought) =>
+    d.hosts.filter((h) => boughtName(h.name, d.bought) == bought)
+  )
+  return [
+    ...person
+      ? d.bought.map(({ eid }) => ({
+        entity: { eid },
+        domain_unplaced: { person, at },
+      }))
+      : [],
+    ...kept.map(({ eid }) => ({
+      entity: { eid },
+      hostname: { space: null, serves: null, to: null },
+    })),
+    { entity: { eid: d.space.eid }, tombstone: {} },
+    erasure('space', d.space.eid, d.space.eid, now, d.space.trashed),
+    ...d.apps.map((a) => erasure('app', a.eid, d.space.eid, now, a.trashed)),
+    ...gone.filter((h) => !h.space).map(({ eid }) => ({
+      entity: { eid },
+      tombstone: {},
+    })),
+  ]
+}
+
+/** What one commit writes to erase an app from a space that stands. Each of
+ * the space's `hosts` that opened the app stays with the space, serving
+ * nothing. */
+export let appBurial = (
+  space: Pick<Space, 'eid'>,
+  app: Buried,
+  hosts: { eid: string; space?: string; serves: string | null }[],
+  now: number,
+): Bundle[] => [
+  ...hosts.filter((h) => h.serves == app.eid && !h.space).map(({ eid }) => ({
+    entity: { eid },
+    hostname: { space: space.eid, to: null },
+  })),
+  { entity: { eid: app.eid }, tombstone: {} },
+  erasure('app', app.eid, space.eid, now, app.trashed),
+]
+
+/** Every saved copy that went into the trash in the commit one of `eids` died
+ * in: what its death took along, for an erasure cut off before purging it. */
+export let diedWith = async (
+  trash: (eids: string[], page: TrashPage) => Trash[] | Promise<Trash[]>,
+  eids: string[],
+): Promise<Bundle[]> => {
+  let named = new Set(eids), out: Bundle[] = []
+  if (!eids.length) return out
+  for (let after: string | undefined;;) {
+    let page = await trash(eids, { limit: 100, after })
+    for (let { bundles } of page) {
+      let whole = bundles.some((b) =>
+        !b.$partial && named.has(b.entity.eid) &&
+        (b.app || b.space || b.person || b.phone_line || b.hostname)
+      )
+      if (whole) out.push(...bundles)
+    }
+    if (page.length < 100) return out
+    after = page.at(-1)!.id
+  }
+}
 
 export let doomed = async (
   dir: Directory,

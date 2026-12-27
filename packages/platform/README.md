@@ -367,7 +367,9 @@ names nothing in the backup is harmless.
    file was.
 2. `restoredFiles(entry, filter)`: the files to put back from each entry. Read
    every entry through it. `restoreWorkbench` takes `filter.workbench`.
-3. Purge the staged directory and clean its Git histories (below).
+3. Purge the staged directory (`scrubDirectory`, `@yaks/directory/scrub`) and
+   clean its Git histories (below). Ask `erasedSecrets` for the vault's rows
+   before this, since it reads the rows this removes.
 4. `filter.content(held)`: the keys under `sha/` that only erased apps named.
    These files are shared by content, so which ones go is known only after every
    release's index was read. Delete them from the staged bucket before anyone

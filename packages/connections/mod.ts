@@ -122,6 +122,7 @@ export {
   callsOf,
   limitCalls,
   reachOf,
+  toolsEid,
   unlimitCalls,
   vaultEids,
 } from './limits.ts'

@@ -1,8 +1,10 @@
 import {
   browserId,
   browserRevision,
+  checkpointId,
   extensionLogin,
   extensionRun,
+  savedId,
 } from '@yaks/browser/managed-identity'
 import {
   BROWSER_INCREMENT,
@@ -90,8 +92,6 @@ let pilotSecret = (person: string, space: string) =>
   `connection:${oldConnectionId(person, space)}`
 let connectionId = (person: string, space: string) =>
   secretEid(pilotSecret(person, space))
-let savedId = (revision: string) => identityEid('browser_sign_in', [revision])
-let checkpointId = (run: string) => identityEid('browser_checkpoint', [run])
 let incrementId = (run: string, number: number | undefined) =>
   number == null ? run : identityEid('browser_spend', [run, String(number)])
 let pilotId = (username: string) => identityEid('browser_pilot', [username])

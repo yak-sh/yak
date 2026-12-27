@@ -44,7 +44,6 @@ import { apex } from '@yaks/platform/host'
 import { storeName } from '@yaks/platform/names'
 import { own } from '@yaks/platform/versions'
 import type { Line } from '@yaks/query'
-import { erasure } from '@yaks/store/erasure'
 import { KERNEL } from '@yaks/store/meta'
 import { goesOn } from '@yaks/store/trash-expiry'
 import { refuse } from '@yaks/tools/arguments'
@@ -54,7 +53,13 @@ import { deleteBindings } from './app-bindings.ts'
 import { gitLoan, held } from './directory-git.ts'
 import { reachable, release } from './domains.ts'
 import { dropZone } from './domain-zone.ts'
-import { type Doomed, going, refused as blocked } from './erase.ts'
+import {
+  appBurial,
+  type Doomed,
+  going,
+  refused as blocked,
+  spaceBurial,
+} from './erase.ts'
 import type { ErasingHost } from './erasing-host.ts'
 import { mark, nowOf } from './trashing.ts'
 
@@ -316,7 +321,6 @@ export let erase = async (
   let returns =
     (await Promise.all(d.lines.map((l) => returnWork(host.numbers(), l.eid))))
       .flat()
-  let at = new Date().toISOString()
   let commits = await commitsOf(
     held(host.meta(), true),
     d.apps.map((app) => app.eid),
@@ -326,32 +330,7 @@ export let erase = async (
     entities: [
       ...returns,
       ...retiringCommits(commits, d.space.eid),
-      // In the same commit as the space's death, for place_domains to move.
-      ...d.bought.map((b) => ({
-        entity: { eid: b.eid },
-        domain_unplaced: { person: d.person ?? who.person, at },
-      })),
-      // A bought domain's hostnames leave the space before it dies, so its
-      // death doesn't take them.
-      ...d.hosts.filter((h) => !hosts.includes(h)).map((h) => ({
-        entity: { eid: h.eid },
-        hostname: { space: null, serves: null, to: null },
-      })),
-      { entity: { eid: d.space.eid }, tombstone: {} },
-      erasure(
-        'space',
-        d.space.eid,
-        d.space.eid,
-        nowOf(host),
-        d.space.trashed,
-      ),
-      ...d.apps.map((a) =>
-        erasure('app', a.eid, d.space.eid, nowOf(host), a.trashed)
-      ),
-      ...hosts.filter((h) => !h.space).map((h) => ({
-        entity: { eid: h.eid },
-        tombstone: {},
-      })),
+      ...spaceBurial(d, d.person ?? who.person, nowOf(host)),
     ],
   }, vouched(who))
   await purgedRows(dir, gone, [
@@ -449,8 +428,7 @@ export let erased = async (
   // Every name that opened the app stays with the space, serving nothing. A
   // custom hostname is billed until it is given back, which the domain's own
   // confirmed release and the space's erasure do, both found by its row.
-  let aliases = (await dir.hosts(space))
-    .filter((h) => h.serves == app.eid && !h.space)
+  let hosts = await dir.hosts(space)
   let gone = await eraseAppGit(
     gitLoan(host),
     held(host.meta(), true),
@@ -464,12 +442,7 @@ export let erased = async (
             await commitsOf(held(host.meta(), true), [app.eid]),
             app.eid,
           ),
-          ...aliases.map((h) => ({
-            entity: { eid: h.eid },
-            hostname: { space: space.eid, to: null },
-          })),
-          { entity: { eid: app.eid }, tombstone: {} },
-          erasure('app', app.eid, space.eid, nowOf(host), app.trashed),
+          ...appBurial(space, app, hosts, nowOf(host)),
         ],
       }, vouched(who)),
   )

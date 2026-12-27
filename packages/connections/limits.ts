@@ -304,7 +304,7 @@ export let unlimitCalls = async (
 }
 
 /** Where the vault keeps the tools an MCP server's person switched on. */
-let toolsEid = (server: Eid): Eid => identityEid('mcp_tools', [server])
+export let toolsEid = (server: Eid): Eid => identityEid('mcp_tools', [server])
 
 /** The tools each of `servers` may offer, as the vault keeps them: null for
  * every tool, undefined where nothing was kept. */
