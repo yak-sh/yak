@@ -36,16 +36,13 @@ import {
 import {
   BUILDING,
   confined,
-  DAILY,
   FULL,
   KEEP,
-  keep as keepNewcomer,
-  openBuild,
   opened,
-  PER_BUILD,
-  PER_SOURCE,
   unkeptTool,
-} from './newcomer.ts'
+} from '@yaks/directory/newcomer'
+import { DAILY, PER_BUILD, PER_SOURCE } from '@yaks/billing/newcomer-builds'
+import { keep as keepNewcomer, openBuild } from './newcomer.ts'
 import { START } from '@yaks/platform/routes'
 import { collected } from './erase-testing.ts'
 import { answer } from './admin.ts'

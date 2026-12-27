@@ -221,15 +221,8 @@ import {
 import * as passkeys from '@yaks/identity/passkeys'
 import { woken } from './build-door.ts'
 import { LINK, SLUG } from '@yaks/platform/names'
-import {
-  FULL,
-  keep,
-  oneBuild,
-  openBuild,
-  previewed,
-  siteOf,
-  worded,
-} from './newcomer.ts'
+import { FULL, siteOf, worded } from '@yaks/directory/newcomer'
+import { keep, oneBuild, openBuild, previewed } from './newcomer.ts'
 import {
   type Arrival,
   arrive,

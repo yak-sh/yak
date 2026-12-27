@@ -102,7 +102,8 @@
     "./trashing": "./trashing.ts",
     "./whereabouts": "./whereabouts.ts",
     "./located": "./located.ts",
-    "./people-reach": "./people-reach.ts"
+    "./people-reach": "./people-reach.ts",
+    "./newcomer": "./newcomer.ts"
   },
   "runs": {
     "./restore-local": ["node"],
@@ -158,6 +159,7 @@
     "@yaks/persona": "0.2.43",
     "@yaks/phone": "0.2.43",
     "@yaks/platform": "0.2.43",
+    "@yaks/provenance": "0.2.43",
     "@yaks/push": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/reach": "0.2.43",

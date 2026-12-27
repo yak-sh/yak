@@ -1,7 +1,7 @@
 import type { Proposing } from '@yaks/release/app-proposal-tool'
 import { lentStore } from './machine.ts'
 import { connectorOf } from '@yaks/connector/connector-roster'
-import { permit, previewing } from './newcomer.ts'
+import { permit, previewing } from '@yaks/directory/newcomer'
 import type { Supporting } from '@yaks/connector/support-tools'
 import { NARROW, PAGES, uriOf, whole } from '../../plugins/yaks-app/guide.ts'
 import { publics, servedGuideText, what } from './preauth.ts'

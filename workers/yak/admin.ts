@@ -63,7 +63,7 @@ import {
   stamping,
 } from './directory.ts'
 import { freeBudgetOf } from '@yaks/billing/budget'
-import { opened } from './newcomer.ts'
+import { opened } from '@yaks/directory/newcomer'
 import { sessionAt } from './session.ts'
 import type { Who } from '@yaks/platform/caller'
 import { recorded } from '@yaks/admin/action'
