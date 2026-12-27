@@ -57,6 +57,7 @@
     "./trash-wire": "./trash-wire.ts",
     "./door": "./door.ts",
     "./meta": "./meta.ts",
+    "./store-binding": "./store-binding.ts",
     "./store-graph": "./store-graph.ts",
     "./store-restore-tool": "./store-restore-tool.ts",
     "./client-modules": "./client-modules.ts",

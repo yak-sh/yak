@@ -300,6 +300,8 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
 - `app-worker`, `app-worker-config`, `app-migrations`: an app's own Worker, what
   of its Wrangler configuration the platform carries, and its pending Durable
   Object migrations
+- `store-binding`: binds main and branch assemblies to their storage and search
+  indexes, with effects disabled on branches.
 - `light-listing`: reads an app's fitted tables without opening the writable
   graph, falling back to full startup when the request needs it.
 - `alarm-recovery`: restores a store's alarm from recorded work at startup or

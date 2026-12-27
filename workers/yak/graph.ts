@@ -57,6 +57,7 @@ import {
 import { plainRead } from '@yaks/store/store-listing'
 import { lightListing } from '@yaks/store/light-listing'
 import { alarmRecovery } from '@yaks/store/alarm-recovery'
+import { branchStorage, mainStorage } from '@yaks/store/store-binding'
 import { type Kernel, type Lend, lends, type Lent } from '@yaks/store/lent'
 import { shellLend } from '@yaks/sandbox/shell'
 import { eraseStore } from '@yaks/store/app-storage'
@@ -138,7 +139,6 @@ import { mint } from '@yaks/graph/mint'
 import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
 import { embeddings } from './metered.ts'
 import { attributeDoor } from '@yaks/identity/attribution'
-import { backed as journalBacked } from '@yaks/journal'
 import { Stale } from '@yaks/graph/errors'
 import {
   compile,
@@ -265,10 +265,7 @@ import {
   statements as storageStatements,
 } from '@yaks/sql'
 import {
-  branchOf,
   installed,
-  moded,
-  printed,
   requirements,
   requires,
   seeding,
@@ -309,14 +306,7 @@ import {
 import { standDoor } from '@yaks/tools/stand'
 import { enqueue, onceOwed } from '@yaks/effects'
 import { turnDoor, type Turns } from '@yaks/session/turn-door'
-import {
-  fields,
-  find,
-  indexedText,
-  search,
-  snapshotSearch,
-  worded,
-} from '@yaks/fts'
+import { fields, find, indexedText, worded } from '@yaks/fts'
 import { fieldsSaid } from '@yaks/fts/lexicons'
 import { type Telling, telling } from '@yaks/fts/telling'
 import { lexiconOf } from '@yaks/store/lexicons'
@@ -591,12 +581,7 @@ import { appWordAdvice, inAppWords } from '@yaks/store/app-words'
 
 import { appDoc, lentDocs, meant, taught } from './vocab.ts'
 import * as manifestWords from './vocab.ts'
-import {
-  componentsOf,
-  numbered,
-  teach,
-  widened,
-} from '@yaks/store/manifest-words'
+import { componentsOf, teach, widened } from '@yaks/store/manifest-words'
 
 // The doors a store answers across the homes of the words its app borrows
 // (`#spanning`), and what each is answered with.
@@ -2196,106 +2181,53 @@ export class Store extends Durable {
         return options
       }
     }
-    // What the store's storage is opened with, main's and each branch's.
-    let opened = {
-      // A number is @yaks/id's, and only the platform's own stores loaded it
-      // (vocab.ts): the directory's memories are ordered by the number it
-      // minted, while an app's entities are pointed at by the eid its client
-      // minted and never by a number, so nothing mints one for them.
-      number: numbered(vocab),
-      counts: 'lazy' as const,
-      report: (error: unknown) =>
-        defect(error, { request: 'store', store: name }),
-      // A body is stored as its address (@yaks/blob `store: "blob"`), so the
-      // reads and the `doc_value` view resolve it as prose. The FTS schema
-      // receives the same resolution, keeping hashes out of the index
-      // (T-33978).
-      derived,
-    }
-    // Each branch's graph, composed the first time a door names it: this
-    // store's plan over a driver of its own reading the branch (@yaks/sqlite
-    // `moded`, one mode a driver), each plugin bound to it, and no effect
-    // run, since nothing outside the branch acts on what it holds until it
-    // is merged. Its writes still grow the file, so they are weighed; they
-    // rouse no wake and keep no keyed answer of main's, and it is lent no
-    // embedder: no text on it is embedded or ranked by meaning.
-    // Its pages observe commits through the branch's subscription registry.
     let forks = this.#forks = new Map<number, Graph>()
     this.#branchDoors = new Map()
     let onBranch: Stored = Object.assign(Object.create(at) as Stored, {
       kernel: at.kernel && { ...at.kernel, words: undefined },
       log: { name: '@yaks/api/log', hooks: {} },
     })
-    // A branch a draft gave words of its own (`#onBranch`) speaks them,
-    // under the plan they assemble; any other speaks main's.
-    let forked = (id: number): Graph => {
-      let made = forks.get(id)
-      if (made) return made
-      let mode = branchOf(drive, id)
-      if (!mode) throw new Refused(`no branch ${id}`)
-      let said = this.#slots.said(id)
-      let words = said ? this.#shape(said) : shape
-      let planned = said ? this.#plans.get(kind)!(wordsOf(words)) : plan
-      let quiet = effects(words.vocab, {
-        write: () => Promise.reject(new Error('a branch runs no effects')),
-        singleOwner: true,
-        startup: 'manual',
-        defer: true,
-      })
-      let bound = planned.bind({
+    let report = (error: unknown) =>
+      defect(error, { request: 'store', store: name })
+    let branches = branchStorage({
+      main: drive,
+      drive: () => driver(ctx.storage, observe, this.#measure),
+      opened: forks,
+      said: (id) => this.#slots.said(id),
+      shape: (said) => this.#shape(said),
+      plan: (shape) => this.#plans.get(kind)!(wordsOf(shape)),
+      report,
+      dropped: (id) => this.#unbranch(id),
+      lend: () => ({
         options: optionsOf(onBranch),
         host: { ...lending, duties: () => Promise.resolve() },
-        storage: (_host, extend, _words, history) =>
-          moded(driver(ctx.storage, observe, this.#measure), words.vocab, {
-            ...opened,
-            number: numbered(words.vocab),
-            derived: words.derived,
-            over: (layout) => words.overFor(layout),
-            history: history!,
-            extend,
-          }, mode),
-        extend: (host) => [
-          snapshotSearch(
-            words.searchable,
-            () => storageStatements(host.storage),
-            words.derived,
-          ),
-        ],
-        effects: () => quiet,
-        graph: (options) =>
-          graph({
-            ...options,
-            plugins: [
-              ...options.plugins ?? [],
-              ...catalogue,
-              this.#vouching,
-              ...app
-                ? [
-                  this.#guarding(
-                    app,
-                    words.vocab,
-                    meant(said ?? this.#get('vocab')),
-                  ),
-                  sessionAccess(
-                    app,
-                    (actor) => this.#authority(actor),
-                    options.vocab,
-                  ),
-                ]
-                : [],
-            ],
-            clock: clockOf(this.#time),
-            report: (error, { phase, plugin }) =>
-              defect(error, {
-                request: `branch ${plugin} ${phase}`,
-                store: name,
-              }),
-          }),
-        unobserved: true,
-      })
-      forks.set(id, made = bound.host.graph)
-      return made
-    }
+      }),
+      graph: (options, { vocab }, said) =>
+        graph({
+          ...options,
+          plugins: [
+            ...options.plugins ?? [],
+            ...catalogue,
+            this.#vouching,
+            ...app
+              ? [
+                this.#guarding(app, vocab, meant(said ?? this.#get('vocab'))),
+                sessionAccess(
+                  app,
+                  (actor) => this.#authority(actor),
+                  options.vocab,
+                ),
+              ]
+              : [],
+          ],
+          clock: clockOf(this.#time),
+          report: (error, { phase, plugin }) =>
+            defect(error, {
+              request: `branch ${plugin} ${phase}`,
+              store: name,
+            }),
+        }),
+    }, { shape, plan })
     // What the store lends its plugins, main's graph and each branch's.
     let lending = {
       ...lent(app ?? name, bytes),
@@ -2357,49 +2289,16 @@ export class Store extends Durable {
         clock: clockOf(this.#time),
       }),
       host: lending,
-      storage: (_host, extend, _words, history) => {
-        store = sqliteStorage(
-          drive,
-          vocab,
-          {
-            ...opened,
-            // The versions an app store keeps once it made a branch (config.ts
-            // `versions`), its live rows taken as their first a page at a
-            // time by its alarm (`#seeding`).
-            ...history ? { history, paced: true } : {},
-            schemaReady: () =>
-              this.#stood(fitted) || printed(drive, fitted.print),
-            // A component's search index and queue triggers are made with its
-            // table, by the write that first names it.
-            over: (layout) => fitted.overFor(layout),
-            extend,
-            ...(vocab.comp('_tx')
-              ? { backed: journalBacked(vocab, derived) }
-              : {}),
-          },
-        )
-        return store
-      },
-      extend: () => [
-        search(searchable, drive),
-      ],
+      ...mainStorage(
+        drive,
+        shape,
+        fitted,
+        () => this.#stood(fitted),
+        report,
+        (made) => store = made,
+      ),
       effects: (_host, disabled) => fx = owing(disabled),
-      branches: (made) => {
-        let kept = made.storage.branches
-        if (!kept) return undefined
-        return {
-          make: async () => await kept.make(),
-          list: async (trash) => await kept.list(trash),
-          restore: async (id) => await kept.restore(id),
-          changes: async (id) => await kept.changes(id),
-          drop: async (id) => {
-            forks.delete(id)
-            await kept.drop(id)
-            this.#unbranch(id)
-          },
-          on: (id) => Promise.resolve().then(() => forked(id)),
-        }
-      },
+      branches,
       graph: (options) => {
         let g = graph({
           ...options,
