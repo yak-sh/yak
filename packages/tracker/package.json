@@ -47,6 +47,7 @@
     "./app-errors-tool": "./app-errors-tool.ts",
     "./space-tracker": "./space-tracker.ts",
     "./app-breaks": "./app-breaks.ts",
+    "./refused-watch": "./refused-watch.ts",
     "./report-audience": "./report-audience.ts",
     "./early-report": "./early-report.ts",
     "./interaction-report": "./interaction-report.ts",

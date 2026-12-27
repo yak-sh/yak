@@ -189,7 +189,9 @@ support contract and its Connections as each owner; an app's, to its visits.
 `directoryRewind(host)` (`@yaks/directory/directory-rewind`) puts the directory
 back to a recovery bookmark. It keeps the serving revision, the regional epoch
 and the way back in a bucket, and `settle`, run by every start, commits above
-every revision given out before the directory answers.
+every revision given out before the directory answers. `storeRewind(host)`
+(`@yaks/directory/store-rewind`) makes it over the store object that holds the
+directory.
 
 ## Directory write fences
 

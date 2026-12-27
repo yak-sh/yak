@@ -1,3 +1,5 @@
+import { storeRewind } from '@yaks/directory/store-rewind'
+import { refusedWatch } from '@yaks/tracker/refused-watch'
 import { runsAs } from '@yaks/connector/app-command'
 import { callerStanding } from '@yaks/store/caller-standing'
 import { kernelWrites } from '@yaks/store/kernel-writes'
@@ -40,11 +42,7 @@ import {
   servingDirectory,
   Unfenced,
 } from '@yaks/directory/directory-copy'
-import {
-  type DirectoryRewind,
-  directoryRewind,
-  recoverDirectory,
-} from '@yaks/directory/directory-rewind'
+import { recoverDirectory } from '@yaks/directory/directory-rewind'
 import { plainRead } from '@yaks/store/store-listing'
 import { lightListing } from '@yaks/store/light-listing'
 import { alarmRecovery } from '@yaks/store/alarm-recovery'
@@ -303,7 +301,7 @@ import type {
   ReadOpts,
 } from '@yaks/graph'
 import { applyOptions, graph } from '@yaks/graph'
-import { Refused, status } from '@yaks/graph/errors'
+import { Refused } from '@yaks/graph/errors'
 import { storeWorkspace } from './sandbox.ts'
 import { heldBy } from '@yaks/mail/mailboxes'
 import { posting } from '@yaks/mail/posting'
@@ -1267,7 +1265,7 @@ export class Store extends Durable {
       // Each request that waits on this start times the bucket's answer for
       // itself, whichever of them began the start.
       if (this.kind == 'directory' && this.#restored.holds) {
-        await this.#confirming(() => this.#directoryRewind?.heard())
+        await this.#confirming(() => this.#directoryRewind()?.heard())
       }
       await this.#restored.run(() =>
         this.ceiling.free(() => this.#replayRewind()).catch((error) => {
@@ -1462,7 +1460,7 @@ export class Store extends Durable {
     let remembered = this.#get('name')
     let name = request?.headers.get('x-store') ?? remembered ?? ''
     if (!this.#dormant) this.#appRewind.pending(name)?.catch(() => {})
-    if (this.kind == 'directory') this.#directoryRewind?.look()
+    if (this.kind == 'directory') this.#directoryRewind()?.look()
     // The directory is never stopped, only told of: every door reads it, so
     // stopping it would stop the whole platform. The runtime's object is
     // spared before its first statement, by its id (defects-runtime.ts
@@ -4074,54 +4072,26 @@ export class Store extends Durable {
     return Promise.resolve()
   }
 
-  // The watches whose refusal this incarnation filed: a page asks the same
-  // watch again on every reconnect, and its mistake is one break.
-  #mistakes = new Set<string>()
-
-  // A watch the store refused in its own words, the page's code wrong about
-  // them (an unknown word, a line that does not parse), filed as the app's
-  // break the way its query door files the same line (apps.ts `mistake`).
-  // An app's pages open a socket to its store through its door's `/api/ws`;
-  // a person's tab reaches it too (reach-door.ts), but asks it only words it
-  // declares, a word none of its stores declares refused by the reach
-  // (@yaks/reach `speakers`). So a word refused here is the page's, once the
-  // app has a page: before its first release only a draft's preview has one,
-  // on its `branch`, and a watch of main is some other caller's to read. Any
-  // other refusal stays the caller's; a failure of ours was already
-  // reported (@yaks/api `fault`).
-  #mistook(error: unknown, held: string, branch?: number) {
-    let app = this.#said('app')
-    let query = this.#rowNames.original(held)
-    if (!app || status(error) != 400) return
-    let message = error instanceof Error ? error.message : String(error)
-    let key = `${query}\n${message}`
-    if (this.#mistakes.has(key) || this.#mistakes.size >= 100) return
-    this.#mistakes.add(key)
-    let filed = (async () => {
-      let at = await this.#directory().appAt(app)
-      if (!at) return
-      if (!at.app.version && branch == null) {
-        // Its first release may ask the same watch, and that one is filed.
-        this.#mistakes.delete(key)
-        return
-      }
-      let { noted } = await import('./unseen.ts')
-      await noted({
-        request: `subscribe ${query}`,
-        version: at.app.version ?? null,
-        message,
-        mistake: true,
-      }, {
+  // A page's watch this store refused, filed as its app's break
+  // (@yaks/tracker/refused-watch).
+  #mistook = refusedWatch({
+    app: () => this.#said('app'),
+    original: (line) => this.#rowNames.original(line),
+    at: (app) => this.#directory().appAt(app),
+    noted: async (failure, { space, app }) =>
+      (await import('./unseen.ts')).noted(failure, {
         env: this.#bind as Env,
-        space: at.space,
-        app: at.app,
+        space,
+        app,
         entrypoint: 'subscribe',
-      })
-    })().catch((why) =>
-      defect(why, { request: 'report subscribe failure', store: this.#name() })
-    )
-    this.#ctx.waitUntil?.(filed)
-  }
+      }),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+    failed: (error) =>
+      defect(error, {
+        request: 'report subscribe failure',
+        store: this.#name(),
+      }),
+  })
 
   #failed(e: unknown) {
     // A statement refused for the rows this object already spent is a wait,
@@ -5458,7 +5428,7 @@ export class Store extends Durable {
     let url = new URL(request.url)
     if (this.kind == 'directory' && url.pathname == '/restore') {
       let restored = await recoverDirectory(request, {
-        rewind: this.#directoryRewind,
+        rewind: this.#directoryRewind(),
         storage: this.#ctx.storage,
         restarts: !!this.#ctx.abort,
         revision: () => this.#fences.committed(),
@@ -5480,70 +5450,31 @@ export class Store extends Durable {
     )
   }
 
-  #rewindsDirectory?: DirectoryRewind
-  get #directoryRewind(): DirectoryRewind | undefined {
-    let bucket = this.#bind.BLOBS, name = this.#get('name')
-    if (!bucket || !name) return undefined
-    let { storage } = this.#ctx
-    return this.#rewindsDirectory ??= directoryRewind({
-      // A start's read that stalls is answered with a fence, not a restart.
-      bucket: {
-        get: (key, options) => this.#unfencedBind.BLOBS!.get(key, options),
-        put: (...args) => this.#bind.BLOBS!.put(...args),
-        delete: (keys) => this.#bind.BLOBS!.delete(keys),
-        list: (options) => this.#bind.BLOBS!.list(options),
-      },
-      name,
-      clock: clockOf(this.#time),
-      mark: () => this.#rewindMark(),
-      keep: async (mark) => {
-        this.#put('rewind', JSON.stringify(mark))
-        await storage.sync?.()
-      },
-      epoch: () => this.#fences.leases()?.epoch ?? 0,
-      fence: (write) => {
-        let copy = this.#fences.copy()
-        return copy
-          ? this.#fences.fenced(copy, write, 'directory restore')
-          : write(this.#fences.committed() + 1)
-      },
-      stand: ({ revision, epoch }, mark) =>
-        this.#forgetting(() =>
-          this.#tx(() => {
-            this.#put(
-              'directory-revision',
-              String(Math.max(revision, this.#fences.committed())),
-            )
-            if (!mark) return
-            // The fences the file came back with were confirmed long ago.
-            this.#put('directory-fences', '[]')
-            let was = this.#fences.leases()
-            this.#put(
-              'regional-route-leases',
-              JSON.stringify({
-                epoch: Math.max(epoch ?? 0, was?.epoch ?? 0),
-                until: was?.until ?? {},
-              }),
-            )
-            this.#put('rewind', JSON.stringify(mark))
-          })
-        ),
-      current: async () => await storage.getCurrentBookmark!(),
-      move: async (bookmark) => {
-        try {
-          await storage.onNextSessionRestoreBookmark!(bookmark)
-        } catch (error) {
-          // It may be scheduled all the same. The mark on the next
-          // incarnation says which file it has.
-          caught(error, { request: 'schedule directory restore' })
+  // The directory put back to a bookmark (@yaks/directory/store-rewind).
+  #directoryRewind = storeRewind({
+    // A start's read that stalls is answered with a fence, not a restart.
+    bucket: () =>
+      this.#bind.BLOBS
+        ? {
+          get: (key, options) => this.#unfencedBind.BLOBS!.get(key, options),
+          put: (...args) => this.#bind.BLOBS!.put(...args),
+          delete: (keys) => this.#bind.BLOBS!.delete(keys),
+          list: (options) => this.#bind.BLOBS!.list(options),
         }
-        this.#rewound = true
-        return this.#restart()
-      },
-      behind: (work) => this.#ctx.waitUntil?.(work),
-      failed: (error, request) => caught(error, { request }),
-    })
-  }
+        : undefined,
+    clock: () => clockOf(this.#time),
+    read: (key) => this.#get(key as Word),
+    write: (key, value) => this.#put(key as Word, value),
+    storage: () => this.#ctx.storage,
+    tx: (body) => this.#tx(body),
+    forgetting: (body) => this.#forgetting(body),
+    fences: this.#fences,
+    moved: () => {
+      this.#rewound = true
+      return this.#restart()
+    },
+    keep: (work) => this.#ctx.waitUntil?.(work),
+  })
 
   async #forgetLexicon() {
     if (this.#lexicon) {
@@ -5631,7 +5562,7 @@ export class Store extends Durable {
   async #replayRewind() {
     if (this.kind == 'directory') {
       let was = this.#rewindMark()?.id
-      await this.#directoryRewind?.settle()
+      await this.#directoryRewind()?.settle()
       // The alarm came back with the rows, and nothing scheduled it.
       if (this.#rewindMark()?.id != was) await this.clock.renew()
       return

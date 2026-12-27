@@ -41,6 +41,8 @@ package sits below the ones that know a space or an app:
   space's tracker under a short-lived ticket, lists what one person met lately,
   and says what a page is told of its own reports. The host lends its request
   tally and its failure reporter.
+- `refused-watch`: `refusedWatch(host)` files a page's watch its store refused
+  as the app's break, once
 - `app-breaks`: `appBreaks(host)` files an app's break, reads what is open
   across a space, serves each occurrence once and archives it. The host lends
   its directory, its stores, the headers a caller is vouched by and who is

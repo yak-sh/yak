@@ -61,6 +61,7 @@
     "./directory-derived": "./directory-derived.ts",
     "./directory-door": "./directory-door.ts",
     "./directory-rewind": "./directory-rewind.ts",
+    "./store-rewind": "./store-rewind.ts",
     "./directory-git": "./directory-git.ts",
     "./directory-eid-filter": "./directory-eid-filter.ts",
     "./eid-door": "./eid-door.ts",
