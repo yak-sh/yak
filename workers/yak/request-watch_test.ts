@@ -3,7 +3,7 @@ import type { Bundle } from '@yaks/graph'
 import { apart, elapsed, tallying } from '@yaks/workerd/hops'
 import { entry } from './defects-runtime.ts'
 import { TIME_LEFT } from '@yaks/workerd/fetch'
-import { timeouts } from '@yaks/workerd/waits'
+import { doing, timeouts } from '@yaks/workerd/waits'
 
 let fixture = () => {
   let rows: Bundle[][] = [], time = clock()
@@ -50,6 +50,26 @@ test('an unanswered connector request returns a timeout and reports its pending 
   await f.time.advance(120_000)
   equal(f.rows.length, 1)
   equal(f.time.pending(), 0)
+})
+
+test('a timed-out request names the work it asked for, and is filed as before', async () => {
+  let f = fixture(), stuck = Promise.withResolvers<Response>()
+  let result = f.run('https://yaks.app/mcp', () => {
+    doing('app_install')
+    return stuck.promise
+  })
+  await f.time.advance(50_000)
+  equal((await result).status, 504)
+  let { fault, tags } = f.rows[0][0].error as {
+    fault: string
+    tags: Record<string, string>
+  }
+  equal([fault, tags.doing, tags.waiting], [
+    'request timeout',
+    'app_install',
+    'handler',
+  ])
+  stuck.resolve(new Response('late'))
 })
 
 test('a request standing only on a stalled store files under the store timeout', async () => {

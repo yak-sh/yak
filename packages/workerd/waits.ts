@@ -15,6 +15,8 @@ type Scope = {
   pending: Map<object, { name: string; at: number; what?: string }>
   waited: Map<string, number>
   timing?: () => string
+  /** The work the request asked for, by name (`doing`). */
+  doing: Set<string>
 }
 let here = new AsyncLocalStorage<Scope>()
 
@@ -58,6 +60,7 @@ export let watching = (
     waits: Wait[],
     waited: Wait[],
     timing?: string,
+    doing?: string,
   ) => Response,
   time: Clock = system,
 ): Promise<Response> => {
@@ -66,11 +69,18 @@ export let watching = (
     end: time.now() + ms,
     pending: new Map(),
     waited: new Map(),
+    doing: new Set(),
   }
   return here.run(scope, () =>
     answerBy(run, ms, (elapsed) => {
       let { waits, waited } = stands(scope)
-      return expired(elapsed, waits, waited, scope.timing?.())
+      return expired(
+        elapsed,
+        waits,
+        waited,
+        scope.timing?.(),
+        [...scope.doing].join(', ') || undefined,
+      )
     }, time))
 }
 
@@ -78,6 +88,12 @@ export let watching = (
 export let timeouts = (timing: () => string): void => {
   let scope = here.getStore()
   if (scope) scope.timing = timing
+}
+
+/** Name the work the request running now asked for, such as a tool, where its
+ * address does not say. It is no wait: a stall is never filed by it. */
+export let doing = (name: string): void => {
+  here.getStore()?.doing.add(name)
 }
 
 /** The waits of the work running now, read when asked: for a handler that

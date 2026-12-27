@@ -210,6 +210,7 @@ export let observed = (
     waits: Wait[],
     waited: Wait[],
     timing?: string,
+    doing?: string,
   ) =>
     invoke(() => {
       let tags = {
@@ -221,6 +222,7 @@ export let observed = (
         waiting: tagged(waits, 'handler'),
         waited: tagged(waited, 'none'),
         server_timing: timing,
+        doing,
         ...isolate,
       }
       // A request an app's store held for most of its time met that store

@@ -57,6 +57,7 @@ import { asks, DOOR, LINK } from '@yaks/sandbox/space'
 import { EID } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import { caught, reported } from '@yaks/workerd/defects'
+import { doing } from '@yaks/workerd/waits'
 import type { Who } from '@yaks/platform/caller'
 import { comp, type ConnectionEnv } from '@yaks/connections/connection-reads'
 import type { Directory } from '@yaks/platform/directory-client'
@@ -251,6 +252,7 @@ export let machineDoor = <E extends LinkEnv>(
         "post id=<uuid>&do=<call>, its arguments' JSON",
       )
     }
+    doing(`sandbox ${ask}`)
     let read = await holding(bodyOf(req), MOST)
     if (!(read instanceof Uint8Array)) {
       await read.stream.cancel()

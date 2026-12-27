@@ -11,6 +11,7 @@ import { unseenBlock } from '@yaks/tracker/unseen'
 import { type Clock, clock } from '@yaks/workerd/timing'
 import { routed } from '@yaks/workerd/hops'
 import { caught } from '@yaks/workerd/defects'
+import { doing } from '@yaks/workerd/waits'
 import type { Answer } from '@yaks/platform/app-answer'
 import type { Who } from '@yaks/platform/caller'
 import type { Directory } from '@yaks/platform/directory-client'
@@ -237,6 +238,7 @@ export let callsOf = <C extends Calling>(host: CallingHost<C>): Calls<C> => {
   let running =
     (ctx: C, t: ConnectorTool<C>) =>
     (args: Record<string, unknown>, call?: Eid) => {
+      doing(t.name)
       let invocation = { ...ctx, ...(call ? { call } : {}) }
       let session = followsApp(t.name) ? ctx.mcpSession : undefined
       let remember = session
