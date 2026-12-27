@@ -8,6 +8,7 @@ import { edges, traverse } from '@yaks/edge'
 import { system } from '@yaks/fp'
 import { type Graph, graph } from '@yaks/graph'
 import { keys } from '@yaks/key'
+import { backed } from '@yaks/journal'
 import { plugins as journal } from '@yaks/journal/graph'
 import type { StoreAddress } from '@yaks/platform/restore'
 import { catalogue, type Driver } from '@yaks/sql'
@@ -28,12 +29,18 @@ export let stagedStore = (
     graph() {
       if (held) return held
       let { vocab, options } = words()
+      let tables = new Set(catalogue(sql).map(({ name }) => name))
       let kept = storage(sql, vocab, {
         ...options,
+        // History reads as entities, where the file keeps any.
+        ...tables.has('journal_tx') && vocab.comp('_change')
+          ? {
+            backed: { ...options?.backed, ...backed(vocab, options?.derived) },
+          }
+          : {},
         extend: [traverse(vocab), ...options?.extend ?? []],
         schemaReady: () => true,
       })
-      let tables = new Set(catalogue(sql).map(({ name }) => name))
       let plugins = tables.has('journal_tx')
         ? journal({ storage: kept, vocab }, {
           feed: false,
