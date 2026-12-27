@@ -102,6 +102,7 @@
     "./mover": "./mover.ts",
     "./moving": "./moving.ts",
     "./store-schema": "./store-schema.ts",
+    "./store-fitting": "./store-fitting.ts",
     "./store-physical": "./store-physical.ts",
     "./query-cache": "./query-cache.ts",
     "./homes": "./homes.ts",

@@ -3,7 +3,7 @@
 // independent of a Durable Object and its installation duties.
 import type { Actor, Bundle } from '@yaks/graph'
 import { json, readBody } from '@yaks/api'
-import { ACCEPTED, branchCall } from './door.ts'
+import { ACCEPTED, BRANCH, branchCall } from './door.ts'
 import type { Grown, StoreWords } from './store-words.ts'
 import { viewed } from './manifest-words.ts'
 
@@ -19,6 +19,19 @@ export let candidate = (request: Request): string | null => {
       /^[a-z0-9-]+$/.test(release)
     ? release
     : null
+}
+
+/** Whether a request is a release's or a draft's: the kernel staging a
+ * candidate, telling the store it was selected, or making, merging or dropping
+ * a draft's branch, and any read or write on a branch. A store whose space's
+ * budget is spent still takes the fix that recovers it, tested on its branch
+ * first. */
+export let releases = (request: Request): boolean => {
+  if (request.headers.has(BRANCH)) return true
+  if (request.headers.get('x-yak-kernel') != '1') return false
+  let path = new URL(request.url).pathname
+  return !!candidate(request) || path == '/released' ||
+    path.startsWith('/branches')
 }
 
 /** Read a candidate's own slot, falling back to the serving declaration. */

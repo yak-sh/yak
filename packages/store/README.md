@@ -211,6 +211,10 @@ work on whole stores, and `routes`, the client an app's pages import.
   (its words, schema and search indexes) over the words a host lends;
   `fitSchema`, which brings a standing file to it; and `slotsOf`, the store's
   own key and value slots
+- `store-fitting`: `storeFitting(host)`, one store's file held to its words and
+  its branches', and whether it already stands there
+- `app-storage`: `eraseStore(host)`, a store emptied and planted again under its
+  own name and kind
 - `mover`: a store's rows brought into a new shape while it serves, a batch at a
   time. A `Rule` is data its host lists; `step` moves one batch, and `rehearse`
   runs rules in a transaction that is rolled back

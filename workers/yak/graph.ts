@@ -37,15 +37,8 @@ import { storeWorks } from '@yaks/store/store-works'
 import { startStore } from '@yaks/store/store-start'
 import { servingAuthority, told } from '@yaks/directory/app-serving-authority'
 import { shapeOf } from './store-schema.ts'
-import {
-  fitOf,
-  fitSchema,
-  KV,
-  type Shape,
-  slotsOf,
-  stands,
-  unmoved,
-} from '@yaks/store/store-schema'
+import { KV, type Shape, slotsOf } from '@yaks/store/store-schema'
+import { storeFitting } from '@yaks/store/store-fitting'
 import { copyOf, READS } from '@yaks/directory/directory-copy'
 import { recoverDirectory } from '@yaks/directory/directory-rewind'
 import { lightListing } from '@yaks/store/light-listing'
@@ -65,9 +58,9 @@ import {
 } from '@yaks/directory/store-alarm'
 import { dormancy } from '@yaks/store/app-dormancy'
 import {
-  candidate,
   declarationSlot,
   heldDeclaration,
+  releases,
   selectDeclaration,
   selectingDeclaration,
 } from '@yaks/store/app-declarations'
@@ -395,7 +388,7 @@ import { apex, mailNaming } from '@yaks/platform/host'
 
 import { appDoc, lentDocs, meant, taught } from './vocab.ts'
 import * as manifestWords from './vocab.ts'
-import { teach, widened } from '@yaks/store/manifest-words'
+import { teach } from '@yaks/store/manifest-words'
 
 // The doors a store answers across the homes of the words its app borrows
 // (`#spanning`), and what each is answered with.
@@ -622,10 +615,10 @@ type Word =
   | 'bcc'
   | 'schema'
   // The Worker version, words and stamp of the last schema pass that left
-  // nothing undone (`#schema`).
+  // nothing undone (`#fitting`).
   | 'fitted'
   // The same three, where a listing found the schema unmoved under them
-  // (`#unmoved`); the pass itself is still the next full start's.
+  // (`#fitting`); the pass itself is still the next full start's.
   | 'unmoved'
   // What a store from before `deployed` was kept says instead
   // (@yaks/store/store-deployment `once`).
@@ -1129,15 +1122,20 @@ export class Store extends Durable {
     )
   }
 
-  // The shape of this store's words, `declared` (its own `vocab.json`, as
-  // held), kept with versions where its data requires them.
-  #shape(declared = this.#get('vocab')): Shape {
-    return shapeOf(
-      this.kind,
-      declared,
-      this.#versioned,
-    )
-  }
+  // The schema this store's file stands at (@yaks/store/store-fitting).
+  #fitting = storeFitting({
+    kind: () => this.kind,
+    shapeOf,
+    versioned: () => this.#versioned,
+    version: () => this.#version(),
+    driver: () => this.#sql,
+    read: (key) => this.#get(key as Word),
+    write: (key, value) => this.#put(key as Word, value),
+    hold: (key, value) => this.#hold(key, value),
+    branches: () => this.#slots.branches(),
+    words: appDoc,
+    take: (body) => this.ceiling.take(body),
+  })
 
   // Asleep in the trash: the caller is told the call that wakes it, at the
   // address the kernel says the app has now (door.ts `Served.at`). A worker
@@ -1273,98 +1271,6 @@ export class Store extends Durable {
     }
   }
 
-  // A store follows its vocabulary through its print, as the box does
-  // (@yaks/sqlite `follow`, D-121389): a wake whose print the store recorded
-  // runs no DDL, and one whose print is new adds what is missing and records
-  // it. An unnamed object raises nothing yet; its first named request picks
-  // its kind.
-  //
-  // The release before prints kept only the stamp, and a rollback can still
-  // run it; it installs over whatever a print stands for. So until it can no
-  // longer run, the stamp decides when the pass runs: where it is not this
-  // one, the print is forgotten and the pass runs again, and where it is, a
-  // print the store lacks is recorded with no pass. Each pass writes the stamp.
-  //
-  // What the pass leaves undone (a table whose rows do not fit, a unique index
-  // they break) is answered for the caller: a wake reports it and serves the
-  // shape the store holds, and a draft's deploy is refused with it. The print
-  // stays unrecorded, so the next wake tries again.
-  //
-  // A pass that leaves nothing undone is remembered as fitted: this Worker
-  // version, these words, and the stamp it left. A wake that finds all three
-  // as they were renders no schema at all, and one that finds any moved (a
-  // deploy, a new vocabulary, a rollback's pass) asks the print again.
-  //
-  // The pass is the store's to take whatever it costs, as a deploy's install
-  // is (`#deployment`): it runs on whichever request first wakes the
-  // store under a new print, opened `free` (`#start`), and an index it builds
-  // over a populated table writes a row per row, once. Taken, it stops
-  // nothing and is told only as a scan (@yaks/durable-object `take`).
-  #schema(shape: Shape, report?: typeof defect): Error[] {
-    return this.ceiling.take(() =>
-      fitSchema(
-        this.#sql,
-        shape,
-        (key) => this.#get(key as Word),
-        (key, value) => this.#put(key as Word, value),
-        () => this.#version(),
-        report,
-      )
-    )
-  }
-
-  // The schema this store's file holds: its own words, and every word a
-  // branch adds to them (`#onBranch`), so a draft's new component or
-  // property has its table and column beside main's, which main neither
-  // speaks nor writes.
-  //
-  // Kept on the object while main's words and the branches' stay the same:
-  // since the listing reader checks this fit on every read (`#plain`), working
-  // it out again parsed each branch's declaration, widened them and asked the
-  // isolate's shape cache, whose few entries the isolate's other stores evict,
-  // so the shape's print was rendered again too. printbound's store spent
-  // 150-300 ms of CPU on each one-row read, and a page's dozen reads at once
-  // queued past the gateway's deadline (bug 9e9b3e3e, 2026-12-21 16:10 UTC).
-  #fittedHeld?: { said: string; shape: Shape }
-  #fitted(shape: Shape): Shape {
-    if (this.kind != 'app') return shape
-    let branches = this.#slots.branches()
-    if (!branches.length) return shape
-    let said = [shape.key, this.#get('vocab') ?? '{}', ...branches].join('\n')
-    let held = this.#fittedHeld
-    if (held?.said === said) return held.shape
-    let fitted = this.#shape(JSON.stringify(widened(
-      appDoc(this.#get('vocab') ?? '{}'),
-      branches.map((text) => appDoc(text)),
-      (name) => shape.vocab.def(name),
-    )))
-    this.#fittedHeld = { said, shape: fitted }
-    return fitted
-  }
-
-  #fit(shape: Shape): string {
-    return fitOf(this.#version(), shape.key, this.#get('schema'))
-  }
-
-  #stood(shape: Shape): boolean {
-    return stands(this.#get('fitted'), this.#fit(shape))
-  }
-
-  // Whether the tables stand as this version's schema has them, though no full
-  // start has fitted them under it (store-schema.ts `unmoved`). Asking renders
-  // the whole schema, about 170 ms of CPU for printbound's in a new isolate, so
-  // a yes is kept for the wakes after it, written once the answer has left.
-  #unmoved(shape: Shape): boolean {
-    let fit = this.#fit(shape)
-    if (stands(this.#get('unmoved'), fit)) return true
-    if (!unmoved(this.#sql, shape, (key) => this.#get(key as Word))) {
-      return false
-    }
-    this.#slots.hold('unmoved', fit)
-    this.#unwritten.add('unmoved')
-    return true
-  }
-
   #build(teachUnknown?: string) {
     let rebinding = !!this.#subs
     let ctx = this.#ctx
@@ -1395,7 +1301,7 @@ export class Store extends Durable {
     // app-shaped extras below are for: `task.status` is an expression over
     // words a git object graph does not have, and `vocab.json` is not a
     // sentence to say to a caller of either one.
-    let shape = this.#shape()
+    let shape = this.#fitting.shape()
     let { vocab, own, derived, searchable } = shape
     this.#lexicon = this.#bind.LEXICON && !own && this.kind == 'app' &&
         !name.startsWith('preview/')
@@ -1447,10 +1353,10 @@ export class Store extends Durable {
     // An unnamed object raises nothing yet. Its first named request selects
     // the store kind before boot, so an app's tables never land in a newborn
     // directory or Git store. `#learn` rebuilds when later metadata changes.
-    let fitted = this.#fitted(shape)
-    let stood = this.#stood(fitted)
+    let fitted = this.#fitting.fitted(shape)
+    let stood = this.#fitting.stood(fitted)
     let blank = !!name && installed(drive) == null
-    this.#schema(fitted, defect)
+    this.#fitting.fit(fitted, defect)
     if (blank && installed(drive) != null) this.#bornMoved()
     let app = this.#get('app')
     let catalogue = app && !meta
@@ -1610,7 +1516,7 @@ export class Store extends Durable {
       drive: () => driver(ctx.storage, observe, this.#measure),
       opened: forks,
       said: (id) => this.#slots.said(id),
-      shape: (said) => this.#shape(said),
+      shape: (said) => this.#fitting.shape(said),
       plan: (shape) => this.#plans.get(kind)!(wordsOf(shape)),
       report,
       dropped: (id) => this.#unbranch(id),
@@ -1677,7 +1583,7 @@ export class Store extends Durable {
         drive,
         shape,
         fitted,
-        () => this.#stood(fitted),
+        () => this.#fitting.stood(fitted),
         report,
         (made) => store = made,
       ),
@@ -2009,6 +1915,10 @@ export class Store extends Durable {
   // (@yaks/directory/app-serving-authority `unchanged`), written once its
   // answer has left.
   #unwritten = new Set<Word>()
+  #hold = (k: Word, v: string) => {
+    this.#slots.hold(k, v)
+    this.#unwritten.add(k)
+  }
   #writeHeld = () =>
     this.ceiling.free(() => {
       for (let k of this.#unwritten) {
@@ -2043,10 +1953,7 @@ export class Store extends Durable {
   #serving = servingAuthority({
     read: (key) => this.#get(key),
     write: (key, value) => this.#put(key, value),
-    hold: (key, value) => {
-      this.#slots.hold(key, value)
-      this.#unwritten.add(key)
-    },
+    hold: (key, value) => this.#hold(key, value),
     copy: () => this.#bind.SERVING_COPY,
     directory: () => this.#bind.STORE,
     now: () => this.#now(),
@@ -2064,10 +1971,6 @@ export class Store extends Durable {
   #learn = (req: Request) => this.#serving.learn(req)
 
   #recheck = (req: Request) => this.#serving.recheck(req)
-
-  // Draft declarations and seed wait for the directory's release pointer,
-  // including the first release from an empty store.
-  #candidate = candidate
 
   // A deploy prepares declarations in this store before the directory moves
   // the app's declaration pointer. That pointer is the serving decision:
@@ -2779,7 +2682,7 @@ export class Store extends Durable {
       let left: Error[] = []
       this.#tx(() => {
         this.#slots.say(id, declared)
-        left = this.#schema(this.#fitted(this.#shape()))
+        left = this.#fitting.fit(this.#fitting.fitted(this.#fitting.shape()))
       })
       if (left.length) throw left[0]
       this.#forks.delete(id)
@@ -2821,7 +2724,7 @@ export class Store extends Durable {
       this.#pages(
         g,
         subs,
-        this.#shape().own,
+        this.#fitting.shape().own,
         socketsOn(this.#ctx, id),
         applying,
         id,
@@ -2950,8 +2853,8 @@ export class Store extends Durable {
         sql: this.#sql,
         graph: this.#graph,
         vocab: () => this.#vocab,
-        shape: () => this.#shape(),
-        fitted: () => this.#fitted(this.#shape()),
+        shape: () => this.#fitting.shape(),
+        fitted: () => this.#fitting.fitted(this.#fitting.shape()),
         versioned: () => this.#versioned,
         history: historyOf(directoryHistory)!,
         seed: () => void this.#maintain(() => true),
@@ -3209,7 +3112,7 @@ export class Store extends Durable {
     // (`#releasing`): a store past its rows, its space paying for none, still
     // takes a deploy, and a test of the fix on its branch.
     let door = () => this.#door(request, waking, woke)
-    return await (this.#release(request) ? this.#releasing(door) : door())
+    return await (releases(request) ? this.#releasing(door) : door())
   }
 
   // Whether this object's own memory can be read, opening its storage to it
@@ -3254,10 +3157,10 @@ export class Store extends Durable {
     waiting: waitingOn,
     driver: () => this.#sql,
     versioned: (value) => this.#versioned = value,
-    shape: () => this.#shape(),
-    fit: (shape) => this.#fitted(shape),
-    stood: (shape) => this.#stood(shape),
-    unmoved: (shape) => this.#unmoved(shape),
+    shape: () => this.#fitting.shape(),
+    fit: (shape) => this.#fitting.fitted(shape),
+    stood: (shape) => this.#fitting.stood(shape),
+    unmoved: (shape) => this.#fitting.unmoved(shape),
     config: (versioned) => configOf(planKind(this.kind, versioned)),
     recovering: () => this.#writes.recovering(),
     reaching: (request) => this.#reaching(request),
@@ -3931,39 +3834,23 @@ export class Store extends Durable {
   // a release, and a release is never blocked by data writes.
   #releasing = <T>(body: () => T): T => this.ceiling.free(body)
 
-  // Whether this request is a release's or a draft's: the kernel staging a
-  // candidate (app_preview, app_deploy), telling the store it was selected,
-  // or making, merging or dropping a draft's branch (`#branching`), and any
-  // read or write on a branch (app_test, a draft's preview). A store whose
-  // space's budget is spent still takes the fix that recovers it, tested on
-  // its branch first.
-  #release = (request: Request) => {
-    if (request.headers.has(BRANCH)) return true
-    if (request.headers.get('x-yak-kernel') != '1') return false
-    let path = new URL(request.url).pathname
-    return !!candidate(request) || path == '/released' ||
-      path.startsWith('/branches')
-  }
-
-  // Everything in this object, gone, and the object born again on the spot:
-  // an app made later at the same address finds a planted, empty graph rather
-  // than one with no tables at all. `deleteAll` takes the object's own memory
-  // with it, so the name it answers to is written back before it boots — that
-  // word is what says which vocabulary it speaks.
-  async #erase(): Promise<Response> {
-    await this.#fences.forget()
-    if (this.#lexicon) {
-      let store = this.#name() ?? ''
-      await lexiconOf(this.#bind.LEXICON!).forget(store).catch((e) =>
-        defect(e, { request: 'lexicon forget', store })
-      )
-    }
-    let kind = this.kind
-    return await eraseStore(this.#get('name') ?? '', {
-      pages: this.#ctx.getWebSockets() as Closable[],
+  // This store emptied and planted again (@yaks/store/app-storage).
+  #erase = (): Promise<Response> =>
+    eraseStore({
+      name: () => this.#get('name') ?? '',
+      kind: () => this.kind,
+      forget: async () => {
+        await this.#fences.forget()
+        if (!this.#lexicon) return
+        let store = this.#name() ?? ''
+        await lexiconOf(this.#bind.LEXICON!).forget(store).catch((e) =>
+          defect(e, { request: 'lexicon forget', store })
+        )
+      },
+      pages: () => this.#ctx.getWebSockets() as Closable[],
       close: (page) => this.#live.close(page),
       clear: () => clearStorage(this.#ctx.storage),
-      plant: (name) => {
+      open: () => {
         this.#fences.reopen()
         this.#kv.clear()
         // The erased database's connection is gone. Bind the empty file
@@ -3971,15 +3858,13 @@ export class Store extends Durable {
         this.#sql = driver(this.#ctx.storage, undefined, this.#measure)
         this.#slots.raise()
         this.#writes.raise()
-        if (name) this.#put('name', name)
-        this.#put('kind', kind)
+      },
+      write: (key, value) => this.#put(key, value),
+      boot: () => {
         this.#boot()
-        return this.#refused
-          ? this.#refusal.answer()
-          : Response.json({ ok: true })
+        return this.#refused ? this.#refusal.answer() : null
       },
     })
-  }
 
   // The directory put back to a bookmark (@yaks/directory/store-rewind).
   #directoryRewind = storeRewind({
@@ -4084,8 +3969,8 @@ export class Store extends Durable {
     free: (body) => this.#releasing(body),
     declaring: (body) => this.#fences.mutate('declare vocabulary', body),
     forget: () => this.#kv.clear(),
-    schema: (declared) => this.#schema(this.#shape(declared)),
-    bound: (declared) => this.#shape(declared).vocab == this.#vocab,
+    schema: (declared) => this.#fitting.fit(this.#fitting.shape(declared)),
+    bound: (declared) => this.#fitting.shape(declared).vocab == this.#vocab,
     build: (unknown) => this.#build(unknown),
     boot: () => this.#boot(),
     stopped: () => this.#refused ? this.#refusal.answer() : null,
