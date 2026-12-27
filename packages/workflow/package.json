@@ -9,7 +9,8 @@
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
     "./views": "./views.ts",
-    "./effects": "./effects.ts"
+    "./effects": "./effects.ts",
+    "./tools": "./tools.ts"
   },
   "runs": {
     ".": [
@@ -40,6 +41,7 @@
     "@yaks/inspect": "0.2.43",
     "@yaks/markdown": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/tools": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/ux": "0.2.43",
     "@yaks/vocab": "0.2.43",
@@ -58,7 +60,6 @@
     "@yaks/render": "0.2.43",
     "@yaks/sqlite": "0.2.43",
     "@yaks/testing": "0.2.43",
-    "@yaks/tools": "0.2.43",
     "@yaks/tui": "0.2.43",
     "linkedom": "^0.18.12",
     "preact-render-to-string": "6.7.0",

@@ -3,8 +3,8 @@
  * steps in stages (./flow.ts), each saying which steps feed it and how many
  * cases stand at it, made rows there and have rows outdated by its last edit.
  * Each case says what it is for, where it stands and what holds it (an open
- * call or task, and who it is for), then what each step made for it, the
- * outdated rows marked. Every row is drawn by its own renderer, asked for as
+ * call or task, and who it is for), then what failed, with a Retry, then what
+ * each step made for it, the outdated rows marked. Every row is drawn by its own renderer, asked for as
  * `Workflow.Inspect.Reference.Inline`, so a task reads as a task and a call
  * as a call. The same tree paints in a browser and a terminal.
  *
@@ -12,7 +12,7 @@
  */
 
 import { once } from '@yaks/fp'
-import { createElement as h, type JSX } from 'react'
+import { createElement as h, type JSX, useState } from 'react'
 import {
   type Answer,
   type Asks,
@@ -25,6 +25,7 @@ import {
   useReading,
 } from '@yaks/inspect'
 import {
+  Button,
   Chip,
   Empty,
   Head,
@@ -34,10 +35,20 @@ import {
   Section,
   Tile,
 } from '@yaks/ui'
-import type { Comp, Eid } from '@yaks/graph'
+import { type Comp, type Eid, mint } from '@yaks/graph'
+import { toolEid } from '@yaks/tools/result'
 import type { Vocab } from '@yaks/vocab'
-import { type Count, type Flow, flow, type Placed, type Read } from './flow.ts'
+import {
+  type Count,
+  type Failure,
+  fault,
+  type Flow,
+  flow,
+  type Placed,
+  type Read,
+} from './flow.ts'
 import { outdated } from './outdated.ts'
+import { FIRE, RUN } from './run.ts'
 
 /** How many cases a workflow's page lists, newest first. */
 export let CASES = 200
@@ -57,17 +68,25 @@ let plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString('en')} ${n == 1 ? one : many}`
 
 /** What a workflow's page asks: the steps it contains, its cases (newest
- * first where the graph stamps when a row was made), the rows made for them
- * and the results answering their calls. */
+ * first where the graph stamps when a row was made), the rows made for them,
+ * the results answering their calls, what failed calls said, and the step
+ * runs that failed. */
 export let asks = (e: Bundle, io: Io): Asks => {
   let w = e.entity.eid
   let newest = io.vocab.comp('created') ? '&.order=-created.at' : ''
+  let of = `made.case.workflow_case.workflow=${w}`
+  let bad = ['refusal', 'exception', 'notice']
+    .filter((c) => io.vocab.comp(c)).map((c) => `.${c}`).join('|')
   return {
     steps: `.contains[<=1]<-${w}&.step&*`,
     cases: `.workflow_case.workflow=${w}&*${newest}&.limit=${CASES}`,
-    made: `.made.case.workflow_case.workflow=${w}&*&.limit=${MADE}`,
-    results:
-      `.result.call.made.case.workflow_case.workflow=${w}&?result&.limit=${MADE}`,
+    made: `.${of}&*&.limit=${MADE}`,
+    results: `.result.call.${of}&?result&.limit=${MADE}`,
+    refused: `.result.call.${of}&.refusal&*&.limit=${MADE}`,
+    faults: `.output.source.${of}&(${bad})&*&.limit=${MADE}`,
+    failed: io.vocab.comp('effect')
+      ? `.effect.handler=${RUN},${FIRE}&.effect.state=failed&?effect&.limit=${MADE}`
+      : '',
   }
 }
 
@@ -83,21 +102,37 @@ let stale = (vocab: Vocab, steps: Eid[]) => (r: Reader): Eid[] =>
 
 /** A workflow read from the page's answers: the steps' `requires` edges and
  * the journal are asked here, as they depend on which steps it holds. */
-let useFlow = (io: Io, got: Props['got']): Flow => {
+let useFlow = (io: Io, w: Eid, got: Props['got']): Flow => {
   let steps = rows(got.steps)
   let ids = steps.map((b) => b.entity.eid)
+  let failed = rows(got.failed)
+  let runs = failed.filter((b) => comp(b, 'effect').handler == RUN)
   let edges = io.ask({
     requires: ids.length
       ? `.requires&.edge.from=${ids.join(',')}&?edge&.limit=${ids.length * 8}`
       : '',
+    due: runs.length
+      ? `.entity.eid=${
+        runs.map((b) => str(comp(b, 'effect').target)).join(',')
+      }&.step_due&?step_due`
+      : '',
   })
   let old = useReading(io, stale(io.vocab, ids)).value
+  // A refusal kept on its result is read whole; the rest by their call alone.
+  let refused = rows(got.refused)
+  let whole = new Set(refused.map((b) => b.entity.eid))
   return flow({
+    workflow: w,
     steps,
     requires: rows(edges.requires),
     cases: rows(got.cases),
     made: rows(got.made),
-    results: rows(got.results),
+    results: [
+      ...rows(got.results).filter((b) => !whole.has(b.entity.eid)),
+      ...refused,
+      ...rows(got.faults),
+    ],
+    failed: [...failed, ...rows(edges.due)],
     outdated: old,
   }, io.vocab)
 }
@@ -170,15 +205,87 @@ let listed = (io: Io, all: Bundle[], out = new Set<Eid>()) =>
 
 /** Where a case stands, in words. */
 let where = (io: Io, c: Read, titles: Map<Eid, string>) =>
-  c.done
-    ? 'done'
+  c.done ? 'done' : c.failed.length
+    ? [
+      `failed at ${
+        AND().format(
+          [...new Set(c.failed.map((f) => titles.get(f.step) ?? f.step))],
+        )
+      }`,
+      c.held.length ? [', waiting on ', listed(io, c.held)] : null,
+    ]
     : c.held.length
     ? ['waiting on ', listed(io, c.held)]
     : c.at.length
     ? `after ${AND().format(c.at.map((s) => titles.get(s) ?? s))}`
     : 'not started'
 
-/** One case: what it is for and where it stands, then what each step made. */
+/** The call that tries a failure again: `effect_retry` for a step's own run,
+ * `workflow_rerun` for a call it made, that binding alone. */
+export let retrying = (c: Read, f: Failure, call: Eid): Bundle => {
+  let row = c.made[f.step]?.find((b) => b.entity.eid == f.row)
+  let binding = str(comp(row, 'made').binding)
+  return {
+    entity: { eid: call },
+    call: f.run ? { to: toolEid('effect_retry'), args: { of: f.run } } : {
+      to: toolEid('workflow_rerun'),
+      args: {
+        step: f.step,
+        cases: [c.eid],
+        ...binding ? { binding } : {},
+      },
+    },
+  }
+}
+
+// What failed at a step and, where the page takes input, a Retry. The retry is
+// a call, watched until it answers; once it works the failure leaves the case.
+let Failed = ({ io, c, f }: { io: Io; c: Read; f: Failure }): JSX.Element => {
+  let [call, setCall] = useState('')
+  let [error, setError] = useState('')
+  let got = io.ask({
+    call: call ? `.entity.eid=${call}&*` : '',
+    results: call ? `.result.call=${call}&*` : '',
+    faults: call ? `.output.source=${call}&*` : '',
+  })
+  let asked = rows(got.call)[0]
+  let refused = asked &&
+    fault(asked, [...rows(got.results), ...rows(got.faults)])
+  let said = error || refused
+  let busy = !!call && !said
+  let retry = async () => {
+    let eid = mint()
+    setError('')
+    setCall(eid)
+    try {
+      await io.apply([retrying(c, f, eid)])
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+  return h(
+    Pairs.Value,
+    { 'data-failed': f.step },
+    h('div', {}, h(Section.Note, { mod: 'refused' }, f.said)),
+    io.edits
+      ? h(
+        Button,
+        { type: 'button', disabled: busy, onClick: retry },
+        busy ? 'Retrying…' : 'Retry',
+      )
+      : null,
+    said
+      ? h(
+        Section.Note,
+        { mod: 'refused', role: 'alert' },
+        ` Not retried: ${said}`,
+      )
+      : null,
+  )
+}
+
+/** One case: what it is for and where it stands, then what failed and what
+ * each step made. */
 let Case = ({ io, c, read }: { io: Io; c: Read; read: Flow }): JSX.Element => {
   let out = new Set(c.outdated)
   let steps = read.stages.flat()
@@ -193,13 +300,24 @@ let Case = ({ io, c, read }: { io: Io; c: Read; read: Flow }): JSX.Element => {
       h(Rows.Name, { mod: 'line' }, c.item ? mention(io, c.item) : c.eid),
       h(Rows.Meta, { mod: 'line', 'data-where': '' }, where(io, c, titles)),
     ),
-    reached.length
+    reached.length || c.failed.length
       ? h(
         Rows.Detail,
         {},
         h(
           Pairs,
           {},
+          c.failed.flatMap((f) => {
+            let key = f.run ?? f.row
+            return [
+              h(
+                Pairs.Key,
+                { key: `fk${key}` },
+                `${titles.get(f.step) ?? f.step} failed`,
+              ),
+              h(Failed, { key: `fv${key}`, io, c, f }),
+            ]
+          }),
           reached.flatMap((s) => [
             h(Pairs.Key, { key: `k${s.eid}` }, s.title),
             h(
@@ -244,7 +362,7 @@ let Cases = (
 
 /** A workflow's page. */
 export let WorkflowPage = ({ e, got, io }: Props): JSX.Element => {
-  let read = useFlow(io, got)
+  let read = useFlow(io, e.entity.eid, got)
   useNamed(io, [
     ...read.cases.map((c) => c.item),
     ...read.cases.flatMap((c) =>

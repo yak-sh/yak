@@ -4,6 +4,7 @@
 // in a terminal.
 import { createElement as h } from 'react'
 import { render } from '@yaks/react/draw'
+import { act } from '@yaks/react/testing'
 import { parseHTML } from 'linkedom'
 import { equal, lend, ok, test } from '@yaks/testing'
 import { parse } from '@yaks/query'
@@ -12,7 +13,9 @@ import type { Answer, Asks, Bundle, Io, View } from '@yaks/inspect'
 import { print } from '@yaks/tui/print'
 import { composition, sheet } from '@yaks/ui'
 import type { Comp } from '@yaks/graph'
+import { toolEid } from '@yaks/tools/result'
 import { inspectViews } from './inspect.ts'
+import { asks, WorkflowPage } from './page.ts'
 import { ask, fixture, ship, vocab } from './testing.ts'
 
 let { g, apply, read, flow } = fixture()
@@ -196,4 +199,101 @@ test('a terminal prints the map and the cases', () => {
       'Cases 4',
     ]
   ) ok(painted.includes(said), said)
+})
+
+// A second shop, where the call for its order failed and so did the run
+// of the step beside it; its page takes input, and what a press sends is kept.
+let shop = fixture()
+await shop.flow('orders', ask, {
+  eid: 'label',
+  match: '$o .order',
+  write: [{ entity: { eid: '$l' }, sticker: { of: '$o' } }],
+})
+await shop.apply([
+  { entity: { eid: 'ask' }, doc: { title: 'Pack' } },
+  { entity: { eid: 'label' }, doc: { title: 'Label' } },
+  { entity: { eid: 'o1' }, order: {} },
+])
+let [packed] = await shop.read('.call&*')
+await shop.g.apply([
+  { entity: packed.entity, execution: { by: 'ada' } },
+  { entity: { eid: 'r1' }, result: { call: packed.entity.eid } },
+  {
+    entity: { eid: 'f1' },
+    output: { source: packed.entity.eid },
+    exception: { value: 'boom' },
+    content: { body: 'no box fits' },
+  },
+], { trusted: true })
+let [stuck] = await shop.read('.effect.state=failed&*')
+let shopAsk = (asks: Asks) =>
+  Object.fromEntries(
+    Object.entries(asks).map(([k, a]) => {
+      let line = a && (typeof a == 'string' ? a : a.query)
+      let rows = line ? shop.g.read(parse(line)) as Bundle[] : []
+      return [k, { rows, ready: true }]
+    }),
+  )
+let sent: Bundle[] = []
+let live: Io = {
+  ...io,
+  ask: shopAsk,
+  get: (eid) => (shop.g.get([eid]) as Bundle[])[0],
+  edits: true,
+  apply: (b) => void sent.push(...b),
+}
+let failing = () => {
+  let e = live.get('orders')!
+  return h(WorkflowPage, { e, io: live, got: shopAsk(asks(e, live)), ctx: {} })
+}
+
+test('a case says what failed, and Retry asks for that failure again', async () => {
+  let { document } = parseHTML('<html><body><main></main></body></html>')
+  let back = lend('document', document)
+  let root = document.querySelector('main')!
+  try {
+    await act(() => render(failing(), root))
+    let failed = (step: string) =>
+      root.querySelector(`[data-failed="${step}"]`)!
+    equal(
+      root.querySelector('[data-where]')!.textContent,
+      'failed at Pack and Label',
+    )
+    ok(failed('ask').textContent!.startsWith('no box fits'))
+    ok(failed('label').textContent!.includes('sticker'))
+    let press = (step: string) =>
+      act(() => failed(step).querySelector('button')!.click())
+    await press('ask')
+    await press('label')
+    let { case: kase, binding } = packed.made as Comp
+    equal(sent.map((b) => b.call), [
+      {
+        to: toolEid('workflow_rerun'),
+        args: { step: 'ask', cases: [kase], binding },
+      },
+      { to: toolEid('effect_retry'), args: { of: stuck.entity.eid } },
+    ])
+    equal(failed('ask').querySelector('button')!.textContent, 'Retrying…')
+
+    // A retry that is refused says so and can be pressed again.
+    await shop.g.apply([
+      { ...sent[0], execution: { by: 'ada' } },
+      {
+        entity: { eid: 'r2' },
+        result: { call: sent[0].entity.eid },
+        refusal: { code: 'missing' },
+        content: { body: 'it matches nothing now' },
+      },
+    ], { trusted: true })
+    await act(() => render(failing(), root))
+    ok(
+      failed('ask').textContent!.includes(
+        'Not retried: it matches nothing now',
+      ),
+    )
+    equal(failed('ask').querySelector('button')!.disabled, false)
+  } finally {
+    await act(() => render(null, root))
+    back()
+  }
 })

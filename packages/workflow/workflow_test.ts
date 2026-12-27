@@ -6,7 +6,16 @@ import { whole } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
 import { link } from '@yaks/edge'
 import { tick } from '@yaks/wake'
-import { bindingKey, feeds, outdated, rerun, steps } from './mod.ts'
+import { effectRetry } from '@yaks/effects'
+import {
+  bindingKey,
+  feeds,
+  flow as reads,
+  outdated,
+  rerun,
+  steps,
+} from './mod.ts'
+import { runs } from './tools.ts'
 import { ask, fixture, process, ship, vocab } from './testing.ts'
 
 test('a step calls out, and the next matches its answer', async () => {
@@ -352,4 +361,159 @@ test('the map follows matches and writes, and requires edges', async () => {
     { from: 'ship', to: 'bill', by: 'data' },
     { from: 'ask', to: 'bill', by: 'requires' },
   ])
+})
+
+// A workflow's cases as its page reads them.
+let casesOf = async (read: ReturnType<typeof fixture>['read'], w: string) =>
+  reads({
+    workflow: w,
+    steps: await read(`.contains[<=1]<-${w}&.step&*`),
+    cases: await read(`.workflow_case.workflow=${w}&*`),
+    made: await read('.made&*'),
+    results: [...await read('.result&*'), ...await read('.output&*')],
+    failed: [
+      ...await read('.effect.state=failed&*'),
+      ...await read('.step_due&*'),
+    ],
+  }, vocab).cases
+
+test('a failed call keeps its case open and says what it said, until made again', async () => {
+  let { g, apply, read, flow } = fixture()
+  await flow('orders', ask)
+  await apply([
+    { entity: { eid: 'o1' }, order: {} },
+    { entity: { eid: 'o2' }, order: {} },
+  ])
+  let calls = await read('.call&*')
+  let call = calls.find((c) => ((c.call as Comp).args as Comp).order == 'o1')!
+  let id = call.entity.eid
+  await g.apply([
+    { entity: { eid: id }, execution: { by: 'ada' } },
+    { entity: { eid: 'r1' }, result: { call: id } },
+    {
+      entity: { eid: 'f1' },
+      output: { source: id },
+      exception: { value: 'boom' },
+      content: { body: 'no box fits' },
+    },
+  ], { trusted: true })
+  let made = call.made as Comp
+  let of = async () =>
+    (await casesOf(read, 'orders')).find((c) => c.eid == made.case)!
+  let kase = await of()
+  equal(kase.failed, [{ step: 'ask', said: 'no box fits', row: id }])
+  equal([kase.done, kase.at, kase.held], [false, ['ask'], []])
+
+  // The tool makes that one call again, and no other case's.
+  let again = await runs().workflow_rerun({
+    entity: { eid: 'c1' },
+    call: {
+      args: { step: 'ask', cases: [made.case], binding: made.binding },
+    },
+  }, g)
+  equal(again.map((b) => (b.call as Comp).args), [{ order: 'o1' }])
+  equal(again.map((b) => (b.made as Comp).case), [made.case])
+})
+
+test('a call made again since it failed is no longer a failure', () => {
+  let made = { case: 'k', step: 'ask', binding: 'b' }
+  let at = (at: string) => ({ created: { at } })
+  let [kase] = reads({
+    steps: [{
+      entity: { eid: 'ask' },
+      step: { match: '$o .order', write: [] },
+    }],
+    cases: [{ entity: { eid: 'k' }, workflow_case: { for: 'o1' } }],
+    made: [
+      {
+        entity: { eid: 'old' },
+        call: {},
+        execution: {},
+        interrupted: {},
+        made,
+        ...at('2026-12-01T00:00:00Z'),
+      },
+      {
+        entity: { eid: 'new' },
+        call: {},
+        execution: {},
+        made,
+        ...at('2026-12-02T00:00:00Z'),
+      },
+    ],
+    results: [{ entity: { eid: 'r' }, result: { call: 'new' } }],
+  }).cases
+  equal([kase.failed, kase.done], [[], true])
+})
+
+test('a step run failed on its last try is listed on its case', async () => {
+  let { g, apply, read, flow, settle } = fixture()
+  // The second step runs after the commit and writes a word the store lacks.
+  await flow('orders', ask, {
+    eid: 'label',
+    match: '$c .call, made.case=$k',
+    write: [{ entity: { eid: '$l' }, sticker: { of: '$c' } }],
+  }, {
+    eid: 'weigh',
+    match: '$o .shipment',
+    write: [{ entity: { eid: '$l' }, sticker: { of: '$o' } }],
+  })
+  await apply([{ entity: { eid: 'o1' }, order: {} }])
+  let [kase, ...more] = await casesOf(read, 'orders')
+  equal(more, [])
+  let [run] = await read('.effect.state=failed&*')
+  equal(kase.failed, [{
+    step: 'label',
+    said: String((run.effect as Comp).error),
+    run: run.entity.eid,
+  }])
+  equal([kase.done, kase.at], [false, ['ask', 'label']])
+
+  // One that failed before any case was opened has a case, for its item.
+  await apply([{ entity: { eid: 's1' }, shipment: { order: 'o1' } }])
+  let lost = (await casesOf(read, 'orders')).find((c) => c.item == 's1')!
+  equal([lost.failed.map((f) => f.step), lost.done], [['weigh'], false])
+
+  // The step mended and its run retried, the failure is gone.
+  await apply([{
+    entity: { eid: 'label' },
+    step: { write: [{ entity: { eid: '$l' }, note: { text: '$c' } }] },
+  }])
+  await g.apply([effectRetry(run.entity.eid)], { trusted: true })
+  await settle()
+  let [mended] = await casesOf(read, 'orders')
+  equal([mended.eid, mended.failed], [kase.eid, []])
+})
+
+test('a failed firing is listed, and its case is rerun as that firing', async () => {
+  let { g, apply, read, flow, settle } = fixture()
+  await apply([{ entity: { eid: 'o1' }, order: {} }])
+  let note = [{ entity: { eid: '$n' }, note: { text: '$o' } }]
+  await flow('daily', {
+    eid: 'remind',
+    match: '$o .order',
+    write: [{ entity: { eid: '$n' }, sticker: { of: '$o' } }],
+  })
+  await apply([{
+    entity: { eid: 'remind' },
+    wake: { at: '2026-11-27T00:00:00Z', every: '1d' },
+  }])
+  await tick(g, Date.parse('2026-11-27T01:00:00Z'))
+  await settle()
+  let [lost] = await casesOf(read, 'daily')
+  equal([lost.item, lost.failed.map((f) => f.step), lost.done], [
+    'remind',
+    ['remind'],
+    false,
+  ])
+
+  let [run] = await read('.effect.state=failed&*')
+  await apply([{ entity: { eid: 'remind' }, step: { write: note } }])
+  await g.apply([effectRetry(run.entity.eid)], { trusted: true })
+  await settle()
+  let [kase, ...more] = await casesOf(read, 'daily')
+  equal([kase.eid, kase.failed, more], [lost.eid, [], []])
+  await rerun(g, 'remind', [kase.eid])
+  equal((await read(`.made.case=${kase.eid}`)).length, 2)
+  equal((await read('.workflow_case')).length, 1)
 })

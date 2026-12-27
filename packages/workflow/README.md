@@ -65,15 +65,16 @@ equal((await g.read('.shipment')).length, 2)
 deno add jsr:@yaks/workflow
 ```
 
-| Import                   | Exports                                                                                                                                                                                                                             |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/workflow`         | `workflows`, `handlers`, `rerun`, `bindingKey`, `steps`, `Step`, `DEPTH`, `CASE`, `DUE`, `RUN`, `FIRE`; `fill`, `writes`; `feeds`, `needs`; `flow`, `open`, `named`; `outdated`; `reviewStep`; `workflowDoc`, `docs`, `description` |
-| `@yaks/workflow/queue`   | `WorkQueue`, the live queue and history built from the UI kits                                                                                                                                                                      |
-| `@yaks/workflow/work`    | task history queries and patches for claims, attempts, evidence, questions and handoffs                                                                                                                                             |
-| `@yaks/workflow/vocab`   | `workflowDoc`, `docs`, `description`                                                                                                                                                                                                |
-| `@yaks/workflow/graph`   | `plugins()`: the step runner                                                                                                                                                                                                        |
-| `@yaks/workflow/effects` | `effects(host, {deliver})`: `step_run` and `step_fire`, the runs the step runner owes, and `work_review_send` where the host lends `deliver`                                                                                        |
-| `@yaks/workflow/views`   | `inspectViews`, `tabs`, `places`: a workflow's page in browse, in a browser and a terminal                                                                                                                                          |
+| Import                   | Exports                                                                                                                                                                                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/workflow`         | `workflows`, `handlers`, `rerun`, `remaking`, `bindingKey`, `steps`, `Step`, `DEPTH`, `CASE`, `DUE`, `RUN`, `FIRE`; `fill`, `writes`; `feeds`, `needs`; `flow`, `fault`, `open`, `named`; `outdated`; `reviewStep`; `workflowDoc`, `docs`, `description` |
+| `@yaks/workflow/queue`   | `WorkQueue`, the live queue and history built from the UI kits                                                                                                                                                                                           |
+| `@yaks/workflow/work`    | task history queries and patches for claims, attempts, evidence, questions and handoffs                                                                                                                                                                  |
+| `@yaks/workflow/vocab`   | `workflowDoc`, `docs`, `description`                                                                                                                                                                                                                     |
+| `@yaks/workflow/graph`   | `plugins()`: the step runner                                                                                                                                                                                                                             |
+| `@yaks/workflow/effects` | `effects(host, {deliver})`: `step_run` and `step_fire`, the runs the step runner owes, and `work_review_send` where the host lends `deliver`                                                                                                             |
+| `@yaks/workflow/tools`   | `runs()`: `workflow_rerun`                                                                                                                                                                                                                               |
+| `@yaks/workflow/views`   | `inspectViews`, `tabs`, `places`: a workflow's page in browse, in a browser and a terminal                                                                                                                                                               |
 
 ## A step
 
@@ -210,7 +211,8 @@ Editing a step changes what happens next, never what was made.
 read from the journal ([@yaks/journal](../journal)'s `_change` and `_tx`), with
 no fingerprint stored on them. `rerun(graph, step, cases)` runs the step again
 for the cases chosen, whatever it made for them before, as the first example
-does.
+does; a fourth argument, a row's `made.binding`, makes that row alone again. The
+`workflow_rerun` tool does the same for an agent or a page.
 
 ```ts
 import { edgeDoc, edgeKeywords, edges, link } from '@yaks/edge'
@@ -284,10 +286,18 @@ first those nothing feeds, each later one those whose feeders stand before;
 steps feeding each other in a loop make a last stage), and each case: what each
 step made for it, which of those rows are outdated, the steps it stands at, the
 open calls (no `result` names them) and tasks (not `completed` or `cancelled`)
-holding it, and whether it is done. A case stands at a step that made something
-for it and that no step it reached follows, or whose call or task for it is
-open; it is done when nothing holds it and nothing follows. Each step counts the
-cases standing at it not done, the cases it made rows for and its outdated rows.
+holding it, what failed, and whether it is done. A case stands at a step that
+made something for it and that no step it reached follows, or whose call or task
+for it is open, or that failed; it is done when nothing holds it, nothing failed
+and nothing follows. Each step counts the cases standing at it not done, the
+cases it made rows for and its outdated rows.
+
+`failed` lists `{step, said, row}` for a call the step made that failed or was
+interrupted ([execution state](../tools/README.md)), and `{step, said, run}` for
+the step's own run left `failed` once its tries were spent
+([attempts and retries](../effects/README.md)). A run that failed before its
+case was opened still has a case listed, for the item it matched. A failed call
+its step has made again since is no longer listed.
 
 `named(step)` is a step's title, else its match, and `open(row, answered)` says
 whether a row still holds its case.
@@ -312,16 +322,38 @@ equal(stages, [[{ eid: 'ask', title: '$o .order', after: [] }]])
 // The call has no result yet, so the case stands at the step and is not done.
 equal([cases[0].at, cases[0].done], [['ask'], false])
 equal(counts.ask, { at: 1, made: 1, outdated: 0 })
+
+// An answered call that failed keeps its case from being done.
+let [refused] = flow({
+  steps: [{ entity: { eid: 'ask' }, step: { match: '$o .order', write: [] } }],
+  cases: [{ entity: { eid: 'k1' }, workflow_case: { for: 'o1' } }],
+  made: [{
+    entity: { eid: 'c1' },
+    call: {},
+    execution: {},
+    made: { case: 'k1', step: 'ask' },
+  }],
+  results: [{
+    entity: { eid: 'r1' },
+    result: { call: 'c1' },
+    refusal: { code: 'missing' },
+    content: { body: 'no such order' },
+  }],
+}).cases
+equal(refused.failed, [{ step: 'ask', said: 'no such order', row: 'c1' }])
+equal(refused.done, false)
 ```
 
 The `/views` facet draws it in [@yaks/browse](../browse): the `Workflow` tab a
 workflow opens on, the same page wherever one is asked for (`Inspect.Page`), and
 the sidebar's Workflows. The page asks for the steps the workflow `contains`,
-their `requires` edges, its cases, the rows made for them and the results
-answering their calls, and reads the journal for what is outdated. A row a step
-made is drawn by its own renderer, asked for as
-`Workflow.Inspect.Reference.Inline`, so a task reads as a task and a call as a
-call, and a task filed to someone says who.
+their `requires` edges, its cases, the rows made for them, the answers to their
+calls and the step runs that failed, and reads the journal for what is outdated.
+Each failure says its step and what it said, with a **Retry**: `effect_retry`
+for a step's own run, and `workflow_rerun{step, cases, binding}` for a call,
+which makes that one call again. A row a step made is drawn by its own renderer,
+asked for as `Workflow.Inspect.Reference.Inline`, so a task reads as a task and
+a call as a call, and a task filed to someone says who.
 
 ## Lookups by source
 

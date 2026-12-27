@@ -65,6 +65,9 @@ type Db = ReturnType<typeof open>
 export let process = (db: Db, defer = false, report?: Report) => {
   let fx = effects(vocab, {
     defer,
+    // A run that fails is left failed at once, waiting out no backoff.
+    tries: 1,
+    report: () => {},
     write: (b) => g.apply(b, { trusted: true }),
   })
   let g = graph({

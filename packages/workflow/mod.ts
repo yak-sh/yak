@@ -6,6 +6,8 @@ export { fill, type Filled, writes } from './fill.ts'
 export { CASE, type Feed, feeds, type Mapped, needs } from './map.ts'
 export {
   type Count,
+  type Failure,
+  fault,
   type Flow,
   flow,
   named,
@@ -20,6 +22,7 @@ export {
   DUE,
   FIRE,
   handlers,
+  remaking,
   rerun,
   RUN,
   type Step,

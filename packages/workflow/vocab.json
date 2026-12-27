@@ -387,6 +387,32 @@
       "target": ".work_review_handoff",
       "description": "Deliver a saved lookup to its item’s Operator conversation and retry when the failed mark is cleared."
     },
+    "workflow_rerun": {
+      "tool": true,
+      "destructive": false,
+      "noun": "workflow",
+      "verb": "rerun",
+      "title": "Run a workflow's step again",
+      "description": "Run a step again for the cases chosen, whatever it made for them before: what it matches now is written again, as you. Give binding to make only one of its rows again, such as a call that failed. Answers what it made. A step's own run that failed is retried with effect_retry.",
+      "input": {
+        "step": {
+          "type": "string",
+          "ref": "step",
+          "description": "the step to run"
+        },
+        "cases": {
+          "type": "array",
+          "items": { "type": "string", "ref": "workflow_case" },
+          "description": "the cases to run it for"
+        },
+        "binding": {
+          "type": "string",
+          "description": "the made.binding of the row to make again; every binding of those cases when left out"
+        }
+      },
+      "required": ["step", "cases"],
+      "positional": ["step"]
+    },
     "step_run": {
       "effect": true,
       "created": ["step_due"],

@@ -10282,6 +10282,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/tools':
+        specifier: 0.2.43
+        version: link:../tools
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
@@ -10334,9 +10337,6 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
-      '@yaks/tools':
-        specifier: 0.2.43
-        version: link:../tools
       '@yaks/tui':
         specifier: 0.2.43
         version: link:../tui

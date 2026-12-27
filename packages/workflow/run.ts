@@ -52,6 +52,7 @@ import {
   signed,
 } from '@yaks/graph'
 import type { Actor } from '@yaks/graph'
+import { Refused } from '@yaks/graph/errors'
 import { whole } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import type { Handlers, Write } from '@yaks/effects'
@@ -579,32 +580,76 @@ export let handlers = (vocab: Vocab): Handlers => ({
 })
 
 /**
- * Run a step again for the cases chosen, whatever it made for them before:
- * its match asked of the whole graph, the bindings kept whose case is one of
- * `cases`, and what they write applied as one write. Answers what applied.
+ * What a step writes when run again for the cases chosen, whatever it made for
+ * them before: its match asked of the whole graph, the bindings kept whose
+ * case is one of `cases`, and only the one keyed `binding` (`made.binding`)
+ * where given. A case a firing opened is rerun as that firing's.
  */
-export let rerun = (
-  g: Access,
+export let remaking = (
+  g: Pick<Access, 'vocab' | 'outside'>,
   step: Eid,
   cases: Eid[],
+  binding?: string,
 ): Bundle[] | Promise<Bundle[]> => {
   let tx = g.outside
   return after(steps(tx), (all) => {
     let s = all.find((x) => x.eid == step)
-    if (!s) throw new Error(`no step ${step}`)
+    if (!s) throw new Refused(`no step ${step}`)
     let w = s.workflow
     if (!w) {
-      throw new Error(`step ${step} is in no workflow, so it has no cases`)
+      throw new Refused(`step ${step} is in no workflow, so it has no cases`)
     }
-    return after(bound(tx, g.vocab, [s], [], failing), (rows) =>
-      after(
-        each(rows, [] as Bundle[], (out, row) =>
-          after(caseOf(tx, w, row.binding, out), (kase) =>
-            cases.includes(kase.eid)
-              ? after(wrote(tx, row, out, true), (b) => [...out, ...b])
-              : out)),
-        (out) =>
-          out.length ? g.apply(out) : [],
-      ))
+    // The firings of this step that opened a chosen case, by that case.
+    let fired = after(
+      s.fires && g.vocab.comp(OCCURRENCE) ? tx.get(cases, [CASE]) : [],
+      (rows) => {
+        let items = new Map(
+          rows.filter((b) => b[CASE]).map((b) => [
+            (b[CASE] as Comp).for as Eid,
+            b.entity.eid,
+          ]),
+        )
+        return after(
+          items.size ? tx.get([...items.keys()], [OCCURRENCE]) : [],
+          (rows) =>
+            new Map(
+              rows.filter((b) =>
+                (b[OCCURRENCE] as Comp | undefined)?.wake == step
+              ).map((b) => [items.get(b.entity.eid)!, b.entity.eid]),
+            ),
+        )
+      },
+    )
+    return after(
+      fired,
+      (fired) =>
+        after(bound(tx, g.vocab, [s], [], failing), (rows) =>
+          each(
+            rows.filter((r) => !binding || bindingKey(r.binding) == binding)
+              .flatMap((r): Row[] => [
+                r,
+                ...[...fired.values()].map((firing) => ({ ...r, firing })),
+              ]),
+            [] as Bundle[],
+            (out, row) =>
+              after(caseOf(tx, w, row.binding, out, row.firing), (kase) =>
+                cases.includes(kase.eid) && fired.get(kase.eid) == row.firing
+                  ? after(wrote(tx, row, out, true), (b) => [...out, ...b])
+                  : out),
+          )),
+    )
   })
 }
+
+/** Run a step again for the cases chosen ({@link remaking}), applied as one
+ * write. Answers what applied. */
+export let rerun = (
+  g: Access,
+  step: Eid,
+  cases: Eid[],
+  binding?: string,
+): Bundle[] | Promise<Bundle[]> =>
+  after(
+    remaking(g, step, cases, binding),
+    (out) => out.length ? g.apply(out) : [],
+  )
