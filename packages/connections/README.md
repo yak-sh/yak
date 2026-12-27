@@ -1871,6 +1871,10 @@ equal(said.at(-1), "probe is no longer kept in this box's vault.")
 await host.close()
 ```
 
+`./platform-keys` reads a hosting platform's own provider keys from the
+connections its `platform` app uses, over the host's secrets of the same names
+(`platformKeysOf`), and reads them again once a minute.
+
 ### Exports
 
 `yak vault` works on an export of a vault, an age file holding every secret and

@@ -341,7 +341,7 @@ export type Env = AdSettings & AiBindings & {
   // read by name, DEEPGRAM_API_KEY for Deepgram, OPENAI_VOICE_KEY for OpenAI
   // (its "yaks.app voice" project, held to $10 a month while it is a pilot,
   // T-140668) and ELEVENLABS_API_KEY for ElevenLabs: a connection of the
-  // platform's by that name (platform-keys.ts), else a Worker secret of it
+  // platform's by that name (@yaks/connections/platform-keys), else a Worker secret of it
   // while it moves over; a provider with neither is off. SPEECH_FLOOR, a `[vars]`
   // line, is the credit left on an account that says its balance (Deepgram's)
   // below which speech is refused while it is a pilot. SPEECH_API aims every

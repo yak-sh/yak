@@ -1,4 +1,4 @@
-// yaks.app's own keys (platform-keys.ts): a connection of the `yak` space that
+// yaks.app's own keys (@yaks/connections/platform-keys): a connection of the `yak` space that
 // its `platform` app uses under a name answers that name over the Worker
 // secret of it, which answers alone until one is given; and ElevenLabs speaks
 // on that key for a space without its own account, charged to the space.

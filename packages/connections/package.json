@@ -79,7 +79,8 @@
     "./connection-links": "./connection-links.ts",
     "./leave": "./leave.ts",
     "./vocab/leave.vocab.json": "./vocab/leave.vocab.json",
-    "./google-tools": "./google-tools.ts"
+    "./google-tools": "./google-tools.ts",
+    "./platform-keys": "./platform-keys.ts"
   },
   "runs": {
     "./answers": [

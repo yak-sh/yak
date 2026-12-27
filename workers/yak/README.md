@@ -688,7 +688,8 @@ proved. Existing queued letters and receiving cursors are retained.
 
 **yaks.app's own keys** — the platform's speech, model, Resend sending, Telnyx
 and added Stripe keys are connections of its own space, `yak`, used by its
-`platform` app under the name the table below gives each one (platform-keys.ts).
+`platform` app under the name the table below gives each one
+(@yaks/connections/platform-keys).
 
 Import a key already held by the Worker with the platform admin account.
 

@@ -18,7 +18,7 @@ export let EFFECT_STALL = 'effect stalled'
 // catalogue) is kept by this.
 let made = new WeakMap<object, object>()
 // The queues bounded here, by which an env laid over a bounded one
-// (platform-keys.ts `keysOn`) is known: bounded again, it would file each stall
+// (@yaks/connections/platform-keys `keysOn`) is known: bounded again, it would file each stall
 // twice.
 let queues = new WeakSet<object>()
 

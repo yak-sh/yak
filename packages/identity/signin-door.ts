@@ -757,7 +757,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       // A deploy that cannot post a letter says so in one sentence, the way
       // sell.ts answers for a missing secret, rather than minting a code nobody
       // can receive. Asked here, behind the card, because the sender may be a
-      // key of the platform's own (platform-keys.ts), which an isolate's first
+      // key of the platform's own (@yaks/connections/platform-keys), which an isolate's first
       // ask waits seconds to read; and before `lodge`, so the address spends
       // none of its hour's letters (signin.ts sends) on it.
       if (!text && !(await mailable(env))) return { why: NO_MAIL, told: false }
