@@ -348,11 +348,16 @@ export type Tool = {
 export type TextDelta = { index: number; id?: string; text: string }
 export type ToolCall = Extract<Item, { kind: 'call' }>
 export {
+  comparable,
   comparePrefix,
   fingerprint,
+  type KeptPrefix,
+  keptPrefix,
   observePrefix,
   type Prefix,
   type PrefixAttempt,
+  type PrefixComparison,
+  sharedBlocks,
 } from './prefix.ts'
 
 export type Request = {

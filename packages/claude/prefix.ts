@@ -129,15 +129,23 @@ export let captured = async (
         ),
       )
       files.sort((a, b) => a.at - b.at)
-      let paired = new Set<string>()
-      for (let { name } of files.slice(0, 24)) {
+      files = files.slice(0, 24)
+      let owed = new Map(messages.map((m) => [m.message, m]))
+      let pairs = files.map(({ name }) => {
+        let message = owed.get(joined.get(name))
+        owed.delete(message?.message)
+        return { name, message, inferred: false }
+      })
+      // The CLI is ended before it indexes its last reply, so one body and
+      // one reply left over are each other's.
+      let left = pairs.filter((p) => !p.message)
+      if (left.length == 1 && owed.size == 1) {
+        left[0].message = [...owed.values()][0]
+        left[0].inferred = true
+        owed.clear()
+      }
+      for (let { name, message, inferred } of pairs) {
         let body = await take(`${dir}/${name}`).catch(() => undefined)
-        let id = joined.get(name)
-        // If there is exactly one of each, record that inference separately.
-        let inferred = !id && files.length == 1 && messages.length == 1
-        let message = messages.find((m) => m.message == id) ??
-          (inferred ? messages[0] : undefined)
-        if (message?.message) paired.add(message.message)
         let prefix = body?.text
           ? await fingerprint(body.text, 'claude-client', 'messages', account)
             .catch(() => undefined)
@@ -145,11 +153,11 @@ export let captured = async (
         attempts.push({
           ...message,
           prefix,
-          ...(inferred ? { inferred: true } : {}),
+          ...inferred ? { inferred } : {},
           spoolBytes: body?.size,
         })
       }
-      messages = messages.filter((m) => !m.message || !paired.has(m.message))
+      messages = [...owed.values()]
     }
   } catch {
     /* Unknown evidence is not a model failure. */

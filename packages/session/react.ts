@@ -3448,7 +3448,7 @@ export let react = async (
   }
   let keepEvidence = async () => {
     if (!req.onPrefix) return
-    evidence = await prefixEvidence(g, ask, preceding, observations)
+    evidence = await prefixEvidence(g, preceding, observations)
   }
   try {
     // No account with room: the plan is spent before anything is asked.

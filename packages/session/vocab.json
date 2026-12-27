@@ -196,7 +196,7 @@
           "type": "string",
           "ref": "entry",
           "death": "keep",
-          "description": "The preceding ask in the transcript this request read, including at a fork point."
+          "description": "The ask that last sent a whole request before this one, which its first request is compared with; a fork's first is its parent's."
         },
         "worker": {
           "$id": "urn:uuid:16cf04de-c929-439f-b962-5905fa2e521a",
@@ -207,7 +207,7 @@
           "$id": "urn:uuid:e6e59d23-5d35-4b5a-8a67-d29d7453391a",
           "type": "array",
           "items": { "type": "object" },
-          "description": "Ordered block and breakpoint digests, capture boundary and coverage, and per-attempt usage where it can be paired."
+          "description": "Each request in order: whose record of it this is, how it compares with the whole request before it (the first block that differed, or that every cached block was sent again), and hashes of only the blocks after those the two share. Several requests keep their token counts each; a lone one's are the ask's usage."
         }
       }
     },
