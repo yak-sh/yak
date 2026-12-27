@@ -144,3 +144,30 @@ test('automatic account choice counts Fable use with and without a held reset', 
   })
   equal(choose(['2026-12-25T00:00:00Z'])?.under, 96)
 })
+
+test('mid code on Codex runs its strong model, other work its own tier', () => {
+  let terra = { ...offers[0], model: 'terra', name: 'terra', grade: 'mid' }
+  let sonnet = { ...offers[1], model: 'sonnet', name: 'sonnet', grade: 'mid' }
+  let choose = (work: 'code' | 'security', accounts = [codex]) =>
+    subscriptionDecision({
+      offers: [
+        ...offers.map((o) => ({ ...o, work: ['code', 'security'] })),
+        { ...terra, work: ['code', 'security'] },
+        { ...sonnet, work: ['code', 'security'] },
+      ],
+      readings: [week, { ...week, ...claudeWeek }],
+      accounts,
+      grade: 'mid',
+      work,
+      now,
+    }).chosen?.model
+  let claudeWeek = {
+    provider: 'claude',
+    account: claude.account,
+    overage: false,
+  }
+  equal(
+    [choose('code'), choose('security'), choose('code', [claude])],
+    ['sol', 'terra', 'sonnet'],
+  )
+})

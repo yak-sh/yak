@@ -418,6 +418,8 @@ models. A model says which kinds it takes with `model{work}`; one that names
 none takes every kind but `security`, which goes only to a model that names it.
 `newest(served, grade)` is each provider's newest model of a grade, the one
 whose `serves` edge it began last, so a new model joins its tier by its row.
+Where a subscription's model for a tier does poorly at code, that tier's code
+runs on another's: `mid` code on Codex runs its `strong` model.
 
 `pace(window, now, more)` is a window's usage against its pace: the share of it
 gone, the points used as read, and the difference including any `more` points

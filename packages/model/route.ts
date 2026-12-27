@@ -613,6 +613,15 @@ const CHEAPEST: Partial<Record<string, SubscriptionOffer['runner']>> = {
   small: 'codex',
 }
 
+// The tier whose model a subscription runs a tier's code on, where not its own:
+// Codex's mid model ends most runs with the task open (T-10486), so its mid
+// code goes to its strong model.
+const STANDS_IN: Partial<
+  Record<SubscriptionOffer['runner'], Partial<Record<string, string>>>
+> = {
+  codex: { mid: 'strong' },
+}
+
 type SubscriptionAsked = {
   offers: SubscriptionOffer[]
   accounts: SubscriptionAccount[]
@@ -879,7 +888,13 @@ export let subscriptionDecision = ({
     return []
   }
   let pick = (grade: string, capped = false) => {
-    let routes = newest(allowed, grade, work)
+    let tier = (o: SubscriptionOffer) =>
+      work == 'code' && STANDS_IN[o.runner]?.[grade] || grade
+    let routes = newest(
+      allowed.flatMap((o) => o.grade == tier(o) ? [{ ...o, grade }] : []),
+      grade,
+      work,
+    )
     return routes.flatMap((route) =>
       accounts.flatMap((a) => {
         if (a.plan != route.plan) return []
