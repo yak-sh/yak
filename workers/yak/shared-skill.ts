@@ -52,7 +52,8 @@ import {
 import { door, ticket } from './gallery.ts'
 import { mail } from './mail-host.ts'
 import { SLUG } from '@yaks/platform/names'
-import { reputation, reputed, standing } from './gallery-row.ts'
+import { reputation, reputed } from '@yaks/gallery/gallery-reputation'
+import { standing } from '@yaks/gallery/gallery-review'
 import type { Letter } from '@yaks/mail/directory-letter'
 import { INTERNAL } from '@yaks/mail/platform-letter'
 import {

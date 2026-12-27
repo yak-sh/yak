@@ -1208,7 +1208,7 @@
     margin-top: var(--gap);
   }
 
-  /* What yaks.app says of something shared (gallery-row.ts `reputationOf`):
+  /* What yaks.app says of something shared (@yaks/gallery/reputation-view `reputationOf`):
      a few short phrases on one wrapping line, the featured mark first. */
   .Reputation {
     display: flex;

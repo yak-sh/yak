@@ -1,20 +1,25 @@
-import { ours } from '@yaks/gallery/gallery-review'
-import { copyOf } from '@yaks/gallery/install-page'
+import type { Directory } from '@yaks/directory/directory'
 import type { App, Space } from '@yaks/platform/directory-types'
-import type { Args, Ctx, Out } from './tool.ts'
+import { DEMO } from './gallery-listings.ts'
+import { ours } from './gallery-review.ts'
+import { copyOf } from './install-page.ts'
 
-import { DEMO } from '@yaks/gallery/gallery-listings'
-export { DEMO }
+/** A connector tool run by name, as the caller in `ctx`. */
+export type Run<C> = (
+  ctx: C,
+  name: string,
+  args: Record<string, unknown>,
+) => Promise<{ value?: Record<string, unknown> }>
 
 /** Install code into the demo space, private and published, so each stranger
  * there reads its sample and writes in a store of their own
  * (@yaks/visits/visits); the source store is never read. */
-export let demonstrate = async (
-  ctx: Ctx,
+export let demonstrate = async <C extends { dir: Directory }>(
+  ctx: C,
   space: Space,
   app: App,
-  run: (ctx: Ctx, name: string, args: Args) => Promise<Out>,
-) => {
+  run: Run<C>,
+): Promise<void> => {
   // An app of the demo space's own is its own demo: it keeps a sample already.
   if (space.slug == DEMO) return
   if (app.access != 'private' || !await ours(ctx.dir, space)) return

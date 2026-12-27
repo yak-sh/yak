@@ -29,9 +29,10 @@ import { INTEGRATIONS } from '@yaks/site/listed-pages'
 import { logo } from '@yaks/connections/connect-parts'
 import { drawn as theirs } from '@yaks/connections/theirs'
 import { type Directory, NO_UPTAKE } from './directory.ts'
-import { type Reputation, reputationOf, reputed } from './gallery-row.ts'
+import { type Reputation, reputed } from '@yaks/gallery/gallery-reputation'
+import { reputationOf } from '@yaks/gallery/reputation-view'
 
-/** An entry with what yaks.app says of it (gallery-row.ts): how many other
+/** An entry with what yaks.app says of it (@yaks/gallery/gallery-reputation): how many other
  * spaces connected it and whether we feature it. Nothing in the directory is
  * reviewed, so none says a review. */
 export type Rated = Listed & { reputation: Reputation }

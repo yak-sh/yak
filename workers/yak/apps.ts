@@ -58,7 +58,8 @@ import { ahead, ran } from './dispatch.ts'
 import { itsApp } from '@yaks/release/app-worker-grant'
 import { bound, type Env } from './env.ts'
 import { warmApp } from './app-warm.ts'
-import { pilled, standing } from './gallery-row.ts'
+import { pilled } from '@yaks/gallery/reputation-view'
+import { standing } from '@yaks/gallery/gallery-review'
 import { declarationOf } from './declaration.ts'
 import {
   binned,

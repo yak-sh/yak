@@ -48,7 +48,8 @@ import {
   workRows,
   workSpace,
 } from '@yaks/dashboard/dashboard'
-import { pilled, standing } from './gallery-row.ts'
+import { pilled } from '@yaks/gallery/reputation-view'
+import { standing } from '@yaks/gallery/gallery-review'
 import {
   ACCOUNT,
   accountRow,

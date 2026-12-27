@@ -93,7 +93,7 @@ import {
 import { codeReviewLetter, ownerLetter, pictureOf } from './gallery.ts'
 import { submission } from '@yaks/gallery/gallery-review'
 import { payments, plans } from './payments.ts'
-import { demonstrate } from './gallery-demo.ts'
+import { demonstrate } from '@yaks/gallery/gallery-demo'
 import { letterRows } from './mail-host.ts'
 import * as skills from './shared-skill.ts'
 import { domainReach } from './domain-reach.ts'

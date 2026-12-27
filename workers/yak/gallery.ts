@@ -61,7 +61,7 @@ import { opened, seal } from '@yaks/platform/seal'
 import { type Directory, type Shared, url } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { reputationOf } from './gallery-row.ts'
+import { reputationOf } from '@yaks/gallery/reputation-view'
 import {
   standing,
   type Submission,
@@ -106,7 +106,7 @@ import { type Host, hosted, replyTo, url as siteUrl } from '@yaks/platform/host'
 import { sheeted } from '@yaks/site/sheets'
 import { browserOf } from '@yaks/identity/browser-cookie'
 import { caught } from '@yaks/workerd/defects'
-import { DEMO } from './gallery-demo.ts'
+import { DEMO } from '@yaks/gallery/gallery-listings'
 import { DEMOS } from '@yaks/site/examples'
 import { PICTURES } from '@yaks/platform/routes'
 import { DEMOED } from '@yaks/site/home/demos'

@@ -24,12 +24,9 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { caught } from '@yaks/workerd/defects'
 import { publisherAt, skillPageAt, SKILLS } from '@yaks/platform/routes'
-import {
-  type Reputation,
-  reputation,
-  reputationOf,
-  standing,
-} from './gallery-row.ts'
+import { type Reputation, reputation } from '@yaks/gallery/gallery-reputation'
+import { reputationOf } from '@yaks/gallery/reputation-view'
+import { standing } from '@yaks/gallery/gallery-review'
 import { spaceGraph } from './build-door.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Card, More, Rows } from '@yaks/ui/parts'

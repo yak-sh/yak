@@ -12,7 +12,7 @@
 // Its web address is a domain the space attached and verified for itself
 // (domains.ts), or else its own subdomain. The installs are counted when the
 // page is read, never stored, the way each listing counts its own
-// (gallery-row.ts `reputation`).
+// (@yaks/gallery/gallery-reputation `reputation`).
 import { type Listed, listingIn } from '@yaks/connections/integrations'
 import { type Directory, NO_UPTAKE, type SkillOffer } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -24,7 +24,8 @@ import {
   publisherAt,
   skillPageAt,
 } from '@yaks/platform/routes'
-import { type Reputation, reputation, reputationOf } from './gallery-row.ts'
+import { type Reputation, reputation } from '@yaks/gallery/gallery-reputation'
+import { reputationOf } from '@yaks/gallery/reputation-view'
 import { INTEGRATIONS } from '@yaks/site/listed-pages'
 import { type Rated, rating } from './integrations.ts'
 import { integrationDirectory } from '@yaks/connections/connection-catalog'

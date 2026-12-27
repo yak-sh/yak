@@ -5,11 +5,13 @@
   "exports": {
     "./app-copies": "./app-copies.ts",
     "./copy-rules": "./copy-rules.ts",
+    "./gallery-demo": "./gallery-demo.ts",
     "./gallery-listings": "./gallery-listings.ts",
     "./gallery-reputation": "./gallery-reputation.ts",
     "./gallery-review": "./gallery-review.ts",
     "./gallery-tools": "./gallery-tools.ts",
     "./install-page": "./install-page.ts",
+    "./reputation-view": "./reputation-view.ts",
     "./shelf": "./shelf.ts",
     "./showcase": "./showcase.ts",
     "./tools": "./tools.ts",

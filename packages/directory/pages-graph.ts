@@ -95,7 +95,7 @@ let UNSHOWN_APP = ['draft', 'fence', 'followed', 'commit', 'git_slug']
 let ROUTING = ['home', 'trashed', 'former']
 // What the kept apex pages show beside apps: the listings (an integration's
 // among them, which `published` puts in the integration directory), what
-// yaks.app says of each (gallery-row.ts `reputation`: our review, an install,
+// yaks.app says of each (@yaks/gallery/gallery-reputation `reputation`: our review, an install,
 // the featured mark), and the platform's fee, which /pricing quotes (sell.ts
 // `priceAt`).
 let LISTED = [

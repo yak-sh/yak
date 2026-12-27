@@ -599,8 +599,8 @@ each at the boundary of what it serves:
 - A tool's words are its package's declaration, loaded with connector-tools.ts
   and not with tool.ts, whose refusals every door uses. So they stay out of the
   page.
-- gallery-row.ts is where an app stands in the gallery, what a space's index and
-  badge read; gallery.ts reaches admin.ts only for its review.
+- @yaks/gallery/reputation-view is where an app stands in the gallery, what a
+  space's index and badge read; gallery.ts reaches admin.ts only for its review.
 - `VERSION` is running.ts's, beside the deploy version it stands in for; `seedy`
   is files.ts's; @yaks/data-editor owns `titleOf` and `readOnly`; post.ts,
   payments.ts and phones.ts load lent.ts (and with it every package's

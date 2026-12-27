@@ -1,20 +1,15 @@
-// Where an app stands in the gallery, read off its row: what a space's page
-// shows of the gallery, apart from gallery.ts so a page that only serves a
-// space never compiles the gallery's pages and letters (T-148886). Where its
-// own page is, is @yaks/platform/routes `pageAt`.
-import { type Reputation, reputed } from '@yaks/gallery/gallery-reputation'
-export {
-  type Reputation,
-  reputation,
-  reputed,
-} from '@yaks/gallery/gallery-reputation'
-import { type Standing, standing } from '@yaks/gallery/gallery-review'
-export { type Standing, standing }
-import { createElement as h } from 'react'
+// How a reputation and a gallery standing are drawn, apart from the gallery's
+// own pages so a page that only serves a space never compiles them (T-148886).
+import { createElement as h, type ReactNode } from 'react'
+import { type Reputation, reputed } from './gallery-reputation.ts'
+import type { Standing } from './gallery-review.ts'
 
 /** What yaks.app says of something shared, as a card or a page shows it:
  * any phrases of the caller's own, then each of {@link reputed}. */
-export let reputationOf = (r: Reputation, first: string[] = []) =>
+export let reputationOf = (
+  r: Reputation,
+  first: string[] = [],
+): ReactNode =>
   h(
     'ul',
     { className: 'Reputation', 'aria-label': 'What yaks.app says of it' },
@@ -33,7 +28,7 @@ export let reputationOf = (r: Reputation, first: string[] = []) =>
 
 // The word the space page's pill wears, which is the same three states said
 // short enough to sit beside an app's name.
-export let pilled = (at: Standing) =>
+export let pilled = (at: Standing): string =>
   at == 'listed'
     ? 'in the gallery'
     : at == 'asked'

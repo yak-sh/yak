@@ -24,7 +24,7 @@ export type Shown = {
   space: Space
   app: App
   shot?: string
-  /** what yaks.app says of it (gallery-row.ts), where a listing read it */
+  /** what yaks.app says of it (@yaks/gallery/gallery-reputation), where a listing read it */
   reputation?: Reputation
 }
 
