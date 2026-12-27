@@ -271,7 +271,7 @@ export type Roster = {
   remote?: boolean
   /** who would answer a trial's calls, which prices a round */
   trials?: Trials
-  /** the tools code_mode's scripts may not call (agent-code.ts) */
+  /** the tools code_mode's scripts may not call (@yaks/connector/code-tools) */
   unscripted?: Set<string>
   record?: { app: string; space: string }
   wakes?: Wakes

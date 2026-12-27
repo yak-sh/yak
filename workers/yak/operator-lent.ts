@@ -48,7 +48,7 @@ import {
   runConnectedCommand,
 } from './connected-mcp.ts'
 import { listsOf } from './operator-lists.ts'
-import { ledger } from './ledger.ts'
+import { ledger } from '@yaks/connector/call-ledger'
 import type { Env } from './env.ts'
 import { type Ctx, inSpace } from './tool.ts'
 import { platformFault } from './unseen.ts'

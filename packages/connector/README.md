@@ -70,6 +70,11 @@ approved calls. `app-guide` builds that guide from one release and caller, and
   over the declarations, app workers and customer record a host lends
 - `capture`: what a connector answers a fixed corpus of MCP requests, to diff
   one checkout's against another's
+- `code-tools`: code_mode over a door's tools (`codeTools`): a script's nested
+  calls run as its caller, over the reach, kept results, REPLs and evaluator a
+  host lends
+- `call-ledger`: the in-memory graph a door records its calls in (`ledger`),
+  passing what a tool wrote to the caller's graph
 - `store-commands` and `store-calls`: the commands and recorded calls an app's
   store owes, run outside it over its door (`storeCommands`, `storeCalls`)
 - `app-roster`: what those apps say about themselves (`appRoster`): each one's

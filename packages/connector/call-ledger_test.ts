@@ -5,7 +5,7 @@ import { type Bundle, graph, Refused } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { spineDoc } from '@yaks/kernel/vocab'
-import { ledger } from './ledger.ts'
+import { ledger } from './call-ledger.ts'
 
 test('the ledger forwards an app-addressed content-only patch', async () => {
   let vocab = loadVocab([{

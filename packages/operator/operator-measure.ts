@@ -49,7 +49,7 @@ export let stagedFor = (call: string): string | undefined => {
   return stages
 }
 
-// The nested calls each code_mode run made (agent-code.ts), by its call,
+// The nested calls each code_mode run made (@yaks/connector/code-tools), by its call,
 // until the turn part for that call takes them (`calledFor`), as `staged`.
 let called = new Map<string, Called[]>()
 

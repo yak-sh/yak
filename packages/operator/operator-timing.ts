@@ -122,7 +122,7 @@ let stageOf = (stages = '', name: string): number =>
   )
 
 // The stages a code_mode call goes through one after another, which between
-// them cover its time (agent-code.ts, code-mode mod.ts). Every other stage is
+// them cover its time (@yaks/connector/code-tools, code-mode mod.ts). Every other stage is
 // left out: `run` wraps these, a wait such as `store_wait` passes inside one of
 // them, and the Operator measures `dispatch`, `queue` and `prepare` before the
 // call starts. Counting a wait beside the stage that holds it would hide as

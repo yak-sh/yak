@@ -6,7 +6,7 @@ import type { Tool } from '@yaks/session'
 import { platform } from './directory-rows-probe.ts'
 import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { heardIn, unvouched } from '@yaks/operator/operator-heard'
-import { ledger } from './ledger.ts'
+import { ledger } from '@yaks/connector/call-ledger'
 import { readIn } from '@yaks/operator/operator-graph-tools'
 import type { Graph } from '@yaks/graph'
 

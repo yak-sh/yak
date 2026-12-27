@@ -2093,9 +2093,15 @@ importers:
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
+      '@yaks/code-mode':
+        specifier: 0.2.43
+        version: link:../code-mode
       '@yaks/connections':
         specifier: 0.2.43
         version: link:../connections
+      '@yaks/context':
+        specifier: 0.2.43
+        version: link:../context
       '@yaks/dashboard':
         specifier: 0.2.43
         version: link:../dashboard
@@ -2132,6 +2138,9 @@ importers:
       '@yaks/identity':
         specifier: 0.2.43
         version: link:../identity
+      '@yaks/kernel':
+        specifier: 0.2.43
+        version: link:../kernel
       '@yaks/mcp':
         specifier: 0.2.43
         version: link:../mcp
@@ -2150,9 +2159,15 @@ importers:
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
+      '@yaks/provenance':
+        specifier: 0.2.43
+        version: link:../provenance
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/ram':
+        specifier: 0.2.43
+        version: link:../ram
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react

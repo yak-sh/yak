@@ -40,7 +40,7 @@ import { spineDoc } from '@yaks/kernel/vocab'
 import { provenanceDoc } from '@yaks/provenance/vocab'
 import { sessionDoc } from '@yaks/session/vocab'
 import { appKeywords } from '@yaks/store/manifest-words'
-import { writeSpace } from './reach.ts'
+import { writeSpace } from '@yaks/store/store-reach'
 
 /** The words an invocation is made of: what stays in the ledger. */
 let INVOCATION = [

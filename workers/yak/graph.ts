@@ -472,7 +472,7 @@ import {
   tabsState,
 } from '@yaks/notify/whereabouts'
 import { wakeRefusals } from '@yaks/durable-object/wake-refusals'
-import { ledger } from './ledger.ts'
+import { ledger } from '@yaks/connector/call-ledger'
 import {
   ACROSS,
   BRANCH,
@@ -3227,7 +3227,7 @@ export class Store extends Durable {
    * values @yaks/mcp's mount is built out of, so the agent door is the same
    * graph under the same `Authenticate` as the page door (T-33812).
    *
-   * The third is where a call is recorded (ledger.ts). @yaks/tools writes one
+   * The third is where a call is recorded (@yaks/connector/call-ledger). @yaks/tools writes one
    * as the transcript of having asked, and an app's store speaks its own app's
    * words — not `call`, `result` or `tool` — so the record lives in a graph of
    * its own for the life of this door rather than as three tables in

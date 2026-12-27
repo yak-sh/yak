@@ -122,7 +122,7 @@ import { READS, scope } from '@yaks/connector/anon'
 import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { ledger } from './ledger.ts'
+import { ledger } from '@yaks/connector/call-ledger'
 import { instructions, pageFor } from '../../plugins/yaks-app/guide.ts'
 import { asking } from './asking.ts'
 import type { Caller } from '@yaks/identity/session'
@@ -283,7 +283,7 @@ let serving = async (
     // The generic tier and the platform's verbs over the caller's reach
     // (agent.ts `connected`), as the Operator lists them too.
     ...connected(ctx, reach ?? [], graph),
-    // Where the call about to be served is recorded (ledger.ts): its own
+    // Where the call about to be served is recorded (@yaks/connector/call-ledger): its own
     // in-memory graph, because the one above is a composition over other
     // people's stores and a question is not their data.
     calls: ledger(graph),

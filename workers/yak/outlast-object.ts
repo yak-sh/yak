@@ -36,7 +36,8 @@ import {
   runResults,
 } from '@yaks/tools/outlast'
 import { clock } from '@yaks/workerd/timing'
-import type { Asked, ScriptRun } from './outlast.ts'
+import type { ScriptRun } from '@yaks/connector/code-tools'
+import type { Asked } from './outlast.ts'
 import type { Ctx, Tool } from './tool.ts'
 import { TOOLS } from './tools.ts'
 import { followsApp, type Target } from '@yaks/feedback/session'
