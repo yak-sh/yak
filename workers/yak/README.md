@@ -1843,7 +1843,10 @@ unavailable meanwhile, and a person decides to run it.
    since the edge goes on answering them from its cache.
 4. Run `recoverHeld` with the bookmark, on a private disk, and read its plan
    before agreeing to it. Where the file can't be read, name the last bookmark
-   that can and the seats somebody has verified.
+   that can and the seats somebody has verified. One of them has to be an owner
+   of the platform's space other than its admin. On production that is Jeff's
+   seat, `fa3e3990-3d75-4037-8cb0-e554022e7f26`, checked against his sign-in
+   address on 2026-12-27.
 5. Once it has finished, land the commit that removes `RESTORE`, delete the
    secret and delete the copies.
 
