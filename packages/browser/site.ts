@@ -1,3 +1,5 @@
+import { BrowserActionError } from './mod.ts'
+
 /** How a site's sign-in form is filled from the vault. */
 export type Login = {
   path: string
@@ -122,6 +124,17 @@ export let listed = (site: Site, path: string): boolean => {
     return (any || query < 0) &&
       segments(any ? page.slice(0, -QUERY.length) : page, bare)
   })
+}
+
+/** The path a navigate action may open, or the enrolled paths it can use. */
+export let navigationPath = (site: Site, path: string): string => {
+  if (listed(site, path) || path == site.signedIn.path) return path
+  let pages = [...new Set([...site.pages, site.signedIn.path])]
+  throw new BrowserActionError(
+    `Navigation refused. This path is outside the site’s enrolled pages. Accepted paths and patterns: ${
+      pages.join(', ')
+    }.`,
+  )
 }
 
 let QUERY = '?*'

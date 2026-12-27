@@ -194,9 +194,10 @@ connector fetches it, unpacks it into the run's profile and starts Chromium with
 `--load-extension`. The run's tabs share the extension's context, and
 `browser_act` `{kind: 'extension'}` opens its side panel page in a tab (`path`
 names another of its pages). Without `connection`, the run signs in to no site:
-its web pages are yaks.app's own, the only host it reaches, and `browser_act`
-takes the `connection` reference `browser_start` returned. A site with no
-`login` opens on its first page. Cloudflare's browser loads no extensions.
+its web pages are yaks.app's own, the only host it reaches. Pass the full `run`
+reference from `browser_start` and the same `space` to `browser_act`. A site
+with no `login` opens on its first page. Cloudflare's browser loads no
+extensions.
 
 Space Settings lists registered machines and their browser capability. The same
 `browser_start` and `browser_act` tools use the registered backend and the same

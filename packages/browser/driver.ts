@@ -8,6 +8,7 @@ import type {
   Page,
 } from '@cloudflare/puppeteer'
 import { type Clock, type Hold, system } from '@yaks/fp'
+import { extensionTarget } from './extension-page.ts'
 import {
   Action,
   BrowserActionError,
@@ -26,7 +27,7 @@ import {
   destination,
   hostCookie,
   keeps,
-  listed,
+  navigationPath,
   readable,
   requestAllowed,
   returning,
@@ -521,20 +522,13 @@ let from = async (
     }
     return page
   }
-  // An unpacked extension's id comes from its folder, so it is found from
-  // its running service worker.
   let extensionPage = async (path?: string) => {
-    let worker = extension && await browser.waitForTarget(
-      (target) =>
-        target.type() == 'service_worker' &&
-        target.url().startsWith('chrome-extension://'),
-      { timeout: WAIT },
-    ).catch(() => undefined)
-    if (!worker) {
+    if (!extension) {
       throw new BrowserActionError(
-        'No extension is running. Start the browser with an extension build that has a service worker.',
+        'No extension was loaded. Pass an extension build to browser_start.',
       )
     }
+    let worker = await extensionTarget(browser, tab().page, time, WAIT, origin)
     // URL gives an extension's address the opaque origin "null".
     origin = 'chrome-extension://' + new URL(worker.url()).host
     let panel = path ??
@@ -578,12 +572,7 @@ let from = async (
       case 'download':
         return await download(page, site, action.target)
       case 'navigate':
-        if (!listed(site, action.path) && action.path != site.signedIn.path) {
-          throw new BrowserActionError(
-            'Navigation refused. This path is outside the site’s enrolled pages. Stay on its pages or close the run.',
-          )
-        }
-        await pageAt(page, site, action.path)
+        await pageAt(page, site, navigationPath(site, action.path))
         return
       case 'click':
         return await (await selected(page, action.target)).click()

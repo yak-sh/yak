@@ -193,6 +193,21 @@ let browserOn = async <S extends Space>(
   return { principal, space, call: host.call }
 }
 
+// A tool run reference routes to its connection's object. The object still
+// checks the run ID and the caller's person, space, agent and conversation.
+let runReference = (id: string, connection: string) => `${id}:${connection}`
+
+let runOf = (ref: unknown) => {
+  if (typeof ref != 'string') return
+  let [id, connection, extra] = ref.split(':', 3)
+  if (
+    browserId(id) && extra == null &&
+    (connection == null || browserId(connection))
+  ) {
+    return { id, connection }
+  }
+}
+
 let browserFor = async <S extends Space>(
   reach: Lent<S>,
   args: Comp,
@@ -234,11 +249,12 @@ let recovery = (
   run: string,
   restore = false,
   extension?: string,
+  routed = false,
 ) => {
   let target = { space: space.slug, connection }
   let status = commandRef('browser_act', {
-    ...target,
-    run,
+    space: space.slug,
+    ...(routed ? { run: runReference(run, connection) } : { run, connection }),
     action: { kind: 'status' },
   })
   let start = commandRef(
@@ -350,34 +366,32 @@ export let runs = <S extends Space>(
       lease.id,
       restore,
       lease.extension,
+      true,
     )
     let run = await valid(host.start(lease, login.site, restore), advice)
     await host.watched(lease)
-    // The words name the run: a caller reading only them must still close it.
-    let named = `Its run is ${lease.id}: pass it to browser_act.`
+    let reference = runReference(lease.id, connection)
+    let named =
+      `Run: ${reference}. Connection: ${connection}. Pass run and space (${space.slug}) to browser_act.`
     return saying(
       run.mode == 'challenge'
-        ? `Waiting for sign-in or verification. ${advice.verify.text}`
+        ? `Waiting for sign-in or verification. ${named} ${advice.verify.text}`
         : login.row
         ? `Browser opened and signed in. ${named}`
         : `Browser opened with the extension loaded. ${named} Open its side panel with action {kind:"extension"}.`,
       {
-        run: lease.id,
+        ...run,
+        run: reference,
         connection,
         ...machine ? { machine: machine.id } : {},
-        ...run,
       },
     )
   },
   browser_act: async (asked) => {
     let args = argsOf(asked), host = reach.browsers
-    let { space, login, principal } = await browserFor(reach, args)
-    let connection = browserId(args.connection)
-      ? args.connection
-      : login.connection
     let action = command(args.action)
-    let { run } = args
-    if (!action || !browserId(run)) {
+    let reference = runOf(args.run)
+    if (!action || !reference) {
       throw refuse(
         'arguments',
         refusalWords(
@@ -389,7 +403,26 @@ export let runs = <S extends Space>(
         ),
       )
     }
-    let advice = recovery(host.pages(space), space, connection, run)
+    let { id: run, connection: routed } = reference
+    if (routed && args.connection != null && args.connection != routed) {
+      throw refuse(
+        'arguments',
+        'The connection does not match the run. Omit connection and use the run reference from browser_start.',
+      )
+    }
+    let { space, login: { connection }, principal } = await browserFor(reach, {
+      ...args,
+      connection: routed ?? args.connection,
+    })
+    let advice = recovery(
+      host.pages(space),
+      space,
+      connection,
+      run,
+      false,
+      undefined,
+      !!routed,
+    )
     let { image, file, ...state } = await valid(
       host.act(
         connection,

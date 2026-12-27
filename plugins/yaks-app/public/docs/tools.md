@@ -429,6 +429,13 @@ is written:
 An undeclared argument is dropped, not refused: it binds no variable, and
 refusing it would only make the model retry with another guess.
 
+### Managed browser arguments
+
+Pass the full `run` reference from `browser_start` and the same `space` to
+`browser_act` in the same conversation. You do not need to pass `connection`
+with that reference. If a `navigate` action is outside the site's enrolled
+pages, the refusal lists the accepted paths and path patterns.
+
 ### File arguments
 
 An argument with `"format": "file"` takes one of the caller's own files from the
