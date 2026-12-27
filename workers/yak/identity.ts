@@ -140,17 +140,19 @@ import { staged } from '@yaks/web/stage'
 import { type Book, listing, through } from '@yaks/cloudflare/oauth-provider'
 import {
   doomed,
-  erase,
   keeping,
   kept,
   naming,
-  refused,
   ticketed,
+  went,
+} from '@yaks/directory/erase'
+import {
+  erase,
+  refused,
   trashedAccount,
   trashedApp,
   trashedCredential,
   trashSpace,
-  went,
 } from './erase.ts'
 import { ticketed as confirmed } from '@yaks/identity/confirm'
 import { heldNumber, trashedNumber } from './number-trash.ts'

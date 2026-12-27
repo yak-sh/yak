@@ -26,21 +26,23 @@ import { mint } from '@yaks/graph'
 import { digest } from '@yaks/graph/sha256'
 import { blobPrefix, receiptPrefix, uploadPrefix } from '@yaks/blob/blob-prefix'
 import type { Wire } from '@yaks/durable-object'
+import { DAILY } from '@yaks/directory/trash'
 import {
-  abandoned,
-  DAILY,
   type Doomed,
   doomed as census,
   door,
-  erase,
-  erased,
   keeping,
   letter,
   LIFE,
   naming,
-  refused,
   ticket,
   ticketed,
+} from '@yaks/directory/erase'
+import {
+  abandoned,
+  erase,
+  erased,
+  refused,
   trash,
   trashedAccount,
   trashedCredential,

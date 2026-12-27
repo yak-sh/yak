@@ -353,7 +353,7 @@ named by the address. A bot address signs in to one without a browser:
 code and consent pages and reads the code from yak.sh's mail
 (packages/connections/yaks-app.ts). A new bot account starts the same way
 with `yak auth yaks.app --as <name>@bot.yak.sh`; a standing one goes in
-`PROTECTED` (workers/yak/idle-spaces.ts) so the idle sweep keeps its seats.
+`PROTECTED` (packages/platform/names.ts) so the idle sweep keeps its seats.
 
 ## Recovery keys and exports
 

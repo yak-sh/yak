@@ -45,7 +45,8 @@ import {
   zonedOf,
 } from './domains.ts'
 import type { Env } from './env.ts'
-import { restoredAddress, untrash } from './erase.ts'
+import { restoredAddress } from '@yaks/directory/erase'
+import { untrash } from './erase.ts'
 import { goesOn } from '@yaks/store/trash-expiry'
 import { sentence } from '@yaks/dashboard/page-parts'
 import { logoed } from './logo.ts'

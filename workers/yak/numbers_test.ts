@@ -27,13 +27,8 @@ import {
   unique,
 } from './probe.ts'
 import { endpoints } from './endpoints.ts'
-import {
-  closed,
-  doomed,
-  erase,
-  ticket as spaceTicket,
-  untrashSpace,
-} from './erase.ts'
+import { doomed, ticket as spaceTicket } from '@yaks/directory/erase'
+import { closed, erase, untrashSpace } from './erase.ts'
 import { collected } from './erase-testing.ts'
 import { door, ticket } from '@yaks/identity/confirm'
 import { managePath } from '@yaks/platform/routes'

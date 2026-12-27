@@ -184,9 +184,10 @@ let account = async (
   if (!['GET', 'DELETE', 'POST'].includes(req.method)) {
     return json(405, 'method_not_allowed', 'read, trash or restore an account')
   }
-  let { closed, closing, untrashAccount } = await import('./erase.ts')
-  // By address, or by eid an account whose row has none left (erase.ts
-  // `account`).
+  let { closed, closing } = await import('./erase.ts')
+  let { untrashAccount } = await import('@yaks/directory/account-trash')
+  // By address, or by eid an account whose row has none left
+  // (@yaks/directory/account-trash `account`).
   let asked = new URL(req.url).searchParams
   let address = asked.get('address') ?? asked.get('person') ?? ''
   // The caller first, so nobody learns from the answer who has an account.

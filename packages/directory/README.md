@@ -66,6 +66,11 @@ storage or transport; the client does not own either.
   where they are, over the directory its host lends.
 - `trashing` puts an app, a space or a number in the trash and takes it back out
   (`trashingOf`), over the stores and declarations its host lends.
+- `erasing` erases an app, a space or a saved credential for good, `trash-pass`
+  is the day's pass over what is due (`trashDue`, `trashed`) and the test spaces
+  nobody uses (`idle-spaces` says which), and `account-trash` ends an expendable
+  test account. Each takes an `ErasingHost` (`erasing-host`): a `DomainsHost`
+  with the buckets, stores, releases, numbers and sign-in its host lends.
 - `domains` is how a space's domains stand, are pointed, offered and renewed,
   `domain-zone` the ones connected by their nameservers, `domain-trash` their
   trash and release, and `domain-work` the work `domains-effects` asks for. Each

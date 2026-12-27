@@ -21,7 +21,6 @@
     "./census": "./census.ts",
     "./graves": "./graves.ts",
     "./hosted-vocab": "./hosted-vocab.ts",
-    "./idle-spaces": "./idle-spaces.ts",
     "./mover": "./mover.ts",
     "./rates": "./rates.ts",
     "./calls": "./calls.ts",

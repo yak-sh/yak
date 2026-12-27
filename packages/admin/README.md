@@ -178,8 +178,6 @@ imports each as `@yaks/admin/<name>`, and @yaks/platform imports none of them.
 - `calls`: how every Operator's calls are answered, read and set by an owner of
   the platform at `/api/operator-calls`, over a host that lends its directory
   and which speech providers are on
-- `idle-spaces`: which test spaces and accounts have gone unused long enough to
-  erase
 - `graves`: a page of the directory's tombstones laid in a window, each with
   what still tells of it: its death's transaction, last journaled components and
   retained trash copy

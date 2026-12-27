@@ -32,13 +32,13 @@ let quiet = (row: Row, cutoff: number) => {
   return !row.used || Date.parse(row.used.at ?? '') <= cutoff
 }
 
-export let inactive = (rows: Row[], now = Date.now()): boolean =>
+export let inactive = (rows: Row[], now: number = Date.now()): boolean =>
   rows.every((row) => quiet(row, now - IDLE))
 
 // This selection is shared by the scheduled sweep and its read-only preview.
 // A space already in the trash is where the sweep would put it, so it is not
 // selected again.
-export let idleSpaces = (rows: Row[], now = Date.now()): string[] => {
+export let idleSpaces = (rows: Row[], now: number = Date.now()): string[] => {
   let emails = new Map(
     rows.filter((r) => r.email).map((r) => [
       r.entity.eid,
@@ -76,7 +76,7 @@ export let expendable = (address: string): boolean =>
 // Idle test accounts, once the sweep has had their spaces. A space of only test
 // accounts that still stands (in use, published) keeps everyone seated in it;
 // a seat in anyone else's space goes with the account.
-export let idleAccounts = (rows: Row[], now = Date.now()): string[] => {
+export let idleAccounts = (rows: Row[], now: number = Date.now()): string[] => {
   let emails = new Map(
     rows.filter((r) => r.email).map((r) => [r.entity.eid, r.email!.address]),
   )

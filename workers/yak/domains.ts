@@ -6,7 +6,7 @@ import * as zone from '@yaks/directory/domain-zone'
 import * as domains from '@yaks/directory/domains'
 import type { DomainSettings, DomainsHost } from '@yaks/directory/domains-host'
 import { directory, fetch, stamp } from './directory.ts'
-import type { Env } from './env.ts'
+import { bound, type Env } from './env.ts'
 import { domainMail } from './mail-domains.ts'
 import { plans } from './payments.ts'
 import { excluding, finished, meta } from './speaks.ts'
@@ -15,7 +15,7 @@ import { excluding, finished, meta } from './speaks.ts'
 let lent = (env: Env): Omit<DomainsHost, keyof DomainSettings> => ({
   read: (q) => meta(env).query(q),
   stamp: (mutation) => stamp(env, mutation),
-  directory: () => directory({ fetch: (req) => fetch(req, env) }),
+  directory: () => directory(bound(env.DIRECTORY, fetch, env)),
   mail: domainMail(env),
   plans: () => plans(env),
   recordEvent: async (space, telling) =>

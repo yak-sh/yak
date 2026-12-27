@@ -11,7 +11,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { test } from '@yaks/testing'
-import { ticket } from './erase.ts'
+import { ticket } from '@yaks/directory/erase'
 import type { Space } from '@yaks/platform/directory-types'
 import {
   apexPost,
