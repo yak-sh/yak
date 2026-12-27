@@ -7,6 +7,7 @@ import { Interrupted } from '@yaks/tools/errors'
 import { GatewayUnavailable } from './gateway.ts'
 import { Refused } from './refusal.ts'
 import {
+  answering,
   boundaries,
   type Commit,
   commitsIn,
@@ -654,6 +655,35 @@ test('live waits in one call until the served version carries the commit', async
   let got = await run(100)
   assertEquals([got.live, reads, waited], [true, 2, 20])
   assertEquals((await run(25)).live, false)
+})
+
+// The version being left still answers, or fails, for a while after a rollback.
+let answered = (...looks: string[]) => {
+  let waited = 0
+  let done = answering('v1', {
+    observe: () => {
+      let kernel = looks.length > 1 ? looks.shift()! : looks[0]
+      return kernel == 'broken'
+        ? Promise.reject(Error('Public gateway version: HTTP 500'))
+        : Promise.resolve({ kernel, front: 'f', at: at(9) })
+    },
+    wait: (ms) => Promise.resolve(void (waited += ms)),
+    within: 30,
+    now: () => waited,
+    every: 10,
+  })
+  return { done, waited: () => waited }
+}
+
+test('a rollback is probed only once its own version answers', async () => {
+  let a = answered('v2', 'broken', 'v1')
+  await a.done
+  assertEquals(a.waited(), 20)
+})
+
+test('a rollback never seen serving says what answered instead', async () => {
+  await assertRejects(() => answered('v2').done, Error, 'still answers from v2')
+  await assertRejects(() => answered('broken').done, Error, 'HTTP 500')
 })
 
 // A commit that changes only what an object host runs deploys the serving

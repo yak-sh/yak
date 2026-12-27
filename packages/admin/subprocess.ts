@@ -68,7 +68,9 @@ export let spawn = (
   }
 }
 
-/** Run a finite platform command and collect what it wrote. */
+/** Run a finite platform command and collect what it wrote, on both streams
+ * whatever `options` say: a stream left unpiped would go to this process's own
+ * and be missing from the answer. */
 export let output = async (
   command: string,
   options: CommandOptions,
@@ -77,7 +79,12 @@ export let output = async (
 ): Promise<CommandOutput> => {
   let run = spawn(
     command,
-    input ? { ...options, stdin: 'piped' } : options,
+    {
+      ...options,
+      ...input && { stdin: 'piped' },
+      stdout: 'piped',
+      stderr: 'piped',
+    },
     stopping,
   )
   let finished = false

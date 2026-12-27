@@ -1015,7 +1015,8 @@ commits (`--live <sha>` waits until a commit is live; `--space <space>` names
 the commit that space's Operator store runs, and with `--live` waits for it
 too), `tail` follows live events, `revert <sha>` reverts a main commit and lands
 the revert, and `rollback [version]` is the emergency step back for when the
-build path itself is broken.
+build path itself is broken. It waits until the gateway answers from the version
+it promoted, then probes the public pages and says which failed.
 
 ```sh
 yak admin deploys

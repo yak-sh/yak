@@ -836,6 +836,44 @@ export let rollbackTarget = (rows: Deploy[], want?: string): Deploy => {
   return target
 }
 
+/** Wait until the public gateway answers from kernel version `id`. Cloudflare
+ * goes on answering from the version before for some seconds after a promotion,
+ * so a probe sent sooner judges the version just left. A failed look is taken
+ * again, since the version being left may be too broken to name itself. Throws,
+ * saying what the last look found, once `within` ms pass. */
+export let answering = async (id: string, o: {
+  observe: () => Promise<Gateway>
+  wait: (ms: number) => Promise<void>
+  within?: number
+  now?: () => number
+  every?: number
+}): Promise<void> => {
+  let { now = Date.now, every = 2_000, within = 120_000 } = o
+  let until = now() + within
+  for (;;) {
+    let last: string
+    let cause: unknown
+    try {
+      let { kernel } = await o.observe()
+      if (kernel == id) return
+      last = `the gateway still answers from ${kernel}`
+    } catch (error) {
+      if (error instanceof Interrupted) throw error
+      cause = error
+      last = error instanceof Error ? error.message : String(error)
+    }
+    if (now() + every > until) {
+      throw new Error(
+        `${id} was promoted but not seen serving within ${
+          within / 1000
+        }s, so it was not probed: ${last}`,
+        { cause },
+      )
+    }
+    await o.wait(every)
+  }
+}
+
 export let rollback = async (
   root: string,
   want: string | undefined,
@@ -843,6 +881,7 @@ export let rollback = async (
   stopping: AbortSignal,
   login: Login,
   from: Sources,
+  look: () => Promise<Gateway>,
   observe?: Observe,
 ) => {
   let target = rollbackTarget(await deploys(from), want)
@@ -860,6 +899,10 @@ export let rollback = async (
       { login, observe },
     ),
   )
+  await answering(target.id, {
+    observe: look,
+    wait: (ms) => sleep(ms, stopping),
+  })
   let rolled = `${target.id} (${target.commit?.sha ?? 'unknown commit'}) serves`
   out(rolled)
   let checked = await output(systemProcess.execPath(), {

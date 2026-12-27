@@ -1840,6 +1840,7 @@ export let runs = (
           host.stopping,
           login,
           await deployed(),
+          () => gateway(host.stopping, host.fetch),
           host.observed,
         ),
       )
