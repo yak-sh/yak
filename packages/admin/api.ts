@@ -1626,7 +1626,7 @@ export let keepBroker = (session: string, name: string, key: string) =>
 
 /** A press of a space's Connections page as this account
  * (@yaks/connections/connections-page `connectionAct`): the page graph's door
- * (workers/yak/reach-door.ts) does what the page's own post does, so a key
+ * (@yaks/operator/page-graph-door) does what the page's own post does, so a key
  * saved this way binds the apps using it as one pasted there. The platform
  * admin presses any space's page as its owner (T-6877). Answers what the page
  * would say; a refusal throws. */

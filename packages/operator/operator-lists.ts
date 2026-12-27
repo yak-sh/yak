@@ -1,6 +1,6 @@
 /**
  * The lists a person's MCP servers offer a space's Operator page, as the rows
- * the page graph's door answers (yaks.app's reach-door.ts). No store holds
+ * the page graph's door answers (./page-graph-door.ts). No store holds
  * them: each read asks the servers again.
  *
  * @module

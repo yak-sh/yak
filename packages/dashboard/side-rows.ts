@@ -3,7 +3,7 @@
  * signed-in person may work in, as its selector offers it, and the apps of
  * one space they may open. The directory answers both as reads of the
  * person (graph.ts `/person/ws`), and a tab's page graph watches them through
- * its door (reach-door.ts), so the sidebar redraws as a space or an app is
+ * its door (@yaks/operator/page-graph-door), so the sidebar redraws as a space or an app is
  * made, renamed, shared or taken away (./side-browser.ts).
  *
  * A row's eid is derived from the person and what it shows, so a renamed space

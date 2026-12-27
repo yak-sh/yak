@@ -60,7 +60,7 @@ export type Handshake = () => Promise<Record<string, string> | undefined>
 
 /** One socket per store, path and caller, carrying every line watched there
  * (graph.ts `/ws`), as the caller: each frame it sends, its id taken off, to
- * the line it answers. A tab keeps one (reach-door.ts), so its lines at one
+ * the line it answers. A tab keeps one (@yaks/operator/page-graph-door), so its lines at one
  * store cost that store one socket, however many it watches. A socket that
  * drops (a deploy, an evicted object) opens again after a wait (`FIRST`,
  * `MOST`, `HELD`), and each line's first answer then is said with `reset`,

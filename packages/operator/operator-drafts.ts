@@ -5,7 +5,7 @@
  * drafts (@yaks/draft) marked `operatorDraft{space}`, so the page graph keeps
  * one space's drafts apart from another's. A write of drafts carries the
  * same mark, and the page graph's door sends it to that space's store
- * (reach-door.ts).
+ * (./page-graph-door.ts).
  *
  * @module
  */

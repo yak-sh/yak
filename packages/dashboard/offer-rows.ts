@@ -3,7 +3,7 @@
  * offered, a proposed app change, a friend request and a friend's unread
  * messages. The directory holds the offered ones as
  * `updateOffer{space, rank, update}` rows (side.ts), which the tab's page
- * graph watches beside the Operator's `updateCard` rows (reach-door.ts).
+ * graph watches beside the Operator's `updateCard` rows (@yaks/operator/page-graph-door).
  *
  * @module
  */

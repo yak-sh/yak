@@ -36,6 +36,11 @@ visits and suggestions. `personReads` takes what a host lends (payments,
 analytics, domains, connections) and answers each line for the page's first
 paint and for the directory's live reads alike.
 
+`page-graph-door` is the server of a tab's page graph: `pageDoors` answers its
+queries and writes and hands its socket to the object that holds it.
+`page-graph-socket` is that object's half, and `page-graph-reads` the reads both
+share, with everything a host lends them (`PageHost`).
+
 ## The Operator store
 
 The `@yaks/operator` facets supply the store's vocabulary and graph rules;

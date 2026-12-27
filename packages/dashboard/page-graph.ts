@@ -1,7 +1,7 @@
 /**
  * A signed-in tab's one page graph (D-475): a @yaks/client over the page
  * graph's door, which reads, writes and watches across every store the
- * person reaches (yaks.app's reach-door.ts). Every script on the page asks for
+ * person reaches (@yaks/operator/page-graph-door). Every script on the page asks for
  * it here and gets the same one (@yaks/client `shared`), grown with the words
  * each brings. It says where its tab is (@yaks/notify/tab), which its door
  * says on to the Operator whose conversation the tab watches.

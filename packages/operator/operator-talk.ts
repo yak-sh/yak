@@ -4,7 +4,7 @@
  * task)`, which the space's Operator store answers live (yaks.app's
  * operator-host.ts `operatorFrames`) with one row, `operatorTalk{…}`, for
  * the conversation `task` shows (none for a new chat). The page graph's door
- * routes the line to that store (yaks.app's reach-door.ts), and carries the
+ * routes the line to that store (./page-graph-door.ts), and carries the
  * tab's whereabouts on it: a tab watching an Operator's conversation is a tab
  * on that Operator.
  *

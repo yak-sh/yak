@@ -1,6 +1,6 @@
 // The agents a person connected (@yaks/dashboard/agents), which no store
 // holds: read from their OAuth grants (./connected.ts `agentsOf`) by the page
-// graph's door (reach-door.ts) as a page asks, again each time the
+// graph's door (@yaks/operator/page-graph-door) as a page asks, again each time the
 // directory says their grants moved (grant-rows.ts, side.ts), and by a page itself
 // for its first paint (manage.ts). A read that fails is reported and answered
 // with no rows, so what depends on the agents stays unsettled. A press of

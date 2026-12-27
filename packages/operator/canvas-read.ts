@@ -1,5 +1,5 @@
 // What an app beside the chat is made of (@yaks/operator/app-canvas
-// `appMaking`), as the page graph's door reads it for the person (reach-door.ts):
+// `appMaking`), as the page graph's door reads it for the person (./page-graph-door.ts):
 // what its draft declares and the pages it holds, read from the draft as it
 // stands (written.ts `drafting`), its workflow in its live store, and its
 // draft's preview link and when it was last written. No store holds this, so

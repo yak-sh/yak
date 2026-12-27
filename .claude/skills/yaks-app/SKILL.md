@@ -247,7 +247,7 @@ package each area goes to; the move for your area is the one to do or to follow.
   `data-yak-api`), since `/api/` there is the apex's. A release check sets no
   cookie (apps.ts `checking`), so it leaves a stranger a stranger at `/login`.
 - **A tab's page graph socket**: held by its person's `PageGraph` object
-  (reach-door.ts `pageGraph`), to which the kernel hands the upgrade once it
+  (@yaks/operator/page-graph-door `pageGraph`), to which the kernel hands the upgrade once it
   has signed the tab in. Cloudflare sheds a stateless invocation held for
   minutes (outcome `loadShed`: 161 of 217 reach sockets in an hour, T-4523),
   so a socket that lives as long as a tab never ends in the kernel. An object
