@@ -1812,6 +1812,20 @@ entities) with made-up rows, never on the live one (T-11407):
 
 The live directory is larger, and its time has not been measured.
 
+A restore across a store move was run there on 2026-12-27 (T-11765), with
+`journalRule` moved and the directory switched to versions:
+
+- **Turn the rule off first.** A directory restored to before a move owes it
+  again, so a build where the rule is not `live` must be serving before the
+  restore. The switched directory kept working on that build.
+- **Sign-ins newer than the bookmark are erased.** Their holders get a 401 until
+  they sign in again.
+- **Deletes need graves.** Rows found by `.created.at` and `.updated.at` since
+  the bookmark leave out every row deleted since.
+- **History:** at the bookmark, every change, transaction and grave read as it
+  did before the move. The way back brought the versions and later writes back.
+- **Unavailable:** 8.3 s without an answer; the calls took 10.4 s and 11.3 s.
+
 ## Store archetypes
 
 User apps, the platform directory, and the Git object store compose the same
