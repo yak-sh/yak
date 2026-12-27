@@ -68,6 +68,12 @@ reads threads and answers. The threads are @yaks/feedback's.
 feedback tool, feedback sent from a page and its screenshot, and a thread's own
 page. `feedbackDoor` takes the host's store, sign-in and tracker reads.
 
+## Search
+
+`search-door` answers the search box: the public pages, the gallery's listings
+and, for someone signed in, what their own pages reach. `searchDoor` takes the
+host's sign-in, stores, guide and listings.
+
 ## The Operator store
 
 The `@yaks/operator` facets supply the store's vocabulary and graph rules;

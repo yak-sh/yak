@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./search-door": "./search-door.ts",
     "./operator-kept": "./operator-kept.ts",
     "./operator-writers": "./operator-writers.ts",
     "./operator-framings": "./operator-framings.ts",
