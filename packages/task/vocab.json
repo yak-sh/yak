@@ -200,7 +200,7 @@
         "project": {
           "type": "string",
           "ref": "project",
-          "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project.",
+          "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); on yaks.app also an app, as <space>/<app>.",
           "short": "p"
         },
         "priority": {
@@ -277,7 +277,7 @@
               "project": {
                 "type": "string",
                 "ref": "project",
-                "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project."
+                "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); on yaks.app also an app, as <space>/<app>."
               },
               "priority": {
                 "type": "number"
@@ -348,7 +348,7 @@
               "project": {
                 "type": "string",
                 "ref": "project",
-                "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project."
+                "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); on yaks.app also an app, as <space>/<app>."
               },
               "priority": {
                 "type": "number"
@@ -512,7 +512,7 @@
             "null"
           ],
           "ref": "project",
-          "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project.",
+          "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); on yaks.app also an app, as <space>/<app>.",
           "short": "p"
         },
         "priority": {
@@ -649,7 +649,7 @@
                   "null"
                 ],
                 "ref": "project",
-                "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project."
+                "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); on yaks.app also an app, as <space>/<app>."
               },
               "priority": {
                 "type": [
@@ -873,7 +873,7 @@
         "project": {
           "type": "string",
           "ref": "project",
-          "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project."
+          "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); on yaks.app also an app, as <space>/<app>."
         },
         "priority": {
           "type": "number",
@@ -906,7 +906,7 @@
               "project": {
                 "type": "string",
                 "ref": "project",
-                "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project."
+                "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); on yaks.app also an app, as <space>/<app>."
               },
               "priority": {
                 "type": "number"
@@ -1066,7 +1066,7 @@
         "project": {
           "type": "string",
           "ref": "project",
-          "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project."
+          "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); on yaks.app also an app, as <space>/<app>."
         }
       },
       "required": [

@@ -1,3 +1,4 @@
+import { appsNamed, filedUnder } from './operator-filing.ts'
 import { named } from './operator-named.ts'
 import { SIGNUP } from './operator-signup.ts'
 import { approvals } from './operator-approval-answer.ts'
@@ -1167,6 +1168,13 @@ export let runtime = <
     ): Tool['run'] =>
     async (args, context) => {
       let call = context!.call
+      if (from == 'own') {
+        args = filedUnder(
+          args,
+          await appsNamed(t.name ?? '', args, () => reach),
+          space,
+        )
+      }
       let fault: unknown
       let out = await invoke(
         {

@@ -1,5 +1,10 @@
-import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { mint } from '@yaks/graph'
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from '@std/assert'
+import { type Bundle, mint } from '@yaks/graph'
 import { talkPath, taskEntityPath } from '@yaks/platform/routes'
 import { taskPart } from '@yaks/task/rows'
 import { test } from '@yaks/testing'
@@ -97,4 +102,42 @@ test('Tasks reads the Operator store and files one task and chat request per sub
   let sent = await ask(owner.cookie, mint(), 'Share the meal plan')
   assertEquals(sent.status, 303)
   assertStringIncludes(sent.headers.get('location')!, `/${slug}/operator/`)
+})
+
+test("a task filed on an app by its address is the app's on the Tasks page", async () => {
+  let k = await kernel()
+  let slug = unique('work'), other = unique('else')
+  let owner = await seed(k, [
+    { slug, apps: ['recipes'] },
+    { slug: other, apps: ['garden'] },
+  ])
+  let agent = connector(k, owner.cookie)
+  let filed = async (args: object) =>
+    ((await agent.answer('task_new', args)).rows as Bundle[])
+      .filter((b) => b.task).map((b) => taskPart(b, 'filed'))
+  let project = `${slug}/recipes`
+  let on = { project: owner.eids[slug], domain: 'recipes' }
+  // The app's own space keeps it, named or not.
+  assertEquals(await filed({ title: 'Print recipes', project }), [on])
+  assertEquals(
+    await filed({
+      space: slug,
+      title: 'Sort recipes',
+      project,
+      steps: ['List them', { title: 'Weed', project: `${other}/garden` }],
+    }),
+    [on, on, { project: owner.eids[slug], domain: `${other}/garden` }],
+  )
+  await assertRejects(
+    () => filed({ space: slug, title: 'Lost', project: `${slug}/nothing` }),
+    Error,
+    'names no project',
+  )
+  let page = await k.at('yaks.app', talkPath('tasks', slug), {
+    headers: { cookie: owner.cookie },
+  })
+  let doc = parseHTML(await page.text()).document
+  let sections = Array.from(doc.querySelectorAll('.Desk_Content h2'))
+    .map((h) => h.textContent)
+  assertEquals(sections.slice(-2), ['recipes', 'Space tasks'])
 })

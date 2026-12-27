@@ -16,6 +16,7 @@ import type { Asker } from './operator-working.ts'
 import type { Operator } from './operator-runtime.ts'
 import { keptOf } from './operator-files.ts'
 import { caughtUp } from './operator-host.ts'
+import { filesOn } from './operator-filing.ts'
 
 type Args = Record<string, unknown>
 
@@ -75,6 +76,16 @@ let working = async (
       'access',
       'Only a space owner can attach a browser to the space.',
     )
+  }
+  // The space is a project here from its Operator's first turn, and work may
+  // be filed on it before one.
+  if (
+    filesOn(args, space.eid) &&
+    !(await store.g.get([space.eid], ['project']))[0]?.project
+  ) {
+    await store.g.apply([{ entity: { eid: space.eid }, project: {} }], {
+      trusted: true,
+    })
   }
   let tasks = await import('./operator-work.ts')
   let reader = {

@@ -440,12 +440,13 @@ memory is kept for the whole space. Call guide with page memory.
 
 What you change in an app belongs to a task you hold, so the other agents on
 that app can see what you are doing. Start one with task_new: status "wip", a
-short title, and the person's request, verbatim, as request. Take one that
-is already filed with task_update and status "wip". If you change an app
-without one, a task is made for you and the answers ask for what it lacks;
-app_deploy needs a title (or your message) and the request, and keeps your
-draft until it has them. app_files op: list, and app_list naming the app, say who else is working
-on it, on what, and when they last changed it. Call guide with page files.
+short title, the app as project (<space>/<app>), and the person's request,
+verbatim, as request. Take one that is already filed with task_update and
+status "wip". If you change an app without one, a task is made for you and the
+answers ask for what it lacks; app_deploy needs a title (or your message) and
+the request, and keeps your draft until it has them. app_files op: list, and
+app_list naming the app, say who else is working on it, on what, and when they
+last changed it. Call guide with page files.
 
 What the person says to you reaches yaks.app in no other way than the request
 on your task, so the next agent they talk to has heard nothing else. Call guide

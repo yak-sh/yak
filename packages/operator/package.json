@@ -99,6 +99,7 @@
     "./operator-tasks": "./operator-tasks.ts",
     "./operator-holding": "./operator-holding.ts",
     "./operator-work": "./operator-work.ts",
+    "./operator-filing": "./operator-filing.ts",
     "./operator-outdated": "./operator-outdated.ts",
     "./updates-list-browser": "./updates-list-browser.ts",
     "./talk-views": "./talk-views.ts",
