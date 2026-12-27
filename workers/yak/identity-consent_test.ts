@@ -7,8 +7,9 @@ import {
 } from '@yaks/cloudflare/oauth-provider'
 import { challenge } from '@yaks/oauth'
 import { kv } from '../../packages/workerd/testing.ts'
-import { consent, unwrapped } from './identity.ts'
-import { agentsOf, replace } from './connected.ts'
+import { unwrapped } from '@yaks/identity/connector-grants'
+import { consent } from '@yaks/identity/oauth-door'
+import { agentsOf, replace } from '@yaks/identity/connected'
 import type { Env } from './env.ts'
 
 // Connecting an assistant again replaces its grant, but only once the new one

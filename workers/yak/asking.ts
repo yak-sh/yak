@@ -4,7 +4,7 @@ import { askingOf } from '@yaks/identity/asking'
 import { copyOf } from '@yaks/directory/directory-copy'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { held } from './oauth.ts'
+import { held } from '@yaks/identity/connector-grants'
 import { sessionAt } from './session.ts'
 
 export let { asking, withAuth, adminWho } = askingOf<Env>({
@@ -15,6 +15,6 @@ export let { asking, withAuth, adminWho } = askingOf<Env>({
     }),
   sessionAt: (...asked) => sessionAt(...asked),
   unwrapped: async (...asked) =>
-    await (await import('./oauth.ts')).unwrapped(...asked),
+    await (await import('@yaks/identity/connector-grants')).unwrapped(...asked),
   granted: (...asked) => held(...asked),
 })

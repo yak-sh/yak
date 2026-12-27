@@ -43,7 +43,11 @@
     "./browser-cookie": "./browser-cookie.ts",
     "./consent": "./consent.ts",
     "./browser-session-rows": "./browser-session-rows.ts",
-    "./confirm": "./confirm.ts"
+    "./confirm": "./confirm.ts",
+    "./agent-rows": "./agent-rows.ts",
+    "./connected": "./connected.ts",
+    "./connector-grants": "./connector-grants.ts",
+    "./oauth-door": "./oauth-door.ts"
   },
   "runs": {
     "./vocab": [
@@ -59,6 +63,7 @@
     "@types/ua-parser-js": "0.7.39",
     "@yaks/api": "0.2.43",
     "@yaks/client": "0.2.43",
+    "@yaks/cloudflare": "0.2.43",
     "@yaks/connections": "0.2.43",
     "@yaks/dashboard": "0.2.43",
     "@yaks/durable-object": "0.2.43",

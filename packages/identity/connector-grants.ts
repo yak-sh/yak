@@ -1,5 +1,6 @@
 // Platform policy for connector grants, over the provider configuration and the directory.
 import {
+  type Endpoints,
   forUs as onOrigin,
   unwrapped as read,
 } from '@yaks/cloudflare/oauth-provider'
@@ -7,13 +8,21 @@ import { grantEid } from '@yaks/cloudflare/grant-rows'
 import { type Host, url } from '@yaks/platform/host'
 import { OAUTH } from '@yaks/platform/routes'
 import { agentCalled } from '@yaks/platform/instrument'
-import type { Env } from './env.ts'
-import type { Directory } from './directory.ts'
+import type { Directory } from '@yaks/platform/directory-client'
 
-export let endpoints = { ...OAUTH, name: 'yaks.app' }
-export let forUs = (resource: string | string[] | undefined, env: Host) =>
-  onOrigin(resource, url(env, '/'))
-export let unwrapped = (env: Env, token: string, door?: string | true) =>
+/** What reading a connector's token needs of a host. */
+export type TokenEnv = Host & { CIMD?: string; OAUTH_KV?: unknown }
+
+export let endpoints: Endpoints = { ...OAUTH, name: 'yaks.app' }
+export let forUs = (
+  resource: string | string[] | undefined,
+  env: Host,
+): boolean => onOrigin(resource, url(env, '/'))
+export let unwrapped = <E extends TokenEnv>(
+  env: E,
+  token: string,
+  door?: string | true,
+): Promise<{ person?: string; grant?: string; until?: number }> =>
   read(endpoints, url(env, '/'), env, token, door)
 
 /**

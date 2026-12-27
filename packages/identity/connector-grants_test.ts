@@ -1,6 +1,6 @@
 import type { Bundle } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
-import { held } from './oauth.ts'
+import { held } from './connector-grants.ts'
 
 // Whether a token's grant stands, by what the directory holds of the grant and
 // of its person, and the agent its row names.
