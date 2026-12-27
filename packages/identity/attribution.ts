@@ -10,6 +10,7 @@ import { token } from '@yaks/graph/sha256'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { type Id, idOf } from '@yaks/platform/listing'
 import type { Ledger } from '@yaks/platform/directory-types'
+import { json, readBody } from '@yaks/api'
 
 export type Browser = { via: string; source?: string }
 type Owner = { person: string | null; browsers?: string[] }
@@ -146,3 +147,25 @@ export let attributed = async (
 }
 
 export { attributionDoc, registrationDoc } from './vocab.ts'
+
+/** The door the attribution of a session's rows is asked at, `{via, by}`. The
+ * host lets in only the kernel. */
+export let attributeDoor = async (
+  request: Request,
+  graph: () => Parameters<typeof attributed>[0],
+): Promise<Response> => {
+  if (request.method != 'POST') {
+    return json({ error: 'NotFound', message: 'no route' }, 404)
+  }
+  let { via, by } = JSON.parse(await readBody(request)) as {
+    via?: unknown
+    by?: unknown
+  }
+  if (typeof via != 'string' || typeof by != 'string' || !via || !by) {
+    return json({
+      error: 'Refused',
+      message: 'attribution needs via and by',
+    }, 400)
+  }
+  return Response.json(await attributed(graph(), via, by))
+}

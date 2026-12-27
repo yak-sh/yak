@@ -76,6 +76,7 @@ import {
   redeclared,
   selectDeclaration,
   selectingDeclaration,
+  toolsDoor,
 } from '@yaks/store/app-declarations'
 import { across } from '@yaks/store/across'
 import { heralding } from '@yaks/store/heralding'
@@ -142,7 +143,7 @@ import {
 import { mint } from '@yaks/graph/mint'
 import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
 import { embeddings } from './metered.ts'
-import { attributed } from '@yaks/identity/attribution'
+import { attributeDoor } from '@yaks/identity/attribution'
 import { backed as journalBacked, type Choice, merge } from '@yaks/journal'
 import { Stale } from '@yaks/graph/errors'
 import {
@@ -354,7 +355,7 @@ import {
   physical as inspected,
   retained as inspectRetained,
 } from '@yaks/store/store-physical'
-import { MOURN, MOURNED } from '@yaks/directory/deaths'
+import { MOURN, mournDoor, MOURNED } from '@yaks/directory/deaths'
 import { mourned } from './deaths.ts'
 import {
   announceRelease,
@@ -379,7 +380,7 @@ import { argsOf, who } from '@yaks/graph/call'
 import { comps, dead as deleted, TOMBSTONE } from '@yaks/graph/bundle'
 import { hook, type HookContext } from '@yaks/graph/plugin'
 import { doomed } from '@yaks/graph/read'
-import { applyOptions, bereft, foreseen, graph, REQUESTS } from '@yaks/graph'
+import { applyOptions, foreseen, graph, REQUESTS } from '@yaks/graph'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { Refused, status } from '@yaks/graph/errors'
 import { storeWorkspace } from './sandbox.ts'
@@ -612,7 +613,6 @@ import {
   componentsOf,
   numbered,
   teach,
-  viewed,
   widened,
 } from '@yaks/store/manifest-words'
 
@@ -7417,22 +7417,9 @@ export class Store extends Durable {
     // A release belongs to the store, not a subscription. Tell even sockets
     // whose page has not subscribed yet; the page decides when to reload.
     if (path == '/attribute') {
-      if (!kernel || request.method != 'POST') {
-        return json({ error: 'NotFound', message: 'no route' }, 404)
-      }
-      let { via, by } = JSON.parse(await readBody(request)) as {
-        via?: unknown
-        by?: unknown
-      }
-      if (typeof via != 'string' || typeof by != 'string' || !via || !by) {
-        return json({
-          error: 'Refused',
-          message: 'attribution needs via and by',
-        }, 400)
-      }
+      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
       // #asIs supplies trust and preserves the graph's journal and observers.
-      let g = this.#kernelGraph(this.#graph)
-      return Response.json(await attributed(g, via, by))
+      return await attributeDoor(request, () => this.#kernelGraph(this.#graph))
     }
     if (notice != null) {
       let space = request.headers.get('x-yak-space')
@@ -7490,22 +7477,11 @@ export class Store extends Durable {
       )
     }
     if (path == '/tools') {
-      let candidate = this.#candidate(request)
-      let key: Word = candidate ? `tools:${candidate}` : 'tools'
-      let was = this.#get(key) ?? this.#get('tools') ?? '{}'
-      let answer = await this.#slot(request, 'tools')
-      if (!answer.ok || request.method != 'POST') return answer
-      let now = this.#get(key) ?? '{}'
-      // The views this manifest names, compared: the set of pages its
-      // commands draw their answers in, which is what `resources/list` is made
-      // of, and the kernel tells everyone who can reach the app when it moved
-      // (@yaks/connector/app-views `viewsMoved`). The commands themselves move no list —
-      // they are not tools, and the tool roster is fixed (T-34541).
-      // The rows those commands are called at (@yaks/tools `ensure`): a
-      // deploy is what moves the manifest, so a deploy is what stands them up.
-      if (now != was && !candidate) await this.#host.runner.ensure()
-      let said = await answer.json() as Record<string, unknown>
-      return Response.json({ ...said, views: viewed(now) != viewed(was) })
+      return await toolsDoor(request, {
+        read: (key) => this.#get(key as Word),
+        write: (key, value) => this.#declare('tools', key, value),
+        ensure: () => this.#host.runner.ensure(),
+      })
     }
     if (path == '/graph') {
       return Response.json({
@@ -7557,18 +7533,11 @@ export class Store extends Durable {
     // write. Kernel only, like the effect retry.
     if (path == MOURN && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      let died: unknown
-      try {
-        died = (JSON.parse(await readBody(request)) as { died?: unknown }).died
-      } catch (e) {
-        return refuse(e, request)
-      }
-      if (!Array.isArray(died) || !died.every((e) => typeof e == 'string')) {
-        return refuse(new Refused('a death names its eids: {died: [eid, …]}'))
-      }
-      let bundles = await bereft(this.#graph.outside, this.#vocab, died)
-      if (bundles.length) await this.#trust(bundles, null)
-      return Response.json({ changed: bundles.length })
+      return await mournDoor(request, {
+        graph: () => this.#graph,
+        vocab: () => this.#vocab,
+        trust: (rows) => this.#trust(rows, null),
+      })
     }
     // The app this store held is gone (tools.ts app_delete, erase.ts
     // `emptied`): everything in it, at once. Kernel only, like the trusted
@@ -8228,12 +8197,15 @@ export class Store extends Durable {
       request,
       word,
       (key) => this.#get(key as Word),
-      (key, value) =>
-        this.#releasing(() =>
-          key == 'uses' || key == 'tools'
-            ? this.#mutateApp(`declare ${word}`, () => this.#put(key, value))
-            : this.#put(key as Word, value)
-        ),
+      (key, value) => this.#declare(word, key, value),
+    )
+  }
+
+  #declare(word: 'uses' | 'tools', key: string, value: string) {
+    return this.#releasing(() =>
+      key == 'uses' || key == 'tools'
+        ? this.#mutateApp(`declare ${word}`, () => this.#put(key, value))
+        : this.#put(key as Word, value)
     )
   }
 

@@ -5,6 +5,7 @@ import type { Actor, Bundle } from '@yaks/graph'
 import { json, readBody } from '@yaks/api'
 import { ACCEPTED, branchCall } from './door.ts'
 import type { Grown, StoreWords } from './store-words.ts'
+import { viewed } from './manifest-words.ts'
 
 export type Word = 'vocab' | 'uses' | 'tools'
 export type Read = (key: string) => string | null
@@ -227,4 +228,27 @@ export let declarationSlot = async (
     await write(key, now)
   }
   return json({ ok: true, [word]: Object.keys(held) })
+}
+
+/** The slot of the tools an app declares, answering a write with whether the
+ * views its commands draw their answers in moved: `resources/list` is made of
+ * those pages, so the kernel tells everyone who can reach the app. The commands
+ * themselves move no list, since the tool roster is fixed. `ensure` stands up
+ * the rows a newly served manifest's commands are called at. */
+export let toolsDoor = async (
+  request: Request,
+  { read, write, ensure }: {
+    read: Read
+    write: (key: string, value: string) => void | Promise<void>
+    ensure: () => Promise<unknown>
+  },
+): Promise<Response> => {
+  let key = declarationKey(request, 'tools')
+  let was = heldDeclaration(request, 'tools', read)
+  let answer = await declarationSlot(request, 'tools', read, write)
+  if (!answer.ok || request.method != 'POST') return answer
+  let now = read(key) ?? '{}'
+  if (now != was && !candidate(request)) await ensure()
+  let said = await answer.json() as Record<string, unknown>
+  return Response.json({ ...said, views: viewed(now) != viewed(was) })
 }

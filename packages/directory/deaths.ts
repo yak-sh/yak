@@ -9,13 +9,15 @@
 // Siblings are read from the directory and their release declarations, which
 // wake no store: a sibling whose words declare no reference that cascades,
 // detaches or releases has nothing a death could change, and is left asleep.
-import type { Eid } from '@yaks/graph'
-import type { VocabDoc } from '@yaks/vocab'
+import { bereft, type Bundle, type Eid, type Graph } from '@yaks/graph'
+import { type Vocab, type VocabDoc } from '@yaks/vocab'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { storeName } from '@yaks/platform/names'
 import type { Door } from '@yaks/durable-object/door'
 import { KERNEL } from '@yaks/store/meta'
+import { readBody, refuse } from '@yaks/api'
+import { Refused } from '@yaks/graph/errors'
 
 /** The store door a death is told at: `{died: [eid, …]}`, kernel only. */
 export let MOURN: string = '/mourn'
@@ -101,4 +103,33 @@ export let mourning = <E>(
     return out
   }
   return { siblings, mourned }
+}
+
+/** What a store lends the door it is told deaths at. */
+export type MournHost = {
+  graph: () => Pick<Graph, 'outside'>
+  vocab: () => Vocab
+  /** writes rows as the platform's own */
+  trust: (rows: Bundle[]) => unknown
+}
+
+/** `POST` {@link MOURN}: entities that died in another app of the space. What
+ * refers to them here follows its death rules. The host lets in only the
+ * kernel. */
+export let mournDoor = async (
+  request: Request,
+  { graph, vocab, trust }: MournHost,
+): Promise<Response> => {
+  let died: unknown
+  try {
+    died = (JSON.parse(await readBody(request)) as { died?: unknown }).died
+  } catch (e) {
+    return refuse(e, request)
+  }
+  if (!Array.isArray(died) || !died.every((e) => typeof e == 'string')) {
+    return refuse(new Refused('a death names its eids: {died: [eid, …]}'))
+  }
+  let bundles = await bereft(graph().outside, vocab(), died)
+  if (bundles.length) await trust(bundles)
+  return Response.json({ changed: bundles.length })
 }
