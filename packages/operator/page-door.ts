@@ -277,7 +277,6 @@ export let pageDoor = (
     desk,
     lists: lists.listingOf,
     rows: () => Promise.resolve([]),
-    visits: () => Promise.resolve([]),
   })
   let tasksPage = tasksPages<Env>({
     query: (_env, _space, who, q) =>

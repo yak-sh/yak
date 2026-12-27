@@ -129,7 +129,7 @@ import {
   seatIn,
 } from './tool.ts'
 import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
-import { statsFor, statsOf, trail } from './views.ts'
+import { statsFor, statsOf, trail } from '@yaks/visits/page-views'
 import { appVocab } from './vocab.ts'
 import { served } from '@yaks/release/written'
 import type { LinkRewriter } from '@yaks/serving/page-links'

@@ -17,7 +17,6 @@ import {
   supportFor,
   todayOf,
 } from './support-contracts.ts'
-import { platformOf, statsFor, statsOf } from './views.ts'
 import { ledgerOf } from './visit.ts'
 
 export let { answer, funnelDoor } = adminDoor<Env>({
@@ -26,9 +25,6 @@ export let { answer, funnelDoor } = adminDoor<Env>({
   browsingAdmin,
   stamping,
   drawn,
-  statsOf,
-  statsFor,
-  platformOf: (env) => platformOf(env),
   supportFor: (env, space) => supportFor(env, space),
   allSupport,
   setupWaiting,

@@ -3,7 +3,7 @@
  * space's apps (@yaks/dashboard/side-rows `sideApps`), as the tab's page graph holds it
  * (D-475 step 5): each app's page views from Cloudflare's analytics, which no
  * store holds. The page graph's door answers `visitCounts(space)` with a read
- * of them (yaks.app's views.ts `statsFor`), read again whenever the space's
+ * of them (@yaks/visits/page-views `statsFor`), read again whenever the space's
  * apps move, as `visitCount{space, app, bots, days, total, split, daily,
  * pages, from, arrived, countries}` an app, or one `visitCount{space, bots, off}` where
  * the platform cannot say. People's visits alone, or every visit with bots'

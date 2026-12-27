@@ -30,6 +30,7 @@ import {
   STATICS,
 } from '@yaks/serving/kept-page'
 import {
+  appTag,
   COPIED,
   fixed,
   hostTag,
@@ -67,6 +68,7 @@ import { assetFile, named } from '@yaks/serving/web-page'
 import { priceAt } from '@yaks/selling/sell'
 import { type Clock, clock, timed } from '@yaks/workerd/timing'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
+import { COUNTED, counted, type ViewsEnv } from '@yaks/visits/page-views'
 import { OPERATOR, PATHS } from '@yaks/visits/variant'
 import type { CatalogEnv } from '@yaks/connections/connection-catalog'
 import type { Directory } from '@yaks/directory/directory'
@@ -77,7 +79,7 @@ import type { galleryPage } from './gallery-page.ts'
 import type { integrationsPage } from './integrations-page.ts'
 
 /** What the public pages read of their host's settings. */
-export type SiteEnv = Host & CatalogEnv & {
+export type SiteEnv = Host & CatalogEnv & ViewsEnv & {
   /** the cached entrypoint, where the gateway reaches one */
   SITE?: Parameters<typeof listing>[1]
   /** the deploy's own files */
@@ -99,9 +101,6 @@ export type SiteHost<E extends Host> = Pick<AppServing<E>, 'edged'> & {
   guide: (req: Request, env: E, path: string) => Promise<Response | null>
   /** the package files' door */
   files: (req: Request, env: E) => Promise<Response>
-  /** where visitor counts are kept, and the count at a path under it */
-  COUNTED: string
-  counted: (env: E, path: string) => Promise<Response>
   /** the sign-in card someone not signed in is shown */
   login: (env: E) => Promise<Response>
   galleryPage: ReturnType<typeof galleryPage>
@@ -374,8 +373,8 @@ export let publicSite = <E extends SiteEnv>(
     }
     let root = `/${encodeURIComponent(apex(env))}`
     let path = new URL(req.url).pathname
-    if (req.method == 'GET' && path.startsWith(host.COUNTED)) {
-      return host.counted(env, path)
+    if (req.method == 'GET' && path.startsWith(COUNTED)) {
+      return counted(env, path, appTag)
     }
     if (
       req.method != 'GET' || !isListing(path.slice(root.length)) ||

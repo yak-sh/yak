@@ -1,5 +1,5 @@
 // What a person's pages draw (@yaks/operator/person-rows), over this Worker's
-// gallery, analytics, payments, domains and connections.
+// gallery, payments, domains and connections.
 import { standing } from '@yaks/gallery/gallery-review'
 import { pilled } from '@yaks/gallery/reputation-view'
 import { personReads } from '@yaks/operator/person-rows'
@@ -9,7 +9,6 @@ import { paymentRows } from './payment-reads.ts'
 import { provider } from './payments.ts'
 import { invitation } from './referral.ts'
 import { updatesDesk } from './updates.ts'
-import { visitDayRows, visitRows } from './views.ts'
 
 export let {
   personRows,
@@ -33,6 +32,4 @@ export let {
     return pointings(env, dir, space, eids, zoned, recall)
   },
   appRoleRows: (...asked) => appRoleRows(...asked),
-  visitRows: (...asked) => visitRows(...asked),
-  visitDayRows: (...asked) => visitDayRows(...asked),
 })

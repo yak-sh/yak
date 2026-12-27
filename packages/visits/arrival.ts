@@ -48,6 +48,10 @@
 import { ARRIVED_HEADER } from '@yaks/platform/names'
 import { cookieValue } from '@yaks/platform/cookie'
 
+/** Where an app's page says it ran, from the app's root (./page-views.ts
+ * `pageRan`). */
+export let SEEN: string = '/_web/seen'
+
 /** How a visitor first came: when, the path they landed on, the host that
  * linked them (empty for none), and the campaign tags and click ids their
  * link carried. */

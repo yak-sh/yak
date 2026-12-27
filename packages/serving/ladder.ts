@@ -61,6 +61,7 @@ import { decoded } from '@yaks/platform/file-rules'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { PLATFORM_STORE, RESERVED } from '@yaks/platform/names'
 import { MEMBER } from '@yaks/tracker/refused'
+import { SEEN } from '@yaks/visits/arrival'
 import {
   MANAGE,
   movedFor,
@@ -427,9 +428,6 @@ let DATA_SCRIPT = '/_web/data.js'
 let DATA_ASSETS = '/_web/assets/'
 /** The platform's telemetry door beside each mounted editor. */
 export let DATA_TIMING = 'interaction'
-/** Where an app's page says it ran, from the app's root (yaks.app's
- * views.ts `pageRan`). */
-export let SEEN = '/_web/seen'
 let INSPECT = ['/_web/inspect/app.js', '/_web/inspect/styles.css']
 
 /** Which of an app's doors a request inside it goes to. */

@@ -31,7 +31,7 @@
 // store (door.ts), `operator_wait` at the door onto a space's Operator
 // (build-door.ts `builderOf`), `copy_wait` on the serving copy (directory-copy.ts),
 // `r2_wait` on the bucket, `analytics_wait` on Cloudflare's SQL API for visit
-// counts (views.ts), `oauth_wait` on the OAuth provider's grants and clients
+// counts (@yaks/visits), `oauth_wait` on the OAuth provider's grants and clients
 // (identity.ts `grants`), `vault_wait` on the vault's database and
 // `vault_lock_wait` for a key's lease in it (vault.ts), `apply_effects_wait`
 // on a write's effects, which its answer waits on (graph.ts `effectsTimed`),

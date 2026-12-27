@@ -20,6 +20,7 @@ import {
   type Said,
 } from '@yaks/dashboard/updates-day'
 import { dayOf } from '@yaks/dashboard/visit-counts'
+import { type ViewsEnv, visitDayRows } from '@yaks/visits/page-views'
 import type { UpdateFilter } from '@yaks/dashboard/update-rows'
 import { type Apps, updatesAt } from '@yaks/dashboard/updates-view'
 import {
@@ -51,7 +52,7 @@ import {
 type Seat = SeatOf<Who>
 
 /** The settings of a deployment these pages read. */
-export type PageEnv = ChatEnv & { CLOCK?: Time }
+export type PageEnv = ChatEnv & ViewsEnv & { CLOCK?: Time }
 
 /** The rows the directory answers `person` for a line of their page graph. */
 export type PersonRows<E> = (
@@ -66,8 +67,6 @@ export type UpdatesHost<E> = {
   desk: (env: E, held?: Directory) => Desk<Who>
   lists: ChatHost<E>['lists']
   rows: PersonRows<E>
-  /** the last day's visits to the space's `apps`, as its page graph's rows */
-  visits: (env: E, space: string, apps: string[]) => Promise<Bundle[]>
 }
 
 /** One space's Updates, and every space's together. */
@@ -205,7 +204,7 @@ export let updatesPages = <E extends PageEnv>(
       : undefined
     try {
       let [visits, friends] = await Promise.all([
-        within(host.visits(env, space.eid, apps.map((a) => a.eid)), DAY_WAIT),
+        within(visitDayRows(env, space.eid, apps.map((a) => a.eid)), DAY_WAIT),
         mates && within(mates, DAY_WAIT),
       ])
       return {

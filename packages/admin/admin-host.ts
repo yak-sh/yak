@@ -21,20 +21,18 @@ import type { Mounting } from '@yaks/serving/web-page'
 import type { calls } from '@yaks/speech/choices'
 import type { bound as trackerAt } from '@yaks/tracker/remote'
 import type { FunnelDoor, FunnelHost } from '@yaks/visits/admin-funnel'
-import type { visitsPage } from '@yaks/visits/admin-visits-page'
-import type { appVisits } from '@yaks/visits/visits-view'
+import type { ViewsEnv } from '@yaks/visits/page-views'
 import type { Write } from './action.ts'
 import type { Reading } from './admin-directory-view.ts'
 import type { replayEvents } from './admin-replays-view.ts'
 
 /** What the admin's pages read of their host's settings. */
-export type AdminEnv = Host & Mounting & FunnelHost['env'] & {
+export type AdminEnv = Host & Mounting & FunnelHost['env'] & ViewsEnv & {
   /** the tracker the Operator timings are read from */
   TRACKER?: Parameters<typeof trackerAt>[0]
   TRACKER_SECRET?: Parameters<typeof trackerAt>[1]
 }
 
-type Visits = Parameters<typeof appVisits>[1]
 type Offer = Parameters<typeof calls>[0]
 
 /** What a host lends the admin's pages. */
@@ -65,22 +63,6 @@ export type AdminHost<E> =
     creditKey: (env: E) => Promise<string | undefined>
     /** which speech providers are on */
     speechKeyed: (env: E) => Promise<Offer>
-    /** who visited one app, several, or every app; null where nothing counts */
-    statsOf: (
-      env: E,
-      app: string,
-      days: number,
-      now: number,
-      bots: boolean,
-    ) => Promise<Visits> | null
-    statsFor: (
-      env: E,
-      apps: string[],
-      days: number,
-      now: number,
-      bots: boolean,
-    ) => Promise<Map<string, Visits>> | null
-    platformOf: (env: E) => Parameters<typeof visitsPage>[1]
     /** support contracts (@yaks/selling/support-contract-door) */
     supportFor: (env: E, space: Space) => ReturnType<typeof supportFor>
     allSupport: (env: E) => ReturnType<typeof allSupport>

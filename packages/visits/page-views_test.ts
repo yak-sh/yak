@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 // What a page view is written down as, and what it is never written down as
-// (views.ts, T-34496). The shape is the privacy promise: six blobs, one index,
+// (page-views.ts, T-34496). The shape is the privacy promise: six blobs, one index,
 // no IP, no visitor id, no user-agent string — so it is pinned here rather
 // than left to whoever edits the call site next.
 // The other half is what is asked of the SQL API (T-34497): every count is
@@ -25,12 +25,10 @@ import {
   topPages,
 } from '@yaks/cloudflare/view-queries'
 import { point } from '@yaks/cloudflare/view-point'
-import { referred } from '@yaks/visits/arrival'
-import type { Env } from './env.ts'
-import { fetch as siteFetch } from './site.ts'
-import { SINCE } from '@yaks/visits/visitor'
-import { seal } from '@yaks/platform/seal'
+import { referred } from './arrival.ts'
+import { SINCE } from './visitor.ts'
 import {
+  counted,
   cut,
   daily,
   KEEP,
@@ -45,8 +43,9 @@ import {
   statsOf,
   trail,
   viewed,
+  type ViewsEnv,
   visited,
-} from './views.ts'
+} from './page-views.ts'
 import { ago, FRESH, NOT_ON } from '@yaks/dashboard/visit-counts'
 
 test('referred: the host, never the path — and never ourselves', () => {
@@ -206,13 +205,16 @@ test('nothing reaches the SQL text unshaped', () => {
 
 test("the endpoint is the account's own", () => {
   assertEquals(
-    sqlAt({ CF_ACCOUNT: 'acc0unt' } as Env),
+    sqlAt({ CF_ACCOUNT: 'acc0unt' } as ViewsEnv),
     'https://api.cloudflare.com/client/v4/accounts/acc0unt/analytics_engine/sql',
   )
   // A probe aims it somewhere else, the way MAIL_API is aimed.
   assertEquals(
     sqlAt(
-      { CF_ACCOUNT: 'acc0unt', ANALYTICS_API: 'http://127.0.0.1:9' } as Env,
+      {
+        CF_ACCOUNT: 'acc0unt',
+        ANALYTICS_API: 'http://127.0.0.1:9',
+      } as ViewsEnv,
     ),
     'http://127.0.0.1:9/accounts/acc0unt/analytics_engine/sql',
   )
@@ -268,8 +270,12 @@ let sql = (
   return { asked, done: () => void (globalThis.fetch = real) }
 }
 
-let env = (vars: Partial<Env> = {}) =>
-  ({ CF_ACCOUNT: 'acc0unt', CF_ANALYTICS_TOKEN: 'a token', ...vars }) as Env
+let env = (vars: Partial<ViewsEnv> = {}) =>
+  ({
+    CF_ACCOUNT: 'acc0unt',
+    CF_ANALYTICS_TOKEN: 'a token',
+    ...vars,
+  }) as ViewsEnv
 
 test('staging analytics reads and cached counts stay in their dataset', async () => {
   // Its own app, so a module that ran this file before holds no answer.
@@ -510,7 +516,7 @@ test('hedged: a slow asking is asked again, and a quick failure is not', async (
 test('the /stats door only shares counts with app members', async () => {
   let at = (path: string, role: string | null) =>
     ({
-      env: {} as Env,
+      env: {} as ViewsEnv,
       req: new Request('https://one.yaks.app/app/api' + path),
       path,
       space: { slug: 'one', store: 'one' },
@@ -533,7 +539,7 @@ test('the counter records HTML pages and skips files and redirects', () => {
   let wrote: unknown[] = []
   let env = {
     VIEWS: { writeDataPoint: (p: unknown) => void wrote.push(p) },
-  } as unknown as Env
+  } as unknown as ViewsEnv
   let page = (type: string, status = 200) =>
     new Response('<!doctype html>', {
       status,
@@ -568,18 +574,12 @@ test('the counter records HTML pages and skips files and redirects', () => {
 
 test("a page that ran is a person's visit, where a browser said so", async () => {
   let wrote: { blobs: string[] }[] = []
-  let SECRET = 'a-secret'
   let env = {
     VIEWS: { writeDataPoint: (p: { blobs: string[] }) => void wrote.push(p) },
-    SESSION_SECRET: SECRET,
-  } as unknown as Env
+  } as unknown as ViewsEnv
   let at = { app: 'e', space: 'one', slug: 'app' }
   let via = crypto.randomUUID()
-  let browser = `yak_session=${await seal('browser', {
-    via,
-    exp: Date.now() / 1000 + 600,
-  }, SECRET)}`
-  let ran = (ua: string, body: string, cookie = browser) =>
+  let ran = (ua: string, body: string, cookie = '') =>
     pageRan(
       env,
       Object.assign(
@@ -591,6 +591,7 @@ test("a page that ran is a person's visit, where a browser said so", async () =>
         { cf: { country: 'NZ' } },
       ),
       at,
+      () => Promise.resolve({ via }),
       new Date('2026-12-09T14:42:14.000Z'),
     )
   let said = (path: string) =>
@@ -610,7 +611,7 @@ test("a page that ran is a person's visit, where a browser said so", async () =>
     ['Path=/app', 'Max-Age=34560000', 'Secure', 'HttpOnly', 'SameSite=Lax'],
   )
   // Its next page says only the browser.
-  let again = await ran(CHROME, said('/app/pies'), `${browser}; ${kept}`)
+  let again = await ran(CHROME, said('/app/pies'), kept)
   assertEquals(again.headers.get('set-cookie'), null)
   let row = ['one', 'app', '', 'NZ', 'news.example.com', 'person']
   assertEquals(wrote.map((p) => p.blobs), [
@@ -706,6 +707,10 @@ test('a last-day read can finish and fill the cache while an earlier read is sti
   }
 })
 
+// The entrypoint's answer, its tag the host's.
+let siteFetch = (req: Request, env: ViewsEnv) =>
+  counted(env, new URL(req.url).pathname, (app) => `app:${app}`)
+
 // Site's cache as Cloudflare keeps it for the entrypoint: by URL, while the
 // answer says public. Answering stale while it counts again is Cloudflare's.
 let edge = (site: (req: Request) => Promise<Response>) => {
@@ -741,7 +746,7 @@ test("one app's counts are kept at Site, so an isolate's first ask waits on none
   let api = sql(answer)
   try {
     let site = edge((req) => siteFetch(req, on))
-    let on = env({ SITE: site as unknown as Env['SITE'] })
+    let on = env({ SITE: site as unknown as ViewsEnv['SITE'] })
     assertEquals((await statsOf(on, app, 7))?.total, 4)
     assertEquals(api.asked.length, 5)
     // Asked again past the few minutes an isolate holds it, Site answers.
@@ -785,7 +790,7 @@ test('an answer Site has not kept yet is counted here as well, and kept behind i
       await missed.promise
       return siteFetch(req, on)
     })
-    let on = env({ SITE: site as unknown as Env['SITE'] })
+    let on = env({ SITE: site as unknown as ViewsEnv['SITE'] })
     assertEquals((await statsOf(on, app, 7))?.total, 2)
     assertEquals(site.held.size, 0)
     missed.resolve()

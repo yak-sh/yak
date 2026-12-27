@@ -1528,9 +1528,9 @@ not a reason to change their values through the app API.
 
 The Worker's application names its HTTP doors in `kernel.ts` and `apps.ts`, its
 guide and prompts in `plugins/yaks-app/`, and its remaining connector rows in
-`tools.ts`. App pages call `views.ts` to record visits. Store anatomy observes
-the assembly and the Worker's host hooks, commands and effect registrations in
-`anatomy.ts`.
+`tools.ts`. App pages record visits through `@yaks/visits/page-views`. Store
+anatomy observes the assembly and the Worker's host hooks, commands and effect
+registrations in `anatomy.ts`.
 
 `config.ts` `worker.stacks` selects the plugins, facets and words of each kind
 of child: the directory, app and git stores, which the Store object serves, and

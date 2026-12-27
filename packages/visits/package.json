@@ -19,6 +19,7 @@
     "./funnel": "./funnel.ts",
     "./meta-ads": "./meta-ads.ts",
     "./own-network": "./own-network.ts",
+    "./page-views": "./page-views.ts",
     "./platform-arrival": "./platform-arrival.ts",
     "./vocab": "./vocab.ts",
     "./tools": "./tools.ts",

@@ -11,7 +11,6 @@ import { galleryPage, integrationsPage } from './listing-pages.ts'
 import { childrenOf } from './machine.ts'
 import { textable } from './phones.ts'
 import { askEmail } from './signin-pages.ts'
-import { COUNTED, counted } from './views.ts'
 
 export {
   at,
@@ -35,8 +34,6 @@ export let { forward, pencil, fetch, statics } = publicSite<Env>({
     }),
   guide: docs.answer,
   files: async (req, env) => (await import('./files.ts')).fetch(req, env),
-  COUNTED,
-  counted: (...asked) => counted(...asked),
   login: async (env) => askEmail({ texts: await textable(env) }, env),
   galleryPage,
   integrationsPage,

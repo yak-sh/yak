@@ -30,7 +30,7 @@ export type Steps = { VIEWS?: Dataset }
 export type Who = string | null | readonly (string | null)[]
 
 /**
- * Count one step. Fire-and-forget, as a view is (yaks.app's views.ts `viewed`):
+ * Count one step. Fire-and-forget, as a view is (./page-views.ts `viewed`):
  * nothing waits on it, and a throw is one report rather than a broken door. A
  * step taken through a request is a person's only when a browser asked
  * (./visitor.ts `isPerson`): a crawler's, an assistant's or a script's, such as

@@ -119,7 +119,7 @@ let releaseDoor = releaseDoors<Env>({
 let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
   ['drafts', async () => (await import('./draft-door.ts')).draftDoor],
   ['pay', async () => (await import('./sale-bindings.ts')).saleDoor],
-  ['stats', async () => (await import('./views.ts')).stats],
+  ['stats', async () => (await import('@yaks/visits/page-views')).stats],
   ['connections', async () => (await import('./connections.ts')).own],
   ['env', async () => (await import('./outbound.ts')).envDoor],
   ['fetch', async () => (await import('./outbound.ts')).fetchDoor],
@@ -353,8 +353,6 @@ export let { fetch, query, edged, index, closed, shut }: AppServing<Env> =
         .sidecarFold(req, dir, person, env.CLOCK),
     appSignInPage: async (...asked) =>
       (await import('./identity.ts')).appSignInPage(...asked),
-    pageRan: async (env, req, at) =>
-      (await import('./views.ts')).pageRan(env, req, at),
     interactions: async (...asked) =>
       (await import('./page-report.ts')).interactions(...asked),
     guide: async (req, env, path, format, { space, app, who, mount, query }) =>

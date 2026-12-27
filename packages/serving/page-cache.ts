@@ -51,19 +51,19 @@ import { browserOf, possiblePerson } from '@yaks/identity/browser-cookie'
 import { background, caught } from '@yaks/workerd/defects'
 import { type Bound, readWithFallback } from '@yaks/workerd/fetch'
 import type { Clock as Time } from '@yaks/fp'
+import { viewed, type ViewsEnv } from '@yaks/visits/page-views'
 import { FRONT_VIEW, isView } from '@yaks/visits/view-point'
 
 /** What asking the page cache takes of the host's bindings. */
-export type CacheEnv = Host & {
+export type CacheEnv = Host & ViewsEnv & {
   SITE?: Bound
   SESSION_SECRET?: string
   CLOCK?: Time
 }
 
-/** What a host lends: counting a view, noting that an app was used, and
- * waking a store by name. */
+/** What a host lends: noting that an app was used, and waking a store by
+ * name. */
 export type CacheHost<E> = {
-  viewed: (env: E, req: Request, page: Response, at: Seen) => void
   used: (env: E, app: string) => void
   wake: (env: E, store: string) => void
 }
@@ -185,7 +185,7 @@ export let pageCache = <E extends CacheEnv>(
   host: CacheHost<E>,
 ): PageCache<E> => {
   /** What a page of an app owes as the gateway answers it: its count
-   * (views.ts), and its store booted where a browser goes on to run it, since
+   * (@yaks/visits/page-views), and its store booted where a browser goes on to run it, since
    * the page's scripts ask the store next (@yaks/store/starting `wake`).
    * yak-front does the same for a page it answers from the edge (front.ts
    * `kept`). */
@@ -201,7 +201,7 @@ export let pageCache = <E extends CacheEnv>(
       out.headers.set(FRONT_VIEW, JSON.stringify(at))
       return out
     }
-    host.viewed(env, req, page, at)
+    viewed(env, req, page, at)
     if (signedIn && req.method == 'GET' && at.store && opens(page)) {
       host.wake(env, at.store)
     }

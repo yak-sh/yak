@@ -1,4 +1,4 @@
-// One page view as Analytics Engine keeps it: what views.ts counts and reads
+// One page view as Analytics Engine keeps it: what ./page-views.ts counts and reads
 // back, and what yak-front (front/) writes for a page it answers from the edge.
 // Its imports stay as light as the front Worker can hold: ./arrival.ts,
 // ./platform-arrival.ts, ./visitor.ts and what of @yaks/platform they read.
@@ -39,7 +39,7 @@ export let pointOf = (
 }
 
 /**
- * The data point a page that ran is written as (views.ts `ran`): a person's
+ * The data point a page that ran is written as (./page-views.ts `pageRan`): a person's
  * visit, at the path the page says it is and from the site it says linked
  * here, with the country its post came from. Its request was counted as the
  * page was answered (`pointOf`); this says the page ran in a browser. After

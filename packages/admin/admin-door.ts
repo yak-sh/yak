@@ -9,7 +9,7 @@
  * day's cap, what each spent against its budget and which were kept by
  * signing up (@yaks/directory/newcomer, D-146737).
  * The Visits page counts every space's and app's visits together, test
- * spaces apart, from one platform-wide analytics read (`AdminHost.platformOf`).
+ * spaces apart, from one platform-wide analytics read (@yaks/visits/page-views `platformOf`).
  * The Letters page lists the outreach trials (@yaks/mail/outreach-trial):
  * what every space's Operator would email its people, one letter a space
  * beside what it was told, never sent.
@@ -88,6 +88,7 @@ import { type Clock, clock } from '@yaks/workerd/timing'
 import { admin } from '@yaks/identity/admission'
 import { type Directory, spaceOf } from '@yaks/directory/directory'
 import { NOT_ON } from '@yaks/dashboard/visit-counts'
+import { platformOf, statsFor, statsOf } from '@yaks/visits/page-views'
 import type { AdminEnv, AdminHost } from './admin-host.ts'
 import { desk, drawnOn } from './admin-desk.ts'
 import { INSPECTED, inspections } from './admin-inspect.ts'
@@ -177,12 +178,10 @@ export let adminDoor = <E extends AdminEnv>(
     if (!apps.length) return null
     let eids = apps.map((a) => a.entity.eid)
     let now = Date.now()
-    let one = apps.length == 1
-      ? host.statsOf(env, eids[0], DAYS, now, bots)
-      : null
+    let one = apps.length == 1 ? statsOf(env, eids[0], DAYS, now, bots) : null
     let read = one
       ? one.then((s) => new Map([[eids[0], s]]))
-      : host.statsFor(env, eids, DAYS, now, bots)
+      : statsFor(env, eids, DAYS, now, bots)
     let counts = read && await read.catch((e) => {
       caught(e, { request: 'admin visits' })
       return e instanceof Error ? e : new Error(String(e))
@@ -483,7 +482,7 @@ export let adminDoor = <E extends AdminEnv>(
     }
     if (rest == 'visits') {
       let bots = asked.searchParams.has('bots')
-      return drawnOn(d, rest, await visitsPage(dir, host.platformOf(env), bots))
+      return drawnOn(d, rest, await visitsPage(dir, platformOf(env), bots))
     }
     let [section, inside] = rest.split('/')
     let found = inside && minted(inside)

@@ -91,7 +91,7 @@ import {
 } from '@yaks/cloudflare/durable-usage'
 import { caught } from '@yaks/workerd/defects'
 import { elapsed } from '@yaks/workerd/hops'
-import { visited } from './views.ts'
+import { visited } from '@yaks/visits/page-views'
 
 // The account alert's settled hour uses the same discounted request units
 // as the app meter. Keep the provider's raw counters out of the alert row.

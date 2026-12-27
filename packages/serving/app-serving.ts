@@ -91,7 +91,7 @@ import { dataAsset, webAsset, webPage } from './web-page.ts'
 import { badged, installStart, paintedManifest, pinnedPage } from './woven.ts'
 import { languageAt, LANGUAGES } from '@yaks/copy'
 import { FORM } from '@yaks/forms/routes'
-import { SESSION } from '@yaks/identity/browser-cookie'
+import { browserOf, SESSION } from '@yaks/identity/browser-cookie'
 import { serves, stamped } from '@yaks/identity/site-data'
 import { mode, reads, writes } from '@yaks/member'
 import { appReads } from '@yaks/member/app-authority'
@@ -133,6 +133,7 @@ import { KERNEL } from '@yaks/store/meta'
 import { goesOn } from '@yaks/store/trash-expiry'
 import { MOVED } from '@yaks/sync'
 import { json, SAYS } from '@yaks/tracker/refused'
+import { pageRan } from '@yaks/visits/page-views'
 import { tellBorn, toldStores } from '@yaks/visits/visit-serving'
 import { atApp, crowded, type Visit, visitOf } from '@yaks/visits/visits'
 import { background, caught, failing } from '@yaks/workerd/defects'
@@ -305,11 +306,6 @@ export type ServingHost<E extends ServingEnv> =
       req: Request,
       env: E,
       at: { space: Space; app: App; mount: string },
-    ) => Promise<Response>
-    pageRan: (
-      env: E,
-      req: Request,
-      at: { app: string; space: string; slug: string },
     ) => Promise<Response>
     interactions: (req: Request, env: E, app?: string) => Promise<Response>
     /** The app as an agent reads it, or null where `path` is no guide. */
@@ -1336,11 +1332,12 @@ export let appServing = <E extends ServingEnv>(
     }
     if (to.to == 'seen') {
       if (edge) return passed()
-      return await host.pageRan(env, req, {
-        app: app.eid,
-        space: space.slug,
-        slug: app.slug,
-      })
+      return await pageRan(
+        env,
+        req,
+        { app: app.eid, space: space.slug, slug: app.slug },
+        () => browserOf(req, env.SESSION_SECRET, env),
+      )
     }
     if (to.to == 'data') {
       if (edge) return passed()

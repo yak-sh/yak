@@ -224,7 +224,8 @@ export type Env = AdSettings & AiBindings & {
   // sender is lent.
   MAIL?: object
   // Account Analytics Read serves every analytics read (@yaks/cloudflare/analytics): the
-  // meter (usage.ts), the kill sweep (@yaks/directory/kills) and page visits (views.ts).
+  // meter (usage.ts), the kill sweep (@yaks/directory/kills) and page visits
+  // (@yaks/visits/page-views).
   // CF_ACCOUNT is public and configured in wrangler.toml. ANALYTICS_API aims
   // all of them somewhere other than Cloudflare, for a probe.
   CF_ANALYTICS_TOKEN?: string
@@ -238,7 +239,7 @@ export type Env = AdSettings & AiBindings & {
   STORE_RELEASE_OWNER?: string
   DISPATCH_NAMESPACE?: string
   VIEWS_DATASET?: string
-  // Who visited an app (views.ts, T-34496): the Analytics Engine dataset one
+  // Who visited an app (@yaks/visits/page-views, T-34496): the Analytics Engine dataset one
   // data point per page view is written to. The SQL API reads it with the
   // account and analytics token above. The binding is absent under the
   // workerd probes and the in-memory harness, where a view is counted nowhere

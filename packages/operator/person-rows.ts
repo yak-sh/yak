@@ -93,6 +93,7 @@ import { kernels } from '@yaks/serving/ladder'
 import { paymentPart } from '@yaks/selling/payment-rows'
 import { draftedRow } from './app-canvas.ts'
 import { draftedApp } from '@yaks/platform/names'
+import { type ViewsEnv, visitDayRows, visitRows } from '@yaks/visits/page-views'
 import { withLegacy } from '@yaks/release/draft-choice'
 import {
   movedRow,
@@ -150,14 +151,6 @@ export type PersonHost<E> = {
   ) => ReturnType<Pointings>
   /** an app's own role definitions, which wake its store */
   appRoleRows: (env: E, space: Space, app: App) => Promise<Bundle[]>
-  /** the views of a space's `apps`, and those of the last day */
-  visitRows: (
-    env: E,
-    space: string,
-    apps: string[],
-    bots: boolean,
-  ) => Promise<Bundle[]>
-  visitDayRows: (env: E, space: string, apps: string[]) => Promise<Bundle[]>
 }
 
 /** The reads of a person's pages that a host's part is needed for. */
@@ -353,7 +346,7 @@ let draftedRows = async (
 }
 
 /** The reads of a person's pages, over what a host lends. */
-export let personReads = <E extends Host>(
+export let personReads = <E extends Host & ViewsEnv>(
   host: PersonHost<E>,
 ): PersonReads<E> => {
   /** Read the owner's connections without opening the service catalog or
@@ -519,7 +512,7 @@ export let personReads = <E extends Host>(
     bots = false,
   ): Promise<{ apps: Bundle[]; counts: Bundle[] }> => {
     let apps = await personRows(dir, person, appsLine(eid), env)
-    let counts = await host.visitRows(
+    let counts = await visitRows(
       env,
       eid,
       appsOf(apps, eid).map((a) => a.eid),
@@ -537,7 +530,7 @@ export let personReads = <E extends Host>(
     eid: string,
   ): Promise<Bundle[]> => {
     let apps = await personRows(dir, person, appsLine(eid), env)
-    return host.visitDayRows(env, eid, appsOf(apps, eid).map((a) => a.eid))
+    return visitDayRows(env, eid, appsOf(apps, eid).map((a) => a.eid))
   }
 
   let appListing = (a: App): Listed => ({

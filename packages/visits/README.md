@@ -37,6 +37,10 @@ equal(classed(new Request('https://yaks.app/')), 'bot')
   yaks app rides in
 - `visitor-location`: a visitor's coarse location, on the page they asked for
 - `view-point`: one page view as the host's analytics keeps it
+- `page-views`: `viewed` and `pageRan` count a page's view in the host's
+  Analytics Engine dataset; `statsOf`, `statsFor`, `tallied`, `trail` and
+  `visited` read the counts back; `stats` is an app's `/api/stats` door; and
+  `counted` is the answer a cached entrypoint keeps
 
 ## A stranger's store
 

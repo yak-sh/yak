@@ -25,7 +25,7 @@ import { openScript } from '@yaks/serving/open-script'
 import { EARLY_REPORT } from '@yaks/tracker/early-report'
 import { holdProgram } from '@yaks/serving/hold'
 import { FEEDBACK_PILL, sidecarScript } from '@yaks/identity/skins'
-import { SEEN } from '@yaks/serving/ladder'
+import { SEEN } from '@yaks/visits/arrival'
 import { type SidecarFold, sidecarFoldAttrs } from '@yaks/ux/sidecar-fold'
 import { APP_SIDECAR_FOLD } from '@yaks/platform/names'
 

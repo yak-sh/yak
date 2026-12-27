@@ -395,7 +395,7 @@ let boot = async (
         new URL(url).pathname.startsWith('/domains')
           ? domains.fetch(url, init)
           : fetch(url, init),
-      // The Visits dataset, kept in memory: what the kernel counts (views.ts,
+      // The Visits dataset, kept in memory: what the kernel counts (@yaks/visits/page-views,
       // @yaks/visits/funnel-step) is read off `views`.
       VIEWS: views,
       // A connected domain's site, which answers (domain-zone.ts `answers`).

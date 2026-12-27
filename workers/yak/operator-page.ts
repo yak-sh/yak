@@ -22,7 +22,6 @@ import {
   storeReading,
   storeSend,
 } from './build-door.ts'
-import { visitDayRows } from './views.ts'
 import { personRows } from './side.ts'
 import { choicesFor } from './operator-settings.ts'
 import { phoneAddress } from './phones.ts'
@@ -66,7 +65,6 @@ let reads = {
   rows: (env: Env, dir: Directory, person: string, line: string) =>
     personRows(dir, person, line, env),
   query: (...asked: Parameters<typeof storeQuery>) => storeQuery(...asked),
-  visits: (...asked: Parameters<typeof visitDayRows>) => visitDayRows(...asked),
 }
 
 export let { updatesPage, allUpdatesPage } = updatesPages<Env>(reads)
