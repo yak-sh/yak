@@ -298,6 +298,7 @@ yak task update T-42 done
 | `task_list`       | Reads the tasks a query matches.                               |
 | `task_update`     | Updates one task or several, including body edits and filing.  |
 | `task_decide`     | Accepts or declines proposed tasks, several at once.           |
+| `task_burn`       | Charts tasks filed, done, cancelled and open, day by day.      |
 | `decision_new`    | Asks a decision.                                               |
 | `decision_answer` | Answers a decision.                                            |
 | `decision_record` | Records a decision the caller made itself, already answered.   |
@@ -305,6 +306,13 @@ yak task update T-42 done
 The tool runner applies what a write tool returns. `status` writes marks: `done`
 adds `completed`, `cancelled` adds `cancelled`, `wip` adds `started`, and `open`
 removes all three. An omitted argument leaves the stored value as it was.
+`task_burn` answers the burn-down as Markdown for a letter: a chart of the last
+days ([@yaks/chart](../chart)) drawn at the `door` named, and the same in a
+sentence. With `person`, that person's own tasks and decisions are kept out of
+the chart and said apart; proposals nobody has accepted are counted apart too.
+Days are those of `zone`, and the last one is today, drawn unfinished.
+`burn(tasks, now, reading)` from `@yaks/task/burn` computes it from rows.
+
 `listing(query, limit)` builds the query `task_list` runs, and `marked` holds
 the marks each status writes. `taskText(title, body)` from `@yaks/task/text`
 makes the `doc` a new task gets: a title over 120 characters is shortened to its

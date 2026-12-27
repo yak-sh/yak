@@ -238,12 +238,12 @@ export let digest = (
       ? [
         `![Bugs opened and fixed each day, warnings, and time to fix](${places.chart}${
           places.chart.includes('?') ? '&' : '?'
-        }${query(days)})`,
+        }${query(days, true)})`,
         `Last ${SPAN} days, ${when(now - (SPAN - 1) * DAY)} to ${
           when(now)
-        }: opened in red, fixed in green, warnings in grey (a press or an open slower than its budget but within twice it, which opens no bug), and the median time to fix of each day's fixes in amber (the highest ${
+        }: bugs opened in blue, fixed in green, and warnings in grey (a press or an open slower than its budget but within twice it, which opens no bug). The amber line is the median time to fix of each day's fixes, the highest ${
           span(Math.max(1, ...days.map((d) => d.fix ?? 0)))
-        }).`,
+        }. Today is outlined, since it is not over.`,
       ]
       : [],
     ...timing ? [interactions(timing)] : [],

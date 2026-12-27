@@ -481,3 +481,31 @@ test('the holder, and an update that starts nothing, are told nothing', async ()
   assertEquals((await moving({ task: 't', status: 'wip' }, 'holder')).told, [])
   assertEquals((await moving({ task: 't', title: 'x' }, 'other')).told, [])
 })
+
+test('a burn-down reads the open tasks and those that moved, and says them', async () => {
+  let asks: string[] = []
+  let rows = [{
+    entity: { eid: 'a' },
+    completed: { at: '2026-12-27T12:00:00Z' },
+  }]
+  let g = {
+    vocab: team,
+    read: (q: string) => (asks.push(q), rows),
+    get: () => [{ entity: { eid: 'u' }, doc: { title: 'Sam' } }],
+  } as unknown as Graph
+  let at = () => Date.parse('2026-12-27T18:00:00Z')
+  let [said] = await runs({}, {}, at).task_burn!({
+    entity: { eid: 'c1' },
+    call: { args: { projects: ['p1', 'p2'], person: 'u', days: 2 } },
+  }, g) as Bundle[]
+  assertEquals(asks.length, 2)
+  assertEquals(asks.every((q) => q.includes('.filed.project=p1,p2')), true)
+  assertEquals(asks[0].includes('.task.status=open,wip,snoozed'), true)
+  assertEquals(
+    asks[1].includes('.completed.at>"2026-12-24T18:00:00.000Z"'),
+    true,
+  )
+  let body = String(comp(said, 'content').body)
+  assertEquals(body.includes('0 filed, 1 done and 0 cancelled'), true)
+  assertEquals(body.includes('Assigned to Sam, counted apart: 0 waiting'), true)
+})

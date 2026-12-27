@@ -10,7 +10,8 @@ import { loadVocab } from '@yaks/vocab'
 import { fixture, vocab } from './fixture_test.ts'
 import { digest, send, series, wake } from './digest.ts'
 import { comp, str } from './model.ts'
-import { days, query } from './chart.ts'
+import { plot, query } from './chart.ts'
+import { read } from '@yaks/chart'
 import { effects } from './effects.ts'
 
 let now = Date.parse('2026-11-20T12:00:00Z')
@@ -66,7 +67,7 @@ test('the digest names new, fixed and open bugs, whom they reached and who is on
   ok(!body.includes('Error: old'))
   ok(
     body.startsWith(
-      '![Bugs opened and fixed each day, warnings, and time to fix](https://c.example/chart.png?d=2026-11-07&',
+      '![Bugs opened and fixed each day, warnings, and time to fix](https://c.example/chart.png?t=Bugs&d=2026-11-07&',
     ),
   )
 })
@@ -88,7 +89,7 @@ test('the chart counts openings, fixes and warnings on their days, and its addre
     fix: 7_200_000,
   })
   equal(drawn[3], { day: '2026-11-10', opened: 1, fixed: 0, warned: 0 })
-  equal(days(new URLSearchParams(query(drawn))), drawn)
+  equal(read(new URLSearchParams(query(drawn))), plot(drawn))
 })
 
 test('a fix that took weeks, and thousands of warnings, still draw', () => {
@@ -99,7 +100,7 @@ test('a fix that took weeks, and thousands of warnings, still draw', () => {
     warned: 12_000,
     fix: 30 * 86_400_000,
   }]
-  equal(days(new URLSearchParams(query(drawn))), drawn)
+  equal(read(new URLSearchParams(query(drawn))), plot(drawn))
 })
 
 test('a firing writes one digest for its day and replaces only older scheduled sends', async () => {

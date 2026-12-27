@@ -181,7 +181,7 @@ let block = (lines: string[], names?: Names): string => {
   if (image) {
     return `<p><img src="${escape(image[2])}" alt="${
       escape(image[1])
-    }" style="max-width:100%"></p>`
+    }" style="width:100%;max-width:600px;height:auto"></p>`
   }
   if (lines.every((l) => ROW.test(l))) {
     let t = table(lines)

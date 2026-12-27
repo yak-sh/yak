@@ -93,7 +93,7 @@ test('a table: its head and rows in both renderings, a pipe in a cell kept', () 
 test('an image on its own line, only from an absolute http(s) address', () => {
   assertEquals(
     html('![Bugs by day](https://x.example/c.png?o=1,2)'),
-    '<p><img src="https://x.example/c.png?o=1,2" alt="Bugs by day" style="max-width:100%"></p>',
+    '<p><img src="https://x.example/c.png?o=1,2" alt="Bugs by day" style="width:100%;max-width:600px;height:auto"></p>',
   )
   assertEquals(
     text('![Bugs by day](https://x.example/c.png)'),

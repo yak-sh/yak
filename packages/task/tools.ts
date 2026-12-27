@@ -25,6 +25,16 @@ import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
 import { Arguments } from '@yaks/graph/errors'
 import { conjoin, type Line, line, parse, whole } from '@yaks/query'
 import { ACCEPTED, accepted, decide } from './proposal.ts'
+import {
+  conjoin,
+  type Line,
+  line,
+  listed as members,
+  parse,
+  whole,
+} from '@yaks/query'
+import { address } from '@yaks/chart/address'
+import { burn, letter } from './burn.ts'
 import { taskText } from './text.ts'
 import { linking } from '@yaks/edge'
 import { type Lending, requested, type Requesting } from './request.ts'
@@ -442,10 +452,97 @@ let citing = async (
   return [...made, ...rows]
 }
 
+// What a burn-down reads of a task, where the vocabulary has it.
+let BURNED = [
+  'created.at',
+  'completed.at',
+  'cancelled.at',
+  'filed.assignee',
+  'proposed.at',
+  'decided.verdict',
+  'decision.question',
+]
+let READ = 5000
+
+// Every row a query matches, a page at a time.
+let every = async (graph: Graph, query: string): Promise<Bundle[]> => {
+  let out: Bundle[] = []
+  for (;;) {
+    let page = await graph.read(whole(conjoin(
+      query,
+      out.length ? `.after=${out.at(-1)!.entity.eid}` : '',
+      `.limit=${READ}`,
+    )))
+    out.push(...page)
+    if (page.length < READ) return out
+  }
+}
+
+// The burn-down a call asks for: the tasks still open, and those filed or
+// settled within its days, read with only the marks it counts.
+let burned =
+  (now: () => number) =>
+  async (call: Bundle, graph: Graph): Promise<Bundle[]> => {
+    let args = argsOf(call) as Args
+    let days = Math.max(1, Math.min(62, Math.round(Number(args.days ?? 30))))
+    let person = args.person == null ? undefined : String(args.person)
+    let has = (path: string) => {
+      let [comp, prop] = path.split('.')
+      return !!graph.vocab.prop(comp, prop)
+    }
+    let projects = (args.projects ?? []) as string[]
+    let since = new Date(now() - (days + 1) * 86_400_000).toISOString()
+    let moved = ['created.at', 'completed.at', 'cancelled.at'].filter(has)
+      .map((path) => `.${path}>"${since}"`).join('|')
+    let read = (which: string) =>
+      every(
+        graph,
+        conjoin(
+          '.task',
+          projects.length && has('filed.project')
+            ? `.filed.project=${members(projects)}`
+            : '',
+          which,
+          `.fields=${BURNED.filter(has).join(',')}`,
+        ),
+      )
+    let [open, touched] = await Promise.all([
+      read('.task.status=open,wip,snoozed'),
+      moved ? read(moved) : [],
+    ])
+    let seen = new Set<string>()
+    let rows = [...open, ...touched].filter((b) =>
+      !seen.has(b.entity.eid) && !!seen.add(b.entity.eid)
+    )
+    let [whom] = person ? await graph.get([person]) : []
+    let made = burn(rows, now(), {
+      days,
+      zone: args.zone == null ? undefined : String(args.zone),
+      person,
+      title: args.title == null ? undefined : String(args.title),
+    })
+    let name = (whom?.doc as Comp | undefined)?.title
+    return [{
+      entity: { eid: '$said' },
+      content: {
+        body: letter(
+          made,
+          args.door == null ? undefined : String(args.door),
+          name ? String(name) : undefined,
+        ),
+      },
+      output: { source: call.entity.eid, value: { chart: address(made.plot) } },
+    }]
+  }
+
 /** The implementations behind ./vocab.json. Scalar changes are data; partial
  * text changes read through the graph and keep the shared compiler's guard.
  * `lent` says whose words a `request` is (./request.ts). */
-export let runs = (host: Lending = {}, lent: Requesting = {}): Runs => ({
+export let runs = (
+  host: Lending = {},
+  lent: Requesting = {},
+  now: () => number = Date.now,
+): Runs => ({
   decision_new: (call): Bundle[] => {
     let args = argsOf(call)
     return decision(args, args.recommended)
@@ -476,6 +573,7 @@ export let runs = (host: Lending = {}, lent: Requesting = {}): Runs => ({
       decide(eid, String(verdict), by as string | undefined)
     )
   },
+  task_burn: burned(now),
 
   task_update: (call, graph) =>
     citing(call, graph, host, lent, (call) => updates(call, graph)),

@@ -1410,6 +1410,16 @@ importers:
         specifier: 0.2.43
         version: link:../testing
 
+  packages/chart:
+    dependencies:
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
+    devDependencies:
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+
   packages/chat:
     dependencies:
       '@yaks/effects':
@@ -9077,6 +9087,9 @@ importers:
 
   packages/task:
     dependencies:
+      '@yaks/chart':
+        specifier: 0.2.43
+        version: link:../chart
       '@yaks/draft':
         specifier: 0.2.43
         version: link:../draft
@@ -9543,6 +9556,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/chart':
+        specifier: 0.2.43
+        version: link:../chart
       '@yaks/code':
         specifier: 0.2.43
         version: link:../code

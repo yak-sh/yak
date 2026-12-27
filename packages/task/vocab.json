@@ -444,6 +444,45 @@
         "query"
       ]
     },
+    "task_burn": {
+      "tool": true,
+      "noun": "task",
+      "verb": "burn",
+      "title": "Chart the burn-down",
+      "description": "Report tasks filed, done and cancelled each day and the number open, computed from their marks. Returns Markdown in content.body: the chart as an image when door names a chart door, then the same in a sentence. With person, that person's own tasks and decisions are left out of the chart and said apart. Proposals nobody has accepted are counted apart. The last day is today and is marked unfinished.",
+      "input": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "ref": "project"
+          },
+          "description": "Projects whose tasks are counted; all tasks without it."
+        },
+        "person": {
+          "type": "string",
+          "ref": "entity",
+          "description": "Whose assigned tasks and decisions are counted apart."
+        },
+        "days": {
+          "type": "number",
+          "description": "Days shown, ending today (default 30, at most 62)."
+        },
+        "zone": {
+          "type": "string",
+          "description": "Time zone whose days they are, such as America/Detroit (default UTC)."
+        },
+        "door": {
+          "type": "string",
+          "description": "Address of a chart door (a /chart.png of @yaks/chart) the image is drawn at."
+        },
+        "title": {
+          "type": "string",
+          "description": "The chart's title (default Tasks)."
+        }
+      },
+      "readOnly": true
+    },
     "task_update": {
       "tool": true,
       "asks": [

@@ -13,7 +13,8 @@
     "./page": "./page.ts",
     "./rows": "./rows.ts",
     "./queries": "./queries.ts",
-    "./door": "./door.ts"
+    "./door": "./door.ts",
+    "./burn": "./burn.ts"
   },
   "runs": {
     ".": [
@@ -44,6 +45,7 @@
   ],
   "description": "Task components for a graph: a status computed from marks instead of stored, dependency counts, and completion attribution.",
   "dependencies": {
+    "@yaks/chart": "0.2.43",
     "@yaks/draft": "0.2.43",
     "@yaks/edge": "0.2.43",
     "@yaks/fp": "0.2.43",

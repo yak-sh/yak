@@ -715,20 +715,22 @@ equal(title, 'Bugs, Nov 20: 1 new, 0 fixed, 1 open')
 ok(body.includes('[TypeError: x](https://bugs.test/a)'))
 ```
 
-Above the tables is a chart of the last fourteen days: bugs opened (red) and
+Above the tables is a chart of the last fourteen days: bugs opened (blue) and
 fixed (green) each day, the warnings caught that day (grey), and the median time
-to fix of the day's fixes (amber). It is a PNG, since a mail client draws no SVG
-and fetches what it shows: the letter's image points at the `chart` option's
-`/chart.png` with the days in its query string (`query()` in `./chart`), and
-`serve()` draws it from that alone, so the door that serves it reads nothing and
-needs no ticket.
+to fix of the day's fixes (the amber line). The day the letter goes out is
+outlined, since it is not over. It is one of [@yaks/chart](../chart)'s: a PNG,
+since a mail client draws no SVG and fetches what it shows. The letter's image
+points at the `chart` option's `/chart.png` with the chart in its query string
+(`query()` in `./chart`), and `serve()` draws it from that alone, so the door
+that serves it reads nothing and needs no ticket. The same door draws any
+@yaks/chart address, and the address of a letter sent before charts were shared.
 
 ```ts
 import { equal } from '@yaks/testing'
-import { days, query, serve } from '@yaks/tracker/chart'
+import { plot, query, serve } from '@yaks/tracker/chart'
 
 let week = [{ day: '2026-11-19', opened: 3, fixed: 1, warned: 5, fix: 240_000 }]
-equal(days(new URLSearchParams(query(week))), week)
+equal(plot(week).line?.head, '4m')
 let image = await serve(new URL(`https://bugs.test/chart.png?${query(week)}`))
 equal(image.headers.get('content-type'), 'image/png')
 ```

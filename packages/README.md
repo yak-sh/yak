@@ -356,6 +356,9 @@ grouped approximately by function, **not** by dependency order.
   sides changed a file; then it returns without landing, to rerun tests and land
   again.
 
+- **[@yaks/chart](./chart)** — a chart of days as a PNG for a letter: bars, a
+  line and headline numbers, drawn from its address alone, in colours that read
+  in light and dark. The bug digest and the task burn-down share it.
 - **[@yaks/code](./code)** — a codebase read into the graph: a `package` per
   manifest, a `module` per file (wearing @yaks/file's `file`), a `symbol` per
   export and an `imports` link per import, each with its doc comment in `doc`

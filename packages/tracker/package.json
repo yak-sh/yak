@@ -81,6 +81,7 @@
   ],
   "description": "Groups tracked errors into bugs, reports without interrupting callers, and retains their occurrences.",
   "dependencies": {
+    "@yaks/chart": "0.2.43",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@yaks/api": "0.2.43",
     "@yaks/blob": "0.2.43",

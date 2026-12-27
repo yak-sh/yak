@@ -310,11 +310,11 @@ tracker sends `MAIL_TO` one digest a morning
 stream through their store's graph subscription and remain unseen until their
 caller marks notification in the platform integration.
 
-`GET /chart.png` draws the digest's chart from its query string alone
-(`@yaks/tracker/chart`), so it takes no ticket: a mail client fetches it.
-Platform-only `POST /digest` with `{"to": "<address>"}` sends today's digest now
-to that address beside the daily recipient, for an admin ticket with the mark
-capability: how a check reads the morning's letter.
+`GET /chart.png` draws a chart (the digest's, or any of @yaks/chart's) from its
+query string alone (`@yaks/tracker/chart`), so it takes no ticket: a mail client
+fetches it. Platform-only `POST /digest` with `{"to": "<address>"}` sends
+today's digest now to that address beside the daily recipient, for an admin
+ticket with the mark capability: how a check reads the morning's letter.
 
 ## Activation and deployment
 
