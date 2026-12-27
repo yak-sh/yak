@@ -236,7 +236,7 @@ export let contactAdd = (
 ): Tool & Routed => ({
   name: 'contact_add',
   role: 'self',
-  title: 'Add your contact',
+  title: 'Add your contact, or see and remove what signs you in',
   step: {
     doing: 'Saving your contact details…',
     done: 'Saved your contact details',
