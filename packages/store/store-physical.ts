@@ -1,6 +1,8 @@
 // What a Store answers its inspection from (./store-inspect.ts asks
 // it): counts and timings, never rows or SQL.
 
+import { refuse } from '@yaks/api'
+import { Refused } from '@yaks/graph/errors'
 import {
   bindStorage,
   deletions,
@@ -59,6 +61,28 @@ export let physical = (
   let eid = at.get('eid')
   if (eid) return { identity: identity(db, eid) }
   if (!at.has('seq')) return { physical: size(db) }
+}
+
+/** The answer to an inspection, or nothing where it asks for the graph. The
+ * host says which version of its code is running. */
+export let physicalAnswer = (version: () => unknown) =>
+(
+  db: Driver,
+  at: URLSearchParams,
+  state?: Inspection['state'],
+): Response | undefined => {
+  try {
+    let shown = physical(db, at)
+    if (!shown) return
+    return Response.json({
+      ...shown,
+      ...(state ? { state } : {}),
+      ...(shown.physical ? { running: { version: version() } } : {}),
+    })
+  } catch (e) {
+    if (e instanceof RangeError) return refuse(new Refused(e.message))
+    throw e
+  }
 }
 
 // Pipeline totals include their plugin hooks already; audit and effect spans

@@ -2,6 +2,7 @@
 // app homes, by name, and the Operators whose subscriptions watch the app, by
 // space. Each is remembered when it is heard asking, and forgotten once it
 // answers that nobody there watches any more.
+import type { Reached } from '@yaks/api/reached'
 import type { Read, Write } from './app-declarations.ts'
 
 /** Who a commit is told to. */
@@ -91,4 +92,24 @@ export let heralding = (host: HeraldHost): Heralds => {
   }
 
   return { told, heed, herald }
+}
+
+/** What a host lends to hear that a word it borrows moved at its home. */
+export type HomeHeardHost = {
+  /** the watches across homes, main's and each open branch's */
+  watches: () => Promise<(Reached | undefined)[]>
+  /** whether a branch's sockets stand, which keep the home telling */
+  branched: () => boolean
+  /** keeps the object running until work ends */
+  keep: (work: Promise<unknown>) => void
+}
+
+/** A home's word moved: every page watching a line across homes is answered
+ * again. Nobody watching here is said with 410, so the home stops telling. */
+export let homeHeard = async (host: HomeHeardHost): Promise<Response> => {
+  let watching = (await host.watches())
+    .filter((one): one is Reached => !!one?.watching())
+  for (let one of watching) host.keep(Promise.resolve(one.hear()))
+  let held = watching.length || host.branched()
+  return new Response(null, { status: held ? 204 : 410 })
 }

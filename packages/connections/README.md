@@ -1408,7 +1408,8 @@ the space's rows from its host.
   `integration-icons`.
 - Drafts of what a person typed: `settings-drafts`, `settings-drafts-browser`,
   `settings-browser` (the settings pages' script: their Save bar, over those
-  drafts), `credential-drafts`, `credential-draft-move`.
+  drafts), `credential-drafts`, `credential-draft-move`, and `store-draft-move`,
+  that move over the store that holds the directory.
 - Recovery keys: `recovery` (a space's recovery keys and the export they open)
   and `recovery-browser`, and `space-exports`, that export as a file over a
   host's reads.

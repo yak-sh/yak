@@ -70,7 +70,7 @@ import {
   selectingDeclaration,
 } from '@yaks/store/app-declarations'
 import { across } from '@yaks/store/across'
-import { heralding } from '@yaks/store/heralding'
+import { heralding, homeHeard } from '@yaks/store/heralding'
 import { moves } from '@yaks/store/moves'
 import { movingOf } from '@yaks/store/moving'
 import { releaseDoors } from '@yaks/store/release-doors'
@@ -107,8 +107,6 @@ import { spoken } from '@yaks/store/lenses'
 import { bytesOf, statements } from '@yaks/sqlite'
 import {
   CREDENTIAL_DRAFT_MOVE,
-  type CredentialDraftMove,
-  moveCredentialDrafts,
   prepareCredentialWrites,
 } from '@yaks/connections/credential-draft-move'
 import { installedProviders } from '@yaks/model/graph'
@@ -279,10 +277,7 @@ import '@yaks/trace/local'
 import { setImmediate } from 'node:timers'
 import { during, peek, shareChannel } from '@yaks/trace'
 import { type RequestTraces, requestTraces } from '@yaks/timing/traced'
-import {
-  physical as inspected,
-  retained as inspectRetained,
-} from '@yaks/store/store-physical'
+import { physicalAnswer } from '@yaks/store/store-physical'
 import { gravesTold, MOURN, mournDoor, MOURNED } from '@yaks/directory/deaths'
 import { mourned } from './deaths.ts'
 import { broadcast } from '@yaks/store/page-notice'
@@ -389,7 +384,8 @@ import { storeStall } from '@yaks/store/store-stall'
 import { storeKernel } from '@yaks/directory/store-kernel'
 import { writeLog } from '@yaks/sqlite/writes'
 import { graphCommands } from '@yaks/connector/graph-commands'
-import { vaulted, vaultOf } from '@yaks/connections/vault'
+import { storeDraftMove } from '@yaks/connections/store-draft-move'
+import { vaultOf } from '@yaks/connections/vault'
 import { connectionAccess } from '@yaks/connections/access'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from '@yaks/store/write-log'
@@ -2421,7 +2417,7 @@ export class Store extends Durable {
     owes: async (now) =>
       earliest(
         this.kind == 'directory' ? await nextDirect(this.#graph) : null,
-        this.#credentialDraftsOwed() ? now : null,
+        this.#drafts.owed() ? now : null,
         this.#eids.owed(),
       ),
     // Told to the directory (@yaks/directory/store-alarm), whose hourly check
@@ -2464,30 +2460,18 @@ export class Store extends Durable {
     report: (error, request) => defect(error, { request, store: this.#name() }),
   })
 
-  #credentialDraftsOwed = () =>
-    this.kind == 'directory' && vaulted(this.#bind) &&
-    !this.#draftMove().done
-
-  #draftMove = (): CredentialDraftMove & { at?: string } =>
-    JSON.parse(this.#get(CREDENTIAL_DRAFT_MOVE) ?? '{}')
-
-  #migrateCredentialDrafts = async (): Promise<number | null> => {
-    if (!this.#credentialDraftsOwed()) return null
-    let moved = await moveCredentialDrafts(
-      this.#graph,
-      this.#sql,
-      vaultOf(this.#bind),
-      this.#draftMove(),
-    )
-    this.#put(
-      CREDENTIAL_DRAFT_MOVE,
-      JSON.stringify({
-        ...moved,
-        at: new Date(this.#now()).toISOString(),
-      }),
-    )
-    return moved.done ? null : this.#soon()
-  }
+  // The credential drafts the directory still moves into its vault
+  // (@yaks/connections/store-draft-move).
+  #drafts = storeDraftMove({
+    directory: () => this.kind == 'directory',
+    env: () => this.#bind,
+    graph: () => this.#graph,
+    sql: () => this.#sql,
+    read: () => this.#get(CREDENTIAL_DRAFT_MOVE),
+    write: (stamp) => this.#put(CREDENTIAL_DRAFT_MOVE, stamp),
+    now: () => this.#now(),
+    soon: () => this.#soon(),
+  })
 
   // Rings for the runs left to workers that are ready, and answers when the
   // next is: one a worker died holding comes free when its claim lapses.
@@ -2668,7 +2652,7 @@ export class Store extends Durable {
       direct: () => expireDirect(this.#graph, this.#now()),
       eidFilter: () => this.#eids.work(),
       moves: () => this.#moving(),
-      credentialDrafts: this.#migrateCredentialDrafts,
+      credentialDrafts: () => this.#drafts.work(),
       statistics: () => this.#deployment.statistics(),
       versions: () => this.#firstVersions.pass(),
     },
@@ -2706,7 +2690,7 @@ export class Store extends Durable {
     arm: (at, why) => this.#schedule.arm(at, why),
     soon: () => this.#soon(),
     moves: () => this.#moves.owed(),
-    drafts: () => this.#credentialDraftsOwed(),
+    drafts: () => this.#drafts.owed(),
     analyze: (tables) => this.#analyze(tables),
     yielded,
     report: (error, request) => defect(error, { request, store: this.#name() }),
@@ -3462,26 +3446,9 @@ export class Store extends Durable {
     if (refused && !this.#refused) this.#boot()
   }
 
-  #physicalInspection(
-    sql: Driver,
-    at: URLSearchParams,
-    state?: ReturnType<typeof inspectRetained>,
-  ): Response | undefined {
-    try {
-      let shown = inspected(sql, at)
-      if (!shown) return
-      return Response.json({
-        ...shown,
-        ...(state ? { state } : {}),
-        ...(shown.physical
-          ? { running: { version: versionOf(this.#bind.CF_VERSION_METADATA) } }
-          : {}),
-      })
-    } catch (e) {
-      if (e instanceof RangeError) return refuse(new Refused(e.message))
-      throw e
-    }
-  }
+  #physicalInspection = physicalAnswer(() =>
+    versionOf(this.#bind.CF_VERSION_METADATA)
+  )
 
   /** Everything before a door: the object brought up to date and told what
    * it is. A refusal to start is the answer, when there is one. */
@@ -3598,22 +3565,23 @@ export class Store extends Durable {
       defect(error, { request: 'tell borrowers', store: this.#name() }),
   })
 
-  // A home's word moved (`#heralds`): every page watching a line across homes
-  // is answered again. Nobody watching here is said with 410, so the home
-  // stops telling; a branch's sockets keep it telling while they stand.
-  async #homesSpoke(): Promise<Response> {
-    let branches = await Promise.all(
-      [...this.#branchDoors.values()].map((on) => on.catch(() => null)),
-    )
-    let watching = [this.#afar, ...branches.map((on) => on?.afar)]
-      .filter((one): one is Reached => !!one?.watching())
-    for (let one of watching) this.#ctx.waitUntil?.(one.hear())
-    let held = watching.length ||
-      this.#ctx.getWebSockets().some((ws) =>
-        branchOfSocket(this.#ctx, ws) != null
-      )
-    return new Response(null, { status: held ? 204 : 410 })
-  }
+  // A word this app borrows moved at its home (@yaks/store/heralding).
+  #homesSpoke = () =>
+    homeHeard({
+      watches: async () => [
+        this.#afar,
+        ...await Promise.all(
+          [...this.#branchDoors.values()].map((on) =>
+            on.then((doors) => doors.afar, () => undefined)
+          ),
+        ),
+      ],
+      branched: () =>
+        this.#ctx.getWebSockets().some((ws) =>
+          branchOfSocket(this.#ctx, ws) != null
+        ),
+      keep: (work) => this.#ctx.waitUntil?.(work),
+    })
 
   // ---- the write log's door (T-37968, @yaks/api/receipts `door`) -----------
   // A word, for a report from an object that may be too broken to say it.
@@ -3736,22 +3704,12 @@ export class Store extends Durable {
       move: {
         moves: () => this.#moves,
         owing: () => this.#mourned(),
-        owed: () => this.#credentialDraftsOwed(),
+        owed: () => this.#drafts.owed(),
         wake: async () => {
           await this.#dormancy.letIn()
           await this.#schedule.arm(this.#now(), 'mover')
         },
-        beside: () => {
-          if (this.kind != 'directory') return []
-          let { moved, at, done } = this.#draftMove()
-          return [{
-            mark: CREDENTIAL_DRAFT_MOVE,
-            live: vaulted(this.#bind),
-            moved,
-            at,
-            done: done ? at : undefined,
-          }]
-        },
+        beside: () => this.#drafts.standings(),
         alarm: () => this.#ctx.storage.getAlarm(),
         mourned: async () =>
           await this.#ctx.storage.get<string>?.(MOURNED) ?? null,

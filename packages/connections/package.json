@@ -51,6 +51,7 @@
     "./connections-rows": "./connections-rows.ts",
     "./connections-view": "./connections-view.ts",
     "./credential-draft-move": "./credential-draft-move.ts",
+    "./store-draft-move": "./store-draft-move.ts",
     "./credential-drafts": "./credential-drafts.ts",
     "./credential-tools": "./credential-tools.ts",
     "./credential-trash": "./credential-trash.ts",
