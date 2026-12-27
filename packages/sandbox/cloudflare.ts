@@ -684,16 +684,27 @@ export let cloudflareProvider = (
 // What the container calls a process that has not ended yet.
 let RUNNING = new Set(['starting', 'running'])
 
-let missingOnKill = (error: unknown, id: string): boolean => {
-  if (!(error instanceof Error)) return false
-  // Durable Object RPC can put the SDK error's name in a plain Error message.
-  let said = error.name == 'Error'
+// An SDK error as `name: message`. Durable Object RPC can put the SDK error's
+// name in a plain Error message.
+let sdkSaid = (error: unknown): string =>
+  !(error instanceof Error)
+    ? ''
+    : error.name == 'Error'
     ? error.message
     : `${error.name}: ${error.message}`
-  return said.startsWith(
+
+let missingOnKill = (error: unknown, id: string): boolean =>
+  sdkSaid(error).startsWith(
     `CommandNotFoundError: Command '${id}' not found or already completed in session '`,
   )
-}
+
+let missingLogs = (error: unknown, id: string): boolean =>
+  sdkSaid(error).startsWith(`ProcessNotFoundError: Process ${id} not found`)
+
+// The container writes a command's record to its disk as the command ends, and
+// forgets the command when that write fails.
+let NO_OUTPUT =
+  'The sandbox kept no output for this command. Its disk may be full: check with df -h.'
 
 let lines = (said: string) => said ? said.replace(/\n$/, '').split('\n') : []
 
@@ -731,8 +742,13 @@ let workspaceOf = (box: Box): Workspace => ({
     }
   },
   tail: async (id, n) => {
-    let { stdout, stderr } = await box.getProcessLogs(id)
-    return [...lines(stdout), ...lines(stderr)].slice(-n)
+    try {
+      let { stdout, stderr } = await box.getProcessLogs(id)
+      return [...lines(stdout), ...lines(stderr)].slice(-n)
+    } catch (error) {
+      if (!missingLogs(error, id)) throw error
+      return [NO_OUTPUT].slice(-n)
+    }
   },
   kill: async (id) => {
     try {

@@ -268,6 +268,63 @@ test('Cloudflare stop still throws when the process is active or the kill fails 
   }
 })
 
+// Bug 27712ac6: on a full disk the container forgets a command as it ends, and
+// reading its output threw away the whole answer.
+let forgetting = async (error: Error, exitCode?: number) => {
+  let ns = sandboxes().WORKBENCH
+  let provider = cloudflareProvider({
+    ...ns,
+    get: (id) => ({
+      ...ns.get(String(id)),
+      getProcess: () =>
+        Promise.resolve(
+          exitCode == null ? null : { pid: 7, status: 'failed', exitCode },
+        ),
+      getProcessLogs: () => Promise.reject(error),
+    }),
+  }, { ephemeral: true })
+  let { workspace } = await provider.connect({ id: 'workbench' })
+  return () =>
+    machineOperations(workspace, { call: 'build' }).shell({ command: 'make' })
+}
+let FORGOT =
+  'The sandbox kept no output for this command. Its disk may be full: check with df -h.'
+
+test('Cloudflare shell still answers when the container forgot the command', async () => {
+  let remote = new Error('ProcessNotFoundError: Process build not found')
+  let local = Object.assign(new Error('Process build not found'), {
+    name: 'ProcessNotFoundError',
+  })
+  for (let error of [remote, local]) {
+    equal(
+      (await (await forgetting(error, 1))()).body,
+      [
+        'process build exited 1',
+        FORGOT,
+      ].join('\n'),
+    )
+    equal(
+      (await (await forgetting(error))()).body,
+      [
+        'process build start unconfirmed — inspect before retrying',
+        FORGOT,
+      ].join('\n'),
+    )
+  }
+})
+
+test('Cloudflare shell still throws when the output fails for another reason', async () => {
+  for (
+    let message of [
+      'ProcessNotFoundError: Process other not found',
+      'connection lost',
+    ]
+  ) {
+    let error = new Error(message)
+    equal(await throws(await forgetting(error, 1), message), error)
+  }
+})
+
 test('Cloudflare refuses unsupported provenance, images and existing addresses without RPC', async () => {
   let calls = 0
   let provider = cloudflareProvider({

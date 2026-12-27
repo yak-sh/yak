@@ -145,18 +145,27 @@ elif mode == 'save':
     # A baseline written before a path was regenerable still lists it.
     removed = sorted({n for n in before if n not in current and kept(n)},
                      key=len, reverse=True)
-    with tarfile.open(archive, 'w:gz', dereference=False, compresslevel=1) as out:
-        content = json.dumps(removed).encode()
-        entry = tarfile.TarInfo('.yak-recovery/deleted.json')
-        entry.size = len(content)
-        out.addfile(entry, io.BytesIO(content))
-        for name, metadata in current.items():
-            if not same(before.get(name), metadata):
-                out.add(path(name), arcname=name, recursive=False)
-    # An unstable file is not a successful checkpoint: leave the box alive.
-    if scan() != current:
-        raise RuntimeError('workbench files changed during snapshot; retry')
-    write_saved(saved + '.next', holding)
+    try:
+        with tarfile.open(archive, 'w:gz', dereference=False,
+                          compresslevel=1) as out:
+            content = json.dumps(removed).encode()
+            entry = tarfile.TarInfo('.yak-recovery/deleted.json')
+            entry.size = len(content)
+            out.addfile(entry, io.BytesIO(content))
+            for name, metadata in current.items():
+                if not same(before.get(name), metadata):
+                    out.add(path(name), arcname=name, recursive=False)
+        # An unstable file is not a successful checkpoint: leave the box alive.
+        if scan() != current:
+            raise RuntimeError('workbench files changed during snapshot; retry')
+        write_saved(saved + '.next', holding)
+    except BaseException:
+        # A partial archive can hold the last of the disk, which the commands
+        # after this save need to write anything at all.
+        for name in (archive, saved + '.next', saved + '.next.part'):
+            if os.path.exists(name):
+                os.unlink(name)
+        raise
     print(os.path.getsize(archive))
 elif mode == 'restore':
     # The download is extracted as it arrives, and kept whole beside it for

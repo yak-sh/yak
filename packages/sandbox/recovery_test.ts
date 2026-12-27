@@ -747,6 +747,31 @@ test('a snapshot skips entries it cannot read instead of failing', async () => {
   }
 })
 
+// Bug 27712ac6: a save that filled the disk left its partial archive there, so
+// the commands after it had no room to write either.
+test('a save that runs out of room gives back what its archive took', async () => {
+  let root = await Deno.makeTempDir()
+  try {
+    equal(await local(root).run('fresh'), 'fresh')
+    let noise = crypto.getRandomValues(new Uint8Array(60_000))
+    for (let n of [1, 2, 3, 4]) {
+      await Deno.writeFile(`${root}/noise${n}`, noise)
+    }
+    // A file size limit stands in for the full disk: the write fails midway.
+    let full = filesystem(
+      { live: () => true, exec: (command) => sh(`ulimit -f 128; ${command}`) },
+      async function* () {},
+      root,
+    )
+    await throws(() => full.run('save'), 'File too large')
+    let left = [...Deno.readDirSync(`${root}/.yak-recovery`)].map((e) => e.name)
+    equal(left, ['baseline.json'])
+    equal(Number(await local(root).run('save')) > 0, true)
+  } finally {
+    await Deno.remove(root, { recursive: true })
+  }
+})
+
 test('a snapshot keeps every byte when an interrupted write left the baseline empty', async () => {
   let root = await Deno.makeTempDir()
   try {
