@@ -14,7 +14,6 @@
 import { INSTALL, WARM } from './launcher.ts'
 import { admitted, type Box, SLEEP, statusRead, TIMEOUT } from './cloudflare.ts'
 import {
-  ARCHIVE_PATH,
   filesystem,
   type Head,
   recovery,
@@ -52,6 +51,10 @@ export type Env = {
 
 type Exec = Box['exec']
 type Start = Box['startProcess']
+
+/** The longest one save or restore may take. Each moves the whole archive as it
+ * packs or extracts it, so it outlasts a person's command. */
+const KEEPING = 600_000
 
 // The token used by the SDK's getSandbox({ enableDefaultSession: false })
 // adapter. Here we own the object itself rather than that client adapter.
@@ -160,7 +163,7 @@ export let workbenchObject = (
             )
             await this.meter.started()
           },
-          exec: (command) => this.run(command, { timeout: TIMEOUT }),
+          exec: (command) => this.run(command, { timeout: KEEPING }),
           // The yak launcher, kept with the files, is installed again on each
           // start in case the image or the launcher changed. The warm-up runs
           // in the background: the launcher locks its own install, so a
@@ -182,7 +185,6 @@ export let workbenchObject = (
             }
           },
         },
-        () => this.archive(),
       ),
       this.ctx.storage,
       this.env.BLOBS,
@@ -194,7 +196,7 @@ export let workbenchObject = (
     }
     static {
       // Prototype methods remain RPC methods. Workspace operations share
-      // preparation and wait for packing or shutdown, not an idle upload.
+      // preparation and wait for a save's packing or shutdown.
       for (
         let method of [
           'getProcess',
@@ -252,9 +254,6 @@ export let workbenchObject = (
     }
     private raw(path: string) {
       return super.readFile(path, { encoding: 'none' })
-    }
-    private async *archive() {
-      yield* (await this.raw(ARCHIVE_PATH)).content
     }
     readBytes(path: string) {
       let { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()

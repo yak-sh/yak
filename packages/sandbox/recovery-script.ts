@@ -2,11 +2,14 @@
 // regenerable, and so are temporary files and package caches; every other
 // changed file and original-file deletion is retained.
 export let script = String.raw`
-import io, json, os, stat, subprocess, sys, tarfile, time
+import http.client, io, json, os, stat, subprocess, sys, tarfile, time
+import urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 root = sys.argv[2] if len(sys.argv) > 2 else '/'
 held = os.path.join(root, '.yak-recovery')
 baseline = os.path.join(held, 'baseline.json')
+# Where archives were once packed. One left in a running container is removed.
 archive = os.path.join(held, 'snapshot.tar.gz')
 ready = os.path.join(held, 'ready')
 saved = os.path.join(held, 'saved.json')
@@ -97,10 +100,60 @@ def read_json(name):
     except (FileNotFoundError, ValueError):
         return None
 
+def drop(name):
+    if os.path.exists(name):
+        os.unlink(name)
+
+# The record only spares a later save, so a disk too full to hold it fails
+# nothing: without it the next save is a whole one.
 def write_saved(name, holding):
-    with open(name + '.part', 'w') as out:
-        json.dump(holding, out)
-    os.replace(name + '.part', name)
+    try:
+        with open(name + '.part', 'w') as out:
+            json.dump(holding, out)
+        os.replace(name + '.part', name)
+    except OSError:
+        drop(name + '.part')
+
+# An archive sent in parts as it is packed, so a save needs no room on the
+# disk it saves. Every part but the last is one size, as R2 asks, and at most
+# this many are in memory at once.
+PART = 5 * 1024 * 1024
+AT_ONCE = 4
+class Parts:
+    def __init__(self, url):
+        self.url, self.held, self.size, self.sent = url, bytearray(), 0, []
+        self.pool = ThreadPoolExecutor(AT_ONCE)
+        self.direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    def put(self, number, content):
+        for left in (2, 1, 0):
+            try:
+                with self.direct.open(urllib.request.Request(
+                        self.url + '&part=' + str(number), data=content,
+                        method='PUT'), timeout=60) as reply:
+                    return json.load(reply)
+            except (OSError, ValueError, http.client.HTTPException) as error:
+                if not left:
+                    said = error.read().decode(errors='replace') if isinstance(
+                        error, urllib.error.HTTPError) else ''
+                    raise RuntimeError('workbench snapshot part %d failed: %s %s'
+                                       % (number, error, said))
+                time.sleep(1)
+    def send(self, content):
+        if len(self.sent) >= AT_ONCE:
+            self.sent[-AT_ONCE].result()
+        self.size += len(content)
+        self.sent.append(self.pool.submit(self.put, len(self.sent) + 1, content))
+    def write(self, data):
+        self.held += data
+        while len(self.held) >= PART:
+            content = bytes(self.held[:PART])
+            del self.held[:PART]
+            self.send(content)
+        return len(data)
+    def finish(self):
+        if self.held:
+            self.send(bytes(self.held))
+        return {'size': self.size, 'parts': [part.result() for part in self.sent]}
 
 def write_baseline(before):
     with open(baseline + '.part', 'w') as out:
@@ -123,7 +176,7 @@ elif mode == 'saved':
     # The host kept the last archive: until a file changes, another is a copy.
     if os.path.exists(saved + '.next'):
         os.replace(saved + '.next', saved)
-elif mode == 'save':
+elif mode in ('changed', 'save'):
     # A missing or incomplete baseline cannot distinguish edits from image
     # files. Keep all eligible files and replace the baseline conservatively.
     try:
@@ -134,19 +187,19 @@ elif mode == 'save':
         write_baseline(before)
     current = scan()
     holding = held_by(before, current)
-    if len(sys.argv) > 3 and sys.argv[3] == 'changed' and \
-            read_json(saved) == holding:
-        print('unchanged')
+    if mode == 'changed':
+        print('unchanged' if read_json(saved) == holding else 'changed')
         sys.exit()
     # Until the host keeps this archive, no record says what is kept, so a cut
     # anywhere from here makes the next save a whole one.
-    if os.path.exists(saved):
-        os.unlink(saved)
+    for stale in (saved, saved + '.next', archive):
+        drop(stale)
     # A baseline written before a path was regenerable still lists it.
     removed = sorted({n for n in before if n not in current and kept(n)},
                      key=len, reverse=True)
+    parts = Parts(sys.argv[3])
     try:
-        with tarfile.open(archive, 'w:gz', dereference=False,
+        with tarfile.open(fileobj=parts, mode='w:gz', dereference=False,
                           compresslevel=1) as out:
             content = json.dumps(removed).encode()
             entry = tarfile.TarInfo('.yak-recovery/deleted.json')
@@ -158,28 +211,25 @@ elif mode == 'save':
         # An unstable file is not a successful checkpoint: leave the box alive.
         if scan() != current:
             raise RuntimeError('workbench files changed during snapshot; retry')
+        sent = parts.finish()
         write_saved(saved + '.next', holding)
     except BaseException:
-        # A partial archive can hold the last of the disk, which the commands
-        # after this save need to write anything at all.
-        for name in (archive, saved + '.next', saved + '.next.part'):
-            if os.path.exists(name):
-                os.unlink(name)
+        # A failed save must not leave a record a later save could trust.
+        for name in (saved + '.next', saved + '.next.part'):
+            drop(name)
         raise
-    print(os.path.getsize(archive))
+    print(json.dumps(sent))
 elif mode == 'restore':
-    # The download is extracted as it arrives, and kept whole beside it for
-    # the next save to replace; a cut download fails curl, gzip or the size.
+    # The download is extracted as it arrives and kept nowhere else; a cut one
+    # fails curl, gzip or the size.
     started = time.monotonic()
-    if os.path.exists(saved):
-        os.unlink(saved)
-    partial = archive + '.part'
-    class Tee:
-        def __init__(self, source, out):
-            self.source, self.out, self.size = source, out, 0
+    for stale in (saved, archive, archive + '.part'):
+        drop(stale)
+    class Counted:
+        def __init__(self, source):
+            self.source, self.size = source, 0
         def read(self, n=-1):
             chunk = self.source.read(n)
-            self.out.write(chunk)
             self.size += len(chunk)
             return chunk
     deleted = '.yak-recovery/deleted.json'
@@ -209,31 +259,27 @@ elif mode == 'restore':
         download = subprocess.Popen(['curl', '--fail', '--silent',
                                      '--show-error', '--noproxy', '*',
                                      sys.argv[3]], stdout=subprocess.PIPE)
-        with open(partial, 'wb') as out:
-            tee = Tee(download.stdout, out)
-            # Removed names and archived ones never overlap (save), so the
-            # deletion list applies wherever it comes, first or, in older
-            # archives, last.
-            with tarfile.open(fileobj=tee, mode='r|gz') as source:
-                for entry in source:
-                    if entry.name == deleted:
-                        remove(source, entry)
-                    else:
-                        extract(source, entry)
-            while tee.read(1 << 20):
-                pass
+        arriving = Counted(download.stdout)
+        # Removed names and archived ones never overlap (save), so the
+        # deletion list applies wherever it comes, first or, in older
+        # archives, last.
+        with tarfile.open(fileobj=arriving, mode='r|gz') as source:
+            for entry in source:
+                if entry.name == deleted:
+                    remove(source, entry)
+                else:
+                    extract(source, entry)
+        while arriving.read(1 << 20):
+            pass
         if download.wait():
             raise RuntimeError('workbench snapshot download failed')
-        if tee.size != int(sys.argv[4]):
+        if arriving.size != int(sys.argv[4]):
             raise RuntimeError('workbench snapshot is incomplete')
-        os.replace(partial, archive)
         before = read_json(baseline)
         if before is not None:
             write_saved(saved, held_by(before, scan()))
     finally:
         if download and download.poll() is None:
             download.kill()
-        if os.path.exists(partial):
-            os.unlink(partial)
     print(json.dumps({'restoreMs': round(1000 * (time.monotonic() - started))}))
 `

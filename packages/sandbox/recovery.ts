@@ -5,6 +5,7 @@ import { script } from './recovery-script.ts'
 /** A container's current archive. */
 export type Head = { key: string; size: number; at: string }
 type Part = { partNumber: number; etag: string }
+type Sent = { size: number; parts: Part[] }
 type State = {
   get<T>(key: string): Promise<T | undefined>
   put(key: string, value: unknown): Promise<unknown>
@@ -13,8 +14,7 @@ type State = {
 type Archive = {
   createMultipartUpload(key: string): Promise<{
     uploadId: string
-    uploadPart(part: number, bytes: Uint8Array): Promise<Part>
-    complete(parts: Part[]): Promise<unknown>
+    complete(parts: Part[]): Promise<{ size: number }>
     abort(): Promise<void>
   }>
   put(key: string, content: string): Promise<unknown>
@@ -42,7 +42,8 @@ type Filesystem = Ready & {
   live(): boolean | Promise<boolean>
   start?(): Promise<void>
   run(mode: string, ...args: string[]): Promise<string>
-  read(): AsyncIterable<Uint8Array>
+  /** Pack the changed files and send them as parts of a multipart upload. */
+  save(name: string, upload: string): Promise<Sent>
   restore(name: string, size: number): Promise<string>
 }
 type Recovery = {
@@ -58,32 +59,67 @@ type Recovery = {
 
 let quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'"
 export let RECOVERY_HOST = 'workbench-recovery.internal'
-export let ARCHIVE_PATH = '/.yak-recovery/snapshot.tar.gz'
 
 /** Where a container's archives are kept, by its object's id. */
 export let workbenchPrefix = (id: string): string => `workbench/${id}/`
 let prefix = workbenchPrefix
 let archiveName = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tar\.gz$/
 
-type Download = {
+type Exchange = {
   get(key: string): Promise<
     {
       body: ReadableStream<Uint8Array>
       size: number
     } | null
   >
+  resumeMultipartUpload(key: string, uploadId: string): {
+    uploadPart(part: number, bytes: Uint8Array): Promise<Part>
+  }
 }
 
-/** A container can stream only its own archives through its outbound proxy. */
+/** A container's own archives, through its outbound proxy: a `GET` streams one
+ * to it, and a `PUT` takes one part of an upload its object began. */
 export let snapshot = async (
-  bucket: Download,
+  bucket: Exchange,
   id: string,
   request: Request,
+  pause: (ms: number) => Promise<void> = sleep,
 ): Promise<Response> => {
-  if (request.method != 'GET') return new Response(null, { status: 405 })
-  let name = new URL(request.url).pathname.slice(1)
+  let put = request.method == 'PUT'
+  if (!put && request.method != 'GET') {
+    return new Response(null, { status: 405 })
+  }
+  let { pathname, searchParams } = new URL(request.url)
+  let name = pathname.slice(1)
   if (!id || !archiveName.test(name)) return new Response(null, { status: 404 })
-  let found = await bucket.get(prefix(id) + name)
+  let key = prefix(id) + name
+  if (put) {
+    let upload = searchParams.get('upload')
+    let part = Number(searchParams.get('part'))
+    if (!upload || !Number.isSafeInteger(part) || part < 1) {
+      return new Response(null, { status: 400 })
+    }
+    let content = await request.bytes()
+    try {
+      let { partNumber, etag } = await patient(
+        () =>
+          bucket.resumeMultipartUpload(key, upload).uploadPart(part, content),
+        pause,
+        3,
+      )
+      return Response.json({ partNumber, etag })
+    } catch (error) {
+      // The container sends the part again, then fails its save with this text.
+      console.warn('workbench snapshot part failed', {
+        key,
+        part,
+        bytes: content.length,
+        error: String(error),
+      })
+      return new Response(String(error), { status: 503 })
+    }
+  }
+  let found = await bucket.get(key)
   return found
     ? new Response(found.body, {
       headers: { 'Content-Length': String(found.size) },
@@ -91,7 +127,6 @@ export let snapshot = async (
     : new Response(null, { status: 404 })
 }
 
-let PART = 5 * 1024 * 1024
 let NO_UPLOAD = 10024
 let HEAD = 'workbench:head'
 let REPLACED = 'workbench:replaced'
@@ -101,8 +136,8 @@ export let KEEP_DAYS = 30
 
 export let filesystem = (
   box: Box,
-  read: () => AsyncIterable<Uint8Array>,
   root = '/',
+  origin = `http://${RECOVERY_HOST}`,
 ): Filesystem => {
   let run = async (mode: string, ...args: string[]) => {
     let result = await box.exec(
@@ -118,68 +153,34 @@ export let filesystem = (
     start: box.start,
     ready: box.ready,
     run,
-    read,
+    save: async (name: string, upload: string) =>
+      JSON.parse(
+        await run(
+          'save',
+          `${origin}/${name}?upload=${encodeURIComponent(upload)}`,
+        ),
+      ),
     restore: (name: string, size: number) =>
-      run('restore', `http://${RECOVERY_HOST}/${name}`, String(size)),
+      run('restore', `${origin}/${name}`, String(size)),
   }
-}
-
-/** Rebatch byte streams for multipart storage without buffering an archive. */
-export let chunks = async function* (
-  source: AsyncIterable<Uint8Array>,
-  size: number,
-): AsyncIterable<Uint8Array<ArrayBuffer>> {
-  let buffer = new Uint8Array(size)
-  let used = 0
-  for await (let chunk of source) {
-    for (let offset = 0; offset < chunk.length;) {
-      let length = Math.min(size - used, chunk.length - offset)
-      buffer.set(chunk.subarray(offset, offset + length), used)
-      offset += length
-      used += length
-      if (used == size) {
-        yield buffer
-        buffer = new Uint8Array(size)
-        used = 0
-      }
-    }
-  }
-  if (used) yield buffer.subarray(0, used)
 }
 
 let archived = async (
   box: Filesystem,
   bucket: Archive,
   id: string,
-  size: number,
   pause: (ms: number) => Promise<void>,
+  packed?: () => void,
 ): Promise<Head> => {
-  let key = prefix(id) + crypto.randomUUID() + '.tar.gz'
+  let name = crypto.randomUUID() + '.tar.gz'
+  let key = prefix(id) + name
   let upload = await bucket.createMultipartUpload(key)
+  let size: number
   try {
-    let parts: Part[] = []
-    let received = 0
-    for await (let content of chunks(box.read(), PART)) {
-      received += content.length
-      let part = parts.length + 1
-      let uploaded = await patient(
-        () => upload.uploadPart(part, content),
-        pause,
-        3,
-      ).catch((error) => {
-        console.warn('workbench snapshot part failed', {
-          key,
-          uploadId: upload.uploadId,
-          part,
-          bytes: content.length,
-          error: String(error),
-        })
-        throw error
-      })
-      parts.push(uploaded)
-    }
-    if (received != size) throw new Error('workbench snapshot is incomplete')
-    await upload.complete(parts)
+    let sent = await box.save(name, upload.uploadId)
+    packed?.()
+    size = (await upload.complete(sent.parts)).size
+    if (size != sent.size) throw new Error('workbench snapshot is incomplete')
   } catch (error) {
     try {
       await patient(() => upload.abort(), pause, 3)
@@ -221,7 +222,7 @@ export let recovery = (
   let active = new Set<Promise<unknown>>()
   let activity = 0
   // Maintenance always waits for earlier maintenance and workspace calls.
-  // Workspace calls may pass an idle save once its archive is immutable.
+  // Workspace calls may pass an idle save once its files are packed and sent.
   let locked = <T>(act: () => Promise<T>) => {
     let result = Promise.allSettled([fence, ...active]).then(() => act())
     fence = result.then(() => {}, () => {})
@@ -286,17 +287,11 @@ export let recovery = (
       if (!await box.live()) return
       await prepare()
       let was = await state.get<Head>(HEAD)
-      let made = was ? await run('save', 'changed') : await run('save')
-      if (was && made == 'unchanged') return
-      let size = Number(made)
-      if (!Number.isSafeInteger(size) || size <= 0) {
-        throw new Error('workbench snapshot size is invalid')
-      }
-      packed?.()
-      // The tar file can be read afresh. Each attempt owns a separate upload,
+      if (was && await run('changed') == 'unchanged') return
+      // The files can be packed afresh. Each attempt owns a separate upload,
       // so a lost completion response cannot make a retry overwrite an archive.
       let head = await patient(
-        () => archived(box, bucket, id, size, pause),
+        () => archived(box, bucket, id, pause, packed),
         pause,
         3,
         1000,

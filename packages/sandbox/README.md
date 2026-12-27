@@ -654,16 +654,18 @@ key-value store that holds which archive is current, and the bucket. It answers:
   a following save. Packing needs room on the container's disk; a save that
   fails while packing deletes its partial archive.
 - `idle(busy, stop)`: save and stop a container with no calls running. A
-  workspace call arriving during the save can run once the archive is packed,
-  without waiting for its upload. The container stays up in that case.
+  workspace call arriving during the save can run once the files are packed and
+  sent. The container stays up in that case.
 - `stop(act)`: save, then run `act`, which stops the container.
 - `purge(stop)`: stop, then delete every archive. A host calls it only for a
   deletion its person confirmed.
 
-`filesystem(box, read)` makes that filesystem from a container's `exec`, by
-running a Python script in it. `snapshot(bucket, id, request)` serves a
-container's own archives to it, at `RECOVERY_HOST`. The container, store and
-bucket in this example are stand-ins held in memory:
+`filesystem(box)` makes that filesystem from a container's `exec`, by running a
+Python script in it. The script sends an archive in parts as it packs it, and
+extracts one as it arrives, so neither needs room on the container's disk.
+`snapshot(bucket, id, request)` answers both at `RECOVERY_HOST`: a container
+reads and writes only its own archives. The container, store and bucket in this
+example are stand-ins held in memory:
 
 ```ts
 import { equal } from '@yaks/testing'
@@ -676,20 +678,31 @@ import {
 
 let bytes = (text: string) => new TextEncoder().encode(text)
 let objects = new Map<string, Uint8Array<ArrayBuffer>>()
+let parts: Uint8Array<ArrayBuffer>[] = []
 let bucket = {
   createMultipartUpload: async (key: string) => {
-    let parts: Uint8Array<ArrayBuffer>[] = []
+    parts = []
     return {
-      uploadId: key,
-      uploadPart: async (partNumber: number, part: Uint8Array) => {
-        parts.push(new Uint8Array(part))
-        return { partNumber, etag: String(partNumber) }
-      },
+      uploadId: 'upload',
       complete: async () => {
-        objects.set(key, await new Blob(parts).bytes())
+        let whole = await new Blob(parts).bytes()
+        objects.set(key, whole)
+        return { size: whole.length }
       },
       abort: async () => {},
     }
+  },
+  resumeMultipartUpload: () => ({
+    uploadPart: async (partNumber: number, part: Uint8Array) => {
+      parts.push(new Uint8Array(part))
+      return { partNumber, etag: String(partNumber) }
+    },
+  }),
+  get: async (key: string) => {
+    let found = objects.get(key)
+    return found
+      ? { body: new Blob([found]).stream(), size: found.length }
+      : null
   },
   put: async (key: string, text: string) => objects.set(key, bytes(text)),
   list: async () => ({
@@ -709,13 +722,20 @@ let awake = false
 let file = ''
 let container = {
   live: () => awake,
-  // Answers the mode it was run in, and the archive's size when saving.
+  // Answers the mode it was run in.
   run: async (mode: string) => {
     awake = true
-    return mode == 'save' ? String(bytes(file).length) : mode
+    return mode
   },
-  read: async function* () {
-    yield bytes(file)
+  save: async (name: string, upload: string) => {
+    let body = bytes(file)
+    let url = `http://${RECOVERY_HOST}/${name}?upload=${upload}&part=1`
+    let sent = await snapshot(
+      bucket,
+      'box',
+      new Request(url, { method: 'PUT', body }),
+    )
+    return { size: body.length, parts: [await sent.json()] }
   },
   restore: async (name: string) => {
     file = new TextDecoder().decode(objects.get(`workbench/box/${name}`))
@@ -738,14 +758,7 @@ equal(await held.use(async () => file), 'unfinished draft')
 
 let key = [...objects.keys()].find((key) => key.endsWith('.tar.gz'))!
 let served = await snapshot(
-  {
-    get: async (key) => {
-      let found = objects.get(key)
-      return found
-        ? { body: new Blob([found]).stream(), size: found.length }
-        : null
-    },
-  },
+  bucket,
   'box',
   new Request(`http://${RECOVERY_HOST}/${key.slice('workbench/box/'.length)}`),
 )
@@ -754,14 +767,15 @@ equal(await served.text(), 'unfinished draft')
 await held.purge(stop)
 equal(objects.size, 0)
 
-let disk = filesystem(
-  {
-    live: () => true,
-    exec: async () => ({ exitCode: 0, stdout: '42\n', stderr: '' }),
-  },
-  container.read,
-)
-equal(await disk.run('save'), '42')
+let disk = filesystem({
+  live: () => true,
+  exec: async () => ({
+    exitCode: 0,
+    stdout: '{"size":42,"parts":[]}\n',
+    stderr: '',
+  }),
+})
+equal(await disk.save('name.tar.gz', 'upload'), { size: 42, parts: [] })
 ```
 
 ## Backing up workbenches

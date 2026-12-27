@@ -1,6 +1,5 @@
 import { equal, test, throws } from '@yaks/testing'
 import {
-  chunks,
   filesystem,
   type Head,
   KEEP_DAYS,
@@ -47,9 +46,23 @@ let fixture = () => {
       started.push(files.get('/workspace/report'))
       return Promise.resolve()
     },
-    read: async function* () {
+    save: async (name: string, upload: string) => {
       reads++
-      yield archive
+      await saving()
+      archive = new TextEncoder().encode(JSON.stringify([...files]))
+      let reply = await snapshot(
+        bucket,
+        'person-space',
+        new Request(
+          `http://${RECOVERY_HOST}/${name}?upload=${upload}&part=1`,
+          { method: 'PUT', body: archive },
+        ),
+        pause,
+      )
+      if (!reply.ok) {
+        throw new Error(`workbench snapshot: ${await reply.text()}`)
+      }
+      return { size: archive.length, parts: [await reply.json()] }
     },
     restore: (name: string, size: number) => {
       if (restoreFailure) return Promise.reject(new Error('restore failed'))
@@ -59,24 +72,69 @@ let fixture = () => {
       files = new Map(JSON.parse(new TextDecoder().decode(content)))
       return Promise.resolve('')
     },
-    run: async (mode: string, only?: string) => {
+    run: (mode: string) => {
       awake = true
       if (mode == 'fresh' || mode == 'existing') {
         baseline = true
-        return ready ? 'existing' : 'fresh'
+        return Promise.resolve(ready ? 'existing' : 'fresh')
       }
       if (mode == 'ready') ready = true
       if (mode == 'saved') kept = new TextDecoder().decode(archive)
-      if (mode == 'save') {
-        await saving()
+      if (mode == 'changed') {
         let holds = JSON.stringify([...files])
-        if (only == 'changed' && holds == kept) {
-          return 'unchanged'
-        }
-        archive = new TextEncoder().encode(holds)
-        return String(archive.length)
+        return Promise.resolve(holds == kept ? 'unchanged' : 'changed')
       }
-      return ''
+      return Promise.resolve('')
+    },
+  }
+  let pause = (ms: number) => Promise.resolve(void waits.push(ms))
+  let uploads = new Map<string, Uint8Array[]>()
+  let bucket = {
+    createMultipartUpload: (key: string) => {
+      let error = fault('createMultipartUpload')
+      if (error) return Promise.reject(error)
+      let parts: Uint8Array[] = []
+      uploads.set(key, parts)
+      return Promise.resolve({
+        uploadId: key,
+        complete: async () => {
+          await uploading()
+          let error = fault('complete')
+          if (error) throw error
+          objects.set(key, parts[0])
+          return { size: parts[0].length }
+        },
+        abort: () => {
+          aborted++
+          return Promise.resolve()
+        },
+      })
+    },
+    resumeMultipartUpload: (key: string, uploadId: string) => ({
+      uploadPart: (partNumber: number, bytes: Uint8Array) => {
+        equal(uploadId, key)
+        let error = fault('uploadPart')
+        if (error) return Promise.reject(error)
+        uploads.get(key)!.push(bytes)
+        return Promise.resolve({ partNumber, etag: String(partNumber) })
+      },
+    }),
+    get: () => Promise.resolve(null),
+    put: (key: string, content: string) => {
+      let error = fault('put')
+      if (error) return Promise.reject(error)
+      objects.set(key, new TextEncoder().encode(content))
+      return Promise.resolve()
+    },
+    list: ({ prefix }: { prefix: string }) =>
+      Promise.resolve({
+        objects: [...objects.keys()].filter((key) => key.startsWith(prefix))
+          .map((key) => ({ key })),
+        truncated: false,
+      }),
+    delete: (keys: string[]) => {
+      for (let key of keys) objects.delete(key)
+      return Promise.resolve()
     },
   }
   let held = recovery(
@@ -93,51 +151,9 @@ let fixture = () => {
         return Promise.resolve()
       },
     },
-    {
-      createMultipartUpload: (key) => {
-        let error = fault('createMultipartUpload')
-        if (error) return Promise.reject(error)
-        let parts: Uint8Array[] = []
-        return Promise.resolve({
-          uploadId: key,
-          uploadPart: async (partNumber, bytes) => {
-            await uploading()
-            let error = fault('uploadPart')
-            if (error) throw error
-            parts.push(bytes)
-            return { partNumber, etag: String(partNumber) }
-          },
-          complete: () => {
-            let error = fault('complete')
-            if (error) return Promise.reject(error)
-            objects.set(key, parts[0])
-            return Promise.resolve()
-          },
-          abort: () => {
-            aborted++
-            return Promise.resolve()
-          },
-        })
-      },
-      put: (key, content) => {
-        let error = fault('put')
-        if (error) return Promise.reject(error)
-        objects.set(key, new TextEncoder().encode(content))
-        return Promise.resolve()
-      },
-      list: ({ prefix }) =>
-        Promise.resolve({
-          objects: [...objects.keys()].filter((key) => key.startsWith(prefix))
-            .map((key) => ({ key })),
-          truncated: false,
-        }),
-      delete: (keys) => {
-        for (let key of keys) objects.delete(key)
-        return Promise.resolve()
-      },
-    },
+    bucket,
     'person-space',
-    (ms) => Promise.resolve(void waits.push(ms)),
+    pause,
     () => now,
   )
   return {
@@ -340,7 +356,7 @@ test('a call arriving during an idle snapshot finds the container awake', async 
   equal(bench.awake, false)
 })
 
-test('workspace calls wait for packing but not for the idle upload', async () => {
+test('workspace calls wait for packing but not for the archive to be kept', async () => {
   let bench = fixture()
   await bench.prepare()
   bench.files.set('/workspace/report', 'before upload')
@@ -433,9 +449,9 @@ test('idle shutdown preserves live work and the previous head if R2 parts keep f
   await bench.save()
   let before = [...bench.state], objects = [...bench.objects]
   bench.files.set('/workspace/report', 'latest')
-  bench.fail('uploadPart', 9, unspecified)
+  bench.fail('uploadPart', 3, unspecified)
   await throws(() => idle(bench), unspecified)
-  equal(bench.aborted, 3)
+  equal(bench.aborted, 1)
   equal(bench.awake, true)
   equal(bench.files.get('/workspace/report'), 'latest')
   equal([...bench.state], before)
@@ -569,18 +585,7 @@ test('confirmed purge removes snapshots and receipt after stopping the workbench
   equal(bench.files.size, 0)
 })
 
-test('archive byte chunks are rebatched intact across file and multipart boundaries', async () => {
-  let source = async function* () {
-    yield new Uint8Array([0, 1])
-    yield new Uint8Array([2, 3, 4, 5, 6, 7, 8])
-    yield new Uint8Array([9])
-  }
-  let result = []
-  for await (let part of chunks(source(), 4)) result.push([...part])
-  equal(result, [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]])
-})
-
-test('an outbound archive read streams bytes only from the calling container', async () => {
+test('a container reads and writes only its own archives', async () => {
   let key = 'a9560c84-ae13-421c-96dc-34bd72357834.tar.gz'
   let reads: string[] = []
   let bytes = Uint8Array.of(0, 128, 255)
@@ -592,19 +597,35 @@ test('an outbound archive read streams bytes only from the calling container', a
         size: bytes.length,
       })
     },
+    resumeMultipartUpload: (path: string, upload: string) => ({
+      uploadPart: (partNumber: number, part: Uint8Array) => {
+        reads.push(`${path} ${upload} ${part}`)
+        return Promise.resolve({ partNumber, etag: 'tag' })
+      },
+    }),
   }
   let get = (path: string, method = 'GET') =>
     snapshot(
       bucket,
       'mine',
-      new Request(`http://${RECOVERY_HOST}/${path}`, { method }),
+      new Request(`http://${RECOVERY_HOST}/${path}`, {
+        method,
+        body: method == 'PUT' ? bytes : undefined,
+      }),
     )
   equal((await get(`others/${key}`)).status, 404)
-  equal((await get(key, 'PUT')).status, 405)
+  equal((await get(key, 'DELETE')).status, 405)
+  equal((await get(key, 'PUT')).status, 400)
+  equal((await get(`others/${key}?upload=u&part=1`, 'PUT')).status, 404)
   let reply = await get(key)
   equal(reply.headers.get('Content-Length'), '3')
   equal([...await reply.bytes()], [0, 128, 255])
-  equal(reads, [`workbench/mine/${key}`])
+  let sent = await get(`${key}?upload=u&part=2`, 'PUT')
+  equal(await sent.json(), { partNumber: 2, etag: 'tag' })
+  equal(reads, [
+    `workbench/mine/${key}`,
+    `workbench/mine/${key} u 0,128,255`,
+  ])
 })
 
 // The recovery script, run over a directory standing in for the container's /.
@@ -617,12 +638,66 @@ let sh = async (command: string) => {
     stderr: text.decode(out.stderr),
   }
 }
-let local = (root: string) =>
-  filesystem(
-    { live: () => true, exec: sh },
-    async function* () {},
-    root,
+/** What a container's private host does, over a bucket held in memory. */
+let hosted = () => {
+  let archives = new Map<string, Uint8Array<ArrayBuffer>>()
+  let sizes: number[] = []
+  let refusals = 0
+  let parts = new Map<number, Uint8Array<ArrayBuffer>>()
+  let bucket = {
+    get: (key: string) => {
+      let found = archives.get(key)
+      return Promise.resolve(
+        found ? { body: new Blob([found]).stream(), size: found.length } : null,
+      )
+    },
+    resumeMultipartUpload: () => ({
+      uploadPart: (partNumber: number, bytes: Uint8Array) => {
+        if (refusals) {
+          refusals--
+          return Promise.reject(new Error('refused'))
+        }
+        parts.set(partNumber, new Uint8Array(bytes))
+        return Promise.resolve({ partNumber, etag: `tag ${partNumber}` })
+      },
+    }),
+  }
+  let server = Deno.serve(
+    { port: 0, hostname: '127.0.0.1', onListen: () => {} },
+    (request) => snapshot(bucket, 'mine', request),
   )
+  let origin = `http://127.0.0.1:${server.addr.port}`
+  let local = (root: string, exec = sh) => {
+    let fs = filesystem({ live: () => true, exec }, root, origin)
+    return {
+      ...fs,
+      /** Save as the object does: begin an upload, then join its parts. */
+      save: async () => {
+        parts.clear()
+        let name = `${crypto.randomUUID()}.tar.gz`
+        let sent = await fs.save(name, 'an+upload')
+        let joined = await new Blob(
+          sent.parts.map(({ partNumber, etag }) => {
+            equal(etag, `tag ${partNumber}`)
+            return parts.get(partNumber)!
+          }),
+        ).bytes()
+        equal(joined.length, sent.size)
+        sizes = sent.parts.map((p) => parts.get(p.partNumber)!.length)
+        archives.set(`workbench/mine/${name}`, joined)
+        return { name, size: sent.size, bytes: joined }
+      },
+    }
+  }
+  return {
+    local,
+    get sizes() {
+      return sizes
+    },
+    refuse: (times: number) => void (refusals = times),
+    [Symbol.asyncDispose]: () => server.shutdown(),
+  }
+}
 let image = async (root: string, files: Record<string, string>) => {
   for (let [name, text] of Object.entries(files)) {
     let dir = `${root}/${name}`.replace(/\/[^/]*$/, '')
@@ -641,6 +716,8 @@ let listed = async (root: string, dir = ''): Promise<string[]> => {
 }
 
 test('a woken sandbox gets back its changed files and deletions, without caches', async () => {
+  await using host = hosted()
+  let { local } = host
   let made = await Deno.makeTempDir()
   try {
     let base = {
@@ -663,10 +740,9 @@ test('a woken sandbox gets back its changed files and deletions, without caches'
       'root/.cache/ms-playwright/chrome': 'cached',
     })
     await Deno.remove(`${was}/etc/gone`)
-    let size = await local(was).run('save')
-    let archive = `file://${was}/.yak-recovery/snapshot.tar.gz`
+    let { name, size } = await local(was).save()
     let fs = local(woken)
-    let said = await fs.run('restore', archive, size)
+    let said = await fs.restore(name, size)
     equal(typeof JSON.parse(said).restoreMs, 'number')
     equal(await listed(woken), [
       'etc/conf',
@@ -675,20 +751,16 @@ test('a woken sandbox gets back its changed files and deletions, without caches'
       'workspace/notes',
     ])
     equal(await Deno.readTextFile(`${woken}/etc/conf`), 'edited')
-    await throws(() => fs.run('restore', archive, String(Number(size) + 1)))
+    await throws(() => fs.restore(name, size + 1))
 
     await Deno.remove(`${woken}/.yak-recovery/baseline.json`)
     await Deno.writeTextFile(
       `${woken}/workspace/notes`,
       'after missing baseline',
     )
-    let repaired = await fs.run('save')
+    let repaired = await fs.save()
     equal(await Deno.readTextFile(`${woken}/.yak-recovery/baseline.json`), '{}')
-    await local(was).run(
-      'restore',
-      `file://${woken}/.yak-recovery/snapshot.tar.gz`,
-      repaired,
-    )
+    await local(was).restore(repaired.name, repaired.size)
     equal(
       await Deno.readTextFile(`${was}/workspace/notes`),
       'after missing baseline',
@@ -699,6 +771,8 @@ test('a woken sandbox gets back its changed files and deletions, without caches'
 })
 
 test('a restored sandbox saves again only once a file changes', async () => {
+  await using host = hosted()
+  let { local } = host
   let made = await Deno.makeTempDir()
   try {
     let [was, woken] = [`${made}/was`, `${made}/woken`]
@@ -707,32 +781,31 @@ test('a restored sandbox saves again only once a file changes', async () => {
       equal(await local(root).run('fresh'), 'fresh')
     }
     await image(was, { 'workspace/notes': 'kept' })
-    let size = await local(was).run('save', 'changed')
+    let { name, size } = await local(was).save()
     let fs = local(woken)
-    await fs.run(
-      'restore',
-      `file://${was}/.yak-recovery/snapshot.tar.gz`,
-      size,
-    )
-    equal(await fs.run('save', 'changed'), 'unchanged')
+    await fs.restore(name, size)
+    equal(await fs.run('changed'), 'unchanged')
     // A file made and gone leaves the folder's times moved and nothing else.
     await image(woken, { 'workspace/passing': 'x' })
     await Deno.remove(`${woken}/workspace/passing`)
-    equal(await fs.run('save', 'changed'), 'unchanged')
+    equal(await fs.run('changed'), 'unchanged')
     await image(woken, { 'workspace/notes': 'edit' })
-    equal(Number(await fs.run('save', 'changed')) > 0, true)
+    equal(await fs.run('changed'), 'changed')
+    await fs.save()
     // Never reported kept, so it is saved again.
-    equal(Number(await fs.run('save', 'changed')) > 0, true)
+    equal(await fs.run('changed'), 'changed')
     await fs.run('saved')
-    equal(await fs.run('save', 'changed'), 'unchanged')
+    equal(await fs.run('changed'), 'unchanged')
     await Deno.remove(`${woken}/etc/conf`)
-    equal(Number(await fs.run('save', 'changed')) > 0, true)
+    equal(await fs.run('changed'), 'changed')
   } finally {
     await Deno.remove(made, { recursive: true })
   }
 })
 
 test('a snapshot skips entries it cannot read instead of failing', async () => {
+  await using host = hosted()
+  let { local } = host
   let root = await Deno.makeTempDir()
   try {
     await Deno.writeTextFile(`${root}/notes`, 'kept')
@@ -740,7 +813,7 @@ test('a snapshot skips entries it cannot read instead of failing', async () => {
     let fs = local(root)
     equal(await fs.run('fresh'), 'fresh')
     await Deno.writeTextFile(`${root}/notes`, 'edited')
-    equal(Number(await fs.run('save')) > 0, true)
+    equal((await fs.save()).size > 0, true)
   } finally {
     await Deno.chmod(`${root}/sealed`, 0o700)
     await Deno.remove(root, { recursive: true })
@@ -749,43 +822,24 @@ test('a snapshot skips entries it cannot read instead of failing', async () => {
 
 // Bug 27712ac6: a save that filled the disk left its partial archive there, so
 // the commands after it had no room to write either.
-test('a save that runs out of room gives back what its archive took', async () => {
-  let root = await Deno.makeTempDir()
-  try {
-    equal(await local(root).run('fresh'), 'fresh')
-    let noise = crypto.getRandomValues(new Uint8Array(60_000))
-    for (let n of [1, 2, 3, 4]) {
-      await Deno.writeFile(`${root}/noise${n}`, noise)
-    }
-    // A file size limit stands in for the full disk: the write fails midway.
-    let full = filesystem(
-      { live: () => true, exec: (command) => sh(`ulimit -f 128; ${command}`) },
-      async function* () {},
-      root,
-    )
-    await throws(() => full.run('save'), 'File too large')
-    let left = [...Deno.readDirSync(`${root}/.yak-recovery`)].map((e) => e.name)
-    equal(left, ['baseline.json'])
-    equal(Number(await local(root).run('save')) > 0, true)
-  } finally {
-    await Deno.remove(root, { recursive: true })
-  }
-})
-
 test('a snapshot keeps every byte when an interrupted write left the baseline empty', async () => {
+  await using host = hosted()
+  let { local } = host
   let root = await Deno.makeTempDir()
   try {
     await Deno.mkdir(`${root}/.yak-recovery`)
     await Deno.writeTextFile(`${root}/.yak-recovery/baseline.json`, '')
     await Deno.writeTextFile(`${root}/notes`, 'kept')
     let fs = local(root)
-    equal(Number(await fs.run('save')) > 0, true)
+    equal((await fs.save()).size > 0, true)
   } finally {
     await Deno.remove(root, { recursive: true })
   }
 })
 
 test('a restored file the image already has is not kept again', async () => {
+  await using host = hosted()
+  let { local } = host
   let made = await Deno.makeTempDir()
   try {
     let [was, woken] = [`${made}/was`, `${made}/woken`]
@@ -796,17 +850,68 @@ test('a restored file the image already has is not kept again', async () => {
     await image(was, { 'etc/conf': 'image' })
     equal(await local(was).run('fresh'), 'fresh')
     await lib(was)
-    let size = await local(was).run('save')
+    let { name, size } = await local(was).save()
     await lib(woken)
     let fs = local(woken)
     equal(await fs.run('fresh'), 'fresh')
-    let archive = `${woken}/.yak-recovery/snapshot.tar.gz`
-    await fs.run('restore', `file://${was}/.yak-recovery/snapshot.tar.gz`, size)
-    await fs.run('save')
+    await fs.restore(name, size)
+    let archive = `${made}/again.tar.gz`
+    await Deno.writeFile(archive, (await fs.save()).bytes)
     let kept = (await sh(`tar -tzf ${archive}`)).stdout.split('\n')
     equal(kept.includes('usr/lib/libx.so'), false)
   } finally {
     await Deno.remove(made, { recursive: true })
+  }
+})
+
+test('a sandbox with no room for its archive is still saved, and restores from it', async () => {
+  await using host = hosted()
+  let made = await Deno.makeTempDir()
+  try {
+    let [was, woken] = [`${made}/was`, `${made}/woken`]
+    // No file the save writes may pass 64 KB, where its archive is 11 MB.
+    let cramped = host.local(was, (command) => sh(`ulimit -f 64; ${command}`))
+    await Deno.mkdir(was)
+    await Deno.mkdir(woken)
+    equal(await cramped.run('fresh'), 'fresh')
+    let part = 5 * 1024 * 1024
+    let big = new Uint8Array(part * 2 + 1000)
+    for (let at = 0; at < big.length; at += 65536) {
+      crypto.getRandomValues(big.subarray(at, at + 65536))
+    }
+    await Deno.writeFile(`${was}/big`, big)
+    // An archive an older save packed here is given back to the disk.
+    await image(was, { '.yak-recovery/snapshot.tar.gz': 'old' })
+    host.refuse(1)
+    let { name, size } = await cramped.save()
+    equal(host.sizes.slice(0, 2), [part, part])
+    equal(host.sizes.length, 3)
+    let kept = async (root: string) =>
+      (await Array.fromAsync(Deno.readDir(`${root}/.yak-recovery`)))
+        .map((entry) => entry.name).sort()
+    equal(await kept(was), ['baseline.json', 'saved.json.next'])
+    let fs = host.local(woken)
+    await fs.run('fresh')
+    await fs.restore(name, size)
+    equal(await Deno.readFile(`${woken}/big`), big)
+    equal(await kept(woken), ['baseline.json', 'saved.json'])
+  } finally {
+    await Deno.remove(made, { recursive: true })
+  }
+})
+
+test('a part refused every time fails the save with its reason', async () => {
+  await using host = hosted()
+  let root = await Deno.makeTempDir()
+  try {
+    let fs = host.local(root)
+    await fs.run('fresh')
+    await image(root, { notes: 'kept' })
+    host.refuse(3)
+    await throws(() => fs.save(), 'refused')
+    equal((await fs.save()).size > 0, true)
+  } finally {
+    await Deno.remove(root, { recursive: true })
   }
 })
 

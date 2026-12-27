@@ -41,8 +41,8 @@ redact_query_string = true
 enabled = true
 invocation_logs = true
 
-# An idle alarm streams the entire container archive through the SDK and R2.
-# Give that invocation the same CPU budget as the kernel's Durable Objects.
+# An idle alarm waits on the container's whole save, whose parts reach R2
+# through ContainerProxy. Give each invocation the same CPU budget as the kernel's Durable Objects.
 [limits]
 cpu_ms = 300000
 
