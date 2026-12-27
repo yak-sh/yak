@@ -14,10 +14,11 @@
  *     the person's Wire holds it for that agent alone, and its next tool
  *     result carries it (@yaks/mcp/stream `Reply`), across reconnects;
  *   - otherwise the person's Operator conversation in the space the thread
- *     was said in, or their own space (directory.ts `own`): an outcome or a
- *     question starts a turn there on the `support` channel, and any other
- *     answer is a line it reads on its next turn. Neither is drawn to the
- *     person (operator-draw.ts);
+ *     was said in, or their own space (directory.ts `own`): an outcome, a
+ *     question or the first answer to what the Operator last said starts a
+ *     turn there on the `support` channel, and any further answer is a line
+ *     it reads on its next turn. Neither is drawn to the person
+ *     (operator-draw.ts);
  *   - for a thread the platform's owner opened and somebody outside the fleet
  *     completed, a letter to Shep (@yaks/feedback/support `relayed`). An answer written
  *     from the fleet's own account is Shep's already, so it is not mailed back
@@ -71,8 +72,18 @@ export let carrying = (t: Thread, eid: string): { m?: Message } | null => {
     : {}
 }
 
+// Whether `m` is the first answer to what the thread's Operator last said, so
+// work may be waiting on it. Feedback a person sent from a page has no such
+// work, and they read its answer there.
+let awaited = (t: Thread, m: Message): boolean => {
+  let before = t.messages[t.messages.findIndex((o) => o.eid == m.eid) - 1]
+  return !t.page && before?.from != 'platform'
+}
+
 /** What the Builder is handed as `eid` is carried. An outcome or a question
- * may need the person, so it starts a turn; anything else waits for one. */
+ * may need the person, and the first answer to what the Operator said may be
+ * what its work waits on, so each starts a turn; a further note waits for
+ * one. */
 export let carried = (
   t: Thread,
   eid: string,
@@ -84,7 +95,7 @@ export let carried = (
   answer: {
     eid,
     body: noted(t, m, link(env, t.eid)),
-    turn: !!t.completed || /\?(\s|$)/.test(m?.words ?? ''),
+    turn: !!t.completed || !!m && (awaited(t, m) || /\?(\s|$)/.test(m.words)),
     hearsay: forApp(t),
     by: m?.by ?? t.completed?.by ?? null,
     via: m?.via ?? null,

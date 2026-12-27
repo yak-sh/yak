@@ -1,7 +1,8 @@
 // An answer in a support thread an Operator opened (support-reply.ts) reaches
-// that Operator conversation, once: a line it reads on its next turn, or a
-// turn of its own where it is an outcome. Nothing posts to the person, and
-// only their own conversation takes it.
+// that Operator conversation, once: a turn of its own where it is an outcome or
+// the first answer to what the Operator last said, or a line it reads on its
+// next turn. Nothing posts to the person, and only their own conversation takes
+// it.
 import { receive } from '@yaks/operator/operator-receive'
 import { line } from '@yaks/query'
 import { equal, ok, test } from '@yaks/testing'
@@ -11,7 +12,7 @@ import { builderOf, SPACE } from './build-door.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
-import { answer, open } from '@yaks/feedback/support'
+import { answer, open, say } from '@yaks/feedback/support'
 import { carry, heard } from './support-reply.ts'
 
 let { env } = platform('support-reply')
@@ -64,24 +65,31 @@ let thread = await open(
   null,
   { 'x-yak-person': person },
 )
-let message = (await answer(
-  kept,
-  thread,
-  { words },
-  { 'x-yak-person': person },
-))!
+let answered = async (words: string) =>
+  (await answer(kept, thread, { words }, { 'x-yak-person': person }))!
+let first = await answered('We are looking at the board.')
+let opened = asked.length
+await carry(env, kept, first)
+await carry(env, kept, first)
+await service.drain()
+let begun = asked.length - opened
+let message = await answered(words)
 let turns = asked.length
 // Carried twice, as a retried run is: kept once.
 await carry(env, kept, message)
 await carry(env, kept, message)
 await service.drain()
 let notes = await store.g.read(
-  line`.entry.session=${root}&.channel.name=support&*`,
+  line`.entry.session=${root}&.channel.name=support&.notice&*`,
 )
 await chat('Did they answer?')
 let next = JSON.stringify(asked.at(-1)!.items)
 
-test('the answer is a note in the conversation it came from, starting no turn', () => {
+test('the first answer to what the Operator said starts one turn', () => {
+  equal(begun, 1)
+})
+
+test('a further answer is a note in the conversation it came from, starting no turn', () => {
   equal(notes.length, 1)
   ok(notes[0].notice && notes[0].system)
   equal((notes[0].entry as { from: string }).from, 'yaks.app')
@@ -104,6 +112,21 @@ test('nothing posts to the person: what they are told is up to the Operator', as
     body: string
   }
   ok(body.includes('your person may not have seen it'))
+})
+
+test('the answer to something the Operator added starts a turn', async () => {
+  await say(
+    kept,
+    thread,
+    { words: 'Which release has it?', person, session: root },
+    null,
+    { 'x-yak-person': person },
+  )
+  let eid = await answered('The one from this morning.')
+  let before = asked.length
+  await carry(env, kept, eid)
+  await service.drain()
+  equal(asked.length, before + 1)
 })
 
 test('an outcome starts a turn that may tell them, kept once', async () => {
