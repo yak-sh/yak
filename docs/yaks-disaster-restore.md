@@ -1,8 +1,10 @@
 # yaks.app disaster recovery
 
 This is the path from a lost Cloudflare account to a serving platform in a new
-one. It has been tested in memory only. Do not enable the nightly copy until a
-restore into a throwaway account (T-11535) has passed.
+one. It has been tested in memory only. Do not enable the nightly copy in
+production until a night of staging (`yaks.fyi`), which holds only test data,
+has been restored into a throwaway account (T-11535). Give staging a bucket
+prefix, witness branch and recovery key of its own.
 
 The new platform is **held** from its first deploy: with the Worker variable
 `RESTORE=on` it serves no page, takes no mail or queue batch, runs no alarm or
@@ -14,11 +16,15 @@ Removing that one variable is the **promotion**.
 1. Stop writes on the original account if it still responds. Write down when it
    stopped, in UTC. If you can't tell, use the time you run step 4.
 2. Using an account independent of Cloudflare, confirm that the GitHub witness
-   branch is intact: compare its head and its last erasure with the last record
-   you kept elsewhere. If it can't be trusted, stop. See
+   branch is intact: its history must contain the last head recorded outside
+   GitHub (T-11697), and its last erasure must be no lower than that record's.
+   If it can't be trusted, stop. See
    [Backup witness recovery](../workers/yak/README.md#backup-witness-recovery).
-3. On a trusted machine, have ready the age identity, the Backblaze read-only
-   key and the GitHub Contents read-only token. All are kept outside Cloudflare.
+3. On a trusted machine, have ready the age identity, which only the `yak`
+   space's owners hold. Then sign in to Backblaze and make a read-only key for
+   the bucket, and sign in to GitHub and make a Contents read-only token for the
+   witness repository. Neither is kept anywhere beforehand. Those sign-ins must
+   not depend on mail or DNS in the lost account.
 
 ## 2. Verify a night and check out its commit
 
@@ -78,6 +84,10 @@ answer installs nothing.
 
 The list can name problems to fix after promotion:
 
+- _Missing from this night_: a store that could not be copied, with the reason,
+  or a file already gone from its bucket. Everything else is restored, and an
+  app or Operator without its store starts empty. To get it back, decline and
+  run the command again with only an older date that has it.
 - _App … needs a space_: the app had moved out of a space that was erased. Give
   it one.
 - _the erased person was alone in …_: the restore passes over the night. An
@@ -147,8 +157,9 @@ Only then move main's deploys to the new account and turn the backup on there.
 - Only current owned workbench archives are copied. `yak_vault_trash` is not: a
   replaced or deleted credential cannot be recovered from its trash.
 - Derived platform assets and source maps, map tiles, temporary browse replies,
-  staging data and unfinished uploads are not copied. The backup holds neither
-  Cloudflare account configuration nor the dispatch namespace's Worker binaries.
+  staging data, unfinished uploads and the reference photos of book orders are
+  not copied. The backup holds neither Cloudflare account configuration nor the
+  dispatch namespace's Worker binaries.
 - Everything written after the copy began is lost.
 
 ## Erasures a restore can miss
@@ -160,5 +171,10 @@ vault, workbenches and files. It cannot remove these:
   account was lost.
 - An upload erased on its own from an app created after the directory was
   copied, whose files may have no app record to find them by.
-- Inference receipts and artifacts of something erased while its app remains:
-  live erasure does not delete them either.
+- Model calls that used something erased while its app remains, such as one
+  upload: live erasure keeps them too. Erasing the app or space removes them.
+- A saved browser sign-in or phone account key that its owner removed: these are
+  erased from the vault without a record. A browser sign-in expires within seven
+  days of being saved.
+- The conversations and other rows an erased person left in the Operator of a
+  space that stays: live erasure keeps them too.

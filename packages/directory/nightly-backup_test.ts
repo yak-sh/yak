@@ -262,7 +262,7 @@ test('a published erasure is required by a restore of an earlier night', async (
 
 // The same physical format for app, Git and Operator stores. No fixture
 // replaces the restore target or the snapshot import.
-let recoveryWorld = async () => {
+let recoveryWorld = async (refused?: string) => {
   let directory = durable(),
     operator = durable(),
     app = durable(),
@@ -300,7 +300,11 @@ let recoveryWorld = async () => {
         throw new Error('no ordinary store call')
       },
       backupStorage: (ask: BackupAsk) =>
-        objectBackup(stores.get(String(id))!, ask),
+        id == refused
+          ? Promise.resolve(
+            Response.json({ refused: 'too little room' }, { status: 409 }),
+          )
+          : objectBackup(stores.get(String(id))!, ask),
     }),
   }
   let blobs = memoryBucket(), models = memoryBucket(), source = benches('old')
@@ -607,6 +611,70 @@ test('a verified night restores objects, vault and workbench without erased rows
   } finally {
     for (let store of installed.values()) store[Symbol.dispose]()
   }
+})
+
+test('a night missing one store restores every other and names it', async () => {
+  using w = await recoveryWorld('team/notes')
+  await w.night()
+  equal(w.told.map(({ status }) => status), ['incomplete'])
+  using to = target()
+  let { value } = await recoverPlatform(
+    w.recovery(),
+    identity,
+    () => Promise.resolve(to.workspace),
+    (_root, error) => {
+      throw error
+    },
+  )
+  equal(value.missing, [{ name: 'app team/notes', reason: 'too little room' }])
+  ok(to.stores.has('space') && !to.stores.has('team/notes'))
+  equal(new TextDecoder().decode(to.blobs.held.get('sha/photo')), 'a photo')
+})
+
+test('without the Git store no night is made', async () => {
+  using w = await recoveryWorld(GIT_STORE)
+  await throws(() => w.night(), 'too little room')
+  equal(w.roots, [])
+})
+
+test('a night whose replies were lost restores whole', async () => {
+  using w = await recoveryWorld()
+  let { host } = w, { fetch } = host, { anchor } = host.witness
+  let seen = new Set<string | null>()
+  host.clock = { ...host.clock!, after: (_ms, run) => system.after(0, run) }
+  // Every part is stored, and the first answer for each never arrives.
+  host.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    let answer = await fetch!(input, init)
+    let part = new Headers(init?.headers).get('content-md5')
+    if (init?.method != 'PUT' || seen.has(part)) return answer
+    seen.add(part)
+    throw new TypeError('connection lost')
+  }) as typeof fetch
+  let anchored = 0
+  host.witness.anchor = (night) => ({
+    record: async (root) => {
+      if (!anchored++) {
+        await anchor(night).record(root)
+        throw new Error('no answer')
+      }
+      equal(root, w.roots[0])
+    },
+  })
+  await throws(() => w.night(), 'no answer')
+  await w.night()
+  ok(seen.size > 1)
+  equal([w.roots.length, anchored], [1, 2])
+  using to = target()
+  let { value } = await recoverPlatform(
+    w.recovery(),
+    identity,
+    () => Promise.resolve(to.workspace),
+    (_root, error) => {
+      throw error
+    },
+  )
+  equal(value.missing, [])
+  equal(to.stores.size, 5)
 })
 
 for (let fault of ['corrupt', 'missing', 'expired']) {

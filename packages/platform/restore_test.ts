@@ -20,7 +20,15 @@ let erased = {
   app: 'gone',
 } as const
 let git = { kind: 'git', handle: 'yak/git' } as const
-let stages = (wrong = false) => {
+type Lacks = { name: string; reason: string }[]
+let stages = (
+  wrong = false,
+  { without, listed = [], files = [] }: {
+    without?: string
+    listed?: Lacks
+    files?: { key: string; by: string }[]
+  } = {},
+) => {
   let marked: string[] = []
   let target: RestoreTarget = {
     reserve: () => Promise.resolve(void marked.push('reserve')),
@@ -59,6 +67,12 @@ let stages = (wrong = false) => {
   }
   let exclusions = [{ kind: 'app', id: 'gone' }]
   let entries = async function* () {
+    for await (let one of all()) if (one.name != without) yield one
+    if (listed.length) {
+      yield entry('backup/missing', undefined, JSON.stringify(listed))
+    }
+  }
+  let all = async function* () {
     yield entry('store/directory/yak/platform', directory)
     yield entry(
       'store/operator/space',
@@ -73,7 +87,7 @@ let stages = (wrong = false) => {
       yield entry(
         `files/${bucket}/settled`,
         { bucket, settled: true },
-        '{"gone":[],"missing":[]}',
+        JSON.stringify({ gone: [], missing: bucket == 'blobs' ? files : [] }),
       )
     }
   }
@@ -86,6 +100,7 @@ let stages = (wrong = false) => {
           compatibility: 'yaks.app-1',
           format: 2,
           cut: { ledger: 'yak/platform', through: 0, at },
+          ...listed.length ? { missing: listed.length } : {},
           entries: 9,
           bytes: 100,
           createdAt: new Date(at).toISOString(),
@@ -121,4 +136,37 @@ test('never stage an operator snapshot addressed to a handle other than its dire
   let fixture = stages(true)
   await throws(fixture.go, 'does not match the directory')
   equal(fixture.marked, ['reserve', 'directory'])
+})
+
+let full = (name: string) => [{ name, reason: 'too full' }]
+
+test('a night without one store restores the rest and says which', async () => {
+  let name = 'store/operator/space'
+  let fixture = stages(false, { without: name, listed: full(name) })
+  equal(await fixture.go(), [{ name: 'operator space', reason: 'too full' }])
+  equal(fixture.marked.includes('operator'), false)
+  equal(fixture.marked.at(-1), 'dropShared')
+})
+
+test('an erased store the night could not copy is nothing to report', async () => {
+  let name = 'store/app/gone'
+  equal(await stages(false, { without: name, listed: full(name) }).go(), [])
+})
+
+test('a store or Git history absent without a reason is refused', async () => {
+  let name = 'store/operator/space'
+  for (
+    let lacks of [
+      { without: name },
+      { without: name, listed: full('store/operator/other') },
+      { without: 'store/git/yak/git', listed: full('store/git/yak/git') },
+    ]
+  ) await throws(stages(false, lacks).go, 'backup is missing stores')
+})
+
+test('a file already gone when the night was made is named, unless erased', async () => {
+  let files = [{ key: 'sha/a', by: 'cart' }, { key: 'sha/b', by: 'gone' }]
+  equal((await stages(false, { files }).go()).map(({ name }) => name), [
+    'file sha/a',
+  ])
 })

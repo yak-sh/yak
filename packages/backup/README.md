@@ -242,8 +242,9 @@ same root.
 - Two runs can't advance one night: each save replaces only what was read, and
   the later one throws `Overtaken`.
 - An entry whose `unavailable(error)` gives a reason is left out. The night ends
-  `incomplete`, and the entry `backup/missing` lists each name and reason. Any
-  other failure is thrown, and the next step tries again from what was saved.
+  `incomplete` and can still be restored, and the entry `backup/missing` lists
+  each name and reason (`missingOf`). Any other failure is thrown, and the next
+  step tries again from what was saved.
 - A night still unfinished a day after its cut ends `failed`, with no root.
 - `tell` receives how each night ended, without naming any entry. It is also
   told when a night can't begin, and once after `TRIES` failures in a row.

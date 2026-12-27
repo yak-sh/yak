@@ -233,8 +233,8 @@ publish a complete inventory. Retry with a fresh directory cut if a store moved
 between enumeration and export.
 
 `pagedStoreBackup` gives the same stores a page at a time. A store it can't copy
-is left out with its reason instead of failing the backup, but a directory it
-can't copy fails it.
+is left out with its reason instead of failing the backup, but a directory or
+Git store it can't copy fails it.
 
 `nightlyBackup(host)` (`@yaks/directory/nightly-backup`) puts the platform's
 night together for `step`

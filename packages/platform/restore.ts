@@ -4,6 +4,7 @@
 import { type Restored, type RestoredEntry, RUN_MS } from '@yaks/backup'
 import { type RestoredFile, settledOf } from '@yaks/backup/bucket'
 import type { Exclusions } from '@yaks/backup/exclusions'
+import { MISSING, type Missing, missingOf } from '@yaks/backup/nightly'
 import type { Owner } from '@yaks/sandbox/backup'
 import {
   type FileFilter,
@@ -89,21 +90,19 @@ export let ERASABLE: ReadonlySet<string> = new Set([
 ])
 let buckets: Bucket[] = ['blobs', 'model-receipts']
 
+// Two addresses may name one store: the backup copied it for the first and
+// lists the other as missing.
 let fleet = (expected: readonly StoreAddress[]) => {
   let stores = new Map<string, StoreAddress>()
-  let physical = new Set([`Store:${PLATFORM_STORE}`])
   for (let address of expected) {
     let name = storeName(address)
-    let key = `${
-      address.kind == 'operator' ? 'Builder' : 'Store'
-    }:${address.handle}`
     if (
       !safe(name) || !safe(address.handle) || stores.has(name) ||
-      physical.has(key) || address.kind == 'directory'
+      address.kind == 'directory' ||
+      address.kind != 'operator' && address.handle == PLATFORM_STORE
     ) {
       refuse('ambiguous store inventory')
     }
-    physical.add(key)
     stores.set(name, address)
   }
   if (![...stores.values()].some(({ kind }) => kind === 'git')) {
@@ -117,7 +116,7 @@ let files = async (
   filter: FileFilter,
   target: RestoreTarget,
   settled: Set<Bucket>,
-) => {
+): Promise<{ key: string; by: string }[]> => {
   let about = entry.metadata as {
     bucket?: Bucket
     settled?: boolean
@@ -133,10 +132,10 @@ let files = async (
   }
   if (entry.name == `files/${bucket}/settled` && about.settled === true) {
     let close = await settledOf(entry)
-    if (!close || close.missing.length) refuse('bucket is missing named files')
-    await target.settle(bucket, close!.stands)
+    if (!close) return refuse('invalid bucket settlement')
+    await target.settle(bucket, close.stands)
     settled.add(bucket)
-    return
+    return close.missing
   }
   if (about.settled || !about.file && !about.pack) refuse('invalid file entry')
   for await (let file of restoredFiles(entry, filter)) {
@@ -151,24 +150,26 @@ let files = async (
     }
     await target.file({ ...file, bucket })
   }
+  return []
 }
 
-/** A complete yaks.app night, staged without creating an account or arming an
- * alarm. The uploader must validate enough target metadata to reserve its
+/** A yaks.app night, staged without creating an account or arming an alarm. It
+ * answers what the night is missing: each store it could not copy, and each file
+ * already gone from its bucket. A store absent for no stated reason is refused.
+ * The uploader must validate enough target metadata to reserve its
  * isolated account before writing. Unknown entries or exclusions fail closed. */
 export let stagePlatform = async (
   copy: Restored,
   target: RestoreTarget,
-): Promise<void> => {
+): Promise<Missing[]> => {
   let { inventory, entries, exclusions } = copy
   let cut = inventory.cut
   if (
     !exclusions || !cut || cut.ledger !== PLATFORM_STORE ||
     Date.parse(inventory.expiresAt) - cut.at > 12 * RUN_MS + RUN_MS ||
-    inventory.missing ||
     exclusions.addresses.some(({ kind }) => !ERASABLE.has(kind))
   ) {
-    return refuse('not a complete platform night with supported exclusions')
+    return refuse('not a platform night with supported exclusions')
   }
   await target.reserve()
   let iterator = entries[Symbol.asyncIterator]()
@@ -186,11 +187,16 @@ export let stagePlatform = async (
   let read = { [Symbol.asyncIterator]: () => iterator }
   let settled = new Set<Bucket>()
   let vault = false, unowned = false, afterStores = false
+  let uncopied: Missing[] | undefined, missing: Missing[] = []
   try {
     await target.store(directoryAddress, directory.body)
     let staged = await target.directory(exclusions)
     let stores = fleet(staged.stores)
     let filter = await platformFileFilter(staged.files, exclusions)
+    let gone = ({ kind, space, app, visit }: StoreAddress) =>
+      kind === 'operator' && !!space && exclusions.omits('space', space) ||
+      !!app && exclusions.omits('app', app) ||
+      !!visit && staged.omitVisit(visit)
     for await (let entry of read) {
       if (entry.name.startsWith('store/')) {
         let address = stores.get(entry.name)
@@ -201,17 +207,11 @@ export let stagePlatform = async (
           return refuse('store does not match the directory cut')
         }
         stores.delete(entry.name)
-        if (
-          address.kind === 'operator' && address.space &&
-            exclusions.omits('space', address.space) ||
-          address.app && exclusions.omits('app', address.app) ||
-          address.visit && staged.omitVisit(address.visit)
-        ) {
-          await drain(entry.body)
-        } else await target.store(address, entry.body)
+        if (gone(address)) await drain(entry.body)
+        else await target.store(address, entry.body)
       } else {
         afterStores = true
-        if (stores.size) {
+        if (stores.size && !inventory.missing) {
           return refuse('backup is missing stores named by the directory')
         }
         if (entry.name == 'vault/rows' && !vault) {
@@ -251,15 +251,41 @@ export let stagePlatform = async (
             exclusions.omits('person', workbench.to)
           ) await drain(entry.body)
           else await target.workbench(workbench, entry)
-        } else if (unowned) await files(entry, filter, target, settled)
-        else return refuse('unexpected backup entry')
+        } else if (
+          entry.name == MISSING && settled.size === buckets.length && !uncopied
+        ) uncopied = await missingOf(entry)
+        else if (unowned) {
+          for (let { key, by } of await files(entry, filter, target, settled)) {
+            if (exclusions.omits('app', by)) continue
+            missing.push({
+              name: `file ${key}`,
+              reason: `app ${by} names it, and it was already gone`,
+            })
+          }
+        } else return refuse('unexpected backup entry')
       }
     }
     if (!vault || !unowned || settled.size !== buckets.length) {
       return refuse('backup inventory is incomplete')
     }
+    let reasons = new Map(uncopied?.map(({ name, reason }) => [name, reason]))
+    if (
+      (uncopied?.length ?? 0) !== (inventory.missing ?? 0) ||
+      reasons.size !== stores.size ||
+      [...stores].some(([name, { kind }]) =>
+        !reasons.has(name) || kind === 'git'
+      )
+    ) return refuse('backup is missing stores it does not account for')
+    for (let [name, address] of stores) {
+      if (gone(address)) continue
+      missing.push({
+        name: `${address.kind} ${address.handle}`,
+        reason: reasons.get(name)!,
+      })
+    }
     await target.scrub(exclusions)
     await target.dropShared(await filter.content(target.heldInGit))
+    return missing
   } finally {
     await iterator.return?.()
   }

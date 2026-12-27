@@ -399,7 +399,10 @@ which rechecks the exclusion witness and expiry after staging and discards
 failed attempts before trying the next night. `stagePlatform` verifies store
 addresses against the directory cut, requires both vault entries and both bucket
 settlements, filters erased material, and asks the target to scrub rows and
-shared files. It does not publish data, arm alarms or start effects.
+shared files. It answers what the night is missing: stores it lists as not
+copied, and named files already gone. A store absent without a listed reason, or
+a missing directory or Git store, is refused. It does not publish data, arm
+alarms or start effects.
 
 The SQLite-backed target and private namespace importer are documented under
 [Platform backup recovery](../directory/README.md#platform-backup-recovery).

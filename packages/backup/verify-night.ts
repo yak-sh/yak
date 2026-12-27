@@ -47,7 +47,9 @@ if (import.meta.main) {
       console.log(
         `Verified ${inventory.createdAt}: ${inventory.entries} entries, ${inventory.bytes} bytes, written by commit ${
           inventory.commit ?? 'unknown'
-        }. Skipped ${skipped} candidates. No data was installed.`,
+        }. ${
+          inventory.missing ?? 0
+        } entries could not be copied that night. Skipped ${skipped} candidates. No data was installed.`,
       )
     } catch {
       console.error(

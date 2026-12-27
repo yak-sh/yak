@@ -5,7 +5,7 @@
 import type { Inventory, Recovery } from '@yaks/backup'
 import type { StoreAddress } from '@yaks/platform/restore'
 import type { LocalWorkspace } from './restore-local.ts'
-import { recoverPlatform } from './restore-platform.ts'
+import { recoverPlatform, type StagedPlatform } from './restore-platform.ts'
 import {
   type Remote,
   type RemotePlatform,
@@ -19,6 +19,8 @@ export type Found = {
   owed: ReadonlyMap<StoreAddress, readonly Owed[]>
   /** apps moved out of an erased space, which need another */
   unplaced: readonly string[]
+  /** what this night is without, which an earlier one may hold */
+  missing: StagedPlatform['missing']
 }
 
 export type RestoreRun = {
@@ -41,7 +43,7 @@ export type RestoreRun = {
   rejected?: Parameters<typeof recoverPlatform>[3]
 }
 
-/** Restore the first complete night, or nothing where the owner declines. A
+/** Restore the first night that can be read whole, or nothing where the owner declines. A
  * run that ends early empties the buckets; one that fails after `agree` may
  * have filled some stores, so start again in another empty account. */
 export let restoreNight = async (
@@ -72,6 +74,7 @@ export let restoreNight = async (
       inventory,
       owed: await owedAcross(graphs, run.through),
       unplaced: value.unplaced,
+      missing: value.missing,
     }
     if (!await run.agree(found)) return
     await settleAcross(graphs, found.owed, now())

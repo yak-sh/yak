@@ -15,7 +15,7 @@ import { objectName, stagedWords } from '../workers/yak/restore-words.ts'
 let USAGE =
   `Usage: deno run -A bin/restore-yak.ts <held Worker origin> <account id> <vault database id> <private directory> <stopped at, ISO time or now> <B2 origin> <bucket> <prefix/> <GitHub owner/repo> <branch> <UTC date> [older dates...]`
 
-let show = ({ inventory, owed, unplaced }: Found) => {
+let show = ({ inventory, owed, unplaced, missing }: Found) => {
   console.log(
     `\nNight ${inventory.createdAt}, written by commit ${
       inventory.commit ?? 'unknown'
@@ -36,6 +36,8 @@ let show = ({ inventory, owed, unplaced }: Found) => {
       )
     }
   }
+  if (missing.length) console.log('\nMissing from this night:')
+  for (let { name, reason } of missing) console.log(`  ${name} · ${reason}`)
   for (let app of unplaced) console.log(`\nApp ${app} needs a space.`)
 }
 

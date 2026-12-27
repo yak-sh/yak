@@ -21,7 +21,9 @@ export type Attempt<T> = {
   discard(): Promise<void>
 }
 
-/** Return the first fully staged, complete night. The caller owns promotion
+/** Return the first fully staged night. One that could not copy everything
+ * counts, with `inventory.missing` saying so: a store that can never be copied
+ * must not cost every other one. The caller owns promotion
  * and must keep traffic and effects off until it has reconciled pending work. */
 export let recover = async <T>(
   options: Recovery,
@@ -42,7 +44,6 @@ export let recover = async <T>(
         options.evidence,
         now,
       )
-      if (copy.inventory.missing) throw new Error('backup is incomplete')
       let { entries, inventory, exclusions } = copy, complete = false
       let read = async function* () {
         for await (let entry of entries) yield entry

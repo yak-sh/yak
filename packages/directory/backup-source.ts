@@ -85,6 +85,10 @@ let nameOf = ({ kind, handle, space, app, visit }: StoreAddress) =>
 let keyOf = ({ kind, handle }: StoreAddress) =>
   `${kind == 'operator' ? 'Builder' : 'Store'}:${handle}`
 
+// The Git store is every space's history, which a restore needs whole to take
+// erased apps out, so a night without it is tried again, not made.
+let spared = ({ kind }: StoreAddress) => kind == 'git' ? undefined : reasonOf
+
 /** The plain reason one store could not be copied. Undefined for any other
  * failure, which the caller must propagate. */
 let reasonOf = (error: unknown): string | undefined => {
@@ -114,7 +118,7 @@ let entry = async (
     compression: 'gzip',
     revision,
     copiedRevision: () => copied,
-    unavailable: reasonOf,
+    unavailable: spared(address),
     async open() {
       let response = await open(address, { op: 'copy', bookmarks })
       let reader = snapshotReader(), ended = false, mark: string | undefined
@@ -261,7 +265,7 @@ let deferred = (address: StoreAddress, error: unknown): SourceEntry => ({
   metadata: address,
   compression: 'gzip',
   open: () => Promise.reject(error),
-  unavailable: reasonOf,
+  unavailable: spared(address),
 })
 
 let prepared = async (
@@ -304,7 +308,7 @@ let directoryEntry = (
 }
 
 /** The same stores as storeBackup, a page of at most `pageSize` addresses at
- * a time. The directory copy propagates its failures; a tenant's failure is
+ * a time. The directory's and Git's failures propagate; a tenant's failure is
  * an entry whose unavailable() gives its reason. */
 export let pagedStoreBackup = (
   namespaces: { STORE: Namespace; BUILDER: Namespace },

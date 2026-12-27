@@ -5,13 +5,15 @@
 import { type Clock, lanes, system } from '@yaks/fp'
 import { fresh, listing, rooted, settling } from './backup.ts'
 import { counted, type Listed, paging } from './inventory.ts'
-import { encode, sealer, writing } from './objects.ts'
+import { decode, encode, sealer, writing } from './objects.ts'
 import type { Checkpoints, PagedSource } from './paged-types.ts'
+import { collect } from './streams.ts'
 import { planting } from './tree.ts'
 import type {
   Anchor,
   Cut,
   Destination,
+  RestoredEntry,
   Reuse,
   Root,
   SourceEntry,
@@ -32,6 +34,23 @@ export let TRIES = 5
 let LANES = 3
 
 export type Missing = { name: string; reason: string }
+
+/** The entry listing what a night could not copy, after every other one. */
+export let MISSING: string = 'backup/missing'
+
+/** What a restored {@link MISSING} entry lists. */
+export let missingOf = async (
+  { body }: Pick<RestoredEntry, 'body'>,
+): Promise<Missing[]> => {
+  let list = decode<Missing[]>(await collect(body, 64 * 1024 * 1024))
+  if (
+    !Array.isArray(list) ||
+    list.some((one) =>
+      typeof one?.name != 'string' || typeof one.reason != 'string'
+    )
+  ) throw new Error('invalid list of what a backup is missing')
+  return list
+}
 
 /** What a monitor apart from the scheduler hears. It names no store. */
 export type Receipt = {
@@ -314,7 +333,7 @@ let rooting = async (
 ): Promise<Night> => {
   if (n.missing.length) {
     let entry: SourceEntry = {
-      name: 'backup/missing',
+      name: MISSING,
       count: n.missing.length,
       compression: 'gzip',
       metadata: { missing: n.missing.length },

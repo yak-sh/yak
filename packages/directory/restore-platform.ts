@@ -8,6 +8,7 @@ import {
   type RestoredEntry,
 } from '@yaks/backup'
 import type { Exclusions } from '@yaks/backup/exclusions'
+import type { Missing } from '@yaks/backup/nightly'
 import { type Bucket, bucketObjects, type Objects, patient } from '@yaks/blob'
 import { type D1Vault, keptVaultRows, type StoredVaultRows } from '@yaks/d1'
 import { backupState } from '@yaks/durable-object/backup'
@@ -58,6 +59,8 @@ export type Workspace = {
 export type StagedPlatform = {
   stores: ReadonlyMap<StoreAddress, StoreState>
   unplaced: readonly string[]
+  /** what the night could not copy, and files already gone when it was made */
+  missing: readonly Missing[]
 }
 
 let restoredStore = async (sql: Driver, body: Body, directory: boolean) => {
@@ -241,8 +244,8 @@ export let platformAttempt = (
   }
   return {
     async stage(copy) {
-      await stagePlatform(copy, target)
-      return { stores, unplaced }
+      let missing = await stagePlatform(copy, target)
+      return { stores, unplaced, missing }
     },
     async discard() {
       if (reserved) await workspace.discard()
@@ -250,7 +253,7 @@ export let platformAttempt = (
   }
 }
 
-/** Recover the first complete platform night. No application code is started
+/** Recover the first platform night that can be read whole. No application code is started
  * and the result is not promoted. */
 export let recoverPlatform = (
   options: Recovery,
