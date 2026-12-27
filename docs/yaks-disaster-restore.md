@@ -17,14 +17,39 @@ Removing that one variable is the **promotion**.
    stopped, in UTC. If you can't tell, use the time you run step 4.
 2. Using an account independent of Cloudflare, confirm that the GitHub witness
    branch is intact: its history must contain the last head recorded outside
-   GitHub (T-11697), and its last erasure must be no lower than that record's.
-   If it can't be trusted, stop. See
+   GitHub, and its last erasure must be no lower than that record's.
+   [Where the witness's head is recorded](#where-the-witnesss-head-is-recorded)
+   says how to read the record. If the branch can't be trusted, stop. See
    [Backup witness recovery](../workers/yak/README.md#backup-witness-recovery).
 3. On a trusted machine, have ready the age identity, which only the `yak`
    space's owners hold. Then sign in to Backblaze and make a read-only key for
    the bucket, and sign in to GitHub and make a Contents read-only token for the
    witness repository. Neither is kept anywhere beforehand. Those sign-ins must
    not depend on mail or DNS in the lost account.
+
+### Where the witness's head is recorded
+
+The box (yak.sh) reads the branch every ten minutes and keeps its last good head
+and erasure number in its own graph, `~/.yak/yak.db`. The witness's write key
+can't change that record. On the box:
+
+```sh
+yak graph query '.backup_witness ?updated'
+```
+
+`head` is the commit, `through` is the last erasure, and `updated.at` is when
+either last changed. If the branch is rewound, rewritten or deleted, or its
+erasure number falls, the record stays as it was and the tracker gets a bug. A
+change made in the last ten minutes may not be recorded yet.
+
+- **The box is lost but its Cloudflare backup still answers.** The record is in
+  the box's nightly backup, up to a day old. `bin/backup restore <new-dir>`
+  fetches it. That backup is in R2, in the same Cloudflare account as yaks.app.
+- **The box and Cloudflare are both unavailable.** The record can't be read. The
+  repository's Activity page on GitHub is then the only evidence: look for force
+  pushes, deleted branches and commits that aren't `Record backup evidence`. It
+  can't show everything the record would, so the platform's owner decides
+  whether to go on.
 
 ## 2. Verify a night and check out its commit
 

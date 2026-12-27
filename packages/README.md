@@ -423,7 +423,8 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/backup](./backup)** — bounded age-encrypted parts, immutable
   destination versions, encrypted inventories, verified restore streams, and
   S3-compatible storage with Backblaze B2 setup. `./bucket` copies a live bucket
-  consistently.
+  consistently. `./service` records a GitHub witness's head on another machine
+  and reports a rewind.
 - **[@yaks/draft](./draft)** — what a person has typed and not yet sent:
   `draft{by, place, text}` on an entity derived from the person and the place,
   kept by the store and seen by every interface they use until it is sent or

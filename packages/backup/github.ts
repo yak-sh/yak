@@ -23,13 +23,27 @@ let READ = `query($owner:String!,$name:String!,$at:String!){
     __typename ... on Blob{text isTruncated}
   }}
 }`
+let HOLDS = `query($owner:String!,$name:String!,$ref:String!,$at:String!){
+  repository(owner:$owner,name:$name){
+    ref(qualifiedName:$ref){target{oid}} object(expression:$at){__typename}
+  }
+}`
+// Compares from the branch to a commit, so BEHIND is a commit in its history.
+let COMPARE = `query($owner:String!,$name:String!,$ref:String!,$at:String!){
+  repository(owner:$owner,name:$name){
+    ref(qualifiedName:$ref){target{oid} compare(headRef:$at){status}}
+  }
+}`
 let COMMIT = `mutation($input:CreateCommitOnBranchInput!){
   createCommitOnBranch(input:$input){commit{oid}}
 }`
 
 type Reply = {
   repository?: {
-    ref?: { target?: { oid?: string } }
+    ref?: {
+      target?: { oid?: string }
+      compare?: { status?: string } | null
+    } | null
     object?: { __typename: string; text?: string; isTruncated?: boolean } | null
   }
   createCommitOnBranch?: { commit?: { oid?: string } }
@@ -74,6 +88,27 @@ let repo = ({ repository, branch }: GitHub, host: GitHubHost) => {
         ref: `refs/heads/${branch}`,
       })
       return oid(repository?.ref?.target?.oid)
+    },
+    // A commit GitHub no longer has can't be compared, so it is looked up
+    // first; a failed comparison then throws instead of reading as a rewind.
+    since: async (at: string): Promise<{ head?: string; holds: boolean }> => {
+      let asked = { owner, name, ref: `refs/heads/${branch}`, at }
+      let { repository } = await ask(HOLDS, asked)
+      if (repository?.ref === null) return { holds: false }
+      if (repository?.object === null) {
+        return { head: oid(repository.ref?.target?.oid), holds: false }
+      }
+      let { repository: compared } = await ask(COMPARE, asked)
+      if (compared?.ref === null) return { holds: false }
+      let head = oid(compared?.ref?.target?.oid)
+      let status = compared?.ref?.compare?.status
+      if (status == 'IDENTICAL' || status == 'BEHIND') {
+        return { head, holds: true }
+      }
+      if (status == 'AHEAD' || status == 'DIVERGED') {
+        return { head, holds: false }
+      }
+      throw new Error('GitHub did not compare the backup witness branch')
     },
     read: async (head: string, path: string): Promise<unknown> => {
       let { repository } = await ask(READ, {
@@ -200,13 +235,28 @@ let append = async (
   }
 }
 
+/** A branch as it stands. `head` and `through` are absent when the branch is
+ * gone, and `holds` is whether its history contains the commit asked about. */
+export type Standing = { head?: string; through?: number; holds: boolean }
+
 /** The receipt witness and per-run root anchors in one GitHub repository. */
 export let github = (at: GitHub, host: GitHubHost): {
   exclusions: Witness
   anchor(run: string): Anchor
+  /** the branch's head and a ledger's tail at it, and whether its history
+   * still holds `last` */
+  standing(ledger: string, last?: string): Promise<Standing>
 } => {
   let r = repo(at, host)
   return {
+    standing: async (ledger, last) => {
+      let { head, holds } = last
+        ? await r.since(last)
+        : { head: await r.head(), holds: true }
+      return head
+        ? { head, holds, through: await tail(r, head, ledger) }
+        : { holds }
+    },
     exclusions: {
       through: async (ledger) => await tail(r, await r.head(), ledger),
       get: async (ledger, seq) => await found(r, await r.head(), ledger, seq),

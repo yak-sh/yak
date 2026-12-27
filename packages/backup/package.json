@@ -13,6 +13,8 @@
     "./nightly": "./nightly.ts",
     "./state": "./state.ts",
     "./github": "./github.ts",
+    "./vocab": "./vocab.ts",
+    "./service": "./service.ts",
     "./verify-command": "./verify-command.ts",
     "./verify-night": "./verify-night.ts"
   },
@@ -25,16 +27,27 @@
     "./paged": ["node", "worker"],
     "./nightly": ["node", "worker"],
     "./state": ["node", "worker"],
-    "./github": ["node", "worker"]
+    "./github": ["node", "worker"],
+    "./vocab": ["browser"],
+    "./service": ["node"]
   },
   "license": "Apache-2.0",
   "description": "Bounded, encrypted, versioned backup streams with verified restore.",
   "dependencies": {
     "@yaks/blob": "0.2.43",
+    "@yaks/effects": "0.2.43",
     "@yaks/fp": "0.2.43",
+    "@yaks/graph": "0.2.43",
+    "@yaks/host": "0.2.43",
     "@yaks/outside": "0.2.43",
+    "@yaks/process": "0.2.43",
+    "@yaks/vocab": "0.2.43",
     "age-encryption": "0.4.0",
     "aws4fetch": "1.0.20"
   },
-  "devDependencies": { "@yaks/testing": "0.2.43" }
+  "devDependencies": {
+    "@yaks/kernel": "0.2.43",
+    "@yaks/ram": "0.2.43",
+    "@yaks/testing": "0.2.43"
+  }
 }

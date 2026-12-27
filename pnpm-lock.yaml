@@ -740,12 +740,27 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.43
+        version: link:../host
       '@yaks/outside':
         specifier: 0.2.43
         version: link:../outside
+      '@yaks/process':
+        specifier: 0.2.43
+        version: link:../process
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
       age-encryption:
         specifier: 0.4.0
         version: 0.4.0
@@ -753,6 +768,12 @@ importers:
         specifier: 1.0.20
         version: 1.0.20
     devDependencies:
+      '@yaks/kernel':
+        specifier: 0.2.43
+        version: link:../kernel
+      '@yaks/ram':
+        specifier: 0.2.43
+        version: link:../ram
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing

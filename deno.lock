@@ -3823,9 +3823,16 @@
         "packageJson": {
           "dependencies": [
             "npm:@yaks/blob@0.2.43",
+            "npm:@yaks/effects@0.2.43",
             "npm:@yaks/fp@0.2.43",
+            "npm:@yaks/graph@0.2.43",
+            "npm:@yaks/host@0.2.43",
+            "npm:@yaks/kernel@0.2.43",
             "npm:@yaks/outside@0.2.43",
+            "npm:@yaks/process@0.2.43",
+            "npm:@yaks/ram@0.2.43",
             "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/vocab@0.2.43",
             "npm:age-encryption@0.4.0",
             "npm:aws4fetch@1.0.20"
           ]

@@ -1,0 +1,44 @@
+{
+  "$id": "urn:uuid:c2684987-d67f-4e20-88eb-f0058e0ed24f",
+  "title": "backup",
+  "$defs": {
+    "backup_witness": {
+      "$id": "urn:uuid:b2717b07-36e0-4579-92aa-64a039783290",
+      "component": true,
+      "type": "object",
+      "identity": [
+        "repository",
+        "branch",
+        "ledger"
+      ],
+      "description": "the last head of a backup witness branch that contained every head recorded before it, kept where the branch's write key can't change it",
+      "properties": {
+        "repository": {
+          "$id": "urn:uuid:fabb8ee2-0758-4591-b6ec-0fa8bd1df64e",
+          "type": "string",
+          "description": "the witness's GitHub repository, as `owner/name`"
+        },
+        "branch": {
+          "$id": "urn:uuid:f7da0635-029b-461a-81de-b38860193be3",
+          "type": "string",
+          "description": "the branch the witness is kept on"
+        },
+        "ledger": {
+          "$id": "urn:uuid:51c84864-add1-44cb-b2ae-0dce34f77bac",
+          "type": "string",
+          "description": "the erasure ledger whose last number is recorded"
+        },
+        "head": {
+          "$id": "urn:uuid:fa363b3a-1dc4-4b38-874d-6ca9ac124db1",
+          "type": "string",
+          "description": "the SHA of the branch's commit"
+        },
+        "through": {
+          "$id": "urn:uuid:5a860a94-4fc4-44fa-a4c0-8d919d231ef1",
+          "type": "number",
+          "description": "the ledger's last sequence number at that commit; 0 before the first erasure"
+        }
+      }
+    }
+  }
+}

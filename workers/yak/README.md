@@ -2307,11 +2307,13 @@ until the witness's write permissions and recovery procedure have been reviewed.
 1. Stop the source and its erasure publisher, if either is still serving. On a
    trusted machine, sign in to GitHub independently of Cloudflare and obtain
    read access to `yak-sh/backup-witness`. Check the repository's Activity for
-   unexpected commits, force pushes or branch changes. If a trusted earlier head
-   is available, verify it is in the current head's history and inspect changes
-   since it. If the witness may have been altered, stop and recover verified
-   receipts before restoring. A consistent rewind can still look valid if the
-   tail has not gone below the backup's cut.
+   unexpected commits, force pushes or branch changes. The box records the last
+   good head and erasure number
+   ([how to read it](../../docs/yaks-disaster-restore.md#where-the-witnesss-head-is-recorded)):
+   verify that head is in the current head's history and inspect changes since
+   it. If the witness may have been altered, stop and recover verified receipts
+   before restoring. A consistent rewind can still look valid if the tail has
+   not gone below the backup's cut.
 2. Select a retained UTC date. Read `roots/run-YYYY-MM-DD.json` from `main` for
    that date; do not select a root from a Backblaze bucket listing. Read the
    erasure tail in `erasures/ledger-yak%2Fplatform/through.json` (`0` if no

@@ -80,6 +80,8 @@ one.
   cancellation, with usage that names what the cache read and wrote.
 - **@yaks/archetype**: Identifies component-table sets by content hash, caches
   presence matches and transitions, and maintains each graph entity's archetype.
+- **@yaks/backup**: Bounded, encrypted, versioned backup streams with verified
+  restore.
 - **@yaks/billing**: What a space on a hosting platform pays and uses: plans,
   trials, comps, the month's meter, budgets and where a space stands against
   them.

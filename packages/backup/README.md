@@ -376,6 +376,34 @@ changing a file in a new commit. A restore detects a missing branch, missing
 receipt below the reported tail, tail behind the selected backup's cut, or
 mismatched exclusion contents. It cannot detect an otherwise consistent rewind
 to a tail at or above the cut from the branch contents alone. Review repository
-activity and compare to any recorded heads kept independently of the writer
-before trusting a restored branch. Do not treat losing access as an empty
-witness, or fall back to roots listed by the backup destination.
+activity and compare to the head recorded independently of the writer
+([below](#following-the-witness)) before trusting a restored branch. Do not
+treat losing access as an empty witness, or fall back to roots listed by the
+backup destination.
+
+### Following the witness
+
+The `./service` export records the branch's head and a ledger's last sequence
+number in the graph of the host that runs it, as
+`backup_witness{repository, branch, ledger, head, through}`. Run it on a machine
+the witness's write key can't reach:
+
+```json
+{
+  "use": "@yaks/backup",
+  "with": {
+    "witness": {
+      "repository": "example/witness",
+      "branch": "main",
+      "ledger": "yak/platform"
+    }
+  }
+}
+```
+
+It reads the branch every ten minutes (`every`, in ms) with `key`, a token that
+can read the repository's contents, or with the machine's `gh` sign-in when
+there is no `key`. A new head is recorded only when its history contains the
+recorded one and its sequence number is no lower. Otherwise the record stays as
+it was and the service reports the loss, once for as long as it runs. A branch
+that can't be read for an hour is reported too.
