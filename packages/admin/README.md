@@ -23,6 +23,9 @@ Space, app, directory, kernel and Operator are
 The deploy catch-up, the usage watch and a push's base version are defined in
 their own sections.
 
+`@yaks/admin/store-rules` lists the migration rules the hosted store loads.
+Their move functions belong to the packages that own the affected data.
+
 ## Commands
 
 ```sh

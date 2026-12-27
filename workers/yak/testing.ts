@@ -115,7 +115,7 @@ import type { Load } from '@yaks/host'
 import { cleanup, type Clock as Virtual, tick } from '@yaks/testing'
 import type { Env } from './env.ts'
 import { Store } from './graph.ts'
-import { RULES } from './mover.ts'
+import { RULES } from '@yaks/admin/store-rules'
 import { inProcess } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 

@@ -9,7 +9,7 @@ import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { StoreKind } from '@yaks/store/store-words'
 import { shapeOf } from './store-schema.ts'
 import { fitOf, KV, passed } from '@yaks/store/store-schema'
-import { RULES } from './mover.ts'
+import { RULES } from '@yaks/admin/store-rules'
 import { born } from '@yaks/store/mover'
 import { meant } from './vocab.ts'
 

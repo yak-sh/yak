@@ -387,7 +387,7 @@ import {
   tallying,
 } from '@yaks/workerd/hops'
 import { once, timed } from '@yaks/durable-object/stage'
-import { RULES } from './mover.ts'
+import { RULES } from '@yaks/admin/store-rules'
 import { born, type Moving, PAUSE, type Rule } from '@yaks/store/mover'
 import { weighed } from './meter.ts'
 import { EMBEDDER, embedder } from './embedding.ts'
@@ -845,7 +845,7 @@ export class Store extends Durable {
   // The bindings as the runtime gave them, for the one bucket read whose stall
   // must not restart the object (`#directoryRewind`).
   #unfencedBind: Bindings
-  // The mover's rules (mover.ts `RULES`), and the ones whose batch failed in
+  // The mover's rules (@yaks/admin/store-rules), and the ones whose batch failed in
   // this incarnation: those wait for the next one, which fixed code arrives
   // as.
   #rules: Rule[]

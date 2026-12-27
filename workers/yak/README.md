@@ -915,19 +915,20 @@ not move, and its marker stays unchanged. `yak admin deploys` still treats a
 version carrying that pass as a potential boundary, because another Store may
 have completed it.
 
-Rows move with the store mover (@yaks/store/mover, D-45640), never inside boot.
-A Store moves from its alarm once it serves, one transaction of fifty rows at a
-time, yielding between them; a batch that fails unwinds and is reported, and the
-store keeps serving the shape it holds until its next incarnation tries again. A
-rule is data, the rows still in the old shape and the patch that moves one, and
-lands rehearsal-only: `yak admin move --rehearse` moves every rule's rows in
-every store inside a transaction the store rolls back, up to twenty batches, and
-says what each found and moved, any failure, and how long each store took to
-answer. A store rehearses one rule a request, so its callers are answered
-between them, and `--rule <name>` rehearses that rule alone. A clean rule goes
-`live: 'apps'`, then `'all'`, the directory last, and its mark joins
-`BOUNDARIES` in that release. `yak admin move` wakes the dormant stores a few a
-minute and says where each rule stands in each.
+Rows move with the store mover (`@yaks/store/mover`), never inside boot.
+`@yaks/admin/store-rules` lists the rules the hosted store loads. A Store moves
+from its alarm once it serves, one transaction of fifty rows at a time, yielding
+between them; a batch that fails unwinds and is reported, and the store keeps
+serving the shape it holds until its next incarnation tries again. A rule is
+data, the rows still in the old shape and the patch that moves one, and lands
+rehearsal-only: `yak admin move --rehearse` moves every rule's rows in every
+store inside a transaction the store rolls back, up to twenty batches, and says
+what each found and moved, any failure, and how long each store took to answer.
+A store rehearses one rule a request, so its callers are answered between them,
+and `--rule <name>` rehearses that rule alone. A clean rule goes `live: 'apps'`,
+then `'all'`, the directory last, and its mark joins `BOUNDARIES` in that
+release. `yak admin move` wakes the dormant stores a few a minute and says where
+each rule stands in each.
 
 One pass moves slots rather than rows, so it is no rule and has no rehearsal:
 each release's vocabulary and tool list, kept once by its hash
