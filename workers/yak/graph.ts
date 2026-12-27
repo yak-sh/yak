@@ -39,7 +39,7 @@ import { storeDirectory } from '@yaks/directory/store-directory'
 import { marked } from '@yaks/cloudflare/alarm-logs'
 import { openStore } from '@yaks/store/store-opening'
 import { storeWorks } from '@yaks/store/store-works'
-import { startStore } from '@yaks/store/store-start'
+import { storeStart } from '@yaks/store/store-start'
 import { servingAuthority, told } from '@yaks/directory/app-serving-authority'
 import { shapeOf } from './store-schema.ts'
 import { KV } from '@yaks/store/store-schema'
@@ -676,7 +676,7 @@ export class Store extends Durable {
         try {
           await this.#stage(
             'start',
-            () => this.#usage.maintenance(() => this.#start(request)),
+            () => this.#usage.maintenance(() => this.#starting.open(request)),
           )
         } catch (e) {
           this.#refusal.failed(e)
@@ -685,6 +685,7 @@ export class Store extends Durable {
     )
     if (!this.#refused && !this.#dormancy.asleep()) {
       await this.#rewinds.ready()
+      this.#starting.recover()
     }
   }
 
@@ -737,26 +738,22 @@ export class Store extends Durable {
     return json({ error: 'NotFound', message, dormant: true }, 404)
   }
 
-  #start(request?: Request): Promise<void> {
-    return startStore({
-      // A stopped store's write window survives eviction. Open free so the
-      // wake can raise its slots and log even in that window.
-      open: () => this.ceiling.free(() => this.#open(request)),
-      ready: () => !this.#refused && !this.#dormancy.asleep(),
-      after: () => new Promise<void>((turn) => setTimeout(turn, 0)),
-      settled: () => this.#rewinds.ready(),
-      maintenance: (run) => this.#usage.maintenance(run),
-      arm: this.#schedule.arm,
-      due: () => this.#schedule.recovery.full(),
-      analyze: () => !!this.#analyze(0),
-      clear: () => this.#clearing(),
-      soon: this.#soon,
-      resume: () => this.#resuming.resume(),
-      keep: (work) => this.#ctx.waitUntil?.(work),
-      report: (error, request) =>
-        defect(error, { request, store: this.#name() }),
-    })
-  }
+  #starting = storeStart({
+    // A stopped store's write window survives eviction. Open free so the
+    // wake can raise its slots and log even in that window.
+    open: (request) => this.ceiling.free(() => this.#open(request)),
+    ready: () => !this.#refused && !this.#dormancy.asleep(),
+    after: () => new Promise<void>((turn) => setTimeout(turn, 0)),
+    maintenance: (run) => this.#usage.maintenance(run),
+    arm: (at) => this.#schedule.arm(at),
+    due: () => this.#schedule.recovery.full(),
+    analyze: () => !!this.#analyze(0),
+    clear: () => this.#clearing(),
+    soon: () => this.#soon(),
+    resume: () => this.#resuming.resume(),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+    report: (error, request) => defect(error, { request, store: this.#name() }),
+  })
 
   // What this store owes and has no run for (@yaks/store/store-resuming).
   #resuming = storeResuming({

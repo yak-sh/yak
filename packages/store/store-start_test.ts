@@ -1,17 +1,16 @@
 import { resolvers } from '@yaks/fp'
 import { equal, test } from '@yaks/testing'
-import { startStore } from './store-start.ts'
+import { storeStart } from './store-start.ts'
 
-test('startup waits for the rewind before recovering the alarm and resuming outstanding runs', async () => {
-  let after = resolvers<void>(), settled = resolvers<void>()
+test('a store recovers its alarm and outstanding runs once, behind the answer, when it is ready', async () => {
+  let after = resolvers<void>(), ready = false
   let held: Promise<void>[] = []
   let work: (string | number | null)[] = []
   let errors: unknown[] = []
-  await startStore({
+  let start = storeStart({
     open: () => Promise.resolve(void work.push('open')),
-    ready: () => true,
+    ready: () => ready,
     after: () => after.promise,
-    settled: () => settled.promise,
     maintenance: (run) => run(),
     arm: (at) => Promise.resolve(void work.push(at)),
     due: () => {
@@ -25,11 +24,15 @@ test('startup waits for the rewind before recovering the alarm and resuming outs
     keep: (run) => held.push(run),
     report: (error) => errors.push(error),
   })
-  equal(work, ['open'])
+  await start.open()
+  start.recover()
+  equal([held.length, work], [0, ['open']])
+  // One that was not ready spent nothing: the next request recovers.
+  ready = true
+  start.recover()
+  start.recover()
+  equal([held.length, work], [1, ['open']])
   after.resolve()
-  await Promise.resolve()
-  equal(work, ['open'])
-  settled.resolve()
   await Promise.all(held)
   equal(errors, [])
   equal(work, ['open', 'due', 20, 'resume'])

@@ -374,8 +374,8 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   with the first request's capabilities.
 - `store-stall`: `storeStall(host)`, a binding's call that never answered:
   filed, then the object restarted
-- `store-start`: after opening, recovers the alarm and outstanding runs without
-  making the first request wait for them.
+- `store-start`: opens a store and, once a rewind has settled, recovers the
+  alarm and outstanding runs without making the request wait for them.
 - `store-works`: runs the store's alarm obligations in order, taking account of
   expiry, pending writes, dormancy and exclusive draft bindings.
 - `store-schedule`: fires a store's wakes from its own alarm, arms it for the

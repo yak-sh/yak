@@ -1,13 +1,11 @@
 /** Restores the alarm and outstanding runs after a store opens. */
 import { earliest } from '@yaks/durable-object/alarm'
-import { Closed } from '@yaks/durable-object/rewind'
 import { apart } from '@yaks/workerd/hops'
 
 type Starting = {
-  open: () => Promise<void>
+  open: (request?: Request) => Promise<void>
   ready: () => boolean
   after: () => Promise<void>
-  settled: () => Promise<void>
   maintenance: (run: () => Promise<void>) => Promise<void>
   arm: (at: number | null) => Promise<void>
   due: () => Promise<number | null>
@@ -28,29 +26,39 @@ let alarm = (host: Starting): Promise<void> =>
     ))
   )
 
-export let startStore = async (host: Starting): Promise<void> => {
-  await host.open()
-  if (!host.ready()) return
-  // An earlier incarnation may have spent the alarm. Recover it behind the
-  // answer, including maintenance when the store has no wake or effect due.
-  host.keep(
-    host.after().then(async () => {
-      // A rewind settles and renews its alarm before ordinary recovery judges
-      // it lost. Do not ring workers from a file still closed for reconciliation.
-      try {
-        await host.settled()
-      } catch (error) {
-        if (!(error instanceof Closed)) {
-          host.report(error, 'settle before alarm')
-        }
-        return
-      }
-      try {
-        await alarm(host)
-      } catch (error) {
-        host.report(error, 'owed alarm')
-      }
-      await apart(host.resume).catch((error) => host.report(error, 'owed runs'))
-    }),
-  )
+/** Opens a store, and once its file is settled recovers what an earlier
+ * incarnation left owed. */
+export type StoreStart = {
+  open: (request?: Request) => Promise<void>
+  /** Recovers the alarm and outstanding runs behind the answer, once an
+   * incarnation. Called after a rewind settles: a settlement that failed
+   * recovers nothing, and the request whose settlement succeeds does. */
+  recover: () => void
+}
+
+export let storeStart = (host: Starting): StoreStart => {
+  let recovered = false
+  // An earlier incarnation may have spent the alarm. Recover it, including
+  // maintenance when the store has no wake or effect due.
+  let recovery = async () => {
+    await host.after()
+    try {
+      await alarm(host)
+    } catch (error) {
+      host.report(error, 'owed alarm')
+    }
+    try {
+      await host.resume()
+    } catch (error) {
+      host.report(error, 'owed runs')
+    }
+  }
+  return {
+    open: host.open,
+    recover: () => {
+      if (recovered || !host.ready()) return
+      recovered = true
+      host.keep(apart(recovery))
+    },
+  }
 }

@@ -226,6 +226,38 @@ test('a start whose bucket reads hang is reported and restarts the store, never 
   await ctx.settled()
 })
 
+test('a store whose first settlement stalls recovers its lost alarm once a later one succeeds', async () => {
+  let { ctx, open, request, owner } = await cookbook()
+  using _db = ctx.storage
+  let time = clock(Date.now()), errors = tracker(), hangs = true
+  let at = new Date(time.now() + 60_000).toISOString()
+  let planned = await open().fetch(
+    request('/apply', { ...owner, 'x-yak-kernel': '1' }, [
+      { entity: { eid: mint() }, wake: { at } },
+    ]),
+  )
+  equal(planned.status, 200, await planned.text())
+  await ctx.settled()
+  await ctx.storage.deleteAlarm()
+  let store = open({
+    ...testVersion('listing'),
+    CLOCK: time,
+    ERRORS: errors.ERRORS,
+    BLOBS: {
+      get: () => hangs ? new Promise(() => {}) : Promise.resolve(null),
+    },
+  } as unknown as ReturnType<typeof testVersion>)
+  let answer = said(errors.run(() => store.fetch(request('/vocab', owner))))
+  await time.advance(6_000)
+  equal(await answer, [500, STALLED])
+  await ctx.settled()
+  equal(await ctx.storage.getAlarm(), null)
+  hangs = false
+  equal((await store.fetch(request('/vocab', owner))).status, 200)
+  await ctx.settled()
+  ok(await ctx.storage.getAlarm() != null, 'the lost alarm is set again')
+})
+
 // A started store erasing a photo, whose bucket never answers `hangs`.
 let erasing = async (
   errors: ReturnType<typeof tracker>,
