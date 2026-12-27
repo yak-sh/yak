@@ -20,6 +20,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import { writeSpace } from '@yaks/store/store-reach'
 import { addressOf, firstQueryPage, scope } from '@yaks/store/query-line'
 import { refuse, str } from '@yaks/tools/arguments'
+import { parse } from '@yaks/id'
 import { attachmentsOf } from './operator-attachments.ts'
 import { NOT_A_WRITER } from './operator-seat.ts'
 
@@ -80,7 +81,8 @@ let APP = {
   graph_show: str(
     'the app slug, as in <space>.yaks.app/<app>/, to read the ids in that ' +
       'app alone (yak/platform for the platform directory); omitted, every ' +
-      'app you can reach',
+      'app you can reach, and for an id no app holds, the Operator store of ' +
+      'the named space',
   ),
   graph_apply: str(
     'the app slug, as in <space>.yaks.app/<app>/, that bundles write to, ' +
@@ -172,23 +174,55 @@ let directoryMatches = async (graph: Graph, ids: string[]) => {
   }
 }
 
+// The ids a named space's Operator store holds, read by a caller with its
+// seat. A caller without the seat, or outside the space, reads nothing here.
+let inOperatorStore =
+  (host: GraphToolsHost, named: { space: unknown }) =>
+  async (ids: string[]): Promise<Bundle[]> => {
+    // A caller outside the space, or without its seat, keeps today's answer.
+    let seat: Awaited<ReturnType<GraphToolsHost['own']>>
+    try {
+      seat = await host.own(named)
+    } catch (error) {
+      if (refusalOf(error)) return []
+      throw error
+    }
+    if (!seat.who.person || seat.who.contentApp) return []
+    // The store reads an eid as an eid; a human id (T-12) as its number.
+    let lines = ids.map((id) => {
+      let p = parse(id)
+      return p ? `.entity.num=${p.num}` : `.entity.eid=${id}`
+    })
+    let answered = await Promise.all(lines.map((line) => seat.query(line)))
+    return answered.flatMap((rows) =>
+      Array.isArray(rows) ? rows as Bundle[] : []
+    )
+  }
+
 let located = async (
   graph: Graph,
   call: Bundle,
   args: Record<string, unknown>,
   operator: boolean,
+  seat?: (ids: string[]) => Promise<Bundle[]>,
 ): Promise<Bundle[]> => {
   let { rows, missing, clauses } = await showReferences(graph, args)
   if (!missing.length) return rows
   let ids = missing.map(({ id }) => id)
   let there = clauses.length ? [] : await directoryMatches(graph, ids)
-  let absent = ids.filter((id) => !there.some(answers(id)))
-  let found = [
-    ...rows,
-    ...there.filter((row) =>
-      !rows.some(({ entity }) => entity.eid == row.entity.eid)
-    ),
-  ]
+  let unfound = ids.filter((id) => !there.some(answers(id)))
+  // What no app holds may be in the space's Operator store. A read that
+  // names an app (`in=`) is narrowed to that app and never reaches it.
+  let inStore = seat && !clauses.length && unfound.length
+    ? await seat(unfound)
+    : []
+  let absent = unfound.filter((id) => !inStore.some(answers(id)))
+  let found = [...rows]
+  for (let row of [...there, ...inStore]) {
+    if (!found.some(({ entity }) => entity.eid == row.entity.eid)) {
+      found.push(row)
+    }
+  }
   if (!absent.length) return found
   let note = `These references name nothing in this store selection: ${
     absent.map((id) => JSON.stringify(id)).join(', ')
@@ -322,7 +356,10 @@ export let attachmentCore = (
         if (!said.self) {
           let { space: _, app: __, self: ___, ...args } = inApp(name, said)
           if (name == 'graph_show') {
-            return located(graph, call, args, host.operating)
+            let seat = said.space
+              ? inOperatorStore(host, { space: said.space })
+              : undefined
+            return located(graph, call, args, host.operating, seat)
           }
           let locatedCall = { ...call, call: { ...call.call as object, args } }
           if (name == 'graph_query') {
