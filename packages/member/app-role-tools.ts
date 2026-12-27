@@ -2,7 +2,8 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
-import { abilityQuery, builtIn, LEVELS } from './mod.ts'
+import { newAbility } from './ability.ts'
+import { builtIn, LEVELS } from './mod.ts'
 import { refuse, text } from '@yaks/tools/arguments'
 import {
   CallError,
@@ -141,7 +142,7 @@ export let runs = (
       }
       if (ability.query != null) {
         try {
-          abilityQuery(vocab, text(ability.query, 'query'))
+          newAbility(vocab, text(ability.query, 'query'))
         } catch (error) {
           throw await unread(error, { address: named, drafted })
         }

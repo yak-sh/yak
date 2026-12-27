@@ -2,7 +2,7 @@ import { type Frame, subscriptions } from '@yaks/api'
 import { type Bundle, graph, mint } from '@yaks/graph'
 import { readDeletions } from '@yaks/graph/trash'
 import { appRoles, memberDoc } from './mod.ts'
-import { abilityQuery } from './ability.ts'
+import { abilityQuery, newAbility } from './ability.ts'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { equal, test, throws } from '@yaks/testing'
@@ -149,11 +149,24 @@ test('a role reads the files the rows it is given reference, and no others', asy
   equal(seen.map((b) => b.entity.eid).sort(), [budget, budgetScan].sort())
 })
 
-test('an ability query naming a word the app does not declare is refused', () =>
-  throws(
-    () => abilityQuery(vocab, '.sandwich'),
-    'no component called sandwich',
-  ))
+test('a new ability naming a word the app does not declare is refused', async () => {
+  for (let query of ['.sandwich', '.paper !sandwich']) {
+    await throws(
+      () => newAbility(vocab, query),
+      'no component called sandwich',
+    )
+  }
+})
+
+test('a new ability may name every row, or a back-reference', () => {
+  for (let query of ['.entity', '.papers']) newAbility(vocab, query)
+})
+
+test('a stored ability still reads after a word it names is retired', () => {
+  for (let query of ['.paper !retired', '.paper|.retired', '.entity']) {
+    abilityQuery(vocab, query)
+  }
+})
 
 test('an ability query the store cannot screen rows by is refused', async () => {
   await throws(
