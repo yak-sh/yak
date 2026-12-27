@@ -16,6 +16,7 @@ import {
 import {
   BACKUP_METHOD,
   objectHosts,
+  RECOVER_METHOD,
   RESTORE_METHOD,
 } from '@yaks/directory/object-hosts'
 import { Store } from './graph.ts'
@@ -58,7 +59,12 @@ test('each deferred object answers its class and host methods', () => {
       Repl,
     ].map((C) =>
       C == Store || C == Builder
-        ? [...methods(C), BACKUP_METHOD, RESTORE_METHOD].sort()
+        ? [
+          ...methods(C),
+          BACKUP_METHOD,
+          RESTORE_METHOD,
+          ...C == Store ? [RECOVER_METHOD] : [],
+        ].sort()
         : methods(C)
     ),
   )
@@ -73,6 +79,11 @@ test('private backup and restore refuse before a store or Operator is loaded whe
     equal((await store[BACKUP_METHOD]({ op: 'copy' })).status, 403)
     equal((await store[RESTORE_METHOD](new Blob().stream())).status, 403)
   }
+  let store = new entry.Store({}, {}) as Record<
+    typeof RECOVER_METHOD,
+    (ask: unknown) => Promise<Response>
+  >
+  equal((await store[RECOVER_METHOD]({ op: 'copy' })).status, 403)
 })
 
 // The entry as the runtime loads it: its classes, and its default export.

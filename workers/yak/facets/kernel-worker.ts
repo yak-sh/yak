@@ -1,4 +1,8 @@
-import { beforeBackup, restoreHold } from '@yaks/directory/object-backup'
+import {
+  beforeBackup,
+  beforeDirectory,
+  restoreHold,
+} from '@yaks/directory/object-backup'
 // The kernel's `./worker` facet (config.ts `worker`, @yaks/workerd
 // `compose`): the classes wrangler.toml binds, the kernel's routes and the
 // pipeline around them, the letter door, the build queue and the tracker's
@@ -136,7 +140,9 @@ export let classes: Record<string, Deferred> = {
   ...typeof YAK_EXTERNAL_STORE != 'undefined' && YAK_EXTERNAL_STORE ? {} : {
     Store: {
       base: DurableObject,
-      before: beforeBackup,
+      before: beforeDirectory(async () =>
+        (await import('../directory-words.ts')).directoryWords
+      ),
       methods: objectHosts.Store.methods,
       load: async () =>
         (await import('./store-worker.ts')).storeWorker().load(),

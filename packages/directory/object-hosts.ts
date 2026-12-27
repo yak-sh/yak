@@ -1,5 +1,7 @@
 export let BACKUP_METHOD = 'backupStorage'
 export let RESTORE_METHOD = 'restoreStorage'
+/** The held directory's (./held-directory.ts). */
+export let RECOVER_METHOD = 'recoverStorage'
 
 /** Object hosts keep the class names and bindings used by the kernel, Site
  * and query Workers. The update policy travels with the owning Worker. Each
@@ -39,6 +41,7 @@ export let objectHosts = {
     methods: [
       BACKUP_METHOD,
       RESTORE_METHOD,
+      RECOVER_METHOD,
       'tick',
       'alarm',
       'fetch',

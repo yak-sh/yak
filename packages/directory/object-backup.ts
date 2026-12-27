@@ -4,7 +4,17 @@ import {
   type RestoreStorage,
 } from '@yaks/durable-object/backup'
 import type { Deferred, WorkerFacet } from '@yaks/workerd'
-import { BACKUP_METHOD, RESTORE_METHOD } from './object-hosts.ts'
+import type { Bucket } from '@yaks/blob/object'
+import type {
+  DirectoryAsk,
+  DirectoryWords,
+  HeldState,
+} from './held-directory.ts'
+import {
+  BACKUP_METHOD,
+  RECOVER_METHOD,
+  RESTORE_METHOD,
+} from './object-hosts.ts'
 
 /** The one switch over a restored platform. While a Worker's `RESTORE` is
  * `on` it answers only the restore door (./restore-door.ts) and takes only
@@ -15,7 +25,8 @@ export let restoreHold: NonNullable<WorkerFacet['hold']> = (_options, env) =>
     ? {
       fetch: async (request) =>
         await (await import('./restore-door.ts')).restoreDoor(env, request),
-      admits: (_name, method) => method === RESTORE_METHOD,
+      admits: (_name, method) =>
+        method === RESTORE_METHOD || method === RECOVER_METHOD,
     }
     : undefined
 
@@ -84,4 +95,24 @@ export let beforeBackup: NonNullable<Deferred['before']> = (
   ) {
     return cleaning(storage, method == 'alarm').then(next)
   }
+}
+
+/** `beforeBackup`, and the held directory's own calls, over the words its
+ * Worker opens it with. */
+export let beforeDirectory = (
+  words: () => Promise<DirectoryWords>,
+): NonNullable<Deferred['before']> =>
+(args, method, given, next) => {
+  if (method != RECOVER_METHOD) return beforeBackup(args, method, given, next)
+  let [state, env] = args as [HeldState, { RESTORE?: string; BLOBS: Bucket }]
+  if (env.RESTORE !== 'on') {
+    return Promise.resolve(
+      Response.json({ refused: 'directory recovery is disabled' }, {
+        status: 403,
+      }),
+    )
+  }
+  return Promise.all([import('./held-directory.ts'), words()]).then((
+    [{ heldDirectory }, read],
+  ) => heldDirectory(state, env.BLOBS, read, given[0] as DirectoryAsk))
 }

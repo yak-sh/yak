@@ -53,7 +53,7 @@ export let vocab: ReturnType<typeof loadVocab> = loadVocab(
     ...docs_,
     provenanceDoc,
     effectDoc,
-    pick(kernelDoc, ['interrupted']),
+    pick(kernelDoc, ['interrupted', 'cancelled']),
     toolsDoc,
     wakeDoc,
   ]),

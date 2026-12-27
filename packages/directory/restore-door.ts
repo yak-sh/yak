@@ -9,7 +9,9 @@ import { type Namespace, stubOf } from '@yaks/durable-object/door'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Classes } from '@yaks/sandbox/backup'
 import type { Head } from '@yaks/sandbox/recovery'
-import { RESTORE_METHOD } from './object-hosts.ts'
+import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
+import type { DirectoryAsk } from './held-directory.ts'
+import { RECOVER_METHOD, RESTORE_METHOD } from './object-hosts.ts'
 
 export let RESTORE_PATH = '/_restore/'
 
@@ -121,6 +123,14 @@ let workbench = async (
   return done()
 }
 
+// The directory where it stands, copied, put back or reconciled.
+let directory = async (env: Host, ask: DirectoryAsk): Promise<Response> =>
+  await (stubOf(env.STORE, PLATFORM_OBJECT) as
+    & ReturnType<typeof stubOf>
+    & { [RECOVER_METHOD](ask: DirectoryAsk): Promise<Response> })[
+    RECOVER_METHOD
+  ](ask)
+
 /** Answer the restore command, and tell anyone else the platform is not up. */
 export let restoreDoor = async (
   bound: object,
@@ -148,6 +158,8 @@ export let restoreDoor = async (
       return await imported(env, q)
     case 'workbench':
       return await workbench(env, op, q, request)
+    case 'directory':
+      return await directory(env, await request.json())
   }
   return no(404, 'no such restore call')
 }

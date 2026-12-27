@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { beforeBackup } from '@yaks/directory/object-backup'
+import { beforeDirectory } from '@yaks/directory/object-backup'
 import type { Deferred } from '@yaks/workerd'
 import { objectHosts } from '@yaks/directory/object-hosts'
 import { filed, instrumented, made } from './object-runtime.ts'
@@ -11,7 +11,9 @@ import { filed, instrumented, made } from './object-runtime.ts'
 // past its own catch, and what it reports itself, is a defect we hear about.
 export let storeWorker = (prepare = filed): Deferred => ({
   base: DurableObject,
-  before: beforeBackup,
+  before: beforeDirectory(async () =>
+    (await import('../directory-words.ts')).directoryWords
+  ),
   methods: objectHosts.Store.methods,
   load: async () =>
     made(
