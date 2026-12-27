@@ -590,6 +590,9 @@ export let queryRefusal = (
   if (at == PLATFORM_STORE && (tombstone || trash)) {
     return advise(words(
       property ? `${message}. ` : '',
+      tombstone
+        ? 'A query reads live entities only, and there is no tombstone component. '
+        : '',
       trashList(),
       ` For a directory-wide query in ${PLATFORM_STORE}, send q: '${trashQuery}'. Apps in the trash carry trashed{at, by} alongside app.`,
     ))

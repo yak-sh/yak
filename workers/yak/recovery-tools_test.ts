@@ -584,7 +584,7 @@ for (let q of ['.app&.tombstone', '.app.trashed']) {
       ok(no.startsWith('graph_query: unknown property: app.trashed'), no)
       ok(no.includes('a component is no property of another'), no)
       ok(no.includes('.app&.trashed for presence'), no)
-    }
+    } else ok(no.includes('there is no tombstone component'), no)
     let suggestion = /send q: '([^']+)'/.exec(no)?.[1]
     ok(suggestion, no)
     let rows = JSON.parse(

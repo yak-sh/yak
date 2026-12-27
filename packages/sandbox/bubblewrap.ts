@@ -18,7 +18,7 @@ import type {
 } from './provider.ts'
 import { SandboxReleased } from './provider.ts'
 import { transfer } from './archive.ts'
-import { FILE_SECONDS, fileOps, sandboxRunner } from './sandbox-runner.ts'
+import { FILE_SECONDS, sandboxRunner } from './sandbox-runner.ts'
 
 /** Limits for the whole sandbox, including its supervisor and all commands.
  * cpuQuota is a percentage of one CPU; memoryMax is bytes; tasksMax counts
@@ -62,10 +62,9 @@ export type SandboxProviderOpts = {
   layers?: (from: string) => Promise<Layers>
   env?: (session?: string) => Record<string, string>
   prepare?: Prepare
-  /** Milliseconds a supervisor has to start, and to answer anything but a file
-   * operation (10 seconds by default) */
+  /** Milliseconds a supervisor has to start (10 seconds by default) */
   birth?: number
-  /** The clock those waits are kept by */
+  /** The clock the wait for each answer is kept by */
   clock?: Clock
 }
 
@@ -76,9 +75,12 @@ type Hello = {
   tasks: string
 }
 let quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`
-// The supervisor ends a file operation itself; this wait also covers its turn
-// behind others, and a supervisor that has stopped answering.
-let FILE_WAIT = FILE_SECONDS * 2000
+// How long any request waits for its answer. The supervisor shares the
+// sandbox's CPU and memory limits with its commands, so commands that fill them
+// slow every answer. Long enough that a short tool call's own deadline, which
+// names the process, comes first. A file operation the supervisor ends itself;
+// this also covers its turn behind others.
+let ANSWER_WAIT = FILE_SECONDS * 2000
 let delay = () => new Promise((go) => setTimeout(go, 10))
 let exists = async (path: string) => {
   try {
@@ -197,9 +199,8 @@ export let sandboxProvider = (
   ): Promise<T> => {
     let { socket } = location(ref)
     let conn = await connect({ transport: 'unix', path: socket })
-    let wait = fileOps.includes(request.op) ? FILE_WAIT : o.birth ?? 10000
     let late = false
-    let cancel = (o.clock ?? runtime).after(wait, () => {
+    let cancel = (o.clock ?? runtime).after(ANSWER_WAIT, () => {
       late = true
       conn.close()
     })
@@ -236,7 +237,9 @@ export let sandboxProvider = (
     } catch (e) {
       if (!late) throw e
       throw new Error(
-        `sandbox: ${ref.id} did not answer ${request.op} in ${wait / 1000} s`,
+        `sandbox: ${ref.id} did not answer ${request.op} in ${
+          ANSWER_WAIT / 1000
+        } s`,
         { cause: e },
       )
     } finally {

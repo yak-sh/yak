@@ -75,7 +75,7 @@ test('the layers in use are those of the sandboxes not yet released', async () =
   }
 })
 
-test('a file operation outlasts the control deadline, and an unanswered request says it timed out', async () => {
+test('a slow supervisor is waited for, and an unanswered request says it timed out', async () => {
   let dir = await io.makeTempDir({ prefix: 'sbx' })
   let control = `${dir}/w/control`
   await io.mkdir(control, { recursive: true })
@@ -100,7 +100,7 @@ test('a file operation outlasts the control deadline, and an unanswered request 
   }
   let time = clock()
   try {
-    let connecting = sandboxProvider({ dir, limits, birth: 1000, clock: time })
+    let connecting = sandboxProvider({ dir, limits, clock: time })
       .connect({ id: 'w' })
     await answer(await taken(), null)
     let { workspace } = await connecting
@@ -111,6 +111,13 @@ test('a file operation outlasts the control deadline, and an unanswered request 
     await answer(slow, btoa('hello'))
     equal(await reading, 'hello')
 
+    // A status read behind commands that fill the sandbox's limits.
+    let status = workspace.look('p')
+    let starved = await taken()
+    await time.advance(60_000)
+    await answer(starved, { pid: 7 })
+    equal(await status, { pid: 7 })
+
     let silent = throws(() => workspace.look('p'), 'gave no answer for look')
     let unanswered = await taken()
     unanswered.close()
@@ -118,10 +125,10 @@ test('a file operation outlasts the control deadline, and an unanswered request 
 
     let looking = throws(
       () => workspace.look('p'),
-      'w did not answer look in 1 s',
+      'w did not answer look in 120 s',
     )
     let hung = await taken()
-    await time.advance(1000)
+    await time.advance(120_000)
     await looking
     hung.close()
   } finally {
