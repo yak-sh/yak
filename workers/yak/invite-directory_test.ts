@@ -12,7 +12,7 @@ import { accept, acceptLink, placeOf } from '@yaks/member/invite'
 import { door, taken } from './invite.ts'
 import { shut } from './apps.ts'
 import { invitedHere, refusedSaid, waiting } from '@yaks/serving/api-answers'
-import { shared } from './side.ts'
+import { shared } from '@yaks/operator/person-rows'
 import { type Offer } from '@yaks/dashboard/page-presentation'
 import { invited as invitationPage } from './signin-pages.ts'
 import {

@@ -203,6 +203,7 @@
     "./operator-slice": "./operator-slice.ts",
     "./operator-graph": "./operator-graph.ts",
     "./operator-kernel-door": "./operator-kernel-door.ts",
+    "./person-rows": "./person-rows.ts",
     "./operator-person-door": "./operator-person-door.ts",
     "./operator-object": "./operator-object.ts",
     "./operator-object-door": "./operator-object-door.ts",

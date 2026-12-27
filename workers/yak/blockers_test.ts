@@ -1,4 +1,4 @@
-// A space's blockers as the directory answers them (side.ts `personRows`,
+// A space's blockers as the directory answers them (@yaks/operator/person-rows `personRows`,
 // @yaks/connections/blockers): computed from its needs, its connections and its
 // seller, to an owner only, and gone once what fulfils each arrives.
 import { equal, test } from '@yaks/testing'

@@ -108,7 +108,7 @@ let lending = (env: Env): SpaceHost => {
       return logosOf(ctxOf(env).graph.read, env, named)
     },
     chatApps: async (space) => {
-      let { appsFor } = await import('./side.ts')
+      let { appsFor } = await import('@yaks/operator/person-rows')
       let apps = await appsFor(dir(), space, { person: null, role: 'editor' })
       return new Map(
         apps.map((app) => [app.slug, chatApp(env, space.slug, app)]),

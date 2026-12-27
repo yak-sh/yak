@@ -101,15 +101,12 @@ import { shelf } from '@yaks/serving/app-serving'
 import { redirect } from '@yaks/serving/api-answers'
 import {
   appsFor,
-  dashboardApps,
-  listedApps,
   passkeysIn,
-  personRows,
   pickable,
   shared,
   sideApps,
-  visitsRows,
-} from './side.ts'
+} from '@yaks/operator/person-rows'
+import { dashboardApps, listedApps, personRows, visitsRows } from './side.ts'
 import { warmApp, warmApps } from './app-warm.ts'
 import { apart, reached } from '@yaks/workerd/hops'
 import { background, caught, within as tagged } from '@yaks/workerd/defects'
@@ -223,7 +220,7 @@ let managingSpace = async (
 
 // Which of a space's apps its page reads beside it (directory.ts `page`): a
 // Operator's own pages, a conversation with it, the space's logo and its
-// install manifest those out of the trash (side.ts
+// install manifest those out of the trash (@yaks/operator/person-rows
 // `appsFor`, `listedApps`); a settings page every one, since its desk counts
 // the trash (`desk`).
 let LIVE_VIEWS = new Set<SpaceView>([
@@ -1062,8 +1059,8 @@ let foresee = (
     // Agents lists the person's grants (grant-rows.ts `listing`), read after
     // identity.ts loads: asked here, they travel in the page's first trip.
     ...view == 'agents' ? [dir.grants(person)] : [],
-    // Profile's linked chat accounts (side.ts `personRows`, CHAT_LINKS),
-    // and the passkeys they sign in with (PASSKEYS).
+    // Profile's linked chat accounts (@yaks/operator/person-rows
+    // `personRows`, CHAT_LINKS), and the passkeys they sign in with (PASSKEYS).
     ...view == 'profile'
       ? [dir.ownConnections(person), passkeysIn(dir, person)]
       : [],

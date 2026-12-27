@@ -472,7 +472,7 @@ let inspectConnections = async (
   let [{ desk }, { connectionsRow }, { pickable }] = await Promise.all([
     import('./desk-pages.ts'),
     import('./connections.ts'),
-    import('./side.ts'),
+    import('@yaks/operator/person-rows'),
   ])
   let [row, name, spaces] = await Promise.all([
     connectionsRow(

@@ -28,6 +28,14 @@ work it runs, `operator-slice` says when it stops starting runs,
 `operator-object-door` every request the object is sent, and `operator-old-door`
 takes a line posted to `/api/build`.
 
+## A person's pages
+
+`person-rows` reads what a signed-in person's pages draw: the sidebar's spaces
+and apps, their account, friends and invites, who is in a space they own, its
+visits and suggestions. `personReads` takes what a host lends (payments,
+analytics, domains, connections) and answers each line for the page's first
+paint and for the directory's live reads alike.
+
 ## The Operator store
 
 The `@yaks/operator` facets supply the store's vocabulary and graph rules;
