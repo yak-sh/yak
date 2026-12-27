@@ -18,10 +18,10 @@ export type Limit = {
   /** the model whose requests it meters, where it is a limit on one model
    * and not on the whole plan */
   model?: Eid
-  /** what the limit is called: its plan's name (its account's, else its
-   * provider's); a limit on one model, the model's, after its account's
-   * where the provider keeps several */
+  /** its plan's name: its account's, else its provider's */
   name: string
+  /** the name of the one model it meters, where it is a limit on one */
+  metered?: string
   /** minutes: 10080 a week, 300 five hours */
   window: number
   /** percent used */
@@ -98,7 +98,8 @@ export let accountNames = (
 }
 
 /**
- * The limits `rate_limit` rows hold, each plan's longest window first, by
+ * The limits `rate_limit` rows hold, plan by plan, each plan's shortest window
+ * first and its limits on one model last, by
  * `names`: the providers', the accounts' and the models'.
  *
  * ```ts
@@ -108,10 +109,8 @@ export let accountNames = (
  * let row = (more: object) =>
  *   ({ entity: { eid: 'r' }, rate_limit: { provider: 'p', account: 'a', window: 10080, ...more } })
  * let names = new Map([['p', 'claude'], ['a', 'claude'], ['m', 'fable']])
- * equal(limitsOf([row({ used: 6, model: 'm' }), row({ used: 43 })], names).map((l) => [l.name, l.used]),
- *   [['claude', 43], ['fable', 6]])
- * equal(limitsOf([row({ model: 'm' })], new Map([...names, ['a', '.claude-work']]))[0].name,
- *   '.claude-work fable')
+ * equal(limitsOf([row({ used: 6, model: 'm' }), row({ used: 43 })], names).map((l) => [l.name, l.metered, l.used]),
+ *   [['claude', undefined, 43], ['claude', 'fable', 6]])
  * ```
  */
 export let limitsOf = (rows: Bundle[], names: Map<Eid, string>): Limit[] =>
@@ -122,20 +121,44 @@ export let limitsOf = (rows: Bundle[], names: Map<Eid, string>): Limit[] =>
     let of = str(r.account ?? r.provider)
     let plan = names.get(of) ?? provider
     let model = r.model ? str(r.model) : undefined
-    let called = model && (names.get(model) ?? model)
     return [{
       provider,
       of,
-      ...model ? { model } : {},
-      name: !called ? plan : plan == provider ? called : `${plan} ${called}`,
+      name: plan,
+      ...model ? { model, metered: names.get(model) ?? model } : {},
       window: Number(r.window),
       used: Number(r.used ?? 0),
       ...r.resets ? { resets: str(r.resets) } : {},
       ...r.at ? { at: str(r.at) } : {},
     }]
   }).sort((a, b) =>
-    a.name == b.name ? b.window - a.window : a.name < b.name ? -1 : 1
+    a.name != b.name
+      ? a.name < b.name ? -1 : 1
+      : Number(!!a.model) - Number(!!b.model) || a.window - b.window
   )
+
+/**
+ * What a limit covers, which tells it from the plan's others.
+ *
+ * ```ts
+ * import { covers } from './window.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(covers({ window: 300 }), 'five hours')
+ * equal(covers({ window: 10080, metered: 'Fable 5.2' }), 'Fable 5.2 week')
+ * equal(covers({ window: 60 }), '60 minutes')
+ * ```
+ */
+export let covers = (
+  { metered, window }: Pick<Limit, 'metered' | 'window'>,
+): string =>
+  `${metered ? `${metered} ` : ''}${
+    window == 10080
+      ? 'week'
+      : window == 300
+      ? 'five hours'
+      : `${window} minutes`
+  }`
 
 // When a window that reset at `resets` resets next, from `now`.
 let next = (resets: number, window: number, now: number) =>

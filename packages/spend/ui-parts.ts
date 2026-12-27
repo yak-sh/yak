@@ -27,17 +27,13 @@ export let table = (cols: Col[], heads: string[], rows: SortRow[]) =>
   h(
     Card,
     { as: 'div' },
-    h(
-      Table.Scroll,
-      null,
-      h(Sort, {
-        e: { entity: { eid: sortAt(`spending/${heads[0]}`) } },
-        onChange: () => {},
-        cols,
-        heads,
-        rows,
-      }),
-    ),
+    h(Sort, {
+      e: { entity: { eid: sortAt(`spending/${heads[0]}`) } },
+      onChange: () => {},
+      cols,
+      heads,
+      rows,
+    }),
   )
 export let row = (
   first: ReactNode,

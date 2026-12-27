@@ -21,12 +21,20 @@ import { and, eq, ge, lt, parse, stringify } from '@yaks/query'
 import { labelOf } from '@yaks/model'
 import { partQuery } from '@yaks/session/parts'
 import { mention, type Props, useNamed, type View } from '@yaks/inspect'
-import { Head, Loading, Meter, Section, Table } from '@yaks/ui'
+import { Head, Loading, Meter, Metrics, Rows, Section, Table } from '@yaks/ui'
+import { lasted, pretty } from '@yaks/ui/relative'
 import { breakdown, cell } from './breakdown.ts'
-import { merged, ranked, type Rows, type Spend, spendOf } from './tally.ts'
+import {
+  merged,
+  ranked,
+  type Rows as Tallied,
+  type Spend,
+  spendOf,
+} from './tally.ts'
 import {
   accountNames,
   after,
+  covers,
   current,
   type Limit,
   limitRates,
@@ -63,7 +71,72 @@ let Unpriced = ({ io, models }: { io: Props['io']; models: string[] }) => {
   )
 }
 
-// A plan limit and its pace, on one line.
+// One limit's numbers, each over what it says: used, against an even pace,
+// when it resets on the reader's clock, and, for a week, what 1% is worth.
+let Readings = (
+  { io, limit: l, now, worth, unpriced }: {
+    io: Props['io']
+    limit: Limit
+    now: number
+    worth?: number
+    unpriced?: string[]
+  },
+) => {
+  let pace = paceOf(l, now)
+  let off = Math.round(l.used) - Math.round(pace * 100)
+  let points = Math.abs(off)
+  let { Item, Value, Label, Note } = Metrics
+  return h(
+    Metrics,
+    { mod: 'plain' },
+    h(
+      Item,
+      {},
+      h(Value, {}, `${Math.round(l.used)}%`),
+      h(Label, {}, 'used'),
+      h(Note, {}, h(Meter, { value: l.used / 100, mark: pace })),
+    ),
+    h(
+      Item,
+      {},
+      h(
+        Value,
+        { mod: off > 0 && 'caution' },
+        off
+          ? `${points} point${points == 1 ? '' : 's'} ${
+            off > 0 ? 'ahead' : 'behind'
+          }`
+          : 'even',
+      ),
+      h(Label, {}, 'against an even pace'),
+    ),
+    l.resets
+      ? h(
+        Item,
+        {},
+        h(Value, {}, `in ${lasted(Date.parse(l.resets) - now)}`),
+        h(Label, {}, 'resets'),
+        h(Note, {}, pretty(l.resets)),
+      )
+      : null,
+    l.window == 10080 && (unpriced || worth)
+      ? h(
+        Item,
+        {},
+        h(
+          Value,
+          {},
+          unpriced
+            ? h(Unpriced, { io, models: unpriced })
+            : dollars(1 / worth!),
+        ),
+        h(Label, {}, '1% at list price'),
+      )
+      : null,
+  )
+}
+
+// The plan limits against their pace, listed by account.
 let Limits = (
   { io, limits, now, worth, unpriced }: {
     io: Props['io']
@@ -72,8 +145,9 @@ let Limits = (
     worth: Map<Limit, number>
     unpriced: Map<string, string[]>
   },
-) =>
-  h(
+) => {
+  let shown = limits.filter((l) => current(l, now))
+  return h(
     Section,
     {},
     h(Section.Title, {}, 'Plan limits'),
@@ -83,56 +157,51 @@ let Limits = (
       'Each bar is what is used; the mark is how much of its window is gone, which is what an even spend would have used by now. The week % beside each row below is an estimate of its share of its plan’s weekly limit: the week’s used % over the dollars, at list price, its requests ran up since the week began. A request paid per token uses no plan.',
     ),
     h(
-      Table,
-      { cols: ['key', null, 'prose'] },
-      h(
-        Body,
-        {},
-        limits.filter((l) => current(l, now)).map((l) => {
-          let pace = paceOf(l, now)
-          return h(
-            Row,
-            { key: `${l.of} ${l.model ?? ''} ${l.window}` },
+      Rows,
+      { as: 'ul' },
+      [...new Set(shown.map((l) => l.of))].map((of) => {
+        let own = shown.filter((l) => l.of == of)
+        return h(
+          Rows.Item,
+          { key: of, as: 'li' },
+          h(Rows.Main, {}, h(Rows.Name, { mod: 'wrap' }, own[0].name)),
+          h(
+            Rows.Detail,
+            { mod: 'plain' },
             h(
-              Cell,
-              { mod: 'key' },
-              `${l.name} ${l.window == 10080 ? 'week' : 'five hours'}`,
-            ),
-            h(Cell, {}, h(Meter, { value: l.used / 100, mark: pace })),
-            h(
-              Cell,
-              { mod: 'prose' },
-              `${Math.round(l.used)}% used, ${
-                Math.round(pace * 100)
-              }% of it gone${
-                l.resets
-                  ? `, resets ${l.resets.slice(0, 16).replace('T', ' ')} UTC`
-                  : ''
-              }`,
-              l.window == 10080 && !l.model && unpriced.has(l.of)
-                ? h(
-                  Fragment,
-                  {},
-                  '; 1% of it is ',
-                  h(Unpriced, { io, models: unpriced.get(l.of)! }),
+              Rows,
+              { as: 'ul', 'aria-label': own[0].name },
+              own.map((l) =>
+                h(
+                  Rows.Item,
+                  { key: `${l.model ?? ''} ${l.window}`, as: 'li' },
+                  h(Rows.Main, {}, h('span', {}, covers(l))),
+                  h(
+                    Rows.Detail,
+                    { mod: 'plain' },
+                    h(Readings, {
+                      io,
+                      limit: l,
+                      now,
+                      worth: worth.get(l),
+                      unpriced: l.model ? undefined : unpriced.get(l.of),
+                    }),
+                  ),
                 )
-                : l.window == 10080 && worth.get(l)
-                ? `; 1% of it is about ${
-                  dollars(1 / worth.get(l)!)
-                } at list price`
-                : '',
+              ),
             ),
-          )
-        }),
-      ),
+          ),
+        )
+      }),
     ),
   )
+}
 
 // What share of each plan's weekly limit a row used, in words, from the
 // dollars it billed each plan and what a dollar of that plan is worth. Shares
 // of two plans don't add, so each is said apart, by its plan's name where
 // more than one plan is measured.
-type Share = (row: Rows, key: string, dollars: number) => ReactNode
+type Share = (row: Tallied, key: string, dollars: number) => ReactNode
 
 let shareOf = (
   io: Props['io'],
@@ -175,18 +244,21 @@ let Ranking = (
     more,
     heads,
     share,
+    named = 'name',
     paid = (_, n) => dollars(n),
   }: {
     title: string
     sub: string
     /** which of a tally's rows these are, for `share` */
-    row?: Rows
+    row?: Tallied
     rows: [string, number[]][]
     at: number
     name: (key: string) => ReactNode
     more: (ns: number[], key: string) => ReactNode[]
     heads: string[]
     share?: Share
+    /** how its names' column runs: `whole` where they are short */
+    named?: 'name' | 'whole'
     /** what a row's dollars say (default: the dollars) */
     paid?: (key: string, n: number) => ReactNode
   },
@@ -200,7 +272,7 @@ let Ranking = (
     h(Section.Sub, {}, sub),
     h(
       Table,
-      { cols: [null, null, 'num', ...shared, ...heads.map(() => 'num')] },
+      { cols: [named, null, 'num', ...shared, ...heads.map(() => 'num')] },
       h(
         Table.Head,
         {},
@@ -257,6 +329,7 @@ let Accounts = (
       Object.values(before.plans).reduce((n, p) => n + p.dollars, 0)
   return h(Ranking, {
     title: 'Accounts',
+    named: 'whole',
     sub:
       'What each account’s requests ran up at list price, and their share of that account’s own weekly limit. A request paid by the token bills no account.',
     rows: ranked(rows, 0),
@@ -327,6 +400,7 @@ let Breakdown = (
         title: r.title,
         sub: r.sub,
         row: r.row,
+        named: r.row == 'parts' || r.row == 'models' ? 'whole' : 'name',
         share,
         rows: r.rows.map((x): [string, number[]] => [x.key, [x.dollars]]),
         at: 0,

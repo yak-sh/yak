@@ -242,7 +242,9 @@ A part is paint. It holds no state, reads no graph, imports no app, sets no
 outer layout (margins, widths), and leaves the parts nested in it to style
 themselves. That's what lets it sit anywhere and look the same. Nor does it
 scroll itself: it takes its content's height, and only a frame a page puts
-around it gets a scroll area. In Chrome a box with `overflow: auto` and
+around it gets a scroll area. The one exception is `Table`, which scrolls
+sideways inside itself when it is wider than its place, so no page wraps it.
+In Chrome a box with `overflow: auto` and
 `overscroll-behavior: contain` holds the wheel even when nothing in it
 overflows, so a page drawing that part stops scrolling under the pointer. A part
 made of other parts holds them, the way `Composer` holds a `Field` and a `Button`: an

@@ -24,6 +24,7 @@ import { type Line, said, type Use, uses } from './use.ts'
 import {
   accountNames,
   after,
+  covers,
   current,
   dayOf,
   type Limit,
@@ -274,9 +275,9 @@ export let report = async (
   let now = o.now ?? Date.now()
   let paced = limits.filter((l) => current(l, now)).map((l) => {
     let pace = paceOf(l, now)
-    return `${l.name} ${l.window == 10080 ? 'week' : 'five hours'}: ${
-      Math.round(l.used)
-    }% used, ${Math.round(pace * 100)}% of it gone${
+    return `${l.name} ${covers(l)}: ${Math.round(l.used)}% used, ${
+      Math.round(pace * 100)
+    }% of it gone${
       l.resets ? `, resets ${l.resets.slice(0, 16).replace('T', ' ')} UTC` : ''
     }`
   })

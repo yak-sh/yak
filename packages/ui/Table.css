@@ -1,33 +1,32 @@
-/* The scrollport holds table content only. Decorative borders belong to
-   the surface outside it, so their paint cannot create or be clipped by overflow. */
-.Table_Scroll {
-  min-width: 0;
-  overflow-x: auto;
-}
-
 /* Things in rows, as a grid: every row a subgrid of it, so the cells line
    up; hairlines between the rows, headings small and muted. A column is as wide
    as its widest cell where there is room, and they share the room when there
-   is not; what is left over runs past the last. Each cell is one line, cut
+   is not, down to a width that can be read. Wider than its place even then, the
+   table scrolls sideways inside itself, never the page; a border belongs to
+   the surface around it, which this scrolling neither widens nor clips. What
+   is left over runs past the last. Each cell is one line, cut
    short with an ellipsis, whatever it holds; a number is never cut and sets
-   right, prose wraps, and a name keeps room to be told from the next. A row a press picks lights under the pointer; the
+   right, prose wraps, a name keeps room to be told from the next, and
+   a `whole` column is never cut. A row a press picks lights under the pointer; the
    picked one is raised, with the accent at its edge.
 
    Table.ts names each column's track in --cols, by what the column holds:
    --col for text, --col-<variant> for the rest. */
 .Table {
-  --col: minmax(0, max-content);
+  --col: minmax(6em, max-content);
   --col-num: max-content;
   --col-prose: minmax(12em, max-content);
   --col-name: minmax(9em, max-content);
+  --col-whole: max-content;
   display: grid;
   grid-template-columns: var(--cols) 1fr;
   min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
-/* A scrollport has room for every column, so text there keeps enough to be
-   read instead of shrinking away beside the numbers. */
-.Table_Scroll .Table {
-  --col: minmax(6em, max-content);
+/* A wrapper from when a table needed one to scroll. */
+.Table_Scroll {
+  min-width: 0;
 }
 .Table_Head,
 .Table_Body,

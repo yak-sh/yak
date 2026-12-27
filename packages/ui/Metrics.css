@@ -1,6 +1,7 @@
 /* The few numbers a page is about: tiles side by side, as many to a line as
    fit, each its number large over the words saying what it counts. The
-   number keeps its digits in columns, so a value that moves does not shift. */
+   number keeps its digits in columns, so a value that moves does not shift.
+   `plain` drops the tile and the size, for numbers inside a list's row. */
 .Metrics {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
@@ -24,6 +25,22 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.Metrics-plain {
+  grid-template-columns: repeat(auto-fill, minmax(min(10.5rem, 45%), 1fr));
+  gap: var(--half-gap) var(--gap);
+}
+.Metrics-plain > .Metrics_Item {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.Metrics-plain .Metrics_Value {
+  font-size: var(--size);
+  font-weight: 600;
+}
+.Metrics-plain .Metrics_Note {
+  margin-top: 0;
 }
 .Metrics_Value-caution {
   color: var(--caution);

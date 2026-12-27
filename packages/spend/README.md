@@ -280,11 +280,12 @@ nothing is read and nothing is printed.
 ## The page
 
 `./views` offers the browsing app a `Spend` page in its sidebar at `/spend`:
-each account's plan limits against their pace, what each account ran up this
-week beside the total, then the week's tally beside the week before, ranked by
-dollars, over the list of days. An account is named by its provider where the
-provider keeps one, else by its directory (`.claude-work`). A day's row opens to
-that day's tally. The bars are @yaks/ui's `Meter`.
+each account's plan limits, listed under its name (used, against an even pace,
+when it resets, what 1% is worth), what each account ran up this week beside the
+total, then the week's tally beside the week before, ranked by dollars, over the
+list of days. An account is named by its provider where the provider keeps one,
+else by its directory (`.claude-work`). A day's row opens to that day's tally.
+The bars are @yaks/ui's `Meter`.
 
 Beside each row's dollars, its **week %** estimates what it cost on a
 subscription: its share of each plan's weekly limit. `rates` measures a plan's

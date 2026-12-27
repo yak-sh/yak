@@ -44,9 +44,9 @@ test('the plans report is each limit against its pace, a line each', async () =>
     limit('cap', 10080, 9, '2026-12-29T07:53:24Z', '$f'),
   ])
   equal((await report(graph, { plans: true, now })).split('\n'), [
-    'claude week: 32% used, 28% of it gone, resets 2026-12-29 07:53 UTC',
     'claude five hours: 40% used, 50% of it gone, resets 2026-12-24 09:25 UTC',
-    'fable week: 9% used, 28% of it gone, resets 2026-12-29 07:53 UTC',
+    'claude week: 32% used, 28% of it gone, resets 2026-12-29 07:53 UTC',
+    'claude fable week: 9% used, 28% of it gone, resets 2026-12-29 07:53 UTC',
   ])
 })
 

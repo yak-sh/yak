@@ -47,37 +47,33 @@ let Details = ({ hours, name }: Pick<History, 'hours' | 'name'>) =>
       More.Body,
       {},
       h(
-        Table.Scroll,
-        {},
+        Table,
+        {
+          cols: ['', 'num', 'num'],
+          'aria-label': `${name} hourly readings and spend`,
+        },
         h(
-          Table,
-          {
-            cols: ['', 'num', 'num'],
-            'aria-label': `${name} hourly readings and spend`,
-          },
+          Table.Head,
+          {},
           h(
-            Table.Head,
+            Table.Row,
             {},
-            h(
-              Table.Row,
-              {},
-              ...['UTC hour', 'Meter used', 'Tallied spend'].map((title) =>
-                h(Table.Heading, { key: title }, title)
-              ),
+            ...['UTC hour', 'Meter used', 'Tallied spend'].map((title) =>
+              h(Table.Heading, { key: title }, title)
             ),
           ),
-          h(
-            Table.Body,
-            {},
-            ...observed(hours).map((hour) =>
-              h(
-                Table.Row,
-                { key: hour.at },
-                h(Table.Cell, { mod: 'prose' }, stamp(hour.at)),
-                h(Table.Cell, { mod: 'num' }, pointOf(hour)),
-                h(Table.Cell, { mod: 'num' }, spendIn(hour)),
-              )
-            ),
+        ),
+        h(
+          Table.Body,
+          {},
+          ...observed(hours).map((hour) =>
+            h(
+              Table.Row,
+              { key: hour.at },
+              h(Table.Cell, { mod: 'prose' }, stamp(hour.at)),
+              h(Table.Cell, { mod: 'num' }, pointOf(hour)),
+              h(Table.Cell, { mod: 'num' }, spendIn(hour)),
+            )
           ),
         ),
       ),

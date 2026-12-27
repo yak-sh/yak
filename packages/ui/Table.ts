@@ -25,9 +25,10 @@
  * an `Indent` is as wide as a `Toggle`, and stands for one in a row that holds
  * none, so the words of every row line up under its parent's.
  *
- * A wide table sits in `Table.Scroll`, an unpainted horizontal scrollport.
- * A card's border stays on the outer card, outside this scrollport, so only
- * the table's content contributes overflow and its frame is never clipped.
+ * A table wider than its place scrolls sideways inside itself, so the page
+ * never does. A border belongs to the surface around the table, where the
+ * scrolling neither widens nor clips it. `Table.Scroll` is a plain wrapper,
+ * kept for apps written when a table needed one to scroll.
  *
  * Each part says what it is to a reader of the page by its role (`table`,
  * `row`, `cell`, …), as an html table's elements would, and a terminal lays
@@ -45,7 +46,7 @@ import { Value } from './Value.ts'
 
 /** What a column holds: the variant its cells wear (`num`, `key`,
  * `prose`), `name` for what each row is called, which keeps its room beside
- * many numbers, or nothing for text. */
+ * many numbers, `whole` for short names never cut, or nothing for text. */
 export type Col = string | false | null | undefined
 
 /** What a table is drawn with: what each of its columns holds, and anything
@@ -200,25 +201,21 @@ export let specimens = (): Specimen[] => [
       'div',
       narrow,
       h(
-        Table.Scroll,
-        {},
+        Table,
+        { cols: ['name', null, 'num', 'num', 'num'] },
         h(
-          Table,
-          { cols: ['name', null, 'num', 'num', 'num'] },
-          h(
-            Body,
-            {},
-            ['Conversation with Ana', 'Conversation with Ben'].map((name) =>
-              h(
-                Row,
-                { key: name },
-                h(Cell, {}, name),
-                h(Cell, {}, 'workshop'),
-                ['$1,204.00', '$310.50', '$42.75'].map((n) =>
-                  h(Cell, { key: n, mod: 'num' }, n)
-                ),
-              )
-            ),
+          Body,
+          {},
+          ['Conversation with Ana', 'Conversation with Ben'].map((name) =>
+            h(
+              Row,
+              { key: name },
+              h(Cell, {}, name),
+              h(Cell, {}, 'workshop'),
+              ['$1,204.00', '$310.50', '$42.75'].map((n) =>
+                h(Cell, { key: n, mod: 'num' }, n)
+              ),
+            )
           ),
         ),
       ),

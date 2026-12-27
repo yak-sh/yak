@@ -5,6 +5,9 @@
  * `Spark`, or a line of words. A value that needs watching wears
  * `Value-caution`; one saying something went wrong, `Value-negative`.
  *
+ * `Metrics-plain` is the same numbers without tiles, at the text's size, for
+ * a row of a list that has several to say.
+ *
  * A browser sets as many to a line as fit, each a tile; a terminal gives each
  * a line of its own, the value first.
  *
@@ -61,6 +64,27 @@ export let specimens = (): Specimen[] => [
       ),
       h(Item, {}, h(Value, { mod: 'caution' }, '340'), h(Label, {}, 'waiting')),
       h(Item, {}, h(Value, { mod: 'negative' }, '12'), h(Label, {}, 'failed')),
+    ),
+  ],
+  [
+    'Metrics-plain',
+    h(
+      Metrics,
+      { mod: 'plain' },
+      h(Item, {}, h(Value, {}, '76%'), h(Label, {}, 'used')),
+      h(
+        Item,
+        {},
+        h(Value, { mod: 'caution' }, '1 point ahead'),
+        h(Label, {}, 'against an even pace'),
+      ),
+      h(
+        Item,
+        {},
+        h(Value, {}, 'in 1d 17h'),
+        h(Label, {}, 'resets'),
+        h(Note, {}, 'Nov 9th, 2026, 6:00 AM'),
+      ),
     ),
   ],
 ]
