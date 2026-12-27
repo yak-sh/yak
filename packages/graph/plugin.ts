@@ -367,6 +367,10 @@ export type ReadView = {
 export type Restored = { bundles: Bundle[]; notices?: string[] }
 
 export type Plugin = {
+  /** A line `graph_show` says beside an entity it answers, where this plugin
+   * has something to tell about it that its components do not read as: where
+   * it went, for one that moved. */
+  remark?: (bundle: Bundle) => string | undefined
   /** The package that owns the facet, where its diagnostic name differs. */
   namespace?: import('@yaks/vocab').Namespace | null
   /** Erase this plugin's history only for a person's confirmed purge or a

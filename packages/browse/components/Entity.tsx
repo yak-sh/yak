@@ -6,6 +6,7 @@ import { domainBundle } from '../domain-host.tsx'
 import { inspectViews } from './inspect.tsx'
 import { views as secretViews } from '@yaks/secrets/views'
 import { views as connectionViews } from '@yaks/connections/views'
+import { views as reachViews } from '@yaks/reach/views'
 import { views as genericViews } from '@yaks/render/views'
 // The curated views and verbs, with the app's quarantine, failure and memo
 // boundaries.
@@ -171,6 +172,7 @@ define([
   },
   ...secretViews.renderers,
   ...connectionViews.renderers,
+  ...reachViews.renderers,
   // A package's own Title (a bug's headline) wins: it is as specific or more,
   // and the views packages offer are overlaid ahead of these.
   { view: 'Title', match: parse('.doc.title'), Render: TitleText },

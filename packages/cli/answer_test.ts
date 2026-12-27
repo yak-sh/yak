@@ -218,6 +218,14 @@ test('search excerpts strip raw controls and compact multiple kinds', () => {
   assert(!/[\x00-\x09\x0b-\x1f\x7f-\x9f]/.test(lines))
 })
 
+test('an entity that moved prints the id it has where it went', () => {
+  let moved = { host: 'yaks.app', space: 'jeff', app: 'recipes', num: 45 }
+  assertStringIncludes(
+    said({ entity: t9.entity, moved }),
+    'T-45@yaks.app (jeff/recipes)',
+  )
+})
+
 test('a lone entity is a line, and a page tool’s is shown whole', () => {
   assertEquals(said(t10), 'T-10 Ship it done')
   assertEquals(

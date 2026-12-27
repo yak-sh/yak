@@ -231,6 +231,20 @@ equal(parts.map((p) => p.member.at), ['books', 'loans'])
 equal(parts.map((p) => p.entities[0].entity.eid), [aliases.$new, aliases.$new])
 ```
 
+## Rows that moved
+
+An entity that left a graph for another store stays behind under its eid and its
+number, wearing `moved{host, space, app, num}`: the host that holds it now, the
+space and app it is filed under there, and its number there. Links, edges and an
+id like `T-123` still resolve to it. List `@yaks/reach` in a stack to use it:
+
+- `@yaks/reach/vocab` declares `moved`.
+- `@yaks/reach/graph` adds a line to `graph_show` saying where the entity went,
+  as `T-45@yaks.app (jeff/recipes)`.
+- `@yaks/reach/views` draws it as a link to the space's Tasks page, in a browser
+  and a terminal.
+- `movedTo` (`@yaks/reach/moved`) reads the label and the link off a bundle.
+
 ## Skipping members by eid
 
 `@yaks/reach/filter` lets a member say which ids it may hold, so a read by eid

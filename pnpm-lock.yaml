@@ -1065,6 +1065,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/reach':
+        specifier: 0.2.43
+        version: link:../reach
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react
@@ -7268,6 +7271,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/id':
+        specifier: 0.2.43
+        version: link:../id
       '@yaks/key':
         specifier: 0.2.43
         version: link:../key
@@ -7277,6 +7283,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/render':
+        specifier: 0.2.43
+        version: link:../render
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
@@ -7287,12 +7296,24 @@ importers:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
+      '@yaks/doc':
+        specifier: 0.2.43
+        version: link:../doc
+      '@yaks/kernel':
+        specifier: 0.2.43
+        version: link:../kernel
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
+      '@yaks/task':
+        specifier: 0.2.43
+        version: link:../task
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
 
   packages/react:
     dependencies:

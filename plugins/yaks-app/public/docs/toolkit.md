@@ -279,6 +279,9 @@ one.
   shows it and takes it away.
 - **@yaks/ram**: Synchronous in-memory graph storage over a Map of bundles, with
   queries evaluated by @yaks/match.
+- **@yaks/reach**: A graph made of graphs: a read asked of every member and
+  merged into one bundle per eid, and a write split by component and routed to
+  the member each word lives in.
 - **@yaks/react**: Renders registry-selected views with React and binds them to
   an entity store.
 - **@yaks/release**: Drafts, previews and releases of hosted apps.

@@ -19,6 +19,7 @@ import type { Bundle } from '@yaks/graph'
 import { type Built, joined as among, type Line, line, sub } from '@yaks/query'
 import { human, idOf, short } from '@yaks/id'
 import { homeOf } from '@yaks/reach/home'
+import { movedTo } from '@yaks/reach/moved'
 import {
   contributed,
   define,
@@ -287,8 +288,11 @@ let shown = <Node>(
 ): Shown<Node> => {
   let demand = want.eid
   // A number is its store's own: one another host gave is shown with that
-  // host (`T-12@yaks.app`), so it is never taken for this graph's T-12.
+  // host (`T-12@yaks.app`), so it is never taken for this graph's T-12. One
+  // that moved reads as where it is now.
   let homed = (b: Bundle, text: string) => {
+    let moved = movedTo(b)
+    if (moved) return moved.label
     let at = b.entity.num ? homeOf(b) : undefined
     return at ? `${text}@${at}` : text
   }

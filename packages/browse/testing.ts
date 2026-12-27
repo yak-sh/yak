@@ -38,6 +38,7 @@ import { docs as context } from '@yaks/context/vocab'
 import { docs as mail } from '@yaks/mail/vocab'
 import { docs as notify } from '@yaks/notify/vocab'
 import { docs as wake } from '@yaks/wake/vocab'
+import { docs as reach } from '@yaks/reach/vocab'
 import { docs as hook } from '@yaks/hook/vocab'
 import { docs as page } from '@yaks/page/vocab'
 import { docs as git } from '@yaks/git/vocab'
@@ -100,6 +101,7 @@ learn([
   mail,
   notify,
   wake,
+  reach,
   hook,
   page,
   git,

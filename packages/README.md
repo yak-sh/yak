@@ -372,7 +372,8 @@ grouped approximately by function, **not** by dependency order.
   that reads a line, applies bundles and says its words; a read is asked of
   every member that speaks it and merged into one bundle per eid, and a write
   sends each component to the member its word lives in, rehearsed everywhere
-  before any commits. yaks.app's stores are its members.
+  before any commits. yaks.app's stores are its members. An entity that left for
+  another store says where in `moved{host, space, app, num}`.
 - **[@yaks/effects](./effects)** — Run code after committed component changes or
   newly matching query patterns, isolating failures from the original
   transaction. What a commit owes is declared in the vocabulary

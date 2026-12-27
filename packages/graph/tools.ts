@@ -728,7 +728,13 @@ export let runs = (seams: Seams = {}): Runs => {
       // refuses, rather than by the runner, which would refuse the call for
       // its first unknown id.
       let { rows, missing } = await showReferences(graph, argsOf(call))
-      if (!missing.length) return rows
+      // What a plugin has to tell about one of them (`Plugin.remark`).
+      let remarks = rows.flatMap((b) =>
+        graph.plugins.flatMap((p) => p.remark?.(b) ?? [])
+      )
+      if (!missing.length) {
+        return remarks.length ? shownWith(rows, call, remarks.join('\n')) : rows
+      }
       let said = missing.map(({ reason }) => reason).join('; ')
       // A call naming nothing at all is told where an id that exists is
       // found: by its words, or by what it holds.
@@ -739,13 +745,10 @@ export let runs = (seams: Seams = {}): Runs => {
           }query by what it holds`,
         )
       }
-      return shownWith(
-        rows,
-        call,
-        `${said}; ${
-          rows.length == 1 ? 'the other is' : `the other ${rows.length} are`
-        } shown`,
-      )
+      let others = `${said}; ${
+        rows.length == 1 ? 'the other is' : `the other ${rows.length} are`
+      } shown`
+      return shownWith(rows, call, [others, ...remarks].join('\n'))
     },
     graph_trash: async (call, graph) => {
       let args = argsOf(call)

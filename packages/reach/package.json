@@ -5,24 +5,51 @@
   "exports": {
     ".": "./mod.ts",
     "./filter": "./filter.ts",
-    "./home": "./home.ts"
+    "./home": "./home.ts",
+    "./moved": "./moved.ts",
+    "./vocab": "./vocab.ts",
+    "./graph": "./graph.ts",
+    "./views": "./views.ts"
+  },
+  "runs": {
+    "./home": [
+      "browser"
+    ],
+    "./moved": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ],
+    "./graph": [
+      "browser"
+    ],
+    "./views": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
-  "description": "A graph made of graphs: a read asked of every member and merged into one bundle per eid, and a write split by component and routed to the member each word lives in.",
+  "description": "A graph made of graphs: a read asked of every member and merged into one bundle per eid, and a write split by component and routed to the member each word lives in. A row that left for another store says where.",
   "dependencies": {
     "@yaks/alias": "0.2.43",
     "@yaks/archetype": "0.2.43",
     "@yaks/edge": "0.2.43",
     "@yaks/graph": "0.2.43",
+    "@yaks/id": "0.2.43",
     "@yaks/key": "0.2.43",
     "@yaks/match": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/render": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/vocab": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@yaks/doc": "0.2.43",
+    "@yaks/kernel": "0.2.43",
     "@yaks/ram": "0.2.43",
-    "@yaks/testing": "0.2.43"
+    "@yaks/task": "0.2.43",
+    "@yaks/testing": "0.2.43",
+    "@yaks/text": "0.2.43"
   }
 }
