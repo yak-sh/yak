@@ -51,7 +51,7 @@ export let charging = (
 /**
  * The door an app reaches its models' own API through: the own door of the
  * first provider config.ts `answering` names whose door answers the model
- * asked for (providers.ts `native`), OpenAI's for the chat models apps
+ * asked for (@yaks/serving/app-providers `native`), OpenAI's for the chat models apps
  * already name and Workers AI's binding for the rest: `./api/ai/run`,
  * documents and embeddings are lent it. A call that could not be counted, with
  * no namespace to count it in or no space to count it against, is refused

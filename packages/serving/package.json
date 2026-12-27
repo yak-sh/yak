@@ -86,7 +86,9 @@
     "./app-speech": "./app-speech.ts",
     "./app-listen": "./app-listen.ts",
     "./app-hearing": "./app-hearing.ts",
-    "./join": "./join.ts"
+    "./join": "./join.ts",
+    "./provider-names": "./provider-names.ts",
+    "./app-providers": "./app-providers.ts"
   },
   "runs": {
     "./framed-draft": [

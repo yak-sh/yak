@@ -165,17 +165,17 @@ bucket. `deno run -A packages/maps/refresh.ts` copies the newest build in with
 the box's `MAPS_R2_*` secrets, a token for that bucket alone.
 
 An app's store is lent the model providers config.ts `serving` names
-(providers.ts), each a plugin's `./provider` facet asked by the name it serves
-under, the first for a model no row names a provider for; no layer imports one.
-A provider named bare (`'@yaks/openrouter'`) is the app's own, called on the
-app's connection through its egress; one given options of the Worker's is the
-platform's, which pays. A call the executor runs carries each of the platform's
-credentials (`{"secret": NAME}`) as a sentinel, which the kernel's `grants`
-exchange only on the way to the hosts the provider says it calls. The executor
-runs only the providers its own config composes; any other runs in the store.
-`./api/ai/run`, documents and embeddings reach the own door of the first
-`serving` provider that has one (@yaks/model `Native`, Workers AI's binding),
-each call held to the space's budget (metered.ts `metered`).
+(@yaks/serving/app-providers), each a plugin's `./provider` facet asked by the
+name it serves under, the first for a model no row names a provider for; no
+layer imports one. A provider named bare (`'@yaks/openrouter'`) is the app's
+own, called on the app's connection through its egress; one given options of the
+Worker's is the platform's, which pays. A call the executor runs carries each of
+the platform's credentials (`{"secret": NAME}`) as a sentinel, which the
+kernel's `grants` exchange only on the way to the hosts the provider says it
+calls. The executor runs only the providers its own config composes; any other
+runs in the store. `./api/ai/run`, documents and embeddings reach the own door
+of the first `serving` provider that has one (@yaks/model `Native`, Workers AI's
+binding), each call held to the space's budget (metered.ts `metered`).
 
 A transcript turn's payer is chosen as it is asked (meter.ts `Keys`). Where the
 app holds a connection through the integration config.ts `ownKeys` names for the

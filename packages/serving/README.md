@@ -71,6 +71,8 @@ the timings it takes (`interaction`, `interaction-browser`).
   icon and manifest, and what a page wears for the person it is served to.
 - `app-access`: which app an address opens and who may open it, over a host that
   lends its directory, its sessions and the grants its workers and agents hold.
+- `provider-names` and `app-providers`: the model providers a host's configs
+  name, and their calls on the platform's keys or an app's own connections
 - `app-serving`: an app served at its address, over a host that lends its own
   pages, its apps' workers and the doors under `/api/`.
 - `app-doors`: every door under an app's `/api/` before its store's, and who may

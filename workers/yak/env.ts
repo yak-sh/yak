@@ -382,7 +382,7 @@ export type Env = AdSettings & AiBindings & {
   // answer the chat names apps ask ./api/ai/run for (config.ts `answering`).
   OPENAI_MODELS_KEY?: string
   OPENAI_API?: string
-  // Claude for the Operator and builders (providers.ts): the platform's
+  // Claude for the Operator and builders (@yaks/serving/app-providers): the platform's
   // Anthropic key, for product use only. Which model the Operator runs on is
   // a row in the directory (@yaks/operator/operator-model), not a secret.
   ANTHROPIC_API_KEY?: string

@@ -458,7 +458,7 @@ new_sqlite_classes = ["PageGraph"]
 [[send_email]]
 name = "MAIL"
 
-# Workers AI (providers.ts `workers-ai`): a binding that needs no key, the
+# Workers AI (@yaks/serving/app-providers `workers-ai`): a binding that needs no key, the
 # deploy being the authorization, the way the mail binding is. Owner,
 # 2026-09-05: "can't we use workers AI instead of AI Gateway to start now
 # without purchasing anything? we already have free usage", so there is no

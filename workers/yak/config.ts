@@ -273,7 +273,7 @@ let openai = (
   },
 })
 
-/** The model providers the platform's own layers are lent (providers.ts):
+/** The model providers the platform's own layers are lent (@yaks/serving/app-providers):
  * each a plugin exporting `./provider` (@yaks/model `ProviderFacet`), with
  * the options it is given. No layer imports one; it asks for a model by the
  * provider name it serves under. */
@@ -394,7 +394,7 @@ export let serving: Config = {
 }
 
 /** The integration whose connection pays for an app transcript's calls of
- * each `serving` provider, in place of yaks.app's key (providers.ts
+ * each `serving` provider, in place of yaks.app's key (@yaks/serving/app-providers
  * `ownKey`). OpenAI's is its API key, never the ChatGPT sign-in. */
 export let ownKeys: Record<string, string> = {
   openrouter: 'openrouter',
