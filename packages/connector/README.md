@@ -87,6 +87,9 @@ approved calls. `app-guide` builds that guide from one release and caller, and
   its client and whose account it was
 - `call-ledger`: the in-memory graph a door records its calls in (`ledger`),
   passing what a tool wrote to the caller's graph
+- `graph-commands`: the app's declared commands in its graph (`graphCommands`),
+  as authorized by the store. A model turn runs a graph command there or takes
+  the judged caller to the host to run a worker command.
 - `store-commands` and `store-calls`: the commands and recorded calls an app's
   store owes, run outside it over its door (`storeCommands`, `storeCalls`)
 - `app-roster`: what those apps say about themselves (`appRoster`): each one's

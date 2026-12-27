@@ -8,6 +8,7 @@ import type { Who } from '@yaks/platform/caller'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { type Turns, turnsOver } from '@yaks/session/turn-door'
 import type { ToolDef } from '@yaks/tools/declared'
+import type { Reply } from './app-command.ts'
 import type { AppCommands } from './app-command-run.ts'
 
 /** An app's store, reached over its door. */
@@ -28,6 +29,13 @@ export type StoreCommand = (
 
 // A command's own graph acts are its store's to do.
 let elsewhere = () => Promise.reject(new Error('the store runs this command'))
+
+/** A command's text and value as an answer to its recorded call. */
+export let commandAnswer = (call: Bundle, reply: Reply): Bundle[] => [{
+  entity: { eid: '$answer' },
+  content: { body: reply.text },
+  output: { source: call.entity.eid, value: reply.json ?? reply.value },
+}]
 
 /** A store's turns over its door, and its commands. */
 export let storeCommands = <E>(commandAt: AppCommands<E>['commandAt']) =>
@@ -55,11 +63,7 @@ export let storeCommands = <E>(commandAt: AppCommands<E>['commandAt']) =>
         ),
       },
     )
-    return [{
-      entity: { eid: '$answer' },
-      content: { body: reply.text },
-      output: { source: call.entity.eid, value: reply.json ?? reply.value },
-    }] as Bundle[]
+    return commandAnswer(call, reply)
   }
   return { turns, command }
 }

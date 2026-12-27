@@ -11,6 +11,7 @@
     "./outlasted-call": "./outlasted-call.ts",
     "./outlast-home": "./outlast-home.ts",
     "./code-tools": "./code-tools.ts",
+    "./graph-commands": "./graph-commands.ts",
     "./store-commands": "./store-commands.ts",
     "./store-calls": "./store-calls.ts",
     "./vocab": "./vocab.ts",

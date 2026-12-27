@@ -83,7 +83,7 @@ import { movingOf } from '@yaks/store/moving'
 import { releaseDoors } from '@yaks/store/release-doors'
 import { sowing } from '@yaks/store/reseed'
 import { storageDoor } from '@yaks/store/page-storage'
-import { APP_ROLES, PASSES } from '@yaks/platform/names'
+import { PASSES } from '@yaks/platform/names'
 import {
   appGuard,
   appReader,
@@ -116,12 +116,7 @@ import {
   type Expiry,
 } from '@yaks/store/store-expiry'
 import { spoken } from '@yaks/store/lenses'
-import {
-  sessionLens,
-  sessionPackage,
-  sessionRows,
-  sessionStep,
-} from '@yaks/session/lens'
+import { sessionLens, sessionRows } from '@yaks/session/lens'
 import { bytesOf, statements } from '@yaks/sqlite'
 import {
   CREDENTIAL_DRAFT_MOVE,
@@ -369,11 +364,10 @@ import type {
   Comp,
   Eid,
   Graph,
-  NamedTool,
   Plugin,
   ReadOpts,
 } from '@yaks/graph'
-import { argsOf, who } from '@yaks/graph/call'
+import { who } from '@yaks/graph/call'
 import { comps, dead as deleted, TOMBSTONE } from '@yaks/graph/bundle'
 import { hook, type HookContext } from '@yaks/graph/plugin'
 import { doomed } from '@yaks/graph/read'
@@ -388,7 +382,6 @@ import { noticing } from './notices.ts'
 import { door as formDoor, FORM } from '@yaks/forms/routes'
 import { formsOptions, signupHost } from './forms-host.ts'
 import {
-  Denied,
   type Level,
   type Mode,
   mode,
@@ -421,7 +414,7 @@ import { callDoor, type Calls, saying } from '@yaks/tools/call-door'
 import { queueDoor } from '@yaks/embedding/door'
 import type { Lent as Embeds } from '@yaks/embedding/effects'
 import { lexiconDoor } from '@yaks/directory/lexicon'
-import { commands, type ToolDef, type Tools } from '@yaks/tools/declared'
+import type { ToolDef, Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/connector/app-commands'
 import { late, rousing, soonest, tick, type Ticked } from '@yaks/wake'
 import { armed } from '@yaks/wake/cloudflare'
@@ -486,7 +479,6 @@ import { DIRECTORY_STALL, STORE_TIMEOUT } from '@yaks/workerd/defects-runtime'
 import { meta as directoryMeta, storeOf } from './speaks.ts'
 import { type Namespace, yielding } from '@yaks/durable-object/door'
 import { borrowedDocs, homesOf, read, written } from './reach.ts'
-import { readDeletions } from '@yaks/graph/trash'
 import type { Who } from '@yaks/platform/caller'
 import { stamp, whereaboutsAsked } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
@@ -504,7 +496,6 @@ import { borrows } from '@yaks/reach'
 import { BEAT, onceRead, skewed, versionOf } from '@yaks/directory/running'
 import { type Relocating, relocation } from '@yaks/durable-object/relocate'
 import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
-import { minted } from '@yaks/store/page-wire'
 import {
   bound,
   caught,
@@ -586,12 +577,8 @@ import { keeper } from '@yaks/directory/eid-keeper'
 import { added, eids as everyEid } from '@yaks/sqlite/meta'
 import { writeLog } from '@yaks/sqlite/writes'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
-import {
-  admits,
-  type Caller,
-  commandReply,
-  runsAs,
-} from '@yaks/connector/app-command'
+import { runsAs } from '@yaks/connector/app-command'
+import { graphCommands } from '@yaks/connector/graph-commands'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { connectionAccess } from '@yaks/connections/access'
 import { logged, rekey, writes } from '@yaks/api/log'
@@ -2748,7 +2735,7 @@ export class Store extends Durable {
         package: 'worker/store',
         generic: false,
         revision: () => this.#get('tools') ?? '{}',
-        offer: (made) => this.#commands(made.graph, commanded()),
+        offer: (made) => this.#appCommands.offered(made.graph, commanded()),
       },
       // A call is recorded as the store's own bookkeeping (`#asIs`); one in
       // a transcript is the transcript runner's, run in the order its model
@@ -2794,7 +2781,7 @@ export class Store extends Durable {
       })
     }
     wakeRegistered()
-    // The app's own commands are run by the host's runner (`#commands`), and
+    // The app's own commands are run by the host's runner (`#appCommands`), and
     // the calls nobody waits on by the two effects @yaks/tools declares, which
     // the assembly handles: a page writes a `call` wearing a `wake{at}`, the
     // object comes back at that instant, the firing makes the second hold,
@@ -4009,7 +3996,7 @@ export class Store extends Durable {
     },
     commands: () => readTools(this.#get('tools') || '{}'),
     command: (name, def, call, input) =>
-      this.#command(this.#graph, name, def, call, input),
+      this.#appCommands.run(this.#graph, name, def, call, input),
     manifest: () => meant(this.#get('vocab')),
     broke: (what, error) => void this.#broke(what, error),
     now: () => this.#now(),
@@ -4207,21 +4194,6 @@ export class Store extends Durable {
 
   // ---- the calls (T-37605) -------------------------------------------------
 
-  /**
-   * The app's declared commands as tools over `g`, each run as its caller:
-   * what the store's runner offers beside its plugins' tools.
-   */
-  #commands = (g: Graph, declared: Tools): NamedTool[] =>
-    commands(declared).map((tool) => ({
-      ...tool,
-      // A template's writes are made here, through `acts`; a worker's answer
-      // is its own, kept beside the call like any tool's, so a builder whose
-      // tool it is hears its value (D-467).
-      applied: declared[tool.name!].worker == null,
-      run: (call: Bundle) =>
-        this.#command(g, tool.name!, declared[tool.name!], call),
-    }))
-
   // A command no request waits on (`apart`) is sent in a ring of the alarm.
   // A step often writes the next one's call before it answers, and sent
   // beside that write the next would run deeper than it, and the one after
@@ -4233,227 +4205,36 @@ export class Store extends Durable {
     }
   }
 
-  // Who a command's call speaks for and at what role, as this store judges it:
-  // refused where they may not read the app.
-  #commander = async (
-    g: Graph,
-    def: ToolDef,
-    call: Bundle,
-    input?: Bundle,
-  ) => {
-    let ns = this.#bind.STORE, appId = this.#get('app')
-    if (!appId) throw new Error('app store is unavailable')
-    let dir = ns ? this.#directory() : null
-    let held = dir ? await dir.appAt(appId) : null
-    if (
-      dir && (!held || held.app.trashed || held.space.trashed)
-    ) {
-      throw new Error('app is unavailable')
-    }
-    let context = this.#expires?.context
-    if (held && context) {
-      held = {
-        space: held.space,
-        app: { ...context.app, policy: held.app.policy },
+  #appCommands = graphCommands({
+    app: () => this.#get('app'),
+    name: () => this.#get('name') ?? '',
+    directory: () => {
+      if (!this.#bind.STORE) return null
+      let dir = this.#directory()
+      return {
+        appAt: dir.appAt,
+        standing: (space, app, person, enough) =>
+          this.#standing(dir, space, app, person, enough),
       }
-    }
-    let actor = instrumentActor(who(input ?? call))
-    let person = runsAs(appId, actor, this.#authority(actor)?.person, !!input)
-    let local = policy(g.storage, { ignore: this.#staleGrant })
-    let access = held ? mode(held.app.access) : await local.modeOf(appId)
-    let standing = person == appId
-      ? { role: 'editor' as const }
-      : person
-      ? held && dir
-        ? await this.#standing(
-          dir,
-          held.space,
-          held.app,
-          person,
-          (role) => reads(access, role) && admits(def, { person, role }),
-        )
-        : { role: await local.levelOf(person, appId) }
-      : { role: null }
-    let { role, roles } = standing
-    if (held) {
-      let req = new Request('http://store', {
-        headers: {
-          'x-yak-app': appId,
-          'x-yak-access': held.app.access,
-          ...(held.app.policy == null
-            ? {}
-            : { 'x-yak-policy': String(held.app.policy) }),
-          ...(person && person != appId ? { 'x-yak-person': person } : {}),
-          ...(role ? { 'x-yak-role': role } : {}),
-          ...(roles ? { [APP_ROLES]: roles.join(',') } : {}),
-        },
-      })
-      await this.#learn(req)
-      access = mode(req.headers.get('x-yak-access'))
-      if (person != appId) {
-        let standing = this.#vouchOf(req)
-        role = standing.level
-        roles = standing.roles
-      }
-    }
-    if (!reads(access, role)) {
-      let denied = new Denied(person, appId, 'viewer', 'read')
-      if (person) denied.message += ' (invite them, naming the app)'
-      throw denied
-    }
-    if (person) {
-      this.#vouch({
-        person,
-        ...(actor?.by && actor.by != person ? { actor: actor.by } : {}),
-        via: actor?.via ?? null,
-        level: role,
-        roles,
-        title: null,
-      })
-    }
-    let caller = {
-      person,
-      role,
-      roles,
-      ...(actor?.by && actor.by != person ? { actor: actor.by } : {}),
-      ...(actor?.via ? { via: actor.via } : {}),
-    }
-    return { held, actor, caller }
-  }
+    },
+    context: () => this.#expires?.context,
+    ignore: this.#staleGrant,
+    authority: (actor) => this.#authority(actor),
+    learn: (req) => this.#learn(req),
+    vouchOf: (req) => this.#vouchOf(req),
+    vouch: (value) => this.#vouch(value),
+    commandAt: async (...args) =>
+      (await import('./app-command.ts')).commandAt(this.#bind as Env, ...args),
+    used: () => this.#used(true),
+    turn: this.#ownTurn,
+  })
 
-  #command = async (
-    g: Graph,
-    name: string,
-    def: ToolDef,
-    call: Bundle,
-    input?: Bundle,
-  ) => {
-    let { held, actor, caller } = await this.#commander(g, def, call, input)
-    let { person, role, roles } = caller, appId = this.#get('app')
-    // The kept command template is the writer's vocabulary, not
-    // the current host's. Only old declarative apply commands need
-    // the session bridge; worker replies and current templates
-    // already write the current shape.
-    let template = def.apply
-    let legacyTemplate = (Array.isArray(template) ? template : [template])
-      .some((row) => {
-        let using = (row as Bundle | undefined)?.using as
-          | Comp
-          | undefined
-        return !(row as Bundle | undefined)?.sending &&
-          ['input', 'instructions', 'window', 'tools']
-            .some((prop) => using?.[prop] !== undefined)
-      })
-    let releasedSession = held?.app.lenses?.[sessionPackage]
-    let sessionVersion = template === undefined
-      ? sessionStep
-      : releasedSession ?? (legacyTemplate ? 0 : sessionStep)
-    let acts = {
-      // A command's own declared line, as @yaks/connector/app-command
-      // hands it on.
-      query: (asked: string) =>
-        Promise.resolve(g.read(asked as Line, { person })),
-      apply: async ({ entities }: { entities: Bundle[] }) => {
-        let made = await g.apply(signed(
-          sessionVersion < sessionStep
-            ? entities.map((row) => ({
-              ...row,
-              $speaks: { [sessionPackage]: sessionVersion },
-            }))
-            : entities,
-          {
-            ...(actor?.by || person ? { by: actor?.by ?? person! } : {}),
-            ...(actor?.via ? { via: actor.via } : {}),
-          },
-        ))
-        // The command's answer names what its caller may read of what it
-        // deleted; the app's own code reads all of it.
-        let { rows, unread } = await readDeletions(
-          g,
-          made,
-          person == appId ? { person, administrative: true } : appReader({
-            person,
-            via: actor?.via ?? null,
-            level: role,
-            roles,
-            browsers: this.#authority(actor)?.browsers,
-            passes: this.#authority(actor)?.passes,
-          }),
-        )
-        return {
-          entities: [...new Set(rows.map((b) => b.entity.eid))],
-          aliases: minted(made),
-          ...unread && { unread },
-        }
-      },
-    }
-    let answered = held
-      ? await (await import('./app-command.ts')).commandAt(
-        this.#bind as Env,
-        held.space,
-        held.app,
-        caller,
-        name,
-        def,
-        argsOf(call),
-        acts,
-        {
-          call: call.entity.eid,
-          at: String(
-            (call.created as Comp | undefined)?.at ?? '',
-          ),
-          source: String(
-            (call.call as Comp | undefined)?.source ??
-              call.entity.eid,
-          ),
-          turn: this.#ownTurn,
-        },
-      )
-      : await commandReply(
-        this.#get('name') ?? '',
-        caller,
-        name,
-        def,
-        argsOf(call),
-        acts,
-      )
-    this.#used(true)
-    // The value is what the command answered: a worker's JSON as it sent
-    // it, so a builder whose tool is the app's own code takes its outputs
-    // (D-467).
-    return [{
-      entity: { eid: '$answer' },
-      content: { body: answered.text },
-      output: {
-        source: call.entity.eid,
-        value: answered.json ?? answered.value,
-      },
-    }]
-  }
-
-  // What this store answers a kernel that runs its turns. A command that calls
-  // the app's worker is only judged here, so this store waits on none.
-  #modelTurns: Omit<Turns<Caller>, 'address'> = {
+  #modelTurns: Omit<Turns<Who>, 'address'> = {
     apply: async (bundles) =>
       await this.#stored(this.#graph).graph.apply(bundles, { trusted: true }),
     as: (who, bundles, via) => this.#stored(this.#graph).as(who, bundles, via),
-    command: async (name, def, call, input) => {
-      if (def.worker != null) {
-        let { held, caller } = await this.#commander(
-          this.#graph,
-          def,
-          call,
-          input,
-        )
-        if (held) {
-          this.#used(true)
-          return { caller }
-        }
-      }
-      return {
-        answer: await this.#command(this.#graph, name, def, call, input),
-      }
-    },
+    command: (name, def, call, input) =>
+      this.#appCommands.turn(this.#graph, name, def, call, input),
   }
 
   // What this store answers a kernel that runs its recorded calls. That runner
