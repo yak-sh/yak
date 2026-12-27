@@ -51,6 +51,7 @@ export type Use =
   | 'visit' // an app's worker acting as its visitor (dispatch.ts)
   | 'grant' // the CLI's bearer (grants.ts)
   | 'link' // a sign-in link, once or standing (link.ts)
+  | 'address' // putting a removed sign-in address back (@yaks/identity/address-removal)
   | 'app-signin' // a sign-in an app's page sent to yaks.app (signin-page.ts)
   | 'handoff' // custom-domain sign-in (handoff.ts)
   | 'handoff-consent' // a person's click to sign in on a custom domain

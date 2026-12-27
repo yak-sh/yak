@@ -7,6 +7,8 @@ import {
   OAUTH,
   PASSKEY,
   SEARCH,
+  SIGNIN_ADDRESS,
+  SIGNIN_ADDRESS_REMOVE,
   WHO,
 } from '@yaks/platform/routes'
 import { inviteAt } from '@yaks/member/referral-link'
@@ -42,6 +44,9 @@ type Actions = {
   mailCode: Act
   spendCode: Act
   passkey: Act
+  removeAddress: Act
+  viewRestore: Act
+  restoreAddress: Act
   appSignIn: Act<{ sent: string; provider: Provider | null }>
   repostProvider: Act<{ form: FormData }>
   beginProvider: Act<{ provider: Provider }>
@@ -141,6 +146,9 @@ let routes = (
     i.method == 'GET' && i.provider?.at == 'callback'
       ? a.finishProvider({ provider: i.provider })
       : undefined,
+  at('POST', SIGNIN_ADDRESS_REMOVE, 'removeAddress'),
+  at('GET', SIGNIN_ADDRESS, 'viewRestore'),
+  at('POST', SIGNIN_ADDRESS, 'restoreAddress'),
   at('GET', LINK, 'viewLink'),
   (i, a) =>
     i.method == 'POST' && i.path == LINK && i.field('t')

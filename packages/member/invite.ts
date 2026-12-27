@@ -89,6 +89,10 @@ export type Directory =
     appGrants: (app: App, person: string) => Promise<AppGrant[]>
     grant: (app: App, person: string) => Promise<unknown>
     member: (space: Space, person: string) => Promise<Held | null>
+    /** who an email address signs in */
+    personAt: (email: string) => Promise<string | null>
+    /** the email addresses a person took off their account */
+    removedAddresses: (person: string) => Promise<string[]>
     emailAt: (person: string) => Promise<string | null>
     phoneAt: (person: string) => Promise<string | null>
     nameAt: (person: string) => Promise<string | null>
@@ -192,9 +196,11 @@ export let room = async (dir: Directory, person: string): Promise<Bundle> => ({
   inviting: paced(await dir.inviting(person)),
 })
 
-/** What the link seals: the invitation and where it is to. A letter sealed
+/** What the link seals: the invitation, where it is to, and the address its
+ * letter went to, which the link proves (`proves`). A letter sealed before
+ * T-11736 names no address, and one sealed
  * while links lapsed carries an `exp` too, which nothing reads. */
-type Sealed = { invite: string; to: string }
+type Sealed = { invite: string; to: string; email?: string }
 
 /** The letter's one click. `to` rides in the seal beside the invitation, so
  * a second click after accepting still knows where to send them. */
@@ -223,9 +229,22 @@ export let unsealed = async (
     : null
   let s = v?.sealed
   return typeof s?.invite == 'string' && typeof s.to == 'string'
-    ? { invite: s.invite, to: s.to }
+    ? {
+      invite: s.invite,
+      to: s.to,
+      ...typeof s.email == 'string' ? { email: s.email } : {},
+    }
     : null
 }
+
+/** Whether the letter a link came in still proves its reader is `person`: the
+ * address it went to signs them in. One the person has since taken off their
+ * account proves nothing, so its link signs nobody in. A link that names no
+ * address is good while they have taken none off. */
+let proves = async (dir: Directory, person: string, email?: string) =>
+  email
+    ? await dir.personAt(email) == person
+    : !(await dir.removedAddresses(person)).length
 
 /** What an invitation is to: one app of a space, or the space. */
 export type Place = { space: Space; app: App | null }
@@ -545,6 +564,7 @@ export let invitations = <E extends Host>({
     let accept = await acceptLink(secret(env), {
       invite: o.invite,
       to: app ? app.eid : space.eid,
+      email: o.email,
     }, env)
     let sent = await owe(env, space, {
       to: o.email,
@@ -756,20 +776,20 @@ export let invitations = <E extends Host>({
     if (!place || (invite && invite.to != sealed.to)) return closed(env)
     let link = linkOf(place, env)
     let there = () => Response.redirect(link, 303)
+    let signInFirst = () =>
+      Response.redirect(
+        `${hostUrl(env, '/login')}?return=${
+          encodeURIComponent(
+            `${hostUrl(env, INVITE)}?t=${encodeURIComponent(t)}`,
+          )
+        }`,
+        303,
+      )
     if (!invite) {
       // Accepted already, or withdrawn. Whoever holds it now is sent there, so
       // the letter's link keeps working after its first click; somebody signed
       // out signs in first and comes back here.
-      if (!person) {
-        return Response.redirect(
-          `${hostUrl(env, '/login')}?return=${
-            encodeURIComponent(
-              `${hostUrl(env, INVITE)}?t=${encodeURIComponent(t)}`,
-            )
-          }`,
-          303,
-        )
-      }
+      if (!person) return signInFirst()
       let holds = place.app
         ? await dir.grant(place.app, person)
         : await dir.member(place.space, person)
@@ -779,8 +799,11 @@ export let invitations = <E extends Host>({
       await seated(env, dir, invite, place, notify)
       return there()
     }
+    if (!await proves(dir, invite.person, sealed.email)) {
+      return person ? closed(env) : signInFirst()
+    }
     let [email, by, as] = await Promise.all([
-      dir.emailAt(invite.person),
+      sealed.email ?? dir.emailAt(invite.person),
       invite.by ? dir.nameAt(invite.by) : null,
       person ? addressOf(dir, person) : null,
     ])
@@ -830,6 +853,7 @@ export let invitations = <E extends Host>({
       placeOf(dir, sealed.to),
     ])
     if (!invite || !place || invite.to != sealed.to) return null
+    if (!await proves(dir, invite.person, sealed.email)) return null
     await seated(env, dir, invite, place, notify)
     return { person: invite.person, link: linkOf(place, env), by: invite.by }
   }

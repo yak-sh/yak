@@ -4066,6 +4066,13 @@ export let directoryRows = (rows: {
     personAt: async (email: string) =>
       (await one(emailLine(email)))
         ?.entity.eid ?? null,
+    // The email addresses a person took off their account
+    // (@yaks/identity/addresses).
+    removedAddresses: async (person: string): Promise<string[]> =>
+      (await theirs(
+        person,
+        line`.signin_removed.person=${person}&.signin_removed.email`,
+      )).flatMap((r) => r.signin_removed?.email ?? []),
     // Who has this mobile number (@yaks/phone `mobile`'s form), if anyone:
     // where a text that arrived is from.
     phoned: async (number: string) =>

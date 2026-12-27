@@ -22,6 +22,16 @@ import {
 } from '@yaks/identity/link'
 import { held } from './signin-fixture.ts'
 import { mac, mint, spend } from '@yaks/identity/signin'
+import {
+  type RemovalHost,
+  removeAddress,
+  restorable,
+  restoreAddress,
+} from '@yaks/identity/address-removal'
+import { addressesIn } from '@yaks/identity/addresses'
+import { keyed } from '@yaks/key'
+import { letterRows } from './mail-host.ts'
+import type { Letter } from '@yaks/mail/directory-letter'
 
 let SECRET = 'a probe secret'
 let ELSE = 'somebody else’s secret'
@@ -136,4 +146,76 @@ test('nothing but a well-formed pass under this secret opens', async () => {
   // And a store row is not a link: what it keeps is a mac, never the digits.
   assert((await mac(ME, '123456', SECRET)) != '123456')
   assertEquals(links(kv(), undefined), null)
+})
+
+// A person signed in by two emails and a number, who takes the main one off.
+let removing = async () => {
+  let person = crypto.randomUUID()
+  let dir = await held([
+    {
+      entity: { eid: person },
+      person: {},
+      email: { address: 'new@x.test' },
+      phone: { number: '+12695550142' },
+    },
+    keyed('signin_email', person, 'old@x.test'),
+  ])
+  let letters: Letter[] = [], texts: { to: string; words: string }[] = []
+  let host: RemovalHost = {
+    store: dir.at,
+    secret: SECRET,
+    env: {},
+    letterRows: (l) => (letters.push(l), letterRows(l, {})),
+    text: (to, words) => Promise.resolve(!!texts.push({ to, words })),
+  }
+  let code = (await mint(dir.at, SECRET, 'new@x.test'))!
+  let said = await removeAddress(host, person, 'New@x.test')
+  let pass = (words: string) =>
+    new URL(/https:\S+/.exec(words)![0]).searchParams.get('t')!
+  let all = async () =>
+    (await addressesIn((q) => dir.at.query(q), person)).map((a) => a.address)
+  return { person, dir, host, letters, texts, code, said, pass, all }
+}
+
+let took = await removing()
+let tookLeft = await took.all()
+let tookSpent = await spend(took.dir.at, SECRET, 'new@x.test', took.code)
+test('an address taken off ends the code sent to it and tells the ones that remain', () => {
+  assertEquals(tookLeft, ['old@x.test', '+12695550142'])
+  assertEquals(tookSpent, null)
+  assertEquals(took.letters.map((l) => l.to), ['old@x.test'])
+  assertEquals(took.texts.map((t) => t.to), ['+12695550142'])
+  assert(took.said.startsWith('new@x.test no longer signs you in.'))
+})
+
+let undone = await removing()
+let undoPass = undone.pass(undone.letters[0].body)
+let undoNamed = await restorable(undone.host, undoPass)
+let undoOpened = await undone.all()
+await restoreAddress(undone.host, undoPass)
+let undoBack = await undone.all()
+test('the link a remaining address was sent puts it back once, by the press and not the opening', async () => {
+  assertEquals(undoNamed, 'new@x.test')
+  assertEquals(undoOpened, ['old@x.test', '+12695550142'])
+  assertEquals(undoBack, ['new@x.test', 'old@x.test', '+12695550142'])
+  await assertRejects(() => restoreAddress(undone.host, undoPass))
+  assertEquals(await passOf(undoPass, SECRET), null, 'it signs nobody in')
+})
+
+let chained = await removing()
+await removeAddress(chained.host, chained.person, 'old@x.test')
+test('a link in a mailbox taken off since puts nothing back, and the last address stays', async () => {
+  await assertRejects(() =>
+    restoreAddress(chained.host, chained.pass(chained.letters[0].body))
+  )
+  await assertRejects(
+    () => removeAddress(chained.host, chained.person, '+12695550142'),
+    Error,
+    'only address',
+  )
+  assertEquals(await chained.all(), ['+12695550142'])
+  assertEquals(
+    await restoreAddress(chained.host, chained.pass(chained.texts[0].words)),
+    'new@x.test',
+  )
 })

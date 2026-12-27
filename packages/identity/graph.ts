@@ -15,7 +15,11 @@
 // `$arrive{email, via}`: an address another provider vouched for (oidc.ts),
 // which signs in whoever wears it just as a guess that opened would.
 //
-// All three are the platform's alone. A `signin` is wholly server-stamped,
+// Taking a sign-in address off a person is `$removeAddress`, written beside the
+// letters that tell the addresses that remain, and putting it back is
+// `$restoreAddress` (./addresses.ts).
+//
+// All of these are the platform's alone. A `signin` is wholly server-stamped,
 // so an ask from anywhere else is refused at admission before it gets here,
 // and a guess or an arrival is refused here unless the write is trusted.
 //
@@ -49,6 +53,14 @@ import {
   stamped,
   type Via,
 } from './signin-rules.ts'
+import {
+  earlierLine,
+  removedOf,
+  type Removing,
+  removing,
+  restoring,
+  wornLine,
+} from './addresses.ts'
 import { CONSENT } from './consent.ts'
 import { keyed } from '@yaks/key'
 import { agreeing } from '@yaks/phone/consent-rows'
@@ -218,21 +230,45 @@ let ending = (tx: Tx, person: string) =>
 // An ask is a new code: a `signin` carrying one.
 let asking = (b: Bundle) => !!(b.signin as { code?: string } | undefined)?.code
 
+// A request only the platform makes.
+let ours = (b: Bundle) =>
+  !!b.$guess || !!b.$arrive || '$signinMail' in b || !!b.$removeAddress ||
+  !!b.$restoreAddress
+
+// A person as their addresses are read: their row, and their earlier ones.
+let wearing = (tx: Tx, person: string) =>
+  after(
+    tx.read(wornLine(person)),
+    ([row]) =>
+      after(tx.read(earlierLine(person)), (earlier) => ({ row, earlier })),
+  )
+
 export let plugins = (_host: unknown, options: Options): Plugin[] => [{
   name: '@yaks/identity',
-  requests: ['$guess', '$arrive', '$signinMail'],
+  requests: [
+    '$guess',
+    '$arrive',
+    '$signinMail',
+    '$removeAddress',
+    '$restoreAddress',
+  ],
   authorize: hook(
-    ['signin', '$guess', '$arrive', '$signinMail'],
+    [
+      'signin',
+      '$guess',
+      '$arrive',
+      '$signinMail',
+      '$removeAddress',
+      '$restoreAddress',
+    ],
     (bundles, tx, _err, context) => {
       if (
-        !bundles.some((b) =>
-          b.$guess || b.$arrive || '$signinMail' in b || asking(b)
-        )
+        !bundles.some((b) => ours(b) || asking(b))
       ) {
         return bundles
       }
       if (
-        bundles.some((b) => b.$guess || b.$arrive || '$signinMail' in b) &&
+        bundles.some(ours) &&
         !context?.trusted
       ) {
         throw new Refused('only the platform signs anybody in')
@@ -253,6 +289,43 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [{
             arrival(tx, a.email, b.entity.eid, new Date(now).toISOString(), a),
             ([who, ...home]) => [{ ...who, $alias: b.$alias }, ...home],
           )
+        }
+        if (b.$removeAddress) {
+          let r = b.$removeAddress as Removing & { letters: Bundle[] }
+          return after(
+            wearing(tx, r.person),
+            ({ row, earlier }) =>
+              after(rows(tx, signinLine(r.address)), (codes) => [
+                ...removing(r, row, earlier, codes),
+                ...r.letters,
+              ]),
+          )
+        }
+        if (b.$restoreAddress) {
+          let r = b.$restoreAddress as { removed: string; by: string }
+          return after(tx.get([r.removed], ['signin_removed']), ([kept]) => {
+            let removed = removedOf(kept)
+            if (!removed) {
+              return restoring(r.removed, null, r.by, undefined, [], [], now)
+            }
+            return after(
+              wearing(tx, removed.person),
+              ({ row, earlier }) =>
+                after(
+                  tx.read(personLine(removed.email ?? removed.phone ?? '')),
+                  (holders) =>
+                    restoring(
+                      r.removed,
+                      removed,
+                      r.by,
+                      row,
+                      earlier,
+                      holders,
+                      now,
+                    ),
+                ),
+            )
+          })
         }
         if (b.$guess) {
           let g = b.$guess as Guess

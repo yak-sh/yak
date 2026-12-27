@@ -883,6 +883,8 @@ export type Directory = {
     pro: boolean
   }, now?: Date) => Promise<Bundle[]>
   personAt: (email: string) => Promise<string>
+  /** the email addresses a person took off their account */
+  removedAddresses: (person: string) => Promise<string[]>
   phoned: (number: string) => Promise<string>
   textSpace: (number: string) => Promise<Space | null>
   lines: (

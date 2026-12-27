@@ -154,6 +154,13 @@ import {
   YAK_SH,
 } from '@yaks/platform/routes'
 import * as passkeys from './passkeys.ts'
+import { telling } from '@yaks/platform/cookie'
+import {
+  type RemovalHost,
+  removeAddress,
+  restorable,
+  restoreAddress,
+} from './address-removal.ts'
 import { LINK } from '@yaks/platform/names'
 import {
   type Arrival,
@@ -282,7 +289,13 @@ export type SignInHost<E> =
     cards:
       & Pick<
         IdentityPages,
-        'askAllow' | 'askCode' | 'askEmail' | 'askHandoff' | 'askLink'
+        | 'acted'
+        | 'askAllow'
+        | 'askCode'
+        | 'askEmail'
+        | 'askHandoff'
+        | 'askLink'
+        | 'askRestore'
       >
       & { lost: (env: E) => Response }
     /** seeds a directory that holds nothing yet */
@@ -448,7 +461,16 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     closing,
     confirming,
   } = host
-  let { askAllow, askCode, askEmail, askHandoff, askLink, lost } = host.cards
+  let {
+    acted,
+    askAllow,
+    askCode,
+    askEmail,
+    askHandoff,
+    askLink,
+    askRestore,
+    lost,
+  } = host.cards
   let { FULL, siteOf, worded, keep, oneBuild, openBuild, previewed } =
     host.newcomers
   let oauth = oauthDoor<E>({ ...host, pages: (req, env) => ours(req, env) })
@@ -1440,6 +1462,38 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     apply: (bundles) => meta(env).apply(bundles, KERNEL),
   })
 
+  // What taking a sign-in address off an account is lent, and putting one
+  // back. A text that can't go is said to the person, and reported unless a
+  // carrier's block, which is expected.
+  let removal = (env: E): RemovalHost => ({
+    store: meta(env),
+    secret: secret(env),
+    env,
+    letterRows: (letter) => letterRows(letter, env),
+    text: async (to, text) => {
+      try {
+        if (!await textable(env)) return false
+        await (await phoneOf(env)).send({ to, text })
+        return true
+      } catch (e) {
+        if (!(e instanceof Blocked)) {
+          caught(e, { request: 'address removed (text)' })
+        }
+        return false
+      }
+    },
+  })
+
+  // The page that offers to put an address back, or says why it can't be.
+  let restoring = async (env: E, act: () => Promise<Response>) => {
+    try {
+      return await act()
+    } catch (e) {
+      if (e instanceof CallError) return askRestore({ why: e.message }, env)
+      throw e
+    }
+  }
+
   // The passkey doors at `path`, or null for a path that is none of them.
   let passkeyDoor = async (
     req: Request,
@@ -2086,6 +2140,41 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       // from their Profile.
       passkey: async () => {
         return await passkeyDoor(req, env, path, field) ?? undefined
+      },
+      // An address taken off the account (./address-removal.ts), by the browser
+      // signed in as its person and never a bearer, so no agent can do it.
+      removeAddress: async () => {
+        let profile = hostUrl(env, managePath('profile'))
+        let person = await browser(env, req)
+        if (!person) {
+          return redirect(
+            `${hostUrl(env, '/login')}?return=${encodeURIComponent(profile)}`,
+            undefined,
+            303,
+          )
+        }
+        let said = await removeAddress(removal(env), person, field('address'))
+          .then((say) => ({ say }), (e) => {
+            if (e instanceof CallError) return { say: e.message, no: true }
+            throw e
+          })
+        return telling(redirect(profile, undefined, 303), said, MANAGE)
+      },
+      // The link the addresses that remain were sent. It signs nobody in, and
+      // opening it writes nothing: its one button puts the address back.
+      viewRestore: () => {
+        let t = url.searchParams.get('t') ?? ''
+        return restoring(
+          env,
+          async () =>
+            askRestore({ t, address: await restorable(removal(env), t) }, env),
+        )
+      },
+      restoreAddress: () => {
+        return restoring(env, async () => {
+          let address = await restoreAddress(removal(env), field('t'))
+          return quiet(acted(`${address} signs you in again.`, env))
+        })
       },
       // Somebody an app's page sent: off to the provider, or the passkey button.
       appSignIn: async ({ sent, provider }) => {

@@ -17,6 +17,11 @@ provider's settings.
   with after another took its place as their `email{address}`. It is a
   [@yaks/key](../key/README.md) row, `key{of, value}` with `signin_email{}`, and
   `emailLine` (`./signin-rules`) finds a person by either.
+- A **removed address** is one a person took off their account
+  (`./address-removal`), kept as
+  `signin_removed{person, email, phone, promoted,
+  until}`. Each address that
+  remains is sent a link that puts it back until then (`./addresses`).
 - A **session token** is the sealed `{person, space, exp}` a platform cookie
   carries (`./token`), over @yaks/platform's seal.
 - A **grant** is the short-lived bearer the CLI and a sandbox sign in with,

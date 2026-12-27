@@ -70,6 +70,31 @@
         "agent"
       ]
     },
+    "signsIn": {
+      "$id": "urn:uuid:4e6b23bd-753a-4a4d-92ab-7992778c4cb3",
+      "component": true,
+      "type": "object",
+      "description": "an email address or mobile number that signs the person in",
+      "properties": {
+        "rank": {
+          "$id": "urn:uuid:7d9484bf-07a9-4dda-8df5-97f7e6a62b11",
+          "type": "integer"
+        },
+        "address": {
+          "$id": "urn:uuid:cc2f71b9-4da0-4329-8068-4638fc473ac3",
+          "type": "string"
+        },
+        "main": {
+          "$id": "urn:uuid:23d757db-4214-4eef-a097-2f896959e1dd",
+          "type": "boolean",
+          "description": "whether email to the person goes here"
+        }
+      },
+      "required": [
+        "rank",
+        "address"
+      ]
+    },
     "signOut": {
       "$id": "urn:uuid:87796504-6e1a-47b8-93c4-3b3590d56348",
       "component": true,

@@ -56,7 +56,7 @@ let sealedIn = new URL(link).searchParams.get('t')!
 let env = {} as Env
 
 // ana is invited to the diary and has not accepted; bo was never invited.
-let invited = () => {
+let invited = (removed: string[] = []) => {
   let invites = new Map([['ap/ana', { eid: 'inv', role: 'editor' }]])
   let applied: unknown[] = [], stamped: Bundle[] = []
   let dir = {
@@ -77,6 +77,9 @@ let invited = () => {
     at: () => Promise.resolve(null),
     emailAt: (person: string) => Promise.resolve(emailOf(person)),
     nameAt: () => Promise.resolve('Jeff'),
+    personAt: (email: string) =>
+      Promise.resolve(removed.includes(email) ? null : email.split('@')[0]),
+    removedAddresses: () => Promise.resolve(removed),
     grant: () => Promise.resolve(null),
     appGrants: () => Promise.resolve([]),
     apply: (b: unknown) => Promise.resolve(void applied.push(b)),
@@ -240,6 +243,23 @@ test("an invitation's link signs its person in however old it is, and credits wh
     by: JEFF,
   })
   assertEquals(pressing.credited(), [{ invitee: 'ana', inviter: JEFF }])
+})
+
+let old = await acceptLink(SECRET, {
+  invite: 'inv',
+  to: 'ap',
+  email: emailOf('ana'),
+}, {})
+let mailedTo = new URL(old).searchParams.get('t')!
+let takenOff = invited([emailOf('ana')])
+test('an invitation mailed to an address its person took off signs nobody in', async () => {
+  for (let t of [mailedTo, sealedIn]) {
+    assertEquals(await taken(t, env, takenOff.dir, SECRET, quiet), null)
+    let r = await door(t, env, takenOff.dir, null, SECRET)
+    assertEquals(new URL(r.headers.get('location')!).pathname, '/login')
+  }
+  assertEquals(takenOff.applied, [])
+  assert(await taken(mailedTo, env, invited().dir, SECRET, quiet))
 })
 
 test('a signed-out holder of an accepted invitation is asked to sign in and comes back', async () => {

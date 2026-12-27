@@ -68,8 +68,11 @@ import {
   sharedRows,
   SIGNED_IN,
   signedInRows,
+  SIGNS_IN,
+  signsInRows,
 } from '@yaks/dashboard/account-rows'
 import { skin } from '@yaks/identity/skins'
+import { addressesIn } from '@yaks/identity/addresses'
 import { passkeysOf } from '@yaks/identity/passkeys'
 import { friendList, messagesOf } from '@yaks/friends/friend-acts'
 import { friendsOf } from '@yaks/friends/friend-reads'
@@ -297,6 +300,13 @@ export let passkeysIn = (
 ): ReturnType<typeof passkeysOf> =>
   passkeysOf({ query: (q) => dir.read(q) }, person)
 
+/** The addresses that sign `person` in, read through `dir` as `passkeysIn`
+ * is. */
+export let signsInFor = (
+  dir: Directory,
+  person: string,
+): ReturnType<typeof addressesIn> => addressesIn((q) => dir.read(q), person)
+
 let writableSeat = async (dir: Directory, person: string, eid: string) =>
   (await dir.seatedIn(person, [eid])).find((s) =>
     !s.space.trashed && writes(s.role)
@@ -395,6 +405,9 @@ export let personReads = <E extends Host & ViewsEnv>(
       return signedInRows(await dir.browserSessions(person))
     }
     if (line == PASSKEYS) return ownPasskeyRows(await passkeysIn(dir, person))
+    if (line == SIGNS_IN) {
+      return signsInRows(person, await signsInFor(dir, person))
+    }
     if (line == CHAT_LINKS) {
       let rows = await dir.ownConnections(person)
       return chatLinkRows(person, await host.ownLinks(env, rows))

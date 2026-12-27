@@ -2,7 +2,8 @@
  * The rows the signed-in person's own pages draw from (D-475 step 3): their
  * account, `account{name, email, hidden, skin}`, each browser signed in as them,
  * `signedIn{agent, place, at}`, each passkey they sign in with,
- * `ownPasskey{agent, used}`, each confirmed friend, `befriended{…}`,
+ * `ownPasskey{agent, used}`, each address that signs them in,
+ * `signsIn{rank, address, main}`, each confirmed friend, `befriended{…}`,
  * online first, each app of someone else's they may open, `sharedApp{rank,
  * eid, slug, title, space}`, and their invite to yaks.app, `invitePage{said,
  * text, mail, address, joined, built}`, and each chat platform whose bot
@@ -43,6 +44,10 @@ export let SIGNED_IN = '.signedIn'
 /** The passkeys the person signs in with (@yaks/identity/passkeys). */
 export let PASSKEYS = '.ownPasskey'
 
+/** The addresses and number that sign the person in
+ * (@yaks/identity/addresses). */
+export let SIGNS_IN = '.signsIn'
+
 /** The apps of other people's spaces the person may open. */
 export let SHARED_APPS = '.sharedApp'
 
@@ -77,6 +82,10 @@ export type SignedIn = { agent: string; place?: string; at?: string }
 /** A passkey the person signs in with: the browser it was made in, by its
  * user-agent, and when it last signed them in. */
 export type OwnPasskey = { agent: string; used?: string }
+
+/** An email address or mobile number that signs the person in. Email to them
+ * goes to the `main` one. */
+export type SignsIn = { address: string; main?: boolean }
 
 /** An app someone let the reader into, in the space it lives in. */
 export type Shared = {
@@ -201,6 +210,21 @@ export let ownPasskeysOf = (rows: Bundle[]): (OwnPasskey & { eid: string })[] =>
     r.ownPasskey ? [{ eid: r.entity.eid, ...r.ownPasskey as OwnPasskey }] : []
   ).sort((a, b) => (b.used ?? '').localeCompare(a.used ?? ''))
 
+/** The addresses that sign `person` in as rows, in their page's order. */
+export let signsInRows = (person: string, all: SignsIn[]): Bundle[] =>
+  all.map(({ address, main }, rank) => ({
+    entity: { eid: derivedEid(`signsIn|${person}|${address}`) },
+    signsIn: { rank, address, main: !!main },
+  }))
+
+/** The addresses `rows` hold, in their page's order. */
+export let signsInOf = (rows: Bundle[]): SignsIn[] =>
+  rows.flatMap((r) =>
+    r.signsIn ? [r.signsIn as SignsIn & { rank: number }] : []
+  )
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ rank: _, ...a }) => a)
+
 /** The friends `rows` hold, and those asked (`asking`), in their page's
  * order. */
 export let friendsOf = (rows: Bundle[]): Befriended[] =>
@@ -270,5 +294,6 @@ export let chatLinksOf = (rows: Bundle[]): ChatLink[] =>
 /** Whether the directory answers `line` as a read of the person. */
 export let accountLine = (line: string): boolean =>
   line == ACCOUNT || line == FRIENDS || line == SIGNED_IN || line == PASSKEYS ||
+  line == SIGNS_IN ||
   line == SHARED_APPS || line == INVITE_PAGE || line == CHAT_LINKS ||
   line == FRIEND_MESSAGES

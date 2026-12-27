@@ -42,6 +42,7 @@ import {
   askEmail,
   askHandoff,
   askLink,
+  askRestore,
   deleted,
 } from './signin-pages.ts'
 import { meta } from './speaks.ts'
@@ -88,7 +89,16 @@ let signIn: SignIn<Env> = signInOf<Env>({
   door,
   joining,
   taken,
-  cards: { askAllow, askCode, askEmail, askHandoff, askLink, lost },
+  cards: {
+    acted,
+    askAllow,
+    askCode,
+    askEmail,
+    askHandoff,
+    askLink,
+    askRestore,
+    lost,
+  },
   seeding: (env) => dirPart.seeding(meta(env)),
   previewOf: (env, back) =>
     linked(

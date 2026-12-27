@@ -49,6 +49,15 @@ Operator. Choose the app's name in the list to visit its live site. `/manage`
 opens the space your profile says to open first. The dashboard is served at the
 platform's address, not a space's, so no app, front page or not, can replace it.
 
+**Sign-in addresses.** [Profile](https://yaks.app/manage/account/profile) lists
+every email address and mobile number that signs you in. Choose **Remove**
+beside one you no longer use. The last one can't be removed. Codes, sign-in
+links and invitation links already sent to a removed address stop signing you
+in, and browsers already signed in stay signed in. Each address that remains is
+sent a link that puts the removed one back for seven days. Only the person can
+remove an address: their Operator can list the addresses and link to the page.
+To add an email address or number, ask the Operator.
+
 The front page is marked by a component stored on the app, `home`, and at most
 one app in a space has it. Moving it takes effect on the next request: nothing
 is copied, no file moves, no address is rewritten. What changes is which app

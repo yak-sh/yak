@@ -904,6 +904,10 @@ export let PASSKEY_OPTIONS = '/login/passkey/options'
 export let PASSKEY_ADD = '/login/passkey/add'
 export let PASSKEY_ADD_OPTIONS = '/login/passkey/add/options'
 export let PASSKEY_REMOVE = '/login/passkey/remove'
+/** Where a link puts a removed sign-in address back. */
+export let SIGNIN_ADDRESS = '/login/address'
+/** Where a signed-in person takes a sign-in address off their account. */
+export let SIGNIN_ADDRESS_REMOVE = '/login/address/remove'
 
 // What the plans cost, as a page (site/pricing.tsx, D-32751). It lives here
 // — beside the platform's own name, in the module with no dependencies —

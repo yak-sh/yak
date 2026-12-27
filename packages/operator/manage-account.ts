@@ -11,6 +11,7 @@ import {
   PASSKEYS,
   SHARED_APPS,
   SIGNED_IN,
+  SIGNS_IN,
 } from '@yaks/dashboard/account-rows'
 import { sentence } from '@yaks/dashboard/page-parts'
 import { SIDE_SPACES } from '@yaks/dashboard/side-rows'
@@ -37,7 +38,7 @@ import { shared } from './person-rows.ts'
 // The lines of the page graph each page of the person's own is drawn from
 // (@yaks/dashboard/account-rows, side-rows).
 let DRAWN: Partial<Record<AccountView, string[]>> = {
-  profile: [ACCOUNT, SIDE_SPACES, SIGNED_IN, CHAT_LINKS, PASSKEYS],
+  profile: [ACCOUNT, SIDE_SPACES, SIGNED_IN, CHAT_LINKS, PASSKEYS, SIGNS_IN],
   friends: [ACCOUNT],
   shared: [SHARED_APPS],
 }
@@ -166,11 +167,10 @@ export let accountPages = <E extends ManageEnv>(
     said?: Said,
   ) => {
     let person = who.person
-    let [desk, customer, others, phone] = await Promise.all([
+    let [desk, customer, others] = await Promise.all([
       import('./desk-pages.ts'),
       dir.customers(person),
       shared(dir, person),
-      dir.phoneAt(person),
     ])
     // Every app they use: as somebody's customer, and those shared with them.
     let apps = new Map([
@@ -195,7 +195,7 @@ export let accountPages = <E extends ManageEnv>(
           say,
           no,
         },
-        { apps: [...apps.values()], phone: phone ?? undefined },
+        { apps: [...apps.values()] },
         env,
       ),
     )

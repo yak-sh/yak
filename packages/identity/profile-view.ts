@@ -1,13 +1,14 @@
 /**
  * The Profile page (Your account), drawn from the person's rows
- * (@yaks/dashboard/account-rows, ./side-rows.ts): their name, their email, their skin, "Show when
+ * (@yaks/dashboard/account-rows, ./side-rows.ts): their name, their skin, "Show when
  * I'm online" and the space `/manage` opens first, saved through the page's
- * Save bar; the passkeys they sign in with, each removed on its own, and a
- * button that adds one (./passkeys.ts); the chat platforms they linked their
+ * Save bar; the addresses and number that sign them in, each removed on its
+ * own but the last (./address-removal.ts); the passkeys they sign in with,
+ * each removed on its own, and a button that adds one (./passkeys.ts); the chat platforms they linked their
  * own account on; and the browsers signed in as them, each signed out on its
  * own or all at once. A
- * person with no space (`spaceless`, D-523) is shown their name, the address
- * or number they sign in with, their passkeys and their browsers, and none of
+ * person with no space (`spaceless`, D-523) is shown their name, the addresses
+ * they sign in with, their passkeys and their browsers, and none of
  * what only yaks.app's customers choose. The
  * server draws it for the first paint, and the browser draws it again as the
  * rows move (./profile-browser.ts).
@@ -26,6 +27,7 @@ import type {
   ChatLink,
   OwnPasskey,
   SignedIn,
+  SignsIn,
 } from '@yaks/dashboard/account-rows'
 import { showing } from '@yaks/dashboard/person-presence-view'
 import {
@@ -39,12 +41,14 @@ import {
   saving,
   send,
 } from '@yaks/dashboard/page-parts'
+import { shown } from '@yaks/phone/ui'
 import {
   MANAGE,
   managePath,
   PASSKEY_ADD,
   PASSKEY_ADD_OPTIONS,
   PASSKEY_REMOVE,
+  SIGNIN_ADDRESS_REMOVE,
 } from '@yaks/platform/routes'
 import type { Picked } from '@yaks/dashboard/side-rows'
 import { browserName } from './signed-in.ts'
@@ -58,8 +62,6 @@ export type ProfileView = {
   session?: string
   /** The person has no space: they came for somebody's app. */
   spaceless?: boolean
-  /** The number they sign in with, said where they gave no address. */
-  phone?: string
 }
 
 /** A browser signed in as the person, by its session's eid. */
@@ -71,8 +73,8 @@ let named = (s: Pick<Picked, 'slug' | 'title'>) => s.title || s.slug
 export type Key = OwnPasskey & { eid: string }
 
 /** The Profile page: `account`, the person's `spaces`, their `browsers`,
- * the chat platforms they `link` their own account on, and their
- * `passkeys`. */
+ * the chat platforms they `link` their own account on, their `passkeys` and
+ * the `addresses` that sign them in. */
 export let profileView = (
   view: ProfileView,
   account: Account,
@@ -80,6 +82,7 @@ export let profileView = (
   browsers: Browser[],
   links: ChatLink[],
   passkeys: Key[] = [],
+  addresses: SignsIn[] = [],
 ): Kids[] => {
   let mine = spaces.filter((s) => s.owner)
   let chosen = skin(account.skin)
@@ -105,8 +108,6 @@ export let profileView = (
             }),
             'Shown to people in every space you’re in.',
           ),
-          account.email ? stated('Email', account.email) : null,
-          view.phone ? stated('Phone', view.phone) : null,
           view.spaceless ? null : labeled(
             profileSections.skin.id,
             profileSections.skin.title,
@@ -135,6 +136,7 @@ export let profileView = (
         ),
       ),
     ),
+    addressCard(addresses, view.spaceless),
     passkeyCard(passkeys),
     ...view.spaceless ? [] : links.map(linkCard),
     h(
@@ -153,14 +155,64 @@ export let profileView = (
   ]
 }
 
-// What a person signs in with, said rather than changed here.
-let stated = (label: string, value: string) =>
+// The addresses a code or link signs the person in at, each removed by a
+// post while another remains.
+let addressCard = (addresses: SignsIn[], spaceless?: boolean) =>
   h(
-    Form.Field,
-    null,
-    h(Form.Label, { as: 'p' }, label),
-    h('p', null, value),
+    Card,
+    heading(profileSections.addresses),
+    h(
+      'p',
+      null,
+      addresses.length > 1
+        ? 'Each of these signs you in. Remove one you no longer use: codes and links already sent to it stop working, and the others are sent a link that puts it back for a week. Browsers already signed in stay signed in.'
+        : 'This signs you in. The last one can’t be removed.' +
+          (spaceless
+            ? ''
+            : ' To use a different address, ask your Operator to add it first.'),
+    ),
+    h(
+      Rows,
+      null,
+      addresses.map((a) => addressRow(a, addresses.length > 1)),
+    ),
   )
+
+let addressRow = ({ address, main }: SignsIn, removable: boolean) => {
+  let phone = address.startsWith('+')
+  let name = phone ? shown(address) : address
+  return h(
+    Rows.Item,
+    { key: address, 'data-key': address },
+    h(
+      Rows.Main,
+      null,
+      h(Rows.Name, { mod: 'wrap' }, name),
+      h(
+        Rows.Meta,
+        null,
+        phone
+          ? 'mobile number'
+          : main
+          ? 'email to you goes here'
+          : 'earlier email address',
+      ),
+    ),
+    removable
+      ? h(
+        Rows.Actions,
+        {
+          as: 'form',
+          mod: 'compact',
+          method: 'post',
+          action: SIGNIN_ADDRESS_REMOVE,
+        },
+        h(Form.Hidden, { name: 'address', value: address }),
+        send('Remove'),
+      )
+      : null,
+  )
+}
 
 // Signing out `session`, or every browser: written through the page graph
 // (./profile-browser.ts), and without a script, posted.

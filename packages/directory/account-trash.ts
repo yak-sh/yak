@@ -197,7 +197,7 @@ export let buried = async (
     ])
   }
   let held = await dir.read(
-    line`(.browser_session.person=${person} | .oauth_grant.person=${person} | .cli_grant.person=${person} | .standing_link.person=${person} | .grant.person=${person} | .app_customer.person=${person})`,
+    line`(.browser_session.person=${person} | .oauth_grant.person=${person} | .cli_grant.person=${person} | .standing_link.person=${person} | .signin_removed.person=${person} | .grant.person=${person} | .app_customer.person=${person})`,
   )
   let earlier = await dir.read(line`.signin_email&.key.of=${person}`)
   await host.signedOut(person)

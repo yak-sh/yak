@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     "./phone-contact": "./phone-contact.ts",
+    "./address-removal": "./address-removal.ts",
+    "./addresses": "./addresses.ts",
     "./account-browser": "./account-browser.ts",
     "./account-view": "./account-view.ts",
     "./admission": "./admission.ts",

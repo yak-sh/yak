@@ -124,6 +124,8 @@ let DIRECTORY_VIEWS = [
   'space_logo',
   'app_icon',
   'email',
+  // An address taken off their account, and put back.
+  'signin_removed',
   // The person's account, browsers and friends (account-rows).
   'presence',
   'grant',

@@ -409,6 +409,7 @@ export type Row = MeteredRow & {
     space?: string | null
     space_eid?: string | null
   }
+  signin_removed?: { person: Id; email?: string }
   standing_link?: { person: Id; id: string; until: string }
   sessions_ended?: { at: string }
   cancelled?: Record<string, unknown>

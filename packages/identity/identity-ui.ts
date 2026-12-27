@@ -21,6 +21,7 @@ import {
   MCP_REPL,
   PASSKEY,
   PASSKEY_OPTIONS,
+  SIGNIN_ADDRESS,
 } from '@yaks/platform/routes'
 import { destination, type Preview } from '@yaks/platform/link-preview'
 import type { Copy } from './signin-copy.ts'
@@ -853,6 +854,32 @@ let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
       shop ? h('p', { className: 'Note' }, `${shop}, on yaks.app`) : home(env),
     )
 
+  // The link a removed sign-in address's letter carries (./address-removal.ts).
+  // Opening it writes nothing: the press puts the address back.
+  let askRestore: IdentityPages['askRestore'] = (at, env = {}) =>
+    page(
+      env,
+      {
+        ...'why' in at
+          ? { title: 'The address was not put back', lead: at.why, status: 400 }
+          : {
+            title: `Put ${at.address} back?`,
+            lead: `${at.address} will sign you in to your account again.`,
+          },
+        headers: {
+          'cache-control': 'private, no-store',
+          'referrer-policy': 'no-referrer',
+        },
+      },
+      'why' in at ? null : h(
+        Form,
+        { method: 'post', action: SIGNIN_ADDRESS },
+        held('t', at.t),
+        send('Put it back'),
+      ),
+      home(env),
+    )
+
   // A custom domain asking to sign in: consent names its host and its space.
   let askHandoff: IdentityPages['askHandoff'] = (
     host,
@@ -924,6 +951,7 @@ let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
     invited,
     askConnect,
     askLink,
+    askRestore,
     askHandoff,
     askAllow,
   }
@@ -1019,6 +1047,10 @@ export type IdentityPages = {
       keeps?: boolean
       shop?: string
     },
+  ) => Response
+  askRestore: (
+    at: { t: string; address: string } | { why: string },
+    env?: Host,
   ) => Response
   askHandoff: (
     host: string,

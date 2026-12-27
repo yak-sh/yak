@@ -1,6 +1,7 @@
 // Contact changes start in the conversation. Email ownership codes and the
 // person's optional SMS consent put contacts on the directory person.
 import type { Bundle, Comp } from '@yaks/graph'
+import { addressesIn } from '@yaks/identity/addresses'
 import { CONSENT } from '@yaks/identity/consent'
 import type { PhoneProof } from '@yaks/identity/phone-contact'
 import { canon, LIFE, mint, spend } from '@yaks/identity/signin'
@@ -10,6 +11,7 @@ import { alertsRow } from '@yaks/notify/alerts'
 import { mobile } from '@yaks/phone/mobile'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { Space } from '@yaks/platform/directory-types'
+import { url } from '@yaks/platform/host'
 import { managePath } from '@yaks/platform/routes'
 import { line } from '@yaks/query'
 import { kindOf, type Tool } from '@yaks/session'
@@ -19,6 +21,9 @@ import { owns } from './operator-access.ts'
 import type { Routed } from './operator-route.ts'
 import { inputSource } from './operator-source.ts'
 import type { OperatorStore } from './operator-store.ts'
+
+// Where a person sees every address that signs them in, and removes one.
+let PROFILE = url({}, managePath('profile'))
 
 /** Who a contact is added for, and the directory that holds contacts. */
 export type ContactCtx = {
@@ -215,7 +220,7 @@ let confirmed = async (
     ...before && before != c.address
       ? {
         next:
-          `Tell them your email now goes to ${c.address} instead of ${before}, and that either address signs them in to this account.`,
+          `Tell them your email now goes to ${c.address} instead of ${before}, and that either address signs them in to this account. They can remove the old one under Sign-in addresses on their Profile, ${PROFILE}.`,
       }
       : {},
   })
@@ -238,7 +243,9 @@ export let contactAdd = (
     icon: 'edit',
   },
   description:
-    'Add the email address or US mobile number the person asked you to reach them at, including in an anonymous conversation. source is their own entry id: find it with graph_query(self:true). A mobile number shows an inline optional consent form and texts an ownership code for them to enter; you cannot agree for them. An email receives an ownership verification code. Ask them to type it here, then call with code and source naming their code entry. Until confirmed it is not a contact and receives no work or alerts. On confirmation it becomes their directory email{address} or phone{number} + sms_consent{person,consent,at,space,source}, and chosen notification channel. A new email address takes the place of the one they had, which still signs them in. Use notification_send for their requested completion, even while verification is pending; it waits for confirmation. Read confirmed contacts by calling without address. Never use mail_send to bypass verification of their own new address. Pending requests are operator_contact{person,address,source,session,expires} in your graph; only this confirmation path changes directory contacts.',
+    'Add the email address or US mobile number the person asked you to reach them at, including in an anonymous conversation. source is their own entry id: find it with graph_query(self:true). A mobile number shows an inline optional consent form and texts an ownership code for them to enter; you cannot agree for them. An email receives an ownership verification code. Ask them to type it here, then call with code and source naming their code entry. Until confirmed it is not a contact and receives no work or alerts. On confirmation it becomes their directory email{address} or phone{number} + sms_consent{person,consent,at,space,source}, and chosen notification channel. A new email address takes the place of the one they had, which still signs them in. Only they can stop an address or number signing them in: send them to Sign-in addresses on their Profile, ' +
+    PROFILE +
+    ', where they remove any but the last. Use notification_send for their requested completion, even while verification is pending; it waits for confirmation. Read confirmed contacts, and every address that signs them in, by calling without address. Never use mail_send to bypass verification of their own new address. Pending requests are operator_contact{person,address,source,session,expires} in your graph; only this confirmation path changes directory contacts.',
   parameters: {
     type: 'object',
     properties: {
@@ -264,6 +271,9 @@ export let contactAdd = (
         email: await ctx.dir.emailAt(ctx.person),
         phone: await ctx.dir.phoneAt(ctx.person),
         texting: await ctx.dir.texting(ctx.person),
+        signs_in: (await addressesIn((q) => host.meta.query(q), ctx.person))
+          .map((a) => a.address),
+        remove_at: PROFILE,
       })
     }
     let source = await sourceOf(store, ctx, space, args.source)

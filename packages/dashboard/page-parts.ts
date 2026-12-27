@@ -33,11 +33,16 @@ export let availableSection: PageSection = section(
 
 /** The Profile page's sections, which site search lists. */
 export let profileSections: Record<
-  'name' | 'skin' | 'passkeys' | 'browsers',
+  'name' | 'skin' | 'addresses' | 'passkeys' | 'browsers',
   PageSection
 > = {
-  name: section('your-name', 'Your name', 'display name email'),
+  name: section('your-name', 'Your name', 'display name'),
   skin: section('your-skin', 'Skin', 'appearance theme dark mode'),
+  addresses: section(
+    'sign-in-addresses',
+    'Sign-in addresses',
+    'email phone number remove old address',
+  ),
   passkeys: section('passkeys', 'Passkeys', 'security sign in fingerprint'),
   browsers: section(
     'signed-in-browsers',

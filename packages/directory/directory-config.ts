@@ -243,7 +243,12 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     git,
     {
       use: '@yaks/identity',
-      words: ['browser', 'attribute_writes', 'signin_email'],
+      words: [
+        'browser',
+        'attribute_writes',
+        'signin_email',
+        'signin_removed',
+      ],
     },
     ...behind,
   ],

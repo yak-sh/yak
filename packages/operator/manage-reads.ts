@@ -33,7 +33,13 @@ import { background, caught } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
 import { reachOf } from './operator-beyond.ts'
 import type { Ways } from './operator-ways.ts'
-import { appsFor, passkeysIn, pickable, sideApps } from './person-rows.ts'
+import {
+  appsFor,
+  passkeysIn,
+  pickable,
+  sideApps,
+  signsInFor,
+} from './person-rows.ts'
 import type { Beside } from './talk-side.ts'
 
 /** A signed-in person, as a page of theirs asks. */
@@ -200,9 +206,14 @@ export let manageReads = <E>(host: ManageReadsHost<E>): ManageReads<E> => {
       // identity.ts loads: asked here, they travel in the page's first trip.
       ...view == 'agents' ? [dir.grants(person)] : [],
       // Profile's linked chat accounts (@yaks/operator/person-rows
-      // `personRows`, CHAT_LINKS), and the passkeys they sign in with (PASSKEYS).
+      // `personRows`, CHAT_LINKS), and the passkeys and
+      // addresses they sign in with (PASSKEYS, SIGNS_IN).
       ...view == 'profile'
-        ? [dir.ownConnections(person), passkeysIn(dir, person)]
+        ? [
+          dir.ownConnections(person),
+          passkeysIn(dir, person),
+          signsInFor(dir, person),
+        ]
         : [],
       // The chat draws the lists their servers offer (operator-lists.ts), once
       // it knows the conversation is their landing.

@@ -32,6 +32,8 @@ import {
   PASSKEYS,
   SIGNED_IN,
   signedInOf,
+  SIGNS_IN,
+  signsInOf,
 } from '@yaks/dashboard/account-rows'
 import { savesAccount } from './account-browser.ts'
 import { refusal, tell } from '@yaks/dashboard/page-feedback'
@@ -57,6 +59,7 @@ export let drawProfile = (
     browsers: Bundle[]
     links: Bundle[]
     passkeys?: Bundle[]
+    addresses?: Bundle[]
   },
 ): void => {
   let account = accountOf(rows.account)
@@ -78,6 +81,7 @@ export let drawProfile = (
         signedInOf(rows.browsers),
         chatLinksOf(rows.links),
         ownPasskeysOf(rows.passkeys ?? []),
+        signsInOf(rows.addresses ?? []),
       ),
     ),
   )
@@ -106,6 +110,7 @@ export let bindProfile = (
   let browsers = graph.watch(SIGNED_IN)
   let links = graph.watch(CHAT_LINKS)
   let passkeys = graph.watch(PASSKEYS)
+  let addresses = graph.watch(SIGNS_IN)
   let draw = () => {
     drawProfile(root, view, {
       account: account.value,
@@ -113,10 +118,11 @@ export let bindProfile = (
       browsers: browsers.value,
       links: links.value,
       passkeys: passkeys.value,
+      addresses: addresses.value,
     })
     savesAccount(root, graph, view.person, () => account.value)
   }
-  let watched = [account, spaces, browsers, links, passkeys]
+  let watched = [account, spaces, browsers, links, passkeys, addresses]
   let off = watched.map((w) => w.subscribe(draw))
   let submit = async (e: Event) => {
     let form = e.target as HTMLFormElement

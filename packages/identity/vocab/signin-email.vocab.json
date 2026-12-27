@@ -11,6 +11,48 @@
       "type": "object",
       "key": true,
       "description": "the kind of key whose value is an email address a person proved earlier and still signs in with, after another took its place as their `email{address}`"
+    },
+    "signin_removed": {
+      "$id": "urn:uuid:0d0da313-06e4-4e6c-8246-3086c9e3fe0c",
+      "component": true,
+      "type": "object",
+      "journal": false,
+      "description": "an email address or mobile number a person took off their account, so it no longer signs them in; until `until`, a link sent to an address that remained puts it back, which deletes this row",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:3a08e9cc-165b-4bae-afee-8e7acaa9b897",
+          "type": "string",
+          "ref": "person",
+          "death": "cascade",
+          "stamped": true,
+          "description": "whose address it was"
+        },
+        "email": {
+          "$id": "urn:uuid:3c745259-6b38-4b9d-8837-f61f57ce8569",
+          "type": "string",
+          "stamped": true,
+          "description": "the email address removed"
+        },
+        "phone": {
+          "$id": "urn:uuid:80b22785-617b-47e2-9948-cd1cce859f8b",
+          "type": "string",
+          "stamped": true,
+          "description": "the US mobile number removed, in E.164 form; set instead of `email`"
+        },
+        "promoted": {
+          "$id": "urn:uuid:eb1bd92c-464e-4753-90a2-543c4b859ead",
+          "type": "string",
+          "stamped": true,
+          "description": "the earlier address that took its place as the person's `email{address}`; absent when none did"
+        },
+        "until": {
+          "$id": "urn:uuid:c8b55f39-9bf3-4f18-9ab0-78332358a2d3",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when it can no longer be put back"
+        }
+      }
     }
   }
 }

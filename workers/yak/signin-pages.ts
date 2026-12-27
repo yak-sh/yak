@@ -16,6 +16,7 @@ export let {
   invited,
   askConnect,
   askLink,
+  askRestore,
   askHandoff,
   askAllow,
 } = identityPages(page, {

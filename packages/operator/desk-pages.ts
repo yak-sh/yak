@@ -84,6 +84,7 @@ import {
   type Shared,
   sharedOf,
   signedInOf,
+  signsInOf,
 } from '@yaks/dashboard/account-rows'
 import {
   sharedSearch,
@@ -229,13 +230,13 @@ let sharedPage = (at: DeskPage, env: Host) => {
 let profile = (
   at: DeskPage,
   env: Host,
-  spaceless?: { phone?: string },
+  spaceless = false,
 ) => {
   let view: ProfileView = {
     person: at.person ?? '',
     apex: apex(env),
     session: at.session,
-    ...spaceless ? { spaceless: true, phone: spaceless.phone } : {},
+    ...spaceless ? { spaceless } : {},
   }
   let rows = at.drawn ?? []
   return drawnView(
@@ -249,6 +250,7 @@ let profile = (
       signedInOf(rows),
       chatLinksOf(rows),
       ownPasskeysOf(rows),
+      signsInOf(rows),
     ),
   )
 }
@@ -260,7 +262,7 @@ export let customerPage = (
     DeskPage,
     'person' | 'session' | 'drawn' | 'panes' | 'say' | 'no'
   >,
-  has: { apps: Shared[]; phone?: string },
+  has: { apps: Shared[] },
   env: Host = {},
 ): Response =>
   page(
@@ -282,7 +284,7 @@ export let customerPage = (
       said(at.say, at.no),
       usedApps(has.apps, apex(env)),
       startBuilding(),
-      profile({ ...at, space: '', apps: [] }, env, { phone: has.phone }),
+      profile({ ...at, space: '', apps: [] }, env, true),
       accountTools(env),
       home(env),
     ),
