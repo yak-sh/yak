@@ -5,6 +5,7 @@
 // against it. It loads only when a refusal is checked, so a cold start composes
 // no vocabulary it never reads (T-37974).
 import type { Clock } from '@yaks/fp'
+import type { Recording } from '@yaks/connections/vault'
 import { type Outbox, outbox } from '@yaks/directory/erasure-outbox'
 import type { Directory } from '@yaks/platform/directory-client'
 import { caught } from '@yaks/workerd/defects'
@@ -59,6 +60,12 @@ export let finished = async (
   } catch (why) {
     caught(why, { request: 'finish a backup erasure' })
   }
+}
+
+/** Where the vault records what it erases (@yaks/connections/vault). */
+export let erasuresOf = (env: Env, dir: Directory): Recording | undefined => {
+  let box = excluding(env, dir)
+  return box && { record: box.record, finish: (of) => finished(env, dir, of) }
 }
 
 /** The directory's transport (@yaks/store/meta `directoryStore`). */

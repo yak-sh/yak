@@ -50,7 +50,7 @@ import { strs } from './connections-rows.ts'
 import { enabling } from '@yaks/platform/routes'
 import { caught, caughtAs } from '@yaks/workerd/defects'
 import { EID } from '@yaks/tools/arguments'
-import { vaulted, vaultOf } from './vault.ts'
+import { type Recording, vaulted, vaultOf } from './vault.ts'
 import { adopting, offersOf } from './connection-catalog.ts'
 import type { Directory } from './connection-reads.ts'
 import type { ConnectionReads } from './connection-reads.ts'
@@ -179,6 +179,8 @@ export type Acts<E extends ActsEnv> =
       integration: string,
       connection: string,
     ) => Promise<Told | undefined>
+    /** where a credential erased for good is recorded for backups */
+    erasures: (env: E) => Recording | undefined
     /** what takes a phone connection's callbacks off, once it has ended */
     unlining: (
       env: E,
@@ -222,6 +224,7 @@ export let connectionActs = <E extends ActsEnv>({
   mailboxFor,
   chooseMailbox,
   lined,
+  erasures,
   unlining,
   quieting,
 }: Acts<E>): ConnectionActs<E> => {
@@ -233,7 +236,7 @@ export let connectionActs = <E extends ActsEnv>({
   ): Promise<string> => {
     let callbacks = await unlining(env, eid)
     let quiet = await quieting(env, eid)
-    if (callbacks) await vaultOf(env).erase([eid])
+    if (callbacks) await vaultOf(env).erase([eid], erasures(env))
     await disconnect(ctxOf(env), eid, ownersOf(env))
     if (quiet) {
       await quiet()

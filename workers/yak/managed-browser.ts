@@ -63,7 +63,7 @@ import { bound, type Env } from './env.ts'
 import { held as oauthHeld } from '@yaks/identity/connector-grants'
 import { ledger } from '@yaks/identity/grants'
 import { opened, seal } from '@yaks/platform/seal'
-import { meta } from './speaks.ts'
+import { erasuresOf, meta } from './speaks.ts'
 import { reservation, reserved, settled } from './model-spend.ts'
 import { sessionAt, sessionReading } from './session.ts'
 import { activityViewer } from '@yaks/connector/person-wire'
@@ -108,6 +108,9 @@ let fromVault = async <T>(env: Env, id: string) => {
 
 let keep = (env: Env, id: string, name: string, data: unknown) =>
   vaultOf(env).seal(id, { handle: id, name, value: JSON.stringify(data) })
+
+let erase = (env: Env, ids: string[]) =>
+  vaultOf(env).erase(ids, erasuresOf(env, dirOf(env)))
 
 let seatFor = async (env: Env, person: string, ref: string) =>
   (await dirOf(env).seats(person)).find(({ space }) =>
@@ -301,7 +304,7 @@ export let browserObject = (
         let { until: _, ...state } = saved
         return state
       }
-      if (saved) await vaultOf(env).erase([key])
+      if (saved) await erase(env, [key])
     },
     remember: (lease, state) =>
       vaultOf(env).lock(savedId(lease.revision), async () => {
@@ -323,7 +326,7 @@ export let browserObject = (
     forget: (revision) =>
       vaultOf(env).lock(
         savedId(revision),
-        () => vaultOf(env).erase([savedId(revision)]),
+        () => erase(env, [savedId(revision)]),
       ),
     checkpoint: (lease) => fromVault<Checkpoint>(env, checkpointId(lease.id)),
     saveCheckpoint: async (lease, checkpoint) => {
@@ -376,7 +379,7 @@ export let browserObject = (
         ? Promise.resolve(true)
         : settled(env, incrementId(lease.id, increment), dollars),
     finish: async (lease, usage) => {
-      await vaultOf(env).erase([checkpointId(lease.id)])
+      await erase(env, [checkpointId(lease.id)])
       state.waitUntil(
         activityViewer(env, lease.person, lease.call).catch((error) =>
           caught(error, {
@@ -446,7 +449,7 @@ export let browserObject = (
           !proof || proof.until <= browserNow(env) ||
           sha256(code) != proof.codeHash
         ) return false
-        await vaultOf(env).erase([key])
+        await erase(env, [key])
         return true
       })
     },
@@ -644,7 +647,7 @@ export let migrateBrowserSignIns = async (env: Env, space: string) => {
       })
       // Leave saved browser state to its existing expiry so an active run
       // can still finish through a deploy.
-      if (!source.connection) await vaultOf(env).erase([legacy.revision])
+      if (!source.connection) await erase(env, [legacy.revision])
     }).catch((error) =>
       caught(error, {
         request: 'migrate browser sign-in',
@@ -686,7 +689,7 @@ export let managedDoor = async (req: Request, env: Env): Promise<Response> => {
   ) {
     let proof = await input(req)
     if (proof?.op == 'remove' && browserId(proof.username)) {
-      await vaultOf(env).erase([pilotId(proof.username)])
+      await erase(env, [pilotId(proof.username)])
       return new Response(null, { status: 204 })
     }
     if (

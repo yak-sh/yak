@@ -28,7 +28,7 @@ import type { Directory } from '@yaks/platform/directory-client'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Who } from '@yaks/platform/caller'
 import { workerKeys } from './platform-keys.ts'
-import { meta } from './speaks.ts'
+import { erasuresOf, meta } from './speaks.ts'
 import { letterRows, mail } from './mail-host.ts'
 import { lapsed, whoIs } from './session.ts'
 import { held as live } from './browser-sessions.ts'
@@ -164,6 +164,7 @@ export let { connecting, ended } = connectionActs<Env>({
       .chooseMailbox(env, dir, space, connection),
   lined: async (env, integration, connection) =>
     (await import('./operator-line.ts')).lined(env, integration, connection),
+  erasures: (env) => erasuresOf(env, dirOf(env)),
   unlining: async (env, connection) =>
     (await import('./operator-line.ts')).unlining(env, connection),
   quieting: async (env, connection) => {

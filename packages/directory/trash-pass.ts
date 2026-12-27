@@ -4,6 +4,7 @@
 import { deleted, retiring } from '@yaks/blob/retirement'
 import { SHA } from '@yaks/blob/pin'
 import { purgeCredential } from '@yaks/connections/credential-trash'
+import { vaultOf } from '@yaks/connections/vault'
 import { heldInGit } from '@yaks/git/app-source'
 import { dead } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
@@ -205,7 +206,10 @@ let piece: Record<TrashPiece['kind'], Doing> = {
     }
     let saved = addresses.find(({ kind }) => kind == 'credential')
     if (saved) {
-      await purgeCredential(host, dir, { id: of, eid: saved.id.split('/')[0] })
+      let [eid] = saved.id.split('/')
+      // Recorded under its own eid, all of it goes; else one saved version.
+      if (of == eid) await vaultOf(host).erase([eid], box)
+      else await purgeCredential(host, dir, { id: of, eid })
       await box.finish(of)
       return true
     }

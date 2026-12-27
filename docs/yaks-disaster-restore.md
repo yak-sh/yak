@@ -203,8 +203,5 @@ vault, workbenches and files. It cannot remove these:
   copied, whose files may have no app record to find them by.
 - Model calls that used something erased while its app remains, such as one
   upload: live erasure keeps them too. Erasing the app or space removes them.
-- A saved browser sign-in or phone account key that its owner removed: these are
-  erased from the vault without a record. A browser sign-in expires within seven
-  days of being saved.
 - The conversations and other rows an erased person left in the Operator of a
   space that stays: live erasure keeps them too.

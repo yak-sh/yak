@@ -21,7 +21,7 @@ import { ctxOf, rebind } from './connections.ts'
 import { directory, fetch } from './directory.ts'
 import type { Env } from './env.ts'
 import { letterRows } from './mail-host.ts'
-import { meta } from './speaks.ts'
+import { erasuresOf, meta } from './speaks.ts'
 import { waits } from '@yaks/directory/maintenance'
 
 // The directory as its own graph reads it: every property, as it now stands.
@@ -70,7 +70,7 @@ let handlers = (env: Env): Handlers => {
       let row = await one(line`.entity.eid=${entity.eid}&.mcp_retirement`)
       let on = row?.mcp_retirement as Retirement | undefined
       if (!on) return
-      await vault.erase(on.secrets)
+      await vault.erase(on.secrets, erasuresOf(env, dir))
       await purge(on.rows)
       await write([
         ...on.notices.flatMap((letter) => letterRows(letter, env)),

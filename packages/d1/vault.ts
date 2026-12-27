@@ -96,6 +96,9 @@ export type D1Vault = {
   past: (id: string) => Promise<Sealed | undefined>
   restore: (id: string) => Promise<boolean>
   purge: (id: string) => Promise<void>
+  /** The eid and digest ({@link Trashed}) of every value kept for these eids,
+   * the current ones and the saved versions. */
+  digests: (eids: string[]) => Promise<[string, string][]>
   /** Permanently erase the active secrets and all saved versions of these eids. */
   erase: (eids: string[]) => Promise<void>
   all: () => Promise<[string, Sealed][]>
@@ -515,6 +518,23 @@ export let d1Vault = <S extends Prepared<S>>(
     },
     purge: async (id) => {
       await run(removed(TRASH, id))
+    },
+    digests: async (eids) => {
+      let out: [string, string][] = []
+      for (let at = 0; at < eids.length; at += READ_LIMIT) {
+        let ids = eids.slice(at, at + READ_LIMIT)
+        let old = await run(select({
+          cols: [col('eid'), col('v')],
+          from: table(TRASH),
+          where: among(col('eid'), ids.map(val)),
+        }))
+        let rows = await run(getMany(ids))
+        out.push(
+          ...old.map((r): [string, string] => [r.eid, sha256(r.v)]),
+          ...rows.map((r): [string, string] => [r.k, sha256(r.v)]),
+        )
+      }
+      return out
     },
     erase: async (eids) => {
       for (let at = 0; at < eids.length; at += 50) {

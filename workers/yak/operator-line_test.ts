@@ -838,6 +838,7 @@ test('disconnect revokes a voip.ms credential during an outage and drops texts s
   let form = new FormData()
   form.set('do', 'disconnect')
   form.set('connection', row.entity.eid)
+  env.BACKUP_ERASURES = '1'
   let first = asked.length
   let accessAtAttempt: unknown
   unavailable = async () => {
@@ -858,8 +859,22 @@ test('disconnect revokes a voip.ms credential during an outage and drops texts s
     ) as Said
   } finally {
     unavailable = undefined
+    delete env.BACKUP_ERASURES
   }
   assertEquals(out.no, false, out.say)
+  // A restored backup leaves the key out.
+  let [erasure] = await c.graph.read(line`.backup_erasure`)
+  let { of, addresses } = erasure.backup_erasure as unknown as {
+    of: string
+    addresses: { kind: string; id: string }[]
+  }
+  assertEquals(of, row.entity.eid)
+  ok(addresses.length)
+  ok(
+    addresses.every(({ kind, id }) =>
+      kind == 'credential' && id.startsWith(`${of}/`)
+    ),
+  )
   assertStringIncludes(out.say, '(269) 555-0111')
   assert(!out.say.includes('(269) 555-0100'))
   assertStringIncludes(out.say, 'voip.ms')

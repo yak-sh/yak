@@ -314,6 +314,7 @@ export let servedPage = (
         no: true,
       }),
     lined: nothing,
+    erasures: () => undefined,
     unlining: nothing,
     quieting: nothing,
   })

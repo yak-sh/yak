@@ -20,7 +20,21 @@ let no = (): never => {
   throw new Error('no vault is set up here')
 }
 
-export type HostedVault = Vault & Pick<D1Vault, 'erase'>
+/** Where a host records what it erases for good, for a restored backup to
+ * leave out (@yaks/directory/erasure-outbox `Outbox`, by shape). */
+export type Recording = {
+  record: (
+    of: string,
+    addresses: { kind: string; id: string }[],
+  ) => Promise<void>
+  finish: (of: string) => Promise<void>
+}
+
+export type HostedVault = Vault & {
+  /** Permanently erase these eids' values and saved versions, recorded in
+   * `ledger` first. Every caller says where, or that its host records none. */
+  erase: (eids: string[], ledger: Recording | undefined) => Promise<void>
+}
 
 let shut: HostedVault = {
   salt: no,
@@ -37,9 +51,30 @@ let shut: HostedVault = {
   lock: (_, fn) => fn(),
 }
 
+// A value is recorded by its digest, never by its eid alone: a browser sign-in
+// is saved again under the same one. An erase cut off after its record is run
+// again by the directory's trash pass, so `finish` is asked even when nothing
+// is left to record.
+let recorded =
+  (vault: D1Vault): HostedVault['erase'] => async (eids, ledger) => {
+    if (!ledger) return await vault.erase(eids)
+    let gone = Map.groupBy(await vault.digests(eids), ([eid]) => eid)
+    for (let [eid, kept] of gone) {
+      await ledger.record(
+        eid,
+        kept.map(([, digest]) => ({
+          kind: 'credential',
+          id: `${eid}/${digest}`,
+        })),
+      )
+    }
+    await vault.erase(eids)
+    for (let eid of eids) await ledger.finish(eid)
+  }
+
 // Each wait on the database a `vault_wait` (timing.ts), and each wait for a
 // key's lease a `vault_lock_wait`, summed over the request that waited.
-let timed = (vault: D1Vault): D1Vault => {
+let timed = (vault: D1Vault): HostedVault => {
   let waiting =
     <A extends unknown[], T>(fn: (...a: A) => Promise<T>) => (...a: A) =>
       elapsed('vault_wait', () => fn(...a))
@@ -57,7 +92,7 @@ let timed = (vault: D1Vault): D1Vault => {
     past: waiting(vault.past),
     restore: waiting(vault.restore),
     purge: waiting(vault.purge),
-    erase: waiting(vault.erase),
+    erase: waiting(recorded(vault)),
     lock: (eid, fn) => {
       // Only the wait for the lease is the lock's: what runs under it is
       // timed as itself.
@@ -75,7 +110,8 @@ let timed = (vault: D1Vault): D1Vault => {
 export type Vaulting = { vault?: Vault; VAULT?: D1Like; VAULT_KEY?: string }
 
 // A vault a host lends, able to erase: the active value goes, then every
-// version kept of it, the one the drop itself retained among them.
+// version kept of it, the one the drop itself retained among them. Such a
+// vault is in no nightly copy, so there is nothing to record.
 let erasing = (vault: Vault): HostedVault => ({
   ...vault,
   erase: async (eids) => {

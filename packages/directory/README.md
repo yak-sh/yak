@@ -54,14 +54,16 @@ storage or transport; the client does not own either.
   goes on from the witness's tail in a restored directory. A `credential` is
   named `<connection eid>/<digest>`, the SHA-256 of the value as the vault
   stores it: a restore deletes the rows of both `yak_vault` and
-  `yak_vault_trash` whose `v` has that digest. A standalone `number` or
-  `hostname` exclusion names the released `phone_line` or `hostname` entity by
-  eid, not the reusable number or hostname. The exclusion is recorded in the
-  transaction that marks the line returned or tombstones the hostname, after
-  provider confirmation. If releasing the last hostname also removes its DNS
-  zone, the same exclusion includes `domain_zone` by eid. The cut cannot pass it
-  until retained trash has been purged. Releases made as part of a space erasure
-  use the `space` exclusion.
+  `yak_vault_trash` whose `v` has that digest. The hosted vault's own `erase`
+  (`@yaks/connections/vault`) records every value it erases this way, so a
+  removed browser sign-in or phone account key stays out too. A standalone
+  `number` or `hostname` exclusion names the released `phone_line` or `hostname`
+  entity by eid, not the reusable number or hostname. The exclusion is recorded
+  in the transaction that marks the line returned or tombstones the hostname,
+  after provider confirmation. If releasing the last hostname also removes its
+  DNS zone, the same exclusion includes `domain_zone` by eid. The cut cannot
+  pass it until retained trash has been purged. Releases made as part of a space
+  erasure use the `space` exclusion.
 - `scrub` takes what was erased since a backup's cut out of what was restored
   from it, given the `Exclusions` the restore returns. Ask `erasedSecrets`
   first: it writes nothing, and names the vault rows that go with an erased

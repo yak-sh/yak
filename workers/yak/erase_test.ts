@@ -5,6 +5,7 @@
 // through the kernel, is erase_kernel_test.ts's.
 import { d1 } from '../../packages/d1/testing.ts'
 import { vaultOf } from '@yaks/connections/vault'
+import { d1Vault, vaultKey } from '@yaks/d1'
 import { sha256 } from '@yaks/graph/sha256'
 import { PLATFORM_OBJECT } from './machine.ts'
 import { operatorReading } from '@yaks/operator/operator-reading'
@@ -73,7 +74,7 @@ import { workbench } from './sandbox.ts'
 import { named } from '@yaks/sandbox/cloudflare'
 import type { Who } from '@yaks/platform/caller'
 import { KERNEL } from '@yaks/store/meta'
-import { meta } from './speaks.ts'
+import { erasuresOf, meta } from './speaks.ts'
 import { call } from './tools.ts'
 
 let space = (over: Partial<Space> = {}): Space => ({
@@ -1215,7 +1216,8 @@ let secretive = async () => {
     VAULT: d1(),
     VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(42))),
   } as unknown as Partial<Env>)
-  let vault = vaultOf(set.env), eid = mint()
+  let vault = d1Vault(set.env.VAULT!, vaultKey(set.env.VAULT_KEY!)),
+    eid = mint()
   await vault.seal(eid, { handle: 'secret:a', value: 'old' })
   // The value as a backup taken while it was current holds it.
   let { results: [{ v }] } = await set.env.VAULT!.prepare(
@@ -1252,4 +1254,28 @@ test('a credential erase cut off before its purge is finished by the sweep', asy
   assertEquals(await vault.trash(), [])
   assertEquals((await vault.read(eid))?.value, 'new')
   assertEquals(await through(), 1)
+})
+
+test('erasing all the vault keeps of a credential records each value', async () => {
+  let { env, dir, vault, eid, gone, send, through } = await secretive()
+  let digests = (await vault.rows()).filter(([k]) => k == eid)
+    .map(([, v]) => ({ kind: 'credential', id: `${eid}/${sha256(v)}` }))
+  await vaultOf(env).erase([eid], erasuresOf(env, dir))
+  assertEquals((await send())!.addresses, [...gone, ...digests])
+  assertEquals(await through(), 1)
+  assertEquals(await vault.trash(), [])
+  assertEquals(await vault.read(eid), undefined)
+  // Nothing is left to record a second time.
+  await vaultOf(env).erase([eid], erasuresOf(env, dir))
+  assertEquals(await send(), undefined)
+})
+
+test('a whole credential erase cut off after its record is finished by the sweep', async () => {
+  let { env, vault, eid, gone, send, through, box } = await secretive()
+  await box.record(eid, gone)
+  await collected(env, new Date(Date.now() + 2 * 60 * 60_000))
+  assertEquals(await vault.trash(), [])
+  assertEquals(await vault.read(eid), undefined)
+  while (await send());
+  assertEquals(await through(), 2)
 })
