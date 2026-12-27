@@ -418,7 +418,7 @@ import {
 import { type Vocab, type VocabDoc, vocabFormat } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { storeAnatomy } from '@yaks/host/store-anatomy'
-import { answerOf, toolEid } from '@yaks/tools/result'
+import { toolDoor } from '@yaks/store/tool-door'
 import { OPEN, runner } from '@yaks/tools'
 import { callDoor, type Calls, saying } from '@yaks/tools/call-door'
 import { queueDoor } from '@yaks/embedding/door'
@@ -7772,93 +7772,10 @@ export class Store extends Durable {
         mourned,
       })
     }
-    // Only the connector's checked store boundary reaches this runner. The
-    // request is recorded here as the caller, just like an app command.
+    // Only the connector's checked store boundary reaches this runner.
     if (path == '/call' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      try {
-        let {
-          name,
-          args,
-          id = crypto.randomUUID(),
-          source,
-          space,
-          withholds,
-        } = JSON
-          .parse(await elapsed('call_body_wait', () => readBody(request))) as {
-            name: string
-            args: Comp
-            id?: string
-            source?: string
-            space?: string
-            withholds?: Comp
-          }
-        let kind = this.kind
-        if (kind == 'directory' && !space) {
-          throw new Refused('a directory call needs space')
-        }
-        let { storedTools } = await import('./package-tools.ts')
-        let tools = storedTools(
-          this.#host,
-          kind,
-          space,
-          this.#anatomy?.composition,
-        )
-        if (!tools.some((t) => t.name == name)) {
-          throw new Refused(`no store tool ${name}`)
-        }
-        // Name only the selected tool, never its arguments, in stall reports.
-        let doing = this.#doing.getStore()
-        if (doing) doing.about = name
-        // A directory call is answered with what its packages owe a direct
-        // caller beside its tool's answer (@yaks/connections: the
-        // integration a connection goes through), as the box answers one.
-        let reply = this.#host.reply
-        let run = kind == 'directory'
-          ? runner(this.#kernelGraph(this.#graph), {
-            host: this.#graph,
-            tools,
-            report: (e) => void this.#broke('tool', e),
-            ...reply ? { reply } : {},
-          })
-          : this.#host.runner
-        await elapsed('call_register_wait', () => run.ensure([name]), name)
-        let vouch = this.#vouchOf(request)
-        this.#vouch(vouch)
-        let call = signed([{
-          entity: { eid: id },
-          call: { to: toolEid(name), args, id, source },
-          ...withholds && this.#graph.vocab.comp('withholds')
-            ? { withholds }
-            : {},
-        }], {
-          ...(vouch.person ? { by: vouch.actor ?? vouch.person } : {}),
-          ...(vouch.via ? { via: vouch.via } : {}),
-        })[0]
-        let answer = answerOf(
-          await elapsed('call_run_wait', () => run.call(call), name),
-          id,
-        )
-        let failure = answer.find((b) => b.refusal || b.exception)
-        if (failure) {
-          let no = json({
-            error: 'Refused',
-            message: (failure.content as Comp)?.body,
-          }, failure.exception ? 500 : 400)
-          // The runner reported it as it was caught (`#broke`).
-          if (failure.exception) no.headers.set(FILED, '1')
-          return no
-        }
-        return json(
-          await elapsed(
-            'call_speak_wait',
-            async () => await this.#speak(answer),
-            name,
-          ),
-        )
-      } catch (e) {
-        return refuse(e, request)
-      }
+      return await this.#toolDoor(request)
     }
     if (path == '/face/clear' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
@@ -7871,47 +7788,28 @@ export class Store extends Durable {
     }
     if (path == '/documents/search' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound' }, 404)
-      let { words, semantic, scope, person, level, browsers } = await request
-        .json() as {
-          words: string
-          semantic: boolean
-          scope?: string
-          person: string | null
-          browsers?: string[]
-          level?: string | null
-        }
-      let reader = { person, level: level ?? null, browsers }
-      let screen = (line: string) =>
+      let { searchDoor } = await import('@yaks/documents/document-search')
+      let screen = (reader: ReadOpts) => (line: string) =>
         this.#texts.screen(line, this.#graph.scope(reader))
-      let { hits: documentHits } = await import(
-        '@yaks/documents/document-search'
-      )
-      return Response.json(
-        await documentHits(
-          {
-            get: (ids, comps, opts) =>
-              this.#graph.get(ids, comps, { ...opts, ...reader }),
-          },
-          {
-            words: (text, { limit, within }) =>
-              Promise.resolve(this.#found(text, reader, {
-                limit,
-                screen: within ? screen(within) ?? undefined : undefined,
-              })),
-            meaning: semantic
-              ? meaning({
-                storage: { statements: this.#texts.statements, screen },
-                vocab: this.#vocab,
-                derived: this.#host.derived,
-                graph: this.#graph,
-                embedders: this.#embedders,
-              }, { embedder: EMBEDDER })
-              : undefined,
-          },
-          words,
-          scope,
-        ),
-      )
+      return await searchDoor(request, {
+        get: (ids, comps, opts) => this.#graph.get(ids, comps, opts),
+        words: (text, reader, { limit, within }) =>
+          this.#found(text, reader, {
+            limit,
+            screen: within ? screen(reader)(within) ?? undefined : undefined,
+          }),
+        meaning: (reader) =>
+          meaning({
+            storage: {
+              statements: this.#texts.statements,
+              screen: screen(reader),
+            },
+            vocab: this.#vocab,
+            derived: this.#host.derived,
+            graph: this.#graph,
+            embedders: this.#embedders,
+          }, { embedder: EMBEDDER }),
+      })
     }
     if (path == '/recover' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
@@ -7973,6 +7871,42 @@ export class Store extends Durable {
     }
     return await this.#route(request)
   }
+
+  // A connector's call of one declared tool (@yaks/store/tool-door).
+  #toolDoor = toolDoor({
+    kind: () => this.kind,
+    tools: async (space) =>
+      (await import('./package-tools.ts')).storedTools(
+        this.#host,
+        this.kind,
+        space,
+        this.#anatomy?.composition,
+      ),
+    // A directory call is answered with what its packages owe a direct caller
+    // beside its tool's answer (@yaks/connections: the integration a
+    // connection goes through), as the box answers one.
+    runner: (tools) => {
+      if (this.kind != 'directory') return this.#host.runner
+      let reply = this.#host.reply
+      return runner(this.#kernelGraph(this.#graph), {
+        host: this.#graph,
+        tools,
+        report: (e) => void this.#broke('tool', e),
+        ...reply ? { reply } : {},
+      })
+    },
+    about: (name) => {
+      let doing = this.#doing.getStore()
+      if (doing) doing.about = name
+    },
+    vouch: (request) => {
+      let vouch = this.#vouchOf(request)
+      this.#vouch(vouch)
+      return vouch
+    },
+    speaks: (comp) => !!this.#graph.vocab.comp(comp),
+    speak: (rows) => this.#speak(rows),
+  })
 
   // `/query`, watched as @yaks/api watches its own doors (`served`): a
   // failure is answered with the `x-request-id` its console line names, and a

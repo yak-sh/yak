@@ -2,7 +2,7 @@
 // (the one a bare word in a query runs) and its search by meaning, over every
 // row the scope admits, fused by rank. A hit is a row, or a page of an
 // uploaded document cited with its document.
-import type { Bundle, Comp, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Graph, ReadOpts } from '@yaks/graph'
 import type { Meaning } from '@yaks/host'
 import { speech } from './document-ocr.ts'
 
@@ -178,4 +178,46 @@ export let cited = (
       return citation
     }),
   }
+}
+
+/** What a store lends its search door, each read as the reader it is given. */
+export type SearchHost = {
+  get: Graph['get']
+  words: (
+    text: string,
+    reader: ReadOpts,
+    opts: Parameters<Finder>[1],
+  ) => Awaited<ReturnType<Finder>> | ReturnType<Finder>
+  meaning: (reader: ReadOpts) => Meaning
+}
+
+/** A store's `POST /documents/search`: the hits its caller may read. The host
+ * lets in only the kernel, which names the caller. */
+export let searchDoor = async (
+  request: Request,
+  host: SearchHost,
+): Promise<Response> => {
+  let { words, semantic, scope, person, level, browsers } = await request
+    .json() as {
+      words: string
+      semantic: boolean
+      scope?: string
+      person: string | null
+      browsers?: string[]
+      level?: string | null
+    }
+  let reader = { person, level: level ?? null, browsers }
+  return Response.json(
+    await hits(
+      {
+        get: (ids, comps, opts) => host.get(ids, comps, { ...opts, ...reader }),
+      },
+      {
+        words: async (text, opts) => await host.words(text, reader, opts),
+        meaning: semantic ? host.meaning(reader) : undefined,
+      },
+      words,
+      scope,
+    ),
+  )
 }
