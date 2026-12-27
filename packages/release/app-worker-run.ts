@@ -217,7 +217,7 @@ let hostOnly = (res: Response): Response => {
  * `editor` as `owning` acts, so its own connections answer whoever called;
  * the customer still rides along as the person, so a connection of their own
  * stays theirs alone. A service authority on `who` is the kernel's, verified
- * before the worker runs (service-call.ts `callService`, apps.ts). */
+ * before the worker runs (@yaks/selling/service-call `callService`, apps.ts). */
 let outboundCaller = (
   app: Pick<App, 'eid'>,
   who: Pick<Who, 'person' | 'role' | 'visit' | 'service'>,

@@ -5,15 +5,10 @@ import { createElement as h } from 'react'
 import { CallError, refused } from '@yaks/tools/errors'
 import { spaceHost, url } from '@yaks/platform/host'
 import { signInAt } from '@yaks/platform/routes'
-import { type Directory, directory } from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
-import * as dirPart from './directory.ts'
-import { bound, type Env } from './env.ts'
+import type { Directory } from '@yaks/platform/directory-client'
 import { opened, seal } from '@yaks/platform/seal'
 import { held, send } from '@yaks/dashboard/page-parts'
-import { page } from '@yaks/site/document'
 import type { Who } from '@yaks/platform/caller'
-import { whoIs } from './session.ts'
 import {
   connectService,
   offeredService,
@@ -21,6 +16,7 @@ import {
   serviceRole,
   serviceUser,
 } from './service-call.ts'
+import type { ServiceHost, Source } from './service-host.ts'
 
 type Ask = {
   person: string
@@ -41,16 +37,16 @@ let HOUR = 60 * 60
  * `back` is the page asked from; the person returns there once they answer,
  * if it is one of the app's own addresses. */
 export let askService = async (
-  env: Env,
+  host: ServiceHost,
   dir: Directory,
-  source: { space: Space; app: App },
+  source: Source,
   who: Who,
   service: string,
   operations: string[],
   back?: unknown,
-) => {
+): Promise<{ connection: string; at: string; url: string }> => {
   let connection = await requestService(
-    env,
+    host,
     dir,
     source,
     who,
@@ -65,43 +61,47 @@ export let askService = async (
       service,
       operations,
       ...who.customer ? { customer: true as const } : {},
-      ...await own(env, dir, source, back) ? { back: back as string } : {},
+      ...await own(host, dir, source, back) ? { back: back as string } : {},
       exp: Math.floor(Date.now() / 1000) + HOUR,
     } satisfies Ask,
-    env.SESSION_SECRET!,
+    host.env.SESSION_SECRET!,
   )
   return {
     ...connection,
-    url: url(env, `${DOOR}?request=${encodeURIComponent(request)}`),
+    url: url(host.env, `${DOOR}?request=${encodeURIComponent(request)}`),
   }
 }
 
-let backTo = (env: Env, source: { space: Space; app: App }) =>
+let backTo = ({ env }: ServiceHost, source: Source) =>
   `https://${spaceHost(env, source.space.slug)}/${source.app.slug}/`
 
 /** Whether `back` is a page of the app's own: on its space's host, or on a
  * domain attached to the app or its space. */
 let own = async (
-  env: Env,
+  host: ServiceHost,
   dir: Directory,
-  source: { space: Space; app: App },
+  source: Source,
   back: unknown,
 ) => {
   if (typeof back != 'string') return false
   let at = URL.parse(back)
   if (at?.protocol != 'https:') return false
-  if (at.host == spaceHost(env, source.space.slug)) return true
-  let host = await dir.hostname(at.hostname)
-  return !!host && !host.trashed && host.stage == 'active' &&
-    [source.app.eid, source.space.eid].includes(host.serves ?? '')
+  if (at.host == spaceHost(host.env, source.space.slug)) return true
+  let found = await dir.hostname(at.hostname)
+  return !!found && !found.trashed && found.stage == 'active' &&
+    [source.app.eid, source.space.eid].includes(found.serves ?? '')
 }
 
 /** Browser sessions alone reach this door; request and consent have separate seals. */
-export let serviceConsent = async (req: Request, env: Env) => {
+export let serviceConsent = async (
+  req: Request,
+  host: ServiceHost,
+): Promise<Response> => {
+  let { env } = host
   if (req.method != 'GET' && req.method != 'POST') {
     return new Response(null, { status: 405, headers: { allow: 'GET, POST' } })
   }
-  let who = await whoIs(req, env, () => Promise.resolve(null))
+  let who = await host.whoIs(req)
   if (!who.person) return Response.redirect(signInAt(req.url, env), 303)
   try {
     let form = req.method == 'POST' ? await req.formData() : null
@@ -120,18 +120,18 @@ export let serviceConsent = async (req: Request, env: Env) => {
         'This service request expired. Connect again from the app.',
       )
     }
-    let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+    let dir = host.directory()
     let source = await dir.appAt(ask.app)
     if (!source || source.app.trashed || source.space.trashed) {
       throw new CallError('missing', 'The app is unavailable')
     }
     let caller = serviceUser(source.app, {
       ...who,
-      role: await serviceRole(env, dir, source, who.person),
+      role: await serviceRole(host, dir, source, who.person),
       ...ask.customer ? { customer: true as const } : {},
     })
     let { target, tools } = await offeredService(
-      env,
+      host,
       dir,
       caller,
       ask.service,
@@ -153,14 +153,14 @@ export let serviceConsent = async (req: Request, env: Env) => {
         )
       }
       await connectService(
-        env,
+        host,
         dir,
         source,
         caller,
         ask.service,
         ask.operations,
       )
-      return Response.redirect(ask.back ?? backTo(env, source), 303)
+      return Response.redirect(ask.back ?? backTo(host, source), 303)
     }
     let consent = await seal(
       'service-consent',
@@ -171,8 +171,7 @@ export let serviceConsent = async (req: Request, env: Env) => {
       } satisfies Consent,
       env.SESSION_SECRET!,
     )
-    return page(
-      env,
+    return await host.page(
       {
         title: `Connect ${target.app.title}`,
         lead: `${source.app.title} wants to use these operations as you.`,
@@ -182,8 +181,8 @@ export let serviceConsent = async (req: Request, env: Env) => {
           'content-security-policy': "frame-ancestors 'none'",
         },
       },
-      h('p', null, 'App: ', backTo(env, source)),
-      h('p', null, 'Service: ', backTo(env, target)),
+      h('p', null, 'App: ', backTo(host, source)),
+      h('p', null, 'Service: ', backTo(host, target)),
       listCard(ask.operations.map((name) =>
         detailRow(name, [
           tools[name].description,
@@ -197,7 +196,7 @@ export let serviceConsent = async (req: Request, env: Env) => {
         held('consent', consent),
         send('Allow'),
       ),
-      h('a', { href: ask.back ?? backTo(env, source) }, 'Cancel'),
+      h('a', { href: ask.back ?? backTo(host, source) }, 'Cancel'),
       h('p', { className: 'Note' }, `${source.app.title}, on yaks.app`),
     )
   } catch (error) {

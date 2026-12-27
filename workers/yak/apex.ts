@@ -308,7 +308,7 @@ export let routes = (env: Env): Passing[] => {
     ...on(
       '/connect/service',
       async (req) =>
-        (await import('./service-consent.ts')).serviceConsent(req, env),
+        (await import('./service-call.ts')).serviceConsent(req, env),
     ),
     // A person's spaces and account (apps.ts `manage`).
     ...on(under(MANAGE), toApps),

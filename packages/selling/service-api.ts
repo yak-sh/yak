@@ -1,18 +1,16 @@
 // App pages and workers use the same scoped service operations as commands.
 import { CallError, refused } from '@yaks/tools/errors'
-import type { Directory } from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
-import { itsApp } from '@yaks/release/app-worker-grant'
+import type { Directory } from '@yaks/platform/directory-client'
 import type { Who } from '@yaks/platform/caller'
 import { callService, serviceFrom, verifyService } from './service-call.ts'
 import { askService } from './service-consent.ts'
+import type { ServiceHost, Source } from './service-host.ts'
 
 export let serviceRoute = async (
   req: Request,
-  env: Env,
+  host: ServiceHost,
   dir: Directory,
-  source: { space: Space; app: App },
+  source: Source,
   who: Who,
   path: string,
 ): Promise<Response> => {
@@ -29,22 +27,22 @@ export let serviceRoute = async (
       throw new CallError('arguments', 'Send a JSON object')
     }
     if (path == '/service/verify') {
-      if (!itsApp(who, source.app)) {
+      if (!host.itsApp(who, source.app)) {
         throw new CallError(
           'access',
           'Only the service worker verifies its retained authority',
         )
       }
       let authority = typeof body.authority == 'string'
-        ? await serviceFrom(env, body.authority)
+        ? await serviceFrom(host, body.authority)
         : null
       if (
         !authority || authority.service != source.app.eid ||
-        !await verifyService(env, dir, authority)
+        !await verifyService(host, dir, authority)
       ) throw new CallError('access', 'This service authority was revoked')
       return Response.json(authority)
     }
-    if (!who.person || itsApp(who, source.app)) {
+    if (!who.person || host.itsApp(who, source.app)) {
       throw new CallError('access', 'Call as the person using the app')
     }
     if (typeof body.service != 'string') {
@@ -59,7 +57,7 @@ export let serviceRoute = async (
       }
       return Response.json(
         await askService(
-          env,
+          host,
           dir,
           source,
           who,
@@ -76,7 +74,7 @@ export let serviceRoute = async (
     ) throw new CallError('arguments', 'Name the command and its arguments')
     return Response.json(
       await callService(
-        env,
+        host,
         dir,
         source,
         who,

@@ -62,7 +62,7 @@ export let { routeApp, appAccess, queryAnswer }: AppAccess<Env> = appAccesses<
   granted,
   grantedStore,
   verifyService: async (env, dir, service) =>
-    (await import('./service-authority.ts')).verifyService(env, dir, service),
+    (await import('./service-call.ts')).verifyService(env, dir, service),
   appRoleStanding,
   joinable: async (...asked) => (await import('./join.ts')).joinable(...asked),
   ledgerOf,

@@ -193,7 +193,7 @@ let appDoor = appDoors<Env, Acts>({
   feedback: async (...asked) =>
     (await import('./feedback.ts')).pageFeedback(...asked),
   service: async (...asked) =>
-    (await import('./service-api.ts')).serviceRoute(...asked),
+    (await import('./service-call.ts')).serviceRoute(...asked),
   sources: async (env, dir, by) => {
     let { listCommands, runCommand } = await import('./declared.ts')
     let ctx: PoolCtx = { env, dir, ...by }

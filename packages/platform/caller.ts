@@ -64,7 +64,7 @@ export type Who = {
   /** The app's own worker came back for this person, holding the grant the
    * kernel sealed when it handed them to it: the app chose to serve them, so
    * they are its customer, whatever their standing in its store. A customer
-   * uses the services the app calls as themselves (service-call.ts
+   * uses the services the app calls as themselves (@yaks/selling/service-call
    * `serviceUser`); it opens nothing of the app's store. */
   customer?: true
   /** The unix second the credential this caller came in on dies at: the

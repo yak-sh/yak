@@ -76,6 +76,9 @@ equal(charge({ cents: 10000, cover: true }, card, 50), {
 - Support contracts: `support-contract`, `support-contract-service`,
   `support-contract-view`, and `support-contract-door`, which reads and sets
   them and answers their forms over what a host lends.
+- App services, the operations one app offers another app's people:
+  `service-call`, `service-authority`, `service-consent` (the page where a
+  person allows them) and `service-api`, over what a host lends (`service-host`)
 - `vocab`: the words fundraising adds to an app's store.
 - `effects`: `refund_sale`, a merchant's payment refunded under its durable
   request identity, where the host lends the store's `shop`.

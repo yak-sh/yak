@@ -48,7 +48,12 @@
     "./vocab/fundraising.vocab.json": "./vocab/fundraising.vocab.json",
     "./vocab/payment.vocab.json": "./vocab/payment.vocab.json",
     "./effects": "./effects.ts",
-    "./space-reach": "./space-reach.ts"
+    "./space-reach": "./space-reach.ts",
+    "./service-host": "./service-host.ts",
+    "./service-authority": "./service-authority.ts",
+    "./service-call": "./service-call.ts",
+    "./service-consent": "./service-consent.ts",
+    "./service-api": "./service-api.ts"
   },
   "runs": {
     "./vocab": [
