@@ -3,11 +3,11 @@
 // storage of its own that a restart keeps and the object made again reads.
 import { type Clock, system } from '@yaks/fp'
 import { crossed, durable } from '../../packages/durable-object/testing.ts'
-import { Outlast } from './outlast-object.ts'
+import { outlastObject } from './facets/outlast-host.ts'
 import type { Env } from './env.ts'
 import type { Tool } from './tool.ts'
 
-type Invoke = ReturnType<Outlast['invoke']>
+type Invoke = ReturnType<ReturnType<typeof outlastObject>['invoke']>
 
 export type Options = {
   /** Told each name an object is asked for by. */
@@ -26,7 +26,7 @@ export let outlasts = (
   env: Env,
   { named, time, invoke, tool }: Options = {},
 ) => {
-  let objects = new Map<string, Outlast>()
+  let objects = new Map<string, ReturnType<typeof outlastObject>>()
   let stores = new Map<string, ReturnType<typeof durable>>()
   env.OUTLAST = {
     idFromName: (name) => (named?.(name), name),
@@ -40,7 +40,7 @@ export let outlasts = (
           acceptWebSocket() {},
           getWebSockets: () => [],
         }
-        let object = new Outlast(ctx, env, time, tool)
+        let object = outlastObject(ctx, env, time, tool)
         objects.set(name, object)
         if (name.startsWith('preview:')) {
           let timer = time ?? system

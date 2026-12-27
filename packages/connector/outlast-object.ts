@@ -1,7 +1,5 @@
-// The object a call that outlasts its caller runs in (@yaks/connector/outlasted-call, index.ts
-// `Outlast`): one per caller, tool and target. It runs the tool as the door
-// would, as the person and through the credential the door verified, with
-// the directory opened afresh as @yaks/connector/connector-door opens it.
+// The Durable Object that keeps an outlasting connector call and its reply.
+// Its host supplies the tools, a fresh directory, and the preview builder.
 import { CallError } from '@yaks/tools/errors'
 import { graph, mint } from '@yaks/graph'
 import { storage } from '@yaks/durable-object/store'
@@ -10,16 +8,9 @@ import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab, pick } from '@yaks/vocab/runtime'
 import { Durable, type State } from '@yaks/durable-object/object'
 import { type Jobs, jobs } from '@yaks/durable-object'
-import type { PreparedPreview, PreviewWork } from '@yaks/release/preview'
 import type { Clock } from '@yaks/fp'
 import { evicted } from '@yaks/durable-object/resets'
-import { answered, looks, running } from './agent.ts'
-import { previewJob } from '@yaks/release/preview'
 import { caught, toolTags } from '@yaks/workerd/defects'
-import { copyOf } from '@yaks/directory/directory-copy'
-import * as dirPart from './directory.ts'
-import { directory } from './directory.ts'
-import { bound, type Env } from './env.ts'
 import { narrowed } from '@yaks/identity/grants'
 import {
   type Attempt,
@@ -35,23 +26,64 @@ import {
   type Run,
   runResults,
 } from '@yaks/tools/outlast'
-import { clock } from '@yaks/workerd/timing'
-import type { ScriptRun } from '@yaks/connector/code-tools'
-import type { Asked } from '@yaks/connector/outlasted-call'
-import type { Ctx, Tool } from './tool.ts'
-import { TOOLS } from './tools.ts'
+import { type Clock as Timing, clock } from '@yaks/workerd/timing'
+import type { CodeTools, ScriptRun } from './code-tools.ts'
+import type { AppWork, Asked } from './outlasted-call.ts'
+import type { ConnectorTool } from './connector-roster.ts'
+import { type Calls as ToolCalls, looks } from './connector-calls.ts'
+import type { Directory } from '@yaks/platform/directory-client'
+import type { App, Space } from '@yaks/platform/directory-types'
 import { followsApp, type Target } from '@yaks/feedback/session'
-import { rememberApp } from '@yaks/connector/person-wire'
-import { followed } from './app-following.ts'
+import { rememberApp, type WireEnv } from './person-wire.ts'
 
-let toolNamed = (name: string) => TOOLS.find((tool) => tool.name == name)
-
-let replaying = (tool: Tool | undefined) =>
+let replaying = (tool: ConnectorTool<never> | undefined) =>
   tool?.outlasts?.resumable
     ? 'preparation'
     : tool && !tool.openWorld && (tool.readOnly || tool.idempotent)
     ? 'repeat'
     : undefined
+
+/** The context shared by a new call and a replay. */
+export type OutlastContext = {
+  dir: Directory
+  reopen?: (fresh?: boolean) => Directory
+  person: string
+  doing?: (step: string) => void
+  beforeEffect?: () => Promise<void>
+  clock?: Timing
+  who?: Asked['who']
+  talk?: Asked['talk']
+  surface?: 'operator'
+  call?: string
+  following?: { settled: (tool: string) => Promise<string | undefined> }
+  activityApp?: (app: App) => void
+}
+
+/** How the host builds and retries a preview named by its release state. */
+export type PreviewJobs<I, O> = {
+  name: (input: I) => string
+  build: (input: I) => Promise<O>
+  failed: (input: I, reason: string, error?: unknown) => O
+  retry: (error: unknown) => number | undefined
+}
+
+/** Host capabilities used to re-enter a tool as the caller who asked for it. */
+export type OutlastHost<C, I, O> =
+  & Pick<ToolCalls<C>, 'running' | 'answered'>
+  & {
+    open: () => Directory
+    context: (ctx: Omit<OutlastContext, 'following'>) => C
+    operator: (
+      asked: Asked & { operator: NonNullable<Asked['operator']> },
+      space: Space,
+      open: () => Directory,
+    ) => Promise<Pick<OutlastContext, 'dir' | 'reopen'>>
+    follow: (ctx: C, work: AppWork) => void
+    scripted: CodeTools<C>['scripted']
+    preview: () => Promise<PreviewJobs<I, O>>
+    tool: (name: string) => ConnectorTool<C> | undefined
+    wire: WireEnv
+  }
 
 type Options = {
   script?: ScriptRun
@@ -62,9 +94,9 @@ type Options = {
   entered?: number
 }
 
-let ran = async (
-  env: Env,
-  t: Tool | undefined,
+let ran = async <C extends OutlastContext, I, O>(
+  host: OutlastHost<C, I, O>,
+  t: ConnectorTool<C> | undefined,
   asked: Asked,
   doing: (step: string) => void,
   options: Options = {},
@@ -73,11 +105,7 @@ let ran = async (
     return { refused: { code: 'missing', text: `no tool ${asked.tool}` } }
   }
   let { space, spaceEid } = asked.who ?? {}
-  let open = () =>
-    directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-      copy: copyOf(env),
-      time: env.CLOCK,
-    })
+  let { open } = host
   let reopen = () => {
     let dir = open()
     return space || spaceEid ? narrowed(dir, space ?? undefined, spaceEid) : dir
@@ -86,10 +114,7 @@ let ran = async (
   if (options.entered != null) {
     c.include(`outlast_entered;dur=${Date.now() - options.entered}`)
   }
-  let ctx: Ctx = {
-    env: asked.who?.commerceRestricted
-      ? { ...env, commerceRestricted: true }
-      : env,
+  let ctx = host.context({
     dir: reopen(),
     reopen,
     person: asked.person,
@@ -98,10 +123,10 @@ let ran = async (
     clock: c,
     ...asked.who ? { who: asked.who } : {},
     ...asked.talk ? { talk: asked.talk } : {},
-  }
+  })
   // Followed here, where the tool enters its app: the door that took the call
   // never does.
-  if (asked.work) followed(ctx, asked.work)
+  if (asked.work) host.follow(ctx, asked.work)
   let app: Omit<Target, 'at'> | undefined
   if (followsApp(asked.tool)) {
     ctx.activityApp = (at) => app = { app: at.eid, space: at.space }
@@ -110,26 +135,21 @@ let ran = async (
     let said = await c.counting(async () => {
       if (asked.operator) {
         let opening = c.since()
-        let { space: eid, administrative, local } = asked.operator
-        let { operatorContext } = await import('./operator-context.ts')
-        let home = await open().at(eid)
+        let home = await open().at(asked.operator.space)
         if (!home || home.trashed) {
           throw new CallError('missing', 'The Operator’s space is gone.')
         }
-        let { dir, reopen } = await operatorContext(
-          env,
-          { person: asked.person, administrative },
+        let { dir, reopen } = await host.operator(
+          { ...asked, operator: asked.operator },
           home,
           open,
-          undefined,
-          local,
         )
         Object.assign(ctx, { dir, reopen, surface: 'operator' })
         opening('operator_context')
       }
       if (t) {
         if (!options.recover) {
-          let out = await running(ctx, t)(asked.args, asked.call)
+          let out = await host.running(ctx, t)(asked.args, asked.call)
           let lacks = await ctx.following?.settled(asked.tool)
           return lacks
             ? [...out, { entity: { eid: '$said' }, content: { body: lacks } }]
@@ -138,15 +158,14 @@ let ran = async (
         let invocation = { ...ctx, call: asked.call }
         let out = await t.recover?.(invocation, asked.args)
         if (!out) throw Error('An interrupted tool run has no recorded result.')
-        return await answered(
+        return await host.answered(
           invocation,
           out,
           asked.call,
           looks(t, asked.args),
         )
       }
-      let { scripted } = await import('./agent-code.ts')
-      return await scripted(ctx, {
+      return await host.scripted(ctx, {
         entity: { eid: asked.call ?? mint() },
         call: { args: asked.args },
         $actor: {
@@ -155,9 +174,9 @@ let ran = async (
         },
       }, options.script)
     })
-    let context = app && { ...app, at: env.CLOCK?.now() ?? Date.now() }
+    let context = app && { ...app, at: host.wire.CLOCK?.now() ?? Date.now() }
     if (context && asked.mcpSession) {
-      await rememberApp(env, asked.person, asked.mcpSession, context)
+      await rememberApp(host.wire, asked.person, asked.mcpSession, context)
     }
     return { said, timing: c.header('tool_'), context }
   } catch (e) {
@@ -189,28 +208,26 @@ let vocab = loadVocab([
 
 type Replay = { object: string; asked: Asked }
 
-// An app's preview jobs, by the state each builds (@yaks/release/preview
-// `previewJob`), kept under this key.
+// Preview receipts keep the same key across incarnations.
 let PREVIEWS = 'preview-jobs'
-type Previews = Jobs<PreviewWork, PreparedPreview>
+type Previews<I, O> = Jobs<I, O> & { name: (work: I) => string }
 
 /** The invocation host keeps issued handles in a private graph. It is one
  * per caller, tool and target (@yaks/connector/outlast-home `homeOf`), and each run key
  * it is asked under (`object`, the caller's arguments) has calls of its own:
  * the run they join, and the answer of one nobody heard. An app's preview
  * jobs share one too (@yaks/release/preview `previewHome`). */
-export class Outlast extends Durable {
+export class Outlast<C extends OutlastContext, I, O extends object>
+  extends Durable {
   #runs = new Map<string, Calls<Replay>>()
   #calls: (object: string) => Calls<Replay>
   #receipts: ReturnType<typeof receipting>
-  #env: Env
-  #tool: (name: string) => Tool | undefined
-  #preview: Previews | undefined
+  #host: OutlastHost<C, I, O>
+  #preview: Previews<I, O> | undefined
   constructor(
     ctx: State,
-    env: Env,
-    time: Clock | undefined = env.CLOCK,
-    tool: (name: string) => Tool | undefined = toolNamed,
+    host: OutlastHost<C, I, O>,
+    time: Clock | undefined = host.wire.CLOCK,
   ) {
     super(ctx, {
       report: (e, entry) => caught(e, { request: `outlast ${entry}` }),
@@ -260,36 +277,39 @@ export class Outlast extends Durable {
       (e) => caught(e, { request: 'keep outlast receipt' }),
       time?.now,
     )
-    this.#env = env
-    this.#tool = tool
+    this.#host = host
     let preparing = async () => {
       if (this.#preview) return this.#preview
-      let [{ buildPreview }, { failedPreview, retryPreview }] = await Promise
-        .all([import('./preview.ts'), import('@yaks/release/app-preview')])
-      return this.#preview ??= jobs(
-        ctx.storage.kv!,
-        PREVIEWS,
-        (at) => this.clock.arm(at),
-        (input) => buildPreview(env, input),
-        failedPreview,
-        retryPreview,
-        { time, keep: KEPT },
-      )
+      let { name, build, failed, retry } = await host.preview()
+      return this.#preview ??= {
+        name,
+        ...jobs(
+          ctx.storage.kv!,
+          PREVIEWS,
+          (at) => this.clock.arm(at),
+          build,
+          failed,
+          retry,
+          { time, keep: KEPT },
+        ),
+      }
     }
     this.#preparing = preparing
   }
 
-  #preparing: () => Promise<Previews>
+  #preparing: () => Promise<Previews<I, O>>
 
   preparePreview(
-    work: PreviewWork,
+    work: I,
     wait: number,
     after?: number,
-  ): Promise<PreparedPreview | null> {
+  ): Promise<O | null> {
     return this.enter(
       'preparePreview',
-      async () =>
-        (await this.#preparing()).ask(previewJob(work), work, wait, after),
+      async () => {
+        let jobs = await this.#preparing()
+        return jobs.ask(jobs.name(work), work, wait, after)
+      },
     )
   }
 
@@ -320,7 +340,7 @@ export class Outlast extends Durable {
   }
 
   #ran(asked: Asked, doing: (step: string) => void, options?: Options) {
-    return ran(this.#env, this.#tool(asked.tool), asked, doing, options)
+    return ran(this.#host, this.#host.tool(asked.tool), asked, doing, options)
   }
 
   #script({ object, asked }: Replay): Run {
@@ -349,7 +369,7 @@ export class Outlast extends Durable {
         before,
       )
     }
-    let tool = this.#tool(asked.tool)
+    let tool = this.#host.tool(asked.tool)
     let run: Run = (doing) => this.#ran(asked, doing, { entered })
     let mode = replaying(tool)
     if (mode == 'repeat') {
@@ -379,7 +399,7 @@ export class Outlast extends Durable {
     if (asked.tool == 'code_mode') {
       return changed ? undefined : this.#script({ ...replay, asked })
     }
-    let tool = this.#tool(asked.tool)
+    let tool = this.#host.tool(asked.tool)
     let mode = replaying(tool)
     if (mode == 'repeat') return (doing) => this.#ran(asked, doing)
     if (mode == 'preparation' && !changed) {

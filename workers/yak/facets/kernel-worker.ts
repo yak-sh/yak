@@ -369,15 +369,15 @@ export let classes: Record<string, Deferred> = {
         new Purger(ctx, env.SITE, env.PUBLIC_SITE)
     },
   },
-  // A call that outlasts its caller (@yaks/connector/outlasted-call, outlast-object.ts): one
+  // A call that outlasts its caller (@yaks/connector/outlast-object): one
   // object per caller, tool and target, which finishes the call after the
   // door answered that it is still running.
   Outlast: entered(
     DurableObject,
     OUTLAST,
     async (ctx: never, env) => {
-      let { Outlast } = await import('../outlast-object.ts')
-      return new Outlast(ctx, agentEnv(env))
+      let { outlastObject } = await import('./outlast-host.ts')
+      return outlastObject(ctx, agentEnv(env))
     },
   ),
   // A bot listening on a chat platform's socket (chat.ts): yaks.app's own,
