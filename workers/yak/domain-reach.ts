@@ -15,9 +15,8 @@ import { refuse } from '@yaks/tools/arguments'
 import { caught } from '@yaks/workerd/defects'
 import { requested } from './confirm.ts'
 import type { Host as Hostname } from './directory.ts'
-import { domainMail } from './mail-domains.ts'
-import { binnedDomain, trashedDomain } from './domain-trash.ts'
-import { connecting, graphOf, zonesOf } from './domain-zone.ts'
+import { binnedDomain } from '@yaks/directory/domain-trash'
+import { connecting, graphOf, zonesOf } from '@yaks/directory/domain-zone'
 import {
   bareType,
   customOf,
@@ -27,7 +26,8 @@ import {
   reachable,
   refresh,
   registryOf,
-} from './domains.ts'
+} from '@yaks/directory/domains'
+import { domainsAt, trashedDomain } from './domains.ts'
 import { vouched } from '@yaks/platform/caller'
 import { owner } from '@yaks/platform/tool-reach'
 import { type Ctx, inApp, inSpace, owns } from './tool.ts'
@@ -41,7 +41,7 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
         : await inSpace(ctx, args, standing == 'write'),
       app: null,
     }
-    let env = ctx.env
+    let env = domainsAt(ctx.env)
     let graph = graphOf(env)
     return {
       space,
@@ -55,9 +55,17 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
       trash: (row) => binnedDomain(ctx.dir, row, who),
       purge: async (row) => {
         let k = trashedDomain
-        let t = await k.find(ctx.dir, space, row.eid, env)
+        let t = await k.find(ctx.dir, space, row.eid, ctx.env)
         if (!t) throw refuse('missing', `${row.name} is already released`)
-        return await requested(env, ctx.dir, space, ctx.person, k, row.eid, t)
+        return await requested(
+          ctx.env,
+          ctx.dir,
+          space,
+          ctx.person,
+          k,
+          row.eid,
+          t,
+        )
       },
       ours: (host) => foreign(host, env) ? null : platformHost(env),
       spaceHost: spaceHost(env, space.slug),
@@ -86,7 +94,7 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
           held,
         }
       },
-      mail: domainMail(env),
+      mail: env.mail,
       offers: (query) => findDomains(registryOf(env), query),
       zones: (domain) =>
         zonesOf(env, space.eid, domain, graph, platformSpace(space)),

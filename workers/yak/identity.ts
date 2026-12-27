@@ -1,6 +1,6 @@
 import { ledgerOf } from './visit.ts'
 import { newcomerIs, type Row } from '@yaks/platform/directory-row'
-import { trashedDomain } from './domain-trash.ts'
+import { trashedDomain } from './domains.ts'
 import { linked } from './preview-route.ts'
 import { mode, reads } from '@yaks/member'
 // The identity part (D-32318 §Auth): one sign-in for the whole platform, at

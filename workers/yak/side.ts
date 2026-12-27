@@ -371,7 +371,7 @@ export let personRows = async (
           dir,
           space,
           eids,
-          await (await import('./domain-zone.ts'))
+          await (await import('./domains.ts'))
             .zonedOf(env, dir, space, opening?.recall),
           opening?.recall,
         ),

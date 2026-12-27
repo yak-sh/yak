@@ -40,9 +40,9 @@ import { chooseDomain } from '@yaks/domains/renewing'
 import {
   domainOffers,
   domainSuggestions,
-  keptSuggestions,
   ownedDomains,
   pointDomain,
+  zonedOf,
 } from './domains.ts'
 import type { Env } from './env.ts'
 import { restoredAddress, untrash } from './erase.ts'
@@ -58,7 +58,7 @@ import { admin } from './tool.ts'
 import { TOOLS } from './tools.ts'
 import { apex, hostname } from '@yaks/domains/attach'
 import { pendingRecords, unswitched } from '@yaks/domains/settings'
-import { zonedOf } from './domain-zone.ts'
+import { keptSuggestions } from '@yaks/directory/domains'
 
 // The space `eid` and its owner `person`, when they own it or are the
 // platform's admin; none, and its lines are answered with nothing.

@@ -10,11 +10,9 @@ import {
   reachable,
   records,
 } from './domains.ts'
-import type { Env } from './env.ts'
 import { ORIGIN } from '@yaks/platform/routes'
 import { CallError } from '@yaks/tools/errors'
 
-let env = { CF_ZONE: 'zone', CF_HOSTNAMES_TOKEN: 'a-token' } as Env
 // The ownership challenge Cloudflare gave `probe.example.com` on 2026-09-03.
 let VERIFY = {
   type: 'txt',
@@ -34,9 +32,9 @@ test('the record a person adds is one CNAME, at the name itself', () => {
 })
 
 test('with no token or no zone, every door refuses saying which is missing', () => {
-  assertThrows(() => reachable({} as Env), CallError, NEEDS_ZONE)
+  assertThrows(() => reachable({}), CallError, NEEDS_ZONE)
   assertThrows(
-    () => reachable({ CF_ZONE: 'zone' } as Env),
+    () => reachable({ CF_ZONE: 'zone' }),
     CallError,
     needsHostnames({}),
   )
@@ -94,7 +92,7 @@ test('only an exact ownership TXT answer proves control of the hostname', async 
   ) {
     let { out, calls } = await recorded(
       () => Response.json(reply),
-      () => ownership(env, rec),
+      () => ownership({}, rec),
     )
     assertEquals(out, expected)
     let url = new URL(calls[0].url)
@@ -102,6 +100,6 @@ test('only an exact ownership TXT answer proves control of the hostname', async 
     assertEquals(url.searchParams.get('name'), rec.name)
     assertEquals(url.searchParams.get('type'), 'TXT')
   }
-  assertEquals(await ownership(env, null), false)
-  assertEquals(await ownership(env, {}), false)
+  assertEquals(await ownership({}, null), false)
+  assertEquals(await ownership({}, {}), false)
 })

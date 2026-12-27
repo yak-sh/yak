@@ -2511,6 +2511,9 @@ importers:
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
       '@yaks/persona':
         specifier: 0.2.43
         version: link:../persona

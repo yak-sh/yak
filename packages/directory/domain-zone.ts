@@ -7,7 +7,7 @@
 import { sentOnce } from '@yaks/outside/http'
 import { afresh, type Recall } from '@yaks/api/recall'
 import type { Bundle } from '@yaks/graph'
-import { line, sub } from '@yaks/query'
+import { type Line, line, sub } from '@yaks/query'
 import { pause } from '@yaks/fp'
 import {
   CallError,
@@ -33,16 +33,11 @@ import {
 import { caught } from '@yaks/workerd/defects'
 import { apex as hostApex } from '@yaks/platform/host'
 import type { MailDomain, Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
-import {
-  type Directory,
-  type Host,
-  hostsAt,
-  stamp,
-  walkTo,
-} from './directory.ts'
-import { meta } from './speaks.ts'
-import { unveiled } from './newcomer.ts'
+import type { DomainsHost } from './domains-host.ts'
+import type { Directory, Host } from '@yaks/platform/directory-client'
+import { walkTo } from '@yaks/platform/platform-helpers'
+import { hostsAt } from './directory.ts'
+import { unveiled } from './preview-lift.ts'
 import { certificateRecords, certified } from '@yaks/cloudflare/hostnames'
 import {
   byTxt,
@@ -52,7 +47,6 @@ import {
   records,
   unsetSetting,
 } from './domains.ts'
-import { domainMail } from './mail-domains.ts'
 
 type Graph = SettlePorts['graph']
 
@@ -64,7 +58,7 @@ export let NEEDS_ZONES: RefusalText = refusalWords(
     'for an owner who adds its records.',
 )
 
-let tenantOf = (env: Env): Tenant | undefined =>
+let tenantOf = (env: DomainsHost): Tenant | undefined =>
   env.CF_TENANT_UNIT && env.CF_TENANT_TOKEN
     ? {
       unit: env.CF_TENANT_UNIT,
@@ -73,18 +67,18 @@ let tenantOf = (env: Env): Tenant | undefined =>
     }
     : undefined
 
-let platformZones = (env: Env) =>
+let platformZones = (env: DomainsHost) =>
   env.CF_ACCOUNT && env.CF_REGISTRAR_TOKEN
     ? zonesIn(env, env.CF_ACCOUNT, env.CF_REGISTRAR_TOKEN)
     : undefined
 
-let zonesIn = (env: Env, account: string, token: string): Zones =>
+let zonesIn = (env: DomainsHost, account: string, token: string): Zones =>
   provider(
     { account, token, api: env.HOSTNAMES_API },
     (ms) => pause(ms, env.CLOCK),
   )
 
-let platformZone = (env: Env) => {
+let platformZone = (env: DomainsHost) => {
   let zones = platformZones(env)
   if (!zones) throw unsetSetting('CF_REGISTRAR_TOKEN', NEEDS_ZONES)
   return zones
@@ -99,7 +93,7 @@ let boughtHere = async (graph: Graph, name: string, space: string) =>
  * moves the claim, not the Cloudflare zone or its nameservers. New customer
  * domains get their own managed account, never the platform's account. */
 export let zonesOf = (
-  env: Env,
+  env: DomainsHost,
   space: string,
   name: string,
   graph: Graph = graphOf(env),
@@ -177,9 +171,9 @@ export let zonesOf = (
 }
 
 /** The directory, read and written as the platform. */
-export let graphOf = (env: Env): Graph => ({
-  read: (q) => meta(env).query(q as never),
-  apply: (entities) => stamp(env, { entities }),
+export let graphOf = (env: DomainsHost): Graph => ({
+  read: (q) => env.read(q as Line),
+  apply: (entities) => env.stamp({ entities }),
 })
 
 let idOf = (v: unknown): string | undefined =>
@@ -188,7 +182,7 @@ let idOf = (v: unknown): string | undefined =>
 // The records a zone holds for a hostname of ours: its site, its proof of
 // ownership and its mail.
 let given = (
-  env: Env,
+  env: DomainsHost,
   name: string,
   verification: Host['verification'],
   mail: Pick<Mail, 'records'>,
@@ -207,69 +201,77 @@ let given = (
   })),
 ]
 
-/** A name whose DNS is ours attached to its place, and every record that
- * takes: a `hostname` row and its custom hostname, marked verified since we
- * hold its DNS, and its mail. A `www` name takes no mail. */
-export let attachOwned = (env: Env, graph: Graph) =>
-async (
+/** Attaches a name whose DNS is ours, answering the records it takes. */
+export type AttachOwned = (
   name: string,
   serves: string | undefined,
   space: string,
-  method: 'http' | 'txt' = 'http',
-) => {
-  let at = new Date().toISOString()
-  let [held] = await graph.read(line`.hostname.name=${name}`)
-  let row = held?.hostname as
-    | { serves?: unknown; space?: unknown }
-    | undefined
-  if (
-    row &&
-    (row.space ? idOf(row.space) != space : idOf(row.serves) != serves)
-  ) {
-    throw new Error(`${name} is already held by another space`)
-  }
-  let eid = held?.entity.eid ?? crypto.randomUUID()
-  let had = held?.mail_domain as MailDomain | undefined
-  let mail = had ??
-    (name.startsWith('www.') ? undefined : await domainMail(env).place(name))
-  if (!held) {
-    await graph.apply([{
+  method?: 'http' | 'txt',
+) => Promise<Rec[]>
+
+/** A name whose DNS is ours attached to its place, and every record that
+ * takes: a `hostname` row and its custom hostname, marked verified since we
+ * hold its DNS, and its mail. A `www` name takes no mail. */
+export let attachOwned =
+  (env: DomainsHost, graph: Graph): AttachOwned =>
+  async (
+    name: string,
+    serves: string | undefined,
+    space: string,
+    method: 'http' | 'txt' = 'http',
+  ) => {
+    let at = new Date().toISOString()
+    let [held] = await graph.read(line`.hostname.name=${name}`)
+    let row = held?.hostname as
+      | { serves?: unknown; space?: unknown }
+      | undefined
+    if (
+      row &&
+      (row.space ? idOf(row.space) != space : idOf(row.serves) != serves)
+    ) {
+      throw new Error(`${name} is already held by another space`)
+    }
+    let eid = held?.entity.eid ?? crypto.randomUUID()
+    let had = held?.mail_domain as MailDomain | undefined
+    let mail = had ??
+      (name.startsWith('www.') ? undefined : await env.mail.place(name))
+    if (!held) {
+      await graph.apply([{
+        entity: { eid },
+        hostname: {
+          name,
+          space,
+          ...serves ? { serves } : {},
+          stage: 'pending',
+          verification: {},
+          at,
+        },
+        ...mail ? { mail_domain: mail } : {},
+      }])
+    }
+    let custom = await customOf(env, name) ?? await provision(env, name, method)
+    let verification = custom.ownership_verification ?? {}
+    // Holding its DNS shows the domain is theirs, as a record does, so a
+    // preview rebuilt from its site lifts in the same write.
+    let lifted = await unveiled(
+      graph.read,
+      { name, serves: serves ?? null },
+    )
+    await graph.apply([...lifted, {
       entity: { eid },
-      hostname: {
-        name,
-        space,
-        ...serves ? { serves } : {},
-        stage: 'pending',
-        verification: {},
-        at,
-      },
-      ...mail ? { mail_domain: mail } : {},
+      hostname: { verification, at },
+      verified: { at },
+      ...held && mail && !had ? { mail_domain: mail } : {},
     }])
+    let m = mail ? await env.mail.setUp(mail) : { records: [] }
+    return given(env, name, verification, m)
   }
-  let custom = await customOf(env, name) ?? await provision(env, name, method)
-  let verification = custom.ownership_verification ?? {}
-  // Holding its DNS shows the domain is theirs, as a record does, so a
-  // preview rebuilt from its site lifts in the same write.
-  let lifted = await unveiled(
-    env,
-    { name, serves: serves ?? null },
-    graph.read,
-  )
-  await graph.apply([...lifted, {
-    entity: { eid },
-    hostname: { verification, at },
-    verified: { at },
-    ...held && mail && !had ? { mail_domain: mail } : {},
-  }])
-  let m = mail ? await domainMail(env).setUp(mail) : { records: [] }
-  return given(env, name, verification, m)
-}
 
 // While a name of a connected domain still shows its old site, it is pointed
 // here only once its certificate is issued (@yaks/domains/zone `settled`), so
 // it is validated by TXT. One that shows nothing is pointed here at once, and
 // validated over HTTP, as `refresh` (./domains.ts) would ask for it too.
-let attachMoving = (env: Env, graph: Graph) =>
+let attachMoving = (env: DomainsHost, graph: Graph) =>
 async (
   name: string,
   serves: string | undefined,
@@ -299,7 +301,7 @@ async (
 
 // What one look at a URL gets, its redirect unfollowed, or null for none. The
 // address is a customer's, so how it fares is no outage of ours to observe.
-let got = async (env: Env, url: string) => {
+let got = async (env: DomainsHost, url: string) => {
   try {
     let r = await sentOnce('site check', env.SITE_FETCH ?? fetch)(url, {
       redirect: 'manual',
@@ -316,7 +318,7 @@ let got = async (env: Env, url: string) => {
  * DNS: the graph, the origin a site record points at, the hostnames at a
  * domain, attaching one, and whether a site answers. */
 export let connecting = (
-  env: Env,
+  env: DomainsHost,
   graph: Graph = graphOf(env),
 ): Omit<SettlePorts, 'zones' | 'resolve'> => ({
   graph,
@@ -362,7 +364,7 @@ export let connecting = (
 
 /** Everything a connected domain is prepared, looked at and kept through. */
 export let zonePorts = (
-  env: Env,
+  env: DomainsHost,
   graph: Graph,
   space: string,
   name: string,
@@ -374,7 +376,11 @@ export let zonePorts = (
 
 /** The zone made for `space` that `name` is in, and whether another name still
  * uses it (@yaks/domains/zone `zoneAt`), or null where there is none. */
-export let zoneHeld = async (env: Env, space: string, name: string) => {
+export let zoneHeld = async (
+  env: DomainsHost,
+  space: string,
+  name: string,
+): Promise<Awaited<ReturnType<typeof zoneAt>>> => {
   return await zoneAt(graphOf(env), { name, space })
 }
 
@@ -383,14 +389,14 @@ export let zoneHeld = async (env: Env, space: string, name: string) => {
  * `unzoned`). It reads the mail domain's records, so it runs before the mail
  * domain is removed. A platform with no zones has none. */
 export let releaseZone = async (
-  env: Env,
+  env: DomainsHost,
   space: string,
   h: Host,
   released?: (eid: string) => void,
 ): Promise<{ domain: string; gone: boolean } | null> => {
   let at = await zoneHeld(env, space, h.name)
   if (!at) return null
-  let mail = h.mail ? await domainMail(env).read(h.mail) : { records: [] }
+  let mail = h.mail ? await env.mail.read(h.mail) : { records: [] }
   let ports = zonePorts(env, graphOf(env), space, at.domain)
   // A standalone release can commit the zone removal alongside its hostname.
   if (released) {
@@ -409,7 +415,11 @@ export let releaseZone = async (
 
 /** Remove the zone made for `space` for the domain `name`, whichever names use
  * it, as the space is erased. */
-export let dropZone = async (env: Env, space: string, name: string) => {
+export let dropZone = async (
+  env: DomainsHost,
+  space: string,
+  name: string,
+): Promise<void> => {
   await unzoned(zonePorts(env, graphOf(env), space, name), {
     name,
     space,
@@ -422,7 +432,7 @@ export let dropZone = async (env: Env, space: string, name: string) => {
  * (@yaks/domains/zone `glanced`), by name. One that cannot be read just now
  * is getting ready, and the tracker hears why. */
 export let zonedOf = async (
-  env: Env,
+  env: DomainsHost,
   dir: Directory,
   space: Space,
   recall: Recall = afresh,

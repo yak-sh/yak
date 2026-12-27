@@ -4542,6 +4542,7 @@
             "npm:@yaks/memory@0.2.43",
             "npm:@yaks/model@0.2.43",
             "npm:@yaks/notify@0.2.43",
+            "npm:@yaks/outside@0.2.43",
             "npm:@yaks/persona@0.2.43",
             "npm:@yaks/phone@0.2.43",
             "npm:@yaks/platform@0.2.43",

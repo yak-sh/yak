@@ -66,6 +66,12 @@ storage or transport; the client does not own either.
   where they are, over the directory its host lends.
 - `trashing` puts an app, a space or a number in the trash and takes it back out
   (`trashingOf`), over the stores and declarations its host lends.
+- `domains` is how a space's domains stand, are pointed, offered and renewed,
+  `domain-zone` the ones connected by their nameservers, `domain-trash` their
+  trash and release, and `domain-work` the work `domains-effects` asks for. Each
+  takes a `DomainsHost` (`domains-host`): the host's Cloudflare settings, and
+  the directory, mail and payments it lends. `preview-lift` finds the preview
+  marks a verified hostname lifts.
 - `directory-door` serves requests and seeds the directory before its first
   write. `tools` implements space settings, selling and trash, `named` in
   `vocab`. The host lends each tool the actions the caller can perform.

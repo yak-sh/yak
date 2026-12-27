@@ -1,17 +1,19 @@
 // Hostnames are shared names: keep the provider's claim and mail while trashed.
 import type { Kind } from '@yaks/dashboard/confirm-kind'
-import type { Env } from './env.ts'
-import type { Directory, Host } from './directory.ts'
+import type { Directory, Host } from '@yaks/platform/directory-client'
+import type { DomainsHost } from './domains-host.ts'
 import { release } from './domains.ts'
-import { domainMail } from './mail-domains.ts'
 import type { Who } from '@yaks/platform/caller'
 import { releaseZone, zoneHeld } from './domain-zone.ts'
 import { unanswered } from '@yaks/domains/zone'
 import { vouched } from '@yaks/platform/caller'
 import { type Bundle, token } from '@yaks/graph'
-import { excluding, finished } from './speaks.ts'
 
-export let binnedDomain = async (dir: Directory, host: Host, who: Who) => {
+export let binnedDomain = async (
+  dir: Pick<Directory, 'apply'>,
+  host: Host,
+  who: Who,
+): Promise<string> => {
   if (!host.trashed) {
     await dir.apply(
       { entities: [{ entity: { eid: host.eid }, trashed: {} }] },
@@ -27,7 +29,7 @@ export let binnedDomain = async (dir: Directory, host: Host, who: Who) => {
 /** A hostname to release, and the zone here that holds its DNS, if any. */
 export type Releasing = Host & { zone: Awaited<ReturnType<typeof zoneHeld>> }
 
-export let trashedDomain: Kind<Releasing, Env> = {
+export let trashedDomain: Kind<Releasing, DomainsHost> = {
   kind: 'domainerase',
   find: async (dir, space, target, env) => {
     let h = (await dir.hosts(space)).find((h) => h.eid == target)
@@ -55,7 +57,7 @@ export let trashedDomain: Kind<Releasing, Env> = {
   ],
   press: (h) => `Release ${h.name} forever`,
   act: async (env, dir, space, h, who) => {
-    let box = excluding(env, dir)
+    let box = env.erasures(dir)
     let zones: string[] = []
     await release(env, h.name)
     let dns = await releaseZone(
@@ -64,7 +66,7 @@ export let trashedDomain: Kind<Releasing, Env> = {
       h,
       box ? (eid) => zones.push(eid) : undefined,
     )
-    await domainMail(env).remove(h.mail)
+    await env.mail.remove(h.mail)
     let senders = (await dir.hosts(space)).filter((s) => s.to == h.name)
     let entities: Bundle[] = [
       {
@@ -97,7 +99,7 @@ export let trashedDomain: Kind<Releasing, Env> = {
       )
     } else await dir.apply({ entities }, vouched(who))
     await dir.purgeTrashEntities([h.eid, ...zones])
-    if (box) await finished(env, dir, h.eid)
+    if (box) await env.erased(dir, h.eid)
     return `${h.name} is permanently released. ` + (
       !dns
         ? 'Remove its DNS records wherever its DNS is managed.'

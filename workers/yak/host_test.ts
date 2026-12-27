@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { sealed } from '@yaks/serving/kept'
-import { records } from './domains.ts'
+import { records } from '@yaks/directory/domains'
 import { apex, hosted, spaceHost, url } from '@yaks/platform/host'
 import { addressed } from '@yaks/mail/mailboxes'
 import { mailFrom, mailNaming } from '@yaks/platform/host'

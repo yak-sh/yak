@@ -23,7 +23,7 @@ import {
 } from './probe.ts'
 import { stamp } from './directory.ts'
 import { excluding } from './speaks.ts'
-import { trashedDomain } from './domain-trash.ts'
+import { trashedDomain } from './domains.ts'
 import { door, ticket, trashed, trashSpace } from './erase.ts'
 import { previewed } from './newcomer.ts'
 import { derivedEid } from '@yaks/graph/identity'

@@ -120,11 +120,11 @@ T-11162. Doors: 2.
 
 T-11162. Doors: 3.
 
-| File                         | Lines                                                                                                              | Calls                                      | Repeats today            |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ | ------------------------ |
-| `packages/domains/doh.ts`    | [109](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/domains/doh.ts#L109)    | DNS over HTTPS, for domains and mail       | `call`                   |
-| `packages/admin/service.ts`  | [242](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/admin/service.ts#L242)  | system resolver, for the Git remote's host | `call`, with `ls-remote` |
-| `workers/yak/domain-zone.ts` | [302](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/workers/yak/domain-zone.ts#L302) | one look at a customer's address           | `call`, sent once        |
+| File                                | Lines                                                                                                              | Calls                                      | Repeats today            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ | ------------------------ |
+| `packages/domains/doh.ts`           | [109](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/domains/doh.ts#L109)    | DNS over HTTPS, for domains and mail       | `call`                   |
+| `packages/admin/service.ts`         | [242](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/packages/admin/service.ts#L242)  | system resolver, for the Git remote's host | `call`, with `ls-remote` |
+| `packages/directory/domain-zone.ts` | [302](https://github.com/yak-sh/yak/blob/965854a0b9030d8f41257c0b56de42dc326a712f/workers/yak/domain-zone.ts#L302) | one look at a customer's address           | `call`, sent once        |
 
 ### Cloudflare Workers AI
 
