@@ -188,14 +188,19 @@ let fixture = async (vault = false) => {
       state.beforeCreate = undefined
       await before?.()
       result = path == '/d1/database'
-        ? { uuid: 'owned-database-id', name: body.name }
+        ? {
+          uuid: 'owned-database-id',
+          name: body.name,
+          num_tables: 2,
+          file_size: 4096,
+        }
         : { name: body.name, config: body.config }
       resources.set(`${path}/${result.uuid ?? result.name}`, result)
     } else if (path.includes('/objects')) {
       if (method == 'GET') {
         return Response.json({
           success: true,
-          result: [...state.objects].map((key) => ({ key })),
+          result: [...state.objects].map((key) => ({ key, size: 512 })),
         })
       }
       state.objects.delete(decodeURIComponent(path.split('/objects/')[1]))
@@ -211,6 +216,9 @@ let fixture = async (vault = false) => {
             r.uuid && r.name == url.searchParams.get('name')
           ),
         })
+      }
+      if (path.endsWith('/info')) {
+        return Response.json({ success: true, result: { vectorCount: 3 } })
       }
       let found = resources.get(path)
       return found
@@ -419,6 +427,55 @@ test('app bindings survive redeploy, removal and trash until permanent deletion'
       assert(deleted.some((c) => c.path.startsWith(path)), path)
     }
     assertEquals((await k.rows('.binding')).length, 0)
+  } finally {
+    await k.done()
+  }
+})
+
+test("app_list counts an app's own storage, which a release without it and a rollback both leave as it was", async () => {
+  let k = await fixture()
+  try {
+    await k.write(configuration)
+    await k.tool('app_deploy')
+    let space = (await k.dir.space('ada'))!
+    let first = (await k.dir.app(space, 'cookbook'))!
+    let bucket = (await k.bound()).find((b) => b.name == 'MEDIA')!.resource
+    let boundTo = (upload: Record<string, unknown>) =>
+      (upload.bindings as { name: string; bucket_name?: string }[])
+        .find((b) => b.name == 'MEDIA')?.bucket_name
+    assertEquals(boundTo(k.uploads[0]), bucket)
+    k.state.objects.add('letters/private-name.pdf').add('letters/two.pdf')
+    let holds = async () => {
+      let said = await k.tool('app_list')
+      assertStringIncludes(said, `${bucket}; 2 objects, 1 KB`)
+      assertStringIncludes(said, '2 tables, 4 KB')
+      assertStringIncludes(said, '3 vectors')
+      assertStringIncludes(said, 'is not in that figure')
+      assertEquals(said.includes('private-name'), false)
+    }
+    await holds()
+
+    await k.write({ ...configuration, r2_buckets: [] })
+    await k.tool('app_deploy')
+    assertEquals(boundTo(k.uploads[1]), undefined)
+    await holds()
+
+    // The release put back runs the script it was uploaded as, bound to the
+    // bucket it had, and a later release that asks for it is given it too.
+    await k.tool('app_rollback')
+    assertEquals((await k.dir.app(space, 'cookbook'))!.script, first.script)
+    await holds()
+    await k.write({ ...configuration, vars: { TITLE: 'Again' } })
+    await k.tool('app_deploy')
+    assertEquals(boundTo(k.uploads.at(-1)!), bucket)
+    assertEquals(k.calls.filter((c) => c.method == 'POST').length, 3)
+    assertEquals(k.calls.filter((c) => c.method == 'DELETE').length, 0)
+
+    k.state.fail = '/objects'
+    assertStringIncludes(
+      await k.tool('app_list'),
+      `${bucket}; we couldn’t count what it holds just now`,
+    )
   } finally {
     await k.done()
   }

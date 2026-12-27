@@ -417,9 +417,9 @@ worker. Its vocabulary and commands are selected together under the store's
 additive schema rules. A legacy version without its own source is prepared from
 pinned bytes before switching; its deploy record stays unchanged.
 
-What never changes: the app's data, meaning every row, every upload and
-everything else the store holds. Only the release (files, worker, vocabulary and
-commands) changes.
+What never changes: the app's data, meaning every row, every upload, everything
+else the store holds, and what is in the app's own buckets, databases and
+indexes. Only the release (files, worker, vocabulary and commands) changes.
 
 A rollback moves the live pointer to a kept version. It creates no new version
 and leaves every stored deploy unchanged, including copies older rollbacks

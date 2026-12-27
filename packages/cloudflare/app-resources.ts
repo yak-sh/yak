@@ -44,6 +44,9 @@ let paths: Record<Product, string> = {
   vectorize: '/vectorize/v2/indexes',
 }
 
+type Paged = { cursor?: string; is_truncated?: boolean }
+type Said = { result?: unknown; result_info?: Paged }
+
 let api = async (
   env: AppAccount,
   type: Product,
@@ -51,6 +54,19 @@ let api = async (
   path = '',
   body?: unknown,
 ): Promise<unknown> => {
+  let said = await asked(env, type, method, path, body)
+  return said && said.result
+}
+
+// The answer with what a paged list says beside its `result`, or null where
+// there is no such resource.
+let asked = async (
+  env: AppAccount,
+  type: Product,
+  method: string,
+  path = '',
+  body?: unknown,
+): Promise<Said | null> => {
   if (!hasAppAccount(env)) {
     throw new Error(`CF_WORKERS_TOKEN is missing; token scopes: ${SCOPES}`)
   }
@@ -63,12 +79,13 @@ let api = async (
     await r.body?.cancel()
     return null
   }
-  let out = await r.json().catch(() => null) as {
-    success?: boolean
-    result?: unknown
-    errors?: { code?: number; message?: string }[]
-  } | null
-  if (r.ok && out?.success) return out.result
+  let out = await r.json().catch(() => null) as
+    | {
+      success?: boolean
+      errors?: { code?: number; message?: string }[]
+    } & Said
+    | null
+  if (r.ok && out?.success) return out
   let why = out?.errors?.map((e) => e.message ?? '').join('; ') ||
     `HTTP ${r.status}`
   // Only error messages leave this seam, and even a reflected credential may
@@ -144,6 +161,66 @@ export let keepBucket = async (
     `/${encodeURIComponent(resource)}/lifecycle`,
     { rules: [] },
   )
+}
+
+/** What a resource holds: a bucket's objects, a database's tables or an
+ * index's vectors, and the bytes of the first two. `more` says a bucket was
+ * counted only so far. */
+export type Measure = {
+  objects?: number
+  tables?: number
+  vectors?: number
+  bytes?: number
+  more?: true
+}
+
+// A thousand objects to a page, and every page is a call against the
+// account's rate limit, which deploys share.
+let PAGES = 10
+
+/** Count what a resource holds, as Cloudflare says now. A bucket is counted
+ * from its object list, which is exact; only sizes and counts leave here,
+ * never a key. */
+export let measured = async (env: AppAccount, b: Bound): Promise<Measure> => {
+  let missing = () => new Error(`cloudflare ${b.type}: ${b.resource} is gone`)
+  if (b.type == 'd1') {
+    let row = await api(env, b.type, 'GET', `/${encodeURIComponent(b.id)}`) as {
+      file_size?: number
+      num_tables?: number
+    } | null
+    if (!row) throw missing()
+    return { tables: row.num_tables, bytes: row.file_size }
+  }
+  let at = `/${encodeURIComponent(b.resource)}`
+  if (b.type == 'vectorize') {
+    let row = await api(env, b.type, 'GET', `${at}/info`) as {
+      vectorCount?: number
+    } | null
+    if (!row) throw missing()
+    return { vectors: row.vectorCount }
+  }
+  let objects = 0, bytes = 0, cursor = ''
+  for (let page = 0; page < PAGES; page++) {
+    let said = await asked(
+      env,
+      b.type,
+      'GET',
+      `${at}/objects?per_page=1000` +
+        (cursor && `&cursor=${encodeURIComponent(cursor)}`),
+    )
+    if (!said) throw missing()
+    let rows = said.result
+    if (!Array.isArray(rows) || rows.some((r) => typeof r?.size != 'number')) {
+      throw new Error(
+        `cloudflare r2_bucket: unreadable object list for ${b.resource}`,
+      )
+    }
+    objects += rows.length
+    for (let { size } of rows as { size: number }[]) bytes += size
+    cursor = said.result_info?.cursor ?? ''
+    if (!said.result_info?.is_truncated || !cursor) return { objects, bytes }
+  }
+  return { objects, bytes, more: true }
 }
 
 // Re-reading the first page makes a retry independent of a cursor whose

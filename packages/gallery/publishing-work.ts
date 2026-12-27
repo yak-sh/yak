@@ -9,6 +9,7 @@ import type { Following } from '@yaks/operator/app-working'
 import type { Copy } from '@yaks/operator/operator-skills'
 import { importReleases } from '@yaks/git/app-source'
 import { gitLoan, type GitStorage, held } from '@yaks/directory/directory-git'
+import { measuring } from '@yaks/directory/app-bindings'
 import type { Directory } from '@yaks/directory/directory'
 import { previewing } from '@yaks/directory/newcomer'
 import type { Trashing } from '@yaks/directory/trashing'
@@ -61,6 +62,7 @@ export type PublishingEnv =
   & Steps
   & Bindings
   & Partial<Browser>
+  & Parameters<typeof measuring>[0]
   & {
     BLOBS: Parameters<typeof r2RawObjects>[0]
     SESSION_SECRET?: string
@@ -294,6 +296,7 @@ export let publishingWork = <
         }) ?? { lines: [], rows: [] }
       : undefined,
     tracker: ctx.env.TRACKER,
+    measured: measuring(ctx.env),
     plans: async () => (await host().payments(ctx.env)).plans,
     fee: () => host().fee(ctx.env),
   })

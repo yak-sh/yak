@@ -17,9 +17,11 @@ import {
   found,
   keepBucket,
   made,
+  type Measure,
+  measured,
   resourceName,
 } from '@yaks/cloudflare/app-resources'
-import { namespace } from '@yaks/cloudflare/app-scripts'
+import { hasAppAccount, namespace } from '@yaks/cloudflare/app-scripts'
 import { refuse } from '@yaks/tools/arguments'
 
 /** The directory a host lends, where an app's bindings are recorded. */
@@ -50,6 +52,13 @@ export let boundOf = (
       ? [{ ...(r.binding as Omit<Binding, 'eid'>), eid: r.entity.eid }]
       : []
   ).sort((a, b) => a.name.localeCompare(b.name) || a.type.localeCompare(b.type))
+
+/** What counts a binding's resource (@yaks/cloudflare/app-resources
+ * `measured`), none on a host that holds no account to ask. */
+export let measuring = (
+  env: AppAccount,
+): ((b: Binding) => Promise<Measure>) | undefined =>
+  hasAppAccount(env) ? (b) => measured(env, b) : undefined
 
 let matches = (a: Bound, b: Pick<Bound, 'name' | 'type'>) =>
   a.name == b.name && a.type == b.type

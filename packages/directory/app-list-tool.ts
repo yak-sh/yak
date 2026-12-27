@@ -4,10 +4,12 @@ import type { Plans } from '@yaks/host/payments'
 import { mode } from '@yaks/member'
 import { an } from '@yaks/member/seats'
 import { count } from '@yaks/text/money'
+import { size } from '@yaks/fp'
+import type { Measure } from '@yaks/cloudflare/app-resources'
 import { flag, refuse, text } from '@yaks/tools/arguments'
 import { type CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
-import { boundOf } from './app-bindings.ts'
+import { type Binding, boundOf } from './app-bindings.ts'
 import type { Answer } from '@yaks/platform/app-answer'
 import { bindingLines } from '@yaks/store/app-worker-config'
 import { billedTo } from '@yaks/billing/billing'
@@ -64,10 +66,41 @@ export type Listings = {
   ) => Promise<{ lines: string[]; rows: object[] }>
   /** what answers {@link broken}, none on a host that keeps no errors */
   tracker?: object
+  /** count what one of an app's own resources holds, none on a host with no
+   * account to ask */
+  measured?: (binding: Binding) => Promise<Measure>
   plans: () => Promise<Plans>
   /** what the platform keeps of a sale, in basis points */
   fee: () => Promise<number>
 }
+
+/** What a binding's resource holds, as a person reads it.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { measuredAloud } from './app-list-tool.ts'
+ * assertEquals(measuredAloud({ objects: 0, bytes: 0 }), '0 objects, 0 B')
+ * assertEquals(measuredAloud({ objects: 1, bytes: 1536 }), '1 object, 1.5 KB')
+ * assertEquals(
+ *   measuredAloud({ objects: 10_000, bytes: 1024, more: true }),
+ *   'more than 10,000 objects, more than 1 KB',
+ * )
+ * assertEquals(measuredAloud({ vectors: 3 }), '3 vectors')
+ * assertEquals(measuredAloud(null), 'we couldn’t count what it holds just now')
+ * ```
+ */
+export let measuredAloud = (m: Measure | null): string =>
+  m
+    ? (['objects', 'tables', 'vectors'] as const).flatMap((what) =>
+      m[what] == null ? [] : [
+        `${m.more ? 'more than ' : ''}${count(m[what])} ${
+          m[what] == 1 ? what.slice(0, -1) : what
+        }`,
+      ]
+    ).concat(
+      m.bytes == null ? [] : `${m.more ? 'more than ' : ''}${size(m.bytes)}`,
+    ).join(', ')
+    : 'we couldn’t count what it holds just now'
 
 type ListWork = {
   person: string
@@ -183,11 +216,15 @@ export type Listed = {
     // Its share of what the space holds against `standing.limits.bytes` and
     // `.files`: its data and its photos and files (space-held.ts).
     held: Held
+    // Its own buckets, databases and indexes, which `held` leaves out. Each
+    // says what it holds where it is the app asked about, null where that
+    // couldn't be read.
     bindings: {
       name: string
       type: string
       resource: string
       pending: boolean
+      holds?: Measure | null
     }[]
     guests?: Someone[]
     invited?: Someone[]
@@ -312,6 +349,21 @@ export let list = async (
   // dashboard's People page.
   let gathered = peopleOwned(listing, seats, living)
   let bound = boundOf(listing.bound).filter((b) => alive.has(b.app))
+  // What the app asked about keeps in resources of its own, counted now.
+  let measures = new Map<string, Measure | null>()
+  let { measured } = work.listings
+  let measuring = named != null && measured
+    ? Promise.all(
+      bound.filter((b) => b.id).map(async (b) => {
+        let read = await part(
+          () => measured(b),
+          (e) =>
+            caught(e, { tool: 'app_list', request: 'measure', app: named }),
+        )
+        measures.set(b.eid, read.ok ? read.value : null)
+      }),
+    )
+    : null
   // What is broken in each app, as each space's tracker holds it: one read
   // a space, all at once, and no app's store woken to list it (T-123502),
   // each begun already where the last listing tracked it (`trackAhead`).
@@ -324,6 +376,7 @@ export let list = async (
       ...await work.listings.broken(space, role),
     ]))).flat(),
   )
+  await measuring
   let now = new Date()
   // What the Billing and Selling pages show beside the month: whom the
   // provider bills, asked only of the one space its owner names, as the
@@ -417,6 +470,7 @@ export let list = async (
           type: b.type,
           resource: b.resource,
           pending: !b.id,
+          ...measures.has(b.eid) ? { holds: measures.get(b.eid)! } : {},
         })),
         ...here
           ? {
@@ -529,8 +583,21 @@ export let list = async (
               ? `${count(a.usage.requests)} request units`
               : 'not read yet'
           }`,
-          ...bindingLines(bound.filter((b) => b.app == apps[i]!.eid))
-            .map((line) => `  ${line}`),
+          ...bound.filter((b) => b.app == apps[i]!.eid).flatMap((b) =>
+            bindingLines([b]).map((line) =>
+              `  ${line}${
+                measures.has(b.eid)
+                  ? `; ${measuredAloud(measures.get(b.eid)!)}`
+                  : ''
+              }`
+            )
+          ),
+          ...a.bindings.length
+            ? [
+              '  Its photos and files are its pages, uploads and kept ' +
+              'versions; what its bindings hold is not in that figure',
+            ]
+            : [],
           ...(working?.lines ?? []).map((line) => `  ${line}`),
         ],
       ]),
