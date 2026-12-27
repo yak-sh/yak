@@ -1,3 +1,4 @@
+import { armedBy, storeEffects } from '@yaks/store/store-effects'
 import { effectsTimed, storeApply } from '@yaks/store/store-apply'
 import { pluginLends, storeLoan } from '@yaks/store/plugin-lends'
 import { storeSpec } from '@yaks/durable-object/store-spec'
@@ -256,7 +257,6 @@ import {
   claimed,
   doors,
   type Effects,
-  effects,
   PATHS as EFFECT_PATHS,
   readDoors,
 } from '@yaks/effects'
@@ -1669,45 +1669,18 @@ export class Store extends Durable {
     let catalogue = app && !meta
       ? [installedProviders(() => providerRows(this.#bind))]
       : []
-    // Each incarnation binds declared effects to its host capabilities. An
-    // effect writes back through the kernel's own door — a new batch through
-    // this graph's `apply()`, trusted — so what a letter came to is journaled,
-    // cast to every open socket, and seen by whatever else is watching, instead
-    // of a row a page finds on its next query (T-34044). It is unsigned unless
-    // its handler signed it: a run writing on its commit's behalf, such as a
-    // call a builder asks for, signs as that commit's writer (@yaks/effects
-    // `Event.actor`), so the call runs as it would from a tool door.
-    // `#kernelWrites` is the same door `x-yak-kernel` and the runner write
-    // through; the graph it names is whichever one this object last built,
-    // which is the only one that could be committing. A handler or hook that
-    // fails after its batch committed is sent to the tracker rather than to the
-    // console the packages default to. Not noted in this store as `#broke`
-    // does: the note is a write, and a hook that fails on every write would
-    // answer it with another break, forever.
+    // What this store owes its workers (@yaks/store/store-effects). A run that
+    // writes for its commit signs as that commit's writer (@yaks/effects
+    // `Event.actor`).
     let owing = (disabled: string[]): Effects =>
-      effects(vocab, {
+      storeEffects(vocab, {
+        name,
         disabled,
         write: (b) => this.#kernelWrites.asIs(b),
         clock: clockOf(this.#time),
-        startup: 'manual',
-        // How a run ended is written while this object is stopped too, so a
-        // run that finished never runs again (`#ceiling`).
         free: (write) => this.ceiling.free(write),
-        // Every run is left to a worker: none is claimed by the write that
-        // owes it.
-        defer: true,
-        // A builder output (2) starts a downstream builder call (3). The
-        // registered tool then opens its ordinary session through the runner.
-        // Keep the chain bounded, but let that owed call run. A chain of
-        // builders is not: the runner writes each answer at generation zero,
-        // so every step starts the count again (workflow_test.ts).
-        depth: 3,
         nudge: () => this.#owedEffects(),
         keep: (work) => this.#ctx.waitUntil?.(work),
-        // No request waits on a ring, so none counts its trips (hops.ts).
-        apart,
-        report: (error, { handler }) =>
-          defect(error, { request: `effect ${handler}`, store: name }),
       })
     let fx!: Effects
     // Where the directory keeps a connection's credential (vault.ts). A key
@@ -2027,30 +2000,8 @@ export class Store extends Durable {
     host = this.#host = composed.host
     let g = host.graph
     observed.graph(g.plugins)
-    // The object's own clock (D-37562). A `wake` row says when something is
-    // owed; the runtime's one alarm is how this object comes back for it. A
-    // write that moves a wake arms the alarm, `alarm()` fires what is due, and
-    // the tick's own write of the next instant arms it again — so a store
-    // holding no schedule sleeps, and one holding a schedule needs no
-    // heartbeat to keep it. Every store has this, the directory included: its
-    // sweeps are wake rows like anybody's.
     let wakeRegistered = observed.registration('worker/store', fx)
-    fx.on('wake', {
-      doc: 'arm this object for the wake a write just moved',
-      created: (e) => this.#armAt(e.comp?.at),
-      changed: { at: (e) => this.#armAt(e.comp?.at) },
-    })
-    fx.on('snoozed', {
-      doc: 'arm this object for the time a snooze ends',
-      created: (e) => this.#armAt(e.comp?.until),
-      changed: { until: (e) => this.#armAt(e.comp?.until) },
-    })
-    if (this.kind == 'directory') {
-      fx.on('chat_dm', {
-        created: (e) => this.#armAt(e.comp?.until),
-        changed: { until: (e) => this.#armAt(e.comp?.until) },
-      })
-    }
+    armedBy(fx, this.#armAt, this.kind == 'directory')
     wakeRegistered()
     // The app's own commands are run by the host's runner (`#appCommands`), and
     // the calls nobody waits on by the two effects @yaks/tools declares, which
