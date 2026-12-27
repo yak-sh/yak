@@ -244,8 +244,10 @@ pointer, not the truth (M-37958).
   and the parent task or design (M-4492). Cite direction he already gave and
   send the agent back to the work. Use the UI kits while Jeff judges the
   result (T-3037). Decide your own defaults and trade-offs.
-- File what it found as tasks, one thing each, and send follow-ups to the agent
-  that holds the context rather than a new one.
+- File what it found as tasks, one thing each. An agent’s own idea goes into
+  `task_new` with `proposed: true` and waits for acceptance. Jeff’s ideas,
+  bugs and customer requests are work at once; send those follow-ups to the
+  agent that holds the context rather than a new one.
 - Tell the owner what changed for him, in plain words, and only what he needs to
   act on.
 
