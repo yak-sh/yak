@@ -78,6 +78,8 @@ import {
   selectDeclaration,
   selectingDeclaration,
 } from '@yaks/store/app-declarations'
+import { across } from '@yaks/store/across'
+import { heralding } from '@yaks/store/heralding'
 import { appRewind } from '@yaks/store/app-rewind'
 import { movingOf } from '@yaks/store/moving'
 import { releaseDoors } from '@yaks/store/release-doors'
@@ -376,7 +378,6 @@ import type {
   NamedTool,
   Plugin,
   ReadOpts,
-  Reduced,
 } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
 import { comps, dead as deleted, TOMBSTONE } from '@yaks/graph/bundle'
@@ -384,7 +385,7 @@ import { hook, type HookContext } from '@yaks/graph/plugin'
 import { doomed } from '@yaks/graph/read'
 import { applyOptions, bereft, foreseen, graph, REQUESTS } from '@yaks/graph'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
-import { misfit, Refused, status } from '@yaks/graph/errors'
+import { Refused, status } from '@yaks/graph/errors'
 import { storeWorkspace } from './sandbox.ts'
 import { heldBy } from '@yaks/mail/mailboxes'
 import { posting } from '@yaks/mail/posting'
@@ -429,7 +430,6 @@ import { late, rousing, soonest, tick, type Ticked } from '@yaks/wake'
 import { armed } from '@yaks/wake/cloudflare'
 import {
   asking,
-  listed,
   mentions,
   named,
   type Names,
@@ -489,29 +489,18 @@ import {
 import { DIRECTORY_STALL, STORE_TIMEOUT } from '@yaks/workerd/defects-runtime'
 import { meta as directoryMeta, storeOf } from './speaks.ts'
 import {
-  type Door as StoreDoor,
-  doorOf as opened,
   IDEMPOTENCY,
   type Namespace,
   yielding,
 } from '@yaks/durable-object/door'
-import {
-  type Homes,
-  personAtHome,
-  previewHomeReader,
-  reachIn,
-  unlent,
-} from '@yaks/store/homes'
-import { borrowedDocs, homesOf, type Reach, read, written } from './reach.ts'
-import { UNREAD as UNREAD_ROWS } from '@yaks/api/headers'
+import { borrowedDocs, homesOf, read, written } from './reach.ts'
 import { readDeletions } from '@yaks/graph/trash'
 import type { Who } from '@yaks/platform/caller'
-import { vouched, vouchedAs } from '@yaks/platform/caller'
 import { stamp, whereaboutsAsked } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import { monthOf, rowDollars } from '@yaks/billing/meter'
 import type { Payer } from '@yaks/durable-object/ceiling'
-import { beside, computed, type Reached, reached } from '@yaks/api/reached'
+import { beside, computed, type Reached } from '@yaks/api/reached'
 import { recallFrom, type Shelf } from '@yaks/api/recall'
 import { FILED } from '@yaks/api/refuse'
 import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
@@ -519,11 +508,10 @@ import type { StoreKind } from '@yaks/store/store-words'
 import { childrenOf, lentStore } from './machine.ts'
 import { KIND, settled } from '@yaks/durable-object/kind'
 import { type Mark, type Stamp, type Standing } from '@yaks/store/mover'
-import { borrows, withBorrowedDocs } from '@yaks/reach'
+import { borrows } from '@yaks/reach'
 import { BEAT, onceRead, skewed, versionOf } from '@yaks/directory/running'
 import { type Relocating, relocation } from '@yaks/durable-object/relocate'
-import { answered, KERNEL, type Meta, metaOf } from '@yaks/store/meta'
-import { BINARY } from '@yaks/vocab/wire'
+import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
 import { minted } from '@yaks/store/page-wire'
 import {
   bound,
@@ -635,7 +623,7 @@ import {
 } from '@yaks/connector/app-command'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { connectionAccess } from '@yaks/connections/access'
-import { decoded, INTENT, logged, rekey, replayed, writes } from '@yaks/api/log'
+import { decoded, logged, rekey, replayed, writes } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from '@yaks/store/write-log'
 import { apex, mailNaming } from '@yaks/platform/host'
@@ -652,7 +640,7 @@ import {
 } from '@yaks/store/manifest-words'
 
 // The doors a store answers across the homes of the words its app borrows
-// (`#across`), and what each is answered with.
+// (`#spanning`), and what each is answered with.
 type Uses = Record<string, string>
 // A directory request held this long is a stall worth saying (`#slow`), and
 // one said stands for those behind it for as long again and more. One that
@@ -680,8 +668,6 @@ let CONFIRM_WAIT = 'apply_confirm_wait'
 // - a hosted model call's frozen request is kept before its ask names it, and
 //   is put only where none is kept.
 
-let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
-
 // What a request or a subscription asked, as what this object ran says it
 // (@yaks/durable-object/held): the query lines of its address, values hidden, so a stall
 // names the query that read the rows and never what a person typed. A batch
@@ -690,21 +676,6 @@ let ABOUT = 320
 
 let asked = (url: URL): string =>
   url.searchParams.getAll('q').map(mask).join(' + ').slice(0, ABOUT)
-
-// A write that may cross into a home: a batch in JSON, as a page's door sends
-// one. A bulk load or a packed batch is the store's own wire, applied here.
-let crosses = (request: Request) => {
-  let type = request.headers.get('content-type') ?? ''
-  return request.method == 'POST' && !type.includes('ndjson') &&
-    type.split(';')[0].trim() != BINARY
-}
-
-// An answer's body read as JSON, as the `T` its door answers, or its refusal
-// thrown as the store said it.
-let whole = async <T>(r: Response): Promise<T> => {
-  if (!r.ok) throw await answered(r)
-  return await r.json()
-}
 
 // A wait an answer made after its headers were counted, added to them
 // (`x-yak-waits`): the copy's confirmation of the revision it answers at.
@@ -953,9 +924,6 @@ let clockOf = ({ now, timer }: Time): Clock => ({
 // One row per word — the object's SQLite is the only memory that survives an
 // eviction, and this is smaller than asking @yaks/graph to hold configuration
 // as data.
-// Who a commit here is told to (`#herald`).
-type Listening = 'borrowers' | 'operators'
-
 type Word =
   | 'directory-revision'
   // The newest revision the serving copy has confirmed (directory-copy.ts
@@ -1022,11 +990,11 @@ type Word =
   | 'lexicon'
   // The lines its query door answered under the words it holds (answered.ts).
   | 'answered'
-  // The stores whose pages watch the words this app homes (`#heed`), told
-  // of each commit here (`#herald`).
+  // The stores whose pages watch the words this app homes (`#heralds`), told
+  // of each commit here (`#heralds`).
   | 'borrowers'
   // The spaces whose Operators hold a subscription reading this app
-  // (`#heed`), told of each commit here (`#herald`).
+  // (`#heralds`), told of each commit here (`#heralds`).
   | 'operators'
   // One person's localStorage in a walled page (@yaks/store/page-storage): their keys
   // as one JSON object, kept here rather than as rows, which the app's other
@@ -2928,7 +2896,10 @@ export class Store extends Durable {
       reading: this.#reading,
       afar: this.#afar,
     } = this.#pages(g, subs, own, this.#socketsOn(null), this.#applying))
-    if (this.#told('borrowers').length || this.#told('operators').length) {
+    if (
+      this.#heralds.told('borrowers').length ||
+      this.#heralds.told('operators').length
+    ) {
       this.#feed()
     }
     // Attach inherited sockets to the new registry when it is built, so
@@ -2966,7 +2937,7 @@ export class Store extends Durable {
     let name = this.#name() ?? ''
     let spared = screened((w) => !!g.vocab.comp(w), own)
     // The lines naming a word another app homes are answered across those
-    // homes (`#lending`), and asked again on each commit here and on each
+    // homes (`#spanning`), and asked again on each commit here and on each
     // home's word (`/heard`), which this graph's raw feed says first.
     let fed = false
     let feed = () => {
@@ -2977,13 +2948,13 @@ export class Store extends Durable {
           if (!frame.bundles?.length) return
           let heard = afar.watching() ? afar.hear() : undefined
           if (heard) this.#ctx.waitUntil?.(heard)
-          if (branch == null) this.#herald()
+          if (branch == null) this.#heralds.herald()
         },
         'news',
         true,
       )
     }
-    let afar = this.#lending(branch, feed)
+    let afar = this.#spanning.watches(branch, feed)
     if (branch == null) this.#feed = feed
     let local = policy(g.storage, { ignore: this.#staleGrant })
     let watching = beside(
@@ -6966,7 +6937,7 @@ export class Store extends Durable {
       return stop ? refuse(stop) : await this.#checkAlarm(request)
     }
     if (!stop) await waitingOn('start', () => this.#ensureStarted(request))
-    let across = stop ? null : await this.#across(request)
+    let across = stop ? null : await this.#spanning.answer(request)
     if (across) return across
     let tally = this.#pending
     this.#pending = new Map()
@@ -7126,146 +7097,36 @@ export class Store extends Durable {
     return null
   }
 
-  // ---- across the homes of the words this app borrows (@yaks/store/homes) ----------
-  // A door that asks for it (`ACROSS`) is answered across this store and the
-  // homes of the words its app uses (@yaks/reach): a read naming one of them,
-  // any write while it borrows from a home the caller may read, and the
-  // words its pages load. It is taken ahead of the write log and the draft
-  // gate, since this store's own part comes back through this door as any
-  // caller's does (`#itself`), and so is logged, gated and counted as one.
-  // Null where this store answers alone.
-  async #across(request: Request): Promise<Response | null> {
-    let url = new URL(request.url), path = url.pathname
-    if (request.headers.get(ACROSS) != '1' || !ACROSSED.includes(path)) {
-      return null
-    }
-    if (this.kind != 'app') return null
-    // The words it uses are the release it serves, selected as any request
-    // finds one; a store that cannot start answers as it answers alone.
-    let leave = await this.#enter(false)
-    try {
-      if (await this.#ready(request)) return null
-    } finally {
-      leave()
-    }
-    let uses = JSON.parse(this.#held(request, 'uses')) as Uses
-    if (!Object.keys(uses).length) return null
-    let line = url.searchParams.get('q') ?? ''
-    if (path == '/query' && !borrows(line, uses)) return null
-    if (path == '/apply' && !crosses(request)) return null
-    let app = request.headers.get('x-yak-app') ?? this.#get('app')
-    if (!app) return null
-    let who = vouchedAs(request.headers)
-    let dir = this.#directory()
-    let found = await homesOf(
-      this.#bind as Env,
-      dir,
-      app,
-      uses,
-      path == '/apply'
-        ? personAtHome(app, who)
-        : await previewHomeReader(dir, app, who),
-    )
-    let refusal = found && path == '/query' && unlent(found, who, line, uses)
-    if (refusal) return this.#refusal(refusal)
-    let speaks = request.headers.get('x-yak-speaks')
-    let reach = found && reachIn(found, who, {
-      door: this.#itself(request.headers),
-      headers: speaks ? { 'x-yak-speaks': speaks } : {},
-    })
-    if (!reach || reach.length < 2) return null
-    return await this.#composed(reach, uses)(request)
-  }
-
-  // The answer across `reach`, in the store's own wire, refusals included at
-  // the status the kernel's doors give them (defects.ts `refusing`): a home's
-  // refusal keeps its own.
-  #composed = (reach: Reach[], uses: Uses): Handler =>
-    served(async (request) => {
-      let env = this.#bind as Env
-      let url = new URL(request.url)
+  // This app's answers across itself and the homes of the words it borrows
+  // (@yaks/store/across), each part of its own asked of this object alone.
+  #spanning = across<Env>({
+    env: () => this.#bind as Env,
+    directory: () => this.#directory(),
+    homesOf,
+    borrowedDocs,
+    read,
+    written,
+    serves: () => this.kind == 'app',
+    // A request selects the release it serves as any other does; a store that
+    // cannot start answers as it answers alone.
+    stopped: async (request) => {
+      let leave = await this.#enter(false)
       try {
-        // A wide listing across homes pages within the read budget as this
-        // store's own listing does: each window is one member read.
-        if (url.pathname == '/query') {
-          return await this.#appQueryPage(request, async (page) => {
-            let at = new URL(page.url)
-            try {
-              return Response.json(
-                await read(
-                  env,
-                  reach,
-                  wholeLine(at.searchParams.get('q') ?? ''),
-                  at.searchParams.get('live') == '1',
-                ),
-              )
-            } catch (e) {
-              return this.#refusal(e)
-            }
-          })
-        }
-        if (url.pathname == '/apply') {
-          let said = (name: string) => {
-            let value = request.headers.get(name)
-            return value == null ? {} : { [name]: value }
-          }
-          let out = await written(
-            env,
-            reach,
-            reach[0],
-            JSON.parse(await readBody(request)),
-            { ...said('x-yak-title'), ...said(IDEMPOTENCY), ...said(INTENT) },
-            url.searchParams.has('check'),
-          )
-          return Response.json(
-            out.bundles,
-            out.unread
-              ? { headers: { [UNREAD_ROWS]: String(out.unread) } }
-              : {},
-          )
-        }
-        // The words a page loads: this store's, as it answers them alone,
-        // and the borrowed ones, from their homes' declarations.
-        let own = reach[0].door!
-        let [local, borrowed] = await Promise.all([
-          own.consume<VocabDoc[]>('/vocab.json', whole),
-          borrowedDocs(env, reach, uses),
-        ])
-        let docs = withBorrowedDocs(local, borrowed)
-        if (url.pathname == '/vocab.json') return Response.json(docs)
-        let { keywords } = await own.consume<Pick<Vocab, 'keywords'>>(
-          '/api/vocab',
-          whole,
-        )
-        return Response.json({ docs, keywords })
-      } catch (e) {
-        return this.#refusal(e)
+        return !!await this.#ready(request)
+      } finally {
+        leave()
       }
-    }, { route: () => 'across', tags: () => this.#tags() })
-
-  // A refusal across homes, in the store's own wire, at the status the
-  // kernel's doors give it (defects.ts `refusing`).
-  #refusal = (e: unknown): Response =>
-    Response.json({
-      error: e instanceof Error ? e.name : 'Error',
-      message: e instanceof Error ? e.message : String(e),
-      ...(misfit(e) ? { misfit: true } : {}),
-    }, { status: refusing(e, this.#tags()) })
-
-  // This store as a member of its own reach: each request made with `base`'s
-  // headers beneath its own, its caller and words included, and answered by
-  // this object alone.
-  #itself(base: HeadersInit): StoreDoor {
-    let held = new Headers(base)
-    for (let h of [ACROSS, IDEMPOTENCY, 'content-type', 'content-length']) {
-      held.delete(h)
-    }
-    return opened((req) => {
-      let headers = new Headers(held)
-      req.headers.forEach((value, name) => headers.set(name, value))
-      return this.#fetch(new Request(req, { headers }))
-    })
-  }
+    },
+    selected: (request) => JSON.parse(this.#held(request, 'uses')),
+    uses: () => this.#uses(),
+    app: () => this.#get('app'),
+    name: () => this.#name() ?? '',
+    fetch: (request) => this.#fetch(request),
+    paged: (request, read) => this.#appQueryPage(request, read),
+    opener: (opts, writer) => this.#opener(opts, writer),
+    mistook: (error, line, branch) => this.#mistook(error, line, branch),
+    tags: () => this.#tags(),
+  })
 
   // The words this app uses from other homes, as the serving release says.
   #uses = (): Uses => {
@@ -7275,76 +7136,12 @@ export class Store extends Durable {
   }
   #usesSaid?: [string, Uses]
 
-  // Whether a read is answered across homes (`#across`): its door asks for
+  // Whether a read is answered across homes (`#spanning`): its door asks for
   // that, and its line names a word this app borrows. Any other read is this
   // store's alone.
   #reaching = (request: Request): boolean =>
     request.headers.get(ACROSS) == '1' &&
     borrows(new URL(request.url).searchParams.get('q') ?? '', this.#uses())
-
-  // A page's watches of lines naming a borrowed word, on main or a branch:
-  // each answered across this store and the homes of its words as the
-  // watch's opener (@yaks/api/reached), asked again on each commit here
-  // and on each home's news (`/heard`). Each read asks the homes with this
-  // store's name beside (`HEED`), so a home knows whom to tell. Where its
-  // homes are, and who may read them, is the directory's word as each round
-  // of reads asks it: the reads one commit or one home's news raises share
-  // an answer per person, and the next round asks again.
-  #lending(branch: number | undefined, feed: () => void): Reached {
-    let asking = new Map<string | null, Promise<Homes | null>>()
-    let homes = async (app: string, uses: Uses, asker: Who) => {
-      let dir = this.#directory()
-      let person = await previewHomeReader(dir, app, asker)
-      let same = asking.get(person)
-      if (same) return same
-      let found = homesOf(
-        this.#bind as Env,
-        dir,
-        app,
-        uses,
-        person,
-      )
-        .finally(() => asking.delete(person))
-      asking.set(person, found)
-      return found
-    }
-    return reached({
-      read: async (line, opts, writer) => {
-        feed()
-        let name = this.#name() ?? ''
-        let asker = this.#opener(opts, writer)
-        let speaks: Record<string, string> = opts?.speaks
-          ? { 'x-yak-speaks': JSON.stringify(opts.speaks) }
-          : {}
-        let door = this.#itself({
-          'x-store': name,
-          ...(branch == null ? {} : { [BRANCH]: String(branch) }),
-          ...vouched(asker),
-          ...speaks,
-        })
-        let app = this.#get('app')
-        let uses = this.#uses()
-        let at = app && await homes(app, uses, asker)
-        if (!at) {
-          let rows = await door.consume<Row[] | Reduced>(
-            `/query?q=${encodeURIComponent(line)}&listing=1`,
-            whole,
-          )
-          return Array.isArray(rows) ? listed(rows, line) as Bundle[] : rows
-        }
-        let refusal = unlent(at, asker, line, uses)
-        if (refusal) throw refusal
-        let reach = reachIn(at, asker, { door, headers: speaks }, {
-          [HEED]: name,
-        })
-        return await read(this.#bind as Env, reach, line as Line) as
-          | Bundle[]
-          | Reduced
-      },
-      refused: (error, line) => this.#mistook(error, line, branch),
-      tags: this.#tags(),
-    })
-  }
 
   // Who opened a socket's watch, as the door that let the socket in vouched
   // them (`#auth`, `#authority`): what its HTTP door hands a store it asks
@@ -7366,82 +7163,36 @@ export class Store extends Durable {
     }
   }
 
-  // Who is told of a commit here (`#herald`), as this store keeps them: the
-  // stores borrowing its words, by name, and the Operators subscribed to it,
-  // by space.
-  #told = (list: Listening): string[] => JSON.parse(this.#get(list) ?? '[]')
-
-  // Who was heard asking when (a count, not a clock, which stands still in
-  // an object), so one that answered nobody watches is forgotten only if it
-  // asked nothing since it was told.
-  #heeded = new Map<string, number>()
-  #heeds = 0
-
-  // A store whose pages watch words this app homes asked a read of them, or
-  // an Operator whose subscription watches this app read it: it is told of
-  // the next commit here.
-  #heed(list: Listening, id: string) {
-    this.#heeded.set(`${list} ${id}`, ++this.#heeds)
-    let held = this.#told(list)
-    if (!held.includes(id)) {
-      this.#put(list, JSON.stringify([...held, id].sort()))
-    }
-    this.#feed()
-  }
-
-  // A commit here, told to each store that borrows from it and each
-  // Operator watching it a beat later, so a burst of commits is told once
-  // and the write that made it never waits on the telling (running.ts
-  // `BEAT`). One that answers nobody watches any more, or that is gone, is
-  // forgotten (`#heed`).
-  #heralding = false
-  #herald() {
-    let ns = this.#bind.STORE
-    let bind = this.#bind
-    let tells: [Listening, (id: string) => Promise<Response>][] = []
-    if (ns) {
-      tells.push([
-        'borrowers',
-        (name) => storeOf(ns, name)(HEARD, { method: 'POST' }, KERNEL),
-      ])
-    }
-    if (bind.BUILDER) {
-      tells.push([
-        'operators',
-        async (space) =>
-          (await import('./build-door.ts')).heard(bind as Env, space),
-      ])
-    }
-    if (this.#heralding || !tells.some(([l]) => this.#told(l).length)) return
-    this.#heralding = true
-    let told = new Promise<void>((done) =>
-      clockOf(this.#time).after(this.#ctx.beat ?? BEAT, () => {
-        this.#heralding = false
-        Promise.all(tells.map(async ([list, tell]) => {
-          let gone = await Promise.all(
-            this.#told(list).map(async (id) => {
-              let asked = this.#heeded.get(`${list} ${id}`)
-              let r = await tell(id)
-              await r.body?.cancel()
-              return [410, 404].includes(r.status) &&
-                  this.#heeded.get(`${list} ${id}`) == asked
-                ? id
-                : null
-            }),
-          )
-          let left = this.#told(list).filter((id) => !gone.includes(id))
-          if (left.length < this.#told(list).length) {
-            this.#put(list, JSON.stringify(left))
+  // Who is told of a commit here (@yaks/store/heralding): the stores
+  // borrowing its words, by name, and the Operators subscribed to it, by space.
+  #heralds = heralding({
+    read: (key) => this.#get(key as Word),
+    write: (key, value) => this.#put(key as Word, value),
+    tells: () => {
+      let { STORE, BUILDER } = this.#bind
+      return {
+        ...STORE
+          ? {
+            borrowers: (name: string) =>
+              storeOf(STORE, name)(HEARD, { method: 'POST' }, KERNEL),
           }
-        })).catch((e) =>
-          defect(e, { request: 'tell borrowers', store: this.#name() })
-        ).finally(done)
-      })
-    )
-    this.#ctx.waitUntil?.(told)
-  }
+          : {},
+        ...BUILDER
+          ? {
+            operators: async (space: string) =>
+              (await import('./build-door.ts')).heard(this.#bind as Env, space),
+          }
+          : {},
+      }
+    },
+    feed: () => this.#feed(),
+    later: (run) => clockOf(this.#time).after(this.#ctx.beat ?? BEAT, run),
+    wait: (work) => this.#ctx.waitUntil?.(work),
+    failed: (error) =>
+      defect(error, { request: 'tell borrowers', store: this.#name() }),
+  })
 
-  // A home's word moved (`#herald`): every page watching a line across homes
+  // A home's word moved (`#heralds`): every page watching a line across homes
   // is answered again. Nobody watching here is said with 410, so the home
   // stops telling; a branch's sockets keep it telling while they stand.
   async #homesSpoke(): Promise<Response> {
@@ -8079,7 +7830,7 @@ export class Store extends Durable {
       this.#owedEffects()
       return Response.json({ retried: bundles.length })
     }
-    // A home of words this app borrows committed (`#herald`). Kernel only:
+    // A home of words this app borrows committed (`#heralds`). Kernel only:
     // only a store tells another.
     if (path == HEARD && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
@@ -8398,7 +8149,7 @@ export class Store extends Durable {
     // does not answer here — hibernation is the runtime's, so `sockets` takes
     // it — which would leave it the one door with no policy on it. So it asks
     // the same seam, by hand, at the handshake. A watch of a word this app
-    // borrows is answered across its home (`#lending`). The directory holds
+    // borrows is answered across its home (`#spanning`). The directory holds
     // no app, so nobody has standing on its own socket (`#socketStanding`):
     // its person's reads are `/person/ws`, and this one is not opened only to
     // be refused on its first frame.
@@ -8421,9 +8172,9 @@ export class Store extends Durable {
     if (path == '/query') {
       if (this.kind == 'app') {
         let heed = request.headers.get(HEED)
-        if (heed) this.#heed('borrowers', heed)
+        if (heed) this.#heralds.heed('borrowers', heed)
         let operator = request.headers.get(HEED_OPERATOR)
-        if (operator) this.#heed('operators', operator)
+        if (operator) this.#heralds.heed('operators', operator)
       }
       return await this.#asked(request)
     }

@@ -220,6 +220,11 @@ work on whole stores, and `routes`, the client an app's pages import.
 - `homes`: the apps whose words an app borrows. `homesOf` finds them with the
   caller's standing at each, `reachIn` makes the store and its homes one reach,
   and `unlent` refuses a read naming words of a home the caller may not read
+- `across`: `across(host)`, an app's store answering its reads, writes, page
+  words and watches across itself and those homes
+- `heralding`: `heralding(host)`, the borrowing stores and Operators a store
+  tells of its commits, each remembered when it asks and forgotten once nobody
+  there watches
 - `lexicons`: `LexiconStore`, the one object holding every app store's lexicon,
   and `narrowed`, which leaves out of a search the stores that could hold none
   of its words

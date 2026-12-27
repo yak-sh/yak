@@ -84,6 +84,8 @@
     "./store-physical": "./store-physical.ts",
     "./query-cache": "./query-cache.ts",
     "./homes": "./homes.ts",
+    "./across": "./across.ts",
+    "./heralding": "./heralding.ts",
     "./app-rewind": "./app-rewind.ts",
     "./release-doors": "./release-doors.ts",
     "./lexicons": "./lexicons.ts"
