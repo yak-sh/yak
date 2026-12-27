@@ -12,7 +12,7 @@ import { desk } from './desk-pages.ts'
 import { binnedRows, settingsRow } from '@yaks/dashboard/space-pages'
 import { chatPath, managePath } from '@yaks/platform/routes'
 import { INVITE_PANE } from '@yaks/dashboard/site-nav'
-import { accountRow } from '@yaks/dashboard/account-rows'
+import { accountRow, signsInRows } from '@yaks/dashboard/account-rows'
 import { appRows, spaceRows } from '@yaks/dashboard/side-rows'
 import { countRows } from '@yaks/dashboard/visit-counts'
 import { listedRows } from '@yaks/dashboard/space-apps'
@@ -212,7 +212,7 @@ test('the title bar names site search on focus and carries the page filter into 
   assertEquals(queries, ['recipes'])
 })
 
-test('Profile holds the name, the email and the space opened first', async () => {
+test('Profile holds the name, the address that signs them in and the space opened first', async () => {
   let spaces = [
     { slug: 'dana', title: 'Dana', owner: true, own: true },
     { slug: 'grove', title: 'Grove', owner: true, own: false },
@@ -220,6 +220,7 @@ test('Profile holds the name, the email and the space opened first', async () =>
   ]
   let drawn = [
     accountRow('dana', { name: 'dana', email: 'dana@x.test', hidden: false }),
+    ...signsInRows('dana', [{ address: 'dana@x.test', main: true }]),
     ...spaceRows('dana', spaces.map((s) => ({ ...s, eid: s.slug }))),
   ]
   let { document, current } = sides(
@@ -236,7 +237,9 @@ test('Profile holds the name, the email and the space opened first', async () =>
     form.querySelector('[name=name]')?.getAttribute('value'),
     'dana',
   )
-  assertStringIncludes(form.textContent!, 'dana@x.test')
+  let address = document.querySelector('[data-key="dana@x.test"]')!
+  assertStringIncludes(address.textContent!, 'dana@x.test')
+  assertEquals(address.querySelector('button'), null, 'the last one stays')
   // Only spaces of their own can open first.
   assertEquals(
     [...form.querySelectorAll('[name=first] option')].map((o) =>

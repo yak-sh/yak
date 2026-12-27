@@ -1001,9 +1001,11 @@ test('Profile lists this browser, and it and logout end only the sessions chosen
     let root = nav.closest('[data-contents-root]')!
     assertEquals(
       headings(root, nav.dataset.contents!).map((e) => e.label),
-      ['Profile', 'Passkeys', 'Signed-in browsers'],
+      ['Profile', 'Sign-in addresses', 'Passkeys', 'Signed-in browsers'],
     )
-    let rows = [...document.querySelectorAll('.Rows_Item')]
+    let rows = [...document.querySelectorAll('.Rows_Item')].filter((r) =>
+      r.querySelector('[data-sign-out]')
+    )
     assertEquals(rows.length, 1)
     assertEquals(rows[0].querySelector('.Rows_Name')!.textContent, 'Browser')
     assert(
