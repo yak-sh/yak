@@ -1,5 +1,18 @@
 import { type Bucket, DELETES, loadObject, patient } from '@yaks/blob/object'
 import { type Clock, system } from '@yaks/fp'
+import { Refused } from '@yaks/graph/errors'
+
+/** The name a {@link Closed} refusal keeps as it crosses between Workers. */
+export let UNRECONCILED = 'Unreconciled'
+
+/** What a store whose rows were put back answers until they are reconciled:
+ * expected, and asked again later. */
+export class Closed extends Refused {
+  override name = UNRECONCILED
+  status = 503
+  /** An effect that meets it waits, spending no attempt (@yaks/effects). */
+  retry = { after: 60_000, defer: true }
+}
 
 /** The handoff lives outside the SQLite file that is about to move. A pointer
  * without a count names an incomplete capture. Keep a completed capture

@@ -8,6 +8,7 @@ import {
   RESTORING,
 } from '@yaks/durable-object/bookmarks'
 import type { Notes } from '@yaks/durable-object/notes'
+import { Closed } from '@yaks/durable-object/rewind'
 import { once } from '@yaks/durable-object/stage'
 import {
   type AppRewind,
@@ -143,7 +144,7 @@ export let storeRewinds = (host: StoreRewindsHost): StoreRewinds => {
       await restored.run(() =>
         host.free(replay).catch((error) => {
           restored.forget()
-          host.failed(error, 'replay rewind')
+          if (!(error instanceof Closed)) host.failed(error, 'replay rewind')
           throw error
         })
       )

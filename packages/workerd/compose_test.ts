@@ -1,4 +1,4 @@
-import { equal, test, throws } from '@yaks/testing'
+import { equal, ok, test, throws } from '@yaks/testing'
 import type { Route } from '@yaks/api'
 import { compose, type Entry, type WorkerFacet } from './compose.ts'
 import * as workerd from './plugin.ts'
@@ -224,8 +224,12 @@ test('a held Worker answers through its hold alone, until its env lets it go', a
     },
   })
   let ctx = { waitUntil: () => {} }
+  let alarm = 0
+  let storage = {
+    setAlarm: (at: number) => Promise.resolve(void (alarm = at)),
+  }
   let store = (env: Record<string, unknown>) =>
-    new yak.classes.Store({}, env) as Record<
+    new yak.classes.Store({ storage }, env) as Record<
       string,
       (...args: unknown[]) => Promise<unknown>
     >
@@ -233,7 +237,9 @@ test('a held Worker answers through its hold alone, until its env lets it go', a
   equal(await text(yak.default.fetch(at('/'), held)), 'held')
   await throws(() => yak.default.email!({}, held, ctx), 'held')
   await throws(() => yak.default.queue!({}, held, ctx), 'held')
-  await throws(() => shut.alarm(), 'held')
+  // Kept for later: the runtime drops an alarm that keeps failing.
+  await shut.alarm()
+  ok(alarm > Date.now())
   equal((await shut.fetch(at('/')) as Response).status, 503)
   equal(ran, [])
   await shut.import()

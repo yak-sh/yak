@@ -942,7 +942,9 @@ test('a night is restored through the held door, and nothing runs until the hold
     (await to.object('space').fetch(new Request('https://x.test'))).status,
     503,
   )
-  await throws(() => to.object('space').alarm(), 'held')
+  // Its alarm is kept for later, never failed until the runtime drops it.
+  await to.object('space').alarm()
+  ok((await to.objects.get('space')!.getAlarm())! > Date.now())
   await throws(() => to.queue(), 'held')
   equal(to.ran, [])
 

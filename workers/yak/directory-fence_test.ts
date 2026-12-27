@@ -1,5 +1,7 @@
 // Real directory Store mutations, with a separate durable serving-copy core
 // behind an asynchronous RPC-shaped door. No Store state is shared with it.
+import { FILED } from '@yaks/api/headers'
+import { handoff } from '@yaks/durable-object/rewind'
 import { KIND } from '@yaks/durable-object/kind'
 import { HELD } from '@yaks/workerd/hops'
 import { line } from '@yaks/query'
@@ -2348,3 +2350,45 @@ await proof('a restored directory names the way back', async () => {
     equal(restores.map((r: { from: string }) => r.from), [done.from])
   }
 })
+
+await proof(
+  'a directory not yet reconciled answers a quick 503 until it is',
+  async () => {
+    let f = await fixture()
+    let { bucket } = memoryBucket()
+    Object.assign(f.env, { BLOBS: bucket })
+    let kept = handoff(bucket, PLATFORM_STORE), id = crypto.randomUUID()
+    await kept.close(id)
+    f.restartPrimary()
+    let read = () =>
+      f.fetch(
+        new Request('http://store/query?q=.app', {
+          headers: {
+            'x-store': PLATFORM_STORE,
+            [KIND]: 'directory',
+            ...KERNEL,
+          },
+        }),
+      )
+    let shut = await read()
+    let body = await shut.json()
+    let said = [
+      shut.status,
+      shut.headers.get(FILED),
+      body.error,
+      body.retry,
+    ]
+    // Opened, the same instance answers.
+    await kept.save(id, (async function* () {})())
+    let open = await read()
+    let status = open.status
+    await open.body?.cancel()
+    return () => {
+      equal(said, [503, '1', 'Unreconciled', {
+        after: 60_000,
+        defer: true,
+      }])
+      equal(status, 200)
+    }
+  },
+)

@@ -16,7 +16,7 @@ import { Refused } from '@yaks/graph/errors'
 import { minted } from '@yaks/graph'
 import type { Bookmarked } from '@yaks/durable-object/bookmarks'
 import { type Bucket, loadObject, patient } from '@yaks/blob/object'
-import { type Handoff, handoff } from '@yaks/durable-object/rewind'
+import { Closed, type Handoff, handoff } from '@yaks/durable-object/rewind'
 import { type Clock, system, within } from '@yaks/fp'
 import type { DirectoryRestore } from '@yaks/store/store-recovery'
 
@@ -137,10 +137,7 @@ export let directoryRewind = (host: RewindHost): DirectoryRewind => {
       if (held.closed) {
         // Asked again by the next request: the mark goes once it is reconciled.
         looked = waited = undefined
-        throw Object.assign(
-          new Refused('The directory was put back and is not yet reconciled'),
-          { status: 503 },
-        )
+        throw new Closed('The directory was put back and is not yet reconciled')
       }
       // The mark was kept before the file moved, so a file that still has it
       // never moved, or has settled this restore already.

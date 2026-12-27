@@ -58,6 +58,9 @@ export let STATUS: Record<string, number> = {
   // nameservers do not answer. Not a fault of ours: a warning, never a bug.
   ServFail: 503,
   Busy: 503,
+  // @yaks/durable-object's: a store whose rows were put back answers nobody
+  // until they are reconciled. Expected, and asked again later.
+  Unreconciled: 503,
   // @yaks/outside's: an outside service did not answer, and its observer has
   // counted that (`CallFailed`).
   Unanswered: 503,

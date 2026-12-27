@@ -35,7 +35,7 @@ export type DirectoryWords = (
 ) => ReturnType<Parameters<typeof stagedStore>[1]>
 
 export type HeldState = {
-  storage: BackupStorage
+  storage: BackupStorage & { setAlarm(at: number): Promise<void> }
   abort?: (why: string) => void
 }
 
@@ -133,6 +133,8 @@ export let heldDirectory = async (
         JSON.stringify({ epoch: (was?.epoch ?? 0) + EPOCHS, until: {} }),
       )
       kv.set('directory-fences', '[]')
+      // The alarm came back with the file, and nothing scheduled it.
+      await storage.setAlarm(Date.now())
       // Opens the directory. A restore that carries no revision has its next
       // start take a new fence, above every revision given out.
       let kept = handoff(bucket, PLATFORM_STORE)

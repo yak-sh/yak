@@ -1,6 +1,7 @@
 // Signed serving uses the real Apps/MCP doors and directory Store. Only the
 // transport's stall, independent copy RPC and remote worker are fixtures.
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
+import { FILED } from '@yaks/api/headers'
 import { sign } from '@yaks/identity/token'
 import { SECRET } from './serving-data-probe.ts'
 import type { Clock } from '@yaks/fp'
@@ -369,6 +370,25 @@ await proof(
 let moving = () => Promise.reject(new Error('Network connection lost.'))
 
 // The refusal says what the last look saw, so its report names the cause.
+await proof('a directory not yet reconciled is refused at once', async () => {
+  let f = independent(), time = clock(), asked = 0
+  let fetch = () => {
+    asked++
+    return Promise.resolve(
+      Response.json({ error: 'Unreconciled', message: 'put back' }, {
+        status: 503,
+        headers: { [FILED]: '1' },
+      }),
+    )
+  }
+  let answer = observing(
+    signedDirectory({ fetch }, f.door, time).fetch(query('page')),
+  )
+  await flush()
+  let out = answer.answer()
+  return () => equal([out.status, out.headers.get(FILED), asked], [503, '1', 1])
+})
+
 for (
   let [what, fetch, why] of [
     [

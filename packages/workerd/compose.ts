@@ -73,8 +73,9 @@ export type Wrap = (
 export type Handling = (given: never, ctx: Context) => Promise<void>
 
 /** What a held Worker still does. It answers requests with `fetch` alone and
- * refuses every letter, queue batch and call of its classes, alarms included,
- * so none of its routes, objects or effects run. */
+ * refuses every letter, queue batch and call of its classes, so none of its
+ * routes, objects or effects run. An object's alarm is put off rather than
+ * refused, since the runtime drops an alarm that keeps failing. */
 export type Held = {
   fetch: (request: Request) => Promise<Response>
   /** the calls of its classes still let through, by class and method */
@@ -114,6 +115,12 @@ export type Composed = {
 }
 
 let HELD = 'this Worker is held'
+
+// How long a held object's alarm is put off each time it rings.
+let PUT_OFF = 60_000
+let putOff = (state: unknown) =>
+  (state as { storage: { setAlarm(at: number): Promise<void> } }).storage
+    .setAlarm(Date.now() + PUT_OFF)
 
 // Memoized per env object, retried after a failure.
 let per = <T>(make: (env: Env) => T) => {
@@ -193,6 +200,7 @@ export let compose = (
         if (!held || held.admits?.(name, method)) {
           return own?.(args, method, given, next)
         }
+        if (method == 'alarm') return putOff(args[0])
         return method == 'fetch'
           ? Promise.resolve(new Response(HELD, { status: 503 }))
           : Promise.reject(new Error(HELD))

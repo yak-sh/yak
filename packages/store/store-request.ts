@@ -5,7 +5,9 @@
 import { json, refuse } from '@yaks/api'
 import { logged } from '@yaks/api/log'
 import type { Door } from '@yaks/api/receipts'
+import { FILED, refusal } from '@yaks/api/refuse'
 import { APP_REWIND } from '@yaks/durable-object/bookmarks'
+import { Closed } from '@yaks/durable-object/rewind'
 import { type Ceiling, stopped } from '@yaks/durable-object/ceiling'
 import { Refused } from '@yaks/graph/errors'
 import {
@@ -111,7 +113,22 @@ async (request, { path, kernel, waking, woke, name, listing, notice }) => {
   if (kernel && path == host.alarm.path && request.method == 'POST') {
     return stop ? refuse(stop) : await host.alarm.check(request)
   }
-  if (!stop) await waitingOn('start', () => host.start(request))
+  if (!stop) {
+    try {
+      await waitingOn('start', () => host.start(request))
+    } catch (error) {
+      if (!(error instanceof Closed)) throw error
+      // Expected, so marked as told: no caller files it as a failure.
+      return Response.json(refusal(error), {
+        status: error.status,
+        headers: {
+          [FILED]: '1',
+          'cache-control': 'no-store',
+          'retry-after': String(error.retry.after / 1000),
+        },
+      })
+    }
+  }
   let across = stop ? null : await host.spanning(request)
   if (across) return across
   let tally = host.takeTally()

@@ -1,5 +1,6 @@
 /** The order in which a store's alarm works its recorded obligations. */
 import type { Work } from '@yaks/durable-object/alarm'
+import { Closed } from '@yaks/durable-object/rewind'
 import { expired, type Expiry } from './store-expiry.ts'
 
 type Storage = Parameters<typeof expired>[0] & {
@@ -64,7 +65,13 @@ let replay = (host: WorkHost): Work => async () => {
 let admitted =
   (host: WorkHost, run: Work, may: () => boolean): Work => async (until) => {
     if (!await host.awake() && !host.moving()) return null
-    await host.start()
+    try {
+      await host.start()
+    } catch (error) {
+      // Put back and not yet reconciled: the work is still owed, later.
+      if (error instanceof Closed) return host.now() + host.retry
+      throw error
+    }
     if (!may()) return null
     let leave = await host.enter(false)
     try {

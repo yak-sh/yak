@@ -1,6 +1,7 @@
 // The authority answers each read with its revision. A serving copy may
 // substitute an answer during a stall, under the caller's freshness policy.
 import { FILED } from '@yaks/api/refuse'
+import { UNRECONCILED } from './rewind.ts'
 import { type Clock, sleep, system, within } from '@yaks/fp'
 import { mask } from '@yaks/query/core'
 import type { Filled, ServingCopyDoor } from './directory-copies.ts'
@@ -414,6 +415,8 @@ export let directoryReads = (
             // A 5xx is the directory failing to answer for the moment, not
             // saying no: its own failure is reported where it happened.
             if (answer.status >= 500) {
+              // Put back and not yet reconciled: no reread changes that.
+              if (unreconciled(body)) return new Response(body, answer)
               return `the directory answered ${answer.status}: ${message(body)}`
             }
             if (!answer.ok) return new Response(body, answer)
@@ -459,6 +462,14 @@ export let directoryReads = (
   }
 
   return { servingDirectory, publicDirectory, signedDirectory }
+}
+
+let unreconciled = (text: string): boolean => {
+  try {
+    return JSON.parse(text)?.error == UNRECONCILED
+  } catch {
+    return false
+  }
 }
 
 // A failure's words, and a refusal body's `message` (@yaks/api), cut short:
