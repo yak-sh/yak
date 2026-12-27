@@ -364,6 +364,56 @@ export let pieces = (
   return false
 }
 
+/**
+ * Take one piece of these entities' texts out of a tail index, the reverse of
+ * {@link pieces}: a long text about to be cleared leaves a piece to a unit,
+ * where the trigger would take every piece out inside the write that clears
+ * it. The done row stays for that write, so `pieces` does not make them again;
+ * until then a test may miss what the text held past its first {@link CUT}.
+ * False when none is left.
+ */
+export let unpiece = (
+  db: Driver,
+  fields: Field[],
+  eids: string[],
+): boolean => {
+  let owners = db.query(select({
+    cols: [col('id')],
+    from: table('entity'),
+    where: among(col('eid'), eids.map((eid) => val(eid))),
+  })).map((r) => Number(r.id))
+  for (let ix of standing(db, fields)) {
+    if (!ix.trigram || !holds(db, tailOf(ix))) continue
+    let fts = tailOf(ix), list = piecesOf(ix)
+    for (let owner of owners) {
+      let [{ last }] = db.query(select({
+        cols: [as(fn('max', col('id')), 'last')],
+        from: table(list),
+        where: pieceOf(val(owner)),
+      }))
+      if (last == null || Number(last) == owner * PIECES) continue
+      let mine = eq(col('id'), val(Number(last)))
+      db.query({
+        t: 'insert',
+        into: fts,
+        cols: [fts, 'rowid', ...columnsOf(ix)],
+        q: select({
+          cols: [
+            lit('delete'),
+            col('id'),
+            ...columnsOf(ix).map((p) => col(p)),
+          ],
+          from: table(textName(fts)),
+          where: mine,
+        }),
+      })
+      db.query({ t: 'delete', from: list, where: mine })
+      return true
+    }
+  }
+  return false
+}
+
 // An FTS5 command: a row written to the index's own hidden column.
 let command = (fts: string, word: string, rank?: number): Insert => ({
   t: 'insert',

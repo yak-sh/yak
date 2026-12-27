@@ -95,6 +95,7 @@ import {
   search,
   split,
   unfound,
+  unpiece,
   worded as wordFields,
 } from '@yaks/fts'
 import { EFFECT, effects, expiration, released } from '@yaks/effects'
@@ -1336,6 +1337,7 @@ let composed = async (
             opts: { derived, kept },
             holders: named,
             days: ends.days,
+            shed: (eids) => unpiece(sql, text, eids),
             turn,
           }, { signal, report }),
         ])

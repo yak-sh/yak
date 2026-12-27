@@ -93,10 +93,33 @@ export type Expiring = {
   now?: () => number
   /** the most rows one transaction takes */
   window?: number
+  /** the most characters one transaction takes, unless one row holds more */
+  most?: number
+  /** how long one transaction should take, in milliseconds: each takes as many
+   * rows as the last one's pace fits in it, so long texts go a few at a time */
+  hold?: number
+  /** the running time a transaction's pace is measured by, in milliseconds */
+  tick?: () => number
 }
 
 /** What a pass did, or with `check` would do. */
 export type Expired = { read: number; rows: number; size: number }
+
+// Patches in runs whose texts come to `most` characters or fewer. A longer
+// text goes alone.
+let portions = (patches: Bundle[], most: number): Bundle[][] => {
+  let runs: Bundle[][] = [], held = 0
+  for (let b of patches) {
+    let size = Number((b.expired as Comp).size)
+    if (!runs.length || held + size > most) {
+      runs.push([])
+      held = 0
+    }
+    runs.at(-1)!.push(b)
+    held += size
+  }
+  return runs
+}
 
 /** One pass over every row old enough, a window at a time with a rest as long
  * as each took. With `check` it counts and writes nothing. */
@@ -108,7 +131,8 @@ export let expire = async (
     page?: number
   } = {},
 ): Promise<Expired> => {
-  let { graph: g, days, window = 100 } = o
+  let { graph: g, days, window = 25, hold = 200, most = 1 << 20 } = o
+  let tick = o.tick ?? (() => performance.now())
   if (!(days > 0)) throw new Error('output expires after a number of days')
   let now = (o.now ?? Date.now)()
   let before = new Date(now - days * DAY).toISOString()
@@ -117,6 +141,7 @@ export let expire = async (
   let comps = [...new Set(fields.map((f) => f.comp))]
   let did: Expired = { read: 0, rows: 0, size: 0 }
   let after: string | undefined
+  let size = check ? window : Math.min(window, 10)
   while (!signal?.aborted) {
     let next = after ? line`.after=${after}` : line``
     let rows = await g.rows(
@@ -130,9 +155,11 @@ export let expire = async (
     let eids = rows.map((r) => String(r['entity.eid'] ?? r.eid))
     after = eids.at(-1)
     did.read += eids.length
-    for (let i = 0; i < eids.length && !signal?.aborted; i += window) {
+    for (let i = 0; i < eids.length && !signal?.aborted;) {
       let since = performance.now()
-      let patches = (await g.get(eids.slice(i, i + window), comps))
+      let some = eids.slice(i, i + size)
+      i += some.length
+      let patches = (await g.get(some, comps))
         .flatMap((b): Bundle[] => {
           let sizes: Record<string, number> = {}
           let patch: Bundle = { entity: { eid: b.entity.eid } }
@@ -149,8 +176,15 @@ export let expire = async (
           return [{ ...patch, expired }]
         })
       if (check || !patches.length) continue
-      await o.erase(patches, fields)
-      await sleep(Math.max(5, performance.now() - since), signal)
+      for (let some of portions(patches, most)) {
+        if (signal?.aborted) break
+        let began = tick()
+        await o.erase(some, fields)
+        let pace = (tick() - began) / some.length
+        size = Math.max(1, Math.min(window, size * 2, Math.floor(hold / pace)))
+        await sleep(Math.max(5, performance.now() - since), signal)
+        since = performance.now()
+      }
     }
   }
   return did

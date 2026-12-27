@@ -108,3 +108,49 @@ test('what the model or a person said stays, and so does newer output', async ()
 test('a second pass finds nothing left to do', async () => {
   equal(await expire(one.o), { read: 0, rows: 0, size: 0 })
 })
+
+let paced = graph({ storage: ram(vocab), vocab })
+await paced.apply([
+  { entity: { eid: 'call' }, created: old, call: { name: 'shell', args: {} } },
+], { trusted: true })
+await paced.apply(
+  Array.from({ length: 14 }, (_, i) => ({
+    entity: { eid: `r${i}` },
+    created: old,
+    result: { call: 'call' },
+    content: { body: 'a long listing' },
+  })),
+  { trusted: true },
+)
+let batches: number[] = [], time = 0
+await expire({
+  graph: paced,
+  days: 30,
+  now: () => now,
+  hold: 200,
+  tick: () => time,
+  erase: (patches) => {
+    batches.push(patches.length)
+    time += 100 * patches.length
+    return paced.apply(patches, { trusted: true })
+  },
+})
+
+let long: number[] = []
+let wide = await make()
+await expire({
+  ...wide.o,
+  most: 20,
+  erase: (patches) => {
+    long.push(patches.length)
+    return wide.g.apply(patches, { trusted: true })
+  },
+})
+
+test('texts too long to share a transaction go in their own', () => {
+  equal(long, [1, 1])
+})
+
+test('a slow transaction makes the next ones small enough to fit the hold', () => {
+  equal(batches, [10, 2, 2])
+})

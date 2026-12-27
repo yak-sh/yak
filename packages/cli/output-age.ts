@@ -2,10 +2,12 @@
 // @yaks/tools/expire's, the erasing @yaks/sqlite/erase's, and this lends the
 // one to the other. Upkeep runs it where the config gives @yaks/tools
 // `expire: {days}`; without that nothing is ever deleted.
-import type { Bundle, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { BindOpts, Driver } from '@yaks/sql'
 import { erase, eraseTrash, type Keeper, sweep } from '@yaks/sqlite/erase'
 import type { Holder } from '@yaks/sqlite/archive'
+import { unit } from '@yaks/sqlite/unit'
+import { CUT } from '@yaks/fts'
 import {
   answeredRow,
   expire,
@@ -36,6 +38,9 @@ export type OutputAge = {
   /** every column that may name a text (@yaks/blob `holders`) */
   holders: Holder[]
   days: number
+  /** take a piece of these entities' long texts out of a search index ahead of
+   * the write that clears them; false when none is left */
+  shed?: (eids: string[]) => boolean
   turn?: Turn
   now?: () => number
 }
@@ -66,8 +71,17 @@ export let expireOutput = async (
     graph: g,
     days,
     now: () => now,
-    erase: (patches: Bundle[], fields: Field[]) =>
-      g.storage.tx((tx) =>
+    erase: async (patches: Bundle[], fields: Field[]) => {
+      let long = patches
+        .filter((b) => Number((b.expired as Comp).size) > CUT)
+        .map((b) => b.entity.eid)
+      while (long.length && o.shed && !signal?.aborted) {
+        let since = performance.now()
+        if (!unit(driver, () => o.shed!(long))) break
+        await sleep(Math.max(5, performance.now() - since), signal)
+      }
+      if (signal?.aborted) return
+      await g.storage.tx((tx) =>
         erase(
           on,
           patches.map((b) => b.entity.eid),
@@ -75,7 +89,8 @@ export let expireOutput = async (
           marked,
           () => void (tx.book ?? tx.patch)(patches),
         )
-      ),
+      )
+    },
   }, { signal, check })
   let saved = await eraseTrash(on, {
     before: new Date(now - days * 864e5).toISOString(),

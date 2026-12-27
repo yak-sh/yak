@@ -29,6 +29,7 @@ import {
   pieces,
   search,
   SPAN,
+  unpiece,
 } from './mod.ts'
 
 let status = Deno.dlopen(sqlitePath, {
@@ -280,6 +281,23 @@ test('a long text that changes is owed its pieces again, and one that goes takes
   equal(adopt(db, fields, {}, { heal: false }).recut, [])
   equal(tails(db), [])
   equal([reads('hydra'), made(db)], [[1], 0])
+})
+
+test('a long text about to be cleared leaves its tail index a piece at a time', () => {
+  let { db, reads } = long()
+  made(db)
+  let n = 0
+  while (unpiece(db, fields, ['short', 'long'])) n++
+  equal([n, made(db)], [3, 0])
+  equal(heal(db, fields, { deep: true }), [])
+  db.query({
+    t: 'update',
+    table: 'note',
+    set: { text: val('a chimera') },
+    where: eq(col('entity'), val(2)),
+  })
+  equal([reads('manticore'), reads('chimera')], [[], [2]])
+  equal(heal(db, fields, { deep: true }), [])
 })
 
 test('a file not holding the index yet reads every value', () => {
