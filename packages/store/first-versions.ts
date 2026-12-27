@@ -9,6 +9,9 @@ import { PAUSE, SHARE } from './mover.ts'
 export type FirstVersionsHost = {
   /** whether any live row still owes its first version */
   owed: () => boolean
+  /** whether rows its history no longer keeps are still to be cleared, which
+   * the alarm works off after the first versions and no branch waits for */
+  clearing: () => boolean
   /** takes one page in a transaction, where `admit` takes the rows it would
    * write; false when it did not */
   page: (admit: (written: number) => boolean) => boolean
@@ -48,11 +51,12 @@ export let firstVersions = (host: FirstVersionsHost): FirstVersions => {
   // makes the branch its fix is tested on. The first versions are the store's
   // own size, once, so they never run away.
   let pass = async (asked: boolean): Promise<number | null> => {
-    if (!host.owed()) return null
+    let owed = () => host.owed() || !asked && host.clearing()
+    if (!owed()) return null
     let wait = 0
     let pages = host.pages() ?? PAGES
     let taken = () => host.take(() => void host.page(() => true))
-    for (let n = 0; n < pages && host.owed(); n++) {
+    for (let n = 0; n < pages && owed(); n++) {
       if (n) await host.yielded()
       if (asked) {
         taken()
@@ -65,7 +69,7 @@ export let firstVersions = (host: FirstVersionsHost): FirstVersions => {
       }
     }
     host.weigh()
-    if (!host.owed()) return null
+    if (!owed()) return null
     if (asked) return host.now()
     return host.now() + (wait && Number.isFinite(wait) ? wait : PAUSE)
   }

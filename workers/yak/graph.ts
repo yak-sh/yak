@@ -224,6 +224,7 @@ import {
   requirements,
   requires,
   seeding,
+  shedding,
   storage as sqliteStorage,
 } from '@yaks/sqlite'
 import { columns } from '@yaks/sqlite/physical'
@@ -1302,6 +1303,7 @@ export class Store extends Durable {
               earliest(
                 await this.#schedule.recovery.full(),
                 this.#analyze(0) ? this.#soon() : null,
+                this.#clearing() ? this.#soon() : null,
               ),
             )
           )
@@ -3189,8 +3191,10 @@ export class Store extends Durable {
 
   // The live rows a store that made its first branch takes as their first
   // versions, by its alarm or by the request that makes the branch.
+  #clearing = () => !!this.#versioned && shedding(this.#sql)
   #firstVersions = firstVersions({
     owed: () => !!this.#versioned && seeding(this.#sql),
+    clearing: () => this.#clearing(),
     page: (admit) => this.#tx(() => this.#maintain(admit)),
     take: (run) => this.ceiling.take(run),
     under: (share, written) => this.ceiling.under(share, written),

@@ -2,7 +2,8 @@
 // its versions on, a branch reads main as of its fork under its own writes,
 // and a later incarnation composes the versions its data requires.
 import { clock, equal, ok, test } from '@yaks/testing'
-import { requirements } from '@yaks/sqlite'
+import { requirements, SHEDDING, shedding } from '@yaks/sqlite'
+import { and, col, eq, lit, select, table } from '@yaks/sql'
 import { driver } from '@yaks/durable-object'
 import { bounded } from '@yaks/durable-object/ceiling'
 import { ownedBy } from './directory-fixture.ts'
@@ -202,4 +203,68 @@ test('a branch door is the kernel’s alone', async () => {
   let r = await ask('/branches', {}, {})
   ok(r.status >= 400, String(r.status))
   await r.body?.cancel()
+})
+
+test('a store’s alarm clears the open archetype rows its history no longer keeps', async () => {
+  let time = clock(Date.now())
+  let ctx = state()
+  using _ = ctx.storage
+  let first = new Store(ctx, { CLOCK: time })
+  let send = (store: Store, path: string, body: unknown) =>
+    doorOf((r) => store.fetch(r), 'branching/cleared')(
+      path,
+      { method: 'POST', body: JSON.stringify(body) },
+      KERNEL,
+    )
+  equal((await send(first, '/vocab', {})).status, 200)
+  let rows = Array.from({ length: 9 }, (_, n) => ({
+    entity: { eid: crypto.randomUUID() },
+    doc: { title: `row ${n}` },
+  }))
+  equal((await send(first, '/apply', rows)).status, 200)
+  let pending = send(first, '/branches', {})
+  await time.advance(10_000)
+  equal((await pending).status, 201)
+  await ctx.settled()
+  // As a store from when main kept a row for what each entity holds.
+  let sql = driver(ctx.storage)
+  sql.query({
+    t: 'insert',
+    into: '$archetype$versions',
+    cols: ['entity', 'component', '$branch', '$from', '$to'],
+    q: select({
+      cols: [col('id'), lit('doc'), lit(0), lit(null), lit(0)],
+      from: table('entity'),
+    }),
+  })
+  sql.query({
+    t: 'update',
+    table: 'server_meta',
+    set: { v: lit('0') },
+    where: eq(col('k'), lit(SHEDDING)),
+  })
+  let open = () =>
+    driver(ctx.storage).query(select({
+      cols: [col('entity')],
+      from: table('$archetype$versions'),
+      where: and(eq(col('$branch'), lit(0)), eq(col('$to'), lit(0))),
+    })).length
+  ok(open() > 0)
+  // The next incarnation arms its alarm as it wakes, and the alarm clears them.
+  let next = new Store(ctx, { CLOCK: time })
+  await (await doorOf((r) => next.fetch(r), 'branching/cleared')(
+    '/query?q=.doc',
+    {},
+    KERNEL,
+  )).body?.cancel()
+  await time.advance(1_000)
+  await ctx.settled()
+  ok(await ctx.storage.getAlarm() != null)
+  for (let n = 0; n < 5 && shedding(driver(ctx.storage)); n++) {
+    await time.advance(60_000)
+    await next.alarm()
+    await ctx.settled()
+  }
+  equal(open(), 0)
+  equal(shedding(driver(ctx.storage)), false)
 })

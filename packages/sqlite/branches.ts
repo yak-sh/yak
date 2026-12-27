@@ -45,6 +45,7 @@ import {
   TO,
   versionedIn,
 } from './history.ts'
+import { SHEDDING } from './history-shapes.ts'
 import { described } from './archetype.ts'
 import { rowsOf } from './read.ts'
 import { unraised } from './raise.ts'
@@ -55,6 +56,14 @@ import { Refused } from '@yaks/graph/errors'
  * first versions (`Opts.paced`): what maintain() owes it. */
 export let seeding = (driver: Driver): boolean =>
   meta(driver).get(SEEDING) != null
+
+/** Whether the store over `driver` still holds open archetype rows main no
+ * longer keeps (./history-shapes.ts `SHEDDING`): what maintain() owes it once
+ * its first versions are taken. Reads and branches need not wait for it. */
+export let shedding = (driver: Driver): boolean => {
+  let at = meta(driver).get(SHEDDING)
+  return at != null && at != 'done'
+}
 
 /** A store still taking its live rows as their first versions (`Opts.paced`)
  * makes no branch yet: one would read main as of a fork that misses every

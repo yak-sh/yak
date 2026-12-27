@@ -1913,7 +1913,14 @@ export {
 } from './follow.ts'
 
 export { doom } from './doom.ts'
-export { branch, branching, branchOf, seeding, Unseeded } from './branches.ts'
+export {
+  branch,
+  branching,
+  branchOf,
+  seeding,
+  shedding,
+  Unseeded,
+} from './branches.ts'
 export { moded } from './mode.ts'
 export { chronicle, type Past, type Span } from './chronicle.ts'
 export { versions } from './lent.ts'
