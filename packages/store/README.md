@@ -342,6 +342,10 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   and starts it again where the runtime failed the start.
 - `store-resuming`: owes a started store a run for each call, text and lexicon
   left without one.
+- `store-opening`: prepares the write log and binds the graph in a transaction
+  with the first request's capabilities.
+- `store-start`: after opening, recovers the alarm and outstanding runs without
+  making the first request wait for them.
 - `store-schedule`: fires a store's wakes from its own alarm, arms it for the
   next instant its rows owe, and answers the directory's hourly check.
 - `store-merge`, `store-listing`, `query-refusal`, `write-owner`: the plan of

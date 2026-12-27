@@ -32,6 +32,8 @@ import { searchRoutes } from '@yaks/documents/search-routes'
 import { recoveryDoor } from '@yaks/session/recovery-door'
 import { outbox, rowsErased, rowsKey } from '@yaks/directory/erasure-outbox'
 import { marked } from '@yaks/cloudflare/alarm-logs'
+import { openStore } from '@yaks/store/store-opening'
+import { startStore } from '@yaks/store/store-start'
 import { servingAuthority, told } from '@yaks/directory/app-serving-authority'
 import { shapeOf } from './store-schema.ts'
 import {
@@ -411,7 +413,6 @@ import { writeLog } from '@yaks/sqlite/writes'
 import { graphCommands } from '@yaks/connector/graph-commands'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { connectionAccess } from '@yaks/connections/access'
-import { rekey } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from '@yaks/store/write-log'
 import { apex, mailNaming } from '@yaks/platform/host'
@@ -1219,42 +1220,24 @@ export class Store extends Durable {
     return json({ error: 'NotFound', message, dormant: true }, 404)
   }
 
-  async #start(request?: Request) {
-    // Opening the store writes (its key-value table, the write log, the
-    // rekey, what the waking request tells it), and a ceiling's windows
-    // outlive its instance: one restarted into a window it spent past its
-    // writes opens free, or none of its reads is answered until the window
-    // ends. The work it then joins is charged, as any other.
-    await this.ceiling.free(() => this.#open(request))
-    if (!this.#refused && !this.#dormancy.asleep()) {
-      // An alarm this object owes may have been spent by an instance that
-      // died before arming the next. Nobody waits for it: it is
-      // recovered behind the answer that woke this object, which would
-      // otherwise wait on this query, the first an isolate compiles, before
-      // its own (T-148354). So is the day's decision on planner statistics:
-      // the alarm works off what it owes, and a store that holds no wake or
-      // effect has no alarm to make it, so one analyzed at a few rows scanned
-      // its tables for every probe once it held hundreds (bug 79a23127).
-      let owed = new Promise<void>((turn) => setTimeout(turn, 0))
-        .then(() =>
-          this.#maintenance(async () =>
-            this.#schedule.arm(
-              earliest(
-                await this.#schedule.recovery.full(),
-                this.#analyze(0) ? this.#soon() : null,
-                this.#clearing() ? this.#soon() : null,
-              ),
-            )
-          )
-        )
-        .catch((e) => defect(e, { request: 'owed alarm', store: this.#name() }))
-      this.#ctx.waitUntil?.(owed)
-      this.#ctx.waitUntil?.(
-        owed.then(() => apart(() => this.#resuming.resume())).catch((e) =>
-          defect(e, { request: 'owed runs', store: this.#name() })
-        ),
-      )
-    }
+  #start(request?: Request): Promise<void> {
+    return startStore({
+      // A stopped store's write window survives eviction. Open free so the
+      // wake can raise its slots and log even in that window.
+      open: () => this.ceiling.free(() => this.#open(request)),
+      ready: () => !this.#refused && !this.#dormancy.asleep(),
+      after: () => new Promise<void>((turn) => setTimeout(turn, 0)),
+      maintenance: (run) => this.#maintenance(run),
+      arm: this.#schedule.arm,
+      due: () => this.#schedule.recovery.full(),
+      analyze: () => !!this.#analyze(0),
+      clear: () => this.#clearing(),
+      soon: this.#soon,
+      resume: () => this.#resuming.resume(),
+      keep: (work) => this.#ctx.waitUntil?.(work),
+      report: (error, request) =>
+        defect(error, { request, store: this.#name() }),
+    })
   }
 
   // What this store owes and has no run for (@yaks/store/store-resuming).
@@ -1270,56 +1253,47 @@ export class Store extends Durable {
     lexicon: () => !!this.#lexicon?.unread(),
   })
 
-  // The store's housekeeping before it serves: its storage brought to this
-  // deploy's shape, its graph built, and a copy's runs forgiven.
-  async #open(request?: Request) {
-    this.#expires = await this.#listing.open()
-    this.#startedDormant = this.#dormancy.asleep()
-    let ctx = this.#ctx
-    this.#sql = driver(ctx.storage, undefined, this.#measure)
-    this.#slots.raise()
-    // The write log, before anything that can refuse the object: a store
-    // whose graph cannot boot still keeps what it is sent (@yaks/api/log). What
-    // the last incarnation set aside waits again, for this one's code.
-    this.#writes.raise()
-    if (!this.#dormancy.asleep()) {
-      this.#writes.interrupted()
-      this.#writes.revived()
-      // A key kept as its sender said it, by code before the log named each
-      // by its writer (T-166122), is named so before anything reads it.
-      rekey(this.#writes, writer)
-    }
-    // Each declaration its branches say is kept once (store-schema.ts
-    // `gather`).
-    this.#tx(() => this.#slots.gather())
-    this.#versioned = requirements(this.#sql).includes(versions.use)
-    this.#settle()
-    let remembered = this.#get('name')
-    let name = request?.headers.get('x-store') ?? remembered ?? ''
-    if (!this.#dormancy.asleep()) {
-      this.#rewinds.app.pending(name)?.catch(() => {})
-    }
-    if (this.kind == 'directory') this.#directoryRewind()?.look()
-    // The directory is never stopped, only told of: every door reads it, so
-    // stopping it would stop the whole platform. The runtime's object is
-    // spared before its first statement, by its id (defects-runtime.ts
-    // `instrument`); an object whose id names nothing, as a platform in
-    // memory makes them, is spared here by the kind it keeps.
-    if (this.kind == 'directory') this.ceiling.spare()
-    else this.#paying(name)
-    await this.#prepare()
-    await this.#fences.mutate('open app data', () =>
-      this.#atomic(() => {
-        // The waking request supplies the capabilities the first binding needs.
-        // Remember them before building, rather than replacing that binding in
-        // #ready when the same request teaches it its app and access mode.
-        let heard = new Map(request ? this.#heard(request) : [])
-        for (let [key, value] of heard) this.#put(key, value)
+  #open(request?: Request): Promise<void> {
+    return openStore({
+      listing: async () => {
+        this.#expires = await this.#listing.open()
+        this.#startedDormant = this.#dormancy.asleep()
+      },
+      dormant: () => this.#dormancy.asleep(),
+      storage: () => {
+        this.#sql = driver(this.#ctx.storage, undefined, this.#measure)
+        this.#slots.raise()
+      },
+      writes: () => this.#writes,
+      writer,
+      gather: () => {
+        this.#tx(() => this.#slots.gather())
+        this.#versioned = requirements(this.#sql).includes(versions.use)
+      },
+      settle: () => this.#settle(),
+      name: () => this.#get('name'),
+      pending: (name) => void this.#rewinds.app.pending(name)?.catch(() => {}),
+      budget: (name) => {
+        // The directory is never stopped: every door reads it.
+        if (this.kind == 'directory') {
+          this.#directoryRewind()?.look()
+          this.ceiling.spare()
+        } else this.#paying(name)
+      },
+      prepare: () => this.#prepare(),
+      fencing: (run) => this.#fences.mutate('open app data', run),
+      atomic: (run) => this.#atomic(run),
+      heard: this.#heard,
+      write: (key, value) => this.#put(key, value),
+      bind: () => {
         this.#build()
         this.#refusal.clear()
-        told(heard, { read: (k) => this.#get(k), mode: (m) => this.#mode(m) })
-      }))
-    if (!this.#refused && this.#get('copied') != null) await this.#forgiven()
+      },
+      told: (heard) =>
+        told(heard, { read: (k) => this.#get(k), mode: (m) => this.#mode(m) }),
+      copied: () => !this.#refused && this.#get('copied') != null,
+      forgive: () => this.#forgiven(),
+    }, request)
   }
 
   // Waking on whatever this object holds. Everything above the storage is
