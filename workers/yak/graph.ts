@@ -1,3 +1,4 @@
+import { pluginLends, storeLoan } from '@yaks/store/plugin-lends'
 import { storeSpec } from '@yaks/durable-object/store-spec'
 import { storeEntry } from '@yaks/store/store-entry'
 import { storeRequest } from '@yaks/store/store-request'
@@ -52,7 +53,7 @@ import { alarmRecovery } from '@yaks/store/alarm-recovery'
 import { NONE } from '@yaks/store/fenced-graph'
 import { type GraphPages, graphPages } from '@yaks/store/graph-pages'
 import { branchStorage, mainStorage } from '@yaks/store/store-binding'
-import { type Kernel, type Lend, lends, type Lent } from '@yaks/store/lent'
+import type { Kernel, Lent } from '@yaks/store/lent'
 import { shellLend } from '@yaks/sandbox/shell'
 import { eraseStore } from '@yaks/store/app-storage'
 import { weighing } from '@yaks/directory/weigh'
@@ -111,7 +112,6 @@ import {
   moveCredentialDrafts,
   prepareCredentialWrites,
 } from '@yaks/connections/credential-draft-move'
-import type { Context as Reported } from '@yaks/tracker/report'
 import { installedProviders } from '@yaks/model/graph'
 import { planting, providerRows } from './provider-names.ts'
 import {
@@ -327,13 +327,12 @@ import { toolDoor } from '@yaks/store/tool-door'
 import { OPEN, runner } from '@yaks/tools'
 import { callDoor, type Calls, saying } from '@yaks/tools/call-door'
 import { queueDoor } from '@yaks/embedding/door'
-import type { Lent as Embeds } from '@yaks/embedding/effects'
 import { lexiconDoor } from '@yaks/directory/lexicon'
 import type { ToolDef, Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/connector/app-commands'
 import { rousing, soonest, tick, type Ticked } from '@yaks/wake'
 import { armed } from '@yaks/wake/cloudflare'
-import { type Assembling, lent, planned } from '@yaks/durable-object/compose'
+import { type Assembling, planned } from '@yaks/durable-object/compose'
 import { type Host as PluginHost, type Load } from '@yaks/host'
 import type { Words } from '@yaks/host/words'
 import { meet, overlaid } from '@yaks/host/config'
@@ -341,7 +340,6 @@ import { bells, staffedConfig, staffedVersions, worker } from './config.ts'
 import { history as historyOf } from '@yaks/journal/graph'
 import { directoryHistory } from '@yaks/directory/directory-config'
 import { appFor, versions } from '@yaks/platform/config'
-import { type AppAbout, copied } from '@yaks/platform/app-letters'
 import { privacyRules } from '@yaks/member/privacy-move'
 import { appConfig } from '@yaks/platform/config'
 import { copying } from '@yaks/durable-object/copy-door'
@@ -416,7 +414,7 @@ import { born, type Moving, PAUSE, type Rule } from '@yaks/store/mover'
 import { weighed } from './meter.ts'
 import { EMBEDDER, embedder } from './embedding.ts'
 import { withheld } from '@yaks/billing/withheld'
-import { meaning, type Options as Embedding } from '@yaks/embedding/graph'
+import { meaning } from '@yaks/embedding/graph'
 import { directory, fetch as directoryFetch, inTrash } from './directory.ts'
 import { pagePresence } from '@yaks/directory/page-presence'
 import { personLine } from '@yaks/directory/person-lines'
@@ -1806,92 +1804,54 @@ export class Store extends Durable {
           store: this.#name(),
         }),
     })
-    // What each plugin is given beside its configured options: `stored`, and
-    // for some what only this Worker has.
-    let optionsOf = (
-      stored: Stored,
-      vectors: Pick<Embedding, 'embedder' | 'owes'> & Embeds = {},
-    ): Lend => {
-      let lend = lends(stored)
-      return (plugin, configured) => {
-        let options = {
-          ...lend(plugin, configured),
-        }
-        if (plugin == '@yaks/api') return { ...options, log: stored.log }
-        if (plugin == '@yaks/durable-object') {
-          let bound = Object.entries(bells).flatMap(([name, bell]) =>
+    // What each plugin is given beside its configured options
+    // (@yaks/store/plugin-lends), and what only this Worker has for some.
+    let optionsOf = pluginLends({
+      read: (key) => this.#get(key),
+      workers: () =>
+        Object.fromEntries(
+          Object.entries(bells).flatMap(([name, bell]) =>
             this.#bind[bell] ? [[name, this.#bind[bell]]] : []
-          )
-          return { ...options, workers: Object.fromEntries(bound) }
-        }
-        if (plugin == '@yaks/mail') {
-          return {
-            ...options,
-            domain: apex(this.#bind),
-            from: () => this.#get('mail'),
-            // The owner's copy (directory `bcc`), which also turns on
-            // `mail_copy`: a change rebuilds
-            // (@yaks/directory/app-serving-authority).
-            bcc: copied(this.#get('bcc')),
-          }
-        }
-        if (
-          plugin == '@yaks/builders' && app && env.STORE &&
-          this.kind == 'app'
-        ) {
-          return {
-            ...options,
-            lend: shellLend(async (actor) => {
-              let { held, level } = await caller(app, actor)
-              return {
-                edits: mayWrite(level),
-                use: (run) => storeWorkspace(env as Env, held.space, app, run),
-              }
-            }),
-          }
-        }
-        if (plugin == '@yaks/wake') return { ...options, rousing: sleeping }
-        if (plugin == '@yaks/embedding') {
-          return {
-            ...options,
-            ...vectors,
-            // No model, no runs.
-            pooled: !!this.#bind.AI,
-            image: () => this.#faces.searching(),
-          }
-        }
-        // Only a store whose words are searched from outside owes their
-        // telling.
-        if (plugin == '@yaks/platform') {
-          return { ...options, searched: !!this.#lexicon }
-        }
+          ),
+        ),
+      domain: () => apex(this.#bind),
+      rousing: sleeping,
+      embeds: () => !!this.#bind.AI,
+      images: () => this.#faces.searching(),
+      searched: () => !!this.#lexicon,
+      beside: {
+        '@yaks/builders': () =>
+          app && env.STORE && this.kind == 'app'
+            ? {
+              lend: shellLend(async (actor) => {
+                let { held, level } = await caller(app, actor)
+                return {
+                  edits: mayWrite(level),
+                  use: (run) =>
+                    storeWorkspace(env as Env, held.space, app, run),
+                }
+              }),
+            }
+            : undefined,
         // Icons and splashes are owed only where this deploy can draw them.
-        if (plugin == '@yaks/directory' && this.kind == 'directory') {
-          return {
-            ...options,
-            draws: !!this.#bind.RASTER && !!this.#bind.BLOBS,
-          }
-        }
-        if (plugin == '@yaks/directory' && this.#lexicon) {
-          return {
-            ...options,
-            lexicon: {
-              words: this.#lexicon,
-              keeper: () => lexiconOf(this.#bind.LEXICON!),
-            },
-          }
-        }
-        if (plugin == '@yaks/forms') return { ...options, ...formsOptions(at) }
-        if (plugin == '@yaks/face') {
-          return {
-            ...options,
-            access: this.#faces.access,
-            clock: clockOf(this.#time),
-          }
-        }
-        return options
-      }
-    }
+        '@yaks/directory': () =>
+          this.kind == 'directory'
+            ? { draws: !!this.#bind.RASTER && !!this.#bind.BLOBS }
+            : this.#lexicon
+            ? {
+              lexicon: {
+                words: this.#lexicon,
+                keeper: () => lexiconOf(this.#bind.LEXICON!),
+              },
+            }
+            : undefined,
+        '@yaks/forms': () => ({ ...formsOptions(at) }),
+        '@yaks/face': () => ({
+          access: this.#faces.access,
+          clock: clockOf(this.#time),
+        }),
+      },
+    })
     let forks = this.#forks = new Map<number, Graph>()
     this.#branchDoors = new Map()
     let onBranch: Stored = Object.assign(Object.create(at) as Stored, {
@@ -1940,30 +1900,12 @@ export class Store extends Durable {
         }),
     }, { shape, plan })
     // What the store lends its plugins, main's graph and each branch's.
-    let lending = {
-      ...lent(app ?? name, bytes),
-      ...name
-        ? {
-          stack: {
-            kind: this.kind,
-            name,
-            // What a worker sends this app's letters and texts by.
-            ...this.kind == 'app'
-              ? {
-                about: (): AppAbout => ({
-                  store: name,
-                  app: this.#get('app'),
-                  preview: this.#expires?.context ? name : null,
-                  space: this.#get('space'),
-                  mail: this.#get('mail'),
-                  phone: this.#get('phone'),
-                  bcc: this.#get('bcc'),
-                }),
-              }
-              : {},
-          },
-        }
-        : {},
+    let lending = storeLoan({
+      name,
+      kind: this.kind,
+      blobs: bytes,
+      read: (key) => this.#get(key),
+      preview: () => !!this.#expires?.context,
       vault: vaultOf(this.#bind),
       senders: {
         worker: metering(
@@ -1977,17 +1919,8 @@ export class Store extends Durable {
         // Operator's.
         platform: platformPost(env),
       },
-      duties: () => Promise.resolve(),
-      end: () => {
-        throw new Error('a store does not host processes')
-      },
-      report: (error: unknown, context?: Partial<Reported>) =>
-        defect(error, {
-          request: context?.during?.request ?? 'plugin',
-          store: name,
-        }),
       embedders: this.#embedders,
-    }
+    })
     let fence = meta || app ? this.#fences.fencing(vocab) : undefined
     let composed = plan.bind({
       observed: observed.composition,

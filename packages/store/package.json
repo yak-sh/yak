@@ -24,6 +24,7 @@
     "./app-subs": "./app-subs.ts",
     "./app-words": "./app-words.ts",
     "./query-refusal": "./query-refusal.ts",
+    "./plugin-lends": "./plugin-lends.ts",
     "./lent": "./lent.ts",
     "./lenses": "./lenses.ts",
     "./trash-expiry": "./trash-expiry.ts",
