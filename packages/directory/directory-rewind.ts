@@ -12,6 +12,9 @@
 // Every start of the directory asks the bucket whether a restore is owed this.
 // A bucket that does not answer cannot keep the directory down: it takes a new
 // fence instead, which the copy grants above everything it granted before.
+import { Refused } from '@yaks/graph/errors'
+import { minted } from '@yaks/graph'
+import type { Bookmarked } from '@yaks/durable-object/bookmarks'
 import { type Bucket, loadObject, patient } from '@yaks/blob/object'
 import { type Handoff, handoff } from '@yaks/durable-object/rewind'
 import { type Clock, system, within } from '@yaks/fp'
@@ -179,4 +182,57 @@ export let directoryRewind = (host: RewindHost): DirectoryRewind => {
         .sort((a, b) => b.at.localeCompare(a.at))
     },
   }
+}
+
+/** The directory's half of `/restore`: a restore asked for, one asked after,
+ * and, where it stands now, the restores before. Undefined where this
+ * directory keeps no restores and only its bookmarks can answer. */
+export let recoverDirectory = async (
+  request: Request,
+  { rewind, storage, restarts, revision }: {
+    rewind: DirectoryRewind | undefined
+    storage: Bookmarked
+    /** whether the object can restart itself */
+    restarts: boolean
+    /** the revision the directory has committed */
+    revision: () => number
+  },
+): Promise<Response | undefined> => {
+  if (request.method == 'GET') {
+    let id = new URL(request.url).searchParams.get('carried')
+    if (!rewind) return
+    if (id) {
+      let done = await rewind.done(id)
+      if (!done) throw new Error('The directory was not restored')
+      return Response.json({ ...done, revision: revision() })
+    }
+    if (!storage.getCurrentBookmark) return
+    return Response.json({
+      from: await storage.getCurrentBookmark(),
+      to: '',
+      restores: await rewind.all(),
+    })
+  }
+  let { bookmark, carry, by } = await request.json() as {
+    bookmark?: unknown
+    carry?: unknown
+    by?: unknown
+  }
+  if (
+    typeof bookmark != 'string' || !bookmark ||
+    typeof carry != 'string' || !minted(carry)
+  ) {
+    throw new Refused('A directory restore takes a bookmark and an identity')
+  }
+  if (
+    !rewind || !restarts || !storage.getCurrentBookmark ||
+    !storage.onNextSessionRestoreBookmark
+  ) {
+    throw new Refused('This directory does not offer point-in-time recovery')
+  }
+  return await rewind.restore({
+    id: carry,
+    bookmark,
+    by: typeof by == 'string' ? by : null,
+  })
 }

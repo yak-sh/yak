@@ -209,6 +209,9 @@ work on whole stores, and `routes`, the client an app's pages import.
 - `store-physical`: what a store answers its inspection from, counts and timings
   read without opening its graph
 - `query-cache`: a read's answer kept until the data's revision moves
+- `app-rewind`: `appRewind(host)`, an app's store put back to a bookmark with
+  the sales made since carried across, which its next start puts back before it
+  answers anyone
 - `release-doors`: `releaseDoors(host)`, the `/vocab` and `/seed` doors a
   release prepares its store through. Each is tried against the rows the store
   holds and rolled back, then kept until the directory selects the release

@@ -41,6 +41,7 @@ import {
 import {
   type DirectoryRewind,
   directoryRewind,
+  recoverDirectory,
 } from '@yaks/directory/directory-rewind'
 import {
   RegionalAuthority,
@@ -78,6 +79,7 @@ import {
   selectDeclaration,
   selectingDeclaration,
 } from '@yaks/store/app-declarations'
+import { appRewind } from '@yaks/store/app-rewind'
 import { releaseDoors } from '@yaks/store/release-doors'
 import { sowing } from '@yaks/store/reseed'
 import { storageDoor } from '@yaks/store/page-storage'
@@ -135,8 +137,7 @@ import {
   bookmarks,
   RESTORING,
 } from '@yaks/durable-object/bookmarks'
-import { handoff } from '@yaks/durable-object/rewind'
-import { mint, minted as mintedEid } from '@yaks/graph/mint'
+import { mint } from '@yaks/graph/mint'
 import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
 import { embeddings } from './metered.ts'
 import { attributed } from '@yaks/identity/attribution'
@@ -670,10 +671,6 @@ let SLOW_TOLD = 5_000
 // The wait for the storage to confirm a directory write, which `#slow`
 // leaves out of the object's hold.
 let CONFIRM_WAIT = 'apply_confirm_wait'
-// How long a start waits on the bucket for a pending rewind before the object
-// restarts (`#readRewind`). A healthy read takes under a second, and is asked
-// again after one (@yaks/blob `HEDGE`); a caller's read waits 10 s in all.
-let REWIND_WAIT = 5_000
 // A bucket call or queue send past its wait (`BUCKET_WAITS`, `QUEUE_WAITS`)
 // restarts the object instead of holding its callers (`fenced`).
 //
@@ -1848,7 +1845,7 @@ export class Store extends Durable {
     this.#settle()
     let remembered = this.#get('name')
     let name = request?.headers.get('x-store') ?? remembered ?? ''
-    if (!this.#dormant) this.#pendingRewind(name)?.catch(() => {})
+    if (!this.#dormant) this.#appRewind.pending(name)?.catch(() => {})
     if (this.kind == 'directory') this.#directoryRewind?.look()
     // The directory is never stopped, only told of: every door reads it, so
     // stopping it would stop the whole platform. The runtime's object is
@@ -6195,7 +6192,7 @@ export class Store extends Durable {
   // Which eids this app's store may hold (@yaks/directory/eid-keeper), told to the
   // directory so a read across a reach asks this store only for an eid it
   // may hold. Only the store an app's row names keeps one, and not while its
-  // rows are being put back as they were (`#rewindApp`).
+  // rows are being put back as they were (`#appRewind`).
   #eids = keeper({
     added: () => added(this.#sql),
     eids: () => everyEid(this.#sql),
@@ -6757,7 +6754,7 @@ export class Store extends Durable {
     this.#listingExpiry ??= this.#ctx.storage.get<Expiry>?.('expires')
     // Asked of the bucket while the shape below is worked out, not before it:
     // the answer is a round trip to R2, a quarter second on a cold read.
-    let rewound = this.#pendingRewind(name)?.catch(() => true)
+    let rewound = this.#appRewind.pending(name)?.catch(() => true)
     // A store that keeps versions is shaped and planned with them, as `#build`
     // would. Its live tables are what a read on main reads (@yaks/sqlite
     // history.ts), and a branch's or an earlier version's read names its
@@ -7112,7 +7109,7 @@ export class Store extends Durable {
         let restore = kernel && (path == APP_REWIND || path == '/restore') &&
           request.method == 'POST' &&
           !!name &&
-          (this.kind == 'directory' || !!this.#rewindOf(name))
+          (this.kind == 'directory' || this.#appRewind.offered(name))
         let leave: (() => void) | undefined
         let answer: Response
         try {
@@ -9046,25 +9043,17 @@ export class Store extends Durable {
   async #recovery(request: Request): Promise<Response> {
     let url = new URL(request.url)
     if (this.kind == 'directory' && url.pathname == '/restore') {
-      let answer = await this.#directoryRecovery(request)
-      if (answer) return answer
+      let restored = await recoverDirectory(request, {
+        rewind: this.#directoryRewind,
+        storage: this.#ctx.storage,
+        restarts: !!this.#ctx.abort,
+        revision: () => this.#committed(),
+      })
+      if (restored) return restored
     }
     let name = this.#get('name') ?? ''
-    let rewind = this.#rewindOf(name)
-    if (url.pathname == APP_REWIND && !rewind) {
-      throw new Refused('This store cannot carry sales through a rewind')
-    }
-    if (rewind && request.method == 'POST') {
-      return await this.#rewindApp(request, rewind)
-    }
-    let carried = url.searchParams.get('carried')
-    if (carried) {
-      let done = this.#rewindMark()
-      if (done?.id != carried || done.orders == null) {
-        throw new Error('The app store did not finish its rewind')
-      }
-      return Response.json({ orders: done.orders })
-    }
+    let answer = await this.#appRewind.door(request, name)
+    if (answer) return answer
     return bookmarks(
       this.#ctx.storage,
       request,
@@ -9141,94 +9130,62 @@ export class Store extends Durable {
     })
   }
 
-  // The directory's half of `/restore`: a restore asked for, one asked after,
-  // and, where it stands now, the restores before.
-  async #directoryRecovery(request: Request): Promise<Response | undefined> {
-    let rewind = this.#directoryRewind
-    let { storage, abort } = this.#ctx
-    if (request.method == 'GET') {
-      let id = new URL(request.url).searchParams.get('carried')
-      if (!rewind) return
-      if (id) {
-        let done = await rewind.done(id)
-        if (!done) throw new Error('The directory was not restored')
-        return Response.json({ ...done, revision: this.#committed() })
-      }
-      if (!storage.getCurrentBookmark) return
-      return Response.json({
-        from: await storage.getCurrentBookmark(),
-        to: '',
-        restores: await rewind.all(),
-      })
-    }
-    let { bookmark, carry, by } = await request.json() as {
-      bookmark?: unknown
-      carry?: unknown
-      by?: unknown
-    }
-    if (
-      typeof bookmark != 'string' || !bookmark ||
-      typeof carry != 'string' || !mintedEid(carry)
-    ) {
-      throw new Refused('A directory restore takes a bookmark and an identity')
-    }
-    if (
-      !rewind || !abort || !storage.getCurrentBookmark ||
-      !storage.onNextSessionRestoreBookmark
-    ) {
-      throw new Refused('This directory does not offer point-in-time recovery')
-    }
-    return await rewind.restore({
-      id: carry,
-      bookmark,
-      by: typeof by == 'string' ? by : null,
-    })
-  }
-
   async #forgetLexicon() {
     if (this.#lexicon) {
       await lexiconOf(this.#bind.LEXICON!).forget(this.#name() ?? '')
     }
   }
 
-  #rewindOf(name: string) {
-    let bucket = this.#bind.BLOBS
-    return bucket && name && this.kind == 'app'
-      ? handoff(bucket, name, clockOf(this.#time))
-      : null
-  }
-
-  #rewindRead?: ReturnType<ReturnType<typeof handoff>['read']>
   #restored = once()
 
-  #pendingRewind(name: string) {
-    return this.#rewindRead ??= this.#readRewind(name)?.catch((error) => {
-      this.#rewindRead = undefined
-      throw error
-    })
-  }
-
-  // The start never goes on without this answer: a rewind it missed would lose
-  // the sales it has to put back. An instance's bucket reads can hang while
-  // the next instance's answer at once, so one still waiting after REWIND_WAIT
-  // restarts the object, in words its callers send again on. The door reports
-  // it too, since a report sent from here can hang with the reads. Live, both
-  // reads and the report hung for over a minute while the object's answers and
-  // its calls to other objects went out (bug 9e9b3e3e, 2026-12-22 14:53 UTC).
-  #readRewind(name: string) {
-    let reading = this.#rewindOf(name)?.read()
-    if (!reading) return
-    return within(
-      reading.then((held) => ({ held })),
-      REWIND_WAIT,
-      clockOf(this.#time),
-    ).then(async (read) => {
-      if (read) return read.held
+  // An app store put back to a bookmark with its sales carried across
+  // (@yaks/store/app-rewind), over this object's storage and graph.
+  #appRewind = appRewind({
+    bucket: () => this.kind == 'app' ? this.#bind.BLOBS : undefined,
+    clock: () => clockOf(this.#time),
+    storage: () => this.#ctx.storage,
+    restarts: () => !!this.#ctx.abort,
+    mark: () => this.#rewindMark(),
+    keep: (mark) => this.#put('rewind', JSON.stringify(mark)),
+    receipts: () => !!this.#bind.STORE,
+    receipt: async (id, from) =>
+      void await stamp({ STORE: this.#bind.STORE! }, {
+        entities: [{ entity: { eid: id }, restored: { from_bookmark: from } }],
+      }),
+    begin: async () => {
+      // The rows put back may hold eids the filter the directory names
+      // lacks: it names none until the store makes one of the rows it holds.
+      let keeps = this.#keepsEids()
+      this.#rewinding = true
+      await this.#forgetAppCopy()
+      if (keeps) await this.#eids.forgot()
+      await this.#forgetLexicon()
+    },
+    abandon: () => {
+      this.#rewinding = false
+      this.#copyClosed = false
+      this.#restored.forget()
+    },
+    moved: () => this.#rewound = true,
+    restart: () => this.#restart(),
+    sales: () => salesForRestore(this.#graph),
+    replay: (rows) => replaySales(this.#kernelGraph(this.#graph), rows),
+    replayed: async () => {
+      // What the put-back rows say this store told is from before: the
+      // directory names no filter since the rewind began (`begin`), and the
+      // bytes of the one the rows name may be gone, so it is made afresh.
+      if (this.#get('eids')) this.#put('eids', 'null')
+      // The alarm came back with the rows, and nothing scheduled it.
+      await this.clock.renew()
+      await this.#ctx.storage.sync?.()
+    },
+    stall: async (key) => {
       let error = new Error(STALLED)
-      await this.#stall('BLOBS.get', `.store-rewinds/${name}`, error)
-      throw error
-    })
-  }
+      await this.#stall('BLOBS.get', key, error)
+      return error
+    },
+    failed: (error, request) => caught(error, { request, store: this.#name() }),
+  })
 
   #stalling?: Promise<void>
 
@@ -9251,71 +9208,6 @@ export class Store extends Durable {
     return JSON.parse(this.#get('rewind') ?? 'null')
   }
 
-  async #rewindApp(request: Request, rewind: ReturnType<typeof handoff>) {
-    let { bookmark, carry, receipt } = await request.json() as {
-      bookmark?: unknown
-      carry?: unknown
-      receipt?: unknown
-    }
-    if (
-      typeof bookmark != 'string' || !bookmark ||
-      carry != null && !(typeof carry == 'string' && mintedEid(carry)) ||
-      receipt != null && (receipt !== carry || !this.#bind.STORE)
-    ) {
-      throw new Refused('/restore takes a bookmark and a rewind identity')
-    }
-    let { storage, abort } = this.#ctx
-    if (!storage.onNextSessionRestoreBookmark || !abort) {
-      throw new Refused('This store does not offer point-in-time recovery')
-    }
-    let id = typeof carry == 'string' ? carry : mint()
-    try {
-      // The rows put back may hold eids the filter the directory names
-      // lacks: it names none until the store makes one of the rows it holds.
-      let keeps = this.#keepsEids()
-      this.#rewinding = true
-      await this.#forgetAppCopy()
-      if (keeps) await this.#eids.forgot()
-      await this.#forgetLexicon()
-      this.#put('rewind', JSON.stringify({ id }))
-      await storage.sync?.()
-      if (receipt != null) {
-        // The caller's initial bookmark predates the exclusive visit. Keep
-        // the bookmark taken here so undo also includes intervening writes.
-        let from = await storage.getCurrentBookmark?.()
-        if (!from) throw new Refused('Could not save the pre-restore bookmark')
-        await stamp({ STORE: this.#bind.STORE! }, {
-          entities: [{
-            entity: { eid: id },
-            restored: { from_bookmark: from },
-          }],
-        })
-      }
-      await rewind.save(id, salesForRestore(this.#graph))
-    } catch (error) {
-      this.#rewinding = false
-      this.#copyClosed = false
-      this.#restored.forget()
-      this.#rewindRead = undefined
-      caught(error, { request: 'prepare app rewind', store: this.#name() })
-      throw error
-    }
-    // A failed response can leave scheduling uncertain. Restart either way:
-    // the marker on the next incarnation determines which file it has.
-    let undo: string
-    try {
-      undo = await storage.onNextSessionRestoreBookmark(bookmark)
-    } catch (error) {
-      caught(error, { request: 'schedule app rewind', store: this.#name() })
-      this.#rewound = true
-      return this.#restart()
-    }
-    this.#rewound = true
-    // Older callers still collect the undo bookmark before asking for restart.
-    if (carry == null) return Response.json({ undo })
-    return this.#restart()
-  }
-
   #restart() {
     this.#ctx.abort?.(RESTORING)
     return Response.json({ ok: true })
@@ -9329,29 +9221,7 @@ export class Store extends Durable {
       if (this.#rewindMark()?.id != was) await this.clock.renew()
       return
     }
-    let name = this.#get('name') ?? ''
-    let held = await this.#pendingRewind(name)
-    if (!held) return
-    let rewind = this.#rewindOf(name)!
-    let before = this.#rewindMark()
-    // The marker was committed after the target bookmark was chosen. If it
-    // survived, the restart came before scheduling, or replay already landed.
-    if (before?.id != held.id) {
-      await rewind.replay(
-        held,
-        (rows: Bundle[]) => replaySales(this.#kernelGraph(this.#graph), rows),
-      )
-      this.#put('rewind', JSON.stringify({ id: held.id, orders: held.count }))
-    }
-    // What the put-back rows say this store told is from before: the
-    // directory names no filter since the rewind began (`#rewindApp`), and
-    // the bytes of the one the rows name may be gone, so it is made afresh.
-    if (this.#get('eids')) this.#put('eids', 'null')
-    // The alarm came back with the rows, and nothing scheduled it.
-    await this.clock.renew()
-    await this.#ctx.storage.sync?.()
-    await rewind.clear(held)
-    this.#rewindRead = Promise.resolve(null)
+    await this.#appRewind.settle(this.#get('name') ?? '')
   }
 
   // The platform's providers, stood up before a seed is checked or applied.
