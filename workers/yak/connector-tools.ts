@@ -22,7 +22,6 @@ import { invitation } from './referral.ts'
 import { RAN } from '@yaks/operator/operator-timing'
 import { bench } from './sandbox.ts'
 import { onHold } from './model-spend.ts'
-import { signer } from '@yaks/secrets/signed'
 import { entered } from '@yaks/host/documents'
 import { observer, within as observing } from '@yaks/workerd/defects'
 import { released, versionSource } from '@yaks/release/app-release'
@@ -45,23 +44,18 @@ import type { Screening } from '@yaks/operator/screen-tools'
 import type { Loading } from '@yaks/store/store-load-tool'
 import { storeLoadReach } from './store-load-reach.ts'
 import { type Comp } from '@yaks/graph'
-import { line } from '@yaks/query'
 import type { Reach as Connecting } from '@yaks/connections/reach'
 import type { Reach as Serving } from '@yaks/mcp-client/tools'
-import type { AppAt, Reach } from '@yaks/platform/tool-reach'
+import type { Reach } from '@yaks/platform/tool-reach'
+import { toolReach } from '@yaks/connector/tool-reach'
+import type { Env } from './env.ts'
 import type { ReachingCommands } from '@yaks/connector/command-tools'
 import { KEPT_DAYS } from '@yaks/cloudflare/analytics-engine'
-import { system } from '@yaks/fp'
 import type { Reach as Crediting } from '@yaks/connections/credential-tools'
-import {
-  signUpload,
-  UPLOAD_LIFETIME,
-  UPLOAD_PATH,
-} from '@yaks/blob/connector-upload'
 import { apex, url as hostUrl } from '@yaks/platform/host'
-import { KERNEL, metaOf } from '@yaks/store/meta'
+import { KERNEL } from '@yaks/store/meta'
 import { vaulted } from '@yaks/connections/vault'
-import { refuse, text } from '@yaks/tools/arguments'
+import { refuse } from '@yaks/tools/arguments'
 import { attachmentBytes, attachmentStream } from './build-door.ts'
 import { operatorRecovery } from './build-door.ts'
 import { withdrew } from './withdrawn.ts'
@@ -70,7 +64,6 @@ import { sharedWords, trash, trashedApp, untrash } from './erase.ts'
 import type { AppWork } from '@yaks/release/tools'
 import { showcase } from '@yaks/gallery/showcase'
 import type { Publishing } from '@yaks/gallery/tools'
-import { blobPrefix } from '@yaks/blob/blob-prefix'
 import { connector } from './config.ts'
 import { serversReach } from './connected-mcp.ts'
 import {
@@ -86,7 +79,6 @@ import {
   appRoleFor,
   appRoleReviewer,
   appRoleRows,
-  mailbox,
   stamp,
   stamping,
   url as appUrl,
@@ -108,7 +100,6 @@ import { r2RawObjects } from '@yaks/platform/bucket'
 import { vocabFacets } from './vocab-load.ts'
 import { peopleReach } from './people-reach.ts'
 import { workerKey } from './platform-keys.ts'
-import { titling } from '@yaks/identity/session'
 import { asCaller, vouched } from '@yaks/platform/caller'
 import { meta } from './speaks.ts'
 import {
@@ -136,60 +127,20 @@ import type { LinkRewriter } from '@yaks/serving/page-links'
 import { spaceToolReach } from './space-tool-reach.ts'
 import type { SpaceReach } from '@yaks/directory/tools'
 
-// An app the caller was admitted to, as a tool reaches it.
-let appAt = (
-  ctx: Ctx,
-  { space, app, who, store }: Awaited<ReturnType<typeof inApp>>,
-): AppAt & Awaited<ReturnType<Connecting['app']>> => {
-  let door = metaOf(store, vouched(who))
-  // Rows wear the caller's name, which only a write has to read.
-  let graph: typeof door = {
-    ...door,
-    apply: async (bundles, headers, opts) =>
-      await door.apply(
-        bundles,
-        { ...await titling(ctx.dir, who.person), ...headers },
-        opts,
-      ),
-  }
-  return {
-    space,
-    app,
-    who,
-    graph,
-    acting: ctxOf(ctx.env, who),
-    offersService: async () =>
-      Object.values((await declarationOf(ctx.env, space, app)).tools)
-        .some((t) => t.service && t.discoverable !== false),
-    connectService: async (service, operations) =>
-      await (await import('./service-call.ts')).connectService(
-        ctx.env,
-        ctx.dir,
-        { space, app },
-        who,
-        service,
-        operations,
-      ),
-    uploads: async () => {
-      let denied = await belowFloor(ctx.env, space, app, who)
-      if (denied) throw refuse('access', denied.message)
-      let accepts = await acceptsOf(ctx.env, space, app)
-      return (bytes, o) =>
-        uploaded(ctx.env, space, app, graph, bytes, { ...o, accepts })
-    },
-    store,
-    vocab: async () =>
-      appVocab((await declarationOf(ctx.env, space, app)).vocab),
-    kept: () => ({
-      objects: r2RawObjects(ctx.env.BLOBS),
-      prefix: blobPrefix(space, app),
-    }),
-    outside: async () => ({
-      mail: mailbox(space, app, ctx.env),
-      connections: await spaceConnections(ctx.env, space, app),
-    }),
-  }
-}
+let { appAt, linking, everyConnection } = toolReach<Env, Ctx>({
+  // Read when used: these modules load one another.
+  inSpace: (...args) => inSpace(...args),
+  ctxOf: (...args) => ctxOf(...args),
+  connectionsOf: (...args) => connectionsOf(...args),
+  spaceConnections: (...args) => spaceConnections(...args),
+  declaration: (...args) => declarationOf(...args),
+  vocab: (words) => appVocab(words),
+  belowFloor: (...args) => belowFloor(...args),
+  acceptsOf: (...args) => acceptsOf(...args),
+  uploaded: (...args) => uploaded(...args),
+  connectService: async (...args) =>
+    await (await import('./service-call.ts')).connectService(...args),
+})
 
 type Reaches =
   & Loading
@@ -210,44 +161,6 @@ type Reaches =
   & Pick<Places, 'outside'>
   & ReturnType<typeof peopleReach>
   & ReturnType<typeof domainReach>
-
-// A link the caller may send one file to, dying with their own credential.
-let linking =
-  (ctx: Ctx, secret: string): Reach['uploadLink'] => async (ticket) => {
-    let until = Math.min(
-      (ctx.env.CLOCK ?? system).now() + UPLOAD_LIFETIME,
-      (ctx.who?.until ?? Infinity) * 1000,
-    )
-    let token = await signUpload(signer(secret), {
-      ...ticket,
-      person: ctx.person,
-      until,
-    })
-    return { url: hostUrl(ctx.env, UPLOAD_PATH), token, until }
-  }
-
-// Every connection of the space a call names. The list is asked by the walk to
-// the space, its address or the caller's seats where the call names none,
-// beside admitting the caller, so both travel as one trip.
-let everyConnection =
-  (ctx: Ctx): Reaches['connections']['all'] => async (args) => {
-    let admitted = inSpace(ctx, args)
-    let view = await connectionsOf(
-      ctx.env,
-      admitted.then((a) => a.space),
-      ctx.person,
-      {
-        dir: ctx.dir,
-        catalog: false,
-        deferSettlement: true,
-        by: args.space == null
-          ? line`.members_space.member.person=${ctx.person}`
-          : line`.space.slug=${text(args.space, 'space')}`,
-      },
-    )
-    let { space } = await admitted
-    return { space, list: view.list, borrowed: view.borrowed }
-  }
 
 /** What a call's tools reach, as its caller. */
 export let reachOf = (

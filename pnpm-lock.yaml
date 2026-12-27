@@ -2177,6 +2177,9 @@ importers:
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react
+      '@yaks/secrets':
+        specifier: 0.2.43
+        version: link:../secrets
       '@yaks/serving':
         specifier: 0.2.43
         version: link:../serving
