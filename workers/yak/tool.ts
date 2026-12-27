@@ -128,7 +128,7 @@ export type Ctx = {
   // The same tools whole, which `commands` says to a client whose list is
   // older (@yaks/connector/command-tools `platformListing`).
   listed?: () => NamedTool[]
-  // What the apps in reach say about themselves (standing.ts), read when it
+  // What the apps in reach say about themselves (@yaks/connector/app-roster), read when it
   // is asked for, by the door that also puts the roster in
   // `initialize.instructions` (mcp.ts). `about` says it again, because a
   // client that cached the instructions at connect has no other way to read

@@ -93,7 +93,7 @@ let MANIFEST = new Set([
   // app's inside exactly as much as the `.json` is.
   '/vocab.json',
   '/vocab.yml',
-  // The notes file (workers/yak standing.ts `NOTES`).
+  // The notes file (@yaks/connector/app-roster `NOTES`).
   '/NOTES.md',
   // The app's redirects (workers/yak redirects.ts): rules for the gateway.
   '/_redirects',

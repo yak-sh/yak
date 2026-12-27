@@ -2249,8 +2249,9 @@ contains whose it is and what it is called, and its text is the space's to
 write. The runner wears both on every ask (@yaks/harness `wear`), so an edit to
 either reaches every Operator on its next turn, and `sending.instructions`
 records what each ask was sent. After them come where it is: the apps in reach,
-what the person has said here, and the spaces it reaches (standing.ts). What a
-tool is for is said in that tool's description, where the code gives it.
+what the person has said here, and the spaces it reaches
+(@yaks/connector/app-roster). What a tool is for is said in that tool's
+description, where the code gives it.
 
 Model spending reserves each provider call's maximum in the directory before
 submission. The atomic reservation debits the space's shared model and voice

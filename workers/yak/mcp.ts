@@ -1,3 +1,5 @@
+import { type Entry, names, picked, section } from '@yaks/connector/app-roster'
+import { standing } from './standing.ts'
 import { lentStore } from './machine.ts'
 import { gitLoan } from '@yaks/directory/directory-git'
 import { type AppWork, followed } from './app-following.ts'
@@ -10,7 +12,6 @@ import {
   conversationIn,
 } from '@yaks/connector/connected-activity'
 import { servingOf } from '@yaks/connector/connector-serving'
-import { type Entry, names, picked, section, standing } from './standing.ts'
 import {
   early,
   observing,
@@ -260,7 +261,7 @@ let serving = async (
     : needsReach(rpc)
     ? await c.time('reach', () => inReach(ctx))
     : undefined
-  // What the apps in reach report about themselves (standing.ts, T-34425):
+  // What the apps in reach report about themselves (@yaks/connector/app-roster, T-34425):
   // every one of them named, with what it holds and its own commands. That
   // list is carried in the instructions, which is what a model reads before it
   // reads anything else, so an app already made is found rather than made a
@@ -271,7 +272,7 @@ let serving = async (
   // their own notes.
   //
   // Each is read only by the exchange that says it — `initialize` the roster,
-  // `about` the notes, a prompt the apps — and once (standing.ts): every other
+  // `about` the notes, a prompt the apps — and once (@yaks/connector/app-roster): every other
   // call reads no app's notes and no space's memories.
   let stood = standing(ctx, reach)
   ctx.standing = stood.notes

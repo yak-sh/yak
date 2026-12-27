@@ -51,7 +51,7 @@ let hold = (at: string, text: string) => {
 // Operator's first turn on a fresh isolate read 93 through Files, a second
 // each, and its context took 2.2 s (T-7735). Each app's entry names the
 // declaration it was read at beside its text, so an app whose release moved
-// is read again alone. Like a caller's roster (standing.ts `rosterAt`), it
+// is read again alone. Like a caller's roster (@yaks/connector/app-roster `rosterAt`), it
 // holds what apps declare, never what a person wrote.
 let gatheredAt = (holder: string) => `.declared/${holder}.json`
 type Gathered = Record<string, [at: string, text: string]>

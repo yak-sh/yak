@@ -599,7 +599,7 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
 
   let speaking = async (ctx: C, apps: Reach[]): Promise<Vocab> => {
     // Each store's words as the document it keeps, read once per request
-    // (store-reach.ts `vocabAt`): the roster already asked for them (standing.ts
+    // (store-reach.ts `vocabAt`): the roster already asked for them (@yaks/connector/app-roster
     // `kindsOf`).
     // The directory's vocabulary belongs to the directory, not an app's
     // declaration; the store applies its own vocabulary to the query.
@@ -614,7 +614,7 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
       for (let [name, schema] of Object.entries(one.$defs ?? {})) {
         if (!defs[name] && !core.def(name)) defs[name] = schema
       }
-      // The kinds an app names, which the roster lists to the agent (standing.ts
+      // The kinds an app names, which the roster lists to the agent (@yaks/connector/app-roster
       // `kindsOf`), are words of the reach too.
       for (let [name, kind] of Object.entries(one.kinds ?? {})) {
         if (!kinds[name] && !core.kind(name)) kinds[name] = kind

@@ -188,7 +188,7 @@ export let wroteAt = async (
  * carrying its bytes for the draft to put (`wroteAt`, once it has hashed them)
  * or already pinned (`pinning`). What turns on where a file lands is checked
  * here, by the path it lands at: the app's notes, the one file with a ceiling
- * of its own (standing.ts), handed whole to any agent that can reach the app,
+ * of its own (@yaks/connector/app-roster), handed whole to any agent that can reach the app,
  * so refused over the cap at the write rather than truncated at the read; and
  * an icon.svg, drawn. Then the space's room, then the draft: the one
  * `draft` names, else the writer's own (written.ts `modifying`).

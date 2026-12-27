@@ -1,8 +1,8 @@
 // A listing of one space keeps the lines it read in the caller's roster, so
 // the next isolate reads one object rather than each app (T-7735).
+import { listed } from './standing.ts'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { listed } from './standing.ts'
 import { platform } from './serving-probe.ts'
 import { app as fixture, space as home } from './testing.ts'
 import type { Ctx } from './tools.ts'

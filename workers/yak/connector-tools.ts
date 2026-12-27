@@ -1,3 +1,4 @@
+import { appEntry } from './standing.ts'
 import type { Proposing } from '@yaks/release/app-proposal-tool'
 import { lentStore } from './machine.ts'
 import { connectorOf } from '@yaks/connector/connector-roster'
@@ -110,7 +111,6 @@ import { workerKey } from './platform-keys.ts'
 import { titling } from '@yaks/identity/session'
 import { asCaller, vouched } from '@yaks/platform/caller'
 import { meta } from './speaks.ts'
-import { appEntry } from './standing.ts'
 import {
   admin,
   type Ctx,

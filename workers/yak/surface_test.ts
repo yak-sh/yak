@@ -20,6 +20,12 @@
 //
 // The walks are name_test.ts's, for the same reason: a directory and a roster
 // rather than a hand-kept list, so a tool added tomorrow is covered tomorrow.
+import {
+  type Entry,
+  HAS_NOTES,
+  passage,
+  section,
+} from '@yaks/connector/app-roster'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { core } from '@yaks/mcp'
@@ -29,8 +35,6 @@ import { PROMPTS, WORK } from '../../plugins/yaks-app/prompts.ts'
 import { CONNECTOR } from '@yaks/site/crawlers'
 import { TOOLS } from './tools.ts'
 import { platformVocab } from './vocab.ts'
-import { HAS_NOTES, passage, section } from './standing.ts'
-import type { Entry } from './standing.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 
 // The shapes a classifier reads as an instruction about content. Small on

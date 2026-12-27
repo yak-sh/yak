@@ -347,7 +347,7 @@ export let PLATFORM_WORDS = [PLATFORM, 'yaks app', 'Operator']
 
 /**
  * The most characters a space's or an app's title may be (T-37885). A title is
- * a name: it heads the app on every agent's roster (standing.ts `entry`), on
+ * a name: it heads the app on every agent's roster (@yaks/connector/app-roster `entry`), on
  * the space page and in the gallery, so it is one line and a short one.
  */
 export let TITLE = 80

@@ -2,18 +2,18 @@
 // ceiling a write is refused against, the roster every agent is handed, the
 // notes `about` hands over on top of it, the prompt names a person picks
 // from.
+import {
+  type Entry,
+  HAS_NOTES,
+  names,
+  passage,
+  picked,
+} from '@yaks/connector/app-roster'
+import { listed } from './standing.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { NOTES_LIMIT as CAP } from '@yaks/serving/files'
-import {
-  type Entry,
-  HAS_NOTES,
-  listed,
-  names,
-  passage,
-  picked,
-} from './standing.ts'
 import { tooLong } from '@yaks/serving/files'
 import { memoryBucket } from '@yaks/blob/memory'
 import { app as fixture, space as home } from './testing.ts'

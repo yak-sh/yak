@@ -1,3 +1,5 @@
+import { described, holds } from '@yaks/connector/app-roster'
+import { appEntry, listed, told } from './standing.ts'
 import {
   type Options as RuntimeOptions,
   type Runtime,
@@ -38,7 +40,6 @@ import {
 } from './operator-context.ts'
 import { NAMING } from '@yaks/operator/operator-conversations'
 import { inReach } from './declared.ts'
-import { appEntry, described, holds, listed } from './standing.ts'
 import { connected, reaching } from './agent.ts'
 import { coded } from './agent-code.ts'
 import {
@@ -110,7 +111,6 @@ import { choices } from '@yaks/speech/choices'
 import { onHere } from '@yaks/serving/speech-account'
 import type { OracleHost } from '@yaks/operator/operator-oracles'
 import { instructions } from '../../plugins/yaks-app/guide.ts'
-import { told } from './memory.ts'
 import type { Reach } from './reach.ts'
 import { appConnections } from './connection-tools.ts'
 
@@ -125,7 +125,7 @@ export let oracles: OracleHost<Ctx, Reach> = {
   listed: (ctx, reach, scope) => listed(ctx, reach, scope),
   holds: (kinds) => holds(kinds),
   entry: (ctx, space, app) => appEntry(ctx, space, app),
-  told: (ctx, space) => told(ctx.env, space),
+  told: (ctx, space) => told(ctx, space),
   guide: (ctx) => instructions(ctx.env),
 }
 
