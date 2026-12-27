@@ -52,6 +52,10 @@ storage or transport; the client does not own either.
 - `eid-filter` tells the directory which eids a store may hold (`tell`) and
   reads back what a reach's stores say (`namedFilters`, `holding`), so a read by
   eid asks only the stores that may hold it. `eid-keeper` keeps a store's own.
+- `store-eids`: `storeEids(host)`, that keeper over the store object of an app:
+  whether it keeps a filter, when one is owed, and what follows each write
+- `store-kernel`: `storeKernel(host)`, what an app's store tells the directory
+  of itself, its bytes and that its data changed
 - `used` keeps the hourly receipts of an app's or person's last use, an app's
   last change and error, and the retired query spellings its code still sends.
   `scheduleUse`, `scheduleBy`, `scheduleMark` and `scheduleRetired` send one per

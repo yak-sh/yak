@@ -52,7 +52,7 @@ import { lightListing } from '@yaks/store/light-listing'
 import { storeSchedule } from '@yaks/store/store-schedule'
 import { type GraphPages, graphPages } from '@yaks/store/graph-pages'
 import { branchStorage, mainStorage } from '@yaks/store/store-binding'
-import type { Kernel, Lent } from '@yaks/store/lent'
+import type { Lent } from '@yaks/store/lent'
 import { shellLend } from '@yaks/sandbox/shell'
 import { eraseStore } from '@yaks/store/app-storage'
 import { weighing } from '@yaks/directory/weigh'
@@ -204,7 +204,7 @@ import {
   type Tags,
   type Timer,
 } from '@yaks/api'
-import { blobRead, patient, sqliteBlobs } from '@yaks/blob'
+import { blobRead, sqliteBlobs } from '@yaks/blob'
 import { keptFaces } from '@yaks/face/kept-faces'
 import { faceDoor } from '@yaks/face/door'
 import { faceStore } from './faces.ts'
@@ -274,7 +274,7 @@ import {
   queueOf,
   texts,
 } from '@yaks/embedding'
-import { type Clock, isPromise, lazy, sleep, system, within } from '@yaks/fp'
+import { type Clock, isPromise, lazy, sleep, system } from '@yaks/fp'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import '@yaks/trace/local'
 import { setImmediate } from 'node:timers'
@@ -399,16 +399,14 @@ import { personLine } from '@yaks/directory/person-lines'
 import { personWatch } from '@yaks/directory/person-watch'
 import {
   retiredIn,
-  scheduleMark,
   scheduleRetired,
   scheduleUse,
   USED,
   using,
 } from '@yaks/directory/used'
 import { eidDoor } from '@yaks/directory/eid-door'
-import { EIDS_WAIT, tell as tellEids } from '@yaks/directory/eid-filter'
-import { keeper } from '@yaks/directory/eid-keeper'
-import { added, eids as everyEid } from '@yaks/sqlite/meta'
+import { storeEids } from '@yaks/directory/store-eids'
+import { storeKernel } from '@yaks/directory/store-kernel'
 import { writeLog } from '@yaks/sqlite/writes'
 import { graphCommands } from '@yaks/connector/graph-commands'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
@@ -2555,7 +2553,7 @@ export class Store extends Durable {
       earliest(
         this.kind == 'directory' ? await nextDirect(this.#graph) : null,
         this.#credentialDraftsOwed() ? now : null,
-        this.#eidsOwed(),
+        this.#eids.owed(),
       ),
     // Told to the directory (@yaks/directory/store-alarm), whose hourly check
     // finds a store that lost its alarm.
@@ -2596,14 +2594,6 @@ export class Store extends Durable {
     keep: (work) => this.#ctx.waitUntil?.(work),
     report: (error, request) => defect(error, { request, store: this.#name() }),
   })
-
-  // When a filter whose making was cut off is to be made again
-  // (eid-keeper.ts): its plan outlives the instance, and its alarm may not.
-  #eidsOwed = (): number | null =>
-    this.#keepsEids() ? this.#eidsPlanned()?.at ?? null : null
-
-  #eidsPlanned = (): { at: number; failures: number } | null =>
-    JSON.parse(this.#get('eids-remake') ?? 'null')
 
   #credentialDraftsOwed = () =>
     this.kind == 'directory' && vaulted(this.#bind) &&
@@ -2716,7 +2706,7 @@ export class Store extends Durable {
       now: this.#now,
       retry: Store.RETRY,
       alarmJob: (job, run) => this.#alarmJob(job, run),
-      afterWrite: () => this.#eidsAfter(true, false),
+      afterWrite: () => this.#eids.after(true, false),
       profile: () => this.#profile,
       trace: (entry, work) => this.#traced(entry, work),
       frameLabel: (entry) => {
@@ -2825,7 +2815,7 @@ export class Store extends Durable {
     retrying: () => this.#refusal.waits(),
     replay: () => this.#log.mend(),
     directory: () => this.kind == 'directory',
-    keepsEids: () => this.#keepsEids(),
+    keepsEids: () => this.#eids.keeps(),
     work: {
       deploy: () => this.#deployment.work(),
       workers: () => this.#ring(),
@@ -3274,74 +3264,40 @@ export class Store extends Durable {
   // The queue as a worker is served it, over the door.
   #owedTexts = queueOf(this.#embeds)
 
-  // ---- what it tells its kernel (@yaks/store/lent `Kernel`) -------------
-  //
-  // The bytes it holds and that its data changed go to the directory, for the
-  // meter and the admin's list (@yaks/directory/graph), and the words it holds
-  // to the Lexicon (`#lexicon`, @yaks/fts/graph). A draft's store tells none.
-  #kernel: Kernel = {
-    known: () =>
-      !!this.#get('app') && !!this.#bind.STORE &&
-      !this.#name()?.startsWith('preview/'),
-    held: (bytes) =>
-      weighed({ STORE: this.#bind.STORE! }, this.#get('app')!, bytes),
+  // What it tells its kernel (@yaks/directory/store-kernel): its bytes, and that
+  // its data changed. The words it holds go to the Lexicon (`#lexicon`).
+  #kernel = storeKernel({
+    app: () => this.#get('app'),
+    name: () => this.#name(),
+    bound: () => !!this.#bind.STORE,
+    held: (app, bytes) => weighed({ STORE: this.#bind.STORE! }, app, bytes),
     mark: {
       get: () => this.#get('weighed'),
       put: (bytes) => this.#put('weighed', bytes),
     },
-    // At most a receipt an hour (@yaks/directory/used). An install or a schema
-    // move changes no one's data.
-    changed: () => {
-      if (!this.#kernel.known() || this.#useScope.getStore()?.maintenance) {
-        return
-      }
-      scheduleMark(
-        lentStore(this.#bind),
-        this.#get('app')!,
-        'changed',
-        (work) => this.#ctx.waitUntil?.(work),
-      )
-    },
-    wait: (work) => this.#ctx.waitUntil?.(work),
+    maintenance: () => !!this.#useScope.getStore()?.maintenance,
+    sender: () => lentStore(this.#bind),
+    keep: (work) => this.#ctx.waitUntil?.(work),
     failed: (error, request) => defect(error, { request, store: this.#name() }),
-  }
+  })
   // Its size told outside a write: its own upkeep grows the file too.
   #weigh = weighing(this.#kernel, () => bytesOf(this.#sql))
 
-  // Which eids this app's store may hold (@yaks/directory/eid-keeper), told to
-  // the directory so a read across a reach asks this store only for an eid it
-  // may hold. Only the store an app's row names keeps one, and not while its
-  // rows are being put back as they were (`#rewinds`).
-  #eids = keeper({
-    added: () => added(this.#sql),
-    eids: () => everyEid(this.#sql),
-    kept: () => JSON.parse(this.#get('eids') ?? 'null'),
-    keep: (k) => this.#put('eids', JSON.stringify(k)),
-    pending: () => this.#eidsPlanned(),
-    plan: (work) => this.#put('eids-remake', JSON.stringify(work)),
+  // Which eids this app's store may hold, told to the directory
+  // (@yaks/directory/store-eids).
+  #eids = storeEids({
+    able: () =>
+      !!this.#sql && !!this.#bind.STORE && !!this.#bind.BLOBS &&
+      this.kind == 'app',
+    paused: () => this.#rewinds.rewinding() || this.#dormancy.asleep(),
+    sql: () => this.#sql,
+    read: (key) => this.#get(key),
+    write: (key, value) => this.#put(key, value),
+    bucket: () => this.#bind.BLOBS!,
+    directory: () => storeOf(this.#bind.STORE!, DIRECTORY),
     arm: (at) => this.#schedule.arm(at, 'eid filter'),
-    put: async (key, bytes) =>
-      void await patient(
-        () => this.#bind.BLOBS!.put(key, bytes),
-        (ms) => sleep(ms, undefined, clockOf(this.#time)),
-      ),
-    drop: async (key) =>
-      void await patient(
-        () => this.#bind.BLOBS!.delete(key),
-        (ms) => sleep(ms, undefined, clockOf(this.#time)),
-      ),
-    tell: (filter) =>
-      tellEids(
-        storeOf(this.#bind.STORE!, DIRECTORY),
-        this.#get('app')!,
-        this.#get('name')!,
-        filter,
-      ),
-    wait: (heard) => within(heard, EIDS_WAIT),
-    now: () => this.#now(),
-    sleep: (ms) => sleep(ms, undefined, clockOf(this.#time)),
-    // Behind the answer, and so no request's round trips (lib/hops.ts).
-    behind: (work) => this.#ctx.waitUntil?.(apart(work)),
+    clock: () => clockOf(this.#time),
+    keep: (work) => this.#ctx.waitUntil?.(work),
     report: (error, request) => defect(error, { request, store: this.#name() }),
   })
   #eidDoor = eidDoor({
@@ -3354,25 +3310,6 @@ export class Store extends Durable {
     },
     failed: (error) => defect(error, { request: 'eid filter backfill' }),
   })
-
-  #keepsEids(): boolean {
-    if (!this.#sql || !this.#bind.STORE || !this.#bind.BLOBS) return false
-    let name = this.#get('name') ?? ''
-    return !!this.#get('app') && this.kind == 'app' &&
-      !name.startsWith('preview/') && !this.#get('copied') &&
-      !this.#rewinds.rewinding() && !this.#dormancy.asleep()
-  }
-
-  // After an answer or a run that may have written (@yaks/platform/eid-keeper
-  // `after`). What fails here is reported, and fails neither the answer nor
-  // the socket's handler it follows.
-  async #eidsAfter(wrote: boolean, remake = true): Promise<void> {
-    try {
-      if (this.#keepsEids()) await this.#eids.after(wrote, remake)
-    } catch (error) {
-      defect(error, { request: 'eid filter', store: this.#name() })
-    }
-  }
 
   // A failure of the Store's own work belongs to the platform tracker,
   // tagged by its catch and store, rather than written into the app's rows.
@@ -3432,7 +3369,7 @@ export class Store extends Durable {
     confirms: this.#confirms,
     watches: [this.#leaving, this.#slow],
     serve: (request) => this.#fetch(request),
-    eids: (wrote, remake) => this.#eidsAfter(wrote, remake),
+    eids: (wrote, remake) => this.#eids.after(wrote, remake),
     copied: () => this.kind == 'directory' && !!this.#bind.SERVING_COPY,
     confirmed: (revision) => this.#fences.confirmed(revision),
     committed: () => this.#fences.committed(),
@@ -3567,7 +3504,7 @@ export class Store extends Durable {
         this.#bind.LEXICON &&
           this.#get('lexicon') != fieldsSaid(worded(shape.searchable))
           ? this.#soon()
-          : null, this.#eidsOwed),
+          : null, this.#eids.owed),
     listed: (request, read) => this.#queries.listed(request, read),
     copy: (request, g) => this.#queries.forCopy(request, g),
     used: () => this.#used(),
@@ -4346,7 +4283,7 @@ export class Store extends Durable {
       }
     },
     eids: {
-      keeps: () => this.#keepsEids(),
+      keeps: () => this.#eids.keeps(),
       forgot: () => this.#eids.forgot(),
     },
     receipts: () => !!this.#bind.STORE,
