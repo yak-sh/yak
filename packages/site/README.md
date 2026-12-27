@@ -23,6 +23,9 @@ which `workers/yak/site/` hands in and `deno task content` draws from into
 - `./document`: the document every page of the platform is. `page` renders a
   tree of parts, `shell` takes markup already drawn, and each loads the scripts
   its parts call for.
+- `./crawlers`: robots.txt, the sitemap, llms.txt, security.txt and the
+  connector's name and icons, over the guide the host lends.
+- `./listed-pages`: the public pages as those lists name them.
 - `./status-pages`: what a person sees when nothing is at an address, an app or
   space is in the trash, something broke, or a drop or invitation is answered.
 - `./data-page`: the page @yaks/data-editor draws an app's data on.

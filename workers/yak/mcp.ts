@@ -135,7 +135,7 @@ import { SIGNIN } from '@yaks/connector/preauth'
 import type { Reach } from './reach.ts'
 import { PROMPTS, WORK } from '../../plugins/yaks-app/prompts.ts'
 import { says } from '@yaks/platform/routes'
-import { connector } from './seo.ts'
+import { connector } from '@yaks/site/crawlers'
 import { VERSION } from '@yaks/directory/running'
 import { type Ctx, TOOLS } from './tools.ts'
 import { tier } from '@yaks/graph/tools'
@@ -296,7 +296,7 @@ let serving = async (
     // instead (refusals.ts), with the space the call was made in.
     refused: hearing(ctx.env, admitted(ctx)),
     // The name, the one-line description and the picture, from the one place
-    // they are written (seo.ts connector, T-34415): a client that reads
+    // they are written (@yaks/site/crawlers connector, T-34415): a client that reads
     // `serverInfo` shows this connector with a face, and nobody has to type
     // any of it into a form.
     ...connector(ctx.env),

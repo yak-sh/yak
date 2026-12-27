@@ -25,7 +25,8 @@ import {
   skillPageAt,
 } from '@yaks/platform/routes'
 import { type Reputation, reputation, reputationOf } from './gallery-row.ts'
-import { INTEGRATIONS, type Rated, rating } from './integrations.ts'
+import { INTEGRATIONS } from '@yaks/site/listed-pages'
+import { type Rated, rating } from './integrations.ts'
 import { integrationDirectory } from '@yaks/connections/connection-catalog'
 import { listingResults, publishedPages } from '@yaks/dashboard/jump-listings'
 import { paged } from './skill-page.ts'

@@ -88,7 +88,7 @@ import {
 import { buyWords, offerLd } from '@yaks/selling/price'
 import { priceTag } from '@yaks/text/money'
 import { markup } from '@yaks/html'
-import { GALLERY } from './seo.ts'
+import { GALLERY } from '@yaks/site/listed-pages'
 import { type Shown, shownOf } from '@yaks/gallery/gallery-listings'
 export {
   found,
@@ -115,7 +115,7 @@ import { sessionAt } from './session.ts'
 import { CallError } from '@yaks/tools/errors'
 
 // Where the gallery lives, and where a letter's links land. What the page says
-// about itself — its title and its line — is seo.ts's, beside the same two
+// about itself — its title and its line — is @yaks/site/listed-pages', beside the same two
 // facts about every other page of this site; a page the worker draws is still
 // one of the site's pages, and the list it belongs to is kept in one place.
 export let PATH = GALLERY.path

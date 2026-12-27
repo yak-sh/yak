@@ -21,7 +21,9 @@
     "./ui-guide": "./ui-guide.ts",
     "./friends-pane": "./friends-pane.ts",
     "./status-pages": "./status-pages.ts",
-    "./data-page": "./data-page.ts"
+    "./data-page": "./data-page.ts",
+    "./crawlers": "./crawlers.ts",
+    "./listed-pages": "./listed-pages.ts"
   },
   "license": "Apache-2.0",
   "description": "yaks.app's public pages and the brand they share.",

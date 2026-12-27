@@ -275,7 +275,7 @@ let answer = async (
         prompts: { listChanged: true },
       },
       // The face, before signing in — the same one the signed-in door answers
-      // (seo.ts connector, mcp.ts). It is what a directory reviewer and a
+      // (@yaks/site/crawlers connector, mcp.ts). It is what a directory reviewer and a
       // connector form both read first, so it must not wait on a grant.
       serverInfo: words.connector(site),
       // What a signed-in caller gets here is the whole recipe for building

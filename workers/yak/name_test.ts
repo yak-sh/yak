@@ -17,7 +17,7 @@ import { core } from '@yaks/mcp'
 import { INSTRUCTIONS, PAGES, UNDO } from '../../plugins/yaks-app/guide.ts'
 import { DOCS, PUBLIC } from './preauth.ts'
 import { PROMPTS } from '../../plugins/yaks-app/prompts.ts'
-import { CONNECTOR } from './seo.ts'
+import { CONNECTOR } from '@yaks/site/crawlers'
 import { TOOLS } from './tools.ts'
 import { platformVocab } from './vocab.ts'
 

@@ -6,7 +6,8 @@ import {
   uriOf,
   whole,
 } from '../../plugins/yaks-app/guide.ts'
-import { addresses, connector, llms, robots, security, sitemap } from './seo.ts'
+import { addresses, llms, robots, sitemap } from './seo.ts'
+import { connector, security } from '@yaks/site/crawlers'
 
 test('seo: staging metadata and guide addresses stay on its own host', () => {
   let env = { APEX: 'yaks.fyi' }

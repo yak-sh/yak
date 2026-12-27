@@ -379,7 +379,7 @@ export let { fetch, query, edged, index, closed, shut }: AppServing<Env> =
     untrashSpace: async (...asked) =>
       (await import('./erase.ts')).untrashSpace(...asked),
     spaceRobots: async (origin, listed) =>
-      (await import('./seo.ts')).spaceRobots(origin, listed),
+      (await import('@yaks/site/crawlers')).spaceRobots(origin, listed),
     pill: (app) => standing(app) == 'listed' ? pilled('listed') : '',
     spaceIndex,
     spaceBinned,

@@ -37,7 +37,7 @@ import { publicPage } from '@yaks/serving/kept'
 export let PATH = '/docs'
 
 // What `/docs` says about itself. A drawn page has no file to read a title and
-// a line back out of, so seo.ts lists it from here (`RENDERED`).
+// a line back out of, so @yaks/site/crawlers lists it from here (`RENDERED`).
 export let DOCS = {
   path: PATH,
   title: 'Documentation · yaks.app',
@@ -76,7 +76,7 @@ export let CONTENTS: Page[] = [...PAGES, TECHNICAL]
 
 export let pathOf = (slug: string) => `${PATH}/${slug}`
 
-/** The guide's subject pages, drawn here (seo.ts `addresses`). */
+/** The guide's subject pages, drawn here (@yaks/site/crawlers `addresses`). */
 export let DRAWN = PAGES.map((p) => pathOf(p.slug))
 
 /** The markdown every one of these pages is drawn from: the same address plus
@@ -84,7 +84,7 @@ export let DRAWN = PAGES.map((p) => pathOf(p.slug))
 export let MARKDOWN = [PATH, ...CONTENTS.map((p) => pathOf(p.slug))]
   .map((path) => `${path}.md`)
 
-/** The technical page as the site lists it (seo.ts `RENDERED`), the way the
+/** The technical page as the site lists it (@yaks/site/crawlers `RENDERED`), the way the
  * gallery and the map are listed: drawn, so there is no file to read a title
  * and a line back out of. */
 export let TECH = {
@@ -123,7 +123,7 @@ let titled = (tokens: Token[]) => {
 }
 
 // The renderer, loaded when a page is drawn: marked builds its grammar when
-// it loads, and seo.ts imports this file for the addresses alone, so a static
+// it loads, and workers/yak/seo.ts imports this file for the addresses alone, so a static
 // import had every cold start pay for it (T-37977).
 let marked = () => import('@yaks/markdown')
 type Md = Awaited<ReturnType<typeof marked>>

@@ -17,7 +17,7 @@ import { copyable, firstAsk } from '@yaks/dashboard/page-parts'
 import { OAUTH } from '@yaks/platform/routes'
 
 /** The connector's face, as each form that adds it asks: its name and its
- * line (yaks.app's seo.ts `connector`). */
+ * line (@yaks/site/crawlers `connector`). */
 export let CONNECTOR = {
   title: PLATFORM,
   description: PITCH,

@@ -25,19 +25,11 @@ import { type Host, url } from '@yaks/platform/host'
 import { managePath } from '@yaks/platform/routes'
 import { drawn } from './site/copy.ts'
 import { head } from '@yaks/site/shell'
+import { INTEGRATIONS } from '@yaks/site/listed-pages'
 import { logo } from '@yaks/connections/connect-parts'
 import { drawn as theirs } from '@yaks/connections/theirs'
 import { type Directory, NO_UPTAKE } from './directory.ts'
 import { type Reputation, reputationOf, reputed } from './gallery-row.ts'
-
-/** The page's own words, read by seo.ts for the sitemap and llms.txt. */
-export let INTEGRATIONS = {
-  path: '/integrations',
-  title: 'Integrations: services your yaks apps can call',
-  description:
-    'Outside services a yaks app can call, with how to access each one. ' +
-    'yaks.app keeps connection credentials and sends them only to the service.',
-}
 
 /** An entry with what yaks.app says of it (gallery-row.ts): how many other
  * spaces connected it and whether we feature it. Nothing in the directory is

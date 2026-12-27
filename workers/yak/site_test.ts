@@ -1,7 +1,7 @@
 // Public-page contracts: shared navigation, valid jumps, documented
 // components, plan allowances that agree with the metering code, and the head
 // furniture an engine or a model reads — title, description, canonical, Open
-// Graph, JSON-LD — against the lists seo.ts builds `/sitemap.xml`,
+// Graph, JSON-LD — against the lists @yaks/site/crawlers builds `/sitemap.xml`,
 // `/robots.txt` and `/llms.txt` from (T-34288).
 //
 // Served pages hold no comments, since view-source shows them, so their notes
@@ -59,7 +59,8 @@ import { rate } from '@yaks/selling/fee'
 import { DRAWN, MARKDOWN } from '../../plugins/yaks-app/docs.ts'
 import { docFile } from '../../plugins/yaks-app/files.ts'
 import { page as galleryPage } from './gallery.ts'
-import { INTEGRATIONS, page as integrationsPage } from './integrations.ts'
+import { INTEGRATIONS } from '@yaks/site/listed-pages'
+import { page as integrationsPage } from './integrations.ts'
 import { PAGES, uriOf, WHOLE } from '../../plugins/yaks-app/guide.ts'
 import { askEmail } from './signin-pages.ts'
 import { doors } from '@yaks/connector/agent-guide'
@@ -68,21 +69,16 @@ import { createElement as h, Fragment } from 'react'
 import { markup } from '@yaks/html'
 import * as site from './site/mod.ts'
 import { COPY, said as copied, worded } from './site/copy.ts'
+import { ADDRESSES, llms, RENDERED, robots, sitemap } from './seo.ts'
 import {
-  ADDRESSES,
   CLOSED,
   CONNECTOR,
   CRAWLERS,
-  GALLERY,
-  llms,
-  RENDERED,
-  robots,
   said,
   security,
-  SITE,
   SITE_URL,
-  sitemap,
-} from './seo.ts'
+} from '@yaks/site/crawlers'
+import { GALLERY, SITE } from '@yaks/site/listed-pages'
 
 // Immutable public fixtures are loaded once, before any contract runs: a page
 // of the site as the deploy draws it (site/mod.ts), any other file as kept.
@@ -622,7 +618,7 @@ let pathOf = (page: string) =>
   page == 'index.html' ? '/' : `/${page.replace('.html', '')}`
 
 // The gallery (T-34477) is a page of this site that is not a file: the worker
-// draws it from the directory, so its title and its line are written in seo.ts
+// draws it from the directory, so its title and its line are written in listed-pages.ts
 // and the page reads them from there. Everything the file pages are held to —
 // canonical, Open Graph, one h1, a place in the sitemap and in llms.txt — it is
 // held to here, against the page it actually serves.
@@ -1262,7 +1258,7 @@ test('the privacy policy names everywhere the code sends something', () => {
 })
 
 // Where a security problem goes, said on the page a person reads as well as
-// in the file a scanner fetches (seo.ts `security`), because a researcher who
+// in the file a scanner fetches (@yaks/site/crawlers `security`), because a researcher who
 // lands on the help page should not have to guess the address.
 test('the help page says where to report a security problem', () => {
   let html = flat(read('help.html'))

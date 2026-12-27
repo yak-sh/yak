@@ -18,7 +18,8 @@ import { shops } from './payments.ts'
 import { PAGES } from '../../plugins/yaks-app/guide.ts'
 import { pathOf } from '../../plugins/yaks-app/docs.ts'
 import { PATHS } from '@yaks/visits/variant'
-import { RENDERED, SITE } from './seo.ts'
+import { RENDERED } from './seo.ts'
+import { SITE } from '@yaks/site/listed-pages'
 import { listedPages } from './publisher-page.ts'
 
 export let search = async (
