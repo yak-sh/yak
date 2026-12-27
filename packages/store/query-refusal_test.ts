@@ -60,6 +60,7 @@ test('sort advice follows an order that names the unknown word, not any order', 
     ))?.message.includes('To sort by a property') ?? false
   equal(await advised('.app .order=-deployed'), true)
   equal(await advised('.app&.deployed&.order=-created.at'), false)
+  equal(await advised('.app.slug=notes&.deployed'), false)
 })
 
 test('.deployed in the platform store points at deploy rows and their time', async () => {

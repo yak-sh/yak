@@ -804,11 +804,20 @@ let swapped = (a: string, b: string): boolean => {
     a.slice(i + 2) == b.slice(i + 2)
 }
 
+// Two forms of one word, where the shorter's final e or y gave way to an
+// ending: `invite` and `invitation`, `category` and `categories`.
+let inflected = (a: string, b: string): boolean => {
+  let [short, long] = a.length <= b.length ? [a, b] : [b, a]
+  return short.length >= 5 && /[ey]$/.test(short) &&
+    long.startsWith(short.slice(0, -1))
+}
+
 /**
  * The names closest to a word nothing declares, best first and at most
  * `most`: a slip (within a third of the word in edits; one edit from a
  * two-letter word only where the name holds it), a name that opens with the
- * other, a compound with one word changed or its words reordered, or a
+ * other, a compound with one word changed or its words reordered, a name
+ * holding another form of the word (`invite` for `invitation`), or a
  * name holding the word as a part of its snake_case name,
  * ranked as a one-letter slip. With `fallback`, return the closest names even
  * when none looks like a slip.
@@ -825,6 +834,10 @@ let swapped = (a: string, b: string): boolean => {
  * assertEquals(nearest('letter', ['meter', 'outreach_letter', 'doc']), [
  *   'outreach_letter',
  *   'meter',
+ * ])
+ * assertEquals(nearest('invitation', ['invocation_log', 'invite_link', 'invite']), [
+ *   'invite',
+ *   'invite_link',
  * ])
  * assertEquals(nearest('in', ['on', 'id', 'index']), [])
  * assertEquals(nearest('id', ['eid', 'in']), ['eid'])
@@ -855,7 +868,8 @@ export let nearest = (
       : n.includes(w)
       ? 1
       : 0
-    let near = compound || d <= slip || opens(w, n) || opens(n, w)
+    let near = compound || d <= slip || opens(w, n) || opens(n, w) ||
+      parts.some((p) => inflected(w, p))
     return { name, d, near, compound }
   })
   let close = ranked.filter((c) => c.near)
@@ -1152,6 +1166,43 @@ let STAMPS = new Map([
   ['updated_by', '`.updated.by` for who last updated a row'],
 ])
 
+/** A component's own properties a word it does not declare most likely meant:
+ * those spelled like it, else those whose description opens with it (`the
+ * role: owner or viewer`). One that only mentions it is something else.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { loadVocab, meantProps } from '@yaks/vocab'
+ * let v = loadVocab({
+ *   $defs: {
+ *     grant: {
+ *       component: true,
+ *       properties: {
+ *         person: { type: 'string', description: 'the person holding the role' },
+ *         access: { type: 'string', description: 'the role: owner or viewer' },
+ *       },
+ *     },
+ *   },
+ * })
+ * assertEquals(meantProps(v, 'grant', 'acess'), ['access'])
+ * assertEquals(meantProps(v, 'grant', 'roles'), ['access'])
+ * assertEquals(meantProps(v, 'grant', 'color'), [])
+ * ```
+ */
+export let meantProps = (v: Vocab, comp: string, word: string): string[] => {
+  let own = [...comp == SPINE ? [EID] : [], ...v.props(comp)]
+  let near = nearest(word, own)
+  // Another component's or kind's name is that thing, not a description.
+  if (near.length || word.length < 3 || v.comp(word) || v.kind(word)) {
+    return near
+  }
+  let one = (w?: string) => w?.toLowerCase().replace(/s$/, '')
+  let opening = (p: string) =>
+    gist(v.prop(comp, p)?.description)?.replace(/^(an?|the)\s+/i, '')
+      .split(/\W+/)[0]
+  return own.filter((p) => one(opening(p)) == one(word)).slice(0, 3)
+}
+
 /** The refusal for properties a component does not declare: one wording,
  * whether a query or a write named them. Where it can name nothing the caller
  * was closer to (a marker has no properties to be close to), the component is
@@ -1171,7 +1222,7 @@ export let unknownProps = (
       '.order=-created.at'
   }
   let own = [...comp == SPINE ? [EID] : [], ...v.props(comp)]
-  let near = [...new Set(props.flatMap((p) => nearest(p, own)))]
+  let near = [...new Set(props.flatMap((p) => meantProps(v, comp, p)))]
   let first = (c: string) =>
     v.props(c).find((q) => v.prop(c, q)?.scalar != 'jsonb')
   // A kind the component references (`call.tool`, where `call.to` is a ref
@@ -1229,10 +1280,11 @@ export let unknownProps = (
       `.${comp}&.${titled}.${TITLE}=${value}`,
     ]
   })
-  // A referenced component that has the exact property is closer than an
-  // unrelated component or a spelling neighbour. For an entity ref, its
+  // The component's own property comes first. Then a referenced component that
+  // has the exact property is closer than an unrelated one. For an entity ref, its
   // property name can identify the component, as in photo.blob.blob.bytes.
-  let reached = tail?.length == 0 && !named.length && !through.length
+  let reached = tail?.length == 0 && !near.length && !named.length &&
+      !through.length
     ? props.flatMap((p) =>
       own.flatMap((q) => {
         let ref = v.prop(comp, q)?.ref

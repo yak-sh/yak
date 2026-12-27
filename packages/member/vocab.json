@@ -79,7 +79,7 @@
             ]
           },
           "default": "viewer",
-          "description": "owner shares and deletes, editor writes, viewer reads"
+          "description": "the role: owner shares and deletes, editor writes, viewer reads"
         }
       }
     },

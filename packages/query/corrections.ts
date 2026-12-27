@@ -1,4 +1,4 @@
-import { nearest, type Vocab } from '@yaks/vocab'
+import { meantProps, type Vocab } from '@yaks/vocab'
 import { and, type Clause, compares, count, type Pred, present } from './ast.ts'
 import { selects } from './kinded.ts'
 import { map } from './map.ts'
@@ -96,7 +96,7 @@ let alternatives = (vocab: Vocab, path: string, query: Clause): string[][] => {
     return []
   }
   if (!vocab.comp(second)) {
-    return nearest(second, vocab.props(first)).map((p) => [first, p])
+    return meantProps(vocab, first, second).map((p) => [first, p])
   }
   // A reference to a different component can put it on a different entity.
   if (first != second) {

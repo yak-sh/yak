@@ -1567,6 +1567,28 @@ test('an unknown property is refused with what its component holds', () => {
   )
 })
 
+test('a property miss names the own property that means it before one a reference away', () => {
+  let w = loadVocab({
+    $defs: {
+      app: { component: true, properties: { slug: { type: 'string' } } },
+      app_review: { component: true, properties: { role: { type: 'string' } } },
+      link: { component: true, properties: { roles: { type: 'string' } } },
+      grant: {
+        component: true,
+        properties: {
+          app: { type: 'string', ref: 'entity' },
+          access: { type: 'string', description: 'the role: owner or viewer' },
+        },
+      },
+    },
+  })
+  for (let word of ['role', 'roles']) {
+    let { message } = assertThrows(() => w.aim(`grant.${word}`), Unknown)
+    assertStringIncludes(message, '(closest declared: grant.access)')
+    assert(!message.includes('Try'), message)
+  }
+})
+
 test('an unknown property names the component joining two kinds', () => {
   let w = loadVocab({
     $defs: {

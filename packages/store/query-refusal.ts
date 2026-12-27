@@ -266,16 +266,10 @@ let testsPresence = (line: string, name: string): boolean => {
   return found
 }
 
-let orderingGuess = (line: string, name: string, at?: string): boolean => {
-  let { clauses } = parse(line)
-  // A query that sorts guessed at sorting only if its order names the word.
-  let orders = clauses.flatMap((c) => c.kind == 'order' ? [c.value] : [])
-  if (orders.length) return orders.some((o) => o.replace(/^-/, '') == name)
-  // In directory lists, a bare name alongside a filter can be a sort guess.
-  return at == PLATFORM_STORE &&
-    clauses.some((c) => namesPresence(c, name)) &&
-    clauses.some((c) => c.kind == 'pred' && !namesPresence(c, name))
-}
+let ordersBy = (line: string, name: string): boolean =>
+  parse(line).clauses.some((c) =>
+    c.kind == 'order' && c.value.replace(/^-/, '') == name
+  )
 
 /** Add platform-specific guidance to an unknown-name refusal. The Operator
  * store and platform directory are outside the app's query scope. */
@@ -625,7 +619,7 @@ export let queryRefusal = (
   }
   let name = word ??
     /^\.(\w+) is a property, not a component/.exec(message)?.[1]
-  if (name && orderingGuess(line, name, at)) {
+  if (name && ordersBy(line, name)) {
     return explain(
       `${message}\nTo sort by a property, give its full component.property ` +
         'name, for example .order=-created.at for newest first.',

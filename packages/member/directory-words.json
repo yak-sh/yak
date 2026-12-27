@@ -61,7 +61,8 @@
         },
         "access": {
           "$id": "urn:uuid:91d9bc22-3eef-4d0a-894a-df5e3f987f51",
-          "type": "string"
+          "type": "string",
+          "description": "the role: owner, editor, viewer or the name of one of the app's own roles"
         },
         "build": {
           "$id": "urn:uuid:577f3fac-7b8a-4ae2-93ea-7cadfacad360",
