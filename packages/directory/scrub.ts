@@ -24,6 +24,7 @@ import { keyId } from '@yaks/mail/mail-senders'
 import { isTestAddress } from '@yaks/platform/bots'
 import { ERASABLE } from '@yaks/platform/restore'
 import { type Built, type Line, line } from '@yaks/query'
+import { sendingKeyId } from '@yaks/resend/domains'
 import { erasure } from '@yaks/store/erasure'
 import { visits } from '@yaks/visits/visits'
 import { hostsAt } from './directory.ts'
@@ -458,7 +459,10 @@ export let erasedSecrets = async (
     for (let eid of b.mcp_retirement?.secrets as string[] ?? []) out.add(eid)
   }
   for (let b of rows) {
-    if (b.mail_domain?.name) out.add(keyId(String(b.mail_domain.name)))
+    if (b.mail_domain?.name) {
+      let name = String(b.mail_domain.name)
+      out.add(keyId(name)).add(sendingKeyId(name))
+    }
     // A sign-in from before each had a connection.
     let revision = b.browser_login?.revision
     if (revision) out.add(String(revision)).add(savedId(String(revision)))

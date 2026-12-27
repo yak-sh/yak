@@ -2463,6 +2463,9 @@ importers:
       '@yaks/face':
         specifier: 0.2.0
         version: link:../face
+      '@yaks/file':
+        specifier: 0.2.43
+        version: link:../file
       '@yaks/forms':
         specifier: 0.2.33
         version: link:../forms
@@ -2493,6 +2496,12 @@ importers:
       '@yaks/inspect':
         specifier: 0.2.43
         version: link:../inspect
+      '@yaks/journal':
+        specifier: 0.2.43
+        version: link:../journal
+      '@yaks/key':
+        specifier: 0.2.43
+        version: link:../key
       '@yaks/machine':
         specifier: 0.2.43
         version: link:../machine
@@ -2541,12 +2550,18 @@ importers:
       '@yaks/replay':
         specifier: 0.2.0
         version: link:../replay
+      '@yaks/resend':
+        specifier: 0.2.43
+        version: link:../resend
       '@yaks/rtc':
         specifier: 0.2.43
         version: link:../rtc
       '@yaks/sandbox':
         specifier: 0.2.43
         version: link:../sandbox
+      '@yaks/secrets':
+        specifier: 0.2.43
+        version: link:../secrets
       '@yaks/selling':
         specifier: 0.2.43
         version: link:../selling
@@ -2559,6 +2574,9 @@ importers:
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
+      '@yaks/sqlite':
+        specifier: 0.2.43
+        version: link:../sqlite
       '@yaks/store':
         specifier: 0.2.43
         version: link:../store
@@ -2602,9 +2620,6 @@ importers:
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
-      '@yaks/sqlite':
-        specifier: 0.2.43
-        version: link:../sqlite
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing

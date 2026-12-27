@@ -124,6 +124,7 @@ export type Env = AdSettings & AiBindings & {
   // `STORE_BACKUP` on the stores' hosts.
   BACKUP?: string
   STORE_BACKUP?: string
+  STORE_RESTORE?: string
   // The destination as JSON (@yaks/backup/s3 `S3`). Its key is the platform
   // app's connection bound as BACKUP_B2.
   BACKUP_TO?: string

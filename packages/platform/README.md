@@ -390,3 +390,16 @@ A backup made after an erasure needs no filter. It copies what the bucket holds,
 and a pack that lost a file is made again without it. Shared files an erased app
 named are copied until the daily sweep deletes them, and the restored
 directory's own sweep deletes them again.
+
+## Staging a platform backup
+
+`stagePlatform(copy, target)` (`@yaks/platform/restore`) consumes a verified
+backup in inventory order. Obtain `copy` through `recover` (`@yaks/backup`),
+which rechecks the exclusion witness and expiry after staging and discards
+failed attempts before trying the next night. `stagePlatform` verifies store
+addresses against the directory cut, requires both vault entries and both bucket
+settlements, filters erased material, and asks the target to scrub rows and
+shared files. It does not publish data, arm alarms or start effects.
+
+The SQLite-backed target and private namespace importer are documented under
+[Platform backup recovery](../directory/README.md#platform-backup-recovery).

@@ -1,68 +1,23 @@
+import { loadVocab } from '@yaks/vocab'
 // What was erased since a backup's cut, out of a staged directory and an app's
 // store, over the directory's own rules and rows in memory.
 import { omitting } from '@yaks/backup/exclusions'
 import type { Address } from '@yaks/backup/exclusions'
 import { browserRevision, savedId } from '@yaks/browser/managed-identity'
 import { vaultEids } from '@yaks/connections'
-import { docs as connections } from '@yaks/connections/vocab'
-import { docs as docs_ } from '@yaks/doc/vocab'
-import { domainsDoc } from '@yaks/domains/vocab'
-import { draftDoc } from '@yaks/draft/vocab'
-import { edgeDoc } from '@yaks/edge/vocab'
-import { effectDoc, effects } from '@yaks/effects'
-import { gitDoc } from '@yaks/git/vocab'
+import { effects } from '@yaks/effects'
 import { type Bundle, dead, type Graph, graph } from '@yaks/graph'
-import { attributionDoc } from '@yaks/identity/vocab'
-import { spineDoc } from '@yaks/kernel/vocab'
 import { keyId } from '@yaks/mail/mail-senders'
-import { mcpDoc } from '@yaks/mcp-client/vocab'
-import { docs as personaDocs } from '@yaks/persona/vocab'
-import { phoneDoc } from '@yaks/phone/vocab'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { platformDoc } from '@yaks/platform/vocab'
-import { provenanceDoc } from '@yaks/provenance/vocab'
 import { ram } from '@yaks/ram'
-import { secretsDoc } from '@yaks/secrets/vocab'
 import { bare } from '@yaks/store/lent'
 import { equal, ok, test, throws } from '@yaks/testing'
-import { loadVocab, pick, type VocabDoc } from '@yaks/vocab'
 import { directoryComputed } from './directory-derived.ts'
 import { plugins } from './directory-graph.ts'
-import { docs as directoryDocs } from './directory-vocab.ts'
 import { outbox } from './erasure-outbox.ts'
 import { erasedSecrets, scrubDirectory, scrubStore } from './scrub.ts'
 
-// Each word once: the directory's own reading of a shared one wins, and one
-// that only extends a word leaves its base to be declared.
-let once = (docs: VocabDoc[]) => {
-  let seen = new Set<string>()
-  return docs.map((doc) => {
-    let names = Object.keys(doc.$defs ?? {}).filter((n) => !seen.has(n))
-    for (let name of names) {
-      if (!doc.$defs![name].extends) seen.add(name)
-    }
-    return pick(doc, names)
-  })
-}
-let personaDoc = personaDocs.find((d) => d.$defs?.person)!
-let vocab = loadVocab(once([
-  spineDoc,
-  ...directoryDocs,
-  platformDoc,
-  pick(personaDoc, ['person']),
-  edgeDoc,
-  domainsDoc,
-  phoneDoc,
-  secretsDoc,
-  ...connections,
-  mcpDoc,
-  gitDoc,
-  attributionDoc,
-  draftDoc,
-  ...docs_,
-  provenanceDoc,
-  effectDoc,
-]))
+import { vocab } from './restore_fixture_test.ts'
 
 let NOW = Date.parse('2026-12-26T00:00:00Z')
 let omitted = (addresses: Address[], through = 7) => ({

@@ -5,7 +5,7 @@ import { type BackupSide, backupValues } from './backup-state.ts'
 import { type Bounds, expired, snapshot, swept } from './snapshot.ts'
 import { driver, type DurableStorage, freely } from './sql.ts'
 
-export { backupState } from './backup-state.ts'
+export { backupState, backupValues } from './backup-state.ts'
 
 export type BackupStorage = DurableStorage & Bookmarked & {
   kv?: {

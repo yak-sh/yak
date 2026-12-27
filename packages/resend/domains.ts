@@ -221,6 +221,12 @@ export type SendingKeys = {
   remove: (domain: string) => Promise<void>
 }
 
+let sendingName = (domain: string) => `resend-sending:${domain}`
+
+/** The vault row that keeps a domain's sending key. */
+export let sendingKeyId = (domain: string): string =>
+  secretEid(sendingName(domain))
+
 /** A per-domain sending key minted with the local provisioning credential.
  * Its token is kept in the vault only until the Worker acknowledges receipt.
  * Its Resend id stays so removing the domain revokes its key as well. */
@@ -241,8 +247,8 @@ export let sendingKeys = (options: Domains, vault: Vault): SendingKeys => {
       save: (key: SendingKey) => Promise<void>,
     ) => Promise<T>,
   ) => {
-    let name = `resend-sending:${domain}`
-    let eid = secretEid(name)
+    let name = sendingName(domain)
+    let eid = sendingKeyId(domain)
     return vault.lock(eid, async () => {
       let value = (await vault.read(eid))?.value
       return await fn(

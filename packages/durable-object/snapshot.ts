@@ -323,6 +323,7 @@ export let snapshot = async (
   {
     beside,
     outside,
+    isolated,
     finished,
     cleanup = driver,
     tablesLast,
@@ -331,6 +332,8 @@ export let snapshot = async (
   }: {
     beside?: () => unknown
     outside?: () => Promise<unknown>
+    /** The caller exclusively owns this closed, read-only cut. */
+    isolated?: boolean
     cleanup?: Driver
     tablesLast?: readonly string[]
     finished?: (clean: () => void) => Promise<string | undefined>
@@ -418,6 +421,16 @@ export let snapshot = async (
   let finish = async (end: Record<string, number>) => {
     let revision = finished ? await finished(over) : (over(), undefined)
     return line({ end, ...revision ? { revision } : {} })
+  }
+
+  if (isolated) {
+    let p = plannedCut(), first = await head(p)
+    let all = function* () {
+      yield first
+      let end = yield* lines(driver, p, undefined, b.page, (read) => read())
+      yield line({ end })
+    }
+    return { at, body: streamed(all()) }
   }
 
   try {

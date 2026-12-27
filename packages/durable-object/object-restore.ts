@@ -9,7 +9,7 @@ import { freely } from './sql.ts'
 export type RestoreStorage = BackupStorage & {
   kv: NonNullable<BackupStorage['kv']> & {
     put(key: string, value: unknown): void
-    delete?(key: string): void
+    delete(key: string): void
   }
 }
 
@@ -20,18 +20,17 @@ export let restoreObject = async (
   body: ReadableStream<Uint8Array>,
 ): Promise<{ at: number; alarm: number | null }> => {
   let sql = freely(storage, undefined, undefined, true)
-  emptySnapshotTarget(sql)
-  if (
-    [...storage.kv.list({ limit: 1 })].length ||
-    await storage.getAlarm() !== null
-  ) {
-    throw new Error('snapshot target has KV or an alarm')
+  if (await storage.getAlarm() !== null) {
+    throw new Error('snapshot target has an alarm')
   }
-  // Claim before the first streamed read, including for an empty snapshot.
-  if (storage.kv.get('backup/restore') !== undefined) {
-    throw new Error('snapshot target is already claimed')
-  }
-  storage.kv.put('backup/restore', true)
+  // Check and claim in one synchronous turn, before the stream yields.
+  storage.transactionSync(() => {
+    emptySnapshotTarget(sql)
+    if ([...storage.kv.list({ limit: 1 })].length) {
+      throw new Error('snapshot target has KV or a restore in progress')
+    }
+    storage.kv.put('backup/restore', true)
+  })
   let { at, beside } = await restored(sql, body)
   let { kv, alarm } = backupState(beside)
   if (kv.has('backup/restore')) {
@@ -39,7 +38,7 @@ export let restoreObject = async (
   }
   storage.transactionSync(() => {
     for (let [key, value] of kv) storage.kv.put(key, value)
-    storage.kv.delete?.('backup/restore')
+    storage.kv.delete('backup/restore')
   })
   return { at, alarm }
 }

@@ -1334,3 +1334,16 @@ of that contract must leave bookmarks disabled. Metering reports the runtime SQL
 cursor counters where available, KV keys read, one request, and elapsed time.
 Use Workers Observability for actual CPU and provider billing; elapsed time
 reported by the method is not CPU time.
+
+## Object storage restore
+
+`restoreObject(storage, body)` (`@yaks/durable-object/backup`) imports a
+verified snapshot stream into an empty, unbooted object. It refuses existing SQL
+tables, KV entries or an alarm. The importer recreates SQL definitions and rows,
+then writes KV. It returns `{ at, alarm }` without setting the alarm. A failed
+streamed import can leave partial data; discard the isolated object or namespace
+rather than opening it or retrying into it.
+
+`snapshot(driver, { isolated: true, beside })` streams a staged database without
+adding snapshot triggers. Use it only when the caller holds exclusive access and
+does not write until the stream closes.

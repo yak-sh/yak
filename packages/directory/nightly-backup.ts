@@ -20,7 +20,11 @@ import type { Namespace } from '@yaks/durable-object/door'
 import { type FilesHost, platformBuckets } from '@yaks/platform/backup'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { workbenchEntries } from '@yaks/sandbox/backup'
-import { GIT_STORE, pagedStoreBackup } from './backup-source.ts'
+import {
+  GIT_STORE,
+  pagedStoreBackup,
+  type StoreBackup,
+} from './backup-source.ts'
 import type { Outbox } from './erasure-outbox.ts'
 
 /** The ledger the directory's erasures are numbered in. */
@@ -45,6 +49,7 @@ export type Target = {
 export type BackupHost = Target & {
   files: FilesHost
   stores: { STORE: Namespace; BUILDER: Namespace }
+  storeName?: StoreBackup['name']
   vault: Parameters<typeof vaultEntries>[0]
   erasures: Pick<Outbox, 'cut'>
   /** a private bucket of its own, for progress */
@@ -78,6 +83,7 @@ export let nightlyBackup = (host: BackupHost): Nightly => ({
       id: 'stores',
       directory: PLATFORM_STORE,
       git: GIT_STORE,
+      name: host.storeName,
     }),
     pagedEntries('vault', 'vault-1', () => vaultEntries(host.vault)),
     pagedEntries(

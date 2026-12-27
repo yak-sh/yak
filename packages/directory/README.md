@@ -234,3 +234,33 @@ night.
 bookmarks covering SQL, KV and alarm state. The directory always streams so that
 its inventory and its bytes agree. A changed store streams a new cut on cache
 miss; a quiet store can cache that copy under its post-cleanup bookmark.
+
+## Platform backup recovery
+
+`recoverPlatform(options, identity, workspace)`
+(`@yaks/directory/restore-platform`) uses the independent anchors and exclusion
+witness in `@yaks/backup`. Give it a new, private workspace for every attempt.
+The workspace's `reserve` must verify exclusive access to empty resources; its
+`discard` must remove all resources written by that attempt, including vault,
+buckets and workbench heads. A failed discard stops recovery. Never bind a
+workspace to the source or to a serving account.
+
+`localWorkspace` (`@yaks/directory/restore-local`) stages store snapshots in a
+private temporary directory on the owner's machine. It takes the matching
+build's vocabularies and SQLite options for the directory, Git and apps. It
+needs no Operator runtime or app code. Keep the temporary directory on a private
+encrypted volume. Close the workspace after installation or discard it on
+failure. The remaining storage capabilities are supplied by the caller: use
+private buckets, a blank D1 vault, and empty workbench namespaces with no
+running containers. The original vault key is taken from the encrypted yak
+export; the other Worker credentials are not installed by this API.
+
+After `recoverPlatform` succeeds, `installStores` (`./restore-stores`) streams
+scrubbed stores to an empty destination namespace via private `restoreStorage`
+RPC. The destination build maps each logical handle to its object name. Enable
+`STORE_RESTORE=on` only on isolated Store and Builder hosts; in that mode their
+ordinary calls are refused before boot. No public route enables import. A failed
+install may have partially filled the destinations: discard them, do not retry
+into the same namespace. The result retains recorded alarm times separately.
+Deployment of matching code and bindings, validation of restored releases,
+reconciliation of pending work and promotion are separate steps.

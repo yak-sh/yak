@@ -142,7 +142,9 @@ let files = async (
   for await (let file of restoredFiles(entry, filter)) {
     let { key, size } = file.version
     if (
-      !safe(key) || !Number.isSafeInteger(size) || size < 0 ||
+      // Git pack indexes use terminal slash keys in the bucket.
+      !safe(key.endsWith('/') ? key.slice(0, -1) : key) ||
+      !Number.isSafeInteger(size) || size < 0 ||
       !Number.isFinite(+file.version.uploaded)
     ) {
       refuse('invalid file address or size')

@@ -7,7 +7,7 @@ import { bites } from '@yaks/fp'
 import type { Bundle, Eid } from '@yaks/graph/bundle'
 import { type Built, line } from '@yaks/query'
 import { byId, directoryPages } from '@yaks/query/paged'
-import { bodies, BODY, type GitLoan, type Held } from './app-source.ts'
+import { bodies, BODY, type GitStorage, type Held } from './app-source.ts'
 import {
   collect,
   type Collected,
@@ -124,7 +124,7 @@ export let commitsOf = async (
   return [...new Set(out)]
 }
 
-let collecting = (loan: GitLoan): Collecting => {
+let collecting = (loan: GitStorage): Collecting => {
   let graph = loan.store()
   return {
     objects: graph,
@@ -180,18 +180,20 @@ let withHeld = (roots: Roots, held: Bundle[]): Roots => ({
 })
 
 // The walk of everything standing, kept in the bucket under this name.
-let walking = (loan: GitLoan, name: string) =>
+let walking = (loan: GitStorage, name: string) =>
   savedWalk(loan.raw(), `${BODY}walk-${name}`)
 
 /** One pass over what erased apps and spaces left, null where nothing is owed
  * or marked. Its walk is saved as it goes, so one cut off or `spent` (`more`)
  * goes on from there next time. A retirement is forgotten once its commits are
- * marked, so a pass that fails is made again. */
+ * marked, so a pass that fails is made again. Pass a zero wait only on an
+ * isolated restore; it starts a fresh walk and skips the grace periods. */
 export let collectGit = async (
-  loan: GitLoan,
+  loan: GitStorage,
   dir: Held,
   now: number,
   spent?: () => boolean,
+  wait = WAIT,
 ): Promise<Collected | null> => {
   let at = collecting(loan)
   let { due } = await retirements(dir)
@@ -200,6 +202,7 @@ export let collectGit = async (
     if (!marked.length) return null
   }
   let saved = walking(loan, 'collect')
+  if (wait === 0) await saved.clear() // The saved live walk predates the scrub.
   let { walk, more } = await walked(at.from, saved, {
     owed: due.map((row) => row.entity.eid),
     roots: async () =>
@@ -217,7 +220,7 @@ export let collectGit = async (
     standing: walk.found,
     owed: retiredBy(rows),
     now,
-    wait: WAIT,
+    wait,
   })
   await saved.clear()
   for (let some of bites(rows, SOME)) {
@@ -237,7 +240,7 @@ export let collectGit = async (
  * that stays count as staying, since only the erasure's own rewrite takes them
  * out, so the first pass after it marks more than this says. */
 export let rehearsed = async (
-  loan: GitLoan,
+  loan: GitStorage,
   dir: Held,
   { apps, spaces }: { apps: Eid[]; spaces: Eid[] },
   spent?: () => boolean,

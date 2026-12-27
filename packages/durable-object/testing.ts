@@ -149,6 +149,7 @@ type StandIn = DurableStorage & {
   delete(key: string): Promise<boolean>
   list<T>(options?: { prefix?: string }): Promise<Map<string, T>>
   kv: Kv & {
+    delete(key: string): void
     list(
       options: { limit: number; startAfter?: string },
     ): Iterable<[string, unknown]>

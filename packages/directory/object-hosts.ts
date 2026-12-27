@@ -1,4 +1,5 @@
 export let BACKUP_METHOD = 'backupStorage'
+export let RESTORE_METHOD = 'restoreStorage'
 
 /** Object hosts keep the class names and bindings used by the kernel, Site
  * and query Workers. The update policy travels with the owning Worker. Each
@@ -37,6 +38,7 @@ export let objectHosts = {
     update: { mode: 'deferred', max_delay: 5 },
     methods: [
       BACKUP_METHOD,
+      RESTORE_METHOD,
       'tick',
       'alarm',
       'fetch',
@@ -50,6 +52,7 @@ export let objectHosts = {
     update: { mode: 'deferred', max_delay: 1800 },
     methods: [
       BACKUP_METHOD,
+      RESTORE_METHOD,
       'alarm',
       'fetch',
       ...websocketMethods,

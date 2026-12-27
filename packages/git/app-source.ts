@@ -50,7 +50,7 @@ import {
 
 /** What a host that keeps app source lends: the object store its commits are
  * written to, the bytes they name, and its own names. */
-export type GitLoan = {
+export type GitStorage = {
   /** the Git object store */
   store: () => Writes
   /** erase the object store's saved copies of rows deleted from it */
@@ -59,6 +59,9 @@ export type GitLoan = {
   blobs: () => Objects
   /** the same bytes, for the manifest index and clone packs */
   raw: () => Objects
+}
+
+export type GitLoan = GitStorage & {
   /** one object per object store: what a process remembers is kept by it */
   memory: object
   /** a space's web origin by its slug, which its clone URLs are under */
@@ -87,7 +90,7 @@ export type GitLoan = {
  * and the handle its pack is kept under. */
 export type SpaceRef = { eid: Eid; slug: string; store: string }
 
-let lent = (loan: GitLoan | undefined): GitLoan => {
+let lent = <T extends GitStorage>(loan: T | undefined): T => {
   if (!loan) throw new Error('app Git storage is unavailable')
   return loan
 }
@@ -288,7 +291,7 @@ let code = (loan: GitLoan, files: Record<string, string>) =>
 
 /** The object store and bytes a host lends, refused where it lends none. */
 export let objectsOf = (
-  loan: GitLoan | undefined,
+  loan: GitStorage | undefined,
 ): { objects: Writes; bytes: Bodies } => {
   let { store, blobs } = lent(loan)
   return { objects: store(), bytes: bodies(blobs()) }
@@ -296,7 +299,7 @@ export let objectsOf = (
 
 /** The space handle keeps its current pack at the same key across renames. */
 export let spacePacks = (
-  loan: GitLoan,
+  loan: GitStorage,
   dir: Held,
   space: { eid: Eid; store: string },
   from: ReturnType<typeof objectReader> = objectReader(
@@ -315,7 +318,7 @@ export let spacePacks = (
  * still reaches: what a clone of one would ask for, whether or not an app
  * names it now. */
 export let heldInGit = async (
-  loan: GitLoan,
+  loan: GitStorage,
   dir: Held,
   spaces: { eid: Eid; store: string }[],
   shas: string[],
@@ -349,7 +352,7 @@ export let refreshSpacePack = (
 
 /** Erase an app with its paths removed from the space's history first. */
 export let eraseAppGit = <T>(
-  loan: GitLoan | undefined,
+  loan: (GitStorage & Pick<GitLoan, 'origin'>) | undefined,
   dir: Held,
   space: SpaceRef,
   app: Eid,

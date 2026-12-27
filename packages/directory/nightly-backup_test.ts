@@ -1,19 +1,53 @@
 // A whole night of the platform's backup, from its stores, vault, workbenches
 // and files to an S3 bucket in memory, and back.
-import { restore, type Root } from '@yaks/backup'
+import { type Recovery, restore, type Root } from '@yaks/backup'
 import type { Receipt as Sent } from '@yaks/backup/exclusions'
 import { type Receipt, step, STEP_MS } from '@yaks/backup/nightly'
 import { s3 } from '@yaks/backup/s3'
 import { bucketObjects } from '@yaks/blob'
+import { addressed } from '@yaks/blob/pin'
+import {
+  bodies,
+  type GitLoan,
+  type Held,
+  importReleases,
+  refAt,
+  refreshSpacePack,
+} from '@yaks/git/app-source'
+import { objects } from '@yaks/git'
+import type { Graph } from '@yaks/graph'
 import { memoryBucket } from '@yaks/blob/memory'
 import { type BackupAsk, objectBackup } from '@yaks/durable-object/backup'
 import { system } from '@yaks/fp'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { equal, ok, test } from '@yaks/testing'
+import { equal, ok, test, throws } from '@yaks/testing'
 import { generateIdentity, identityToRecipient } from 'age-encryption'
 import { durable } from '../durable-object/testing.ts'
 import { fixture } from './backup_fixture_test.ts'
 import { type BackupHost, nightlyBackup, publisher } from './nightly-backup.ts'
+
+import { type D1Vault, d1Vault, vaultKey } from '@yaks/d1'
+import { driver } from '@yaks/durable-object/sql'
+import { toBase64 } from '@yaks/fp'
+import { sha256 } from '@yaks/graph/sha256'
+import { ddl } from '@yaks/journal'
+import { logFor } from '@yaks/journal/graph'
+import { line } from '@yaks/query'
+import type { Box } from '@yaks/sandbox/cloudflare'
+import type { Head } from '../sandbox/recovery.ts'
+import { packed } from '@yaks/secrets/export'
+import type { Driver } from '@yaks/sql'
+import { storage as storageSql } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { d1 } from '../d1/testing.ts'
+import { GIT_STORE } from './backup-source.ts'
+import { directoryDerived } from './directory-derived.ts'
+import { beforeBackup } from './object-backup.ts'
+import { RESTORE_METHOD } from './object-hosts.ts'
+import { readDirectory } from './restore-git.ts'
+import { recoverPlatform, type Workspace } from './restore-platform.ts'
+import { installStores, stagedStore } from './restore-stores.ts'
+import { gitVocab, vocab } from './restore_fixture_test.ts'
 
 let identity = await generateIdentity()
 let recipient = await identityToRecipient(identity)
@@ -46,10 +80,13 @@ let storage = () => {
       headers: { 'x-amz-version-id': version },
     })
   }
-  return ask as typeof fetch
+  return { fetch: ask as typeof fetch, held }
 }
 
-let world = async (refused?: string) => {
+let world = async (
+  refused?: string,
+  source?: Partial<Pick<BackupHost, 'files' | 'stores' | 'vault'>>,
+) => {
   let now = Date.parse('2026-03-01T00:00:00Z')
   let directory = fixture(true), empty = durable()
   let ns = {
@@ -72,10 +109,11 @@ let world = async (refused?: string) => {
   let blobs = memoryBucket(), models = memoryBucket(), state = memoryBucket()
   await blobs.bucket.put('sha/photo', 'a photo')
   let roots: Root[] = [], told: Receipt[] = [], sent: Sent[] = []
+  let remote = storage()
   let host = {
     to,
     key: () => ({ accessKeyId: 'k', secretAccessKey: 's' }),
-    fetch: storage(),
+    fetch: remote.fetch,
     recipients: () => Promise.resolve([recipient]),
     witness: {
       exclusions: {
@@ -114,6 +152,7 @@ let world = async (refused?: string) => {
     },
     state: bucketObjects(state.bucket),
     tell: (receipt: Receipt) => Promise.resolve(void told.push(receipt)),
+    ...source,
   } as unknown as BackupHost
   let night = async () => {
     // A host of its own for each step, as each is a call of its own.
@@ -121,19 +160,31 @@ let world = async (refused?: string) => {
       if (!(await step(nightlyBackup(host))).more) return steps
     }
   }
+  let recovery = (order = roots.slice().reverse()): Recovery => ({
+    candidates: order.map((root) => ({
+      root,
+      anchor: { read: () => Promise.resolve(root) },
+    })),
+    source: 'yaks.app',
+    compatibility: 'yaks.app-1',
+    destination: s3({ ...to, prefix: 'yaks/nights/' }, host),
+    evidence: {
+      destination: s3({ ...to, prefix: 'yaks/erasures/' }, host),
+      witness: host.witness.exclusions,
+    },
+    now: host.clock!.now,
+  })
   let back = async () => {
-    let root = roots.at(-1)!
+    let options = recovery()
+    let { root, anchor } = options.candidates[0]
     let restored = await restore(
       root,
-      { source: 'yaks.app' },
-      s3({ ...to, prefix: 'yaks/nights/' }, host),
-      { read: () => Promise.resolve(root) },
+      options,
+      options.destination,
+      anchor,
       identity,
-      {
-        destination: s3({ ...to, prefix: 'yaks/erasures/' }, host),
-        witness: host.witness.exclusions,
-      },
-      host.clock!.now,
+      options.evidence,
+      options.now,
     )
     let names: string[] = []
     for await (let entry of restored.entries) {
@@ -142,7 +193,16 @@ let world = async (refused?: string) => {
     }
     return names
   }
-  return { host, night, back, told, roots }
+  return {
+    host,
+    night,
+    back,
+    told,
+    roots,
+    recovery,
+    remote,
+    advance: (ms: number) => now += ms,
+  }
 }
 
 test('a night copies the stores, then the vault, then the files', async () => {
@@ -189,4 +249,441 @@ test('a published erasure is required by a restore of an earlier night', async (
   host.witness.exclusions.get = () => Promise.resolve(undefined)
   let why = await back().catch((error: Error) => error.message)
   ok(String(why).includes('has no receipt'), String(why))
+})
+
+// The same physical format for app, Git and Operator stores. No fixture
+// replaces the restore target or the snapshot import.
+let recoveryWorld = async () => {
+  let directory = durable(),
+    operator = durable(),
+    app = durable(),
+    git = durable()
+  let dir = makeGraph(directory), notes = makeGraph(app)
+  let index = makeGraph(git, gitVocab)
+  await dir.apply([
+    { entity: { eid: 'space' }, space: { slug: 'team', store: 'team' } },
+    {
+      entity: { eid: 'notes' },
+      app: { space: 'space', slug: 'notes', version: 0, access: 'private' },
+    },
+    {
+      entity: { eid: 'gone' },
+      app: { space: 'space', slug: 'gone', version: 0, access: 'private' },
+    },
+  ], { trusted: true })
+  await notes.apply([
+    { entity: { eid: 'note' }, doc: { title: 'kept' } },
+    { entity: { eid: 'deleted' }, doc: { title: 'erased' } },
+  ], { trusted: true })
+  await operator.put('checkpoint', 'kept turn')
+  await operator.setAlarm(42)
+  let stores = new Map([
+    [PLATFORM_STORE, directory],
+    ['space', operator],
+    ['team/notes', app],
+    ['team/gone', app],
+    [GIT_STORE, git],
+  ])
+  let ns = {
+    idFromName: (name: string) => name,
+    get: (id: unknown) => ({
+      fetch: () => {
+        throw new Error('no ordinary store call')
+      },
+      backupStorage: (ask: BackupAsk) =>
+        objectBackup(stores.get(String(id))!, ask),
+    }),
+  }
+  let blobs = memoryBucket(), models = memoryBucket(), source = benches('old')
+  let oldId = 'old-build-space-person'
+  await blobs.bucket.put(`workbench/${oldId}/a.tar.gz`, 'workbench files')
+  await blobs.bucket.put(`workbench/${oldId}/a.json`, '{}')
+  await blobs.bucket.put('sha/photo', 'a photo')
+  await blobs.bucket.put('team/.apps/gone/erased.txt', 'erased file')
+  await models.bucket.put(
+    'inference/apps/gone/executor/call/artifacts/x',
+    'erased call',
+  )
+  let goneSha = sha256('erased file content'),
+    keptSha = sha256('kept file content')
+  await blobs.bucket.put(addressed(goneSha), 'erased file content')
+  await blobs.bucket.put(addressed(keptSha), 'kept file content')
+  await dir.apply(
+    ['notes', 'gone'].map((app) => ({
+      entity: { eid: `${app}-release` },
+      deploy: {
+        app,
+        version: 1,
+        files: JSON.stringify({
+          'index.html': app === 'gone' ? goneSha : keptSha,
+        }),
+        message: `release of ${app}`,
+      },
+    })),
+    { trusted: true },
+  )
+  let bytes = bucketObjects(blobs.bucket)
+  let refs = held(dir)
+  let who = { name: 'Fixture', email: 'fixture@example.test' }
+  let pending: (() => Promise<void>)[] = []
+  let loan: GitLoan = {
+    store: () => index,
+    purge: () => Promise.reject(new Error('not collecting the source')),
+    blobs: () => bytes,
+    raw: () => bytes,
+    memory: git,
+    origin: (slug) => `https://${slug}.example.test`,
+    committer: who,
+    pseudonym: 'example.test',
+    called: () => who.name,
+    own: (paths) => paths,
+    note: () => 'release',
+    report: (error) => {
+      throw error
+    },
+    later: (work) => void pending.push(work),
+  }
+  await importReleases(loan, refs, 'notes')
+  await importReleases(loan, refs, 'gone')
+  for (let work of pending) await work()
+  let tip = (await refAt(refs, 'space'))!
+  await refreshSpacePack(loan, refs, { eid: 'space', store: 'team' }, tip)
+  let db = d1(), key = toBase64(new Uint8Array(32).fill(17))
+  let vault = d1Vault(db, vaultKey(key))
+  await vault.seal('keep', { handle: 'kept handle', value: 'kept secret' })
+  await vault.seal('erase', { handle: 'gone handle', value: 'gone secret' })
+  let erased = (await vault.rows()).find(([eid]) => eid === 'erase')!
+  let w = await world(undefined, {
+    stores: { STORE: ns, BUILDER: ns },
+    files: {
+      BLOBS: blobs.bucket,
+      MODEL_RECEIPTS: models.bucket,
+      ...source.classes,
+      directory: readDirectory(dir),
+      lent: {
+        read: () =>
+          Promise.resolve([{
+            entity: { eid: 'loan' },
+            lent: { within: 'space', to: 'person' },
+          }]),
+      },
+    },
+    vault: {
+      vault,
+      yakExport: async () => ({
+        text: await packed({ secrets: [], worker: { VAULT_KEY: key } }, [
+          recipient,
+        ]),
+        keys: ['VAULT_KEY'],
+      }),
+    },
+  })
+  return {
+    ...w,
+    tip,
+    goneSha,
+    keptSha,
+    blobs,
+    directory,
+    async exclude() {
+      await publisher(w.host)({
+        seq: 1,
+        id: 'erasures',
+        at: w.host.clock!.now(),
+        addresses: [
+          { kind: 'app', id: 'gone' },
+          { kind: 'row', id: 'notes/deleted' },
+          { kind: 'credential', id: `erase/${sha256(erased[1])}` },
+        ],
+      })
+    },
+    [Symbol.dispose]() {
+      for (let s of new Set(stores.values())) s[Symbol.dispose]()
+      db[Symbol.dispose]()
+    },
+  }
+}
+
+let makeGraph = (s: ReturnType<typeof durable>, words = vocab) => {
+  let sql = driver(s)
+  let kept = storageSql(sql, words, { derived: directoryDerived })
+  kept.install()
+  for (let statement of ddl(words)) sql.query(statement)
+  return stagedStore(
+    sql,
+    () => ({ vocab: words, options: { derived: directoryDerived } }),
+  ).graph()
+}
+let benches = (prefix: string) => {
+  let heads = new Map<string, Head>()
+  return {
+    heads,
+    classes: {
+      WORKBENCH: {
+        idFromName: (name: string) => `${prefix}-${name}`,
+        get: (id: unknown) =>
+          ({
+            adopt: (head: Head) =>
+              Promise.resolve(void heads.set(String(id), head)),
+          }) as unknown as Box,
+      },
+    },
+  }
+}
+let target = () => {
+  let stores = new Map<string, ReturnType<typeof open>>()
+  let blobs = memoryBucket(), models = memoryBucket(), bench = benches('new')
+  let db = d1(), vault: D1Vault
+  let discarded = false, reserved = false
+  let clear = () => {
+    for (let sql of stores.values()) sql.close()
+    stores.clear()
+    blobs.held.clear()
+    models.held.clear()
+    bench.heads.clear()
+    db[Symbol.dispose]()
+  }
+  let workspace: Workspace = {
+    reserve() {
+      if (
+        reserved || stores.size || blobs.held.size || models.held.size ||
+        bench.heads.size
+      ) {
+        return Promise.reject(new Error('target is not empty'))
+      }
+      reserved = true
+      return Promise.resolve()
+    },
+    discard() {
+      clear()
+      discarded = true
+      return Promise.resolve()
+    },
+    store(address) {
+      let sql = open(':memory:')
+      stores.set(address.handle, sql)
+      return stagedStore(
+        sql,
+        () => ({
+          vocab: address.kind === 'git' ? gitVocab : vocab,
+          options: { derived: directoryDerived },
+        }),
+      )
+    },
+    vault: (key) => vault = d1Vault(db, vaultKey(key)),
+    blobs: blobs.bucket,
+    models: models.bucket,
+    workbenches: bench.classes,
+    origin: (slug) => `https://${slug}.example.test`,
+  }
+  return {
+    workspace,
+    stores,
+    blobs,
+    models,
+    bench,
+    get discarded() {
+      return discarded
+    },
+    get vault() {
+      return vault
+    },
+    [Symbol.dispose]() {
+      if (!discarded) clear()
+    },
+  }
+}
+
+let held = (g: Graph): Held => ({
+  read: async (q) => await g.read(q),
+  write: async (rows) => await g.apply(rows, { trusted: true }),
+})
+
+let graphAt = (sql: Driver, words = vocab) =>
+  stagedStore(
+    sql,
+    () => ({ vocab: words, options: { derived: directoryDerived } }),
+  )
+    .graph()
+
+test('a verified night restores objects, vault and workbench without erased rows, history or bytes', async () => {
+  using w = await recoveryWorld()
+  await w.night()
+  await w.exclude()
+  using to = target()
+  let { value } = await recoverPlatform(
+    w.recovery(),
+    identity,
+    () => Promise.resolve(to.workspace),
+    (_root, error) => {
+      throw error
+    },
+  )
+  equal(
+    [...to.stores.keys()].sort(),
+    ['space', 'team/notes', 'yak/git', PLATFORM_STORE].sort(),
+  )
+  let dir = graphAt(to.stores.get(PLATFORM_STORE)!)
+  let notes = graphAt(to.stores.get('team/notes')!)
+  equal((await dir.read(line`.app`)).map((row) => row.entity.eid), ['notes'])
+  equal((await notes.read(line`.doc`)).map((row) => row.entity.eid), ['note'])
+  equal(await notes.storage.trash!(['deleted']), [])
+  equal(
+    logFor({ storage: storageSql(to.stores.get('team/notes')!, vocab), vocab })
+      .history('deleted'),
+    [],
+  )
+  equal(await to.vault.read('erase'), undefined)
+  equal(await to.vault.read('keep'), {
+    handle: 'kept handle',
+    value: 'kept secret',
+  })
+  equal(to.models.held.size, 0)
+  ok(!to.blobs.held.has('team/.apps/gone/erased.txt'))
+  equal(new TextDecoder().decode(to.blobs.held.get('sha/photo')), 'a photo')
+  let tip = (await refAt(held(dir), 'space'))!
+  ok(tip && tip !== w.tip)
+  let index = graphAt(to.stores.get(GIT_STORE)!, gitVocab)
+  equal(await index.read(line`.gitobj&.entity.eid=${w.tip}`), [])
+  let from = objects(index, bodies(bucketObjects(to.blobs.bucket)))
+  let reached = await from.reach([tip])
+  ok(!reached.includes(w.tip))
+  ok(!to.blobs.held.has(addressed(w.goneSha)))
+  ok(to.blobs.held.has(addressed(w.keptSha)))
+  let head = to.bench.heads.get('new-build-space-person')!
+  equal(
+    new TextDecoder().decode(to.blobs.held.get(head.key)),
+    'workbench files',
+  )
+  let installed = new Map<string, ReturnType<typeof durable>>()
+  let ns = {
+    idFromName: (name: string) => name,
+    get: (id: unknown) => {
+      let store = durable()
+      installed.set(String(id), store)
+      return {
+        fetch: () => {
+          throw new Error('store booted')
+        },
+        restoreStorage: async (body: ReadableStream<Uint8Array>) =>
+          await beforeBackup(
+            [{ storage: store }, { STORE_RESTORE: 'on' }],
+            RESTORE_METHOD,
+            [body],
+            () => Promise.reject('store booted'),
+          ) as Response,
+      }
+    },
+  }
+  try {
+    await installStores(value, ({ handle }) => to.stores.get(handle)!, {
+      STORE: ns,
+      BUILDER: ns,
+      name: ({ handle }) => handle,
+    })
+    let operator = installed.get('space')!
+    equal(operator.kv.get('checkpoint'), 'kept turn')
+    equal(await operator.getAlarm(), null)
+    equal(
+      [...value.stores].find(([address]) => address.kind === 'operator')?.[1]
+        .alarm,
+      42,
+    )
+    equal(
+      (await graphAt(driver(installed.get('team/notes')!)).read(line`.doc`))
+        .map((row) => row.entity.eid),
+      ['note'],
+    )
+  } finally {
+    for (let store of installed.values()) store[Symbol.dispose]()
+  }
+})
+
+for (let fault of ['corrupt', 'missing', 'expired']) {
+  test(`a ${fault} candidate leaves nothing before the next night is restored`, async () => {
+    using w = await recoveryWorld()
+    await w.night()
+    w.advance((fault === 'expired' ? 13 : 1) * 86400000)
+    await w.blobs.bucket.put('new-candidate.txt', 'only the second night')
+    await w.night()
+    let [old, fresh] = w.roots
+    let options = w.recovery(fault === 'expired' ? [old, fresh] : [fresh, old])
+    let expected = fault === 'expired' ? fresh : old
+    let get = options.destination.get
+    // Break a late payload, not the root: data has already been staged.
+    if (fault !== 'expired') {
+      let { root, anchor } = options.candidates[0]
+      let reads: [string, string][] = []
+      let copy = await restore(
+        root,
+        options,
+        {
+          get(name, version) {
+            reads.push([name, version])
+            return get(name, version)
+          },
+        },
+        anchor,
+        identity,
+        options.evidence,
+        options.now,
+      )
+      for await (let entry of copy.entries) {
+        await entry.body.pipeTo(new WritableStream())
+      }
+      let [name, version] = reads.at(-1)!
+      options.destination.get = async (key, id) => {
+        if (key !== name || id !== version) return await get(key, id)
+        if (fault === 'missing') throw new Error('missing part')
+        let bad = (await get(key, id)).slice()
+        bad[0] ^= 1
+        return bad
+      }
+    }
+    using first = target()
+    using next = target()
+    let attempts = 0, rejected: unknown[] = []
+    let result = await recoverPlatform(
+      options,
+      identity,
+      () =>
+        Promise.resolve(
+          (++attempts === 1 && fault !== 'expired' ? first : next).workspace,
+        ),
+      (_root, error) => {
+        rejected.push(error)
+        console.error(error)
+      },
+    )
+    equal(result.root, expected)
+    equal(rejected.length, 1)
+    equal(first.discarded, fault !== 'expired')
+    equal([
+      first.stores.size,
+      first.blobs.held.size,
+      first.models.held.size,
+      first.bench.heads.size,
+    ], [0, 0, 0, 0])
+    equal(next.blobs.held.has('new-candidate.txt'), fault === 'expired')
+  })
+}
+
+test('a nonempty target is refused and left untouched', async () => {
+  using w = await recoveryWorld()
+  await w.night()
+  using to = target()
+  await to.blobs.bucket.put('existing', 'leave it')
+  let rejected: unknown[] = []
+  await throws(
+    () =>
+      recoverPlatform(
+        w.recovery(),
+        identity,
+        () => Promise.resolve(to.workspace),
+        (_root, error) => rejected.push(error),
+      ),
+    'no complete',
+  )
+  ok(String(rejected[0]).includes('not empty'))
+  equal([to.blobs.held.size, to.stores.size, to.discarded], [1, 0, false])
 })

@@ -13,7 +13,11 @@ import {
   REPL,
   WIRE,
 } from './facets/kernel-worker.ts'
-import { BACKUP_METHOD, objectHosts } from '@yaks/directory/object-hosts'
+import {
+  BACKUP_METHOD,
+  objectHosts,
+  RESTORE_METHOD,
+} from '@yaks/directory/object-hosts'
 import { Store } from './graph.ts'
 import { Wire } from './stream.ts'
 import { Builder } from './build.ts'
@@ -54,19 +58,20 @@ test('each deferred object answers its class and host methods', () => {
       Repl,
     ].map((C) =>
       C == Store || C == Builder
-        ? [...methods(C), BACKUP_METHOD].sort()
+        ? [...methods(C), BACKUP_METHOD, RESTORE_METHOD].sort()
         : methods(C)
     ),
   )
 })
 
-test('both private backup methods refuse before the store is loaded when disabled', async () => {
+test('private backup and restore refuse before a store or Operator is loaded when disabled', async () => {
   for (let C of [entry.Store, entry.Builder]) {
     let store = new C({}, {}) as Record<
-      typeof BACKUP_METHOD,
+      typeof BACKUP_METHOD | typeof RESTORE_METHOD,
       (ask: unknown) => Promise<Response>
     >
     equal((await store[BACKUP_METHOD]({ op: 'copy' })).status, 403)
+    equal((await store[RESTORE_METHOD](new Blob().stream())).status, 403)
   }
 })
 

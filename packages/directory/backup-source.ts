@@ -21,6 +21,8 @@ export type StoreBackup = {
   directory: string
   git?: string
   at?: string
+  /** Resolve a logical handle to the name bound by this deployment. */
+  name?: (address: StoreAddress) => string
   /** Enable only after verifying all storage commits change the bookmark. */
   bookmarks?: boolean
   /** Apply external erasures before asking a child for bytes or a revision. */
@@ -185,7 +187,11 @@ let opener = (
 (address, ask) =>
   fail(address, async () => {
     let ns = address.kind == 'operator' ? namespaces.BUILDER : namespaces.STORE
-    let stub = stubOf(ns, address.handle, options.at) as
+    let stub = stubOf(
+      ns,
+      options.name?.(address) ?? address.handle,
+      options.at,
+    ) as
       & ReturnType<typeof stubOf>
       & {
         backupStorage(ask: BackupAsk): Promise<Response>

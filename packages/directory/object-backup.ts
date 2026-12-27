@@ -1,6 +1,10 @@
-import { type BackupAsk, type BackupStorage } from '@yaks/durable-object/backup'
+import {
+  type BackupAsk,
+  type BackupStorage,
+  type RestoreStorage,
+} from '@yaks/durable-object/backup'
 import type { Deferred } from '@yaks/workerd'
-import { BACKUP_METHOD } from './object-hosts.ts'
+import { BACKUP_METHOD, RESTORE_METHOD } from './object-hosts.ts'
 
 let marked = new WeakSet<BackupStorage>()
 
@@ -23,8 +27,35 @@ export let beforeBackup: NonNullable<Deferred['before']> = (
 ) => {
   let [{ storage }, env] = args as [
     { storage: BackupStorage },
-    { STORE_BACKUP?: string },
+    { STORE_BACKUP?: string; STORE_RESTORE?: string },
   ]
+  if (method === RESTORE_METHOD) {
+    if (env.STORE_RESTORE !== 'on') {
+      return Promise.resolve(
+        Response.json({ refused: 'store restore is disabled' }, {
+          status: 403,
+        }),
+      )
+    }
+    return import('@yaks/durable-object/backup').then(async (
+      { restoreObject },
+    ) =>
+      Response.json(
+        await restoreObject(
+          storage as RestoreStorage,
+          given[0] as ReadableStream<Uint8Array>,
+        ),
+      )
+    )
+  }
+  // A restore host is never a serving host, even before its first import.
+  if (env.STORE_RESTORE === 'on') {
+    return method === 'fetch'
+      ? Promise.resolve(
+        new Response('store is isolated for restore', { status: 503 }),
+      )
+      : Promise.reject(new Error('store is isolated for restore'))
+  }
   if (method == BACKUP_METHOD) {
     if (env.STORE_BACKUP !== 'on') {
       return Promise.resolve(

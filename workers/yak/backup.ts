@@ -12,6 +12,7 @@ import { receipts } from '@yaks/tracker/backup'
 import { exported, recipientsOf } from './connections.ts'
 import { directoryAt } from './directory.ts'
 import type { Env } from './env.ts'
+import { PLATFORM_OBJECT } from './machine.ts'
 import { keyed, workerKeys } from './platform-keys.ts'
 import { excluding, meta } from './speaks.ts'
 
@@ -60,6 +61,8 @@ export let backupHost = async (env: Env): Promise<BackupHost> => {
   return {
     ...await backupTarget(env),
     stores: { STORE: env.STORE, BUILDER: need(env.BUILDER, 'BUILDER') },
+    storeName: ({ kind, handle }) =>
+      kind === 'directory' ? PLATFORM_OBJECT : handle,
     files: {
       // R2 lists each object with its etag, which `Bucket` leaves out.
       BLOBS: env.BLOBS as unknown as Versions,
