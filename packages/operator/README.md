@@ -41,6 +41,10 @@ queries and writes and hands its socket to the object that holds it.
 `page-graph-socket` is that object's half, and `page-graph-reads` the reads both
 share, with everything a host lends them (`PageHost`).
 
+`desk-pages` draws the dashboard's pages, a space's and the person's own, each
+from the package that owns it, in the frame every signed-in page stands in.
+`deskPages` takes the path of the host's page on connecting an agent.
+
 ## Support threads
 
 `support-reply` carries the platform's answer in a support thread to whoever

@@ -5961,6 +5961,9 @@ importers:
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
+      '@yaks/cloudflare':
+        specifier: 0.2.43
+        version: link:../cloudflare
       '@yaks/code-mode':
         specifier: 0.2.43
         version: link:../code-mode
@@ -5988,6 +5991,9 @@ importers:
       '@yaks/documents':
         specifier: 0.2.43
         version: link:../documents
+      '@yaks/domains':
+        specifier: 0.2.43
+        version: link:../domains
       '@yaks/draft':
         specifier: 0.2.43
         version: link:../draft
@@ -6180,6 +6186,9 @@ importers:
       '@yaks/topic':
         specifier: 0.2.43
         version: link:../topic
+      '@yaks/trace':
+        specifier: 0.2.43
+        version: link:../trace
       '@yaks/tracker':
         specifier: 0.2.43
         version: link:../tracker
@@ -6195,6 +6204,9 @@ importers:
       '@yaks/ux':
         specifier: 0.2.43
         version: link:../ux
+      '@yaks/visits':
+        specifier: 0.2.43
+        version: link:../visits
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
