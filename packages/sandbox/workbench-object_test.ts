@@ -1,7 +1,7 @@
 // The container's class over a stand-in for the SDK's.
 import { clock, equal, test, throws } from '@yaks/testing'
 import { answered } from './space.ts'
-import { type Box, STATUS_SILENT } from './cloudflare.ts'
+import { type Box, RESTORING, STATUS_SILENT } from './cloudflare.ts'
 import { type Env, type Sdk, workbenchObject } from './workbench-object.ts'
 
 let env = {
@@ -214,4 +214,39 @@ test('a container that answers no status read holds neither its caller nor later
   await given(() => box.onActivityExpired())
   equal(reads, ['getProcess', 'getProcess', 'listProcesses', 'listProcesses'])
   equal(await box.killProcess('run'), 'killed')
+})
+
+test('a restore outlasting its caller goes on, and the next to ask joins it', async () => {
+  let time = clock()
+  let starts = 0
+  let up = Promise.withResolvers<void>()
+  class Slow extends Base {
+    execWithSessionToken() {
+      return Promise.resolve({ exitCode: 0, stdout: 'existing', stderr: '' })
+    }
+    startAndWaitForPorts() {
+      starts++
+      return up.promise
+    }
+    renewActivityTimeout() {}
+  }
+  let Coder = workbenchObject(Slow as unknown as Sdk, platform, {
+    name: 'Coder',
+    start: 'yak-coder-start',
+    clock: time,
+  })
+  let storage = {
+    get: () => Promise.resolve(undefined),
+    put: () => Promise.resolve(),
+  }
+  let box = new Coder({ id: 'one', storage }, env) as unknown as {
+    prepare(wait?: number): Promise<void>
+  }
+  let gone = throws(() => box.prepare(40_000), RESTORING)
+  await time.advance(40_000)
+  await gone
+  let again = box.prepare(40_000)
+  up.resolve()
+  await again
+  equal(starts, 1)
 })

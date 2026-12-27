@@ -104,7 +104,11 @@ let given = (args: unknown[]) =>
 
 let asking = (options: SpaceOptions) => {
   let send = options.fetch ?? fetch
-  return async (id: string, ask: Ask, args: unknown[] = []) => {
+  let asked = async (
+    id: string,
+    ask: Ask,
+    args: unknown[] = [],
+  ): Promise<unknown> => {
     // Read at each call, so a new token works without a restart.
     let link = options.link
     if (!link) {
@@ -132,7 +136,12 @@ let asking = (options: SpaceOptions) => {
     }
     let said: {
       value?: unknown
-      error?: { code: string; message: string; saving?: boolean }
+      error?: {
+        code: string
+        message: string
+        saving?: boolean
+        restoring?: boolean
+      }
     }
     try {
       said = JSON.parse(text)
@@ -140,10 +149,13 @@ let asking = (options: SpaceOptions) => {
       throw new Unreached(`${to.host} answered ${res.status} without an answer`)
     }
     if (!said.error) return said.value
-    let { code, message, saving } = said.error
+    let { code, message, saving, restoring } = said.error
+    // The call never ran: the door waited on the files first. So even a
+    // command is sent again, for as long as the restore goes on.
+    if (restoring) return await asked(id, ask, args)
     if (saving) throw new Saving(message)
-    // The platform stopped waiting for the answer, as while a container wakes
-    // and restores its files; the call itself may have gone through.
+    // The platform stopped waiting for the answer; the call itself may have
+    // gone through.
     if (code == 'moved' || (code == 'timeout' && ask != 'exec')) {
       throw new Unreached(message)
     }
@@ -152,6 +164,7 @@ let asking = (options: SpaceOptions) => {
     if (code == 'sandbox') throw new Error(message)
     throw new CallError(code, message)
   }
+  return asked
 }
 
 let namespace = (ask: ReturnType<typeof asking>): Sandboxes => ({

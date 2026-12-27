@@ -23,7 +23,12 @@ let stub = <T extends object>(box: T): T =>
 
 type Said = {
   value?: unknown
-  error?: { code: string; message: string; saving?: boolean }
+  error?: {
+    code: string
+    message: string
+    saving?: boolean
+    restoring?: boolean
+  }
 }
 
 let linked = (before: (ask: Ask) => Said | void = () => {}) => {
@@ -107,4 +112,21 @@ test('disposing asks for as long as the files are being saved, then hears a fail
   )
   await throws(() => lost.provider.dispose({ id: mint() }), 'disk gone')
   equal(lost.asked.length, 3)
+})
+
+test('a command waits out a restore of any length and starts once', async () => {
+  let left = 0
+  let slow = linked(() =>
+    left-- > 0
+      ? {
+        error: { code: 'timeout', message: 'still restoring', restoring: true },
+      }
+      : undefined
+  )
+  let { workspace } = await slow.provider.request!({ id: mint() })
+  left = 20
+  let ran = await workspace.start('ls')
+  equal((await settle(workspace, ran))?.exit, { code: 0 })
+  equal(slow.asked.filter((a) => a.ask == 'startProcess').length, 21)
+  equal(slow.box.ran.filter((cmd) => cmd == 'ls').length, 1)
 })

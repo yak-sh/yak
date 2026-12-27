@@ -853,6 +853,9 @@ export let workbenches = <S extends Tenant>(
   // How long a machine's request waits on a sandbox saving its files, inside
   // the 50 s the platform gives a request (@yaks/workerd/defects-runtime).
   let CLOSING = 25_000
+  // And on one restoring them. A machine on older code can't tell a restore
+  // from a lost call, so it is told only when the request is nearly over.
+  let OPENING = 40_000
 
   /** A linked machine's sandbox in its space. It wears no grant, its awake
    * seconds are counted by its own object, and its place is one of the
@@ -875,6 +878,7 @@ export let workbenches = <S extends Tenant>(
     if (!ns) throw refuse('unavailable', NO_BOX)
     let box = ns.get(ns.idFromName(named(space.eid, to))) as Box & {
       bill(space: string): Promise<void>
+      prepare(wait: number): Promise<void>
     }
     // Letting go is never refused for want of a plan or of seconds.
     if (ask == 'destroy') {
@@ -924,6 +928,10 @@ export let workbenches = <S extends Tenant>(
       }
       if (full) throw refuse('unavailable', POOL_BUSY)
       await elapsed('sandbox_wait', () => box.bill(space.eid), 'bill')
+    }
+    // Apart from the call, so one told to ask again is known not to have run.
+    if (ask != 'getState') {
+      await elapsed('sandbox_wait', () => box.prepare(OPENING), 'prepare')
     }
     return await elapsed(
       'sandbox_wait',

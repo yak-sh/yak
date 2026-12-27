@@ -6,7 +6,13 @@ import { type Bundle, mint } from '@yaks/graph'
 import { KERNEL } from '@yaks/store/meta'
 import { MACHINES_AWAKE } from '@yaks/platform/plans'
 import { sign } from '@yaks/identity/token'
-import { type Box, hold, SAVING, STATUS_SILENT } from '@yaks/sandbox/cloudflare'
+import {
+  type Box,
+  hold,
+  RESTORING,
+  SAVING,
+  STATUS_SILENT,
+} from '@yaks/sandbox/cloudflare'
 import { spaceSandboxes } from '@yaks/sandbox/space'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import { directory, over, stamp } from './directory.ts'
@@ -134,6 +140,23 @@ test('disposing waits out a save longer than one request', async () => {
   await throws(() => workspace.read('a.txt'), 'disposed')
   await provider.restore!({ id })
   assertEquals(await workspace.read('a.txt'), 'hello')
+})
+
+test('a command waits out a restore longer than one request, and starts once', async () => {
+  let { box, provider } = await setup()
+  let { workspace } = await provider.request!({ id: mint() })
+  let get = box.WORKBENCH.get, waits: unknown[] = []
+  box.WORKBENCH.get = (name) => ({
+    ...get(name),
+    prepare: (wait?: number) =>
+      waits.push(wait) > 8
+        ? Promise.resolve()
+        : Promise.reject(new Error(RESTORING)),
+  })
+  await workspace.start('make')
+  assertEquals(waits.length, 9)
+  assertEquals(waits.every((wait) => Number(wait) < 50_000), true)
+  assertEquals(box.ran.filter((cmd) => cmd == 'make').length, 1)
 })
 
 test('the free plan offers a linked machine no sandbox', async () => {

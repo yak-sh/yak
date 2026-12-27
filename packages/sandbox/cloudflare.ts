@@ -144,6 +144,12 @@ export let STATUS_SILENT =
 export let SAVING =
   'The sandbox is still saving its files. Ask again to wait for it to finish.'
 
+/** What a container still starting or unpacking its files says to a caller
+ * whose wait is over. The restore goes on, and the caller's own call has not
+ * run, so it is safe to send again. */
+export let RESTORING =
+  'The sandbox is still restoring its files. Ask again to wait for it to finish.'
+
 /** A status read, answered or given up on. It is short and changes nothing,
  * but the SDK's RPC connection sets no deadline on a call, so one the container
  * never answers would wait as long as its caller does. A silent read is asked

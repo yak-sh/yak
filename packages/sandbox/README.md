@@ -281,7 +281,10 @@ out through the config's `sandboxes.origin`; an `image` is refused, since the
 space's containers run one. Files last through idle sleep and disposal, and
 processes end with either. Disposal saves the files first. While a save outlasts
 one request, the door answers `timeout` with `saving: true`, and the provider
-asks again until the save ends or fails.
+asks again until the save ends or fails. A call to a sleeping sandbox waits for
+its files the same way: while restoring them outlasts one request, the door
+answers `timeout` with `restoring: true`, and the provider sends the call again.
+The call has not run when it hears that, so a command starts once.
 
 Each command's environment has a sentinel for every connection the machine's
 link is given, under its binding. A coder container's calls to `github.com` that

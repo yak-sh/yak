@@ -12,7 +12,14 @@
  * @module
  */
 import { INSTALL, WARM } from './launcher.ts'
-import { admitted, type Box, SLEEP, statusRead, TIMEOUT } from './cloudflare.ts'
+import {
+  admitted,
+  type Box,
+  RESTORING,
+  SLEEP,
+  statusRead,
+  TIMEOUT,
+} from './cloudflare.ts'
 import {
   filesystem,
   type Head,
@@ -23,7 +30,7 @@ import {
 import { awakeMeter } from './awake.ts'
 import { moved } from '@yaks/durable-object/resets'
 import { rehandshake } from '@yaks/workerd/upgrade'
-import type { Clock } from '@yaks/fp'
+import { type Clock, within } from '@yaks/fp'
 
 /** What the object's host lends it: where the platform is served, and the way
  * a container's call reaches its kernel. */
@@ -121,7 +128,7 @@ export type Kind = {
   /** outside hosts whose signed calls go through the kernel, which swaps a
    * linked machine's sentinel for its credential */
   signs?: string[]
-  /** what the deadlines of a status read and a stop run on */
+  /** what the deadlines of a status read, a restore and a stop run on */
   clock?: Clock
 }
 
@@ -252,8 +259,12 @@ export let workbenchObject = (
     bill(space: string) {
       return this.meter.bill(space, this.ctx.container?.running === true)
     }
-    prepare() {
-      return this.use(() => Promise.resolve())
+    /** Start with the kept files back. Past `wait` ms it throws
+     * {@link RESTORING} while the restore goes on for the next to ask. */
+    async prepare(wait?: number) {
+      let ready = this.use(() => Promise.resolve(true))
+      let done = await (wait == null ? ready : within(ready, wait, clock))
+      if (!done) throw new Error(RESTORING)
     }
     private raw(path: string) {
       return super.readFile(path, { encoding: 'none' })
