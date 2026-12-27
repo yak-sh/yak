@@ -106,6 +106,12 @@ let held = async () => {
   let apply = (rows: Bundle[]) => graph().apply(rows, { trusted: true })
   await apply([
     { entity: { eid: 'space' }, space: { slug: 'team', store: 'team' } },
+    { entity: { eid: 'yak' }, space: { slug: 'yak', store: 'yak' } },
+    { entity: { eid: 'root' }, person: {} },
+    {
+      entity: { eid: 'root-seat' },
+      member: { space: 'yak', person: 'root', role: 'owner' },
+    },
     ...['ada', 'bo'].map((eid) => ({ entity: { eid }, person: {} })),
     seat('ada', 'owner'),
     seat('bo', 'editor'),
@@ -196,7 +202,7 @@ test('a directory that cannot be read lets nobody in on what it last said', asyn
   h.point('readable-late')
   h.damage()
   let done = (await h.recover({
-    unread: { readable: 'readable-late', verified: ['ada-seat'] },
+    unread: { readable: 'readable-late', verified: ['ada-seat', 'root-seat'] },
   }))!
   ok((await h.one('ada-seat')).member)
   // A seat made since the bookmark never comes back, so it has no tombstone.
@@ -213,7 +219,9 @@ test('a seat removed after the last readable moment stays closed', async () => {
   h.point('readable')
   await h.apply([{ entity: { eid: 'cy-seat' }, $delete: true }])
   h.damage()
-  let done = (await h.recover({ unread: { readable: 'readable' } }))!
+  let done = (await h.recover({
+    unread: { readable: 'readable', verified: ['root-seat'] },
+  }))!
   ok(!(await h.one('cy-seat'))?.member)
   ok(done.held.some((b) => b.entity.eid == 'cy-seat'))
 })

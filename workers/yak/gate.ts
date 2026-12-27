@@ -7,7 +7,7 @@ import { slid } from './session.ts'
 
 export let gateOf = (env: Env): Gate => ({
   env,
-  oops: (requestId, filed) => oops(env, requestId, filed),
+  oops: (requestId, filed, status) => oops(env, requestId, filed, status),
   declined: (why, status) => declined(env, why, status),
   slid: (req, res) => slid(req, env, res),
   look: async (req, person) => {

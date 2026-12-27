@@ -95,3 +95,21 @@ test('a typed tool refusal escaping before the tool runs keeps its code and mess
     assertEquals(await out.json(), { error: { code, message } })
   }
 })
+
+test('a directory not yet reconciled is a 503 at machine doors and pages', async () => {
+  let shut = {
+    fetch: async () => {
+      throw await answered(
+        Response.json({ error: 'Unreconciled', message: 'put back' }, {
+          status: 503,
+        }),
+      )
+    },
+  }
+  let env = { MCP: shut, IDENTITY: shut } as unknown as Env
+  for (let path of ['/mcp', '/login']) {
+    let out = await handler.fetch(new Request(`https://yaks.app${path}`), env)
+    assertEquals(out.status, 503)
+    await out.body?.cancel()
+  }
+})

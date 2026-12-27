@@ -2,7 +2,7 @@ import type { Bundle } from '@yaks/graph'
 import { purgeEntities } from '@yaks/graph/trash'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
-import { equal, ok, test } from '@yaks/testing'
+import { equal, ok, test, throws } from '@yaks/testing'
 import { directoryDerived } from './directory-derived.ts'
 import { changes, closing, type Copy, replay, tallied } from './reconcile.ts'
 import { stagedStore } from './restore-stores.ts'
@@ -35,6 +35,12 @@ let run = (eid: string, state: string): Bundle => ({
 
 // The rows both copies hold: the directory at its bookmark.
 let atBookmark: Bundle[] = [
+  { entity: { eid: 'yak' }, space: { slug: 'yak', store: 'yak' } },
+  { entity: { eid: 'root' }, person: {} },
+  {
+    entity: { eid: 'root-seat' },
+    member: { space: 'yak', person: 'root', role: 'owner' },
+  },
   { entity: { eid: 'space' }, space: { slug: 'team', store: 'team' } },
   ...['ada', 'bo'].map((eid) => ({ entity: { eid }, person: {} })),
   ...['ada', 'bo'].map((person) => ({
@@ -144,7 +150,10 @@ test('two copies of one moment differ in nothing', async () => {
 test('a directory whose latest changes cannot be read lets nobody in but the verified', async () => {
   let was = copy()
   await apply(was, atBookmark)
-  let { changes: closed, held } = await closing(was, ['ada-seat'])
+  let { changes: closed, held } = await closing(was, [
+    'ada-seat',
+    'root-seat',
+  ])
   await replay(was.graph, closed)
   ok(!(await one(was, 'ada-seat')).tombstone)
   ok((await one(was, 'bo-seat')).tombstone)
@@ -160,4 +169,25 @@ test('a directory whose latest changes cannot be read lets nobody in but the ver
     ((await one(was, 'bo-seat')).member as { role: string }).role,
     'editor',
   )
+})
+
+test('a closed directory never leaves the platform to whoever signs in next', async () => {
+  let was = copy()
+  await apply(was, [
+    ...atBookmark,
+    {
+      entity: { eid: 'admin' },
+      person: {},
+      email: { address: 'admin@bot.yak.sh' },
+    },
+    {
+      entity: { eid: 'admin-seat' },
+      member: { space: 'yak', person: 'admin', role: 'owner' },
+    },
+  ])
+  // No seat, one elsewhere, or the admin's alone leaves it unclaimed.
+  for (let verified of [[], ['ada-seat'], ['admin-seat']]) {
+    await throws(() => closing(was, verified), 'given the platform')
+  }
+  await closing(was, ['admin-seat', 'root-seat'])
 })

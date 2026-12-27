@@ -12,6 +12,7 @@ import { stagedStore } from '@yaks/directory/restore-stores'
 import { objectBackup } from '@yaks/durable-object/backup'
 import { restored } from '@yaks/durable-object/snapshot'
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
+import { PLATFORM_SPACE } from '@yaks/platform/names'
 import { line } from '@yaks/query'
 import { open } from '@yaks/sqlite/db'
 import { cleanup, equal, ok, test } from '@yaks/testing'
@@ -116,7 +117,20 @@ test("the composed directory's later changes land on its earlier copy", async ()
       tunnel: { id: 'made-up', service: 'made-up' },
     },
   ], { trusted: true })
-  await replay(was.graph, (await closing(was)).changes)
+  let [held] = await was.graph.read(line`.space.store=${PLATFORM_SPACE}`)
+  let yak = held?.entity.eid ?? id(), root = id(), rootSeat = id()
+  await was.graph.apply([
+    ...held ? [] : [{
+      entity: { eid: yak },
+      space: { slug: PLATFORM_SPACE, store: PLATFORM_SPACE },
+    }],
+    { entity: { eid: root }, person: {} },
+    {
+      entity: { eid: rootSeat },
+      member: { space: yak, person: root, role: 'owner' },
+    },
+  ], { trusted: true })
+  await replay(was.graph, (await closing(was, [rootSeat])).changes)
   let shut = new Map(
     (await was.graph.get([offer, space.eid, later]))
       .map((b) => [b.entity.eid, b]),

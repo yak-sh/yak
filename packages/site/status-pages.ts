@@ -228,6 +228,7 @@ export let oops = (
   env: Host = {},
   requestId?: string,
   filed = false,
+  status = 500,
 ): Response =>
   page(
     env,
@@ -238,7 +239,7 @@ export let oops = (
         { 'data-yak-problem': '', role: 'status' },
         'Please try again shortly.',
       ),
-      status: 500,
+      status,
       headers: {
         ...requestId ? { 'x-request-id': requestId } : {},
         // Reported where it was caught (@yaks/api `FILED`).

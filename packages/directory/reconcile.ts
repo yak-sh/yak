@@ -9,6 +9,8 @@ import { bites, same } from '@yaks/fp'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { comps, dead } from '@yaks/graph/bundle'
 import { purgeEntities } from '@yaks/graph/trash'
+import { ADMIN } from '@yaks/platform/bots'
+import { PLATFORM_SPACE } from '@yaks/platform/names'
 import { line } from '@yaks/query'
 import { col, type Driver, select, table } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
@@ -213,6 +215,9 @@ export let replay = async (graph: Graph, c: Changes): Promise<void> => {
   for (let step of stepsOf(c)) await land(graph, step)
 }
 
+let eidOf = (ref: unknown): string =>
+  typeof ref == 'string' ? ref : (ref as { eid?: string } | null)?.eid ?? ''
+
 // What lets somebody in: rows that go, and credentials a mark ends.
 let SEATS = [
   'member',
@@ -235,7 +240,11 @@ let CREDENTIALS = [
  * read: nobody holds a seat, a link, an offer or a sign-in, every app is
  * private and no tunnel reaches a machine.
  * `verified` names the seats known to stand. What is taken out is answered in
- * `held`, to be put back once somebody has verified it. */
+ * `held`, to be put back once somebody has verified it.
+ *
+ * It throws unless a verified owner of the platform's own space remains beside
+ * the admin: a platform nobody else belongs to is given to whoever signs in
+ * next (@yaks/identity signin-door `founding`). */
 export let closing = async (
   { graph }: Copy,
   verified: readonly string[] = [],
@@ -250,6 +259,23 @@ export let closing = async (
     }
     for (let eid of verified) found.delete(eid)
     return [...found.values()]
+  }
+  let admins = new Set(
+    (await graph.read(line`.email.address=${ADMIN}`)).map((b) => b.entity.eid),
+  )
+  let platform = await graph.read(
+    line`.member.space.space.store=${PLATFORM_SPACE}`,
+  )
+  if (
+    !platform.some((b) => {
+      let { role, person } = b.member as Comp
+      return role == 'owner' && verified.includes(b.entity.eid) &&
+        !admins.has(eidOf(person))
+    })
+  ) {
+    throw new Error(
+      'name a verified owner of the platform other than its admin: without one, whoever signs in next is given the platform',
+    )
   }
   let seats = await every(SEATS), credentials = await every(CREDENTIALS)
   let apps = (await every(['app'])).filter((b) =>

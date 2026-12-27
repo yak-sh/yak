@@ -5,6 +5,7 @@
 // routes'. What only the host has (its pages, its sessions) it lends.
 import { CallError, refused as toolRefusal } from '@yaks/tools/errors'
 import { FILED } from '@yaks/api/refuse'
+import { unheard } from '@yaks/graph/errors'
 import { AppWorkerTimeout } from '@yaks/store/app-worker'
 import { looking, protectedCookie } from '@yaks/identity/browser-cookie'
 import { apex, type Host } from '@yaks/platform/host'
@@ -39,7 +40,7 @@ export type Gate = {
   env: GateEnv
   /** the page a failure of ours answers, naming its request and whether it is
    * on file */
-  oops: (requestId?: string, filed?: boolean) => Response
+  oops: (requestId?: string, filed?: boolean, status?: number) => Response
   /** the page a refusal answers, in its own words */
   declined: (why: string, status: number) => Response
   /** an answer with the caller's session renewed, where it is due */
@@ -162,6 +163,8 @@ let hosting = async (
       }`,
     )
     let told = filing(e)
+    // What did not answer for now is asked again: a 503, never a fault.
+    let failed = unheard(e) ? 503 : 500
     defect(e, {
       request: `${req.method} ${where}`,
       space: r.space,
@@ -179,7 +182,7 @@ let hosting = async (
             request_id: requestId,
           },
         }, {
-          status: 500,
+          status: failed,
           headers: {
             'x-request-id': requestId,
             ...told ? { [FILED]: '1' } : {},
@@ -188,7 +191,7 @@ let hosting = async (
         env,
       )
     }
-    return gate.oops(requestId, told)
+    return gate.oops(requestId, told, failed)
   }
 }
 

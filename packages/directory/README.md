@@ -368,7 +368,9 @@ damage. The changes up to that moment are kept, but nobody is let in on them:
 `closing` removes every seat, link and unanswered transfer offer, cancels every
 sign-in and grant, makes every app private and shuts every tunnel, except the
 rows named in `verified`. What it took out is answered in `held`. Effects still
-owed are marked failed, since they may have run already.
+owed are marked failed, since they may have run already. `verified` has to name
+an owner of the platform's own space besides its admin: a platform nobody else
+belongs to is given to whoever signs in next, so without one nothing is landed.
 
 **What a replay doesn't carry:**
 
