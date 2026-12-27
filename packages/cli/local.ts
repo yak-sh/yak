@@ -338,8 +338,9 @@ export let opened = (
 
 /** The independent duty process. Its graph is registered with the same wind
  * down path as any command: stop claims, finish in-flight work, then close.
- * Readiness means the pool's handlers and graph are assembled, not that old
- * singleton services have surrendered their leases. */
+ * Readiness means the pool's handlers and graph are assembled, its read lanes
+ * answer and the workers a person waits on are up, not that old singleton
+ * services have surrendered their leases. */
 export let work = async (
   path: string,
   ready?: string,
@@ -411,7 +412,13 @@ export let work = async (
   }, HOUR)
   let running = host.duties()
   try {
+    // A handover stops the process before this one, its workers with it, as
+    // soon as this one is ready, so what a run here waits on is up first: the
+    // lanes its reads take, and the workers a person waits on.
     if (ready) {
+      await Promise.race([Promise.all([started, host.roused]), running])
+    }
+    if (ready && !host.stopping.aborted) {
       // Readiness names the process a caller owns and signals.
       await disk.writeTextFile(ready, `${system.pid}\n`)
     }

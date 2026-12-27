@@ -1960,6 +1960,54 @@ test('host anatomy does not replay routes without a hosting handler', async () =
   }
 })
 
+// `yak work` says it is ready only then, and a handover stops the process
+// before it, whose workers go with it.
+test('a host is roused once each realtime worker is up or failed to start', async () => {
+  let up = Promise.withResolvers<void>()
+  let rung: string[] = []
+  let roused = false
+  let host = await compose(
+    {
+      db: ':memory:',
+      plugins: ['shop', 'machine'],
+      workers: {
+        letters: { realtime: true, plugins: ['shop'] },
+        broken: { realtime: true, plugins: [] },
+        git: { plugins: [] },
+      },
+    },
+    only({
+      shop,
+      machine: {
+        graph: {
+          workers: () => ({
+            here: {
+              ring: async (worker: string) => {
+                rung.push(worker)
+                if (worker == 'broken') throw new Error('no such module')
+                await up.promise
+              },
+            },
+          }),
+        },
+      },
+    }),
+  )
+  let doing = host.duties()
+  void host.roused.then(() => roused = true)
+  try {
+    await until(() => rung.length == 2)
+    await new Promise((go) => setTimeout(go, 0))
+    assertEquals([rung, roused], [['letters', 'broken'], false])
+    up.resolve()
+    await host.roused
+  } finally {
+    up.resolve()
+    await host.close()
+    await doing
+  }
+})
+
 test('closing waits for service cleanup even with a caller-owned duty signal', async () => {
   let gate = Promise.withResolvers<void>()
   let began = false, stopped = false, cleaned = false, closed = false

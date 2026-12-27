@@ -306,6 +306,7 @@ export let door = (g: Access, opts: Opts): Door => {
     b: Bundle,
     ask: Ask,
     room?: { key: string; left: number; below?: Below },
+    spent?: () => string,
   ): Promise<Claimed | undefined> => {
     let run = b.entity.eid, row = b.effect as Comp
     // A due time on a held claim is a deliberate handoff, good once its
@@ -379,6 +380,12 @@ export let door = (g: Access, opts: Opts): Door => {
           new Error(
             `${handler} waited ${Math.round(waited / 1000)} s to start, ` +
               'and a person waits on it',
+            // Whether its worker asked late, or its claim was slow.
+            {
+              cause: new Error(
+                `due ${row.next ?? row.at}; ${spent?.() ?? 'no claim timing'}`,
+              ),
+            },
           ),
           run,
           row,
@@ -392,12 +399,19 @@ export let door = (g: Access, opts: Opts): Door => {
 
   return {
     claim: async (ask) => {
+      let asked = clock()
       await inherit(ask)
+      let inherited = clock()
       let left = ask.n ?? 1, looks = left + PAGE
       let known = [...new Set(ask.handlers)].filter((name) =>
         !opts.disabled?.includes(name) && slotOf(name)
       )
       let { names } = await owing(g, known)
+      let owed = clock()
+      let spent = () =>
+        `its worker asked ${stamp(asked)}; claims left by dead workers took ` +
+        `${inherited - asked} ms, reading what is owed ${owed - inherited} ` +
+        `ms, taking runs ${clock() - owed} ms`
       if (!names.length) return []
       let slots = names.flatMap((name) => slotOf(name) ?? [])
       let rooms = slots.some((s) => s.effect?.resource)
@@ -469,7 +483,7 @@ export let door = (g: Access, opts: Opts): Door => {
               if (!b) continue
               looks--
               seen.push(b.entity.eid)
-              let run = await take(b, ask, room)
+              let run = await take(b, ask, room, spent)
               if (!run) continue
               left--
               if (room) room.left--

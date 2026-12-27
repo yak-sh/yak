@@ -23,11 +23,16 @@ for (let [kind, kept] of Object.entries(stores)) {
   let store = (realtime: string[] = []) => {
     let time = clock(hour)
     let errors: string[] = []
+    let causes: string[] = []
     let fx = effects(pooledBlog, {
       singleOwner: true,
       defer: true,
       clock: time,
-      report: (e) => void errors.push((e as Error).message),
+      report: (e) => {
+        let { message, cause } = e as Error
+        errors.push(message)
+        if (cause instanceof Error) causes.push(cause.message)
+      },
     })
     let g = graph({ storage: kept(), vocab: pooledBlog, plugins: [fx] })
     let hire = () =>
@@ -38,7 +43,7 @@ for (let [kind, kept] of Object.entries(stores)) {
         graph: () => g,
       })
     let hours = async () => (await g.read('.effect_hour')).map((b) => b[HOURS])
-    return { g, fx, time, errors, hire, hours }
+    return { g, fx, time, errors, causes, hire, hours }
   }
 
   let drained = store()
@@ -65,7 +70,7 @@ for (let [kind, kept] of Object.entries(stores)) {
 
   for (let realtime of [[], ['notes']]) {
     let what = realtime.length ? 'reported, for a person waits' : 'only counted'
-    let { g, fx, time, errors, hire, hours } = store(realtime)
+    let { g, fx, time, errors, causes, hire, hours } = store(realtime)
     hire()
     test(`a worker's late run is ${what} (${kind})`, async () => {
       await g.apply([post])
@@ -83,6 +88,17 @@ for (let [kind, kept] of Object.entries(stores)) {
         errors,
         realtime.length
           ? ['post_note waited 6 s to start, and a person waits on it']
+          : [],
+      )
+      let due = new Date(hour).toISOString()
+      let asked = new Date(hour + 6_000).toISOString()
+      equal(
+        causes,
+        realtime.length
+          ? [
+            `due ${due}; its worker asked ${asked}; claims left by dead ` +
+            'workers took 0 ms, reading what is owed 0 ms, taking runs 0 ms',
+          ]
           : [],
       )
     })

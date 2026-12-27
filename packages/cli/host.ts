@@ -150,7 +150,7 @@ import { serves } from './serves.ts'
 import { who } from '@yaks/graph/call'
 import { operations } from './operations.ts'
 import { delivery } from './remote.ts'
-import { type Clock, system } from '@yaks/fp'
+import { type Clock, resolvers, system } from '@yaks/fp'
 import { files } from '@yaks/tracker/file'
 import type { Traces } from './traces.ts'
 import { pulse } from './pulse.ts'
@@ -298,6 +298,10 @@ export type Served = Host & {
    * Await it when the process is about to end, or that last write races the
    * exit and the row reads as still running forever. */
   close: (code?: number) => void | Promise<void>
+  /** settles once {@link Host.duties} has started every worker a person waits
+   * on (`realtime`), or reported the one that could not start: until then
+   * nobody takes their runs here */
+  roused: Promise<void>
 }
 
 /** How a host is composed, beyond its roles. */
@@ -1400,13 +1404,16 @@ let composed = async (
         'interrupted: its thread ended before it closed',
       ).catch((e) => report(e, { tags: { step: 'end duty thread' } }))
     }
+    let roused = resolvers<void>()
     let ringer = async (signal: AbortSignal) => {
-      if (!effecting || !config.workers || signal.aborted) return
+      if (!effecting || !config.workers || signal.aborted) {
+        return roused.resolve()
+      }
       let { ringing, rouse } = await import('./hires.ts')
       let failed = (error: unknown) =>
         void report(error, { tags: { step: 'ring workers' } })
       await Promise.all([
-        rouse(config, host.workers, failed),
+        rouse(config, host.workers, failed).then(() => roused.resolve()),
         ringing(fx, signal, failed),
       ])
     }
@@ -1467,6 +1474,7 @@ let composed = async (
       fx,
       hits,
       said,
+      roused: roused.promise,
       // The last transaction, then the file: every lease this process holds
       // released, and its ending stamped. One transaction, because they are
       // one fact — a process that is over is not doing any work, and the next

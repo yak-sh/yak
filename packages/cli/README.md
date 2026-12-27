@@ -1030,11 +1030,12 @@ Explicit `yak work` processes, including managed workers, are independent of web
 shutdown. `yak work` composes the graph and duty roles directly; it drains when
 interrupted, when its tether closes, or when its database file is removed or
 replaced. It checks file identity every second. Its `--ready` file announces
-that handlers and graph are assembled, not that an old service has surrendered
-its lease. Other command hosts can still use a duty thread through
-[@yaks/threads](../threads/README.md); [`duties.ts`](./duties.ts) only opens the
-yak.sh graph for the roles it is handed. The same package works the pool and
-leased services for independent `yak work` processes.
+that handlers and graph are assembled, its read lanes answer and its `realtime`
+workers are up, not that an old service has surrendered its lease. Other command
+hosts can still use a duty thread through [@yaks/threads](../threads/README.md);
+[`duties.ts`](./duties.ts) only opens the yak.sh graph for the roles it is
+handed. The same package works the pool and leased services for independent
+`yak work` processes.
 
 A web checks coverage, including with `--no-duties`: it reads the unexited
 processes once, then follows the process rows its feed hears (what it hears
@@ -1158,17 +1159,20 @@ equal(done, [
 ])
 ```
 
-A worker is ready once its pool and graph are assembled; the old worker drains
-its steps in flight. A web listens on the old web's shared port before that web
-stops taking requests ([@yaks/api](../api/README.md)). Inactive optional units
-stay untouched. A second restart waits for the running handover, then coalesces
-into a later one that began after it was called, or else rolls again, so it
-always ends with code at least as new as its caller's. Each replacement has two
-minutes to become ready. If a replacement fails to become ready, its
-predecessors keep serving and the handover cleans up that candidate. The job
-reports failures through the ordinary `unit failure` tracker spool. The report
-captures the candidate's systemd state before cleanup unloads its instance.
-Nobody waits on that job before finishing a landing.
+A worker is ready once its pool and graph are assembled, its read lanes answer
+and the `realtime` workers of its config
+([@yaks/host](../host/README.md#workers)) are up, or have failed to start and
+been reported; the old worker drains its steps in flight. A web listens on the
+old web's shared port before that web stops taking requests
+([@yaks/api](../api/README.md)). Inactive optional units stay untouched. A
+second restart waits for the running handover, then coalesces into a later one
+that began after it was called, or else rolls again, so it always ends with code
+at least as new as its caller's. Each replacement has two minutes to become
+ready. If a replacement fails to become ready, its predecessors keep serving and
+the handover cleans up that candidate. The job reports failures through the
+ordinary `unit failure` tracker spool. The report captures the candidate's
+systemd state before cleanup unloads its instance. Nobody waits on that job
+before finishing a landing.
 
 `yak --no-duties` turns inline duties off for a host that stays up: it takes no
 lease, works no effects, and runs neither the services nor the start-up passes

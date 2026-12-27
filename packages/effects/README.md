@@ -657,7 +657,8 @@ claimed all it can hold asks for it at the door (`filled`,
 machine can start one.
 
 `realtime` names the workers a person waits on. A run of theirs that a worker
-claims over five seconds after it fell due is reported.
+claims over five seconds after it fell due is reported, with when the worker
+asked and where its claim spent the time.
 
 ### Progress for a page
 
