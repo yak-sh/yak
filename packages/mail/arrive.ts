@@ -216,7 +216,14 @@ async (m, arrival = {}) => {
     ...(target ? { target } : {}),
     ...(reply ? { reply } : {}),
   })
-  let letter: Bundle = { ...bundles[0], $actor: by ? { by } : {} }
+  let [record] = bundles
+  let letter: Bundle = {
+    ...record,
+    ...(isAutomatic(m)
+      ? { [MAIL]: { ...record[MAIL] as Comp, automatic: true } }
+      : {}),
+    $actor: by ? { by } : {},
+  }
   for (let read of readings) {
     let said = await read({
       graph,

@@ -96,7 +96,7 @@
         "automatic": {
           "$id": "urn:uuid:195d1d1b-230d-470b-a9ee-196c06595c29",
           "type": "boolean",
-          "description": "an automatic reply, or a public arrival that reported automatic submission or a null SMTP return path"
+          "description": "an automatic reply, or an arrival that reported automatic submission or a null SMTP return path"
         },
         "in_reply_to": {
           "$id": "urn:uuid:463d981f-1429-4310-a3f0-dbf6f4bc2ea4",
