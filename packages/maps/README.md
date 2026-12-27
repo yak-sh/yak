@@ -69,6 +69,9 @@ any origin. The archive's header and directories are kept for the isolate as
 values, never promises, and for an hour at most, so a refreshed archive is read
 again.
 
+`mapsDoor(req, env)` from `@yaks/maps/door` is that door for a Worker: mounted
+at `/maps`, over its `MAPS` bucket and the zone's cache.
+
 `@yaks/maps/testing` makes an archive and a bucket in memory:
 
 ```ts

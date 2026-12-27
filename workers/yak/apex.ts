@@ -281,10 +281,10 @@ export let routes = (env: Env): Passing[] => {
           }),
         ),
     ),
-    // Map tiles and fonts for every app's maps (maps.ts, @yaks/maps).
+    // Map tiles and fonts for every app's maps (@yaks/maps/door).
     ...on(
       '/maps/*',
-      async (req) => (await import('./maps.ts')).fetch(req, env),
+      async (req) => (await import('@yaks/maps/door')).mapsDoor(req, env),
     ),
     ...on('/icons.svg', () =>
       new Response(sprite(), {

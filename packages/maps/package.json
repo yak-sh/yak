@@ -18,7 +18,8 @@
     "./MapExplorer": "./MapExplorer.ts",
     "./YearSlider": "./YearSlider.ts",
     "./tracks": "./tracks.ts",
-    "./testing": "./testing.ts"
+    "./testing": "./testing.ts",
+    "./door": "./door.ts"
   },
   "runs": {
     ".": [
@@ -47,7 +48,9 @@
     ]
   },
   "license": "Apache-2.0",
-  "asks": ["Show our pickup locations on a map in the bakery’s own colors."],
+  "asks": [
+    "Show our pickup locations on a map in the bakery’s own colors."
+  ],
   "description": "Maps of OpenStreetMap data in an app's own colours, from tile and lookup providers that are rows of data: serving a PMTiles archive, themed styles, <Place> and <Map>, and lookups kept once answered.",
   "dependencies": {
     "@protomaps/basemaps": "5.7.2",
@@ -59,6 +62,7 @@
     "@yaks/tools": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/vocab": "0.2.43",
+    "@yaks/workerd": "0.2.43",
     "lucide": "1.31.0",
     "maplibre-gl": "5.24.1",
     "pmtiles": "4.5.0",

@@ -1,5 +1,5 @@
 // yaks.app's map door: `/maps/` on the apex serves the tiles and fonts every
-// app's maps draw from, out of the MAPS bucket (maps.ts, @yaks/maps/tiles).
+// app's maps draw from, out of the MAPS bucket (@yaks/maps/door).
 import { equal, test } from '@yaks/testing'
 import { archive, bucket } from '@yaks/maps/testing'
 import { TILES_DEFAULT } from '@yaks/maps/providers'

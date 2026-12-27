@@ -110,7 +110,7 @@ export type Env = AdSettings & AiBindings & {
     version(): Promise<{ executor: string; id?: string }>
   }
   MODEL_RECEIPTS?: Bucket
-  // Map tiles and their label fonts (@yaks/maps/tiles, maps.ts): read only,
+  // Map tiles and their label fonts (@yaks/maps/door): read only,
   // filled by packages/maps/refresh.ts. Unbound, `/maps/` answers 503.
   MAPS?: Bucket
   APEX?: string

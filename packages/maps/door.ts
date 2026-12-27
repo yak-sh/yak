@@ -1,16 +1,18 @@
-// yaks.app's map door (@yaks/maps/tiles): `/maps/` on the apex serves the
+// A host's map door (./tiles.ts): `/maps/` on its apex serves the
 // tiles, TileJSON and label fonts of the provider every app's maps are drawn
-// from, out of the MAPS bucket, kept in the zone's cache. The apex is ours, so
-// the Cache API keeps answers there (docs.protomaps.com/deploy/cloudflare).
-import { serve } from '@yaks/maps/tiles'
-import { TILES_DEFAULT } from '@yaks/maps/providers'
+// from, out of the MAPS bucket, kept in the zone's cache. The apex is the
+// host's own, so the Cache API keeps answers there (docs.protomaps.com/deploy/cloudflare).
+import { serve } from './tiles.ts'
+import { TILES_DEFAULT } from './providers.ts'
 import { background, caught } from '@yaks/workerd/defects'
-import type { Env } from './env.ts'
 
 /** Where the door is mounted on the apex. */
-export let MAPS = '/maps'
+export let MAPS: string = '/maps'
 
-export let fetch = async (req: Request, env: Env): Promise<Response> => {
+export let mapsDoor = async (
+  req: Request,
+  env: { MAPS?: Parameters<typeof serve>[2]['bucket'] },
+): Promise<Response> => {
   if (!env.MAPS) {
     caught(new Error('maps: the MAPS bucket is not bound'), { request: 'maps' })
     return new Response('Maps are unavailable on yaks.app.\n', { status: 503 })
