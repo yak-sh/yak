@@ -33,7 +33,7 @@ import {
 } from './probe.ts'
 import type { Env } from './env.ts'
 import { ai } from './testing.ts'
-import { carrying } from './support-reply.ts'
+import { carrying } from '@yaks/operator/support-reply'
 import { talkPath } from '@yaks/platform/routes'
 import { parseHTML } from 'linkedom'
 import { short } from '@yaks/id'

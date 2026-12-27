@@ -41,6 +41,13 @@ queries and writes and hands its socket to the object that holds it.
 `page-graph-socket` is that object's half, and `page-graph-reads` the reads both
 share, with everything a host lends them (`PageHost`).
 
+## Support threads
+
+`support-reply` carries the platform's answer in a support thread to whoever
+filed it, and a visitor's words to an app's owners. `support-title` titles a new
+thread and sends its letter, and `support-door` is where the platform's owner
+reads threads and answers. The threads are @yaks/feedback's.
+
 ## The Operator store
 
 The `@yaks/operator` facets supply the store's vocabulary and graph rules;

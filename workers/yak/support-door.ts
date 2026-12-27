@@ -1,156 +1,16 @@
-// Shep's door to the support threads (@yaks/feedback/support): the recent threads,
-// narrowed to those still open, by words or by whose they are, one thread whole, and an answer in it. Only an owner of the
-// platform's own space is answered, the seat every platform act answers to
-// (comp.ts), and an answer is written as that person through their verified
-// instrument, never as anyone the request names.
-import * as dirPart from './directory.ts'
-import { type Directory, directory } from './directory.ts'
-import { bound, type Env } from './env.ts'
+// Shep's door to the support threads (@yaks/operator/support-door), over this
+// Worker's directory and sign-in.
+import { supportThreads } from '@yaks/operator/support-door'
 import { adminWho } from './asking.ts'
-import { screenshot } from '@yaks/feedback/page'
-import { r2RawObjects } from '@yaks/platform/bucket'
+import * as dirPart from './directory.ts'
+import { bound, type Env } from './env.ts'
 import { meta } from './speaks.ts'
-import { vouched } from '@yaks/platform/caller'
-import { context, placed, type Thread, transcript } from '@yaks/feedback/thread'
-import { placesOf } from '@yaks/directory/commit-place'
-import {
-  answer,
-  appAddress,
-  link,
-  listed,
-  read,
-  reportedApp,
-} from '@yaks/feedback/support'
 
-export let PATH = '/api/support'
+export { PATH } from '@yaks/operator/support-door'
 
-let no = (status: number, code: string, message: string) =>
-  Response.json({ error: { code, message } }, { status })
-
-// A thread as Shep reads it: everything the store holds about it, and
-// the same as words, each message with the id an answer names in reply_to.
-let whole = (t: Thread, env: Env, address?: string) => ({
-  ...t,
-  ...address ? { appAddress: address } : {},
-  link: link(env, t.eid),
-  text: `${context(t, address)}\n\n${transcript(t, null, true)}`,
+export let fetch = supportThreads<Env>({
+  directory: (env) =>
+    dirPart.directory(bound(env.DIRECTORY, dirPart.fetch, env)),
+  meta: (env) => meta(env),
+  adminWho,
 })
-
-let reader = (dir: Directory, env: Env) => {
-  let addresses = new Map<string, ReturnType<typeof reportedApp>>()
-  return async (t: Thread) => {
-    if (!t.app) return whole(t, env)
-    let at = addresses.get(t.app)
-    if (!at) addresses.set(t.app, at = reportedApp(dir, t.app))
-    let app = await at
-    return whole(t, env, app ? appAddress(app.space, app.app) : undefined)
-  }
-}
-
-// One thread whole with who its person is, by name and address, and whether
-// they are nobody's (@yaks/platform/bots `testIs`), so a conversation copied
-// to the platform's owner names them, and one of a test account is not copied
-// (@yaks/admin support-copy.ts). Each commit it was answered with says whether
-// it is on main and live, so an answer is checked by whoever gave it.
-let shown = async (
-  env: Env,
-  dir: Directory,
-  show: (t: Thread) => Promise<object>,
-  t: Thread,
-) => ({
-  ...await show(await placed(t, placesOf(env))),
-  who: t.person
-    ? {
-      name: await dir.nameAt(t.person),
-      email: await dir.emailAt(t.person),
-      test: await dir.tested(t.person),
-    }
-    : null,
-})
-
-export let fetch = async (req: Request, env: Env): Promise<Response> => {
-  if (req.method != 'GET' && req.method != 'POST') {
-    return no(405, 'method_not_allowed', 'get a thread, or post an answer')
-  }
-  let form = req.method == 'POST' ? await req.formData() : null
-  let said = (key: string) => {
-    let v = form ? form.get(key) : new URL(req.url).searchParams.get(key)
-    return typeof v == 'string' && v.trim() ? v.trim() : null
-  }
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-  let platform = await dir.platform()
-  if (!platform) {
-    return no(503, 'no_platform', 'the directory has not seeded yet')
-  }
-  let who = await adminWho(env, req, (person) => dir.role(platform, person))
-  if (who.role != 'owner') {
-    return no(
-      403,
-      'not_owner',
-      `support threads are answered by an owner of ${platform.slug}`,
-    )
-  }
-  let store = meta(env)
-  let show = reader(dir, env)
-  let eid = said('thread')
-  if (!eid) {
-    if (form) return no(400, 'no_thread', 'name the thread to answer')
-    // Whose threads, by the email they signed in with: someone the platform
-    // has never met opened none.
-    let email = said('person')
-    let person = email ? await dir.personAt(email) : null
-    let threads = email && !person ? [] : await listed(store, {
-      open: said('open') == 'true',
-      words: said('words'),
-      person,
-    })
-    let messages = threads.flatMap((t) => t.messages)
-    if (!threads.length) return Response.json({ threads: [] })
-    let checked = await placed({ ...threads[0], messages }, placesOf(env))
-    let byId = new Map(checked.messages.map((m) => [m.eid, m]))
-    return Response.json({
-      threads: await Promise.all(
-        threads.map((t) =>
-          show({ ...t, messages: t.messages.map((m) => byId.get(m.eid) ?? m) })
-        ),
-      ),
-    })
-  }
-  let t = await read(store, eid)
-  if (!t) return no(404, 'no_thread', `no thread ${eid}`)
-  if (!form && said('screenshot')) {
-    return screenshot(t.page?.screenshot, r2RawObjects(env.BLOBS))
-  }
-  if (!form) return Response.json(await shown(env, dir, show, t))
-  let reply_to = said('reply_to')
-  if (reply_to && !t.messages.some((m) => m.eid == reply_to)) {
-    return no(400, 'no_message', `no message ${reply_to} in ${eid}`)
-  }
-  let words = said('text') ?? '', fix = said('fix')
-  let complete = said('complete') == 'true'
-  if (!words && !fix && !complete) {
-    return no(400, 'nothing', 'give text, a fix or complete')
-  }
-  await answer(
-    store,
-    t.eid,
-    {
-      words,
-      reply_to,
-      // What the box's graph holds of the fix, which this store cannot read:
-      // a commit's message, or another entity's title (@yaks/feedback/support `Fixing`).
-      fix: fix
-        ? { eid: fix, message: said('fix_message'), title: said('fix_title') }
-        : null,
-      complete,
-    },
-    vouched({
-      person: who.person,
-      role: 'owner',
-      ...who.via ? { via: who.via } : {},
-    }),
-  )
-  return Response.json(
-    await shown(env, dir, show, (await read(store, t.eid))!),
-  )
-}
