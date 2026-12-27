@@ -351,7 +351,7 @@ export let page = (env: Host, at: Said, ...parts: Kids[]): Response =>
     },
   )
 
-/** The same page written as markup, for the pages that still are (admin.ts,
+/** The same page written as markup, for the pages that still are (@yaks/admin/admin-door,
  * operator-page.ts): `title` and `lead` are markup too. */
 export let shell = (
   env: Host,

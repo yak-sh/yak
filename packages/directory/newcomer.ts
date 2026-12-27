@@ -337,7 +337,7 @@ let handed = (a: NonNullable<Row['arrived']>) => ({
 })
 
 /** The newcomers' spaces opened today (UTC) across everybody, against
- * DAILY: what the platform admin's Visitor builds page says (admin.ts). */
+ * DAILY: what the platform admin's Visitor builds page says (@yaks/admin/admin-door). */
 export let opened = async (
   dir: Pick<Directory, 'read'>,
   now: Date = new Date(),
@@ -396,7 +396,7 @@ export let newcomersOf = <E>(host: NewcomerHost<E>): Newcomers<E> => {
   /** A newcomer's space, held to one build's dollars: its budget is PER_BUILD,
    * said to be a newcomer's so its refusals ask for their email and the
    * budget does not renew, and it holds no starter. It stays a visitor's build,
-   * kept or not (admin.ts). */
+   * kept or not (@yaks/admin/admin-door). */
   let oneBuild = (env: E, space: Space, now = new Date()) =>
     stamp(host.meta(env), {
       entities: [{

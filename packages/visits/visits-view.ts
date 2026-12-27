@@ -163,7 +163,7 @@ export let visitHeading = (
 /** One app's block of the Visits page: its total, people's or every visit's
  * as `c` counts them, the split of people and bots, a bar per day and the
  * pages, sites and countries, served at `site`. The admin's page of the app
- * draws the same block (yaks.app's admin.ts). */
+ * draws the same block (yaks.app's @yaks/admin/admin-door). */
 export let appVisits = (
   app: MarkedApp,
   c: Counted,

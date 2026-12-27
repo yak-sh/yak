@@ -537,6 +537,12 @@ importers:
       '@yaks/selling':
         specifier: 0.2.43
         version: link:../selling
+      '@yaks/serving':
+        specifier: 0.2.43
+        version: link:../serving
+      '@yaks/site':
+        specifier: 0.2.43
+        version: link:../site
       '@yaks/speech':
         specifier: 0.2.43
         version: link:../speech
@@ -576,6 +582,9 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      '@yaks/web':
+        specifier: 0.2.43
+        version: link:../web
       '@yaks/workerd':
         specifier: 0.2.43
         version: link:../workerd

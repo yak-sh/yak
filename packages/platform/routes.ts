@@ -869,7 +869,7 @@ export let styleGuideRead = (method: string, path: string): boolean =>
   (method == 'GET' || method == 'HEAD') &&
   ['/style-guide', '/style-guide/', '/style-guide.html'].includes(path)
 
-/** The platform admin's directory, on the platform's own host (admin.ts). */
+/** The platform admin's directory, on the platform's own host (@yaks/admin/admin-door). */
 export let ADMIN = '/admin'
 export let ADMIN_CONNECTIONS = `${ADMIN}/connections`
 export let adminConnectionsPath = (space: string, person: string) =>

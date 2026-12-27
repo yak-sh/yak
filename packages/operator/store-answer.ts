@@ -67,7 +67,7 @@ export let storeAnswers = <E>(host: StoreAnswerHost<E>): StoreAnswers<E> => {
    * again across a reset. An object still on the code before these doors
    * answers them as missing for a moment after a deploy, which is said as a
    * wait to ask again. `marks` are the kernel's own words on the request, and
-   * `/vocab` is what the admin's inspector reads the store with (admin.ts).
+   * `/vocab` is what the admin's inspector reads the store with (@yaks/admin/admin-door).
    */
   let storeAnswer = async (
     req: globalThis.Request,

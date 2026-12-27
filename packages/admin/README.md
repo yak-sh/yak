@@ -52,6 +52,14 @@ equal(storeUrl('ada', '/query', 'yaks.app'), 'https://ada.yaks.app/api/query')
 equal(new URL(apex('/api/fee')).pathname, '/api/fee')
 ```
 
+## The admin's pages
+
+`./admin-door` answers `/admin` on the platform's own host and the funnel's data
+at `/api/funnel`, for an owner of the platform's space alone. `adminDoor` takes
+what `./admin-host` names: the host's directory, sign-in, Operators, visitor
+counts and support contracts. A look into a store or a person's connections only
+reads, and is recorded before it is answered.
+
 ## Publishing completed work on bot.yak.sh
 
 Review the task and write a public title without customer names or contents. Use

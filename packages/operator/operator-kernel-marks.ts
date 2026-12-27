@@ -11,7 +11,7 @@ export let KEPT = 'x-yak-kept'
 export let TASKS = 'x-yak-tasks'
 
 /** The header on a read the kernel makes for the platform's admin inspecting
- * the whole store, having recorded it (admin.ts `inspecting`). `carried` takes
+ * the whole store, having recorded it (@yaks/admin/admin-door `inspecting`). `carried` takes
  * it off a browser's. */
 export let INSPECT = 'x-yak-inspect'
 

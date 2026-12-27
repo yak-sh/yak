@@ -14,6 +14,8 @@
     "./watched": "./watched.ts",
     "./action": "./action.ts",
     "./app-icons": "./app-icons.ts",
+    "./admin-door": "./admin-door.ts",
+    "./admin-host": "./admin-host.ts",
     "./admin-directory-view": "./admin-directory-view.ts",
     "./admin-letters-view": "./admin-letters-view.ts",
     "./admin-replays-view": "./admin-replays-view.ts",
@@ -28,6 +30,9 @@
   },
   "description": "Platform operations on yaks.app as a selected connection: sign-in links, fee, stores, deploys, logs, rollback and revert, and the platform admin's reads of every space. Unpublished: installed into the box's own yak.",
   "dependencies": {
+    "@yaks/web": "0.2.43",
+    "@yaks/site": "0.2.43",
+    "@yaks/serving": "0.2.43",
     "@yaks/outside": "0.2.43",
     "@yaks/api": "0.2.43",
     "@yaks/billing": "0.2.43",

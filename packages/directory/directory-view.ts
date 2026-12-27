@@ -1,4 +1,4 @@
-// Rows of the platform admin's Invites and Visitor builds pages (admin.ts): an
+// Rows of the platform admin's Invites and Visitor builds pages (@yaks/admin/admin-door): an
 // invite somebody signed up with, a person given the starter, and a visitor's
 // build. What a row uses is counted over the whole directory by the page
 // (@yaks/admin/census `uses`) and rides as context, since a person's budget is

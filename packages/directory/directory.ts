@@ -1928,7 +1928,7 @@ export let directoryRows = (rows: {
     },
     read,
     // How many entities `asked` matches, counted where they are kept: a page
-    // that says a number reads none of the rows it counts (admin.ts).
+    // that says a number reads none of the rows it counts (@yaks/admin/admin-door).
     count: (asked: Built): Promise<number> => {
       if (!rows.count) {
         throw new Error('This directory cannot count: it was given no count')
@@ -3665,7 +3665,7 @@ export let directoryRows = (rows: {
     // each read with only the properties `fields` names for its kind, and a
     // kind it names none for not read: an outreach trial, which writes to
     // every space (outreach.ts), and nothing else, asks this. A page reads
-    // only the rows it draws (admin.ts `gather`). Fresh, since a trial reads
+    // only the rows it draws (@yaks/admin/admin-door `gather`). Fresh, since a trial reads
     // what is.
     census: async (
       fields: CensusFields,
