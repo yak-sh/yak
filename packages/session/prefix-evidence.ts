@@ -1,7 +1,9 @@
+import { once } from '@yaks/fp'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { comparePrefix, type Prefix, type PrefixAttempt } from '@yaks/model'
 
-let worker = crypto.randomUUID()
+// Named at the first ask: a Worker refuses randomness while a module loads.
+let worker = once(() => crypto.randomUUID())
 let namespace = (row: Bundle | undefined) => {
   let using = row?.using as Comp | undefined
   return [using?.provider, using?.account]
@@ -37,5 +39,5 @@ export let prefixEvidence = async (
         : comparison,
     }
   })
-  return { before: before?.entity.eid, worker, attempts }
+  return { before: before?.entity.eid, worker: worker(), attempts }
 }
