@@ -63,6 +63,7 @@ let platform = () => {
       bucket: { ...bucket, ...from },
       name: 'yak/platform',
       clock: time,
+      confirming: (work) => work(),
       mark: () => file.mark,
       keep: (mark) => Promise.resolve(void (file.mark = mark)),
       epoch: () => file.leases?.epoch ?? 0,

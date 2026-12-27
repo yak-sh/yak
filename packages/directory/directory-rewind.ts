@@ -15,7 +15,12 @@
 import { Refused } from '@yaks/graph/errors'
 import { minted } from '@yaks/graph'
 import type { Bookmarked } from '@yaks/durable-object/bookmarks'
-import { type Bucket, loadObject, patient } from '@yaks/blob/object'
+import {
+  type Bucket,
+  type Loaded,
+  loadObject,
+  patient,
+} from '@yaks/blob/object'
 import { Closed, type Handoff, handoff } from '@yaks/durable-object/rewind'
 import { type Clock, system, within } from '@yaks/fp'
 import type { DirectoryRestore } from '@yaks/store/store-recovery'
@@ -33,6 +38,8 @@ export type RewindHost = {
   bucket: Pick<Bucket, 'get' | 'put' | 'delete' | 'list'>
   name: string
   clock?: Clock
+  /** Records a wait for the bucket while the directory remains free. */
+  confirming<T>(work: () => Promise<T>): Promise<T>
   mark(): RestoreMark | null
   /** Keep a mark durably, ahead of the restore that would undo it. */
   keep(mark: RestoreMark): Promise<void>
@@ -111,10 +118,9 @@ export let directoryRewind = (host: RewindHost): DirectoryRewind => {
   let waited: Promise<Looked | null> | undefined
   let answered = () => waited ??= within(look(), CARRIED_WAIT, clock)
 
-  let kept = async (key: string): Promise<DirectoryRestore | null> => {
-    let object = await loadObject(bucket, key, undefined, clock)
-    return object ? JSON.parse(new TextDecoder().decode(object.bytes)) : null
-  }
+  let kept = (key: string) => loadObject(bucket, key, undefined, clock)
+  let restoreOf = (object: Loaded | null): DirectoryRestore | null =>
+    object ? JSON.parse(new TextDecoder().decode(object.bytes)) : null
 
   return {
     look: () => void look(),
@@ -177,13 +183,19 @@ export let directoryRewind = (host: RewindHost): DirectoryRewind => {
     done: async (id) => {
       let mark = host.mark()
       if (mark?.id == id && mark.revision == null) return null
-      return await kept(prefix + id)
+      return restoreOf(await host.confirming(() => kept(prefix + id)))
     },
 
     all: async () => {
-      let { objects } = await patient(() => bucket.list({ prefix }))
-      let rows = await Promise.all(objects.map(({ key }) => kept(key)))
-      return rows.filter((r) => r != null)
+      let { objects } = await host.confirming(() =>
+        patient(() => bucket.list({ prefix }))
+      )
+      // Count the parallel reads as one wait, and leave decoding and sorting
+      // in the directory's own time.
+      let rows = await host.confirming(() =>
+        Promise.all(objects.map(({ key }) => kept(key)))
+      )
+      return rows.map(restoreOf).filter((r) => r != null)
         .sort((a, b) => b.at.localeCompare(a.at))
     },
   }

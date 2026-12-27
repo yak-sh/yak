@@ -2331,6 +2331,84 @@ await proof(
   },
 )
 
+await proof(
+  'a restore history read waiting on the bucket is not a directory stall',
+  async () => {
+    let time = clock()
+    let { f, bucket, id } = await restored(false, time)
+    let listing = resolvers<void>(), listed = resolvers<void>()
+    let reading = resolvers<void>(), found = resolvers<void>()
+    Object.assign(f.env, {
+      BLOBS: {
+        ...bucket,
+        list: async (...args: Parameters<typeof bucket.list>) => {
+          listing.resolve()
+          await listed.promise
+          return await bucket.list(...args)
+        },
+        get: async (...args: Parameters<typeof bucket.get>) => {
+          if (args[0].startsWith('.store-restores/')) {
+            reading.resolve()
+            await found.promise
+          }
+          return await bucket.get(...args)
+        },
+      },
+    })
+    await (await f.read()).body?.cancel()
+    await time.advance(10_000)
+    let reports: Bundle[] = []
+    let { answer, read } = await within(
+      {
+        ERRORS: {
+          send: (rows: Bundle[]) => Promise.resolve(void reports.push(...rows)),
+        },
+      },
+      {},
+      async () => {
+        let history = f.fetch(
+          new Request('http://store/restore', {
+            headers: {
+              'x-store': PLATFORM_STORE,
+              [KIND]: 'directory',
+              ...KERNEL,
+            },
+          }),
+        )
+        let read: Response
+        try {
+          await listing.promise
+          await time.advance(400)
+          listed.resolve()
+          await reading.promise
+          read = await f.read()
+          await read.body?.cancel()
+          await time.advance(800)
+        } finally {
+          listed.resolve()
+          found.resolve()
+        }
+        return { answer: await history, read }
+      },
+      time,
+    )
+    let { restores } = await answer.json()
+    await time.advance(10_000)
+    await f.settle()
+    return () => {
+      equal([answer.status, read.status], [200, 200])
+      equal(restores.map((restore: { id: string }) => restore.id), [id])
+      equal(
+        reports.flatMap((row) => {
+          let error = row.error as Comp | undefined
+          return error?.fault == 'directory stall' ? [error.tags] : []
+        }),
+        [],
+      )
+    }
+  },
+)
+
 await proof('a restored directory names the way back', async () => {
   let { f, id, ahead } = await restored()
   let get = async (path: string) => {

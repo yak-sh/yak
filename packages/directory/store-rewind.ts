@@ -16,6 +16,7 @@ export type StoreRewindHost = {
   /** where a restore keeps what it carries, if the store has a bucket */
   bucket: () => RewindHost['bucket'] | undefined
   clock: () => Clock
+  confirming: RewindHost['confirming']
   read: (key: string) => string | null
   write: (key: string, value: string) => void
   storage: () => Bookmarked & { sync?: () => Promise<void> }
@@ -44,6 +45,7 @@ export let storeRewind = (
       bucket,
       name,
       clock: host.clock(),
+      confirming: host.confirming,
       mark: () => JSON.parse(host.read('rewind') ?? 'null'),
       keep: async (mark) => {
         host.write('rewind', JSON.stringify(mark))

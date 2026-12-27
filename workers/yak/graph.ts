@@ -597,7 +597,7 @@ export class Store extends Durable {
   })
   // The confirmations its requests wait on (@yaks/store/store-held): the
   // storage's that a write is durable, the serving copy's that it holds the
-  // revision answered, and the bucket's whether a restore is owed.
+  // revision answered, and the bucket's answer about restores.
   #confirms = confirmations({
     now: () => this.#now(),
     doing: () => this.#atWork.doing(),
@@ -3551,6 +3551,7 @@ export class Store extends Durable {
         }
         : undefined,
     clock: () => clockOf(this.#time),
+    confirming: (work) => this.#confirms.confirming(work),
     read: (key) => this.#get(key as Word),
     write: (key, value) => this.#put(key as Word, value),
     storage: () => this.#ctx.storage,
