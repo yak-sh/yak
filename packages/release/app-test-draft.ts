@@ -369,10 +369,13 @@ export let trying = (
   }
 
   // The builders what arrived wakes, each asking for its command: the calls
-  // the worker owes, and the builders no test runs.
+  // the worker owes, and the builders no test runs. A builder that has run
+  // before is woken by the write itself, so its call is among `rows`; one
+  // that never has is reconciled here.
   let named = new Map(Object.keys(tools).map((name) => [toolEid(name), name]))
-  let woken = async (eids: string[]) => {
+  let woken = async (rows: Bundle[], eids = rows.map((b) => b.entity.eid)) => {
     let asks: Asked[] = [], skipped: Ran[] = []
+    let owed = rows.filter((b) => b.call)
     let builders = await kernel.query('.builder.immediate=true&*', {
       trusted: true,
     })
@@ -387,45 +390,47 @@ export let trying = (
       )
       if (!writes.length) continue
       await graph.apply(writes)
-      for (let { entity: { eid }, call } of writes) {
-        if (!call) continue
-        let [row] = await graph.get([eid])
-        let to = String((call as Comp).to), name = named.get(to)
-        // A model, or a command its store runs, is no worker's to answer.
-        let act = name && tools[name].worker != null
-          ? await invoke<{ path: string; args: Args } | null>(
-            tools[name],
-            argsOf(row),
-            {
-              worker: (path, args) => ({ path, args }),
-              query: () => null,
-              apply: () => null,
-            },
-          )
-          : null
-        if (!act) {
-          skipped.push({
-            builder: builder.entity.eid,
-            command: name ?? to,
-            outputs: [],
-            failed: 'Not run: a test runs only the commands worker.js answers',
-          })
-          continue
-        }
-        asks.push({
-          call: eid,
-          url: new URL(act.path.slice(1), root).href,
-          headers: {
-            ...told(APP, {
-              call: eid,
-              at: String(comp(row, 'created')?.at ?? ''),
-              source: String(comp(row, 'call')?.source ?? eid),
-            }),
-            'content-type': 'application/json',
+      owed.push(...writes.filter((b) => b.call))
+    }
+    for (let eid of new Set(owed.map((b) => b.entity.eid))) {
+      let [row] = await graph.get([eid])
+      let call = comp(row, 'call')
+      let to = String(call?.to), name = named.get(to)
+      // A model, or a command its store runs, is no worker's to answer.
+      let act = name && tools[name].worker != null
+        ? await invoke<{ path: string; args: Args } | null>(
+          tools[name],
+          argsOf(row),
+          {
+            worker: (path, args) => ({ path, args }),
+            query: () => null,
+            apply: () => null,
           },
-          body: JSON.stringify(act.args),
+        )
+        : null
+      if (!act) {
+        let [build] = await graph.get([String(call?.source)])
+        skipped.push({
+          builder: String(comp(build, 'build')?.builder),
+          command: name ?? to,
+          outputs: [],
+          failed: 'Not run: a test runs only the commands worker.js answers',
         })
+        continue
       }
+      asks.push({
+        call: eid,
+        url: new URL(act.path.slice(1), root).href,
+        headers: {
+          ...told(APP, {
+            call: eid,
+            at: String(comp(row, 'created')?.at ?? ''),
+            source: String(call?.source ?? eid),
+          }),
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(act.args),
+      })
     }
     return { asks, ran: skipped }
   }
@@ -477,7 +482,7 @@ export let trying = (
     })
     return {
       letter,
-      ...await woken([letter, ...filing.map((b) => b.entity.eid)]),
+      ...await woken(filing, [letter, ...filing.map((b) => b.entity.eid)]),
     }
   }
 
@@ -490,7 +495,12 @@ export let trying = (
     let name = named.get(String(comp(row, 'call')?.to)) ?? ''
     let status = Number(args.status)
     let body = String(args.body ?? '')
-    let write = async (rows: Bundle[]) => await graph.apply(rows)
+    let written: Bundle[] = []
+    let write = async (rows: Bundle[]) => {
+      let kept = await graph.apply(rows)
+      written.push(...kept)
+      return kept
+    }
     if (status < 200 || status > 299) {
       await write([{
         entity: { eid: build },
@@ -524,7 +534,9 @@ export let trying = (
     })
     let outputs = made.map((b) => b.entity.eid)
     let failed = comp(after, 'failed')?.reason
-    let next = outputs.length ? await woken(outputs) : { asks: [], ran: [] }
+    let next = outputs.length
+      ? await woken(written, outputs)
+      : { asks: [], ran: [] }
     return {
       asks: next.asks,
       ran: [{

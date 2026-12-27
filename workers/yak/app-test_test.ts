@@ -231,6 +231,12 @@ let HUB = {
       })
       let second = await mail({ from: 'bo@example.com', subject: 'Hello' })
       is(second.ran.map((r) => [r.outputs.length, !!r.failed]), [[0, true]], 'not run')
+      let next = await mail({
+        from: 'ana@example.com',
+        subject: 'Youth: the trip',
+        attachments: [{ name: 'trip.txt', type: 'text/plain', body: 'Friday' }],
+      })
+      is(next.ran.map((r) => [r.command, r.outputs.length, r.failed]), [['on_email', 1, undefined]], 'the next letter ran')
       let { result: mine } = await sam.store.query('.mail')
       is(mine, [], 'a team reads no letters')
     })`,
