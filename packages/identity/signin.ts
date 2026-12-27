@@ -45,7 +45,6 @@ import { KERNEL, type Meta } from '@yaks/store/meta'
 import { minted } from '@yaks/store/page-wire'
 import { secretKey } from '@yaks/secrets/signed'
 
-import { network } from '@yaks/workerd/rate'
 import { type NameSource, nameVersion } from '@yaks/member/person-naming'
 import { type Host, signupAddress } from '@yaks/platform/host'
 import type { Letter } from '@yaks/mail/directory-letter'
@@ -184,24 +183,6 @@ let recent = async (store: Meta, all: Signin[]) => {
   )
   return all.filter(standing(now))
 }
-
-/**
- * Who is asking, as a row may keep it: the address a request came from (@yaks/workerd/rate
- * `source`), under the session secret so a row read out of the store names no
- * one. An IPv6 address counts by its network (@yaks/workerd/rate `network`),
- * which one subscriber can hold whole and walk. Empty for a request from
- * inside, which is never counted.
- */
-export let visitor = async (secret: string, source: string): Promise<string> =>
-  source
-    ? hex(
-      await crypto.subtle.sign(
-        'HMAC',
-        await secretKey(secret),
-        enc.encode(`visitor:${network(source)}`),
-      ),
-    )
-    : ''
 
 /** Whether this visitor may have another code texted this hour (VISITS). */
 export let mayText = async (store: Meta, from: string): Promise<boolean> =>

@@ -4,9 +4,9 @@
  * ours beside it, carries no cookie and reads as a stranger's. What it shares
  * with the owner's signed-in browser is its network. So a page an owner of the
  * platform's space loads signed in keeps that network for a day, as a digest
- * under the session secret (./signin.ts `visitor`), and a signed-out step from
- * it counts apart. Only an owner's network is ever kept: a visitor's is
- * compared and forgotten.
+ * under the session secret (@yaks/workerd/rate `visitor`), and a signed-out
+ * step from it counts apart. Only an owner's network is ever kept: a visitor's
+ * is compared and forgotten.
  *
  * @module
  */
@@ -14,9 +14,8 @@ import type { Bundle } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { caught } from '@yaks/workerd/defects'
-import { source } from '@yaks/workerd/rate'
+import { source, visitor } from '@yaks/workerd/rate'
 import type { Directory } from '@yaks/platform/directory-client'
-import { visitor } from '@yaks/identity/signin'
 import type { Taker } from './view-point.ts'
 
 /** How long an owner's network is remembered after a signed-in page. */

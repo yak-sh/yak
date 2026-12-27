@@ -28,10 +28,10 @@ import {
   spend,
   texted,
   TRIES,
-  visitor,
   VISITS,
   WINDOW,
 } from '@yaks/identity/signin'
+import { visitor } from '@yaks/workerd/rate'
 import { chose, nameOf } from './names.ts'
 import type { Bundle } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'

@@ -7,14 +7,8 @@ import type { Space, Texting } from '@yaks/platform/directory-types'
 import type { Meta } from '@yaks/store/meta'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import { CONSENT } from './consent.ts'
-import {
-  type Arrival,
-  codeText,
-  mayText,
-  mint,
-  spend,
-  visitor,
-} from './signin.ts'
+import { type Arrival, codeText, mayText, mint, spend } from './signin.ts'
+import { visitor } from '@yaks/workerd/rate'
 
 let texts = agreeing(CONSENT)
 

@@ -31,6 +31,7 @@
  */
 
 import { sha256 } from '@yaks/graph/sha256'
+import { secretKey } from '@yaks/secrets/signed'
 
 /** The binding's shape (@cloudflare/workers-types `RateLimit`), declared
  * here so no Cloudflare type name leaks into what is given one. */
@@ -110,3 +111,21 @@ export let tooMany = (said = 'Too many requests from one place. '): Response =>
       'retry-after': String(RETRY),
     },
   })
+
+/**
+ * Who is asking, as a row may keep it: the address a request came from
+ * (`source`), under the session secret so a row read out of the store names no
+ * one. An IPv6 address counts by its network (`network`), which one subscriber
+ * can hold whole and walk. Empty for a request from inside, which is never
+ * counted.
+ */
+export let visitor = async (secret: string, source: string): Promise<string> =>
+  source
+    ? new Uint8Array(
+      await crypto.subtle.sign(
+        'HMAC',
+        await secretKey(secret),
+        new TextEncoder().encode(`visitor:${network(source)}`),
+      ),
+    ).toHex()
+    : ''

@@ -252,8 +252,8 @@ import {
   stamped,
   texted,
   type Via,
-  visitor,
 } from '@yaks/identity/signin'
+import { visitor } from '@yaks/workerd/rate'
 import { system } from '@yaks/fp'
 import { textable } from './phones.ts'
 import { place, source, within } from '@yaks/workerd/rate'
