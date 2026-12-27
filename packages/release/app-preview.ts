@@ -294,7 +294,7 @@ export type AppPreviews<E> = {
     who: Who,
     of: AppDraft,
     args: Record<string, unknown>,
-  ) => Promise<Linked & { space: Space; app: App }>
+  ) => Promise<Linked & { space: Space; app: App; frontend?: string[] }>
   fetch: (req: Request, env: E) => Promise<Response>
 }
 
@@ -660,6 +660,7 @@ export let appPreviews = <E extends PreviewEnv>(
     link: string,
     d: Pick<Draft, 'files' | 'rows'>,
     source: string,
+    draft: boolean,
   ): Promise<Built> => {
     let raw = r2RawObjects(ctx.env.BLOBS)
     let inputs = ctx.clock?.since()
@@ -695,27 +696,22 @@ export let appPreviews = <E extends PreviewEnv>(
       throw refuse('arguments', parsed.refused.join('\n'))
     }
     let bound = outside(parsed.config)
-    if (bound.length) {
+    if (!draft && bound.length) {
       throw refuse(
         'arguments',
         refusalWords(
-          `A draft preview runs on the app's graph store alone, and this ` +
-            `draft's wrangler config binds ${bound.join(', ')}, which only a ` +
-            'release runs with. Release the draft with ',
-          commandRef('app_deploy'),
-          ', then call ',
-          commandRef('app_preview'),
-          ` with ${
-            JSON.stringify({ space: space.slug, app: app.slug, released: true })
-          }; or take ${bound.join(', ')} out of the draft's wrangler config ` +
-            'to preview it as a draft.' +
-            (bound.includes('r2_buckets')
-              ? ' Files people add need no bucket: ./api/blob keeps them, and ' +
-                'an app role limits who reads them (guide, page: sharing).'
-              : ''),
+          `This version's wrangler config binds ${bound.join(', ')}, which ` +
+            'only its live release runs with. Open the current release with ',
+          commandRef('app_preview', {
+            space: space.slug,
+            app: app.slug,
+            released: true,
+          }),
+          '.',
         ),
       )
     }
+    let frontend = bound.length > 0
     let keys = Object.keys(start)
     inputs?.('preview_inputs')
     ctx.doing?.('the draft is building its preview files')
@@ -731,8 +727,14 @@ export let appPreviews = <E extends PreviewEnv>(
           ctx.env,
           files.files,
           `${source}/`,
-          files.manifest,
-          keys.includes(main) ? main : null,
+          frontend
+            ? () => {
+              let pages = files.manifest()
+              delete pages[main]
+              return pages
+            }
+            : files.manifest,
+          !frontend && keys.includes(main) ? main : null,
           prev ? previous : app.source,
           (stage, work, of) =>
             previewStage(ctx, `preview_${STAGES[stage] ?? stage}`, work, of),
@@ -745,13 +747,13 @@ export let appPreviews = <E extends PreviewEnv>(
           ctx,
           space,
           { ...app, source },
-          parsed.config,
+          frontend ? { ...parsed.config, frontend } : parsed.config,
           keys,
           files.files,
           files.manifest,
         ))
     let carrying = ctx.clock?.since()
-    let modules = made.worker?.modules ??
+    let modules = frontend ? null : made.worker?.modules ??
       (keys.includes(main) ? await carried(read, main) : null)
     let config = { ...parsed.config, main: made.worker?.main ?? main }
     // Bound as a release's worker is. The egress holds each call to the level
@@ -781,7 +783,11 @@ export let appPreviews = <E extends PreviewEnv>(
       await previewStage(ctx, 'worker_upload', send)
     }
     ctx.doing?.('the draft preview files are being published')
-    let record: Built = { worker, previous }
+    let record: Built = {
+      worker,
+      previous,
+      ...frontend ? { frontend: bound } : {},
+    }
     let text = JSON.stringify(record)
     await files.files.put(`${source}/${RECORD}`, encode(text))
     // The index contains RECORD, which tells other preview requests they
@@ -789,7 +795,7 @@ export let appPreviews = <E extends PreviewEnv>(
     // made: a concurrent preview would load all the loose modules instead.
     await previewStage(ctx, 'preview_publish_files', () =>
       files.finish(
-        {},
+        frontend ? { main, assets: parsed.config.assets } : {},
         null,
         { [RECORD]: text },
         hashed?.hashed,
@@ -924,7 +930,7 @@ export let appPreviews = <E extends PreviewEnv>(
     let ctx = { env, dir, person: work.person, clock: timing }
     let { source, link } = work
     if (!('branch' in work) || work.branch == null) {
-      let state = await built(ctx, space, app, link, d, source)
+      let state = await built(ctx, space, app, link, d, source, 'draft' in work)
       return { built: state, timing: timing.stages() }
     }
     let branch = work.branch
@@ -1021,7 +1027,7 @@ export let appPreviews = <E extends PreviewEnv>(
       return sharing(
         states,
         source,
-        () => built(ctx, space, app, link, d, source),
+        () => built(ctx, space, app, link, d, source, 'draft' in work),
         HELD,
       )
     }
@@ -1119,7 +1125,7 @@ export let appPreviews = <E extends PreviewEnv>(
     release: Version | null = null,
     staticFile = false,
     deadline?: number,
-  ): Promise<App | null> => {
+  ): Promise<(App & { frontend?: string[] }) | null> => {
     let target = { space: space.eid, app: app.eid, person: ctx.person, link }
     if (!of && release && release.version != app.version) {
       let { files } = release
@@ -1222,7 +1228,9 @@ export let appPreviews = <E extends PreviewEnv>(
       !!state.worker
     if (after || beside) ctx.doing?.('the draft data branch is being prepared')
     if (!await (beside ?? (after ? stand(branch!) : true))) return null
-    return candidate
+    return state.frontend
+      ? { ...candidate, frontend: state.frontend }
+      : candidate
   }
 
   // The last plan a page could have loaded. Writes can arrive before a page
@@ -1426,12 +1434,12 @@ export let appPreviews = <E extends PreviewEnv>(
       let { draft, link, mount } = held
       ctx.doing?.('the draft is building for its private link')
       try {
-        await previewStage(
+        let preview = await previewStage(
           ctx,
           'preview_draft',
           () => following(ctx, space, app, draft, link, mount, who),
         )
-        return { ...held, space, app }
+        return { ...held, space, app, frontend: preview?.frontend }
       } catch (e) {
         if (!(e instanceof PreviewMoved)) throw e
         if (attempt == RESELECT) {
@@ -1642,7 +1650,7 @@ export let appPreviews = <E extends PreviewEnv>(
       )
       return privateResponse(to.door == '/line' ? cors(page) : page)
     }
-    let app: App | null
+    let app: Awaited<ReturnType<typeof following>>
     try {
       app = await waiting('preview_target', () =>
         following(
@@ -1697,7 +1705,7 @@ export let appPreviews = <E extends PreviewEnv>(
         req.method,
         asset,
       )
-    let worker = internal || guide
+    let worker = internal || guide || app.frontend
       ? null
       : await host.ran(env, space, app, req, who, {
         preview: true,

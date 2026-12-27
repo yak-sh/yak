@@ -365,7 +365,12 @@ export let scriptOf = (app: string, link: string): string =>
 
 /** What a built state says of itself beside its index. A missing previous
  * source identifies an older build whose branch was prepared with its files. */
-export type Built = { worker: string | null; previous?: string | null }
+export type Built = {
+  worker: string | null
+  previous?: string | null
+  /** Release-only config sections skipped by a frontend-only draft. */
+  frontend?: string[]
+}
 export let RECORD = `${BUILT}.preview.json`
 
 /** The snapshot a preview alarm prepares. The private link credential stays
@@ -510,7 +515,7 @@ export let entered = <F extends { path: string }>(
  * import { assertEquals } from '@std/assert'
  * let work = { space: 's', app: 'a', person: 'p', link: 'l', source: 'f00d' }
  * assertEquals(previewHome(work), 'preview:a')
- * assertEquals(previewJob({ ...work, draft: 'd', revision: '3:e' }), 'f00d:files:3:e')
+ * assertEquals(previewJob({ ...work, draft: 'd', revision: '3:e' }), 'f00d:draft-files:3:e')
  * assertEquals(previewJob({ ...work, draft: 'd', branch: 2 }), 'f00d:2')
  * assertEquals(previewJob({ ...work, version: 4 }), 'f00d:files')
  * ```
@@ -519,6 +524,7 @@ export let previewHome = (work: Pick<PreviewWork, 'app'>): string =>
   `preview:${work.app}`
 
 export let previewJob = (work: PreviewWork): string =>
-  `${work.source}:${'branch' in work ? work.branch : 'files'}${
-    'draft' in work && work.revision ? `:${work.revision}` : ''
-  }`
+  // Draft builds no longer share old job receipts that refused release-only bindings.
+  `${work.source}:${
+    'branch' in work ? work.branch : 'draft' in work ? 'draft-files' : 'files'
+  }${'draft' in work && work.revision ? `:${work.revision}` : ''}`

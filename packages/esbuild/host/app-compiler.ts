@@ -106,6 +106,8 @@ export type App = {
 /** What of an app's wrangler config a compile reads. */
 export type Config = {
   main?: string
+  /** Compile browser entries only, without planning the server graph. */
+  frontend?: boolean
   compatibility_flags?: string[]
   assets?: { directory?: string }
 }
@@ -1050,7 +1052,7 @@ async (
   let read = (path: string) => blobs.read(prefix + path)
   let source = manifest()
   let has = new Set(paths)
-  let main = sourceOf(config, (p) => has.has(p))
+  let main = config.frontend ? undefined : sourceOf(config, (p) => has.has(p))
   let served = config.assets?.directory
   let old: Cache | null = null
   let planning = ctx.clock?.since()

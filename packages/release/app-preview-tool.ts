@@ -64,7 +64,13 @@ export type Previews = {
     who: Who,
     of: AppDraft,
     args: Comp,
-  ) => Promise<{ draft: AppDraft; at: string; space: Space; app: App }>
+  ) => Promise<{
+    draft: AppDraft
+    at: string
+    space: Space
+    app: App
+    frontend?: string[]
+  }>
   /** hold `most` dollars of the space's budget while the browser works */
   held: <T>(
     space: Space,
@@ -619,7 +625,8 @@ let opened = async (ctx: Showing, args: Comp): Promise<Answer> => {
       beside,
     )
   }
-  let { draft, at, space: readySpace, app: readyApp } = await ctx.previews
+  let { draft, at, space: readySpace, app: readyApp, frontend } = await ctx
+    .previews
     .prepared(
       space,
       app,
@@ -635,6 +642,7 @@ let opened = async (ctx: Showing, args: Comp): Promise<Answer> => {
     draft: draft.eid,
     ...view,
     isolated: true,
+    ...frontend ? { frontend_only: true, inactive_bindings: frontend } : {},
     cost: 0,
   }
   // A new app is made, not drafted: its first version goes live at its own
@@ -646,10 +654,15 @@ let opened = async (ctx: Showing, args: Comp): Promise<Answer> => {
     }, the address to hand the person, not this draft's link.`
   let follows =
     `It shows draft ${draft.eid} over the app's shared rows as they stood when it was first previewed, on a branch of its own: what its pages write stays there, out of the live app, until app_deploy merges it with rows: all; a release without it takes only the draft's files and keeps those rows on the branch until merged or discarded. An open page takes each write to that draft as it lands, keeping its scroll and typed fields as styles and markup update in place, and reloading when scripts change, and once app_deploy releases the draft shows what was released, read-only. The link does not expire: it opens until it is revoked (app_preview with revoke: true) or the draft is discarded, and app_preview again gives the same one. Anyone holding it can open it without signing in. It shows no personal rows, before or after release. Share it only with intended recipients. Each draft of the app has its own link and branch; discarding the draft ends both.${first}`
+  let limits = frontend
+    ? `Interface only: the app’s worker does not run in this draft preview. ${
+      frontend.join(', ')
+    } stay configured for release and are inactive here. Worker-backed features, including app-specific sign-in, cannot be checked in this preview.`
+    : 'Worker calls to external services still reach those services.'
   if (!browser) {
     return {
       text:
-        `Private draft preview: ${url}\n${follows} Worker calls to external services still reach those services. app_preview with screenshot: true renders it in a browser.`,
+        `Private draft preview: ${url}\n${follows} ${limits} app_preview with screenshot: true renders it in a browser.`,
       space,
       value,
     }
@@ -671,7 +684,7 @@ let opened = async (ctx: Showing, args: Comp): Promise<Answer> => {
   Object.assign(value, shot.diagnostics, { cost: shot.cost })
   return {
     text: shot.said(
-      `Private draft preview: ${url}\n${follows} Worker calls to external services still reach those services. app_preview with released: true opens the released app.`,
+      `Private draft preview: ${url}\n${follows} ${limits} app_preview with released: true opens the released app.`,
     ),
     space,
     value,
