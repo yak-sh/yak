@@ -10,7 +10,7 @@
 
 import { parse } from '@yaks/query'
 import type { View } from '@yaks/inspect'
-import { DeskPage, Workshop } from './desk.ts'
+import { DeskPage, DeskSearch, Workshop } from './desk.ts'
 import { PrintedPersona } from './printed-page.ts'
 import { asks, PersonaBody, SkillBody } from './carried.ts'
 import { PersonaText, SkillText } from './text.ts'
@@ -22,6 +22,7 @@ let skill = parse(`.doc .${SKILL}`)
 /** The views this package draws. */
 export let inspectViews: View[] = [
   { view: 'Context.Page', match: true, Render: DeskPage },
+  { view: 'Context.Search', match: true, Render: DeskSearch },
   { view: 'Context', match: persona, Render: Workshop },
   { view: 'Context', match: skill, Render: Workshop },
   { view: 'Context.Printed', match: persona, Render: PrintedPersona },

@@ -22,7 +22,7 @@ export let places: Line[] = [
     href: '/context',
     label: 'Context',
     icon: NotebookPen,
-    page: { view: 'Context.Page' },
+    page: { view: 'Context.Page', search: 'Context.Search' },
   },
 ]
 

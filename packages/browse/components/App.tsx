@@ -181,8 +181,9 @@ export let Page = ({ at }: { at: string }) => {
   let list = home && !offered
   let named = titleAt(at)
   let page = home ? undefined : e
+  let rows = place?.page?.query ? `destination:${place.href}` : undefined
   let filter = place
-    ? place.page?.query ? `destination:${place.href}` : undefined
+    ? place.page?.search ? undefined : rows
     : list
     ? 'app-browse'
     : page && filterable.has(view ?? '')
@@ -228,6 +229,7 @@ export let Page = ({ at }: { at: string }) => {
             )}
         </Shell.Title>
         <Shell.Tools>
+          {place?.page?.search && <PagePart view={place.page.search} />}
           {filter && <FilterInput eid={filter} />}
           {found && <SearchTools search={found} />}
           {page && (
@@ -296,8 +298,8 @@ export let Page = ({ at }: { at: string }) => {
             <>
               {place.page?.view && <PagePart view={place.page.view} />}
               {place.page?.query && (place.href == '/recent'
-                ? <Recent eid={filter!} query={place.page.query} />
-                : <QueryList eid={filter!} query={place.page.query} />)}
+                ? <Recent eid={rows!} query={place.page.query} />
+                : <QueryList eid={rows!} query={place.page.query} />)}
             </>
           )
           : !e && screenGone(at)

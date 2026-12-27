@@ -9,22 +9,16 @@
  *
  * @module
  */
-import {
-  cloneElement,
-  createElement as h,
-  type JSX,
-  useEffect,
-  useRef,
-} from 'react'
+import { createElement as h, type JSX, useEffect, useRef } from 'react'
 import type { Bundle } from '@yaks/graph'
-import { fragment } from '@yaks/html/dom'
 import type { Props, View } from '@yaks/inspect'
 import { WriteRefused } from '@yaks/client'
 import { drafts } from '@yaks/draft/input'
 import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 import { CallError } from '@yaks/tools/errors'
 import { bindSave } from '@yaks/ux/save'
-import { Head } from '@yaks/ui'
+import { searchFor } from '@yaks/ux/search'
+import { Head, Search } from '@yaks/ui'
 import { inPage } from '@yaks/ui/in-page'
 import { showError } from '@yaks/ui/ErrorNotice'
 import { bindConnections } from './connections-browser.ts'
@@ -34,9 +28,8 @@ import {
   actOf,
   askOf,
   pageAsked,
-  pageOf,
 } from './connections-page.ts'
-import { connectionsSearch, type ConnectionsView } from './connections-view.ts'
+import { type ConnectionsView, connectionWords } from './connections-view.ts'
 
 type Answered = { view: ConnectionsView; rows: Bundle[]; acted?: Acted }
 
@@ -161,8 +154,19 @@ let saved = async (form: HTMLFormElement, body: FormData) => {
   )
 }
 
+/** The page's search, for the title bar. The page's script finds it by the
+ * list it controls. */
+let ConnectionsSearch = (): JSX.Element | null =>
+  inPage()
+    ? h(Search, {
+      label: 'Search connections',
+      controls: LIST,
+      defaultValue: connectionWords(new URLSearchParams(location.search)),
+      onSubmit: (ev: Event) => ev.preventDefault(),
+    })
+    : null
+
 let ConnectionsPart = ({ got, io }: Props): JSX.Element => {
-  let search = useRef<HTMLDivElement>(null)
   let list = useRef<HTMLDivElement>(null)
   let client = useRef<ReturnType<typeof pageClient> | null>(null)
   useEffect(() => {
@@ -173,21 +177,19 @@ let ConnectionsPart = ({ got, io }: Props): JSX.Element => {
     let ask = askOf(new URLSearchParams(location.search))
     send({ ask }).then((first) => {
       if (gone) return
-      let c = pageOf(first.rows)
-      if (c) {
-        search.current!.replaceChildren(
-          fragment(
-            document,
-            cloneElement(connectionsSearch(first.view, c), { controls: LIST }),
-          ),
-        )
-      }
       root.dataset.connectionsView = JSON.stringify(first.view)
       client.current = pageClient(first, send)
+      // Words typed while the list loaded are searched once it is here.
+      let field = searchFor(root)?.querySelector('input')
+      let typed = field?.value ?? ''
       let close = bindConnections(
         root,
         client.current as unknown as Parameters<typeof bindConnections>[1],
       )
+      if (field && field.value != typed) {
+        field.value = typed
+        field.dispatchEvent(new Event('input', { bubbles: true }))
+      }
       let bar = bindSave(root, {
         drafts: unsaved(),
         save: async (form, body) => {
@@ -242,7 +244,6 @@ let ConnectionsPart = ({ got, io }: Props): JSX.Element => {
           : 'Open this page in a browser to connect a service.',
       ),
     ),
-    h('div', { ref: search, className: 'Connections_Search' }),
     h('div', { ref: list, id: LIST }),
     // A terminal runs no page script: it lists what the graph holds.
     inPage()
@@ -253,10 +254,14 @@ let ConnectionsPart = ({ got, io }: Props): JSX.Element => {
   )
 }
 
-/** The page, as the browsing app draws it. */
+/** The page and its search, as the browsing app draws them. */
 export let inspectViews: View[] = [{
   view: 'Connections.Page',
   match: true,
   asks: () => ({ connections: '.connection *' }),
   Render: ConnectionsPart,
+}, {
+  view: 'Connections.Search',
+  match: true,
+  Render: ConnectionsSearch,
 }]

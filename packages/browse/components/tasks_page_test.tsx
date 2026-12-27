@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 // @yaks/task's Tasks page, offered by its `./views` facet, at its address.
 import { test, tick } from '../testing.ts'
-import { assertEquals } from '@std/assert'
+import { assert, assertEquals } from '@std/assert'
 import { createElement as h } from 'react'
 import * as tasks from '@yaks/task/views'
 import { cache, config, owner } from '../live.ts'
@@ -28,6 +28,7 @@ test('the sidebar offers Tasks, and its page asks for the open tasks', async () 
       seen.root.querySelector('.SideNav_Link[href="/tasks"]')?.textContent,
       'Tasks',
     )
+    assert(seen.root.querySelector('.Shell_Tools > .Search input'))
     assertEquals(
       wire.asked().some((a) =>
         a.subscribe.includes('.task') && a.subscribe.includes('limit=100')

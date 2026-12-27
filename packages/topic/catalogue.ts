@@ -6,7 +6,8 @@
  * the topic open lit and the shelves holding it open; stacked, as on a phone,
  * the page comes first.
  *
- * Over the shelves a field finds a topic by what is typed (`fits`: "data
+ * A field, in the page's title bar and over the shelves beside an open topic,
+ * finds a topic by what is typed (`fits`: "data
  * modeling" finds data model), narrowing them to the topics it fits, under the
  * topics holding them; Enter opens the first and clears it, Escape clears it.
  * What is typed there is the person's draft (the UX host's `drafts`,
@@ -18,7 +19,7 @@
 
 import { createElement as h, type JSX, useLayoutEffect, useRef } from 'react'
 import * as ui from '@yaks/ui'
-import { useHost } from '@yaks/ux'
+import { useDraft, useHost } from '@yaks/ux'
 import type { Answer, Bundle, Io, Props } from '@yaks/inspect'
 import { every, holds, type Shelf, shelves, within } from './shelves.ts'
 import { about, cover, fits, title, TOPIC, TOPICS } from './topic.ts'
@@ -58,7 +59,7 @@ type Shelved = {
 /** Every topic, shelved and narrowed to what was typed to find one: a hook. */
 let useShelves = (io: Io): Shelved => {
   let got = io.ask(asking(io))
-  let said = useHost().drafts.text(FINDING)
+  let said = useDraft(FINDING)
   let all = shelves(rows(got.topics), rows(got.edges))
   let shown = within(all, said)
   let hits = said ? every(shown).filter((t) => fits(said, about(t))) : []
@@ -77,8 +78,8 @@ let Find = ({ io, said, hits }: Shelved & { io: Io }): JSX.Element => {
     elRef: box,
     type: 'search',
     name: 'find',
-    'aria-label': 'find a topic',
-    placeholder: 'find a topic…',
+    'aria-label': 'Search topics',
+    placeholder: 'Search',
     onInput: (ev: Event) =>
       drafts.type(FINDING, (ev.currentTarget as HTMLInputElement).value),
     onKeyDown: (ev: KeyboardEvent) => {
@@ -162,8 +163,18 @@ let List = (
       ),
     )
 
+/** The page's search, for the title bar. */
+export let TopicsSearch = ({ io }: Props): JSX.Element => {
+  let s = useShelves(io)
+  return h(ui.Search, {
+    label: 'Search topics',
+    onSubmit: (ev: Event) => ev.preventDefault(),
+    field: h(Find, { ...s, io }),
+  })
+}
+
 /** The page the sidebar offers as Topics: every topic with its cover, under
- * the topics holding it, and the field that finds one. */
+ * the topics holding it. */
 export let TopicsPage = ({ io }: Props): JSX.Element => {
   let s = useShelves(io)
   let n = rows(s.got).length
@@ -188,7 +199,6 @@ export let TopicsPage = ({ io }: Props): JSX.Element => {
         )
         : null,
     ),
-    h(ui.Section, {}, h(Find, { ...s, io })),
     h(List, { ...s, io, covers: true }),
   )
 }

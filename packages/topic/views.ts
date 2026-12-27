@@ -24,7 +24,7 @@ export let places: Line[] = [
     href: '/topics',
     label: 'Topics',
     icon: Library,
-    page: { view: 'Topics.Page' },
+    page: { view: 'Topics.Page', search: 'Topics.Search' },
   },
 ]
 

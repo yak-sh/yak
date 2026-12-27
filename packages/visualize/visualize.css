@@ -373,37 +373,6 @@
   align-items: center;
   gap: 12px;
 }
-.Atlas_Search {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  gap: 10px;
-  min-width: 180px;
-  padding: 0 12px;
-  border: 1px solid var(--border2);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.Atlas_Search:focus-within {
-  border-color: var(--link);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--link) 12%, transparent);
-}
-.Atlas_Search > .Field_Search {
-  flex: 1;
-}
-.Atlas_SearchField {
-  width: 100%;
-  min-width: 0;
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  font-size: 12px;
-}
-.Atlas_SearchField:focus-visible {
-  outline: none;
-}
 .Atlas_Group_Select {
   --control-height: 42px;
   max-width: 250px;
@@ -1540,9 +1509,6 @@
   .Atlas_Toolbar {
     flex-wrap: wrap;
     gap: 8px;
-  }
-  .Atlas_Search {
-    flex-basis: 100%;
   }
   .Atlas_Group {
     flex: 1;

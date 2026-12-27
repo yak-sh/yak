@@ -1,9 +1,5 @@
 /* The Connections page, on every host that draws it. */
 @layer sections {
-  /* The search stands off the list it filters. */
-  .Connections_Search {
-    margin-block-end: var(--gap);
-  }
   /* Each section of a connection, and its trash, ruled off from what is
      above it in pencil, as the parts of one thing are. */
   .Connection_Section {

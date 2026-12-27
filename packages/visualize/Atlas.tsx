@@ -4,7 +4,7 @@
  */
 
 import { type KeyboardEvent, useRef } from 'react'
-import { AppShell, Button, Chip, Field, Select } from '@yaks/ui'
+import { AppShell, Button, Chip, Field, Search, Select, Shell } from '@yaks/ui'
 import { useObserved } from '@yaks/ux'
 import type { AtlasModel } from './model.ts'
 import { ActivityView } from './ActivityView.tsx'
@@ -73,7 +73,6 @@ let Shortcuts = () => (
 export let Atlas = ({ model }: { model: AtlasModel }) => {
   useObserved(model.snapshot)
   let state = model.state
-  let search = useRef<HTMLInputElement>(null)
   let root = useRef<HTMLDivElement>(null)
   let groups = sections.flatMap((section) => section.groups)
   let counts = new Map(
@@ -119,7 +118,7 @@ export let Atlas = ({ model }: { model: AtlasModel }) => {
     let key = event.key.toLocaleLowerCase()
     if (key == '/') {
       event.preventDefault()
-      search.current?.focus()
+      root.current?.querySelector<HTMLElement>('.Search_Open')?.click()
       return
     }
     if (key == 'arrowdown' || key == 'arrowup') {
@@ -192,6 +191,28 @@ export let Atlas = ({ model }: { model: AtlasModel }) => {
           </span>
         </div>
         <div className='Atlas_HeaderControls'>
+          <Shell.Tools>
+            <Search
+              label='Search anatomy'
+              onSubmit={(event: Event) => event.preventDefault()}
+              field={
+                <Field
+                  type='search'
+                  aria-label='Search anatomy by name, package or description'
+                  placeholder='Search'
+                  value={state.filter}
+                  autoComplete='off'
+                  spellCheck={false}
+                  onInput={(event: Event) => {
+                    model.search(
+                      (event.currentTarget as HTMLInputElement).value,
+                    )
+                    model.set({ listPage: 0 })
+                  }}
+                />
+              }
+            />
+          </Shell.Tools>
           <span
             className='Atlas_Connection'
             data-connection={connection}
@@ -353,23 +374,6 @@ export let Atlas = ({ model }: { model: AtlasModel }) => {
           aria-label='Explore system anatomy'
         >
           <div className='Atlas_Toolbar'>
-            <div className='Atlas_Search'>
-              <Field
-                className='Atlas_SearchField Atlas_Input'
-                elRef={search}
-                type='search'
-                aria-label='Search anatomy by name, package or description'
-                placeholder='Find a part, package or mechanism…'
-                value={state.filter}
-                autoComplete='off'
-                spellCheck={false}
-                onInput={(event: Event) => {
-                  model.search((event.currentTarget as HTMLInputElement).value)
-                  model.set({ listPage: 0 })
-                }}
-              />
-              {!state.filter && <kbd className='Atlas_Key'>/</kbd>}
-            </div>
             <label className='Atlas_Group'>
               <span className='Atlas_VisuallyHidden'>Anatomy group</span>
               <Select

@@ -115,8 +115,8 @@ let Find = ({ io, said, personas, skills }: Shelved & { io: Io }) => {
     elRef: box,
     type: 'search',
     name: 'find',
-    'aria-label': 'find a persona or a skill',
-    placeholder: 'find a persona or a skill…',
+    'aria-label': 'Search personas and skills',
+    placeholder: 'Search',
     onInput: (ev: Event) =>
       drafts.type(FINDING, (ev.currentTarget as HTMLInputElement).value),
     onKeyDown: (ev: KeyboardEvent) => {
@@ -220,9 +220,18 @@ let Shelves = (d: Shelved & Drawn): JSX.Element => {
   )
 }
 
+/** The page's search, for the title bar. */
+export let DeskSearch = ({ io }: Props): JSX.Element => {
+  let d = useDesk(io)
+  return h(ui.Search, {
+    label: 'Search personas and skills',
+    onSubmit: (ev: Event) => ev.preventDefault(),
+    field: h(Find, { ...d, io }),
+  })
+}
+
 /** The page the sidebar offers as Context: every persona with the project it
- * works for, every skill with its description, and the field that finds
- * one. */
+ * works for and every skill with its description. */
 export let DeskPage = ({ io }: Props): JSX.Element => {
   let d = useDesk(io)
   let ready = d.got.personas?.ready
@@ -249,7 +258,6 @@ export let DeskPage = ({ io }: Props): JSX.Element => {
         )
         : null,
     ),
-    h(ui.Section, {}, h(Find, { ...d, io })),
     h(Shelves, { ...d, io, covers: true }),
   )
 }

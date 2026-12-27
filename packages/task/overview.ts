@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { createElement as h, type JSX } from 'react'
+import { cloneElement, createElement as h, type JSX } from 'react'
 import { ErrorNotice, Loading } from '@yaks/ui/parts'
 import type { Answer, Props, View } from '@yaks/inspect'
 import { tasksSearch, tasksView } from './page.ts'
@@ -16,6 +16,12 @@ import type { Vocab } from '@yaks/vocab'
 
 export let asksOf = (vocab: Vocab, person?: string): Record<string, string> =>
   queries((name) => !!vocab.comp(name), person)
+
+let PAGE = 'tasks-page'
+
+/** The page's search, for the title bar. */
+export let TasksSearch = (): JSX.Element =>
+  cloneElement(tasksSearch(), { controls: PAGE })
 
 /** The page: what needs the person, the goals, and the open tasks. */
 export let TasksPage = ({ io }: Props): JSX.Element => {
@@ -31,8 +37,7 @@ export let TasksPage = ({ io }: Props): JSX.Element => {
     all.filter((b) => b.task && !b.goal).length
   return h(
     'article',
-    { id: 'tasks-page' },
-    tasksSearch(),
+    { id: PAGE },
     ...tasksView(
       { entity: io.link },
       person ?? '',
@@ -46,7 +51,8 @@ export let TasksPage = ({ io }: Props): JSX.Element => {
   )
 }
 
-/** The page, as a browsing app registers it. */
+/** The page and its search, as a browsing app registers them. */
 export let overviewViews: View[] = [
   { view: 'Tasks.Page', match: true, Render: TasksPage },
+  { view: 'Tasks.Search', match: true, Render: TasksSearch },
 ]
