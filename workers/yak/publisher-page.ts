@@ -33,7 +33,7 @@ import { createElement as h, type ReactNode } from 'react'
 import { Card, Logo, Rows } from '@yaks/ui/parts'
 import { type Host, spaceHost, url as siteUrl } from '@yaks/platform/host'
 import { spaceReferralLink } from '@yaks/member/app-referral'
-import { lost } from './pages.ts'
+import { lost } from '@yaks/site/status-pages'
 import { drawn } from './site/copy.ts'
 import { head } from '@yaks/site/shell'
 

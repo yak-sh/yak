@@ -40,7 +40,8 @@ import { invoiceProgress, paymentRead } from './payment-reads.ts'
 import { allowancesLine } from '@yaks/billing/plan-rows'
 import type { Part } from '@yaks/selling/payment-rows'
 import { monthOf } from '@yaks/billing/meter'
-import { type DeskPage, nothingHere } from './pages.ts'
+import { type DeskPage } from './desk-pages.ts'
+import { nothingHere } from '@yaks/site/status-pages'
 import { page } from '@yaks/site/document'
 import { sentence } from '@yaks/dashboard/page-parts'
 import { appWindow } from '@yaks/dashboard/app-window-view'
@@ -1386,7 +1387,7 @@ let beside = async (
   }
 }
 
-// One page of a space's (pages.ts `desk`), for its owner, or its Operator for
+// One page of a space's (desk-pages.ts `desk`), for its owner, or its Operator for
 // a member who may change it.
 let desk = async (
   req: Request,
@@ -1687,7 +1688,7 @@ let sideIn = async (
   }
 }
 
-// One page of the person's own (pages.ts `desk`): their profile, their
+// One page of the person's own (desk-pages.ts `desk`): their profile, their
 // agents, what others shared with them, a new space. The side's selector
 // holds the space this browser was last in, or the one `?space=` chose.
 let mine = async (

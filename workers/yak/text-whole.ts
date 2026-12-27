@@ -5,7 +5,8 @@ import type { Clock } from '@yaks/fp'
 import { spaceGraph } from './build-door.ts'
 import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
-import { home, nothingHere } from './pages.ts'
+import { home } from '@yaks/dashboard/page-presentation'
+import { nothingHere } from '@yaks/site/status-pages'
 import { page } from '@yaks/site/document'
 
 export let wholeDoor = (

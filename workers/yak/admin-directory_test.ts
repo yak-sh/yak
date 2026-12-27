@@ -6,7 +6,7 @@ import { answer } from './admin.ts'
 import { directoryOf, META } from './directory.ts'
 import { COOKIE } from '@yaks/platform/cookie'
 import { sign, verify } from '@yaks/identity/token'
-import { lost } from './pages.ts'
+import { lost } from '@yaks/site/status-pages'
 import { platform } from './testing.ts'
 import { places } from '@yaks/directory/views'
 

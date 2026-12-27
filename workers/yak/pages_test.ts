@@ -3,7 +3,8 @@ import { pageRow } from '@yaks/connections/connections-page'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { fieldsOf, KEY, keyed, seeds } from '@yaks/connections'
-import { type DeskPage, lost, spaceBinned, spaceIndex } from './pages.ts'
+import { type DeskPage } from './desk-pages.ts'
+import { lost, spaceBinned, spaceIndex } from '@yaks/site/status-pages'
 import {
   askAllow,
   askCode,

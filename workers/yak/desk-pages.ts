@@ -8,8 +8,8 @@ import {
   Stack,
   Toolbar,
 } from '@yaks/ui/parts'
-// The dashboard's pages, apart from pages.ts so a page that only serves a
-// space never compiles them. Its sidebar is the one every
+// The dashboard's pages, apart from @yaks/site/status-pages so a page that only
+// serves a space never compiles them. Its sidebar is the one every
 // signed-in page has (@yaks/dashboard/side-tree).
 import { SearchButton } from '@yaks/dashboard/site-header'
 import { Sidebar } from '@yaks/dashboard/Sidebar'
@@ -113,15 +113,87 @@ import {
 } from '@yaks/directory/trash-view'
 import { brand } from '@yaks/site/mascot'
 
-import {
-  type DeskPage,
-  home,
-  type Kids,
-  labeled,
-  type Picked,
-  said,
-} from './pages.ts'
+import type { Listed } from '@yaks/dashboard/space-index'
+import type { SideFacts } from '@yaks/dashboard/side-tree'
+import type { Held, SpaceView } from '@yaks/dashboard/space-pages-view'
+import type { Domain } from '@yaks/domains/pages'
+import type { Bundle } from '@yaks/graph'
+import type { Panes } from '@yaks/platform/directory-types'
+import { home, type Kids, said } from '@yaks/dashboard/page-presentation'
+import { labeled } from '@yaks/dashboard/page-parts'
+import { type Picked } from '@yaks/dashboard/side-rows'
 import { page } from '@yaks/site/document'
+
+export type DeskPage = {
+  /** the space the page is in, or on a page of the person's own, the one the
+   * side's selector holds */
+  space: string
+  /** the signed-in person whose settings drafts this page keeps */
+  person?: string
+  /** the space's apps, as the pages other than Apps list them; Apps is drawn
+   * from `drawn` (@yaks/dashboard/space-apps) */
+  apps: Listed[]
+  /** what the apps page was asked to find and how to order it
+   * (@yaks/dashboard/space-apps-view `sifted`) */
+  sift?: { q: string; sort: string }
+  /** Whether Visits counts bots' visits beside people's (`?bots`) */
+  bots?: boolean
+  name?: string
+  email?: string
+  sessions?: import('@yaks/identity/browser-session-rows').BrowserSession[]
+  /** the session the asking browser holds, among `sessions` */
+  session?: string
+  /** the days the Visits page counts */
+  viewDays?: number
+  /** the eid of the space the page is of, which its lines name */
+  spaceEid?: string
+  /** whether the platform's payment provider takes sellers at all, which
+   * puts Selling in the side on every manage page */
+  shops?: boolean
+  support?: import('react').ReactNode
+  supportAvailable?: boolean
+  renewals?: Domain[]
+  donation?: Kids[]
+  status?: number
+  /** on a paid plan, which is what taking payments needs */
+  paying?: boolean
+  say?: string
+  no?: boolean
+  undoTrash?: { app: string; say: string }
+  view?: Setting
+  /** whether the person hides their presence from their friends
+   * (`presence{hidden}`), on their profile */
+  presenceHidden?: boolean
+  /** what was typed into the new space form, when it was refused */
+  made?: { title: string; slug: string; operator?: string }
+  peopleInvite?: import('@yaks/member/people-rows').PeopleFields
+  /** what a refused People write asks the person for (CallError `ask`),
+   * which the page asks them for with a field */
+  peopleAsk?: string
+  /** the rows a page drawn from the page graph's reads was drawn from, which
+   * it carries for its first paint (@yaks/dashboard/page-graph `drawnRows`) */
+  drawn?: Bundle[]
+  /** what a space's Settings or Domains page says beside its rows
+   * (@yaks/dashboard/space-pages-view), and the rows each line of those
+   * or of its Trash held */
+  spaceView?: SpaceView
+  held?: Held
+  /** how many apps and phone numbers the space's trash holds, which the
+   * side counts beside Trash */
+  binned?: number
+  /** every space this person may work in, this one among them */
+  spaces?: Picked[]
+  /** the Operator page's content (operator-page.ts `operatorBody`) */
+  operator?: string
+  /** what the side says of the person and the space it is in, beside what
+   * the page holds (@yaks/dashboard/side-tree) */
+  side?: Pick<SideFacts, 'apps' | 'name' | 'admin'> & { eid?: string }
+  /** a member of the space who does not own it: of its pages they may open
+   * only the Operator, so the side links only that */
+  member?: boolean
+  /** how the person keeps the panes (directory.ts `Panes`) */
+  panes?: Panes
+}
 
 let picked = (at: DeskPage) =>
   at.spaces?.find((s) => s.slug == at.space) ??

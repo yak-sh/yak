@@ -47,7 +47,7 @@ import {
   SUPPORT,
 } from './support.ts'
 import { admin, apart, type Args, type Ctx, ownSpace } from './tool.ts'
-import { lost } from './pages.ts'
+import { lost } from '@yaks/site/status-pages'
 import { page } from '@yaks/site/document'
 import { listingOf } from './operator-lists.ts'
 import { asCaller } from '@yaks/platform/caller'

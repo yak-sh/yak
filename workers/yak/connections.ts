@@ -181,7 +181,7 @@ export let { own, hook } = connectionDoors<Env>({
   usedBy,
   directory: (env) => dirOf(env),
   appStore: (env, space, app) => appStore(env.STORE, space, app, env),
-  lost: async (env) => (await import('./pages.ts')).lost(env),
+  lost: async (env) => (await import('@yaks/site/status-pages')).lost(env),
   askConnect: async (at, env) =>
     (await import('./signin-pages.ts')).askConnect(at, env),
 })

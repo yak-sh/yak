@@ -9,7 +9,7 @@ import {
 import { test } from '@yaks/testing'
 import { fresh, kernel } from './probe.ts'
 import type { Env } from './env.ts'
-import { lost } from './pages.ts'
+import { lost } from '@yaks/site/status-pages'
 import { desk } from './desk-pages.ts'
 import { wearSkin } from '@yaks/ui/skins'
 import { swap } from '@yaks/ui/navigate'

@@ -97,7 +97,7 @@ import { directory } from './directory.ts'
 import { copyOf } from '@yaks/directory/directory-copy'
 import { anonymousPage } from '@yaks/identity/browser-cookie'
 import { bound, type Env, type Inbound } from './env.ts'
-import { lost, provisioning } from './pages.ts'
+import { lost, provisioning } from '@yaks/site/status-pages'
 import { conversionOf, keep } from '@yaks/visits/platform-arrival'
 import { badgeFollowed, isPage } from '@yaks/visits/view-point'
 import {

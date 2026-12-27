@@ -23,6 +23,9 @@ which `workers/yak/site/` hands in and `deno task content` draws from into
 - `./document`: the document every page of the platform is. `page` renders a
   tree of parts, `shell` takes markup already drawn, and each loads the scripts
   its parts call for.
+- `./status-pages`: what a person sees when nothing is at an address, an app or
+  space is in the trash, something broke, or a drop or invitation is answered.
+- `./data-page`: the page @yaks/data-editor draws an app's data on.
 - `./shell`: the public pages' head, header and footer. `topped` draws the
   header in a copy's words, and `drawnUnder` a page under it.
 - `./sheets`, `./page-imports`: the head's links, module preloads and import

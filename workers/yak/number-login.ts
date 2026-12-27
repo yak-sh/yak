@@ -5,7 +5,7 @@ import type { Space } from '@yaks/platform/directory-types'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { keeping } from './numbers.ts'
-import { nothingHere } from './pages.ts'
+import { nothingHere } from '@yaks/site/status-pages'
 import { page } from '@yaks/site/document'
 
 export let numberLogin = (

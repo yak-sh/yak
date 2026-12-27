@@ -1537,7 +1537,7 @@ test('/connect lands on the Agents page, after sign-in for a stranger', async ()
 // not answer, the person would be stuck with no way to tell which of the two
 // was lying. So both are read here from one kernel and compared. It lives
 // beside the identity part rather than in site_test.ts because the connect
-// page is the kernel's own (pages.ts), not one of the static ones.
+// page is the platform's own (@yaks/site/status-pages), not one of the static ones.
 test(
   'the connect page teaches the OAuth settings the door serves',
   async () => {

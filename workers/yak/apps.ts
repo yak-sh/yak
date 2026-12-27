@@ -62,13 +62,13 @@ import { pilled, standing } from './gallery-row.ts'
 import { declarationOf } from './declaration.ts'
 import {
   binned,
-  editor,
   invitedTo,
   joinable as joinPage,
   nothingHere,
   spaceBinned,
   spaceIndex,
-} from './pages.ts'
+} from '@yaks/site/status-pages'
+import { editor } from '@yaks/site/data-page'
 import { browsing, sessionReading, whoIs } from './session.ts'
 import { sessionPerson } from '@yaks/identity/session'
 import type { Who } from '@yaks/platform/caller'

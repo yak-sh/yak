@@ -2,7 +2,7 @@
 // sessions and its look guard. The query Worker lends the same.
 import type { Gate } from '@yaks/serving/gateway'
 import type { Env } from './env.ts'
-import { declined, oops } from './pages.ts'
+import { declined, oops } from '@yaks/site/status-pages'
 import { slid } from './session.ts'
 
 export let gateOf = (env: Env): Gate => ({

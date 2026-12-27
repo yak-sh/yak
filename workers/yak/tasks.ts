@@ -2,7 +2,7 @@
 import { tasksPages } from '@yaks/operator/tasks-page'
 import { storeTaskCall, storeTaskQuery } from './build-door.ts'
 import type { Env } from './env.ts'
-import { nothingHere } from './pages.ts'
+import { nothingHere } from '@yaks/site/status-pages'
 
 export let tasksPage = tasksPages<Env>({
   query: (...asked) => storeTaskQuery(...asked),

@@ -8060,6 +8060,9 @@ importers:
       '@yaks/billing':
         specifier: 0.2.43
         version: link:../billing
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
@@ -8075,6 +8078,9 @@ importers:
       '@yaks/dashboard':
         specifier: 0.2.43
         version: link:../dashboard
+      '@yaks/data-editor':
+        specifier: 0.2.43
+        version: link:../data-editor
       '@yaks/directory':
         specifier: 0.2.43
         version: link:../directory
@@ -8126,6 +8132,9 @@ importers:
       '@yaks/ux':
         specifier: 0.2.43
         version: link:../ux
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
       '@yaks/web':
         specifier: 0.2.43
         version: link:../web

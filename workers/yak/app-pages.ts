@@ -1,7 +1,7 @@
 // What yaks.app lends an app's pages (@yaks/serving/app-pages).
 import { appPages } from '@yaks/serving/app-pages'
 import type { Env } from './env.ts'
-import { nothingHere } from './pages.ts'
+import { nothingHere } from '@yaks/site/status-pages'
 
 export let { asset, kept, nothingAt, refresh, reported, woven } = appPages<Env>(
   {

@@ -1,97 +1,31 @@
-import { home, type Kids, run } from '@yaks/dashboard/page-presentation'
-export {
-  about,
-  home,
-  type Kids,
-  type Offer,
-  run,
-  type Said,
-  said,
-} from '@yaks/dashboard/page-presentation'
-import type { Picked } from '@yaks/dashboard/side-rows'
-import {
-  type Listed,
-  type SpaceIndex,
-  spaceIndexView,
-} from '@yaks/dashboard/space-index'
-import type { Bundle } from '@yaks/graph'
-import {
-  copyable,
-  dropZone,
-  firstAsk,
-  held,
-  labeled,
-  send,
-  state,
-  status,
-} from '@yaks/dashboard/page-parts'
-import { howTo, keyBox, logo, signingIn } from '@yaks/connections/connect-parts'
-export {
-  copyable,
-  dropZone,
-  firstAsk,
-  held,
-  howTo,
-  keyBox,
-  labeled,
-  logo,
-  send,
-  signingIn,
-  state,
-  status,
-}
-import { Form, Head } from '@yaks/ui/parts'
-// The kernel's own pages, in the home page's voice (workers/yak/public): what
-// a person sees when there is nothing at an address, when an app broke, and
-// where they sign in. One shell, three sentences, and an optional card of
-// markup under them. Its parts are @yaks/ui's, drawn in Clover
-// (public/_ui.css), and the column and the dashboard's frame are
-// @yaks/platform's pages.css.
-// Errors are for the person's assistant to fix (D-32318 §Errors); the
-// dashboard marks the app they broke in and says what to ask it.
+// The platform's own pages, in the home page's voice: what a person sees when
+// there is nothing at an address, when an app or a space is in the trash, when
+// something broke, and what a drop or an invitation answers. Errors are for
+// the person's Operator to fix (D-32318 §Errors), so a page says what
+// happened and where to go, and no more.
 //
 // A page is a tree of the kit's parts, rendered once at its edge (`page`), so
-// what a person typed is escaped by Preact wherever it lands; a page carries
-// an email address a stranger typed, and web content never speaks HTML (the
-// repo's md.ts rule, one floor down). Markup the platform made itself (an
-// icon, the yak, a QR code, markdown @yaks/connections/theirs drew) goes in whole (`raw`),
-// and so does a page's own script.
-
-import { Button, Card, Notice, Stack } from '@yaks/ui/parts'
-
-import { createElement as h } from 'react'
-
-import { esc } from '@yaks/html/escape'
-
-import type { Panes, Role } from '@yaks/platform/directory-types'
-
-import { managePath, type Setting } from '@yaks/platform/routes'
-
-import { type Host, spaceHost, url } from '@yaks/platform/host'
-
+// what a person typed is escaped wherever it lands.
 import { FILED } from '@yaks/api/refuse'
+import { dropZone, held, send } from '@yaks/dashboard/page-parts'
+import { home, run } from '@yaks/dashboard/page-presentation'
+import { type SpaceIndex, spaceIndexView } from '@yaks/dashboard/space-index'
+import { esc } from '@yaks/html/escape'
+import type { Role } from '@yaks/platform/directory-types'
+import { type Host, spaceHost, url } from '@yaks/platform/host'
+import { managePath } from '@yaks/platform/routes'
+import { Button, Card, Form, Stack } from '@yaks/ui/parts'
+import { createElement as h } from 'react'
+import { page } from './document.ts'
 
-import type { Accepts } from '@yaks/blob'
-
-import type { VocabDoc } from '@yaks/vocab'
-
-import { kinds } from '@yaks/data-editor'
-import { page, script } from '@yaks/site/document'
-
-import type { Domain } from '@yaks/domains/pages'
-import type { Held, SpaceView } from '@yaks/dashboard/space-pages-view'
-
-// The style guide's parts (public/style-guide.html, One design language),
-// said once: a card's head, a status word, and a field under its label.
-
-export let lost = (env: Host = {}) =>
+export let lost = (env: Host = {}): Response =>
   page(env, {
     title: 'Page not found',
     lead: 'Check the address, or return to yaks.app.',
     status: 404,
   }, home(env))
 
-export let nothingHere = (env: Host = {}) =>
+export let nothingHere = (env: Host = {}): Response =>
   page(env, {
     title: 'No apps at this address.',
     lead: 'If you own the space, ask your ' +
@@ -101,7 +35,7 @@ export let nothingHere = (env: Host = {}) =>
 
 /** A pass's link that opens nothing now (@yaks/member/pass-links): its pass is
  * over, not begun, deleted, or the link was never one. */
-export let passEnded = (env: Host = {}) =>
+export let passEnded = (env: Host = {}): Response =>
   page(env, {
     title: 'This link does not open anything now.',
     lead: 'It may have ended, or not started yet. ' +
@@ -118,7 +52,7 @@ export let passEnded = (env: Host = {}) =>
 export let binned = (
   at: { space: string; title: string; goes: string | null },
   env: Host = {},
-) =>
+): Response =>
   page(
     env,
     {
@@ -150,7 +84,7 @@ export let spaceBinned = (at: {
   slug: string
   title: string
   goes: string | null
-}, env: Host = {}) => {
+}, env: Host = {}): Response => {
   let host = spaceHost(env, at.slug)
   return page(
     env,
@@ -182,7 +116,7 @@ export let spaceBinned = (at: {
 // Constant text, no interpolation, and every write to the page is a field's
 // value — the page never speaks HTML on a person's behalf (`inline` below
 // takes the same line). A drop says `change` too (@yaks/ui/drop-browser).
-export let dropping = () =>
+let dropping = () =>
   run(`
 let deploy = document.querySelector('.Deploy')
 if (deploy) {
@@ -203,14 +137,14 @@ if (deploy) {
 `)
 
 // An address something is live at, to open or copy.
-export let address = (to: string) =>
+let address = (to: string) =>
   h(
     'p',
     { className: 'Url' },
     h('a', { href: to }, h('code', { className: 'Url_Code' }, to)),
   )
 
-export let back = (env: Host, space: string) =>
+let back = (env: Host, space: string) =>
   h(
     'p',
     null,
@@ -233,7 +167,7 @@ export let dropped = (at: {
   files?: string[]
   why?: string
   status?: number
-}, env: Host = {}) =>
+}, env: Host = {}): Response =>
   page(
     env,
     {
@@ -276,150 +210,7 @@ export let dropped = (at: {
     dropping(),
   )
 
-export type { Picked }
-
-import type { SideFacts } from '@yaks/dashboard/side-tree'
-
-export type DeskPage = {
-  /** the space the page is in, or on a page of the person's own, the one the
-   * side's selector holds */
-  space: string
-  /** the signed-in person whose settings drafts this page keeps */
-  person?: string
-  /** the space's apps, as the pages other than Apps list them; Apps is drawn
-   * from `drawn` (@yaks/dashboard/space-apps) */
-  apps: Listed[]
-  /** what the apps page was asked to find and how to order it
-   * (@yaks/dashboard/space-apps-view `sifted`) */
-  sift?: { q: string; sort: string }
-  /** Whether Visits counts bots' visits beside people's (`?bots`) */
-  bots?: boolean
-  name?: string
-  email?: string
-  sessions?: import('@yaks/identity/browser-session-rows').BrowserSession[]
-  /** the session the asking browser holds, among `sessions` */
-  session?: string
-  /** the days the Visits page counts */
-  viewDays?: number
-  /** the eid of the space the page is of, which its lines name */
-  spaceEid?: string
-  /** whether the platform's payment provider takes sellers at all, which
-   * puts Selling in the side on every manage page */
-  shops?: boolean
-  support?: import('react').ReactNode
-  supportAvailable?: boolean
-  renewals?: Domain[]
-  donation?: Kids[]
-  status?: number
-  /** on a paid plan, which is what taking payments needs */
-  paying?: boolean
-  say?: string
-  no?: boolean
-  undoTrash?: { app: string; say: string }
-  view?: Setting
-  /** whether the person hides their presence from their friends
-   * (`presence{hidden}`), on their profile */
-  presenceHidden?: boolean
-  /** what was typed into the new space form, when it was refused */
-  made?: { title: string; slug: string; operator?: string }
-  peopleInvite?: import('@yaks/member/people-rows').PeopleFields
-  /** what a refused People write asks the person for (CallError `ask`),
-   * which the page asks them for with a field */
-  peopleAsk?: string
-  /** the rows a page drawn from the page graph's reads was drawn from, which
-   * it carries for its first paint (@yaks/dashboard/page-graph `drawnRows`) */
-  drawn?: Bundle[]
-  /** what a space's Settings or Domains page says beside its rows
-   * (@yaks/dashboard/space-pages-view), and the rows each line of those
-   * or of its Trash held */
-  spaceView?: SpaceView
-  held?: Held
-  /** how many apps and phone numbers the space's trash holds, which the
-   * side counts beside Trash */
-  binned?: number
-  /** every space this person may work in, this one among them */
-  spaces?: Picked[]
-  /** the Operator page's content (operator-page.ts `operatorBody`) */
-  operator?: string
-  /** what the side says of the person and the space it is in, beside what
-   * the page holds (@yaks/dashboard/side-tree) */
-  side?: Pick<SideFacts, 'apps' | 'name' | 'admin'> & { eid?: string }
-  /** a member of the space who does not own it: of its pages they may open
-   * only the Operator, so the side links only that */
-  member?: boolean
-  /** how the person keeps the panes (directory.ts `Panes`) */
-  panes?: Panes
-}
-
-/** The data editor's page (@yaks/data-editor/editor, served as data.js,
- * draws what is in it): what an app's words keep (@yaks/data-editor `kinds`)
- * and the files it takes, handed to the script as data. */
-export let editor = (
-  env: Host,
-  at: {
-    app: string
-    at: string
-    words: VocabDoc
-    version: string
-    skin?: string
-  },
-) =>
-  page(
-    env,
-    {
-      title: `Data · ${at.app}`,
-      headers: {
-        'cache-control': 'private, no-store',
-        'x-robots-tag': 'noindex',
-      },
-      layout: 'Data',
-      skin: at.skin,
-      assets: `${at.at}/_web/assets/`,
-    },
-    h(
-      'header',
-      { className: 'Desk_Head' },
-      h(
-        'div',
-        null,
-        h('a', { className: 'Head_Address', href: `${at.at}/` }, `${at.app} ↗`),
-        h(Head.Title, { mod: 'page' }, 'Data'),
-      ),
-    ),
-    h(
-      'div',
-      { id: 'data' },
-      h(
-        'noscript',
-        null,
-        h(Notice, { mod: 'negative' }, 'This page needs JavaScript.'),
-      ),
-    ),
-    h('script', {
-      type: 'module',
-      dangerouslySetInnerHTML: {
-        __html: `
-import { open } from ${script(`${at.at}/_web/data.js?v=${at.version}`)}
-import * as client from ${script(`${at.at}/api/client.js`)}
-await open({
-  root: document.getElementById('data'),
-  client,
-  view: window,
-  files: ${script(`${at.at}/api/blob/`)},
-  kinds: ${script(kinds(at.words.$defs))},
-  accepts: ${
-          script(
-            [(at.words.blob as Accepts | undefined)?.contentMediaType ?? []]
-              .flat().join(',') || null,
-          )
-        },
-})
-`,
-      },
-    }),
-  )
-
-export let spaceIndex = (at: SpaceIndex, env: Host = {}) =>
+export let spaceIndex = (at: SpaceIndex, env: Host = {}): Response =>
   page(
     env,
     {
@@ -433,7 +224,11 @@ export let spaceIndex = (at: SpaceIndex, env: Host = {}) =>
     spaceIndexView(at, env),
   )
 
-export let oops = (env: Host = {}, requestId?: string, filed = false) =>
+export let oops = (
+  env: Host = {},
+  requestId?: string,
+  filed = false,
+): Response =>
   page(
     env,
     {
@@ -456,7 +251,7 @@ export let oops = (env: Host = {}, requestId?: string, filed = false) =>
 
 /** A page request refused for what the person sent, saying why in the
  * refusal's own words, which can open with a name the person wrote. */
-export let declined = (env: Host, why: string, status: number) =>
+export let declined = (env: Host, why: string, status: number): Response =>
   page(
     env,
     {
@@ -473,7 +268,7 @@ export let provisioning = (
   host: string,
   stage: 'pending' | 'error',
   env: Host = {},
-) =>
+): Response =>
   page(
     env,
     {
@@ -490,18 +285,10 @@ export let provisioning = (
     home(env),
   )
 
-// A door a later leaf fills (the connector): plain, not a mystery.
-export let soon = (what: string, env: Host = {}) =>
-  page(env, {
-    title: `${what} is not available yet.`,
-    lead: 'This feature is still being built.',
-    status: 404,
-  }, home(env))
-
 // A private app opened by someone invited to it who has not accepted yet: the
 // click in the letter is what is left, and no page of the app may make it for
 // them (invite.ts). Its title is theirs to read; the letter named it.
-export let invitedTo = (title: string, env: Host = {}) =>
+export let invitedTo = (title: string, env: Host = {}): Response =>
   page(env, {
     title: 'Your invitation is waiting',
     lead:
@@ -515,7 +302,7 @@ export let invitedTo = (title: string, env: Host = {}) =>
 export let joinable = (
   at: { title: string; role: Role; action: string },
   env: Host = {},
-) =>
+): Response =>
   page(
     env,
     {
@@ -535,7 +322,7 @@ export let joinable = (
 
 // An invitation that is no longer open: withdrawn, or for a space or an app
 // that is gone. Which one is nobody's business but the inviter's.
-export let closed = (env: Host = {}) =>
+export let closed = (env: Host = {}): Response =>
   page(env, {
     title: 'The invitation is no longer open.',
     lead: 'Ask whoever invited you to send a new one.',

@@ -166,7 +166,7 @@ let HOME_TARGETS = [
  * person pressing a release notice's Reload, a page behind the platform's
  * client or scripts catching up once out of sight (release-browser.js), coming
  * back from signing in elsewhere (@yaks/web/away), a TV moving to what it
- * shows (workers/yak/pages.ts), recovery after a release module has expired
+ * shows (@yaks/site/status-pages), recovery after a release module has expired
  * (@yaks/web/release-recovery), or a page graph that outlived its deploy
  * moving onto the new one (@yaks/dashboard/page-graph). */
 export let RELOAD_CAUSES = [

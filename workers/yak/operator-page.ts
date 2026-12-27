@@ -79,7 +79,7 @@ export let versionPage = versionPages<Env>({
 })
 
 /** The Operator's settings (@yaks/operator/settings-page), which the dashboard
- * draws beside its side (pages.ts `desk`). */
+ * draws beside its side (desk-pages.ts `desk`). */
 export let operatorBody = settingsBody<Env>({
   directory: (env) => directoryOf(env.STORE),
   settings: (...asked) => settingsAt(...asked),

@@ -4,7 +4,7 @@ import { parseHTML } from 'linkedom'
 import { destination, tags } from '@yaks/platform/link-preview'
 import { askEmail } from './signin-pages.ts'
 import { shell } from '@yaks/site/document'
-import { spaceIndex } from './pages.ts'
+import { spaceIndex } from '@yaks/site/status-pages'
 
 let read = (html: string) => {
   let { document } = parseHTML(html)

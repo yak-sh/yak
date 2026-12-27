@@ -593,7 +593,7 @@ each at the boundary of what it serves:
   `notices`) are loaded by the first segment of their path (apps.ts `DOORS`),
   and a release's recovery, a lens's words, a draft's files and borrowed words
   (reach.ts) are loaded where they are asked for.
-- pages.ts keeps the pages a space serves and the shell; the identity door's
+- @yaks/site/status-pages keeps the pages a space serves; the identity door's
   pages are signin-pages.ts (the sign-in's phone numbers, the connector's words)
   and the dashboard's are desk-pages.ts.
 - A tool's words are its package's declaration, loaded with connector-tools.ts

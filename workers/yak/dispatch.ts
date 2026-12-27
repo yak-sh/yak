@@ -14,7 +14,7 @@ import { appRunner, nowhere } from '@yaks/workerd/app-runner'
 import { browsersOf } from '@yaks/identity/attribution'
 import { scriptOf } from './directory.ts'
 import type { Env } from './env.ts'
-import { oops } from './pages.ts'
+import { oops } from '@yaks/site/status-pages'
 import { ledgerOf } from './visit.ts'
 import { noted } from './unseen.ts'
 

@@ -13,7 +13,7 @@ import { door, taken } from './invite.ts'
 import { shut } from './apps.ts'
 import { invitedHere, refusedSaid, waiting } from '@yaks/serving/api-answers'
 import { shared } from './side.ts'
-import { type Offer } from './pages.ts'
+import { type Offer } from '@yaks/dashboard/page-presentation'
 import { invited as invitationPage } from './signin-pages.ts'
 import {
   aloud,

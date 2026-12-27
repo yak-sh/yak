@@ -24,7 +24,7 @@ import { door, joining, taken } from './invite.ts'
 import { letterRows, mailable } from './mail-host.ts'
 import { keep, oneBuild, openBuild, previewed } from './newcomer.ts'
 import { heldNumber, trashedNumber } from './number-trash.ts'
-import { lost } from './pages.ts'
+import { lost } from '@yaks/site/status-pages'
 import { phoneOf, textable } from './phones.ts'
 import {
   browsing,
