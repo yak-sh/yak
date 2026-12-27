@@ -12,7 +12,10 @@
     "@yaks/tools",
     {
       "use": "@yaks/api",
-      "with": { "who": "http://127.0.0.1:5173" }
+      "with": {
+        "who": "http://127.0.0.1:5173",
+        "hosts": ["tracker.yak.sh"]
+      }
     },
     "@yaks/process",
     "@yaks/effects",

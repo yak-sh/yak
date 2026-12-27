@@ -109,8 +109,9 @@ let UNREACHED = (space: Held): Ending => ({
 // The platform's own words about a request (the grants, who is looking), none
 // of which is the machine's business, and the words it says to the machine
 // itself: no caller's request names the conversation it was made in, or who
-// is asking.
-let OURS = /^(cookie|x-via)$|^x-yak-/
+// is asking. Nor does the page a browser sent it from go on: that page is the
+// platform's to judge, and the machine would refuse it as another site's.
+let OURS = /^(cookie|origin|x-via)$|^(x-yak|sec-fetch)-/
 
 /** A request as it goes on to a machine: `req`'s method, body and headers at
  * `path` there, with the platform's own words taken off and its word on who

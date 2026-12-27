@@ -182,7 +182,7 @@ export let entering =
 /** The implementation of the tool ./vocab.json declares. */
 export let runs = (
   host: Serving,
-  options: { token?: string; listeners?: Endpoint[] } = {},
+  options: { token?: string; hosts?: string[]; listeners?: Endpoint[] } = {},
   listen: Listen = denoListen,
 ): Runs => ({
   serve: async (call): Promise<Bundle[]> => {
@@ -255,6 +255,7 @@ export let runs = (
           secured(
             entering(active.handle, endpoint.headers),
             () => options.token,
+            () => options.hosts,
           ),
         ))
       }

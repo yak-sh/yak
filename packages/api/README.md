@@ -924,6 +924,15 @@ reads the secret from its vault for each request, so rotations take effect
 immediately. Without a configured credential, remote requests receive 401. Host,
 forwarded and session headers cannot identify a loopback peer.
 
+A browser on this machine is a loopback peer too, whatever page it has open. So
+a loopback request without the credential is answered 403 when it writes or
+opens a socket with an `Origin` other than the address it asks for, or when it
+asks for a public name the server was not given. Behind a proxy that keeps the
+caller's `Host`, name each hostname it serves:
+`{"use":"@yaks/api","with":{"hosts":["tasks.example.com"]}}`. IP addresses,
+names without a dot and `*.localhost` need no entry, and a program that sends no
+`Origin` can write.
+
 Stopping, it takes no new connection, closes its sockets and lets the requests
 in flight finish for `grace` seconds (`GRACE`, 10). After that it cancels `GET`,
 `HEAD` and `OPTIONS` reads, cuts every answer still streaming that no admitted

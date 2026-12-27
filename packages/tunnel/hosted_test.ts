@@ -299,6 +299,8 @@ let WORDS = {
   [WITH]: 'a-liar',
   'x-via': 'a-forged-conversation',
   cookie: 'theme=dark',
+  origin: 'https://jeff.yaks.app',
+  'sec-fetch-site': 'same-origin',
 }
 let letter = () =>
   new Request('https://jeff.yaks.app/mail/api/tunneled/mail/inbound?to=a', {

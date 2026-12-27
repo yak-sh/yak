@@ -65,3 +65,54 @@ test('a caller on a Unix socket is admitted by its file, with no token', async (
   })
   equal(answer.status, 200)
 })
+
+let local = (url: string, init: RequestInit = {}, hosts?: string[]) =>
+  secured(() => new Response('ok'), () => 'key', () => hosts)(
+    new Request(url, init),
+    peer('127.0.0.1'),
+  )
+let BOX = 'http://127.0.0.1:5173'
+
+test('a page of another site cannot write or open a socket through a local browser', async () => {
+  for (
+    let origin of ['https://evil.example', 'http://127.0.0.1:3000', 'null']
+  ) {
+    let post = { method: 'POST', headers: { origin } }
+    let socket = { headers: { origin, upgrade: 'websocket' } }
+    equal((await local(`${BOX}/mcp`, post)).status, 403)
+    equal((await local(`${BOX}/ws`, socket)).status, 403)
+    equal((await local(`${BOX}/`, { headers: { origin } })).status, 200)
+  }
+})
+
+test("the server's own pages and programs write, behind a proxy or not", async () => {
+  let post = (headers: HeadersInit = {}) => ({ method: 'POST', headers })
+  let proxied = 'http://box.example/mcp'
+  let answers = await Promise.all([
+    local(`${BOX}/mcp`, post()),
+    local(`${BOX}/mcp`, post({ origin: BOX })),
+    local(
+      `${BOX}/mcp`,
+      post({ origin: 'null', 'sec-fetch-site': 'same-origin' }),
+    ),
+    local(proxied, post({ origin: 'https://box.example' }), ['box.example']),
+    local('http://evil.example/mcp', post({ authorization: 'Bearer key' })),
+  ])
+  equal(answers.map((r) => r.status), [200, 200, 200, 200, 200])
+})
+
+test('a public name the server was not given is refused, even for a read', async () => {
+  let at = async (host: string) =>
+    (await local(`http://${host}/query`, {}, ['box.example'])).status
+  equal(await at('evil.example:5173'), 403)
+  for (
+    let host of [
+      'localhost:5173',
+      '[::1]:5173',
+      '10.0.0.7',
+      'machine',
+      'a.localhost',
+      'box.example',
+    ]
+  ) equal(await at(host), 200)
+})
