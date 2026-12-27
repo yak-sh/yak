@@ -25,6 +25,7 @@
     "./app-words": "./app-words.ts",
     "./query-refusal": "./query-refusal.ts",
     "./store-effects": "./store-effects.ts",
+    "./store-schedule": "./store-schedule.ts",
     "./store-apply": "./store-apply.ts",
     "./plugin-lends": "./plugin-lends.ts",
     "./lent": "./lent.ts",

@@ -51,7 +51,7 @@ import {
 } from '@yaks/directory/directory-copy'
 import { recoverDirectory } from '@yaks/directory/directory-rewind'
 import { lightListing } from '@yaks/store/light-listing'
-import { alarmRecovery } from '@yaks/store/alarm-recovery'
+import { storeSchedule } from '@yaks/store/store-schedule'
 import { type GraphPages, graphPages } from '@yaks/store/graph-pages'
 import { branchStorage, mainStorage } from '@yaks/store/store-binding'
 import type { Kernel, Lent } from '@yaks/store/lent'
@@ -323,8 +323,7 @@ import { queueDoor } from '@yaks/embedding/door'
 import { lexiconDoor } from '@yaks/directory/lexicon'
 import type { ToolDef, Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/connector/app-commands'
-import { rousing, soonest, tick, type Ticked } from '@yaks/wake'
-import { armed } from '@yaks/wake/cloudflare'
+import { rousing, type Ticked } from '@yaks/wake'
 import { type Assembling, planned } from '@yaks/durable-object/compose'
 import { type Host as PluginHost, type Load } from '@yaks/host'
 import type { Words } from '@yaks/host/words'
@@ -345,7 +344,6 @@ import { mailTags } from '@yaks/mail/sending'
 import { appAddress, outgoing, platformPost, sendsFrom } from './mail-host.ts'
 import type { Env } from './env.ts'
 import { tabSaid } from '@yaks/notify/whereabouts'
-import { wakeRefusals } from '@yaks/durable-object/wake-refusals'
 import { ledger } from '@yaks/connector/call-ledger'
 import {
   ACROSS,
@@ -715,7 +713,7 @@ type Word =
   | typeof CREDENTIAL_DRAFT_MOVE
   // The bytes it last told the directory it holds (`#weigh`).
   | 'weighed'
-  // When it last told the directory its alarm is due (`#rings`).
+  // When it last told the directory its alarm is due (`#schedule`).
   | 'alarm-told'
   // The embedding outage its runs are riding out (`#embeds`).
   | 'embedding-outage'
@@ -984,7 +982,7 @@ export class Store extends Durable {
       answer: (request, response) => store.#apply.answer(request, response),
       refused: () => store.#refused,
       writer,
-      arm: (at, why) => store.#arm(at, why),
+      arm: (at, why) => store.#schedule.arm(at, why),
       report: (e, request) => defect(e, { request, store: store.#name() }),
       stage: (name, work) => store.#stage(name, work, name != 'settle'),
       retry: Store.RETRY,
@@ -1328,9 +1326,9 @@ export class Store extends Durable {
       let owed = new Promise<void>((turn) => setTimeout(turn, 0))
         .then(() =>
           this.#maintenance(async () =>
-            this.#arm(
+            this.#schedule.arm(
               earliest(
-                await this.#alarmRecovery.full(),
+                await this.#schedule.recovery.full(),
                 this.#analyze(0) ? this.#soon() : null,
               ),
             )
@@ -1753,7 +1751,7 @@ export class Store extends Durable {
     // asking. It writes as the clock does. A condition it cannot read goes to
     // the tracker, not to the break log: that log is a write, and a write asks
     // again.
-    let sleeping = rousing(this.#firing, {
+    let sleeping = rousing(this.#schedule.firing, {
       now: () => this.#now(),
       singleOwner: true,
       refused: (wake, error) =>
@@ -2001,7 +1999,7 @@ export class Store extends Durable {
     let g = host.graph
     observed.graph(g.plugins)
     let wakeRegistered = observed.registration('worker/store', fx)
-    armedBy(fx, this.#armAt, this.kind == 'directory')
+    armedBy(fx, this.#schedule.armAt, this.kind == 'directory')
     wakeRegistered()
     // The app's own commands are run by the host's runner (`#appCommands`), and
     // the calls nobody waits on by the two effects @yaks/tools declares, which
@@ -2246,7 +2244,7 @@ export class Store extends Durable {
   // effect run came across with the rows, and each is the source's to do or
   // to have done, so a mail it sent is not sent again from every copy.
   async #forgiven() {
-    this.#alarmRecovery.unrung(true)
+    this.#schedule.recovery.unrung(true)
     let runs = this.#vocab.comp('effect')
       ? await this.#graph.read('.effect')
       : []
@@ -2748,124 +2746,70 @@ export class Store extends Durable {
   /** How long a store refuses after the runtime failed its start. */
   static RESTART = 5_000
 
-  // Point the alarm at an instant, in ms since the epoch: the object's clock
-  // (@yaks/durable-object `clock`) keeps an alarm already set sooner, since
-  // the object has one alarm and owes many things, and serializes the
-  // read-compare-write. A dormant store arms nothing but the mover it was let
-  // in for (`#moveOnly`): the directory wakes it.
-  #arm = async (
-    at: number | null | undefined,
-    reason = 'wake',
-  ): Promise<void> => {
-    if (
-      (this.#dormant && !(this.#moveOnly && reason == 'mover')) ||
-      at == null || !Number.isFinite(at)
-    ) return
-    await this.clock.arm(at)
-    this.#tellAlarm(at)
-  }
-
-  // The alarm for the instant a wake row names.
-  #armAt = (at: unknown) =>
-    typeof at == 'string' ? this.#arm(Date.parse(at)) : undefined
-
-  // The graph as the clock writes it. A firing is the server's write, not a
-  // person's: a wake is the object's own business, and @yaks/member's guard
-  // asks which person may write an app's data. So it goes through the same
-  // door the kernel writes through, carrying the tick's instant, which is the
-  // `#Now` its rules read.
-  #firing: Pick<Graph, 'read' | 'apply'> = {
+  // When its wakes fire and its alarm is due (@yaks/store/store-schedule).
+  #schedule = storeSchedule({
+    now: this.#now,
+    retry: Store.RETRY,
+    yielded,
+    graph: () => this.#graph,
     read: (q, o) => (this.#subs ?? this.#graph).read(q, o),
-    apply: async (b, o) => {
-      let applied = await this.#kernelWrites.trust(b as Bundle[], null, o)
+    write: async (rows, o) => {
+      let applied = await this.#kernelWrites.trust(rows, null, o)
       this.#used(true)
       return applied
     },
-  }
-
-  // The next instant this object's rows owe: what a tick arms after it has
-  // fired, and what a new incarnation re-arms when the runtime lost the alarm.
-  // `soonest` reads the earliest wake still ahead, and the workers' bell says
-  // when their next run is due; a planting is recovered from recorded rows,
-  // never re-derived on an incarnation.
-  #owed = async (
-    now: number,
-    work?: number | null,
-  ): Promise<number | null> =>
-    earliest(
-      work === undefined ? await this.#work(now) : work,
-      this.kind == 'directory' ? await nextDirect(this.#graph) : null,
-      this.#credentialDraftsOwed() ? now : null,
-      this.#eidsOwed(),
-    )
-
-  #work = async (now: number): Promise<number | null> =>
-    earliest(await soonest(this.#graph, now), await this.#ring())
-
-  #alarmRecovery = alarmRecovery({
-    graph: () => this.#graph,
-    now: this.#now,
-    yield: yielded,
-    armed: (now) => armed(this.#ctx.storage, now),
+    storage: () => this.#ctx.storage,
+    set: (at) => this.clock.arm(at),
     ringing: () => this.ringing,
     dormant: () => !!this.#dormant,
+    moving: () => this.#moveOnly,
     starting: () => !!this.#started.ran,
-    work: this.#work,
-    owed: this.#owed,
-    arm: this.#arm,
-    apart,
+    ring: () => this.#ring(),
+    owes: async (now) =>
+      earliest(
+        this.kind == 'directory' ? await nextDirect(this.#graph) : null,
+        this.#credentialDraftsOwed() ? now : null,
+        this.#eidsOwed(),
+      ),
+    // Told to the directory (@yaks/directory/store-alarm), whose hourly check
+    // finds a store that lost its alarm.
+    telling: alarmTelling({
+      mark: {
+        get: () => this.#get('alarm-told'),
+        put: (at) => this.#put('alarm-told', at),
+      },
+      tell: (at) =>
+        tellAlarm(
+          childrenOf(this.#bind.STORE!),
+          this.#get('app')!,
+          this.#get('name')!,
+          at,
+        ),
+      now: () => this.#now(),
+    }),
+    known: () => this.#kernel.known(),
+    tells: () => this.kind == 'app' && !!this.#sql,
+    awake: () => this.#awake(),
+    stopped: () => this.ceiling.stopped(true),
+    start: (request) => this.#ensureStarted(request),
+    slotted: () => this.#slotted(),
+    refused: () => this.#refused ? this.#stalled() : undefined,
+    enter: () => this.#enter(false),
+    profiled: async (run) => {
+      let profile = this.#profile
+      if (!profile) return await run()
+      return await profile.run('tick', async () => {
+        try {
+          return await run()
+        } finally {
+          profile.flush()
+        }
+      })
+    },
+    broke: (what, error) => this.#broke(what, error),
     keep: (work) => this.#ctx.waitUntil?.(work),
     report: (error, request) => defect(error, { request, store: this.#name() }),
   })
-
-  // When its alarm is due, told to the directory (@yaks/directory/store-alarm),
-  // whose hourly check finds a store that lost it.
-  #rings = alarmTelling({
-    mark: {
-      get: () => this.#get('alarm-told'),
-      put: (at) => this.#put('alarm-told', at),
-    },
-    tell: (at) =>
-      tellAlarm(
-        childrenOf(this.#bind.STORE!),
-        this.#get('app')!,
-        this.#get('name')!,
-        at,
-      ),
-    now: () => this.#now(),
-  })
-
-  #tellAlarm(at: number): void {
-    if (this.kind != 'app' || !this.#sql) return
-    // The alarm is set by now: storage failing here is this work's to report,
-    // never the arming's.
-    this.#ctx.waitUntil?.(
-      apart(async () => {
-        if (this.#kernel.known()) await this.#rings.arms(at)
-      }).catch((e) =>
-        defect(e, { request: 'tell alarm', store: this.#name() })
-      ),
-    )
-  }
-
-  // The hourly check's question. A store that holds an alarm answers without
-  // starting; one that holds none starts, which recovers a lost one.
-  async #checkAlarm(request: Request): Promise<Response> {
-    let held = async () =>
-      this.ringing ? this.#now() : await armed(this.#ctx.storage, this.#now())
-    if (await held() == null || !this.#slotted()) {
-      await this.#ensureStarted(request)
-      if (this.#refused) return this.#stalled()
-      let leave = await this.#enter(false)
-      try {
-        await this.#alarmRecovery.full()
-      } finally {
-        leave()
-      }
-    }
-    if (this.#kernel.known()) await this.#rings.says(held)
-    return new Response(null, { status: 204 })
-  }
 
   // When a filter whose making was cut off is to be made again
   // (eid-keeper.ts): its plan outlives the instance, and its alarm may not.
@@ -2962,48 +2906,9 @@ export class Store extends Durable {
    * firing, as any stretch nobody was there for is. Dormancy is delivered
    * durably by the directory; this store never polls it.
    */
-  async tick(now = this.#now()): Promise<Ticked> {
-    if (!await this.#awake()) return { fired: [], refused: [] }
-    // A stopped object's wakes fire once its window ends, from the alarm.
-    let wait = this.ceiling.stopped(true)
-    if (wait) {
-      await this.#arm(this.#now() + wait, 'stopped')
-      return { fired: [], refused: [] }
-    }
-    await this.#ensureStarted()
-    let run = async () => {
-      let leave = await this.#enter(false)
-      try {
-        let fired = await this.#fire(now)
-        await this.#arm(
-          earliest(await this.#owed(now), this.#again(fired, now)),
-        )
-        return fired
-      } finally {
-        this.#profile?.flush()
-        leave()
-      }
-    }
-    return this.#profile ? this.#profile.run('tick', run) : run()
+  tick(now = this.#now()): Promise<Ticked> {
+    return this.#schedule.tick(now)
   }
-
-  #fire = async (now: number): Promise<Ticked> => {
-    let fired = await tick(this.#firing, now)
-    for (let { entity } of fired.fired) this.#refusals.fired(entity.eid)
-    for (let { wake, error } of fired.refused) {
-      let eid = wake.entity.eid
-      let failure = this.#refusals.refused(eid, error, now)
-      if (failure != null) await this.#broke(`wake ${eid}`, failure)
-    }
-    return fired
-  }
-
-  // Each refused wake's streak, reported once it lasts (wake.ts `refusals`).
-  #refusals = wakeRefusals()
-
-  // A tick that refused an occurrence comes back for it a minute on.
-  #again = (fired: Ticked, now: number) =>
-    fired.refused.length ? now + Store.RETRY : null
 
   // When this incarnation began.
   #born: number
@@ -3170,14 +3075,7 @@ export class Store extends Durable {
     // The runs a stack's workers have not come for, rung for again.
     workers: this.#own(() => this.#ring()),
     // Firing is a write; what a wake asks for is a run its commit owes.
-    wakes: this.#own(async () => {
-      let now = this.#now()
-      let fired = await this.#fire(now)
-      return earliest(
-        await soonest(this.#graph, now),
-        this.#again(fired, now),
-      )
-    }),
+    wakes: this.#own(() => this.#schedule.wakes()),
     direct: this.#own(
       () => expireDirect(this.#graph, this.#now()),
       () => this.kind == 'directory' && !this.#dormant && !this.#refused,
@@ -3260,9 +3158,9 @@ export class Store extends Durable {
   // that runs the pass goes on to both itself.
   #deployed = async (): Promise<void> => {
     await this.#maintenance(() => this.#installDeployment())
-    if (this.#moves.owed()) await this.#arm(this.#soon(), 'mover')
-    if (this.#credentialDraftsOwed()) await this.#arm(this.#soon())
-    if (this.#analyze(0)) await this.#arm(this.#soon(), 'statistics')
+    if (this.#moves.owed()) await this.#schedule.arm(this.#soon(), 'mover')
+    if (this.#credentialDraftsOwed()) await this.#schedule.arm(this.#soon())
+    if (this.#analyze(0)) await this.#schedule.arm(this.#soon(), 'statistics')
   }
 
   async #installAppLenses(): Promise<void> {
@@ -3292,7 +3190,7 @@ export class Store extends Durable {
       await this.#host.runner.ensure()
     }
     this.#effectsReady = true
-    await this.#arm(await this.#effects.ring(), 'effects')
+    await this.#schedule.arm(await this.#effects.ring(), 'effects')
     this.#put(
       'deployed',
       (this.kind != 'app' ? this.#version() : null) ??
@@ -3326,7 +3224,7 @@ export class Store extends Durable {
     under: (share, written) => this.ceiling.under(share, written),
     pages: () => this.#ctx.work?.seedPages,
     weigh: () => this.#weigh(),
-    arm: (at) => this.#arm(at, 'versions'),
+    arm: (at) => this.#schedule.arm(at, 'versions'),
     clock: () => clockOf(this.#time),
     now: () => this.#now(),
     yielded,
@@ -3633,7 +3531,7 @@ export class Store extends Durable {
       return
     }
     this.#ctx.waitUntil?.(
-      this.#arm(this.#now(), 'effects')
+      this.#schedule.arm(this.#now(), 'effects')
         .catch((e) =>
           defect(e, { request: 'effect arming', store: this.#name() })
         ),
@@ -3730,7 +3628,7 @@ export class Store extends Durable {
     keep: (k) => this.#put('eids', JSON.stringify(k)),
     pending: () => this.#eidsPlanned(),
     plan: (work) => this.#put('eids-remake', JSON.stringify(work)),
-    arm: (at) => this.#arm(at, 'eid filter'),
+    arm: (at) => this.#schedule.arm(at, 'eid filter'),
     put: async (key, bytes) =>
       void await patient(
         () => this.#bind.BLOBS!.put(key, bytes),
@@ -4115,7 +4013,7 @@ export class Store extends Durable {
       report: (error, request) => defect(error, { request, store: name }),
     }),
     recover: (g, shape) =>
-      this.#alarmRecovery.listing(g, () =>
+      this.#schedule.recovery.listing(g, () =>
         this.#bind.LEXICON &&
           this.#get('lexicon') != fieldsSaid(worded(shape.searchable))
           ? this.#soon()
@@ -4150,7 +4048,7 @@ export class Store extends Durable {
     revive: () =>
       reviveStore(this.#ctx.storage, {
         activate: () => {
-          this.#alarmRecovery.unrung(true)
+          this.#schedule.recovery.unrung(true)
           this.#dormant = false
           this.#moveOnly = false
         },
@@ -4163,8 +4061,8 @@ export class Store extends Durable {
           return this.#refused ? this.#stalled() : undefined
         },
         arm: async () => {
-          await this.#arm(this.#now())
-          this.#alarmRecovery.unrung(false)
+          await this.#schedule.arm(this.#now())
+          this.#schedule.recovery.unrung(false)
         },
       }),
     hasFaces: () => {
@@ -4201,7 +4099,10 @@ export class Store extends Durable {
     missing: (request) => this.#missing(request),
     kind: () => this.kind,
     warm: (request, name) => this.#warmStart(request, name),
-    alarm: { path: CHECK_ALARM, check: (request) => this.#checkAlarm(request) },
+    alarm: {
+      path: CHECK_ALARM,
+      check: (request) => this.#schedule.check(request),
+    },
     spanning: (request) => this.#spanning.answer(request),
     takeTally: () => {
       let tally = this.#pending
@@ -4280,7 +4181,7 @@ export class Store extends Durable {
     // served at an ordinary wake's cost.
     if (this.#deployArmed != this.#version() && this.#deploying()) {
       this.#deployArmed = this.#version()
-      await this.#arm(this.#soon(), 'deploy')
+      await this.#schedule.arm(this.#soon(), 'deploy')
     }
     for (let run of selected.effects) await run()
 
@@ -4505,7 +4406,7 @@ export class Store extends Durable {
       erase: () => this.#erase(),
       recover: (request) => this.#recovery(request),
       restart: () => this.#restart(),
-      arm: () => this.#arm(this.#now()),
+      arm: () => this.#schedule.arm(this.#now()),
       expiry: {
         read: () => this.#expires,
         keep: async (expires) => {
@@ -4526,7 +4427,7 @@ export class Store extends Durable {
             this.#moveOnly = true
             await this.#ctx.storage.put?.('moving', true)
           }
-          await this.#arm(this.#now(), 'mover')
+          await this.#schedule.arm(this.#now(), 'mover')
         },
         beside: () => {
           if (this.kind != 'directory') return []
