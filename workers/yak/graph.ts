@@ -74,6 +74,8 @@ import { releaseDoors } from '@yaks/store/release-doors'
 import { sowing } from '@yaks/store/reseed'
 import { firstVersions } from '@yaks/store/first-versions'
 import { storeDeployment } from '@yaks/store/store-deployment'
+import { storeRefusal } from '@yaks/store/store-refusal'
+import { storeResuming } from '@yaks/store/store-resuming'
 import {
   authenticating,
   editing,
@@ -114,7 +116,6 @@ import { mint } from '@yaks/graph/mint'
 import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
 import { embeddings } from './metered.ts'
 import { attributeDoor } from '@yaks/identity/attribution'
-import { Stale } from '@yaks/graph/errors'
 import { lensDocAt } from '@yaks/lens'
 import { lensRule } from '@yaks/store/lens-rule'
 // The Store Durable Object, built out of the packages (T-33810, D-33490): one
@@ -231,12 +232,11 @@ import {
   type DurableStorage,
   type Hibernation,
   looped,
-  opaque,
   profile,
   type Sockets,
   type Wire,
 } from '@yaks/durable-object'
-import { fencedBindings, STALLED, unserved } from '@yaks/durable-object/resets'
+import { fencedBindings, STALLED } from '@yaks/durable-object/resets'
 import { BUCKET_WAITS, QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
 import { earliest, type Work } from '@yaks/durable-object/alarm'
 import {
@@ -252,7 +252,6 @@ import {
   readDoors,
 } from '@yaks/effects'
 import { standDoor } from '@yaks/tools/stand'
-import { enqueue, onceOwed } from '@yaks/effects'
 import { turnDoor, type Turns } from '@yaks/session/turn-door'
 import { fields, find, indexedText, worded } from '@yaks/fts'
 import { fieldsSaid } from '@yaks/fts/lexicons'
@@ -297,7 +296,7 @@ import {
   policy,
   writes as mayWrite,
 } from '@yaks/member'
-import { type Line, line, sub } from '@yaks/query'
+import { type Line, line } from '@yaks/query'
 import { type Vocab, type VocabDoc } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { storeAnatomy } from '@yaks/host/store-anatomy'
@@ -307,7 +306,7 @@ import { logDoors } from '@yaks/store/log-doors'
 import { storeDoors } from '@yaks/store/store-doors'
 import { directoryDoors } from '@yaks/directory/directory-doors'
 import { toolDoor } from '@yaks/store/tool-door'
-import { OPEN, runner } from '@yaks/tools'
+import { runner } from '@yaks/tools'
 import { callDoor, type Calls, saying } from '@yaks/tools/call-door'
 import { queueDoor } from '@yaks/embedding/door'
 import { lexiconDoor } from '@yaks/directory/lexicon'
@@ -861,12 +860,18 @@ export class Store extends Durable {
   // The pass that writes each entity's privacy under this vocabulary's
   // declarations (@yaks/member/privacy-move).
   #privacyMoves: Rule[] = []
-  // Why this object's schema would not stand, when it would not. The rows are
-  // as they were: the boot ran in one transaction and it unwound.
-  #refused: string | null = null
-  // When a store the runtime failed as it started (`#failed`) may start again.
-  // Null for one whose schema refused, which waits for fixed code.
-  #startAgain: number | null = null
+  // Why this object would not start, when it would not, and when it tries
+  // again (@yaks/store/store-refusal).
+  #refusal = storeRefusal({
+    now: () => this.#now(),
+    restart: () => Store.RESTART,
+    forget: () => this.#started.forget(),
+    name: () => this.#get('name') ?? '',
+    report: (error, store) => defect(error, { request: 'schema', store }),
+  })
+  get #refused(): string | null {
+    return this.#refusal.why()
+  }
   // The releases this incarnation could not select (`#select`). The store
   // serves the one before, and tries one again only as fixed code, which
   // arrives as the next incarnation.
@@ -1153,15 +1158,7 @@ export class Store extends Durable {
   #expires: Expiry | undefined
 
   async #ensureStarted(request?: Request): Promise<void> {
-    // The refusal stands until the new start has built the graph (`#open`),
-    // so nothing meanwhile reads a store half started.
-    if (
-      this.#refused && this.#startAgain != null &&
-      this.#now() >= this.#startAgain
-    ) {
-      this.#startAgain = null
-      this.#started.forget()
-    }
+    this.#refusal.retry()
     await this.#started.run(() =>
       tallying(this.#pending, async () => {
         try {
@@ -1170,7 +1167,7 @@ export class Store extends Durable {
             () => this.#maintenance(() => this.#start(request)),
           )
         } catch (e) {
-          this.#failed(e)
+          this.#refusal.failed(e)
         }
       })
     )
@@ -1289,52 +1286,25 @@ export class Store extends Durable {
         .catch((e) => defect(e, { request: 'owed alarm', store: this.#name() }))
       this.#ctx.waitUntil?.(owed)
       this.#ctx.waitUntil?.(
-        owed.then(() => apart(() => this.#resume())).catch((e) =>
+        owed.then(() => apart(() => this.#resuming.resume())).catch((e) =>
           defect(e, { request: 'owed runs', store: this.#name() })
         ),
       )
     }
   }
 
-  // What this store owes and has no run for: calls left claimed, texts queued
-  // with no vector, a lexicon never told whole. Each is looked for by one row.
-  async #resume() {
-    if (this.kind == 'app') await this.#reclaim()
-    let texts = this.#bind.AI && this.#embeds.texts()
-    if (texts && owing(texts.statements)) await this.#owe('embed_texts')
-    if (this.#lexicon?.unread()) await this.#owe('tell_lexicon')
-  }
-
-  // Owe a run of `handler` unless one is still to start.
-  async #owe(handler: 'embed_texts' | 'tell_lexicon') {
-    let g = this.#kernelWrites.graph(this.#graph)
-    if (this.#dormant) return
-    let run = await onceOwed(g, handler)
-    if (!run) return
-    try {
-      await g.apply([run], { trusted: true })
-    } catch (e) {
-      // A write owed it first.
-      if (!(e instanceof Stale)) throw e
-    }
-  }
-
-  // A call an earlier incarnation claimed and never answered owes no effect
-  // any more: its run was spent when the incarnation died. Each is owed one
-  // again as this one starts, so none is left `running`. It looks first among
-  // the calls still open (@yaks/tools `OPEN`), never the ones that ended: a
-  // store whose schedule fires every minute holds 100,000 of those
-  // (bug 8c264d7a).
-  async #reclaim() {
-    let g = this.#kernelWrites.graph(this.#graph)
-    let held = await g.read(
-      line`${sub(OPEN)}&.execution.state=running&.limit=1`,
-    )
-    if (!held.length) return
-    for (let eid of await this.#host.runner.abandoned()) {
-      await enqueue(g, 'call_ready', eid)
-    }
-  }
+  // What this store owes and has no run for (@yaks/store/store-resuming).
+  #resuming = storeResuming({
+    app: () => this.kind == 'app',
+    dormant: () => !!this.#dormant,
+    graph: () => this.#kernelWrites.graph(this.#graph),
+    abandoned: () => this.#host.runner.abandoned(),
+    texts: () => {
+      let texts = this.#bind.AI && this.#embeds.texts()
+      return !!texts && owing(texts.statements)
+    },
+    lexicon: () => !!this.#lexicon?.unread(),
+  })
 
   // The store's housekeeping before it serves: its storage brought to this
   // deploy's shape, its graph built, and a copy's runs forgiven.
@@ -1380,7 +1350,7 @@ export class Store extends Durable {
         let heard = new Map(request ? this.#heard(request) : [])
         for (let [key, value] of heard) this.#put(key, value)
         this.#build()
-        this.#refused = null
+        this.#refusal.clear()
         told(heard, { read: (k) => this.#get(k), mode: (m) => this.#mode(m) })
       }))
     if (!this.#refused && this.#get('copied') != null) await this.#forgiven()
@@ -1409,8 +1379,8 @@ export class Store extends Durable {
 
   // One transaction over this object's storage. A failure forgets the
   // memory's copy, which may hold a word the rollback took back, and refuses
-  // the object (`#failed`) unless the caller answers it another way.
-  #atomic(body: () => void, failed = (e: unknown) => this.#failed(e)) {
+  // the object (`#refusal`) unless the caller answers it another way.
+  #atomic(body: () => void, failed = (e: unknown) => this.#refusal.failed(e)) {
     try {
       this.#tx(body)
     } catch (e) {
@@ -1573,7 +1543,7 @@ export class Store extends Durable {
           get: () => this.#get('lexicon'),
           put: (fields) => this.#put('lexicon', fields),
         },
-        owe: () => apart(() => this.#owe('tell_lexicon')),
+        owe: () => apart(() => this.#resuming.owe('tell_lexicon')),
         wait: (work) => this.#ctx.waitUntil?.(work),
         asleep: () => !!this.#dormant,
         failed: (e, request) => {
@@ -2745,7 +2715,7 @@ export class Store extends Durable {
     stopped: () => this.ceiling.stopped(true),
     start: (request) => this.#ensureStarted(request),
     slotted: () => this.#slotted(),
-    refused: () => this.#refused ? this.#stalled() : undefined,
+    refused: () => this.#refused ? this.#refusal.answer() : undefined,
     enter: () => this.#enter(false),
     profiled: async (run) => {
       let profile = this.#profile
@@ -3011,9 +2981,7 @@ export class Store extends Durable {
     replay: this.#own(async () => {
       let kept = this.#writes.waiting()
       if (this.#refused) {
-        return kept || this.#startAgain != null
-          ? this.#now() + Store.RETRY
-          : null
+        return kept || this.#refusal.waits() ? this.#now() + Store.RETRY : null
       }
       if (kept) await this.#log.mend()
       return null
@@ -3603,52 +3571,6 @@ export class Store extends Durable {
       }),
   })
 
-  #failed(e: unknown) {
-    // A statement refused for the rows this object already spent is a wait,
-    // not a schema that refused: the start runs again once the window ends,
-    // and whoever met it is answered as stopped.
-    if (stopped(e)) {
-      this.#started.forget()
-      throw e
-    }
-    let message = 'the schema refused'
-    try {
-      message = (e instanceof Error ? e.message : String(e)) || message
-    } catch { /* a thrown value need not be printable */ }
-    this.#refused = message
-    // The runtime failing a call the start made (its serving copy's object
-    // moving, bug e1871a99) says nothing of the schema. The store refuses for
-    // a moment, keeping the writes it is sent, and then starts again: held
-    // off, so the works of one alarm do not each spend a start's retries.
-    let passing = opaque(e) || unserved(e)
-    this.#startAgain = passing ? this.#now() + Store.RESTART : null
-    // A refused store answers nothing, so it is a defect, not an answer:
-    // the tracker hears it named by the store.
-    let store = ''
-    try {
-      store = this.#get('name') ?? ''
-    } catch { /* a store too broken to read its own name */ }
-    defect(e, { request: 'schema', store })
-    console.warn(
-      passing ? 'store: start failed' : 'store: schema refused',
-      this.#refused,
-    )
-  }
-
-  /**
-   * The object after its schema refused to stand. The rows are as they were —
-   * the boot ran in one transaction and it unwound — and nothing above the
-   * storage was raised to read them, so it says why and answers nothing else.
-   * Fixed code arrives as a new incarnation, which boots again.
-   */
-  #stalled(): Response {
-    let why = this.#refused ?? 'this store could not start'
-    return Response.json({ error: 'Refused', message: why }, {
-      status: 503,
-      headers: { 'x-yak-migration': 'refused' },
-    })
-  }
-
   /**
    * The object's door. What the kernel says about this object is read first —
    * it may rebuild everything above the storage — and `wake()` comes next, so
@@ -3856,7 +3778,7 @@ export class Store extends Durable {
           await this.#started.ran
           if (this.#startedDormant) this.#started.forget()
           await this.#ensureStarted()
-          return this.#refused ? this.#stalled() : undefined
+          return this.#refused ? this.#refusal.answer() : undefined
         },
         arm: async () => {
           await this.#schedule.arm(this.#now())
@@ -3876,7 +3798,7 @@ export class Store extends Durable {
     physical: (sql, at, state) => this.#physicalInspection(sql, at, state),
     start: (request) => this.#ensureStarted(request),
     refused: () => !!this.#refused,
-    stalled: () => this.#stalled(),
+    stalled: () => this.#refusal.answer(),
     enter: (draft) => this.#enter(draft),
     serve: (request) => this.#serve(request),
     forget: (name) => this.#fences.forget(name),
@@ -3932,7 +3854,7 @@ export class Store extends Durable {
   // request. If that schema also fails, let the next incarnation heal it.
   async #restoreRelease(base: string): Promise<void> {
     let refused = this.#refused
-    this.#refused = null
+    this.#refusal.clear()
     await this.#select(
       new Request('http://store/', { headers: { 'x-yak-release': base } }),
     )
@@ -3963,14 +3885,14 @@ export class Store extends Durable {
   /** Everything before a door: the object brought up to date and told what
    * it is. A refusal to start is the answer, when there is one. */
   async #ready(request: Request): Promise<Response | null> {
-    if (this.#refused) return this.#stalled()
+    if (this.#refused) return this.#refusal.answer()
     // One an alarm opened before anybody named it is told its kind here.
     this.#settle()
     await this.#prepare()
     await this.#learn(request)
-    if (this.#refused) return this.#stalled()
+    if (this.#refused) return this.#refusal.answer()
     let selected = await this.#select(request)
-    if (this.#refused) return this.#stalled()
+    if (this.#refused) return this.#refusal.answer()
     // A read does not owe deployment work. App declarations, descriptions and
     // shipped rows are installed by deployment POSTs, never by an eviction.
     if (selected.deploymentMoved) await this.#deployment.pass()
@@ -4545,7 +4467,9 @@ export class Store extends Durable {
         if (name) this.#put('name', name)
         this.#put('kind', kind)
         this.#boot()
-        return this.#refused ? this.#stalled() : Response.json({ ok: true })
+        return this.#refused
+          ? this.#refusal.answer()
+          : Response.json({ ok: true })
       },
     })
   }
@@ -4674,7 +4598,7 @@ export class Store extends Durable {
     bound: (declared) => this.#shape(declared).vocab == this.#vocab,
     build: (unknown) => this.#build(unknown),
     boot: () => this.#boot(),
-    stopped: () => this.#refused ? this.#stalled() : null,
+    stopped: () => this.#refused ? this.#refusal.answer() : null,
     deployed: () => this.#deployment.pass(),
     providing: () => this.#providing(),
     actor: (request) => this.#auth(request),

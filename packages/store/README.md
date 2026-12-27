@@ -338,6 +338,10 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   before it answers again.
 - `store-deployment`: installs what a release ships, once a release, and leaves
   the alarm the planner statistics and rows it still owes.
+- `store-refusal`: keeps why a store would not start, answers its doors with it,
+  and starts it again where the runtime failed the start.
+- `store-resuming`: owes a started store a run for each call, text and lexicon
+  left without one.
 - `store-schedule`: fires a store's wakes from its own alarm, arms it for the
   next instant its rows owe, and answers the directory's hourly check.
 - `store-merge`, `store-listing`, `query-refusal`, `write-owner`: the plan of

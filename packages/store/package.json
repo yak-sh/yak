@@ -30,6 +30,8 @@
     "./store-held": "./store-held.ts",
     "./store-rewinds": "./store-rewinds.ts",
     "./store-deployment": "./store-deployment.ts",
+    "./store-refusal": "./store-refusal.ts",
+    "./store-resuming": "./store-resuming.ts",
     "./store-apply": "./store-apply.ts",
     "./plugin-lends": "./plugin-lends.ts",
     "./lent": "./lent.ts",
