@@ -245,6 +245,7 @@ import {
   socketsOn,
   tagOf,
 } from '@yaks/durable-object/branch-sockets'
+import { restoreSockets } from '@yaks/durable-object/restore-sockets'
 import { storeVisits } from '@yaks/durable-object/store-visits'
 import { earliest, type Work } from '@yaks/durable-object/alarm'
 import {
@@ -1931,28 +1932,16 @@ export class Store extends Durable {
     ) {
       this.#feed()
     }
-    // Attach inherited sockets to the new registry when it is built, so
-    // socket events can reach one another. Static snapshots deferred on a
-    // cold start may use other Stores. Restore them outside the HTTP path.
-    let live = this.#live
-    let defer = !rebinding || !own
-    let restored = this.#dormancy.asleep()
-      ? undefined
-      : apart(() => live.wake(defer))
-    this.#pageWatchesReady = restored
-    if (!this.#dormancy.asleep() && (isPromise(restored) || defer)) {
-      let kept = apart(async () => {
-        await restored
-        if (defer) {
-          await yielded()
-          while (this.#visits.draft) await this.#visits.draft
-          if (live == this.#live) await live.wake()
-        }
-      }).catch((error) =>
-        defect(error, { request: 'socket restore', store: name })
-      )
-      this.#ctx.waitUntil?.(kept)
-    }
+    this.#pageWatchesReady = restoreSockets(this.#live, !rebinding || !own, {
+      dormant: () => this.#dormancy.asleep(),
+      current: () => this.#live,
+      visits: this.#visits,
+      yielded,
+      apart,
+      keep: (work) => this.#ctx.waitUntil?.(work),
+      report: (error) =>
+        defect(error, { request: 'socket restore', store: name }),
+    })
   }
 
   // What a page reaches of one graph, main's or a branch's: its sockets over

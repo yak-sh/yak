@@ -15,6 +15,7 @@
     ".": "./mod.ts",
     "./sql": "./sql.ts",
     "./branch-sockets": "./branch-sockets.ts",
+    "./restore-sockets": "./restore-sockets.ts",
     "./store-visits": "./store-visits.ts",
     "./store-spec": "./store-spec.ts",
     "./store": "./store.ts",

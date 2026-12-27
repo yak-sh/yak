@@ -295,6 +295,10 @@ branch from the attachment even after the runtime has removed the socket's tags.
 exclusive draft binding. Entering a draft waits for current visits to finish and
 blocks new visits until the draft restores the serving binding.
 
+`@yaks/durable-object/restore-sockets` restores inherited subscriptions. On a
+cold wake it attaches watches immediately, then refreshes static snapshots only
+if the same graph is still serving after any exclusive draft finishes.
+
 ## The whole object
 
 This example stores books with title, body, price, status, and an author
