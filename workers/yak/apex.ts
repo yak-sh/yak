@@ -64,7 +64,7 @@ import {
 import { apex } from '@yaks/platform/host'
 import { mcpReplView } from '@yaks/connector/mcp-repl'
 import { INVITE, INVITED, PLATFORM_WORDS } from '@yaks/platform/names'
-import { INSTALL, START } from '@yaks/platform/routes'
+import { ADMIN_BROWSE, BROWSE, INSTALL, START } from '@yaks/platform/routes'
 import * as pageReport from './page-report.ts'
 import { PATH as REPORT_PATH } from '@yaks/serving/page-report'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
@@ -483,9 +483,9 @@ export let routes = (env: Env): Passing[] => {
     ...on('/api/spaces', (req) => owner.freeSpaces(req, env)),
     ...on('/api/invite-credit', (req) => owner.inviteCredit(req, env)),
     // A page of ours in Cloudflare's browser, for the platform's test accounts
-    // (browse.ts, T-1637).
+    // (@yaks/admin/browse-door, T-1637).
     ...on(
-      [browse.PATH, browse.ADMIN_PATH],
+      [BROWSE, ADMIN_BROWSE],
       (req, path) => browse.fetch(req, env, path),
     ),
     // Shep's answers to support threads (support-door.ts).

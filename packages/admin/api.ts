@@ -419,7 +419,7 @@ export let browse = (
     true,
   )
 /** A visit's reply asked for again by its id, once its stream was lost:
- * 404 until the visit has ended (workers/yak/browse.ts `keptReply`). */
+ * 404 until the visit has ended (./browse-door.ts `keptReply`). */
 export let browseKept = (
   session: string,
   id: string,

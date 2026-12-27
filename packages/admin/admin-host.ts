@@ -31,6 +31,8 @@ export type AdminEnv = Host & Mounting & FunnelHost['env'] & ViewsEnv & {
   /** the tracker the Operator timings are read from */
   TRACKER?: Parameters<typeof trackerAt>[0]
   TRACKER_SECRET?: Parameters<typeof trackerAt>[1]
+  /** opens the cookie a cloud browser's visit was given */
+  SESSION_SECRET?: string
 }
 
 type Offer = Parameters<typeof calls>[0]
@@ -49,8 +51,6 @@ export type AdminHost<E> =
     stamping: (env: E) => Write
     /** draws a directory row as a view, over the host's words */
     drawn: Reading['drawn']
-    /** the admin a cloud browser's visit was opened for, or null */
-    browsingAdmin: (req: Request, env: E) => Promise<string | null>
     /** the object a space's Operator runs in */
     builder: (env: E, space: string) => (
       make: () => Request,

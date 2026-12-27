@@ -118,7 +118,7 @@ let report = (said: Result, where: Record<string, string>) => {
 
 // A browse reply is kept by its id once it ends, so a caller whose stream was
 // lost between here and the caller fetches it again rather than losing the
-// visit (browse.ts `keptReply`). The bucket's `browse-replies` lifecycle rule
+// visit (@yaks/admin/browse-door `keptReply`). The bucket's `browse-replies` lifecycle rule
 // expires them (README.md, "Everything set by hand").
 let KEPT = 'browse-replies/'
 let KEPT_BYTES = 16 * 1024 * 1024

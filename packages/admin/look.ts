@@ -1,6 +1,6 @@
 // A look (T-8024): the platform admin opens a page of the platform owner's in
 // Cloudflare's browser, to see a page they called broken as they see it. It
-// is never the owner's own sign-in (browse.ts, T-2254): the browse door seals
+// is never the owner's own sign-in (browse-door.ts, T-2254): the browse door seals
 // a render's sign-in for them, which lives ten minutes, is never kept as a
 // browser or slid into a session, and is recorded as the admin's act each
 // time it is sealed. The cookie is the apex's own, so no space's host, app

@@ -588,24 +588,23 @@ form.
 
 ## Browsing a page
 
-`browse` opens a page of yaks.app in Cloudflare's browser
-(workers/yak/browse.ts, through the yak-browser Worker), signed in with the
-selected test account's website session, or with a cookie scoped to the admin
-directory. It takes the steps a person would: tap, type, press a key, swipe,
-open a phone's keyboard, clear a field, wait, take a screenshot. Each screenshot
-is written to `--to` (default `.scratch/browse`), the last as `end.png`; the
-answer says the status, the page's errors and its text. An error with a stack
-prints its frames under its message. The window is a phone's, 390 × 844 with
-touch, unless named. `browse` defaults to the `checks` space as
-`checks@bot.yak.sh`. Platform tests use fixture apps with made-up data in
-`checks`. Invite a dedicated test account to a fixture app to exercise a member
-role, accept its invitation and select the account with `--as`. When working on
-an app, use its draft and `app_preview`. Use `--as admin` for read-only
-investigation of production reports on `/admin` pages. App store commands
-targeting `checks` also default to `checks@bot.yak.sh`. `--html <file>` shows a
-page as a checkout draws it, before it deploys: the browser answers the page's
-first load with the file (@yaks/serving/still makes one), and everything else
-comes from yaks.app.
+`browse` opens a page of yaks.app in Cloudflare's browser (browse-door.ts,
+through the yak-browser Worker), signed in with the selected test account's
+website session, or with a cookie scoped to the admin directory. It takes the
+steps a person would: tap, type, press a key, swipe, open a phone's keyboard,
+clear a field, wait, take a screenshot. Each screenshot is written to `--to`
+(default `.scratch/browse`), the last as `end.png`; the answer says the status,
+the page's errors and its text. An error with a stack prints its frames under
+its message. The window is a phone's, 390 × 844 with touch, unless named.
+`browse` defaults to the `checks` space as `checks@bot.yak.sh`. Platform tests
+use fixture apps with made-up data in `checks`. Invite a dedicated test account
+to a fixture app to exercise a member role, accept its invitation and select the
+account with `--as`. When working on an app, use its draft and `app_preview`.
+Use `--as admin` for read-only investigation of production reports on `/admin`
+pages. App store commands targeting `checks` also default to
+`checks@bot.yak.sh`. `--html <file>` shows a page as a checkout draws it, before
+it deploys: the browser answers the page's first load with the file
+(@yaks/serving/still makes one), and everything else comes from yaks.app.
 
 Use `--mockup <directory>` to open a mockup with its own stylesheets, scripts,
 and images. The page path is relative to the directory and defaults to

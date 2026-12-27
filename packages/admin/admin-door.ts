@@ -90,6 +90,7 @@ import { type Directory, spaceOf } from '@yaks/directory/directory'
 import { NOT_ON } from '@yaks/dashboard/visit-counts'
 import { platformOf, statsFor, statsOf } from '@yaks/visits/page-views'
 import type { AdminEnv, AdminHost } from './admin-host.ts'
+import { browsingAdmin } from './browse-door.ts'
 import { desk, drawnOn } from './admin-desk.ts'
 import { INSPECTED, inspections } from './admin-inspect.ts'
 
@@ -306,7 +307,7 @@ export let adminDoor = <E extends AdminEnv>(
     let inspection = path == ADMIN_CONNECTIONS
     // Signed out: sent to sign in and handed back here. Signed in as anybody
     // but the platform's admin: nothing is here, the same as a wrong address.
-    let visitor = reading && await host.browsingAdmin(req, env)
+    let visitor = reading && await browsingAdmin(req, env)
     let who: string | null
     let signedIn = async () => {
       let person = visitor || (await host.sessionAt(req, env))?.person

@@ -2,7 +2,6 @@
 // directory, sign-in, Operators, analytics and support contracts.
 import { adminDoor } from '@yaks/admin/admin-door'
 import { adminWho } from './asking.ts'
-import { browsingAdmin } from './browse.ts'
 import { builderOf } from './build-door.ts'
 import { directory, fetch, stamping } from './directory.ts'
 import { bound, type Env } from './env.ts'
@@ -22,7 +21,6 @@ import { ledgerOf } from './visit.ts'
 export let { answer, funnelDoor } = adminDoor<Env>({
   sessionAt,
   adminWho,
-  browsingAdmin,
   stamping,
   drawn,
   supportFor: (env, space) => supportFor(env, space),
