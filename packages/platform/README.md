@@ -351,12 +351,12 @@ and the Store's kernel side is [@yaks/store](../store/README.md)'s.
 `./backup` leaves out of a restore what was erased after the backup's cut (see
 [Erasures](../backup/README.md#erasures)). Four kinds of address name files:
 
-| kind     | id                                                      | leaves out                                                                 |
-| -------- | ------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `app`    | the app's eid                                           | its files, uploads, releases, declarations, receipts and visitors' uploads |
-| `space`  | the space's eid                                         | everything else under the space's handle, and its workbenches              |
-| `upload` | `erasedUpload(app, sha)` from `@yaks/blob/upload-erase` | one upload in one app, with its sizes and posters                          |
-| `person` | the person's eid                                        | the uploads of visits no app took over                                     |
+| kind     | id                                                      | leaves out                                                                    |
+| -------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `app`    | the app's eid                                           | its files, uploads, releases, declarations, model calls and visitors' uploads |
+| `space`  | the space's eid                                         | everything else under the space's handle, and its workbenches                 |
+| `upload` | `erasedUpload(app, sha)` from `@yaks/blob/upload-erase` | one upload in one app, with its sizes and posters                             |
+| `person` | the person's eid                                        | the uploads of visits no app took over                                        |
 
 A space's erasure also names every app erased with it. An app with no address of
 its own had moved to another space, and its files come back. An address that
@@ -379,8 +379,10 @@ What no filter leaves out:
   `git/` mix its apps' history, so an app erased from a space that stands is
   still in them. Remove it with `@yaks/git/app-source` and
   `@yaks/git/app-collect`, as erasing it live does.
-- **Inference receipts** (`inference/` and `artifacts/` in `MODEL_RECEIPTS`).
-  Erasing an app or a space deletes none of them live, so a restore keeps them.
+
+An app's hosted model calls are in the `model-receipts` bucket under
+`inference/apps/<app eid>/` (`callsPrefix`, `@yaks/model/inference-keys`), each
+with the artifacts it made. The key alone says whose a call is.
 
 A backup made after an erasure needs no filter. It copies what the bucket holds,
 and a pack that lost a file is made again without it. Shared files an erased app

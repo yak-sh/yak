@@ -16,8 +16,8 @@ let made = (plugins: Plugin[] = []) =>
 let job = {
   call: 'original-ask',
   executor: RELEASE,
-  request: `inference/${RELEASE}/original-ask/request`,
-  receipt: `inference/${RELEASE}/original-ask/receipt`,
+  request: `inference/apps/app/${RELEASE}/original-ask/request`,
+  receipt: `inference/apps/app/${RELEASE}/original-ask/receipt`,
 }
 let fixture = () => {
   let record: FrozenInference = {
@@ -84,7 +84,7 @@ test('lost Workflow creation acknowledgement finds the accepted instance', async
 test('exhausted Workflow recovery delivers and reports a terminal receipt', async () => {
   let { env, objects } = fixture()
   let completed: string[] = []
-  let mediaKey = `inference/${RELEASE}/${job.call}/media`
+  let mediaKey = `inference/apps/app/${RELEASE}/${job.call}/media`
   objects.set(mediaKey, '{"complete":true,"id":"provider-result"}')
   env.KERNEL!.delivered = (delivered) => {
     equal(delivered, job)

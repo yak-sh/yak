@@ -1,7 +1,7 @@
 // The platform's side of a hosted model call: authenticate callbacks against
 // the original ask, settle the budget, and deliver the saved receipt.
 import { type Line, line } from '@yaks/query'
-import { type Bucket, objectBlobs, stored } from '@yaks/blob'
+import { type Bucket, bucketObjects, objectBlobs, stored } from '@yaks/blob'
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
@@ -15,6 +15,7 @@ import {
   sourcedBy,
   submitCall,
 } from './mod.ts'
+import { artifactsPrefix, callRoot } from './inference-keys.ts'
 import type { Spending } from './space-spending.ts'
 import {
   bucket,
@@ -24,6 +25,7 @@ import {
   read,
   type Receipts,
   requestAt,
+  validate,
   weighed,
 } from './app-inference-private.ts'
 
@@ -224,10 +226,17 @@ export let hosting = <Grant, At extends Found = Found>(
     return host.reread(found, source)
   },
   delivered: async (job) => {
+    validate(job)
+    // A request is frozen before its call runs, so one that is gone was erased
+    // with its app. What the call saved since then goes too.
+    if (!await bucket(host).head(job.request)) {
+      let objects = bucketObjects(bucket(host))
+      return await objects.delete(await objects.list(callRoot(job)))
+    }
     let { frozen, found, graph, ask, receipt } = await completed(host, job)
     let media = await read<MediaReceipt>(
       host,
-      `inference/${job.executor}/${job.call}/media`,
+      callRoot(job) + 'media',
     )
     let hold = await host.spending().reservation(job.call)
     if (hold && (hold.space != found.space.eid || hold.what != 'models')) {
@@ -294,7 +303,7 @@ export let hosting = <Grant, At extends Found = Found>(
     for (let artifact of receipt.reply?.artifacts ?? []) {
       if (!host.blobs) throw new ModelError('media_storage')
       // Streamed across, never held: generated media can be long.
-      let source = await objectBlobs(bucket(host), 'artifacts/').open!(
+      let source = await objectBlobs(bucket(host), artifactsPrefix(job)).open!(
         artifact.address,
       )
       if (!source) throw new ModelError('inference_artifact')

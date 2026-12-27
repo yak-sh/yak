@@ -24,6 +24,7 @@
     "./raster-draw": "./raster-draw.ts",
     "./app-inference": "./app-inference.ts",
     "./app-inference-host": "./app-inference-host.ts",
+    "./inference-keys": "./inference-keys.ts",
     "./app-inference-private": "./app-inference-private.ts",
     "./model-tokens": "./model-tokens.ts",
     "./app-models": "./app-models.ts",

@@ -64,8 +64,8 @@ For ask `a`, the `Inference` Workflow parameters are:
 {
   "call": "a",
   "executor": "yak-model-v1",
-  "request": "inference/yak-model-v1/a/request",
-  "receipt": "inference/yak-model-v1/a/receipt"
+  "request": "inference/apps/<app eid>/yak-model-v1/a/request",
+  "receipt": "inference/apps/<app eid>/yak-model-v1/a/receipt"
 }
 ```
 
@@ -99,10 +99,15 @@ swaps the grants in-process with `@yaks/egress`, so the provider stream stays
 outside the kernel.
 
 The bucket keeps the complete `InferenceReceipt` at the receipt reference,
-provider evidence at `inference/<executor>/<ask>/media`, and generated artifacts
-under `artifacts/<address>`. `delivered` idempotently publishes the receipt
-reference on the original ask and owes its graph delivery and settlement.
-`report` durably reports a failure once for that ask; its reason and exception
-retain the evidence needed by the tracker. A failed delivery leaves the complete
-answer intact. After bounded Workflow retries, an unrecoverable generation
-publishes an interruption without clearing its submission mark.
+provider evidence beside it at `media`, and generated artifacts under
+`artifacts/<address>` in the same folder. Everything a call keeps is under
+`inference/apps/<app eid>/<executor>/<ask>/` (@yaks/model/inference-keys), so
+erasing the app deletes it. A call that finishes after its app was erased is
+deleted as it is delivered. Releases before `yak-model-v8` kept a call at
+`inference/<executor>/<ask>/` and its artifacts at the bucket's `artifacts/`.
+`delivered` idempotently publishes the receipt reference on the original ask and
+owes its graph delivery and settlement. `report` durably reports a failure once
+for that ask; its reason and exception retain the evidence needed by the
+tracker. A failed delivery leaves the complete answer intact. After bounded
+Workflow retries, an unrecoverable generation publishes an interruption without
+clearing its submission mark.

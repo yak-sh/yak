@@ -19,7 +19,6 @@ import { type AppAt, type Found, location } from './app-inference-host.ts'
 import {
   bucket,
   expiring,
-  identity,
   matching,
   type PrivateRequest,
   quoted,
@@ -28,6 +27,7 @@ import {
   requestAt,
   validate,
 } from './app-inference-private.ts'
+import { identity, pinnedJob } from './inference-keys.ts'
 import { PlanError, type Spending, type Whose } from './space-spending.ts'
 import { outputTokens } from './model-tokens.ts'
 
@@ -75,10 +75,9 @@ export let lending = async <At extends Found>(
       let pinned = ask?.inference as Comp | undefined
       // An ask whose request was never frozen bought nothing, so it moves
       // to this release; a frozen one stays with the release that froze it.
-      let job = identity(
-        call,
-        pinned?.request ? String(pinned.executor) : executor,
-      )
+      let job = pinned?.request
+        ? pinnedJob(call, pinned)
+        : identity(host.app, call, executor)
       validate(job)
       if (!pinned?.request) {
         if (!enabled || !binding) throw new ModelError('unbound')
@@ -195,7 +194,9 @@ export let lending = async <At extends Found>(
       let [ask] = await host.graph.get([call])
       let pinned = ask?.inference as Comp | undefined
       if (!pinned) throw new ModelError('inference_identity')
-      let job = identity(call, String(pinned.executor))
+      let job = pinned.request
+        ? pinnedJob(call, pinned)
+        : identity(host.app, call, String(pinned.executor))
       validate(job)
       let receipt = await read<InferenceReceipt>(host, job.receipt)
       if (!receipt) {

@@ -25,6 +25,7 @@ import {
 import { addressed, SHA } from '@yaks/blob/pin'
 import { uploadRoots } from '@yaks/blob/upload-erase'
 import type { Versions } from '@yaks/blob/version'
+import { callsApp } from '@yaks/model/inference-keys'
 import {
   type Classes,
   type Owner,
@@ -124,7 +125,13 @@ export let platformBuckets = (
   name: 'model-receipts',
   bucket: host.MODEL_RECEIPTS,
   names: (key) =>
-    /^inference\/.*\/(receipt|media)$/.test(key) ? ['artifacts/'] : [],
+    /^inference\/.*\/(receipt|media)$/.test(key)
+      ? [
+        callsApp(key)
+          ? key.slice(0, key.lastIndexOf('/')) + '/artifacts/'
+          : 'artifacts/',
+      ]
+      : [],
 }]
 
 /** Every file of the platform a backup keeps. */
@@ -238,6 +245,7 @@ export let platformFileFilter = async (
   }
   return {
     file: (bucket, key) => {
+      if (bucket == 'model-receipts') return omits('app', callsApp(key) ?? '')
       if (bucket != 'blobs' || key.startsWith(SHA)) return false
       let out = omits('app', OWNED.exec(key)?.[1] ?? '')
       let kept = false

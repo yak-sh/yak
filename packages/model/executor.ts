@@ -24,6 +24,7 @@ import {
   sourcedBytes,
   thawedRequest,
 } from './mod.ts'
+import { artifactsPrefix, callRoot, callsApp, keyed } from './inference-keys.ts'
 import { providerNames } from './providers.ts'
 
 /** Only references appear in Workflow parameters or results. */
@@ -89,9 +90,7 @@ export type ModelExecutor<Grant> = {
 
 let validate = (release: string, job: Inference) => {
   if (
-    !/^[\w-]{1,100}$/.test(job.call) || job.executor !== release ||
-    job.request !== `inference/${release}/${job.call}/request` ||
-    job.receipt !== `inference/${release}/${job.call}/receipt`
+    job.executor !== release || !callsApp(job.request) || !keyed(job)
   ) {
     throw new ModelError('inference_identity', 'Invalid inference identity')
   }
@@ -173,8 +172,7 @@ let host = <Grant>(
   env: Env<Grant>,
   { release, plugins, granted }: Made<Grant>,
 ): InferenceHost => {
-  let mediaKey = (job: Inference) =>
-    `inference/${job.executor}/${job.call}/media`
+  let mediaKey = (job: Inference) => callRoot(job) + 'media'
   let media = (job: Inference) => ({
     read: () => read<MediaReceipt>(env, mediaKey(job)),
     save: (receipt: MediaReceipt) => save(env, mediaKey(job), receipt),
@@ -211,7 +209,7 @@ let host = <Grant>(
       return served(plugins, record.provider, {
         fetch: send,
         refresh: () => Promise.resolve(undefined),
-        store: artifactStore(objectBlobs(env.RECEIPTS, 'artifacts/')),
+        store: artifactStore(objectBlobs(env.RECEIPTS, artifactsPrefix(job))),
         env: () => undefined,
         receipts: media(job),
       })

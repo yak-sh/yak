@@ -86,7 +86,13 @@ let files: Record<string, string> = {
 for (
   let sha of ['both', 'row-cart', 'draft-cart', 'in-cart', 'in-zoo', 'in-notes']
 ) files[`sha/${sha}`] = sha
-let receipts = ['artifacts/a', 'inference/r/c/request']
+let receipts = [
+  'inference/apps/cart/r/c/artifacts/a',
+  'inference/apps/cart/r/c/media',
+  'inference/apps/cart/r/c/request',
+  'inference/apps/notes/r/d/artifacts/a',
+  'inference/apps/notes/r/d/request',
+]
 
 let blobs = memoryBucket(), models = memoryBucket()
 for (let [key, text] of Object.entries(files)) await blobs.bucket.put(key, text)
@@ -142,6 +148,9 @@ let CART = [
   `ada/.apps/cart/blobs/${photo}`,
   'ada/.declarations/cart/v1/1.json',
   'ada/.releases/cart/v1.json',
+  'inference/apps/cart/r/c/artifacts/a',
+  'inference/apps/cart/r/c/media',
+  'inference/apps/cart/r/c/request',
   'sha/draft-cart',
   'sha/in-cart',
   'sha/row-cart',

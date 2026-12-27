@@ -38,6 +38,7 @@ import { storagePrefixes } from '@yaks/billing/space-held'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { purgeParts } from '@yaks/blob'
 import { blobPrefix, receiptPrefix, uploadPrefix } from '@yaks/blob/blob-prefix'
+import { callsPrefix } from '@yaks/model/inference-keys'
 import { type Bundle, dead, minted } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
@@ -248,6 +249,11 @@ export let emptied = async (
   await swept(env, releasesPrefix(space, app), app.eid, purge)
   await swept(env, declarationsPrefix(space, app), app.eid, purge)
   await swept(env, receiptPrefix(app), app.eid, purge)
+  // Its hosted model calls: their requests, answers and media.
+  if (purge && env.MODEL_RECEIPTS) {
+    let calls = r2RawObjects(env.MODEL_RECEIPTS)
+    await calls.delete(await calls.list(callsPrefix(app.eid)))
+  }
   await swept(env, uploadPrefix(blobPrefix(space, app)), app.eid, purge)
   // The store is named for where the app was born (directory.ts storeName),
   // so emptying it is what keeps a later app at the same address from waking

@@ -142,8 +142,8 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
   let job = {
     call: callId,
     executor: RELEASE,
-    request: `inference/${RELEASE}/${callId}/request`,
-    receipt: `inference/${RELEASE}/${callId}/receipt`,
+    request: `inference/apps/${v.app.eid}/${RELEASE}/${callId}/request`,
+    receipt: `inference/apps/${v.app.eid}/${RELEASE}/${callId}/receipt`,
   }
   let privateRequest = {
     call: callId,
@@ -153,7 +153,10 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
     request: { call: callId, model: SEED, items: [], tools: [] },
   }
   let artifact = await artifactStore(
-    objectBlobs(v.env.MODEL_RECEIPTS!, 'artifacts/'),
+    objectBlobs(
+      v.env.MODEL_RECEIPTS!,
+      `inference/apps/${v.app.eid}/${RELEASE}/${callId}/artifacts/`,
+    ),
   )(bytes, 'audio/mpeg')
   await v.env.MODEL_RECEIPTS!.put(job.request, JSON.stringify(privateRequest))
   await v.env.MODEL_RECEIPTS!.put(
@@ -267,8 +270,8 @@ test('an existing OpenRouter receipt delivers audio and settles once without gen
       let next = {
         ...job,
         call,
-        request: `inference/${job.executor}/${call}/request`,
-        receipt: `inference/${job.executor}/${call}/receipt`,
+        request: `inference/apps/${v.app.eid}/${job.executor}/${call}/request`,
+        receipt: `inference/apps/${v.app.eid}/${job.executor}/${call}/receipt`,
       }
       await v.env.MODEL_RECEIPTS!.put(
         next.request,
@@ -389,8 +392,8 @@ for (let [dollars, claimed] of [[0.2, false], [0.1, true]] as const) {
     let job = {
       call: ask,
       executor: RELEASE,
-      request: `inference/${RELEASE}/${ask}/request`,
-      receipt: `inference/${RELEASE}/${ask}/receipt`,
+      request: `inference/apps/${v.app.eid}/${RELEASE}/${ask}/request`,
+      receipt: `inference/apps/${v.app.eid}/${RELEASE}/${ask}/receipt`,
     }
     await v.env.MODEL_RECEIPTS!.put(
       job.request,

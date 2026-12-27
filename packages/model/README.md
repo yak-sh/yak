@@ -975,6 +975,8 @@ a space, an app or the directory from its host.
 - `./app-inference`, `./app-inference-host`, `./app-inference-private`: an app's
   call submitted to a hosted executor, settled and delivered
   ([hosted inference](#hosted-inference))
+- `./inference-keys`: where a hosted call's private objects are kept. All of an
+  app's are under `callsPrefix(app)`, so a host erases them as one prefix
 - `./model-tokens`: the output tokens a hosted turn asks for
 - `./space-spending`: the port a call holds and spends a space's budget through
   (`Spending`), which [@yaks/billing](../billing/README.md) answers

@@ -26,7 +26,7 @@ let load = await classes.ModelHost.load()
 let finished = async () => {
   let v = await vale(() => ({}))
   let call = mint(), session = mint(), model = 'vendor/film'
-  let at = `inference/${RELEASE}/${call}/`
+  let at = `inference/apps/${v.app.eid}/${RELEASE}/${call}/`
   let job: Inference = {
     call,
     executor: RELEASE,
@@ -57,7 +57,7 @@ let finished = async () => {
       },
     }),
   )
-  receipts.held.set('artifacts/' + artifact, film)
+  receipts.held.set(at + 'artifacts/' + artifact, film)
   let space = (await v.dir.space('ada'))!
   let graph = metaOf(appStore(v.env.STORE, space, v.app, v.env), KERNEL)
   await graph.apply([
@@ -143,7 +143,7 @@ let feeding = ({ bucket }: Finished, size = film.length) => {
     feed: feed.promise,
     over: {
       get: async (key: string) =>
-        key == 'artifacts/' + artifact
+        key.endsWith('/artifacts/' + artifact)
           ? {
             size,
             etag: (await bucket.head(key))!.etag,
@@ -202,9 +202,20 @@ test('an artifact whose bytes stop arriving fails the callback with its stall fi
     fault: HOST_STALL,
     store: 'ada/vale',
     call: 'MODEL_RECEIPTS.get body',
-    key: 'artifacts/' + artifact,
+    key: job.receipt.replace(/receipt$/, 'artifacts/') + artifact,
   }])
   await delivers(cut)
+})
+
+let erasedCall = await finished()
+test('a call that finishes after its app was erased leaves nothing behind', async () => {
+  cleanup(erasedCall.close)
+  let { job, bucket, calling, filed, files } = erasedCall
+  await bucket.delete(job.request)
+  equal(await calling((host) => host.delivered(job)), 'answered')
+  equal((await bucket.list({ prefix: '' })).objects, [])
+  equal(files.held.size, 0)
+  equal(filed(), [])
 })
 
 let slow = await finished()

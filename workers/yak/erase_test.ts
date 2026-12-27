@@ -51,6 +51,8 @@ import { collected } from './erase-testing.ts'
 import { outbox } from '@yaks/directory/erasure-outbox'
 import { omitting } from '@yaks/backup/exclusions'
 import { platformFileFilter } from '@yaks/platform/backup'
+import { memoryBucket } from '@yaks/blob/memory'
+import { callsPrefix } from '@yaks/model/inference-keys'
 import { directory, ranked } from './directory.ts'
 import { daysLeft, due, goes, GRACE } from '@yaks/store/trash-expiry'
 import * as dirPart from './directory.ts'
@@ -1165,6 +1167,28 @@ test("a restore leaves out the files an erased space's apps lost, and no others"
     before.filter((key) => !after.has(key)),
   )
   assert(await dir.at(bob.eid))
+})
+
+test("an erased app's hosted model calls go with it, and no other app's", async () => {
+  let calls = memoryBucket()
+  let { env, dir, space, make } = await recording({
+    MODEL_RECEIPTS: calls.bucket,
+  })
+  let app = await make('notes'), other = await make('cart')
+  let keys = (eid: string) =>
+    ['request', 'receipt', 'media', 'artifacts/ab'].map((part) =>
+      `${callsPrefix(eid)}yak-model-v8/call/${part}`
+    )
+  for (let key of [...keys(app.eid), ...keys(other.eid)]) {
+    await calls.bucket.put(key, '{}')
+  }
+  await trash(env, dir, space, app, ada)
+  assertEquals(calls.held.size, 8)
+  await erased(env, dir, space, (await dir.binned(space, app.eid))!, ada)
+  assertEquals([...calls.held.keys()].sort(), keys(other.eid).sort())
+  await trashSpace(env, dir, space, ada)
+  await erase(env, dir, await census(dir, (await dir.space('ada'))!), ada)
+  assertEquals(calls.held.size, 0)
 })
 
 test('an erased account is recorded by its person', async () => {

@@ -8,6 +8,7 @@ import {
   type Price,
   requestBound,
 } from './mod.ts'
+import { callsApp, keyed } from './inference-keys.ts'
 import { type Bucket, loadObject } from '@yaks/blob/object'
 import { type Clock, pause } from '@yaks/fp'
 import { CALL, type Hold, monthOf } from './space-spending.ts'
@@ -26,12 +27,6 @@ export type PrivateRequest = FrozenInference & {
   /** Sent on the app's own key, which its account pays for */
   own?: true
 }
-export let identity = (call: string, executor: string): Inference => ({
-  call,
-  executor,
-  request: `inference/${executor}/${call}/request`,
-  receipt: `inference/${executor}/${call}/receipt`,
-})
 export type Receipts = { MODEL_RECEIPTS?: Bucket; clock?: Clock }
 
 export let bucket = (env: Receipts): Bucket => {
@@ -59,12 +54,7 @@ export let read = async <T>(
 // running the calls it accepted after the kernel binds the next, and calls
 // back to deliver them. The ask's pin (`askAt`) says which release it is.
 export let validate = (job: Inference): void => {
-  let expected = identity(job.call, job.executor)
-  if (
-    !/^[\w-]{1,100}$/.test(job.call) ||
-    !/^yak-model-v\d+$/.test(job.executor) ||
-    job.request !== expected.request || job.receipt !== expected.receipt
-  ) {
+  if (!/^yak-model-v\d+$/.test(job.executor) || !keyed(job)) {
     throw new ModelError('inference_identity')
   }
 }
@@ -75,7 +65,8 @@ export let requestAt = async (
   validate(job)
   let frozen = await read<PrivateRequest>(env, job.request)
   if (
-    !frozen?.app || frozen.call !== job.call ||
+    !frozen?.app || frozen.app !== (callsApp(job.request) ?? frozen.app) ||
+    frozen.call !== job.call ||
     frozen.executor !== job.executor ||
     frozen.request.call !== job.call
   ) throw new ModelError('inference_request')
