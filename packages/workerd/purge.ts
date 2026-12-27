@@ -14,6 +14,12 @@
  * bucket: a purge waits for a token rather than spend a refusal, and every tag
  * owed while it waits rides with it, up to 100 a purge.
  *
+ * Deployments on one account that each keep a Purger, such as production and
+ * staging, cannot see each other's purges, so each is given a `share` of the
+ * bucket, the shares adding up to no more than one. Without that a busy one
+ * takes every token as it comes back and the other is refused each time it
+ * tries (bug 43459f09).
+ *
  * An acknowledged purge has not reached every cache yet. Cloudflare
  * acknowledges one in about 60 ms, and it is gone from most colos within
  * 200 ms of that, but in about one purge in twenty a colo answers the page a
@@ -120,18 +126,32 @@ let merge = (r: Round, later: Round | null) => {
   return r
 }
 
-type Quota = { take(waiting?: () => void): Promise<void>; limited(): void }
+/** A bucket of purges: `take` one, waiting for it when there is none, and
+ * `limited` once Cloudflare says there is none after all. */
+export type Quota = {
+  take(waiting?: () => void): Promise<void>
+  limited(): void
+}
 
-let quota = (wait: (ms: number) => Promise<void>, now: () => number): Quota => {
-  let tokens = BUCKET, at = now()
+/** The account's bucket, or the `share` of it one Purger may spend: that much
+ * of its size, refilled that much as fast. */
+export let quota = (
+  wait: (ms: number) => Promise<void>,
+  now: () => number,
+  share = 1,
+): Quota => {
+  let size = BUCKET * share, refill = REFILL / share
+  let tokens = size, at = now()
   let take = async (waiting?: () => void) => {
     for (;;) {
       let t = now()
-      tokens = Math.min(BUCKET, tokens + (t - at) / REFILL)
+      tokens = Math.min(size, tokens + (t - at) / refill)
       at = t
       if (tokens >= 1) return void tokens--
       waiting?.()
-      await wait((1 - tokens) * REFILL)
+      // Whole milliseconds: a remainder too small to move the clock would be
+      // waited for again and again.
+      await wait(Math.ceil((1 - tokens) * refill))
     }
   }
   return {
@@ -231,17 +251,22 @@ export let purger = (
 
 /**
  * The one Durable Object every purge goes through: it holds no graph and no
- * storage, only the account's bucket in memory, which a new instance starts
- * full. It purges through `site`, the binding of the entrypoint whose cache
- * it empties. `purge` is its entry, held open while it waits for a token. A
- * purge refused is its caller's to hear and report; the object says it on
- * the console.
+ * storage, only its `share` of the account's bucket in memory, which a new
+ * instance starts full. It purges through `site`, the binding of the
+ * entrypoint whose cache it empties. `purge` is its entry, held open while it
+ * waits for a token. A purge refused is its caller's to hear and report; the
+ * object says it on the console.
  */
 export class Purger extends Durable {
   #purge: (tags: string[], spread?: boolean, held?: Held) => Promise<void>
-  constructor(ctx: State, site?: Partial<Purges>, extra?: Partial<Purges>) {
+  constructor(
+    ctx: State,
+    site?: Partial<Purges>,
+    extra?: Partial<Purges>,
+    share?: number,
+  ) {
     super(ctx, { report: (e, entry) => console.error('Purger', entry, e) })
-    let account = quota(sleep, Date.now)
+    let account = quota(sleep, Date.now, share)
     let sites = [site, ...extra ? [extra] : []].map((entry) =>
       purger({ purge: (tags) => entry!.purge!(tags) }, sleep, Date.now, account)
     )

@@ -356,7 +356,8 @@ export let classes: Record<string, Deferred> = {
   // The one object every purge goes through (@yaks/workerd/purge `purge`):
   // Cloudflare keeps one purge budget for the whole account, so it is spent
   // in one place, and the tags owed while a purge waits for its token ride
-  // with it.
+  // with it. Staging is on the same account and has a Purger of its own, so
+  // each spends its `PURGE_SHARE`.
   // Site's `purge` is called as a method of the binding, never through `call`
   // or `apply`: an RPC stub answers every property as a method of the far
   // side.
@@ -366,7 +367,7 @@ export let classes: Record<string, Deferred> = {
     load: async () => {
       let { Purger } = await import('@yaks/workerd/purge')
       return (ctx: ConstructorParameters<typeof Purger>[0], env: Env) =>
-        new Purger(ctx, env.SITE, env.PUBLIC_SITE)
+        new Purger(ctx, env.SITE, env.PUBLIC_SITE, env.PURGE_SHARE)
     },
   },
   // A call that outlasts its caller (@yaks/connector/outlast-object): one

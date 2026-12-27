@@ -570,8 +570,9 @@ equal(purged, ['app:a'])
 ```
 
 `@yaks/workerd/purge` sends purges through one Durable Object, `Purger`, which
-keeps the account's purge allowance. `purger(site)` sends one purge at a time
-and collects the tags asked for meanwhile into the next one.
+keeps the account's purge allowance, or the `share` of it given to one of
+several deployments on the account. `purger(site)` sends one purge at a time and
+collects the tags asked for meanwhile into the next one.
 `purge(purgers,
 tags, spread?)` calls the `Purger` through its binding, and with
 `spread` waits `SPREAD` (2.5 s) past the send, for the purge to reach every

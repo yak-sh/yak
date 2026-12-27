@@ -103,6 +103,10 @@ test('staging repeats the kernel bindings without production resources', () => {
     vars.VIEWS_DATASET,
     (staging.analytics_engine_datasets as { dataset: string }[])[0].dataset,
   )
+  // One account's purge budget, split between the two.
+  let share = (v: unknown) => (v as { PURGE_SHARE: number }).PURGE_SHARE
+  assert(share(vars) > 0 && share(config.vars) > 0)
+  assert(share(vars) + share(config.vars) <= 1)
   assertNotEquals(vars.CF_ZONE, (config.vars as Record<string, string>).CF_ZONE)
   assert(!('MAIL_SINK' in vars), 'the owner address belongs in a secret')
 })

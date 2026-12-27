@@ -1,12 +1,13 @@
 // The Purger's pacing (purge.ts `purger`): purges spend Cloudflare's bucket,
 // wait a token out when it is empty, and carry every tag owed meanwhile.
-import { test } from '@yaks/testing'
-import { assertEquals, assertRejects } from '@std/assert'
+import { clock, test } from '@yaks/testing'
+import { assert, assertEquals, assertRejects } from '@std/assert'
 import {
   purge,
   Purger,
   purger,
   type Purgers,
+  quota,
   SPREAD,
   Unpurged,
 } from './purge.ts'
@@ -91,6 +92,56 @@ test('the third refusal is reported to every writer waiting on it', async () => 
   // The next writer starts afresh once a token is back.
   await purge(['app:c'])
   assertEquals(sent.at(-1), { at: 36_000, tags: ['app:c'] })
+})
+
+// Cloudflare's side of one account: 25 purges, and one back every 12 s,
+// whichever Purger sends them. `busy` purges back to back for ten minutes
+// while `quiet` purges once a minute; how many each was refused.
+let refusals = async (busy: number, quiet: number) => {
+  let time = clock(), tokens = 25, at = 0
+  let wait = (ms: number) =>
+    new Promise<void>((done) => void time.after(ms, done))
+  let deployment = (share: number) => {
+    let seen = { refused: 0, landed: 0 }
+    let purge = purger(
+      {
+        purge: () => {
+          tokens = Math.min(25, tokens + (time.now() - at) / 12_000)
+          at = time.now()
+          // A hair under one is one: the two sides add up fractions apart.
+          let success = tokens > 1 - 1e-6
+          if (success) tokens--
+          else seen.refused++
+          return Promise.resolve({
+            success,
+            errors: success ? [] : [{ code: 1134, message: 'rate limit' }],
+          })
+        },
+      },
+      wait,
+      time.now,
+      quota(wait, time.now, share),
+    )
+    let send = () => purge(['app:a']).then(() => void seen.landed++, () => {})
+    return { seen, send }
+  }
+  let staging = deployment(busy), production = deployment(quiet)
+  for (let s = 0; s < 600; s++) {
+    void staging.send()
+    if (s % 60 == 30) void production.send()
+    await time.advance(1000)
+  }
+  return { staging: staging.seen, production: production.seen }
+}
+
+test('deployments that split one account by share are never refused, however busy one is', async () => {
+  let whole = await refusals(1, 1)
+  assert(whole.staging.refused + whole.production.refused > 0)
+  let split = await refusals(0.2, 0.8)
+  assertEquals([split.staging.refused, split.production], [0, {
+    refused: 0,
+    landed: 10,
+  }])
 })
 
 test('a purge asked to spread resolves SPREAD past the send it shares, its acknowledgement inside the wait', async () => {

@@ -466,6 +466,9 @@ export type Env = AdSettings & AiBindings & {
   // `Purger`), keeping the account's purge budget. Bound where Site's cache
   // is on; a test run binds none, so nothing is purged.
   PURGER?: Purgers
+  // How much of the account's purge budget this deployment's Purger spends;
+  // all of it where unset (wrangler.toml).
+  PURGE_SHARE?: number
   // The objects a call that outlasts its caller runs in
   // (@yaks/connector/outlasted-call, facets/kernel-worker.ts `Outlast`). A
   // test run binds none, so every call runs in its request.

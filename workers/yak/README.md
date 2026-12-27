@@ -57,7 +57,8 @@ begins; a failure waits for the other work and refuses the kernel upload.
 dependencies and the Store and Builder hosts. It serves eligible anonymous app
 pages, documentation, and immutable release files. The kernel keeps access
 checks for its file requests. Its Purger sends directory invalidations to both
-Site caches under one account quota.
+Site caches under its `PURGE_SHARE` of the account's purge quota, which
+production and staging split.
 
 For anonymous app pages and addressed release files, the front gives Site 60 ms
 before starting the kernel read, and every other app file 250 ms, whether a
