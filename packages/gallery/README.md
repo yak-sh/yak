@@ -42,6 +42,7 @@ A host lends the site's header (@yaks/site/shell `Drawn`) and who is signed in.
 - `app-page`, `skill-page`, `publisher-page`: the page of one published app, one
   listed skill, and everything a space shares.
 - `integrations-page`: the services a yaks app can call.
+- `integrations-reach`: those services as the integration tools reach them.
 - `app-picture`: the picture an app is shown by, and the address serving it.
 - `home-examples`: the demo space's apps, spliced into the home page's file.
 - `review-letters`, `review-ticket`, `review-page`: the letters a review is

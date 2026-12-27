@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./integrations-reach": "./integrations-reach.ts",
     "./public-site": "./public-site.ts",
     "./app-copies": "./app-copies.ts",
     "./app-page": "./app-page.ts",

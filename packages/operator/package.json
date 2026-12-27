@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./operator-app-connections": "./operator-app-connections.ts",
     "./search-door": "./search-door.ts",
     "./app-relay": "./app-relay.ts",
     "./operator-kept": "./operator-kept.ts",

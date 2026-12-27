@@ -70,6 +70,8 @@ approved calls. `app-guide` builds that guide from one release and caller, and
   over the declarations, app workers and customer record a host lends
 - `capture`: what a connector answers a fixed corpus of MCP requests, to diff
   one checkout's against another's
+- `browser-reach`: what the managed browser tools reach for a caller
+  (`browserReach`), over the sign-ins, machines and attachments a host lends
 - `connector-door`: the connector itself (`connectorDoor`): `/mcp` for a person
   who signed in and for a stranger, its stream and its notices, over the
   directory, sign-in, tools and guide a host lends

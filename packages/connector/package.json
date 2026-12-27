@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./browser-reach": "./browser-reach.ts",
     "./capture": "./capture.ts",
     "./call-ledger": "./call-ledger.ts",
     "./code-tools": "./code-tools.ts",

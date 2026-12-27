@@ -9,6 +9,7 @@ graph, tools, views and browser code.
 ## Approvals
 
 `operator-approval-policy` checks whether a tool call needs approval.
+`operator-app-connections` finds the app and connections such a call names.
 `operator-approval-ask` records the request and routes it to the people who may
 answer it. `operator-approval-answer` checks and applies an answer, so links,
 cards, Updates and chat controls share the same checks. The host lends the tool
