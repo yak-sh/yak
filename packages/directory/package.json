@@ -98,7 +98,8 @@
     "./maintenance": "./maintenance.ts",
     "./trashing": "./trashing.ts",
     "./whereabouts": "./whereabouts.ts",
-    "./located": "./located.ts"
+    "./located": "./located.ts",
+    "./people-reach": "./people-reach.ts"
   },
   "runs": {
     "./views": [
