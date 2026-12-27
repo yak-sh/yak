@@ -1364,6 +1364,7 @@ export let runs = (
         ? await operatorGraph(at.bearer, String(a.where), {
           bundles: a.bundles as Bundle[],
           check: a.check === true,
+          carried: a.carried === true,
         })
         : await storeApply(
           at.bearer,

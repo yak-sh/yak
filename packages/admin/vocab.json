@@ -1041,6 +1041,10 @@
           "type": "boolean",
           "description": "rehearse: every check, then nothing kept"
         },
+        "carried": {
+          "type": "boolean",
+          "description": "with --operator: keep the bundles' own created, updated and mark stamps as they stand, for rows copied from another graph; without it each write is stamped now"
+        },
         "as": {
           "type": "string",
           "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Defaults to checks@bot.yak.sh in the checks space and to the platform admin, admin@bot.yak.sh, for production operations; name the person's own account only for a write they asked for"

@@ -51,3 +51,26 @@ test('bundles are applied as the admin, never as a row says', async () => {
 test('a path that is not the kernel’s door is left to the object', async () => {
   equal(await ask({}, '/wipe'), undefined)
 })
+
+test('rows copied from another graph keep the stamps they carry', async () => {
+  let row = {
+    entity: { eid: 'task-copied' },
+    task: {},
+    created: { by: 'jeff', at: '2025-11-03T09:00:00Z' },
+    completed: { at: '2025-11-20T12:00:00Z', by: 'jeff' },
+  }
+  await ask({ carried: true, bundles: [row] })
+  let [rows, opts] = applied.at(-1) as [unknown[], Record<string, unknown>]
+  equal([rows, opts.trusted, opts.stamp], [[row], true, false])
+})
+
+test('without carried, the same bundle is stamped now as the admin', async () => {
+  let row = {
+    entity: { eid: 'task-copied' },
+    task: {},
+    created: { by: 'jeff', at: '2025-11-03T09:00:00Z' },
+  }
+  await ask({ by: 'admin', bundles: [row] })
+  let [rows] = applied.at(-1) as [unknown[], unknown]
+  equal(rows, [{ ...row, $actor: { by: 'admin' } }])
+})

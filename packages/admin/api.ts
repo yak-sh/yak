@@ -925,7 +925,9 @@ export let OPERATOR_GRAPH = '/api/operator-graph'
 export let operatorGraph = (
   session: string,
   space: string,
-  asked: { q: string } | { bundles: Bundle[]; check?: boolean },
+  asked:
+    | { q: string }
+    | { bundles: Bundle[]; check?: boolean; carried?: boolean },
 ): Promise<Bundle[]> => {
   if (space.includes('/')) {
     throw new CallError(

@@ -77,6 +77,18 @@ let graphed = async (
   let asked = await request.json() as Graphed
   let { store: { g } } = await open()
   try {
+    if (asked.bundles && asked.carried) {
+      // Rows copied from another graph keep their own created, updated and
+      // mark stamps (@yaks/graph README, "Trusted server code may correct
+      // metadata").
+      return Response.json(
+        await g.apply(asked.bundles, {
+          trusted: true,
+          stamp: false,
+          check: asked.check,
+        }),
+      )
+    }
     if (asked.bundles) {
       let by = { by: asked.by }
       return Response.json(
