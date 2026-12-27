@@ -28,8 +28,9 @@ export type Changes = {
   erased: string[]
   /** rows dropped since with no tombstone */
   dropped: string[]
-  /** entities made and deleted since, which nothing puts back */
-  passed: number
+  /** entities made and deleted since: only their tombstones are put back, since
+   * a row that stands may still name one */
+  passed: string[]
 }
 
 // A read or a write names at most this many entities.
@@ -117,7 +118,7 @@ export let changes = async (was: Copy, now: Copy): Promise<Changes> => {
     deleted: [],
     erased: [],
     dropped: [],
-    passed: 0,
+    passed: [],
   }
   let { vocab } = now.graph
   let of = async ({ graph }: Copy, eids: string[]) =>
@@ -134,8 +135,10 @@ export let changes = async (was: Copy, now: Copy): Promise<Changes> => {
         continue
       }
       if (dead(a)) {
-        if (!b) out.passed++
-        else if (!dead(b)) died.push(eid)
+        if (!b) {
+          out.born.push(identity(a))
+          out.passed.push(eid)
+        } else if (!dead(b)) died.push(eid)
         continue
       }
       if (!b) out.born.push(identity(a))
@@ -160,7 +163,7 @@ export let tallied = (c: Changes) => ({
   deleted: c.deleted.length,
   erased: c.erased.length,
   dropped: c.dropped.length,
-  passed: c.passed,
+  passed: c.passed.length,
   components: Object.fromEntries(
     [...Map.groupBy(
       c.put.flatMap((b) => Object.keys(b).filter((k) => k != 'entity')),
@@ -181,7 +184,7 @@ export let stepsOf = (c: Changes): Step[] => [
   ...[
     c.born,
     c.put,
-    [...c.deleted, ...c.erased].map((eid) => ({
+    [...c.deleted, ...c.erased, ...c.passed].map((eid) => ({
       entity: { eid },
       $delete: true,
     })),
@@ -284,7 +287,7 @@ export let closing = async (
       deleted: seats.map((b) => b.entity.eid),
       erased: [],
       dropped: [],
-      passed: 0,
+      passed: [],
     },
     held: rows.map((b) => ({ ...identity(b), ...stored(vocab, b) })),
   }

@@ -99,6 +99,8 @@ export let heldDirectory = async (
     case 'bookmark':
       return Response.json({
         instance: instance(storage),
+        // Whether an earlier run put it back and never finished.
+        closed: !!(await handoff(bucket, PLATFORM_STORE).read())?.closed,
         // A file too damaged to say where it stands can still be put back.
         now: await pitr.getCurrentBookmark?.().catch(() => undefined),
         ...ask.at

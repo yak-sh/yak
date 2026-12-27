@@ -146,6 +146,7 @@ let held = async () => {
       key?: string
       agree?: boolean
       seen?: Plan[]
+      later?: string
       unread?: Parameters<typeof recoverHeld>[0]['unread']
     } = {}) =>
       recoverHeld({
@@ -157,6 +158,7 @@ let held = async () => {
         words,
         open: () => open(':memory:'),
         bookmark: 'point',
+        later: more.later,
         unread: more.unread,
         agree: (plan) => {
           more.seen?.push(plan)
@@ -223,4 +225,15 @@ test('declining leaves the directory at its bookmark', async () => {
   ok(!(await h.one('bo-seat')).tombstone)
   // Bo's seat stands again, so lifting the hold now must open nothing.
   equal(h.pointer().closed, true)
+})
+
+test('a run after one cut off takes the later file by its bookmark, never the file as it stands', async () => {
+  let h = await held()
+  h.point('later')
+  equal(await h.recover({ agree: false }), undefined)
+  await throws(() => h.recover(), 'already put back')
+  ok(!(await h.one('bo-seat')).tombstone)
+  equal((await h.recover({ later: 'later' }))!.from, 'later')
+  ok((await h.one('bo-seat')).tombstone)
+  ok((await h.one('cy-seat')).member)
 })

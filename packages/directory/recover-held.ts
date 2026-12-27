@@ -58,6 +58,9 @@ export type Recovering = {
   open: (name: string) => Driver
   /** where the directory goes back to */
   bookmark: string
+  /** the bookmark of the later file, where an earlier run already put the
+   * directory back: the `from` of that run's first restore */
+  later?: string
   /** set where the file as it stands cannot be read */
   unread?: {
     /** a bookmark from before the damage, whose file still reads */
@@ -82,13 +85,14 @@ export type Plan = {
 }
 
 let still = (c: Changes): boolean =>
-  ![c.born, c.put, c.deleted, c.erased, c.dropped].some((all) => all.length)
+  ![c.born, c.put, c.deleted, c.erased, c.dropped, c.passed]
+    .some((all) => all.length)
 
 /** Put the held directory back to `bookmark` with every change since that can
  * be read. Answers undefined where `agree` declined: the directory then stands
  * at the bookmark, still held, and stays closed if the hold is lifted. */
 export let recoverHeld = async (
-  { door, words, open, bookmark, unread, agree, told, wait = pause }:
+  { door, words, open, bookmark, later, unread, agree, told, wait = pause }:
     Recovering,
 ): Promise<(Plan & { from: string }) | undefined> => {
   let timed = async <T>(step: string, work: () => Promise<T>): Promise<T> => {
@@ -119,14 +123,27 @@ export let recoverHeld = async (
       return { sql, graph: stagedStore(sql, () => words(sql)).graph() }
     })
 
-  let from = unread ? await rewind(unread.readable) : ''
+  let start = unread?.readable ?? later
+  // Put back already, the file as it stands is not the later one: compared
+  // with itself it would show no change, and every later one would be lost.
+  if (!start && (await (await door({ op: 'bookmark' })).json()).closed) {
+    throw new Error(
+      'the directory was already put back and not reconciled: name the bookmark of its later file',
+    )
+  }
+  let from = start ? await rewind(start) : ''
   let now = await copy('now')
   let back = await rewind(bookmark)
   let was = await copy('was'), want = await copy('want')
   let found = await timed('compare', () => changes(was, now))
   await timed('replay here', () => replay(want.graph, found))
-  if (!still(await timed('check here', () => changes(want, now)))) {
-    throw new Error('the replay does not read as the later copy did')
+  let missed = await timed('check here', () => changes(want, now))
+  if (!still(missed)) {
+    throw new Error(
+      `the replay does not read as the later copy did: ${
+        JSON.stringify(tallied(missed))
+      }`,
+    )
   }
   let owed = await owedIn(want.graph, Date.now()), held: Bundle[] = []
   if (unread) {
@@ -157,5 +174,5 @@ export let recoverHeld = async (
   }
   // Only a directory that reads as it was checked is opened.
   await door({ op: 'finish' })
-  return { ...plan, from: from || back }
+  return { ...plan, from: later ?? (from || back) }
 }

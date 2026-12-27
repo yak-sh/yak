@@ -71,6 +71,8 @@ let later = async () => {
     },
     { entity: { eid: 'letter' }, effect: { state: 'done' } },
     { entity: { eid: 'brief' }, doc: { title: 'Made and deleted' } },
+    // Stands after the entity it names is gone.
+    { entity: { eid: 'names-brief' }, acts_for: { person: 'brief' } },
   ])
   await apply(now, [
     { entity: { eid: 'brief' }, $delete: true },
@@ -87,7 +89,7 @@ test('a directory put back to its bookmark takes every change made since', async
   equal(found.deleted, ['bo-seat'])
   equal(found.erased, ['note'])
   equal(found.dropped, ['swept'])
-  equal(found.passed, 1)
+  equal(found.passed, ['brief'])
   await replay(was.graph, found)
 
   // Access removed since stays removed, and nothing done is owed again.
@@ -103,7 +105,16 @@ test('a directory put back to its bookmark takes every change made since', async
   equal(await was.graph.storage.trash!(['note'], { limit: 10 }), [])
 
   let left = tallied(await changes(was, now))
-  equal(left, { ...left, born: 0, put: 0, deleted: 0, erased: 0, dropped: 0 })
+  equal(left, {
+    born: 0,
+    put: 0,
+    deleted: 0,
+    erased: 0,
+    dropped: 0,
+    passed: 0,
+    components: {},
+  })
+  ok((await one(was, 'brief')).tombstone)
 })
 
 test('a replay run again changes nothing', async () => {
