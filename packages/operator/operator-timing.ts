@@ -3,13 +3,8 @@ import { derivedEid, minted } from '@yaks/graph/identity'
 import type { Bundle } from '@yaks/graph'
 import { type TurnPart, turnPart } from '@yaks/timing/operator'
 import { capture } from '@yaks/tracker/report'
-import {
-  BROWSED,
-  COMPILED,
-  TRANSLATED,
-  WAITED,
-  WOKE,
-} from '@yaks/release/stages'
+import { BROWSED, COMPILED, TRANSLATED, WOKE } from '@yaks/release/stages'
+import { WAITED } from '@yaks/tools/outlast'
 
 export type Turn = Pick<TurnPart, 'turn' | 'space' | 'session'>
 export type Part = Omit<TurnPart, keyof Turn | 'at' | 'commit' | 'budget'> & {

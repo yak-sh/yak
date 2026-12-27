@@ -1,9 +1,3 @@
-/** The stage a tool reports for the time it idled because its caller asked
- * it to, such as an app_preview's `wait`s or a result_wait's wait on the run
- * it picks up: part of the call's time, and none of its latency, so its
- * budget does not count it. */
-export let WAITED = 'waited'
-
 /** The stage a tool reports for the time a browser spent loading the pages
  * it was asked to drive: a code_mode script's run beside its nested calls,
  * and app_preview's load of the app's page. The page's load is the app's

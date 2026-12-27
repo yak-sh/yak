@@ -369,7 +369,7 @@ export let classes: Record<string, Deferred> = {
         new Purger(ctx, env.SITE, env.PUBLIC_SITE)
     },
   },
-  // A call that outlasts its caller (outlast.ts, outlast-object.ts): one
+  // A call that outlasts its caller (@yaks/connector/outlasted-call, outlast-object.ts): one
   // object per caller, tool and target, which finishes the call after the
   // door answered that it is still running.
   Outlast: entered(

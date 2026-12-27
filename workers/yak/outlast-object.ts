@@ -1,4 +1,4 @@
-// The object a call that outlasts its caller runs in (outlast.ts, index.ts
+// The object a call that outlasts its caller runs in (@yaks/connector/outlasted-call, index.ts
 // `Outlast`): one per caller, tool and target. It runs the tool as the door
 // would, as the person and through the credential the door verified, with
 // the directory opened afresh as @yaks/connector/connector-door opens it.
@@ -37,7 +37,7 @@ import {
 } from '@yaks/tools/outlast'
 import { clock } from '@yaks/workerd/timing'
 import type { ScriptRun } from '@yaks/connector/code-tools'
-import type { Asked } from './outlast.ts'
+import type { Asked } from '@yaks/connector/outlasted-call'
 import type { Ctx, Tool } from './tool.ts'
 import { TOOLS } from './tools.ts'
 import { followsApp, type Target } from '@yaks/feedback/session'
@@ -195,7 +195,7 @@ let PREVIEWS = 'preview-jobs'
 type Previews = Jobs<PreviewWork, PreparedPreview>
 
 /** The invocation host keeps issued handles in a private graph. It is one
- * per caller, tool and target (outlast-home.ts `homeOf`), and each run key
+ * per caller, tool and target (@yaks/connector/outlast-home `homeOf`), and each run key
  * it is asked under (`object`, the caller's arguments) has calls of its own:
  * the run they join, and the answer of one nobody heard. An app's preview
  * jobs share one too (@yaks/release/preview `previewHome`). */

@@ -24,7 +24,8 @@ import type { Namespace } from '@yaks/durable-object/door'
 import type { AdSettings } from '@yaks/visits/ads'
 import type { Meta } from '@yaks/store/meta'
 import type { Purgers, Purges } from '@yaks/workerd/purge'
-import type { Outlasts } from './outlast.ts'
+import type { PreviewEnv } from '@yaks/release/app-preview'
+import type { Outlasts } from '@yaks/connector/outlasted-call'
 import type { Lexicons } from './lexicon.ts'
 import type { Limiter } from '@yaks/workerd/rate'
 import type { Stored } from '@yaks/workerd/cache'
@@ -465,9 +466,12 @@ export type Env = AdSettings & AiBindings & {
   // `Purger`), keeping the account's purge budget. Bound where Site's cache
   // is on; a test run binds none, so nothing is purged.
   PURGER?: Purgers
-  // The objects a call that outlasts its caller runs in (outlast.ts, facets/kernel-worker.ts
-  // `Outlast`). A test run binds none, so every call runs in its request.
-  OUTLAST?: Outlasts
+  // The objects a call that outlasts its caller runs in
+  // (@yaks/connector/outlasted-call, facets/kernel-worker.ts `Outlast`). A
+  // test run binds none, so every call runs in its request.
+  OUTLAST?: Outlasts<
+    ReturnType<NonNullable<PreviewEnv['OUTLAST']>['get']>
+  >
   // The object holding every app store's lexicon, which a search asks before
   // waking stores (lexicon.ts, facets/kernel-worker.ts `Lexicon`). A test run binds none
   // unless it asks, and then every store is asked.

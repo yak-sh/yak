@@ -90,7 +90,7 @@ export let standing = (): () => { waits: Wait[]; waited: Wait[] } => {
 
 /** How long the work running now has before its request answers without it
  * (`watching`), so a wait that stands for the answer, such as a call that
- * outlasts its caller (outlast.ts), ends in time to be the answer. None
+ * outlasts its caller (@yaks/connector/outlasted-call), ends in time to be the answer. None
  * outside a watched scope. */
 export let left = (): number | undefined => {
   let scope = here.getStore()

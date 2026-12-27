@@ -1,5 +1,5 @@
 // A release through the connector's door runs in the object it may outlast
-// its caller in (outlast.ts), as the caller, and answers what it released.
+// its caller in (@yaks/connector/outlasted-call), as the caller, and answers what it released.
 import { cleanup, type Clock, clock, test, until } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { mint } from '@yaks/graph'

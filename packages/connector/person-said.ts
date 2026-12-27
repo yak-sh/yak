@@ -51,6 +51,10 @@ export type Said = {
  * reference to it. */
 export type Outside = Pick<Said, 'agent' | 'conversation' | 'run'>
 
+/** The conversation an agent works in: one held outside yaks.app, by the
+ * assistant's name and an opaque reference, or the Operator's own session. */
+export type Talk = Outside | { session: string }
+
 /// ranBy('s') -> { yak_run: { id: 's' } }
 /// ranBy(undefined) -> {}
 /** The mark of the yak.sh session `run` on what its call makes, by which a

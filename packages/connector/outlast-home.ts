@@ -1,8 +1,8 @@
-// Which Outlast object a run is kept in (outlast.ts), apart from the door so
+// Which Outlast object a run is kept in (./outlasted-call.ts), apart from the door so
 // a facet that only routes to the object loads nothing else.
 
 /** The object a run's key is kept in: the key without its last part, the
- * run of those arguments (agent.ts `running`, tool.ts `runOf`). A caller's
+ * run of those arguments (./connector-roster.ts `runOf`). A caller's
  * calls to one tool and target share an object, so each new set of arguments
  * finds it made, where an object of a name never asked before is made first,
  * which keeps its caller waiting before the run begins.
@@ -30,5 +30,8 @@ export let homeOf = (object: string): string =>
  * )
  * ```
  */
-export let runKey = (person: string, tool: string, ...parts: string[]) =>
-  [person, tool, ...parts].join('|')
+export let runKey = (
+  person: string,
+  tool: string,
+  ...parts: string[]
+): string => [person, tool, ...parts].join('|')

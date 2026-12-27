@@ -80,6 +80,9 @@ approved calls. `app-guide` builds that guide from one release and caller, and
 - `code-tools`: code_mode over a door's tools (`codeTools`): a script's nested
   calls run as its caller, over the reach, kept results, REPLs and evaluator a
   host lends
+- `outlasted-call`: a call that may outlast its caller (`outlasted`), run in an
+  object a host lends, and its answer picked up later by its handle
+  (`resultOf`); `outlast-home` names the object each run is kept in
 - `call-ledger`: the in-memory graph a door records its calls in (`ledger`),
   passing what a tool wrote to the caller's graph
 - `store-commands` and `store-calls`: the commands and recorded calls an app's

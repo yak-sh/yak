@@ -12,7 +12,7 @@ import { aimed } from '@yaks/platform/aim'
 import { slotted } from '@yaks/vocab/tools'
 import { opened } from './anon.ts'
 import { resultDoor } from './build-door.ts'
-import { resultOf } from './outlast.ts'
+import { resultOf } from '@yaks/connector/outlasted-call'
 import { apart, type Args, type Ctx, inSpace, timedFor } from './tool.ts'
 
 export type { ResultHost }

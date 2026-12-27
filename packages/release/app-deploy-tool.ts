@@ -360,7 +360,7 @@ export let deploy = async (
       releaseEid: call ? deployReceipt(call) : undefined,
       tests: { skip: args.skip_gate === true },
       holder: call && deployHolder(call),
-      // It outlasts its caller (outlast.ts), so it can wait its turn.
+      // It outlasts its caller (@yaks/connector/outlasted-call), so it can wait its turn.
       patience: TURN,
     },
   )

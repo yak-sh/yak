@@ -4,16 +4,12 @@ import {
   type Followed,
   type Following,
   following,
-  type Talk,
   worked,
 } from '@yaks/operator/app-working'
 import { addressed, type Graph } from '@yaks/graph'
 import { background, caught } from '@yaks/workerd/defects'
+import type { AppWork } from '@yaks/connector/outlasted-call'
 import type { Ctx } from './tool.ts'
-
-/** Whose work a call is: the agent's conversation, and the person's words
- * where the call carries them. */
-export type AppWork = { talk: Talk; words?: string }
 
 /** Have `ctx` followed as `work`, or where nobody can tell whose work it is,
  * only able to say who is on an app. */

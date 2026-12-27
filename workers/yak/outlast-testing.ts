@@ -1,10 +1,9 @@
-// The objects calls outlast their callers in (outlast.ts), held in memory the
+// The objects calls outlast their callers in (@yaks/connector/outlasted-call), held in memory the
 // way the runtime holds them: one per name, made on first ask, each over
 // storage of its own that a restart keeps and the object made again reads.
 import { type Clock, system } from '@yaks/fp'
 import { crossed, durable } from '../../packages/durable-object/testing.ts'
 import { Outlast } from './outlast-object.ts'
-import type { Outlasts } from './outlast.ts'
 import type { Env } from './env.ts'
 import type { Tool } from './tool.ts'
 
@@ -74,7 +73,7 @@ export let outlasts = (
         },
       }
     },
-  } satisfies Outlasts
+  } satisfies Env['OUTLAST']
   return (matches: (name: string) => boolean = () => true) => {
     for (let [name, storage] of stores) {
       if (!matches(name)) continue

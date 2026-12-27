@@ -1,6 +1,6 @@
 import { clock, equal, test, throws } from '@yaks/testing'
-import { crossed } from '../../packages/durable-object/testing.ts'
-import { outlasted } from './outlast.ts'
+import { crossed } from '../durable-object/testing.ts'
+import { outlasted } from './outlasted-call.ts'
 import { watching } from '@yaks/workerd/waits'
 
 let body = (text: string) => ({

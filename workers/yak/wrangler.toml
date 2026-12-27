@@ -27,7 +27,8 @@ compatibility_date = "2025-05-08"
 # calls and raised billed CPU (docs/kernel-startup.md, T-1180).
 # durable_object_io_tasks_prevent_eviction keeps an object up while it waits
 # on I/O nobody connected is waiting for: a call finishing in `Outlast` after
-# its caller was answered (outlast.ts). It is the default from 2026-10-01.
+# its caller was answered (@yaks/connector/outlasted-call). It is the default
+# from 2026-10-01.
 compatibility_flags = [
   # A thrown error keeps its own properties across Workers, `filed` among
   # them (@yaks/workerd/defects), so its caller reports it no second time.
@@ -317,7 +318,8 @@ name = "PURGER"
 class_name = "Purger"
 
 # One object per caller, tool and target, finishing a call that outlasts the
-# minute a client waits for it (index.ts `Outlast`, outlast.ts). Pending I/O
+# minute a client waits for it (index.ts `Outlast`,
+# @yaks/connector/outlasted-call). Pending I/O
 # keeps it up until the call ends (durable_object_io_tasks_prevent_eviction).
 [[durable_objects.bindings]]
 name = "SERVING_COPY"

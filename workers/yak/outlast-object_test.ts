@@ -1,11 +1,11 @@
 // The object a call outlasts its caller in (outlast-object.ts), behind the
-// door (outlast.ts), running a stand-in for a release: it prepares, marks
+// door (@yaks/connector/outlasted-call), running a stand-in for a release: it prepares, marks
 // that its effect begins, and answers what it released, as app_deploy does.
 import { clock, equal, test, throws } from '@yaks/testing'
 import { texts } from '@yaks/tools'
 import { valueIn } from '@yaks/tools/value'
 import { PATIENCE } from '@yaks/tools/outlast'
-import { outlasted, resultOf } from './outlast.ts'
+import { outlasted, resultOf } from '@yaks/connector/outlasted-call'
 import { type Options, outlasts, reset } from './outlast-testing.ts'
 import { running } from './agent.ts'
 import { type Ctx, type Tool } from './tool.ts'

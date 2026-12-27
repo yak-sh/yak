@@ -18,7 +18,7 @@ import type {
   ScriptTrace,
 } from '@yaks/code-mode/worker-loader'
 import { caught } from '@yaks/workerd/defects'
-import { homeOf } from '../outlast-home.ts'
+import { homeOf } from '@yaks/connector/outlast-home'
 import type { ScriptBill } from '../script-spend.ts'
 import { entered, shelved } from './object-runtime.ts'
 

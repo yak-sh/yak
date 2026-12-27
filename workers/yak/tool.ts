@@ -39,7 +39,6 @@ import {
 import type { Binding } from '@yaks/connector/connected-activity'
 import type { Outside } from '@yaks/connector/person-said'
 import type { Following } from '@yaks/operator/app-working'
-import type { AppWork } from './app-following.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { str } from '@yaks/tools/arguments'
 import * as AIM from '@yaks/platform/aim'
@@ -49,7 +48,7 @@ import { bound, type Env } from './env.ts'
 import * as directoryPart from './directory.ts'
 import type { Spend } from '@yaks/sandbox/workbench'
 import type { Outside as Holder } from '@yaks/reach'
-import type { OperatorScope } from './outlast.ts'
+import type { AppWork, OperatorScope } from '@yaks/connector/outlasted-call'
 import { type Caller, titling } from '@yaks/identity/session'
 import type { Who } from '@yaks/platform/caller'
 import type { Clock } from '@yaks/workerd/timing'
@@ -105,8 +104,9 @@ export type Ctx = {
   mcpSession?: string
   /** The connection's authenticated scope and local session for tool notices. */
   knockRecipient?: string
-  /** Says what a call that outlasts its caller (outlast.ts) is doing now, for
-   * a caller who hears it is still running: "restoring the sandbox's files". */
+  /** Says what a call that outlasts its caller
+   * (@yaks/connector/outlasted-call) is doing now, for a caller who hears it
+   * is still running: "restoring the sandbox's files". */
   doing?: (step: string) => void
   /** Mark when an Outlast run is about to reach an effect it cannot repeat. */
   beforeEffect?: () => Promise<void>
@@ -166,7 +166,7 @@ export type Ctx = {
   called?: (call: string, nested: Called[]) => void
   // Set by a door whose callers give up on a call after about a minute
   // (mcp.ts): a tool that `outlasts` runs in an object that finishes it after
-  // this call has answered (outlast.ts).
+  // this call has answered (@yaks/connector/outlasted-call).
   outlast?: true
   /** The caller's stable receipt key on an outlasting connector request. */
   receipt?: string

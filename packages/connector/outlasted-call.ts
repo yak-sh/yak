@@ -4,34 +4,36 @@
 // container, or again under a compiler rollout, released jeff/yak-sh v42 92 s
 // after it was asked, to a caller that had heard a timeout. A Worker cannot
 // finish work after it answers (`waitUntil` lends 30 s), so a tool that may
-// take longer than its caller waits (tools.ts `outlasts`) runs in a Durable
-// Object, one per caller, tool and target (index.ts `Outlast`, outlast-home.ts),
+// take longer than its caller waits (`outlasts`) runs in a Durable
+// Object, one per caller, tool and target (./outlast-home.ts),
 // where pending I/O keeps the object up until the work ends (wrangler.toml
 // `durable_object_io_tasks_prevent_eviction`). Each set of arguments is a run
 // of its own inside it.
 //
 // The door waits {@link PATIENCE} for it, and within that the answer is the
 // tool's own. Past it, the answer says the call is still running, and what it
-// is doing, where the tool has said (tool.ts `Ctx.doing`). The next
+// is doing, where the tool has said (`doing`). The next
 // call with the same key joins a run still going, or is handed the answer of
 // one nobody heard, once, in place of running again.
-import type { AppWork } from './app-following.ts'
 import type { Bundle } from '@yaks/graph'
 import { mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import { type Clock, system } from '@yaks/fp'
-import { type Heard, KEPT, PATIENCE } from '@yaks/tools/outlast'
+import { type Heard, KEPT, PATIENCE, WAITED } from '@yaks/tools/outlast'
 import { CallError } from '@yaks/tools/errors'
-import { WAITED } from '@yaks/release/stages'
-import type { PreparedPreview, PreviewWork } from '@yaks/release/preview'
 import type { Caller } from '@yaks/identity/session'
-import type { Outside } from '@yaks/connector/person-said'
+import type { Outside, Talk } from './person-said.ts'
 import { reported } from '@yaks/workerd/defects'
 import { opened, seal } from '@yaks/platform/seal'
 import { left } from '@yaks/workerd/waits'
 import { homeOf } from './outlast-home.ts'
 
+/** Whose work a call is: the agent's conversation, and the person's words
+ * where the call carries them. */
+export type AppWork = { talk: Talk; words?: string }
+
+/** The Operator's space and reach a call must reopen. */
 export type OperatorScope = {
   space: string
   administrative?: boolean
@@ -47,9 +49,9 @@ export type Asked = {
   person: string
   who?: Caller
   mcpSession?: string
-  /** the agent's conversation it is work for (app-following.ts) */
+  /** the agent's conversation it is work for (@yaks/operator/app-working) */
   work?: AppWork
-  /** the conversation outside yaks.app it came from (tool.ts `Ctx.talk`) */
+  /** the conversation outside yaks.app it came from (`Outside`) */
   talk?: Outside
   operator?: OperatorScope
   patience?: number
@@ -59,28 +61,26 @@ export type Asked = {
   receipt?: string
 }
 
-type ToolRun = {
+/** One object, as the door asks it for a run. */
+export type ToolRun = {
   call(asked: Asked, object?: string): Promise<Heard>
   invoke(object: string, key: string, asked: Asked): Promise<Heard>
   invokeOperator(object: string, key: string, asked: Asked): Promise<Heard>
 }
 
-type Runs = {
+/** The objects by name. */
+export type Runs = {
   idFromName(name: string): unknown
   get(id: unknown): ToolRun
 }
 
-/** The objects calls outlast their callers in (index.ts `Outlast`). */
-export type Outlasts = {
+/** The objects calls outlast their callers in, each also
+ * doing what a host adds (`More`), such as preparing a preview. */
+export type Outlasts<More = unknown> = {
   idFromName(name: string): unknown
   get(id: unknown): ToolRun & {
     effect(attempt: string): Promise<void>
-    preparePreview(
-      work: PreviewWork,
-      wait: number,
-      after?: number,
-    ): Promise<PreparedPreview | null>
-  }
+  } & More
 }
 
 let heardFrom = async (

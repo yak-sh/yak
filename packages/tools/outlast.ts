@@ -12,6 +12,12 @@ import { type Clock, system } from '@yaks/fp'
  * second call. */
 export let PATIENCE: number = 40_000
 
+/** The stage a tool reports for the time it idled because its caller asked
+ * it to, such as an app_preview's `wait`s or a result_wait's wait on the run
+ * it picks up: part of the call's time, and none of its latency, so its
+ * budget does not count it. */
+export let WAITED: string = 'waited'
+
 /** How long a completed answer stays available by its handle. */
 export let KEPT: number = 15 * 60_000
 

@@ -6,7 +6,8 @@ import {
   taken,
   workingOn,
 } from '@yaks/session/changes'
-import { type AppWorking, type Talk, worked, workerOf } from './app-working.ts'
+import { type AppWorking, worked, workerOf } from './app-working.ts'
+import type { Talk } from '@yaks/connector/person-said'
 import { working } from './operator-work.ts'
 import { seenBy } from './operator-access.ts'
 import { readyTasks } from './operator-tasks.ts'

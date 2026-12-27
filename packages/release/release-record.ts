@@ -107,7 +107,7 @@ export let ABANDONED = 5 * 60_000
 
 /** How long a release waits its turn behind another (tools.ts `released`):
  * past {@link ABANDONED}, so a fence a dead release left is lifted before it
- * gives up. Only a release that outlasts its caller (outlast.ts) waits so
+ * gives up. Only a release that outlasts its caller (@yaks/connector/outlasted-call) waits so
  * long; a dead fence is the one way it would see the end of it. */
 export let TURN = ABANDONED + 60_000
 
