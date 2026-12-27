@@ -478,7 +478,7 @@ export let reachesOf = <E extends Host>(
   let schooled = (env: E, error: unknown): unknown => {
     if (!(error instanceof CallError)) return error
     let summary = words().taught(error.summary, env)
-    return summary == error.summary
+    return summary.text == error.summary
       ? error
       : new CallError(error.code, summary, error.detail)
   }

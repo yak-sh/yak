@@ -68,7 +68,7 @@ import { titling } from '@yaks/identity/session'
 import { type Ctx, type Tool as Sugar, TOOLS } from './tools.ts'
 import { ceiling, news as told, serve } from './unseen.ts'
 import { callNow } from '@yaks/connector/tool-by-name'
-import { appVocab, directoryAdvice, platformVocab } from './vocab.ts'
+import { appVocab, platformVocab, wordAdvice } from './vocab.ts'
 import { operatorDoc } from '@yaks/operator/vocab'
 import { inReach } from './declared.ts'
 import { AIM, NARROW, pageFor, UNDO } from '../../plugins/yaks-app/guide.ts'
@@ -153,7 +153,7 @@ export let { named, searching, connected, renewing, reachWrite, reaching } =
     words: () => ({
       appVocab,
       platformVocab,
-      directoryAdvice,
+      wordAdvice,
       operatorDoc,
     }),
     draftWord: (ctx, target, word) =>

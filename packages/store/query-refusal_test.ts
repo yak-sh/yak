@@ -97,3 +97,26 @@ test('asking the directory for .bug says the trackers hold it and what reads the
     'app_errors',
   ])
 })
+
+test('asking the directory for .release points at deploy rows, not at a property of that name', async () => {
+  let asked = (line: string, message: string) =>
+    queryRefusal(
+      Object.assign(new Error(message), { name: 'Unknown' }),
+      line,
+      'yak/platform',
+    )
+  let alone = '.release is a property, not a component — try ' +
+    '`.demo.release` (a store) or `.tool_refusal.release` (one refusal)'
+  for (
+    let [line, message] of [
+      ['.release', alone],
+      ['.release.app=x', 'no component called release (closest declared: .x)'],
+    ]
+  ) {
+    let advice = await asked(line, message)
+    ok(advice?.message.includes('q: ".deploy '), advice?.message)
+    equal(advice?.corrections, false)
+  }
+  // Beside a component that has the property, it is that component's.
+  equal(await asked('.tool_refusal.tool=x&.release=y', alone), undefined)
+})

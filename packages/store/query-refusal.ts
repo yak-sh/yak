@@ -271,6 +271,19 @@ let ordersBy = (line: string, name: string): boolean =>
     c.kind == 'order' && c.value.replace(/^-/, '') == name
   )
 
+// Whether a query names one of the components a refusal offered for a property
+// written alone, so the property is that component's.
+let namesOffered = (line: string, message: string, prop: string): boolean => {
+  let offered = [...message.matchAll(/\.(\w+)\.(\w+)/g)]
+    .filter((m) => m[2] == prop).map((m) => m[1])
+  let found = false
+  map(parse(line), (c) => {
+    found ||= c.kind == 'pred' && offered.includes(c.path[0])
+    return c
+  })
+  return found
+}
+
 /** Add platform-specific guidance to an unknown-name refusal. The Operator
  * store and platform directory are outside the app's query scope. */
 export let queryRefusal = (
@@ -625,11 +638,19 @@ export let queryRefusal = (
         'name, for example .order=-created.at for newest first.',
     )
   }
-  if (name == 'deployed' && at == PLATFORM_STORE) {
-    return explain(
-      'No component is named deployed. Each release is a deploy row, and its ' +
-        'time is created.at. For the latest releases, send q: ' +
-        '".deploy .fields=deploy.app,deploy.version,created.at .order=-created.at .limit=10".',
-    )
+  if (
+    at == PLATFORM_STORE &&
+    (name == 'deployed' ||
+      name == 'release' && !namesOffered(line, message, name))
+  ) {
+    return {
+      ...explain(
+        `No component is named ${name}. Each release is a deploy row, and its ` +
+          'time is created.at. For the latest releases, send q: ' +
+          '".deploy .fields=deploy.app,deploy.version,created.at .order=-created.at .limit=10".',
+      ),
+      // The components with a property of this name hold no releases.
+      corrections: false,
+    }
   }
 }

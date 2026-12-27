@@ -38,7 +38,10 @@ export let draftWord = async (
   who: Who,
   address: string,
   word: string,
-): Promise<import('@yaks/tools/errors').RefusalText | undefined> => {
+): Promise<
+  | import('@yaks/tools/errors').RefusalText & { declared?: boolean }
+  | undefined
+> => {
   let draft = await guessed(dir, app, await draftsOf(dir, app), who)
   if (!draft) return
   let { files, root, view } = await drafting(
@@ -73,11 +76,12 @@ export let draftWord = async (
   try {
     let doc = manifest(new TextDecoder().decode(bytes), path)
     if (declares(doc, word)) {
-      return refusalWords(
+      let release = refusalWords(
         `.${word} is declared in the draft's ${path}. Release it with `,
         commandRef('app_deploy', targetArgs),
         ', then retry.',
       )
+      return { ...release, declared: true }
     }
   } catch (error) {
     if (!(error instanceof CallError)) throw error

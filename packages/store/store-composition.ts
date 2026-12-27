@@ -92,15 +92,19 @@ export type ComposingHost<E, C> = {
       StoreWords,
       | 'appVocab'
       | 'platformVocab'
-      | 'directoryAdvice'
+      | 'wordAdvice'
     >
     & { operatorDoc?: VocabDoc }
-  /** Describe a query word in the caller's selected draft. */
+  /** Describe a query word in the caller's selected draft, `declared` when
+   * the draft declares it. */
   draftWord: (
     ctx: C,
     target: Reach,
     word: string,
-  ) => Promise<import('@yaks/tools/errors').RefusalText | undefined>
+  ) => Promise<
+    | import('@yaks/tools/errors').RefusalText & { declared?: boolean }
+    | undefined
+  >
   /** every app the caller can read */
   inReach: (ctx: C) => Promise<Reach[]>
   /** the app a call names, open to its guests too */
@@ -440,28 +444,26 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
         )
         let word = e instanceof Error && e.name == 'Unknown' &&
           missingComponent(e.message)
-        let elsewhere = !hint && word && location != META_STORE &&
-          words().directoryAdvice(word)
-        if (word && elsewhere) {
-          throw new CallError('Unknown', noComponent(word), elsewhere)
-        }
+        let elsewhere = !hint && word && words().wordAdvice(word)
         if (!hint && word) {
           let drafts = where.filter(({ app, who }) =>
             !app.version && !who.guest && writes(who.role)
           )
-          if (drafts.length == 1) {
-            let detail = await lent.draftWord(ctx, drafts[0], word).catch(
-              (error) => {
-                caught(error, { request: 'read draft vocabulary' })
-              },
+          let detail = drafts.length == 1
+            ? await lent.draftWord(ctx, drafts[0], word).catch((error) => {
+              caught(error, { request: 'read draft vocabulary' })
+            })
+            : undefined
+          // A word the draft declares is the app's own, whatever else has it.
+          if (elsewhere && !detail?.declared) {
+            throw new CallError('Unknown', noComponent(word), elsewhere)
+          }
+          if (detail) {
+            throw new CallError(
+              'Unknown',
+              'The app has no deployed vocabulary for this query.',
+              detail,
             )
-            if (detail) {
-              throw new CallError(
-                'Unknown',
-                'The app has no deployed vocabulary for this query.',
-                detail,
-              )
-            }
           }
           if (drafts.length > 1) {
             throw new CallError(

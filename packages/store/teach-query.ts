@@ -1,17 +1,22 @@
 // Teach a refused query using the app's own vocabulary and dependencies.
 import type { Host } from '@yaks/platform/host'
 import type { Vocab, VocabDoc } from '@yaks/vocab'
-import { appWordAdvice, inAppWords } from './app-words.ts'
+import { inAppWords } from './app-words.ts'
 import { componentsOf } from './manifest-words.ts'
 import type { StoreWords } from './store-words.ts'
 
 /** The app's manifest and advice at the release that answered the query. */
-export type QueryTeaching = Pick<StoreWords, 'lentDocs' | 'taught'> & {
-  env: Host
-  directory: () => boolean
-  manifest: () => VocabDoc
-  released: () => boolean
-}
+export type QueryTeaching =
+  & Pick<
+    StoreWords,
+    'lentDocs' | 'taught'
+  >
+  & {
+    env: Host
+    directory: () => boolean
+    manifest: () => VocabDoc
+    released: () => boolean
+  }
 
 // The read door's half of the graph's `teach`: `no component called recipe` is true and
 // useless on its own, so the store that holds the vocabulary adds where a
@@ -35,11 +40,10 @@ export let teachQuery = async (
     own,
     (c) => vocab.props(c),
   )
-  let help = host.taught(message, host.env, own, host.released())
-  let advice = help == message && appWordAdvice(message)
+  let { text, commands } = host.taught(message, host.env, own, host.released())
   return Response.json({
     ...said,
-    ...(said.message == null ? {} : { message: help }),
-    ...(advice && advice.commands.length ? { commands: advice.commands } : {}),
+    ...(said.message == null ? {} : { message: text }),
+    ...(commands.length ? { commands } : {}),
   }, { status: answer.status, headers: answer.headers })
 }

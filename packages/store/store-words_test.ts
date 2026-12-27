@@ -20,6 +20,7 @@ import { docs as kernelDocs } from '@yaks/kernel/vocab'
 import { docs as taskDocs } from '@yaks/task/vocab'
 import { effectsIn, type PropSchema, type VocabDoc } from '@yaks/vocab'
 import { storesOf } from './store-words.ts'
+import { teachQuery } from './teach-query.ts'
 
 let comp = (properties: Record<string, PropSchema> = {}) => ({
   component: true,
@@ -44,9 +45,11 @@ let {
   meant,
   reserved,
   stated,
+  taught,
   unlent,
   unmixed,
   unsaid,
+  wordAdvice,
 } = storesOf({
   stacks: {
     app: {
@@ -715,3 +718,36 @@ test('an emptied word a dependency lends is not said to be dropped', () => {
   equal(gone([lends, 'jot'], named), ['jot'])
   equal(gone([lends, 'jot'], appDoc({})), [lends, 'jot'])
 })
+
+for (
+  let [word, tool] of [
+    ['file', 'app_files'],
+    ['release', 'app_versions'],
+    ['app_error', 'app_errors'],
+  ]
+) {
+  test(`.${word} is refused with ${tool} by one store and across a reach`, async () => {
+    let message = `no component called ${word} (closest declared: .filed)`
+    let advice = wordAdvice(word)!
+    let across = taught(message)
+    equal(across.text, `no component called ${word} — ${advice.text}`)
+    equal(taught(across.text), across)
+    let answer = await teachQuery(
+      Response.json({ error: 'Unknown', message }, { status: 400 }),
+      appVocab(),
+      {
+        env: {},
+        directory: () => false,
+        manifest: () => ({}),
+        released: () => true,
+        lentDocs,
+        taught,
+      },
+    )
+    let one = await answer.json()
+    equal({ text: one.message, commands: one.commands }, across)
+    let [first] = across.commands
+    equal(first.name, tool)
+    assert(one.message.slice(first.start, first.end).startsWith(`${tool}(`))
+  })
+}

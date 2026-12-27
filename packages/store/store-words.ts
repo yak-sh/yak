@@ -84,16 +84,15 @@ export type StoreWords = {
   platformVocab: () => Vocab
   gitVocab: () => Vocab
   reserved: () => string[]
-  directoryAdvice: (
+  wordAdvice: (
     word: string,
   ) => ReturnType<typeof adviceWords> | undefined
-  directoryWord: (word: string) => string | undefined
   taught: (
     message: string,
     env?: Host,
     own?: string[],
     released?: boolean,
-  ) => string
+  ) => ReturnType<typeof adviceWords>
   grew: (
     was: VocabDoc,
     next: VocabDoc,
@@ -307,8 +306,16 @@ export let storesOf = ({ stacks, facets }: StoreHost): StoreWords => {
     )
   }
 
-  let directoryWord = (word: string): string | undefined =>
-    directoryAdvice(word)?.text
+  /** Where something a caller asked a store for is kept, when no store's
+   * component holds it: the tool or the rows to read instead. Every refusal of
+   * an undeclared word asks this, one store's or a read's across many. */
+  let wordAdvice = (
+    word: string,
+  ): ReturnType<typeof adviceWords> | undefined =>
+    directoryAdvice(word) ??
+      (Object.hasOwn(ELSEWHERE, word)
+        ? adviceWords(ELSEWHERE[word])
+        : undefined)
 
   /** A refusal of an undeclared word, `no component called recipe`, ended with where
    * a word of the caller's own comes from (`teach`): true and useless on its
@@ -319,19 +326,24 @@ export let storesOf = ({ stacks, facets }: StoreHost): StoreWords => {
     env: Host = {},
     own?: string[],
     released = true,
-  ): string => {
+  ): ReturnType<typeof adviceWords> => {
     let word = missingComponent(message)
-    let elsewhere = word && directoryWord(word)
-    if (elsewhere) return `${message.replace(/ — .*$/s, '')} — ${elsewhere}`
+    let elsewhere = word && wordAdvice(word)
+    if (elsewhere) {
+      let said = message.replace(/ (?:— |\(closest declared: ).*$/s, '')
+      return adviceWords(`${said} — `, elsewhere)
+    }
     let teaches = /^(no component called \w|unknown component)/.test(message) &&
-      !(word && (ELSEWHERE[word] || grammarWord(word))) &&
+      !(word && grammarWord(word)) &&
       !message.includes(url(env, '/docs.md'))
-    return teaches
-      ? message.replace(
-        / — no property has that name either.*$/s,
-        '',
-      ) + teach(env, own, released)
-      : message
+    return adviceWords(
+      teaches
+        ? message.replace(
+          / — no property has that name either.*$/s,
+          '',
+        ) + teach(env, own, released)
+        : message,
+    )
   }
 
   /**
@@ -760,8 +772,7 @@ export let storesOf = ({ stacks, facets }: StoreHost): StoreWords => {
     platformVocab,
     gitVocab,
     reserved,
-    directoryAdvice,
-    directoryWord,
+    wordAdvice,
     taught,
     grew,
     appDoc,

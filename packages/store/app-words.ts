@@ -22,7 +22,8 @@ let appErrors = words(
   ' lists the unarchived ones, each with its own id',
 )
 
-// Words callers guess for something the platform keeps elsewhere.
+// Words callers guess for something the platform keeps elsewhere. A refusal
+// reads them through `wordAdvice` (store-words.ts), whichever door it leaves by.
 export let ELSEWHERE: Record<string, string | RefusalText> = {
   _tx:
     "an app's store keeps no journal component: a row's history is read as " +
@@ -61,17 +62,10 @@ export let ELSEWHERE: Record<string, string | RefusalText> = {
   ),
 }
 
-/** Store advice that has command references. */
-export let appWordAdvice = (message: string): RefusalText | undefined => {
-  let word = missingComponent(message)
-  let meaning = word && Object.hasOwn(ELSEWHERE, word) && ELSEWHERE[word]
-  if (word && meaning) return words(`${noComponent(word)} — `, meaning)
-}
-
 /** An app store's refusal of a word, said in the words the app speaks: a
  * property named alone is pointed at the app's own components that declare
- * it, and a word the platform keeps elsewhere says where. `own` is the app's
- * components and `props` their properties. Any other message is unchanged.
+ * it. `own` is the app's components and `props` their properties. Any other
+ * message is unchanged.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -84,24 +78,6 @@ export let appWordAdvice = (message: string): RefusalText | undefined => {
  * assertEquals(
  *   inAppWords('.note is a property, not a component — name it .wake.note', ['item'], props),
  *   'no component called note — no property has that name either; the nearest declared: .item',
- * )
- * assertEquals(
- *   inAppWords('no component called _tx', ['recipe'], props).startsWith('no component called _tx — an app'),
- *   true,
- * )
- * assertEquals(
- *   inAppWords('no component called release (closest declared: .lease)', ['lease'], props)
- *     .includes('app_versions('),
- *   true,
- * )
- * assertEquals(
- *   inAppWords('no component called file (closest declared: .filed)', ['filed'], props)
- *     .includes('app_files('),
- *   true,
- * )
- * assertEquals(
- *   inAppWords('no component called timing', ['page'], props).endsWith('call guide with page speed'),
- *   true,
  * )
  * assertEquals(
  *   inAppWords('no component called comp — comp stands for a name', ['check'], props),
@@ -119,8 +95,6 @@ export let inAppWords = (
   props: (comp: string) => string[],
 ): string => {
   let word = missingComponent(message)
-  let advice = appWordAdvice(message)
-  if (advice) return advice.text
   // A template's placeholder is shown its form on the app's own components.
   if (word && placeholder(word)) {
     return unknownName(word, own, props)
