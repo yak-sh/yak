@@ -2,6 +2,7 @@
 // `graphing`, `yak admin query|apply --operator`): a query, or bundles
 // applied as the admin. The kernel names the space and the actor; the store's
 // rules, journal and trash hold as for any write.
+import type { FetchCall } from '@yaks/store/door'
 import type { Bundle } from '@yaks/graph'
 
 /** The path the Operator's object answers it on, for the kernel alone. */
@@ -14,4 +15,34 @@ export type Graphed = {
   bundles?: Bundle[]
   by?: string
   check?: boolean
+}
+
+/** A space's Operator store as the kernel reads and writes it, over `ask`, the
+ * kernel's call to the object holding it. */
+export let graphOver = (
+  ask: (make: () => Request, options?: FetchCall) => Promise<Response>,
+): {
+  read(q: string): Promise<Bundle[]>
+  apply(bundles: Bundle[], by: string): Promise<unknown>
+} => {
+  let send = async (asked: Graphed) => {
+    let r = await ask(
+      () =>
+        new Request(`https://builder${GRAPH}`, {
+          method: 'POST',
+          headers: {
+            'x-yak-kernel': '1',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(asked),
+        }),
+      { replayable: !asked.bundles },
+    )
+    if (!r.ok) throw new Error(`operator graph ${r.status}: ${await r.text()}`)
+    return await r.json()
+  }
+  return {
+    read: async (q) => await send({ q }) as Bundle[],
+    apply: (bundles, by) => send({ bundles, by }),
+  }
 }

@@ -32,7 +32,9 @@ import { outlasted, type ScriptRun } from './outlast.ts'
 import { runKey } from './outlast-home.ts'
 import { connectedTools } from './connected-mcp.ts'
 import { admitted, hearing } from './refusals.ts'
-import { opened, operatorIn, operatorOf, ran } from './repl.ts'
+import { opened, ran, storeIn } from '@yaks/code-mode/repl-rows'
+import { graphOver } from '@yaks/operator/operator-graph'
+import { builderOf } from './build-door.ts'
 import type { Answer, Called, Timed } from '@yaks/code-mode'
 import { clock } from '@yaks/workerd/timing'
 import { sharing } from '@yaks/workerd/shared'
@@ -371,7 +373,7 @@ export let coded = <T extends Options>(
       },
     } satisfies Tool
   }
-  // The REPL a script asks to run in (repl.ts): its rows are its space's.
+  // The REPL a script asks to run in (@yaks/code-mode/repl-rows): its rows are its space's.
   let replOf = async (
     args: Args,
     spaced: () => Promise<{ eid: string }>,
@@ -391,8 +393,8 @@ export let coded = <T extends Options>(
     // is a row written there, never a round trip out of its object and back.
     let { eid: space } = await spaced()
     let operator = local?.space == space
-      ? operatorIn(local.graph)
-      : operatorOf(ctx.env, space)
+      ? storeIn(local.graph)
+      : graphOver(builderOf(ctx.env, space))
     let eid = await opened(operator, args.repl, {
       person: ctx.person,
       app,

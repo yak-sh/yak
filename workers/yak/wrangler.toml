@@ -343,7 +343,7 @@ name = "CHATS"
 class_name = "Chats"
 
 # One object per REPL: each code_mode cell run with `repl` runs as its facet,
-# so the cells share one database (repl-object.ts, index.ts `Repl`).
+# so the cells share one database (@yaks/code-mode/repl-object).
 [[durable_objects.bindings]]
 name = "REPLS"
 class_name = "Repl"

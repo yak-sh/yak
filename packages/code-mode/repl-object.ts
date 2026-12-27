@@ -1,20 +1,20 @@
-// One REPL's object (repl.ts, index.ts `Repl`): each of its cells runs here
+// One REPL's object (its rows are ./repl-rows.ts): each of its cells runs here
 // as its facet, the `Cell` Durable Object class the cell's Dynamic Worker
 // exports, so every cell's storage is the REPL's one database. Nothing can
 // load new code into a running isolate, so a cell aborts the facet and starts
 // it again with its own class; the facet's database carries over. What the
-// next cell declares again (@yaks/code-mode/repl `Carried`) is kept here, as
+// next cell declares again (./repl.ts `Carried`) is kept here, as
 // the facet's storage cannot be read from outside it. Its alarm, an hour after
 // the last cell, drops the facet and everything it kept.
-import { type Carried, cells } from '@yaks/code-mode/repl'
+import { type Carried, cells } from './repl.ts'
 import {
   type Lend,
   type Loader,
   type Running,
+  type ScriptBill,
   workerCode,
-} from '@yaks/code-mode/worker-loader'
-import { LASTS } from './repl.ts'
-import type { ScriptBill } from './script-spend.ts'
+} from './worker-loader.ts'
+import { LASTS } from './repl-rows.ts'
 
 type Facet = { run(bridge: unknown): Promise<string> }
 export type ReplState = {
@@ -90,7 +90,7 @@ export class Repl {
   }
 
   /** The REPL has ended: its facet's database and what it carried go. */
-  async alarm() {
+  async alarm(): Promise<void> {
     this.#ctx.facets.delete(CELL)
     await this.#ctx.storage.deleteAll()
   }

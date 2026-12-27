@@ -308,6 +308,12 @@ names and each function and class declaration's source (`cells`), so the next
 cell declares them again before its own code (`carry`). `declared` (./scan.ts)
 reads what a cell declares from its tokens.
 
+`@yaks/code-mode/repl-rows` keeps a REPL and its cells as rows (`opened`, `ran`)
+in a graph the host names, held in the process (`storeIn`) or reached over a
+wire. `@yaks/code-mode/repl-object` is the Durable Object class that runs the
+cells on Cloudflare; its alarm, an hour after the last cell, drops what they
+kept.
+
 ```ts
 import { type Carried, cells, described } from '@yaks/code-mode/repl'
 import { equal } from '@yaks/testing'

@@ -1,8 +1,8 @@
 import { equal, test } from '@yaks/testing'
-import type { Evaluate } from '@yaks/code-mode'
-import { described } from '@yaks/code-mode/repl'
-import { source } from '@yaks/code-mode/source'
-import type { Loader } from '@yaks/code-mode/worker-loader'
+import type { Evaluate } from './mod.ts'
+import { described } from './repl.ts'
+import { source } from './source.ts'
+import type { Loader } from './worker-loader.ts'
 import { strip } from '@yaks/esbuild/strip'
 import { Repl, type ReplState } from './repl-object.ts'
 

@@ -74,7 +74,7 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
       words: ['spend', 'untallied', 'tally_days'],
       with: { pooled: true },
     },
-    // Its REPLs and their cells (repl.ts).
+    // Its REPLs and their cells (@yaks/code-mode/repl-rows).
     '@yaks/code-mode',
     '@yaks/context',
     '@yaks/effects',

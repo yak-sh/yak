@@ -6,6 +6,8 @@
     ".": "./mod.ts",
     "./source": "./source.ts",
     "./repl": "./repl.ts",
+    "./repl-object": "./repl-object.ts",
+    "./repl-rows": "./repl-rows.ts",
     "./worker-loader": "./worker-loader.ts",
     "./deno": "./deno.ts",
     "./vocab": "./vocab.ts"
@@ -18,10 +20,13 @@
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/process": "0.2.43",
+    "@yaks/query": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/vocab": "0.2.43"
   },
   "devDependencies": {
+    "@yaks/esbuild": "0.2.43",
+    "@yaks/ram": "0.2.43",
     "@yaks/testing": "0.2.43"
   }
 }

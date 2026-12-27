@@ -1,25 +1,29 @@
 import { equal, test, throws } from '@yaks/testing'
-import { mint } from '@yaks/graph'
+import { graph, mint } from '@yaks/graph'
 import { whole } from '@yaks/query'
-import { LASTS, opened, operatorIn, ran } from './repl.ts'
-import { operatorMemory } from './operator-testing.ts'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { LASTS, opened, ran, storeIn } from './repl-rows.ts'
+import { codeModeDoc } from './vocab.ts'
 
-let store = () => {
-  let { g } = operatorMemory()
-  return { g, operator: operatorIn(g) }
+let vocab = loadVocab([codeModeDoc])
+
+let kept = () => {
+  let g = graph({ vocab, storage: ram(vocab) })
+  return { g, store: storeIn(g) }
 }
 let person = mint()
 
-test("a REPL is a row of its space's Operator store, and each cell another", async () => {
-  let { g, operator } = store()
+test('a REPL is a row of the graph that keeps it, and each cell another', async () => {
+  let { g, store } = kept()
   let app = mint()
-  let repl = await opened(operator, 'new', { person, app, now: 0 })
+  let repl = await opened(store, 'new', { person, app, now: 0 })
   equal((await g.read(whole(`.entity.eid=${repl}`)))[0].repl, {
     app,
     until: new Date(LASTS).toISOString(),
   })
-  equal(await opened(operator, repl, { person, now: 1000 }), repl)
-  await ran(operator, repl, 'return 1', { value: 1, calls: [], repl }, {
+  equal(await opened(store, repl, { person, now: 1000 }), repl)
+  await ran(store, repl, 'return 1', { value: 1, calls: [], repl }, {
     person,
     now: 1000,
   })
@@ -36,24 +40,24 @@ test("a REPL is a row of its space's Operator store, and each cell another", asy
 })
 
 test('a REPL past its hour, or one never started, is refused with the way to start one', async () => {
-  let { operator } = store()
-  let repl = await opened(operator, 'new', { person, now: 0 })
+  let { store } = kept()
+  let repl = await opened(store, 'new', { person, now: 0 })
   await throws(
-    () => opened(operator, repl, { person, now: LASTS }),
+    () => opened(store, repl, { person, now: LASTS }),
     'start another with repl: "new"',
   )
   await throws(
-    () => opened(operator, mint(), { person, now: 0 }),
+    () => opened(store, mint(), { person, now: 0 }),
     'start one with repl: "new"',
   )
 })
 
 test("a cell keeps a large answer's receipts and error, not its value", async () => {
-  let { g, operator } = store()
-  let repl = await opened(operator, 'new', { person, now: 0 })
+  let { g, store } = kept()
+  let repl = await opened(store, 'new', { person, now: 0 })
   let value = 'x'.repeat(70_000)
   let answer = { value, calls: [], repl }
-  await ran(operator, repl, 'return big', answer, {
+  await ran(store, repl, 'return big', answer, {
     person,
     now: 0,
   })

@@ -383,12 +383,12 @@ export let classes: Record<string, Deferred> = {
   // A bot listening on a chat platform's socket (chat.ts): yaks.app's own,
   // hearing each server a space added it to, or one a space brought.
   // One object per REPL, running each of its cells as its facet
-  // (repl-object.ts).
+  // (@yaks/code-mode/repl-object).
   Repl: entered(
     DurableObject,
     REPL,
     async (ctx: never, env) =>
-      new (await import('../repl-object.ts')).Repl(
+      new (await import('@yaks/code-mode/repl-object')).Repl(
         ctx,
         env.LOADER!,
         lending(env),

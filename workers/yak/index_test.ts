@@ -26,7 +26,7 @@ import { Purger } from '@yaks/workerd/purge'
 import { Outlast } from './outlast-object.ts'
 import { LexiconStore } from './lexicon.ts'
 import { Listening } from './chat.ts'
-import { Repl } from './repl-object.ts'
+import { Repl } from '@yaks/code-mode/repl-object'
 
 // Every method the tracker's wrap gives the class, inherited ones too.
 let methods = (C: { prototype: object }) =>
