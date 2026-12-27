@@ -530,19 +530,7 @@ export let routes = (env: Env): Passing[] => {
       )),
     // The store mover's sweep (sweep.ts, D-45640): the owner's door onto every
     // store's rehearsal and wake.
-    ...on([
-      sweep.PATH,
-      sweep.IDLE_PATH,
-      sweep.ACCOUNT_PATH,
-      sweep.RELOCATE_PATH,
-      sweep.OPERATOR_PATH,
-      sweep.STORE_COPY_PATH,
-      sweep.GRAVES_PATH,
-      sweep.USES_PATH,
-      sweep.OPERATOR_GRAPH_PATH,
-      sweep.ICONS,
-      sweep.VIDEO_POSTERS,
-    ], (req) => sweep.fetch(req, env)),
+    ...on(sweep.SWEEP_PATHS, (req) => sweep.fetch(req, env)),
     // What breaks in the platform's own pages (page-report.ts).
     ...on(REPORT_PATH, (req) => pageReport.answer(req, env)),
     ...on(INTERACTION_PATH, (req) => pageReport.interactions(req, env)),

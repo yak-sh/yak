@@ -26,6 +26,7 @@
     "./hosted-vocab": "./hosted-vocab.ts",
     "./mover": "./mover.ts",
     "./sweep-stores": "./sweep-stores.ts",
+    "./sweep-doors": "./sweep-doors.ts",
     "./rates": "./rates.ts",
     "./calls": "./calls.ts",
     "./look": "./look.ts"
@@ -57,6 +58,7 @@
     "@yaks/html": "0.2.43",
     "@yaks/id": "0.2.43",
     "@yaks/mail": "0.2.43",
+    "@yaks/member": "0.2.43",
     "@yaks/model": "0.2.43",
     "@yaks/operator": "0.2.43",
     "@yaks/platform": "0.2.43",

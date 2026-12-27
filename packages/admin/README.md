@@ -191,6 +191,9 @@ imports each as `@yaks/admin/<name>`, and @yaks/platform imports none of them.
   retained trash copy
 - `sweep-stores`: the admin mover endpoint and fleet store inventory, including
   sample and visitor stores
+- `sweep-doors`: `sweepDoor(req, host)`, the platform owner's doors onto every
+  store, account and space: moving, relocating, copying and querying a store,
+  trashing an account, and reading idle spaces, graves and an app's `uses`
 - `mover`: what the store mover answers: a store a sweep asks, a rule's name,
   and where a rule stands in a store
 - `hosted-vocab`: the words a yaks.app store keeps, `admin_budget`, `admin_fee`
