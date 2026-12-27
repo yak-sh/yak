@@ -330,6 +330,8 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   graph, falling back to full startup when the request needs it.
 - `alarm-recovery`: restores a store's alarm from recorded work at startup or
   after a lightweight listing.
+- `store-answer`: the order a ready store asks its doors, branches, socket,
+  queries and writes in.
 - `store-schedule`: fires a store's wakes from its own alarm, arms it for the
   next instant its rows owe, and answers the directory's hourly check.
 - `store-merge`, `store-listing`, `query-refusal`, `write-owner`: the plan of

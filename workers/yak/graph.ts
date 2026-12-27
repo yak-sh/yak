@@ -20,9 +20,8 @@ import { storeFences } from '@yaks/directory/store-fences'
 import { callerLeft } from '@yaks/store/caller-left'
 import { slowRequests } from '@yaks/directory/slow-requests'
 import { mending } from '@yaks/durable-object/directory-protocol'
-import { readBatch } from '@yaks/api/read-batches'
+import { storeAnswer } from '@yaks/store/store-answer'
 import { gitLoan } from '@yaks/directory/directory-git'
-import { reset } from '@yaks/durable-object/door'
 import { type Erasing, TRASH_DOORS, trashDoors } from '@yaks/store/graph-trash'
 import { kernelOnly } from '@yaks/store/kernel-door'
 import { uploadDoors } from '@yaks/blob/upload-doors'
@@ -45,7 +44,6 @@ import {
 import {
   copyOf,
   EPOCH,
-  MEND_PATH,
   READS,
   servingDirectory,
 } from '@yaks/directory/directory-copy'
@@ -287,7 +285,7 @@ import {
 } from '@yaks/store/store-physical'
 import { gravesTold, MOURN, mournDoor, MOURNED } from '@yaks/directory/deaths'
 import { mourned } from './deaths.ts'
-import { announceRelease, broadcast } from '@yaks/store/page-notice'
+import { broadcast } from '@yaks/store/page-notice'
 import { rowNames } from '@yaks/store/row-names'
 import { teachQuery } from '@yaks/store/teach-query'
 import type { Actor, Bundle, Graph, Plugin, ReadOpts } from '@yaks/graph'
@@ -315,7 +313,6 @@ import { branchPages } from '@yaks/store/branch-pages'
 import { logDoors } from '@yaks/store/log-doors'
 import { storeDoors } from '@yaks/store/store-doors'
 import { directoryDoors } from '@yaks/directory/directory-doors'
-import { answering } from '@yaks/api/routed'
 import { toolDoor } from '@yaks/store/tool-door'
 import { OPEN, runner } from '@yaks/tools'
 import { callDoor, type Calls, saying } from '@yaks/tools/call-door'
@@ -350,8 +347,6 @@ import {
   BRANCH,
   doorOf,
   HEARD,
-  HEED,
-  HEED_OPERATOR,
   SENT,
   STORE_STALL,
   WAKE,
@@ -4552,95 +4547,32 @@ export class Store extends Durable {
   #screened = (reader: ReadOpts) => (line: string) =>
     this.#texts.screen(line, this.#graph.scope(reader))
 
-  async #answer(request: Request, notice: number | null): Promise<Response> {
-    let path = new URL(request.url).pathname
-    let kernel = request.headers.get('x-yak-kernel') == '1'
-    // Brought up for the request behind it (door.ts `WAKE`), and nothing more.
-    if (path == WAKE && kernel) return new Response(null, { status: 204 })
-    if (
-      path == MEND_PATH && kernel && request.method == 'POST' &&
-      this.kind == 'directory'
-    ) {
+  // The order those doors are asked in, with its socket, reads and writes
+  // (@yaks/store/store-answer).
+  #answer = storeAnswer({
+    kind: () => this.kind,
+    graph: () => this.#graph,
+    callers: this.#callers,
+    authenticate: (request) => this.#auth(request),
+    mend: async () => {
       let copy = this.#fences.copy()
       if (copy) await this.#fences.mend(copy)
-      return new Response(null, { status: 204 })
-    }
-    if (kernel && path == '/role-reach' && request.method == 'GET') {
-      return Response.json(
-        await this.#graph.rows('.count', this.#callers.read(request)),
-      )
-    }
-    let branch = path.startsWith('/branches')
-      ? null
-      : request.headers.get(BRANCH)
-    if (branch != null && !/^\d+$/.test(branch)) {
-      throw new Refused(`no branch ${branch}`)
-    }
-    if (kernel && path == '/visitor-stream' && request.method == 'GET') {
-      let { streamChat } = await import('@yaks/operator/visitor-stream')
-      let subs = branch == null
-        ? this.#subs!
-        : (await this.#doorsOn(Number(branch))).subs
-      return streamChat(request, subs)
-    }
-    if (branch != null) {
-      let id = Number(branch)
-      return await this.#callers.onBranch(
-        id,
-        () => this.#onBranch(request, id),
-      )
-    }
-    let said = await answering(this.#doors, request)
-    if (said) return said
-    // A release belongs to the store, not a subscription. Tell even sockets
-    // whose page has not subscribed yet; the page decides when to reload.
-    if (notice != null) {
-      let space = request.headers.get('x-yak-space')
-      if (space && this.#get('space') != space) this.#put('space', space)
-      return announceRelease(
-        notice,
-        (packet) => this.#broadcast(packet, 'POST /released'),
-      )
-    }
-
-    // The socket is a read that stays open, and it is the one door @yaks/api
-    // does not answer here — hibernation is the runtime's, so `sockets` takes
-    // it — which would leave it the one door with no policy on it. So it asks
-    // the same seam, by hand, at the handshake. A watch of a word this app
-    // borrows is answered across its home (`#spanning`). The directory holds
-    // no app, so nobody has standing on its own socket (`#socketStanding`):
-    // its person's reads are `/person/ws`, and this one is not opened only to
-    // be refused on its first frame.
-    if (path == '/ws' && this.kind == 'directory') {
-      return json(
-        { error: 'NotFound', message: 'the directory’s socket is /person/ws' },
-        404,
-      )
-    }
-    if (path == '/ws') {
-      let actor
-      try {
-        actor = await this.#auth(request)
-      } catch (e) {
-        return refuse(e, request)
-      }
-      let read = this.#callers.read(request)
-      return this.#live.accept(request, read, { actor, speaks: read.speaks })
-    }
-    if (path == '/query') {
-      if (this.kind == 'app') {
-        let heed = request.headers.get(HEED)
-        if (heed) this.#heralds.heed('borrowers', heed)
-        let operator = request.headers.get(HEED_OPERATOR)
-        if (operator) this.#heralds.heed('operators', operator)
-      }
-      return await this.#queries.asked(request)
-    }
-    if (path == READS && this.kind == 'directory') {
-      return await readBatch(request, this.#queries.asked, reset)
-    }
-    return await this.#route(request)
-  }
+    },
+    subs: async (branch) =>
+      branch == null ? this.#subs! : (await this.#doorsOn(branch)).subs,
+    visitor: async (request, subs) =>
+      (await import('@yaks/operator/visitor-stream')).streamChat(request, subs),
+    branch: (request, id) => this.#onBranch(request, id),
+    doors: () => this.#doors,
+    space: (space) => {
+      if (this.#get('space') != space) this.#put('space', space)
+    },
+    broadcast: (packet, request) => this.#broadcast(packet, request),
+    live: () => this.#live,
+    heralds: this.#heralds,
+    query: (request) => this.#queries.asked(request),
+    route: (request) => this.#route(request),
+  })
 
   // The kept writes and effect runs, for review (@yaks/store/log-doors).
   #logDoors = logDoors({
