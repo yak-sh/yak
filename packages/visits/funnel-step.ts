@@ -136,10 +136,10 @@ export let clicked = async (
 }
 
 /** Where a page's script (public/cta.js) posts the page it runs on: a home
- * page, or an app's own page (app-page.ts). */
+ * page, or an app's own page (@yaks/gallery/app-page). */
 export let LOADED = '/api/loaded'
 
-// Whether a path is an app's own page, `/apps/<name>`, as app-page.ts reads it.
+// Whether a path is an app's own page, `/apps/<name>`, as @yaks/gallery/app-page reads it.
 let listing = (path: string) =>
   path.startsWith(PAGE) && /^[^/]+$/.test(path.slice(PAGE.length))
 

@@ -1,9 +1,10 @@
-// A publisher's page (publisher-page.ts): what a space shares in public, each
+// A publisher's page (@yaks/gallery/publisher-page): what a space shares in public, each
 // with its reputation, its installs across all of it and its own web address,
 // and nothing for a space that shares nothing.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { addresses, answer, listedPages } from './publisher-page.ts'
+import { addresses, listedPages } from '@yaks/gallery/publisher-page'
+import { publisherPage as answer } from './listing-pages.ts'
 import { keepListings } from '@yaks/connections/connection-catalog'
 import { INTEGRATION, integrationEid } from '@yaks/connections/identity'
 import { PUBLISHED } from '@yaks/connections/integrations'

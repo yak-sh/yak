@@ -20,7 +20,7 @@ import { pathOf } from '../../plugins/yaks-app/docs.ts'
 import { PATHS } from '@yaks/visits/variant'
 import { RENDERED } from './seo.ts'
 import { SITE } from '@yaks/site/listed-pages'
-import { listedPages } from './publisher-page.ts'
+import { listedPages } from '@yaks/gallery/publisher-page'
 
 export let search = async (
   req: Request,

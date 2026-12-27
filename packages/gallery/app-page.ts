@@ -16,18 +16,12 @@
 // since it reads the offers (`shown`) and is served uncached, as the install
 // page is.
 import { mode, reads } from '@yaks/member'
-import type { Directory } from './directory.ts'
-import type { Env } from './env.ts'
+import type { Directory } from '@yaks/directory/directory'
 import { caught } from '@yaks/workerd/defects'
-import {
-  openable,
-  reputing,
-  type Shown,
-  shown,
-} from '@yaks/gallery/gallery-listings'
-import { pictureOf } from '@yaks/gallery/app-picture'
+import { openable, reputing, type Shown, shown } from './gallery-listings.ts'
+import { pictureOf } from './app-picture.ts'
 import { PAGE, pageAt, publisherAt } from '@yaks/platform/routes'
-import { reputationOf } from '@yaks/gallery/reputation-view'
+import { reputationOf } from './reputation-view.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Button, Card, Form, State } from '@yaks/ui/parts'
 import { bought, buyWords } from '@yaks/selling/price'
@@ -36,11 +30,10 @@ import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { appReferralLink } from '@yaks/member/app-referral'
 import { installAt } from '@yaks/platform/routes'
 import { lost } from '@yaks/site/status-pages'
-import { drawn } from './site/copy.ts'
-import { head } from '@yaks/site/shell'
+import { type Drawn, head } from '@yaks/site/shell'
 import { asset } from '@yaks/platform/site-assets'
 
-export let page = (a: Shown, env: Host = {}) => {
+let page = (drawn: Drawn, a: Shown, env: Host = {}): Response => {
   // A stranger who cannot open it is offered the copy and nothing to open.
   let opened = openable(a, env)
   let listed = !!a.app.gallery?.listedAt
@@ -149,12 +142,13 @@ export let page = (a: Shown, env: Host = {}) => {
 
 /** The page for the app published under the name in `path`, or a 404 once
  * nothing is published under it. */
-export let answer = async (
+export let appPage = (drawn: Drawn) =>
+async (
   req: Request,
-  env: Env,
+  env: Parameters<typeof pictureOf>[0],
   path: string,
   dir: Directory,
-) => {
+): Promise<Response> => {
   if (!['GET', 'HEAD'].includes(req.method)) {
     return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } })
   }
@@ -170,5 +164,5 @@ export let answer = async (
     caught(e, { request: 'app page picture' })
     return ''
   })
-  return page({ ...found, shot }, env)
+  return page(drawn, { ...found, shot }, env)
 }

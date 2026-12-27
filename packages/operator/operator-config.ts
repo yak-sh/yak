@@ -96,7 +96,7 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
       words: ['installed', 'upstream', 'build_slot'],
     },
     // The rounds a skill is compared and improved in (@yaks/operator/operator-trials),
-    // which its public page shows (skill-page.ts), and the names a round's
+    // which its public page shows (@yaks/gallery/skill-page), and the names a round's
     // file finds its rows again by.
     '@yaks/trial',
     // The texts it sends and receives for a person (operator-texts.ts).

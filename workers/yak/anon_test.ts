@@ -28,7 +28,7 @@ let OPEN = [
   // page whether or not anybody has signed in (@yaks/gallery/gallery-page, T-34478).
   'gallery_search',
   'guide',
-  // The integration directory: a public page too (integrations.ts, T-132636).
+  // The integration directory: a public page too (@yaks/gallery/integrations-page, T-132636).
   'integration_list',
 ]
 

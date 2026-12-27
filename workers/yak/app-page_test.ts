@@ -1,9 +1,9 @@
-// A published app's own page (app-page.ts), drawn from the offers as a
+// A published app's own page (@yaks/gallery/app-page), drawn from the offers as a
 // stranger reaches it: opening the app first, making a copy second, and gone
 // once nothing is published under its name.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { answer } from './app-page.ts'
+import { appPage as answer } from './listing-pages.ts'
 import type { Directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'

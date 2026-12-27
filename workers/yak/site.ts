@@ -63,9 +63,9 @@ import * as docs from './docs.ts'
 import { CARD, IMAGE, image, pictures } from '@yaks/gallery/app-picture'
 import { listed as listings } from '@yaks/gallery/gallery-listings'
 import { hostedPage, made } from '@yaks/gallery/home-examples'
-import { galleryPage } from './listing-pages.ts'
+import { galleryPage, integrationsPage } from './listing-pages.ts'
 import { INTEGRATIONS } from '@yaks/site/listed-pages'
-import { page as integrations, rating } from './integrations.ts'
+import { rating } from '@yaks/gallery/integrations-page'
 import { apex, type Host, url } from '@yaks/platform/host'
 import { lost } from '@yaks/site/status-pages'
 import { askEmail } from './signin-pages.ts'
@@ -400,7 +400,7 @@ let rendered = async (
   } else if (path == INTEGRATIONS.path) {
     page = await c.time('listed', () => integrationDirectory(env, dir))
       .then((all) => rating(dir, all))
-      .then((all) => integrations(all, env))
+      .then((all) => integrationsPage(all, env))
   } else if (path == LOGIN) {
     // The card identity.ts shows someone not signed in, with nowhere to go back.
     page = await c.time(

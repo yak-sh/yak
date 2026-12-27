@@ -33,6 +33,9 @@ stay in `@yaks/platform/installs`.
 A host lends the site's header (@yaks/site/shell `Drawn`) and who is signed in.
 
 - `gallery-page`: the gallery, and an app as a card of it.
+- `app-page`, `skill-page`, `publisher-page`: the page of one published app, one
+  listed skill, and everything a space shares.
+- `integrations-page`: the services a yaks app can call.
 - `app-picture`: the picture an app is shown by, and the address serving it.
 - `home-examples`: the demo space's apps, spliced into the home page's file.
 - `review-letters`, `review-ticket`, `review-page`: the letters a review is

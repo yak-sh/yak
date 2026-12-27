@@ -19,38 +19,42 @@
 // yaks.app hosts shows its licence notice; one whose licence allows no copy
 // shows a link to its source in place of its instructions
 // (shared-skill.ts `linked`).
-import type { Directory, SkillOffer } from './directory.ts'
+import type { Directory, SkillOffer } from '@yaks/directory/directory'
 import type { Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
 import { caught } from '@yaks/workerd/defects'
 import { publisherAt, skillPageAt, SKILLS } from '@yaks/platform/routes'
-import { type Reputation, reputation } from '@yaks/gallery/gallery-reputation'
-import { reputationOf } from '@yaks/gallery/reputation-view'
-import { standing } from '@yaks/gallery/gallery-review'
-import { spaceGraph } from './build-door.ts'
+import { type Reputation, reputation } from './gallery-reputation.ts'
+import { reputationOf } from './reputation-view.ts'
+import { standing } from './gallery-review.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Card, More, Rows } from '@yaks/ui/parts'
 import { detailRow } from '@yaks/dashboard/page-parts'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { lost } from '@yaks/site/status-pages'
-import { drawn } from './site/copy.ts'
-import { head } from '@yaks/site/shell'
+import { type Drawn, head } from '@yaks/site/shell'
 import { type Measured, versions } from '@yaks/trial/measured'
 import { linked } from '@yaks/directory/upstream'
 
 /** The skills that have a page: every one listed, newest first. */
-export let paged = async (dir: Directory) =>
+export let paged = async (
+  dir: Directory,
+): ReturnType<Directory['skillOffers']> =>
   (await dir.skillOffers('listed')).filter((s) => standing(s.skill) == 'listed')
+
+/** The store a skill's rounds are read from. */
+export type Rounds = Parameters<
+  typeof import('@yaks/trial/round').roundsMeasured
+>[0]
 
 /** What the rounds of a skill measured, asked of its space's Operator. */
 export let measuredOf = async (
-  env: Env,
+  graph: () => Rounds,
   space: Space,
   skill: SkillOffer,
 ): Promise<Measured[]> => {
   let { roundsMeasured } = await import('@yaks/trial/round')
   return await roundsMeasured(
-    spaceGraph(env, space.eid),
+    graph(),
     skill.eid,
     space.eid,
   )
@@ -168,7 +172,8 @@ let instructions = (skill: SkillOffer) =>
         : null,
     ]
 
-export let page = (
+let page = (
+  drawn: Drawn,
   at: { space: Space; skill: SkillOffer },
   rounds: Measured[] | null,
   env: Host = {},
@@ -258,12 +263,19 @@ export let page = (
 }
 
 /** The page of the skill listed under the name in `path`, or a 404. */
-export let answer = async (
+export let skillPage = <E extends Host>(
+  { drawn, graph }: {
+    drawn: Drawn
+    /** a space's store, read as its kernel reads it */
+    graph: (env: E, space: string) => Rounds
+  },
+) =>
+async (
   req: Request,
-  env: Env,
+  env: E,
   path: string,
   dir: Directory,
-) => {
+): Promise<Response> => {
   if (!['GET', 'HEAD'].includes(req.method)) {
     return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } })
   }
@@ -273,12 +285,17 @@ export let answer = async (
     ? await dir.skillOffered({ name })
     : null
   if (!found || standing(found.skill) != 'listed') return lost(env)
-  let rounds = await measuredOf(env, found.space, found.skill).catch((e) => {
+  let rounds = await measuredOf(
+    () => graph(env, found.space.eid),
+    found.space,
+    found.skill,
+  ).catch((e) => {
     caught(e, { request: 'skill page results', space: found.space.eid })
     return null
   })
   let uptake = await dir.uptake(found.skill.eid, found.skill.space)
   return page(
+    drawn,
     found,
     rounds,
     env,

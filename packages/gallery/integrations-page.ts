@@ -23,14 +23,13 @@ import { Button, Card, More } from '@yaks/ui/parts'
 import { raw } from '@yaks/html'
 import { type Host, url } from '@yaks/platform/host'
 import { managePath } from '@yaks/platform/routes'
-import { drawn } from './site/copy.ts'
-import { head } from '@yaks/site/shell'
+import { type Drawn, head } from '@yaks/site/shell'
 import { INTEGRATIONS } from '@yaks/site/listed-pages'
 import { logo } from '@yaks/connections/connect-parts'
 import { drawn as theirs } from '@yaks/connections/theirs'
-import { type Directory, NO_UPTAKE } from './directory.ts'
-import { type Reputation, reputed } from '@yaks/gallery/gallery-reputation'
-import { reputationOf } from '@yaks/gallery/reputation-view'
+import { type Directory, NO_UPTAKE } from '@yaks/directory/directory'
+import { type Reputation, reputed } from './gallery-reputation.ts'
+import { reputationOf } from './reputation-view.ts'
 
 /** An entry with what yaks.app says of it (@yaks/gallery/gallery-reputation): how many other
  * spaces connected it and whether we feature it. Nothing in the directory is
@@ -61,11 +60,11 @@ let behind = (i: Listed) =>
     : 'Listed by its owner, not reviewed by yaks.app'
 
 /** What an agent is told of an entry, the phrases a card shows. */
-export let rated = (i: Rated) => [behind(i), ...reputed(i.reputation)]
+export let rated = (i: Rated): string[] => [behind(i), ...reputed(i.reputation)]
 
 /** Where a person adds an integration to a space of their own: their
  * connections page, offering it. */
-export let addAt = (env: Host, name: string) =>
+export let addAt = (env: Host, name: string): string =>
   url(env, `${managePath('connections')}#${encodeURIComponent(name)}`)
 
 // A site is linked only at https; a custom one is its owner's word, not ours.
@@ -148,60 +147,61 @@ let card = async (i: Rated, env: Host) => {
 }
 
 /** The integration directory's page: every entry, then how to add your own. */
-export let page = async (all: Rated[], env: Host = {}) =>
-  drawn(
-    head(
-      env,
-      INTEGRATIONS.title,
-      INTEGRATIONS.description,
-      url(env, INTEGRATIONS.path),
-    ),
-    h(
-      'main',
-      { className: 'Page' },
+export let integrationsPage =
+  (drawn: Drawn) => async (all: Rated[], env: Host = {}): Promise<Response> =>
+    drawn(
+      head(
+        env,
+        INTEGRATIONS.title,
+        INTEGRATIONS.description,
+        url(env, INTEGRATIONS.path),
+      ),
       h(
-        'section',
-        { className: 'Services', 'aria-labelledby': 'integrations' },
+        'main',
+        { className: 'Page' },
         h(
-          'div',
-          { className: 'Services_Intro' },
-          h('h1', { id: 'integrations', className: 'Title' }, 'Integrations'),
+          'section',
+          { className: 'Services', 'aria-labelledby': 'integrations' },
+          h(
+            'div',
+            { className: 'Services_Intro' },
+            h('h1', { id: 'integrations', className: 'Title' }, 'Integrations'),
+            h(
+              'p',
+              { className: 'Note' },
+              "Outside services a yaks app can call. Add a service to a space so apps in the space can use the service. yaks.app keeps the key, sends it only to the service's own address, and never hands it to an app.",
+            ),
+          ),
+          all.length
+            ? h(
+              'ul',
+              { className: 'Services_List' },
+              await Promise.all(all.map((i) => card(i, env))),
+            )
+            : h('p', { className: 'Note' }, 'Nothing is listed yet.'),
+        ),
+        h(
+          Card,
+          {
+            className: 'Join',
+            'aria-labelledby': 'yours',
+            titleId: 'yours',
+            title: 'Share a service of your own',
+          },
           h(
             'p',
             { className: 'Note' },
-            "Outside services a yaks app can call. Add a service to a space so apps in the space can use the service. yaks.app keeps the key, sends it only to the service's own address, and never hands it to an app.",
+            "On your space's Connections page, add a service key and write instructions for getting a key. List the service in the integrations catalog so others can connect the service to their own spaces with their own keys.",
           ),
-        ),
-        all.length
-          ? h(
-            'ul',
-            { className: 'Services_List' },
-            await Promise.all(all.map((i) => card(i, env))),
-          )
-          : h('p', { className: 'Note' }, 'Nothing is listed yet.'),
-      ),
-      h(
-        Card,
-        {
-          className: 'Join',
-          'aria-labelledby': 'yours',
-          titleId: 'yours',
-          title: 'Share a service of your own',
-        },
-        h(
-          'p',
-          { className: 'Note' },
-          "On your space's Connections page, add a service key and write instructions for getting a key. List the service in the integrations catalog so others can connect the service to their own spaces with their own keys.",
-        ),
-        h(
-          'p',
-          { className: 'Join_Doors' },
           h(
-            Button,
-            { mod: 'go', href: url(env, managePath('connections')) },
-            'Your connections',
+            'p',
+            { className: 'Join_Doors' },
+            h(
+              Button,
+              { mod: 'go', href: url(env, managePath('connections')) },
+              'Your connections',
+            ),
           ),
         ),
       ),
-    ),
-  )
+    )

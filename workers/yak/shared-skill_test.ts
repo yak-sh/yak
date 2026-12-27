@@ -7,15 +7,14 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { platform, signedInAs } from './testing.ts'
 import { REVIEW as GALLERY_REVIEW } from '@yaks/gallery/review-ticket'
-import { galleryReview } from './listing-pages.ts'
+import { galleryReview, skillPage } from './listing-pages.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf, META } from './directory.ts'
 import { operatorMemory, storeApi, unwatched } from './operator-testing.ts'
 import { repoSkills } from '@yaks/persona/skills'
 import { skillText } from '@yaks/operator/operator-skills'
 import { workerAsked, workerDoor } from '@yaks/operator/operator-worker-door'
-import * as skillPage from './skill-page.ts'
-import * as publisherPage from './publisher-page.ts'
+import { addresses as publishedAddresses } from '@yaks/gallery/publisher-page'
 import { publisherAt, skillPageAt, SKILLS } from '@yaks/platform/routes'
 import { KEPT, SPACE } from './build-door.ts'
 import { replyTo } from '@yaks/platform/host'
@@ -128,7 +127,7 @@ let copy = async (title: string) =>
   skillText(await repoSkills(storeOf(shop).g), title)
 let page = async (name: string) => {
   let path = `${SKILLS}${name}`
-  let answer = await skillPage.answer(
+  let answer = await skillPage(
     new Request(`https://yaks.app${path}`),
     env,
     path,
@@ -258,7 +257,7 @@ test("a listed skill's page shows its text, and what a person picked in the plat
   )
 
   // Every listed skill's page is in the sitemap, and so is its publisher's.
-  let addresses = await publisherPage.addresses(dir, env)
+  let addresses = await publishedAddresses(dir, env)
   assertEquals(addresses.includes(skillPageAt('page-copy', env)), true)
   assertEquals(addresses.includes(publisherAt('kitchen', env)), true)
 })

@@ -589,7 +589,7 @@ export let OPERATOR_ICON = '/connector-512.png'
  * `installing`). */
 export let manifestPath = (space: string) =>
   `${MANAGE}/${encodeURIComponent(space)}/${MANIFEST}`
-// Where each published app's own page lives (workers/yak app-page.ts): one
+// Where each published app's own page lives (@yaks/gallery/app-page): one
 // address per platform-wide name, listed or not.
 export let PAGE = '/apps/'
 /** A published app's own page on the platform. */
@@ -597,7 +597,7 @@ export let PAGE = '/apps/'
 export let pageAt = (name: string, env: Host = {}): string =>
   url(env, `${PAGE}${encodeURIComponent(name)}`)
 
-// Where each listed skill's own page lives (workers/yak skill-page.ts).
+// Where each listed skill's own page lives (@yaks/gallery/skill-page).
 export let SKILLS = '/skills/'
 /** A published skill's own page on the platform. */
 /// skillPageAt('pitching') -> 'https://yaks.app/skills/pitching'
@@ -605,7 +605,7 @@ export let skillPageAt = (name: string, env: Host = {}): string =>
   url(env, `${SKILLS}${encodeURIComponent(name)}`)
 
 // Where the page of a space that shares anything in public lives
-// (workers/yak publisher-page.ts): one address per space slug.
+// (@yaks/gallery/publisher-page): one address per space slug.
 export let PUBLISHER = '/spaces/'
 /** The page of a space that shares anything in public. */
 /// publisherAt('ada') -> 'https://yaks.app/spaces/ada'

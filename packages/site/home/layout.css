@@ -1185,7 +1185,7 @@
     padding: var(--half-gap);
   }
 
-  /* A published app's own page (app-page.ts): its name, what it is and
+  /* A published app's own page (@yaks/gallery/app-page): its name, what it is and
      where it was made, its picture, then its two doors, opening it first. */
   .Listing {
     display: grid;
@@ -1226,14 +1226,14 @@
     font-weight: 600;
   }
 
-  /* A publisher's page (publisher-page.ts): what a space shares, a part
+  /* A publisher's page (@yaks/gallery/publisher-page): what a space shares, a part
      each for its apps, skills and integrations. */
   .Publisher_Part {
     display: grid;
     gap: var(--half-gap);
   }
 
-  /* A published skill's page (skill-page.ts): its instructions, then each
+  /* A published skill's page (@yaks/gallery/skill-page): its instructions, then each
      round it was measured in, a case at a time with every output under it. */
   .Measured {
     display: grid;
@@ -1252,7 +1252,7 @@
     padding-top: var(--half-gap);
   }
 
-  /* The integration directory (integrations.ts): a card a service, its head
+  /* The integration directory (@yaks/gallery/integrations-page): a card a service, its head
      the service and the way to add it, then what it is, where its key goes
      and how to get one. */
   .Services {

@@ -6,7 +6,7 @@
 // It shows what is already public: the apps the gallery listed (@yaks/gallery/gallery-listings),
 // the skills yaks.app reviewed and listed (skill-page.ts), and the
 // integrations the space listed in the integration directory
-// (integrations.ts). A space that shares none of these has no page, so the
+// (integrations-page.ts). A space that shares none of these has no page, so the
 // address of a space that keeps to itself answers as nothing published.
 //
 // Its web address is a domain the space attached and verified for itself
@@ -14,22 +14,28 @@
 // page is read, never stored, the way each listing counts its own
 // (@yaks/gallery/gallery-reputation `reputation`).
 import { type Listed, listingIn } from '@yaks/connections/integrations'
-import { type Directory, NO_UPTAKE, type SkillOffer } from './directory.ts'
+import {
+  type Directory,
+  NO_UPTAKE,
+  type SkillOffer,
+} from '@yaks/directory/directory'
 import type { Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
-import { card } from '@yaks/gallery/gallery-page'
-import { listed, openable, type Shown } from '@yaks/gallery/gallery-listings'
+import { card } from './gallery-page.ts'
+import { listed, openable, type Shown } from './gallery-listings.ts'
 import {
   integrationLogo,
   PUBLISHER,
   publisherAt,
   skillPageAt,
 } from '@yaks/platform/routes'
-import { type Reputation, reputation } from '@yaks/gallery/gallery-reputation'
-import { reputationOf } from '@yaks/gallery/reputation-view'
+import { type Reputation, reputation } from './gallery-reputation.ts'
+import { reputationOf } from './reputation-view.ts'
 import { INTEGRATIONS } from '@yaks/site/listed-pages'
-import { type Rated, rating } from './integrations.ts'
-import { integrationDirectory } from '@yaks/connections/connection-catalog'
+import { type Rated, rating } from './integrations-page.ts'
+import {
+  type CatalogEnv,
+  integrationDirectory,
+} from '@yaks/connections/connection-catalog'
 import { listingResults, publishedPages } from '@yaks/dashboard/jump-listings'
 import { paged } from './skill-page.ts'
 import { createElement as h, type ReactNode } from 'react'
@@ -37,8 +43,7 @@ import { Card, Logo, Rows } from '@yaks/ui/parts'
 import { type Host, spaceHost, url as siteUrl } from '@yaks/platform/host'
 import { spaceReferralLink } from '@yaks/member/app-referral'
 import { lost } from '@yaks/site/status-pages'
-import { drawn } from './site/copy.ts'
-import { head } from '@yaks/site/shell'
+import { type Drawn, head } from '@yaks/site/shell'
 
 /** A skill as its publisher's page lists it. */
 export type SharedSkill = { skill: SkillOffer; reputation: Reputation }
@@ -54,19 +59,19 @@ export type Published = {
 }
 
 /** Whether a space has anything shared in public, and so a page. */
-export let shares = (p: Published) =>
+export let shares = (p: Published): boolean =>
   p.apps.length + p.skills.length + p.integrations.length > 0
 
 let everything = (p: Published) => [...p.apps, ...p.skills, ...p.integrations]
 
 /** How many other spaces installed anything the space shared. */
-export let installed = (p: Published) =>
+export let installed = (p: Published): number =>
   everything(p).reduce((n, s) => n + (s.reputation?.installs ?? 0), 0)
 
 /** How everything the space shared is rated (T-160643), as a line: the mean
  * of every counted rating, each thing's weighted by how many spaces rated it,
  * or null when nothing is rated. */
-export let ratedAcross = (p: Published) => {
+export let ratedAcross = (p: Published): string | null => {
   let all = everything(p).flatMap((s) => s.reputation?.rated ?? [])
   let count = all.reduce((n, r) => n + r.count, 0)
   if (!count) return null
@@ -75,7 +80,7 @@ export let ratedAcross = (p: Published) => {
 }
 
 /** The space's own web address: a domain it attached, or its subdomain. */
-export let addressOf = (p: Published, env: Host = {}) =>
+export let addressOf = (p: Published, env: Host = {}): string =>
   p.domains[0] ?? spaceHost(env, p.space.slug)
 
 /** What `space` has shared in public, read from the directory. */
@@ -144,15 +149,18 @@ let publications = async (
 }
 
 /** Every public app, skill and publisher page for the sitemap. */
-export let addresses = async (dir: Directory, env: Host = {}) =>
+export let addresses = async (
+  dir: Directory,
+  env: Host = {},
+): Promise<string[]> =>
   (await publications(dir, env, listingIn(dir))).pages.map((p) => p.href)
 
 /** The public directory's matches, including only integrations offered on its page. */
 export let listedPages = async (
   dir: Directory,
-  env: Env,
+  env: Host & CatalogEnv,
   q: string,
-) => {
+): Promise<ReturnType<typeof listingResults>> => {
   let { pages, integrations } = await publications(
     dir,
     env,
@@ -196,7 +204,7 @@ let section = (id: string, title: string, list: ReactNode) =>
   )
 
 /** The publisher's page. */
-export let page = (p: Published, env: Host = {}) => {
+let page = (drawn: Drawn, p: Published, env: Host = {}): Response => {
   let { space } = p
   let at = addressOf(p, env)
   let made = [
@@ -310,12 +318,13 @@ export let page = (p: Published, env: Host = {}) => {
 
 /** The page of the space under the slug in `path`, or a 404 where it shares
  * nothing in public. */
-export let answer = async (
+export let publisherPage = (drawn: Drawn) =>
+async (
   req: Request,
-  env: Env,
+  env: Host,
   path: string,
   dir: Directory,
-) => {
+): Promise<Response> => {
   if (!['GET', 'HEAD'].includes(req.method)) {
     return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } })
   }
@@ -324,5 +333,5 @@ export let answer = async (
   let space = slug && !slug.includes('/') ? await dir.space(slug) : null
   if (!space || space.trashed) return lost(env)
   let found = await publishedBy(dir, space, env)
-  return shares(found) ? page(found, env) : lost(env)
+  return shares(found) ? page(drawn, found, env) : lost(env)
 }

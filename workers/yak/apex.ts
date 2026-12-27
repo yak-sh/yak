@@ -33,11 +33,14 @@ import { directory, directoryOf } from './directory.ts'
 import { copyOf } from '@yaks/directory/directory-copy'
 import { bound, type Env, type Handler } from './env.ts'
 import { REVIEW as GALLERY_REVIEW } from '@yaks/gallery/review-ticket'
-import { galleryReview } from './listing-pages.ts'
-import * as skillPage from './skill-page.ts'
+import {
+  appPage,
+  galleryReview,
+  publisherPage,
+  skillPage,
+} from './listing-pages.ts'
 import * as install from './install.ts'
-import * as appPage from './app-page.ts'
-import * as publisherPage from './publisher-page.ts'
+import { addresses as publishedAddresses } from '@yaks/gallery/publisher-page'
 import { isListing, UI_GUIDE } from '@yaks/serving/kept-page'
 import { sprite } from '@yaks/dashboard/icons'
 import { copying } from '@yaks/dashboard/page-presentation'
@@ -580,7 +583,7 @@ export let routes = (env: Env): Passing[] => {
     // catalog's logos.
     ...on('*', (req, path) =>
       seo(req, path, env, () =>
-        publisherPage.addresses(
+        publishedAddresses(
           directory(bound(env.DIRECTORY, dirPart.fetch, env), {
             copy: copyOf(env),
             time: env.CLOCK,
@@ -605,20 +608,20 @@ export let routes = (env: Env): Passing[] => {
       return page
     }, 'GET'),
     ...on(INSTALL, (req) => install.answer(req, env, listed())),
-    // A published app's own page (app-page.ts): read from the offers on every
+    // A published app's own page (@yaks/gallery/app-page): read from the offers on every
     // visit, so an unpublished app's page is gone the moment it is. A listed
-    // skill's (skill-page.ts) and a publisher's (publisher-page.ts) are too.
+    // skill's (skill-page) and a publisher's (publisher-page) are too.
     ...on(
       `${PAGE}*`,
-      (req, path) => appPage.answer(req, env, path, listed()),
+      (req, path) => appPage(req, env, path, listed()),
     ),
     ...on(
       `${SKILLS}*`,
-      (req, path) => skillPage.answer(req, env, path, listed()),
+      (req, path) => skillPage(req, env, path, listed()),
     ),
     ...on(
       `${PUBLISHER}*`,
-      (req, path) => publisherPage.answer(req, env, path, listed()),
+      (req, path) => publisherPage(req, env, path, listed()),
     ),
     // The gallery's ticketed review stays on this uncached gateway.
     ...on(GALLERY_REVIEW, async (req, path) => {
