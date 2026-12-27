@@ -206,6 +206,8 @@ work on whole stores, and `routes`, the client an app's pages import.
 - `mover`: a store's rows brought into a new shape while it serves, a batch at a
   time. A `Rule` is data its host lists; `step` moves one batch, and `rehearse`
   runs rules in a transaction that is rolled back
+- `moving`: `movingOf(host, held, rule)`, the store as a mover's rule reaches
+  it, reading the retired words the rule's source still holds
 - `store-physical`: what a store answers its inspection from, counts and timings
   read without opening its graph
 - `query-cache`: a read's answer kept until the data's revision moves

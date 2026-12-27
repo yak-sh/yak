@@ -13,7 +13,6 @@ import {
   contract,
   fitOf,
   fitSchema,
-  install,
   KV,
   type Shape,
   SHARING,
@@ -80,6 +79,7 @@ import {
   selectingDeclaration,
 } from '@yaks/store/app-declarations'
 import { appRewind } from '@yaks/store/app-rewind'
+import { movingOf } from '@yaks/store/moving'
 import { releaseDoors } from '@yaks/store/release-doors'
 import { sowing } from '@yaks/store/reseed'
 import { storageDoor } from '@yaks/store/page-storage'
@@ -145,7 +145,6 @@ import { backed as journalBacked, type Choice, merge } from '@yaks/journal'
 import { Stale } from '@yaks/graph/errors'
 import {
   compile,
-  contractPaths,
   described as describedLenses,
   lensDocAt,
   lensesIn,
@@ -280,7 +279,6 @@ import {
   seeding,
   storage as sqliteStorage,
   Unseeded,
-  wordColumns,
 } from '@yaks/sqlite'
 import { columns } from '@yaks/sqlite/physical'
 import {
@@ -379,7 +377,6 @@ import type {
   Plugin,
   ReadOpts,
   Reduced,
-  Taken,
 } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
 import { comps, dead as deleted, TOMBSTONE } from '@yaks/graph/bundle'
@@ -417,7 +414,7 @@ import {
   sub,
   whole as wholeLine,
 } from '@yaks/query'
-import { loadVocab, type Vocab, type VocabDoc, vocabFormat } from '@yaks/vocab'
+import { type Vocab, type VocabDoc, vocabFormat } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { storeAnatomy } from '@yaks/host/store-anatomy'
 import { answerOf, toolEid } from '@yaks/tools/result'
@@ -445,7 +442,6 @@ import { type Host as PluginHost, type Load } from '@yaks/host'
 import type { Words } from '@yaks/host/words'
 import { meet, overlaid } from '@yaks/host/config'
 import { bells, staffedConfig, staffedVersions, worker } from './config.ts'
-import { journalPage } from '@yaks/platform/journal-move'
 import { history as historyOf } from '@yaks/journal/graph'
 import { directoryHistory } from '@yaks/directory/directory-config'
 import { appFor, versions } from '@yaks/platform/config'
@@ -508,7 +504,7 @@ import {
 } from '@yaks/store/homes'
 import { borrowedDocs, homesOf, type Reach, read, written } from './reach.ts'
 import { UNREAD as UNREAD_ROWS } from '@yaks/api/headers'
-import { purgeEntities, readDeletions } from '@yaks/graph/trash'
+import { readDeletions } from '@yaks/graph/trash'
 import type { Who } from '@yaks/platform/caller'
 import { vouched, vouchedAs } from '@yaks/platform/caller'
 import { stamp, whereaboutsAsked } from './directory.ts'
@@ -648,9 +644,7 @@ import { appWordAdvice, inAppWords } from '@yaks/store/app-words'
 import { appDoc, lentDocs, meant, taught } from './vocab.ts'
 import * as manifestWords from './vocab.ts'
 import {
-  appDerived,
   componentsOf,
-  metaKeywords,
   numbered,
   teach,
   viewed,
@@ -5781,165 +5775,40 @@ export class Store extends Durable {
     ].filter((r) => owes(r, this.kind, declared))
   }
 
-  // The words a move's source still holds in this store, composed with the
-  // store's own: each word the store does not speak, and each property it
-  // does not declare, whose table and column were raised here. Their tables
-  // are found by the source's identities (@yaks/sqlite `wordColumns`), as
-  // the store would have raised them. None where the source holds nothing.
-  #retired = (source: VocabDoc): Vocab | undefined => {
-    let composed = (defs: NonNullable<VocabDoc['$defs']>) =>
-      loadVocab(
-        [...this.#vocab.docs, { ...source, $defs: defs }],
-        metaKeywords,
-      )
-    let unspoken = Object.fromEntries(
-      Object.entries(source.$defs ?? {}).flatMap(([comp, schema]) => {
-        let properties = Object.fromEntries(
-          Object.entries(schema.properties ?? {}).filter(([prop]) =>
-            !this.#vocab.prop(comp, prop)
-          ),
-        )
-        // A word the store still speaks, with no retired property, is read
-        // as the store reads it.
-        if (this.#vocab.comp(comp) && !Object.keys(properties).length) {
-          return []
-        }
-        return [[comp, { ...schema, properties }]]
-      }),
+  // The store as a rule reaches it (@yaks/store/moving). A rule's effects wait
+  // in `held` for the caller: run once the batch commits, dropped when it is a
+  // rehearsal or the app remains dormant.
+  #mover = (held: (() => void | Promise<void>)[], rule?: Rule): Moving =>
+    movingOf(
+      {
+        kind: this.kind,
+        appDoc,
+        read: (key) => this.#get(key as Word),
+        write: (key, value) => this.#put(key as Word, value),
+        sql: this.#sql,
+        graph: this.#graph,
+        vocab: () => this.#vocab,
+        shape: () => this.#shape(),
+        fitted: () => this.#fitted(this.#shape()),
+        versioned: () => this.#versioned,
+        history: historyOf(directoryHistory)!,
+        seed: () => void this.#maintain(() => true),
+        tx: (body) => this.#tx(body),
+        take: (body) => this.ceiling.take(body),
+        prepared: (next) => this.#declaring.prepared(next),
+        trusting: (body) => {
+          let was = this.#kernelling
+          this.#kernelling = true
+          try {
+            return body()
+          } finally {
+            this.#kernelling = was
+          }
+        },
+      },
+      held,
+      rule,
     )
-    if (!Object.keys(unspoken).length) return
-    let asked = composed(unspoken), whole = true
-    let held = Object.fromEntries(
-      Object.entries(unspoken).flatMap(([comp, schema]) => {
-        let columns = wordColumns(this.#sql, asked, comp)
-        let properties = Object.fromEntries(
-          Object.entries(schema.properties).filter(([prop]) =>
-            columns.includes(prop)
-          ),
-        )
-        let kept = Object.keys(properties).length
-        whole &&= kept == Object.keys(schema.properties).length
-        // A retired word this store never raised a table for holds
-        // nothing: left undeclared, the rule finds it unspoken here.
-        if (!columns.length || this.#vocab.comp(comp) && !kept) {
-          whole = false
-          return []
-        }
-        return [[comp, { ...schema, properties }]]
-      }),
-    )
-    if (whole) return asked
-    return Object.keys(held).length ? composed(held) : undefined
-  }
-
-  // The store as a rule reaches it. The patch is the kernel's own write, and
-  // its effects wait in `held` for the caller: run once the batch commits,
-  // dropped when it is a rehearsal or the app remains dormant.
-  #mover = (held: (() => void | Promise<void>)[], rule?: Rule): Moving => {
-    let g = this.#graph
-    let words = this.#vocab
-    let retired = rule?.source && this.#retired(rule.source)
-    // A source that adds nothing this store holds reads through the store's
-    // own graph: composing the same words again would build a second one.
-    if (retired) {
-      let vocab = words = retired
-      let derived = {
-        ...blobRead(vocab),
-        ...(this.kind == 'app' ? appDerived(vocab, blobRead(vocab)) : {}),
-      }
-      g = graph({
-        vocab,
-        storage: sqliteStorage(this.#sql, vocab, {
-          counts: 'lazy',
-          report: (error) =>
-            defect(error, { request: 'store', store: this.#get('name') }),
-          schemaReady: () => true,
-          over: (layout) => this.#fitted(this.#shape()).overFor(layout),
-          derived,
-          number: numbered(vocab),
-        }),
-        plugins: this.#graph.plugins,
-        report: (error, { phase, plugin }) =>
-          defect(error, {
-            request: `${plugin} ${phase}`,
-            store: this.#get('name'),
-          }),
-      })
-    }
-    return {
-      context: {
-        store: this.#get('name') ?? '',
-        ...this.#get('app') ? { app: this.#get('app')! } : {},
-        ...this.#get('space') ? { space: this.#get('space')! } : {},
-      },
-      read: (q, o) =>
-        g.read(q as Taken, {
-          native: true,
-          storageOrder: o?.stored,
-          graves: o?.graves,
-        }),
-      rows: (q) => g.rows(q as Taken, { native: true }),
-      speaks: (comp, prop) =>
-        prop ? !!words.prop(comp, prop) : !!words.comp(comp) ||
-          !!words.assoc(comp),
-      apply: (patch) => {
-        let was = this.#kernelling
-        this.#kernelling = true
-        try {
-          return g.apply(signed(patch, null), {
-            trusted: true,
-            deferEffects: (run) => void held.push(run),
-          })
-        } finally {
-          this.#kernelling = was
-        }
-      },
-      purge: (eids) => purgeEntities(g, eids),
-      tx: (body) => this.#tx(body),
-      journal: (after, n) =>
-        // One that keeps versions has nothing left to move.
-        this.#versioned ? { after, changes: 0, done: true } : journalPage(
-          {
-            driver: this.#sql,
-            vocab: this.#vocab,
-            derived: this.#shape().derived,
-            history: historyOf(directoryHistory)!,
-            seed: () => void this.#maintain(() => true),
-          },
-          after,
-          n,
-        ),
-      drop: (paths) => {
-        // A property its words no longer declare goes at once; a component,
-        // or a property they still declare, leaves an app's declaration.
-        let declared = (path: string) => {
-          let [comp, prop] = path.split('.')
-          return !prop || !!this.#vocab.prop(comp, prop)
-        }
-        let undeclared = paths.filter((path) => !declared(path))
-        if (undeclared.length) {
-          let [error] = this.ceiling.take(() => {
-            contract(
-              this.#sql,
-              undeclared.map((p) => p.split('.', 2).join('.')),
-            )
-            return install(this.#sql, this.#shape())
-          })
-          if (error) throw error
-        }
-        paths = paths.filter(declared)
-        if (!paths.length) return
-        if (this.kind != 'app') {
-          throw new Error(`cannot contract declared core property ${paths[0]}`)
-        }
-        let was = appDoc(this.#get('vocab') ?? '{}')
-        this.#put(
-          'vocab',
-          this.#declaring.prepared(JSON.stringify(contractPaths(was, paths))),
-        )
-      },
-    }
-  }
 
   // The graves this store held before a death here was told to the space's
   // other apps (@yaks/directory/deaths), told to them once, a page at a time, behind the
