@@ -641,7 +641,12 @@ test('a night whose replies were lost restores whole', async () => {
   using w = await recoveryWorld()
   let { host } = w, { fetch } = host, { anchor } = host.witness
   let seen = new Set<string | null>()
-  host.clock = { ...host.clock!, after: (_ms, run) => system.after(0, run) }
+  // The waits between uploads pass at once; an upload's own timeout, longer
+  // than any of them, keeps its length.
+  host.clock = {
+    ...host.clock!,
+    after: (ms, run) => system.after(ms > 16_000 ? ms : 0, run),
+  }
   // Every part is stored, and the first answer for each never arrives.
   host.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     let answer = await fetch!(input, init)
