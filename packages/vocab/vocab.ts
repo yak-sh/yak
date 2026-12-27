@@ -1144,6 +1144,14 @@ export let wholeProps = (v: Vocab, comp: string): string[] =>
     return !prop?.computed || prop.whole !== false
   })
 
+// A row's stamps, by the column names SQL habit gives them.
+let STAMPS = new Map([
+  ['created_at', '`.created.at` for when a row was created'],
+  ['updated_at', '`.updated.at` for when a row was last updated'],
+  ['created_by', '`.created.by` for who created a row'],
+  ['updated_by', '`.updated.by` for who last updated a row'],
+])
+
 /** The refusal for properties a component does not declare: one wording,
  * whether a query or a write named them. Where it can name nothing the caller
  * was closer to (a marker has no properties to be close to), the component is
@@ -1249,10 +1257,17 @@ export let unknownProps = (
     let directive = DIRECTIVES[p.toLowerCase()]
     return op ? [op(`${comp}.<prop>`)] : directive ? [directive(comp)] : []
   })
+  // `order.created_at` means the row's own stamp, so that is named first and
+  // an unrelated component's `created_at` is not offered.
+  let stamped = props.flatMap((p) => {
+    let hint = STAMPS.get(p)
+    return hint ? [`Try ${hint}`] : []
+  })
   let elsewhere = !tail || near.length || named.length || reached.length ||
       through.length || joins.length || ops.length
     ? []
     : props.flatMap((p) => {
+      if (STAMPS.has(p)) return []
       if (p == TITLE && comp != 'doc' && v.prop('doc', TITLE)) {
         return ['To read document titles, try `.doc.title`']
       }
@@ -1292,7 +1307,7 @@ export let unknownProps = (
       !named.length && !reached.length && !through.length && !joins.length
       ? ['Try `.created.by` or `.updated.by` for who wrote a row']
       : []
-  let closest = exact.length || stamp.length || writer.length
+  let closest = stamped.length || exact.length || stamp.length || writer.length
     ? []
     : near.length
     ? near
@@ -1308,8 +1323,8 @@ export let unknownProps = (
       ? ` (closest declared: ${closest.map((p) => `${comp}.${p}`).join(', ')})`
       : ''
   } — ${props.includes(comp) ? `Use .${comp} to test for presence. ` : ''}${
-    ops.map((t) => `${t}; `).join('')
-  }${named.map((t) => `${t}. `).join('')}${
+    stamped.map((hint) => `${hint}; `).join('')
+  }${ops.map((t) => `${t}; `).join('')}${named.map((t) => `${t}. `).join('')}${
     through.map((t) => `${t}; `).join('')
   }${
     worn.length

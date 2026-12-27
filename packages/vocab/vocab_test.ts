@@ -1426,6 +1426,40 @@ test('a name asked of a marker leads with what it means', () => {
   )
 })
 
+test('a created_at a component lacks is pointed to the row, not elsewhere', () => {
+  let time = { type: 'string', format: 'date-time' }
+  let w = loadVocab({
+    $defs: {
+      order: {
+        component: true,
+        properties: { payer: { type: 'string' }, updated: time },
+      },
+      metadata: {
+        component: true,
+        properties: { created_at: time, created_by: { type: 'string' } },
+      },
+    },
+  })
+  for (
+    let [prop, own] of [
+      ['created_at', '.created.at'],
+      ['updated_at', '.updated.at'],
+      ['created_by', '.created.by'],
+      ['updated_by', '.updated.by'],
+    ]
+  ) {
+    let { message } = assertThrows(() => w.aim(`order.${prop}`), Unknown)
+    assertStringIncludes(
+      message,
+      `unknown property: order.${prop} — Try \`${own}\``,
+    )
+    assert(!message.includes('metadata'), message)
+  }
+  assertEquals(w.aim('metadata.created_at'), [
+    { comp: 'metadata', prop: 'created_at' },
+  ])
+})
+
 // A property no component declares is refused with the component's shape, and
 // with its description where nothing closer can be named.
 test('an unknown property is refused with what its component holds', () => {
