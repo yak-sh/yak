@@ -230,6 +230,20 @@ test('relative reporter spool resolves with its config, not process cwd', async 
   equal(read(`${dir}/yak.json`).tracker?.spool, `${dir}/spool`)
 })
 
+// Rejects with `reason`, held by nobody, and waits until the hosts listening
+// have heard it: the runtime may tell of a rejection only after a timer set
+// beside it has fired, when the next test's host would hear it instead.
+let strayed = (reason: unknown) =>
+  new Promise<void>((done) => {
+    let heard = (event: PromiseRejectionEvent) => {
+      if (event.reason !== reason) return
+      removeEventListener('unhandledrejection', heard)
+      done()
+    }
+    addEventListener('unhandledrejection', heard)
+    void Promise.reject(reason)
+  })
+
 // What a stopping host aborts with is its own winding down: a model call or
 // tool that rejects with it, and whoever catches that, reports nothing.
 test('a host that stops reports its own abort as no failure', async () => {
@@ -240,8 +254,7 @@ test('a host that stops reports its own abort as no failure', async () => {
   let host = await compose(config, ['graph', '@yaks/tracker'], undefined, {})
   try {
     host.stop()
-    void Promise.reject(host.stopping!.reason)
-    await new Promise((done) => setTimeout(done, 0))
+    await strayed(host.stopping!.reason)
     await host.report?.(host.stopping!.reason)
     await host.report?.(new Error('broken while stopping'))
   } finally {
@@ -265,10 +278,9 @@ test('a host reports a stray rejection and lives on', async () => {
   let host = await compose(config, ['graph', '@yaks/tracker'], undefined, {})
   let read
   try {
-    void Promise.reject(
+    await strayed(
       new CallError('remote', 'Remote tracker refused the read (400)'),
     )
-    await new Promise((done) => setTimeout(done, 0))
     read = await host.graph.read('.doc .limit=1')
   } finally {
     await host.close()
