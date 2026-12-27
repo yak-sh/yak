@@ -1933,7 +1933,7 @@ let CLAUDE: string[] = `
   graph_apply graph_query graph_show graph_schema graph_trash graph_restore search
   app_list app_new app_files app_upload_link app_test app_preview app_deploy app_versions app_rollback app_errors app_set app_stats app_delete app_restore
   app_publish app_unpublish app_published app_install app_update gallery_search
-  store_load place_find
+  store_load store_restore place_find
   library_add library_list library_read library_remove
   space_new space_set space_delete space_restore
   member_add member_remove
@@ -1950,7 +1950,7 @@ export let LISTINGS: Map<string, Listing> = new Map<string, Listing>([
     omits: new RegExp(`^(?!(?:${CLAUDE.join('|')})$).+`),
     note: 'This directory connector offers the tools for making, sharing and ' +
       'running apps. The text below may name others, such as commands, ' +
-      'code_mode, the sandbox, store_restore, domains, phone numbers and ' +
+      'code_mode, the sandbox, domains, phone numbers and ' +
       'selling: they are not here. ' +
       'Read and change app data with graph_query and graph_apply, and app ' +
       'files with app_files. For the rest, the person works on yaks.app or ' +
