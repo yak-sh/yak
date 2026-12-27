@@ -53,9 +53,9 @@ test("a person's own tasks and decisions are said apart, and proposals left out"
       }),
       task('idea', '2026-12-26T12:00:00Z', { proposed: {} }),
       task('taken', '2026-12-26T12:00:00Z', {
-      proposed: {},
-      decided: { verdict: 'approved' },
-    }),
+        proposed: {},
+        decided: { verdict: 'approved' },
+      }),
     ],
     now,
     { days: 2, person: 'jeff' },

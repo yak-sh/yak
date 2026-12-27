@@ -23,7 +23,6 @@ import { reduced } from '@yaks/graph/read'
 import { answer, check, type Choice, shows } from './decision.ts'
 import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
 import { Arguments } from '@yaks/graph/errors'
-import { conjoin, type Line, line, parse, whole } from '@yaks/query'
 import { ACCEPTED, accepted, decide } from './proposal.ts'
 import {
   conjoin,
