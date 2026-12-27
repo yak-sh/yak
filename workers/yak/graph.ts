@@ -1,5 +1,5 @@
 import { armedBy, storeEffects } from '@yaks/store/store-effects'
-import { effectsTimed, storeApply } from '@yaks/store/store-apply'
+import { branchGraph, mainGraph } from '@yaks/store/store-graphs'
 import { pluginLends, storeLoan } from '@yaks/store/plugin-lends'
 import { storeSpec } from '@yaks/durable-object/store-spec'
 import { storeEntry } from '@yaks/store/store-entry'
@@ -290,7 +290,6 @@ import { broadcast } from '@yaks/store/page-notice'
 import { rowNames } from '@yaks/store/row-names'
 import { teachQuery } from '@yaks/store/teach-query'
 import type { Actor, Bundle, Graph, Plugin, ReadOpts } from '@yaks/graph'
-import { graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { storeWorkspace } from './sandbox.ts'
 import { posting } from '@yaks/mail/posting'
@@ -1693,23 +1692,17 @@ export class Store extends Durable {
         host: { ...lending, duties: () => Promise.resolve() },
       }),
       graph: (options, { vocab }, said) =>
-        graph({
-          ...options,
-          plugins: [
-            ...options.plugins ?? [],
-            ...catalogue,
-            this.#vouching,
-            ...app
+        branchGraph(options, {
+          catalogue,
+          vouching: this.#vouching,
+          app: () =>
+            app
               ? [
                 this.#guarding(app, vocab, meant(said ?? this.#get('vocab'))),
-                sessionAccess(
-                  app,
-                  (actor) => this.#vouches.authority(actor),
-                  options.vocab,
-                ),
+                sessionAccess(app, (actor) =>
+                  this.#vouches.authority(actor), options.vocab),
               ]
               : [],
-          ],
           clock: clockOf(this.#time),
           report: (error, { phase, plugin }) =>
             defect(error, {
@@ -1763,28 +1756,17 @@ export class Store extends Durable {
       ),
       effects: (_host, disabled) => fx = owing(disabled),
       branches,
-      graph: (options) => {
-        let g = graph({
-          ...options,
+      graph: (options) =>
+        mainGraph(options, {
           clock: clockOf(this.#time),
-          observing: (effects) => {
-            let revision = this.#fences.scope.at()
-            if (revision != null) this.#fences.turns.committed(revision)
-            return effectsTimed(effects)
-          },
           report: (error, { phase, plugin }) =>
             defect(error, { request: `${plugin} ${phase}`, store: name }),
-          ...(own ? {} : {
-            teach: teachUnknown ??
-              (() => teach(this.#bind, undefined, this.#released())),
-          }),
-          plugins: [
-            ...fence && this.#bind.SERVING_COPY ? [fence.plugin] : [],
-            ...options.plugins ?? [],
-            ...catalogue,
-            // The Store lends the caller's standing.
-            this.#vouching,
-            ...(meta
+          teach: own ? undefined : teachUnknown ??
+            (() => teach(this.#bind, undefined, this.#released())),
+          catalogue,
+          vouching: this.#vouching,
+          directory: () =>
+            meta
               ? [
                 using(() => !this.#useScope.getStore()?.administrative),
                 connectionAccess(
@@ -1793,40 +1775,39 @@ export class Store extends Durable {
                   PLATFORM_SPACE,
                 ),
               ]
-              : []),
-            ...(app
+              : [],
+          app: () =>
+            app
               ? [
                 this.#guarding(app, vocab, meant(this.#get('vocab'))),
-                sessionAccess(app, (actor) =>
-                  this.#vouches.authority(actor), vocab),
+                sessionAccess(
+                  app,
+                  (actor) => this.#vouches.authority(actor),
+                  vocab,
+                ),
               ]
-              : []),
-            ...(!meta && app ? [this.#posting()] : []),
-            this.#rowNames.plugin,
-          ],
-        })
-        return storeApply(g, {
-          fence,
-          scope: this.#fences.scope,
-          trusted: (body) => this.#kernelWrites.during(body),
-          forgetting: (body) => this.#forgetting(body),
-          // A directory write that waited for its fence while the store
-          // composed again (`#moves`) goes through the graph that stands.
-          ...meta
-            ? {
-              standing: (apply) => {
+              : [],
+          posting: () => !meta && app ? [this.#posting()] : [],
+          names: this.#rowNames.plugin,
+          fencing: !!this.#bind.SERVING_COPY,
+          committed: (revision) => this.#fences.turns.committed(revision),
+          writes: {
+            fence,
+            scope: this.#fences.scope,
+            trusted: (body) => this.#kernelWrites.during(body),
+            forgetting: (body) => this.#forgetting(body),
+            // Writes waiting on the directory fence follow the graph that stands.
+            standing: meta
+              ? (apply) => {
                 this.#applies = apply
                 return (...said) => this.#applies!(...said)
-              },
-            }
-            : {},
-          ...!meta && app && this.#bind.SERVING_COPY
-            ? {
-              booking: (body) => this.#fences.mutate('book app data', body),
-            }
-            : {},
-        })
-      },
+              }
+              : undefined,
+            booking: !meta && app && this.#bind.SERVING_COPY
+              ? (body) => this.#fences.mutate('book app data', body)
+              : undefined,
+          },
+        }),
       ready: (made) => {
         host = made
       },

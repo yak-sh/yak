@@ -342,6 +342,9 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   and starts it again where the runtime failed the start.
 - `store-resuming`: owes a started store a run for each call, text and lexicon
   left without one.
+- `store-graphs`: composes the main and branch graphs with host-supplied
+  plugins. Main holds writes to the serving fence; branches have independent
+  storage and no serving fence.
 - `store-opening`: prepares the write log and binds the graph in a transaction
   with the first request's capabilities.
 - `store-start`: after opening, recovers the alarm and outstanding runs without
