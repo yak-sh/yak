@@ -50,14 +50,16 @@ let INSTANCE =
 export let superseded = (ready: string): () => Promise<boolean> => {
   let at = ready.lastIndexOf('/')
   let dir = ready.slice(0, at)
-  let role = INSTANCE.exec(ready.slice(at + 1))?.[1]
+  let own = ready.slice(at + 1)
+  let role = INSTANCE.exec(own)?.[1]
   let mtime = (path: string) =>
     disk.stat(path).then((s) => s.mtime?.getTime(), () => undefined)
   return async () => {
     let mine = role && await mtime(ready)
     if (!mine) return false
     for await (let file of disk.readDir(dir)) {
-      if (INSTANCE.exec(file.name)?.[1] != role) continue
+      // Its own file, met while it is being written, would read as newer.
+      if (file.name == own || INSTANCE.exec(file.name)?.[1] != role) continue
       let theirs = await mtime(`${dir}/${file.name}`)
       if (theirs && theirs > mine) return true
     }

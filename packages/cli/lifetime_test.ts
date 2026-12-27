@@ -56,6 +56,18 @@ test('a worker ends once a newer instance of its role is ready', async () => {
   assertEquals(seen, [false, false, true])
 })
 
+// Writing a ready file moves its mtime more than once, so a look can meet its
+// own file older and then newer.
+test('a worker is never superseded by its own ready file', async () => {
+  let dir = memory()
+  let ready = `${dir}/yak-mail-boot.ready`
+  await io.writeTextFile(ready, '')
+  await io.utime(ready, 100, 100)
+  let gone = superseded(ready)()
+  io.utimeSync(ready, 200, 200)
+  assertEquals(await gone, false)
+})
+
 test('a handoff worker leaves after the boot instance comes back ready', async () => {
   let dir = memory()
   let boot = `${dir}/yak-work-boot.ready`
