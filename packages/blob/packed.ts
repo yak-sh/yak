@@ -170,10 +170,12 @@ export let repointed = (
   shas: string[],
   object?: string,
 ): void => {
+  // Asked by address, the table's key: only `pack` would read every row while
+  // the write lock is held. A pack never gains a text once it is recorded.
   let now = driver.query(select({
     cols: [col('sha')],
     from: table(PACKED),
-    where: eq(col('pack'), val(id)),
+    where: and(among(col('sha'), array(shas)), eq(col('pack'), val(id))),
   }))
   let where = and(eq(col('id'), val(id)))
   driver.query(
