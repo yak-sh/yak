@@ -475,6 +475,14 @@ const RUN = 20
 // continues: a fork is new work, and so is a resume once that cache expires.
 const TIP = 5
 
+// The points under pace a `paced` account needs before work nobody waits on
+// starts there. Nothing runs on it over pace, so work started at its pace
+// leaves at its next step and writes its whole conversation to another
+// account's cache. Work already there stays down to the pace itself.
+const START = 5
+let floor = (a: { paced?: boolean }, waited?: boolean) =>
+  a.paced && !waited ? START : 0
+
 // An account's newest reading of a window, of the plan or of its limit on
 // one model.
 let newestOf = (
@@ -762,6 +770,15 @@ let capacity = (
  * // and never on a `paced` one: it moves to an account under pace, or waits.
  * equal(ask(60, 30, 'a'), 'b')
  * equal(ask(60, 50, 'a'), undefined)
+ * // So work starts on a `paced` one only with room to stay a while; work
+ * // already there, or that a person waits on, needs only to be under pace.
+ * let start = (a: number, more = {}) =>
+ *   subscriptionRoute({
+ *     offers, accounts, readings: [week('a', a), week('b', 50)],
+ *     grade: 'strong', work: 'code', now, ...more,
+ *   })?.account
+ * equal([start(42), start(30)], [undefined, 'a'])
+ * equal([ask(42, 50, 'a'), start(42, { realtime: true })], ['a', 'a'])
  * // A fork or a cold resume is new work: it leaves a held account over pace,
  * equal(ask(20, 46, 'b', false), 'a')
  * // and a `last` one while another is under pace.
@@ -953,8 +970,8 @@ export let subscriptionDecision = ({
     : []
   // A `last` account only after every other under pace.
   let paced = (ranked: typeof routes) =>
-    ranked.find((r) => r.under > 0 && !r.a.last) ??
-      ranked.find((r) => r.under > 0)
+    ranked.find((r) => r.under > floor(r.a, realtime) && !r.a.last) ??
+      ranked.find((r) => r.under > floor(r.a, realtime))
   let room = (ranked: typeof routes) => ranked.find((r) => !r.a.paced)
   let kept = held &&
     [...routes, ...capped].find((r) =>
@@ -974,6 +991,10 @@ export let subscriptionDecision = ({
         ? eligible.under == 0
           ? 'at its weekly pace'
           : `${(-eligible.under).toFixed(1)} points over its weekly pace`
+        : eligible.under <= floor(eligible.a, realtime)
+        ? `${
+          eligible.under.toFixed(1)
+        } points under its weekly pace, too few to start work on the operator’s account`
         : eligible.a.last && chosen && !chosen.a.last
         ? 'reserved for the operator while another account has room'
         : 'another account ranked first'
@@ -1062,7 +1083,11 @@ export let freed = (
       !weeks(a, week.used, now)
     // Back under pace once the share of the week gone reaches its use.
     let under = paced
-      ? Date.parse(week.resets!) - week.window * 60_000 * (1 - week.used / 100)
+      ? Math.min(
+        Date.parse(week.resets!),
+        Date.parse(week.resets!) - week.window * 60_000 *
+            (1 - (week.used + floor(a, asked.realtime)) / 100),
+      )
       : now
     return Math.max(
       now,
@@ -1247,7 +1272,8 @@ export let freest = (
       ),
       weekUsed: week?.used,
       reserve: !!week && current(week) && inReserve(a, week.used, now),
-      over: pace.under < (asked.continuing && !a.paced ? -TIP : 0) &&
+      over: pace.under <
+          (asked.continuing ? a.paced ? 0 : -TIP : floor(a, asked.realtime)) &&
         (!asked.realtime || !!a.paced),
       last: a.last && !pace.more && !soon,
       kept: kept.has(a.account) && !pace.more && !soon,

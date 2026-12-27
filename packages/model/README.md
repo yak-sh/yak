@@ -434,9 +434,11 @@ Over its weekly pace an account has no room for anything automatic; only
 `paced` account. A five-hour window nothing has used yet reports no reset, and
 is room. Work `continuing` on its account may tip a few points over pace to
 finish, and goes on to 98% of its five hours, never on a `paced` one: a move
-leaves its prompt cache behind. A `last` account goes after every other with
-room. The caller marks the operator's account, the one a person's live session
-runs on, `paced` and `last` (@yaks/session/accounts `reserved`). It answers
+leaves its prompt cache behind. So work nobody waits on starts on a `paced`
+account only with more than 5 points under pace, room to stay a while, and once
+there stays down to its pace. A `last` account goes after every other with room.
+The caller marks the operator's account, the one a person's live session runs
+on, `paced` and `last` (@yaks/session/accounts `reserved`). It answers
 `{account, why, under}`, `under` the chosen account's points under weekly pace
 (below zero, over it), and `full` where even the chosen account has no room.
 
