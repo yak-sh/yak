@@ -20,7 +20,7 @@
 //     one, which a fix arrives as, tries again.
 //   - a batch its store's ceiling refuses (@yaks/durable-object `Stopped`)
 //     unwinds too, and is no failure: the alarm moves on once the window
-//     ends (graph.ts `#moveRows`). A move stands between batches, never in
+//     ends (./moves.ts `commit`). A move stands between batches, never in
 //     one, so unlike a relocation (relocate.ts `freely`) it can stop there.
 //   - how far a rule got is its {@link Stamp} in the store's memory, under the
 //     rule's mark, written in the batch's own transaction.
@@ -124,7 +124,7 @@ export type Rule = {
   /** Where it runs for real. Absent, it is only rehearsed. */
   live?: 'apps' | 'all'
   /** The whole of a batch, for a move no patch says; `find` then only counts.
-   * With its last batch the store composes versions (graph.ts `#moveRows`). */
+   * With its last batch the store composes versions (./moves.ts `commit`). */
   work?: (m: Moving, was: Stamp | null, n: number, now: string) => Stamp
   /** Source properties to shed with the final batch, once the rule is drained. */
   drop?: string[]

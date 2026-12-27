@@ -220,6 +220,8 @@ work on whole stores, and `routes`, the client an app's pages import.
 - `homes`: the apps whose words an app borrows. `homesOf` finds them with the
   caller's standing at each, `reachIn` makes the store and its homes one reach,
   and `unlent` refuses a read naming words of a home the caller may not read
+- `moves`: `moves(host)`, the mover rules a store owes, how far each got, and
+  the batches an alarm moves
 - `across`: `across(host)`, an app's store answering its reads, writes, page
   words and watches across itself and those homes
 - `heralding`: `heralding(host)`, the borrowing stores and Operators a store

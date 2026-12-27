@@ -15,7 +15,6 @@ import {
   fitSchema,
   KV,
   type Shape,
-  SHARING,
   slotsOf,
   stands,
   unmoved,
@@ -81,6 +80,7 @@ import {
 import { across } from '@yaks/store/across'
 import { heralding } from '@yaks/store/heralding'
 import { appRewind } from '@yaks/store/app-rewind'
+import { moves } from '@yaks/store/moves'
 import { movingOf } from '@yaks/store/moving'
 import { releaseDoors } from '@yaks/store/release-doors'
 import { sowing } from '@yaks/store/reseed'
@@ -507,7 +507,7 @@ import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
 import type { StoreKind } from '@yaks/store/store-words'
 import { childrenOf, lentStore } from './machine.ts'
 import { KIND, settled } from '@yaks/durable-object/kind'
-import { type Mark, type Stamp, type Standing } from '@yaks/store/mover'
+import { type Mark, type Stamp } from '@yaks/store/mover'
 import { borrows } from '@yaks/reach'
 import { BEAT, onceRead, skewed, versionOf } from '@yaks/directory/running'
 import { type Relocating, relocation } from '@yaks/durable-object/relocate'
@@ -544,20 +544,7 @@ import {
 import { once, timed } from '@yaks/durable-object/stage'
 import { headed } from '@yaks/workerd/upgrade'
 import { RULES } from './mover.ts'
-import {
-  batch,
-  BATCHES,
-  born,
-  type Moving,
-  owes,
-  PAUSE,
-  rehearse,
-  type Rule,
-  runs,
-  SHARE,
-  SIZE,
-  step,
-} from '@yaks/store/mover'
+import { born, type Moving, PAUSE, type Rule, SHARE } from '@yaks/store/mover'
 import { weighed } from './meter.ts'
 import { EMBEDDER, embedder } from './embedding.ts'
 import { withheld } from '@yaks/billing/withheld'
@@ -1289,7 +1276,6 @@ export class Store extends Durable {
   // The pass that writes each entity's privacy under this vocabulary's
   // declarations (@yaks/member/privacy-move).
   #privacyMoves: Rule[] = []
-  #halted = new Set<Mark>()
   // Why this object's schema would not stand, when it would not. The rows are
   // as they were: the boot ran in one transaction and it unwound.
   #refused: string | null = null
@@ -2641,7 +2627,7 @@ export class Store extends Durable {
         }
         let apply = g.apply, admit = g.admit, book = g.book
         // A directory write that waited for its fence while the store
-        // composed again (`#moveRows`) goes through the graph that stands.
+        // composed again (`#moves`) goes through the graph that stands.
         if (meta) {
           this.#applies = apply
           apply = (...said) => this.#applies!(...said)
@@ -5168,7 +5154,7 @@ export class Store extends Durable {
   // that runs the pass goes on to both itself.
   #deployed = async (): Promise<void> => {
     await this.#maintenance(() => this.#installDeployment())
-    if (this.#moveOwed()) await this.#arm(this.#soon(), 'mover')
+    if (this.#moves.owed()) await this.#arm(this.#soon(), 'mover')
     if (this.#credentialDraftsOwed()) await this.#arm(this.#soon())
     if (this.#analyze(0)) await this.#arm(this.#soon(), 'statistics')
   }
@@ -5701,49 +5687,86 @@ export class Store extends Durable {
         true
   }
 
-  #stamp = (rule: Rule): Stamp | null => {
-    let held = this.#get(rule.mark)
-    return held ? JSON.parse(held) : null
-  }
-
-  // The rules live here that are not done, less the ones this incarnation
-  // saw fail. No rules is no read at all.
-  #owing = (): Rule[] => {
-    let active = this.#moves().filter((r) =>
-      runs(r, this.kind) && !this.#halted.has(r.mark)
-    )
-    this.#slots.prefetch(active.map((r) => r.mark))
-    return active.filter((r) => !this.#stamp(r)?.done)
-  }
-
-  // The vocabularies and tool lists an earlier release kept whole under each
-  // release, kept once instead (store-schema.ts `share`), a page a
-  // transaction. What is owed is read from the slots, so what a rolled-back
-  // release writes whole is moved too. Every slot reads as it did, so the
-  // serving copy is told nothing.
-  #unshared = () =>
-    this.kind == 'app' && !this.#halted.has(SHARING) && this.#slots.unshared()
-
-  #shared = (): Stamp | null => JSON.parse(this.#get(SHARING) ?? 'null')
-
-  #shareTexts() {
-    this.#tx(() => {
-      let moved = (this.#shared()?.moved ?? 0) + this.#slots.share(SIZE)
-      let at = new Date(this.#now()).toISOString()
-      this.#put(SHARING, JSON.stringify({ moved, at }))
-    })
-    if (!this.#unshared()) this.#weigh()
-  }
-
-  #moveOwed = () => this.#owing().length > 0 || this.#unshared()
-
-  #moves = (): Rule[] => {
-    let declared = this.#declares
-    return [
+  // What this store moves of its own rows (@yaks/store/moves), each batch
+  // committed under the fence its kind of store writes under.
+  #moves = moves({
+    kind: () => this.kind,
+    name: () => this.#get('name') ?? '',
+    now: () => this.#now(),
+    read: (key) => this.#get(key as Word),
+    write: (key, value) => this.#put(key as Word, value),
+    rules: () => [
       ...this.#rules,
       ...(this.#lensMove ? [this.#lensMove] : []),
       ...this.#privacyMoves,
-    ].filter((r) => owes(r, this.kind, declared))
+    ],
+    declares: () => this.#declares,
+    prefetch: (marks) => this.#slots.prefetch(marks),
+    unshared: () => this.#slots.unshared(),
+    share: (n) => this.#slots.share(n),
+    shared: () => this.#weigh(),
+    moving: (held, rule) => this.#mover(held, rule),
+    size: () => this.#ctx.work?.moveRows,
+    under: (share) => this.ceiling.under(share),
+    tx: (body) => this.#tx(body),
+    prepare: () => this.#prepare(true),
+    deliver: async (record) => {
+      if (!this.#bind.ERRORS) throw new Error('mover delivery is unavailable')
+      await this.#bind.ERRORS.send([record])
+    },
+    commit: (rule, write) => this.#commitMove(rule, write),
+    apart: (run) => this.#copyBatch.run(-1, run),
+    forget: () => this.#kv.clear(),
+    boot: () => this.#boot(),
+    refused: () => !!this.#refused,
+    idle: () => !!this.#dormant && !this.#moveOnly,
+    dormant: () => !!this.#dormant,
+    // The alarm a dormant store rang on goes with nothing owed.
+    letOut: async () => {
+      if (!this.#dormant || !this.#moveOnly) return
+      this.#moveOnly = false
+      await this.#ctx.storage.put?.('moving', false)
+    },
+    yielded,
+  })
+
+  #commitMove = async (rule: Rule, write: () => Stamp): Promise<Stamp> => {
+    let name = `move ${rule.mark}`
+    let versionedWas = this.#versioned
+    let copy = this.kind == 'directory' ? this.#copy() : undefined
+    let moved = (revision = -1) =>
+      this.#copyBatch.run(revision, () =>
+        this.#tx(() => {
+          if (revision != -1) {
+            if (revision < Number(this.#get('directory-revision') ?? 0)) {
+              throw new Unfenced('Mover')
+            }
+            this.#put('directory-revision', String(revision))
+            this.#fenceCommitted(revision, [name])
+          }
+          let s = write()
+          if (revision != -1) this.#releasedFence(revision)
+          // The last page and the switch are one transaction, so no change
+          // falls between the values and the versions.
+          if (rule.work && s.done && !this.#versioned) {
+            requires(this.#sql, [versions.use])
+            this.#versioned = true
+            this.#build()
+          }
+          return s
+        }))
+    try {
+      return copy
+        ? await this.#fenced(copy, moved, name)
+        : await this.#mutateApp(name, moved)
+    } catch (e) {
+      this.#kv.clear()
+      if (this.#versioned != versionedWas) {
+        this.#versioned = versionedWas
+        this.#boot()
+      }
+      throw e
+    }
   }
 
   // The store as a rule reaches it (@yaks/store/moving). A rule's effects wait
@@ -5810,131 +5833,7 @@ export class Store extends Durable {
   // A few batches, yielding the object between them, then the alarm again for
   // whatever is left.
   #moving = (): Promise<number | null> =>
-    this.#maintenance(() => this.#moveRows())
-
-  #moveRows = async (): Promise<number | null> => {
-    if (this.#dormant && !this.#moveOnly) return null
-    // The bound is in batches that found rows: a rule with none left to move
-    // is one read, and finishes without spending one.
-    let left = BATCHES
-    let size = this.#ctx.work?.moveRows ?? SIZE
-    let name = this.#get('name') ?? ''
-    // How long until the store spent under its mover's share of its windows.
-    let wait = 0
-    for (let rule of this.#owing()) {
-      while (
-        left > 0 && !this.#refused && (!this.#dormant || this.#moveOnly) &&
-        !(wait = this.ceiling.under(SHARE))
-      ) {
-        let held: (() => void | Promise<void>)[] = []
-        let was = this.#stamp(rule)
-        let now = new Date(this.#now()).toISOString()
-        let s: Stamp
-        let vocabWas = this.#get('vocab'), versionedWas = this.#versioned
-        try {
-          if (rule.work) await this.#prepare(true)
-          let m = this.#mover(held, rule)
-          let copy = this.kind == 'directory' ? this.#copy() : undefined
-          // Only forwarding takes its snapshot before the fence. Ordinary
-          // moves read and write together so a live write cannot stale them.
-          let plan = rule.forward
-            ? this.#tx(() => batch(m, rule, was, size))
-            : undefined
-          if (plan?.forward.length) {
-            if (!this.#bind.ERRORS) {
-              throw new Error('mover delivery is unavailable')
-            }
-            for (let record of plan.forward) {
-              await this.#bind.ERRORS.send([record])
-            }
-          }
-          let moved = (revision = -1) =>
-            this.#copyBatch.run(revision, () =>
-              this.#tx(() => {
-                if (revision != -1) {
-                  if (
-                    revision < Number(this.#get('directory-revision') ?? 0)
-                  ) throw new Unfenced('Mover')
-                  this.#put('directory-revision', String(revision))
-                  this.#fenceCommitted(revision, [`move ${rule.mark}`])
-                }
-                let s = step(m, rule, was, size, now, plan)
-                this.#put(rule.mark, JSON.stringify(s))
-                if (revision != -1) this.#releasedFence(revision)
-                // The last page and the switch are one transaction, so no
-                // change falls between the values and the versions.
-                if (rule.work && s.done && !this.#versioned) {
-                  requires(this.#sql, [versions.use])
-                  this.#versioned = true
-                  this.#build()
-                }
-                return s
-              }))
-          s = copy
-            ? await this.#fenced(copy, moved, `move ${rule.mark}`)
-            : await this.#mutateApp(`move ${rule.mark}`, moved)
-          if (rule.work || s.moved > (was?.moved ?? 0)) left--
-        } catch (e) {
-          this.#kv.clear()
-          if (this.#versioned != versionedWas) {
-            this.#versioned = versionedWas
-            this.#boot()
-          }
-          // Stopped, the batch unwound and the rule is no failure: the alarm
-          // moves it on once the window ends.
-          if (stopped(e)) throw e
-          this.#halted.add(rule.mark)
-          defect(e, { request: `move ${rule.mark}`, store: name })
-          try {
-            let failed = e instanceof Error ? e.message : String(e)
-            this.#put(
-              rule.mark,
-              JSON.stringify({
-                moved: 0,
-                ...rule.forward ? { forwarded: 0 } : {},
-                ...was,
-                at: now,
-                failed,
-              }),
-            )
-          } catch { /* the stamp is a report; the defect already went */ }
-          break
-        }
-        if (this.#get('vocab') != vocabWas) this.#boot()
-        for (let run of this.#dormant ? [] : held) {
-          try {
-            await run()
-          } catch (e) {
-            defect(e, { request: `move ${rule.mark} effects`, store: name })
-          }
-        }
-        if (s.done) break
-        await yielded()
-      }
-    }
-    while (
-      left > 0 && this.#unshared() && !(wait = this.ceiling.under(SHARE))
-    ) {
-      left--
-      try {
-        this.#shareTexts()
-      } catch (e) {
-        this.#kv.clear()
-        if (stopped(e)) throw e
-        this.#halted.add(SHARING)
-        defect(e, { request: `move ${SHARING}`, store: name })
-      }
-      await yielded()
-    }
-    if (this.#moveOwed()) return wait ? this.#now() + wait : this.#soon()
-    // A dormant store let in to move is let out once it has, and the alarm
-    // it rang on goes with nothing owed.
-    if (this.#dormant && this.#moveOnly) {
-      this.#moveOnly = false
-      await this.#ctx.storage.put?.('moving', false)
-    }
-    return null
-  }
+    this.#maintenance(() => this.#moves.run())
 
   // The alarm rings again for the runs a write owed, however the ring sent as it
   // committed fared (@yaks/effects `ringer`).
@@ -7916,49 +7815,23 @@ export class Store extends Durable {
       let store = this.#get('name') ?? ''
       let asked = new URL(request.url).searchParams
       if (asked.get('rehearse') == '1') {
-        let moves = this.#moves(), mark = asked.get('rule')
-        let at = mark ? moves.findIndex((r) => r.mark == mark) : 0
-        let rule = moves[at]
-        if (!rule) return Response.json({ store, rules: [] })
-        let rules = this.#copyBatch.run(
-          -1,
-          () =>
-            rehearse(
-              this.#mover([], rule),
-              [rule],
-              this.#ctx.work?.moveRows ?? SIZE,
-              undefined,
-              asked.get('past') ?? undefined,
-            ),
-        )
-        this.#kv.clear()
-        return Response.json({ store, rules, next: moves[at + 1]?.mark })
+        return Response.json({
+          store,
+          ...this.#moves.rehearsed(
+            asked.get('rule'),
+            asked.get('past') ?? undefined,
+          ),
+        })
       }
       this.#mourned()
-      if (this.#moveOwed() || this.#credentialDraftsOwed()) {
+      if (this.#moves.owed() || this.#credentialDraftsOwed()) {
         if (this.#dormant) {
           this.#moveOnly = true
           await this.#ctx.storage.put?.('moving', true)
         }
         await this.#arm(this.#now(), 'mover')
       }
-      let rules: Standing[] = this.#moves().map((r) => ({
-        mark: r.mark,
-        live: runs(r, this.kind),
-        ...this.#stamp(r),
-      }))
-      if (this.kind == 'app') {
-        let { moved = 0, at } = this.#shared() ?? {}
-        rules.push({
-          mark: SHARING,
-          live: true,
-          moved,
-          at,
-          done: this.#slots.unshared()
-            ? undefined
-            : at ?? new Date(this.#now()).toISOString(),
-        })
-      }
+      let rules = this.#moves.standings()
       if (this.kind == 'directory') {
         let { moved, at, done } = this.#draftMove()
         rules.push({
