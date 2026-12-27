@@ -73,13 +73,12 @@ import {
   candidate,
   declarationSlot,
   heldDeclaration,
-  keepPrior,
   priorSeed,
   redeclared,
   selectDeclaration,
   selectingDeclaration,
-  stageDeclaration,
 } from '@yaks/store/app-declarations'
+import { releaseDoors } from '@yaks/store/release-doors'
 import { sowing } from '@yaks/store/reseed'
 import { storageDoor } from '@yaks/store/page-storage'
 import { APP_ROLES, PASSES } from '@yaks/platform/names'
@@ -130,7 +129,6 @@ import {
 } from '@yaks/connections/credential-draft-move'
 import type { Context as Reported } from '@yaks/tracker/report'
 import { installedProviders } from '@yaks/model/graph'
-import { Unnamed } from '@yaks/session'
 import { planting, providerRows } from './provider-names.ts'
 import {
   APP_REWIND,
@@ -259,7 +257,7 @@ import {
 import type { App, Space } from '@yaks/platform/directory-types'
 import { faceStore } from './faces.ts'
 import { consenting } from '@yaks/face/app-store'
-import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
+import { CallError } from '@yaks/tools/errors'
 import {
   type Driver,
   populated,
@@ -283,7 +281,7 @@ import {
   Unseeded,
   wordColumns,
 } from '@yaks/sqlite'
-import { columns, occupied } from '@yaks/sqlite/physical'
+import { columns } from '@yaks/sqlite/physical'
 import {
   clearStorage,
   driver,
@@ -646,7 +644,7 @@ import { keyed } from '@yaks/store/write-log'
 import { apex, mailNaming } from '@yaks/platform/host'
 import { appWordAdvice, inAppWords } from '@yaks/store/app-words'
 
-import { appDoc, grew, lentDocs, meant, taught } from './vocab.ts'
+import { appDoc, lentDocs, meant, taught } from './vocab.ts'
 import * as manifestWords from './vocab.ts'
 import {
   appDerived,
@@ -3556,18 +3554,6 @@ export class Store extends Durable {
   // including the first release from an empty store.
   #candidate = candidate
 
-  #prepared(next: string): string {
-    let was = this.#get('vocab') ?? '{}'
-    if (next == was) return next
-    let changed = grew(
-      appDoc(was),
-      appDoc(next),
-      (name, prop) => this.#rows(name, prop),
-    )
-    contract(this.#sql, [...changed.dropped, ...changed.retyped])
-    return JSON.stringify(vocabFormat.write(changed.doc))
-  }
-
   // A deploy prepares declarations in this store before the directory moves
   // the app's declaration pointer. That pointer is the serving decision:
   // every request selects its declarations here, so a failed release keeps
@@ -3595,7 +3581,7 @@ export class Store extends Durable {
         ...standing,
         write: (key, value) => this.#put(key as Word, value),
         deployed: () => this.#deployedOnce(),
-        prepare: (next) => this.#prepared(next),
+        prepare: (next) => this.#declaring.prepared(next),
         bind: () => this.#build(),
         seed: (bundles, actor, effects, previous) => {
           this.#providing()
@@ -5643,7 +5629,7 @@ export class Store extends Durable {
   }
 
   // The words a draft's pages speak on its branch (preview.ts): its
-  // vocabulary document, refused as a deploy of it would be (`#vocabDoor`),
+  // vocabulary document, refused as a deploy of it would be (`#declaring`),
   // and kept for the branch alone, whose graph composes again under them.
   // Main's declaration is untouched, so a word the draft adds is one main
   // neither speaks nor holds a row of.
@@ -5656,9 +5642,9 @@ export class Store extends Durable {
         request,
         appDoc(this.#get('vocab') ?? '{}'),
         body,
-        (name, prop) => this.#rows(name, prop),
+        (name, prop) => this.#declaring.rows(name, prop),
       )
-      let no = this.#tried(
+      let no = this.#declaring.tried(
         doc,
         () => contract(this.#sql, [...dropped, ...retyped]),
       )
@@ -5952,7 +5938,7 @@ export class Store extends Durable {
         let was = appDoc(this.#get('vocab') ?? '{}')
         this.#put(
           'vocab',
-          this.#prepared(JSON.stringify(contractPaths(was, paths))),
+          this.#declaring.prepared(JSON.stringify(contractPaths(was, paths))),
         )
       },
     }
@@ -8047,8 +8033,8 @@ export class Store extends Durable {
     if (path == '/api/vocab') {
       return this.#route(new Request(new URL('/vocab', request.url), request))
     }
-    if (path == '/vocab') return this.#vocabDoor(request)
-    if (path == '/seed') return this.#seedDoor(request)
+    if (path == '/vocab') return this.#declaring.vocab(request)
+    if (path == '/seed') return this.#declaring.seed(request)
     // Every word this store speaks, as the documents its vocabulary was loaded
     // from: the platform's and the app's own together, where `/vocab` is the
     // app's alone. A page's @yaks/client loads them, so it routes and admits
@@ -9386,267 +9372,27 @@ export class Store extends Durable {
     if (rows.length) this.#asIs(rows)
   }
 
-  // Read the candidate's providers before its transaction rolls back, so the
-  // refusal includes the same names the seed could have used.
-  #seedRefusal(error: unknown): unknown {
-    if (!(error instanceof Refused || error instanceof Unnamed)) return error
-    if (error.comp != 'using' || error.prop != 'provider') return error
-    let rows = this.#graph.read('.provider .fields=provider.name')
-    if (rows instanceof Promise) return error
-    let providers = rows.map(({ entity, provider }) => {
-      let name = (provider as Comp | undefined)?.name
-      return typeof name == 'string'
-        ? `${JSON.stringify(name)} (${entity.eid})`
-        : entity.eid
-    }).sort()
-    let advice = refusalWords(
-      error.message +
-        (providers.length
-          ? `\nProviders available to this seed: ${providers.join(', ')}.`
-          : '\nNo providers are available to this seed.'),
-      ' To use a provider this space has not connected, first find it with ',
-      commandRef('integration_list'),
-      ' and add it with ',
-      commandRef('connection_need'),
-      '.',
-    )
-    error.message = advice.text
-    return Object.assign(error, { commands: advice.commands })
-  }
-
-  // Check a draft seed with its candidate vocabulary and hold it for the
-  // release switch. The trial's schema and rows roll back together.
-  async #seedDoor(request: Request): Promise<Response> {
-    let release = this.#candidate(request)
-    if (request.method != 'POST' || !release) {
-      return json({ error: 'NotFound', message: 'no route' }, 404)
-    }
-    let params = new URL(request.url).searchParams
-    let file = params.get('vocab')
-    let from = params.get('from')
-    let sown: ReturnType<typeof sowing> = { bundles: [], left: [] }
-    try {
-      let bundles = JSON.parse(await readBody(request)) as Bundle[]
-      if (!Array.isArray(bundles)) {
-        throw new Refused('/seed takes a JSON array of bundles')
-      }
-      let actor = await this.#auth(request)
-      if (params.has('prior')) {
-        this.#releasing(() =>
-          keepPrior(
-            (key) => this.#get(key as Word),
-            (key, value) => this.#put(key, value),
-            bundles,
-          )
-        )
-        return Response.json({ ok: true })
-      }
-      let rollback = Symbol('candidate seed')
-      try {
-        this.#releasing(() =>
-          this.#tx(() => {
-            let next = this.#get(`vocab:${release}`)
-            if (!next) throw new Refused('candidate vocabulary is not staged')
-            this.#put('vocab', this.#prepared(next))
-            this.#build(
-              file ? ` — missing from the draft's ${file}` : undefined,
-            )
-            this.#providing()
-            sown = sowing(
-              this.#graph,
-              bundles,
-              priorSeed((key) => this.#get(key as Word), from).previous,
-            )
-            let result
-            try {
-              result = this.#graph.apply(signed(sown.bundles, actor), {
-                check: true,
-              })
-            } catch (error) {
-              throw this.#seedRefusal(error)
-            }
-            if (result instanceof Promise) {
-              throw new Error('a staged seed must check synchronously')
-            }
-            throw rollback
-          })
-        )
-      } catch (e) {
-        if (e !== rollback) throw e
-      } finally {
-        this.#kv.clear()
-        this.#boot()
-      }
-      if (this.#refused) return this.#stalled()
-      if (params.get('check') != '1') {
-        this.#releasing(() =>
-          this.#put(`seed:${release}`, JSON.stringify({ bundles, actor, from }))
-        )
-      }
-      // What the release will write and leave, as the store holds it now: the
-      // release answer names both (tools.ts).
-      return Response.json({
-        ok: true,
-        planted: sown.bundles.map((b) => b.entity?.eid),
-        left: sown.left,
-      })
-    } catch (e) {
-      return refuse(e, request)
-    }
-  }
-
-  // The app's own components (vocab.json): a GET reads back what this store
-  // last accepted, a POST replaces it. The manifest is loaded — and refused —
-  // before a byte of it is written down, so a refusal leaves the store exactly
-  // as it was. The kernel is the only caller; a client never writes a store's
-  // path.
-  //
-  // The answer is what this app now says and what moved, which naming the
-  // components does not tell whoever deployed it (C-32652 item 4): a renamed
-  // property arrives beside the old one, and `added` is how they see that. A
-  // word leaves only once nothing is stored under it (vocab.ts `grew`), so
-  // each of `dropped` is a table or a column that held nothing.
-  //
-  // What is written, kept and answered is one thing: the document (T-37546).
-  // A manifest is a JSON Schema document and nothing else — a keyword is the
-  // property's (`search`, `stamped`, a reference's `death`), and a manifest
-  // flattened to bare type words dropped every one of them before any store
-  // could read it.
-  #vocabDoor(request: Request): Response | Promise<Response> {
-    let candidate = this.#candidate(request)
-    if (request.method == 'GET') {
-      return Response.json(meant(
-        candidate
-          ? this.#get(`vocab:${candidate}`) ?? this.#get('vocab') ?? '{}'
-          : this.#get('vocab') ?? '{}',
-      ))
-    }
-    if (request.method != 'POST') {
-      return Response.json(
-        { error: 'NotAllowed', message: '/vocab takes GET or POST' },
-        { status: 405, headers: { allow: 'GET, POST' } },
-      )
-    }
-    return readBody(request).then(async (body) => {
-      try {
-        let was = appDoc(this.#get('vocab') ?? '{}')
-        let { doc, dropped, added, kept, retyped } = redeclared(
-          manifestWords,
-          request,
-          was,
-          body,
-          (name, prop) => this.#rows(name, prop),
-        )
-        let prepare = () => contract(this.#sql, [...dropped, ...retyped])
-        if (candidate) {
-          // A draft is validated against the serving rows, but its schema
-          // changes roll back. Only the declaration is kept for selection when
-          // the directory moves the release pointer.
-          let no = this.#tried(doc, prepare)
-          if (no) return no
-          stageDeclaration(
-            request,
-            'vocab',
-            JSON.stringify(vocabFormat.write(doc)),
-            (key, value) =>
-              this.#releasing(() => this.#put(key as Word, value)),
-          )
-        } else {
-          // The declaration and its DDL roll back together on boot failure.
-          await this.#releasing(() =>
-            this.#mutateApp('declare vocabulary', () =>
-              this.#atomic(() => {
-                let declared = JSON.stringify(vocabFormat.write(doc))
-                stageDeclaration(
-                  request,
-                  'vocab',
-                  declared,
-                  (key, value) => this.#put(key as Word, value),
-                )
-                prepare()
-                // A declaration already bound here needs its deployment pass,
-                // while its graph and host capabilities can keep their lifetime.
-                if (this.#shape(declared).vocab != this.#vocab) {
-                  this.#build()
-                }
-              }))
-          )
-          if (this.#refused) return this.#stalled()
-          await this.#deployed()
-        }
-        return Response.json({
-          ok: true,
-          // The app's own words, not the whole vocabulary it speaks: a store's
-          // `/vocab` is what it homes, which is how a deploy across a space
-          // knows whose a component is (reach.ts, T-32700).
-          comps: Object.keys(doc.$defs ?? {}),
-          vocab: doc,
-          dropped,
-          added,
-          kept,
-        })
-      } catch (e) {
-        // A manifest the store will not hold is the deploy's to fix; a
-        // failure to plant one it would hold is ours (defects.ts `refusing`).
-        let status = refusing(e, {
-          request: 'POST /vocab',
-          store: this.#name(),
-        })
-        return Response.json({
-          error: 'Refused',
-          message: e instanceof Error ? e.message : String(e),
-        }, { status })
-      }
-    })
-  }
-
-  // Whether this store's rows would take `doc`'s schema, its words `prepare`
-  // lets go of first, as a deploy's candidate is tried: in a transaction that
-  // rolls back, answering the refusal, or null where they would.
-  #tried(doc: object, prepare: () => void): Response | null {
-    let rollback = Symbol('candidate schema')
-    let undone: Error | undefined
-    try {
-      this.#tx(() => {
-        prepare()
-        undone = this.#schema(this.#shape(JSON.stringify(doc)))[0]
-        throw rollback
-      })
-    } catch (e) {
-      if (e !== rollback) {
-        this.#kv.clear()
-        defect(e, {
-          request: 'schema candidate',
-          store: this.#get('name') ?? '',
-        })
-        return Response.json({
-          error: 'Refused',
-          message: e instanceof Error ? e.message : String(e),
-        }, { status: 503 })
-      }
-    }
-    this.#kv.clear()
-    // The draft's words ask for what the rows already here cannot hold
-    // (a unique key they share): the caller's own data refuses its
-    // deploy, which is an answer to it, not a defect of ours.
-    if (undone) {
-      return Response.json({
-        error: 'Refused',
-        message: undone.message,
-      }, { status: 409 })
-    }
-    return null
-  }
-
-  // Whether one component holds rows, or with a property, any hold a
-  // value there — the question only a store can answer, and what decides
-  // whether a word the manifest stopped naming may leave. A table or a column
-  // that is not there holds nothing.
-  #rows(name: string, prop?: string): number {
-    try {
-      return occupied(this.#sql, name, prop) ? 1 : 0
-    } catch {
-      return 0
-    }
-  }
+  // The release's vocabulary and seed doors (@yaks/store/release-doors), over
+  // this object's slots, transactions and graph.
+  #declaring = releaseDoors({
+    words: manifestWords,
+    sql: () => this.#sql,
+    read: (key) => this.#get(key as Word),
+    write: (key, value) => this.#put(key as Word, value),
+    name: () => this.#name() ?? undefined,
+    tx: (body) => this.#tx(body),
+    atomic: (body) => this.#atomic(body),
+    free: (body) => this.#releasing(body),
+    declaring: (body) => this.#mutateApp('declare vocabulary', body),
+    forget: () => this.#kv.clear(),
+    schema: (declared) => this.#schema(this.#shape(declared)),
+    bound: (declared) => this.#shape(declared).vocab == this.#vocab,
+    build: (unknown) => this.#build(unknown),
+    boot: () => this.#boot(),
+    stopped: () => this.#refused ? this.#stalled() : null,
+    deployed: () => this.#deployed(),
+    providing: () => this.#providing(),
+    actor: (request) => this.#auth(request),
+    graph: () => this.#graph,
+  })
 }
