@@ -10,12 +10,12 @@ import {
   and,
   batch,
   eq,
-  fields,
   line,
   list,
   ne,
   parse,
   stringify,
+  want,
   whole,
 } from '@yaks/query'
 import { asksOf, taskRows } from '@yaks/task/queries'
@@ -381,9 +381,11 @@ let DETAIL = [
   'notice',
 ]
 
-/** The ordinary query for a task or other entity opened from the page. */
+/** The ordinary query for a task or other entity opened from the page. It
+ * asks for components (`?goal`), since `.fields=goal` reads properties and so
+ * leaves out a goal with none set. */
 export let taskDetailQuery = (item: string, has: Has = () => true): string =>
-  stringify(and(eq('entity.eid', item), fields(...DETAIL.filter(has))))
+  stringify(and(eq('entity.eid', item), ...DETAIL.filter(has).map(want)))
 
 /** The eid a detail query opens, whichever components it asks for. */
 export let taskDetailItem = (query: string): string | undefined => {

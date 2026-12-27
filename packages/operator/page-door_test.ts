@@ -17,7 +17,12 @@ let host = await compose(
   {
     ...config,
     person,
-    plugins: [...config.plugins!, '@yaks/api', '@yaks/operator/page'],
+    plugins: [
+      ...config.plugins!,
+      '@yaks/goal',
+      '@yaks/api',
+      '@yaks/operator/page',
+    ],
   } as never,
   ['graph', 'web'] as never,
   undefined,
@@ -192,6 +197,12 @@ test('a server that wants a sign-in says how to give it', async () => {
 })
 
 test('every link the page draws answers with a page', async () => {
+  // A goal with none of its properties set is listed, so it opens too.
+  let goal = crypto.randomUUID()
+  await host.graph.apply([
+    { entity: { eid: goal }, goal: {}, doc: { title: 'Tea is always hot' } },
+  ])
+  ok((await (await ask('/box/tasks')).text()).includes(`item=${goal}`))
   for (let path of ['/box/operator', '/box/updates', '/box/tasks']) {
     let page = await ask(path)
     let html = await page.text()
