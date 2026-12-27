@@ -17,6 +17,7 @@ import {
   type Expr,
   field,
   isNull,
+  left,
   lit,
   oneOf,
   op,
@@ -30,19 +31,47 @@ import {
 } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
 import { TOMBSTONE } from '@yaks/graph/bundle'
+import { tablesOf } from '@yaks/archetype/sets'
+import { ledger } from './ledger.ts'
 import { versionedIn } from './history.ts'
 import { beside, BRANCH, FROM, SHAPES, TO } from './history-shapes.ts'
 import { versionsIn } from './read.ts'
 
-// The components these entities have held at any time, from the store's own
-// record of memberships, so a read asks only the tables that hold them.
-let worn = (driver: Driver, ids: number[]): string[] =>
-  driver.query(select({
+// The components these entities have held at any time: what their archetypes
+// name and what they lost, so a read asks only the tables that hold them.
+let worn = (driver: Driver, vocab: Vocab, ids: number[]): string[] => {
+  let now = driver.query(select({
+    cols: [col('eid', 'e'), col('tables', 'a')],
+    from: table('entity', 'e'),
+    joins: [
+      left(
+        table('archetype', 'a'),
+        eq(col('entity', 'a'), col('archetype', 'e')),
+      ),
+    ],
+    where: oneOf(col('id', 'e'), ids),
+  }))
+  // The open transaction's ledger says what a pointer does not yet.
+  let book = ledger(driver)
+  let held = now.map((r) => {
+    let pointed = r.tables == null ? null : tablesOf(r.tables, vocab)
+    return book.held(String(r.eid), pointed) ?? pointed
+  })
+  // One nothing speaks for may have held any of them.
+  if (held.some((h) => !h)) return versionedIn(driver, vocab)
+  let lost = driver.query(select({
     distinct: true,
     cols: [col('component')],
     from: table(SHAPES),
     where: and(oneOf(col('entity'), ids), eq(col(BRANCH), lit(0))),
-  })).map((r) => String(r.component))
+  }))
+  return [
+    ...new Set([
+      ...held.flatMap((h) => h!),
+      ...lost.map((r) => String(r.component)),
+    ]),
+  ]
+}
 
 /** The versions main keeps in the store over `driver`, read with `opts` as
  * its reads are. */
@@ -62,7 +91,7 @@ export let versions = (
     if (eids && !names.size) return []
     let ids = eids && [...names.keys()]
     let stand = versionedIn(driver, vocab)
-    let asked = comps ?? (ids ? worn(driver, ids) : stand)
+    let asked = comps ?? (ids ? worn(driver, vocab, ids) : stand)
     // A component no longer kept (`journal: false`) has what was kept before;
     // one never kept has none, nor one nobody has written.
     let found = asked.filter((c) => c != 'archetype' && stand.includes(c))

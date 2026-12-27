@@ -213,7 +213,16 @@ let versioned = async (store: Blobs = memoryBlobs()) => {
     scan(driver, 'blob_text', undefined, ['sha']).map((r) => String(r.sha))
   let body = (eid: string) =>
     (db.get([eid], ['said'])[0]?.said as Comp | undefined)?.body
-  return { o, side, live, body }
+  // What an entity said as of the newest transaction so far.
+  let past = () => {
+    let at = Math.max(
+      ...scan(driver, 'journal_tx', undefined, ['id']).map((r) => Number(r.id)),
+    )
+    let then = moded(driver, vocab, opts, { at })
+    return (eid: string) =>
+      (then.get([eid], ['said'])[0]?.said as Comp | undefined)?.body
+  }
+  return { o, g, side, live, body, past }
 }
 
 let dated = await versioned()
@@ -221,6 +230,15 @@ test('a graph that keeps versions packs old text too', async () => {
   equal(await drain(dated.o), 2)
   equal(dated.live(), [address('ok')])
   equal(dated.body('a'), old)
+})
+
+let earlier = await versioned()
+let then = earlier.past()
+await drain(earlier.o)
+await earlier.g.apply([{ entity: { eid: 'a' }, said: { body: 'Changed.' } }])
+test('a past read answers text that has since been packed and replaced', () => {
+  equal(earlier.live().includes(address(old)), false)
+  equal([earlier.body('a'), then('a')], ['Changed.', old])
 })
 
 let cut = await make()

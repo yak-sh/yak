@@ -105,7 +105,7 @@ export let chronicle = (
       let left = versionTables(driver, vocab, [comp])
       if (left.length) throw new AggregateError(left, `versions of ${comp}`)
     }
-    if (worn.has(comp)) driver.query({ t: 'delete', from: to, where: mine })
+    driver.query({ t: 'delete', from: to, where: mine })
     for (let s of own) driver.query(spanSql(vocab, id, eid, s))
     let now = (c: string): Expr =>
       sub(select({

@@ -1,6 +1,7 @@
 import { cleanup, equal, ok, test, throws } from '@yaks/testing'
 import { type Bundle, graph } from '@yaks/graph'
 import {
+  and,
   as,
   col,
   eq,
@@ -277,6 +278,71 @@ test('historical archetypes rebuild from older versions and installation is idem
   equal(repairedShapes, originalShapes)
   equal(repeatedShapes, repairedShapes)
 })
+
+// A store whose open archetype rows were cleared by code that no longer keeps
+// them, then written by this code: a pointer says what an entity holds, and a
+// removal is recorded with no open row to close.
+let cleared = open(':memory:')
+cleared.query(CLOCK)
+let clearing = storage(cleared, vocab, { history })
+clearing.install()
+let writing = graph({ storage: clearing, vocab })
+await writing.apply(['c1', 'c2', 'c3'].map((eid) => ({
+  entity: { eid },
+  page: { title: eid },
+  pinned: {},
+})))
+let whole = await writing.get(['c1', 'c2', 'c3'])
+let fullAt = Number(cleared.query(history.tip)[0].id)
+let fullFork = branch(cleared, history)
+cleared.query({
+  t: 'delete',
+  from: '$archetype$versions',
+  where: and(eq(col('$branch'), lit(0)), eq(col('$to'), lit(0))),
+})
+await writing.apply([{ entity: { eid: 'c1' }, page: null }])
+await writing.apply([{ entity: { eid: 'c2' }, $delete: true }])
+await writing.apply([{ entity: { eid: 'c3' }, page: { title: 'edited' } }])
+await writing.apply([{ entity: { eid: 'c3' }, page: null }])
+let formerly = (mode: Mode) =>
+  graph({ storage: moded(cleared, vocab, { history }, mode), vocab })
+let fullPast = await formerly({ at: fullAt }).get(['c1', 'c2', 'c3'])
+let fullBranch = await formerly(fullFork).get(['c1', 'c2', 'c3'])
+test('a store whose open archetype rows are gone reads its past, and records what it loses', () => {
+  equal(fullPast, whole)
+  equal(fullBranch, whole)
+})
+
+// A store that has its open rows: a removal closes the one there, and adds none.
+let spans = open(':memory:')
+spans.query(CLOCK)
+let spanning = storage(spans, vocab, { history })
+spanning.install()
+let spanned = graph({ storage: spanning, vocab })
+let wrote: number[] = []
+for (
+  let page of [
+    { title: 'one' },
+    null,
+    { title: 'two' },
+    { title: 'three' },
+    null,
+  ]
+) {
+  await spanned.apply([{ entity: { eid: 'r1' }, page, pinned: {} }])
+  wrote.push(Number(spans.query(history.tip)[0].id))
+}
+let pageSpans = spans.query(select({
+  cols: [col('$from'), col('$to')],
+  from: table('$archetype$versions'),
+  where: and(eq(col('component'), lit('page')), eq(col('$branch'), lit(0))),
+  order: [col('$to')],
+}))
+test('a removal closes the open archetype row a store still has, and adds no other', () =>
+  equal(pageSpans, [
+    { $from: wrote[0], $to: wrote[1] },
+    { $from: wrote[2], $to: wrote[4] },
+  ]))
 
 test('a past whole read asks no unrelated component view for presence', async () => {
   let statements: string[] = []

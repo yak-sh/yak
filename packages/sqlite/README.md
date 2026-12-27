@@ -1504,13 +1504,14 @@ relation is one select over one table, which SQLite folds into any read that
 names it; a compound one it would materialize whole for a left join. A branch's
 exempt components are the exception, a compound of its rows and the live ones.
 The historical archetype index (`$archetype$versions`) keeps membership spans
-from the version writes. A mode reads its table sets there, with live exempt
-components from the owner's current archetype and branch membership overlaid. It
-asks no component's relation which entities it holds. Property edits keep the
-same membership span. Installation repairs a missing historical index from the
-versions already held. Text search reads the live text. An entity's spine is not
-versioned: one minted after the transaction a mode reads reads as an empty
-identity.
+from the version writes. A mode reads the components the owner's current
+archetype names and those whose spans there end later, with branch membership
+overlaid, and each one's versions say whether it stood then. So a store whose
+open spans were cleared reads the same past. It asks no other component's
+relation. Property edits keep the same membership span. Installation repairs a
+missing historical index from the versions already held. Text search reads the
+live text. An entity's spine is not versioned: one minted after the transaction
+a mode reads reads as an empty identity.
 
 A store with history has `branches` (./branches.ts): `make()` writes a row of
 the branch table and copies nothing, `list()` answers active branches,

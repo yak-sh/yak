@@ -14,7 +14,6 @@ import {
   from,
   iff,
   type Insert,
-  isNull,
   left,
   lit,
   type Mode,
@@ -195,24 +194,28 @@ export let shaped = (
       set: { [TO]: val(tx) },
       where: and(own, eq(col(TO), lit(0))),
     },
-    // A first branch removal must shadow the main row even if the branch never
-    // opened its own membership span.
-    ...branch
-      ? [{
-        t: 'insert' as const,
-        or: 'ignore' as const,
-        into: SHAPES,
-        cols: columns,
-        rows: owners.map((
-          id,
-        ) => [val(id), lit(comp), val(branch), val(tx), val(tx)]),
-      }]
-      : [],
+    // A removal is recorded where no open row was there to close: a first
+    // branch removal must shadow the main row, and main's open rows may have
+    // been cleared by code that no longer keeps them.
+    {
+      t: 'insert',
+      or: 'ignore',
+      into: SHAPES,
+      cols: columns,
+      rows: owners.map((id) => [
+        val(id),
+        lit(comp),
+        val(branch),
+        branch ? val(tx) : lit(null),
+        val(tx),
+      ]),
+    },
   ]
 }
 
-/** The table sets for these owners at this time. Branch rows override only
- * the components that branch wrote; unversioned components still follow main. */
+/** The tables these owners may have held at this time: what main's pointer
+ * names, and what was lost since. A table named that held nothing then answers
+ * no row. Branch rows override the components that branch wrote. */
 export let pastShapes = (
   driver: Driver,
   vocab: Vocab,
@@ -220,30 +223,10 @@ export let pastShapes = (
   names: readonly string[],
   mode: Mode,
 ): Map<number, string[]> => {
-  let found = new Map(ids.map((id) => [id, new Set<string>()]))
   if (!ids.length) return new Map()
+  let found = new Map(ids.map((id) => [id, new Set<string>()]))
   let branch = 'branch' in mode ? mode.branch : 0
   let at = 'at' in mode ? mode.at : mode.fork
-  let historical = and(
-    eq(col(BRANCH), lit(0)),
-    or(isNull(col(FROM)), op('<=', col(FROM), val(at))),
-    or(eq(col(TO), lit(0)), op('>', col(TO), val(at))),
-  )
-  let rows = driver.query(select({
-    cols: columns.map((c) => col(c)),
-    from: table(SHAPES),
-    where: and(
-      oneOf(col('entity'), ids),
-      branch ? or(historical, eq(col(BRANCH), val(branch))) : historical,
-    ),
-  }))
-  for (let row of rows) {
-    if (Number(row[BRANCH]) == 0) {
-      found.get(Number(row.entity))!.add(String(row.component))
-    }
-  }
-  // The only live tables a past read needs are those declared exempt. Their
-  // owner's current archetype names them; the component tables are not asked.
   for (
     let row of driver.query(select({
       cols: [col('id', 'e'), col('tables', 'a')],
@@ -257,10 +240,26 @@ export let pastShapes = (
       where: oneOf(col('id', 'e'), ids),
     }))
   ) {
-    for (let name of tablesOf(row.tables ?? '[]', vocab)) {
-      if (vocab.comp(name)?.journal === false) {
-        found.get(Number(row.id))!.add(name)
-      }
+    // One no pointer speaks for yet may have held any of them.
+    let held = row.tables == null ? names : tablesOf(row.tables, vocab)
+    for (let name of held) found.get(Number(row.id))!.add(name)
+  }
+  // A row main left open names one it held, from when main kept those too.
+  let lost = and(
+    eq(col(BRANCH), lit(0)),
+    or(eq(col(TO), lit(0)), op('>', col(TO), val(at))),
+  )
+  let rows = driver.query(select({
+    cols: columns.map((c) => col(c)),
+    from: table(SHAPES),
+    where: and(
+      oneOf(col('entity'), ids),
+      branch ? or(lost, eq(col(BRANCH), val(branch))) : lost,
+    ),
+  }))
+  for (let row of rows) {
+    if (Number(row[BRANCH]) == 0) {
+      found.get(Number(row.entity))!.add(String(row.component))
     }
   }
   // Any branch row, closed or open, shadows main's component. Its open row
