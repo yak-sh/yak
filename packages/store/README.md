@@ -334,6 +334,8 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   queries and writes in.
 - `store-held`: holds each answer until the storage and the directory's serving
   copy confirm it, and says how long the store had the request.
+- `store-rewinds`: puts a store back to a moment, and settles what it carried
+  before it answers again.
 - `store-schedule`: fires a store's wakes from its own alarm, arms it for the
   next instant its rows owe, and answers the directory's hourly check.
 - `store-merge`, `store-listing`, `query-refusal`, `write-owner`: the plan of

@@ -20,6 +20,7 @@ import { storeFences } from '@yaks/directory/store-fences'
 import { callerLeft } from '@yaks/store/caller-left'
 import { slowRequests } from '@yaks/directory/slow-requests'
 import { mending } from '@yaks/durable-object/directory-protocol'
+import { type StoreRewinds, storeRewinds } from '@yaks/store/store-rewinds'
 import { confirmations, storeHeld } from '@yaks/store/store-held'
 import { storeAnswer } from '@yaks/store/store-answer'
 import { gitLoan } from '@yaks/directory/directory-git'
@@ -67,7 +68,6 @@ import {
 } from '@yaks/store/app-declarations'
 import { across } from '@yaks/store/across'
 import { heralding } from '@yaks/store/heralding'
-import { appRewind } from '@yaks/store/app-rewind'
 import { moves } from '@yaks/store/moves'
 import { movingOf } from '@yaks/store/moving'
 import { releaseDoors } from '@yaks/store/release-doors'
@@ -109,11 +109,7 @@ import {
 } from '@yaks/connections/credential-draft-move'
 import { installedProviders } from '@yaks/model/graph'
 import { planting, providerRows } from './provider-names.ts'
-import {
-  APP_REWIND,
-  bookmarks,
-  RESTORING,
-} from '@yaks/durable-object/bookmarks'
+import { APP_REWIND, RESTORING } from '@yaks/durable-object/bookmarks'
 import { mint } from '@yaks/graph/mint'
 import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
 import { embeddings } from './metered.ts'
@@ -528,7 +524,7 @@ export type State = Held & {
     sync?(): Promise<void>
   }
   // Restarting the object on the spot, which is how a recovery takes effect
-  // now rather than at the next wake (`#recovery`). Optional for the same
+  // now rather than at the next wake (`#rewinds`). Optional for the same
   // reason: the stand-in has no session to end.
   abort?(reason?: string): void
   // A socket's tags, as the runtime holds them across hibernation: a page on
@@ -1005,7 +1001,6 @@ export class Store extends Durable {
   #visits = 0
   #quiet: (() => void) | null = null
   #draft: Promise<void> | null = null
-  #rewound = false
   #useScope = new AsyncLocalStorage<
     {
       kernel: boolean
@@ -1186,18 +1181,7 @@ export class Store extends Durable {
       })
     )
     if (!this.#refused && !this.#dormant) {
-      // Each request that waits on this start times the bucket's answer for
-      // itself, whichever of them began the start.
-      if (this.kind == 'directory' && this.#restored.holds) {
-        await this.#confirms.confirming(() => this.#directoryRewind()?.heard())
-      }
-      await this.#restored.run(() =>
-        this.ceiling.free(() => this.#replayRewind()).catch((error) => {
-          this.#restored.forget()
-          caught(error, { request: 'replay rewind', store: this.#name() })
-          throw error
-        })
-      )
+      await this.#rewinds.ready()
     }
   }
 
@@ -1384,7 +1368,7 @@ export class Store extends Durable {
     this.#settle()
     let remembered = this.#get('name')
     let name = request?.headers.get('x-store') ?? remembered ?? ''
-    if (!this.#dormant) this.#appRewind.pending(name)?.catch(() => {})
+    if (!this.#dormant) this.#rewinds.app.pending(name)?.catch(() => {})
     if (this.kind == 'directory') this.#directoryRewind()?.look()
     // The directory is never stopped, only told of: every door reads it, so
     // stopping it would stop the whole platform. The runtime's object is
@@ -2356,7 +2340,7 @@ export class Store extends Durable {
 
   async #enter(draft: boolean): Promise<() => void> {
     while (this.#draft) await this.#draft
-    if (this.#rewound) {
+    if (this.#rewinds.rewound()) {
       throw Object.assign(new Error(RESTORING), {
         retryable: true,
         durableObjectReset: true,
@@ -3596,7 +3580,7 @@ export class Store extends Durable {
   // Which eids this app's store may hold (@yaks/directory/eid-keeper), told to
   // the directory so a read across a reach asks this store only for an eid it
   // may hold. Only the store an app's row names keeps one, and not while its
-  // rows are being put back as they were (`#appRewind`).
+  // rows are being put back as they were (`#rewinds`).
   #eids = keeper({
     added: () => added(this.#sql),
     eids: () => everyEid(this.#sql),
@@ -3645,9 +3629,8 @@ export class Store extends Durable {
     let name = this.#get('name') ?? ''
     return !!this.#get('app') && this.kind == 'app' &&
       !name.startsWith('preview/') && !this.#get('copied') &&
-      !this.#rewinding && !this.#rewound && !this.#dormant
+      !this.#rewinds.rewinding() && !this.#dormant
   }
-  #rewinding = false
 
   // After an answer or a run that may have written (@yaks/platform/eid-keeper
   // `after`). What fails here is reported, and fails neither the answer nor
@@ -3869,7 +3852,7 @@ export class Store extends Durable {
     slotted: () => this.#slotted(),
     slot: (key) => this.#get(key),
     expiry: () => this.#ctx.storage.get<Expiry>?.('expires'),
-    rewind: (name) => this.#appRewind.pending(name),
+    rewind: (name) => this.#rewinds.app.pending(name),
     waiting: waitingOn,
     driver: () => this.#sql,
     versioned: (value) => this.#versioned = value,
@@ -3924,8 +3907,8 @@ export class Store extends Durable {
   }
 
   #door = storeEntry({
-    rewound: () => this.#rewound,
-    restart: () => this.#restart(),
+    rewound: () => this.#rewinds.rewound(),
+    restart: () => this.#rewinds.restart(),
     copy: (body) => copying(freely(this.#ctx.storage), body),
     sleep: () => this.#sleep(),
     revive: () =>
@@ -3975,7 +3958,7 @@ export class Store extends Durable {
     started: () => !!this.#started.ran,
     opened: () => !!this.#sql,
     start: (request) => this.#ensureStarted(request),
-    rewound: () => this.#rewound,
+    rewound: () => this.#rewinds.rewound(),
     borrowing: (request) => this.#borrowing(request),
     listing: (request, wake) => this.#listing.read(request, wake),
     dormant: () => !!this.#dormant,
@@ -3993,7 +3976,7 @@ export class Store extends Durable {
       return tally
     },
     now: () => this.#now(),
-    offersRestore: (name) => this.#appRewind.offered(name),
+    offersRestore: (name) => this.#rewinds.app.offered(name),
     enter: (draft) => this.#enter(draft),
     log: {
       write: (request) => this.#log.write(request),
@@ -4287,8 +4270,8 @@ export class Store extends Durable {
       call: (request) => this.#toolDoor(request),
       heard: () => this.#homesSpoke(),
       erase: () => this.#erase(),
-      recover: (request) => this.#recovery(request),
-      restart: () => this.#restart(),
+      recover: (request) => this.#rewinds.door(request),
+      restart: () => this.#rewinds.restart(),
       arm: () => this.#schedule.arm(this.#now()),
       expiry: {
         read: () => this.#expires,
@@ -4641,37 +4624,6 @@ export class Store extends Durable {
     })
   }
 
-  // Where this object's storage is, and putting it back there
-  // (bookmarks.ts). The directory goes back only as a restore that carries its
-  // revision (`#directoryRewind`). An app's lexicon is forgotten first, since
-  // the rows a restore brings back may hold words it never had, so the store is
-  // asked until its next write finds it gone (`#lexicon`).
-  async #recovery(request: Request): Promise<Response> {
-    let url = new URL(request.url)
-    if (this.kind == 'directory' && url.pathname == '/restore') {
-      let restored = await recoverDirectory(request, {
-        rewind: this.#directoryRewind(),
-        storage: this.#ctx.storage,
-        restarts: !!this.#ctx.abort,
-        revision: () => this.#fences.committed(),
-      })
-      if (restored) return restored
-    }
-    let name = this.#get('name') ?? ''
-    let answer = await this.#appRewind.door(request, name)
-    if (answer) return answer
-    return bookmarks(
-      this.#ctx.storage,
-      request,
-      (e) => caught(e, { request: 'restore', store: name }),
-      async () => {
-        await this.#fences.forget()
-        await this.#forgetLexicon()
-      },
-      this.notes,
-    )
-  }
-
   // The directory put back to a bookmark (@yaks/directory/store-rewind).
   #directoryRewind = storeRewind({
     // A start's read that stalls is answered with a fence, not a restart.
@@ -4691,62 +4643,51 @@ export class Store extends Durable {
     tx: (body) => this.#tx(body),
     forgetting: (body) => this.#forgetting(body),
     fences: this.#fences,
-    moved: () => {
-      this.#rewound = true
-      return this.#restart()
-    },
+    moved: () => this.#rewinds.moved(),
     keep: (work) => this.#ctx.waitUntil?.(work),
   })
 
-  async #forgetLexicon() {
-    if (this.#lexicon) {
-      await lexiconOf(this.#bind.LEXICON!).forget(this.#name() ?? '')
-    }
-  }
-
-  #restored = once()
-
-  // An app store put back to a bookmark with its sales carried across
-  // (@yaks/store/app-rewind), over this object's storage and graph.
-  #appRewind = appRewind({
+  // This store put back to a moment, and what it settles before it answers
+  // (@yaks/store/store-rewinds).
+  #rewinds: StoreRewinds = storeRewinds({
     bucket: () => this.kind == 'app' ? this.#bind.BLOBS : undefined,
     clock: () => clockOf(this.#time),
+    name: () => this.#get('name') ?? '',
+    read: (key) => this.#get(key),
+    write: (key, value) => this.#put(key, value),
     storage: () => this.#ctx.storage,
-    restarts: () => !!this.#ctx.abort,
-    mark: () => this.#rewindMark(),
-    keep: (mark) => this.#put('rewind', JSON.stringify(mark)),
+    notes: () => this.notes,
+    directory: () => this.kind == 'directory',
+    rewind: () => this.#directoryRewind(),
+    recover: (request) =>
+      recoverDirectory(request, {
+        rewind: this.#directoryRewind(),
+        storage: this.#ctx.storage,
+        restarts: !!this.#ctx.abort,
+        revision: () => this.#fences.committed(),
+      }),
+    fences: this.#fences,
+    lexicon: async () => {
+      if (this.#lexicon) {
+        await lexiconOf(this.#bind.LEXICON!).forget(this.#name() ?? '')
+      }
+    },
+    eids: {
+      keeps: () => this.#keepsEids(),
+      forgot: () => this.#eids.forgot(),
+    },
     receipts: () => !!this.#bind.STORE,
     receipt: async (id, from) =>
       void await stamp({ STORE: this.#bind.STORE! }, {
         entities: [{ entity: { eid: id }, restored: { from_bookmark: from } }],
       }),
-    begin: async () => {
-      // The rows put back may hold eids the filter the directory names
-      // lacks: it names none until the store makes one of the rows it holds.
-      let keeps = this.#keepsEids()
-      this.#rewinding = true
-      await this.#fences.forget()
-      if (keeps) await this.#eids.forgot()
-      await this.#forgetLexicon()
-    },
-    abandon: () => {
-      this.#rewinding = false
-      this.#fences.reopen()
-      this.#restored.forget()
-    },
-    moved: () => this.#rewound = true,
-    restart: () => this.#restart(),
     sales: () => salesForRestore(this.#graph),
     replay: (rows) => replaySales(this.#kernelWrites.graph(this.#graph), rows),
-    replayed: async () => {
-      // What the put-back rows say this store told is from before: the
-      // directory names no filter since the rewind began (`begin`), and the
-      // bytes of the one the rows name may be gone, so it is made afresh.
-      if (this.#get('eids')) this.#put('eids', 'null')
-      // The alarm came back with the rows, and nothing scheduled it.
-      await this.clock.renew()
-      await this.#ctx.storage.sync?.()
-    },
+    renew: () => this.clock.renew(),
+    free: (work) => this.ceiling.free(work),
+    confirming: (work) => this.#confirms.confirming(work),
+    restarts: () => !!this.#ctx.abort,
+    abort: (why) => this.#ctx.abort?.(why),
     stall: async (key) => {
       let error = new Error(STALLED)
       await this.#stall('BLOBS.get', key, error)
@@ -4770,26 +4711,6 @@ export class Store extends Durable {
       )
       this.#ctx.abort?.(STALLED)
     })()
-  }
-
-  #rewindMark(): { id: string; orders?: number; revision?: number } | null {
-    return JSON.parse(this.#get('rewind') ?? 'null')
-  }
-
-  #restart() {
-    this.#ctx.abort?.(RESTORING)
-    return Response.json({ ok: true })
-  }
-
-  async #replayRewind() {
-    if (this.kind == 'directory') {
-      let was = this.#rewindMark()?.id
-      await this.#directoryRewind()?.settle()
-      // The alarm came back with the rows, and nothing scheduled it.
-      if (this.#rewindMark()?.id != was) await this.clock.renew()
-      return
-    }
-    await this.#appRewind.settle(this.#get('name') ?? '')
   }
 
   // The platform's providers, stood up before a seed is checked or applied.
