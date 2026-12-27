@@ -67,7 +67,8 @@ second file if the work crosses into its subject.
 | Package ownership, Worker routes, bindings, kernel wiring, front, raster, tunnel or sandbox; Worker test fixtures | [Kernel composition and request serving](kernel-and-serving.md) |
 | Production or staging rollout, CI, Workers Builds, rollback or sandbox image | [Workers Builds, deploys and rollback](deploys.md) |
 | Directory records, names and handles, serving copies or batched directory requests | [Directory and serving copies](directory.md) |
-| App store internals, Durable Object limits, billed reads, scans, boot failures or row profiles | [App stores and Durable Object limits](store-runtime.md) |
+| App store internals, Durable Object limits, isolates, memory or boot failures | [App stores and Durable Object limits](store-runtime.md) |
+| Billed row reads, scans, runaway objects or row profiles | [Billed reads, scans and row profiles](store-reads.md) |
 | Store alarms, idle stores, install and discovery, app vocabulary or query compatibility | [Store alarms, deployment and vocabulary](store-lifecycle.md) |
 | App and space trash, roles, attribution, sign-in, tokens or saved input | [Access, attribution and retained data](access-and-identity.md) |
 | MCP tools, listing compatibility, prompts, app MCP or guide and skill generation | [Connector tools, prompts and guide](connector-and-guide.md) |
