@@ -32,6 +32,11 @@ yak admin query yourname/vale '.doc' --as admin@bot.yak.sh
 yak admin errors --as admin
 ```
 
+An app-store `.phone` query finds phone records in that app, such as contact
+phones; it does not find the app’s assigned texting line. Use
+`number_status(space)` to list the space’s held numbers and their assignments
+([Phone Numbers](../../plugins/yaks-app/skills/numbers/SKILL.md)).
+
 A command names a store as `<space>/<app>`, or a bare space for its front page.
 `storeUrl` is the address that names:
 
