@@ -61,15 +61,13 @@ import {
   declarationSlot,
   heldDeclaration,
   releases,
-  selectDeclaration,
-  selectingDeclaration,
 } from '@yaks/store/app-declarations'
 import { across } from '@yaks/store/across'
 import { heralding, homeHeard } from '@yaks/store/heralding'
 import { moves } from '@yaks/store/moves'
 import { movingOf } from '@yaks/store/moving'
 import { releaseDoors } from '@yaks/store/release-doors'
-import { sowing } from '@yaks/store/reseed'
+import { storeSelection } from '@yaks/store/store-selection'
 import { firstVersions } from '@yaks/store/first-versions'
 import { storeDeployment } from '@yaks/store/store-deployment'
 import { storeRefusal } from '@yaks/store/store-refusal'
@@ -825,10 +823,6 @@ export class Store extends Durable {
   get #refused(): string | null {
     return this.#refusal.why()
   }
-  // The releases this incarnation could not select (`#select`). The store
-  // serves the one before, and tries one again only as fixed code, which
-  // arrives as the next incarnation.
-  #unselectable = new Set<string>()
   #effects!: Effects
   #effectsReady = false
   // The text this object embeds, over the storage it was built on, how the
@@ -870,7 +864,7 @@ export class Store extends Durable {
         stops: stopped,
       },
       ready: (request) =>
-        elapsed('apply_ready_wait', () => store.#ready(request)),
+        elapsed('apply_ready_wait', () => store.#selection.ready(request)),
       serve: (request) => store.#serve(request),
       commit: async (request, mark) => {
         if (request.headers.has(ROUTE_MEMORY)) {
@@ -1700,7 +1694,7 @@ export class Store extends Durable {
     this.#meta = metaOf(
       doorOf(
         yielding(
-          async (req) => await this.#ready(req) ?? this.#serve(req),
+          async (req) => await this.#selection.ready(req) ?? this.#serve(req),
           yielded,
         ),
         DIRECTORY,
@@ -1972,57 +1966,36 @@ export class Store extends Durable {
 
   #recheck = (req: Request) => this.#serving.recheck(req)
 
-  // A deploy prepares declarations in this store before the directory moves
-  // the app's declaration pointer. That pointer is the serving decision:
-  // every request selects its declarations here, so a failed release keeps
-  // answering with the old vocabulary and commands even after preparation.
-  //
-  // So does a release whose words throw as they are built, or whose seed will
-  // not apply: its transaction takes the pointer back, the tracker hears it,
-  // and the release before is built again, since the failed build may have
-  // replaced part of this incarnation's graph. The store stays open, so the
-  // deploy that fixes the release is staged and selected like any other.
-  #select(req: Request) {
-    if (
-      req.headers.has(ROUTE_MEMORY) &&
-      Number(req.headers.get('x-yak-policy')) < Number(this.#get('policy'))
-    ) {
-      req.headers.delete('x-yak-release')
-    }
-    let standing = {
-      read: (key: string) => this.#get(key as Word),
-      own: this.kind != 'app',
-      unselectable: this.#unselectable,
-    }
-    let select = () =>
-      selectDeclaration(req, {
-        ...standing,
-        write: (key, value) => this.#put(key as Word, value),
-        deployed: () => this.#deployment.once(),
-        prepare: (next) => this.#declaring.prepared(next),
-        bind: () => this.#build(),
-        seed: (bundles, actor, effects, previous) => {
-          this.#providing()
-          return this.#kernelWrites.asIs(
-            signed(sowing(this.#graph, bundles, previous).bundles, actor),
-            { deferEffects: (run) => effects.push(run) },
-          )
-        },
-        atomic: (run, failed) =>
-          this.#releasing(() => this.#atomic(run, failed)),
-        failed: (error, release) => {
-          defect(error, {
-            request: 'select release',
-            store: this.#name(),
-            release,
-          })
-          this.#boot()
-        },
-      })
-    return selectingDeclaration(req, standing)
-      ? this.#fences.mutate('serve release', select)
-      : select()
-  }
+  // The release this store serves (@yaks/store/store-selection).
+  #selection = storeSelection({
+    read: (key) => this.#get(key as Word),
+    write: (key, value) => this.#put(key as Word, value),
+    own: () => this.kind != 'app',
+    settle: () => this.#settle(),
+    prepare: () => this.#prepare(),
+    learn: (request) => this.#learn(request),
+    refusal: this.#refusal,
+    deployment: {
+      once: () => this.#deployment.once(),
+      pass: () => this.#deployment.pass(),
+      arm: () => this.#deployment.arm(),
+    },
+    prepared: (next) => this.#declaring.prepared(next),
+    bind: () => this.#build(),
+    providing: () => this.#providing(),
+    graph: () => this.#graph,
+    plant: (rows, owed) =>
+      this.#kernelWrites.asIs(rows, { deferEffects: owed }),
+    atomic: (run, failed) => this.#releasing(() => this.#atomic(run, failed)),
+    mutate: (why, body) => this.#fences.mutate(why, body),
+    boot: () => this.#boot(),
+    failed: (error, release) =>
+      defect(error, {
+        request: 'select release',
+        store: this.#name(),
+        release,
+      }),
+  })
 
   // What a request says about this object that it does not already hold.
   //
@@ -2607,7 +2580,7 @@ export class Store extends Durable {
   #released = () => (this.#get('release') ?? '0') != '0'
 
   // The Worker version this object runs under, which is a platform store's
-  // release (`#select`).
+  // release (`#selection`).
   #version = () => this.#bind.CF_VERSION_METADATA?.id ?? null
   // ---- the mover (mover.ts, D-45640) ---------------------------------------
   //
@@ -3136,11 +3109,7 @@ export class Store extends Durable {
     if (
       !name || this.kind != 'app' || request.headers.has(BRANCH) ||
       !this.#slotted() || this.#get('name') != name ||
-      selectingDeclaration(request, {
-          read: (key) => this.#get(key as Word),
-          own: false,
-          unselectable: this.#unselectable,
-        }) != null
+      this.#selection.selecting(request) != null
     ) return null
     return Response.json(JSON.parse(this.#held(request, 'uses')))
   }
@@ -3282,51 +3251,18 @@ export class Store extends Durable {
     syncs: () => !!this.#ctx.storage.sync,
     confirm: (run) => this.#confirms.confirming(run),
     durable: () => this.#confirms.durable(),
-    ready: (request) => this.#ready(request),
+    ready: (request) => this.#selection.ready(request),
     serve: (request, notice) => this.#serve(request, notice),
-    restoreRelease: (base) => this.#restoreRelease(base),
+    restoreRelease: (base) => this.#selection.restore(base),
     owed: () => void this.#owedEffects(),
     used: () => this.#usage.used(),
     profile: () => this.#profile,
     routeKind,
   })
 
-  // A candidate may have failed while fitting its schema. Its transaction
-  // left the serving rows intact, but it may have replaced part of this
-  // incarnation's graph. Rebuild the serving release before admitting another
-  // request. If that schema also fails, let the next incarnation heal it.
-  async #restoreRelease(base: string): Promise<void> {
-    let refused = this.#refused
-    this.#refusal.clear()
-    await this.#select(
-      new Request('http://store/', { headers: { 'x-yak-release': base } }),
-    )
-    if (refused && !this.#refused) this.#boot()
-  }
-
   #physicalInspection = physicalAnswer(() =>
     versionOf(this.#bind.CF_VERSION_METADATA)
   )
-
-  /** Everything before a door: the object brought up to date and told what
-   * it is. A refusal to start is the answer, when there is one. */
-  async #ready(request: Request): Promise<Response | null> {
-    if (this.#refused) return this.#refusal.answer()
-    // One an alarm opened before anybody named it is told its kind here.
-    this.#settle()
-    await this.#prepare()
-    await this.#learn(request)
-    if (this.#refused) return this.#refusal.answer()
-    let selected = await this.#select(request)
-    if (this.#refused) return this.#refusal.answer()
-    // A read does not owe deployment work. App declarations, descriptions and
-    // shipped rows are installed by deployment POSTs, never by an eviction.
-    if (selected.deploymentMoved) await this.#deployment.pass()
-    await this.#deployment.arm()
-    for (let run of selected.effects) await run()
-
-    return null
-  }
 
   // This app's answers across itself and the homes of the words it borrows
   // (@yaks/store/across), each part of its own asked of this object alone.
@@ -3343,7 +3279,7 @@ export class Store extends Durable {
     stopped: async (request) => {
       let leave = await this.#visits.enter(false)
       try {
-        return !!await this.#ready(request)
+        return !!await this.#selection.ready(request)
       } finally {
         leave()
       }

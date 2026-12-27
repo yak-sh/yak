@@ -213,6 +213,8 @@ work on whole stores, and `routes`, the client an app's pages import.
   own key and value slots
 - `store-fitting`: `storeFitting(host)`, one store's file held to its words and
   its branches', and whether it already stands there
+- `store-selection`: `storeSelection(host)`, a store brought to the release each
+  request names, or left on the one before when that release will not build
 - `app-storage`: `eraseStore(host)`, a store emptied and planted again under its
   own name and kind
 - `mover`: a store's rows brought into a new shape while it serves, a batch at a
