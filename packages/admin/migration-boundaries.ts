@@ -154,4 +154,8 @@ export let BOUNDARIES = [
   // Each release's vocabulary and tool list kept once, by its hash
   // (store-schema.ts `text-of:`); code before it reads neither (T-11316).
   'yak/store/release-texts/1',
+  // What an entity holds is its archetype pointer's to say, and history keeps
+  // only what it lost (@yaks/sqlite history-shapes.ts); code before it reads a
+  // past with those components missing (T-11318).
+  'yak/store/history-lost/1',
 ]
