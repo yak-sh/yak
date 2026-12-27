@@ -1004,7 +1004,7 @@ export let signInReturn = (req: Request, env: Host): Response => {
     headers: { location: signInAt(url(env, pathname + search), env) },
   })
 }
-/** Where the home page's box posts (workers/yak @yaks/directory/newcomer). */
+/** Where the home page's box posts (@yaks/directory/newcomer). */
 export let START: string = '/start'
 
 /** The section of the home page each feature of its story is under, in the
