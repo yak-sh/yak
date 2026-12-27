@@ -224,6 +224,9 @@ work on whole stores, and `routes`, the client an app's pages import.
   read, written, trashed, restored and merged into main
 - `branch-pages`: `branchPages(host)`, the doors a draft's pages reach on its
   branch: its rows, sockets, words, seed and page storage
+- `store-doors`: `storeDoors(host)`, the routes a store answers beside its reads
+  and writes: its words and slots, its log, its moves, its alarm and its end.
+  `kernel-door` makes a route only the kernel reaches
 - `log-doors`: `logDoors(host)`, the store's half of `write-log`: kept writes
   listed, retried and dry-run, and failed effect runs retried
 - `tool-door`: `toolDoor(host)`, the store's half of `callStored`: one declared

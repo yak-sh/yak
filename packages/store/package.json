@@ -96,6 +96,8 @@
     "./first-versions": "./first-versions.ts",
     "./lens-install": "./lens-install.ts",
     "./log-doors": "./log-doors.ts",
+    "./kernel-door": "./kernel-door.ts",
+    "./store-doors": "./store-doors.ts",
     "./tool-door": "./tool-door.ts",
     "./moves": "./moves.ts",
     "./across": "./across.ts",

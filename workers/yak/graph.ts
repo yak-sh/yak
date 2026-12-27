@@ -68,10 +68,8 @@ import { shellLend } from '@yaks/sandbox/shell'
 import { eraseStore } from '@yaks/store/app-storage'
 import { weighing } from '@yaks/directory/weigh'
 import {
-  ALARM_AT,
   alarmTelling,
   CHECK_ALARM,
-  takeAlarm,
   tellAlarm,
 } from '@yaks/directory/store-alarm'
 import { reviveStore, suspendStore } from '@yaks/store/app-dormancy'
@@ -81,7 +79,6 @@ import {
   heldDeclaration,
   selectDeclaration,
   selectingDeclaration,
-  toolsDoor,
 } from '@yaks/store/app-declarations'
 import { across } from '@yaks/store/across'
 import { heralding } from '@yaks/store/heralding'
@@ -90,7 +87,6 @@ import { moves } from '@yaks/store/moves'
 import { movingOf } from '@yaks/store/moving'
 import { releaseDoors } from '@yaks/store/release-doors'
 import { sowing } from '@yaks/store/reseed'
-import { storageDoor } from '@yaks/store/page-storage'
 import { firstVersions } from '@yaks/store/first-versions'
 import { owedLenses } from '@yaks/store/lens-install'
 import { PASSES } from '@yaks/platform/names'
@@ -121,11 +117,9 @@ export { grantEid } from '@yaks/member/app-authority'
 import {
   type Context as AppContext,
   expired,
-  expiring,
   type Expiry,
 } from '@yaks/store/store-expiry'
 import { spoken } from '@yaks/store/lenses'
-import { sessionRows } from '@yaks/session/lens'
 import { bytesOf, statements } from '@yaks/sqlite'
 import {
   CREDENTIAL_DRAFT_MOVE,
@@ -146,7 +140,7 @@ import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
 import { embeddings } from './metered.ts'
 import { attributeDoor } from '@yaks/identity/attribution'
 import { Stale } from '@yaks/graph/errors'
-import { compile, lensDocAt, lensesIn } from '@yaks/lens'
+import { lensDocAt } from '@yaks/lens'
 import { lensRule } from '@yaks/store/lens-rule'
 // The Store Durable Object, built out of the packages (T-33810, D-33490): one
 // app's graph, and nothing of the fleet's. It is composition, not code —
@@ -358,6 +352,9 @@ import { storeAnatomy } from '@yaks/host/store-anatomy'
 import { branching } from '@yaks/store/branch-doors'
 import { branchPages } from '@yaks/store/branch-pages'
 import { logDoors } from '@yaks/store/log-doors'
+import { storeDoors } from '@yaks/store/store-doors'
+import { directoryDoors } from '@yaks/directory/directory-doors'
+import { answering } from '@yaks/api/routed'
 import { toolDoor } from '@yaks/store/tool-door'
 import { OPEN, runner } from '@yaks/tools'
 import { callDoor, type Calls, saying } from '@yaks/tools/call-door'
@@ -413,7 +410,7 @@ import { meta as directoryMeta, storeOf } from './speaks.ts'
 import { type Namespace, yielding } from '@yaks/durable-object/door'
 import { borrowedDocs, homesOf, read, written } from './reach.ts'
 import type { Who } from '@yaks/platform/caller'
-import { stamp, whereaboutsAsked } from './directory.ts'
+import { stamp } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import { monthOf, rowDollars } from '@yaks/billing/meter'
 import type { Payer } from '@yaks/durable-object/ceiling'
@@ -487,8 +484,6 @@ import {
   scheduleMark,
   scheduleRetired,
   scheduleUse,
-  taking,
-  TRANSLATED,
   USED,
   using,
 } from '@yaks/directory/used'
@@ -5797,6 +5792,81 @@ export class Store extends Durable {
     return json(await this.#uploadReads.read(asks[0]))
   }
 
+  // What this store answers beside its reads and writes: the directory's own
+  // doors (@yaks/directory/directory-doors), and every store's
+  // (@yaks/store/store-doors).
+  #doors = [
+    ...directoryDoors({
+      directory: () => this.kind == 'directory',
+      graph: () => this.#graph,
+      kernel: () => this.#kernelGraph(this.#graph),
+      write: (rows) => this.#asIs(rows, { stamp: false }),
+      reader: (request) => this.#callerRead(request),
+      accept: (request, read, opening) =>
+        this.#live.accept(request, read, undefined, opening),
+      presence: () => this.#presence,
+      eids: (request) => this.#eidDoor(request),
+      steps: () => this.#bind,
+    }),
+    ...storeDoors({
+      name: () => this.#name(),
+      read: (key) => this.#get(key as Word),
+      write: (key, value) => this.#put(key as Word, value),
+      declare: (word, key, value) => this.#declare(word, key, value),
+      ensure: () => this.#host.runner.ensure(),
+      vocab: () => this.#vocab,
+      manifest: () => meant(this.#get('vocab')),
+      route: (request) => this.#route(request),
+      declaring: () => this.#declaring,
+      log: () => this.#logDoors,
+      bytes: () => this.#ctx.storage.sql.databaseSize,
+      physical: (at) => this.#physicalInspection(this.#sql, at),
+      call: (request) => this.#toolDoor(request),
+      heard: () => this.#homesSpoke(),
+      erase: () => this.#erase(),
+      recover: (request) => this.#recovery(request),
+      restart: () => this.#restart(),
+      arm: () => this.#arm(this.#now()),
+      expiry: {
+        read: () => this.#expires,
+        keep: async (expires) => {
+          if (!this.#ctx.storage.put) {
+            throw new Refused('temporary stores need durable alarms')
+          }
+          await this.#ctx.storage.put('expires', expires)
+          this.#expires = expires
+          await this.clock.arm(expires.at)
+        },
+      },
+      move: {
+        moves: () => this.#moves,
+        owing: () => this.#mourned(),
+        owed: () => this.#credentialDraftsOwed(),
+        wake: async () => {
+          if (this.#dormant) {
+            this.#moveOnly = true
+            await this.#ctx.storage.put?.('moving', true)
+          }
+          await this.#arm(this.#now(), 'mover')
+        },
+        beside: () => {
+          if (this.kind != 'directory') return []
+          let { moved, at, done } = this.#draftMove()
+          return [{
+            mark: CREDENTIAL_DRAFT_MOVE,
+            live: vaulted(this.#bind),
+            moved,
+            at,
+            done: done ? at : undefined,
+          }]
+        },
+        alarm: () => this.#ctx.storage.getAlarm(),
+        mourned: async () =>
+          await this.#ctx.storage.get<string>?.(MOURNED) ?? null,
+      },
+    }),
+  ]
+
   async #answer(request: Request, notice: number | null): Promise<Response> {
     let path = new URL(request.url).pathname
     let kernel = request.headers.get('x-yak-kernel') == '1'
@@ -5862,18 +5932,8 @@ export class Store extends Durable {
         this.#erasing(),
       )
     }
-    // The directory's bookkeeping, written from the kernel (@yaks/graph `book`).
-    if (
-      path == '/book' && request.method == 'POST' && kernel &&
-      this.kind == 'directory'
-    ) {
-      try {
-        let rows = JSON.parse(await readBody(request)) as Bundle[]
-        return json(await this.#kernelGraph(this.#graph).book(rows))
-      } catch (e) {
-        return refuse(e, request)
-      }
-    }
+    let said = await answering(this.#doors, request)
+    if (said) return said
     if (path == '/signup' && kernel) {
       let { signupIn } = await import('@yaks/forms/signup')
       return signupIn(request, signupHost(this.#stored(this.#graph)))
@@ -5890,54 +5950,8 @@ export class Store extends Durable {
     if (path == '/notices' && kernel) {
       return subscription(request, noticing(this.#stored(this.#graph)))
     }
-    if (path == '/person/ws' && kernel && this.kind == 'directory') {
-      let read = this.#callerRead(request)
-      return this.#live.accept(
-        request,
-        read,
-        undefined,
-        this.#presence.opening(request, read.person),
-      )
-    }
-    if (
-      path == '/whereabouts' && kernel && this.kind == 'directory' &&
-      (request.method == 'GET' || request.method == 'POST')
-    ) {
-      let people = await whereaboutsAsked(request)
-      return Response.json(
-        await this.#presence.whereabouts(this.#graph, people),
-      )
-    }
     if (path.startsWith('/branches') && kernel) {
       return this.#branching(request)
-    }
-    // What the directory keeps of its apps' and people's use.
-    if (path == USED || path == TRANSLATED) {
-      if (!kernel || this.kind != 'directory') {
-        return json({ error: 'NotFound', message: 'no route' }, 404)
-      }
-      return await taking(request, {
-        read: (q) => this.#graph.read(q),
-        write: (rows) => this.#asIs(rows, { stamp: false }),
-        steps: this.#bind,
-      })
-    }
-    // When an app's store next wakes, as the store says it.
-    if (path == ALARM_AT && request.method == 'POST') {
-      if (!kernel || this.kind != 'directory') {
-        return json({ error: 'NotFound', message: 'no route' }, 404)
-      }
-      return await takeAlarm(request, {
-        read: (q) => this.#graph.read(q),
-        write: (rows) => this.#asIs(rows, { stamp: false }),
-      })
-    }
-    // Which eids each app's store may hold (@yaks/directory/eid-door).
-    if (path == '/eids') {
-      if (!kernel || this.kind != 'directory') {
-        return json({ error: 'NotFound', message: 'no route' }, 404)
-      }
-      return await this.#eidDoor(request)
     }
     // A release belongs to the store, not a subscription. Tell even sockets
     // whose page has not subscribed yet; the page decides when to reload.
@@ -5963,57 +5977,6 @@ export class Store extends Durable {
         (packet) => this.#broadcast(packet, 'POST /drafted'),
       )
     }
-    if (path == '/api/vocab') {
-      return this.#route(new Request(new URL('/vocab', request.url), request))
-    }
-    if (path == '/vocab') return this.#declaring.vocab(request)
-    if (path == '/seed') return this.#declaring.seed(request)
-    // Every word this store speaks, as the documents its vocabulary was loaded
-    // from: the platform's and the app's own together, where `/vocab` is the
-    // app's alone. A page's @yaks/client loads them, so it routes and admits
-    // what this store does and never declares a word again (T-40511).
-    if (path == '/vocab.json') {
-      let speaks = spoken(request).speaks
-      return Response.json(
-        speaks
-          ? compile(
-            [
-              ...sessionRows(),
-              ...lensesIn([
-                lensDocAt(this.#name() ?? '', meant(this.#get('vocab'))),
-              ]),
-            ],
-            speaks,
-          ).schema(this.#vocab.docs)
-          : this.#vocab.docs,
-      )
-    }
-    // The three slots beside the vocabulary: the words this app uses but does
-    // not home (T-32728), the tools it declares (T-32685), and what the object
-    // weighs. None is graph data — a declaration holds no rows and a byte count
-    // is not one — so each is a word in this object's own memory, and the
-    // kernel is the only caller.
-    if (path == '/uses') return this.#slot(request, 'uses')
-    if (path == '/storage') {
-      return storageDoor(
-        request,
-        (key) => this.#get(key as Word),
-        (key, value) => this.#put(key as Word, value),
-      )
-    }
-    if (path == '/tools') {
-      return await toolsDoor(request, {
-        read: (key) => this.#get(key as Word),
-        write: (key, value) => this.#declare('tools', key, value),
-        ensure: () => this.#host.runner.ensure(),
-      })
-    }
-    if (path == '/graph') {
-      return Response.json({
-        db: `do:${this.#get('name') ?? ''}`,
-        bytes: this.#ctx.storage.sql.databaseSize,
-      })
-    }
     if (path == '/trace') {
       if (!kernel || request.method != 'POST') {
         return json({ error: 'NotFound', message: 'no route' }, 404)
@@ -6030,29 +5993,6 @@ export class Store extends Durable {
         lifetime: 'this Store incarnation; eviction clears next and rate',
       })
     }
-    if (path == '/inspect') {
-      if (!kernel || request.method != 'GET') {
-        return json({ error: 'NotFound', message: 'no route' }, 404)
-      }
-      let at = new URL(request.url).searchParams
-      let physicalAnswer = this.#physicalInspection(this.#sql, at)
-      if (physicalAnswer) return physicalAnswer
-      return await this.#logDoors.dryRun(request)
-    }
-    if (path == '/writes') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      return await this.#logDoors.kept(request)
-    }
-    if (path == '/effects') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      return await this.#logDoors.effects(request)
-    }
-    // A home of words this app borrows committed (`#heralds`). Kernel only:
-    // only a store tells another.
-    if (path == HEARD && request.method == 'POST') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      return await this.#homesSpoke()
-    }
     // Entities that died in another app of the space (@yaks/directory/deaths): what
     // refers to them here follows its death rules, as the platform's own
     // write. Kernel only, like the effect retry.
@@ -6063,113 +6003,6 @@ export class Store extends Durable {
         vocab: () => this.#vocab,
         trust: (rows) => this.#trust(rows, null),
       })
-    }
-    // The app this store held is gone (tools.ts app_delete, erase.ts
-    // `emptied`): everything in it, at once. Kernel only, like the trusted
-    // write — a client's request never carries the flag.
-    if (path == '/' && request.method == 'DELETE') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      return this.#erase()
-    }
-    // Where this object's storage stands, and putting it back (recover.ts,
-    // T-34507). Kernel only, like the erase: a whole store going backwards is
-    // the platform's act on behalf of a member who may write it, and a client
-    // never writes a store's path.
-    if (path == APP_REWIND || path == '/restore') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      return this.#recovery(request)
-    }
-    // The restart that wakes a restored object at its bookmark: this request
-    // is failed by it, and the caller reads that as done (recover.ts).
-    if (path == '/restart' && request.method == 'POST') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      return this.#restart()
-    }
-    // Come back now for whatever the wakes are owed (`tick`): what a restore
-    // says to an app out of the trash (erase.ts `untrash`), which armed
-    // nothing while it sat there. Kernel only, like the erase.
-    if (path == '/alarm' && request.method == 'POST') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      await this.#arm(this.#now())
-      return Response.json({ ok: true })
-    }
-    // A preview's end and the draft it runs: set as it is made, and read by the
-    // kernel as it runs what the preview owes (app-relay.ts).
-    if (path == '/expires' && ['GET', 'POST'].includes(request.method)) {
-      if (!kernel || !this.#name()?.startsWith('preview/')) {
-        return json({ error: 'NotFound', message: 'no route' }, 404)
-      }
-      if (request.method == 'GET') return Response.json(this.#expires ?? null)
-      if (!this.#ctx.storage.put) {
-        throw new Refused('temporary stores need durable alarms')
-      }
-      let expires: Expiry
-      try {
-        expires = expiring(await request.json())
-      } catch (e) {
-        return refuse(e, request)
-      }
-      await this.#ctx.storage.put('expires', expires)
-      this.#expires = expires
-      await this.clock.arm(expires.at)
-      return Response.json({ ok: true })
-    }
-    // The mover's door (mover.ts), a sweep's one question of each store:
-    // `?rehearse=1` moves one rule's rows (`rule`, else the first) inside a
-    // transaction it rolls back, and says what it found and the `next` rule.
-    // One a request, since a rehearsal holds the store's thread: every rule in
-    // one held the directory for 9 s, its callers waiting (T-9221). Otherwise
-    // the store is woken to move what it owes, and says where each rule
-    // stands. Kernel only, like the alarm.
-    if (path == '/move' && request.method == 'POST') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      let store = this.#get('name') ?? ''
-      let asked = new URL(request.url).searchParams
-      if (asked.get('rehearse') == '1') {
-        return Response.json({
-          store,
-          ...this.#moves.rehearsed(
-            asked.get('rule'),
-            asked.get('past') ?? undefined,
-          ),
-        })
-      }
-      this.#mourned()
-      if (this.#moves.owed() || this.#credentialDraftsOwed()) {
-        if (this.#dormant) {
-          this.#moveOnly = true
-          await this.#ctx.storage.put?.('moving', true)
-        }
-        await this.#arm(this.#now(), 'mover')
-      }
-      let rules = this.#moves.standings()
-      if (this.kind == 'directory') {
-        let { moved, at, done } = this.#draftMove()
-        rules.push({
-          mark: CREDENTIAL_DRAFT_MOVE,
-          live: vaulted(this.#bind),
-          moved,
-          at,
-          done: done ? at : undefined,
-        })
-      }
-      // The alarm the object holds once woken, so a sweep sees one that is
-      // due and never comes: the mover only moves from it.
-      let held = await this.#ctx.storage.getAlarm()
-      let alarm = held == null ? null : new Date(held).toISOString()
-      let mourned = await this.#ctx.storage.get<string>?.(MOURNED) ?? null
-      return Response.json({
-        store,
-        kind: this.#get('kind'),
-        rules,
-        alarm,
-        mourned,
-      })
-    }
-    // Only the connector's checked store boundary reaches this runner.
-    if (path == '/call' && request.method == 'POST') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      return await this.#toolDoor(request)
     }
     if (path == '/face/clear' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
