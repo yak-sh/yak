@@ -300,6 +300,10 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
 - `app-worker`, `app-worker-config`, `app-migrations`: an app's own Worker, what
   of its Wrangler configuration the platform carries, and its pending Durable
   Object migrations
+- `light-listing`: reads an app's fitted tables without opening the writable
+  graph, falling back to full startup when the request needs it.
+- `alarm-recovery`: restores a store's alarm from recorded work at startup or
+  after a lightweight listing.
 - `store-merge`, `store-listing`, `query-refusal`, `write-owner`: the plan of
   one store folded into another, what a listing answers, the advice a refused
   query carries, and the person a queued write is kept for

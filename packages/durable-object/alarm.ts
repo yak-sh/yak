@@ -246,3 +246,11 @@ export let clock = (
 
   return { arm, renew, clear, ring }
 }
+
+/// earliest(5, null, 3) -> 3
+/// earliest(null, undefined) -> null
+/** The soonest of the instants given, or null for none. */
+export let earliest = (...at: (number | null | undefined)[]): number | null => {
+  let first = Math.min(...at.map((a) => a ?? Infinity))
+  return Number.isFinite(first) ? first : null
+}

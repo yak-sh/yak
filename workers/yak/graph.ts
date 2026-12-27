@@ -54,7 +54,9 @@ import {
   storedWindow,
   subscriptionPages,
 } from '@yaks/store/app-read'
-import { plainRead, storeListing } from '@yaks/store/store-listing'
+import { plainRead } from '@yaks/store/store-listing'
+import { lightListing } from '@yaks/store/light-listing'
+import { alarmRecovery } from '@yaks/store/alarm-recovery'
 import { type Kernel, type Lend, lends, type Lent } from '@yaks/store/lent'
 import { shellLend } from '@yaks/sandbox/shell'
 import { eraseStore } from '@yaks/store/app-storage'
@@ -290,7 +292,7 @@ import {
 } from '@yaks/durable-object'
 import { fencedBindings, STALLED, unserved } from '@yaks/durable-object/resets'
 import { BUCKET_WAITS, QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
-import type { Work } from '@yaks/durable-object/alarm'
+import { earliest, type Work } from '@yaks/durable-object/alarm'
 import {
   Durable,
   type Spec,
@@ -416,7 +418,7 @@ import type { Lent as Embeds } from '@yaks/embedding/effects'
 import { lexiconDoor } from '@yaks/directory/lexicon'
 import type { ToolDef, Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/connector/app-commands'
-import { late, rousing, soonest, tick, type Ticked } from '@yaks/wake'
+import { rousing, soonest, tick, type Ticked } from '@yaks/wake'
 import { armed } from '@yaks/wake/cloudflare'
 import {
   asking,
@@ -687,15 +689,6 @@ let configOf = (kind: PlanKind) =>
     : kind == 'directory versions'
     ? staffedVersions
     : worker.stacks[kind]
-// Whether a composition meets what a store's data requires (@yaks/host `meet`).
-let composes = (config: Parameters<typeof meet>[0], held: string[]) => {
-  try {
-    meet(config, held)
-    return true
-  } catch {
-    return false
-  }
-}
 // The words a shape's plan is assembled under: its own, read through what
 // its storage reads a stored value through. Plans retain only declarations
 // and modules (@yaks/durable-object `planned`), one a kind and words; each
@@ -963,14 +956,6 @@ let yielded = () => new Promise<void>((turn) => void setImmediate(turn))
 let SEEDS = 8
 // The longest a first branch waits on its store's first versions (`#seeded`).
 let SEEDED = 20_000
-
-/// earliest(5, null, 3) -> 3
-/// earliest(null, undefined) -> null
-/** The soonest of the instants given, or null for none. */
-export let earliest = (...at: (number | null | undefined)[]): number | null => {
-  let first = Math.min(...at.map((a) => a ?? Infinity))
-  return Number.isFinite(first) ? first : null
-}
 
 // A hibernatable socket the runtime will also close for us.
 type Closable = Wire & { close?(code: number, reason: string): void }
@@ -1513,8 +1498,6 @@ export class Store extends Durable {
   }
 
   #started = once()
-  #listing?: ReturnType<typeof storeListing>
-  #listingExpiry?: Promise<Expiry | undefined>
   #startedDormant = false
   // Each kind's plan, once its facets are imported (`#prepare`), and an app
   // store's that keeps versions, under `versions`.
@@ -1670,7 +1653,7 @@ export class Store extends Durable {
           this.#maintenance(async () =>
             this.#arm(
               earliest(
-                await this.#recover(),
+                await this.#alarmRecovery.full(),
                 this.#analyze(0) ? this.#soon() : null,
               ),
             )
@@ -1729,10 +1712,7 @@ export class Store extends Durable {
   // The store's housekeeping before it serves: its storage brought to this
   // deploy's shape, its graph built, and a copy's runs forgiven.
   async #open(request?: Request) {
-    this.#listing = undefined
-    this.#expires = await (this.#listingExpiry ??
-      this.#ctx.storage.get<Expiry>?.('expires'))
-    this.#listingExpiry = undefined
+    this.#expires = await this.#listing.open()
     this.#startedDormant = !!this.#dormant
     let ctx = this.#ctx
     this.#sql = driver(ctx.storage, undefined, this.#measure)
@@ -3380,7 +3360,7 @@ export class Store extends Durable {
   // effect run came across with the rows, and each is the source's to do or
   // to have done, so a mail it sent is not sent again from every copy.
   async #forgiven() {
-    this.#unrung = true
+    this.#alarmRecovery.unrung(true)
     let runs = this.#vocab.comp('effect')
       ? await this.#graph.read('.effect')
       : []
@@ -4330,36 +4310,21 @@ export class Store extends Durable {
   #work = async (now: number): Promise<number | null> =>
     earliest(await soonest(this.#graph, now), await this.#ring())
 
-  // What a starting store owes, overdue wakes included, and whether the alarm
-  // for it was lost: work is owed, none is set and none is being handled. A
-  // write sets its alarm in the turn that commits it, so a turn is let pass
-  // before the alarm is read, and it is read before the workers are rung: one
-  // that takes a run writes here, which sets the alarm again. One at a time,
-  // or a loss is reported twice.
-  #recovering: Promise<number | null> | null = null
-  // It holds no alarm on purpose: back from the trash, or a fresh copy.
-  #unrung = false
-  // A listing found work owed and no alarm (`#recoverListingAlarm`).
-  #unarmed = false
-  #recover = (): Promise<number | null> =>
-    this.#recovering ??= (async () => {
-      await yielded()
-      let now = this.#now()
-      let lost = !this.#unrung && (this.#unarmed ||
-        !this.ringing && await armed(this.#ctx.storage, now) == null)
-      this.#unarmed = this.#unrung = false
-      let work = await late(this.#graph, now) ? now : null
-      work = earliest(work, await this.#work(now))
-      let owed = await this.#owed(now, work)
-      await this.#arm(owed, 'recovery')
-      if (work != null && lost && !this.#dormant) {
-        defect(new Error('a store owed work and had lost its alarm'), {
-          request: 'lost alarm',
-          store: this.#name(),
-        })
-      }
-      return owed
-    })().finally(() => this.#recovering = null)
+  #alarmRecovery = alarmRecovery({
+    graph: () => this.#graph,
+    now: this.#now,
+    yield: yielded,
+    armed: (now) => armed(this.#ctx.storage, now),
+    ringing: () => this.ringing,
+    dormant: () => !!this.#dormant,
+    starting: () => !!this.#started.ran,
+    work: this.#work,
+    owed: this.#owed,
+    arm: this.#arm,
+    apart,
+    keep: (work) => this.#ctx.waitUntil?.(work),
+    report: (error, request) => defect(error, { request, store: this.#name() }),
+  })
 
   // When its alarm is due, told to the directory (@yaks/directory/store-alarm),
   // whose hourly check finds a store that lost it.
@@ -4401,7 +4366,7 @@ export class Store extends Durable {
       if (this.#refused) return this.#stalled()
       let leave = await this.#enter(false)
       try {
-        await this.#recover()
+        await this.#alarmRecovery.full()
       } finally {
         leave()
       }
@@ -6017,97 +5982,27 @@ export class Store extends Durable {
     return Response.json(JSON.parse(this.#held(request, 'uses')))
   }
 
-  // An ordinary page wake can open the listing reader without starting the
-  // graph that writes. Anything requiring startup falls through to that graph.
-  async #plain(
-    request: Request,
-    wake: boolean,
-  ): Promise<Response | null> {
-    if (this.#started.ran) return null
-    let name = request.headers.get('x-store')
-    if (!name || this.kind != 'app') return null
-    if (this.#ctx.getWebSockets().length) return this.#fell(name, 'sockets')
-
-    if (!this.#slotted()) return this.#fell(name, 'new')
-    let app = this.#get('app')
-    if (!app || this.#get('name') != name || this.#get('copied')) {
-      return this.#fell(name, 'unnamed')
-    }
-    this.#listingExpiry ??= this.#ctx.storage.get<Expiry>?.('expires')
-    // Asked of the bucket while the shape below is worked out, not before it:
-    // the answer is a round trip to R2, a quarter second on a cold read.
-    let rewound = this.#appRewind.pending(name)?.catch(() => true)
-    // A store that keeps versions is shaped and planned with them, as `#build`
-    // would. Its live tables are what a read on main reads (@yaks/sqlite
-    // history.ts), and a branch's or an earlier version's read names its
-    // branch, which `listingDoor` leaves to the full Store. One still taking
-    // its rows as their first versions starts whole, since its alarm takes
-    // them (`#seeding`).
-    let held = requirements(this.#sql)
-    this.#versioned = held.includes(versions.use)
-    let shape = this.#shape()
-    // A deploy moves the fit's version. Where the schema did not move with
-    // it, the listing reads the tables as they stand (`#unmoved`), once this
-    // code composes every plugin the data requires: `#build` asks the same
-    // where the fit moved, and a rollback can find one it lacks. The fit is
-    // the one `#build` records: main's words widened by every word a draft
-    // gave its branch (`#fitted`). Main's listing reads only main's words
-    // over those tables, as the full Store's main graph does; a branch's read
-    // names its branch, which `listingDoor` leaves to the full Store.
-    let fitted = this.#fitted(shape)
-    let why = this.#stood(fitted)
-      ? null
-      : !this.#unmoved(fitted)
-      ? 'schema moved'
-      : !composes(
-          configOf(planKind(this.kind, this.#versioned)),
-          held,
-        )
-      ? 'plugins'
-      : null
-    why ??= shape.vocab.comp('_tx')
-      ? 'transactions'
-      : this.#versioned && seeding(this.#sql)
-      ? 'seeding'
-      : this.#writes.recovering()
-      ? 'recovering'
-      : !wake && this.#reaching(request)
-      ? 'uses'
-      : null
-    // A store that takes the full start anyway begins it beside the bucket's
-    // answer, never after it: the start waits on the same read before it
-    // serves (`#replayRewind`). Live, a store with a draft branch waited
-    // 191 ms on a rewind it did not have before its start began, behind a
-    // borrowing store that read it, and the command they served ran past its
-    // budget (bug ec102f9c, 2026-12-14 01:39 UTC).
-    if (why) return this.#fell(name, why)
-    if (await waitingOn('rewind read', () => Promise.resolve(rewound))) {
-      return this.#fell(name, 'rewind')
-    }
-    let expiry = this.#listingExpiry
-    if (await waitingOn('expiry read', () => Promise.resolve(expiry))) {
-      return this.#fell(name, 'expires')
-    }
-    if (this.#started.ran || this.#dormant) return null
-
-    why = wake
-      ? null
-      : request.headers.get('x-yak-app') != app
-      ? 'app'
-      : request.headers.get('x-yak-access') != this.#get('access')
-      ? 'access'
-      : request.headers.has('x-yak-release') &&
-          request.headers.get('x-yak-release') != this.#get('release')
-      ? 'release'
-      : !this.#serving.unchanged(request)
-      ? 'standing'
-      : null
-    if (why) return this.#fell(name, why)
-    let listing = this.#listing ??= storeListing({
-      vocab: shape.vocab,
-      derived: shape.derived,
-      searchable: shape.searchable,
-      driver: this.#sql,
+  #listing = lightListing({
+    appStore: () => this.kind == 'app',
+    starting: () => !!this.#started.ran,
+    dormant: () => !!this.#dormant,
+    sockets: () => this.#ctx.getWebSockets().length > 0,
+    slotted: () => this.#slotted(),
+    slot: (key) => this.#get(key),
+    expiry: () => this.#ctx.storage.get<Expiry>?.('expires'),
+    rewind: (name) => this.#appRewind.pending(name),
+    waiting: waitingOn,
+    driver: () => this.#sql,
+    versioned: (value) => this.#versioned = value,
+    shape: () => this.#shape(),
+    fit: (shape) => this.#fitted(shape),
+    stood: (shape) => this.#stood(shape),
+    unmoved: (shape) => this.#unmoved(shape),
+    config: (versioned) => configOf(planKind(this.kind, versioned)),
+    recovering: () => this.#writes.recovering(),
+    reaching: (request) => this.#reaching(request),
+    unchanged: (request) => this.#serving.unchanged(request),
+    reader: (name, app, shape) => ({
       name,
       app,
       manifest: () => meant(this.#get('vocab')),
@@ -6120,74 +6015,21 @@ export class Store extends Durable {
       taught: (answer) => this.#taught(answer, shape.vocab),
       tags: () => this.#tags(),
       report: (error, request) => defect(error, { request, store: name }),
-    })
-    this.#recoverListingAlarm(listing.graph, shape)
-    if (wake) return new Response(null, { status: 204 })
-    let keep = await this.#readForCopy(request, listing.graph)
-    let answer = await this.#listed(request, listing.read)
-    // A full request could have taken over while authorization or reading
-    // yielded. It may have selected different words or replayed a write.
-    if (this.#started.ran || this.#dormant) {
-      await answer.body?.cancel()
-      if (this.#unwritten.size) this.#behind(this.#writeHeld)
-      return null
-    }
-    keep?.(answer)
-    if (
-      answer.ok && (request.headers.has('x-yak-person') ||
-        request.headers.has('x-yak-via'))
-    ) this.#used()
-    return this.#unwritten.size
-      ? onceRead(answer, () => this.#behind(this.#writeHeld))
-      : answer
-  }
-
-  // Why a waking listing took the full start instead (`#plain`): told on
-  // the object's first request only, since the early path is what keeps a
-  // page's first read short after a deploy, and Workers Logs is where a slow
-  // one is matched to its cause.
-  #fell(store: string, why: string): null {
-    console.log({ message: 'yak listing start', store, why })
-    return null
-  }
-
-  #listingAlarm = once()
-  #recoverListingAlarm(g: Graph, shape: Shape): void {
-    this.#ctx.waitUntil?.(
-      this.#listingAlarm.run(() =>
-        apart(async () => {
-          await yielded()
-          if (this.#started.ran || this.#dormant) return
-          let now = this.#now()
-          let next = await soonest(g, now)
-          // Listing opens only the storage graph. If its alarm was lost,
-          // let a full boot ring the workers for these runs.
-          let unset = await armed(this.#ctx.storage, now) == null
-          let effect = unset && (await late(g, now) ||
-              g.vocab.comp('effect') &&
-                (await g.read('.effect.state=pending&.limit=1', {
-                  unordered: true,
-                })).length)
-            ? now
-            : null
-          this.#unarmed = unset && (next ?? effect) != null
-          let unread = this.#bind.LEXICON &&
-            this.#get('lexicon') != fieldsSaid(worded(shape.searchable))
-          if (!this.#started.ran && !this.#dormant) {
-            await this.#arm(
-              earliest(
-                next,
-                effect,
-                unread ? this.#soon() : null,
-                this.#eidsOwed(),
-              ),
-              'listing recovery',
-            )
-          }
-        })
-      ).catch((e) => defect(e, { request: 'owed alarm', store: this.#name() })),
-    )
-  }
+    }),
+    recover: (g, shape) =>
+      this.#alarmRecovery.listing(g, () =>
+        this.#bind.LEXICON &&
+          this.#get('lexicon') != fieldsSaid(worded(shape.searchable))
+          ? this.#soon()
+          : null, this.#eidsOwed),
+    listed: (request, read) => this.#listed(request, read),
+    copy: (request, g) => this.#readForCopy(request, g),
+    used: () => this.#used(),
+    unwritten: () => this.#unwritten.size > 0,
+    flush: () => this.#behind(this.#writeHeld),
+    fell: (store, why) =>
+      console.log({ message: 'yak listing start', store, why }),
+  })
 
   #wakeQueued = false
 
@@ -6236,7 +6078,7 @@ export class Store extends Durable {
     if (kernel && path == '/revive' && request.method == 'POST') {
       return await reviveStore(this.#ctx.storage, {
         activate: () => {
-          this.#unrung = true
+          this.#alarmRecovery.unrung(true)
           this.#dormant = false
           this.#moveOnly = false
         },
@@ -6250,7 +6092,7 @@ export class Store extends Durable {
         },
         arm: async () => {
           await this.#arm(this.#now())
-          this.#unrung = false
+          this.#alarmRecovery.unrung(false)
         },
       })
     }
@@ -6363,7 +6205,7 @@ export class Store extends Durable {
     if (listing && !stop) {
       let plain = await tallying(
         probe,
-        () => this.#plain(request, path == WAKE),
+        () => this.#listing.read(request, path == WAKE),
       )
       if (plain) return countedAnswer(plain, probe)
       if (this.#dormant) return this.#missing(request)
