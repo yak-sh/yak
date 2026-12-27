@@ -29,9 +29,14 @@ Removing that one variable is the **promotion**.
 
 ### Where the witness's head is recorded
 
-The box (yak.sh) reads the branch every ten minutes and keeps its last good head
-and erasure number in its own graph, `~/.yak/yak.db`. The witness's write key
-can't change that record. On the box:
+The box (yak.sh) keeps this record once `~/.yak/yak.json` lists `@yaks/backup`
+with its `witness`
+([setup](../packages/backup/README.md#following-the-witness)). It is not listed
+yet, so there is no record: add it before turning the nightly copy on (T-11697).
+
+Once listed, the box reads the branch every ten minutes and keeps its last good
+head and erasure number in its own graph, `~/.yak/yak.db`. The witness's write
+key can't change that record. On the box:
 
 ```sh
 yak graph query '.backup_witness ?updated'
