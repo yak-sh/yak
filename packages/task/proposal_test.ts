@@ -7,6 +7,8 @@ import { ready } from './ready.ts'
 import { statusOf } from './words.ts'
 import { taskItem } from './rows.ts'
 import { asksOf } from './queries.ts'
+import { views } from './views.ts'
+import { render } from '@yaks/text'
 
 let tools = runs()
 let call = async (g: Graph, name: string, args: Record<string, unknown>) =>
@@ -83,4 +85,11 @@ test('the Tasks page asks for proposals apart from its open work', async () => {
   let proposals = await page.read(whole(asks.proposals))
   equal(ids(proposals), ['a', 'b'])
   equal(taskItem(proposals[0], 'me')?.state, 'Proposed')
+})
+
+test('a printed status says proposed until the task is accepted', () => {
+  let idea = { entity: { eid: 'a' }, task: {}, proposed: {} }
+  let printed = (b: Bundle) => render(views, b, 'Status', page.vocab)
+  equal(printed(idea), 'proposed')
+  equal(printed({ ...idea, decided: { verdict: 'approved' } }), 'open')
 })

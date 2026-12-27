@@ -19,19 +19,21 @@ import ListChecks from 'lucide/dist/esm/icons/list-checks.mjs'
 import { define, type Registry } from '@yaks/render'
 import { loadVocab } from '@yaks/vocab/runtime'
 import { TASK } from './comp.ts'
+import { isProposal } from './proposal.ts'
 import { statusOf } from './words.ts'
 
 // A backend that says no vocabulary has none of the ladder to read by.
 let none = loadVocab([])
 
-/** `Status` for a task: `open`, `done`, `cancelled`, or a rung another package
+/** `Status` for a task: `open`, `proposed` while it waits to be accepted, `done`, `cancelled`, or a rung another package
  * adds. */
 export let views: Registry = define([
   {
     view: 'Status',
     match: parse(`.${TASK}`),
     render: (b, h, ctx) => {
-      let status = statusOf(ctx.vocab ?? none, b) ?? 'open'
+      let stands = statusOf(ctx.vocab ?? none, b) ?? 'open'
+      let status = stands == 'open' && isProposal(b) ? 'proposed' : stands
       return h('span', { class: `Status Status-${status}` }, status)
     },
   },
