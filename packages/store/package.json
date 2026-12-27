@@ -29,6 +29,7 @@
     "./store-answer": "./store-answer.ts",
     "./store-held": "./store-held.ts",
     "./store-rewinds": "./store-rewinds.ts",
+    "./store-deployment": "./store-deployment.ts",
     "./store-apply": "./store-apply.ts",
     "./plugin-lends": "./plugin-lends.ts",
     "./lent": "./lent.ts",

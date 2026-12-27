@@ -73,7 +73,7 @@ import { movingOf } from '@yaks/store/moving'
 import { releaseDoors } from '@yaks/store/release-doors'
 import { sowing } from '@yaks/store/reseed'
 import { firstVersions } from '@yaks/store/first-versions'
-import { owedLenses } from '@yaks/store/lens-install'
+import { storeDeployment } from '@yaks/store/store-deployment'
 import {
   authenticating,
   editing,
@@ -669,9 +669,9 @@ type Word =
   // (`#unmoved`); the pass itself is still the next full start's.
   | 'unmoved'
   // What a store from before `deployed` was kept says instead
-  // (`#deployedOnce`).
+  // (@yaks/store/store-deployment `once`).
   | 'descriptions'
-  // That a deployment pass (`#deployed`) has run here.
+  // That a deployment pass (`#deployment`) has run here.
   | 'deployed'
   | 'wakes'
   | 'effect-migrated'
@@ -701,10 +701,6 @@ type Word =
   // their keys as one JSON object, kept here rather than as rows, which the
   // app's other readers could query.
   | `storage:${string}`
-// The most tables one alarm analyzes (`#analyzing`). The object yields between
-// them, so this bounds the alarm, not a request's wait; a deploy owes a few,
-// and only growth or a store's first statistics owe every table holding rows.
-let ANALYSES = 50
 // The object yielded between pieces of a long run, so the requests waiting on
 // it are let in: the next task, not a zero timer, since a timer set five
 // timers deep waits at least 4 ms (HTML's timer rule, which Deno keeps), and a
@@ -889,14 +885,12 @@ export class Store extends Durable {
   // Lexicon, or the store is not an app's.
   #lexicon: Telling | null = null
   // The planner statistics a deployment pass owed (@yaks/sqlite `analyze`),
-  // a table at a time, answering how many stay owed; and whether any do, once
-  // asked this incarnation (`#analyzing`).
+  // a table at a time, answering how many stay owed.
   #analyze: (tables: number) => number = () => 0
   // One unit of the schema work a store owes past its install, admitted by
   // its estimated writes (@yaks/sqlite `maintain`): here, the first versions
   // of a store that made its first branch (`#firstVersions`).
   #maintain: (admit: (written: number) => boolean) => boolean = () => false
-  #unanalyzed: boolean | null = null
   #host!: PluginHost
   // The write log's door (@yaks/api/receipts `door`): what this object could
   // not commit is kept beside the graph and replayed in order, one replay at
@@ -1465,7 +1459,7 @@ export class Store extends Durable {
   // deploy, a new vocabulary, a rollback's pass) asks the print again.
   //
   // The pass is the store's to take whatever it costs, as a deploy's install
-  // is (`#installDeployment`): it runs on whichever request first wakes the
+  // is (`#deployment`): it runs on whichever request first wakes the
   // store under a new print, opened `free` (`#start`), and an index it builds
   // over a populated table writes a row per row, once. Taken, it stops
   // nothing and is told only as a scan (@yaks/durable-object `take`).
@@ -2312,7 +2306,7 @@ export class Store extends Durable {
       selectDeclaration(req, {
         ...standing,
         write: (key, value) => this.#put(key as Word, value),
-        deployed: () => this.#deployedOnce(),
+        deployed: () => this.#deployment.once(),
         prepare: (next) => this.#declaring.prepared(next),
         bind: () => this.#build(),
         seed: (bundles, actor, effects, previous) => {
@@ -3024,12 +3018,7 @@ export class Store extends Durable {
       if (kept) await this.#log.mend()
       return null
     }, () => !this.#dormant),
-    deploy: this.#own(async () => {
-      if (this.#deploying()) {
-        await this.#maintenance(() => this.#installDeployment())
-      }
-      return null
-    }),
+    deploy: this.#own(() => this.#deployment.work()),
     // The runs a stack's workers have not come for, rung for again.
     workers: this.#own(() => this.#ring()),
     // Firing is a write; what a wake asks for is a run its commit owes.
@@ -3044,7 +3033,7 @@ export class Store extends Durable {
     ),
     moves: this.#own(() => this.#moving(), () => true),
     credentialDrafts: this.#own(this.#migrateCredentialDrafts),
-    statistics: this.#own(() => this.#analyzing()),
+    statistics: this.#own(() => this.#deployment.statistics()),
     versions: this.#own(() => this.#firstVersions.pass()),
   }
 
@@ -3069,92 +3058,35 @@ export class Store extends Durable {
     }
   }
 
-  // Whether a deployment pass has run here. A store from before `deployed`
-  // was kept says so with the descriptions it wrote.
-  #deployedOnce = () => !!(this.#get('deployed') ?? this.#get('descriptions'))
-
-  // Whether this is one of the platform's own stores, under a Worker version
-  // whose deployment pass, and with it its start-up effects, has not run
-  // here: owed once a version, by the alarm, and never by an eviction under
-  // the same one. `#deployArmed` is the version this incarnation armed it for.
-  #deploying = () => {
-    let version = this.#version()
-    return this.kind != 'app' && !!version &&
-      this.#get('deployed') != version
-  }
-  #deployArmed: string | null = null
-
-  // The planner statistics a deployment pass owed, a table at a time with the
-  // object yielded between them, up to ANALYSES an alarm, then the alarm again
-  // for the rest. An analysis reads every row of its table's indexes, so it is
-  // never a waking request's to pay. Whether any are owed is read once an
-  // incarnation, then known. A table whose analysis fails stays owed and is
-  // reported, and the next alarm tries it again.
-  #analyzing = async (): Promise<number | null> => {
-    if (this.#unanalyzed === false) return null
-    let left = this.#analyze(0)
-    try {
-      for (let n = 0; n < ANALYSES && left; n++) {
-        if (n) await yielded()
-        left = this.#analyze(1)
-      }
-    } catch (e) {
-      this.#unanalyzed = null
-      // A stopped object's alarm comes back for the rest.
-      if (stopped(e)) throw e
-      defect(e, { request: 'planner statistics', store: this.#name() })
-      return null
-    }
-    this.#unanalyzed = left > 0
-    return left ? this.#soon() : null
-  }
-
-  // Deployment materializes shipped rows. Loading an incarnation does not
-  // derive work, sweep history or inspect owed targets.
-  // What the pass leaves, rows a rule still owes (mover.ts) and planner
-  // statistics, is the alarm's, never the request's that ran it; an alarm
-  // that runs the pass goes on to both itself.
-  #deployed = async (): Promise<void> => {
-    await this.#maintenance(() => this.#installDeployment())
-    if (this.#moves.owed()) await this.#schedule.arm(this.#soon(), 'mover')
-    if (this.#credentialDraftsOwed()) await this.#schedule.arm(this.#soon())
-    if (this.#analyze(0)) await this.#schedule.arm(this.#soon(), 'statistics')
-  }
-
-  async #installAppLenses(): Promise<void> {
-    let rows = await owedLenses(
-      this.#graph,
+  // What a release installs here, and the statistics it leaves the alarm
+  // (@yaks/store/store-deployment).
+  #deployment = storeDeployment({
+    app: () => this.kind == 'app',
+    version: () => this.#version(),
+    read: (key) => this.#get(key),
+    write: (key, value) => this.#put(key, value),
+    maintenance: (run) => this.#maintenance(run),
+    free: (run) => this.#releasing(run),
+    graph: () => this.#graph,
+    lenses: () =>
       this.#lensMove
         ? lensDocAt(this.#name() ?? '', meant(this.#get('vocab')))
         : null,
-    )
-    if (rows.length) await this.#kernelWrites.asIs(rows)
-  }
-
-  #installDeployment = async (): Promise<void> => {
-    // The binding has already fitted the schema and its embedding triggers.
-    // The deployment pass supplies the rows and queues work over that schema.
-    this.#unanalyzed = null
-    // The pass's own rows are the release's (`#releasing`); the startup work
-    // it queues below writes the app's data, and is charged.
-    if (this.kind == 'app') {
-      await this.#releasing(() => this.#installAppLenses())
-    }
-    // Its start-up runs are owed here and rung for as they commit.
-    await this.#effects.startup(this.#stored(this.#graph).graph)
-    // A deployment stands up command identities. Recovery drains recorded
-    // call_ready/call_woken effects, not a second derivation over all calls.
-    if (this.kind == 'app') {
-      await this.#host.runner.ensure()
-    }
-    this.#effectsReady = true
-    await this.#schedule.arm(await this.#effects.ring(), 'effects')
-    this.#put(
-      'deployed',
-      (this.kind != 'app' ? this.#version() : null) ??
-        this.#get('release') ?? '0',
-    )
-  }
+    plant: (rows) => this.#kernelWrites.asIs(rows),
+    startup: () => this.#effects.startup(this.#stored(this.#graph).graph),
+    commands: () => this.#host.runner.ensure(),
+    ready: () => {
+      this.#effectsReady = true
+    },
+    ring: () => this.#effects.ring(),
+    arm: (at, why) => this.#schedule.arm(at, why),
+    soon: () => this.#soon(),
+    moves: () => this.#moves.owed(),
+    drafts: () => this.#credentialDraftsOwed(),
+    analyze: (tables) => this.#analyze(tables),
+    yielded,
+    report: (error, request) => defect(error, { request, store: this.#name() }),
+  })
 
   // Whether the app this store holds has a release: one never deployed is
   // told release 0 (directory.ts `releaseOf`), and holds no words of its own.
@@ -4041,14 +3973,8 @@ export class Store extends Durable {
     if (this.#refused) return this.#stalled()
     // A read does not owe deployment work. App declarations, descriptions and
     // shipped rows are installed by deployment POSTs, never by an eviction.
-    if (selected.deploymentMoved) await this.#deployed()
-    // A platform store's deploy is every commit on main, and the request that
-    // first finds one is somebody's: it arms the alarm for the pass and is
-    // served at an ordinary wake's cost.
-    if (this.#deployArmed != this.#version() && this.#deploying()) {
-      this.#deployArmed = this.#version()
-      await this.#schedule.arm(this.#soon(), 'deploy')
-    }
+    if (selected.deploymentMoved) await this.#deployment.pass()
+    await this.#deployment.arm()
     for (let run of selected.effects) await run()
 
     return null
@@ -4749,7 +4675,7 @@ export class Store extends Durable {
     build: (unknown) => this.#build(unknown),
     boot: () => this.#boot(),
     stopped: () => this.#refused ? this.#stalled() : null,
-    deployed: () => this.#deployed(),
+    deployed: () => this.#deployment.pass(),
     providing: () => this.#providing(),
     actor: (request) => this.#auth(request),
     graph: () => this.#graph,
