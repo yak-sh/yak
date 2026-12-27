@@ -1,11 +1,16 @@
 // A private scratch directory for one recovery attempt. Names from the
 // backup never become filesystem paths. The host owns the lifecycle of the
 // other isolated resources (bucket, vault and workbench namespaces).
+import type { Graph } from '@yaks/graph'
 import { makeTempDir, remove } from '@yaks/file/io'
 import type { StoreAddress } from '@yaks/platform/restore'
 import { open, type Opened } from '@yaks/sqlite/db'
-import type { StagedPlatform, Workspace } from './restore-platform.ts'
-import { installStores, stagedStore } from './restore-stores.ts'
+import type {
+  StagedPlatform,
+  StagedStore,
+  Workspace,
+} from './restore-platform.ts'
+import { installStores, stagedGraphs, stagedStore } from './restore-stores.ts'
 
 type Resources = Omit<Workspace, 'store'>
 type Words = (
@@ -13,6 +18,8 @@ type Words = (
   sql: Opened,
 ) => ReturnType<Parameters<typeof stagedStore>[1]>
 export type LocalWorkspace = Workspace & {
+  /** every store staged so far, by its graph (./restore-settle.ts) */
+  graphs(): [StoreAddress, Graph][]
   install(
     staged: StagedPlatform,
     target: Parameters<typeof installStores>[2],
@@ -29,9 +36,11 @@ export let localWorkspace = (
 ): LocalWorkspace => {
   let path: string | undefined
   let stores = new Map<StoreAddress, Opened>()
+  let staged = new Map<StoreAddress, StagedStore>()
   let close = async () => {
     for (let sql of stores.values()) sql.close()
     stores.clear()
+    staged.clear()
     if (!path) return
     await remove(path, { recursive: true })
     path = undefined
@@ -62,10 +71,13 @@ export let localWorkspace = (
       }
       let sql = open(`${path}/${stores.size}.db`, { scratch: true })
       stores.set(address, sql)
-      return stagedStore(sql, () => words(address, sql))
+      let store = stagedStore(sql, () => words(address, sql))
+      staged.set(address, store)
+      return store
     },
-    install: (staged, target) =>
-      installStores(staged, (address) => {
+    graphs: () => stagedGraphs(staged),
+    install: (night, target) =>
+      installStores(night, (address) => {
         let file = stores.get(address)
         if (!file) throw new Error('missing staged store')
         return file

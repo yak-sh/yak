@@ -3,8 +3,21 @@ import {
   type BackupStorage,
   type RestoreStorage,
 } from '@yaks/durable-object/backup'
-import type { Deferred } from '@yaks/workerd'
+import type { Deferred, WorkerFacet } from '@yaks/workerd'
 import { BACKUP_METHOD, RESTORE_METHOD } from './object-hosts.ts'
+
+/** The one switch over a restored platform. While a Worker's `RESTORE` is
+ * `on` it answers only the restore door (./restore-door.ts) and takes only
+ * store imports: no page, letter, queue batch, alarm or effect runs. Taking
+ * it off is the promotion, and imports end with it. */
+export let restoreHold: NonNullable<WorkerFacet['hold']> = (_options, env) =>
+  env.RESTORE === 'on'
+    ? {
+      fetch: async (request) =>
+        await (await import('./restore-door.ts')).restoreDoor(env, request),
+      admits: (_name, method) => method === RESTORE_METHOD,
+    }
+    : undefined
 
 let marked = new WeakSet<BackupStorage>()
 
@@ -27,10 +40,10 @@ export let beforeBackup: NonNullable<Deferred['before']> = (
 ) => {
   let [{ storage }, env] = args as [
     { storage: BackupStorage },
-    { STORE_BACKUP?: string; STORE_RESTORE?: string },
+    { STORE_BACKUP?: string; RESTORE?: string },
   ]
   if (method === RESTORE_METHOD) {
-    if (env.STORE_RESTORE !== 'on') {
+    if (env.RESTORE !== 'on') {
       return Promise.resolve(
         Response.json({ refused: 'store restore is disabled' }, {
           status: 403,
@@ -47,14 +60,6 @@ export let beforeBackup: NonNullable<Deferred['before']> = (
         ),
       )
     )
-  }
-  // A restore host is never a serving host, even before its first import.
-  if (env.STORE_RESTORE === 'on') {
-    return method === 'fetch'
-      ? Promise.resolve(
-        new Response('store is isolated for restore', { status: 503 }),
-      )
-      : Promise.reject(new Error('store is isolated for restore'))
   }
   if (method == BACKUP_METHOD) {
     if (env.STORE_BACKUP !== 'on') {

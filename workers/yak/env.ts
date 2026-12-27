@@ -124,7 +124,10 @@ export type Env = AdSettings & AiBindings & {
   // `STORE_BACKUP` on the stores' hosts.
   BACKUP?: string
   STORE_BACKUP?: string
-  STORE_RESTORE?: string
+  // 'on' holds a restored platform (@yaks/directory/object-backup
+  // `restoreHold`): it answers only the restore door, to RESTORE_KEY.
+  RESTORE?: string
+  RESTORE_KEY?: string
   // The destination as JSON (@yaks/backup/s3 `S3`). Its key is the platform
   // app's connection bound as BACKUP_B2.
   BACKUP_TO?: string

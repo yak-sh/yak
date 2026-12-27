@@ -1,67 +1,164 @@
 # yaks.app disaster recovery
 
-Do not enable the nightly copy until a throwaway-account restore has passed.
-Reading a backup is not a recovery drill. The command below verifies a night; it
-does not install data or authorize promotion.
+This is the path from a lost Cloudflare account to a serving platform in a new
+one. It has been tested in memory only. Do not enable the nightly copy until a
+restore into a throwaway account (T-11535) has passed.
 
-1. Stop writes on the original account if it still responds. Confirm the GitHub
-   witness branch is intact using an independent account and compare its head
-   and exclusion tail with the last independently retained record. An erasure
-   committed on Cloudflare but not yet published to the witness is not visible
-   after an account loss. If the witness cannot be trusted, stop.
-2. On the owner's trusted machine, use the age identity, Backblaze read-only
-   application key and GitHub Contents read-only token held outside Cloudflare.
-   The command prompts without echo. Give newest-to-oldest UTC dates from the
-   witness, not versions from a Backblaze listing.
+The new platform is **held** from its first deploy: with the Worker variable
+`RESTORE=on` it serves no page, takes no mail or queue batch, runs no alarm or
+effect, bills nothing and calls no model. It answers only the restore command.
+Removing that one variable is the **promotion**.
 
-   ```sh
-   deno run --allow-net packages/backup/verify-night.ts <B2-origin> <bucket> <prefix/> <owner/repo> <branch> <UTC-date> [older-dates...]
-   ```
+## 1. Stop the source and check the witness
 
-3. Provision a separate account with fresh Store and Builder namespaces, R2
-   buckets, D1 vault, dispatch namespace, and workbench namespaces. Keep DNS,
-   routes, incoming mail, queues, billing, model access and provider credentials
-   disconnected. Do not deploy normal entry points against a partly imported
-   account. Identify the matching source commit using a record retained outside
-   Cloudflare; the current inventory records format compatibility, not the
-   precise deployed commit.
-4. The platform staging interface is `stagePlatform` in
-   `@yaks/platform/restore`. It requires a host that reserves an empty target,
-   stages store imports and files privately, applies directory and store
-   exclusions, cleans Git and advances the exclusion outbox. The concrete
-   Cloudflare restore host and promotion path are not implemented. Do not upload
-   raw backup entries in place of that host. SQL/KV import via `restoreObject`
-   returns the recorded alarm time without arming it; a failed import must be
-   discarded, not retried over partial data. Import vault rows only after
-   filtering erased owners and ciphertext digests, under the `VAULT_KEY` from
-   `vault/yak`. Do not import old provider or account bindings blindly. Match
-   the stored salt and verify handles with fixture credentials.
-5. Before any promotion, rebuild app Worker releases and account-specific
-   bindings, verify a fresh kernel and an Operator without external services,
-   compare rows and file bytes with the fixture, and reconcile all pending work
-   with provider receipts. Mail, payments and model requests may have completed
-   after the cut; do not replay them from a pending row alone. Repeat the check
-   with a corrupted part, a missing version and an expired root. Keep traffic
-   and alarms off until these checks pass and the witness tail is rechecked.
+1. Stop writes on the original account if it still responds. Write down when it
+   stopped, in UTC. If you can't tell, use the time you run step 4.
+2. Using an account independent of Cloudflare, confirm that the GitHub witness
+   branch is intact: compare its head and its last erasure with the last record
+   you kept elsewhere. If it can't be trusted, stop. See
+   [Backup witness recovery](../workers/yak/README.md#backup-witness-recovery).
+3. On a trusted machine, have ready the age identity, the Backblaze read-only
+   key and the GitHub Contents read-only token. All are kept outside Cloudflare.
+
+## 2. Verify a night and check out its commit
+
+```sh
+deno run --allow-net packages/backup/verify-night.ts <B2-origin> <bucket> <prefix/> <owner/repo> <branch> <UTC-date> [older-dates...]
+```
+
+Give dates from the witness, newest first, not from a Backblaze listing. The
+command asks for each key without showing it, reads every part, installs
+nothing, and prints the commit that wrote the night.
+
+Check out that commit in a clean clone. The restore refuses a night written by
+another commit, because the stores' schema has to match. If the night says
+`unknown`, the platform could not read its own version that night: use the
+commit serving at that time from main's history, and expect to check the result
+closely.
+
+## 3. Create the account and deploy it held
+
+1. Create a Cloudflare account with Workers Paid, Workers for Platforms, R2, D1
+   and Containers. Add the `yaks.app` zone, but leave the domain's nameservers
+   where they are.
+2. Create, empty, what the `wrangler.toml` files under `workers/` name: the R2
+   buckets, the `yak-vault` D1 database, the `OAUTH_KV` namespace, the queues
+   and the `yak-apps` dispatch namespace. Put the new `account_id`,
+   `database_id` and KV `id` in those files.
+3. In `workers/yak/wrangler.toml`, set `RESTORE = "on"` under `[vars]` and
+   `workers_dev = true`. The Store and Builder hosts take the variable from
+   there.
+4. Give the `yak` Worker a new random secret named `RESTORE_KEY`. Add no
+   provider, payment or mail key yet.
+5. Run `deno task deploy:yak`. Check that the Worker's `workers.dev` address
+   answers `503 This platform is being restored.`
+
+## 4. Restore the night
+
+From the same checkout, with a new empty directory on an encrypted disk:
+
+```sh
+deno run -A bin/restore-yak.ts <workers.dev origin> <account-id> <vault-database-id> <private-directory> <when-the-source-stopped|now> <B2-origin> <bucket> <prefix/> <owner/repo> <branch> <UTC-date> [older-dates...]
+```
+
+It asks for the keys from step 1, the `RESTORE_KEY`, and a Cloudflare token with
+D1 Edit on the new account. It stages the night on this machine, removes what
+was erased since, and then lists what each store still owed when it was copied:
+
+- `effect`: a letter, payment, model call or other background run not finished
+- `call`: a tool call not answered
+- `wake`: a schedule due before the source stopped
+
+**Any of these may have happened after the copy, so none is run again.** Compare
+the list with the providers' own records (Resend, Stripe, the phone and model
+providers) and save it. Typing `settle` marks the runs failed, ends the calls as
+interrupted, moves recurring wakes to their next time and clears the others.
+Then the stores go in, followed by the vault and the workbenches. Any other
+answer installs nothing.
+
+The list can name problems to fix after promotion:
+
+- _App … needs a space_: the app had moved out of a space that was erased. Give
+  it one.
+- _the erased person was alone in …_: the restore passes over the night. An
+  erased person was the last member of a space that wasn't erased, and somebody
+  must decide who owns it before that night can be used. Where other members
+  remain, one of them becomes the owner without being asked.
+- Domains bought by an erased space stay with one of its remaining owners. With
+  none left, the order belongs to nobody. Review those before they renew.
+
+If the command fails after `settle`, some stores may be filled. Delete the
+account's Durable Objects, buckets' contents and vault rows, or start in another
+account. Don't run it again over a partial import.
+
+## 5. Put the platform's own keys back
+
+The command leaves `worker-keys.age` in the private directory. It is encrypted
+to the recovery keys. Open it with the age identity on the trusted machine
+(`age -d -i <identity-file> worker-keys.age`) and set the new Worker's secrets
+from the names under `worker`:
+
+- `VAULT_KEY` and `SESSION_SECRET` must be the original values. Without the
+  first no stored key opens; without the second everyone is signed out.
+- Account tokens (`CF_WORKERS_TOKEN` and other `CF_*`) must be new ones for the
+  new account.
+- Keys for payment, mail, phone and model providers work as they were, unless
+  the provider was suspended too. Setting them is safe while the platform is
+  held.
+
+Delete the directory's files afterwards.
+
+## 6. Promote
+
+Before promoting, read the witness's erasure tail again. If it has moved since
+step 4, restore again into an empty account.
+
+1. Remove `RESTORE` and `workers_dev = true`, and deploy again from the same
+   commit. This ends imports and starts service in one step.
+2. Delete the `RESTORE_KEY` secret.
+3. Before moving DNS, send a request to the new account for the home page, one
+   app and one space's Operator, and compare what they show with the night.
+4. Move the domain's nameservers, then Email Routing, the providers' webhooks
+   and phone numbers. Deploy `workers/tracker` so failures are heard.
+
+Then, without anyone asking:
+
+- **App workers.** The dispatch namespace starts empty. The directory was left a
+  request for each live app that had a worker, and compiles each again from its
+  restored release. Until its turn, that app's pages load but its worker doesn't
+  answer. An app's D1, R2 and Vectorize resources are made again, empty.
+- **Alarms.** No recorded alarm is set. The directory knows when each store's
+  next wake is due, and its hourly check has the store set its own alarm. Each
+  store reports once that it had lost its alarm; that is expected here.
+- **Owed runs.** To run one that the provider's records show never happened, use
+  `store_effect_retry` on that store with the run's id as `of`. Never retry a
+  whole handler.
+
+Only then move main's deploys to the new account and turn the backup on there.
 
 ## Data not restored
 
-- App-owned Durable Object classes start empty. Platform `Tracker` and `Wire`
-  records are not copied. Neither are `Chats`, `Outlast`, `Repl`, or `Room`.
-  Serving copies and search indexes need to be rebuilt.
-- Only current owned workbench archives are copied. `yak_vault_trash` is not
-  copied: a replaced or deleted credential cannot be recovered from its trash.
-- Derived platform assets and source maps, temporary browse replies, staging
-  data and unfinished uploads are not copied. The backup preserves neither
+- App-owned Durable Object classes start empty, as do an app's own D1 databases,
+  R2 buckets and Vectorize indexes.
+- Platform `Tracker` and `Wire` records are not copied. Neither are `Chats`,
+  `Outlast`, `Repl` or `Room`. Serving copies and search indexes are rebuilt.
+- Connected assistants must connect again: their OAuth grants are in `OAUTH_KV`,
+  which is not copied.
+- Only current owned workbench archives are copied. `yak_vault_trash` is not: a
+  replaced or deleted credential cannot be recovered from its trash.
+- Derived platform assets and source maps, map tiles, temporary browse replies,
+  staging data and unfinished uploads are not copied. The backup holds neither
   Cloudflare account configuration nor the dispatch namespace's Worker binaries.
+- Everything written after the copy began is lost.
 
-## Erasure gaps
+## Erasures a restore can miss
 
-A restore must not serve until it has purged the directory and affected store
-rows and their saved copies; cleaned an erased app out of surviving Git packs
-and objects; omitted erased workbenches, visits and credentials; and removed
-shared files no surviving app or Git history needs. An individual upload erase
-for an app born after the directory cut may not have a staged app record to
-locate its upload prefix. Inference receipts and artifacts are copied because
-live erasure does not delete them. A witnessed erasure is not proof that the
-restore has applied it. Do not claim these cases are covered by the verifier.
+The restore removes recorded erasures from rows, history, saved copies, Git,
+vault, workbenches and files. It cannot remove these:
+
+- An erasure committed on Cloudflare but not yet sent to the witness when the
+  account was lost.
+- An upload erased on its own from an app created after the directory was
+  copied, whose files may have no app record to find them by.
+- Inference receipts and artifacts of something erased while its app remains:
+  live erasure does not delete them either.

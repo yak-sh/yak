@@ -8,7 +8,7 @@ import {
   type RestoredEntry,
 } from '@yaks/backup'
 import type { Exclusions } from '@yaks/backup/exclusions'
-import { type Bucket, bucketObjects, type Objects } from '@yaks/blob'
+import { type Bucket, bucketObjects, type Objects, patient } from '@yaks/blob'
 import { type D1Vault, keptVaultRows, type StoredVaultRows } from '@yaks/d1'
 import { backupState } from '@yaks/durable-object/backup'
 import { restored, snapshotReader } from '@yaks/durable-object/snapshot'
@@ -31,6 +31,10 @@ import { gitForRestore, readDirectory } from './restore-git.ts'
 type Body = RestoredEntry['body']
 export type StoreState = ReturnType<typeof backupState> & { at: number }
 export type StagedStore = { sql: Driver; graph(): Graph }
+/** A bucket that may copy within itself, sparing its bytes the trip. */
+export type Staging = Bucket & {
+  copy?(from: string, to: string): Promise<void>
+}
 export type Workspace = {
   /** Reserve exclusive use, checking that all destinations are empty and
    * isolated. Nothing is discarded if this check refuses. */
@@ -42,8 +46,11 @@ export type Workspace = {
   /** The factory needs only the original vault key, not the export's other
    * secrets. The returned vault must not boot a platform. */
   vault(key: string): Pick<D1Vault, 'restoreRows'>
-  blobs: Bucket
-  models: Bucket
+  /** Keep the platform's own keys for its new Worker: the night's export,
+   * still encrypted to the recovery keys. */
+  keys?(sealed: string): Promise<void>
+  blobs: Staging
+  models: Staging
   workbenches: Classes
   /** The source origin of a space's Git repository, not the restore host. */
   origin(slug: string): string
@@ -94,7 +101,7 @@ let placing = async (g: Graph, erased: Exclusions) => {
 }
 
 type File = Parameters<RestoreTarget['file']>[0]
-let candidates = (into: Objects) => {
+let candidates = (into: Objects, bucket: Staging) => {
   let pending: { key: string; version: File['version'] }[] = []
   return {
     async put({ version, body }: File) {
@@ -114,10 +121,14 @@ let candidates = (into: Objects) => {
         if (!source || source.size !== version.size) {
           throw new Error('staged file is missing or changed')
         }
-        await into.put(version.key, {
-          stream: await source.read(),
-          size: version.size,
-        })
+        if (bucket.copy) {
+          await patient(() => bucket.copy!(key, version.key))
+        } else {
+          await into.put(version.key, {
+            stream: await source.read(),
+            size: version.size,
+          })
+        }
       }
       await into.delete(pending.map(({ key }) => key))
       pending.length = 0
@@ -133,8 +144,9 @@ let restoreVault = async (
 ) => {
   // stagePlatform holds these two entries to its explicit size bound.
   let key: unknown, stored: StoredVaultRows
+  let sealed = await new Response(yak.body).text()
   try {
-    key = (await opened(await new Response(yak.body).text(), identity)).worker
+    key = (await opened(sealed, identity)).worker
       ?.VAULT_KEY
     stored = (await new Response(rows.body).json()).rows
     if (
@@ -147,6 +159,7 @@ let restoreVault = async (
   } catch {
     throw new Error('invalid vault backup')
   }
+  await workspace.keys?.(sealed)
   await workspace.vault(key).restoreRows(
     keptVaultRows(stored, exclusions.omits, erased),
   )
@@ -162,8 +175,8 @@ export let platformAttempt = (
   let blobs = bucketObjects(workspace.blobs),
     models = bucketObjects(workspace.models)
   let buckets = {
-    blobs: candidates(blobs),
-    'model-receipts': candidates(models),
+    blobs: candidates(blobs, workspace.blobs),
+    'model-receipts': candidates(models, workspace.models),
   }
   let stores = new Map<StoreAddress, StoreState>()
   let files = new Map<StoreAddress, StagedStore>()

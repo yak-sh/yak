@@ -245,6 +245,11 @@
           "$id": "urn:uuid:25c96f7a-8108-44ee-ac9e-3da2f8557806",
           "type": "string",
           "description": "the release fence the last run drew, kept before it took it; the next run lifts it if that run died holding it"
+        },
+        "lost": {
+          "$id": "urn:uuid:9cd1f5bf-2926-4c42-a5ab-22a1d296440f",
+          "type": "boolean",
+          "description": "its uploaded worker is gone, as after a restore into another account: make it again even where its toolkit is current"
         }
       }
     },

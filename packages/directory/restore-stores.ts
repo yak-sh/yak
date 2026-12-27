@@ -1,16 +1,17 @@
 // SQLite staging and private import of scrubbed store snapshots. Vocabulary
 // comes from the matching platform build, not from running a restored app.
+import { blobs, sqliteBlobs } from '@yaks/blob'
 import { backupValues } from '@yaks/durable-object/backup'
 import { type Namespace, stubOf } from '@yaks/durable-object/door'
 import { snapshot } from '@yaks/durable-object/snapshot'
 import { edges, traverse } from '@yaks/edge'
 import { system } from '@yaks/fp'
-import { graph } from '@yaks/graph'
+import { type Graph, graph } from '@yaks/graph'
 import { keys } from '@yaks/key'
 import { plugins as journal } from '@yaks/journal/graph'
 import type { StoreAddress } from '@yaks/platform/restore'
 import { catalogue, type Driver } from '@yaks/sql'
-import { type Opts, storage } from '@yaks/sqlite'
+import { type Opts, statements, storage } from '@yaks/sqlite'
 import type { Vocab } from '@yaks/vocab'
 import { RESTORE_METHOD } from './object-hosts.ts'
 import type { StagedPlatform, StagedStore } from './restore-platform.ts'
@@ -32,7 +33,8 @@ export let stagedStore = (
         extend: [traverse(vocab), ...options?.extend ?? []],
         schemaReady: () => true,
       })
-      let plugins = catalogue(sql).some(({ name }) => name === 'journal_tx')
+      let tables = new Set(catalogue(sql).map(({ name }) => name))
+      let plugins = tables.has('journal_tx')
         ? journal({ storage: kept, vocab }, {
           feed: false,
           ...options?.history ? { versions: true } : {},
@@ -41,11 +43,28 @@ export let stagedStore = (
       return held = graph({
         vocab,
         storage: kept,
-        plugins: [edges(vocab), keys(vocab), ...plugins],
+        plugins: [
+          edges(vocab),
+          keys(vocab),
+          // Text a settled call says is kept as the store keeps its own.
+          ...tables.has('blob')
+            ? [blobs(vocab, sqliteBlobs(statements(sql)))]
+            : [],
+          ...plugins,
+        ],
       })
     },
   }
 }
+
+/** The graphs of the staged stores that hold any rows. An object nobody ever
+ * opened is copied as an empty file, with no table to read. */
+export let stagedGraphs = (
+  staged: ReadonlyMap<StoreAddress, StagedStore>,
+): [StoreAddress, Graph][] =>
+  [...staged].filter(([, { sql }]) =>
+    catalogue(sql).some(({ name }) => name === 'entity')
+  ).map(([address, store]) => [address, store.graph()])
 
 /** Copy a successful recovery's scrubbed stores into a still-isolated
  * namespace. On failure discard the destination account's staging resources;

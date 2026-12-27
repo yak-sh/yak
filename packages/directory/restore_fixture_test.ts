@@ -8,12 +8,14 @@ import { effectDoc } from '@yaks/effects'
 import { gitDoc } from '@yaks/git/vocab'
 import { attributionDoc } from '@yaks/identity/vocab'
 import { keyDoc, keyKeywords } from '@yaks/key/vocab'
-import { spineDoc } from '@yaks/kernel/vocab'
+import { kernelDoc, spineDoc } from '@yaks/kernel/vocab'
 import { mcpDoc } from '@yaks/mcp-client/vocab'
 import { docs as personaDocs } from '@yaks/persona/vocab'
 import { phoneDoc } from '@yaks/phone/vocab'
 import { platformDoc } from '@yaks/platform/vocab'
 import { provenanceDoc } from '@yaks/provenance/vocab'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { wakeDoc } from '@yaks/wake/vocab'
 import { secretsDoc } from '@yaks/secrets/vocab'
 import { loadVocab, pick, type VocabDoc } from '@yaks/vocab'
 import { docs as directoryDocs } from './directory-vocab.ts'
@@ -50,6 +52,9 @@ export let vocab: ReturnType<typeof loadVocab> = loadVocab(
     ...docs_,
     provenanceDoc,
     effectDoc,
+    pick(kernelDoc, ['interrupted']),
+    toolsDoc,
+    wakeDoc,
   ]),
   [edgeKeywords, keyKeywords],
 )

@@ -18,14 +18,17 @@
 // before taking it, and the next run lifts exactly that one. A run still going
 // after its caller died commits nothing: its fence is gone.
 import type { Directory } from '@yaks/directory/directory'
-import { derivedEid } from '@yaks/graph/identity'
+import {
+  type Remake,
+  remakeEid,
+  remakeRow,
+} from '@yaks/directory/release-remake'
 import { line } from '@yaks/query'
 import { KERNEL, type Meta } from '@yaks/store/meta'
 import { CallError } from '@yaks/tools/errors'
 import { type Ended, ended } from '@yaks/workerd/ended'
 import type { Releasing } from './app-release.ts'
 import { recompileRelease } from './app-rerelease.ts'
-import type { Remake } from './effects.ts'
 import { drawn } from './release-record.ts'
 import type { stale } from './stale.ts'
 
@@ -46,8 +49,6 @@ export type Remakes<E> = {
   answering: (env: E, job: Remake) => Promise<Ended>
 }
 
-let rowOf = (job: Remake) => derivedEid(`remake ${job.source}`)
-
 let owed = (eid: string) =>
   line`.effect.handler=remake_release&.effect.state=pending&.effect.target=${eid}&.limit=1`
 
@@ -62,22 +63,14 @@ export let remaking = <E extends Parameters<typeof stale>[0]>(
    * and left the release serving (a deploy held its fence, or the remake
    * failed) is woken again. */
   let ask = async (env: E, job: Remake) => {
-    let eid = rowOf(job)
+    let eid = remakeEid(job)
     let graph = host.rows(env)
     let [held] = await graph.query(line`.entity.eid=${eid}&?wake`) as {
       wake?: { at?: string | null }
     }[]
     if (held?.wake?.at) return
     if (held && (await graph.query(owed(eid))).length) return
-    await graph.apply([{
-      entity: { eid },
-      wake: {
-        at: new Date().toISOString(),
-        note: 'Compile this release again with the toolkit serving it now',
-      },
-      sweep: { kind: 'remake' },
-      release_remake: job,
-    }], KERNEL)
+    await graph.apply([remakeRow(job, new Date().toISOString())], KERNEL)
   }
 
   /** Make the release again, unless the app serves another one by now, or the
@@ -94,7 +87,7 @@ export let remaking = <E extends Parameters<typeof stale>[0]>(
     let at = await dir.appAt(job.app)
     if (theirs(at)) return
     await host.rows(env).apply([{
-      entity: { eid: rowOf(job) },
+      entity: { eid: remakeEid(job) },
       release_remake: { fence },
     }], KERNEL)
     try {
@@ -106,7 +99,7 @@ export let remaking = <E extends Parameters<typeof stale>[0]>(
           left: job.fence,
           take: fence,
           behind: async (source) =>
-            await (await import('./stale.ts'))
+            !!job.lost || await (await import('./stale.ts'))
               .stale(env, source),
         },
       )

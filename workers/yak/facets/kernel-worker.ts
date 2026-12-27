@@ -1,4 +1,4 @@
-import { beforeBackup } from '@yaks/directory/object-backup'
+import { beforeBackup, restoreHold } from '@yaks/directory/object-backup'
 // The kernel's `./worker` facet (config.ts `worker`, @yaks/workerd
 // `compose`): the classes wrangler.toml binds, the kernel's routes and the
 // pipeline around them, the letter door, the build queue and the tracker's
@@ -635,6 +635,8 @@ export let queue: WorkerFacet['queue'] =
       started: () => kernelStarted(lentStore(env), query),
     })
   }
+
+export let hold: WorkerFacet['hold'] = restoreHold
 
 export let entry: WorkerFacet['entry'] = async () =>
   (await import('../defects-runtime.ts')).entry

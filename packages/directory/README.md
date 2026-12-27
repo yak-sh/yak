@@ -269,10 +269,22 @@ export; the other Worker credentials are not installed by this API.
 
 After `recoverPlatform` succeeds, `installStores` (`./restore-stores`) streams
 scrubbed stores to an empty destination namespace via private `restoreStorage`
-RPC. The destination build maps each logical handle to its object name. Enable
-`STORE_RESTORE=on` only on isolated Store and Builder hosts; in that mode their
-ordinary calls are refused before boot. No public route enables import. A failed
+RPC. The destination build maps each logical handle to its object name. A failed
 install may have partially filled the destinations: discard them, do not retry
 into the same namespace. The result retains recorded alarm times separately.
-Deployment of matching code and bindings, validation of restored releases,
-reconciliation of pending work and promotion are separate steps.
+
+One Worker variable, `RESTORE=on`, holds a restored platform (`restoreHold`,
+`./object-backup`). A **held** Worker refuses every page, letter, queue batch,
+alarm and object call. It takes store imports, and answers only the restore door
+(`./restore-door`), to the holder of its `RESTORE_KEY`. Removing `RESTORE` is
+the promotion: it starts serving and ends imports together.
+
+`restoreNight` (`./restore-run`) is the whole restore from an owner's machine,
+through that door (`./restore-remote`). Before it installs anything it lists
+what each store still owed at the cut (`owedAcross`, `./restore-settle`): effect
+runs, open calls, and wakes due before the source stopped. Any of them may have
+happened after the cut, so once the caller agrees, `settleAcross` marks the runs
+failed, ends the calls as interrupted and moves the wakes on. It also asks for
+each app's worker to be made again and clears the old account's resource ids.
+`bin/restore-yak.ts` runs it for yaks.app; the steps around it are in
+[the runbook](../../docs/yaks-disaster-restore.md).

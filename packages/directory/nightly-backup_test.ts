@@ -42,11 +42,20 @@ import { open } from '@yaks/sqlite/db'
 import { d1 } from '../d1/testing.ts'
 import { GIT_STORE } from './backup-source.ts'
 import { directoryDerived } from './directory-derived.ts'
-import { beforeBackup } from './object-backup.ts'
+import { compose, type Deferred } from '@yaks/workerd/compose'
+import type { StoreAddress } from '@yaks/platform/restore'
+import { beforeBackup, restoreHold } from './object-backup.ts'
 import { RESTORE_METHOD } from './object-hosts.ts'
 import { readDirectory } from './restore-git.ts'
-import { recoverPlatform, type Workspace } from './restore-platform.ts'
-import { installStores, stagedStore } from './restore-stores.ts'
+import type { LocalWorkspace } from './restore-local.ts'
+import {
+  recoverPlatform,
+  type StagedStore,
+  type Workspace,
+} from './restore-platform.ts'
+import type { RemotePlatform } from './restore-remote.ts'
+import { type Found, restoreNight } from './restore-run.ts'
+import { installStores, stagedGraphs, stagedStore } from './restore-stores.ts'
 import { gitVocab, vocab } from './restore_fixture_test.ts'
 
 let identity = await generateIdentity()
@@ -381,6 +390,7 @@ let recoveryWorld = async () => {
   return {
     ...w,
     tip,
+    vaultKey: key,
     goneSha,
     keptSha,
     blobs,
@@ -567,7 +577,7 @@ test('a verified night restores objects, vault and workbench without erased rows
         },
         restoreStorage: async (body: ReadableStream<Uint8Array>) =>
           await beforeBackup(
-            [{ storage: store }, { STORE_RESTORE: 'on' }],
+            [{ storage: store }, { RESTORE: 'on' }],
             RESTORE_METHOD,
             [body],
             () => Promise.reject('store booted'),
@@ -686,4 +696,188 @@ test('a nonempty target is refused and left untouched', async () => {
   )
   ok(String(rejected[0]).includes('not empty'))
   equal([to.blobs.held.size, to.stores.size, to.discarded], [1, 0, false])
+})
+
+// A whole platform behind its one switch, as the composed Worker answers it.
+let heldPlatform = () => {
+  let blobs = memoryBucket(), models = memoryBucket(), bench = benches('new')
+  let db = d1(), objects = new Map<string, ReturnType<typeof durable>>()
+  let ran: string[] = []
+  let Store: Deferred = {
+    base: Object,
+    before: beforeBackup,
+    methods: ['fetch', 'alarm', RESTORE_METHOD],
+    load: () =>
+      Promise.resolve(() => ({
+        fetch: () => Promise.resolve(new Response('store')),
+        alarm: () => Promise.resolve(void ran.push('alarm')),
+      })),
+  }
+  let yak = compose({ plugins: ['yak'] }, {
+    yak: {
+      hold: restoreHold,
+      classes: { Store },
+      routes: () => [{
+        method: '*',
+        path: '*',
+        handle: () => new Response('page'),
+      }],
+      queue: () => () => Promise.resolve(void ran.push('queue')),
+    },
+  })
+  let env: Record<string, unknown> = {
+    RESTORE: 'on',
+    RESTORE_KEY: 'restore key',
+    BLOBS: blobs.bucket,
+    MODEL_RECEIPTS: models.bucket,
+    ...bench.classes,
+  }
+  let object = (name: string, bound = env) => {
+    if (!objects.has(name)) objects.set(name, durable())
+    return new yak.classes.Store({ storage: objects.get(name) }, bound) as {
+      fetch(request: Request): Promise<Response>
+      alarm(): Promise<void>
+    }
+  }
+  env.STORE = env.BUILDER = {
+    idFromName: (name: string) => name,
+    get: (name: unknown) => object(String(name)),
+  }
+  let ask = (path: string, bound = env, init?: RequestInit) =>
+    yak.default.fetch(new Request(`https://held.test${path}`, init), bound)
+  return {
+    blobs,
+    models,
+    bench,
+    db,
+    objects,
+    ran,
+    env,
+    object,
+    ask,
+    queue: (bound = env) =>
+      yak.default.queue!({}, bound, { waitUntil: () => {} }),
+    fetch:
+      ((url: URL, init?: RequestInit) =>
+        yak.default.fetch(new Request(url, init), env)) as typeof fetch,
+    [Symbol.dispose]() {
+      for (let s of objects.values()) s[Symbol.dispose]()
+      db[Symbol.dispose]()
+    },
+  }
+}
+
+// ./restore-local.ts without its files on disk.
+let memoryWorkspace = (
+  resources: RemotePlatform['resources'],
+): LocalWorkspace => {
+  let stores = new Map<StoreAddress, ReturnType<typeof open>>()
+  let staged = new Map<StoreAddress, StagedStore>()
+  let close = () => {
+    for (let sql of stores.values()) sql.close()
+    stores.clear()
+    return Promise.resolve()
+  }
+  return {
+    ...resources,
+    store(address) {
+      let sql = open(':memory:')
+      let store = stagedStore(sql, () => ({
+        vocab: address.kind === 'git' ? gitVocab : vocab,
+        options: { derived: directoryDerived },
+      }))
+      stores.set(address, sql)
+      staged.set(address, store)
+      return store
+    },
+    graphs: () => stagedGraphs(staged),
+    install: (night, to) => installStores(night, (a) => stores.get(a)!, to),
+    discard: async () => {
+      await resources.discard()
+      await close()
+    },
+    close,
+  }
+}
+
+test('a night is restored through the held door, and nothing runs until the hold is lifted', async () => {
+  using w = await recoveryWorld()
+  using to = heldPlatform()
+  let commit = 'c'.repeat(40)
+  w.host.commit = () => Promise.resolve(commit)
+  await graphAt(driver(w.directory)).apply([{
+    entity: { eid: 'run' },
+    effect: {
+      handler: 'mail_post',
+      target: 'notes',
+      state: 'pending',
+      kind: 'created',
+      attempts: 0,
+      at: '2026-03-01T00:00:00Z',
+    },
+  }], { trusted: true })
+  await w.night()
+  let shown: Found[] = [], rejected: string[] = []
+  let restoring = (agree: boolean, build = commit, key = 'restore key') =>
+    restoreNight({
+      options: w.recovery(),
+      identity,
+      commit: build,
+      through: w.host.clock!.now!(),
+      remote: { origin: 'https://held.test', key, fetch: to.fetch },
+      vault: (vault) => d1Vault(to.db, vaultKey(vault)),
+      origin: (slug) => `https://${slug}.example.test`,
+      name: ({ handle }) => handle,
+      workspace: memoryWorkspace,
+      agree: (found) => (shown.push(found), Promise.resolve(agree)),
+      rejected: (_root, error) => rejected.push(String(error)),
+    })
+
+  // Another build's words, or a caller without the key, restores nothing.
+  await throws(() => restoring(true, 'd'.repeat(40)), 'no complete')
+  ok(rejected.pop()!.includes(`written by commit ${commit}`))
+  equal(
+    (await to.ask('/_restore/blobs/list', to.env, { method: 'POST' })).status,
+    403,
+  )
+  // An owner who declines leaves the account empty.
+  equal(await restoring(false), undefined)
+  equal([to.blobs.held.size, to.objects.size, to.bench.heads.size], [0, 0, 0])
+
+  let found = (await restoring(true))!
+  equal(rejected, [])
+  equal(found.inventory.commit, commit)
+  equal(
+    [...shown[0].owed.values()].flat().map(({ eid, what }) => [eid, what]),
+    [['run', 'mail_post']],
+  )
+  let dir = graphAt(driver(to.objects.get(PLATFORM_STORE)!))
+  equal(await dir.read(line`.effect.state=pending`), [])
+  equal(to.objects.get('space')!.kv.get('checkpoint'), 'kept turn')
+  for (let store of to.objects.values()) equal(await store.getAlarm(), null)
+  equal(new TextDecoder().decode(to.blobs.held.get('sha/photo')), 'a photo')
+  equal([...to.blobs.held.keys()].filter((k) => k.startsWith('.restore/')), [])
+  equal(await d1Vault(to.db, vaultKey(w.vaultKey)).read('keep'), {
+    handle: 'kept handle',
+    value: 'kept secret',
+  })
+  equal(to.bench.heads.size, 1)
+
+  // Installed is not promoted: the same switch still refuses everything.
+  equal((await to.ask('/')).status, 503)
+  equal(
+    (await to.object('space').fetch(new Request('https://x.test'))).status,
+    503,
+  )
+  await throws(() => to.object('space').alarm(), 'held')
+  await throws(() => to.queue(), 'held')
+  equal(to.ran, [])
+
+  // Lifting it serves, runs work, and ends imports.
+  let { RESTORE: _, ...live } = to.env
+  equal(await (await to.ask('/', live)).text(), 'page')
+  equal(await (await to.ask('/_restore/blobs/list', live)).text(), 'page')
+  await to.object('space', live).alarm()
+  await to.queue(live)
+  equal(to.ran, ['alarm', 'queue'])
 })

@@ -114,7 +114,8 @@ export let restoreWorkbench = async (
   }
   let sandboxes = coder ? host.CODER : host.WORKBENCH
   if (!sandboxes) throw new Error('no containers of the class this one was')
-  let id = sandboxes.idFromName(named(within, to))
+  // Awaited: a namespace in another account answers over the wire.
+  let id = await sandboxes.idFromName(named(within, to))
   let key = `${workbenchPrefix(String(id))}${crypto.randomUUID()}.tar.gz`
   let head: Head = { key, size, at }
   let objects = bucketObjects(bucket)

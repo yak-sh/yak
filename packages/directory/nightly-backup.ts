@@ -52,6 +52,8 @@ export type BackupHost = Target & {
   storeName?: StoreBackup['name']
   vault: Parameters<typeof vaultEntries>[0]
   erasures: Pick<Outbox, 'cut'>
+  /** the source commit serving now, for a restore to deploy */
+  commit?: Nightly['commit']
   /** a private bucket of its own, for progress */
   state: Pick<Objects, 'load' | 'put' | 'swap'>
   tell(receipt: Receipt): Promise<void>
@@ -97,6 +99,7 @@ export let nightlyBackup = (host: BackupHost): Nightly => ({
   anchor: host.witness.anchor,
   recipients: host.recipients,
   cut: () => host.erasures.cut(LEDGER),
+  commit: host.commit,
   ...stateIn(host.state),
   tell: host.tell,
   clock: host.clock,

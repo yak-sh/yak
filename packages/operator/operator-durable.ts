@@ -37,7 +37,7 @@ import { TOLD } from './operator-told-move.ts'
 import { MADE_DOCS } from './operator-docs.ts'
 import { caught } from '@yaks/workerd/defects'
 import { adopt, indexed, schema as ftsSchema, search } from '@yaks/fts'
-import { installed, meta, printOf, sole } from '@yaks/sqlite'
+import { installed, meta, type Opts, printOf, sole } from '@yaks/sqlite'
 import {
   type Embedder,
   rekey,
@@ -125,6 +125,8 @@ export type Stores = {
   plan: () => Promise<Assembly>
   /** the same composition over rows in memory (./operator-plan.ts) */
   memory: () => Promise<Assembly>
+  /** what its storage is opened with, wherever its file is */
+  reading: Pick<Opts, 'derived' | 'number' | 'over'>
   /** how an object composes the store */
   compose: (...opened: Opened) => Composed
   open: Opening
@@ -366,6 +368,7 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
   return {
     vocab: operatorVocab,
     numbers: NUMBERS,
+    reading: { derived, number: NUMBERS, over: searchSchema },
     plan: operatorPlan,
     memory: memoryPlan,
     compose,

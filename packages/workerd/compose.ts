@@ -72,6 +72,15 @@ export type Wrap = (
  * Email Routing handed it, or one batch a queue delivered. */
 export type Handling = (given: never, ctx: Context) => Promise<void>
 
+/** What a held Worker still does. It answers requests with `fetch` alone and
+ * refuses every letter, queue batch and call of its classes, alarms included,
+ * so none of its routes, objects or effects run. */
+export type Held = {
+  fetch: (request: Request) => Promise<Response>
+  /** the calls of its classes still let through, by class and method */
+  admits?: (name: string, method: string) => boolean
+}
+
 /** `<plugin>/worker` — what a plugin adds to a Worker. Every field is
  * optional. A factory is given the plugin's options, read from the env, and
  * the env itself, for code that is not yet given its bindings as options. */
@@ -89,6 +98,9 @@ export type WorkerFacet = {
   queue?: (options: Options, env: Env) => Handling
   /** the boundary every invocation enters; at most one plugin gives it */
   entry?: () => Promise<Entry>
+  /** whether this env holds the Worker, and what it still answers; at most
+   * one plugin says */
+  hold?: (options: Options, env: Env) => Held | undefined
 }
 
 /** A Worker module: its default export, and its classes by name. */
@@ -100,6 +112,8 @@ export type Composed = {
   }
   classes: Record<string, new (...args: unknown[]) => object>
 }
+
+let HELD = 'this Worker is held'
 
 // Memoized per env object, retried after a failure.
 let per = <T>(make: (env: Env) => T) => {
@@ -169,6 +183,22 @@ export let compose = (
     return await enter(env, name, run, request, state)
   }
 
+  let stopping = single(named, 'hold')
+  let hold = stopping &&
+    per((env) => stopping[1](options(stopping[0], env), env))
+  let before = (name: string, own?: Before): Before | undefined =>
+    hold
+      ? (args, method, given, next) => {
+        let held = hold(args[1] as Env)
+        if (!held || held.admits?.(name, method)) {
+          return own?.(args, method, given, next)
+        }
+        return method == 'fetch'
+          ? Promise.resolve(new Response(HELD, { status: 503 }))
+          : Promise.reject(new Error(HELD))
+      }
+      : own
+
   let classes: Composed['classes'] = {}
   for (let [plugin, facet] of named) {
     for (let [name, c] of Object.entries(facet.classes ?? {})) {
@@ -187,7 +217,7 @@ export let compose = (
               args[0],
             )
           : undefined,
-        c.before,
+        before(name, c.before),
       )
     }
   }
@@ -208,15 +238,23 @@ export let compose = (
     )
   )
   let fetch = (request: Request, env: Env) =>
-    entry(env, 'gateway fetch', () => answer(env)(request), request)
+    entry(
+      env,
+      'gateway fetch',
+      () => (hold?.(env)?.fetch ?? answer(env))(request),
+      request,
+    )
 
   let handling = (key: 'email' | 'queue') => {
     let one = single(named, key)
     if (!one) return undefined
     let [plugin, make] = one
     let made = per((env) => make(options(plugin, env), env))
+    // Thrown, so the sender or the queue offers it again later.
     return (given: unknown, env: Env, ctx: Context) =>
-      entry(env, `gateway ${key}`, () => made(env)(given as never, ctx))
+      hold?.(env)
+        ? Promise.reject(new Error(HELD))
+        : entry(env, `gateway ${key}`, () => made(env)(given as never, ctx))
   }
   let email = handling('email'), queue = handling('queue')
 

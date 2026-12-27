@@ -92,6 +92,9 @@ classes by name. Each plugin's `./worker` facet may give:
   `wrangler.toml` binds. Each is made at once and loads its code on its first
   call, so a cold isolate evaluates only what woke it. A class marked `entered`
   runs each call inside the Worker's entry as `<Name> <method>`.
+- `hold`: whether an env holds the Worker, and what it still answers. A held
+  Worker answers requests with the hold's own `fetch`, and refuses every letter,
+  queue batch and class call the hold does not admit, alarms included.
 - `entry`: the boundary every invocation enters (a tracker's), loaded with the
   first. At most one plugin gives it.
 

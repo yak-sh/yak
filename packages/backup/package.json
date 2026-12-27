@@ -12,7 +12,9 @@
     "./paged": "./paged.ts",
     "./nightly": "./nightly.ts",
     "./state": "./state.ts",
-    "./github": "./github.ts"
+    "./github": "./github.ts",
+    "./verify-command": "./verify-command.ts",
+    "./verify-night": "./verify-night.ts"
   },
   "runs": {
     ".": ["node", "worker"],

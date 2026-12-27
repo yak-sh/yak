@@ -61,6 +61,8 @@ export type Night = {
   missing: Missing[]
   /** failures since the last page */
   failures: number
+  /** the source commit serving as it began */
+  commit?: string
   root?: Root
   ended?: Receipt['status']
   reason?: string
@@ -86,6 +88,9 @@ export type Nightly = {
   recipients(): Promise<readonly string[]>
   /** Read before a night's first entry. */
   cut(): Promise<Cut>
+  /** The source commit of the code that writes the data, for a restore to
+   * deploy; nothing where the host can't say. */
+  commit?(): Promise<string | undefined>
   saved: Saved<Night>
   /** A source's own progress, apart from every other night's. */
   work(night: string, source: string): Checkpoints
@@ -144,9 +149,13 @@ export let step = async (host: Nightly): Promise<Step> => {
     let begin = async () => {
       let recipients = [...new Set(await host.recipients())].sort()
       sealer(recipients)
-      return { recipients, cut: await host.cut() }
+      return {
+        recipients,
+        cut: await host.cut(),
+        commit: await host.commit?.(),
+      }
     }
-    let { recipients, cut } = await begin().catch(async (error) => {
+    let { recipients, cut, commit } = await begin().catch(async (error) => {
       let reason = `it could not begin: ${(error as Error).message}`
       await host.tell({ night: today, status: 'failed', reason })
       throw error
@@ -157,6 +166,7 @@ export let step = async (host: Nightly): Promise<Step> => {
       recipients,
       createdAt,
       cut,
+      ...commit ? { commit } : {},
       source: 0,
       levels: [],
       entries: 0,
@@ -322,6 +332,7 @@ let rooting = async (
     entries: n.entries,
     bytes: n.bytes,
     cut: n.cut,
+    ...n.commit ? { commit: n.commit } : {},
     ...n.missing.length ? { missing: n.missing.length } : {},
     pages,
   })

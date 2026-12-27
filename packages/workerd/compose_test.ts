@@ -190,3 +190,60 @@ test('a class is made on its first call, and an entered one answers inside the e
   equal(await quiet.ask(at('/b')), 'ctx quiet /b')
   equal([loads, entered], [2, ['Shop ask /a ctx']])
 })
+
+test('a held Worker answers through its hold alone, until its env lets it go', async () => {
+  let ran: string[] = []
+  let run = (what: string) => {
+    ran.push(what)
+    return Promise.resolve(what)
+  }
+  let yak = compose({ plugins: ['app'] }, {
+    app: {
+      hold: (_options, env) =>
+        env.HOLD == 'on'
+          ? {
+            fetch: () => Promise.resolve(new Response('held')),
+            admits: (name, method) => name == 'Store' && method == 'import',
+          }
+          : undefined,
+      routes: () => [says('*', '*', 'page')],
+      email: () => () => run('email').then(() => {}),
+      queue: () => () => run('queue').then(() => {}),
+      classes: {
+        Store: {
+          base: Object,
+          methods: ['fetch', 'alarm', 'import'],
+          load: () =>
+            Promise.resolve(() => ({
+              fetch: () => run('fetch').then((said) => new Response(said)),
+              alarm: () => run('alarm'),
+              import: () => run('import'),
+            })),
+        },
+      },
+    },
+  })
+  let ctx = { waitUntil: () => {} }
+  let store = (env: Record<string, unknown>) =>
+    new yak.classes.Store({}, env) as Record<
+      string,
+      (...args: unknown[]) => Promise<unknown>
+    >
+  let held = { HOLD: 'on' }, shut = store(held)
+  equal(await text(yak.default.fetch(at('/'), held)), 'held')
+  await throws(() => yak.default.email!({}, held, ctx), 'held')
+  await throws(() => yak.default.queue!({}, held, ctx), 'held')
+  await throws(() => shut.alarm(), 'held')
+  equal((await shut.fetch(at('/')) as Response).status, 503)
+  equal(ran, [])
+  await shut.import()
+  equal(ran.splice(0), ['import'])
+
+  let free = {}, open = store(free)
+  equal(await text(yak.default.fetch(at('/'), free)), 'page')
+  await yak.default.email!({}, free, ctx)
+  await yak.default.queue!({}, free, ctx)
+  await open.alarm()
+  await open.fetch(at('/'))
+  equal(ran, ['email', 'queue', 'alarm', 'fetch'])
+})

@@ -1,7 +1,8 @@
 // Standalone local command: it does not open a Yak graph or a hosted session.
 import { verifyNight } from './verify-command.ts'
 
-let hidden = async (label: string): Promise<string> => {
+/** Ask for a secret at the terminal without showing it. */
+export let hidden = async (label: string): Promise<string> => {
   let keys: number[] = [], byte = new Uint8Array(1)
   Deno.stderr.writeSync(new TextEncoder().encode(`${label} (input hidden): `))
   Deno.stdin.setRaw(true)
@@ -44,7 +45,9 @@ if (import.meta.main) {
         { hidden },
       )
       console.log(
-        `Verified ${inventory.createdAt}: ${inventory.entries} entries, ${inventory.bytes} bytes. Skipped ${skipped} candidates. No data was installed.`,
+        `Verified ${inventory.createdAt}: ${inventory.entries} entries, ${inventory.bytes} bytes, written by commit ${
+          inventory.commit ?? 'unknown'
+        }. Skipped ${skipped} candidates. No data was installed.`,
       )
     } catch {
       console.error(

@@ -11,11 +11,10 @@ import { unheard } from '@yaks/graph/errors'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { asked, type Ended } from '@yaks/workerd/ended'
 import type { AppAccount } from '@yaks/cloudflare/app-scripts'
+import type { Remake } from '@yaks/directory/release-remake'
 import type { Env as Compiling } from '@yaks/esbuild/app-compiler'
 
-/** A release to make again (`release_remake`): an app, the release it serves,
- * and the fence the last run took. */
-export type Remake = { app: string; source: string; fence?: string | null }
+export type { Remake }
 
 /** What a host lends @yaks/release's effects. */
 export type Lent = {
@@ -58,8 +57,15 @@ let remaking = (remakes: NonNullable<Lent['remakes']>) =>
     let [row] = await tx.get([entity.eid], ['release_remake'])
     let job = row?.release_remake as Remake | undefined
     if (!job) return
-    let { app, source, fence } = job
-    await asked(() => remakes.remake({ app, source, fence }))
+    let { app, source, fence, lost } = job
+    await asked(() =>
+      remakes.remake({
+        app,
+        source,
+        fence,
+        ...lost ? { lost } : {},
+      })
+    )
     await write([{ entity, $delete: true }])
   }, silent))
 

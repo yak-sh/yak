@@ -1,7 +1,7 @@
 // Read-only backup verification on an owner's machine. This command never
 // writes Cloudflare state or emits plaintext from a backup.
 import { github } from './github.ts'
-import { recover } from './recovery.ts'
+import { recover, type Recovery } from './recovery.ts'
 import { type S3, s3 } from './s3.ts'
 import type { Inventory } from './types.ts'
 
@@ -11,9 +11,10 @@ export type VerifyHost = {
   now?: () => number
 }
 
-/** The arguments contain no credentials. Nights must be independently
- * anchored in the named repository; order them newest first. */
-export let verifyNight = async (
+/** The nights an owner may recover, and the key that opens them. The
+ * arguments contain no credentials: `hidden` asks for each. Nights must be
+ * independently anchored in the named repository; order them newest first. */
+export let recoverable = async (
   endpoint: string,
   bucket: string,
   prefix: string,
@@ -21,7 +22,7 @@ export let verifyNight = async (
   branch: string,
   nights: string[],
   host: VerifyHost,
-): Promise<{ inventory: Inventory; skipped: number }> => {
+): Promise<{ options: Recovery; identity: string; skipped: number }> => {
   let region = /^https:\/\/s3\.([a-z]+-[a-z]+-\d+)\.backblazeb2\.com$/.exec(
     endpoint,
   )?.[1]
@@ -67,8 +68,8 @@ export let verifyNight = async (
     if (root) candidates.push({ root, anchor })
     else skipped++
   }
-  let result = await recover(
-    {
+  return {
+    options: {
       candidates,
       source: 'yaks.app',
       compatibility: 'yaks.app-1',
@@ -76,6 +77,18 @@ export let verifyNight = async (
       evidence: { destination: read('erasures'), witness: witness.exclusions },
       now: host.now,
     },
+    identity,
+    skipped,
+  }
+}
+
+/** Read a whole night and check every part of it, keeping nothing. */
+export let verifyNight = async (
+  ...asked: Parameters<typeof recoverable>
+): Promise<{ inventory: Inventory; skipped: number }> => {
+  let { options, identity, skipped } = await recoverable(...asked)
+  let result = await recover(
+    options,
     identity,
     () =>
       Promise.resolve({

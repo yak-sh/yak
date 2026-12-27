@@ -5,10 +5,12 @@ import { type GitHub, github } from '@yaks/backup/github'
 import type { S3 } from '@yaks/backup/s3'
 import { bucketObjects } from '@yaks/blob'
 import type { Versions } from '@yaks/blob/version'
+import { versionCommit } from '@yaks/cloudflare/version-commit'
 import { d1Vault, vaultKey } from '@yaks/d1'
 import type { BackupHost, Target } from '@yaks/directory/nightly-backup'
 import type { Line } from '@yaks/query'
 import { receipts } from '@yaks/tracker/backup'
+import { caught } from '@yaks/workerd/defects'
 import { exported, recipientsOf } from './connections.ts'
 import { directoryAt } from './directory.ts'
 import type { Env } from './env.ts'
@@ -54,6 +56,20 @@ export let backupTarget = async (env: Env): Promise<Target> => {
   }
 }
 
+// What a restore must deploy to read this night. A night is still worth having
+// without it, so a failure to read it is reported and the night goes on.
+let serving = async (env: Env) => {
+  try {
+    return await versionCommit(
+      env,
+      need(env.WORKER_NAME, 'WORKER_NAME'),
+      need(env.CF_VERSION_METADATA?.id, 'version'),
+    )
+  } catch (error) {
+    caught(error, { request: 'backup commit' })
+  }
+}
+
 /** Everything the nightly copy reads and writes. */
 export let backupHost = async (env: Env): Promise<BackupHost> => {
   let dir = directoryAt(env)
@@ -94,6 +110,7 @@ export let backupHost = async (env: Env): Promise<BackupHost> => {
       excluding(env, dir),
       'record of erasures (BACKUP_ERASURES)',
     ),
+    commit: () => serving(env),
     state: bucketObjects(need(env.BACKUP_STATE, 'BACKUP_STATE')),
     tell: receipts(need(env.TRACKER, 'TRACKER'), secret, env.CLOCK),
   }

@@ -15,6 +15,11 @@
     "./restore-local": "./restore-local.ts",
     "./restore-stores": "./restore-stores.ts",
     "./restore-platform": "./restore-platform.ts",
+    "./restore-settle": "./restore-settle.ts",
+    "./restore-door": "./restore-door.ts",
+    "./restore-remote": "./restore-remote.ts",
+    "./restore-run": "./restore-run.ts",
+    "./release-remake": "./release-remake.ts",
     "./nightly-backup": "./nightly-backup.ts",
     "./build": "./build.ts",
     "./kills": "./kills.ts",
@@ -112,6 +117,7 @@
   },
   "runs": {
     "./restore-local": ["node"],
+    "./restore-run": ["node"],
     "./views": [
       "browser"
     ],

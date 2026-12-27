@@ -9,6 +9,7 @@ import { load, vocabFacets } from './operator-load.ts'
 export let {
   vocab: operatorVocab,
   numbers: NUMBERS,
+  reading: operatorReading,
   plan: operatorPlan,
   memory: memoryPlan,
   compose: operatorCompose,
