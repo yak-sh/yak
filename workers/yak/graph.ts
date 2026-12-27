@@ -1,3 +1,4 @@
+import { moveCommit } from '@yaks/directory/move-commit'
 import { storeDesk } from '@yaks/mail/store-desk'
 import { storeRewind } from '@yaks/directory/store-rewind'
 import { refusedWatch } from '@yaks/tracker/refused-watch'
@@ -41,7 +42,6 @@ import {
   MEND_PATH,
   READS,
   servingDirectory,
-  Unfenced,
 } from '@yaks/directory/directory-copy'
 import { recoverDirectory } from '@yaks/directory/directory-rewind'
 import { plainRead } from '@yaks/store/store-listing'
@@ -284,7 +284,7 @@ import {
   physical as inspected,
   retained as inspectRetained,
 } from '@yaks/store/store-physical'
-import { MOURN, mournDoor, MOURNED } from '@yaks/directory/deaths'
+import { gravesTold, MOURN, mournDoor, MOURNED } from '@yaks/directory/deaths'
 import { mourned } from './deaths.ts'
 import {
   announceRelease,
@@ -384,7 +384,7 @@ import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
 import type { StoreKind } from '@yaks/store/store-words'
 import { childrenOf, lentStore } from '@yaks/platform/hosted-children'
 import { KIND, settled } from '@yaks/durable-object/kind'
-import { type Mark, type Stamp } from '@yaks/store/mover'
+import { type Mark } from '@yaks/store/mover'
 import { borrows } from '@yaks/reach'
 import { BEAT, skewed, versionOf } from '@yaks/directory/running'
 import { type Relocating, relocation } from '@yaks/durable-object/relocate'
@@ -3769,44 +3769,26 @@ export class Store extends Durable {
     yielded,
   })
 
-  #commitMove = async (rule: Rule, write: () => Stamp): Promise<Stamp> => {
-    let name = `move ${rule.mark}`
-    let versionedWas = this.#versioned
-    let copy = this.kind == 'directory' ? this.#fences.copy() : undefined
-    let moved = (revision = -1) =>
-      this.#fences.scope.batch.run(revision, () =>
-        this.#tx(() => {
-          if (revision != -1) {
-            if (revision < Number(this.#get('directory-revision') ?? 0)) {
-              throw new Unfenced('Mover')
-            }
-            this.#put('directory-revision', String(revision))
-            this.#fences.kept(revision, [name])
-          }
-          let s = write()
-          if (revision != -1) this.#fences.released(revision)
-          // The last page and the switch are one transaction, so no change
-          // falls between the values and the versions.
-          if (rule.work && s.done && !this.#versioned) {
-            requires(this.#sql, [versions.use])
-            this.#versioned = true
-            this.#build()
-          }
-          return s
-        }))
-    try {
-      return copy
-        ? await this.#fences.fenced(copy, moved, name)
-        : await this.#fences.mutate(name, moved)
-    } catch (e) {
-      this.#kv.clear()
-      if (this.#versioned != versionedWas) {
-        this.#versioned = versionedWas
-        this.#boot()
-      }
-      throw e
-    }
-  }
+  // A batch of moved rows, committed under its fence
+  // (@yaks/directory/move-commit).
+  #commitMove = moveCommit({
+    directory: () => this.kind == 'directory',
+    fences: this.#fences,
+    read: (key) => this.#get(key as Word),
+    write: (key, value) => this.#put(key as Word, value),
+    tx: (body) => this.#tx(body),
+    versioned: () => this.#versioned,
+    version: () => {
+      requires(this.#sql, [versions.use])
+      this.#versioned = true
+      this.#build()
+    },
+    forget: () => this.#kv.clear(),
+    restore: (versioned) => {
+      this.#versioned = versioned
+      this.#boot()
+    },
+  })
 
   // The store as a rule reaches it (@yaks/store/moving). A rule's effects wait
   // in `held` for the caller: run once the batch commits, dropped when it is a
@@ -3835,32 +3817,21 @@ export class Store extends Durable {
       rule,
     )
 
-  // The graves this store held before a death here was told to the space's
-  // other apps (@yaks/directory/deaths), told to them once, a page at a time,
-  // behind the sweep's wake (`/move`). The mark is the hour the walk began, set
-  // once it is through; a walk that fails is reported and taken again at the
-  // next.
-  #mourning?: Promise<void>
-  #mourned() {
-    let STORE = this.#bind.STORE, app = this.#get('app')
-    let buried = this.#graph?.outside.buried
-    if (!STORE || !app || !buried || this.#dormant || this.#expires) return
-    let walk = async () => {
-      if (await this.#ctx.storage.get?.(MOURNED)) return
-      let began = new Date(this.#now()).toISOString()
-      let after: string | undefined
-      do {
-        let page = await buried(began, { after, limit: 100, referenced: true })
-        await mourned({ ...this.#bind, STORE }, app, page.eids)
-        after = page.next
-      } while (after)
-      await this.#ctx.storage.put?.(MOURNED, began)
-    }
-    this.#mourning ??= walk()
-      .catch((e) => defect(e, { request: 'mourn graves', store: this.#name() }))
-      .finally(() => this.#mourning = undefined)
-    this.#ctx.waitUntil?.(this.#mourning)
-  }
+  // The graves this store held before deaths were told, told once behind the
+  // sweep's wake, `/move` (@yaks/directory/deaths).
+  #mourned = gravesTold({
+    app: () => this.#bind.STORE ? this.#get('app') : null,
+    buried: () => this.#graph?.outside.buried,
+    idle: () => !!this.#dormant || !!this.#expires,
+    told: () => this.#ctx.storage.get?.(MOURNED),
+    mark: (began) => this.#ctx.storage.put?.(MOURNED, began),
+    tell: (app, died) =>
+      mourned({ ...this.#bind, STORE: this.#bind.STORE! }, app, died),
+    now: () => this.#now(),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+    failed: (error) =>
+      defect(error, { request: 'mourn graves', store: this.#name() }),
+  })
 
   // A few batches, yielding the object between them, then the alarm again for
   // whatever is left.

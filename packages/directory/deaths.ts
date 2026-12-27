@@ -105,6 +105,49 @@ export let mourning = <E>(
   return { siblings, mourned }
 }
 
+/** What a store lends the telling of the graves it already held. */
+export type GravesHost = {
+  /** the app the store holds, or null where no other store can be told */
+  app: () => string | null
+  /** pages through the store's graves, once its graph is open */
+  buried: () => Graph['outside']['buried'] | undefined
+  /** whether the store is asleep or temporary, and tells nothing */
+  idle: () => boolean
+  /** the store's {@link MOURNED} mark */
+  told: () => unknown
+  mark: (began: string) => unknown
+  tell: (app: Eid, died: Eid[]) => Promise<unknown>
+  now: () => number
+  /** keeps the object running until work ends */
+  keep: (work: Promise<void>) => void
+  failed: (error: unknown) => void
+}
+
+/** Tells the space's other apps the graves a store held before deaths were
+ * told, once, a page at a time. The mark is the hour the walk began, set once
+ * it is through; a walk that fails is reported and taken again at the next
+ * call. */
+export let gravesTold = (host: GravesHost): () => void => {
+  let walking: Promise<void> | undefined
+  return () => {
+    let app = host.app(), buried = host.buried()
+    if (!app || !buried || host.idle()) return
+    let walk = async () => {
+      if (await host.told()) return
+      let began = new Date(host.now()).toISOString()
+      let after: string | undefined
+      do {
+        let page = await buried(began, { after, limit: 100, referenced: true })
+        await host.tell(app, page.eids)
+        after = page.next
+      } while (after)
+      await host.mark(began)
+    }
+    walking ??= walk().catch(host.failed).finally(() => walking = undefined)
+    host.keep(walking)
+  }
+}
+
 /** What a store lends the door it is told deaths at. */
 export type MournHost = {
   graph: () => Pick<Graph, 'outside'>

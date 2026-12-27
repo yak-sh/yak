@@ -40,6 +40,8 @@ storage or transport; the client does not own either.
   store answers, to the kernel alone
 - `query-answers`: `queryAnswers(host)`, what a store answers at `/query`, and
   the copies filled from it
+- `move-commit`: `moveCommit(host)`, a batch of a store's moved rows committed
+  under its fence
 - `store-fences`: `storeFences(host)`, the serving copy's fences over one
   store's writes: its copy, the revision each write commits under, and what the
   copy has confirmed
