@@ -2,6 +2,7 @@
 // keep ordinary calls out until every object has been imported and reconciled.
 import type { BackupStorage } from './backup.ts'
 import { backupState } from './backup-state.ts'
+import { NOTED } from './notes.ts'
 import { emptySnapshotTarget } from './snapshot-plan.ts'
 import { restored } from './snapshot.ts'
 import { freely } from './sql.ts'
@@ -37,7 +38,10 @@ export let restoreObject = async (
     throw new Error('unexpected restore marker in snapshot')
   }
   storage.transactionSync(() => {
-    for (let [key, value] of kv) storage.kv.put(key, value)
+    for (let [key, value] of kv) {
+      // The bookmarks another object noted name nothing in this one.
+      if (!key.startsWith(NOTED)) storage.kv.put(key, value)
+    }
     storage.kv.delete('backup/restore')
   })
   return { at, alarm }

@@ -342,6 +342,7 @@ export let spaceObject = (host: SpaceHost) => (object: Durable): Spec => {
 
   let door = objectDoor({
     ctx: () => ctx,
+    notes: () => object.notes,
     space: () => name,
     opened: () => opening,
     open,
@@ -577,6 +578,7 @@ export let spaceObject = (host: SpaceHost) => (object: Durable): Spec => {
 
   return {
     kind: 'space',
+    noting: { clock: host.clock },
     front: door.fetch,
     open: async () => {
       opening = true

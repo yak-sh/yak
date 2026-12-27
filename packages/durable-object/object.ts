@@ -66,6 +66,7 @@ import {
 } from './ceiling.ts'
 import { type Bill, billing } from './bill.ts'
 import { type Keys, keys } from './keys.ts'
+import { type Notes, notes, type Noting } from './notes.ts'
 import {
   type Hibernation,
   messageKind,
@@ -136,6 +137,9 @@ export type Spec = {
    * object counts against the ceiling its storage already has: the one named
    * first, or one that reports and refuses nothing. */
   ceiling?: Limits
+  /** Has the object note its bookmarks as it writes, for a restore to a
+   * moment (`./notes.ts`). */
+  noting?: Noting
   /** The alarm's timing (`./alarm.ts`). */
   alarm?:
     & Pick<
@@ -241,6 +245,7 @@ export class Durable {
   #ceiling?: Ceiling
   #clock?: Clock
   #keys?: Keys
+  #notes?: Notes
   #opened?: Promise<Opened>
   #held?: Opened
   #live?: Sockets
@@ -313,8 +318,21 @@ export class Durable {
     let made = this.#ceiling = named
       ? bounded(this.ctx.storage, { refuse: true, ...named })
       : bounded(this.ctx.storage)
-    made.wrote(this.#bill.count)
+    let noted = this.notes
+    made.wrote((sample) => {
+      this.#bill.count(sample)
+      noted?.wrote()
+    })
     return made
+  }
+
+  /** The bookmarks the object noted of itself, where its spec asks. */
+  get notes(): Notes | undefined {
+    let { noting } = this.spec
+    return noting && (this.#notes ??= notes(this.ctx.storage, {
+      ...noting,
+      report: (error) => this.spec.report(error, 'bookmark note'),
+    }))
   }
 
   /** The object's async key-value storage, each call counted against its

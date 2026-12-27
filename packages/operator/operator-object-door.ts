@@ -16,6 +16,7 @@ import {
   bookmarks,
   RESTORING,
 } from '@yaks/durable-object/bookmarks'
+import type { Notes } from '@yaks/durable-object/notes'
 import { COPY, copying } from '@yaks/durable-object/copy-door'
 import { type DurableStorage, freely } from '@yaks/durable-object/sql'
 import { WAKE, WARM } from '@yaks/store/door'
@@ -42,6 +43,8 @@ import { CLAIM, workerAsked, workerDoor } from './operator-worker-door.ts'
  * is asked for, never held. */
 export type ObjectLent = {
   ctx: () => Restartable & { storage: DurableStorage & Alarms }
+  /** the bookmarks the object noted of itself */
+  notes?: () => Notes | undefined
   /** the space the object is, where the runtime names it */
   space: () => string | undefined
   /** whether its store is open, or being opened */
@@ -159,6 +162,8 @@ let restored: Answer = ({ request, lent }) => {
     lent.ctx().storage as Bookmarked,
     request,
     (e) => caught(e, { request: 'restore', store }),
+    undefined,
+    lent.notes?.(),
   )
 }
 

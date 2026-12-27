@@ -32,6 +32,7 @@
     "./server": "./server.ts",
     "./backup": "./backup.ts",
     "./bookmarks": "./bookmarks.ts",
+    "./notes": "./notes.ts",
     "./copy-door": "./copy-door.ts",
     "./snapshot": "./snapshot.ts",
     "./rewind": "./rewind.ts",

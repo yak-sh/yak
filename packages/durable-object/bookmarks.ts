@@ -7,7 +7,9 @@
 // A GET reads bookmarks and changes nothing: `from` is where the object
 // stands right now — which is the way back from any restore, and therefore
 // the thing the caller writes down before asking for one — and `to`, when a
-// moment was named, is the bookmark for that moment.
+// moment was named, is the bookmark Cloudflare finds for that moment, which
+// may be earlier than it. `noted` is the object's own note for the moment
+// (./notes.ts), where it kept one.
 //
 // A POST restores: `onNextSessionRestoreBookmark` is written down by the
 // runtime, so the recovery happens whenever the object next starts, and the
@@ -18,6 +20,7 @@
 // `putBack`).
 import { refuse } from '@yaks/api/refuse'
 import { Refused } from '@yaks/graph/errors'
+import type { Notes } from './notes.ts'
 
 /** The storage methods recovery is made of, each optional because a back
  * end may offer none of them. */
@@ -62,26 +65,32 @@ let UNWRITTEN = (at: string) =>
 /**
  * The answer at `/restore`. `before` runs ahead of a POST's restore (an app's
  * store forgets its lexicon there), and `tell` reports unexpected failures.
+ * `notes` are the bookmarks the object noted of itself, if it does.
  */
 export let bookmarks = async (
   s: Bookmarked,
   request: Request,
   tell: (error: unknown) => void,
   before?: () => Promise<void>,
+  notes?: Notes,
 ): Promise<Response> => {
   try {
     if (request.method != 'POST') {
       if (!s.getCurrentBookmark) throw new Refused(NO_PITR)
+      await notes?.flush()
       let from = await s.getCurrentBookmark()
       let at = new URL(request.url).searchParams.get('at')
       if (!at) return Response.json({ from, to: '' })
+      let noted = notes?.before(Date.parse(at))
       if (!s.getBookmarkForTime) throw new Refused(NO_PITR)
       // A moment before the store's first write is the caller asking for
       // nothing to go back to, not a failure.
-      let to: string
+      let to = ''
       try {
         to = await s.getBookmarkForTime(new Date(at))
       } catch (e) {
+        // The note answers the moment without it.
+        if (noted) return Response.json({ from, to, noted })
         if (e instanceof Error && /has no history/.test(e.message)) {
           throw new Refused(UNWRITTEN(at))
         }
@@ -94,7 +103,7 @@ export let bookmarks = async (
         }
         throw e
       }
-      return Response.json({ from, to })
+      return Response.json({ from, to, noted })
     }
     let said = JSON.parse(await request.text()) as { bookmark?: string }
     if (!said?.bookmark) throw new Refused('/restore takes a bookmark')

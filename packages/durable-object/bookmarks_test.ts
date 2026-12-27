@@ -35,3 +35,30 @@ test('a requested time before the database existed is a refusal, not a failure',
     assertEquals(reported, [])
   }
 })
+
+test("a moment asked for is answered with the object's own note of it", async () => {
+  let kept = {
+    wrote: () => {},
+    flush: () => Promise.resolve(),
+    before: () => ({ bookmark: 'noted', last: 1 }),
+  }
+  for (
+    let [getBookmarkForTime, to] of [
+      [() => Promise.resolve('early'), 'early'],
+      [() => Promise.reject(beforeDatabase()), ''],
+    ] as const
+  ) {
+    let response = await bookmarks(
+      { getCurrentBookmark: () => Promise.resolve('from'), getBookmarkForTime },
+      new Request(`https://store/restore?at=${encodeURIComponent(at)}`),
+      () => {},
+      undefined,
+      kept,
+    )
+    assertEquals(await response.json(), {
+      from: 'from',
+      to,
+      noted: { bookmark: 'noted', last: 1 },
+    })
+  }
+})

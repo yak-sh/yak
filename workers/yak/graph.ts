@@ -4791,6 +4791,9 @@ export class Store extends Durable {
   // (@yaks/directory/kills).
   protected override specify = (): Spec => ({
     socketOpenings: 1,
+    // An app's store is put back to a moment by its own notes. The directory
+    // is put back only to an exact bookmark.
+    noting: { clock: clockOf(this.#time), keeps: () => this.kind == 'app' },
     open: () =>
       Promise.resolve({
         serve: (request: Request) => this.fetch(request),
@@ -8291,6 +8294,7 @@ export class Store extends Durable {
         await this.#forgetAppCopy()
         await this.#forgetLexicon()
       },
+      this.notes,
     )
   }
 

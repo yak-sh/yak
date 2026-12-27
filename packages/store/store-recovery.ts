@@ -19,6 +19,7 @@ import { mint } from '@yaks/graph/mint'
 import type { Door } from '@yaks/durable-object/door'
 import { evicted } from '@yaks/durable-object/resets'
 import { APP_REWIND } from '@yaks/durable-object/bookmarks'
+import type { Noted } from '@yaks/durable-object/notes'
 import { KERNEL } from './meta.ts'
 import { refuse, rejected } from '@yaks/tools/arguments'
 
@@ -80,6 +81,50 @@ export let moment = (said: string, now = Date.now()): Date => {
   return at
 }
 
+/** What a store put back by one of its own notes holds: every write up to
+ * `last`, and where the moment asked for came inside a burst of writes, none
+ * of those from `lacks` on. */
+export type Holds = { last: string; lacks?: string }
+
+/**
+ * The bookmark for a moment: the store's own note for it, which is exact, or
+ * the one Cloudflare finds, which may be early. A note says nothing across a
+ * restore, since the notes made after the restored point went with it. One
+ * older than the window can no longer be restored.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * let at = new Date(50), now = new Date(100)
+ * let noted = { bookmark: 'noted', last: 20, next: 60 }
+ * let answer = { from: 'here', to: 'found', noted }
+ * equal(chosen(answer, at, [], now), {
+ *   to: 'noted',
+ *   holds: { last: new Date(20).toISOString() },
+ * })
+ * let restored = [{ at: new Date(30).toISOString() }]
+ * equal(chosen(answer, at, restored, now), { to: 'found' })
+ * ```
+ */
+export let chosen = (
+  { to, noted }: { to: string; noted?: Noted },
+  at: Date,
+  past: Pick<Restore, 'at'>[],
+  now: Date,
+): { to: string; holds?: Holds } => {
+  if (!noted || noted.last < now.getTime() - WINDOW) return { to }
+  let { bookmark, last, next = Infinity } = noted
+  let crossed = past.some((r) => {
+    let moved = Date.parse(r.at)
+    return last <= moved && moved <= next
+  })
+  if (crossed) return { to }
+  let iso = (ms: number) => new Date(ms).toISOString()
+  return {
+    to: bookmark,
+    holds: { last: iso(last), ...next <= at.getTime() && { lacks: iso(next) } },
+  }
+}
+
 // What the store's own door answered, or its refusal in the words it gave.
 // The kernel flag rides on every one of these: `/restore` is not a route a
 // client is answered at (graph.ts), and door.ts strips the flag off anything
@@ -105,6 +150,7 @@ export type DirectoryRestore = {
 type RecoveryAnswer = {
   from: string
   to: string
+  noted?: Noted
   undo?: string
   orders?: number
   revision?: number
@@ -152,9 +198,9 @@ export let mark = (store: Restorable) => asked(store, '/restore')
  * function exists to hold is a thing a test can watch (recover_test.ts) and the
  * directory is somebody else's business (tools.ts stamps it).
  *
- * `exact` is the bookmark to restore, when one is known. Cloudflare finds a
- * bookmark for a time only approximately, so an undo
- * names the one its restore recorded.
+ * `exact` is the bookmark to restore, when one is known: an undo names the one
+ * its restore recorded. Otherwise it is `chosen`, given the restores already
+ * made (`past`).
  */
 export let putBack = async (
   store: Restorable,
@@ -165,11 +211,24 @@ export let putBack = async (
   carrySales = false,
   exact?: string,
   receipt?: string,
-): Promise<Restore & { undo: string; orders?: number }> => {
+  past: Pick<Restore, 'at'>[] = [],
+): Promise<Restore & { undo: string; orders?: number; holds?: Holds }> => {
   let path = carrySales ? APP_REWIND : '/restore'
-  let { from, to } = exact
-    ? { from: (await asked(store, path)).from, to: exact }
-    : await asked(store, `${path}?at=${encodeURIComponent(at.toISOString())}`)
+  let answer = await asked(
+    store,
+    exact ? path : `${path}?at=${encodeURIComponent(at.toISOString())}`,
+  )
+  let { from } = answer
+  let { to, holds } = exact
+    ? { to: exact, holds: undefined }
+    : chosen(answer, at, past, now)
+  if (!to) {
+    throw refuse(
+      'arguments',
+      `No recovery point is available for ${at.toISOString()}. ` +
+        'Try a later time.',
+    )
+  }
   let record: Restore = {
     at: now.toISOString(),
     to: at.toISOString(),
@@ -178,7 +237,7 @@ export let putBack = async (
   }
   await write(record)
   if (carrySales) {
-    return { ...record, ...await carrying(store, to, receipt) }
+    return { ...record, holds, ...await carrying(store, to, receipt) }
   }
   let { undo = '' } = await asked(store, '/restore', {
     method: 'POST',
@@ -186,7 +245,7 @@ export let putBack = async (
     headers: { 'content-type': 'application/json' },
   })
   await restarted(store)
-  return { ...record, undo }
+  return { ...record, undo, holds }
 }
 
 /**

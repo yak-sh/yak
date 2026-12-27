@@ -76,8 +76,7 @@ export let restore = async (
     return {
       text: `${name} can be put back to a moment after its first write ` +
         `since ${oldest().toISOString()} — the last 30 days. ` +
-        'Cloudflare does not report the actual time of a timestamp restore. ' +
-        'Rows written before the requested time can be missing. ' +
+        'The answer says which writes it holds. ' +
         `${again}, at: '<moment>') does it, and nothing moves until you name one.` +
         story,
       space,
@@ -102,16 +101,28 @@ export let restore = async (
     !operator,
     undoes?.from,
     receipt,
+    past,
   )
   // Uploads made after `at` are named by no row now, though nothing
   // deleted them.
   if (!operator) await work.refreshServing(of.eid)
+  let { holds } = done
   let when = undoes
     ? `the saved state before the restore requested at ${at.toISOString()}`
+    : holds
+    ? at.toISOString()
     : `a recovery point selected using the requested time ${at.toISOString()}`
   let precision = undoes
     ? ''
-    : ' Cloudflare did not report the actual recovery time. ' +
+    : holds?.lacks
+    ? ` It holds every row written up to ${holds.last}. The requested time ` +
+      `came during a burst of writes: rows written from ${holds.lacks} on ` +
+      'are missing.'
+    : holds
+    ? ' It holds every row written by then and none written after.'
+    : ' The store kept no recovery point of its own for that time, so ' +
+      'Cloudflare chose one, which may be a minute early. ' +
+      'Cloudflare did not report the actual recovery time. ' +
       'Verify the restored rows: writes made before the requested time can be missing.'
   return {
     text:

@@ -1,11 +1,15 @@
 import { equal, ok, test } from '@yaks/testing'
+import type { Noted } from '@yaks/durable-object/notes'
 import { doorOf } from './door.ts'
 import { restore } from './store-restore-tool.ts'
 import type { Reach } from '@yaks/platform/tool-reach'
 
 // A store whose time lookup lands early, as Cloudflare's may, and the
 // bookmarks it was told to wake at.
-let fixture = (past: { at: string; to: string; from: string }[]) => {
+let fixture = (
+  past: { at: string; to: string; from: string }[],
+  noted?: Noted,
+) => {
   let woke: unknown[] = []
   let store = doorOf(async (req) => {
     let url = new URL(req.url)
@@ -17,6 +21,7 @@ let fixture = (past: { at: string; to: string; from: string }[]) => {
     return Response.json({
       from: 'now',
       to: url.searchParams.has('at') ? 'early' : '',
+      noted,
     })
   }, 'ada/cookbook')
   let reach = {
@@ -63,4 +68,28 @@ test('a moment no restore was made at is looked up by its time', async () => {
   ok(text.includes(`requested time ${at}`))
   ok(text.includes('did not report the actual recovery time'))
   ok(text.includes('writes made before the requested time can be missing'))
+})
+
+test('a moment the store noted is restored from its note, and says what it holds', async () => {
+  let at = ago(60_000)
+  let last = Date.parse(ago(70_000))
+  let quiet = fixture([], { bookmark: 'noted', last })
+  let { text } = await quiet.ask(at)
+  equal(quiet.woke, ['noted'])
+  ok(text.includes('every row written by then and none written after'))
+
+  let next = Date.parse(ago(65_000))
+  let busy = fixture([], { bookmark: 'noted', last, next })
+  text = (await busy.ask(at)).text
+  equal(busy.woke, ['noted'])
+  ok(text.includes(`from ${new Date(next).toISOString()} on are missing`))
+})
+
+test('a note from before a restore is not trusted after it', async () => {
+  let { ask, woke } = fixture(
+    [{ at: ago(65_000), to: ago(90_000), from: 'first' }],
+    { bookmark: 'noted', last: Date.parse(ago(70_000)) },
+  )
+  await ask(ago(60_000))
+  equal(woke, ['early'])
 })

@@ -708,10 +708,17 @@ removes one whose time has passed and answers when to look again.
 
 ## Rewind pages
 
-`bookmarks(storage, request, tell, before?)` (`@yaks/durable-object/bookmarks`)
-reads recovery bookmarks or schedules a restore on the next storage session. The
-caller authorizes the request and handles the restart separately, after the
-requester has received the undo bookmark.
+`bookmarks(storage, request, tell, before?, notes?)`
+(`@yaks/durable-object/bookmarks`) reads recovery bookmarks or schedules a
+restore on the next storage session. The caller authorizes the request and
+handles the restart separately, after the requester has received the undo
+bookmark.
+
+`notes(storage, { report, clock?, keeps? })` (`@yaks/durable-object/notes`)
+keeps an object's own bookmarks with the times of the writes each covers, since
+`getBookmarkForTime` may answer one from before the moment asked for. A
+`Durable` whose spec has `noting` keeps them as it writes and offers them as
+`object.notes`; `bookmarks` answers the one for a moment as `noted`.
 
 `handoff(bucket, name)` (`@yaks/durable-object/rewind`) keeps pages of rows in a
 bucket, outside the database being rewound, so a restart finds them: `save`
@@ -1252,36 +1259,37 @@ a bucket call or queue send may take), `/door` (the door to an object),
 `/ceiling`, `/measured`, `/keys` or `/alarm` alone, without `sockets` and the
 `@yaks/api` dispatch it brings:
 
-| Export                                                  | Purpose                                             |
-| ------------------------------------------------------- | --------------------------------------------------- |
-| `storage(ctx.storage, vocab, base?)`                    | Creates an `@yaks/sqlite` `Store`                   |
-| `driver(ctx.storage, observe?)`                         | Creates the underlying synchronous SQLite `Driver`  |
-| `freely(ctx.storage, observe?)`                         | A `driver` the ceiling counts and never refuses     |
-| `keys(ctx.storage)`                                     | The async key-value calls, counted by the ceiling   |
-| `profile(emit)`                                         | Aggregates cursor costs into bounded summaries      |
-| `job`, `jobs`                                           | Replayable work, run by a caller or the alarm       |
-| `queryMemory`, `queryJson`, `QueryPage`                 | Bounds the memory an object's reads hold            |
-| `plan`, `page`, `copied`, `arrived`, `ending`, `chunks` | Copy a database into another object                 |
-| `snapshot`, `restored`, `swept`, `expired`              | Read a database at one instant while it serves      |
-| `readCopy(driver, ask)`                                 | Answers one request of a copy                       |
-| `handoff(bucket, name)` (`/rewind`)                     | Pages of a rewind, kept outside the database        |
-| `bounded(ctx.storage, options?)`, `ceiling(options?)`   | Report a scan or a runaway, and stop the object     |
-| `stopped(error)`                                        | Whether a failure is a stop, here or across a stub  |
-| `Durable`, `Spec`, `Opened`, `State`                    | The object class and what makes one kind of object  |
-| `clock(ctx.storage, works, options?)`, `Work`           | The one alarm loop, in slices                       |
-| `composed(config, load, options?)`, `planned`, `lent`   | An object's spec, and its plan, from a config       |
-| `sockets(subs, ctx)`                                    | Returns `accept`, `message`, `close`, and `wake`    |
-| `seated(subs, ctx, report, seats)` (`/seats`)           | Sockets that close when their person's seat is lost |
-| `stubOf(ns, name, hint?)`, `Namespace`, `Stub`          | An object's stub by name, placed by a hint          |
-| `doorOf(send, scrub?)`, `Door`, `Send`, `Call`          | A request built from scratch for every call         |
-| `resending(door, { report?, wait? })`, `IDEMPOTENCY`    | A door that sends a call again across a reset       |
-| `reset(response)`, `thrown(response)`                   | A reset an object answered, read or thrown          |
-| `prohibited`, `reserved`                                | Identify internal runtime tables                    |
-| `moved`, `replaced`, `evicted`, `killed`, `opaque`      | Tell a reset of this instance from a failure        |
-| `vacating(run, ctx.storage, clock?, every?)`, `LOOK`    | Fail a request whose instance was replaced          |
-| `retried`, `backoff`, `jittered`                        | Send a call again when the object was reset or lost |
-| `DurableStorage`, `DurableSql`, `SqlCursor`, `SqlValue` | Structural storage types                            |
-| `Hibernation`, `Wire`, `Sockets`, `Store`               | Structural socket and store types                   |
+| Export                                                  | Purpose                                              |
+| ------------------------------------------------------- | ---------------------------------------------------- |
+| `storage(ctx.storage, vocab, base?)`                    | Creates an `@yaks/sqlite` `Store`                    |
+| `driver(ctx.storage, observe?)`                         | Creates the underlying synchronous SQLite `Driver`   |
+| `freely(ctx.storage, observe?)`                         | A `driver` the ceiling counts and never refuses      |
+| `keys(ctx.storage)`                                     | The async key-value calls, counted by the ceiling    |
+| `profile(emit)`                                         | Aggregates cursor costs into bounded summaries       |
+| `job`, `jobs`                                           | Replayable work, run by a caller or the alarm        |
+| `queryMemory`, `queryJson`, `QueryPage`                 | Bounds the memory an object's reads hold             |
+| `plan`, `page`, `copied`, `arrived`, `ending`, `chunks` | Copy a database into another object                  |
+| `snapshot`, `restored`, `swept`, `expired`              | Read a database at one instant while it serves       |
+| `readCopy(driver, ask)`                                 | Answers one request of a copy                        |
+| `handoff(bucket, name)` (`/rewind`)                     | Pages of a rewind, kept outside the database         |
+| `notes(storage, options)` (`/notes`)                    | An object's own bookmarks, by the time of its writes |
+| `bounded(ctx.storage, options?)`, `ceiling(options?)`   | Report a scan or a runaway, and stop the object      |
+| `stopped(error)`                                        | Whether a failure is a stop, here or across a stub   |
+| `Durable`, `Spec`, `Opened`, `State`                    | The object class and what makes one kind of object   |
+| `clock(ctx.storage, works, options?)`, `Work`           | The one alarm loop, in slices                        |
+| `composed(config, load, options?)`, `planned`, `lent`   | An object's spec, and its plan, from a config        |
+| `sockets(subs, ctx)`                                    | Returns `accept`, `message`, `close`, and `wake`     |
+| `seated(subs, ctx, report, seats)` (`/seats`)           | Sockets that close when their person's seat is lost  |
+| `stubOf(ns, name, hint?)`, `Namespace`, `Stub`          | An object's stub by name, placed by a hint           |
+| `doorOf(send, scrub?)`, `Door`, `Send`, `Call`          | A request built from scratch for every call          |
+| `resending(door, { report?, wait? })`, `IDEMPOTENCY`    | A door that sends a call again across a reset        |
+| `reset(response)`, `thrown(response)`                   | A reset an object answered, read or thrown           |
+| `prohibited`, `reserved`                                | Identify internal runtime tables                     |
+| `moved`, `replaced`, `evicted`, `killed`, `opaque`      | Tell a reset of this instance from a failure         |
+| `vacating(run, ctx.storage, clock?, every?)`, `LOOK`    | Fail a request whose instance was replaced           |
+| `retried`, `backoff`, `jittered`                        | Send a call again when the object was reset or lost  |
+| `DurableStorage`, `DurableSql`, `SqlCursor`, `SqlValue` | Structural storage types                             |
+| `Hibernation`, `Wire`, `Sockets`, `Store`               | Structural socket and store types                    |
 
 The store exposes `ddl`, `grown`, `install`, `read`, `rows`, `get`, and `tx`.
 Base options include derived expressions, SQL extensions, a fixed `now`, schema
