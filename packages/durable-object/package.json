@@ -44,6 +44,7 @@
     "./answered": "./answered.ts",
     "./wake-refusals": "./wake-refusals.ts",
     "./held": "./held.ts",
+    "./at-work": "./at-work.ts",
     "./stage": "./stage.ts"
   },
   "license": "Apache-2.0",

@@ -265,7 +265,6 @@ import {
   texts,
 } from '@yaks/embedding'
 import { type Clock, isPromise, lazy, sleep, system } from '@yaks/fp'
-import { AsyncLocalStorage } from 'node:async_hooks'
 import '@yaks/trace/local'
 import { setImmediate } from 'node:timers'
 import { during, peek, shareChannel } from '@yaks/trace'
@@ -347,7 +346,7 @@ import { type Relocating, relocation } from '@yaks/durable-object/relocate'
 import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
 import { caught, defect, stopped } from '@yaks/workerd/defects'
 import { waiting as waitingOn } from '@yaks/workerd/waits'
-import { held, type Ran } from '@yaks/durable-object/held'
+import { atWork } from '@yaks/durable-object/at-work'
 import {
   ambient,
   apart,
@@ -726,14 +725,16 @@ export class Store extends Durable {
   // What this object ran lately and the rows each read
   // (@yaks/durable-object/held), so a request it held long says what held it
   // (`#slow`).
-  #lately = held()
-  #doing = new AsyncLocalStorage<Ran>()
+  #atWork = atWork({
+    now: () => this.#now(),
+    billed: (what, run) => this.billed(what, run),
+  })
   // The confirmations its requests wait on (@yaks/store/store-held): the
   // storage's that a write is durable, the serving copy's that it holds the
   // revision answered, and the bucket's whether a restore is owed.
   #confirms = confirmations({
     now: () => this.#now(),
-    doing: () => this.#doing.getStore(),
+    doing: () => this.#atWork.doing(),
     sync: () => this.#ctx.storage.sync?.(),
   })
   // The directory's requests held too long (@yaks/directory/slow-requests), and
@@ -742,8 +743,8 @@ export class Store extends Durable {
     directory: () => this.kind == 'directory',
     now: () => this.#now(),
     born: () => this.#born,
-    doing: () => this.#doing.getStore(),
-    lately: this.#lately,
+    doing: () => this.#atWork.doing(),
+    lately: this.#atWork.lately,
     fenceWaits: (doing) => this.#fences.waits(doing),
     confirmed: (doing) => this.#confirms.waited(doing),
   })
@@ -762,10 +763,7 @@ export class Store extends Durable {
     hop('stmts')
     if (rowsRead != null) hop('rows', rowsRead)
     if (rowsRead != null && shape) heavy(rowsRead, shape)
-    let doing = this.#doing.getStore()
-    if (doing && rowsRead) {
-      this.#lately.read(doing, rowsRead, this.#now(), shape)
-    }
+    if (rowsRead) this.#atWork.read(rowsRead, shape)
     if (rowsWritten != null) hop('rowsWritten', rowsWritten)
     this.#traces.counted(rowsRead, rowsWritten, shape)
   }
@@ -793,7 +791,7 @@ export class Store extends Durable {
     open: () => !!this.#sql,
     tx: (body) => this.#tx(body),
     forgetting: (body) => this.#forgetting(body),
-    doing: () => this.#doing.getStore(),
+    doing: () => this.#atWork.doing(),
     now: () => this.#now(),
     clock: () => clockOf(this.#time),
     trust: (rows) => this.#kernelWrites.trust(rows, null),
@@ -2363,7 +2361,7 @@ export class Store extends Durable {
     request?: Request,
   ): Promise<T> {
     let url = request && new URL(request.url)
-    return await this.#ran(
+    return await this.#atWork.run(
       url ? `${request!.method} ${url.pathname}` : name,
       () =>
         this.#traces.run(
@@ -2372,28 +2370,11 @@ export class Store extends Durable {
           request,
           url?.pathname == '/trace',
         ),
-      url && url.pathname != '/call' ? asked(url) : undefined,
-      name,
+      {
+        about: url && url.pathname != '/call' ? asked(url) : undefined,
+        entry: name,
+      },
     )
-  }
-
-  // One piece of work, named `what` among what this object ran lately
-  // (@yaks/durable-object/held), with what it was `about`: the rows it reads
-  // count to it, and so do those of what it sets off, until that names itself.
-  async #ran<T>(
-    what: string,
-    run: () => T | Promise<T>,
-    about?: string,
-    entry = what,
-  ): Promise<T> {
-    let doing = this.#lately.begin(what, this.#now())
-    doing.entry = entry
-    if (about) doing.about = about
-    try {
-      return await this.#doing.run(doing, () => this.billed(what, run))
-    } finally {
-      this.#lately.end(doing, this.#now())
-    }
   }
 
   /**
@@ -2439,7 +2420,7 @@ export class Store extends Durable {
       profile: () => this.#profile,
       trace: (entry, work) => this.#traced(entry, work),
       frameLabel: (entry) => {
-        let doing = this.#doing.getStore()
+        let doing = this.#atWork.doing()
         if (doing) doing.what = doing.entry = entry
       },
     })
@@ -2447,7 +2428,7 @@ export class Store extends Durable {
   // Each job an alarm runs is its own piece of work in what this object ran
   // lately (@yaks/durable-object/held), so a request it held names the job.
   #alarmJob = <T>(job: string, run: () => T | Promise<T>): Promise<T> =>
-    this.#ran(
+    this.#atWork.run(
       `alarm ${job}`,
       () => this.#bind.CF_ALARM_LOGS_TOKEN ? marked(job, run) : run(),
     )
@@ -2472,7 +2453,7 @@ export class Store extends Durable {
   // A frame the sockets took, as this store notes it
   // (@yaks/directory/store-frames).
   #framed = storeFrames({
-    doing: () => this.#doing.getStore(),
+    doing: () => this.#atWork.doing(),
     app: () => this.kind == 'app',
     presence: () => this.#presence,
     uses: this.#usage,
@@ -3676,7 +3657,7 @@ export class Store extends Durable {
       })
     },
     about: (name) => {
-      let doing = this.#doing.getStore()
+      let doing = this.#atWork.doing()
       if (doing) doing.about = name
     },
     vouch: (request) => {

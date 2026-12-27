@@ -973,6 +973,8 @@ that work computes, so a request that waited says so only by arriving late.
 - `./held`: `held()` keeps what the object ran lately and the rows each piece
   read, so a late request names the work that held it. `lateness` is how late a
   request arrived, and `filled` whether the rows read account for the wait.
+- `./at-work`: `atWork(host)` runs each piece of an object's work, counts the
+  rows it reads to it, and says which one a call runs within
 - `./stage`: `once()` runs a start once and holds every caller that arrives
   before it finishes. `timed` reports a start, settle or replay that was slow.
 
