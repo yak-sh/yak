@@ -69,6 +69,7 @@
     "./eid-door": "./eid-door.ts",
     "./directory-doors": "./directory-doors.ts",
     "./slow-requests": "./slow-requests.ts",
+    "./store-directory": "./store-directory.ts",
     "./store-eids": "./store-eids.ts",
     "./store-fences": "./store-fences.ts",
     "./store-kernel": "./store-kernel.ts",

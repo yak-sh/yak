@@ -52,6 +52,9 @@ storage or transport; the client does not own either.
 - `eid-filter` tells the directory which eids a store may hold (`tell`) and
   reads back what a reach's stores say (`namedFilters`, `holding`), so a read by
   eid asks only the stores that may hold it. `eid-keeper` keeps a store's own.
+- `store-directory`: `storeDirectory(host)`, the directory as an app's store
+  reaches it: its client, one transport an invocation, and what an erase for
+  good drops and records
 - `store-eids`: `storeEids(host)`, that keeper over the store object of an app:
   whether it keeps a filter, when one is owed, and what follows each write
 - `store-kernel`: `storeKernel(host)`, what an app's store tells the directory

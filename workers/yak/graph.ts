@@ -24,13 +24,13 @@ import { type StoreRewinds, storeRewinds } from '@yaks/store/store-rewinds'
 import { confirmations, storeHeld } from '@yaks/store/store-held'
 import { storeAnswer } from '@yaks/store/store-answer'
 import { gitLoan } from '@yaks/directory/directory-git'
-import { type Erasing, TRASH_DOORS, trashDoors } from '@yaks/store/graph-trash'
+import { TRASH_DOORS, trashDoors } from '@yaks/store/graph-trash'
 import { kernelOnly } from '@yaks/store/kernel-door'
 import { uploadDoors } from '@yaks/blob/upload-doors'
 import { formDoors } from '@yaks/forms/store-doors'
 import { searchRoutes } from '@yaks/documents/search-routes'
 import { recoveryDoor } from '@yaks/session/recovery-door'
-import { outbox, rowsErased, rowsKey } from '@yaks/directory/erasure-outbox'
+import { storeDirectory } from '@yaks/directory/store-directory'
 import { marked } from '@yaks/cloudflare/alarm-logs'
 import { openStore } from '@yaks/store/store-opening'
 import { storeWorks } from '@yaks/store/store-works'
@@ -46,7 +46,7 @@ import {
   stands,
   unmoved,
 } from '@yaks/store/store-schema'
-import { copyOf, READS, servingDirectory } from '@yaks/directory/directory-copy'
+import { copyOf, READS } from '@yaks/directory/directory-copy'
 import { recoverDirectory } from '@yaks/directory/directory-rewind'
 import { lightListing } from '@yaks/store/light-listing'
 import { storeSchedule } from '@yaks/store/store-schedule'
@@ -369,7 +369,6 @@ import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
 import {
   caught,
   defect,
-  invocationKey,
   reported as onRecord,
   stopped,
 } from '@yaks/workerd/defects'
@@ -393,7 +392,7 @@ import { weighed } from './meter.ts'
 import { EMBEDDER, embedder } from './embedding.ts'
 import { withheld } from '@yaks/billing/withheld'
 import { meaning } from '@yaks/embedding/graph'
-import { directory, fetch as directoryFetch, inTrash } from './directory.ts'
+import { fetch as directoryFetch, inTrash } from './directory.ts'
 import { pagePresence } from '@yaks/directory/page-presence'
 import { personLine } from '@yaks/directory/person-lines'
 import { personWatch } from '@yaks/directory/person-watch'
@@ -2121,7 +2120,7 @@ export class Store extends Durable {
     copy: () => this.#bind.SERVING_COPY,
     directory: () => this.#bind.STORE,
     now: () => this.#now(),
-    transport: () => this.#directoryTransport(),
+    transport: () => this.#reached.transport(),
     vouch: (value) => this.#vouches.vouch(value),
     roles: (names) => this.#callers.level(names),
     passes: (eids) => this.#callers.passesOpen(eids),
@@ -2217,89 +2216,25 @@ export class Store extends Durable {
     this.#patch([{ entity: { eid: app }, access: { mode: m } }])
   }
 
-  // Socket recovery checks several readers in one invocation. Their reads
-  // can travel together while their answers and revisions stay separate.
-  #directoryTransports = new WeakMap<
-    object,
-    ReturnType<typeof servingDirectory>
-  >()
-
-  #directoryTransport() {
-    let owner = invocationKey()
-    let held = owner && this.#directoryTransports.get(owner)
-    if (held) return held
-    let ns = this.#bind.STORE
-    if (!ns) throw new Refused('directory unavailable')
-    let time = clockOf(this.#time)
-    let transport = servingDirectory(
-      {
-        fetch: (req) =>
-          directoryFetch(req, { STORE: ns, CLOCK: time }, 'invocation'),
-      },
-      {
-        copy: this.#bind.SERVING_COPY ? copyOf(this.#bind as Env) : undefined,
-        time,
-      },
-    )
-    if (owner) this.#directoryTransports.set(owner, transport)
-    return transport
-  }
-
-  // An erased upload's bytes, out of the app's own prefix in the bucket
-  // (uploads.ts `blobKey`), answering how many that freed.
-  async #dropUploads(shas: string[]): Promise<number> {
-    let app = this.#get('app'), bucket = this.#bind.BLOBS
-    if (!app || !bucket) return 0
-    let held = await this.#directory().appAt(app)
-    if (!held) throw new Refused('The app is unavailable.')
-    let [{ dropUploads }, { r2Objects }, { blobPrefix }] = await Promise.all([
-      import('@yaks/blob/upload-erase'),
-      import('@yaks/platform/bucket'),
-      import('@yaks/blob/blob-prefix'),
-    ])
-    return await dropUploads(
-      r2Objects(bucket),
-      blobPrefix(held.space, held.app),
-      shas,
-    )
-  }
-
-  // What this app erases for good, recorded for a restored backup to leave out.
-  #erasing(): Erasing | undefined {
-    let app = this.#get('app'), ns = this.#bind.STORE
-    if (
-      this.#bind.BACKUP_ERASURES != '1' || this.kind != 'app' || !app || !ns
-    ) return
-    let store = this.#name() ?? ''
-    let box = outbox({
-      read: (query) =>
-        directoryMeta({ STORE: ns }).query(query, { live: true }),
-      apply: (entities, headers) =>
-        this.#directory().stamp({ entities }, headers),
-    }, { now: () => this.#now() })
-    return (eids) => {
-      let of = rowsKey(app, store, eids)
-      return {
-        record: (erased, uploads) =>
-          box.record(of, rowsErased(app, erased, uploads)),
-        // It is gone either way: the day's trash sweep says so again.
-        finish: () =>
-          box.finish(of).catch((why) =>
-            caught(why, { request: 'finish a backup erasure', store })
-          ),
-      }
-    }
-  }
-
-  #directory() {
-    let ns = this.#bind.STORE
-    if (!ns) throw new Refused('directory unavailable')
-    return directory({ fetch: (req) => directoryFetch(req, { STORE: ns }) }, {
-      git: gitLoan(lentStore(this.#bind)),
-      copy: this.#bind.SERVING_COPY ? copyOf(this.#bind as Env) : undefined,
-      time: clockOf(this.#time),
-    })
-  }
+  // Its reach to the directory (@yaks/directory/store-directory).
+  #reached = storeDirectory({
+    bound: () => !!this.#bind.STORE,
+    app: () => this.#get('app'),
+    name: () => this.#name(),
+    fetch: (req, scope) =>
+      directoryFetch(req, {
+        STORE: this.#bind.STORE!,
+        ...scope == 'invocation' ? { CLOCK: clockOf(this.#time) } : {},
+      }, scope),
+    git: () => gitLoan(lentStore(this.#bind)),
+    copy: () => this.#bind.SERVING_COPY ? copyOf(this.#bind as Env) : undefined,
+    clock: () => clockOf(this.#time),
+    bucket: () => this.#bind.BLOBS,
+    records: () => this.#bind.BACKUP_ERASURES == '1' && this.kind == 'app',
+    read: (query) =>
+      directoryMeta({ STORE: this.#bind.STORE! }).query(query, { live: true }),
+  })
+  #directory = () => this.#reached.client()
 
   // Whether a socket may still be answered (@yaks/release/socket-standing).
   #socketStanding = socketStanding({
@@ -3929,7 +3864,7 @@ export class Store extends Durable {
       kernel: () => this.#kernelWrites.graph(this.#graph),
       directory: () => this.kind == 'directory',
       authenticate: (request) => this.#auth(request),
-      drop: (shas) => this.#dropUploads(shas),
+      drop: (shas) => this.#reached.drop(shas),
       purge: (write) => {
         if (!this.#fences.appCopy()) return write()
         return this.#fences.mutate('purge app history', () => {
@@ -3937,7 +3872,7 @@ export class Store extends Durable {
           if (isPromise(done)) throw new Error('App purge must be synchronous')
         })
       },
-      erasing: () => this.#erasing(),
+      erasing: () => this.#reached.erasing(),
     }),
     {
       method: 'GET',
