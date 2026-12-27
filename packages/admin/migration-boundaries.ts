@@ -158,4 +158,8 @@ export let BOUNDARIES = [
   // only what it lost (@yaks/sqlite history-shapes.ts); code before it reads a
   // past with those components missing (T-11318).
   'yak/store/history-lost/1',
+  // The directory's journaled values are versions (@yaks/directory
+  // journal-move.ts); code before it reads a later change without its value
+  // (T-10253).
+  'yak/store/journal-versions/1',
 ]

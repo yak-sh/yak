@@ -1918,7 +1918,7 @@ let journaling = async (rule: Rule) => {
 await proof(
   "the directory's journal reads the same once its values are versions",
   async () => {
-    let { f, own, was } = await journaling({ ...journalRule, live: 'all' })
+    let { f, own, was } = await journaling(journalRule)
     let versionsBefore = f.names().filter((n) => n.endsWith('$versions'))
     // The graph a write waiting on its fence holds while the store turns.
     let held = await f.graph()
@@ -1962,7 +1962,7 @@ await proof(
 await proof(
   "a rehearsal walks the directory's whole journal and changes nothing",
   async () => {
-    let { f, own, was } = await journaling(journalRule)
+    let { f, own, was } = await journaling({ ...journalRule, live: undefined })
     let tables = f.rows('sqlite_master')
     let pauses = 0
     let said = await walked(

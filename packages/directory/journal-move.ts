@@ -1,12 +1,12 @@
 import { line } from '@yaks/query'
 import type { Rule } from '@yaks/store/mover'
 
-/** The directory's journaled values, become versions. Rehearsal only: it goes
- * live, its mark in `BOUNDARIES`, once the directory has a recovery point
- * (T-10253), since older code would read a later change without its value. */
+/** The directory's journaled values, become versions (T-10253). Its mark is in
+ * `BOUNDARIES`, since older code would read a later change without its value. */
 export let journalRule: Rule = {
   mark: 'yak/store/journal-versions/1',
   stores: 'directory',
+  live: 'all',
   find: line`._change`,
   move: () => [],
   work: (m, was, n, now) => {
