@@ -11,7 +11,7 @@ import { spaceNumbers } from './phones.ts'
 /** How `space`'s Operator is reached, read for its page: each number from
  * configuration (phones.ts `spaceNumbers`), its chat platforms from its chat
  * connections `rows`, which its page read in its one directory trip
- * (manage.ts `beside`). A platform that cannot be read leaves the rest. */
+ * (@yaks/operator/manage-reads `beside`). A platform that cannot be read leaves the rest. */
 export let waysOf = async (
   env: Env,
   space: Space,

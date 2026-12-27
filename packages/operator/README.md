@@ -49,6 +49,10 @@ from the package that owns it, in the frame every signed-in page stands in.
 one trip, and gathers what its side holds. `manageReads` takes what a host
 lends.
 
+`manage-door` answers `/manage`, `/updates` and each space's own pages: it finds
+who asks and what they may open, draws the page, and does what its forms ask.
+`manageDoor` takes everything a host lends it, `ManageHost` in `manage-host`.
+
 ## Support threads
 
 `support-reply` carries the platform's answer in a support thread to whoever

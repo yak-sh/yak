@@ -211,6 +211,8 @@
     "./support-door": "./support-door.ts",
     "./desk-pages": "./desk-pages.ts",
     "./manage-reads": "./manage-reads.ts",
+    "./manage-door": "./manage-door.ts",
+    "./manage-host": "./manage-host.ts",
     "./person-rows": "./person-rows.ts",
     "./operator-person-door": "./operator-person-door.ts",
     "./operator-object": "./operator-object.ts",

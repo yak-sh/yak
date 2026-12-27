@@ -70,7 +70,7 @@ export type Said = {
   say: string
   no: boolean
   upload?: import('@yaks/blob/browser').Uploaded
-  /** the occurrence a failure of ours was filed as (manage.ts `refusal`) */
+  /** the occurrence a failure of ours was filed as (@yaks/operator/manage-answers `refusal`) */
   filed?: string
   /** the passkey request that must sign the act first */
   passkey?: Confirming

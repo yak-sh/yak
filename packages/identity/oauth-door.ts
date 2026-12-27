@@ -253,7 +253,7 @@ export let oauthDoor = <E extends OAuthEnv>(
   // (@yaks/workerd/timing). A person's grants are their directory rows (grant-rows.ts
   // `listing`), read through `dir`; theirs and each client are read once a
   // request (hops.ts `recall`), so a page can ask them ahead of knowing whether
-  // it shows them (manage.ts `foresee`), until a grant is revoked. A client
+  // it shows them (@yaks/operator/manage-reads `foresee`), until a grant is revoked. A client
   // whose metadata document cannot be fetched just now is unknown, not gone:
   // its grants still stand.
   let grants = (env: E, dir = host.directory(env), readOnly = false) => {

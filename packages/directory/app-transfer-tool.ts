@@ -148,7 +148,7 @@ let move = async (
 
 /** The offers of apps and domains to the space at `walk` that `person` is
  * to answer, by the walk, so a page asks them beside the read that learns
- * the space (manage.ts `foresee`). */
+ * the space (@yaks/operator/manage-reads `foresee`). */
 let offered = (dir: Directory, walk: Walk, person: string) =>
   Promise.all([
     dir.read(

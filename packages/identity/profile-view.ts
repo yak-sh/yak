@@ -181,7 +181,7 @@ let signOut = (
 
 // A chat platform the person links their own account on, so every space's
 // Operator knows it is them there: the accounts they linked, and a button to
-// link one, which leaves to sign in there (manage.ts `linkFrom`) and comes
+// link one, which leaves to sign in there (@yaks/operator/manage-account `linkFrom`) and comes
 // back.
 let linkCard = (l: ChatLink) =>
   h(

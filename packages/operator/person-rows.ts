@@ -297,7 +297,7 @@ export let sideApps = (
   }))
 
 /** The passkeys `person` signs in with, read through `dir` so the read
- * travels with whatever else the moment asks (manage.ts `foresee`). */
+ * travels with whatever else the moment asks (./manage-reads.ts `foresee`). */
 export let passkeysIn = (
   dir: Directory,
   person: string,
@@ -589,7 +589,7 @@ export let personReads = <E extends Host>(
 
   // Who is in a space and the Operators let into it (People page,
   // @yaks/member/people-rows), by the walk to its address, which the page
-  // asked ahead (manage.ts `rowsAhead`); none but to its owner.
+  // asked ahead (./manage-reads.ts `rowsAhead`); none but to its owner.
   let peopleRows = async (
     dir: Directory,
     person: string,
@@ -728,7 +728,7 @@ export let personReads = <E extends Host>(
       )
     }
     // Read again on every commit that may move it, so it starts none of them:
-    // the page that draws the side does (manage.ts `warmRoster`).
+    // the page that draws the side does (./manage-door.ts `warmRoster`).
     return appRows(person, eid, sideApps(await appsFor(dir, space, who)))
   }
 

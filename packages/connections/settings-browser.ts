@@ -86,7 +86,7 @@ export let settings = (
       }
       // What the save said, beside the Save bar's button. Renaming a space
       // moves this page: the answer names its new address, and the page
-      // there says it (yaks.app's manage.ts `answered`).
+      // there says it (@yaks/operator/manage-answers `answered`).
       let answer = response.headers.get('content-type')
           ?.includes('application/json')
         ? await response.json().catch(() => null)

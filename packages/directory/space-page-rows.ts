@@ -149,7 +149,7 @@ let pageRows = async (
   page: Page,
   recall: Recall = afresh,
 ): Promise<Bundle[]> => {
-  // As the page's own reads ask them (manage.ts `desk`), so a page drawn
+  // As the page's own reads ask them (@yaks/operator/manage-desk), so a page drawn
   // from these rows reads the directory once.
   let apps = await dir.apps(space)
   if (page == 'settings') {

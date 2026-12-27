@@ -170,7 +170,7 @@ let answerers = async (
 /**
  * Where the writer of conversation `from` spoke last from a chat account
  * linked to nobody here, a message in that room for them alone with a link
- * that links the account to them (manage.ts `linkFrom`): it opens on the
+ * that links the account to them (./manage-account.ts `linkFrom`): it opens on the
  * platform's own confirm step, and once it is theirs, what they asked goes
  * on as theirs (`linkedTo`). Sent the moment their identity is needed, so
  * nobody has to go find a setting. The words for the model, or nothing.

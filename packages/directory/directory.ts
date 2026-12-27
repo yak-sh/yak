@@ -2834,7 +2834,7 @@ export let directoryRows = (rows: {
     // Registrations belong to the space that paid, including while unattached.
     // A page asks them by its walk (`walkTo`), ahead of knowing the eid.
     // What of a space's month nothing has measured: asked by the walk to it
-    // where a page asks it ahead of knowing the space (manage.ts `rowsAhead`).
+    // where a page asks it ahead of knowing the space (@yaks/operator/manage-reads `rowsAhead`).
     unmeasured: async (
       space: Pick<Space, 'eid'> | { path: Built },
       month: string,
@@ -4247,7 +4247,7 @@ export let directoryRows = (rows: {
         .map(({ policy: _, ...row }) => row as Bundle),
     // This person's MCP servers and the lists they offer the Operator's page
     // (operator-lists.ts), each as its row: asked beside the page that draws
-    // them (manage.ts `foresee`), so they travel in that page's trip.
+    // them (@yaks/operator/manage-reads `foresee`), so they travel in that page's trip.
     listings: async (person: string) => {
       let bare = ({ policy: _, ...row }: ReadRow) => row as Bundle
       let [servers, lists] = await Promise.all([

@@ -253,7 +253,7 @@ let profile = (
   )
 }
 
-// The account page of a person with no space (D-523, manage.ts `spaceless`):
+// The account page of a person with no space (D-523, ./manage-account.ts `spaceless`):
 // their profile and the apps they use, out of the frame, which holds spaces.
 export let customerPage = (
   at: Pick<

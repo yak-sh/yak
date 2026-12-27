@@ -1,4 +1,4 @@
-// The side of the Operator's pages, from what their door read (manage.ts
+// The side of the Operator's pages, from what their door read (./manage-reads.ts
 // `beside`). What it holds is @yaks/dashboard/side-tree's, as on the settings
 // pages (desk-pages.ts), and @yaks/dashboard/Sidebar draws it.
 import { createElement as h } from 'react'
@@ -34,7 +34,7 @@ export type Beside = {
   /** every way to reach this Operator (operator-ways.ts `waysOf`) */
   ways?: Ways
   /** how many of the person's Updates wait on them in each space, where
-   * they were read in time for the page (manage.ts `beside`): its badges
+   * they were read in time for the page (./manage-reads.ts `beside`): its badges
    * are drawn with them, as the page graph says them after */
   waiting?: Counts
   /** whether the platform takes sellers, and whether a support contract
