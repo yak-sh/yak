@@ -58,7 +58,7 @@ import {
   CHECK_ALARM,
   tellAlarm,
 } from '@yaks/directory/store-alarm'
-import { reviveStore, suspendStore } from '@yaks/store/app-dormancy'
+import { dormancy } from '@yaks/store/app-dormancy'
 import {
   candidate,
   declarationSlot,
@@ -1152,9 +1152,12 @@ export class Store extends Durable {
   // its pages reach it through (`#doorsOn`).
   #forks = new Map<number, Graph>()
   #branchDoors = new Map<number, Promise<GraphPages>>()
-  #dormant: boolean | null = null
-  #moveOnly = false
-  #checking: Promise<boolean> | null = null
+  // Whether it sleeps in the trash (@yaks/store/app-dormancy).
+  #dormancy = dormancy({
+    storage: () => this.#ctx.storage,
+    clear: () => this.clock.clear(),
+    pages: () => this.#ctx.getWebSockets() as Closable[],
+  })
   #expires: Expiry | undefined
 
   async #ensureStarted(request?: Request): Promise<void> {
@@ -1171,7 +1174,7 @@ export class Store extends Durable {
         }
       })
     )
-    if (!this.#refused && !this.#dormant) {
+    if (!this.#refused && !this.#dormancy.asleep()) {
       await this.#rewinds.ready()
     }
   }
@@ -1218,35 +1221,6 @@ export class Store extends Durable {
     )
   }
 
-  // Dormancy is object metadata. Ordinary dormant requests never open SQL;
-  // an explicit mover permit authorizes only maintenance alarms.
-  #awake(): boolean | Promise<boolean> {
-    if (this.#dormant != null) return !this.#dormant
-    if (!this.#ctx.storage.get && !this.#bind.STORE) {
-      this.#dormant = false
-      return true
-    }
-    return this.#checking ??= (async () => {
-      let dormant = await this.#ctx.storage.get<boolean>?.('dormant')
-      if (dormant) {
-        this.#moveOnly = !!await this.#ctx.storage.get<boolean>?.('moving')
-        if (this.#moveOnly) this.#dormant = true
-        else await this.#sleep()
-      } else this.#dormant = false
-      return !this.#dormant
-    })().finally(() => this.#checking = null)
-  }
-
-  async #sleep() {
-    this.#dormant = true
-    this.#moveOnly = false
-    await suspendStore(
-      this.#ctx.storage,
-      this.clock,
-      this.#ctx.getWebSockets() as Closable[],
-    )
-  }
-
   // Asleep in the trash: the caller is told the call that wakes it, at the
   // address the kernel says the app has now (door.ts `Served.at`). A worker
   // reads `dormant` and leaves its runs for the restore (@yaks/effects/door).
@@ -1262,7 +1236,7 @@ export class Store extends Durable {
     // writes opens free, or none of its reads is answered until the window
     // ends. The work it then joins is charged, as any other.
     await this.ceiling.free(() => this.#open(request))
-    if (!this.#refused && !this.#dormant) {
+    if (!this.#refused && !this.#dormancy.asleep()) {
       // An alarm this object owes may have been spent by an instance that
       // died before arming the next. Nobody waits for it: it is
       // recovered behind the answer that woke this object, which would
@@ -1296,7 +1270,7 @@ export class Store extends Durable {
   // What this store owes and has no run for (@yaks/store/store-resuming).
   #resuming = storeResuming({
     app: () => this.kind == 'app',
-    dormant: () => !!this.#dormant,
+    dormant: () => this.#dormancy.asleep(),
     graph: () => this.#kernelWrites.graph(this.#graph),
     abandoned: () => this.#host.runner.abandoned(),
     texts: () => {
@@ -1310,7 +1284,7 @@ export class Store extends Durable {
   // deploy's shape, its graph built, and a copy's runs forgiven.
   async #open(request?: Request) {
     this.#expires = await this.#listing.open()
-    this.#startedDormant = !!this.#dormant
+    this.#startedDormant = this.#dormancy.asleep()
     let ctx = this.#ctx
     this.#sql = driver(ctx.storage, undefined, this.#measure)
     this.#slots.raise()
@@ -1318,7 +1292,7 @@ export class Store extends Durable {
     // whose graph cannot boot still keeps what it is sent (@yaks/api/log). What
     // the last incarnation set aside waits again, for this one's code.
     this.#writes.raise()
-    if (!this.#dormant) {
+    if (!this.#dormancy.asleep()) {
       this.#writes.interrupted()
       this.#writes.revived()
       // A key kept as its sender said it, by code before the log named each
@@ -1332,7 +1306,9 @@ export class Store extends Durable {
     this.#settle()
     let remembered = this.#get('name')
     let name = request?.headers.get('x-store') ?? remembered ?? ''
-    if (!this.#dormant) this.#rewinds.app.pending(name)?.catch(() => {})
+    if (!this.#dormancy.asleep()) {
+      this.#rewinds.app.pending(name)?.catch(() => {})
+    }
     if (this.kind == 'directory') this.#directoryRewind()?.look()
     // The directory is never stopped, only told of: every door reads it, so
     // stopping it would stop the whole platform. The runtime's object is
@@ -1545,7 +1521,7 @@ export class Store extends Durable {
         },
         owe: () => apart(() => this.#resuming.owe('tell_lexicon')),
         wait: (work) => this.#ctx.waitUntil?.(work),
-        asleep: () => !!this.#dormant,
+        asleep: () => this.#dormancy.asleep(),
         failed: (e, request) => {
           if (!looped(e)) defect(e, { request, store: this.#name() })
         },
@@ -1996,9 +1972,11 @@ export class Store extends Durable {
     // cold start may use other Stores. Restore them outside the HTTP path.
     let live = this.#live
     let defer = !rebinding || !own
-    let restored = this.#dormant ? undefined : apart(() => live.wake(defer))
+    let restored = this.#dormancy.asleep()
+      ? undefined
+      : apart(() => live.wake(defer))
     this.#pageWatchesReady = restored
-    if (!this.#dormant && (isPromise(restored) || defer)) {
+    if (!this.#dormancy.asleep() && (isPromise(restored) || defer)) {
       let kept = apart(async () => {
         await restored
         if (defer) {
@@ -2591,7 +2569,7 @@ export class Store extends Durable {
   // deeper again: a book's fourteenth page was refused so (bug 6e917a26). A
   // dormant store arms no alarm.
   #ownTurn = async () => {
-    if (!ambient() && !this.#dormant) {
+    if (!ambient() && !this.#dormancy.asleep()) {
       await this.turn(undefined, clockOf(this.#time))
     }
   }
@@ -2683,8 +2661,8 @@ export class Store extends Durable {
     storage: () => this.#ctx.storage,
     set: (at) => this.clock.arm(at),
     ringing: () => this.ringing,
-    dormant: () => !!this.#dormant,
-    moving: () => this.#moveOnly,
+    dormant: () => this.#dormancy.asleep(),
+    moving: () => this.#dormancy.moving(),
     starting: () => !!this.#started.ran,
     ring: () => this.#ring(),
     owes: async (now) =>
@@ -2711,7 +2689,7 @@ export class Store extends Durable {
     }),
     known: () => this.#kernel.known(),
     tells: () => this.kind == 'app' && !!this.#sql,
-    awake: () => this.#awake(),
+    awake: () => this.#dormancy.awake(),
     stopped: () => this.ceiling.stopped(true),
     start: (request) => this.#ensureStarted(request),
     slotted: () => this.#slotted(),
@@ -2843,7 +2821,7 @@ export class Store extends Durable {
       keepsNotes: () => this.kind == 'app',
       serve: (request) => this.fetch(request),
       works: () => this.#works,
-      awake: () => this.#awake(),
+      awake: () => this.#dormancy.awake(),
       live: this.#listening,
       frame: this.#framed,
       closed: (ws) => this.#presence.closed(ws),
@@ -2947,13 +2925,13 @@ export class Store extends Durable {
 
   // A work of the store's own: worked once it is awake and started, inside
   // the draft gate (`#enter`), and only while `may` holds. A dormant store
-  // opens nothing but for the mover it was let in for (`#moveOnly`).
+  // opens nothing but for the mover it was let in for (`#dormancy`).
   #own = (
     run: (until: number) => Promise<number | null> | number | null,
-    may = () => !this.#dormant && !this.#refused,
+    may = () => !this.#dormancy.asleep() && !this.#refused,
   ): Work =>
   async (until) => {
-    if (!await this.#awake() && !this.#moveOnly) return null
+    if (!await this.#dormancy.awake() && !this.#dormancy.moving()) return null
     await this.#ensureStarted()
     if (!may()) return null
     let leave = await this.#enter(false)
@@ -2985,7 +2963,7 @@ export class Store extends Durable {
       }
       if (kept) await this.#log.mend()
       return null
-    }, () => !this.#dormant),
+    }, () => !this.#dormancy.asleep()),
     deploy: this.#own(() => this.#deployment.work()),
     // The runs a stack's workers have not come for, rung for again.
     workers: this.#own(() => this.#ring()),
@@ -2993,7 +2971,8 @@ export class Store extends Durable {
     wakes: this.#own(() => this.#schedule.wakes()),
     direct: this.#own(
       () => expireDirect(this.#graph, this.#now()),
-      () => this.kind == 'directory' && !this.#dormant && !this.#refused,
+      () =>
+        this.kind == 'directory' && !this.#dormancy.asleep() && !this.#refused,
     ),
     eidFilter: this.#own(
       () => this.#eids.work(),
@@ -3016,7 +2995,7 @@ export class Store extends Durable {
   // Trashed, once it sleeps: one that fails is the alarm's to report and
   // try again, still asleep.
   async #expiring(expires: Expiry) {
-    await this.#sleep()
+    await this.#dormancy.sleep()
     let leave = await this.#enter(true)
     try {
       await expired(this.#ctx.storage, expires)
@@ -3304,14 +3283,10 @@ export class Store extends Durable {
     forget: () => this.#kv.clear(),
     boot: () => this.#boot(),
     refused: () => !!this.#refused,
-    idle: () => !!this.#dormant && !this.#moveOnly,
-    dormant: () => !!this.#dormant,
+    idle: () => this.#dormancy.asleep() && !this.#dormancy.moving(),
+    dormant: () => this.#dormancy.asleep(),
     // The alarm a dormant store rang on goes with nothing owed.
-    letOut: async () => {
-      if (!this.#dormant || !this.#moveOnly) return
-      this.#moveOnly = false
-      await this.#ctx.storage.put?.('moving', false)
-    },
+    letOut: () => this.#dormancy.letOut(),
     yielded,
   })
 
@@ -3368,7 +3343,7 @@ export class Store extends Durable {
   #mourned = gravesTold({
     app: () => this.#bind.STORE ? this.#get('app') : null,
     buried: () => this.#graph?.outside.buried,
-    idle: () => !!this.#dormant || !!this.#expires,
+    idle: () => this.#dormancy.asleep() || !!this.#expires,
     told: () => this.#ctx.storage.get?.(MOURNED),
     mark: (began) => this.#ctx.storage.put?.(MOURNED, began),
     tell: (app, died) =>
@@ -3387,7 +3362,10 @@ export class Store extends Durable {
   // The alarm rings again for the runs a write owed, however the ring sent as
   // it committed fared (@yaks/effects `ringer`).
   #owedEffects = () => {
-    if (this.#dormant || !this.#effectsReady || !this.#vocab.comp('effect')) {
+    if (
+      this.#dormancy.asleep() || !this.#effectsReady ||
+      !this.#vocab.comp('effect')
+    ) {
       return
     }
     this.#ctx.waitUntil?.(
@@ -3429,7 +3407,8 @@ export class Store extends Durable {
   // schema is not standing yet, or that sleeps for good, hands out nothing.
   #embeds = {
     texts: () =>
-      this.#texts && this.#get('schema') && !this.#refused && !this.#dormant
+      this.#texts && this.#get('schema') && !this.#refused &&
+        !this.#dormancy.asleep()
         ? this.#texts
         : null,
     outage: {
@@ -3529,7 +3508,7 @@ export class Store extends Durable {
     let name = this.#get('name') ?? ''
     return !!this.#get('app') && this.kind == 'app' &&
       !name.startsWith('preview/') && !this.#get('copied') &&
-      !this.#rewinds.rewinding() && !this.#dormant
+      !this.#rewinds.rewinding() && !this.#dormancy.asleep()
   }
 
   // After an answer or a run that may have written (@yaks/platform/eid-keeper
@@ -3618,7 +3597,7 @@ export class Store extends Durable {
     object: (name) => childrenOf(this.#bind.STORE!).child(this.kind, name),
     beforeHold: (store) => this.#fences.forget(store),
     leave: async () => {
-      await this.#sleep()
+      await this.#dormancy.sleep()
       // Made durable first: a restart drops what is still being written. The
       // words are ones a caller's door sends again (@yaks/durable-object
       // `evicted`).
@@ -3627,8 +3606,7 @@ export class Store extends Durable {
     },
     resume: () => {
       this.#fences.reopen()
-      this.#dormant = null
-      this.#moveOnly = false
+      this.#dormancy.forget()
     },
     report: (e, store) => defect(e, { request: 'relocate', store }),
   })
@@ -3701,7 +3679,7 @@ export class Store extends Durable {
   #listing = lightListing({
     appStore: () => this.kind == 'app',
     starting: () => !!this.#started.ran,
-    dormant: () => !!this.#dormant,
+    dormant: () => this.#dormancy.asleep(),
     sockets: () => this.#ctx.getWebSockets().length > 0,
     slotted: () => this.#slotted(),
     slot: (key) => this.#get(key),
@@ -3755,7 +3733,7 @@ export class Store extends Durable {
     this.#behind(() =>
       apart(async () => {
         this.#wakeQueued = false
-        if (await this.#awake()) await this.#ensureStarted(request)
+        if (await this.#dormancy.awake()) await this.#ensureStarted(request)
       }).catch((error) => caught(error, { request: 'store wake start', store }))
     )
   }
@@ -3764,14 +3742,10 @@ export class Store extends Durable {
     rewound: () => this.#rewinds.rewound(),
     restart: () => this.#rewinds.restart(),
     copy: (body) => copying(freely(this.#ctx.storage), body),
-    sleep: () => this.#sleep(),
+    sleep: () => this.#dormancy.sleep(),
     revive: () =>
-      reviveStore(this.#ctx.storage, {
-        activate: () => {
-          this.#schedule.recovery.unrung(true)
-          this.#dormant = false
-          this.#moveOnly = false
-        },
+      this.#dormancy.revive({
+        activate: () => this.#schedule.recovery.unrung(true),
         start: async () => {
           // Maintenance skipped ordinary recovery and runtime attachment.
           // Finish an in-flight boot, then establish the active runtime.
@@ -3792,7 +3766,7 @@ export class Store extends Durable {
     kind: () => this.kind,
     paying: (name) => this.#paying(name),
     prepare: () => this.#prepare(),
-    awake: () => this.#awake(),
+    awake: () => this.#dormancy.awake(),
     driver: () => driver(this.#ctx.storage, undefined, this.#measure),
     shape: shapeOf,
     physical: (sql, at, state) => this.#physicalInspection(sql, at, state),
@@ -3815,7 +3789,7 @@ export class Store extends Durable {
     rewound: () => this.#rewinds.rewound(),
     borrowing: (request) => this.#borrowing(request),
     listing: (request, wake) => this.#listing.read(request, wake),
-    dormant: () => !!this.#dormant,
+    dormant: () => this.#dormancy.asleep(),
     missing: (request) => this.#missing(request),
     kind: () => this.kind,
     warm: (request, name) => this.#warmStart(request, name),
@@ -4137,10 +4111,7 @@ export class Store extends Durable {
         owing: () => this.#mourned(),
         owed: () => this.#credentialDraftsOwed(),
         wake: async () => {
-          if (this.#dormant) {
-            this.#moveOnly = true
-            await this.#ctx.storage.put?.('moving', true)
-          }
+          await this.#dormancy.letIn()
           await this.#schedule.arm(this.#now(), 'mover')
         },
         beside: () => {
