@@ -324,12 +324,12 @@ content eid: many attachments can name the same bytes.
 `paper` rows
 ([Query Syntax](./querying.md#following-references-and-back-references)).
 Someone on another team gets a 404 at `./api/blob` unless they can read a row
-that gives access to those bytes. A version with a private name still returns
-404 unless they can read a row that supplies that name and media type. A person
-on two teams holds both roles. An ability query may follow one such
-back-reference. Use `level: 'editor'` with write abilities for a team that also
-adds and changes its own rows. Do not also give these people the built-in viewer
-or editor role on the app, which reads every row.
+naming those bytes. When they can, any address for the bytes, one issued for a
+private name included, answers with only the name and type on rows they can
+read. A person on two teams holds both roles. An ability query may follow one
+such back-reference. Use `level: 'editor'` with write abilities for a team that
+also adds and changes its own rows. Do not also give these people the built-in
+viewer or editor role on the app, which reads every row.
 
 A person can use every ability granted by any of their roles. A write must match
 an allowed row in its stored state and in its new state. The app's normal write

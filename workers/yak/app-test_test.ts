@@ -241,7 +241,8 @@ let HUB = {
       let { result: all } = await owner.store.query('.representation')
       let privateRep = all.find((r) => r.representation.name === 'restricted.txt')
       let restricted = 'api/blob/' + sha + '/' + privateRep.entity.eid
-      is((await ruth.fetch(restricted)).status, 404, 'known private version')
+      let known = await ruth.fetch(restricted)
+      is([known.status, known.headers.get('content-type'), known.headers.get('content-disposition').includes('restricted'), known.headers.get('content-disposition').includes('budget.txt')], [200, 'text/plain', false, true], 'a known private version says only what she reads')
       is((await sam.fetch(restricted)).headers.get('content-type'), 'text/markdown', 'the private version is intact')
       let short = await ruth.fetch('api/blob/' + sha)
       is(short.status, 302, 'short address')
@@ -254,7 +255,8 @@ let HUB = {
       let bare = await bytes.fetch('api/blob/' + sha)
       let neutral = await bytes.fetch(new URL(bare.headers.get('location')).pathname.split('/api/blob/').pop().replace(/^/, 'api/blob/'))
       is([neutral.status, neutral.headers.get('content-type'), neutral.headers.get('content-disposition'), neutral.headers.get('last-modified')], [200, 'application/octet-stream', null, null], 'blob-only framing')
-      is((await bytes.fetch(at)).status, 404, 'blob access does not grant a filename')
+      let guessed = await bytes.fetch(at)
+      is([guessed.status, guessed.headers.get('content-disposition')], [200, null], 'blob access does not grant a filename')
       let { result: mine } = await sam.store.query('.mail')
       is(mine, [], 'a team reads no letters')
     })`,

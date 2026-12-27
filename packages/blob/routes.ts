@@ -43,17 +43,11 @@ import {
   signed,
 } from '@yaks/api'
 import { Pending } from '@yaks/api/log'
-import type { Bundle, Taken } from '@yaks/graph'
+import type { Bundle, ReadOpts, Reads, Taken } from '@yaks/graph'
 import { Stale, status } from '@yaks/graph/errors'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Accepts } from './accepts.ts'
-import {
-  currentUpload,
-  finishUpload,
-  servableUploads,
-  UPLOADS,
-  uploads,
-} from './uploads.ts'
+import { finishUpload, UPLOADS, uploads } from './uploads.ts'
 import { contentType } from './identify.ts'
 import { archive } from './archive.ts'
 import { found, MissingBlob, type Slice } from './found.ts'
@@ -101,7 +95,7 @@ export let PART = 8 * 1024 * 1024
 
 /** A graph as this door reads and writes it. */
 export type Rows = {
-  read: Read
+  read: Reads<Bundle[] | Promise<Bundle[]>, [opts?: ReadOpts]>
   apply: (
     bundles: Bundle[],
     opts: { check?: boolean; trusted?: boolean },
@@ -179,7 +173,7 @@ let appDoor = (
   naming: uploads,
   finish: async (request, file) =>
     await finishUpload(
-      (query) => host.graph.read(query),
+      (query) => host.graph.read(query as Taken),
       (await host.who?.(request))?.by ?? null,
     )(request, file),
   accepts: manifest.blob as Accepts | undefined,
@@ -189,11 +183,32 @@ let appDoor = (
  * `{"app": true}` an app's file door, held to the `store`'s manifest. */
 export let routes = (
   host: Parameters<typeof doors>[0],
-  { app, store, ...options }: Options & {
+  { app, store, read: reader, ...options }: Options & {
     app?: boolean
+    /** Whom a request reads as (as @yaks/api's `read`; default the graph's
+     * own sight). */
+    read?: (
+      request: Request,
+    ) => ReadOpts | undefined | Promise<ReadOpts | undefined>
     store?: { manifest: () => VocabDoc }
   } = {},
-): Route[] => doors(host, app ? appDoor(host, store!.manifest()) : options)
+): Route[] => {
+  let own = app ? appDoor(host, store!.manifest()) : options
+  let made = doors(host, own)
+  if (!reader) return made
+  // Each request's rows are read as whoever is asking.
+  return made.map((route, i) => ({
+    ...route,
+    handle: async (request) => {
+      let as = await reader(request)
+      let graph: Rows = {
+        read: (query) => host.graph.read(query as Taken, as),
+        apply: (bundles, opts) => host.graph.apply(bundles, opts),
+      }
+      return await doors({ ...host, graph }, own)[i].handle(request)
+    },
+  }))
+}
 
 /** The doors, answering under `options.at` (default {@link PREFIX}), over
  * the host's artifact store, else its blob store. Building a store a
@@ -385,7 +400,7 @@ export let doors = (
     let said = naming.said(await read(line`.entity.eid=${[use, sha]}&*`), {
       sha,
       use,
-    }) ?? await naming.current?.(read, sha)
+    })
     if (!said) return null
     let rep = representation(scope, sha, said.mime, said.name)
     // An address with a type its bytes fixed is checked against that type:
@@ -439,6 +454,9 @@ export let doors = (
       return await current(sha, eid)
     }
   }
+
+  let seen = (sha: string, eid?: string) =>
+    naming.seen ? naming.seen(read, scope, sha, headOf) : recovered(sha, eid)
 
   // The bytes of a served representation, as a fenced answer.
   let bytesOf = async (request: Request, sha: string, meta: Served) => {
@@ -517,9 +535,7 @@ export let doors = (
     let { sha, eid } = address
     try {
       if (!eid) {
-        let rep = naming === uploads
-          ? await currentUpload(read, scope, sha)
-          : await recovered(sha)
+        let rep = await seen(sha)
         if (!rep) return await sliced(request, sha)
         let to = new URL(request.url)
         to.pathname += `/${rep.eid}`
@@ -527,26 +543,26 @@ export let doors = (
           status: 302,
           headers: {
             location: to.href,
-            'cache-control': naming === uploads
-              ? 'private, no-store'
-              : REDIRECT,
+            'cache-control': REDIRECT,
           },
         })
       }
-      let rep = await (options.served
-        ? options.served(sha, eid)
-        : naming === uploads
-        ? (await servableUploads(read, scope, [{ sha, eid }]))[0]
-        : servable(read, { scope, naming }, sha, eid)) ??
-        (naming === uploads ? null : (await recovered(sha, eid))?.row)
+      let exact = await (options.served?.(sha, eid) ??
+        naming.served?.(read, scope, sha, eid) ??
+        servable(read, { scope, naming }, sha, eid))
+      // An address no row this reader sees says any more (a file renamed, a
+      // name on a row that is not theirs) serves the bytes as the rows they
+      // do see say them, asked again each time.
+      let now = exact ? null : await seen(sha, eid)
+      let rep = exact ?? now?.row
       if (!rep) {
         return missing()
       }
       let meta: Served = {
         mime: rep.media_type,
         name: rep.name,
-        etag: `"${eid}"`,
-        cache: naming === uploads ? 'private' : 'browser',
+        etag: `"${now?.eid ?? eid}"`,
+        cache: now && now.eid != eid ? 'private' : 'browser',
         download: new URL(request.url).searchParams.has('download'),
       }
       let load = async (request: Request) => {

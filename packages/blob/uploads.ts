@@ -5,7 +5,7 @@
 // every host's file door writes for an app (@yaks/blob/routes `naming`). A
 // model's media is an `artifact` (@yaks/blob), which an attachment may name
 // instead.
-import { type Bundle, type Comp, mint, minted } from '@yaks/graph'
+import { type Bundle, type Comp, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import { type Representation, representation } from './representation.ts'
@@ -18,6 +18,7 @@ import {
   Untaken,
 } from './upload.ts'
 import type { Slice } from './routes.ts'
+import { contentType } from './identify.ts'
 import { json } from './answer.ts'
 import { UPLOAD_OWNER, UPLOAD_ROW } from './upload-client-path.ts'
 
@@ -112,7 +113,10 @@ let names = (sha: string | string[]) =>
 /** The rows naming an app's uploads, and what they say. Bytes none of
  * `names` answers for are served no more, and retained for recovery from trash. */
 export let uploads: Naming = {
-  newUse: mint,
+  apart: true,
+  seen: (...asked) => seen!(...asked),
+  served: async (read, scope, sha, eid) =>
+    (await servableUploads(read, scope, [{ sha, eid }]))[0],
   rows: ({ sha, use, mime, name, bytes, size }) => [
     { entity: { eid: sha }, blob: { bytes }, ...size ? { image: size } : {} },
     {
@@ -202,42 +206,42 @@ export let uploadAddress = (value: unknown): value is UploadAddress =>
   typeof value.sha == 'string' && digest.test(value.sha) &&
   typeof value.eid == 'string' && digest.test(value.eid)
 
-/** The default framing discloses nothing about an unreadable attachment. */
-export let unnamed = (
-  scope: string,
-  sha: string,
-): ReturnType<typeof representation> =>
-  representation(scope, sha, 'application/octet-stream')
+let uses = (sha: string) =>
+  line`(.attachment.blob=${sha}|.attachment.artifact=${sha}) .limit=1`
 
-let describedBy = (scope: string, sha: string, row: Bundle) => {
-  let file = row.attachment as Comp | undefined
-  let artifact = row.artifact as Comp | undefined
-  return representation(
-    scope,
-    sha,
-    file
-      ? text(file.mime) || text(file.media_type)
-      : text(artifact?.media_type),
-    text(file?.name),
-  )
+let typeOf = (row?: Bundle) =>
+  text((row?.artifact as Comp | undefined)?.media_type)
+
+// What one use says of its bytes. A model's media leaves its type to the
+// artifact it names.
+let sayingOf = (row: Bundle | undefined, type = '') => {
+  let file = row?.attachment as Comp | undefined
+  return {
+    mime: text(file?.mime) || text(file?.media_type) || type,
+    name: text(file?.name),
+  }
 }
 
-/** The short address prefers a readable use, then the readable content row. */
-export let currentUpload = async (
-  read: Read,
-  scope: string,
-  sha: string,
-): Promise<ReturnType<typeof representation> | null> => {
-  let [use] = await read(
-    line`(.attachment.blob=${sha}|.attachment.artifact=${sha}) .limit=1`,
-  )
-  if (use) return describedBy(scope, sha, use)
-  let [content] = await read(line`.entity.eid=${sha} (.blob|.artifact)`)
-  return content ? describedBy(scope, sha, content) : null
+/** What the rows `read` answers say of the bytes at `sha`, its type read off
+ * the bytes where no row says one; null where no row names them. */
+let seen: Naming['seen'] = async (read, scope, sha, head) => {
+  let [use] = await read(uses(sha))
+  let { mime, name } = sayingOf(use)
+  if (!mime) {
+    let [content] = await read(line`.entity.eid=${sha} (.blob|.artifact)`)
+    if (!use && !content) return null
+    mime = typeOf(content)
+  }
+  if (!mime || mime == 'application/octet-stream') {
+    let first = await head(sha)
+    if (first) mime = await contentType(first.bytes, mime, first.whole)
+  }
+  return representation(scope, sha, mime, name)
 }
 
-/** A version is a locator, not authority. Reconstruct it from visible source
- * rows rather than reading snapshots that have lost their source permission. */
+/** Several representations in one read, each answered only where a row the
+ * reader sees says it. The `representation` row kept for an address was
+ * written for whoever uploaded, so it is no proof for this reader. */
 export let servableUploads = async (
   read: Read,
   scope: string,
@@ -245,18 +249,18 @@ export let servableUploads = async (
 ): Promise<(Representation | null)[]> => {
   if (!asks.length) return []
   let rows = await read(names([...new Set(asks.map(({ sha }) => sha))]))
-  let allowed = new Map<string, Representation>()
-  let keep = ({ eid, row }: ReturnType<typeof representation>) =>
-    allowed.set(eid, row)
+  let types = new Map(rows.map((row) => [row.entity.eid, typeOf(row)]))
+  let said = new Map<string, Representation>()
   for (let row of rows) {
     let file = row.attachment as Comp | undefined
     let sha = file ? text(file.blob) || text(file.artifact) : row.entity.eid
-    if (!sha) continue
-    keep(unnamed(scope, sha))
-    keep(describedBy(scope, sha, row))
+    let { mime, name } = sayingOf(row, types.get(sha))
+    if (!sha || !mime) continue
+    let rep = representation(scope, sha, mime, name)
+    said.set(rep.eid, rep.row)
   }
   return asks.map(({ sha, eid }) => {
-    let rep = allowed.get(eid)
+    let rep = said.get(eid)
     return rep?.address == sha ? rep : null
   })
 }

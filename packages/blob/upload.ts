@@ -99,6 +99,11 @@ export type Said = {
   fix: (mime: string) => Bundle[]
 }
 
+/** The first bytes at an address, and whether they are all of them. */
+export type Head = (
+  sha: string,
+) => Promise<{ bytes: Uint8Array; whole: boolean } | null>
+
 /** How a store's words name kept bytes. */
 export type Naming = {
   /** The content row and the use. The use is a patch, so an arrival that
@@ -107,10 +112,24 @@ export type Naming = {
   /** What rows read at the use and the content say of the bytes, or null
    * where none names them. */
   said: (rows: Bundle[], at: { sha: string; use: string }) => Said | null
-  /** Allocate an independent use for each arrival. */
-  newUse?: () => string
-  /** Find a named use when no canonical use exists at the content address. */
-  current?: (read: Read, sha: string) => Promise<Said | null>
+  /** Whether each name and type the bytes are given is a use of its own, so
+   * naming them again never renames a row somebody else reads. */
+  apart?: boolean
+  /** The representation the rows `read` answers say now, for a store whose
+   * readers see different rows. `head` is the bytes' first ones. */
+  seen?: (
+    read: Read,
+    scope: string,
+    sha: string,
+    head: Head,
+  ) => Promise<ReturnType<typeof representation> | null>
+  /** The representation `eid`, where a row `read` answers says it. */
+  served?: (
+    read: Read,
+    scope: string,
+    sha: string,
+    eid: string,
+  ) => Promise<Representation | null>
   /** The query for the rows still naming the bytes at `sha`. While one
    * answers, the bytes are served. */
   names: (sha: string) => Built
@@ -306,14 +325,15 @@ export let described = async (
   bytes: number = head.byteLength,
 ): Promise<File> => {
   let naming = at.naming ?? artifacts
-  let use = naming.newUse ? naming.newUse() : await useOf(sha)
-  if (!naming.newUse && (!name || mime == UNKNOWN)) {
+  let use = await useOf(sha)
+  if (!naming.apart && (!name || mime == UNKNOWN)) {
     let prior = naming.said(await read(line`.entity.eid=${use}`), { sha, use })
     name ||= prior?.name ?? ''
     if (mime == UNKNOWN && prior?.mime) mime = prior.mime
   }
   let type = await contentType(head, mime, bytes == head.byteLength)
   let rep = representation(at.scope ?? SCOPE, sha, type, name)
+  if (naming.apart) use = await useOf(rep.eid)
   let size = sizeOf(head)
   let kept: Kept = {
     sha,

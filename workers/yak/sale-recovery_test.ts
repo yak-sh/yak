@@ -103,6 +103,7 @@ let payment = (checkout: string) =>
     },
   })
 let note = mint(), refund = mint()
+let sold = 'a'.repeat(64), soldName = mint()
 await payment('first')
 await graph.apply([{
   entity: { eid: note },
@@ -124,6 +125,20 @@ await graph.apply([
     refund_request: { order: orderEid('first'), amount: 500 },
     refund_sent: { reference: 're_first', amount: 500 },
     completed: { at: SENT },
+    sale_access: { buyer: ADA },
+  },
+  {
+    entity: { eid: sold },
+    artifact: { address: sold, media_type: 'application/pdf', size: 3 },
+    sale_access: {},
+  },
+  {
+    entity: { eid: soldName },
+    attachment: { blob: sold, mime: 'application/pdf', name: 'book.pdf' },
+  },
+  {
+    entity: { eid: mint() },
+    sale_artifact: { artifact: sold },
     sale_access: { buyer: ADA },
   },
   ...['first', 'later'].map((session) => ({
@@ -210,6 +225,12 @@ test('an app rewind keeps the paid orders, refund marks and sent receipts while 
   assertObjectMatch(keptRefund, {
     refund_sent: { reference: 're_first' },
     completed: { at: SENT },
+  })
+  // A sold file keeps the row naming it, whatever that row's eid.
+  let [keptFile] = await graph.query(line`.attachment.blob=${sold}`)
+  assertObjectMatch(keptFile, {
+    entity: { eid: soldName },
+    attachment: { mime: 'application/pdf', name: 'book.pdf' },
   })
   let [firstOrder] = await graph.query(line`.entity.eid=${orderEid('first')} *`)
   assertObjectMatch(firstOrder, {

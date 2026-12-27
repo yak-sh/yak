@@ -2,7 +2,6 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { same } from '@yaks/fp'
 import { line, sub } from '@yaks/query'
-import { useOf } from '@yaks/blob/upload'
 
 type Reader = Pick<Graph, 'read' | 'get'>
 type Page = { rows: Bundle[]; count: number }
@@ -81,7 +80,7 @@ export let salesForRestore = async function* (g: Reader): AsyncGenerator<Page> {
       }
       return false
     }
-    let refs: string[] = []
+    let refs: string[] = [], artifacts: string[] = []
     for (let row of sales) {
       if (row.order || row.gift) {
         let receipt = derivedEid(`${row.entity.eid}-letter`)
@@ -90,9 +89,14 @@ export let salesForRestore = async function* (g: Reader): AsyncGenerator<Page> {
       let artifact = (row.sale_artifact as Comp | undefined)?.artifact
       if (typeof artifact == 'string') {
         if (add(artifact)) refs.push(artifact)
-        let use = await useOf(artifact)
-        if (add(use)) refs.push(use)
+        artifacts.push(artifact)
       }
+    }
+    if (artifacts.length) {
+      let uses = await g.read(
+        line`.attachment.blob=${artifacts} .fields=attachment.blob`,
+      )
+      for (let { entity } of uses) if (add(entity.eid)) refs.push(entity.eid)
     }
     let rows = await g.get(
       [...sales.map((row) => row.entity.eid), ...refs],

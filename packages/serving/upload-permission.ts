@@ -3,15 +3,14 @@
 // burst of store reads. Misses from different isolates are collected by one
 // child stack per store (`permissions`), where the host lends one.
 import type { Representation } from '@yaks/blob'
-import { servable } from '@yaks/blob/upload'
 import {
   readUpload,
   SERVABLE,
+  servableUploads,
   UPLOAD_PERMISSIONS,
   type UploadAddress,
   uploadAddress,
   uploadPermissions,
-  uploads,
 } from '@yaks/blob/uploads'
 import {
   jittered,
@@ -143,12 +142,11 @@ let individual = (
     async (answer) => {
       if (answer.status == 404) {
         await answer.body?.cancel()
-        return await servable(
+        return (await servableUploads(
           (q) => metaOf(door).query(q as Line, { signal }),
-          { scope: app.eid, naming: uploads },
-          sha,
-          eid,
-        )
+          app.eid,
+          [{ sha, eid }],
+        ))[0]
       }
       if (!answer.ok) throw await answered(answer)
       return await answer.json() as Representation | null

@@ -32,8 +32,9 @@ import { routes } from '@yaks/blob/routes'
 import { FILED, type Refusal } from '@yaks/api/refuse'
 import { routed } from '@yaks/api/routed'
 import type { Door } from '@yaks/durable-object/door'
-import { Denied, stands } from '@yaks/member'
+import { Denied, mode, stands } from '@yaks/member'
 import { uploadFloor } from '@yaks/member/app-authority'
+import { sandboxed } from '@yaks/platform/installs'
 import { json } from '@yaks/tracker/refused'
 import {
   finishUpload,
@@ -210,10 +211,12 @@ export type AppUploads<E> = {
   ): Promise<File>
   servedTo(
     env: E,
+    space: Space,
     app: App,
     graph: Pick<Meta, 'query'>,
     sha: string,
     eid: string,
+    cache?: RequestInit['cache'],
   ): Promise<Representation | null>
   blobDoor(
     req: Request,
@@ -366,22 +369,35 @@ export let appUploads = <E extends UploadEnv>(
     return file
   }
 
-  // Metadata authorization follows the caller, not the shared bytes cache.
-  let servedTo = (
+  /** The representation `eid` where a row says it, which is the store's to
+   * answer (@yaks/blob/uploads `servableUploads`). For an app anyone may read,
+   * Files keeps a yes proven as a stranger (@yaks/serving/upload-permission
+   * `servedAs`), so a burst of image reads is not a burst of store reads; a no
+   * from it, and every read of a private or sandboxed app's, is asked here as
+   * the reader. A store that could not say through its retries throws. */
+  let servedTo = async (
     env: E,
+    space: Space,
     app: App,
     graph: Pick<Meta, 'query'>,
     sha: string,
     eid: string,
-  ) =>
-    readUpload(
-      async (signal) =>
-        (await servableUploads(reading(graph, signal), app.eid, [{
-          sha,
-          eid,
-        }]))[0],
-      env.CLOCK,
-    )
+    cache?: RequestInit['cache'],
+  ) => {
+    let read = () =>
+      readUpload(
+        async (signal) =>
+          (await servableUploads(reading(graph, signal), app.eid, [
+            { sha, eid },
+          ]))[0],
+        env.CLOCK,
+      )
+    return app.branch == null && !sandboxed(app) &&
+        (mode(app.access) == 'public' || mode(app.access) == 'open')
+      ? await host.servable(env, space, app, sha, eid, cache) ??
+        await read()
+      : await read()
+  }
   /**
    * A page's file door, `./api/blob` (@yaks/blob/routes), once the gateway has
    * asked who may read and write: its rows read as `reader` and written as
@@ -416,7 +432,7 @@ export let appUploads = <E extends UploadEnv>(
       graph: {
         read: (said) =>
           readUpload(
-            async (signal) => await reading(reader, signal)(said),
+            async (signal) => await reading(reader, signal)(said as Line),
             env.CLOCK,
           ),
         // Who may write was asked at the gateway (apps.ts: the app's access and
@@ -448,7 +464,8 @@ export let appUploads = <E extends UploadEnv>(
         prefix,
         ledger: uploadPrefix(prefix),
       },
-      served: (sha, eid) => servedTo(env, app, reader, sha, eid),
+      served: (sha, eid) =>
+        servedTo(env, space, app, reader, sha, eid, req.cache),
       bytes: (seek, sha) =>
         blobBytes(
           env,

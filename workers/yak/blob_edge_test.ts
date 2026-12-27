@@ -332,10 +332,7 @@ let fixture = async (access = 'public', published = false, purged = false) => {
 let gallery = await fixture()
 let galleryUploads = Array.from({ length: 320 }, (_, i) => {
   let sha = address(`gallery image ${i}`)
-  return {
-    sha,
-    rep: representation(gallery.app.eid, sha, 'application/octet-stream'),
-  }
+  return { sha, rep: representation(gallery.app.eid, sha, 'image/png') }
 })
 let galleryStore = appStore(
   gallery.env.STORE,
@@ -348,6 +345,10 @@ for (let i = 0; i < galleryUploads.length; i += 64) {
     galleryUploads.slice(i, i + 64).flatMap(({ sha, rep }) => [
       { entity: { eid: sha }, blob: { bytes: 10 } },
       { entity: { eid: rep.eid }, representation: rep.row },
+      {
+        entity: { eid: crypto.randomUUID() },
+        attachment: { blob: sha, mime: 'image/png' },
+      },
     ]),
     KERNEL,
   )
@@ -404,17 +405,42 @@ let policy = await publicBlob.origin()
 let control = policy.headers.get('cache-control')
 await policy.body?.cancel()
 
-test('the edge does not reuse a response with attachment metadata', async () => {
-  assertEquals(control, UNKEPT)
-  let answer = await publicBlob.ask()
-  assertEquals(answer.headers.get('cache-control'), 'private, no-cache')
-  assertEquals(await answer.text(), firstText)
+test('repeated upload reads, HEADs and validators are answered at the edge without a kernel or Files call', async () => {
+  assertEquals(control, 'public, max-age=30, must-revalidate')
+  let inner = publicBlob.inner.misses()
+  for (let n = 0; n < 40; n++) {
+    let answer = await publicBlob.ask()
+    assertEquals(await answer.text(), firstText)
+    assertEquals(answer.headers.get('set-cookie'), null)
+    assertEquals(
+      answer.headers.get('content-type'),
+      first.headers.get('content-type'),
+    )
+    assertEquals(
+      answer.headers.get('content-disposition'),
+      first.headers.get('content-disposition'),
+    )
+    assertEquals(answer.headers.get('x-content-type-options'), 'nosniff')
+    assertStringIncludes(
+      answer.headers.get('content-security-policy')!,
+      "script-src 'none'",
+    )
+    assertEquals(
+      answer.headers.get('cache-control'),
+      'private, max-age=31536000, immutable',
+    )
+  }
   let head = await publicBlob.ask({ method: 'HEAD' })
   assertEquals([head.status, await head.text()], [200, ''])
   let conditional = await publicBlob.ask({
     headers: { 'if-none-match': first.headers.get('etag')! },
   })
   assertEquals([conditional.status, await conditional.text()], [304, ''])
+  assertEquals([
+    publicBlob.forwarded(),
+    publicBlob.edge.misses(),
+    publicBlob.inner.misses(),
+  ], [0, 1, inner])
 })
 
 let expiring = await fixture('open')
@@ -447,7 +473,11 @@ test('a cold addressed upload read leaves the release view to page requests', as
     },
   }
   let answer = await addressed.origin()
-  assertEquals([answer.status, await answer.text(), releaseViews], [204, '', 0])
+  assertEquals([answer.status, await answer.text(), releaseViews], [
+    200,
+    firstText,
+    0,
+  ])
 })
 
 let stacked = await fixture()
@@ -474,7 +504,7 @@ let read = async () => {
   return answer.status
 }
 
-test('every refill uses fresh metadata authority, not the Files permission cache', async () => {
+test('a kept yes outlives every refill until the app withdraws an upload', async () => {
   let reads = [await read()]
   for (let n = 0; n < 3; n++) {
     await lasting.time.advance(31_000)
@@ -484,7 +514,7 @@ test('every refill uses fresh metadata authority, not the Files permission cache
   await lasting.drop()
   await lasting.time.advance(31_000)
   reads.push(await read())
-  assertEquals([reads, asked], [[200, 200, 200, 200, 404], 0])
+  assertEquals([reads, asked], [[200, 200, 200, 200, 404], 1])
 })
 
 let privateBlob = await fixture('private', true)
@@ -497,12 +527,13 @@ test('a published private app never exposes its uploads through Site', async () 
 })
 
 let purged = await fixture('public', false, true)
-test('a withdrawn upload stops at the edge', async () => {
+test('withdrawing an upload evicts a still-fresh edge response', async () => {
   let first = await purged.ask()
   assertEquals(await first.text(), firstText)
   await purged.time.advance(29_000)
   let warm = await purged.ask()
   assertEquals(await warm.text(), firstText)
+  assertEquals(purged.edge.misses(), 1)
   await purged.drop()
   let gone = await purged.ask()
   assertEquals(gone.status, 404)

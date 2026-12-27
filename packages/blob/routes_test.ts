@@ -608,3 +608,35 @@ test('bytes no row names any more are not served', async () => {
   assertEquals((await read()).status, 404)
   assertEquals((await ask(new Request(at(sha)))).status, 404)
 })
+
+test("a door given a reader reads each request's rows as whoever asks", async () => {
+  let h = host()
+  let g: Graph = {
+    ...h.graph,
+    read:
+      ((q: never, o?: { person?: string | null }) =>
+        o?.person == ANA ? h.graph.read(q, o) : []) as Graph['read'],
+  }
+  let table = routes({ ...h, graph: g }, {
+    read: (req) => ({ person: req.headers.get('x-person') }),
+  })
+  let ask = (request: Request) =>
+    table.find((r) => routed(r, request.method, new URL(request.url).pathname))!
+      .handle(request)
+  let sha = await addressOf(text)
+  let made = await (await ask(put(sha, text, 'text/plain'))).json()
+  let status = async (path: string, person?: string) => {
+    let got = await ask(
+      new Request('http://host' + path, {
+        headers: person ? { 'x-person': person } : {},
+      }),
+    )
+    await got.body?.cancel()
+    return got.status
+  }
+  assertEquals([await status(made.url, ANA), await status(made.url)], [
+    200,
+    404,
+  ])
+  assertEquals(await status(PREFIX + sha), 404)
+})

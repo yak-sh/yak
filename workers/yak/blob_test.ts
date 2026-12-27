@@ -97,7 +97,7 @@ test('a named media upload stays seekable when its metadata changes', async () =
   )
   assertEquals(
     first.headers.get('cache-control'),
-    'private, no-cache',
+    'private, max-age=31536000, immutable',
   )
   let etag = first.headers.get('etag')!
   await first.body?.cancel()
@@ -147,7 +147,7 @@ test('a named media upload stays seekable when its metadata changes', async () =
   assertEquals(owner.status, 200)
   assertEquals(
     owner.headers.get('cache-control'),
-    'private, no-cache',
+    'private, max-age=31536000, immutable',
   )
   await owner.body?.cancel()
 })
@@ -578,7 +578,7 @@ test('the file door: a page uploads bytes and gets an address', async () => {
     assertEquals(got.headers.get('content-type'), 'image/png')
     assertEquals(
       got.headers.get('cache-control'),
-      'private, no-cache',
+      'private, max-age=31536000, immutable',
     )
     assertEquals(new Uint8Array(await got.arrayBuffer()), png)
 

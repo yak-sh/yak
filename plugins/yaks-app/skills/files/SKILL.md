@@ -1059,14 +1059,22 @@ them:
 
 `upload()` returns the content eid as `eid` and the attachment eid as
 `attachment`. Keep the attachment eid when a row needs the file's name or type.
-Identical bytes share one content row, but separate uploads have separate
-attachment rows. An upload without a name does not inherit another upload's
-name.
 
-The short blob address uses a readable attachment when one exists. With only
-access to the content row, it can serve unnamed bytes with a generic type. A
-versioned address does not grant access to the attachment that named it: if no
-readable row supports that version's name and type, it returns `404`.
+The attachment's eid is derived from the bytes, the type and the name. Uploading
+the same file again under the same name writes the same two rows. The same bytes
+under another name share the content row and get an attachment of their own, so
+one upload never renames another. An upload without a name does not take another
+upload's name.
+
+A blob address describes the file only from rows the person asking can read:
+
+- The short address, `./api/blob/<eid>`, uses an attachment they can read. With
+  access to the content row alone, it serves the bytes with no filename and a
+  type read from the bytes.
+- A versioned address, `file.url`, serves the name and type it was issued with
+  while an attachment they can read has them. Otherwise it serves the bytes as
+  the short address would.
+- When they can read no row naming the bytes, both answer `404`.
 
 **To list uploads, subscribe to the use rows.** `subscribe('.attachment', draw)`
 keeps the list current as uploads appear, change or disappear.

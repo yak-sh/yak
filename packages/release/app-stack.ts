@@ -196,6 +196,10 @@ export let stack = async (
       : via == me
       ? 'owner'
       : null
+  let read = async (req: Request) => {
+    let who = await called(req)
+    return who && appReader(who)
+  }
   let more: Record<string, Record<string, unknown>> = {
     // An upload is read on this machine; a scan or picture is read, and a
     // question about the documents answered, by the model lent.
@@ -204,12 +208,8 @@ export let stack = async (
       answer: ask,
       raster,
     },
-    '@yaks/api': {
-      read: async (req: Request) => {
-        let who = await called(req)
-        return who && appReader(who)
-      },
-    },
+    '@yaks/api': { read },
+    '@yaks/blob': { read },
     '@yaks/member': {
       guard: (host: Pick<Host, 'vocab' | 'me'>) =>
         appGuard(eid, host.vocab, vocab, { level: level(host.me) }),

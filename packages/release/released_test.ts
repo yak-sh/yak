@@ -334,3 +334,19 @@ test('a page served below its slug is based there', async () => {
   equal(html.includes('<base href="/recipes/">'), true)
   equal(html.includes('data-yak-at="/recipes/"'), true)
 })
+
+test('the same bytes under two names keep each name on a row of its own', async () => {
+  let { page } = client()
+  let sent = (name: string) =>
+    page.upload(new File(['Ten dollars'], name, { type: 'text/plain' }))
+  let first = await sent('team.txt'), second = await sent('other.txt')
+  equal(first.eid, second.eid)
+  for (let [file, name] of [[first, 'team.txt'], [second, 'other.txt']]) {
+    let got = await door((file as { url: string }).url)
+    await got.body?.cancel()
+    equal(
+      got.headers.get('content-disposition')?.includes(name as string),
+      true,
+    )
+  }
+})

@@ -834,10 +834,11 @@ and an `attachment` naming it, or the words a host passes as `naming`
 (`@yaks/blob/upload` `Naming`). The same bytes again are the same two rows, and
 an upload that names nothing keeps the name they had.
 
-App uploads (`app: true` or `naming: uploads`) keep a separate attachment for
-each upload instead. Their short address uses a readable source row, and their
-versioned address returns 404 unless a readable row supports the name and type
-in that version. The browser must revalidate the version each time.
+App uploads (`app: true` or `naming: uploads`) keep an attachment for each name
+and type the bytes are given, so naming them again renames nothing. Both
+addresses describe the bytes only from rows the reader sees (`read`, the reader
+of each request): a versioned address whose name and type no such row has serves
+them as the bare address would, revalidated each time.
 
 Every upload counts streamed body bytes. It returns 413 above the `limit`, above
 the `maxLength` of `accepts` (which blobs are taken), or past the `room` a host

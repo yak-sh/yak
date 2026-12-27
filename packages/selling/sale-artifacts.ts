@@ -1,6 +1,6 @@
 // Private artifact uploads, entitlement checks, and reference file routes.
 import { type Artifact, bodyOf, type Put } from '@yaks/blob'
-import { type Kept, useOf } from '@yaks/blob/upload'
+import type { Kept } from '@yaks/blob/upload'
 import type { Bundle, Comp } from '@yaks/graph'
 import { type Line, line, sub } from '@yaks/query'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -275,7 +275,7 @@ export let artifacts = async (
     return missing()
   }
   let [file] = await env.store(space, app).query(
-    line`.entity.eid=${await useOf(sha)}`,
+    line`.attachment.blob=${sha} .limit=1`,
   )
   if (!file?.attachment) return missing()
   let mime = String((file.attachment as Comp).mime)

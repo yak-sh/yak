@@ -66,9 +66,12 @@ export let asking = async <E extends SpeechEnv>(
   }
   let store = host.store(env, space, app)
   let graph = metaOf(store, KERNEL)
-  let [row] = await metaOf(store, vouched(asked.who)).query(
-    line`.attachment.blob=${sha} ?heard ?hearing ?failed .limit=1`,
+  let uses = await metaOf(store, vouched(asked.who)).query(
+    line`.attachment.blob=${sha} ?heard ?hearing ?failed`,
   )
+  // The same recording under several names is heard once.
+  let row = uses.find((use) => use.heard) ??
+    uses.find((use) => use.hearing) ?? uses[0]
   if (!row) {
     return json(404, 'no_such_file', 'the app keeps no file at that address')
   }
