@@ -69,7 +69,7 @@ export let { appRows, queried, queryStore, storeApi }: StoreApi<Env> =
       (await import('./join.ts')).joinable(...asked),
     join: async (...asked) => (await import('./join.ts')).join(...asked),
     formUpload: async (req, store) =>
-      (await import('./forms.ts')).formUpload(req, store),
+      (await import('@yaks/serving/app-forms')).formUpload(req, store),
     repairStatus: async (...asked) =>
       (await import('./app-errors.ts')).repairStatus(...asked),
   })

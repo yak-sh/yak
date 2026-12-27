@@ -7851,7 +7851,7 @@ export class Store extends Durable {
       return calendarIn(request, signupHost(this.#stored(this.#graph)))
     }
     // An app's form, whoever asks (@yaks/forms/routes): the edge vouches the
-    // person and answers the browser (forms.ts).
+    // person and answers the browser (@yaks/serving/app-forms).
     if (path.startsWith(FORM) && kernel) {
       return await this.#form(request, this.#graph)
     }

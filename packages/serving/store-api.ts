@@ -859,7 +859,7 @@ export let storeApis = <E extends StoreApiEnv>(
       if (path == '/blob' ? req.method != 'POST' : !writes && !looks) {
         return json(405, 'method_not_allowed')
       }
-      // A form's uploads are the app's own, whoever sends them (forms.ts): a
+      // A form's uploads are the app's own, whoever sends them (./app-forms.ts): a
       // file whole, or a large one in parts, begun and finished at its address.
       let form = formFile(path, req)
       if (form) {

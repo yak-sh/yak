@@ -753,7 +753,7 @@ export let appAccesses = <E extends AccessEnv>(
     // click in the letter, as it was. So too for somebody the app's own rows
     // list (join.ts): theirs is the Join button, not a copy (T-153688). Never the app's own worker coming back,
     // nor a sandboxed app, whose page tokens each open one store, nor the form
-    // door: a form is the app's own, shown and filled by anyone (forms.ts), and
+    // door: a form is the app's own, shown and filled by anyone (./app-forms.ts), and
     // a sample or a copy holds none of the app's forms.
     let visit: Visiting | null = null
     if (!itself && !walls && visitable(app, who) && !formPath(path, req)) {

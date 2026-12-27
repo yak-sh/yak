@@ -78,6 +78,8 @@ the timings it takes (`interaction`, `interaction-browser`).
 - `release-doors`: the doors under `/api/` that answer from an app's release:
   its files by address, splash images, which release is live, and a member's
   files drafted or published.
+- `app-forms`: an app's form door, `./api/form/`, answered in its store, and
+  which files a form takes.
 - `app-line`: an app's `./api/line`, the number it texts from.
 - `app-rtc`: an app's voice rooms door, `./api/rtc/`: who may open a call, what
   it costs the space, and the close of a call whose lease lapsed, over a host

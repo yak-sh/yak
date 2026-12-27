@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./app-forms": "./app-forms.ts",
     "./page-speaks": "./page-speaks.ts",
     "./app-line": "./app-line.ts",
     "./upload-permission": "./upload-permission.ts",
