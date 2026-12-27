@@ -30,6 +30,11 @@ option: a directory (`billing-host`), a ledger, a payment provider.
   `refusedSpend`, `atStored`, `tooManySpaces`)
 - `limit-notices`: telling a space's owners once that it reached a limit of its
   plan, from the hourly reading or a refused write (`owed`, `tellLimits`)
+- `usage`: the hour's reading of what every space's apps used and hold
+  (`reading`, `metered`), and the room a space has left for a write (`full`,
+  `fullFiles`, `mediaRoom`), over the directory, bucket and analytics a host
+  lends (`UsageHost`)
+- `usage-alert`: when the whole account's use is worth a letter (`warning`)
 - `budget`: `SpaceBudget`, a space's monthly model and voice budget, and
   `budgetLines`, the lines a person reads it in
 - `ceiling-line`: the line a connected agent hears when a space nears a ceiling,

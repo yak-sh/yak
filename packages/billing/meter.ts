@@ -364,7 +364,7 @@ export let budget = (space: Metered, now: Date = new Date()): Budget => ({
 // ---- photos and files past the allowance (T-7060) ---------------------------
 //
 // What a space holds past its plan's allowance is charged by the hour as the
-// sweep reads it (workers/yak usage.ts `measured`): the GB past it, at
+// sweep reads it (usage.ts `measured`): the GB past it, at
 // plans.ts `FILE_PRICE` a month, for one hour of the month's hours. Only what
 // its owner chose to hold past it is charged (plans.ts `filesCeiling`): a
 // space that holds more without choosing to, one that moved to a smaller

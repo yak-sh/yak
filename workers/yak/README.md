@@ -1156,9 +1156,9 @@ yak-front), was 748,000 kernel requests, 5 million CPU ms, 1.43 million Durable
 Object requests, 24,700 GB-s and 1.1 million rows written: about $2 at overage
 rates even if none of it had been included.
 
-**The alert.** Every hour the meter's sweep (usage.ts, usage-alert.ts) reads the
-account's Durable Object requests, rows read and written and duration, and every
-Worker's requests and CPU, and mails `hello@bot.yak.sh`
+**The alert.** Every hour the meter's sweep (@yaks/billing/usage, usage-alert)
+reads the account's Durable Object requests, rows read and written and duration,
+and every Worker's requests and CPU, and mails `hello@bot.yak.sh`
 (@yaks/mail/platform-letter `INTERNAL`, filed on the yaks.app project's board)
 when one passes 80% and again 100% of what the plan includes, or when a settled
 hour's rate projects $25 a day or more at overage prices. The rate reads a

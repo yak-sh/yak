@@ -17,7 +17,7 @@ import {
 } from '@yaks/billing/meter'
 import { badCap, planCard } from '@yaks/billing/billing'
 import { bill } from './billing.ts'
-import { capNotice } from './usage.ts'
+import { capNotice } from '@yaks/billing/usage'
 import { reserved } from './model-spend.ts'
 import { plans } from './payments.ts'
 

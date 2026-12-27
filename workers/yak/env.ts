@@ -224,7 +224,7 @@ export type Env = AdSettings & AiBindings & {
   // sender is lent.
   MAIL?: object
   // Account Analytics Read serves every analytics read (@yaks/cloudflare/analytics): the
-  // meter (usage.ts), the kill sweep (@yaks/directory/kills) and page visits
+  // meter (@yaks/billing/usage), the kill sweep (@yaks/directory/kills) and page visits
   // (@yaks/visits/page-views).
   // CF_ACCOUNT is public and configured in wrangler.toml. ANALYTICS_API aims
   // all of them somewhere other than Cloudflare, for a probe.

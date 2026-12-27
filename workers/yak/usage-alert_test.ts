@@ -1,7 +1,7 @@
 // Usage warnings through their pure decision and the hourly meter door.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { type Hour, type Usage, warning } from './usage-alert.ts'
+import { type Hour, type Usage, warning } from '@yaks/billing/usage-alert'
 import { API } from '@yaks/cloudflare/analytics'
 import { sweep } from './usage-testing.ts'
 import { platform } from './testing.ts'

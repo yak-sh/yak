@@ -41,7 +41,8 @@ import {
   type Tier,
   WARN,
 } from '@yaks/platform/plans'
-import { fileSizes, full, fullFiles, hourOf, measured } from './usage.ts'
+import { fileSizes, hourOf, measured } from '@yaks/billing/usage'
+import { full, fullFiles } from './usage.ts'
 import { sweep } from './usage-testing.ts'
 import { holding } from '@yaks/billing/space-held'
 import { directory } from './directory.ts'

@@ -40,7 +40,9 @@
     "./plan-browser": "./plan-browser.ts",
     "./vocab/plan.vocab.json": "./vocab/plan.vocab.json",
     "./line-spend": "./line-spend.ts",
-    "./text-spend": "./text-spend.ts"
+    "./text-spend": "./text-spend.ts",
+    "./usage": "./usage.ts",
+    "./usage-alert": "./usage-alert.ts"
   },
   "runs": {
     "./vocab": [
@@ -56,6 +58,7 @@
     "@yaks/blob": "0.2.43",
     "@yaks/browser": "0.2.43",
     "@yaks/client": "0.2.43",
+    "@yaks/cloudflare": "0.2.43",
     "@yaks/connections": "0.2.43",
     "@yaks/dashboard": "0.2.43",
     "@yaks/domains": "0.2.43",

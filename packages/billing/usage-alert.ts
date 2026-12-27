@@ -53,7 +53,7 @@ export let warning = (
   now: Usage,
   hour: Hour | null,
   sent: Alerts | null,
-) => {
+): { body: string; next: Alerts } => {
   let old = sent?.month == now.month ? sent : null
   let next = {
     month: now.month,

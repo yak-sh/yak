@@ -30,7 +30,7 @@ export type CeilingLine<E> = (
 // reply because it is the same kind of news as a break — something the agent
 // has to know and nobody said — and it wears the same mark: `notified`, here on
 // the space itself, cleared by the hourly sweep when the standing moves
-// (workers/yak usage.ts). So the agent hears a line when it is news, and not on
+// (usage.ts). So the agent hears a line when it is news, and not on
 // every reply after. Nothing is said while a space is under 80% of every
 // ceiling. Near a stored one, it also says what each app holds of it
 // (./space-held.ts), since what to delete is the agent's next question. An app

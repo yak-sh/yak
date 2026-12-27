@@ -3858,6 +3858,7 @@
             "npm:@yaks/blob@0.2.43",
             "npm:@yaks/browser@0.2.43",
             "npm:@yaks/client@0.2.43",
+            "npm:@yaks/cloudflare@0.2.43",
             "npm:@yaks/connections@0.2.43",
             "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/domains@0.2.43",
