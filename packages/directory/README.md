@@ -47,6 +47,8 @@ storage or transport; the client does not own either.
   key an hour from each colo, through the children and cache the host lends.
   `taking` answers them in the directory's store, and `using` stamps a use on
   what a person writes there.
+- `person-watch`: `personWatch(graph, host)` keeps a signed-in person's lines
+  (`person-lines`) live, asking again only those a commit changes
 - `store-alarm` finds a store that lost its alarm. Each app store and Operator
   tells the directory when its alarm is next due (`alarmTelling`, `tellAlarm`),
   kept as `store_alarm{at}` on its app or space row. The hourly `check_alarms`

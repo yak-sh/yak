@@ -89,6 +89,7 @@
     "./object-hosts": "./object-hosts.ts",
     "./pages-vocab": "./pages-vocab.ts",
     "./person-lines": "./person-lines.ts",
+    "./person-watch": "./person-watch.ts",
     "./running": "./running.ts",
     "./scrub": "./scrub.ts",
     "./seats-effects": "./seats-effects.ts",

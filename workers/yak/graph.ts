@@ -333,7 +333,6 @@ import {
   lazy,
   sleep,
   system,
-  together,
   within,
 } from '@yaks/fp'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -478,8 +477,7 @@ import { stamp, whereaboutsAsked } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import { monthOf, rowDollars } from '@yaks/billing/meter'
 import type { Payer } from '@yaks/durable-object/ceiling'
-import { beside, computed, type Reached } from '@yaks/api/reached'
-import { recallFrom, type Shelf } from '@yaks/api/recall'
+import { beside, type Reached } from '@yaks/api/reached'
 import { FILED } from '@yaks/api/refuse'
 import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
 import type { StoreKind } from '@yaks/store/store-words'
@@ -527,21 +525,17 @@ import { withheld } from '@yaks/billing/withheld'
 import { meaning, type Options as Embedding } from '@yaks/embedding/graph'
 import {
   directory,
-  directoryRows,
   fetch as directoryFetch,
   inTrash,
   regionalPageAsked,
   regionalPageRows,
 } from './directory.ts'
-import { UPDATE_WAITING } from '@yaks/dashboard/update-waiting'
 import {
   PAGE_PRESENCE,
-  personChanges,
   personLine,
   presenceWatches,
 } from '@yaks/directory/person-lines'
-import { movedSpace } from '@yaks/connections/connections-page'
-import { GRANTS } from '@yaks/dashboard/agents'
+import { personWatch } from '@yaks/directory/person-watch'
 import {
   type Committed,
   DECIDES,
@@ -551,7 +545,6 @@ import {
   raisedAt,
   unconfirmed,
 } from '@yaks/directory/fence'
-import { spaceLine } from '@yaks/dashboard/space-pages'
 import {
   retiredIn,
   scheduleMark,
@@ -994,15 +987,6 @@ let routeKind = (request: Request): string => {
     ? `${request.method} ${path}`
     : 'http other'
 }
-
-// The eid a reference property names (a read hands one back bare or as
-// `{eid, name}`).
-let refOf = (v: unknown): string | null =>
-  typeof v == 'string'
-    ? v
-    : v && typeof v == 'object' && 'eid' in v
-    ? String((v as { eid: unknown }).eid)
-    : null
 
 // A write's answer waits on the effects it runs before answering (@yaks/graph
 // `observing`), so their time is summed on its request as
@@ -2513,112 +2497,28 @@ export class Store extends Durable {
     )
     let directory = branch == null && this.kind == 'directory'
     if (directory) {
-      let pending = computed(g, {
-        yieldRecovery: yielded,
-        // Lines a door reads something else again on (reach.ts `rereading`):
-        // commits asked about together may leave one as it was last said,
-        // after the door read what they made between.
-        signals: (line) => movedSpace(line) != undefined || line == GRANTS,
-        affects: (bundles) => {
-          let changes = personChanges(bundles)
-          let apps = changes.scopedApps.length
-            ? g.get(changes.scopedApps, ['app'])
-            : []
-          let credentials = changes.credentials.length
-            ? g.get(changes.credentials, ['connection'])
-            : []
-          return after(
-            together([
-              apps,
-              credentials,
-              presenceWatches(g.read, changes.presence),
-            ]),
-            ([rows, credentials, friends]) => {
-              let spaces = new Set(
-                rows.map((b) => refOf((b.app as Comp)?.space)),
-              )
-              let owners = new Set(
-                credentials.map((b) => refOf((b.connection as Comp)?.owner))
-                  .filter((owner) => owner != null),
-              )
-              return (line, read) =>
-                changes.affects(line, spaces, {
-                  owners,
-                  person: read?.person,
-                }) ||
-                friends(line, read)
-            },
-          )
+      let env = this.#bind as Env, { storage } = this.#ctx
+      let pending = personWatch(g, {
+        committed: this.#committed,
+        revision: () => revision(this.#sql, 'data'),
+        whereabouts: (people) => this.#pageWhereabouts(g, people),
+        // What these lines take from outside the graph (a domain's DNS and
+        // its certificate) is read as a page loads and kept through this
+        // object's sleep, so a write elsewhere redraws without asking.
+        shelf: {
+          get: <T>(key: string) => storage.get<T>?.(`outside:${key}`),
+          put: (key, value) => storage.put?.(`outside:${key}`, value),
         },
+        spaceRows: async (...asked) =>
+          (await import('./space-pages.ts')).spaceRows(env, ...asked),
+        personRows: async (dir, person, line, recall) =>
+          (await import('./side.ts'))
+            .personRows(dir, person, line, env, { recall }),
+        desk: async (dir) =>
+          (await import('./updates.ts')).updatesDesk(env, dir),
         clock: clockOf(this.#time),
+        yielded,
         hold: (work) => this.#ctx.waitUntil?.(work),
-        readBatch: () => {
-          // Several tabs and views can ask for the same seats during a
-          // refresh. Share their snapshot within this batch and read again
-          // if a write lands while the views are being composed.
-          let rowsFor = async (q: Line) => {
-            let at = this.#committed()
-            let rows = await g.read(q) as DirectoryRow[]
-            return rows.map((row) => ({ ...row, policy: { revision: at } }))
-          }
-          let version: number | undefined
-          let answers = new Map<Line, ReturnType<typeof rowsFor>>()
-          let dir = directoryRows({
-            query: (q) => {
-              let current = revision(this.#sql, 'data')
-              if (version !== current) {
-                version = current
-                answers.clear()
-              }
-              let answer = answers.get(q)
-              if (!answer) {
-                answer = rowsFor(q)
-                answers.set(q, answer)
-              }
-              return answer
-            },
-            apply: async (rows) => await g.apply(rows, { trusted: true }),
-            whereabouts: (people) => this.#pageWhereabouts(g, people),
-          })
-          // What these lines take from outside the graph (a domain's DNS and
-          // its certificate) is read as a page loads and kept through this
-          // object's sleep, so a write elsewhere redraws without asking.
-          let shelf: Shelf = {
-            get: <T>(key: string) =>
-              this.#ctx.storage.get<T>?.(`outside:${key}`),
-            put: (key, value) =>
-              this.#ctx.storage.put?.(`outside:${key}`, value),
-          }
-          return async (line, read, _writer, load) => {
-            if (!read?.person) return []
-            let recall = recallFrom(shelf, load)
-            if (spaceLine(line)) {
-              let { spaceRows } = await import('./space-pages.ts')
-              let env = this.#bind as Env
-              return await spaceRows(env, dir, read.person, line, recall)
-            }
-            if (line != UPDATE_WAITING) {
-              let { personRows } = await import('./side.ts')
-              return await personRows(
-                dir,
-                read.person,
-                line,
-                this.#bind as Env,
-                { recall },
-              )
-            }
-            let { updatesDesk } = await import('./updates.ts')
-            let { waitingSeats } = await import(
-              '@yaks/dashboard/updates-across'
-            )
-            return (await waitingSeats(
-              updatesDesk(this.#bind as Env, dir),
-              read.person,
-            ))
-              .map(({ bundle }) => bundle)
-          }
-        },
-        tags: { request: 'directory read of a person' },
       })
       this.#friendsWatch = pending
       watching = beside(
