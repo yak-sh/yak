@@ -1,4 +1,6 @@
-import { equal, test, throws } from '@yaks/testing'
+import type { Clock } from '@yaks/fp'
+import { clock, equal, test, throws } from '@yaks/testing'
+import { SAVING } from './cloudflare.ts'
 import {
   filesystem,
   type Head,
@@ -10,7 +12,7 @@ import {
 
 type Stage = 'createMultipartUpload' | 'uploadPart' | 'complete' | 'put'
 
-let fixture = () => {
+let fixture = (time?: Clock) => {
   let state = new Map<string, unknown>()
   let objects = new Map<string, Uint8Array>()
   let files = new Map<string, string>()
@@ -155,6 +157,7 @@ let fixture = () => {
     'person-space',
     pause,
     () => now,
+    time,
   )
   return {
     ...held,
@@ -930,4 +933,49 @@ test('a workbench starts from an adopted archive, and never loses files to one',
     'kept',
   )
   await throws(() => made.adopt(head), 'already has files')
+})
+
+// A stop whose save is held until `finish`, its first caller already gone.
+let left = async () => {
+  let time = clock()
+  let bench = fixture(time)
+  await bench.prepare()
+  bench.files.set('/workspace/report', 'latest')
+  let began = Promise.withResolvers<void>()
+  let finish = Promise.withResolvers<void>()
+  bench.during(() => {
+    began.resolve()
+    return finish.promise
+  })
+  let ask = () => bench.shutdown(bench.stop, 25_000)
+  let gone = throws(ask, SAVING)
+  await began.promise
+  await time.advance(25_000)
+  await gone
+  return { bench, time, ask, finish }
+}
+
+test('a stop outlasting its caller goes on, and the next to ask joins it', async () => {
+  let { bench, ask, finish } = await left()
+  equal(bench.awake, true)
+  let again = ask()
+  finish.resolve()
+  await again
+  equal([bench.reads, bench.awake], [1, false])
+  await bench.prepare()
+  equal(bench.files.get('/workspace/report'), 'latest')
+})
+
+test('a stop that fails with nobody waiting tells the next to ask, then runs afresh', async () => {
+  let { bench, time, ask, finish } = await left()
+  bench.failWrite(true)
+  finish.resolve()
+  await time.advance(0)
+  await throws(ask, 'head write failed')
+  equal([bench.reads, bench.awake], [1, true])
+  bench.failWrite(false)
+  await ask()
+  equal(bench.awake, false)
+  await bench.prepare()
+  equal(bench.files.get('/workspace/report'), 'latest')
 })

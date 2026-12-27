@@ -90,6 +90,8 @@ export type SpaceOptions = {
 // The object was moved under the call, or the call never got there. The
 // provider asks whether a process started before it starts it again.
 class Unreached extends Error {}
+// The sandbox is still saving its files, and answers how that ends when asked.
+class Saving extends Unreached {}
 
 let WAITS = [500, 1000, 2000, 4000, 8000]
 // The longest command, a wait for a free container and its start.
@@ -128,14 +130,18 @@ let asking = (options: SpaceOptions) => {
     } catch (cause) {
       throw new Unreached(`${to.host} did not answer: ${cause}`, { cause })
     }
-    let said: { value?: unknown; error?: { code: string; message: string } }
+    let said: {
+      value?: unknown
+      error?: { code: string; message: string; saving?: boolean }
+    }
     try {
       said = JSON.parse(text)
     } catch {
       throw new Unreached(`${to.host} answered ${res.status} without an answer`)
     }
     if (!said.error) return said.value
-    let { code, message } = said.error
+    let { code, message, saving } = said.error
+    if (saving) throw new Saving(message)
     // The platform stopped waiting for the answer, as while a container wakes
     // and restores its files; the call itself may have gone through.
     if (code == 'moved' || (code == 'timeout' && ask != 'exec')) {
@@ -185,8 +191,16 @@ export let spaceSandboxes = (options: SpaceOptions): SandboxProvider => {
     ephemeral: true,
     retry,
     clock: options.clock,
+    // Each ask waits on the platform's side, so one follows another at once.
     trash: async (_ref, box) => {
-      await box.destroy()
+      for (;;) {
+        try {
+          await box.destroy()
+          return
+        } catch (error) {
+          if (!(error instanceof Saving)) throw error
+        }
+      }
     },
   })
   return {

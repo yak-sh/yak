@@ -47,7 +47,7 @@ import { type Bundle, mint } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { sentinelsIn, usable } from '@yaks/egress'
 import { evicted } from '@yaks/durable-object/resets'
-import { POOL_BUSY, STATUS_SILENT } from '@yaks/sandbox/cloudflare'
+import { POOL_BUSY, SAVING, STATUS_SILENT } from '@yaks/sandbox/cloudflare'
 import { asks, DOOR, LINK } from '@yaks/sandbox/space'
 import { EID } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
@@ -285,6 +285,13 @@ export let machineDoor = <E extends LinkEnv>(
       if (evicted(e)) return no(503, 'moved', e.message)
       if (e.message.includes(POOL_BUSY)) {
         return no(503, 'unavailable', POOL_BUSY)
+      }
+      // Not a failure. The code is one every machine asks again on, and
+      // `saving` tells it to go on asking.
+      if (e.message.includes(SAVING)) {
+        return Response.json({
+          error: { code: 'timeout', message: SAVING, saving: true },
+        }, { status: 503 })
       }
       // A failure to report, and a read the machine asks for again.
       if (e.message.includes(STATUS_SILENT)) {

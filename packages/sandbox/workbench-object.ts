@@ -121,7 +121,7 @@ export type Kind = {
   /** outside hosts whose signed calls go through the kernel, which swaps a
    * linked machine's sentinel for its credential */
   signs?: string[]
-  /** what a status read's deadline runs on */
+  /** what the deadlines of a status read and a stop run on */
   clock?: Clock
 }
 
@@ -189,6 +189,9 @@ export let workbenchObject = (
       this.ctx.storage,
       this.env.BLOBS,
       String(this.ctx.id),
+      undefined,
+      undefined,
+      clock,
     )
     constructor(...made: ConstructorParameters<Sdk>) {
       super(...made)
@@ -269,8 +272,8 @@ export let workbenchObject = (
       }).catch(opened.reject)
       return opened.promise
     }
-    override async destroy() {
-      await this.files.stop(() => super.destroy())
+    override async destroy(wait?: number) {
+      await this.files.stop(() => super.destroy(), wait)
       await this.meter.stopped()
     }
     async purge() {

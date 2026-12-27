@@ -21,7 +21,10 @@ let stub = <T extends object>(box: T): T =>
     },
   })
 
-type Said = { value?: unknown; error?: { code: string; message: string } }
+type Said = {
+  value?: unknown
+  error?: { code: string; message: string; saving?: boolean }
+}
 
 let linked = (before: (ask: Ask) => Said | void = () => {}) => {
   let box = sandboxes((cmd) => ({ stdout: `ran ${cmd}` }))
@@ -88,4 +91,20 @@ test('a refusal reaches the caller at once', async () => {
   let gone = linked(no('released'))
   let error = await gone.provider.request!({ id: mint() }).catch((e) => e)
   equal(error instanceof SandboxReleased, true)
+})
+
+test('disposing asks for as long as the files are being saved, then hears a failure', async () => {
+  let saving = {
+    error: { code: 'timeout', message: 'still saving', saving: true },
+  }
+  let left = 20
+  let slow = linked(() => left-- > 0 ? saving : undefined)
+  await slow.provider.dispose({ id: mint() })
+  equal(slow.asked.length, 21)
+  left = 2
+  let lost = linked(() =>
+    left-- > 0 ? saving : { error: { code: 'sandbox', message: 'disk gone' } }
+  )
+  await throws(() => lost.provider.dispose({ id: mint() }), 'disk gone')
+  equal(lost.asked.length, 3)
 })

@@ -6,7 +6,7 @@ import { type Bundle, mint } from '@yaks/graph'
 import { KERNEL } from '@yaks/store/meta'
 import { MACHINES_AWAKE } from '@yaks/platform/plans'
 import { sign } from '@yaks/identity/token'
-import { type Box, hold, STATUS_SILENT } from '@yaks/sandbox/cloudflare'
+import { type Box, hold, SAVING, STATUS_SILENT } from '@yaks/sandbox/cloudflare'
 import { spaceSandboxes } from '@yaks/sandbox/space'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import { directory, over, stamp } from './directory.ts'
@@ -110,6 +110,30 @@ test('a silent status read is asked again by the machine', async () => {
   }
   assertEquals((await workspace.look(run))?.exit, { code: 0 })
   assertEquals(reads, 2)
+})
+
+test('disposing waits out a save longer than one request', async () => {
+  let { box, provider } = await setup()
+  let id = mint()
+  let { workspace } = await provider.request!({ id })
+  await workspace.write('a.txt', 'hello')
+  let get = box.WORKBENCH.get, waits: unknown[] = []
+  box.WORKBENCH.get = (name) => {
+    let one = get(name)
+    return {
+      ...one,
+      destroy: (wait?: number) =>
+        waits.push(wait) > 8
+          ? one.destroy()
+          : Promise.reject(new Error(SAVING)),
+    }
+  }
+  await provider.dispose({ id })
+  assertEquals(waits.length, 9)
+  assertEquals(waits.every((wait) => Number(wait) < 50_000), true)
+  await throws(() => workspace.read('a.txt'), 'disposed')
+  await provider.restore!({ id })
+  assertEquals(await workspace.read('a.txt'), 'hello')
 })
 
 test('the free plan offers a linked machine no sandbox', async () => {

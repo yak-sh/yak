@@ -52,7 +52,8 @@ export type Box = {
     opts?: { encoding?: string },
   ): Promise<{ content: string }>
   readBytes(path: string): Promise<Bytes>
-  destroy(): Promise<unknown>
+  /** Stop, its files kept first. Past `wait` ms it throws {@link SAVING}. */
+  destroy(wait?: number): Promise<unknown>
   setSleepAfter?(after: string): unknown
 }
 
@@ -137,6 +138,11 @@ let afterUpdate = async <T>(read: () => Promise<T>, clock = system) => {
  * error's message crosses from the object to its caller, so it is known by it. */
 export let STATUS_SILENT =
   'The sandbox did not answer a process status read in time.'
+
+/** What a container still saving its files says to a caller whose wait is
+ * over. The save goes on, and asking again waits for the same one. */
+export let SAVING =
+  'The sandbox is still saving its files. Ask again to wait for it to finish.'
 
 /** A status read, answered or given up on. It is short and changes nothing,
  * but the SDK's RPC connection sets no deadline on a call, so one the container

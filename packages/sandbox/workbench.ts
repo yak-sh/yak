@@ -850,6 +850,10 @@ export let workbenches = <S extends Tenant>(
     return [command, { ...opts, timeout }]
   }
 
+  // How long a machine's request waits on a sandbox saving its files, inside
+  // the 50 s the platform gives a request (@yaks/workerd/defects-runtime).
+  let CLOSING = 25_000
+
   /** A linked machine's sandbox in its space. It wears no grant, its awake
    * seconds are counted by its own object, and its place is one of the
    * machines' own, so it takes none from a member or an Operator. A call is
@@ -875,7 +879,7 @@ export let workbenches = <S extends Tenant>(
     // Letting go is never refused for want of a plan or of seconds.
     if (ask == 'destroy') {
       if (!mine || mine.disposed) return null
-      await elapsed('sandbox_wait', () => box.destroy(), 'destroy')
+      await elapsed('sandbox_wait', () => box.destroy(CLOSING), 'destroy')
       await disposeLinked(store, at, Date.now())
       return null
     }

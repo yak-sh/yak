@@ -1,5 +1,6 @@
 import { bucketCode, BucketUnavailable, patient } from '@yaks/blob'
-import { resolvers, sleep } from '@yaks/fp'
+import { type Clock, resolvers, sleep, within } from '@yaks/fp'
+import { SAVING } from './cloudflare.ts'
 import { script } from './recovery-script.ts'
 
 /** A container's current archive. */
@@ -51,7 +52,9 @@ type Recovery = {
   save(): Promise<void>
   use<T>(act: () => Promise<T>): Promise<T>
   idle(busy: () => Promise<boolean>, stop: () => Promise<void>): Promise<void>
-  stop<T>(act: () => Promise<T>): Promise<T>
+  /** Save, then `act`. A caller that waits only `wait` ms is thrown `SAVING`
+   * while it goes on; the next to ask joins it and hears how it ended. */
+  stop(act: () => Promise<unknown>, wait?: number): Promise<void>
   purge(stop: () => Promise<unknown>): Promise<void>
   adopt(head: Head): Promise<void>
   reset(): void
@@ -212,6 +215,7 @@ export let recovery = (
   id: string,
   pause: (ms: number) => Promise<void> = sleep,
   now: () => number = Date.now,
+  clock?: Clock,
 ): Recovery => {
   let { run } = box
   let prepared: Promise<void> | undefined
@@ -309,17 +313,33 @@ export let recovery = (
     })().finally(() => {
       checkpoint = undefined
     })
-  let stop = async <T>(act: () => Promise<T>) => {
-    await save()
-    let result = await act()
-    prepared = undefined
-    return result
+  // The stop under way, or one that failed with nobody left waiting to hear.
+  let stopping: Promise<true> | undefined
+  let stop = async (act: () => Promise<unknown>, wait?: number) => {
+    let mine = stopping ??= locked(async () => {
+      await save()
+      await act()
+      prepared = undefined
+      return true as const
+    })
+    let heard = () => {
+      if (stopping == mine) stopping = undefined
+    }
+    mine.then(heard, () => {})
+    let ended = await (wait == null ? mine : within(mine, wait, clock))
+      .catch((error) => {
+        heard()
+        throw error
+      })
+    if (!ended) throw new Error(SAVING)
   }
   return {
     prepare,
     save: () => locked(save),
     use: <T>(act: () => Promise<T>) => {
       wanted?.()
+      // What this call changes needs a stop of its own.
+      stopping = undefined
       let result = access.then(async () => {
         try {
           await prepare()
@@ -362,7 +382,7 @@ export let recovery = (
         if (wanted == arriving) wanted = undefined
       })
     },
-    stop: (act) => locked(() => stop(act)),
+    stop,
     // The caller reaches this only after the person confirms their purge.
     // Stop first so no command can create unarchived state during removal.
     purge: (stop: () => Promise<unknown>) =>
