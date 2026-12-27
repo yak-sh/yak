@@ -1826,6 +1826,32 @@ A restore across a store move was run there on 2026-12-27 (T-11765), with
   did before the move. The way back brought the versions and later writes back.
 - **Unavailable:** 8.3 s without an answer; the calls took 10.4 s and 11.3 s.
 
+### Putting it back while held
+
+`admin_directory_restore` needs a directory that starts, and it loses every
+write since the bookmark. `recoverHeld`
+([@yaks/directory](../../packages/directory/README.md#putting-the-directory-back-while-held))
+needs neither, and carries the later changes across. All of yaks.app is
+unavailable meanwhile, and a person decides to run it.
+
+1. Set the kernel's `RESTORE_KEY` secret to a new random value.
+2. Land one commit that sets `RESTORE = "on"` under `[vars]` and leaves any
+   store move that is being undone not `live`. Every later build then carries
+   the hold. A hold deployed only by hand is lifted by the next push to main.
+3. Check the hold at the restore door: `POST /_restore/directory` without the
+   key answers 403 while held and 404 while serving. Public pages prove nothing,
+   since the edge goes on answering them from its cache.
+4. Run `recoverHeld` with the bookmark, on a private disk, and read its plan
+   before agreeing to it. Where the file can't be read, name the last bookmark
+   that can and the seats somebody has verified.
+5. Once it has finished, land the commit that removes `RESTORE`, delete the
+   secret and delete the copies.
+
+From the rewind until the last comparison passes, a mark in the `BLOBS` bucket
+keeps the directory closed even if the hold is lifted. A build older than
+`639ecfb30d` doesn't read that mark, and neither does a start that can't reach
+the bucket.
+
 ## Store archetypes
 
 User apps, the platform directory, and the Git object store compose the same
