@@ -22,11 +22,9 @@ import {
 import { connectionActs } from '@yaks/connections/connection-acts'
 import { connectionDoors } from '@yaks/connections/connection-doors'
 import { connectionApps } from '@yaks/connections/connection-apps'
-import { recoveryAt, spaceExport } from '@yaks/connections/recovery'
+import { spaceExports } from '@yaks/connections/space-exports'
 import { passkeysOf, proved, relying } from '@yaks/identity/passkeys'
 import type { Directory } from '@yaks/platform/directory-client'
-import type { Space } from '@yaks/platform/directory-types'
-import type { Who } from '@yaks/platform/caller'
 import { workerKeys } from './platform-keys.ts'
 import { erasuresOf, meta } from './speaks.ts'
 import { letterRows, mail } from './mail-host.ts'
@@ -85,32 +83,12 @@ export let { connectionsAsked, connectionsOf, connectionsRow } = connectionRows<
 /** What an app gets from its connections (@yaks/connections/connection-apps). */
 export let { connectedEnv, rebind, carried, usedBy } = connectionApps(reads)
 
-/** The space's keys as the text its recovery keys open, or null for a space
- * with none (@yaks/connections/recovery). */
-export let exported = (env: Env, space: Space): Promise<string | null> =>
-  spaceExport(env, readOf(env), space, () => workerKeys(env))
-
-/** The recovery keys in effect for a space. */
-export let recipientsOf = async (env: Env, space: Space): Promise<string[]> =>
-  (await recoveryAt(env, readOf(env), space.eid)).recipients
-
-/** The space's keys as the file its recovery keys open, for an owner to keep
- * (@yaks/connections/recovery); null for anyone else, or a space with no key. */
-export let exportOf = async (
-  env: Env,
-  space: Space,
-  who: Who,
-): Promise<Response | null> => {
-  if (who.role != 'owner') return null
-  let text = await exported(env, space)
-  return text == null ? null : new Response(text, {
-    headers: {
-      'content-type': 'text/plain; charset=utf-8',
-      'content-disposition': `attachment; filename="${space.slug}.age"`,
-      'cache-control': 'no-store',
-    },
-  })
-}
+/** A space's keys as the file its recovery keys open
+ * (@yaks/connections/space-exports). */
+export let { exported, recipientsOf, exportOf } = spaceExports<Env>({
+  readOf,
+  workerKeys: (env) => workerKeys(env),
+})
 
 /** The directory the connections' doors ask, as apps.ts asks it. */
 export let dirOf = (env: Env) =>

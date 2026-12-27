@@ -1410,7 +1410,8 @@ the space's rows from its host.
   `settings-browser` (the settings pages' script: their Save bar, over those
   drafts), `credential-drafts`, `credential-draft-move`.
 - Recovery keys: `recovery` (a space's recovery keys and the export they open)
-  and `recovery-browser`.
+  and `recovery-browser`, and `space-exports`, that export as a file over a
+  host's reads.
 - A space's Gmail: `gmail-mailbox`, `gmail-mailbox-tool`, `gmail-outbox`, and
   `gmail-post`, which chooses, sends from and polls the mailbox.
 - `google-tools`: the tools a person's Google Calendar and Gmail connections
