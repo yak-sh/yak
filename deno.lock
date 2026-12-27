@@ -4288,7 +4288,8 @@
             "npm:@yaks/ram@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/tools@0.2.43",
-            "npm:@yaks/vocab@0.2.43"
+            "npm:@yaks/vocab@0.2.43",
+            "npm:@yaks/workerd@0.2.43"
           ]
         }
       },

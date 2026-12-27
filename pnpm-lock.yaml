@@ -1900,6 +1900,9 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
 
   packages/connections:
     dependencies:

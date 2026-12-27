@@ -19,7 +19,7 @@ test('a nested call counts on the tally of the request that made the bridge', as
   let target = tallying(
     tally,
     () =>
-      bridging({
+      bridging(Object)({
         call: seen,
         read: seen,
         file: seen,

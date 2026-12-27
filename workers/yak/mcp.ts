@@ -164,7 +164,7 @@ import { inApp } from '@yaks/operator/operator-graph-tools'
 import { url as hostUrl } from '@yaks/platform/host'
 import { QUERY_GUIDE } from '@yaks/store/query-refusal'
 import { source, within } from '@yaks/workerd/rate'
-import * as appAddress from './app-address.ts'
+import { addressDoor } from '@yaks/directory/app-address-door'
 import { foresee } from './unseen.ts'
 import { scheduleUse } from '@yaks/directory/used'
 
@@ -588,6 +588,11 @@ let canary = async (req: Request, env: Env): Promise<Response> => {
   return json(500, { error: { code: 'defect', message: 'sent' } })
 }
 
+let appAddress = addressDoor<Env>({
+  asking,
+  directory: (env) => directory(bound(env.DIRECTORY, dirPart.fetch, env)),
+})
+
 // The entry point, with the stopwatch and the round-trip tally running
 // (@yaks/workerd/timing, hops.ts): `answered` below is the whole call, and everything it
 // awaits counts its hops here, so `Server-Timing` reports both where the time
@@ -604,7 +609,7 @@ let answered = async (
 ): Promise<Response> => {
   let url = new URL(req.url)
   if (url.pathname == CANARY && req.method == 'POST') return canary(req, env)
-  if (url.pathname == '/api/app') return appAddress.fetch(req, env)
+  if (url.pathname == '/api/app') return appAddress(req, env)
   if (!connectorPath(url.pathname)) {
     return json(404, { error: { code: 'not_found' } })
   }

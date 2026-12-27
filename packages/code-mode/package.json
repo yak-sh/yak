@@ -8,6 +8,7 @@
     "./repl": "./repl.ts",
     "./repl-object": "./repl-object.ts",
     "./repl-rows": "./repl-rows.ts",
+    "./script-worker": "./script-worker.ts",
     "./worker-loader": "./worker-loader.ts",
     "./deno": "./deno.ts",
     "./vocab": "./vocab.ts"
@@ -27,6 +28,7 @@
   "devDependencies": {
     "@yaks/esbuild": "0.2.43",
     "@yaks/ram": "0.2.43",
-    "@yaks/testing": "0.2.43"
+    "@yaks/testing": "0.2.43",
+    "@yaks/workerd": "0.2.43"
   }
 }

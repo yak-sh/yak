@@ -26,6 +26,10 @@ can also supply scoped egress, browser access, billing, and REPL objects. The
 evaluator retries an invocation only when the runtime says it did not start, and
 disposes the RPC call when the caller aborts.
 
+`@yaks/code-mode/script-worker` holds what that evaluator needs of the Workers
+runtime: `lending`, the egress, tail and browser a script's Worker is lent over
+the host's own entrypoints, and `bridging`, its way back to the caller's tools.
+
 ## On a computer
 
 `@yaks/code-mode/deno` provides an evaluator that runs each script in a `deno`
