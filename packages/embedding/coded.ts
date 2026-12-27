@@ -42,8 +42,10 @@ export let heal = (db: Statements, limit = 128): number | Promise<number> => {
     let rows = db.query(select({
       cols: [col('owner', 'f'), col('vec', 'e')],
       from: table(FLOATS, 'f'),
+      // Cross, so the set drives: once ANALYZE has counted the vectors, a plain
+      // join reads every one of them to look each up in an empty set.
       joins: [{
-        how: 'join',
+        how: 'cross',
         src: table(TABLE, 'e'),
         on: eq(col('owner', 'e'), col('owner', 'f')),
       }],
