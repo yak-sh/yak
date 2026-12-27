@@ -48,8 +48,8 @@ export type StoreRewindsHost =
     lexicon: () => Promise<void>
     /** the filter the directory names of this store's eids */
     eids: { keeps: () => boolean; forgot: () => Promise<unknown> }
-    /** sets the alarm that came back with the rows */
-    renew: () => Promise<unknown>
+    /** sets the alarm that came back with the rows, or rings now if asked */
+    renew: (fallback?: number) => Promise<unknown>
     /** runs work free of the store's ceiling */
     free: <T>(work: () => T) => T
     confirming: <T>(work: () => T | Promise<T>) => Promise<T>
@@ -122,8 +122,9 @@ export let storeRewinds = (host: StoreRewindsHost): StoreRewinds => {
     if (!host.directory()) return await app.settle(host.name())
     let was = mark()?.id
     await host.rewind()?.settle()
-    // The alarm came back with the rows, and nothing scheduled it.
-    if (mark()?.id != was) await host.renew()
+    // The restored file may have work but no deliverable alarm. Renew the
+    // stored alarm if it came back, otherwise give the restored work a turn.
+    if (mark()?.id != was) await host.renew(host.clock().now())
   }
 
   return {

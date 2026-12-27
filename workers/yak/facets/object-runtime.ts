@@ -30,6 +30,26 @@ export let shelved = (env: Env): Env => ({
 export let instrumented = async <C>(load: Promise<C>) =>
   (await import('../defects-runtime.ts')).instrument(await load)
 
+// The normal tracker boundary is inside the class that failed to load.
+export let alarmLoadFailure: NonNullable<Deferred['alarmLoadFailure']> = async (
+  error,
+  [state, env],
+) => {
+  let { entry } = await import('../defects-runtime.ts')
+  let { defect } = await import('@yaks/workerd/defects')
+  let request = 'load Store for alarm'
+  await entry(
+    env as Env,
+    request,
+    () =>
+      Promise.resolve(defect(error, {
+        request,
+      })),
+    undefined,
+    state,
+  )
+}
+
 // A class's object, made the way the runtime constructs it.
 type Class = new (...args: never[]) => object
 export let made = (C: Class, prepare = filed) => (ctx: never, env: Env) =>

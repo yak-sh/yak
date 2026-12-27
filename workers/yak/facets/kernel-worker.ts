@@ -32,6 +32,7 @@ import type { Bundle } from '@yaks/graph'
 import type { Explanation } from '@yaks/tracker/resolution'
 
 import {
+  alarmLoadFailure,
   DURABLE,
   entered,
   instrumented,
@@ -140,6 +141,7 @@ export let classes: Record<string, Deferred> = {
   ...typeof YAK_EXTERNAL_STORE != 'undefined' && YAK_EXTERNAL_STORE ? {} : {
     Store: {
       base: DurableObject,
+      alarmLoadFailure,
       before: beforeDirectory(async () =>
         (await import('../directory-words.ts')).directoryWords
       ),

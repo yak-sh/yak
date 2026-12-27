@@ -28,7 +28,40 @@ export type Before = (
   next: () => Promise<unknown>,
 ) => Promise<unknown> | undefined
 
+/** Where a host reports an alarm it rescheduled because its object did not load. */
+export type AlarmLoadFailure = (
+  error: unknown,
+  args: unknown[],
+) => void | Promise<void>
+
 type Answering = Record<string, (...args: unknown[]) => unknown>
+
+type AlarmState = { storage?: { setAlarm?: (at: number) => Promise<void> } }
+type AlarmDelivery = { retryCount?: number }
+
+// Cloudflare gives up after six retries. Preserve its usual retries and error
+// reporting, then set a new alarm if the object still cannot load. This runs
+// outside the failing module; it cannot rescue an entry that itself fails to
+// load. A running object's own alarm handler still manages its own failures.
+let deferAlarm = async (
+  args: unknown[],
+  delivery: AlarmDelivery | undefined,
+  error: unknown,
+  report?: AlarmLoadFailure,
+) => {
+  let storage = (args[0] as AlarmState | undefined)?.storage
+  if (delivery?.retryCount !== 6 || !storage?.setAlarm) throw error
+  await storage.setAlarm(Date.now() + 60_000)
+  try {
+    await report?.(error, args)
+  } catch (reporting) {
+    console.error('yak alarm object load report failed', reporting)
+  }
+  console.error(
+    'yak alarm: object did not load; trying again in a minute',
+    error,
+  )
+}
 
 /** `Base` with `methods`, each of which loads what `load` gives, makes one
  * object with it from the constructor's arguments, and answers through it.
@@ -40,6 +73,7 @@ export let deferred = (
   methods: readonly string[],
   around?: Around,
   before?: Before,
+  alarmLoadFailure?: AlarmLoadFailure,
 ): new (...args: unknown[]) => object => {
   let loaded = lazy(load)
   let args = new WeakMap<object, unknown[]>()
@@ -64,7 +98,19 @@ export let deferred = (
   for (let method of methods) {
     Object.defineProperty(Lazy.prototype, method, {
       value(this: object, ...given: unknown[]) {
-        let next = async () => (await object(this))[method](...given)
+        let next = () =>
+          object(this).then(
+            (o) => o[method](...given),
+            method == 'alarm'
+              ? (error) =>
+                deferAlarm(
+                  args.get(this)!,
+                  given[0] as AlarmDelivery | undefined,
+                  error,
+                  alarmLoadFailure,
+                )
+              : undefined,
+          )
         let call = () =>
           before?.(args.get(this)!, method, given, next) ?? next()
         return around ? around(args.get(this)!, method, call, given) : call()

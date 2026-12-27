@@ -96,8 +96,9 @@ export type Clock = {
   /** Have the runtime schedule the alarm a restore put back. The alarm's time
    * is kept in the object's database, and a new instance takes the one it
    * finds as scheduled already: only a change of it is told to the scheduler
-   * (workerd actor-committer.c++ `startPrecommit`), so it moves by 1 ms. */
-  renew(): Promise<void>
+   * (workerd actor-committer.c++ `startPrecommit`), so it moves by 1 ms.
+   * With `fallback`, an absent or stale alarm is set for that instant. */
+  renew(fallback?: number): Promise<void>
   /** Delete the alarm, for an object put to sleep: a ring already under way
    * sets none when it ends. One armed after stands. */
   clear(): Promise<void>
@@ -169,9 +170,10 @@ export let clock = (
       if (held == null || at < held) await set(at)
     })
 
-  let renew = () =>
+  let renew = (fallback?: number) =>
     change(async (held) => {
       if (held != null) await set(held - 1)
+      else if (fallback != null) await set(fallback)
     })
 
   let clear = () => {

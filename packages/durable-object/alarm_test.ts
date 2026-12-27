@@ -204,6 +204,25 @@ test('an alarm a restore put back is scheduled once renewed', async () => {
   assertEquals(scheduled, 4999)
 })
 
+test('a restored file with no deliverable alarm can schedule a turn', async () => {
+  let now = 10 * LOST, held: number | null = null
+  let time = clock(
+    {
+      getAlarm: () => Promise.resolve(held),
+      setAlarm: (at) => Promise.resolve(void (held = at)),
+    },
+    {},
+    { now: () => now },
+  )
+  await time.renew()
+  assertEquals(held, null)
+  await time.renew(now)
+  assertEquals(held, now)
+  held = now - LOST - 1
+  await time.renew(now)
+  assertEquals(held, now)
+})
+
 test('between works the loop hands the object back, so a request waiting meanwhile runs', async () => {
   let seen: string[] = []
   let { time } = loop({

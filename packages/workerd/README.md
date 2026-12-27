@@ -90,8 +90,10 @@ classes by name. Each plugin's `./worker` facet may give:
   gives each.
 - `classes`: the Durable Object and entrypoint classes it defines, by the name
   `wrangler.toml` binds. Each is made at once and loads its code on its first
-  call, so a cold isolate evaluates only what woke it. A class marked `entered`
-  runs each call inside the Worker's entry as `<Name> <method>`.
+  call, so a cold isolate evaluates only what woke it. If an alarm reaches its
+  last runtime retry and the object still cannot load, the entry logs the
+  failure and sets the alarm a minute out rather than losing it. A class marked
+  `entered` runs each call inside the Worker's entry as `<Name> <method>`.
 - `hold`: whether an env holds the Worker, and what it still answers. A held
   Worker answers requests with the hold's own `fetch`, and refuses every letter,
   queue batch and class call the hold does not admit. An object's alarm is put

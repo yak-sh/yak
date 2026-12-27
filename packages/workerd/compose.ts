@@ -24,7 +24,12 @@ import {
   revealed,
   used,
 } from '@yaks/host/config'
-import { type Before, deferred, type Made } from './deferred.ts'
+import {
+  type AlarmLoadFailure,
+  type Before,
+  deferred,
+  type Made,
+} from './deferred.ts'
 import type { Context, Env } from './worker.ts'
 
 /** The boundary every invocation enters: the Worker's own handlers, and each
@@ -55,6 +60,8 @@ export type Deferred = {
   /** whether each call enters {@link Entry} as `<Name> <method>` */
   entered?: boolean
   before?: Before
+  /** reports a cold alarm that had to be scheduled again */
+  alarmLoadFailure?: AlarmLoadFailure
 }
 
 /** A route a plugin adds to a Worker, which may pass (@yaks/api/routed). */
@@ -226,6 +233,7 @@ export let compose = (
             )
           : undefined,
         before(name, c.before),
+        c.alarmLoadFailure,
       )
     }
   }
