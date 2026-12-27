@@ -334,6 +334,40 @@ test('a claim the store refused unserved is sent again, and its run is done', as
 })
 
 for (let queued of [false, true]) {
+  test(`a ring its room's reset lost is sent again, rung ${queued ? 'through a Queue' : 'as a service'}`, async () => {
+    let time = clock(1_000_000)
+    let s = made(
+      ({ entity }, _tx, write) => write([{ entity, letter: { sent: true } }]),
+      queued,
+      1,
+      { clock: time },
+    )
+    let lost = Promise.withResolvers<void>(), calls = 0
+    s.rooms.set('0  shop', {
+      fetch: () => {
+        calls++
+        // The next call finds the live room.
+        s.rooms.delete('0  shop')
+        lost.resolve()
+        return Promise.reject(
+          new Error(
+            'Internal error while starting up Durable Object storage caused ' +
+              'object to be reset; reference = rldj49ek',
+          ),
+        )
+      },
+    })
+    await s.send('/apply', letter)
+    await lost.promise
+    await time.advance(1000)
+    await s.settled()
+    equal(calls, 1)
+    equal(await sent(s.read), [true])
+    equal(s.errors, [])
+  })
+}
+
+for (let queued of [false, true]) {
   test(`as many rooms work as there are runs, rung ${queued ? 'through a Queue' : 'as a service'}`, async () => {
     let gate = Promise.withResolvers<void>(),
       five = Promise.withResolvers<void>()

@@ -11,7 +11,15 @@ import type { Children } from '@yaks/host/children'
 import { type Config, holding, type Options, revealed } from '@yaks/host/config'
 import { type Hired, hired, type Lent } from '@yaks/host/hired'
 import { type Namespace, stubOf } from './door.ts'
-import { jittered, retried, untouched } from './resets.ts'
+import {
+  jittered,
+  killed,
+  retried,
+  stalled,
+  starved,
+  unserved,
+  untouched,
+} from './resets.ts'
 import type { Ring } from './rings.ts'
 
 /** The runtime lets work after an answer run 30 seconds, then cuts it without
@@ -184,14 +192,31 @@ export let rung = <Env extends object>(
       })
     }
   }
-  // Settled once the room heard, never once it has worked.
-  let enter = async (rooms: Namespace, ring: Placed) => {
-    let { kind, name, n } = ring
-    let answer = await stubOf(rooms, `${n} ${kind} ${name}`).fetch(
-      new Request('https://room/ring', {
-        method: 'POST',
-        body: JSON.stringify(ring),
-      }),
+  // Settled once the room heard, never once it has worked. A room heard twice
+  // does the work once, so a ring its reset or crowded object lost is sent
+  // again. A kill for its limits is reported first, or the resend would hide it.
+  let enter = async (env: Env, rooms: Namespace, ring: Placed) => {
+    let { kind, name: store, n } = ring
+    let { clock = system, report } = holds(env)
+    let answer = await retried(
+      async () => {
+        try {
+          return await stubOf(rooms, `${n} ${kind} ${store}`).fetch(
+            new Request('https://room/ring', {
+              method: 'POST',
+              body: JSON.stringify(ring),
+            }),
+          )
+        } catch (error) {
+          if (killed(error) || starved(error) || stalled(error)) {
+            await told(report)(error, `ring ${name}`)
+          }
+          throw error
+        }
+      },
+      true,
+      unserved,
+      jittered(clock),
     )
     await answer.body?.cancel()
     if (!answer.ok) throw new Error(`a room answered a ring ${answer.status}`)
@@ -229,7 +254,7 @@ export let rung = <Env extends object>(
         await work(env, ring, staying, {
           hear: (heard) => this.#heard = heard,
           full: () =>
-            void enter(rooms, { ...ring, n: ring.n + 1 })
+            void enter(env, rooms, { ...ring, n: ring.n + 1 })
               .catch((error) => told(report)(error, `ring ${name}`)),
         })
       } finally {
@@ -243,7 +268,7 @@ export let rung = <Env extends object>(
       if (request.method != 'POST') return new Response(null, { status: 404 })
       let ring = await request.json() as Ring
       let { rooms } = holds(env)
-      if (rooms) await enter(rooms, { ...ring, n: 0 })
+      if (rooms) await enter(env, rooms, { ...ring, n: 0 })
       else ctx.waitUntil(work(env, ring, TAKING))
       return new Response(null, { status: 202 })
     },
@@ -253,7 +278,7 @@ export let rung = <Env extends object>(
         messages.map(async ({ body }) => {
           let ring = body as Ring, { rooms, report } = holds(env)
           if (!rooms) return await work(env, ring, STAYING)
-          await enter(rooms, { ...ring, n: 0 })
+          await enter(env, rooms, { ...ring, n: 0 })
             .catch((error) => told(report)(error, `ring ${name}`))
         }),
       )
