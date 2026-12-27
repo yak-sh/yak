@@ -1,4 +1,4 @@
-import { line } from '@yaks/query'
+import { line, sub } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
 // Hosted transcripts advance through independently owed effects: session_run
 // owns one model/context step and session_tool owns one call. Committed inputs,
@@ -19,6 +19,7 @@ import { guarded, token } from '@yaks/graph/guard'
 import { effectsIn } from '@yaks/vocab'
 import { Interrupted } from '@yaks/tools/errors'
 import { actionable, exceptionOf } from '@yaks/tools/fault'
+import { OPEN } from '@yaks/tools/result'
 import {
   dependents,
   settled,
@@ -141,8 +142,10 @@ export let RUN = '@yaks/session/run'
 
 let ENDED: TranscriptStatus[] = ['settled', 'failed', 'stopped']
 
-// A background call some runner claimed and nothing has answered.
-let HELD = line`.call&.entry&.tool_async&.execution&!results`
+// A background call some runner claimed and nothing has answered. The marks of
+// a call that ended come first, so a start reads the calls still open rather
+// than every background call the store ever ran.
+let HELD = line`${sub(OPEN)}&.tool_async&.entry&.call&!results`
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
