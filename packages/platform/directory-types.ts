@@ -131,7 +131,7 @@ export type Space = Metered & {
   // Basis points set for this space. An unset fee inherits the platform rate.
   fee?: number | null
   // The site the box was given when it opened a build here, and when
-  // (newcomer.ts `previewing`); null for every space no box was given an
+  // (@yaks/directory/newcomer `previewing`); null for every space no box was given an
   // address for, which is almost all of them.
   preview?: Preview | null
   // Whether the agent has already been told where this space stands against
@@ -266,7 +266,7 @@ export type AppInfo = {
   // The splash images drawn for it, by their set's key (@yaks/serving/splash).
   splash?: Drawn
   // The site somebody else may own that this app was rebuilt from
-  // (newcomer.ts `previewing`): until its domain is verified here the app is
+  // (@yaks/directory/newcomer `previewing`): until its domain is verified here the app is
   // that site's private preview. Null for every other app.
   preview?: Preview | null
   // When this app's store was seeded and by which release (seed.ts), null
@@ -507,7 +507,7 @@ export type Metered = {
   budget: number | null
   // The platform's monthly Free plan allowance, where the owner set one.
   freeMonthly?: number | null
-  // Whether that budget is a newcomer's one build (newcomer.ts `oneBuild`):
+  // Whether that budget is a newcomer's one build (@yaks/directory/newcomer `oneBuild`):
   // what lifts it is keeping the app, so its refusals ask for their email
   // rather than offering a plan (@yaks/billing/standing `UNKEPT`).
   newcomer?: boolean

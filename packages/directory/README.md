@@ -73,6 +73,14 @@ storage or transport; the client does not own either.
   `unplaced`, since the backup doesn't say where it went.
 - `whereabouts` keeps where each person is available now, and `located` roughly
   where they are, over the directory its host lends.
+- `newcomer` is a stranger's one free build: the space opened for it, what its
+  Operator may do, and handing it to the account that keeps it (`newcomersOf`).
+- `closing` is the pages that close a space, do an act only a person may confirm
+  and move a space to another address (`closingOf`).
+- `schedules` is what a release seeds the directory's sweeps with, and `work`
+  the directory's effects that reach stores, Operators, mail and payments
+  (`directoryWork`), over what its host lends. `work-names` lists them without
+  loading them.
 - `people-reach` is what `member_add`, `member_remove`, `grant` and the app role
   tools (@yaks/member) reach for one caller (`peopleReachOf`), over the stores,
   letters and Operators its host lends.

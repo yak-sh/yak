@@ -592,7 +592,7 @@ await proof('asking for a remake leaves serving checks standing', async () => {
   return () => equal(asked, { fences: 0, current: true })
 })
 
-// A sweep's schedule brought forward (@yaks/release/rewrap `forward`)
+// A sweep's schedule brought forward (@yaks/directory/schedules `forward`)
 // patches its wake alone, and the stamp that patch carries is unfenced too.
 await proof(
   'moving a sweep’s wake leaves serving checks standing',

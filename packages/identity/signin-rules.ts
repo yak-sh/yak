@@ -360,7 +360,7 @@ export let called = (address: string): string | undefined =>
  * minted wearing it. A bundle naming nothing but its eid writes nothing.
  * A sign-in decides it inside the guess that opens (signin-graph.ts
  * `arrival`), and a newcomer's browser asking is handed what the newcomer
- * built after it (newcomer.ts `keep`).
+ * built after it (@yaks/directory/newcomer `keep`).
  *
  * ```ts
  * import { arriving } from './signin-rules.ts'

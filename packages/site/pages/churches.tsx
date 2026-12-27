@@ -5,13 +5,13 @@
 // ad for churches points, so that address is its canonical one. Its box is the
 // home page's, a first build with no sign-up, asking for the web address of
 // the site the church has now: the Operator reads it and builds theirs from
-// it (newcomer.ts `worded`, `rebuilding`). Words typed in the box are built as
+// it (@yaks/directory/newcomer `worded`, `rebuilding`). Words typed in the box are built as
 // an idea, as the home page's are.
 //
 // The about 3 minutes its copy says a church's site takes, from the button to
 // the Operator saying it is live, is two live builds of a church's own site:
 // 2 minutes 50 seconds through this page's box, and 3 minutes 40 seconds
-// before the Operator was told how (newcomer.ts `rebuilding`). The page first
+// before the Operator was told how (@yaks/directory/newcomer `rebuilding`). The page first
 // showed after 83 and 81 seconds.
 import type { ReactElement } from 'react'
 import { Button, Card, Field, Form, Plan as Offer, Plans } from '@yaks/ui'

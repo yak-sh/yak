@@ -24,7 +24,7 @@ import { refuse } from '@yaks/tools/arguments'
  * uploads, so nothing moves.
  */
 // Born in a space the box was given a site's address for, an app is that
-// site's preview (newcomer.ts `previewing`): private, whatever was asked.
+// site's preview (./newcomer.ts `previewing`): private, whatever was asked.
 export let born = (
   space: Space,
   slug: string,

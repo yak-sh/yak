@@ -638,7 +638,7 @@ let chatParts = async <E extends ChatEnv>(
       // `talk`).
       // Their address, which signs them in by a code and keeps the space,
       // its apps and this chat as theirs, back on this page (identity.ts
-      // `landed`, newcomer.ts `keep`).
+      // `landed`, @yaks/directory/newcomer `keep`).
       standing?.newcomer
         ? keepCard({
           title: 'Open this build on any device',

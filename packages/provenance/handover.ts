@@ -1,4 +1,4 @@
-// One person's rows becoming another's (newcomer.ts `keep`): every row that
+// One person's rows becoming another's (@yaks/directory/newcomer `keep`): every row that
 // names `from`, read by `.refs=from&*`, names `to` instead. The directory
 // moves its seats and browsers this way, and a space's Operator store its
 // conversations, requests, asks, wake-ups, drafts and Updates, so whatever

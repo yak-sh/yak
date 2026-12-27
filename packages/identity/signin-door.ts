@@ -522,10 +522,10 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
 
   // The row of a person somebody can sign in as: one wearing an address or a
   // number, else null. A newcomer wears neither, and whoever started their
-  // build may still hold their browser (identity.ts `begun`), so a door that
+  // build may still hold their browser (./signin-door.ts `begun`), so a door that
   // mints a credential reaching past this browser (a standing link, OAuth
   // consent) mints none for them: the account is the person their address
-  // makes them (newcomer.ts `keep`, T-770).
+  // makes them (@yaks/directory/newcomer `keep`, T-770).
   type Addressed = { email?: { address: string }; phone?: { number: string } }
 
   let addressed = async (env: E, person: string | null) => {
@@ -1061,7 +1061,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     // straight on their own (T-149706), where /manage was one more trip for the
     // browser that found it again: the one the code's own write found marked
     // theirs (T-150300) or minted them, having none (T-151251), which a
-    // newcomer's handover leaves theirs (newcomer.ts `keep` marks what it hands
+    // newcomer's handover leaves theirs (@yaks/directory/newcomer `keep` marks what it hands
     // over theirs only for somebody with no space), else found, marked or
     // minted in one write (directory.ts `own`), once, here, after the handover:
     // somebody owning spaces none marked theirs, or handed a newcomer's.
@@ -1164,12 +1164,12 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
    * An app idea from the home page's box, built (D-146737). Somebody signed in
    * builds in their own space. A stranger becomes a newcomer: a person with no
    * address yet, signed in on this browser, whose space holds one build's
-   * dollars (newcomer.ts `oneBuild`), once the day and their address have builds
+   * dollars (@yaks/directory/newcomer `oneBuild`), once the day and their address have builds
    * left (`counted`); past either they meet the sign-in card saying so. Words
    * that are the web address of the site they have now ask for it rebuilt
-   * (newcomer.ts `worded`), as the site of the `org` the page's box named, and
+   * (@yaks/directory/newcomer `worded`), as the site of the `org` the page's box named, and
    * what is built from it is a private preview until they show the site is
-   * theirs (newcomer.ts `previewing`).
+   * theirs (@yaks/directory/newcomer `previewing`).
    */
   let begun = async (
     req: Request,
@@ -1537,7 +1537,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
   }
 
   // Whether this browser is a newcomer's with a build, which signing in on it
-  // hands to the account it proves (newcomer.ts `keep`).
+  // hands to the account it proves (@yaks/directory/newcomer `keep`).
   let building = async (env: E, req: Request) => {
     let person = await browser(env, req)
     let dir = dirOf(env)
@@ -1888,7 +1888,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
           303,
         )
       },
-      // The home page's box (newcomer.ts): the words go to the Operator of the
+      // The home page's box (@yaks/directory/newcomer): the words go to the Operator of the
       // space they build in, and the browser follows them into its chat. A
       // landing page whose box asks for a site says whose (`org`).
       start: async () => {

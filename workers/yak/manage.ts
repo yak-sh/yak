@@ -2069,7 +2069,7 @@ let saved = async (
     } catch (error) {
       if (!(error instanceof CallError)) throw error
       let said = { say: sentence(error.message), no: true }
-      // A refusal that asks the person for something (newcomer.ts `unkeptTool`)
+      // A refusal that asks the person for something (@yaks/directory/newcomer `unkeptTool`)
       // is said by the card that asks for it, not in the Operator's words.
       return refusal(
         req,

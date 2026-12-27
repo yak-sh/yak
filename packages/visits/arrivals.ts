@@ -7,7 +7,7 @@
 //
 //   box          the home page's box opened their newcomer (identity.ts
 //                `begun`), in the same write; keeping it hands it over
-//                (newcomer.ts `keep`)
+//                (@yaks/directory/newcomer `keep`)
 //   login        their first sign-in, by code, link or Google (identity.ts
 //                `landed`), carrying their browser's arrival (arrival.ts)
 //   connector    the same, begun from an assistant's connector, which names

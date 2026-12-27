@@ -1730,7 +1730,7 @@ let read = (r: Response, html: string) => {
 }
 
 // What deleting this space would destroy, as the page names it. A GET only
-// ever draws (identity.ts `closing`), so asking changes nothing.
+// ever draws (@yaks/directory/closing `closing`), so asking changes nothing.
 export let doomedIn = async (session: string, slug: string) => {
   let r = await sent(
     apex(`/space/${slug}/delete`),

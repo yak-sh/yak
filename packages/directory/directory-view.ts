@@ -212,7 +212,7 @@ let starter: Renderer = {
   },
 }
 
-// A visitor's build (newcomer.ts), drawn on the admin's Visitor builds page:
+// A visitor's build (./newcomer.ts), drawn on the admin's Visitor builds page:
 // the space the home page's box opened, when, what its models spent this
 // month against its budget, its apps, and who kept it by signing up, if
 // anybody has, or that it went to the trash unkept. The row opens the space.

@@ -93,8 +93,8 @@ export let forUs = (
 // token a person granted for one app's MCP server opens that server and
 // nothing else, since its holder was only ever handed that app. `true` is
 // any one door, for the account discovery that names who granted it
-// (identity.ts `/oauth/userinfo`): the token endpoint mints a token for no
-// resource but ours and an app's door (identity.ts `elsewhere`).
+// (@yaks/identity/oauth-door `/oauth/userinfo`): the token endpoint mints a token for no
+// resource but ours and an app's door (@yaks/identity/oauth-door `elsewhere`).
 let only = (audience: string | string[] | undefined, door: string | true) => {
   let named = [audience ?? []].flat()
   return named.length > 0 &&

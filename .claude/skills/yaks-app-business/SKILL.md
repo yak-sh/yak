@@ -348,7 +348,7 @@ Jeff's: a reading writes nothing in Meta.
   plans. /churches keeps the rebuild in a church's words and links there for
   that answer. The box on both asks for the web address of the site they have
   now, and the newcomer's Operator reads it and builds theirs from it
-  (newcomer.ts `worded`, `REBUILDING`) as a private preview, published only once
+  (@yaks/directory/newcomer `worded`, `REBUILDING`) as a private preview, published only once
   the person verifies that site's domain on their space (`previewing`); words
   typed there are built as an idea. A page's time to build is one measured on a
   live build. An ad test gets a landing page and never changes the home page. A

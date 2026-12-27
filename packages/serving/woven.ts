@@ -663,7 +663,7 @@ export let bylineOf = (
 }
 
 /** The badge, including the identifying label on every site's preview
- * (workers/yak newcomer.ts `previewing`), and the optional paid byline. */
+ * (workers/yak @yaks/directory/newcomer `previewing`), and the optional paid byline. */
 /// badged({ tier: 'plus' }, { preview: { site: 'https://www.bakery.example/' } }, {}) -> { badge: 'https://yaks.app/', preview: 'bakery.example' }
 /// badged({ tier: 'plus' }, {}, {}, 'https://bakery.example/') -> { badge: null }
 /// badged({ tier: 'plus', byline: true }, {}, {}) -> { badge: 'https://yaks.app/', byline: 'https://yaks.app/organizations' }

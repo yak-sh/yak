@@ -86,7 +86,7 @@ import { operatorsHost } from './operator-tools.ts'
 /**
  * The platform's verbs, as a plugin on the caller's graph: the whole tool
  * table, for everybody, and for a newcomer only the ones that build
- * (newcomer.ts `confined`). It contributes no components — the words are the apps'
+ * (@yaks/directory/newcomer `confined`). It contributes no components — the words are the apps'
  * own — only tools, and every one of them is bound to the person asking.
  *
  * With nobody asking it is the same list (T-34541): a tool that needs a token

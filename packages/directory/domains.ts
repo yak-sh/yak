@@ -469,7 +469,7 @@ export let refresh = async (
   ) {
     let at = new Date().toISOString()
     // Verified, it shows the site a preview here was rebuilt from is theirs
-    // (newcomer.ts `unveiled`), and the preview lifts in the same write.
+    // (./newcomer.ts `unveiled`), and the preview lifts in the same write.
     let lifted = owned && !row.verified ? await unveiled(env.read, row) : []
     let applied = await env.stamp({
       entities: [...lifted, {

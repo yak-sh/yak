@@ -444,7 +444,7 @@ export type Row = MeteredRow & {
   }
 }
 
-/** Whether a person's row is a newcomer's (newcomer.ts): the home page's box
+/** Whether a person's row is a newcomer's (@yaks/directory/newcomer): the home page's box
  * signed their browser in, and they have no address and no number yet. */
 export let newcomerIs = (
   r?: Pick<Row, 'newcomer' | 'email' | 'phone'>,

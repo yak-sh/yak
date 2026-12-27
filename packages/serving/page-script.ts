@@ -49,7 +49,7 @@ let FILES = [
 export type Scripts = {
   badge: string | null
   /** The host of the site a preview was rebuilt from, which its badge says
-   * this page is not (newcomer.ts `previewing`). */
+   * this page is not (@yaks/directory/newcomer `previewing`). */
   preview?: string | null
   /** What the paid space's optional "Website by yaks.app" byline opens. */
   byline?: string

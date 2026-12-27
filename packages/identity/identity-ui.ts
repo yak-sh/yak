@@ -128,7 +128,7 @@ let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
     )
 
   // Where `back` is a page on a space, the line naming that address, on a card
-  // that names no app (identity.ts `shopAt`) and on a letter's link: somebody
+  // that names no app (./signin-door.ts `shopAt`) and on a letter's link: somebody
   // who tapped "sign in" there reads where they are going, not a pitch for
   // building apps. Only a host under the apex is named; any other address is the
   // door's to judge, and the card says nothing.
@@ -171,7 +171,7 @@ let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
   // soft refusal, when there was one: a sign-in link that had already been used
   // lands here, carrying whatever it was going to finish (identity.ts, T-34351).
   //
-  // `texts` is whether a code can go by text (identity.ts `textable`): then the
+  // `texts` is whether a code can go by text (./signin-door.ts `textable`): then the
   // one box takes an email address or a US mobile number (T-136826), and what
   // giving a number agrees to sits under it, where it is read before sending.
   // The note stands aside once the box holds an address, so a person typing
@@ -179,7 +179,7 @@ let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
   //
   // `copy` is the published app `back` installs, when it is one (`copying`).
   //
-  // `shop` names the one app the sign-in is for (identity.ts `appNamed`): the
+  // `shop` names the one app the sign-in is for (./signin-door.ts `appNamed`): the
   // one an assistant asks to use (app-mcp.ts), or the one whose address, on
   // yaks.app or its own domain, they are going back to. Its customer reads the
   // shop's name, never a pitch for building apps.
@@ -819,7 +819,7 @@ let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
   // space is named before the press, as the sign-in card names it (`welcome`).
   // Every card names its account: the address a letter's code was mailed to, or
   // whose a standing link is. `keeps` says the build this browser began signed
-  // out goes to that account on the press (newcomer.ts `keep`), and `shop` names
+  // out goes to that account on the press (@yaks/directory/newcomer `keep`), and `shop` names
   // the app the letter was for, as its card and the letter did.
   let askLink: IdentityPages['askLink'] = (
     t,
@@ -961,7 +961,7 @@ export type IdentityPages = {
     // `Ticket`). Only a ticket the platform signed can say so.
     forever?: boolean
     // Why this cannot happen at all — a space that is still paying, or one
-    // already in the trash (erase.ts `refused`, identity.ts `closing`). The page
+    // already in the trash (erase.ts `refused`, @yaks/directory/closing `closing`). The page
     // then names the reason and offers no form.
     stop?: string
     why?: string

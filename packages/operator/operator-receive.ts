@@ -55,7 +55,7 @@ export type Request = {
   // request for a new app (operator-view.ts `NEW_APP`).
   new_app?: boolean
   // Begun from a box given the web address of a site, on the `chat`
-  // channel: its words carry what to do with it (newcomer.ts `REBUILDING`).
+  // channel: its words carry what to do with it (@yaks/directory/newcomer `REBUILDING`).
   rebuild?: boolean
   // In a group text, everyone else in it besides its sender (`address`) and
   // the number it reached (`reply_to`), who all read the answer; `person`

@@ -193,7 +193,7 @@ export let state = (connected: boolean, agents?: number) => ({
 })
 
 /** A newcomer's free-build space asks for their email (yaks.app's
- * newcomer.ts): a card that sends them a code, which signs them in and keeps
+ * @yaks/directory/newcomer): a card that sends them a code, which signs them in and keeps
  * the space as theirs, back at `back`. What they were refused asks for it in
  * these words, where their Operator reads the refusal itself. */
 export let keepCard = ({ title, says, back, className }: {

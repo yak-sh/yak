@@ -115,7 +115,7 @@ export let codeLetter = (
 
 /**
  * The letter a code goes out in when it was asked for to use one shop, from
- * an assistant or its own domain (identity.ts `appNamed`): the shop's, naming
+ * an assistant or its own domain (./signin-door.ts `appNamed`): the shop's, naming
  * it, the way the card did (signin-pages.ts `askEmail`). Its customer came to
  * buy, so there is no Operator and no invitation to build, and a reply is no
  * sign-up.

@@ -118,7 +118,7 @@ let addressOf = (s: { email?: string; phone?: string }) =>
 // else somebody new. Reusing a newcomer cancels every browser credential in
 // the same transaction that attaches the verified address (T-839); whoever
 // held a copy must not inherit the account (T-770). The proof boundary first
-// revokes credentials held outside the directory (identity.ts `arrivingOn`).
+// revokes credentials held outside the directory (./signin-door.ts `arrivingOn`).
 // Their sign-in stamp and own space are answered beside them in this trip.
 let arrival = (
   tx: Tx,

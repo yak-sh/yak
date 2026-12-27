@@ -7,7 +7,7 @@ import type { OperatorStore as Store } from './operator-store.ts'
 
 /** Everything in a space's Operator store that named `from` names `to`
  * (handover.ts), so their conversation, requests, asks, wake-ups, drafts and
- * Updates are `to`'s: newcomer.ts `keep`, into an account they already had.
+ * Updates are `to`'s: @yaks/directory/newcomer `keep`, into an account they already had.
  * Their conversation stays where it is and is said to be `to`'s one. */
 export let handOver = async (
   store: Store,

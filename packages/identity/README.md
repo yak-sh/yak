@@ -47,10 +47,11 @@ their author once it signs in.
 
 Each name is `@yaks/identity/<name>`.
 
-- Signing in: `signin`, `signin-rules`, `signin-page` (an app's own sign-in
-  page), `signin-copy`, `signin-provider`, `oidc` (Continue with Google or
-  Apple), `identity-routes`, `identity-ui`, `identity-consent`, `link`,
-  `handoff`, `passkeys` and `passkey-browser`.
+- Signing in: `signin-door` (every way in and where it lands, `signInOf` over
+  the directory, mail, phones and pages a host lends), `signin`, `signin-rules`,
+  `signin-page` (an app's own sign-in page), `signin-copy`, `signin-provider`,
+  `oidc` (Continue with Google or Apple), `identity-routes`, `identity-ui`,
+  `identity-consent`, `link`, `handoff`, `passkeys` and `passkey-browser`.
 - Callers and credentials: `asking` (who a request is from, by cookie, OAuth
   token or grant), `session` (the session cookie's life), `token`, `grants`
   (`keyring` is what a sandbox host lends @yaks/platform's workbench),

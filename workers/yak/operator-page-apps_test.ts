@@ -43,7 +43,7 @@ test('a chat with no app beside it stays as it is when the Operator changes one'
   page.leave()
 })
 
-// A newcomer (newcomer.ts), whose Operator is making them an app.
+// A newcomer (@yaks/directory/newcomer), whose Operator is making them an app.
 let newcomer = crypto.randomUUID()
 await directoryOf(p.env.STORE).apply({
   entities: [

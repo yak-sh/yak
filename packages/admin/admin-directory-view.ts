@@ -150,7 +150,7 @@ let starters = (d: Reading) => {
     : empty('Nobody has been given the starter yet')
 }
 
-// Every visitor's build (newcomer.ts), newest first: each space the home
+// Every visitor's build (@yaks/directory/newcomer), newest first: each space the home
 // page's box opened a newcomer (its `visitor_build`), and who owns it now when
 // a newcomer no longer does: whoever kept it by signing up (newcomer.ts
 // `keep`). One a test account kept, such as an agent's check of the path, is

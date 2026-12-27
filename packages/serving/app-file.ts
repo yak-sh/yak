@@ -353,7 +353,7 @@ export let appFile = async (
 // door at the address the browser asked (a custom domain's, carried here),
 // named as an endpoint group, with nel asking for the failures that never
 // reached us at all.
-// A site's preview (newcomer.ts `previewing`) asks too that no search engine
+// A site's preview (@yaks/directory/newcomer `previewing`) asks too that no search engine
 // index or follow any of it.
 export let reporting = (
   res: Response,
