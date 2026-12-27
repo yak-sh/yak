@@ -191,6 +191,10 @@ work on whole stores, and `routes`, the client an app's pages import.
   itself
 - `client`: the app binding of `@yaks/client` (`watch`, `readOnce`, `apply`),
   with app services and compatibility exports
+- `vouches`: `vouches(vouchOf)`, whom the kernel vouched for at one store, by
+  person, agent and browser
+- `store-guard`: `storeGuard(app, vocab, manifest, host)`, @yaks/member's write
+  guard over those vouches, which stands down for the kernel's own writes
 - `app-writes`: `vouching`, the graph plugin that mirrors a vouched person;
   `grantEid` and `staleGrant`
 - `app-read`: `appRead`, an app's query route: listings, aggregates and ranked

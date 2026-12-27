@@ -98,6 +98,8 @@
     "./log-doors": "./log-doors.ts",
     "./kernel-door": "./kernel-door.ts",
     "./store-doors": "./store-doors.ts",
+    "./vouches": "./vouches.ts",
+    "./store-guard": "./store-guard.ts",
     "./caller-left": "./caller-left.ts",
     "./tool-door": "./tool-door.ts",
     "./moves": "./moves.ts",

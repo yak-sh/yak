@@ -1,3 +1,5 @@
+import { vouches } from '@yaks/store/vouches'
+import { storeGuard } from '@yaks/store/store-guard'
 import { storeFences } from '@yaks/directory/store-fences'
 import { callerLeft } from '@yaks/store/caller-left'
 import { slowRequests } from '@yaks/directory/slow-requests'
@@ -82,7 +84,6 @@ import { firstVersions } from '@yaks/store/first-versions'
 import { owedLenses } from '@yaks/store/lens-install'
 import { PASSES } from '@yaks/platform/names'
 import {
-  appGuard,
   appStanding,
   authenticating,
   callerRead,
@@ -103,7 +104,7 @@ export {
   type Vouch,
   vouchOf,
 } from '@yaks/member/app-authority'
-import { staleGrant, vouching } from '@yaks/store/app-writes'
+import { vouching } from '@yaks/store/app-writes'
 export { grantEid } from '@yaks/member/app-authority'
 import {
   type Context as AppContext,
@@ -315,7 +316,6 @@ import type {
   ReadOpts,
 } from '@yaks/graph'
 import { applyOptions, graph } from '@yaks/graph'
-import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { Refused, status } from '@yaks/graph/errors'
 import { storeWorkspace } from './sandbox.ts'
 import { heldBy } from '@yaks/mail/mailboxes'
@@ -469,7 +469,7 @@ import { EIDS_WAIT, tell as tellEids } from '@yaks/directory/eid-filter'
 import { keeper } from '@yaks/directory/eid-keeper'
 import { added, eids as everyEid } from '@yaks/sqlite/meta'
 import { writeLog } from '@yaks/sqlite/writes'
-import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
+import { instrumentActor } from '@yaks/platform/instrument'
 import { runsAs } from '@yaks/connector/app-command'
 import { graphCommands } from '@yaks/connector/graph-commands'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
@@ -1041,14 +1041,14 @@ export class Store extends Durable {
             throw error
           }
         }
-        return store.#routeStanding(request, () =>
+        return store.#vouches.during(request, () =>
           store.#apply.apply(request, mark))
       },
       authorize: async (request) => {
         if (request.headers.has(ROUTE_MEMORY)) {
           await store.#learn(request)
         }
-        await store.#routeStanding(
+        await store.#vouches.during(
           request,
           () =>
             store.#apply.authorize(request),
@@ -1088,7 +1088,7 @@ export class Store extends Durable {
     tags: () => store.#tags(),
     authorize: (request) =>
       editing(
-        policy(store.#graph.storage, { ignore: store.#staleGrant }),
+        policy(store.#graph.storage, { ignore: store.#vouches.stale }),
         () => store.#get('app'),
         store.#auth,
         (req) => store.#vouchOf(req),
@@ -1978,7 +1978,7 @@ export class Store extends Durable {
                 this.#guarding(app, vocab, meant(said ?? this.#get('vocab'))),
                 sessionAccess(
                   app,
-                  (actor) => this.#authority(actor),
+                  (actor) => this.#vouches.authority(actor),
                   options.vocab,
                 ),
               ]
@@ -2115,7 +2115,8 @@ export class Store extends Durable {
               ? [
                 using(() => !this.#useScope.getStore()?.administrative),
                 connectionAccess(
-                  (actor) => this.#authority(actor)?.person ?? actor.by ?? null,
+                  (actor) =>
+                    this.#vouches.authority(actor)?.person ?? actor.by ?? null,
                   PLATFORM_SPACE,
                 ),
               ]
@@ -2123,7 +2124,8 @@ export class Store extends Durable {
             ...(app
               ? [
                 this.#guarding(app, vocab, meant(this.#get('vocab'))),
-                sessionAccess(app, (actor) => this.#authority(actor), vocab),
+                sessionAccess(app, (actor) =>
+                  this.#vouches.authority(actor), vocab),
               ]
               : []),
             ...(!meta && app ? [this.#posting()] : []),
@@ -2277,10 +2279,10 @@ export class Store extends Durable {
     // and the mode with it, so a store told its access changed follows the
     // new word without a reboot.
     this.#auth = authenticating(
-      policy(g.storage, { ignore: this.#staleGrant }),
+      policy(g.storage, { ignore: this.#vouches.stale }),
       () => this.#get('app'),
       (v) => {
-        if (!this.#rememberedVouch.getStore()) this.#vouch(v)
+        if (!this.#vouches.remembered()) this.#vouches.vouch(v)
       },
       (req) => this.#vouchOf(req),
     )
@@ -2356,7 +2358,7 @@ export class Store extends Durable {
         hold: (work) => this.#ctx.waitUntil?.(work),
       })
     }
-    let local = policy(g.storage, { ignore: this.#staleGrant })
+    let local = policy(g.storage, { ignore: this.#vouches.stale })
     let pages = graphPages({
       graph: g,
       subs,
@@ -2385,7 +2387,7 @@ export class Store extends Durable {
       news: () => {
         if (main) this.#heralds.herald()
       },
-      authority: (actor) => this.#authority(actor),
+      authority: (actor) => this.#vouches.authority(actor),
       roleLevel: (roles) => this.#roleLevel(roles),
       standing: (person, actor, held) =>
         this.#socketStanding(local, person, actor, held, branch),
@@ -2536,7 +2538,7 @@ export class Store extends Durable {
     directory: () => this.#bind.STORE,
     now: () => this.#now(),
     transport: () => this.#directoryTransport(),
-    vouch: (value) => this.#vouch(value),
+    vouch: (value) => this.#vouches.vouch(value),
     roles: (names) => this.#roleLevel(names),
     passes: (eids) => this.#passesOpen(eids),
     // Learning the directory's authority is store bookkeeping. A read
@@ -2786,13 +2788,13 @@ export class Store extends Durable {
         reads(access, v.level, v.friend) ||
         !v.roles && reads(access, await local.levelOf(person, app))
       ) {
-        this.#vouch(v)
+        this.#vouches.vouch(v)
         return true
       }
     } catch (error) {
       caught(error, { request: 'socket authorize', store: this.#name() })
     }
-    if (person) this.#forget(actor, person)
+    if (person) this.#vouches.forget(actor, person)
     return false
   }
 
@@ -2832,80 +2834,22 @@ export class Store extends Durable {
     if ((draft?.branch ?? undefined) != branch || role != held.level) {
       return false
     }
-    this.#vouch({ person: null, via, level: role, title: null, browsers: [] })
+    this.#vouches.vouch({
+      person: null,
+      via,
+      level: role,
+      title: null,
+      browsers: [],
+    })
     return true
   }
 
-  #vouched = new Map<string, Vouch>()
-  #rememberedVouch = new AsyncLocalStorage<Vouch | undefined>()
-  #routeStanding<T>(request: Request, answer: () => T): T {
-    // A dry run can rehearse a visitor's write with editor standing on the
-    // sample. That standing must never outlive the request.
-    let url = new URL(request.url)
-    let check = request.method == 'POST' && url.pathname == '/apply' &&
-      url.searchParams.has('check')
-    let vouch = request.headers.has(ROUTE_MEMORY) || check
-      ? this.#vouchOf(request)
-      : undefined
-    return vouch || this.#rememberedVouch.getStore()
-      ? this.#rememberedVouch.run(vouch, answer)
-      : answer()
-  }
-  #delegated = new Map<string, Vouch>()
-  // What the kernel vouched for a browser with nobody signed in, by its
-  // instrument: a visitor reading the sample or in a store of their own.
-  #browsers = new Map<string, Vouch>()
-
-  #writerKey(actor: Actor) {
-    return JSON.stringify([actor.by, actor.via ?? null])
-  }
-
-  #vouch(v: Vouch) {
-    if (!v.person) {
-      if (v.via && v.level) this.#browsers.set(v.via, v)
-      else if (v.via) this.#browsers.delete(v.via)
-      return
-    }
-    this.#vouched.set(v.person, v)
-    if (v.actor && v.actor != v.person) {
-      this.#delegated.set(
-        this.#writerKey({
-          by: v.actor,
-          via: v.via ?? undefined,
-        }),
-        v,
-      )
-    }
-  }
-
-  #authority(actor: Actor | null | undefined): Vouch | undefined {
-    let route = this.#rememberedVouch.getStore()
-    if (
-      route && actor &&
-      (actor.by
-        ? actor.by == (route.actor ?? route.person) &&
-          actor.via == (route.via ?? undefined)
-        : actor.via && instrumentEid(actor.via) == route.via)
-    ) return route
-    return actor?.by
-      ? this.#delegated.get(this.#writerKey(actor)) ??
-        this.#vouched.get(actor.by)
-      : actor?.via
-      ? this.#browsers.get(instrumentEid(actor.via))
-      : undefined
-  }
-
-  #forget(actor: Actor | null | undefined, person: string) {
-    this.#vouched.delete(person)
-    if (actor) this.#delegated.delete(this.#writerKey(actor))
-  }
-
-  #staleGrant = (row: Bundle): boolean =>
-    staleGrant(row, (person) => this.#vouched.get(person))
+  // Whom the kernel vouched for (@yaks/store/vouches).
+  #vouches = vouches((request) => this.#vouchOf(request))
 
   #vouching = vouching({
     app: () => this.#get('app'),
-    authority: (actor) => this.#authority(actor),
+    authority: (actor) => this.#vouches.authority(actor),
   })
 
   /**
@@ -2949,56 +2893,15 @@ export class Store extends Durable {
   // guard on, which refuses a write rather than admitting one.
   #kernelling = false
 
-  /**
-   * @yaks/member's guard, with the one writer it is not about taken out.
-   *
-   * The guard asks whether the actor may write this app. The platform is not an
-   * actor — it writes about the app rather than in it: the break it noted
-   * (unseen.ts `noted`), the mark on a line it served. That door is
-   * {@link Store.fetch}'s `x-yak-kernel` branch, which no client can reach
-   * (door.ts `storeOf` strips the whole vouch set), and a batch through it
-   * carries no person to hold a level — so the rule as written would refuse
-   * exactly the writes the platform must always be able to make.
-   *
-   * The rule itself stays @yaks/member's, and so do the floors and paces an
-   * app's own words declare (`vocab`). Only who it is asked about is ours, and
-   * which of this platform's words ask a level of their own (`FLOORS`), and
-   * those a visitor's writes are held below (`VISITING`).
-   */
-  #guarding(app: string, vocab: Vocab, manifest: VocabDoc): Plugin {
-    let standing = {
-      level: (_who: unknown, writer: Actor) => {
-        let held = this.#authority(writer)
-        return held?.roles
-          ? this.#roleLevel(held.roles)
-          : held?.level ?? undefined
-      },
-      holder: (writer: Actor) => {
-        let held = this.#authority(writer)
-        return held?.person && held.roles
-          ? { person: held.person, roles: held.roles }
-          : undefined
-      },
-      ignore: this.#staleGrant,
+  // The guard this store's graph writes under (@yaks/store/store-guard).
+  #guarding = (app: string, vocab: Vocab, manifest: VocabDoc): Plugin =>
+    storeGuard(app, vocab, manifest, {
+      authority: this.#vouches.authority,
+      roleLevel: (names) => this.#roleLevel(names),
+      ignore: this.#vouches.stale,
       now: () => this.#now(),
-    }
-    let plugin = appGuard(app, vocab, manifest, standing)
-    let guard = plugin.hooks?.precondition
-    let visitor = appGuard(app, vocab, manifest, standing, true).hooks
-      ?.precondition
-    return {
-      ...plugin,
-      hooks: {
-        ...plugin.hooks,
-        precondition: (bundles, tx, err, context) =>
-          this.#kernelling || !guard
-            ? bundles
-            : this.#authority(writerOf(bundles))?.visit && visitor
-            ? visitor(bundles, tx, err, context)
-            : guard(bundles, tx, err, context),
-      },
-    }
-  }
+      kernel: () => this.#kernelling,
+    })
 
   // One batch, applied as the caller the door decided it is. `trusted` is two
   // things at once and they are the same thing: @yaks/graph admits the
@@ -3170,7 +3073,7 @@ export class Store extends Durable {
     graph: () => this.#graph,
     statements: (graph) =>
       storageStatements(graph.storage as { statements?: Statements }),
-    person: (actor) => this.#authority(actor)?.person,
+    person: (actor) => this.#vouches.authority(actor)?.person,
     level: async (space, app, person) =>
       (await this.#standing(this.#directory(), space, app, person, mayWrite))
         .role,
@@ -3184,7 +3087,7 @@ export class Store extends Durable {
     if (!held || held.app.trashed || held.space.trashed) {
       throw new Refused('The app is unavailable.')
     }
-    let authority = this.#authority(actor)
+    let authority = this.#vouches.authority(actor)
     let person = runsAs(app, actor, authority?.person, false)
     let level = person == app
       ? 'editor' as const
@@ -3221,11 +3124,11 @@ export class Store extends Durable {
       }
     },
     context: () => this.#expires?.context,
-    ignore: this.#staleGrant,
-    authority: (actor) => this.#authority(actor),
+    ignore: this.#vouches.stale,
+    authority: (actor) => this.#vouches.authority(actor),
     learn: (req) => this.#learn(req),
     vouchOf: (req) => this.#vouchOf(req),
-    vouch: (value) => this.#vouch(value),
+    vouch: (value) => this.#vouches.vouch(value),
     commandAt: async (...args) =>
       (await import('./app-command.ts')).commandAt(this.#bind as Env, ...args),
     used: () => this.#used(true),
@@ -3994,7 +3897,7 @@ export class Store extends Durable {
             : undefined,
         authorize: (request) =>
           editing(
-            policy(g.storage, { ignore: this.#staleGrant }),
+            policy(g.storage, { ignore: this.#vouches.stale }),
             () => this.#get('app'),
             this.#auth,
             (req) => this.#vouchOf(req),
@@ -4740,8 +4643,8 @@ export class Store extends Durable {
       clock: clockOf(this.#time),
       read: (req) => this.#callerRead(req),
       speak: (rows, g) => this.#rowNames.speak(rows, g),
-      vouch: (v) => this.#vouch(v),
-      ignore: this.#staleGrant,
+      vouch: (v) => this.#vouches.vouch(v),
+      ignore: this.#vouches.stale,
       spoke: (line) => this.#spoke(line),
       taught: (answer) => this.#taught(answer, shape.vocab),
       tags: () => this.#tags(),
@@ -5159,11 +5062,11 @@ export class Store extends Durable {
     borrows(new URL(request.url).searchParams.get('q') ?? '', this.#uses())
 
   // Who opened a socket's watch, as the door that let the socket in vouched
-  // them (`#auth`, `#authority`): what its HTTP door hands a store it asks
+  // them (`#auth`, `#vouches`): what its HTTP door hands a store it asks
   // (`vouchedAs`). Its person and level are the socket's as they stand now
   // (`sockets`' `read`); each home's standing is read by `homesOf`.
   #opener(opts?: ReadOpts, writer?: PeerWriter): Who {
-    let v = this.#authority(writer?.actor)
+    let v = this.#vouches.authority(writer?.actor)
     let via = v?.via ?? writer?.actor?.via
     return {
       person: opts?.person ?? null,
@@ -5346,7 +5249,7 @@ export class Store extends Durable {
 
   /** Every door but the write log's, for an object that is ready. */
   #serve(request: Request, notice: number | null = null): Promise<Response> {
-    return this.#routeStanding(request, () => this.#answer(request, notice))
+    return this.#vouches.during(request, () => this.#answer(request, notice))
   }
 
   // What this store answers beside its reads and writes: the directory's own
@@ -5661,7 +5564,7 @@ export class Store extends Durable {
     },
     vouch: (request) => {
       let vouch = this.#vouchOf(request)
-      this.#vouch(vouch)
+      this.#vouches.vouch(vouch)
       return vouch
     },
     speaks: (comp) => !!this.#graph.vocab.comp(comp),
