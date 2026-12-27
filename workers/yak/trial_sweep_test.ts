@@ -1,4 +1,4 @@
-// The trial sweep (trial.ts) over a platform in memory: nothing until
+// The trial sweep (@yaks/billing/trial-sweep) over a platform in memory: nothing until
 // `TRIALS` says trials began, then a space made before that moment is given
 // its trial with its notice, and an owner away for a week stops its clock.
 import { clock, test } from '@yaks/testing'
@@ -9,7 +9,7 @@ import { directory, fetch, stamp } from './directory.ts'
 import { bound } from './env.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
-import { trials } from './trial.ts'
+import { trials } from './billing.ts'
 
 let DAY = 86_400_000
 let FROM = '2026-12-01T00:00:00.000Z'

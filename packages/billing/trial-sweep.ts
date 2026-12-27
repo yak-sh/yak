@@ -2,7 +2,7 @@
 // Plus plan is given one, and every trial is kept: its clock stopped
 // while its owners are away and started again when they are back, and the
 // note it is owed sent by the space's Operator to its owners' own addresses.
-// What a trial is and when a note is due is @yaks/billing/trial's; this
+// What a trial is and when a note is due is ./trial.ts's; this
 // reads the directory, writes the marks and sends the letters.
 //
 // Nothing happens until `TRIALS` names the moment yaks.app began giving
@@ -23,23 +23,39 @@ import {
   type Trial,
   trialOf,
   upkept,
-} from '@yaks/billing/trial'
+} from './trial.ts'
 import { paid, planName, PRICE, STARTER } from '@yaks/platform/plans'
-import { starterOf, topUp } from '@yaks/billing/meter'
+import { starterOf, topUp } from './meter.ts'
 import { planSettings } from '@yaks/platform/routes'
 import { isFleetAddress, isTestAddress } from '@yaks/platform/bots'
-import * as dirPart from './directory.ts'
-import { directory, type MeteredSpace, stamp } from './directory.ts'
+import type { Directory } from '@yaks/platform/directory-client'
+import type { MeteredSpace } from '@yaks/platform/directory-space'
+import type { Host } from '@yaks/platform/host'
 import type { Space } from '@yaks/platform/directory-types'
-import { bound, type Env } from './env.ts'
-import { meta } from './speaks.ts'
-import { owe } from './mail-host.ts'
-import { step } from '@yaks/visits/funnel-step'
+import type { Meta } from '@yaks/store/meta'
+import { step, type Steps } from '@yaks/visits/funnel-step'
 import { caught } from '@yaks/workerd/defects'
+
+/** What a host lends the trial sweep. */
+export type TrialHost = {
+  env: Host & Steps & { TRIALS?: string }
+  directory: () => Pick<
+    Directory,
+    'emailAt' | 'meteredSpaces' | 'owners' | 'whereabouts'
+  >
+  /** the directory's own graph */
+  graph: () => Pick<Meta, 'query'>
+  stamp: (mutation: { entities: Bundle[] }) => Promise<unknown>
+  /** a letter yaks.app owes a person, sent by the space's Operator */
+  owe: (
+    space: Pick<Space, 'eid' | 'slug' | 'operator'>,
+    letter: { to: string; person: string; subject: string; body: string },
+  ) => Promise<unknown>
+}
 
 /** When yaks.app began giving trials (`TRIALS`, an ISO time), or none while
  * it gives none. */
-export let since = (env: Pick<Env, 'TRIALS'>): number | null => {
+export let since = (env: Pick<TrialHost['env'], 'TRIALS'>): number | null => {
   let at = Date.parse(env.TRIALS ?? '')
   return Number.isFinite(at) ? at : null
 }
@@ -69,13 +85,16 @@ export let owed = (
 // When an owner was last on yaks.app: signed in, used a page or a tool
 // (`used`), or was on any channel their Operator hears them on
 // (`whereabouts`, its Operator's page open, a letter or a text to it).
-let seen = async (env: Env, people: string[]): Promise<number | null> => {
+let seen = async (
+  host: TrialHost,
+  people: string[],
+): Promise<number | null> => {
   if (!people.length) return null
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  let dir = host.directory()
   let [rows, places] = await Promise.all([
     Promise.all(
       people.map((p) =>
-        meta(env).query(line`.entity.eid=${p}&?used&?signed_in`)
+        host.graph().query(line`.entity.eid=${p}&?used&?signed_in`)
       ),
     ),
     dir.whereabouts(people),
@@ -96,10 +115,10 @@ let seen = async (env: Env, people: string[]): Promise<number | null> => {
 
 // A space with no trial yet, as the sweep gives it one: when it was made and
 // whether it is its owner's first (`started`).
-let made = async (env: Env, space: Pick<Space, 'eid'>) => {
+let made = async (host: TrialHost, space: Pick<Space, 'eid'>) => {
   let [[row], [first]] = await Promise.all([
-    meta(env).query(line`.entity.eid=${space.eid}&.fields=created.at`),
-    meta(env).query(line`.started.space=${space.eid}&.fields=entity.eid`),
+    host.graph().query(line`.entity.eid=${space.eid}&.fields=created.at`),
+    host.graph().query(line`.started.space=${space.eid}&.fields=entity.eid`),
   ])
   let at = Date.parse(
     (row?.created as { at?: string } | undefined)?.at ?? '',
@@ -109,14 +128,17 @@ let made = async (env: Env, space: Pick<Space, 'eid'>) => {
 
 /** Give each space owed a trial its trial, and keep every trial: how many
  * spaces were written. */
-export let trials = async (env: Env, now = new Date()): Promise<number> => {
-  let from = since(env)
+export let trials = async (
+  host: TrialHost,
+  now: Date = new Date(),
+): Promise<number> => {
+  let from = since(host.env)
   if (from == null || now.getTime() < from) return 0
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  let dir = host.directory()
   let n = 0
   for (let space of await dir.meteredSpaces()) {
     try {
-      if (await kept(env, space, from, now)) n++
+      if (await kept(host, space, from, now)) n++
     } catch (e) {
       caught(e, { request: 'trial sweep', space: space.slug })
     }
@@ -124,22 +146,27 @@ export let trials = async (env: Env, now = new Date()): Promise<number> => {
   return n
 }
 
-let kept = async (env: Env, space: MeteredSpace, from: number, now: Date) => {
+let kept = async (
+  host: TrialHost,
+  space: MeteredSpace,
+  from: number,
+  now: Date,
+) => {
   let at = now.getTime()
   let trial = space.trial
   let starting: Trial | null = null
   if (!trial) {
     if (paid(space.tier) || space.trashed) return false
-    let { at: born, first } = await made(env, space)
+    let { at: born, first } = await made(host, space)
     starting = owed(space, born, first, from)
     if (!starting) return false
     trial = starting
   }
   // A plan took over: its trial waits on nothing and owes nobody a note.
   if (paid(space.tier) && !space.trialing && !starting) return false
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  let dir = host.directory()
   let owners = await dir.owners(space)
-  let up = upkept(trial, at, await seen(env, owners))
+  let up = upkept(trial, at, await seen(host, owners))
   let next = { ...trial, ...up?.patch }
   let note = due(next, at)
   if (!starting && !up && !note) return false
@@ -148,7 +175,7 @@ let kept = async (env: Env, space: MeteredSpace, from: number, now: Date) => {
   let short = starting && Date.parse(starting.at) == from
     ? Math.max(0, STARTER - starterOf(space, now))
     : 0
-  await stamp(env, {
+  await host.stamp({
     entities: [{
       entity: { eid: space.eid },
       plan_trial: starting
@@ -171,19 +198,24 @@ let kept = async (env: Env, space: MeteredSpace, from: number, now: Date) => {
   })
   let who = await Promise.all(owners.map((p) => dir.emailAt(p)))
   for (let moved of up?.moved ?? []) {
-    step(env, moved == 'paused' ? 'trial_paused' : 'trial_resumed', undefined, {
-      who,
-    })
+    step(
+      host.env,
+      moved == 'paused' ? 'trial_paused' : 'trial_resumed',
+      undefined,
+      {
+        who,
+      },
+    )
   }
-  if (note?.note == 'ended') step(env, 'trial_ended', undefined, { who })
-  if (note) await sent(env, space, owners, who, note.note, next, at)
+  if (note?.note == 'ended') step(host.env, 'trial_ended', undefined, { who })
+  if (note) await sent(host, space, owners, who, note.note, next, at)
   return true
 }
 
 // The note, from the space's Operator to each owner at their own address:
 // never to an address the fleet or a test holds.
 let sent = async (
-  env: Env,
+  host: TrialHost,
   space: Pick<Space, 'eid' | 'slug' | 'operator'>,
   owners: string[],
   addresses: (string | null)[],
@@ -195,13 +227,13 @@ let sent = async (
     slug: space.slug,
     operator: space.operator,
     left: days(trialOf(trial, now).left),
-    plans: planSettings(space.slug, env),
+    plans: planSettings(space.slug, host.env),
     plan: planName('plus'),
     price: PRICE.plus,
   })
   for (let [i, to] of addresses.entries()) {
     if (!to || isFleetAddress(to) || isTestAddress(to)) continue
-    await owe(env, space, { to, person: owners[i], ...words }).catch((e) =>
+    await host.owe(space, { to, person: owners[i], ...words }).catch((e) =>
       caught(e, { request: 'trial letter', space: space.slug, note })
     )
   }

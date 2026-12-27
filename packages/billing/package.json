@@ -42,7 +42,13 @@
     "./line-spend": "./line-spend.ts",
     "./text-spend": "./text-spend.ts",
     "./usage": "./usage.ts",
-    "./usage-alert": "./usage-alert.ts"
+    "./usage-alert": "./usage-alert.ts",
+    "./owner-doors": "./owner-doors.ts",
+    "./plan-door": "./plan-door.ts",
+    "./comp-door": "./comp-door.ts",
+    "./free-spaces-door": "./free-spaces-door.ts",
+    "./invite-credit-door": "./invite-credit-door.ts",
+    "./trial-sweep": "./trial-sweep.ts"
   },
   "runs": {
     "./vocab": [

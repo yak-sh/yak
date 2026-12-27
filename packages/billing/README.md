@@ -37,6 +37,11 @@ option: a directory (`billing-host`), a ledger, a payment provider.
 - `usage-alert`: when the whole account's use is worth a letter (`warning`)
 - `budget`: `SpaceBudget`, a space's monthly model and voice budget, and
   `budgetLines`, the lines a person reads it in
+- `trial-sweep`: the hour's keeping of every trial (`trials`), over the
+  directory and letters a host lends (`TrialHost`)
+- `plan-door`, `comp-door`, `free-spaces-door`, `invite-credit-door`: where an
+  owner of the platform's space gives a plan, a comp, an allowance of free
+  spaces or an invite's credit, over what a host lends (`OwnerDoors`)
 - `ceiling-line`: the line a connected agent hears when a space nears a ceiling,
   said once
 

@@ -27,7 +27,7 @@ export let upkeep = (env: Env): Upkeep => ({
     }, waits),
   trials: (at) =>
     ended(async () => {
-      let { trials } = await import('./trial.ts')
+      let { trials } = await import('./billing.ts')
       let n = await trials(env, new Date(at))
       if (n) console.log(`yak-trial: ${n} spaces`)
     }, waits),

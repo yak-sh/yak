@@ -114,7 +114,7 @@ export type Env = AdSettings & AiBindings & {
   // filled by packages/maps/refresh.ts. Unbound, `/maps/` answers 503.
   MAPS?: Bucket
   APEX?: string
-  // When yaks.app began giving trials of the Plus plan (trial.ts, D-476),
+  // When yaks.app began giving trials of the Plus plan (@yaks/billing/trial-sweep, D-476),
   // an ISO time; unset, it gives none and every space keeps the terms it had.
   TRIALS?: string
   // '1' records each permanent erasure for a restored backup to leave out

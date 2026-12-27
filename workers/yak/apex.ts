@@ -22,11 +22,7 @@ import * as apps from './apps.ts'
 import { packageAt } from '@yaks/serving/kept'
 import { installFile } from '@yaks/serving/install-icons'
 import * as billing from './billing.ts'
-import * as budget from './budget.ts'
-import * as comp from './comp.ts'
-import * as plan from './plan.ts'
-import * as freeSpaces from './free-spaces.ts'
-import * as inviteCredit from './invite-credit.ts'
+import * as owner from './plan.ts'
 import * as browse from './browse.ts'
 import * as dirPart from './directory.ts'
 import { directory, directoryOf } from './directory.ts'
@@ -475,17 +471,17 @@ export let routes = (env: Env): Passing[] => {
         words: PLATFORM_WORDS,
       })
     }),
-    // A space's model budget (budget.ts, T-137556).
-    ...on('/api/budget', (req) => budget.fetch(req, env)),
+    // A space's model budget (@yaks/billing/budget-door, T-137556).
+    ...on('/api/budget', (req) => owner.budget(req, env)),
     ...on(
       CONTRACTS,
       async (req) =>
         (await import('./support-contracts.ts')).supportDoor(req, env),
     ),
-    ...on('/api/comp', (req) => comp.fetch(req, env)),
-    ...on('/api/plan', (req) => plan.fetch(req, env)),
-    ...on('/api/spaces', (req) => freeSpaces.fetch(req, env)),
-    ...on('/api/invite-credit', (req) => inviteCredit.fetch(req, env)),
+    ...on('/api/comp', (req) => owner.comp(req, env)),
+    ...on('/api/plan', (req) => owner.plan(req, env)),
+    ...on('/api/spaces', (req) => owner.freeSpaces(req, env)),
+    ...on('/api/invite-credit', (req) => owner.inviteCredit(req, env)),
     // A page of ours in Cloudflare's browser, for the platform's test accounts
     // (browse.ts, T-1637).
     ...on(

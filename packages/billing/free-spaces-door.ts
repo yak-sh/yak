@@ -5,15 +5,10 @@
 // role's, the allowance of every seat of that role in the platform's space
 // whose person has none of their own, on that space's row as
 // `role_free_spaces{owner, editor, viewer}`.
-import * as dirPart from './directory.ts'
-import { directory, stamp } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import { freeSpaces } from '@yaks/platform/plans'
-import { bound, type Env } from './env.ts'
-import { adminWho } from './asking.ts'
+import { type OwnerDoors, refusal as json } from './owner-doors.ts'
 
-let json = (status: number, code: string, message: string) =>
-  Response.json({ error: { code, message } }, { status })
 let quota = (allowed: number) =>
   Number.isFinite(allowed) ? allowed : 'unlimited'
 let ROLES: Role[] = ['owner', 'editor', 'viewer']
@@ -28,7 +23,10 @@ let wanted = (said: string) =>
     ? { count: Number(said) }
     : undefined
 
-export let fetch = async (req: Request, env: Env): Promise<Response> => {
+export let freeSpacesDoor = async (
+  req: Request,
+  host: OwnerDoors,
+): Promise<Response> => {
   if (req.method != 'GET' && req.method != 'POST') {
     return json(405, 'method_not_allowed', 'get the allowance, or post one')
   }
@@ -37,10 +35,10 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     String(
       (form ? form.get(key) : new URL(req.url).searchParams.get(key)) ?? '',
     ).trim()
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  let dir = host.directory()
   let meta = await dir.platform()
   if (!meta) return json(503, 'no_platform', 'the directory has not seeded yet')
-  let who = await adminWho(env, req, (person) => dir.role(meta, person))
+  let who = await host.who(req, (person) => dir.role(meta, person))
   if (who.role != 'owner') {
     return json(
       403,
@@ -63,12 +61,12 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     if (allowance === undefined) {
       return json(400, 'bad_spaces', 'say a number, unlimited or default')
     }
-    await stamp(env, {
+    await host.write({
       entities: [{
         entity: { eid: meta.eid },
         role_free_spaces: { [role]: allowance },
       }],
-    }, { actor: { by: who.person! } })
+    }, who.person!)
     return Response.json({ role, spaces: quota(freeSpaces(allowance)) })
   }
   let address = said('person').toLowerCase()
@@ -87,9 +85,10 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   if (free_spaces === undefined) {
     return json(400, 'bad_spaces', 'say a number, unlimited or default')
   }
-  await stamp(env, { entities: [{ entity: { eid: person }, free_spaces }] }, {
-    actor: { by: who.person! },
-  })
+  await host.write(
+    { entities: [{ entity: { eid: person }, free_spaces }] },
+    who.person!,
+  )
   return Response.json({
     person: address,
     spaces: quota(await dir.freeSpaces(person)),

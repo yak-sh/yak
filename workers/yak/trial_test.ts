@@ -5,7 +5,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { connector, kernel, seed, unique } from './probe.ts'
 import { PAUSED } from '@yaks/billing/standing'
-import { owed } from './trial.ts'
+import { owed } from '@yaks/billing/trial-sweep'
 
 let DAY = 86_400_000
 

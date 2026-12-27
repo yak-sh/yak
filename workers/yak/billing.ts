@@ -3,6 +3,7 @@
 import * as domain from '@yaks/billing/domain-billing'
 import * as plan from '@yaks/billing/plan-billing'
 import type { DomainBilling } from '@yaks/billing/billing-host'
+import { trials as sweep } from '@yaks/billing/trial-sweep'
 import { registryOf, renewingAt } from './domains.ts'
 import * as dirPart from './directory.ts'
 import { directory, stamp } from './directory.ts'
@@ -49,3 +50,14 @@ export let buyDomain = at(domain.buyDomain)
 export let renewDomain = at(domain.renewDomain)
 export let fetch = (req: Request, env: Env): Promise<Response> =>
   plan.billingDoor(req, billingAt(env))
+
+/** The hour's trial sweep (@yaks/billing/trial-sweep). */
+export let trials = (env: Env, now?: Date): Promise<number> =>
+  sweep({
+    env,
+    directory: () => directory(bound(env.DIRECTORY, dirPart.fetch, env)),
+    graph: () => meta(env),
+    stamp: (mutation) => stamp(env, mutation),
+    owe: async (space, letter) =>
+      (await import('./mail-host.ts')).owe(env, space, letter),
+  }, now)
