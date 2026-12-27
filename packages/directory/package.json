@@ -67,6 +67,7 @@
     "./directory-doors": "./directory-doors.ts",
     "./slow-requests": "./slow-requests.ts",
     "./store-fences": "./store-fences.ts",
+    "./query-answers": "./query-answers.ts",
     "./deaths": "./deaths.ts",
     "./eid-filter": "./eid-filter.ts",
     "./directory-graph": "./directory-graph.ts",

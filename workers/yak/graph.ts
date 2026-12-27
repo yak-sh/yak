@@ -1,3 +1,5 @@
+import { kernelWrites } from '@yaks/store/kernel-writes'
+import { queryAnswers } from '@yaks/directory/query-answers'
 import { socketStanding } from '@yaks/release/socket-standing'
 import { rowsBought } from '@yaks/billing/rows-bought'
 import { vouches } from '@yaks/store/vouches'
@@ -9,7 +11,6 @@ import { mending } from '@yaks/durable-object/directory-protocol'
 import { readBatch } from '@yaks/api/read-batches'
 import { gitLoan } from '@yaks/directory/directory-git'
 import { reset } from '@yaks/durable-object/door'
-import { type Row as DirectoryRow } from '@yaks/platform/directory-row'
 import { builtIn, PASS, passOpen, roleLevel, roleRows } from '@yaks/member'
 import { type Erasing, TRASH_DOORS, trashDoors } from '@yaks/store/graph-trash'
 import { kernelOnly } from '@yaks/store/kernel-door'
@@ -19,7 +20,6 @@ import { searchRoutes } from '@yaks/documents/search-routes'
 import { recoveryDoor } from '@yaks/session/recovery-door'
 import { outbox, rowsErased, rowsKey } from '@yaks/directory/erasure-outbox'
 import { marked } from '@yaks/cloudflare/alarm-logs'
-import { formatted } from '@yaks/query/corrections'
 import { servingAuthority, told } from '@yaks/directory/app-serving-authority'
 import { shapeOf } from './store-schema.ts'
 import {
@@ -44,14 +44,6 @@ import {
   directoryRewind,
   recoverDirectory,
 } from '@yaks/directory/directory-rewind'
-import { queryCache } from '@yaks/store/query-cache'
-import { answers, recalling } from '@yaks/durable-object/answered'
-import {
-  queryPage,
-  sharedReads,
-  storedWindow,
-  subscriptionPages,
-} from '@yaks/store/app-read'
 import { plainRead } from '@yaks/store/store-listing'
 import { lightListing } from '@yaks/store/light-listing'
 import { alarmRecovery } from '@yaks/store/alarm-recovery'
@@ -213,7 +205,6 @@ import {
   json,
   type PeerWriter,
   refuse,
-  served,
   signed,
   type Subs,
   subscriptions,
@@ -252,7 +243,6 @@ import {
   looped,
   opaque,
   profile,
-  queryMemory,
   type Sockets,
   type Wire,
 } from '@yaks/durable-object'
@@ -308,7 +298,6 @@ import { rowNames } from '@yaks/store/row-names'
 import { teachQuery } from '@yaks/store/teach-query'
 import type {
   Actor,
-  AdmitOpts,
   ApplyOpts,
   Bundle,
   Comp,
@@ -333,7 +322,7 @@ import {
   policy,
   writes as mayWrite,
 } from '@yaks/member'
-import { type Line, line, sub, whole as wholeLine } from '@yaks/query'
+import { type Line, line, sub } from '@yaks/query'
 import { type Vocab, type VocabDoc } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { storeAnatomy } from '@yaks/host/store-anatomy'
@@ -384,8 +373,6 @@ import {
   HEED,
   HEED_OPERATOR,
   SENT,
-  signedQuery,
-  STATIC_QUERY,
   STORE_STALL,
   WAKE,
   WARM,
@@ -405,7 +392,7 @@ import { childrenOf, lentStore } from '@yaks/platform/hosted-children'
 import { KIND, settled } from '@yaks/durable-object/kind'
 import { type Mark, type Stamp } from '@yaks/store/mover'
 import { borrows } from '@yaks/reach'
-import { BEAT, onceRead, skewed, versionOf } from '@yaks/directory/running'
+import { BEAT, skewed, versionOf } from '@yaks/directory/running'
 import { type Relocating, relocation } from '@yaks/durable-object/relocate'
 import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
 import {
@@ -442,13 +429,7 @@ import { weighed } from './meter.ts'
 import { EMBEDDER, embedder } from './embedding.ts'
 import { withheld } from '@yaks/billing/withheld'
 import { meaning, type Options as Embedding } from '@yaks/embedding/graph'
-import {
-  directory,
-  fetch as directoryFetch,
-  inTrash,
-  regionalPageAsked,
-  regionalPageRows,
-} from './directory.ts'
+import { directory, fetch as directoryFetch, inTrash } from './directory.ts'
 import { pagePresence } from '@yaks/directory/page-presence'
 import { personLine } from '@yaks/directory/person-lines'
 import { personWatch } from '@yaks/directory/person-watch'
@@ -466,7 +447,6 @@ import { EIDS_WAIT, tell as tellEids } from '@yaks/directory/eid-filter'
 import { keeper } from '@yaks/directory/eid-keeper'
 import { added, eids as everyEid } from '@yaks/sqlite/meta'
 import { writeLog } from '@yaks/sqlite/writes'
-import { instrumentActor } from '@yaks/platform/instrument'
 import { runsAs } from '@yaks/connector/app-command'
 import { graphCommands } from '@yaks/connector/graph-commands'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
@@ -502,9 +482,9 @@ let CONFIRM_WAIT = 'apply_confirm_wait'
 //   is put only where none is kept.
 
 // What a request or a subscription asked, as what this object ran says it
-// (@yaks/durable-object/held): the query lines of its address, values hidden, so a stall
-// names the query that read the rows and never what a person typed. A batch
-// of reads (`/reads`) carries many; `ABOUT` keeps the said line short.
+// (@yaks/durable-object/held): the query lines of its address, values hidden,
+// so a stall names the query that read the rows and never what a person typed.
+// A batch of reads (`/reads`) carries many; `ABOUT` keeps the said line short.
 let ABOUT = 320
 
 let asked = (url: URL): string =>
@@ -729,7 +709,8 @@ type Word =
   // The committed fences it has not confirmed (@yaks/directory/store-fences).
   | 'directory-fences'
   | 'app-copy-revision'
-  // The eid filter this store last made and told (@yaks/directory/eid-keeper `Kept`).
+  // The eid filter this store last made and told (@yaks/directory/eid-keeper
+  // `Kept`).
   | 'eids'
   | 'eids-remake'
   | 'regional-route-leases'
@@ -765,7 +746,8 @@ type Word =
   // The same three, where a listing found the schema unmoved under them
   // (`#unmoved`); the pass itself is still the next full start's.
   | 'unmoved'
-  // What a store from before `deployed` was kept says instead (`#deployedOnce`).
+  // What a store from before `deployed` was kept says instead
+  // (`#deployedOnce`).
   | 'descriptions'
   // That a deployment pass (`#deployed`) has run here.
   | 'deployed'
@@ -793,9 +775,9 @@ type Word =
   // The spaces whose Operators hold a subscription reading this app
   // (`#heralds`), told of each commit here (`#heralds`).
   | 'operators'
-  // One person's localStorage in a walled page (@yaks/store/page-storage): their keys
-  // as one JSON object, kept here rather than as rows, which the app's other
-  // readers could query.
+  // One person's localStorage in a walled page (@yaks/store/page-storage):
+  // their keys as one JSON object, kept here rather than as rows, which the
+  // app's other readers could query.
   | `storage:${string}`
 // The most tables one alarm analyzes (`#analyzing`). The object yields between
 // them, so this bounds the alarm, not a request's wait; a deploy owes a few,
@@ -857,8 +839,8 @@ let routeKind = (request: Request): string => {
 }
 
 // A write's answer waits on the effects it runs before answering (@yaks/graph
-// `observing`), so their time is summed on its request as
-// `apply_effects_wait` (@yaks/workerd/timing), apart from the commit before them.
+// `observing`), so their time is summed on its request as `apply_effects_wait`
+// (@yaks/workerd/timing), apart from the commit before them.
 let effectsTimed = <T>(run: () => T): T => {
   let out = run()
   return (isPromise(out) ? elapsed('apply_effects_wait', () => out) : out) as T
@@ -881,8 +863,9 @@ export class Store extends Durable {
   #pending: Tally = new Map()
   // Its requests' traces (@yaks/timing/traced), steered at `/trace`.
   #traces!: RequestTraces
-  // What this object ran lately and the rows each read (@yaks/durable-object/held), so a
-  // request it held long says what held it (`#slow`).
+  // What this object ran lately and the rows each read
+  // (@yaks/durable-object/held), so a request it held long says what held it
+  // (`#slow`).
   #lately = held()
   #doing = new AsyncLocalStorage<Ran>()
   // How long each request waited on confirmations the runtime owes it: the
@@ -954,7 +937,7 @@ export class Store extends Durable {
     doing: () => this.#doing.getStore(),
     now: () => this.#now(),
     clock: () => clockOf(this.#time),
-    trust: (rows) => this.#trust(rows, null),
+    trust: (rows) => this.#kernelWrites.trust(rows, null),
     keep: (work) => this.#ctx.waitUntil?.(work),
   })
   #bind: Bindings
@@ -1064,7 +1047,7 @@ export class Store extends Durable {
   // write log commits each write it lands through, over the graph of the
   // incarnation that asks. `x-yak-kernel` is the platform writing about its
   // own data: the server-owned properties are admitted and @yaks/member's
-  // guard stands down (`#kernelGraph`). The flag is the kernel's by
+  // guard stands down (`#kernelWrites`). The flag is the kernel's by
   // construction: a store is only ever reached through a request the Worker
   // builds from scratch, and door.ts `storeOf` strips the whole vouch set from
   // any request it is handed, so it can never arrive from outside.
@@ -1078,7 +1061,7 @@ export class Store extends Durable {
     trust: (request) =>
       request.headers.get('x-yak-kernel') == '1'
         ? {
-          graph: store.#kernelGraph(store.#graph),
+          graph: store.#kernelWrites.graph(store.#graph),
           actor: writer(request),
         }
         : undefined,
@@ -1174,7 +1157,8 @@ export class Store extends Durable {
     this.#unfencedBind = bind
     // Every bucket and queue call the Store makes, its traces, eid filter,
     // uploads and mover included, answers within its wait or the object
-    // restarts (bug 9e9b3e3e). Read live, so a binding swapped in later is fenced.
+    // restarts (bug 9e9b3e3e). Read live, so a binding swapped in later is
+    // fenced.
     bind = fencedBindings(
       bind,
       {
@@ -1300,10 +1284,10 @@ export class Store extends Durable {
     }
   }
 
-  // A start, a settle or a replay (@yaks/durable-object/stage) is a phase of the store's
-  // trace (store_trace), and one that took a second or more says so in the
-  // Workers log too, where a run nobody traced is still seen. `log` is off for
-  // a settle, whose time is its replay's, already logged.
+  // A start, a settle or a replay (@yaks/durable-object/stage) is a phase of
+  // the store's trace (store_trace), and one that took a second or more says so
+  // in the Workers log too, where a run nobody traced is still seen. `log` is
+  // off for a settle, whose time is its replay's, already logged.
   #stage<T>(
     name: 'start' | 'settle' | 'replay',
     work: () => Promise<T>,
@@ -1427,7 +1411,7 @@ export class Store extends Durable {
 
   // Owe a run of `handler` unless one is still to start.
   async #owe(handler: 'embed_texts' | 'tell_lexicon') {
-    let g = this.#kernelGraph(this.#graph)
+    let g = this.#kernelWrites.graph(this.#graph)
     if (this.#dormant) return
     let run = await onceOwed(g, handler)
     if (!run) return
@@ -1446,7 +1430,7 @@ export class Store extends Durable {
   // store whose schedule fires every minute holds 100,000 of those
   // (bug 8c264d7a).
   async #reclaim() {
-    let g = this.#kernelGraph(this.#graph)
+    let g = this.#kernelWrites.graph(this.#graph)
     let held = await g.read(
       line`${sub(OPEN)}&.execution.state=running&.limit=1`,
     )
@@ -1475,7 +1459,8 @@ export class Store extends Durable {
       // by its writer (T-166122), is named so before anything reads it.
       rekey(this.#writes, writer)
     }
-    // Each declaration its branches say is kept once (store-schema.ts `gather`).
+    // Each declaration its branches say is kept once (store-schema.ts
+    // `gather`).
     this.#tx(() => this.#slots.gather())
     this.#versioned = requirements(this.#sql).includes(versions.use)
     this.#settle()
@@ -1738,25 +1723,25 @@ export class Store extends Durable {
     let catalogue = app && !meta
       ? [installedProviders(() => providerRows(this.#bind))]
       : []
-    // Each incarnation binds declared effects to its host capabilities.
-    // An effect writes back through the kernel's own door — a new batch
-    // through this graph's `apply()`, trusted — so what a letter came to is
-    // journaled, cast to every open socket, and seen by whatever else is
-    // watching, instead of a row a page finds on its next query (T-34044).
-    // It is unsigned unless its handler signed it: a run writing on its
-    // commit's behalf, such as a call a builder asks for, signs as that
-    // commit's writer (@yaks/effects `Event.actor`), so the call runs as it
-    // would from a tool door. `#asIs` is the same door `x-yak-kernel` and the
-    // runner write through; the graph it names is whichever one this object
-    // last built, which is the only one that could be committing.
-    // A handler or hook that fails after its batch committed is sent to
-    // the tracker rather than to the console the packages default to. Not noted in
-    // this store as `#broke` does: the note is a write, and a hook that fails
-    // on every write would answer it with another break, forever.
+    // Each incarnation binds declared effects to its host capabilities. An
+    // effect writes back through the kernel's own door — a new batch through
+    // this graph's `apply()`, trusted — so what a letter came to is journaled,
+    // cast to every open socket, and seen by whatever else is watching, instead
+    // of a row a page finds on its next query (T-34044). It is unsigned unless
+    // its handler signed it: a run writing on its commit's behalf, such as a
+    // call a builder asks for, signs as that commit's writer (@yaks/effects
+    // `Event.actor`), so the call runs as it would from a tool door.
+    // `#kernelWrites` is the same door `x-yak-kernel` and the runner write
+    // through; the graph it names is whichever one this object last built,
+    // which is the only one that could be committing. A handler or hook that
+    // fails after its batch committed is sent to the tracker rather than to the
+    // console the packages default to. Not noted in this store as `#broke`
+    // does: the note is a write, and a hook that fails on every write would
+    // answer it with another break, forever.
     let owing = (disabled: string[]): Effects =>
       effects(vocab, {
         disabled,
-        write: (b) => this.#asIs(b),
+        write: (b) => this.#kernelWrites.asIs(b),
         clock: clockOf(this.#time),
         startup: 'manual',
         // How a run ended is written while this object is stopped too, so a
@@ -1796,7 +1781,7 @@ export class Store extends Durable {
     }
     let env = meta ? overlaid(this.#bind, () => directory) : this.#bind
     let kernelGraph: Graph | undefined
-    let kernel = () => kernelGraph ??= this.#kernelGraph(host.graph)
+    let kernel = () => kernelGraph ??= this.#kernelWrites.graph(host.graph)
     let context = () => this.#expires?.context
     let at: Stored = {
       ...this.#stored(this.#graph),
@@ -1882,7 +1867,8 @@ export class Store extends Durable {
             domain: apex(this.#bind),
             from: () => this.#get('mail'),
             // The owner's copy (directory `bcc`), which also turns on
-            // `mail_copy`: a change rebuilds (@yaks/directory/app-serving-authority).
+            // `mail_copy`: a change rebuilds
+            // (@yaks/directory/app-serving-authority).
             bcc: copied(this.#get('bcc')),
           }
         }
@@ -1911,7 +1897,8 @@ export class Store extends Durable {
             image: () => this.#faces.searching(),
           }
         }
-        // Only a store whose words are searched from outside owes their telling.
+        // Only a store whose words are searched from outside owes their
+        // telling.
         if (plugin == '@yaks/platform') {
           return { ...options, searched: !!this.#lexicon }
         }
@@ -2129,15 +2116,10 @@ export class Store extends Durable {
             this.#rowNames.plugin,
           ],
         })
-        // Trusted plugin writes use the same kernel boundary as store bookkeeping.
+        // Trusted plugin writes use the same kernel boundary as store
+        // bookkeeping.
         let trusted = <T>(opts: ApplyOpts | undefined, body: () => T): T => {
-          let was = this.#kernelling
-          if (opts?.trusted) this.#kernelling = true
-          try {
-            return body()
-          } finally {
-            this.#kernelling = was
-          }
+          return opts?.trusted ? this.#kernelWrites.during(body) : body()
         }
         let apply = g.apply, admit = g.admit, book = g.book
         // A directory write that waited for its fence while the store
@@ -2183,16 +2165,16 @@ export class Store extends Durable {
         revision: () => this.#get('tools') ?? '{}',
         offer: (made) => this.#appCommands.offered(made.graph, commanded()),
       },
-      // A call is recorded as the store's own bookkeeping (`#asIs`); one in
-      // a transcript is the transcript runner's, run in the order its model
-      // asked (@yaks/session, @yaks/serving/store-models).
-      // Its claims name this incarnation. Any other holder is over but a run
-      // a worker has under a lease that stands (`#callWork`): one
-      // object runs at a time, so a claim an earlier incarnation left
-      // `running` (evicted, reset, cut off by a deploy) has nobody coming
-      // back to finish it, and is taken again (`#calls`).
+      // A call is recorded as the store's own bookkeeping (`#kernelWrites`);
+      // one in a transcript is the transcript runner's, run in the order its
+      // model asked (@yaks/session, @yaks/serving/store-models). Its claims
+      // name this incarnation. Any other holder is over but a run a worker has
+      // under a lease that stands (`#callWork`): one object runs at a time, so
+      // a claim an earlier incarnation left `running` (evicted, reset, cut off
+      // by a deploy) has nobody coming back to finish it, and is taken again
+      // (`#calls`).
       calls: (made) => ({
-        records: this.#records(made.graph, app),
+        records: this.#kernelWrites.records(made.graph, app),
         takes: (call) => !call.entry,
         report: (error) => void this.#broke('tool', error),
         owner: this.#incarnation,
@@ -2258,7 +2240,7 @@ export class Store extends Durable {
     let subs = subscriptions(g, {
       ...this.#time,
       refused: (error, query) => this.#mistook(error, query),
-      readWindow: this.kind == 'app' ? this.#subscriptionPages : undefined,
+      readWindow: this.kind == 'app' ? this.#queries.windows : undefined,
       yieldRecovery: own ? undefined : yielded,
     })
     this.#subs = subs
@@ -2398,7 +2380,7 @@ export class Store extends Durable {
       authenticate: this.#auth,
       read: (request) => this.#callerRead(request),
       spoke: (line) => this.#spoke(line),
-      kernel: () => this.#kernelGraph(g, branch),
+      kernel: () => this.#kernelWrites.graph(g, branch),
       taught: (answer) => this.#taught(answer, g.vocab),
     })
     if (main) this.#feed = pages.feed
@@ -2475,7 +2457,7 @@ export class Store extends Durable {
       ? await this.#graph.read('.effect')
       : []
     for (let at = 0; at < runs.length; at += 100) {
-      await this.#trust(
+      await this.#kernelWrites.trust(
         runs.slice(at, at + 100).map((r) => ({
           entity: { eid: r.entity.eid },
           $delete: true,
@@ -2491,7 +2473,8 @@ export class Store extends Durable {
   }
 
   // The words a read learned and answered under before writing them
-  // (@yaks/directory/app-serving-authority `unchanged`), written once its answer has left.
+  // (@yaks/directory/app-serving-authority `unchanged`), written once its
+  // answer has left.
   #unwritten = new Set<Word>()
   #writeHeld = () =>
     this.ceiling.free(() => {
@@ -2584,7 +2567,7 @@ export class Store extends Durable {
         bind: () => this.#build(),
         seed: (bundles, actor, effects, previous) => {
           this.#providing()
-          return this.#asIs(
+          return this.#kernelWrites.asIs(
             signed(sowing(this.#graph, bundles, previous).bundles, actor),
             { deferEffects: (run) => effects.push(run) },
           )
@@ -2776,7 +2759,7 @@ export class Store extends Durable {
   #posting(): Plugin {
     return posting({
       own: () => this.#get('mail') ?? '',
-      trusted: () => this.#kernelling,
+      trusted: () => this.#kernelWrites.running(),
       desk: () => {
         let app = this.#get('app'),
           space = this.#get('space'),
@@ -2800,13 +2783,8 @@ export class Store extends Durable {
     })
   }
 
-  // Whether the batch running right now came in at the kernel's door. A Durable
-  // Object is single-threaded and its storage is synchronous, so `#trust()`
-  // below runs `apply()` from the line that sets this to the line that clears
-  // it without ever yielding: no other batch can be between the two. And the
-  // failure it could have is the safe one — a flag cleared too early leaves the
-  // guard on, which refuses a write rather than admitting one.
-  #kernelling = false
+  // The platform's own writes, past the guard (@yaks/store/kernel-writes).
+  #kernelWrites = kernelWrites(() => this.#graph)
 
   // The guard this store's graph writes under (@yaks/store/store-guard).
   #guarding = (app: string, vocab: Vocab, manifest: VocabDoc): Plugin =>
@@ -2815,73 +2793,13 @@ export class Store extends Durable {
       roleLevel: (names) => this.#roleLevel(names),
       ignore: this.#vouches.stale,
       now: () => this.#now(),
-      kernel: () => this.#kernelling,
+      kernel: () => this.#kernelWrites.running(),
     })
 
-  // One batch, applied as the caller the door decided it is. `trusted` is two
-  // things at once and they are the same thing: @yaks/graph admits the
-  // server-owned properties, and the guard above stands down.
-  #trust(bundles: Bundle[], who: Actor | null, opts: ApplyOpts = {}) {
-    return this.#asIs(signed(bundles, who), opts)
-  }
-
-  // The same door, keeping whatever signature the batch already carries: what
-  // the runner writes through (`#runner`). A call reached this store by the
-  // ordinary door and @yaks/member's guard has already had its say about who
-  // wrote it; the claim and the result beside it are the server's own
-  // bookkeeping, and a tool's answer is the caller's own write, already signed
-  // as them.
-  #asIs(bundles: Bundle[], opts: AdmitOpts = {}, admission = false) {
-    let was = this.#kernelling
-    this.#kernelling = true
-    try {
-      return this.#graph[admission ? 'admit' : 'apply'](
-        bundles.map((b) =>
-          b.$actor ? { ...b, $actor: instrumentActor(b.$actor)! } : b
-        ),
-        {
-          ...opts,
-          trusted: true,
-        },
-      )
-    } finally {
-      this.#kernelling = was
-    }
-  }
-
-  // On a branch's graph, `branch` names it, so the kernel's writes land
-  // there and not on main.
-  #kernelGraph = (g: Graph, branch?: number): Graph => ({
-    ...g,
-    apply: (bundles, opts) =>
-      this.#asIs(bundles, branch == null ? opts : { ...opts, branch }),
-    admit: (bundles, opts) =>
-      this.#asIs(bundles, branch == null ? opts : { ...opts, branch }, true),
-  })
-
-  // A builder opens a transcript through the tool runner. Sign an
-  // otherwise unsigned turn here, where we know it came from automation.
-  // An unsigned turn from an open app's page belongs to nobody.
-  #records(g: Graph, app: string | null): Graph {
-    let records = this.#kernelGraph(g)
-    if (!app) return records
-    return {
-      ...records,
-      apply: (rows, options) => {
-        let turn = rows.some((b) => b.entry && b.using && !b.ask)
-        let automatic = turn && !rows.some((b) => b.$actor)
-        return records.apply(
-          automatic ? signed(rows, { by: app }) : rows,
-          options,
-        )
-      },
-    }
-  }
-
-  // What a facet may know about this store (`Stored`), over the
-  // graph it is built with. Its kernel door is `#asIs`, as the runner's is,
-  // and a write as somebody goes through `apply()` the way their own request
-  // would, guard and all.
+  // What a facet may know about this store (`Stored`), over the graph it is
+  // built with. Its kernel door is `#kernelWrites`, as the runner's is, and a
+  // write as somebody goes through `apply()` the way their own request would,
+  // guard and all.
   #stored = (g: Graph): Stored => ({
     context: this.#expires?.context,
     env: this.#bind,
@@ -2891,7 +2809,7 @@ export class Store extends Durable {
       : {}),
     app: this.#get('app'),
     mail: () => this.#get('mail'),
-    graph: this.#kernelGraph(g),
+    graph: this.#kernelWrites.graph(g),
     as: async (who, bundles, via) => {
       let applied = await this.#graph.apply(
         signed(bundles, {
@@ -3020,8 +2938,8 @@ export class Store extends Durable {
   }
 
   // What this store answers a kernel that runs its recorded calls. That runner
-  // claims a call as its run's lease token, fresh each time the run is taken, so
-  // a claim outlives neither its lease nor its run.
+  // claims a call as its run's lease token, fresh each time the run is taken,
+  // so a claim outlives neither its lease nor its run.
   #callWork: Calls = {
     tool: (to) => this.#host.registry.get(to),
     command: (name) => {
@@ -3029,7 +2947,8 @@ export class Store extends Durable {
       return Object.hasOwn(declared, name) ? declared[name] : undefined
     },
     graph: () => this.#host.graph,
-    records: () => this.#records(this.#host.graph, this.#get('app')),
+    records: () =>
+      this.#kernelWrites.records(this.#host.graph, this.#get('app')),
     caller: async (actor) => {
       let app = this.#get('app')
       if (!app) throw new Refused('The app is unavailable.')
@@ -3038,7 +2957,7 @@ export class Store extends Durable {
     },
     live: async (holder) =>
       holder == this.#incarnation ||
-      await claimed(this.#kernelGraph(this.#graph), holder, this.#now()),
+      await claimed(this.#kernelWrites.graph(this.#graph), holder, this.#now()),
   }
 
   // ---- the clock (D-37562) -------------------------------------------------
@@ -3087,17 +3006,17 @@ export class Store extends Durable {
   #firing: Pick<Graph, 'read' | 'apply'> = {
     read: (q, o) => (this.#subs ?? this.#graph).read(q, o),
     apply: async (b, o) => {
-      let applied = await this.#trust(b as Bundle[], null, o)
+      let applied = await this.#kernelWrites.trust(b as Bundle[], null, o)
       this.#used(true)
       return applied
     },
   }
 
   // The next instant this object's rows owe: what a tick arms after it has
-  // fired, and what a new incarnation re-arms when the runtime lost the
-  // alarm. `soonest` reads the earliest wake still ahead, and the
-  // workers' bell says when their next run is due; a planting is recovered from recorded rows, never
-  // re-derived on an incarnation.
+  // fired, and what a new incarnation re-arms when the runtime lost the alarm.
+  // `soonest` reads the earliest wake still ahead, and the workers' bell says
+  // when their next run is due; a planting is recovered from recorded rows,
+  // never re-derived on an incarnation.
   #owed = async (
     now: number,
     work?: number | null,
@@ -3239,8 +3158,8 @@ export class Store extends Durable {
   }
 
   // One piece of work, named `what` among what this object ran lately
-  // (@yaks/durable-object/held), with what it was `about`: the rows it reads count to it,
-  // and so do those of what it sets off, until that names itself.
+  // (@yaks/durable-object/held), with what it was `about`: the rows it reads
+  // count to it, and so do those of what it sets off, until that names itself.
   async #ran<T>(
     what: string,
     run: () => T | Promise<T>,
@@ -3417,7 +3336,8 @@ export class Store extends Durable {
   ) => {
     let input = decode(data)
     let message = 'value' in input ? input.value : null
-    // What a subscription asked, for what this object ran (@yaks/durable-object/held).
+    // What a subscription asked, for what this object ran
+    // (@yaks/durable-object/held).
     let doing = this.#doing.getStore()
     if (
       doing && message && typeof message == 'object' &&
@@ -3452,7 +3372,7 @@ export class Store extends Durable {
         ? async (said) =>
           (await import('./whereabouts.ts')).present(this.#bind as Env, said)
         : null,
-    write: (rows) => this.#asIs(rows, { stamp: false }),
+    write: (rows) => this.#kernelWrites.asIs(rows, { stamp: false }),
     hear: (watch) => this.#friendsWatch?.hear(watch),
     now: () => this.#now(),
     hold: (work) =>
@@ -3621,7 +3541,7 @@ export class Store extends Durable {
         ? lensDocAt(this.#name() ?? '', meant(this.#get('vocab')))
         : null,
     )
-    if (rows.length) await this.#asIs(rows)
+    if (rows.length) await this.#kernelWrites.asIs(rows)
   }
 
   #installDeployment = async (): Promise<void> => {
@@ -3682,28 +3602,28 @@ export class Store extends Durable {
   })
 
   // An app store's branches (@yaks/sqlite `branches`), for the kernel alone:
-  // `/branches` lists them (GET, `?trash=true` for trash) and makes one
-  // (POST); `/branches/<id>` trashes one (DELETE), `restore` returns it
-  // (POST); and under it, `changes` (GET) is what it changed since its
-  // fork, `query` (POST `{query}`) reads on it, `apply` (POST `{bundles}`)
-  // writes on it, as the kernel's own writes are, and `merge` (POST
-  // `{picks}`) writes what it changed to main (@yaks/store/branch-doors). A store's
-  // first branch turns its versions on (`#versionsOn`), and waits while its
-  // live rows become versions (`#firstVersions`); one that would wait longer makes
-  // none, and answers 503 with `retry-after`.
+  // `/branches` lists them (GET, `?trash=true` for trash) and makes one (POST);
+  // `/branches/<id>` trashes one (DELETE), `restore` returns it (POST); and
+  // under it, `changes` (GET) is what it changed since its fork, `query` (POST
+  // `{query}`) reads on it, `apply` (POST `{bundles}`) writes on it, as the
+  // kernel's own writes are, and `merge` (POST `{picks}`) writes what it
+  // changed to main (@yaks/store/branch-doors). A store's first branch turns
+  // its versions on (`#versionsOn`), and waits while its live rows become
+  // versions (`#firstVersions`); one that would wait longer makes none, and
+  // answers 503 with `retry-after`.
   #branching = branching({
     kind: () => this.kind,
     graph: () => this.#graph,
-    kernel: () => this.#kernelGraph(this.#graph),
+    kernel: () => this.#kernelWrites.graph(this.#graph),
     ready: async () => {
       await this.#versionsOn()
       await this.#firstVersions.all()
     },
-    apply: (rows, branch) => this.#asIs(rows, { branch }),
+    apply: (rows, branch) => this.#kernelWrites.asIs(rows, { branch }),
   })
 
   #form = (request: Request, g: Graph, branch?: number) => {
-    let at = { ...this.#stored(g), graph: this.#kernelGraph(g, branch) }
+    let at = { ...this.#stored(g), graph: this.#kernelWrites.graph(g, branch) }
     if (!at.app) return new Response('No such form.', { status: 404 })
     return formDoor({
       graph: at.graph,
@@ -3740,10 +3660,10 @@ export class Store extends Durable {
     doors: (id, request) => this.#doorsOn(id, request),
     form: async (request, g, id) => await this.#form(request, g, id),
     faces: (request, g) => this.#faces.matches(request, g),
-    paged: (request, read) => this.#appQueryPage(request, read),
+    paged: (request, read) => this.#queries.paged(request, read),
     authenticate: (request) => this.#auth(request),
     reader: (request) => this.#callerRead(request),
-    apply: (rows, branch) => this.#asIs(rows, { branch }),
+    apply: (rows, branch) => this.#kernelWrites.asIs(rows, { branch }),
   })
 
   // A branch's pages (`#pages`), composed the first time one asks: its
@@ -3761,7 +3681,7 @@ export class Store extends Durable {
       let subs = subscriptions(g, {
         ...this.#time,
         refused: (error, query) => this.#mistook(error, query, id),
-        readWindow: this.#subscriptionPages,
+        readWindow: this.#queries.windows,
         yieldRecovery: yielded,
       })
       let pages = this.#pages(g, subs, this.#shape().own, this.#socketsOn(id), {
@@ -3769,7 +3689,7 @@ export class Store extends Durable {
         graph: g,
         trust: (request) =>
           request.headers.get('x-yak-kernel') == '1'
-            ? { graph: this.#kernelGraph(g, id), actor: writer(request) }
+            ? { graph: this.#kernelWrites.graph(g, id), actor: writer(request) }
             : undefined,
         authorize: (request) =>
           editing(
@@ -3810,10 +3730,10 @@ export class Store extends Durable {
   }
 
   // The first branch's switch: the store records that its data requires
-  // @yaks/journal (config.ts `versions`) and composes again with it, its
-  // schema pass making the tables of versions and owing their first
-  // (`#firstVersions`), in one transaction. One that fails leaves the store as it
-  // was. A request arriving while it turns waits for it.
+  // @yaks/journal (config.ts `versions`) and composes again with it, its schema
+  // pass making the tables of versions and owing their first
+  // (`#firstVersions`), in one transaction. One that fails leaves the store as
+  // it was. A request arriving while it turns waits for it.
   #versionsOn = (): Promise<void> => {
     if (this.#versioned && !this.#turning) return Promise.resolve()
     return this.#turning ??= this.#turnOn().finally(() => this.#turning = null)
@@ -3966,24 +3886,17 @@ export class Store extends Durable {
         tx: (body) => this.#tx(body),
         take: (body) => this.ceiling.take(body),
         prepared: (next) => this.#declaring.prepared(next),
-        trusting: (body) => {
-          let was = this.#kernelling
-          this.#kernelling = true
-          try {
-            return body()
-          } finally {
-            this.#kernelling = was
-          }
-        },
+        trusting: (body) => this.#kernelWrites.during(body),
       },
       held,
       rule,
     )
 
   // The graves this store held before a death here was told to the space's
-  // other apps (@yaks/directory/deaths), told to them once, a page at a time, behind the
-  // sweep's wake (`/move`). The mark is the hour the walk began, set once it
-  // is through; a walk that fails is reported and taken again at the next.
+  // other apps (@yaks/directory/deaths), told to them once, a page at a time,
+  // behind the sweep's wake (`/move`). The mark is the hour the walk began, set
+  // once it is through; a walk that fails is reported and taken again at the
+  // next.
   #mourning?: Promise<void>
   #mourned() {
     let STORE = this.#bind.STORE, app = this.#get('app')
@@ -4011,8 +3924,8 @@ export class Store extends Durable {
   #moving = (): Promise<number | null> =>
     this.#maintenance(() => this.#moves.run())
 
-  // The alarm rings again for the runs a write owed, however the ring sent as it
-  // committed fared (@yaks/effects `ringer`).
+  // The alarm rings again for the runs a write owed, however the ring sent as
+  // it committed fared (@yaks/effects `ringer`).
   #owedEffects = () => {
     if (this.#dormant || !this.#effectsReady || !this.#vocab.comp('effect')) {
       return
@@ -4104,8 +4017,8 @@ export class Store extends Durable {
   // Its size told outside a write: its own upkeep grows the file too.
   #weigh = weighing(this.#kernel, () => bytesOf(this.#sql))
 
-  // Which eids this app's store may hold (@yaks/directory/eid-keeper), told to the
-  // directory so a read across a reach asks this store only for an eid it
+  // Which eids this app's store may hold (@yaks/directory/eid-keeper), told to
+  // the directory so a read across a reach asks this store only for an eid it
   // may hold. Only the store an app's row names keeps one, and not while its
   // rows are being put back as they were (`#appRewind`).
   #eids = keeper({
@@ -4142,7 +4055,7 @@ export class Store extends Durable {
   })
   #eidDoor = eidDoor({
     read: (q) => this.#graph.read(q),
-    write: (rows) => this.#asIs(rows, { stamp: false }),
+    write: (rows) => this.#kernelWrites.asIs(rows, { stamp: false }),
     bucket: () => this.#bind.BLOBS,
     behind: (work) => {
       let done = apart(work)
@@ -4415,7 +4328,8 @@ export class Store extends Durable {
     leave: async () => {
       await this.#sleep()
       // Made durable first: a restart drops what is still being written. The
-      // words are ones a caller's door sends again (@yaks/durable-object `evicted`).
+      // words are ones a caller's door sends again (@yaks/durable-object
+      // `evicted`).
       await this.#ctx.storage.sync?.()
       this.#ctx.abort?.('Durable Object reset because the store is moving')
     },
@@ -4532,8 +4446,8 @@ export class Store extends Durable {
           this.#get('lexicon') != fieldsSaid(worded(shape.searchable))
           ? this.#soon()
           : null, this.#eidsOwed),
-    listed: (request, read) => this.#listed(request, read),
-    copy: (request, g) => this.#readForCopy(request, g),
+    listed: (request, read) => this.#queries.listed(request, read),
+    copy: (request, g) => this.#queries.forCopy(request, g),
     used: () => this.#used(),
     unwritten: () => this.#unwritten.size > 0,
     flush: () => this.#behind(this.#writeHeld),
@@ -4575,9 +4489,9 @@ export class Store extends Durable {
         return refuse(e)
       }
     }
-    // The platform's admin's, through the kernel (sweep.ts): the file read
-    // out a page at a time as it stands (@yaks/durable-object/copy-door), whether or not the
-    // store is awake, made by no graph, counted and never stopped.
+    // The platform's admin's, through the kernel (sweep.ts): the file read out
+    // a page at a time as it stands (@yaks/durable-object/copy-door), whether
+    // or not the store is awake, made by no graph, counted and never stopped.
     if (kernel && path == READ_OUT && request.method == 'POST') {
       return copying(freely(this.#ctx.storage), await request.json())
     }
@@ -4916,7 +4830,7 @@ export class Store extends Durable {
     app: () => this.#get('app'),
     name: () => this.#name() ?? '',
     fetch: (request) => this.#fetch(request),
-    paged: (request, read) => this.#appQueryPage(request, read),
+    paged: (request, read) => this.#queries.paged(request, read),
     opener: (opts, writer) => this.#opener(opts, writer),
     mistook: (error, line, branch) => this.#mistook(error, line, branch),
     tags: () => this.#tags(),
@@ -5135,8 +5049,8 @@ export class Store extends Durable {
     ...directoryDoors({
       directory: () => this.kind == 'directory',
       graph: () => this.#graph,
-      kernel: () => this.#kernelGraph(this.#graph),
-      write: (rows) => this.#asIs(rows, { stamp: false }),
+      kernel: () => this.#kernelWrites.graph(this.#graph),
+      write: (rows) => this.#kernelWrites.asIs(rows, { stamp: false }),
       reader: (request) => this.#callerRead(request),
       accept: (request, read, opening) =>
         this.#live.accept(request, read, undefined, opening),
@@ -5208,7 +5122,7 @@ export class Store extends Durable {
     }),
     ...trashDoors({
       graph: () => this.#graph,
-      kernel: () => this.#kernelGraph(this.#graph),
+      kernel: () => this.#kernelWrites.graph(this.#graph),
       directory: () => this.kind == 'directory',
       authenticate: (request) => this.#auth(request),
       drop: (shas) => this.#dropUploads(shas),
@@ -5250,12 +5164,12 @@ export class Store extends Durable {
         path: '/branches*',
         handle: (request) => this.#branching(request),
       },
-      // #kernelGraph supplies trust and keeps the journal and observers.
+      // #kernelWrites supplies trust and keeps the journal and observers.
       {
         method: '*',
         path: '/attribute',
         handle: (request) =>
-          attributeDoor(request, () => this.#kernelGraph(this.#graph)),
+          attributeDoor(request, () => this.#kernelWrites.graph(this.#graph)),
       },
       // Entities that died in another app of the space: what refers to them
       // here follows its death rules, as the platform's own write.
@@ -5266,14 +5180,14 @@ export class Store extends Durable {
           mournDoor(request, {
             graph: () => this.#graph,
             vocab: () => this.#vocab,
-            trust: (rows) => this.#trust(rows, null),
+            trust: (rows) => this.#kernelWrites.trust(rows, null),
           }),
       },
       {
         method: 'POST',
         path: '/face/clear',
         handle: async () => {
-          await this.#faces.forget(this.#kernelGraph(this.#graph))
+          await this.#faces.forget(this.#kernelWrites.graph(this.#graph))
           return Response.json({ ok: true })
         },
       },
@@ -5390,10 +5304,10 @@ export class Store extends Durable {
         let operator = request.headers.get(HEED_OPERATOR)
         if (operator) this.#heralds.heed('operators', operator)
       }
-      return await this.#asked(request)
+      return await this.#queries.asked(request)
     }
     if (path == READS && this.kind == 'directory') {
-      return await readBatch(request, this.#asked, reset)
+      return await readBatch(request, this.#queries.asked, reset)
     }
     return await this.#route(request)
   }
@@ -5407,7 +5321,7 @@ export class Store extends Durable {
     now: () => this.#now(),
     apply: (request) => this.#apply.apply(request),
     mend: () => this.#log.mend(),
-    trust: (rows) => this.#trust(rows, null),
+    trust: (rows) => this.#kernelWrites.trust(rows, null),
     owed: () => this.#owedEffects(),
   })
 
@@ -5427,7 +5341,7 @@ export class Store extends Durable {
     runner: (tools) => {
       if (this.kind != 'directory') return this.#host.runner
       let reply = this.#host.reply
-      return runner(this.#kernelGraph(this.#graph), {
+      return runner(this.#kernelWrites.graph(this.#graph), {
         host: this.#graph,
         tools,
         report: (e) => void this.#broke('tool', e),
@@ -5447,114 +5361,25 @@ export class Store extends Durable {
     speak: (rows) => this.#rowNames.speak(rows),
   })
 
-  // `/query`, watched as @yaks/api watches its own doors (`served`): a
-  // failure is answered with the `x-request-id` its console line names, and a
-  // refusal is the caller's, answered at its status. An aggregate is not a
-  // listing — `.count` answers one number — and @yaks/api's read door answers
-  // bundles, which is the wrong half of the compiled statement. So it is
-  // answered here, off the raw rows, in the shape every door on this platform
-  // says it in. A line that does not parse is answered 400.
-  #asked = served(async (request) => {
-    // Capture before any yield: a read begun before a mutation cannot fill the
-    // copy at the newer revision, even if its response arrives afterwards.
-    let copy = this.kind == 'directory' ? this.#fences.copy() : undefined
-    if (copy && new URL(request.url).searchParams.get('mend') == '1') {
-      await this.#fences.mend(copy)
-    }
-    let revision = this.kind == 'directory'
-      ? this.#get('directory-revision') ?? '0'
-      : null
-    let keep = revision == null
-      ? await this.#readForCopy(request, this.#graph)
-      : undefined
-    let answer = await (this.kind == 'directory' &&
-        request.headers.get(STATIC_QUERY) == '1'
-      ? this.#directoryRead(request)
-      : this.#directoryAsked(request))
-    if (revision == null) {
-      keep?.(answer)
-      return answer
-    }
-    let route = answer.ok && this.#bind.SERVING_COPY &&
-      regionalPageAsked(request, this.#bind.REGIONAL_ROUTE_SPACES)
-    if (route) {
-      let snapshot = answer.clone()
-      let { key, space, app, region } = route
-      this.#ctx.waitUntil?.(
-        apart(async () => {
-          await yielded()
-          if (!await this.#fences.confirmed(revision)) return
-          let body = await snapshot.text()
-          if (
-            regionalPageRows(JSON.parse(body) as DirectoryRow[], space, app)
-          ) {
-            await this.#fences.regional().publish(
-              region,
-              Number(revision),
-              key,
-              body,
-            )
-          }
-        }).catch((e) => caught(e, { request: 'regional route fill', region })),
-      )
-    }
-    let headers = new Headers(answer.headers)
-    headers.set(EPOCH, revision)
-    return new Response(answer.body, { status: answer.status, headers })
-  }, {
-    route: () => '/query',
+  // What `/query` answers (@yaks/directory/query-answers).
+  #queries = queryAnswers({
+    kind: () => this.kind,
+    read: (key) => this.#get(key as Word),
+    write: (key, value) => this.#put(key as Word, value),
+    bind: () => this.#bind as Env,
+    storage: () => this.#ctx.storage,
+    revision: () => revision(this.#sql, 'data'),
+    graph: () => this.#graph,
+    reading: () => this.#reading,
+    reader: (request) => this.#callerRead(request),
+    reaching: (request) => this.#reaching(request),
+    fences: this.#fences,
+    keep: (work) => this.#ctx.waitUntil?.(work()),
+    behind: (work) => this.#behind(work),
+    yielded,
+    name: () => this.#name(),
     tags: () => this.#tags(),
   })
-
-  // A finite read of stored rows can fill only the epoch it began at.
-  #readForCopy = async (request: Request, graph: Graph) => {
-    let store = this.#get('name')
-    if (
-      this.#fences.closed() || !store || !this.#bind.SERVING_COPY ||
-      this.kind != 'app' ||
-      this.#get('app') !== request.headers.get('x-yak-app') ||
-      this.#get('release') !== request.headers.get('x-yak-release')
-    ) return
-    let signed = signedQuery(store, request)
-    if (!signed) return
-    // Hosts that lend only the directory's older serving door cannot
-    // validate a protected answer. Leave their app mutation path alone.
-    if (!copyOf(this.#bind as Env)?.current) return
-    let line = new URL(request.url).searchParams.get('q') ?? ''
-    // Only local reads belong to this epoch. Even if a borrowed home is
-    // currently unavailable, a later read could need its rows and authority.
-    if (this.#reaching(request)) return
-    try {
-      if (
-        !await storedWindow(graph, wholeLine(line), this.#callerRead(request))
-      ) return
-      if (this.#get('app-copy-revision') == null) {
-        this.#put('app-copy-revision', '0')
-        await this.#fences.mutate('open app query copy', () => {})
-      }
-    } catch (error) {
-      caught(error, { request: 'open app query copy' })
-      return
-    }
-    let copy = this.#fences.appCopy()
-    if (!copy) return
-    let at = this.#fences.committed(), { key } = signed
-    return (answer: Response) => {
-      if (
-        !answer.ok || at !== this.#fences.committed() || this.#fences.closed()
-      ) return
-      let snapshot = answer.clone()
-      this.#ctx.waitUntil?.(
-        apart(async () => {
-          let body = await snapshot.text()
-          if (body.length > 64 * 1024 || this.#fences.closed()) return
-          if (await copy.put(at, key, body)) return
-          await this.#fences.mend(copy)
-          await copy.put(at, key, body)
-        }).catch((error) => caught(error, { request: 'app copy fill' })),
-      )
-    }
-  }
 
   // Time spent waiting on a confirmation the runtime owes this request, which
   // `#slow` leaves out of the object's hold: the object is free meanwhile.
@@ -5583,97 +5408,6 @@ export class Store extends Durable {
 
   // How long ago a write here was last unconfirmed: 0 while one is.
   #unsynced = () => this.#syncing ? 0 : this.#now() - this.#synced
-
-  #directoryRead = queryCache(
-    () => revision(this.#sql, 'data'),
-    (request) => this.#directoryAsked(request),
-  )
-
-  // The listing a plain read began with, passed in: a full start that begins
-  // while the read yields clears `#listing` (`#open`), and the read must not
-  // look it up again (bug fc9e4b16).
-  #listed = (request: Request, read: Handler) =>
-    served(
-      (request) => this.#directoryAsked(request, read),
-      { route: () => '/query', tags: () => this.#tags() },
-    )(request)
-
-  #queryMemory = queryMemory(() => this.#ctx.storage, onceRead, {
-    admitting: (wait) => elapsed('admission_wait', wait),
-  })
-
-  #subscriptionPages = subscriptionPages(
-    this.#queryMemory,
-    () => revision(this.#sql, 'data'),
-  )
-
-  #appQueryPage = (request: Request, read: Handler): Promise<Response> =>
-    queryPage(
-      request,
-      (page) =>
-        this.#queryMemory(() => read(page), {
-          signal: page.signal,
-          admission: 'page',
-        }),
-      (read) =>
-        this.#queryMemory(read, { signal: request.signal, admission: 'wide' }),
-      () => revision(this.#sql, 'data'),
-      (line) =>
-        storedWindow(this.#graph, wholeLine(line), this.#callerRead(request)),
-    )
-
-  // Identical app reads in flight share one answer (query-page.ts).
-  #sharedRead = sharedReads()
-
-  #directoryAsked = async (
-    request: Request,
-    reading = this.#reading,
-  ): Promise<Response> => {
-    let url = new URL(request.url)
-    let line = url.searchParams.get('q') ?? ''
-    let text = formatted(line)
-    if (text) {
-      let e = new TypeError(`a query was sent as ${text}`)
-      defect(e, { request: 'query', store: this.#get('name') })
-      throw e
-    }
-    return await this.#recalled(
-      [this.#get('vocab') ?? '', this.#get('uses') ?? ''],
-      line,
-      () =>
-        this.kind == 'app'
-          ? this.#sharedRead(
-            JSON.stringify([
-              line,
-              url.searchParams.get('live'),
-              url.searchParams.get('listing'),
-              this.#callerRead(request),
-              revision(this.#sql, 'data'),
-              this.#get('vocab') ?? '',
-              this.#get('uses') ?? '',
-            ]),
-            request,
-            (asked) => this.#appQueryPage(asked, reading),
-          )
-          : this.#queryMemory(() => reading(request)),
-    )
-  }
-
-  // A refusal of a line this door answered under the same words is the
-  // deploy's, not the caller's (answered.ts), and is reported here. A new
-  // line is kept a beat after its answer was read (running.ts `BEAT`), so the
-  // read never waits for the write to be confirmed. A keep that fails is
-  // reported in words an object whose storage is gone can still say
-  // (`#name`), since it runs on a timer after the answer.
-  #recalled = recalling(
-    answers({
-      read: () => this.#get('answered'),
-      write: (value) => this.#put('answered', value),
-    }),
-    (error) => defect(error, { request: 'query', store: this.#name() }),
-    (work) => this.#behind(work),
-    onceRead,
-  )
 
   #taught = (answer: Response, vocab: Vocab): Promise<Response> =>
     teachQuery(answer, vocab, {
@@ -5920,7 +5654,7 @@ export class Store extends Durable {
     moved: () => this.#rewound = true,
     restart: () => this.#restart(),
     sales: () => salesForRestore(this.#graph),
-    replay: (rows) => replaySales(this.#kernelGraph(this.#graph), rows),
+    replay: (rows) => replaySales(this.#kernelWrites.graph(this.#graph), rows),
     replayed: async () => {
       // What the put-back rows say this store told is from before: the
       // directory names no filter since the rewind began (`begin`), and the
@@ -5990,7 +5724,7 @@ export class Store extends Durable {
     if (rows instanceof Promise) {
       throw new Error('a staged seed must read synchronously')
     }
-    if (rows.length) this.#asIs(rows)
+    if (rows.length) this.#kernelWrites.asIs(rows)
   }
 
   // The release's vocabulary and seed doors (@yaks/store/release-doors), over

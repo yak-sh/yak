@@ -100,6 +100,7 @@
     "./store-doors": "./store-doors.ts",
     "./vouches": "./vouches.ts",
     "./store-guard": "./store-guard.ts",
+    "./kernel-writes": "./kernel-writes.ts",
     "./caller-left": "./caller-left.ts",
     "./tool-door": "./tool-door.ts",
     "./moves": "./moves.ts",

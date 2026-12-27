@@ -38,6 +38,8 @@ storage or transport; the client does not own either.
   read from the declaration so no other store wakes.
 - `directory-doors`: `directoryDoors(host)`, the routes only the directory's
   store answers, to the kernel alone
+- `query-answers`: `queryAnswers(host)`, what a store answers at `/query`, and
+  the copies filled from it
 - `store-fences`: `storeFences(host)`, the serving copy's fences over one
   store's writes: its copy, the revision each write commits under, and what the
   copy has confirmed
