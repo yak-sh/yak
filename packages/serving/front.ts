@@ -313,7 +313,7 @@ export let kept = (
     ).then(
       async (page) => {
         if (page.status >= 500) return null
-        // Site keeps no page that isn't found (site.ts `rendered`), so a 4xx
+        // Site keeps no page that isn't found (@yaks/gallery/public-site `rendered`), so a 4xx
         // is a page the kernel answers too: a missing one, or one this Worker
         // lists before Site's deploy does (wrangler.ts `door`).
         if (page.status >= 400) {
@@ -349,7 +349,7 @@ export let kept = (
   }
   // `x.y.yaks.app` is the kernel's to say what it is (@yaks/platform/routes `route`). A
   // custom domain is asked of Site by its own hostname, as a space's is, and
-  // Site reads whose it is (site.ts `atDomain`).
+  // Site reads whose it is (@yaks/gallery/public-site `atDomain`).
   if (
     !foreign(host, env) && host.slice(0, -apex(env).length - 1).includes('.')
   ) return null

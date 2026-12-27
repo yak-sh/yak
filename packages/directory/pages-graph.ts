@@ -34,10 +34,10 @@
 // person's current access, so changing a seat leaves the shared pages valid.
 //
 // A custom domain's own address keeps its pages tagged with its hostname row
-// (site.ts `atDomain`), so a domain attached, detached, moved or shown to be
+// (@yaks/gallery/public-site `atDomain`), so a domain attached, detached, moved or shown to be
 // its owner's purges them.
 //
-// The listings (home and /gallery, site.ts) are the site's, and a write to a
+// The listings (home and /gallery, @yaks/gallery/public-site) are the site's, and a write to a
 // published app owes them only when it changes what they show of it
 // (`LISTING`, T-143236): a purge empties them in every colo, and agents
 // release published examples many times an hour.
@@ -139,7 +139,7 @@ let unshown = (b: Bundle, row: Bundle) =>
 // Whether an app's row has a chosen screenshot.
 let shot = (row: Bundle) =>
   !!(row.screenshot as { blob?: string | null } | undefined)?.blob
-// A custom domain's row: what its own address answers (site.ts `atDomain`).
+// A custom domain's row: what its own address answers (@yaks/gallery/public-site `atDomain`).
 let DOMAIN = ['hostname', 'verified']
 // Whether an entity as it stands holds anything a page shows.
 let shown = (row: Bundle) => has(row, [...SHOWN, ...LISTED, 'hostname'])

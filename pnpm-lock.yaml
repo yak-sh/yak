@@ -3774,6 +3774,9 @@ importers:
       '@yaks/connector':
         specifier: 0.2.43
         version: link:../connector
+      '@yaks/copy':
+        specifier: 0.2.43
+        version: link:../copy
       '@yaks/dashboard':
         specifier: 0.2.43
         version: link:../dashboard
@@ -3837,6 +3840,9 @@ importers:
       '@yaks/text':
         specifier: 0.2.43
         version: link:../text
+      '@yaks/timing':
+        specifier: 0.2.43
+        version: link:../timing
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
@@ -3846,6 +3852,9 @@ importers:
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.43
+        version: link:../ux
       '@yaks/visits':
         specifier: 0.2.43
         version: link:../visits

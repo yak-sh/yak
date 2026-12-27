@@ -178,7 +178,7 @@ export type CornerHost<E extends Host> = {
 /** What the corner of the app at `at` offers the person `req`'s session
  * names (`cornerOf`), from one read of the directory, the read a page of it
  * makes: the site's sign-in check answers it for the home app, whose pages
- * are the same for everyone (site.ts `pencil`). */
+ * are the same for everyone (@yaks/gallery/public-site `pencil`). */
 export let cornersAt = <E extends Host>(host: CornerHost<E>): (
   req: Request,
   env: E,

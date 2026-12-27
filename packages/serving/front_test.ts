@@ -601,7 +601,7 @@ test('a cold addressed upload waits for Site instead of starting a second origin
 })
 
 // A custom domain is asked of Site by its own hostname, which reads whose it
-// is (site.ts `atDomain`), and a pass goes on to the kernel.
+// is (@yaks/gallery/public-site `atDomain`), and a pass goes on to the kernel.
 test("a custom domain's kept page answers from the edge by its hostname", async () => {
   let f = front(() => page())
   let res = await f.go('https://their-domain.com/menu')
@@ -1142,7 +1142,7 @@ test("a listing an ad's click opened keeps its arrival and hands the kernel the 
 })
 
 // The home app's pages are the same for everyone: a person who may write
-// them is drawn the pencil by the page's sign-in check (site.ts `pencil`).
+// them is drawn the pencil by the page's sign-in check (@yaks/gallery/public-site `pencil`).
 test("the home app's pages at the apex answer a browser and a person from the edge", async () => {
   let browser = `yak_session=${body({ via: 'v', exp: days(80) })}`
   let person = `yak_session=${

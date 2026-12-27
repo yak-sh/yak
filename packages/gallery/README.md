@@ -12,6 +12,10 @@ them the caller's reach and the same work it lends the app tools.
 - `gallery-ask`, `gallery-review`: asking to be listed, where something stands,
   and the decisions about it, each a directory write through the host's `Stamp`.
 - `gallery-reputation`: how far something shared has spread.
+- `public-site`: the platform's public pages as its cached entrypoint answers
+  them: the gallery, the integration directory, the home app's pages, app
+  pictures and pages at custom domains. `publicSite` takes the host's directory,
+  app serving, guide and sign-in card.
 - `shelf`: one offer per app, where an owner re-offered their own copy.
 - `app-install-tool`, `app-update-tool`, `app-copies`: `app_install` and
   `app_update`, which release a copy takes and its files.

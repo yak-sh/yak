@@ -7,7 +7,7 @@
 // yak-front (front/) asks Site first for a page any visitor could be sent,
 // so a kept page waits on no kernel to start (@yaks/serving/kept-page holds that path).
 // It asks a customer's own domain by its hostname, and Site reads whose it is
-// on a miss (site.ts `atDomain`). The gateway (apps.ts `served`) asks where
+// on a miss (@yaks/gallery/public-site `atDomain`). The gateway (apps.ts `served`) asks where
 // the front has not already tried the document. On a miss Site serves the address as an
 // anonymous visitor would be served it (apps.ts `edged`), and keeps it only
 // where @yaks/serving/kept `keepable` and `keep` say it is the same answer

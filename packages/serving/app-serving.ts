@@ -909,7 +909,7 @@ export let appServing = <E extends ServingEnv>(
     let copyReq = lang ? new Request(languageAt(req.url, lang), req) : req
     let step = await routed.step
     // What Site keeps from a directory copy says so, and is kept for now only
-    // (site.ts).
+    // (@yaks/gallery/public-site).
     let marked = (answer: Response) => {
       if (dir.stale) answer.headers.set(COPIED, '1')
       return answer

@@ -1904,7 +1904,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       },
       // The site's navigation learns the Dashboard it opens, and wakes that
       // space's Operator, as soon as the browser's session is known, and draws the pencil for a person who may
-      // write the site's pages (site.ts `pencil`). Deploy checks only need the
+      // write the site's pages (@yaks/gallery/public-site `pencil`). Deploy checks only need the
       // sign-in answer.
       who: async () => {
         let person = await browser(env, req)

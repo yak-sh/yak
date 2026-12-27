@@ -283,10 +283,10 @@ let GUIDE = /^\/docs(?:\/[\w-]+)?$/
  * from the deploy's own markdown and nothing the directory holds. */
 export let isGuide = (path: string): boolean => GUIDE.test(path)
 
-/** Whether this apex path is a page the home app answers (site.ts `HOME`):
+/** Whether this apex path is a page the home app answers (@yaks/gallery/public-site `HOME`):
  * each home page variant and the static pages, not the files beside them.
  * Each is the same for everyone: a person who may write it is drawn the
- * pencil by the page's sign-in check (site.ts `pencil`). */
+ * pencil by the page's sign-in check (@yaks/gallery/public-site `pencil`). */
 export let homed = (path: string): boolean =>
   (PATHS.includes(path) || STATICS.includes(path)) && !/\.\w+$/.test(path)
 
