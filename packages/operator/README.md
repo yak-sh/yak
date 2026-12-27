@@ -45,6 +45,10 @@ share, with everything a host lends them (`PageHost`).
 from the package that owns it, in the frame every signed-in page stands in.
 `deskPages` takes the path of the host's page on connecting an agent.
 
+`manage-reads` starts the reads a dashboard page will need, so they travel in
+one trip, and gathers what its side holds. `manageReads` takes what a host
+lends.
+
 ## Support threads
 
 `support-reply` carries the platform's answer in a support thread to whoever

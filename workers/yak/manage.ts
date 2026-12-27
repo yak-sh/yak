@@ -14,32 +14,22 @@ import { lookingAhead } from '@yaks/ui/ahead'
 import { apex, spaceHost, url as hostUrl } from '@yaks/platform/host'
 import { browserImmutable } from '@yaks/serving/kept'
 import { heard, type Said, telling, unsaid } from '@yaks/platform/cookie'
-import {
-  directory,
-  directoryAt,
-  type Seat,
-  seatsOfPerson,
-  walkTo,
-} from './directory.ts'
+import { directory, directoryAt, walkTo } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { paid } from '@yaks/platform/plans'
 import type { Env } from './env.ts'
-import type { Beside } from '@yaks/operator/talk-side'
 import { pilled } from '@yaks/gallery/reputation-view'
 import { standing } from '@yaks/gallery/gallery-review'
 import { buyDomain, renewDomain } from './billing.ts'
 import { payments } from './payments.ts'
 import {
-  chatRows,
   connecting,
   connectionsAsked,
   connectionsRow,
   exportOf,
 } from './connections.ts'
 import { reachableSpaces } from '@yaks/friends/friend-reads'
-import { invoiceProgress } from '@yaks/billing/plan-reads'
 import { paymentDrawn } from './payment-reads.ts'
-import { monthOf } from '@yaks/billing/meter'
 import { type DeskPage } from './desk-pages.ts'
 import { nothingHere } from '@yaks/site/status-pages'
 import { page } from '@yaks/site/document'
@@ -67,7 +57,6 @@ import {
   type Managed,
   managed,
   managePath,
-  type ManageView,
   operatorOnly,
   renamed,
   signInReturn,
@@ -81,7 +70,6 @@ import { type UpdateFilter, updateFilter } from '@yaks/dashboard/update-rows'
 import type { Roster } from '@yaks/directory/directory-route'
 import { REACH } from '@yaks/dashboard/page-graph'
 import { ACCOUNT_SIDECAR_FOLD, SLUG } from '@yaks/platform/names'
-import type { Who } from '@yaks/platform/caller'
 import { whoIs } from './session.ts'
 import { vouched } from '@yaks/platform/caller'
 import { asking } from './asking.ts'
@@ -92,31 +80,19 @@ import { type Clock, clock } from '@yaks/workerd/timing'
 import type { Bundle } from '@yaks/graph'
 import { foreseen, noting, prepared, storeQuery, woken } from './build-door.ts'
 import { DAYS } from '@yaks/cloudflare/view-queries'
-import { admin } from './tool.ts'
-import { reachOf } from '@yaks/operator/operator-beyond'
-import { friendsOf as standingWith } from '@yaks/friends/friend-reads'
 import { json } from '@yaks/tracker/refused'
 import { moved } from '@yaks/serving/answers'
 import { shelf } from '@yaks/serving/app-serving'
 import { redirect } from '@yaks/serving/api-answers'
-import {
-  appsFor,
-  passkeysIn,
-  pickable,
-  shared,
-  sideApps,
-} from '@yaks/operator/person-rows'
+import { appsFor, pickable, shared, sideApps } from '@yaks/operator/person-rows'
 import { dashboardApps, listedApps, personRows, visitsRows } from './side.ts'
 import { warmApp, warmApps } from './app-warm.ts'
-import { apart, reached } from '@yaks/workerd/hops'
+import { reached } from '@yaks/workerd/hops'
 import { background, caught, within as tagged } from '@yaks/workerd/defects'
 import { FILED } from '@yaks/api/refuse'
-import { codeAhead } from '@yaks/member/referral'
-import { within } from '@yaks/fp'
 import { browserLanguages } from '@yaks/copy'
-import { waitingCounts } from '@yaks/dashboard/update-waiting'
 import { updatesDesk } from './updates.ts'
-import { updatesAnswer, waitingRows } from '@yaks/dashboard/updates-across'
+import { updatesAnswer } from '@yaks/dashboard/updates-across'
 import { listedRows } from '@yaks/dashboard/space-apps'
 import { agentsIn } from './agent-rows.ts'
 import {
@@ -136,6 +112,12 @@ import {
   switchPage,
 } from '@yaks/dashboard/space-switch'
 import { attributionTag } from '@yaks/visits/platform-arrival'
+import {
+  manageReads,
+  type Owner,
+  sideReads,
+  sideShelf,
+} from '@yaks/operator/manage-reads'
 
 // The identity part, asked for at request time rather than imported at the
 // top: it carries the OAuth provider, whose `cloudflare:` modules exist only
@@ -144,6 +126,22 @@ import { attributionTag } from '@yaks/visits/platform-arrival'
 // the service binding a split would give them — a `bound` with no namespace to
 // call. Nothing above the owner block below asks for it, so nothing else pays.
 let identity = () => import('./identity.ts')
+
+// The dashboard's reads (@yaks/operator/manage-reads), over this Worker's
+// directory, payments, connections and stores.
+let { foresee, beside, sideIn } = manageReads<Env>({
+  agentsIn,
+  warmApps,
+  keptAhead: async (env) => (await import('./chat.ts')).keptAhead(env),
+  services: async (env, person, dir) =>
+    (await identity()).services(env, person, dir),
+  supportFor,
+  connectionsAsked,
+  updatesDesk,
+  payments,
+  waysOf: async (...asked) =>
+    (await import('./operator-ways.ts')).waysOf(...asked),
+})
 
 // What a read has answered by now, or nothing while it is still out: a page
 // that shows it only when it is in hand never waits on it.
@@ -1023,159 +1021,6 @@ let keptIn = (res: Response, slug: string) => {
   return res
 }
 
-// What a dashboard page will ask the directory, asked at once so it travels
-// with whatever else this moment asks (directory-copy.ts `gathered`): each is
-// answered again from this reading when the page comes to it (hops.ts
-// `recall`), and a failure is the page's to meet when it does. A seat names its
-// space, so the side's selector comes with the person's seats; a page with
-// the chat app's side (`beside`) asks the space's chat connections, which
-// its Reach section lists.
-let foresee = (
-  dir: ReturnType<typeof directory>,
-  person: string,
-  view: ManageView,
-  here?: Ahead,
-  chat = false,
-) => {
-  let seats = dir.seated(person)
-  // Every page holding the Operator's view draws its pane with the ways to
-  // reach it from the first paint: the chat, and the Dashboard and Updates,
-  // which hold the chat as a view of theirs.
-  let sided = view == 'matches' || view == 'dashboard' || view == 'updates' ||
-    view == 'operator' && chat
-  // The invite's code, minted while the person is anywhere on the dashboard,
-  // so Invite only reads it.
-  background(
-    codeAhead(dir, person, apart).catch((e) =>
-      caught(e, { request: 'invite code' })
-    ),
-  )
-  void Promise.allSettled([
-    dir.nameAt(person),
-    seats,
-    // Whether the side offers Admin.
-    admin({ dir, person }),
-    ...view == 'shared' ? [dir.granted(person)] : [],
-    // Agents lists the person's grants (grant-rows.ts `listing`), read after
-    // identity.ts loads: asked here, they travel in the page's first trip.
-    ...view == 'agents' ? [dir.grants(person)] : [],
-    // Profile's linked chat accounts (@yaks/operator/person-rows
-    // `personRows`, CHAT_LINKS), and the passkeys they sign in with (PASSKEYS).
-    ...view == 'profile'
-      ? [dir.ownConnections(person), passkeysIn(dir, person)]
-      : [],
-    // The chat draws the lists their servers offer (operator-lists.ts), once
-    // it knows the conversation is their landing.
-    ...view == 'operator' && chat ? [dir.listings(person)] : [],
-    ...here?.drawn
-      ? [
-        // The side counts the trash, numbers and domains among it (`desk`).
-        ...view == 'dashboard' ? [] : [
-          dir.lines(walkTo(here.slug, here.space.then((s) => s?.eid ?? ''))),
-          dir.hosts(walkTo(here.slug, here.space.then((s) => s?.eid ?? ''))),
-        ],
-        ...rowsAhead(dir, person, view, seats, here),
-      ]
-      : [],
-    ...here && sided
-      ? [chatRows(dir, walkTo(here.slug, here.space.then((s) => s?.eid ?? '')))]
-      : [],
-  ])
-  // The side's ways to reach the Operator (operator-ways.ts `waysOf`) say
-  // where it can be added, which the vault says of the platform as a whole.
-  if (here && sided) {
-    void import('./chat.ts').then((chat) => chat.keptAhead(here.env), () => {})
-  }
-}
-
-// The space a page of one is at, while the read that learns it is in flight,
-// and whether the page is drawn on the dashboard, not the chat app.
-type Ahead = {
-  env: Env
-  slug: string
-  space: Promise<Space | null>
-  search: URLSearchParams
-  drawn: boolean
-}
-
-// The rows a page of a space shows of its own (`desk`), asked by the walk to
-// its address as the page asks them once it knows the space, so they travel
-// beside the read that learns it (`page`). What the page may show is decided
-// only once that read answers.
-let rowsAhead = (
-  dir: ReturnType<typeof directory>,
-  person: string,
-  view: ManageView,
-  seats: Promise<Seat[]>,
-  at: Ahead,
-): Promise<unknown>[] => {
-  let walk = walkTo(at.slug, at.space.then((s) => s?.eid ?? ''))
-  // The person's own agents, which the page shows only if they are in hand
-  // by the time it is drawn (`desk`), and who made and last deployed each app.
-  if (view == 'apps') {
-    return [agentsIn(at.env, dir, person), dir.provenance(walk)]
-  }
-  if (view == 'new') return [agentsIn(at.env, dir, person)]
-  if (view == 'billing') {
-    return [
-      dir.domainOrders(walk),
-      dir.freeBudget(),
-      dir.unmeasured(walk, monthOf(new Date())),
-      invoiceProgress(dir, { slug: at.slug }),
-      supportFor(at.env, walk, dir),
-    ]
-  }
-  if (view == 'people') {
-    return [
-      dir.people(walk, person),
-      dir.admits(walk),
-      standingWith(dir, person),
-      dir.inviteRoster(person, walk.eid),
-    ]
-  }
-  if (view == 'domains') {
-    return [
-      dir.domainOrders(walk),
-      dir.zoned(walk),
-      reachableSpaces(dir, person),
-    ]
-  }
-  if (view == 'operator') {
-    return [
-      supportFor(at.env, walk, dir),
-      reachOf(dir, walk, person),
-      chatRows(dir, walk),
-      dir.texting(person),
-      dir.alerts(person),
-      dir.emailAt(person),
-      dir.pushes(person),
-      dir.pushLosses(person, 1),
-    ]
-  }
-  if (view != 'connections') return []
-  return [
-    // The outside services holding a grant from the person, shown only on
-    // their own space, asked before the page knows whether it is.
-    identity().then((part) => part.services(at.env, person, dir)),
-    connectionsAsked(
-      at.env,
-      at.space.then((s) => s ?? Promise.reject(new Error('no space here'))),
-      person,
-      {
-        dir,
-        by: walk.path,
-        own: seats.then((all) =>
-          all.some((s) => s.own && s.space.slug == at.slug)
-        ),
-        add: at.search.get('detail') ?? undefined,
-        servers: true,
-      },
-    ),
-  ]
-}
-
-type Owner = Who & { person: string }
-
 let sentFrom = (req: Request, env: Env) => {
   let at = new URL(req.url)
   return new URL(at.pathname + at.search, hostUrl(env))
@@ -1279,24 +1124,6 @@ let unread = async (
   return told
 }
 
-// The side's reads that need only the signed-in person, before a space is
-// picked. The request remembers the same directory reads for `beside`.
-let sideReads = (
-  dir: ReturnType<typeof directory>,
-  { person, administrative }: Pick<Owner, 'person' | 'administrative'>,
-) =>
-  [
-    pickable(dir, person),
-    dir.nameAt(person),
-    dir.panes(person),
-    administrative ?? admin({ dir, person }),
-  ] as const
-
-/** How long a page waits on the person's Updates counts beyond its other
- * reads before it is drawn with its badges hidden, for the page graph to
- * say them (@yaks/dashboard/side-browser). */
-export let WAITING_WAIT = 500
-
 // Whether `req` loads a document, whose side draws the Updates badges from
 // the counts read with it (`beside`): the browser's navigation, or a kept
 // picture's fetch of the page it is replaced by (@yaks/web/picture `FRESH`).
@@ -1306,83 +1133,6 @@ export let WAITING_WAIT = 500
 let loading = (req: Request) =>
   !lookingAhead(req) &&
   (req.headers.get('sec-fetch-mode') == 'navigate' || req.headers.has(FRESH))
-
-// The person's Updates counts by space, as the page graph says them
-// (@yaks/dashboard/updates-across `waitingRows`), or none when they are not in within
-// `WAITING_WAIT`.
-let waitingIn = async (
-  env: Env,
-  dir: ReturnType<typeof directory>,
-  who: Owner,
-) => {
-  try {
-    let rows = await within(
-      waitingRows(updatesDesk(env, dir), who),
-      WAITING_WAIT,
-    )
-    return rows ? waitingCounts(rows) : undefined
-  } catch (e) {
-    caught(e, { request: 'Updates count' })
-  }
-}
-
-// What the chat app's side holds (@yaks/operator/talk-side `Beside`), asked at once:
-// the spaces its selector offers, the apps here this person may open, what
-// they are called, whether they are the platform's admin, every way to
-// reach its Operator, and, for a document's load (`counted`), how many of
-// their Updates wait on them in each space. All Updates reads seats across
-// spaces without the page read that normally answers `administrative`.
-let beside = async (
-  env: Env,
-  dir: ReturnType<typeof directory>,
-  space: Space,
-  who: Owner,
-  roster = appsFor(dir, space, who).then((mine) => (
-    warmApps(env, space, mine), sideApps(mine)
-  )),
-  contact = true,
-  counted = false,
-): Promise<Beside> => {
-  let [
-    [spaces, name, panes, platformAdmin],
-    apps,
-    ways,
-    waiting,
-    provider,
-    support,
-  ] = await Promise
-    .all([
-      Promise.all(sideReads(dir, who)),
-      roster,
-      // As the page asked it ahead (`foresee`), so it is answered from there.
-      contact
-        ? chatRows(dir, walkTo(space.slug, space.eid)).then(async (rows) =>
-          (await import('./operator-ways.ts')).waysOf(
-            env,
-            space,
-            who.role == 'owner',
-            rows,
-          )
-        )
-        : undefined,
-      counted ? waitingIn(env, dir, who) : undefined,
-      payments(env),
-      who.role == 'owner'
-        ? undefined
-        : supportFor(env, walkTo(space.slug, space.eid), dir),
-    ])
-  return {
-    spaces,
-    apps,
-    name,
-    admin: platformAdmin,
-    panes,
-    ways,
-    waiting,
-    shops: provider.shops.on(),
-    support: !!support,
-  }
-}
 
 // One page of a space's (desk-pages.ts `desk`), for its owner, or its Operator for
 // a member who may change it.
@@ -1611,54 +1361,6 @@ let DRAWN: Partial<Record<AccountView, string[]>> = {
 // The space a page of the person's own was asked to hold in its side.
 let sideChosen = (req: Request) =>
   new URL(req.url).searchParams.get('space') ?? inOf(req)
-
-// The apps that side may list, read before the person's seats say which space
-// it holds, so they travel in the page's first trip: the chosen space's, or
-// where none is chosen those of every space they sit in.
-let sideShelf = (
-  dir: ReturnType<typeof directory>,
-  person: string,
-  chosen?: string | null,
-) =>
-  dir.live(
-    chosen && SLUG.test(chosen) ? walkTo(chosen, '') : seatsOfPerson(person),
-  )
-
-// The space the side holds on a page of the person's own: the one `chosen`
-// among those they work in, else the one `/manage` opens, with its apps they
-// may open. None where the person has no space (`opens`).
-let sideIn = async (
-  env: Env,
-  dir: ReturnType<typeof directory>,
-  person: string,
-  picks: ReturnType<typeof pickable>,
-  chosen?: string | null,
-) => {
-  let [seated, read] = await Promise.all([
-    picks,
-    sideShelf(dir, person, chosen),
-  ])
-  let found = seated.find((s) => s.slug == chosen)
-  let own = found ? undefined : await dir.owned(person)
-  let held = found ?? (own ? { ...own, owner: true } : seated[0])
-  if (!held) return null
-  let { eid, slug, owner } = held
-  let [apps, support] = await Promise.all([
-    // A space chosen that is not theirs leaves their own to be read.
-    found || !chosen
-      ? read.filter((app) => app.space == eid)
-      : dir.live({ eid }),
-    owner ? null : supportFor(env, walkTo(slug, eid), dir),
-  ])
-  let who: Who = { person, role: owner ? 'owner' : 'editor' }
-  return {
-    eid,
-    slug,
-    owner,
-    support: !!support,
-    apps: sideApps(shelf(apps, who).mine),
-  }
-}
 
 // One page of the person's own (desk-pages.ts `desk`): their profile, their
 // agents, what others shared with them, a new space. The side's selector
