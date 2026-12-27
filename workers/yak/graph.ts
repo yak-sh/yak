@@ -1,3 +1,4 @@
+import { storeDesk } from '@yaks/mail/store-desk'
 import { storeRewind } from '@yaks/directory/store-rewind'
 import { refusedWatch } from '@yaks/tracker/refused-watch'
 import { runsAs } from '@yaks/connector/app-command'
@@ -46,7 +47,7 @@ import { recoverDirectory } from '@yaks/directory/directory-rewind'
 import { plainRead } from '@yaks/store/store-listing'
 import { lightListing } from '@yaks/store/light-listing'
 import { alarmRecovery } from '@yaks/store/alarm-recovery'
-import { appFence, directoryFence, NONE } from '@yaks/store/fenced-graph'
+import { NONE } from '@yaks/store/fenced-graph'
 import { type GraphPages, graphPages } from '@yaks/store/graph-pages'
 import { branchStorage, mainStorage } from '@yaks/store/store-binding'
 import { type Kernel, type Lend, lends, type Lent } from '@yaks/store/lent'
@@ -303,7 +304,6 @@ import type {
 import { applyOptions, graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { storeWorkspace } from './sandbox.ts'
-import { heldBy } from '@yaks/mail/mailboxes'
 import { posting } from '@yaks/mail/posting'
 import { subscription } from '@yaks/mail/notices'
 import { noticing } from './notices.ts'
@@ -427,7 +427,6 @@ import { directory, fetch as directoryFetch, inTrash } from './directory.ts'
 import { pagePresence } from '@yaks/directory/page-presence'
 import { personLine } from '@yaks/directory/person-lines'
 import { personWatch } from '@yaks/directory/person-watch'
-import { DECIDES } from '@yaks/directory/fence'
 import {
   retiredIn,
   scheduleMark,
@@ -2018,33 +2017,7 @@ export class Store extends Durable {
         }),
       embedders: this.#embedders,
     }
-    let fence = meta
-      ? directoryFence(vocab, {
-        scope: this.#fences.scope,
-        decides: DECIDES,
-        copy: this.#fences.copy,
-        fenced: (...said) => this.#fences.fenced(...said),
-        committed: () => Number(this.#get('directory-revision') ?? 0),
-        // The transaction commits synchronously from here, so the write holds
-        // its fence no longer, though its effects may run on for a while.
-        commit: (revision, words) => {
-          this.#put('directory-revision', String(revision))
-          this.#fences.kept(revision, words)
-          this.#fences.released(revision)
-        },
-      })
-      : app
-      ? appFence(vocab, {
-        scope: this.#fences.scope,
-        copy: this.#fences.appCopy,
-        fenced: (...said) => this.#fences.fenced(...said),
-        committed: this.#fences.committed,
-        commit: (revision) => {
-          this.#put('app-copy-revision', String(revision))
-          this.#fences.turns.released(revision)
-        },
-      })
-      : undefined
+    let fence = meta || app ? this.#fences.fencing(vocab) : undefined
     let composed = plan.bind({
       observed: observed.composition,
       options: optionsOf(at, {
@@ -2743,38 +2716,27 @@ export class Store extends Durable {
     authority: (actor) => this.#vouches.authority(actor),
   })
 
-  /**
-   * An app's letters leave from an address it holds (@yaks/mail/posting):
-   * `ada.cookbook@yaks.app`, or one at its own domain the platform can send
-   * from, such as PrintBound's `hello@printbound.net`. Who may ask for one to
-   * leave is `FLOORS` below, not this plugin.
-   */
-  #posting(): Plugin {
-    return posting({
+  // An app's letters leave from an address it holds (@yaks/mail/store-desk).
+  // Who may ask for one to leave is the guard's to say, not this plugin's.
+  #posting = (): Plugin =>
+    posting({
       own: () => this.#get('mail') ?? '',
       trusted: () => this.#kernelWrites.running(),
-      desk: () => {
-        let app = this.#get('app'),
-          space = this.#get('space'),
-          STORE = this.#bind.STORE
-        if (!app || !STORE) return
-        let dir = this.#directory()
-        return {
-          account: async () => {
-            if (!space) return
-            let { activeMailboxFor } = await import('./mail-arrivals.ts')
-            let box = await activeMailboxFor({ ...this.#bind, STORE }, space)
-            return box?.app == app ? box : undefined
-          },
-          preferred: async () =>
-            space ? await appAddress(this.#bind, dir, space, app) : undefined,
-          holds: (address) => heldBy(address, app, dir, mailNaming(this.#bind)),
-          sends: async (address) =>
-            !!space && await sendsFrom(this.#bind, dir, address),
-        }
-      },
+      desk: storeDesk({
+        app: () => this.#get('app'),
+        space: () => this.#get('space'),
+        directory: () => this.#bind.STORE ? this.#directory() : undefined,
+        naming: () => mailNaming(this.#bind),
+        account: async (space) =>
+          (await import('./mail-arrivals.ts')).activeMailboxFor(
+            { ...this.#bind, STORE: this.#bind.STORE! },
+            space,
+          ),
+        preferred: (space, app) =>
+          appAddress(this.#bind, this.#directory(), space, app),
+        sends: (address) => sendsFrom(this.#bind, this.#directory(), address),
+      }),
     })
-  }
 
   // The platform's own writes, past the guard (@yaks/store/kernel-writes).
   #kernelWrites = kernelWrites(() => this.#graph)

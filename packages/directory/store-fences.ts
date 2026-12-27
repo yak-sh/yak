@@ -10,7 +10,14 @@ import {
   type RegionalJournal,
 } from '@yaks/serving/regional-route'
 import { type Settled } from '@yaks/sql'
-import { type FenceScope, fenceScope } from '@yaks/store/fenced-graph'
+import {
+  appFence,
+  directoryFence,
+  type FencedGraph,
+  type FenceScope,
+  fenceScope,
+} from '@yaks/store/fenced-graph'
+import type { Vocab } from '@yaks/vocab'
 import { caught, stopped } from '@yaks/workerd/defects'
 import { elapsed } from '@yaks/workerd/hops'
 import {
@@ -28,6 +35,7 @@ import {
 } from './directory-copy.ts'
 import {
   type Committed,
+  DECIDES,
   fenceActivity,
   type FenceWaits,
   fenceWaits,
@@ -98,6 +106,8 @@ export type StoreFences = {
   confirmed: (revision: string | null) => boolean | Promise<boolean>
   /** what a piece of work waited on fences */
   waits: (doing: object) => FenceWaits | undefined
+  /** the fence the store's graph commits its writes under */
+  fencing: (vocab: Vocab) => FencedGraph
 }
 
 export let storeFences = (host: StoreFencesHost): StoreFences => {
@@ -329,7 +339,7 @@ export let storeFences = (host: StoreFencesHost): StoreFences => {
     return mending = work.finally(() => mending = null)
   }
 
-  return {
+  let made: StoreFences = {
     scope,
     turns,
     copy,
@@ -391,5 +401,33 @@ export let storeFences = (host: StoreFencesHost): StoreFences => {
       })
     },
     waits: (doing) => waited.get(doing),
+    fencing: (vocab) =>
+      directory()
+        ? directoryFence(vocab, {
+          scope,
+          decides: DECIDES,
+          copy,
+          fenced,
+          committed: () => Number(host.read('directory-revision') ?? 0),
+          // The transaction commits synchronously from here, so the write
+          // holds its fence no longer, though its effects may run on for a
+          // while.
+          commit: (revision, words) => {
+            host.write('directory-revision', String(revision))
+            made.kept(revision, words)
+            made.released(revision)
+          },
+        })
+        : appFence(vocab, {
+          scope,
+          copy: appCopy,
+          fenced,
+          committed,
+          commit: (revision) => {
+            host.write('app-copy-revision', String(revision))
+            turns.released(revision)
+          },
+        }),
   }
+  return made
 }

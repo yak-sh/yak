@@ -854,7 +854,8 @@ dir, naming)` says whether a letter there reaches one app.
 `posting(...)` from `@yaks/mail/posting` is a graph plugin that stamps `from` on
 each letter asking to leave. A letter keeps the address it names only when its
 store holds that address and the host can send from it. A reply leaves from the
-address the letter it answers was written to.
+address the letter it answers was written to. `storeDesk(host)` from
+`@yaks/mail/store-desk` says which addresses an app's store holds.
 
 ### Mail domains
 

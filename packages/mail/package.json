@@ -12,6 +12,7 @@
     "./noticed": "./noticed.ts",
     "./list-tool": "./list-tool.ts",
     "./posting": "./posting.ts",
+    "./store-desk": "./store-desk.ts",
     "./vocab": "./vocab.ts",
     "./answers": "./answers.ts",
     "./work": "./work.ts",
