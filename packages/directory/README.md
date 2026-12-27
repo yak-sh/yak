@@ -59,6 +59,11 @@ storage or transport; the client does not own either.
   whether it keeps a filter, when one is owed, and what follows each write
 - `store-uses`: `storeUses(host)`, the receipts an app's store sends of its use,
   and whose work each request is
+- `store-object`: `StoreObject`, the Durable Object class every app's store and
+  the directory run in. A host extends it and answers `lends()`.
+- `store-lends`: `StoreLends`, what that host lends its stores: its config and
+  words, its providers, mail and forms, and its ways to its other stores.
+  `StoreBindings` names the bindings a store reads itself.
 - `store-routes`: `routeKind(request)`, what a request to a store is called in
   its row profile and reports
 - `store-frames`: `storeFrames(host)`, what a store notes of each frame its page

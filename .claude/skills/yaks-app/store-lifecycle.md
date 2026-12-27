@@ -50,7 +50,7 @@ use of those apps, and adds no activity hop to those reads.
   holding journal tables from that window retains them even when its current
   vocabulary no longer writes history. Changing a declaration never purges
   stored journal data. A store's first branch (the kernel-only `/branches`
-  doors, graph.ts `#branching`) records @yaks/journal as required, and from then
+  doors, @yaks/store/branch-doors) records @yaks/journal as required, and from then
   on it composes config.ts `appVersionsConfig`: versions on, attribution and
   feed off. Its live rows become their first versions a page at a time from its
   alarm (`#seeding`, @yaks/sqlite `paced`), under the mover's share of its

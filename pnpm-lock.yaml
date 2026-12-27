@@ -2551,6 +2551,9 @@ importers:
       '@yaks/cloudflare':
         specifier: 0.2.43
         version: link:../cloudflare
+      '@yaks/code':
+        specifier: 0.2.43
+        version: link:../code
       '@yaks/connections':
         specifier: 0.2.43
         version: link:../connections
@@ -2563,6 +2566,9 @@ importers:
       '@yaks/dashboard':
         specifier: 0.2.43
         version: link:../dashboard
+      '@yaks/documents':
+        specifier: 0.2.43
+        version: link:../documents
       '@yaks/domains':
         specifier: 0.2.43
         version: link:../domains
@@ -2578,6 +2584,9 @@ importers:
       '@yaks/egress':
         specifier: 0.2.43
         version: link:../egress
+      '@yaks/embedding':
+        specifier: 0.2.43
+        version: link:../embedding
       '@yaks/face':
         specifier: 0.2.0
         version: link:../face
@@ -2620,6 +2629,9 @@ importers:
       '@yaks/key':
         specifier: 0.2.43
         version: link:../key
+      '@yaks/lens':
+        specifier: 0.2.43
+        version: link:../lens
       '@yaks/machine':
         specifier: 0.2.43
         version: link:../machine
@@ -2704,9 +2716,15 @@ importers:
       '@yaks/text':
         specifier: 0.2.43
         version: link:../text
+      '@yaks/timing':
+        specifier: 0.2.43
+        version: link:../timing
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/trace':
+        specifier: 0.2.43
+        version: link:../trace
       '@yaks/tracker':
         specifier: 0.2.43
         version: link:../tracker

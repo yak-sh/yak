@@ -33,7 +33,7 @@
   refuses past a window (`instrument`), so a miss costs at most its window's
   rows. A stopped Store answers a read 429 with `retry-after` and
   `{error: 'Stopped', message, retry}`, and keeps a person's write in its log as
-  `pending` (graph.ts `#kept`, in the ceiling's `free`), answered 202 with
+  `pending` (@yaks/store/write-doors, in the ceiling's `free`), answered 202 with
   `retry-after`; its alarm, armed for the window's end, replays it. Past its
   written rows only, it still reads. Its alarm, `tick`, effects, embedding,
   moves, lexicon and statistics wait for the window's end and mark nothing

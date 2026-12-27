@@ -74,7 +74,7 @@ private vault trash so restoring the graph record can recover it.
 - **yaks.app**: the directory's store (`yak/platform`) seals into the `VAULT` D1
   database, every value encrypted under `VAULT_KEY` (packages/d1/vault.ts,
   workers/yak/vault.ts). An app's own store runs no secrets plugin and keeps no
-  key (workers/yak/graph.ts). Without both bindings the vault is shut and a key
+  key (packages/directory/store-object.ts). Without both bindings the vault is shut and a key
   is refused before anything commits.
 
 - **An export** of a vault is one age file holding every secret and the salt,

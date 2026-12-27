@@ -2,43 +2,16 @@
 // keeps the caller's identity across wakes, and the directory supplies current
 // standing for each frame, including a browser's visit to the app and a
 // draft's preview link.
-import type { Actor, ReadOpts } from '@yaks/graph'
-import { mode, type Policy, reads, writes as mayWrite } from '@yaks/member'
-import type { Vouch } from '@yaks/member/app-authority'
-import type { Directory } from '@yaks/platform/directory-client'
+import type {
+  SocketStanding,
+  SocketStandingHost,
+} from '@yaks/directory/store-lends'
+import type { ReadOpts } from '@yaks/graph'
+import { mode, reads, writes as mayWrite } from '@yaks/member'
 import { instrumentActor } from '@yaks/platform/instrument'
 import { PASSES } from '@yaks/platform/names'
 
-/** What a store lends the standing of its sockets. */
-export type SocketStandingHost = {
-  /** the app the store holds, or null where no directory is bound */
-  app: () => string | null
-  directory: () => Directory
-  /** the paired screen a preview link carries */
-  screen: (
-    dir: Directory,
-    eid: string,
-  ) => Promise<{ person?: string | null } | null>
-  /** brings a request's vouch and access up to date with the directory */
-  learn: (request: Request) => Promise<unknown>
-  vouchOf: (request: Request) => Vouch
-  /** keeps a caller's standing */
-  vouch: (vouch: Vouch) => void
-  /** drops a person's standing */
-  forget: (actor: Actor | null | undefined, person: string) => void
-  /** told of a check that failed, which answers no */
-  failed: (error: unknown) => unknown
-}
-
-/** Asks whether a socket's caller may still read, by the store's own grants
- * (`local`) where the directory gives none. */
-export type SocketStanding = (
-  local: Pick<Policy, 'levelOf'>,
-  person: string | null,
-  actor?: Actor | null,
-  held?: ReadOpts,
-  branch?: number,
-) => Promise<boolean>
+export type { SocketStanding, SocketStandingHost }
 
 // A preview link's: it reads while its draft is shown and its maker may write.
 let previewing = async (

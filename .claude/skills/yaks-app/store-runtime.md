@@ -87,7 +87,7 @@ A query that works on yak.sh can be refused in a store.
   Everything run before a handler returns is the caller's to wait for, and so is
   the confirmation of every write made before it. So a read does only what its
   answer needs first: a schema is fitted once (a Store once a Worker version,
-  graph.ts `#stood`; the Operator's store once a schema print, operator-store.ts
+  @yaks/store/store-fitting `stood`; the Operator's store once a schema print, operator-store.ts
   `FITTED`), a migration that finished says so once (channel-move.ts
   `CHANNELED`), and the rest starts in a timer once the answer has returned
   (@yaks/operator/operator-incarnation `wake`). An object's clock stands still

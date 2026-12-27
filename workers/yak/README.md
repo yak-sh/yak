@@ -587,8 +587,8 @@ Support in a person’s space goes through the platform role, never a seat. The
 platform’s admin, an owner of `yak`, stands as an owner in every space without
 being a member of it: at every tool door (tool.ts `roleIn`), on a space’s
 Connections page and the page graph’s door (reach-door.ts `standing`), in an app
-store’s commands, scheduled ones included (graph.ts `#standing`), and in the
-directory’s connection guard (@yaks/connections/access). So
+store’s commands, scheduled ones included (@yaks/store/caller-standing), and in
+the directory’s connection guard (@yaks/connections/access). So
 `--as
 admin@bot.yak.sh` changes an app’s settings, releases it, reads and
 repairs its store and asks for its connections in any space, each act recorded
@@ -1192,7 +1192,7 @@ while stopped, plus the statement that passed it.
 
 An app's store is the exception: its rows are its space's to pay for, so past a
 window it goes on, and what it spends past the windows is bought from the
-space's one budget at Cloudflare's prices (graph.ts `#rowsBought`,
+space's one budget at Cloudflare's prices (@yaks/billing/rows-bought,
 @yaks/platform `rowDollars`, kept under the source `storage`), a step of 100,000
 written or 50 million read rows at a time. A person importing their own rows is
 never stopped by a count; only a space whose budget is spent stops its store,
@@ -1204,7 +1204,7 @@ window that is paid for files no bug. What a stopped object answers:
   relays both (apps.ts `waited`, kernel.ts), and a page's watch is declared
   again after the wait (client.js).
 - A Store's write (`/apply`) is kept in its write log as `pending` and answered
-  202 `Pending` with `retry-after` (graph.ts `#kept`), which the kernel's
+  202 `Pending` with `retry-after` (@yaks/store/write-doors), which the kernel's
   `/api/apply` passes on (meta.ts `written`); a write the window stopped as it
   applied, or as the alarm replayed it, waits the same way, its try uncounted
   (@yaks/api/log). The alarm, armed for the window's end, replays them in order.

@@ -1,0 +1,3365 @@
+// The Store Durable Object, built out of the packages (T-33810, D-33490): one
+// app's graph, and nothing of the fleet's. It is composition, not code —
+//
+//   appVocab(manifest)          core + member + edge + the twelve relations +
+//                               the app's own vocab.json          (vocab.ts)
+//   storage(ctx.storage, vocab) the object's SQLite as @yaks/graph's Storage
+//                               (@yaks/durable-object → @yaks/sqlite)
+//   planned(config, load)       import this kind's graph and effect facets
+//                               once an isolate (@yaks/durable-object)
+//   (...)(words).bind(...)      graph plugins over the Store's capabilities
+//   subscriptions(graph)        a saved query that keeps answering (@yaks/api)
+//   api({graph, subs})          POST /apply, GET /query            (@yaks/api)
+//   sockets(subs, ctx)          /ws, over hibernatable sockets
+//                               (@yaks/durable-object)
+//
+// The Store owns the Durable Object boundary; plugins own the graph's words
+// and behavior. Each kind's config selects its vocabulary and facets.
+//
+// It serves two roles, told apart by the name the kernel gives the object. An
+// app's store wakes with the core plus its own `vocab.json`; the directory —
+// the one object named `yak/platform` — wakes with the platform's own
+// vocabulary, uniques and all (vocab.ts `platformDocs`, T-33814). One class,
+// one composition, two vocabularies.
+//
+// What only the host has (its config, its mail, the packages above this one)
+// it lends as `StoreLends` (./store-lends.ts); its own class extends this one.
+//
+// ## What the object remembers
+// A Durable Object's memory does not survive an eviction, so everything this
+// one is told rides in its own SQLite: the address it was born at, the app's
+// `vocab.json` as deployed, the app entity it holds, what the directory says
+// that app's access mode is, and the address its letters leave from
+// (directory.ts `mailbox`). Each is learned from the header that first
+// carries it — the kernel builds every request to a store from scratch, so a
+// client can never send one — and each is written down, because the next
+// request may reach a fresh incarnation.
+//
+// ## Who is asking (T-33813)
+// one seam, and it is @yaks/api's `Authenticate` — the same value @yaks/mcp's
+// mount takes, so the agent door and the page door cannot disagree about who
+// is writing. {@link authenticating} is it: the vouch in, the `$actor` entity
+// out, and a refusal for a caller this app's mode does not admit. Nothing else
+// in this object reads a credential, and no bundle's own `$actor` survives
+// (@yaks/api `signed`).
+//
+// The credential is verified once, at the edge. A session cookie, an OAuth
+// bearer and a sealed grant are three things to check and one answer — a
+// person and the level they hold — so the kernel checks them where they
+// arrive (identity.ts `withAuth`, dispatch.ts `granted`) and says the answer
+// in the vouch: `x-yak-person`, `x-yak-role`, `x-yak-title`, beside the app
+// this store holds (`x-yak-app`) and what the directory says its access mode
+// is (`x-yak-access`).
+//
+// Why the vouch is believed. Not because it is signed — it is not — but
+// because nothing else can say it. A Durable Object is reachable only through
+// its binding, from this Worker, and the one door onto a store (door.ts
+// `storeOf`) strips the whole vouch set from any request it is handed before
+// it stamps its own. So the set is the kernel's by construction, in one place
+// that can be read, rather than by every caller remembering not to forward a
+// visitor's headers. A shared secret would put a signature on a hop that has
+// no other traveller; it would also have to reach this object, which would be
+// one more thing to hold and rotate for no attacker it excludes.
+//
+// The `yak/vouch` plugin then mirrors that word into this store's own rows —
+// the person, their name, and the level the kernel vouched — inside the
+// batch's own transaction, so @yaks/member's guard has something to read when
+// the batch reaches it and a refused batch takes the rows back with it.
+import type {
+  SocketStanding,
+  StoreBindings,
+  StoreLends,
+} from './store-lends.ts'
+import { inTrash } from './directory.ts'
+import { reconciled } from './unreconciled.ts'
+import { weighed } from '@yaks/billing/counted-spend'
+import type { Stored as StoredOf } from '@yaks/store/stored'
+import type { StoreMark } from '@yaks/store/store-marks'
+import { storePlans } from '@yaks/store/store-plans'
+import { storedOf } from '@yaks/store/stored'
+import { writeDoors } from '@yaks/store/write-doors'
+import { armedBy, storeEffects } from '@yaks/store/store-effects'
+import { branchGraph, mainGraph } from '@yaks/store/store-graphs'
+import { pluginLends, storeLoan } from '@yaks/store/plugin-lends'
+import { storeSpec } from '@yaks/durable-object/store-spec'
+import { storeEntry } from '@yaks/store/store-entry'
+import { storeRequest } from '@yaks/store/store-request'
+import { moveCommit } from './move-commit.ts'
+import { storeDesk } from '@yaks/mail/store-desk'
+import { storeRewind } from './store-rewind.ts'
+import { refusedWatch } from '@yaks/tracker/refused-watch'
+import { runsAs } from '@yaks/connector/app-command'
+import { callerStanding } from '@yaks/store/caller-standing'
+import { kernelWrites } from '@yaks/store/kernel-writes'
+import { queryAnswers } from './query-answers.ts'
+import { rowsBought } from '@yaks/billing/rows-bought'
+import { vouches } from '@yaks/store/vouches'
+import { storeGuard } from '@yaks/store/store-guard'
+import { storeFences } from './store-fences.ts'
+import { callerLeft } from '@yaks/store/caller-left'
+import { slowRequests } from './slow-requests.ts'
+import { type StoreRewinds, storeRewinds } from '@yaks/store/store-rewinds'
+import { confirmations, storeHeld } from '@yaks/store/store-held'
+import { storeAnswer } from '@yaks/store/store-answer'
+import { gitLoan } from './directory-git.ts'
+import { trashDoors } from '@yaks/store/graph-trash'
+import { kernelOnly } from '@yaks/store/kernel-door'
+import { uploadDoors } from '@yaks/blob/upload-doors'
+import { formDoors } from '@yaks/forms/store-doors'
+import { searchRoutes } from '@yaks/documents/search-routes'
+import { recoveryDoor } from '@yaks/session/recovery-door'
+import { storeDirectory } from './store-directory.ts'
+import { marked } from '@yaks/cloudflare/alarm-logs'
+import { openStore } from '@yaks/store/store-opening'
+import { storeWorks } from '@yaks/store/store-works'
+import { storeStart } from '@yaks/store/store-start'
+import { servingAuthority, told } from './app-serving-authority.ts'
+import { KV } from '@yaks/store/store-schema'
+import { storeMemory } from '@yaks/store/store-memory'
+import { storeFitting } from '@yaks/store/store-fitting'
+import { copyOf } from './directory-copy.ts'
+import { recoverDirectory } from './directory-rewind.ts'
+import { lightListing } from '@yaks/store/light-listing'
+import { storeSchedule } from '@yaks/store/store-schedule'
+import { graphPages } from '@yaks/store/graph-pages'
+import { branchOpenings } from '@yaks/store/branch-openings'
+import { versionsSwitch } from '@yaks/store/versions-switch'
+import { branchStorage, mainStorage } from '@yaks/store/store-binding'
+import { shellLend } from '@yaks/sandbox/shell'
+import { eraseStore } from '@yaks/store/app-storage'
+import { weighing } from './weigh.ts'
+import { alarmTelling, CHECK_ALARM, tellAlarm } from './store-alarm.ts'
+import { dormancy } from '@yaks/store/app-dormancy'
+import {
+  declarationSlot,
+  heldDeclaration,
+  releases,
+} from '@yaks/store/app-declarations'
+import { across } from '@yaks/store/across'
+import { heralding, homeHeard } from '@yaks/store/heralding'
+import { moves } from '@yaks/store/moves'
+import { movingOf } from '@yaks/store/moving'
+import { releaseDoors } from '@yaks/store/release-doors'
+import { storeSelection } from '@yaks/store/store-selection'
+import { firstVersions } from '@yaks/store/first-versions'
+import { storeDeployment } from '@yaks/store/store-deployment'
+import { storeRefusal } from '@yaks/store/store-refusal'
+import { storeResuming } from '@yaks/store/store-resuming'
+import {
+  authenticating,
+  editing,
+  sessionAccess,
+  signer,
+  vouchOf,
+  writer,
+} from '@yaks/member/app-authority'
+import { vouching } from '@yaks/store/app-writes'
+import { type Expiry } from '@yaks/store/store-expiry'
+import { spoken } from '@yaks/store/lenses'
+import { bytesOf, statements } from '@yaks/sqlite'
+import {
+  CREDENTIAL_DRAFT_MOVE,
+  prepareCredentialWrites,
+} from '@yaks/connections/credential-draft-move'
+import { installedProviders } from '@yaks/model/graph'
+import { mint } from '@yaks/graph/mint'
+import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
+import { attributeDoor } from '@yaks/identity/attribution'
+import { lensDocAt } from '@yaks/lens'
+import { lensRule } from '@yaks/store/lens-rule'
+import {
+  type Applying,
+  type Authenticate,
+  type Handler,
+  json,
+  type PeerWriter,
+  type Subs,
+  subscriptions,
+  type Tags,
+} from '@yaks/api'
+import { blobRead, sqliteBlobs } from '@yaks/blob'
+import { keptFaces } from '@yaks/face/kept-faces'
+import { faceDoor } from '@yaks/face/door'
+import {
+  type Driver,
+  populated,
+  type Raw,
+  revision,
+  type Selection,
+  type Statements,
+  statements as storageStatements,
+} from '@yaks/sql'
+import {
+  installed,
+  requirements,
+  requires,
+  seeding,
+  shedding,
+  storage as sqliteStorage,
+} from '@yaks/sqlite'
+import { columns } from '@yaks/sqlite/physical'
+import {
+  clearStorage,
+  driver,
+  type Hibernation,
+  looped,
+  profile,
+  type Sockets,
+  type Wire,
+} from '@yaks/durable-object'
+import { fencedBindings, STALLED } from '@yaks/durable-object/resets'
+import { BUCKET_WAITS, QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
+import {
+  branchOfSocket,
+  socketsOn,
+  tagOf,
+} from '@yaks/durable-object/branch-sockets'
+import { restoreSockets } from '@yaks/durable-object/restore-sockets'
+import { storeVisits } from '@yaks/durable-object/store-visits'
+import { earliest } from '@yaks/durable-object/alarm'
+import { Durable, type Spec } from '@yaks/durable-object/object'
+import {
+  clockOf,
+  type Closable,
+  type ObjectState,
+  type Time,
+  timeOf,
+  yielded,
+} from '@yaks/durable-object/object-state'
+import { doors, type Effects, readDoors } from '@yaks/effects'
+import { standDoor } from '@yaks/tools/stand'
+import { turnDoor, type Turns } from '@yaks/session/turn-door'
+import { fields, find, indexedText, worded } from '@yaks/fts'
+import { fieldsSaid } from '@yaks/fts/lexicons'
+import { type Telling, telling } from '@yaks/fts/telling'
+import { lexiconOf } from '@yaks/store/lexicons'
+import {
+  type Field as Text,
+  hasImages,
+  type Outage,
+  owing,
+  queueOf,
+  texts,
+} from '@yaks/embedding'
+import { isPromise, lazy, sleep } from '@yaks/fp'
+import '@yaks/trace/local'
+import { during, peek, shareChannel } from '@yaks/trace'
+import type { RequestTraces } from '@yaks/timing/traced'
+import { storeTraces } from '@yaks/store/store-traces'
+import { callWork } from '@yaks/store/call-work'
+import { routeKind } from './store-routes.ts'
+import { physicalAnswer } from '@yaks/store/store-physical'
+import { gravesTold, MOURN, mournDoor, MOURNED } from './deaths.ts'
+import { broadcast } from '@yaks/store/page-notice'
+import { rowNames } from '@yaks/store/row-names'
+import { teachQuery } from '@yaks/store/teach-query'
+import type { Actor, Bundle, Graph, Plugin, ReadOpts } from '@yaks/graph'
+import { Refused } from '@yaks/graph/errors'
+import { posting } from '@yaks/mail/posting'
+import { subscription } from '@yaks/mail/notices'
+import { door as formDoor } from '@yaks/forms/routes'
+import {
+  type Mode,
+  type Personal,
+  personalsIn,
+  policy,
+  writes as mayWrite,
+} from '@yaks/member'
+import type { Line } from '@yaks/query'
+import { type Vocab, type VocabDoc } from '@yaks/vocab'
+import { type Anatomy, anatomy } from '@yaks/code/anatomy'
+import { storeAnatomy } from '@yaks/host/store-anatomy'
+import { branching } from '@yaks/store/branch-doors'
+import { branchPages } from '@yaks/store/branch-pages'
+import { logDoors } from '@yaks/store/log-doors'
+import { storeDoors } from '@yaks/store/store-doors'
+import { directoryDoors } from './directory-doors.ts'
+import { toolDoor } from '@yaks/store/tool-door'
+import { runner } from '@yaks/tools'
+import { callDoor, type Calls, saying } from '@yaks/tools/call-door'
+import { queueDoor } from '@yaks/embedding/door'
+import { lexiconDoor } from './lexicon.ts'
+import { readTools } from '@yaks/connector/app-commands'
+import { rousing, type Ticked } from '@yaks/wake'
+import { type Host as PluginHost, type Load } from '@yaks/host'
+import { meet, overlaid } from '@yaks/host/config'
+import { history as historyOf } from '@yaks/journal/graph'
+import { directoryHistory } from './directory-config.ts'
+import { versions } from '@yaks/platform/config'
+import { privacyRules } from '@yaks/member/privacy-move'
+import { appConfig } from '@yaks/platform/config'
+import { copying } from '@yaks/durable-object/copy-door'
+import { freely } from '@yaks/durable-object/sql'
+import { expireDirect, nextDirect } from '@yaks/chat'
+import { mailTags } from '@yaks/mail/sending'
+import { ledger } from '@yaks/connector/call-ledger'
+import { ACROSS, BRANCH, doorOf, HEARD, WARM } from '@yaks/store/door'
+import { yielding } from '@yaks/durable-object/door'
+import type { Who } from '@yaks/platform/caller'
+import type { Role } from '@yaks/platform/directory-types'
+import type { Reached } from '@yaks/api/reached'
+import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
+import type { StoreKind } from '@yaks/store/store-words'
+import { childrenOf, lentStore } from '@yaks/platform/hosted-children'
+import { KIND, settled } from '@yaks/durable-object/kind'
+import { borrows } from '@yaks/reach'
+import { BEAT, versionOf } from './running.ts'
+import { type Relocating, relocation } from '@yaks/durable-object/relocate'
+import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
+import { caught, defect } from '@yaks/workerd/defects'
+import { waiting as waitingOn } from '@yaks/workerd/waits'
+import { atWork } from '@yaks/durable-object/at-work'
+import {
+  ambient,
+  apart,
+  heavy,
+  hop,
+  type Tally,
+  tallying,
+} from '@yaks/workerd/hops'
+import { once, timed } from '@yaks/durable-object/stage'
+import { born, type Moving, PAUSE, type Rule } from '@yaks/store/mover'
+import { withheld } from '@yaks/billing/withheld'
+import { meaning } from '@yaks/embedding/graph'
+import { pagePresence } from './page-presence.ts'
+import { personLine } from './person-lines.ts'
+import { personWatch } from './person-watch.ts'
+import { using } from './used.ts'
+import { eidDoor } from './eid-door.ts'
+import { storeEids } from './store-eids.ts'
+import { asked, storeFrames } from './store-frames.ts'
+import { storeUses } from './store-uses.ts'
+import { storeStall } from '@yaks/store/store-stall'
+import { storeKernel } from './store-kernel.ts'
+import { writeLog } from '@yaks/sqlite/writes'
+import { graphCommands } from '@yaks/connector/graph-commands'
+import { storeDraftMove } from '@yaks/connections/store-draft-move'
+import { vaultOf } from '@yaks/connections/vault'
+import { connectionAccess } from '@yaks/connections/access'
+import { apex, mailNaming } from '@yaks/platform/host'
+
+import { teach } from '@yaks/store/manifest-words'
+
+// The doors a store answers across the homes of the words its app borrows
+// (`#spanning`), and what each is answered with.
+type Uses = Record<string, string>
+// The wait for the storage to confirm a directory write, which `#slow`
+// leaves out of the object's hold.
+// A bucket call or queue send past its wait (`BUCKET_WAITS`, `QUEUE_WAITS`)
+// restarts the object instead of holding its callers (`fenced`).
+//
+// A restart can cut a put or delete whose bytes land anyway, or never do. Each
+// one the Store makes is safe to make again, and its rows say it is owed:
+// - an eid filter's put is planned in `eids-remake` until it is told;
+// - a rewind's pages count for nothing until the pointer with their count is
+//   kept, which is before the file moves, and are dropped only once replayed;
+// - an erase drops bytes while the trash still names them;
+// - an upload's or a drawing's bytes are kept before any row names them, so
+//   what is left names nothing missing: an effect that was keeping them runs
+//   again, and a call or request that was fails to its caller, who holds them;
+// - a hosted model call's frozen request is kept before its ask names it, and
+//   is put only where none is kept.
+
+/** A store's object, over what its host lends it (`lends`). A host's class
+ * extends this one and answers `lends` from its prototype, since the fields
+ * here ask it as they are made. */
+export abstract class StoreObject<E extends StoreBindings> extends Durable {
+  /** What the host lends its stores. */
+  protected abstract lends(): StoreLends<E>
+  #lent: StoreLends<E> = this.lends()
+
+  // How long a refused occurrence waits. A refusal leaves its wake due — a
+  // precondition moved, a rule said no — and nothing else will touch that row,
+  // so the object comes back for it rather than dropping it. A minute is the
+  // same floor @yaks/wake's Deno loop caps its sleep at.
+  static RETRY = 60_000
+  /** How long a store refuses after the runtime failed its start. */
+  static RESTART = 5_000
+
+  #load: Load
+  #ctx: ObjectState
+  #vocab!: Vocab
+  #personal: Personal = {}
+  #graph!: Graph
+  // The directory's standing graph's own `apply`, beneath its fences.
+  #applies?: Graph['apply']
+  #subs?: Subs
+  #anatomy: ReturnType<typeof storeAnatomy> | null = null
+  // The object's SQLite, as the driver every statement here runs through.
+  #sql!: Driver
+  #profile: ReturnType<typeof profile> | null = null
+  // Constructor work belongs to the first fetch that woke this incarnation.
+  #pending: Tally = new Map()
+  // Its requests' traces (@yaks/timing/traced), steered at `/trace`.
+  #traces!: RequestTraces
+  // What this object ran lately and the rows each read
+  // (@yaks/durable-object/held), so a request it held long says what held it
+  // (`#slow`).
+  #atWork = atWork({
+    now: () => this.#now(),
+    billed: (what, run) => this.billed(what, run),
+  })
+  // The confirmations its requests wait on (@yaks/store/store-held): the
+  // storage's that a write is durable, the serving copy's that it holds the
+  // revision answered, and the bucket's answer about restores.
+  #confirms = confirmations({
+    now: () => this.#now(),
+    doing: () => this.#atWork.doing(),
+    sync: () => this.#ctx.storage.sync?.(),
+  })
+  // The directory's requests held too long (@yaks/directory/slow-requests), and
+  // a request whose caller left at its deadline (@yaks/store/caller-left).
+  #slow = slowRequests({
+    directory: () => this.kind == 'directory',
+    now: () => this.#now(),
+    born: () => this.#born,
+    doing: () => this.#atWork.doing(),
+    lately: this.#atWork.lately,
+    fenceWaits: (doing) => this.#fences.waits(doing),
+    confirmed: (doing) => this.#confirms.waited(doing),
+  })
+  #leaving = callerLeft({
+    directory: () => this.kind == 'directory',
+    now: () => this.#now(),
+    born: () => this.#born,
+  })
+  #time: Time
+  #now = () => this.#time.now?.() ?? Date.now()
+  #measure = (
+    rowsRead?: number,
+    rowsWritten?: number,
+    shape?: () => string,
+  ) => {
+    hop('stmts')
+    if (rowsRead != null) hop('rows', rowsRead)
+    if (rowsRead != null && shape) heavy(rowsRead, shape)
+    if (rowsRead) this.#atWork.read(rowsRead, shape)
+    if (rowsWritten != null) hop('rowsWritten', rowsWritten)
+    this.#traces.counted(rowsRead, rowsWritten, shape)
+  }
+  #rowNames = rowNames({
+    graph: () => this.#graph,
+    vocab: () => this.#vocab,
+    personal: () => this.#personal,
+  })
+  #live!: Sockets
+  #afar!: Reached
+  // Opens this graph's raw feed to the news it owes (`#pages`).
+  #feed: () => void = () => {}
+  #route!: Handler
+  #reading!: Handler
+  #auth!: Authenticate
+  #meta!: Meta
+  // The serving copy's fences over this object's writes
+  // (@yaks/directory/store-fences).
+  #fences = storeFences({
+    kind: () => this.kind,
+    read: (key) => this.#get(key as StoreMark),
+    write: (key, value) => this.#put(key as StoreMark, value),
+    drop: (key) => this.#memory.forget(key as StoreMark),
+    bind: () => this.#bind,
+    open: () => !!this.#sql,
+    tx: (body) => this.#memory.tx(body),
+    forgetting: (body) => this.#memory.forgetting(body),
+    doing: () => this.#atWork.doing(),
+    now: () => this.#now(),
+    clock: () => clockOf(this.#time),
+    trust: (rows) => this.#kernelWrites.trust(rows, null),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+  })
+  #bind: E
+  // The bindings as the runtime gave them, for the one bucket read whose stall
+  // must not restart the object (`#directoryRewind`).
+  #unfencedBind: E
+  // The mover's rules (@yaks/admin/store-rules), and the ones whose batch failed in
+  // this incarnation: those wait for the next one, which fixed code arrives
+  // as.
+  #rules: Rule[]
+  #lensMove: Rule | null = null
+  // The pass that writes each entity's privacy under this vocabulary's
+  // declarations (@yaks/member/privacy-move).
+  #privacyMoves: Rule[] = []
+  // Why this object would not start, when it would not, and when it tries
+  // again (@yaks/store/store-refusal).
+  #refusal = storeRefusal({
+    now: () => this.#now(),
+    restart: () => StoreObject.RESTART,
+    forget: () => this.#started.forget(),
+    name: () => this.#get('name') ?? '',
+    report: (error, store) => defect(error, { request: 'schema', store }),
+  })
+  get #refused(): string | null {
+    return this.#refusal.why()
+  }
+  #effects!: Effects
+  #effectsReady = false
+  // The text this object embeds, over the storage it was built on, how the
+  // store narrows a search by a filter line, and the drains of its queue
+  // (`#embeds`).
+  #texts!: {
+    statements: Statements
+    fields: Text[]
+    screen: (line: string, opts?: ReadOpts) => Selection | null
+  }
+  // This app store's lexicon (@yaks/fts/telling). None where there is no
+  // Lexicon, or the store is not an app's.
+  #lexicon: Telling | null = null
+  // The planner statistics a deployment pass owed (@yaks/sqlite `analyze`),
+  // a table at a time, answering how many stay owed.
+  #analyze: (tables: number) => number = () => 0
+  // One unit of the schema work a store owes past its install, admitted by
+  // its estimated writes (@yaks/sqlite `maintain`): here, the first versions
+  // of a store that made its first branch (`#firstVersions`).
+  #maintain: (admit: (written: number) => boolean) => boolean = () => false
+  #host!: PluginHost
+  // Its write log's door and its apply door (@yaks/store/write-doors).
+  #writing = writeDoors({
+    name: () => this.#name(),
+    app: () => this.#get('app'),
+    graph: () => this.#graph,
+    vocab: () => this.#vocab,
+    writes: () => this.#writes,
+    kernel: (g) => this.#kernelWrites.graph(g),
+    now: () => this.#now(),
+    window: {
+      refusal: () => this.ceiling.refusal(true),
+      free: (body) => this.ceiling.free(body),
+    },
+    ready: (request) => this.#selection.ready(request),
+    serve: (request) => this.#serve(request),
+    learn: (request) => this.#learn(request),
+    vouches: () => this.#vouches,
+    callers: () => this.#callers,
+    authenticate: (request) => this.#auth(request),
+    write: (request, rows) => this.#spokenWrites(request, rows),
+    tags: () => this.#tags(),
+    refused: () => this.#refused,
+    arm: (at, why) => this.#schedule.arm(at, why),
+    stage: (name, work) => this.#stage(name, work, name != 'settle'),
+    retry: StoreObject.RETRY,
+  })
+  #log = this.#writing.log
+  #applying = this.#writing.applying
+  #apply = this.#writing.apply
+  // What this object remembers of itself (@yaks/store/store-memory). A
+  // transaction that fails refuses the object (`#refusal`) unless its caller
+  // answers it another way.
+  #memory = storeMemory<StoreMark>({
+    driver: () => this.#sql,
+    free: (body) => this.ceiling.free(body),
+    failed: (error) => this.#refusal.failed(error),
+  })
+  #get = this.#memory.read
+  #put = this.#memory.write
+  #name = () => this.#memory.said('name')
+
+  // A draft changes the Store's in-memory graph while one request prepares it.
+  // Other requests and alarms wait for that request to restore the serving
+  // release; ordinary requests still run together.
+  #visits = storeVisits(() => this.#rewinds.rewound())
+  // Its app's use, told to the directory (@yaks/directory/store-uses).
+  #usage = storeUses({
+    app: () => this.#bind.STORE && this.kind == 'app' ? this.#get('app') : null,
+    preview: () => !!this.#expires?.context,
+    sender: () => lentStore(this.#bind),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+  })
+
+  // A binding's call that never answered (@yaks/store/store-stall).
+  #stall = storeStall({
+    name: () => this.#name(),
+    clock: () => clockOf(this.#time),
+    abort: (why) => this.#ctx.abort?.(why),
+  })
+
+  constructor(
+    ctx: ObjectState,
+    bind: E,
+    rules: Rule[],
+    time: Time = timeOf(bind.CLOCK),
+    facetLoad: Load,
+  ) {
+    super(ctx)
+    this.#load = facetLoad
+    this.#time = time
+    this.#born = this.#now()
+    this.#ctx = ctx
+    this.#unfencedBind = bind
+    // Every bucket and queue call the Store makes, its traces, eid filter,
+    // uploads and mover included, answers within its wait or the object
+    // restarts (bug 9e9b3e3e). Read live, so a binding swapped in later is
+    // fenced.
+    bind = fencedBindings(
+      bind,
+      {
+        BLOBS: BUCKET_WAITS,
+        MODEL_RECEIPTS: BUCKET_WAITS,
+        ERRORS: QUEUE_WAITS,
+      },
+      clockOf(time),
+      (binding) => (call, key, error) =>
+        this.#stall(`${binding}.${call}`, key, error),
+    )
+    this.#bind = bind
+    this.#rules = rules
+    this.#traces = storeTraces({
+      owner: this,
+      package: this.#lent.package,
+      now: this.#now,
+      off: bind.STORE_TRACING == 'off',
+      queue: () => bind.ERRORS,
+      behind: (work) => this.#behind(work),
+      name: () => this.#name(),
+      remembered: (key) => this.#started.ran ? this.#memory.said(key) : null,
+      directory: () => this.kind == 'directory',
+    })
+    // What this object's statements may cost before it stops until a window
+    // ends (@yaks/durable-object `bounded`, refusing as defects-runtime.ts
+    // `instrument` made it): its doors ask it first, so a stopped store
+    // answers there (`#door`, `#write`), and a stopped alarm comes back when
+    // the window ends. Named before the store's own driver, which counts
+    // against it.
+    this.ceiling
+  }
+
+  #started = once()
+  #startedDormant = false
+  // What this store composes (@yaks/store/store-plans).
+  #plans = storePlans({
+    kind: () => this.kind,
+    config: this.#lent.configOf,
+    load: () => this.#load,
+  })
+  // Whether this store's data requires @yaks/journal, which an app store's
+  // first branch records (`#branches`): read once an incarnation (`#start`),
+  // it is what makes the store compose `appVersionsConfig`.
+  #versioned = false
+  // Each branch's graph this incarnation composed (`#build`).
+  #forks = new Map<number, Graph>()
+  // Whether it sleeps in the trash (@yaks/store/app-dormancy).
+  #dormancy = dormancy({
+    storage: () => this.#ctx.storage,
+    clear: () => this.clock.clear(),
+    pages: () => this.#ctx.getWebSockets() as Closable[],
+  })
+  #expires: Expiry | undefined
+
+  async #ensureStarted(request?: Request): Promise<void> {
+    this.#refusal.retry()
+    await this.#started.run(() =>
+      tallying(this.#pending, async () => {
+        try {
+          await this.#stage(
+            'start',
+            () => this.#usage.maintenance(() => this.#starting.open(request)),
+          )
+        } catch (e) {
+          this.#refusal.failed(e)
+        }
+      })
+    )
+    if (!this.#refused && !this.#dormancy.asleep()) {
+      await this.#rewinds.ready()
+      this.#starting.recover()
+    }
+  }
+
+  // A start, a settle or a replay (@yaks/durable-object/stage) is a phase of
+  // the store's trace (store_trace), and one that took a second or more says so
+  // in the Workers log too, where a run nobody traced is still seen. `log` is
+  // off for a settle, whose time is its replay's, already logged.
+  #stage<T>(
+    name: 'start' | 'settle' | 'replay',
+    work: () => Promise<T>,
+    log = true,
+  ): Promise<T> {
+    let traced = () =>
+      during(
+        peek(this)?.begin({ kind: 'phase', name, package: this.#lent.package }),
+        work,
+      )
+    if (!log) return traced()
+    return timed(this.#now, traced, (ms) =>
+      console.log(
+        'yak store slow',
+        JSON.stringify({ store: this.#name(), [name]: ms }),
+      ))
+  }
+
+  #prepare(versioned = this.#versioned): Promise<void> {
+    return this.#plans.prepare(versioned)
+  }
+
+  // The schema this store's file stands at (@yaks/store/store-fitting).
+  #fitting = storeFitting({
+    kind: () => this.kind,
+    shapeOf: this.#lent.shapeOf,
+    versioned: () => this.#versioned,
+    version: () => this.#version(),
+    driver: () => this.#sql,
+    read: (key) => this.#get(key as StoreMark),
+    write: (key, value) => this.#put(key as StoreMark, value),
+    hold: (key, value) => this.#memory.hold(key, value),
+    branches: () => this.#memory.slots.branches(),
+    words: this.#lent.words.appDoc,
+    take: (body) => this.ceiling.take(body),
+  })
+
+  // Asleep in the trash: the caller is told the call that wakes it, at the
+  // address the kernel says the app has now (door.ts `Served.at`). A worker
+  // reads `dormant` and leaves its runs for the restore (@yaks/effects/door).
+  #missing(request: Request) {
+    let message = inTrash(request.headers.get('x-yak-at'))
+    return json({ error: 'NotFound', message, dormant: true }, 404)
+  }
+
+  #starting = storeStart({
+    // A stopped store's write window survives eviction. Open free so the
+    // wake can raise its slots and log even in that window.
+    open: (request) => this.ceiling.free(() => this.#open(request)),
+    ready: () => !this.#refused && !this.#dormancy.asleep(),
+    after: () => new Promise<void>((turn) => setTimeout(turn, 0)),
+    maintenance: (run) => this.#usage.maintenance(run),
+    arm: (at) => this.#schedule.arm(at),
+    due: () => this.#schedule.recovery.full(),
+    analyze: () => !!this.#analyze(0),
+    clear: () => this.#clearing(),
+    soon: () => this.#soon(),
+    resume: () => this.#resuming.resume(),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+    report: (error, request) => defect(error, { request, store: this.#name() }),
+  })
+
+  // What this store owes and has no run for (@yaks/store/store-resuming).
+  #resuming = storeResuming({
+    app: () => this.kind == 'app',
+    dormant: () => this.#dormancy.asleep(),
+    graph: () => this.#kernelWrites.graph(this.#graph),
+    abandoned: () => this.#host.runner.abandoned(),
+    texts: () => {
+      let texts = this.#bind.AI && this.#embeds.texts()
+      return !!texts && owing(texts.statements)
+    },
+    lexicon: () => !!this.#lexicon?.unread(),
+  })
+
+  #open(request?: Request): Promise<void> {
+    return openStore({
+      listing: async () => {
+        this.#expires = await this.#listing.open()
+        this.#startedDormant = this.#dormancy.asleep()
+      },
+      dormant: () => this.#dormancy.asleep(),
+      storage: () => {
+        this.#sql = driver(this.#ctx.storage, undefined, this.#measure)
+        this.#memory.slots.raise()
+      },
+      writes: () => this.#writes,
+      writer,
+      gather: () => {
+        this.#memory.tx(() => this.#memory.slots.gather())
+        this.#versioned = requirements(this.#sql).includes(versions.use)
+      },
+      settle: () => this.#settle(),
+      name: () => this.#get('name'),
+      pending: (name) => void this.#rewinds.app.pending(name)?.catch(() => {}),
+      budget: (name) => {
+        // The directory is never stopped: every door reads it.
+        if (this.kind == 'directory') {
+          reconciled(this.#sql)
+          this.#directoryRewind()?.look()
+          this.ceiling.spare()
+        } else this.#paying(name)
+      },
+      prepare: () => this.#prepare(),
+      fencing: (run) => this.#fences.mutate('open app data', run),
+      atomic: (run) => this.#memory.atomic(run),
+      heard: this.#heard,
+      write: (key, value) => this.#put(key, value),
+      bind: () => {
+        this.#build()
+        this.#refusal.clear()
+      },
+      told: (heard) =>
+        told(heard, { read: (k) => this.#get(k), mode: (m) => this.#mode(m) }),
+      copied: () => !this.#refused && this.#get('copied') != null,
+      forgive: () => this.#forgiven(),
+    }, request)
+  }
+
+  // Waking on whatever this object holds. Everything above the storage is
+  // rebuilt from the remembered vocabulary, which is why a deploy is a write
+  // and a reboot rather than a migration: a table the store has never seen is
+  // created, a column a word grew is added, and what changed is which words the
+  // graph admits. Only a word that holds nothing is dropped or retyped by
+  // `prepare` (the vocab door); a text eid becoming a reference is converted
+  // by schema fitting while the old rows stay in place until it succeeds.
+  #boot(prepare = () => {}) {
+    this.#memory.atomic(() => {
+      prepare()
+      this.#build()
+    })
+  }
+
+  #build(teachUnknown?: string) {
+    let rebinding = !!this.#subs
+    let ctx = this.#ctx
+    this.#rowNames.clear()
+    // Which words this object speaks is a question of which object it is
+    // (`kind`). One store on the platform is the directory (the meta
+    // space, T-33814); one is the git object graph (D-34943); every other
+    // object is an app, and wakes with the core plus whatever its `vocab.json`
+    // declared.
+    let name = this.#get('name') ?? ''
+    let declaration = this.#lent.words.meant(this.#get('vocab'))
+    // The directory answers every door, so its rows are said by route and
+    // statement: a line as it wakes, then one a minute or 20,000 rows.
+    if (this.kind == 'directory' && !this.#profile) {
+      this.#profile = profile(
+        (summary) =>
+          console.log(
+            'yak store rows',
+            JSON.stringify({ store: name, ...summary }),
+          ),
+        this.#now,
+        { shown: 1000, every: 20_000 },
+      )
+    }
+    let observe = this.#profile?.observe
+    let meta = this.kind == 'directory'
+    // Neither of the platform's own two stores is an app, which is what the
+    // app-shaped extras below are for: `task.status` is an expression over
+    // words a git object graph does not have, and `vocab.json` is not a
+    // sentence to say to a caller of either one.
+    let shape = this.#fitting.shape()
+    let { vocab, own, derived, searchable } = shape
+    this.#lexicon = this.#bind.LEXICON && !own && this.kind == 'app' &&
+        !name.startsWith('preview/')
+      ? telling({
+        store: () => this.#name() ?? '',
+        lexicon: () => lexiconOf(this.#bind.LEXICON!),
+        searchable: worded(searchable),
+        // Only the indexes standing: a component's is made by its first
+        // write (@yaks/sqlite).
+        texts: () => indexedText(this.#sql, searchable, blobRead(vocab)),
+        mark: {
+          get: () => this.#get('lexicon'),
+          put: (fields) => this.#put('lexicon', fields),
+        },
+        owe: () => apart(() => this.#resuming.owe('tell_lexicon')),
+        wait: (work) => this.#ctx.waitUntil?.(work),
+        asleep: () => this.#dormancy.asleep(),
+        failed: (e, request) => {
+          if (!looped(e)) defect(e, { request, store: this.#name() })
+        },
+        before: this.#lexicon,
+      })
+      : null
+    this.#lensMove = lensRule(name, declaration, (path) => {
+      let [comp, prop] = path.split('.')
+      return prop ? !!vocab.prop(comp, prop) : !!vocab.comp(comp)
+    })
+    this.#privacyMoves = vocab.comp('_privacy')
+      ? privacyRules(vocab, appConfig)
+      : []
+    let drive = this.#sql = driver(ctx.storage, observe, this.#measure)
+    let bytes = sqliteBlobs(statements(drive))
+    let store!: ReturnType<typeof sqliteStorage>
+    this.#texts = {
+      get statements() {
+        return store.statements
+      },
+      fields: texts(vocab, derived),
+      screen: (line, opts) => store.screen(line, opts),
+    }
+    this.#analyze = (tables) => store.analyze(tables)
+    this.#maintain = (admit) => store.maintain(admit, ctx.work?.seedRows)
+    // The schema this object stands at is one word (`shapeOf`): a wake under
+    // the same vocabulary runs no DDL at all, and a deploy that added a
+    // component raises its table on the next request. Every index the
+    // vocabulary declares is in it — the directory's uniques included, since
+    // they are words of the composed directory vocabulary.
+    //
+    // An unnamed object raises nothing yet. Its first named request selects
+    // the store kind before boot, so an app's tables never land in a newborn
+    // directory or Git store. `#learn` rebuilds when later metadata changes.
+    let fitted = this.#fitting.fitted(shape)
+    let stood = this.#fitting.stood(fitted)
+    let blank = !!name && installed(drive) == null
+    this.#fitting.fit(fitted, defect)
+    if (blank && installed(drive) != null) this.#bornMoved()
+    let app = this.#get('app')
+    let catalogue = app && !meta
+      ? [installedProviders(() => this.#lent.providerRows(this.#bind))]
+      : []
+    // What this store owes its workers (@yaks/store/store-effects). A run that
+    // writes for its commit signs as that commit's writer (@yaks/effects
+    // `Event.actor`).
+    let owing = (disabled: string[]): Effects =>
+      storeEffects(vocab, {
+        name,
+        disabled,
+        write: (b) => this.#kernelWrites.asIs(b),
+        clock: clockOf(this.#time),
+        free: (write) => this.ceiling.free(write),
+        nudge: () => this.#owedEffects(),
+        keep: (work) => this.#ctx.waitUntil?.(work),
+      })
+    let fx!: Effects
+    // Where the directory keeps a connection's credential (vault.ts). A key
+    // comes out of a write before anything else reads it, and is sealed once
+    // the write commits, by the same plugin; an app's store keeps none.
+    let { config, plan: planOf } = this.#plans.of(this.#versioned)
+    let observed = storeAnatomy(config)
+    let host!: PluginHost
+    // Keep one env for the directory's key cache. The local door is ready
+    // once the store can run its effects and jobs.
+    let local = () => this.#meta
+    let directory = {
+      get META() {
+        return local()
+      },
+    }
+    let env = meta ? overlaid(this.#bind, () => directory) : this.#bind
+    let kernelGraph: Graph | undefined
+    let kernel = () => kernelGraph ??= this.#kernelWrites.graph(host.graph)
+    let context = () => this.#expires?.context
+    let at: StoredOf<E> = {
+      ...this.#stored(this.#graph),
+      get context() {
+        return context()
+      },
+      env,
+      get graph() {
+        return kernel()
+      },
+    }
+    if (at.app && !meta) {
+      // Bind on the first model effect, not while serving a release's files.
+      at.appModels = lazy(async () => await this.#lent.appModels(at))
+    }
+    let plan = planOf(shape)
+    // A store refuses a composition that lacks a plugin its data requires
+    // (@yaks/host `meet`), and a named one records each plugin the rows this
+    // composition writes will need. Asked where the fit moved, since a fit
+    // this Worker made already did both.
+    if (!stood) {
+      let held = requirements(drive)
+      meet(config, held)
+      try {
+        if (name) {
+          requires(
+            drive,
+            plan.required.filter((p) => !held.includes(p)),
+          )
+        }
+      } catch (e) {
+        defect(e, { request: 'schema requirements', store: name })
+      }
+    }
+    // The commands the manifest declares, told to the anatomy with what the
+    // runner binds of them.
+    let commanded = () => {
+      let declared = readTools(this.#get('tools') ?? '{}')
+      observed.commands(declared, () => host.runner.tools)
+      return declared
+    }
+    // Who an effect or a shell job runs for, and what they may do in the app.
+    let caller = (app: string, actor: Actor | undefined) =>
+      this.#callers.inApp(app, actor)
+    // A wake with `while` that stopped is armed again by the write that makes
+    // one of its conditions hold (@yaks/wake `rousing`): a player arriving is a
+    // write, so arriving is what starts a sleeping world again, with no page
+    // asking. It writes as the clock does. A condition it cannot read goes to
+    // the tracker, not to the break log: that log is a write, and a write asks
+    // again.
+    let sleeping = rousing(this.#schedule.firing, {
+      now: () => this.#now(),
+      singleOwner: true,
+      refused: (wake, error) =>
+        defect(error, {
+          request: `wake ${wake.entity.eid}`,
+          store: this.#name(),
+        }),
+    })
+    // What each plugin is given beside its configured options
+    // (@yaks/store/plugin-lends), and what only this Worker has for some.
+    let optionsOf = pluginLends({
+      read: (key) => this.#get(key),
+      workers: () => this.#lent.workers(this.#bind),
+      domain: () => apex(this.#bind),
+      rousing: sleeping,
+      embeds: () => !!this.#bind.AI,
+      images: () => this.#faces.searching(),
+      searched: () => !!this.#lexicon,
+      beside: {
+        '@yaks/builders': () =>
+          app && env.STORE && this.kind == 'app'
+            ? {
+              lend: shellLend(async (actor) => {
+                let { held, level } = await caller(app, actor)
+                return {
+                  edits: mayWrite(level),
+                  use: (run) => this.#lent.workspace(env, held.space, app, run),
+                }
+              }),
+            }
+            : undefined,
+        // Icons and splashes are owed only where this deploy can draw them.
+        '@yaks/directory': () =>
+          this.kind == 'directory'
+            ? { draws: !!this.#bind.RASTER && !!this.#bind.BLOBS }
+            : this.#lexicon
+            ? {
+              lexicon: {
+                words: this.#lexicon,
+                keeper: () => lexiconOf(this.#bind.LEXICON!),
+              },
+            }
+            : undefined,
+        '@yaks/forms': () => ({ ...this.#lent.formsOptions(at) }),
+        '@yaks/face': () => ({
+          access: this.#faces.access,
+          clock: clockOf(this.#time),
+        }),
+      },
+    })
+    let forks = this.#forks = new Map<number, Graph>()
+    this.#opened.reset()
+    let onBranch: StoredOf<E> = Object.assign(
+      Object.create(at) as StoredOf<E>,
+      {
+        kernel: at.kernel && { ...at.kernel, words: undefined },
+        log: { name: '@yaks/api/log', hooks: {} },
+      },
+    )
+    let report = (error: unknown) =>
+      defect(error, { request: 'store', store: name })
+    let branches = branchStorage({
+      main: drive,
+      drive: () => driver(ctx.storage, observe, this.#measure),
+      opened: forks,
+      said: (id) => this.#memory.slots.said(id),
+      shape: (said) => this.#fitting.shape(said),
+      plan: planOf,
+      report,
+      dropped: (id) => this.#unbranch(id),
+      lend: () => ({
+        options: optionsOf(onBranch),
+        host: { ...lending, duties: () => Promise.resolve() },
+      }),
+      graph: (options, { vocab }, said) =>
+        branchGraph(options, {
+          catalogue,
+          vouching: this.#vouching,
+          app: () =>
+            app
+              ? [
+                this.#guarding(
+                  app,
+                  vocab,
+                  this.#lent.words.meant(said ?? this.#get('vocab')),
+                ),
+                sessionAccess(app, (actor) =>
+                  this.#vouches.authority(actor), options.vocab),
+              ]
+              : [],
+          clock: clockOf(this.#time),
+          report: (error, { phase, plugin }) =>
+            defect(error, {
+              request: `branch ${plugin} ${phase}`,
+              store: name,
+            }),
+        }),
+    }, { shape, plan })
+    // What the store lends its plugins, main's graph and each branch's.
+    let lending = storeLoan({
+      name,
+      kind: this.kind,
+      blobs: bytes,
+      read: (key) => this.#get(key),
+      preview: () => !!this.#expires?.context,
+      vault: vaultOf(this.#bind),
+      senders: {
+        worker: this.#lent.metering(
+          this.#bind,
+          () => this.#get('mail'),
+          this.#lent.outgoing(env, mailTags(name)),
+          () => ({ app: this.#get('app'), space: this.#get('space') }),
+        ),
+        // The platform's own letters, which only the directory sends
+        // (config.ts): unmetered, from the platform's address or a space's
+        // Operator's.
+        platform: this.#lent.platformPost(env),
+      },
+      embedders: this.#embedders,
+    })
+    let fence = meta || app ? this.#fences.fencing(vocab) : undefined
+    let composed = plan.bind({
+      observed: observed.composition,
+      options: optionsOf(at, {
+        embedder: this.#lent.embedding,
+        owes: () => this.#bind.AI ? this.#embeds.texts()?.fields ?? null : null,
+        queue: this.#owedTexts,
+        model: () => this.#embedder(),
+        report: (error, context) =>
+          defect(error, { request: 'embedding', store: name, ...context }),
+        clock: clockOf(this.#time),
+      }),
+      host: lending,
+      ...mainStorage(
+        drive,
+        shape,
+        fitted,
+        () => this.#fitting.stood(fitted),
+        report,
+        (made) => store = made,
+      ),
+      effects: (_host, disabled) => fx = owing(disabled),
+      branches,
+      graph: (options) =>
+        mainGraph(options, {
+          clock: clockOf(this.#time),
+          report: (error, { phase, plugin }) =>
+            defect(error, { request: `${plugin} ${phase}`, store: name }),
+          teach: own ? undefined : teachUnknown ??
+            (() => teach(this.#bind, undefined, this.#released())),
+          catalogue,
+          vouching: this.#vouching,
+          directory: () =>
+            meta
+              ? [
+                using(() => !this.#usage.administrative()),
+                connectionAccess(
+                  (actor) =>
+                    this.#vouches.authority(actor)?.person ?? actor.by ?? null,
+                  PLATFORM_SPACE,
+                ),
+              ]
+              : [],
+          app: () =>
+            app
+              ? [
+                this.#guarding(
+                  app,
+                  vocab,
+                  this.#lent.words.meant(this.#get('vocab')),
+                ),
+                sessionAccess(
+                  app,
+                  (actor) => this.#vouches.authority(actor),
+                  vocab,
+                ),
+              ]
+              : [],
+          posting: () => !meta && app ? [this.#posting()] : [],
+          names: this.#rowNames.plugin,
+          fencing: !!this.#bind.SERVING_COPY,
+          committed: (revision) => this.#fences.turns.committed(revision),
+          writes: {
+            fence,
+            scope: this.#fences.scope,
+            trusted: (body) => this.#kernelWrites.during(body),
+            forgetting: (body) => this.#memory.forgetting(body),
+            // Writes waiting on the directory fence follow the graph that stands.
+            standing: meta
+              ? (apply) => {
+                this.#applies = apply
+                return (...said) => this.#applies!(...said)
+              }
+              : undefined,
+            booking: !meta && app && this.#bind.SERVING_COPY
+              ? (body) => this.#fences.mutate('book app data', body)
+              : undefined,
+          },
+        }),
+      ready: (made) => {
+        host = made
+      },
+      // The app's commands, beside its plugins' tools, made again when a
+      // deploy moves the manifest they come from (T-37605). A call is a row
+      // here (what was asked, the claim while it runs, and the answer beside
+      // it), so a call wearing a wake is work asked for later, and nothing
+      // outside this object has to be awake for it. The generic graph tools
+      // are not among them: a caller reaches this graph through its doors.
+      tools: {
+        package: 'worker/store',
+        generic: false,
+        revision: () => this.#get('tools') ?? '{}',
+        offer: (made) => this.#appCommands.offered(made.graph, commanded()),
+      },
+      // A call is recorded as the store's own bookkeeping (`#kernelWrites`);
+      // one in a transcript is the transcript runner's, run in the order its
+      // model asked (@yaks/session, @yaks/serving/store-models). Its claims
+      // name this incarnation. Any other holder is over but a run a worker has
+      // under a lease that stands (`#callWork`): one object runs at a time, so
+      // a claim an earlier incarnation left `running` (evicted, reset, cut off
+      // by a deploy) has nobody coming back to finish it, and is taken again
+      // (`#calls`).
+      calls: (made) => ({
+        records: this.#kernelWrites.records(made.graph, app),
+        takes: (call) => !call.entry,
+        report: (error) => void this.#broke('tool', error),
+        owner: this.#incarnation,
+        gone: async (holder) => !await this.#callWork.live(holder),
+      }),
+    })
+    host = this.#host = composed.host
+    let g = host.graph
+    observed.graph(g.plugins)
+    let wakeRegistered = observed.registration('worker/store', fx)
+    armedBy(fx, this.#schedule.armAt, this.kind == 'directory')
+    wakeRegistered()
+    // The app's own commands are run by the host's runner (`#appCommands`), and
+    // the calls nobody waits on by the two effects @yaks/tools declares, which
+    // the assembly handles: a page writes a `call` wearing a `wake{at}`, the
+    // object comes back at that instant, the firing makes the second hold,
+    // and the answer lands beside the ask, once yak-steps works the run.
+    commanded()
+    observed.effects(fx.slots())
+    this.#effectsReady = true
+    this.#effects = fx
+    this.#vocab = vocab
+    this.#personal = personalsIn(vocab)
+    shareChannel(g, this)
+    this.#graph = g
+    this.#anatomy = observed
+    // One per incarnation, like the graph: directory.ts seeds once per Meta.
+    // Its own writes are not writes reaching it, so they skip the log (and
+    // never wait on a replay they may be part of). Each call waits a turn, so
+    // a job asking read after read lets every door waiting on the directory in
+    // between (@yaks/durable-object `yielding`).
+    this.#meta = metaOf(
+      doorOf(
+        yielding(
+          async (req) => await this.#selection.ready(req) ?? this.#serve(req),
+          yielded,
+        ),
+        DIRECTORY,
+      ),
+    )
+    let subs = subscriptions(g, {
+      ...this.#time,
+      refused: (error, query) => this.#mistook(error, query),
+      readWindow: this.kind == 'app' ? this.#queries.windows : undefined,
+      yieldRecovery: own ? undefined : yielded,
+    })
+    this.#subs = subs
+    // A relayed arrival rouses the wakes it makes hold once the registry has
+    // released, with nobody waiting on it: work past the message's answer,
+    // held by the runtime like the rest (`waitUntil`). The registry reports
+    // its failure.
+    subs.observe((bundles) => {
+      let roused = sleeping.wrote(bundles)
+      this.#ctx.waitUntil?.(roused.catch(() => {}))
+      return roused.then(() => bundles)
+    })
+    // The one `Authenticate` (T-33813). The app is read at request time — the
+    // object may learn which app it holds from the request being answered —
+    // and the mode with it, so a store told its access changed follows the
+    // new word without a reboot.
+    this.#auth = authenticating(
+      policy(g.storage, { ignore: this.#vouches.stale }),
+      () => this.#get('app'),
+      (v) => {
+        if (!this.#vouches.remembered()) this.#vouches.vouch(v)
+      },
+      (req) => this.#callers.vouchOf(req),
+    )
+    ;({
+      live: this.#live,
+      route: this.#route,
+      reading: this.#reading,
+      afar: this.#afar,
+    } = this.#pages(g, subs, own, socketsOn(this.#ctx, null), this.#applying))
+    if (
+      this.#heralds.told('borrowers').length ||
+      this.#heralds.told('operators').length
+    ) {
+      this.#feed()
+    }
+    this.#pageWatchesReady = restoreSockets(this.#live, !rebinding || !own, {
+      dormant: () => this.#dormancy.asleep(),
+      current: () => this.#live,
+      visits: this.#visits,
+      yielded,
+      apart,
+      keep: (work) => this.#ctx.waitUntil?.(work),
+      report: (error) =>
+        defect(error, { request: 'socket restore', store: name }),
+    })
+  }
+
+  // What a page reaches of one graph, main's or a branch's: its sockets over
+  // `subs`, held on `at`, and its write and read doors, each through `g`.
+  #pages(
+    g: Graph,
+    subs: Subs,
+    own: boolean,
+    at: Hibernation,
+    applying: Applying,
+    branch?: number,
+  ) {
+    let name = this.#name() ?? ''
+    let main = branch == null
+    let person: Reached | undefined
+    if (main && this.kind == 'directory') {
+      let env = this.#bind, { storage } = this.#ctx
+      this.#friendsWatch = person = personWatch(g, {
+        committed: this.#fences.committed,
+        revision: () => revision(this.#sql, 'data'),
+        whereabouts: (people) => this.#presence.whereabouts(g, people),
+        // What these lines take from outside the graph (a domain's DNS and
+        // its certificate) is read as a page loads and kept through this
+        // object's sleep, so a write elsewhere redraws without asking.
+        shelf: {
+          get: <T>(key: string) => storage.get<T>?.(`outside:${key}`),
+          put: (key, value) => storage.put?.(`outside:${key}`, value),
+        },
+        ...this.#lent.personLines(env),
+        clock: clockOf(this.#time),
+        yielded,
+        hold: (work) => this.#ctx.waitUntil?.(work),
+      })
+    }
+    let local = policy(g.storage, { ignore: this.#vouches.stale })
+    let pages = graphPages({
+      graph: g,
+      subs,
+      branch,
+      at,
+      applying,
+      own,
+      // What this store's workers claim its runs through. The kernel's alone,
+      // since `trust` answers for no one else, and main's: a branch owes none,
+      // and answers only the reads (an app's tests run its builders there).
+      trusted: main
+        ? {
+          ...doors(() => this.#effects, saying),
+          ...standDoor(() => this.#host),
+          ...turnDoor(() => this.#modelTurns),
+          ...faceDoor(() => this.#faces.work),
+          ...callDoor(() => this.#callWork),
+          ...queueDoor(() => this.#owedTexts),
+          ...lexiconDoor(() => this.#lexicon),
+        }
+        : readDoors,
+      across: this.#spanning,
+      uses: () => this.#uses(),
+      naming: (subs, words) => this.#rowNames.watches(subs, words),
+      person: person && { watch: person, line: personLine },
+      news: () => {
+        if (main) this.#heralds.herald()
+      },
+      authority: (actor) => this.#vouches.authority(actor),
+      roleLevel: (roles) => this.#callers.level(roles),
+      standing: (person, actor, held) =>
+        this.#socketStanding(local, person, actor, held, branch),
+      hold: (work) => this.#ctx.waitUntil?.(work),
+      report: (error, request) => defect(error, { request, store: name }),
+      // The live index cannot supply a draft's ranks or snippets.
+      found: main
+        ? (text, opts, limit) => this.#found(text, opts, { limit })
+        : undefined,
+      speak: this.#rowNames.speak,
+      authenticate: this.#auth,
+      read: (request) => this.#callers.read(request),
+      spoke: (line) => this.#usage.spoke(line),
+      kernel: () => this.#kernelWrites.graph(g, branch),
+      taught: (answer) => this.#taught(answer, g.vocab),
+    })
+    if (main) this.#feed = pages.feed
+    return pages
+  }
+
+  /** What this object holds, and the seam that says who is asking it — the
+   * values @yaks/mcp's mount is built out of, so the agent door is the same
+   * graph under the same `Authenticate` as the page door (T-33812).
+   *
+   * The third is where a call is recorded (@yaks/connector/call-ledger). @yaks/tools writes one
+   * as the transcript of having asked, and an app's store speaks its own app's
+   * words — not `call`, `result` or `tool` — so the record lives in a graph of
+   * its own for the life of this door rather than as three tables in
+   * everybody's app. */
+  get door(): Promise<{
+    graph: Graph
+    authenticate: Authenticate
+    calls: Graph
+    anatomy: () => Anatomy
+  }> {
+    return this.#ensureStarted().then(() => ({
+      graph: this.#graph,
+      authenticate: this.#auth,
+      calls: ledger(this.#graph),
+      anatomy: this.anatomy,
+    }))
+  }
+
+  /** Value-free metadata captured by this incarnation, never a graph read. */
+  anatomy = (): Anatomy =>
+    this.#anatomy?.read() ?? anatomy({
+      host: 'worker/store',
+      scope: 'worker',
+      observed: {},
+    })
+
+  // The write log beside the graph, on the object's own connection.
+  get #writes() {
+    return writeLog(this.#sql)
+  }
+
+  // A copy owes none of the work its source owed (relocate.ts `copy`): every
+  // effect run came across with the rows, and each is the source's to do or
+  // to have done, so a mail it sent is not sent again from every copy.
+  async #forgiven() {
+    this.#schedule.recovery.unrung(true)
+    let runs = this.#vocab.comp('effect')
+      ? await this.#graph.read('.effect')
+      : []
+    for (let at = 0; at < runs.length; at += 100) {
+      await this.#kernelWrites.trust(
+        runs.slice(at, at + 100).map((r) => ({
+          entity: { eid: r.entity.eid },
+          $delete: true,
+        })),
+        null,
+      )
+    }
+    this.#memory.slots.del('copied')
+  }
+
+  // Work behind an answer, a beat after its caller read it through (running.ts
+  // `BEAT`, `onceRead`), so the answer never waits on that work's CPU or for
+  // its writes to be confirmed.
+  #behind(work: () => void | Promise<void>) {
+    let beat = this.#ctx.beat ?? BEAT
+    this.#ctx.waitUntil?.(
+      (beat ? sleep(beat, undefined, clockOf(this.#time)) : Promise.resolve())
+        .then(work),
+    )
+  }
+
+  // What the kernel told this object about itself, on any request that carries
+  // it. The address it was born at never moves; the app it holds and that
+  // app's access mode are the directory's to say, so a changed mode is
+  // followed rather than argued with. Almost every request says what the
+  // object already holds, and that costs a look at its memory: only news
+  // opens a transaction.
+  //
+  // The kernel read what it says from the directory at a revision, and the
+  // store takes it at that word: it was the directory's answer when the
+  // request asked. Only an answer older than one this store already acted on
+  // is read again, so what the store holds never goes back in time.
+  #serving = servingAuthority({
+    read: (key) => this.#get(key),
+    write: (key, value) => this.#put(key, value),
+    hold: (key, value) => this.#memory.hold(key, value),
+    copy: () => this.#bind.SERVING_COPY,
+    directory: () => this.#bind.STORE,
+    now: () => this.#now(),
+    transport: () => this.#reached.transport(),
+    vouch: (value) => this.#vouches.vouch(value),
+    roles: (names) => this.#callers.level(names),
+    passes: (eids) => this.#callers.passesOpen(eids),
+    // Learning the directory's authority is store bookkeeping. A read
+    // must be able to follow a new policy even when app writes are stopped.
+    atomic: (run) => this.ceiling.free(() => this.#memory.atomic(run)),
+    bind: () => this.#build(),
+    mode: (value) => this.#mode(value),
+  })
+
+  #learn = (req: Request) => this.#serving.learn(req)
+
+  #recheck = (req: Request) => this.#serving.recheck(req)
+
+  // The release this store serves (@yaks/store/store-selection).
+  #selection = storeSelection({
+    read: (key) => this.#get(key as StoreMark),
+    write: (key, value) => this.#put(key as StoreMark, value),
+    own: () => this.kind != 'app',
+    settle: () => this.#settle(),
+    prepare: () => this.#prepare(),
+    learn: (request) => this.#learn(request),
+    refusal: this.#refusal,
+    deployment: {
+      once: () => this.#deployment.once(),
+      pass: () => this.#deployment.pass(),
+      arm: () => this.#deployment.arm(),
+    },
+    prepared: (next) => this.#declaring.prepared(next),
+    bind: () => this.#build(),
+    providing: () => this.#providing(),
+    graph: () => this.#graph,
+    plant: (rows, owed) =>
+      this.#kernelWrites.asIs(rows, { deferEffects: owed }),
+    atomic: (run, failed) =>
+      this.#releasing(() => this.#memory.atomic(run, failed)),
+    mutate: (why, body) => this.#fences.mutate(why, body),
+    boot: () => this.#boot(),
+    failed: (error, release) =>
+      defect(error, {
+        request: 'select release',
+        store: this.#name(),
+        release,
+      }),
+  })
+
+  // What a request says about this object that it does not already hold.
+  //
+  // Which app this object holds is an app's question. The directory is not
+  // one — it speaks the platform's vocabulary, which has no `grant` and no
+  // `access`, and the kernel decides who may read and write it before the
+  // request arrives (vocab.ts, `platformDocs`). A caller that names an app on
+  // its way to the directory is naming an app whose row lives here, not the
+  // object it is talking to, so the word is ignored rather than believed:
+  // believing it installs @yaks/member's guard on a store with no seats and
+  // writes a grant into a table that does not exist.
+  #heard = (req: Request) => this.#serving.heard(req)
+
+  // The app's access mode, in this store's own rows — what @yaks/member reads
+  // to answer "and everyone else?". It is written straight through storage,
+  // not through apply(): the platform's word about who may write is not an
+  // application write and does not pass the application's guard, which would
+  // refuse it (only an owner may write an `access`). The storage unit keeps
+  // the app's archetype pointer in step with the row (@yaks/sqlite `ledger`),
+  // since @yaks/member reads the mode only from the tables that pointer names.
+  #mode(m: Mode) {
+    let app = this.#get('app')
+    if (!app) return
+    this.#patch([{ entity: { eid: app }, access: { mode: m } }])
+  }
+
+  // Its reach to the directory (@yaks/directory/store-directory).
+  #reached = storeDirectory({
+    bound: () => !!this.#bind.STORE,
+    app: () => this.#get('app'),
+    name: () => this.#name(),
+    fetch: (req, scope) =>
+      this.#lent.fetch(req, {
+        STORE: this.#bind.STORE!,
+        ...scope == 'invocation' ? { CLOCK: clockOf(this.#time) } : {},
+      }, scope),
+    git: () => gitLoan(lentStore(this.#bind)),
+    copy: () => this.#bind.SERVING_COPY ? copyOf(this.#bind) : undefined,
+    clock: () => clockOf(this.#time),
+    bucket: () => this.#bind.BLOBS,
+    records: () => this.#bind.BACKUP_ERASURES == '1' && this.kind == 'app',
+    read: (query) =>
+      this.#lent.meta({ STORE: this.#bind.STORE! }).query(query, {
+        live: true,
+      }),
+  })
+  #directory = () => this.#reached.client()
+
+  // Whether a socket may still be answered (@yaks/release/socket-standing).
+  #socketStanding: SocketStanding = this.#lent.socketStanding({
+    app: () => this.#bind.STORE ? this.#get('app') : null,
+    directory: () => this.#directory(),
+    learn: async (request) => {
+      await this.#recheck(request)
+      await this.#learn(request)
+    },
+    vouchOf: (request) => this.#callers.vouchOf(request),
+    vouch: (value) => this.#vouches.vouch(value),
+    forget: (actor, person) => this.#vouches.forget(actor, person),
+    failed: (error) =>
+      caught(error, { request: 'socket authorize', store: this.#name() }),
+  })
+
+  // Whom the kernel vouched for (@yaks/store/vouches).
+  #vouches = vouches((request) => this.#callers.vouchOf(request))
+
+  #vouching = vouching({
+    app: () => this.#get('app'),
+    authority: (actor) => this.#vouches.authority(actor),
+  })
+
+  // An app's letters leave from an address it holds (@yaks/mail/store-desk).
+  // Who may ask for one to leave is the guard's to say, not this plugin's.
+  #posting = (): Plugin =>
+    posting({
+      own: () => this.#get('mail') ?? '',
+      trusted: () => this.#kernelWrites.running(),
+      desk: storeDesk({
+        app: () => this.#get('app'),
+        space: () => this.#get('space'),
+        directory: () => this.#bind.STORE ? this.#directory() : undefined,
+        naming: () => mailNaming(this.#bind),
+        account: (space) => this.#lent.account(this.#bind, space),
+        preferred: (space, app) =>
+          this.#lent.appAddress(this.#bind, this.#directory(), space, app),
+        sends: (address) =>
+          this.#lent.sendsFrom(this.#bind, this.#directory(), address),
+      }),
+    })
+
+  // The platform's own writes, past the guard (@yaks/store/kernel-writes).
+  #kernelWrites = kernelWrites(() => this.#graph)
+
+  // The guard this store's graph writes under (@yaks/store/store-guard).
+  #guarding = (app: string, vocab: Vocab, manifest: VocabDoc): Plugin =>
+    storeGuard(app, vocab, manifest, {
+      authority: this.#vouches.authority,
+      roleLevel: (names) => this.#callers.level(names),
+      ignore: this.#vouches.stale,
+      now: () => this.#now(),
+      kernel: () => this.#kernelWrites.running(),
+    })
+
+  // What a facet may know about this store (@yaks/store/stored), over the graph
+  // it is built with.
+  #stored = storedOf<E>({
+    name: () => this.#get('name') ?? '',
+    app: () => this.#get('app'),
+    mail: () => this.#get('mail'),
+    meta: () => this.kind == 'directory',
+    context: () => this.#expires?.context,
+    env: () => this.#bind,
+    directory: () =>
+      this.kind == 'directory' ? this.#lent.delivery(this.#bind) : undefined,
+    kernel: () =>
+      this.kind == 'app'
+        ? { ...this.#kernel, words: this.#lexicon ?? undefined }
+        : undefined,
+    graph: () => this.#graph,
+    kernelGraph: (g) => this.#kernelWrites.graph(g),
+    used: () => this.#usage.used(true),
+    commands: () => readTools(this.#get('tools') || '{}'),
+    command: (name, def, call, input) =>
+      this.#appCommands.run(this.#graph, name, def, call, input),
+    manifest: () => this.#lent.words.meant(this.#get('vocab')),
+    broke: (what, error) => void this.#broke(what, error),
+    now: () => this.#now(),
+    log: () => this.#log.plugin,
+  })
+
+  #patch(bundles: Bundle[]) {
+    this.#graph.storage.tx((tx) => tx.patch(bundles))
+  }
+
+  // An app's store past its windows is paid for by its space
+  // (@yaks/billing/rows-bought).
+  #paying = (name: string | null) => {
+    if (name && this.kind == 'app') this.ceiling.pays(this.#rowsBought)
+  }
+
+  #rowsBought = rowsBought({
+    app: () => this.#bind.STORE ? this.#get('app') : null,
+    directory: () => this.#directory(),
+    write: (mutation) =>
+      this.#lent.stamp({ STORE: this.#bind.STORE! }, mutation),
+    now: () => this.#now(),
+    failed: (error) =>
+      caught(error, { request: 'rows bought', store: this.#name() ?? '' }),
+  })
+
+  // Face tools use the same app prefix and quota as uploads, and the same
+  // budget as the app's models. This binding is private to the Store.
+  #faces = keptFaces<E>({
+    app: () => this.#get('app'),
+    env: () => {
+      let env = this.#bind
+      return env.STORE && env.BLOBS ? env : null
+    },
+    directory: () => this.#directory(),
+    context: () => this.#expires?.context,
+    store: this.#lent.faces,
+    graph: () => this.#graph,
+    statements: (graph) =>
+      storageStatements(graph.storage as { statements?: Statements }),
+    person: (actor) => this.#vouches.authority(actor)?.person,
+    level: async (space, app, person) =>
+      (await this.#callers.standing(
+        this.#directory(),
+        space,
+        app,
+        person,
+        mayWrite,
+      ))
+        .role,
+    signer: (request) => signer(vouchOf(request)),
+  })
+
+  // ---- the calls (T-37605) -------------------------------------------------
+
+  // A command no request waits on (`apart`) is sent in a ring of the alarm.
+  // A step often writes the next one's call before it answers, and sent
+  // beside that write the next would run deeper than it, and the one after
+  // deeper again: a book's fourteenth page was refused so (bug 6e917a26). A
+  // dormant store arms no alarm.
+  #ownTurn = async () => {
+    if (!ambient() && !this.#dormancy.asleep()) {
+      await this.turn(undefined, clockOf(this.#time))
+    }
+  }
+
+  #appCommands = graphCommands({
+    app: () => this.#get('app'),
+    name: () => this.#get('name') ?? '',
+    directory: () => {
+      if (!this.#bind.STORE) return null
+      let dir = this.#directory()
+      return {
+        appAt: dir.appAt,
+        standing: (space, app, person, enough) =>
+          this.#callers.standing(dir, space, app, person, enough),
+      }
+    },
+    context: () => this.#expires?.context,
+    ignore: this.#vouches.stale,
+    authority: (actor) => this.#vouches.authority(actor),
+    learn: (req) => this.#learn(req),
+    vouchOf: (req) => this.#callers.vouchOf(req),
+    vouch: (value) => this.#vouches.vouch(value),
+    commandAt: (...args) => this.#lent.commandAt(this.#bind, ...args),
+    used: () => this.#usage.used(true),
+    turn: this.#ownTurn,
+  })
+
+  #modelTurns: Omit<Turns<Who>, 'address'> = {
+    apply: async (bundles) =>
+      await this.#stored(this.#graph).graph.apply(bundles, { trusted: true }),
+    as: (who, bundles, via) => this.#stored(this.#graph).as(who, bundles, via),
+    command: (name, def, call, input) =>
+      this.#appCommands.turn(this.#graph, name, def, call, input),
+  }
+
+  // What this store answers a kernel that runs its recorded calls. That runner
+  // claims a call as its run's lease token, fresh each time the run is taken,
+  // so a claim outlives neither its lease nor its run.
+  #callWork: Calls = callWork({
+    host: () => this.#host,
+    commands: () => readTools(this.#get('tools') || '{}'),
+    app: () => this.#get('app'),
+    records: (graph, app) => this.#kernelWrites.records(graph, app),
+    caller: (app, actor) => this.#callers.inApp(app, actor),
+    kernel: () => this.#kernelWrites.graph(this.#graph),
+    incarnation: () => this.#incarnation,
+    now: () => this.#now(),
+  })
+
+  // ---- the clock (D-37562) -------------------------------------------------
+  //
+  // Every store keeps its own schedules and its own alarm. There is no
+  // heartbeat over the platform: a Cron Trigger could only reach one object,
+  // which made every app's schedules the directory's business and woke the
+  // directory twelve times an hour to find nothing owed. A wake row is owed at
+  // an instant, the runtime can be asked to come back at an instant, and that
+  // is the whole mechanism.
+
+  // When its wakes fire and its alarm is due (@yaks/store/store-schedule).
+  #schedule = storeSchedule({
+    now: this.#now,
+    retry: StoreObject.RETRY,
+    yielded,
+    graph: () => this.#graph,
+    read: (q, o) => (this.#subs ?? this.#graph).read(q, o),
+    write: async (rows, o) => {
+      let applied = await this.#kernelWrites.trust(rows, null, o)
+      this.#usage.used(true)
+      return applied
+    },
+    storage: () => this.#ctx.storage,
+    set: (at) => this.clock.arm(at),
+    ringing: () => this.ringing,
+    dormant: () => this.#dormancy.asleep(),
+    moving: () => this.#dormancy.moving(),
+    starting: () => !!this.#started.ran,
+    ring: () => this.#ring(),
+    owes: async (now) =>
+      earliest(
+        this.kind == 'directory' ? await nextDirect(this.#graph) : null,
+        this.#drafts.owed() ? now : null,
+        this.#eids.owed(),
+      ),
+    // Told to the directory (@yaks/directory/store-alarm), whose hourly check
+    // finds a store that lost its alarm.
+    telling: alarmTelling({
+      mark: {
+        get: () => this.#get('alarm-told'),
+        put: (at) => this.#put('alarm-told', at),
+      },
+      tell: (at) =>
+        tellAlarm(
+          childrenOf(this.#bind.STORE!),
+          this.#get('app')!,
+          this.#get('name')!,
+          at,
+        ),
+      now: () => this.#now(),
+    }),
+    known: () => this.#kernel.known(),
+    tells: () => this.kind == 'app' && !!this.#sql,
+    awake: () => this.#dormancy.awake(),
+    stopped: () => this.ceiling.stopped(true),
+    start: (request) => this.#ensureStarted(request),
+    slotted: () => this.#slotted(),
+    refused: () => this.#refused ? this.#refusal.answer() : undefined,
+    enter: () => this.#visits.enter(false),
+    profiled: async (run) => {
+      let profile = this.#profile
+      if (!profile) return await run()
+      return await profile.run('tick', async () => {
+        try {
+          return await run()
+        } finally {
+          profile.flush()
+        }
+      })
+    },
+    broke: (what, error) => this.#broke(what, error),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+    report: (error, request) => defect(error, { request, store: this.#name() }),
+  })
+
+  // The credential drafts the directory still moves into its vault
+  // (@yaks/connections/store-draft-move).
+  #drafts = storeDraftMove({
+    directory: () => this.kind == 'directory',
+    env: () => this.#bind,
+    graph: () => this.#graph,
+    sql: () => this.#sql,
+    read: () => this.#get(CREDENTIAL_DRAFT_MOVE),
+    write: (stamp) => this.#put(CREDENTIAL_DRAFT_MOVE, stamp),
+    now: () => this.#now(),
+    soon: () => this.#soon(),
+  })
+
+  // Rings for the runs left to workers that are ready, and answers when the
+  // next is: one a worker died holding comes free when its claim lapses.
+  #ring = (): Promise<number | null> =>
+    this.#effectsReady ? this.#effects.ring() : Promise.resolve(null)
+
+  // Only completed, selected requests leave the object. Queue delivery is
+  // deliberately outside the recording and its SQL counts. No routing lookup
+  // or persisted sample quota is read on an unselected request.
+  async #traced<T>(
+    name: string,
+    run: () => T | Promise<T>,
+    request?: Request,
+  ): Promise<T> {
+    let url = request && new URL(request.url)
+    return await this.#atWork.run(
+      url ? `${request!.method} ${url.pathname}` : name,
+      () =>
+        this.#traces.run(
+          name,
+          run,
+          request,
+          url?.pathname == '/trace',
+        ),
+      {
+        about: url && url.pathname != '/call' ? asked(url) : undefined,
+        entry: name,
+      },
+    )
+  }
+
+  /**
+   * Fire the wakes due at `now`, then come back for the next one. The
+   * alarm's `wakes` is this at the present instant; a caller naming the
+   * instant is how a test reads a schedule without waiting for one.
+   *
+   * A refused occurrence stays due and its reason goes to this store's break
+   * log — the directory's for the platform's sweeps, the app's for an app's —
+   * and the alarm is set a minute out so nothing is silently dropped.
+   *
+   * An app in the trash fires nothing and arms nothing: its wakes stay owed
+   * where they stood, and a restore brings the object back for them (`/revive`,
+   * @yaks/directory/effects `notify_trash`), when the stretch it sat out is one
+   * firing, as any stretch nobody was there for is. Dormancy is delivered
+   * durably by the directory; this store never polls it.
+   */
+  tick(now: number = this.#now()): Promise<Ticked> {
+    return this.#schedule.tick(now)
+  }
+
+  // When this incarnation began.
+  #born: number
+  // Whom this incarnation's tool claims name (`execution.by`).
+  #incarnation = mint()
+
+  protected override specify = (): Spec =>
+    storeSpec({
+      clock: clockOf(this.#time),
+      keepsNotes: () => this.kind == 'app',
+      serve: (request) => this.fetch(request),
+      works: () => this.#works,
+      awake: () => this.#dormancy.awake(),
+      live: this.#listening,
+      frame: this.#framed,
+      closed: (ws) => this.#presence.closed(ws),
+      report: (error, entry) =>
+        defect(error, { request: entry, store: this.#name() }),
+      now: this.#now,
+      retry: StoreObject.RETRY,
+      alarmJob: (job, run) => this.#alarmJob(job, run),
+      afterWrite: () => this.#eids.after(true, false),
+      profile: () => this.#profile,
+      trace: (entry, work) => this.#traced(entry, work),
+      frameLabel: (entry) => {
+        let doing = this.#atWork.doing()
+        if (doing) doing.what = doing.entry = entry
+      },
+    })
+
+  // Each job an alarm runs is its own piece of work in what this object ran
+  // lately (@yaks/durable-object/held), so a request it held names the job.
+  #alarmJob = <T>(job: string, run: () => T | Promise<T>): Promise<T> =>
+    this.#atWork.run(
+      `alarm ${job}`,
+      () => this.#bind.CF_ALARM_LOGS_TOKEN ? marked(job, run) : run(),
+    )
+
+  // The sockets serving now, once the store is started and no draft is
+  // being prepared. A hibernated socket outlives a deploy, so one can wake
+  // an object whose schema refused to stand: it has none, and the page must
+  // reopen the socket.
+  #listening = async (ws: Wire): Promise<Sockets | undefined> => {
+    await this.#ensureStarted()
+    while (this.#visits.draft) await this.#visits.draft
+    if (this.#refused != null) return undefined
+    let branch = branchOfSocket(this.#ctx, ws)
+    if (branch == null) return this.#live
+    // A branch dropped since its page opened has nothing to serve it.
+    return await this.#opened.open(branch).then(
+      (on) => on.live,
+      () => undefined,
+    )
+  }
+
+  // A frame the sockets took, as this store notes it
+  // (@yaks/directory/store-frames).
+  #framed = storeFrames({
+    doing: () => this.#atWork.doing(),
+    app: () => this.kind == 'app',
+    presence: () => this.#presence,
+    uses: this.#usage,
+  })
+
+  // Where a person is on this store's pages. The directory's own counts the
+  // pages its sockets follow.
+  #presence = pagePresence({
+    sockets: (tag) => this.#ctx.getWebSockets(tag),
+    graph: () => this.#graph,
+    started: () => this.#ensureStarted(),
+    watched: () => this.#pageWatchesReady,
+    app: () => this.#get('app'),
+    place: () => this.kind == 'app' ? this.#get('app') : null,
+    present: () =>
+      this.#bind.STORE ? (said) => this.#lent.present(this.#bind, said) : null,
+    write: (rows) => this.#kernelWrites.asIs(rows, { stamp: false }),
+    hear: (watch) => this.#friendsWatch?.hear(watch),
+    now: () => this.#now(),
+    hold: (work) =>
+      this.#ctx.waitUntil?.(work.catch((error) =>
+        defect(error, {
+          request: 'page presence open',
+          store: PLATFORM_STORE,
+        })
+      )),
+  })
+
+  #friendsWatch?: Reached
+  #pageWatchesReady: void | Promise<void> = undefined
+
+  #works = storeWorks({
+    storage: () => this.#ctx.storage,
+    now: this.#now,
+    retry: StoreObject.RETRY,
+    awake: () => this.#dormancy.awake(),
+    moving: () => this.#dormancy.moving(),
+    dormant: () => this.#dormancy.asleep(),
+    refused: () => !!this.#refused,
+    start: () => this.#ensureStarted(),
+    enter: this.#visits.enter,
+    sleep: () => this.#dormancy.sleep(),
+    expired: () => this.#expires = undefined,
+    waiting: () => this.#writes.waiting(),
+    retrying: () => this.#refusal.waits(),
+    replay: () => this.#log.mend(),
+    directory: () => this.kind == 'directory',
+    keepsEids: () => this.#eids.keeps(),
+    work: {
+      deploy: () => this.#deployment.work(),
+      workers: () => this.#ring(),
+      wakes: () => this.#schedule.wakes(),
+      direct: () => expireDirect(this.#graph, this.#now()),
+      eidFilter: () => this.#eids.work(),
+      moves: () => this.#moving(),
+      credentialDrafts: () => this.#drafts.work(),
+      statistics: () => this.#deployment.statistics(),
+      versions: () => this.#firstVersions.pass(),
+    },
+  })
+
+  // One packet to every socket, subscribed or not: a page decides what to do
+  // with a release or a draft write.
+  #broadcast(packet: string, request: string, id: number | null = null) {
+    broadcast(socketsOn(this.#ctx, id).getWebSockets(), packet, (error) => {
+      caught(error, { request, store: this.#name() })
+    })
+  }
+
+  // What a release installs here, and the statistics it leaves the alarm
+  // (@yaks/store/store-deployment).
+  #deployment = storeDeployment({
+    app: () => this.kind == 'app',
+    version: () => this.#version(),
+    read: (key) => this.#get(key),
+    write: (key, value) => this.#put(key, value),
+    maintenance: (run) => this.#usage.maintenance(run),
+    free: (run) => this.#releasing(run),
+    graph: () => this.#graph,
+    lenses: () =>
+      this.#lensMove
+        ? lensDocAt(
+          this.#name() ?? '',
+          this.#lent.words.meant(this.#get('vocab')),
+        )
+        : null,
+    plant: (rows) => this.#kernelWrites.asIs(rows),
+    startup: () => this.#effects.startup(this.#stored(this.#graph).graph),
+    commands: () => this.#host.runner.ensure(),
+    ready: () => {
+      this.#effectsReady = true
+    },
+    ring: () => this.#effects.ring(),
+    arm: (at, why) => this.#schedule.arm(at, why),
+    soon: () => this.#soon(),
+    moves: () => this.#moves.owed(),
+    drafts: () => this.#drafts.owed(),
+    analyze: (tables) => this.#analyze(tables),
+    yielded,
+    report: (error, request) => defect(error, { request, store: this.#name() }),
+  })
+
+  // Whether the app this store holds has a release: one never deployed is
+  // told release 0 (directory.ts `releaseOf`), and holds no words of its own.
+  #released = () => (this.#get('release') ?? '0') != '0'
+
+  // The Worker version this object runs under, which is a platform store's
+  // release (`#selection`).
+  #version = () => this.#bind.CF_VERSION_METADATA?.id ?? null
+  // ---- the mover (mover.ts, D-45640) ---------------------------------------
+  //
+  // Rows brought into a new shape after this object has booted, from its
+  // alarm, a batch at a time. Nothing here can refuse the object: a batch that
+  // fails unwinds, is reported, and leaves its rule for the next incarnation,
+  // while the store serves the shape it holds.
+
+  // A moment from now: the wake that armed it answers first.
+  #soon = () => this.#now() + PAUSE
+
+  // The live rows a store that made its first branch takes as their first
+  // versions, by its alarm or by the request that makes the branch.
+  #clearing = () => !!this.#versioned && shedding(this.#sql)
+  #firstVersions = firstVersions({
+    owed: () => !!this.#versioned && seeding(this.#sql),
+    clearing: () => this.#clearing(),
+    page: (admit) => this.#memory.tx(() => this.#maintain(admit)),
+    take: (run) => this.ceiling.take(run),
+    under: (share, written) => this.ceiling.under(share, written),
+    pages: () => this.#ctx.work?.seedPages,
+    weigh: () => this.#weigh(),
+    arm: (at) => this.#schedule.arm(at, 'versions'),
+    clock: () => clockOf(this.#time),
+    now: () => this.#now(),
+    yielded,
+  })
+
+  // An app store's branches (@yaks/sqlite `branches`), for the kernel alone:
+  // `/branches` lists them (GET, `?trash=true` for trash) and makes one (POST);
+  // `/branches/<id>` trashes one (DELETE), `restore` returns it (POST); and
+  // under it, `changes` (GET) is what it changed since its fork, `query` (POST
+  // `{query}`) reads on it, `apply` (POST `{bundles}`) writes on it, as the
+  // kernel's own writes are, and `merge` (POST `{picks}`) writes what it
+  // changed to main (@yaks/store/branch-doors). A store's first branch turns
+  // its versions on (`#versionsOn`), and waits while its live rows become
+  // versions (`#firstVersions`); one that would wait longer makes none, and
+  // answers 503 with `retry-after`.
+  #branching = branching({
+    kind: () => this.kind,
+    graph: () => this.#graph,
+    kernel: () => this.#kernelWrites.graph(this.#graph),
+    ready: async () => {
+      await this.#versionsOn()
+      await this.#firstVersions.all()
+    },
+    apply: (rows, branch) => this.#kernelWrites.asIs(rows, { branch }),
+  })
+
+  #form = (request: Request, g: Graph, branch?: number) => {
+    let at = { ...this.#stored(g), graph: this.#kernelWrites.graph(g, branch) }
+    if (!at.app) return new Response('No such form.', { status: 404 })
+    return formDoor({
+      graph: at.graph,
+      who: (req) => {
+        let by = req.headers.get('x-yak-person')
+        return by ? { by } : null
+      },
+    }, this.#lent.formsOptions(at))(request)
+  }
+
+  // A page's doors on a branch, a draft's preview (@yaks/store/branch-pages).
+  #onBranch = branchPages({
+    kind: () => this.kind,
+    name: () => this.#name(),
+    sql: () => this.#sql,
+    read: (key) => this.#get(key as StoreMark),
+    write: (key, value) => this.#put(key as StoreMark, value),
+    words: this.#lent.words,
+    said: (id) => this.#memory.slots.said(id),
+    say: (id, declared) => {
+      let left: Error[] = []
+      this.#memory.tx(() => {
+        this.#memory.slots.say(id, declared)
+        left = this.#fitting.fit(this.#fitting.fitted(this.#fitting.shape()))
+      })
+      if (left.length) throw left[0]
+      this.#forks.delete(id)
+      this.#opened.forget(id)
+    },
+    declaring: () => this.#declaring,
+    bytes: () => this.#ctx.storage.sql.databaseSize,
+    broadcast: (packet, id) => this.#broadcast(packet, 'POST /drafted', id),
+    uses: (request) => this.#slot(request, 'uses'),
+    doors: (id, request) => this.#opened.open(id, request),
+    form: async (request, g, id) => await this.#form(request, g, id),
+    faces: (request, g) => this.#faces.matches(request, g),
+    paged: (request, read) => this.#queries.paged(request, read),
+    authenticate: (request) => this.#auth(request),
+    reader: (request) => this.#callers.read(request),
+    apply: (rows, branch) => this.#kernelWrites.asIs(rows, { branch }),
+  })
+
+  // Its open branches' pages (@yaks/store/branch-openings).
+  #opened = branchOpenings({
+    graph: () => this.#graph,
+    kernel: (g, id) => this.#kernelWrites.graph(g, id),
+    applying: () => this.#applying,
+    authorize: (g) =>
+      editing(
+        policy(g.storage, { ignore: this.#vouches.stale }),
+        () => this.#get('app'),
+        this.#auth,
+        (req) => this.#callers.vouchOf(req),
+      ),
+    subs: (g, id) =>
+      subscriptions(g, {
+        ...this.#time,
+        refused: (error, query) => this.#mistook(error, query, id),
+        readWindow: this.#queries.windows,
+        yieldRecovery: yielded,
+      }),
+    pages: (g, subs, applying, id) =>
+      this.#pages(
+        g,
+        subs,
+        this.#fitting.shape().own,
+        socketsOn(this.#ctx, id),
+        applying,
+        id,
+      ),
+  })
+
+  // A trashed branch keeps its words and pages' storage for restore; only
+  // its open doors and sockets close.
+  #unbranch(id: number) {
+    this.#opened.forget(id)
+    for (let ws of this.#ctx.getWebSockets(tagOf(id))) {
+      ws.close?.(1000, 'branch trashed')
+    }
+  }
+
+  // The first branch's switch to versions (@yaks/store/versions-switch).
+  #versionsOn = versionsSwitch({
+    versioned: () => this.#versioned,
+    set: (versioned) => this.#versioned = versioned,
+    prepare: () => this.#prepare(),
+    enable: (failed) =>
+      this.#fences.mutate(
+        'enable branch versions',
+        () =>
+          this.#memory.atomic(() => {
+            requires(this.#sql, [versions.use])
+            this.#build()
+          }, failed),
+      ),
+    restore: () =>
+      this.#fences.mutate('restore serving schema', () => this.#boot()),
+  })
+
+  // A file this code raised holds no row an older release wrote, so each
+  // rule the code moves rows by is done before it has a row to move
+  // (mover.ts `born`): a new store reads nothing for them. The moves its
+  // app's own words ask for (`#lensMove`, `#privacyMoves`) follow its
+  // releases, and still run.
+  #bornMoved = () => {
+    let at = new Date(this.#now()).toISOString()
+    let complete = born(this.#rules, this.kind, this.#declares, at)
+    this.#memory.slots.writeAll(complete.map(([mark, stamp]) => [
+      mark,
+      JSON.stringify(stamp),
+    ]))
+  }
+
+  // Whether the app's own words declare `comp`, read once a call.
+  get #declares() {
+    let defs: VocabDoc['$defs']
+    return (comp: string) =>
+      (defs ??= this.#lent.words.meant(this.#get('vocab')).$defs ?? {})[comp]
+        ?.component ===
+        true
+  }
+
+  // What this store moves of its own rows (@yaks/store/moves), each batch
+  // committed under the fence its kind of store writes under.
+  #moves = moves({
+    kind: () => this.kind,
+    name: () => this.#get('name') ?? '',
+    now: () => this.#now(),
+    read: (key) => this.#get(key as StoreMark),
+    write: (key, value) => this.#put(key as StoreMark, value),
+    rules: () => [
+      ...this.#rules,
+      ...(this.#lensMove ? [this.#lensMove] : []),
+      ...this.#privacyMoves,
+    ],
+    declares: () => this.#declares,
+    prefetch: (marks) => this.#memory.slots.prefetch(marks),
+    unshared: () => this.#memory.slots.unshared(),
+    share: (n) => this.#memory.slots.share(n),
+    shared: () => this.#weigh(),
+    moving: (held, rule) => this.#mover(held, rule),
+    size: () => this.#ctx.work?.moveRows,
+    under: (share) => this.ceiling.under(share),
+    tx: (body) => this.#memory.tx(body),
+    prepare: () => this.#prepare(true),
+    deliver: async (record) => {
+      if (!this.#bind.ERRORS) throw new Error('mover delivery is unavailable')
+      await this.#bind.ERRORS.send([record])
+    },
+    commit: (rule, write) => this.#commitMove(rule, write),
+    apart: (run) => this.#fences.scope.batch.run(-1, run),
+    forget: () => this.#memory.forget(),
+    boot: () => this.#boot(),
+    refused: () => !!this.#refused,
+    idle: () => this.#dormancy.asleep() && !this.#dormancy.moving(),
+    dormant: () => this.#dormancy.asleep(),
+    // The alarm a dormant store rang on goes with nothing owed.
+    letOut: () => this.#dormancy.letOut(),
+    yielded,
+  })
+
+  // A batch of moved rows, committed under its fence
+  // (@yaks/directory/move-commit).
+  #commitMove = moveCommit({
+    directory: () => this.kind == 'directory',
+    fences: this.#fences,
+    read: (key) => this.#get(key as StoreMark),
+    write: (key, value) => this.#put(key as StoreMark, value),
+    tx: (body) => this.#memory.tx(body),
+    versioned: () => this.#versioned,
+    version: () => {
+      requires(this.#sql, [versions.use])
+      this.#versioned = true
+      this.#build()
+    },
+    forget: () => this.#memory.forget(),
+    restore: (versioned) => {
+      this.#versioned = versioned
+      this.#boot()
+    },
+  })
+
+  // The store as a rule reaches it (@yaks/store/moving). A rule's effects wait
+  // in `held` for the caller: run once the batch commits, dropped when it is a
+  // rehearsal or the app remains dormant.
+  #mover = (held: (() => void | Promise<void>)[], rule?: Rule): Moving =>
+    movingOf(
+      {
+        kind: this.kind,
+        appDoc: this.#lent.words.appDoc,
+        read: (key) => this.#get(key as StoreMark),
+        write: (key, value) => this.#put(key as StoreMark, value),
+        sql: this.#sql,
+        graph: this.#graph,
+        vocab: () => this.#vocab,
+        shape: () => this.#fitting.shape(),
+        fitted: () => this.#fitting.fitted(this.#fitting.shape()),
+        versioned: () => this.#versioned,
+        history: historyOf(directoryHistory)!,
+        seed: () => void this.#maintain(() => true),
+        tx: (body) => this.#memory.tx(body),
+        take: (body) => this.ceiling.take(body),
+        prepared: (next) => this.#declaring.prepared(next),
+        trusting: (body) => this.#kernelWrites.during(body),
+      },
+      held,
+      rule,
+    )
+
+  // The graves this store held before deaths were told, told once behind the
+  // sweep's wake, `/move` (@yaks/directory/deaths).
+  #mourned = gravesTold({
+    app: () => this.#bind.STORE ? this.#get('app') : null,
+    buried: () => this.#graph?.outside.buried,
+    idle: () => this.#dormancy.asleep() || !!this.#expires,
+    told: () => this.#ctx.storage.get?.(MOURNED),
+    mark: (began) => this.#ctx.storage.put?.(MOURNED, began),
+    tell: (app, died) => this.#lent.mourned(this.#bind, app, died),
+    now: () => this.#now(),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+    failed: (error) =>
+      defect(error, { request: 'mourn graves', store: this.#name() }),
+  })
+
+  // A few batches, yielding the object between them, then the alarm again for
+  // whatever is left.
+  #moving = (): Promise<number | null> =>
+    this.#usage.maintenance(() => this.#moves.run())
+
+  // The alarm rings again for the runs a write owed, however the ring sent as
+  // it committed fared (@yaks/effects `ringer`).
+  #owedEffects = () => {
+    if (
+      this.#dormancy.asleep() || !this.#effectsReady ||
+      !this.#vocab.comp('effect')
+    ) {
+      return
+    }
+    this.#ctx.waitUntil?.(
+      this.#schedule.arm(this.#now(), 'effects')
+        .catch((e) =>
+          defect(e, { request: 'effect arming', store: this.#name() })
+        ),
+    )
+  }
+
+  // The store lends its embedder its `AI` binding held to its space's budget.
+  #embedder = () => {
+    let app = this.#get('app'), bind = this.#bind
+    return this.#lent.embedder({
+      ...bind,
+      AI: bind.AI && withheld(
+        bind.STORE && app
+          ? this.#lent.embeddings(
+            bind,
+            async (dir) => (await dir.appAt(app))?.space ?? null,
+          )
+          : bind.AI,
+        () => this.#now(),
+      ),
+    })
+  }
+
+  // What @yaks/embedding asks for by name, made as it is asked.
+  #embedders = { [this.#lent.embedding.provider]: () => this.#embedder() }
+
+  // ---- the vectors (@yaks/embedding, T-59101) -------------------------------
+  //
+  // A vector beside each text the vocabulary marks searched, made by the model
+  // embedding.ts names and kept in this object's own SQLite, and held in its
+  // memory once a search asks, which is what `.near` ranks; each drain folds
+  // what it wrote into that copy. Triggers queue a text in the write's own
+  // statement, and the write owes an `embed_texts` run, which embeds what is
+  // queued from yak-steps (yak-upkeep for the directory). An object whose
+  // schema is not standing yet, or that sleeps for good, hands out nothing.
+  #embeds = {
+    texts: () =>
+      this.#texts && this.#get('schema') && !this.#refused &&
+        !this.#dormancy.asleep()
+        ? this.#texts
+        : null,
+    outage: {
+      get: (): Outage | null =>
+        JSON.parse(this.#get('embedding-outage') ?? 'null'),
+      set: (o: Outage | null) =>
+        this.#put('embedding-outage', JSON.stringify(o)),
+    },
+  }
+
+  // The queue as a worker is served it, over the door.
+  #owedTexts = queueOf(this.#embeds)
+
+  // What it tells its kernel (@yaks/directory/store-kernel): its bytes, and that
+  // its data changed. The words it holds go to the Lexicon (`#lexicon`).
+  #kernel = storeKernel({
+    app: () => this.#get('app'),
+    name: () => this.#name(),
+    bound: () => !!this.#bind.STORE,
+    held: (app, bytes) =>
+      weighed(
+        (mutation) => this.#lent.stamp({ STORE: this.#bind.STORE! }, mutation),
+        app,
+        bytes,
+      ),
+    mark: {
+      get: () => this.#get('weighed'),
+      put: (bytes) => this.#put('weighed', bytes),
+    },
+    maintenance: () => this.#usage.maintaining(),
+    sender: () => lentStore(this.#bind),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+    failed: (error, request) => defect(error, { request, store: this.#name() }),
+  })
+  // Its size told outside a write: its own upkeep grows the file too.
+  #weigh = weighing(this.#kernel, () => bytesOf(this.#sql))
+
+  // Which eids this app's store may hold, told to the directory
+  // (@yaks/directory/store-eids).
+  #eids = storeEids({
+    able: () =>
+      !!this.#sql && !!this.#bind.STORE && !!this.#bind.BLOBS &&
+      this.kind == 'app',
+    paused: () => this.#rewinds.rewinding() || this.#dormancy.asleep(),
+    sql: () => this.#sql,
+    read: (key) => this.#get(key),
+    write: (key, value) => this.#put(key, value),
+    bucket: () => this.#bind.BLOBS!,
+    directory: () => this.#lent.storeOf(this.#bind.STORE!, DIRECTORY),
+    arm: (at) => this.#schedule.arm(at, 'eid filter'),
+    clock: () => clockOf(this.#time),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+    report: (error, request) => defect(error, { request, store: this.#name() }),
+  })
+  #eidDoor = eidDoor({
+    read: (q) => this.#graph.read(q),
+    write: (rows) => this.#kernelWrites.asIs(rows, { stamp: false }),
+    bucket: () => this.#bind.BLOBS,
+    behind: (work) => {
+      let done = apart(work)
+      this.#ctx.waitUntil?.(done)
+    },
+    failed: (error) => defect(error, { request: 'eid filter backfill' }),
+  })
+
+  // A failure of the Store's own work belongs to the platform tracker,
+  // tagged by its catch and store, rather than written into the app's rows.
+  #broke = (request: string, error: unknown): Promise<void> => {
+    defect(error, { request, store: this.#get('name') })
+    return Promise.resolve()
+  }
+
+  // A page's watch this store refused, filed as its app's break
+  // (@yaks/tracker/refused-watch).
+  #mistook = refusedWatch({
+    app: () => this.#memory.said('app'),
+    original: (line) => this.#rowNames.original(line),
+    at: (app) => this.#directory().appAt(app),
+    noted: (failure, at) => this.#lent.noted(this.#bind, failure, at),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+    failed: (error) =>
+      defect(error, {
+        request: 'report subscribe failure',
+        store: this.#name(),
+      }),
+  })
+
+  /**
+   * The object's door. What the kernel says about this object is read first —
+   * it may rebuild everything above the storage — and `wake()` comes next, so
+   * a batch applied by the request that woke this object still reaches the
+   * sockets it inherited.
+   */
+  override fetch(request: Request): Promise<Response> {
+    this.#openedAs ??= request.headers.get(KIND)
+    return this.#usage.serving(request, () =>
+      this.#traced(
+        routeKind(request),
+        () => this.#holding(request),
+        request,
+      ))
+  }
+
+  // A request held until its answer is confirmed (@yaks/store/store-held).
+  #holding = storeHeld({
+    now: () => this.#now(),
+    born: () => this.#born,
+    confirms: this.#confirms,
+    watches: [this.#leaving, this.#slow],
+    serve: (request) => this.#fetch(request),
+    eids: (wrote, remake) => this.#eids.after(wrote, remake),
+    copied: () => this.kind == 'directory' && !!this.#bind.SERVING_COPY,
+    confirmed: (revision) => this.#fences.confirmed(revision),
+    committed: () => this.#fences.committed(),
+    lowered: () => this.#fences.turns.lowered(clockOf(this.#time)),
+    routeKind,
+    version: () => this.#bind.CF_VERSION_METADATA,
+  })
+
+  // The object's move to a new address (relocate.ts). Answers before anything
+  // boots, so an object being copied out or into runs nothing of a store's.
+  #relocation = relocation({
+    slots: KV,
+    storage: () => this.#ctx.storage as unknown as Relocating,
+    object: (name) => childrenOf(this.#bind.STORE!).child(this.kind, name),
+    beforeHold: (store) => this.#fences.forget(store),
+    leave: async () => {
+      await this.#dormancy.sleep()
+      // Made durable first: a restart drops what is still being written. The
+      // words are ones a caller's door sends again (@yaks/durable-object
+      // `evicted`).
+      await this.#ctx.storage.sync?.()
+      this.#ctx.abort?.('Durable Object reset because the store is moving')
+    },
+    resume: () => {
+      this.#fences.reopen()
+      this.#dormancy.forget()
+    },
+    report: (e, store) => defect(e, { request: 'relocate', store }),
+  })
+
+  async #fetch(request: Request): Promise<Response> {
+    // Authorization may refresh the kernel's headers after a directory write.
+    request = new Request(request)
+    // Started and nothing more (door.ts `WARM`): answered before anything
+    // reads storage, so the app this object is made for may yet not exist.
+    if (
+      new URL(request.url).pathname == WARM &&
+      request.headers.get('x-yak-kernel') == '1'
+    ) {
+      await this.#prepare()
+      return new Response(null, { status: 204 })
+    }
+    // Each wait below is named, so a request held past its deadline says
+    // which one held it (`#leaving`; bug 955a0e44).
+    let relocated = await waitingOn(
+      'relocation',
+      () => this.#relocation(request),
+    )
+    if (relocated) return relocated
+    // A request that arrives before this object has started waits for it,
+    // and says how long beside its answer (`x-yak-wake`, timing.ts): the one
+    // that woke it, and every one behind a start already under way, such as
+    // an alarm's. The runtime's clock
+    // moves only across I/O, so that is the waiting, never the compute.
+    let waking = this.#started.holds, woke = this.#now()
+    // A newer caller is answered on the code this object has, never by a
+    // restart, which would cut every call in flight here and come back on the
+    // same code (running.ts). Its refusals retry through its caller's door
+    // while Cloudflare moves it. A release's and a draft's requests run free
+    // (`#releasing`): a store past its rows, its space paying for none, still
+    // takes a deploy, and a test of the fix on its branch.
+    let door = () => this.#door(request, waking, woke)
+    return await (releases(request) ? this.#releasing(door) : door())
+  }
+
+  // Whether this object's own memory can be read, opening its storage to it
+  // before any start. A new object has none.
+  #slotted(): boolean {
+    if (this.#sql) return true
+    let sql = driver(this.#ctx.storage, undefined, this.#measure)
+    if (!columns(sql, KV).length) return false
+    this.#sql = sql
+    return true
+  }
+
+  // The words this app borrows, read before the full start. They stand in the
+  // object's own memory, and a start waits on the bucket for a rewind, which
+  // puts back sales and never a declaration. Deleting an app asks every other
+  // app in its space for them, so one store whose bucket reads hung for 117 s
+  // held the delete past its deadline (bug 9e9b3e3e, 2026-12-22 14:53 UTC).
+  // Null where the request selects another release, which the start does.
+  #borrowing(request: Request): Response | null {
+    let name = request.headers.get('x-store')
+    if (
+      !name || this.kind != 'app' || request.headers.has(BRANCH) ||
+      !this.#slotted() || this.#get('name') != name ||
+      this.#selection.selecting(request) != null
+    ) return null
+    return Response.json(JSON.parse(this.#held(request, 'uses')))
+  }
+
+  #listing = lightListing({
+    appStore: () => this.kind == 'app',
+    starting: () => !!this.#started.ran,
+    dormant: () => this.#dormancy.asleep(),
+    sockets: () => this.#ctx.getWebSockets().length > 0,
+    slotted: () => this.#slotted(),
+    slot: (key) => this.#get(key),
+    expiry: () => this.#ctx.storage.get<Expiry>?.('expires'),
+    rewind: (name) => this.#rewinds.app.pending(name),
+    waiting: waitingOn,
+    driver: () => this.#sql,
+    versioned: (value) => this.#versioned = value,
+    shape: () => this.#fitting.shape(),
+    fit: (shape) => this.#fitting.fitted(shape),
+    stood: (shape) => this.#fitting.stood(shape),
+    unmoved: (shape) => this.#fitting.unmoved(shape),
+    config: (versioned) => this.#plans.of(versioned).config,
+    recovering: () => this.#writes.recovering(),
+    reaching: (request) => this.#reaching(request),
+    unchanged: (request) => this.#serving.unchanged(request),
+    reader: (name, app, shape) => ({
+      name,
+      app,
+      manifest: () => this.#lent.words.meant(this.#get('vocab')),
+      clock: clockOf(this.#time),
+      read: (req) => this.#callers.read(req),
+      speak: (rows, g) => this.#rowNames.speak(rows, g),
+      vouch: (v) => this.#vouches.vouch(v),
+      ignore: this.#vouches.stale,
+      spoke: (line) => this.#usage.spoke(line),
+      taught: (answer) => this.#taught(answer, shape.vocab),
+      tags: () => this.#tags(),
+      report: (error, request) => defect(error, { request, store: name }),
+    }),
+    recover: (g, shape) =>
+      this.#schedule.recovery.listing(g, () =>
+        this.#bind.LEXICON &&
+          this.#get('lexicon') != fieldsSaid(worded(shape.searchable))
+          ? this.#soon()
+          : null, this.#eids.owed),
+    listed: (request, read) => this.#queries.listed(request, read),
+    copy: (request, g) => this.#queries.forCopy(request, g),
+    used: () => this.#usage.used(),
+    unwritten: () => this.#memory.owes(),
+    flush: () => this.#behind(this.#memory.flush),
+    fell: (store, why) =>
+      console.log({ message: 'yak listing start', store, why }),
+  })
+
+  #wakeQueued = false
+
+  #warmStart(request: Request, store: string) {
+    if (this.#wakeQueued || this.#started.ran) return
+    this.#wakeQueued = true
+    this.#behind(() =>
+      apart(async () => {
+        this.#wakeQueued = false
+        if (await this.#dormancy.awake()) await this.#ensureStarted(request)
+      }).catch((error) => caught(error, { request: 'store wake start', store }))
+    )
+  }
+
+  #door = storeEntry({
+    rewound: () => this.#rewinds.rewound(),
+    restart: () => this.#rewinds.restart(),
+    copy: (body) => copying(freely(this.#ctx.storage), body),
+    sleep: () => this.#dormancy.sleep(),
+    revive: () =>
+      this.#dormancy.revive({
+        activate: () => this.#schedule.recovery.unrung(true),
+        start: async () => {
+          // Maintenance skipped ordinary recovery and runtime attachment.
+          // Finish an in-flight boot, then establish the active runtime.
+          await this.#started.ran
+          if (this.#startedDormant) this.#started.forget()
+          await this.#ensureStarted()
+          return this.#refused ? this.#refusal.answer() : undefined
+        },
+        arm: async () => {
+          await this.#schedule.arm(this.#now())
+          this.#schedule.recovery.unrung(false)
+        },
+      }),
+    hasFaces: () => {
+      let sql = freely(this.#ctx.storage, undefined, this.#measure)
+      return hasImages(sql) || populated(sql, 'face_embedded')
+    },
+    kind: () => this.kind,
+    paying: (name) => this.#paying(name),
+    prepare: () => this.#prepare(),
+    awake: () => this.#dormancy.awake(),
+    driver: () => driver(this.#ctx.storage, undefined, this.#measure),
+    shape: this.#lent.shapeOf,
+    physical: (sql, at, state) => this.#physicalInspection(sql, at, state),
+    start: (request) => this.#ensureStarted(request),
+    refused: () => !!this.#refused,
+    stalled: () => this.#refusal.answer(),
+    enter: (draft) => this.#visits.enter(draft),
+    serve: (request) => this.#serve(request),
+    forget: (name) => this.#fences.forget(name),
+    clear: () => clearStorage(this.#ctx.storage),
+    missing: (request) => this.#missing(request),
+    request: (request, incoming) => this.#request(request, incoming),
+  })
+
+  #request = storeRequest({
+    refusal: (writing) => this.ceiling.refusal(writing),
+    started: () => !!this.#started.ran,
+    opened: () => !!this.#sql,
+    start: (request) => this.#ensureStarted(request),
+    rewound: () => this.#rewinds.rewound(),
+    borrowing: (request) => this.#borrowing(request),
+    listing: (request, wake) => this.#listing.read(request, wake),
+    dormant: () => this.#dormancy.asleep(),
+    missing: (request) => this.#missing(request),
+    kind: () => this.kind,
+    warm: (request, name) => this.#warmStart(request, name),
+    alarm: {
+      path: CHECK_ALARM,
+      check: (request) => this.#schedule.check(request),
+    },
+    spanning: (request) => this.#spanning.answer(request),
+    takeTally: () => {
+      let tally = this.#pending
+      this.#pending = new Map()
+      return tally
+    },
+    now: () => this.#now(),
+    offersRestore: (name) => this.#rewinds.app.offered(name),
+    enter: (draft) => this.#visits.enter(draft),
+    log: {
+      write: (request) => this.#log.write(request),
+      settle: () => this.#log.settle(),
+    },
+    syncs: () => !!this.#ctx.storage.sync,
+    confirm: (run) => this.#confirms.confirming(run),
+    durable: () => this.#confirms.durable(),
+    ready: (request) => this.#selection.ready(request),
+    serve: (request, notice) => this.#serve(request, notice),
+    restoreRelease: (base) => this.#selection.restore(base),
+    owed: () => void this.#owedEffects(),
+    used: () => this.#usage.used(),
+    profile: () => this.#profile,
+    routeKind,
+  })
+
+  #physicalInspection = physicalAnswer(() =>
+    versionOf(this.#bind.CF_VERSION_METADATA)
+  )
+
+  // This app's answers across itself and the homes of the words it borrows
+  // (@yaks/store/across), each part of its own asked of this object alone.
+  #spanning = across<E>({
+    env: () => this.#bind,
+    directory: () => this.#directory(),
+    ...this.#lent.reach,
+    serves: () => this.kind == 'app',
+    // A request selects the release it serves as any other does; a store that
+    // cannot start answers as it answers alone.
+    stopped: async (request) => {
+      let leave = await this.#visits.enter(false)
+      try {
+        return !!await this.#selection.ready(request)
+      } finally {
+        leave()
+      }
+    },
+    selected: (request) => JSON.parse(this.#held(request, 'uses')),
+    uses: () => this.#uses(),
+    app: () => this.#get('app'),
+    name: () => this.#name() ?? '',
+    fetch: (request) => this.#fetch(request),
+    paged: (request, read) => this.#queries.paged(request, read),
+    opener: (opts, writer) => this.#opener(opts, writer),
+    mistook: (error, line, branch) => this.#mistook(error, line, branch),
+    tags: () => this.#tags(),
+  })
+
+  // The words this app uses from other homes, as the serving release says.
+  #uses = (): Uses => {
+    let said = this.#get('uses') ?? '{}'
+    if (said != this.#usesSaid?.[0]) this.#usesSaid = [said, JSON.parse(said)]
+    return this.#usesSaid![1]
+  }
+  #usesSaid?: [string, Uses]
+
+  // Whether a read is answered across homes (`#spanning`): its door asks for
+  // that, and its line names a word this app borrows. Any other read is this
+  // store's alone.
+  #reaching = (request: Request): boolean =>
+    request.headers.get(ACROSS) == '1' &&
+    borrows(new URL(request.url).searchParams.get('q') ?? '', this.#uses())
+
+  // Who opened a socket's watch, as the door that let the socket in vouched
+  // them (`#auth`, `#vouches`): what its HTTP door hands a store it asks
+  // (`vouchedAs`). Its person and level are the socket's as they stand now
+  // (`sockets`' `read`); each home's standing is read by `homesOf`.
+  #opener(opts?: ReadOpts, writer?: PeerWriter): Who {
+    let v = this.#vouches.authority(writer?.actor)
+    let via = v?.via ?? writer?.actor?.via
+    return {
+      person: opts?.person ?? null,
+      role: (opts?.level ?? null) as Role | null,
+      ...(opts?.roles ? { roles: [...opts.roles] } : {}),
+      ...(opts?.passes ? { passes: [...opts.passes] } : {}),
+      ...(v?.actor ? { actor: v.actor } : {}),
+      ...(via ? { via } : {}),
+      ...(v?.browsers ? { browsers: v.browsers } : {}),
+      ...(opts?.administrative ? { administrative: true } : {}),
+      ...(v?.visit ? { visit: { kept: false } } : {}),
+    }
+  }
+
+  // Who is told of a commit here (@yaks/store/heralding): the stores
+  // borrowing its words, by name, and the Operators subscribed to it, by space.
+  #heralds = heralding({
+    read: (key) => this.#get(key as StoreMark),
+    write: (key, value) => this.#put(key as StoreMark, value),
+    tells: () => {
+      let { STORE, BUILDER } = this.#bind
+      return {
+        ...STORE
+          ? {
+            borrowers: (name: string) =>
+              this.#lent.storeOf(STORE, name)(
+                HEARD,
+                { method: 'POST' },
+                KERNEL,
+              ),
+          }
+          : {},
+        ...BUILDER
+          ? {
+            operators: (space: string) => this.#lent.heard(this.#bind, space),
+          }
+          : {},
+      }
+    },
+    feed: () => this.#feed(),
+    later: (run) => clockOf(this.#time).after(this.#ctx.beat ?? BEAT, run),
+    wait: (work) => this.#ctx.waitUntil?.(work),
+    failed: (error) =>
+      defect(error, { request: 'tell borrowers', store: this.#name() }),
+  })
+
+  // A word this app borrows moved at its home (@yaks/store/heralding).
+  #homesSpoke = () =>
+    homeHeard({
+      watches: async () => [
+        this.#afar,
+        ...(await this.#opened.all()).map((doors) => doors.afar),
+      ],
+      branched: () =>
+        this.#ctx.getWebSockets().some((ws) =>
+          branchOfSocket(this.#ctx, ws) != null
+        ),
+      keep: (work) => this.#ctx.waitUntil?.(work),
+    })
+
+  // ---- the write log's door (T-37968, @yaks/api/receipts `door`) -----------
+  // What the first request here said of this object, until its storage does.
+  #openedAs?: string | null
+  #kindKept?: StoreKind
+
+  /** Which of the Worker's `stacks` this object is: the kind it keeps, or the
+   * one its first request opens it as. One nobody has said is composed as an
+   * app's, and keeps no kind. */
+  override get kind(): StoreKind {
+    if (this.#kindKept) return this.#kindKept
+    let kept = this.#memory.said('kind') as StoreKind | null
+    if (kept) return this.#kindKept = kept
+    return this.#openedAs as StoreKind | null | undefined ?? 'app'
+  }
+
+  // Keep the kind, once a request has said it.
+  #settle() {
+    settled(this.#openedAs, {
+      read: () => this.#get('kind'),
+      write: (kind) => this.#put('kind', kind),
+    })
+  }
+
+  // What this store's doors add to each failure they report (@yaks/api
+  // `Tags`): which store it is, once it knows.
+  #tags = (): Tags => {
+    let name = this.#name()
+    return name ? { store: name } : {}
+  }
+
+  // Who is calling and what they may do (@yaks/store/caller-standing).
+  #callers = callerStanding({
+    graph: () => this.#graph,
+    fork: (branch) => this.#forks.get(branch),
+    app: () => this.#get('app'),
+    now: () => this.#now(),
+    directory: () => this.#directory(),
+    admin: async (dir, person) =>
+      (await import('@yaks/identity/admission')).admin({ dir, person }),
+    authority: (actor) => this.#vouches.authority(actor),
+    runsAs: (app, actor, vouched) => runsAs(app, actor, vouched, false),
+  })
+
+  #spokenWrites(
+    request: Request,
+    rows: Bundle[],
+  ): Bundle[] | Promise<Bundle[]> {
+    let speaks = spoken(request).speaks
+    let spokenRows = speaks
+      ? rows.map((b) => ({ ...b, $speaks: speaks }))
+      : rows
+    return this.kind == 'directory'
+      ? prepareCredentialWrites(this.#graph, vaultOf(this.#bind), spokenRows)
+      : spokenRows
+  }
+
+  /** Every door but the write log's, for an object that is ready. */
+  #serve(request: Request, notice: number | null = null): Promise<Response> {
+    return this.#vouches.during(request, () => this.#answer(request, notice))
+  }
+
+  // What this store answers beside its reads and writes: the directory's own
+  // doors (@yaks/directory/directory-doors), every store's
+  // (@yaks/store/store-doors), and those of the packages an app composes.
+  #doors = [
+    ...directoryDoors({
+      directory: () => this.kind == 'directory',
+      graph: () => this.#graph,
+      kernel: () => this.#kernelWrites.graph(this.#graph),
+      write: (rows) => this.#kernelWrites.asIs(rows, { stamp: false }),
+      reader: (request) => this.#callers.read(request),
+      accept: (request, read, opening) =>
+        this.#live.accept(request, read, undefined, opening),
+      presence: () => this.#presence,
+      eids: (request) => this.#eidDoor(request),
+      steps: () => this.#bind,
+    }),
+    ...storeDoors({
+      name: () => this.#name(),
+      read: (key) => this.#get(key as StoreMark),
+      write: (key, value) => this.#put(key as StoreMark, value),
+      declare: (word, key, value) => this.#declare(word, key, value),
+      ensure: () => this.#host.runner.ensure(),
+      vocab: () => this.#vocab,
+      manifest: () => this.#lent.words.meant(this.#get('vocab')),
+      route: (request) => this.#route(request),
+      declaring: () => this.#declaring,
+      log: () => this.#logDoors,
+      bytes: () => this.#ctx.storage.sql.databaseSize,
+      physical: (at) => this.#physicalInspection(this.#sql, at),
+      call: (request) => this.#toolDoor(request),
+      heard: () => this.#homesSpoke(),
+      erase: () => this.#erase(),
+      recover: (request) => this.#rewinds.door(request),
+      restart: () => this.#rewinds.restart(),
+      arm: () => this.#schedule.arm(this.#now()),
+      expiry: {
+        read: () => this.#expires,
+        keep: async (expires) => {
+          if (!this.#ctx.storage.put) {
+            throw new Refused('temporary stores need durable alarms')
+          }
+          await this.#ctx.storage.put('expires', expires)
+          this.#expires = expires
+          await this.clock.arm(expires.at)
+        },
+      },
+      move: {
+        moves: () => this.#moves,
+        owing: () => this.#mourned(),
+        owed: () => this.#drafts.owed(),
+        wake: async () => {
+          await this.#dormancy.letIn()
+          await this.#schedule.arm(this.#now(), 'mover')
+        },
+        beside: () => this.#drafts.standings(),
+        alarm: () => this.#ctx.storage.getAlarm(),
+        mourned: async () =>
+          await this.#ctx.storage.get<string>?.(MOURNED) ?? null,
+      },
+      broadcast: (packet, request) => this.#broadcast(packet, request),
+      traces: {
+        steer: (asked) => this.#traces.steer(asked),
+        delivery: () => !!this.#bind.ERRORS,
+      },
+    }),
+    ...trashDoors({
+      graph: () => this.#graph,
+      kernel: () => this.#kernelWrites.graph(this.#graph),
+      directory: () => this.kind == 'directory',
+      authenticate: (request) => this.#auth(request),
+      drop: (shas) => this.#reached.drop(shas),
+      purge: (write) => {
+        if (!this.#fences.appCopy()) return write()
+        return this.#fences.mutate('purge app history', () => {
+          let done = write()
+          if (isPromise(done)) throw new Error('App purge must be synchronous')
+        })
+      },
+      erasing: () => this.#reached.erasing(),
+    }),
+    {
+      method: 'GET',
+      path: '/face/matches',
+      handle: (request: Request) => this.#faces.matches(request, this.#graph),
+    },
+    ...kernelOnly([
+      ...uploadDoors({
+        app: () => this.#get('app'),
+        authenticate: (request) => this.#auth(request),
+        read: (line) =>
+          this.#graph.read(line as Line, { person: null, level: null }),
+      }),
+      // An app's form, whoever asks: the edge vouches the person and answers
+      // the browser (@yaks/serving/app-forms).
+      ...formDoors({
+        signup: () => this.#lent.signupHost(this.#stored(this.#graph)),
+        form: (request) => this.#form(request, this.#graph),
+      }),
+      {
+        method: '*',
+        path: '/notices',
+        handle: (request) =>
+          subscription(request, this.#lent.noticing(this.#stored(this.#graph))),
+      },
+      {
+        method: '*',
+        path: '/branches*',
+        handle: (request) => this.#branching(request),
+      },
+      // #kernelWrites supplies trust and keeps the journal and observers.
+      {
+        method: '*',
+        path: '/attribute',
+        handle: (request) =>
+          attributeDoor(request, () => this.#kernelWrites.graph(this.#graph)),
+      },
+      // Entities that died in another app of the space: what refers to them
+      // here follows its death rules, as the platform's own write.
+      {
+        method: 'POST',
+        path: MOURN,
+        handle: (request) =>
+          mournDoor(request, {
+            graph: () => this.#graph,
+            vocab: () => this.#vocab,
+            trust: (rows) => this.#kernelWrites.trust(rows, null),
+          }),
+      },
+      {
+        method: 'POST',
+        path: '/face/clear',
+        handle: async () => {
+          await this.#faces.forget(this.#kernelWrites.graph(this.#graph))
+          return Response.json({ ok: true })
+        },
+      },
+      ...searchRoutes({
+        get: (ids, comps, opts) => this.#graph.get(ids, comps, opts),
+        words: (text, reader, { limit, within }) =>
+          this.#found(text, reader, {
+            limit,
+            screen: within
+              ? this.#screened(reader)(within) ?? undefined
+              : undefined,
+          }),
+        meaning: (reader) =>
+          meaning({
+            storage: {
+              statements: this.#texts.statements,
+              screen: this.#screened(reader),
+            },
+            vocab: this.#vocab,
+            derived: this.#host.derived,
+            graph: this.#graph,
+            embedders: this.#embedders,
+          }, { embedder: this.#lent.embedding }),
+      }),
+      recoveryDoor(async () =>
+        await this.#lent.appModels(this.#stored(this.#graph))
+      ),
+    ]),
+  ]
+
+  // A search narrowed by a filter line, over what a reader may see.
+  #screened = (reader: ReadOpts) => (line: string) =>
+    this.#texts.screen(line, this.#graph.scope(reader))
+
+  // The order those doors are asked in, with its socket, reads and writes
+  // (@yaks/store/store-answer).
+  #answer = storeAnswer({
+    kind: () => this.kind,
+    graph: () => this.#graph,
+    callers: this.#callers,
+    authenticate: (request) => this.#auth(request),
+    mend: async () => {
+      let copy = this.#fences.copy()
+      if (copy) await this.#fences.mend(copy)
+    },
+    subs: async (branch) =>
+      branch == null ? this.#subs! : (await this.#opened.open(branch)).subs,
+    visitor: this.#lent.visitor,
+    branch: (request, id) => this.#onBranch(request, id),
+    doors: () => this.#doors,
+    space: (space) => {
+      if (this.#get('space') != space) this.#put('space', space)
+    },
+    broadcast: (packet, request) => this.#broadcast(packet, request),
+    live: () => this.#live,
+    heralds: this.#heralds,
+    query: (request) => this.#queries.asked(request),
+    route: (request) => this.#route(request),
+  })
+
+  // The kept writes and effect runs, for review (@yaks/store/log-doors).
+  #logDoors = logDoors({
+    graph: () => this.#graph,
+    vocab: () => this.#vocab,
+    sql: () => this.#sql,
+    writes: () => this.#writes,
+    now: () => this.#now(),
+    apply: (request) => this.#apply.apply(request),
+    mend: () => this.#log.mend(),
+    trust: (rows) => this.#kernelWrites.trust(rows, null),
+    owed: () => this.#owedEffects(),
+  })
+
+  // A connector's call of one declared tool (@yaks/store/tool-door).
+  #toolDoor = toolDoor({
+    kind: () => this.kind,
+    tools: async (space) =>
+      await this.#lent.storedTools(
+        this.#host,
+        this.kind,
+        space,
+        this.#anatomy?.composition,
+      ),
+    // A directory call is answered with what its packages owe a direct caller
+    // beside its tool's answer (@yaks/connections: the integration a
+    // connection goes through), as the box answers one.
+    runner: (tools) => {
+      if (this.kind != 'directory') return this.#host.runner
+      let reply = this.#host.reply
+      return runner(this.#kernelWrites.graph(this.#graph), {
+        host: this.#graph,
+        tools,
+        report: (e) => void this.#broke('tool', e),
+        ...reply ? { reply } : {},
+      })
+    },
+    about: (name) => {
+      let doing = this.#atWork.doing()
+      if (doing) doing.about = name
+    },
+    vouch: (request) => {
+      let vouch = this.#callers.vouchOf(request)
+      this.#vouches.vouch(vouch)
+      return vouch
+    },
+    speaks: (comp) => !!this.#graph.vocab.comp(comp),
+    speak: (rows) => this.#rowNames.speak(rows),
+  })
+
+  // What `/query` answers (@yaks/directory/query-answers).
+  #queries = queryAnswers({
+    kind: () => this.kind,
+    read: (key) => this.#get(key as StoreMark),
+    write: (key, value) => this.#put(key as StoreMark, value),
+    bind: () => this.#bind,
+    storage: () => this.#ctx.storage,
+    revision: () => revision(this.#sql, 'data'),
+    graph: () => this.#graph,
+    reading: () => this.#reading,
+    reader: (request) => this.#callers.read(request),
+    reaching: (request) => this.#reaching(request),
+    fences: this.#fences,
+    keep: (work) => this.#ctx.waitUntil?.(work()),
+    behind: (work) => this.#behind(work),
+    yielded,
+    name: () => this.#name(),
+    tags: () => this.#tags(),
+  })
+
+  #taught = (answer: Response, vocab: Vocab): Promise<Response> =>
+    teachQuery(answer, vocab, {
+      env: this.#bind,
+      directory: () => this.kind == 'directory',
+      manifest: () => this.#lent.words.meant(this.#get('vocab')),
+      released: this.#released,
+      lentDocs: this.#lent.words.lentDocs,
+      taught: this.#lent.words.taught,
+    })
+
+  // The full-text hits for words, best first, over the text this reader may
+  // see: what a bare word in a query matches by, and what search and ask
+  // retrieve with (document-search.ts).
+  #found(
+    text: string,
+    readOpts: ReadOpts,
+    opts: { limit: number; screen?: Raw },
+  ) {
+    // The same declared fields the boot schema and membership were cut from.
+    let searchable = fields(this.#vocab)
+    return find(this.#sql, searchable, text, {
+      ...opts,
+      vocab: this.#vocab,
+      scope: this.#graph.scope(readOpts),
+    })
+  }
+
+  // What a slot holds for this request, as JSON text: a candidate release's
+  // own, else the serving release's.
+  #held(request: Request, word: 'uses' | 'tools'): string {
+    return heldDeclaration(request, word, (key) => this.#get(key as StoreMark))
+  }
+
+  // One of the object's own memory slots as a door: a GET reads back what it
+  // last accepted, a POST replaces it whole. The body is stored as written —
+  // whoever posts it is the one that can check it against the app's words
+  // (tools.ts `released`), and a slot that parsed its own content would be a
+  // second vocabulary in the object.
+  async #slot(request: Request, word: 'uses' | 'tools'): Promise<Response> {
+    return await declarationSlot(
+      request,
+      word,
+      (key) => this.#get(key as StoreMark),
+      (key, value) => this.#declare(word, key, value),
+    )
+  }
+
+  #declare(word: 'uses' | 'tools', key: string, value: string) {
+    return this.#releasing(() =>
+      key == 'uses' || key == 'tools'
+        ? this.#fences.mutate(`declare ${word}`, () => this.#put(key, value))
+        : this.#put(key as StoreMark, value)
+    )
+  }
+
+  // A release's own writes to its store: the declarations it stages, its
+  // first seed, and selecting it once the directory moves its pointer. They
+  // are a few rows, the platform's and never a person's data, so they run
+  // free (@yaks/durable-object `free`): a store its data stopped still takes
+  // a release, and a release is never blocked by data writes.
+  #releasing = <T>(body: () => T): T => this.ceiling.free(body)
+
+  // This store emptied and planted again (@yaks/store/app-storage).
+  #erase = (): Promise<Response> =>
+    eraseStore({
+      name: () => this.#get('name') ?? '',
+      kind: () => this.kind,
+      forget: async () => {
+        await this.#fences.forget()
+        if (!this.#lexicon) return
+        let store = this.#name() ?? ''
+        await lexiconOf(this.#bind.LEXICON!).forget(store).catch((e) =>
+          defect(e, { request: 'lexicon forget', store })
+        )
+      },
+      pages: () => this.#ctx.getWebSockets() as Closable[],
+      close: (page) => this.#live.close(page),
+      clear: () => clearStorage(this.#ctx.storage),
+      open: () => {
+        this.#fences.reopen()
+        this.#memory.forget()
+        // The erased database's connection is gone. Bind the empty file
+        // before planting its schema.
+        this.#sql = driver(this.#ctx.storage, undefined, this.#measure)
+        this.#memory.slots.raise()
+        this.#writes.raise()
+      },
+      write: (key, value) => this.#put(key, value),
+      boot: () => {
+        this.#boot()
+        return this.#refused ? this.#refusal.answer() : null
+      },
+    })
+
+  // The directory put back to a bookmark (@yaks/directory/store-rewind).
+  #directoryRewind = storeRewind({
+    // A start's read that stalls is answered with a fence, not a restart.
+    bucket: () =>
+      this.#bind.BLOBS
+        ? {
+          get: (key, options) => this.#unfencedBind.BLOBS!.get(key, options),
+          put: (...args) => this.#bind.BLOBS!.put(...args),
+          delete: (keys) => this.#bind.BLOBS!.delete(keys),
+          list: (options) => this.#bind.BLOBS!.list(options),
+        }
+        : undefined,
+    clock: () => clockOf(this.#time),
+    confirming: (work) => this.#confirms.confirming(work),
+    read: (key) => this.#get(key as StoreMark),
+    write: (key, value) => this.#put(key as StoreMark, value),
+    storage: () => this.#ctx.storage,
+    tx: (body) => this.#memory.tx(body),
+    forgetting: (body) => this.#memory.forgetting(body),
+    fences: this.#fences,
+    moved: () => this.#rewinds.moved(),
+    keep: (work) => this.#ctx.waitUntil?.(work),
+  })
+
+  // This store put back to a moment, and what it settles before it answers
+  // (@yaks/store/store-rewinds).
+  #rewinds: StoreRewinds = storeRewinds({
+    bucket: () => this.kind == 'app' ? this.#bind.BLOBS : undefined,
+    clock: () => clockOf(this.#time),
+    name: () => this.#get('name') ?? '',
+    read: (key) => this.#get(key),
+    write: (key, value) => this.#put(key, value),
+    storage: () => this.#ctx.storage,
+    notes: () => this.notes,
+    directory: () => this.kind == 'directory',
+    rewind: () => this.#directoryRewind(),
+    recover: (request) =>
+      recoverDirectory(request, {
+        rewind: this.#directoryRewind(),
+        storage: this.#ctx.storage,
+        restarts: !!this.#ctx.abort,
+        revision: () => this.#fences.committed(),
+      }),
+    fences: this.#fences,
+    lexicon: async () => {
+      if (this.#lexicon) {
+        await lexiconOf(this.#bind.LEXICON!).forget(this.#name() ?? '')
+      }
+    },
+    eids: {
+      keeps: () => this.#eids.keeps(),
+      forgot: () => this.#eids.forgot(),
+    },
+    receipts: () => !!this.#bind.STORE,
+    receipt: async (id, from) =>
+      void await this.#lent.stamp({ STORE: this.#bind.STORE! }, {
+        entities: [{ entity: { eid: id }, restored: { from_bookmark: from } }],
+      }),
+    sales: () => salesForRestore(this.#graph),
+    replay: (rows) => replaySales(this.#kernelWrites.graph(this.#graph), rows),
+    renew: (fallback) => this.clock.renew(fallback),
+    free: (work) => this.ceiling.free(work),
+    confirming: (work) => this.#confirms.confirming(work),
+    restarts: () => !!this.#ctx.abort,
+    abort: (why) => this.#ctx.abort?.(why),
+    stall: async (key) => {
+      let error = new Error(STALLED)
+      await this.#stall('BLOBS.get', key, error)
+      return error
+    },
+    failed: (error, request) => caught(error, { request, store: this.#name() }),
+  })
+
+  // The platform's providers, stood up before a seed is checked or applied.
+  // A seed names one by name (`using.provider: "workers-ai"`), which names
+  // only a provider row that stands (@yaks/model `addressed`, @yaks/session
+  // `naming`), and a fresh store holds none until a release's start-up
+  // effect (`models_install`) or its first model turn plants them, both
+  // after the seed.
+  #providing(): void {
+    let rows = this.#lent.planting(this.#graph.read, {
+      meta: this.kind == 'directory',
+      app: this.#get('app'),
+      env: this.#bind,
+    })
+    if (rows instanceof Promise) {
+      throw new Error('a staged seed must read synchronously')
+    }
+    if (rows.length) this.#kernelWrites.asIs(rows)
+  }
+
+  // The release's vocabulary and seed doors (@yaks/store/release-doors), over
+  // this object's slots, transactions and graph.
+  #declaring = releaseDoors({
+    words: this.#lent.words,
+    sql: () => this.#sql,
+    read: (key) => this.#get(key as StoreMark),
+    write: (key, value) => this.#put(key as StoreMark, value),
+    name: () => this.#name() ?? undefined,
+    tx: (body) => this.#memory.tx(body),
+    atomic: (body) => this.#memory.atomic(body),
+    free: (body) => this.#releasing(body),
+    declaring: (body) => this.#fences.mutate('declare vocabulary', body),
+    forget: () => this.#memory.forget(),
+    schema: (declared) => this.#fitting.fit(this.#fitting.shape(declared)),
+    bound: (declared) => this.#fitting.shape(declared).vocab == this.#vocab,
+    build: (unknown) => this.#build(unknown),
+    boot: () => this.#boot(),
+    stopped: () => this.#refused ? this.#refusal.answer() : null,
+    deployed: () => this.#deployment.pass(),
+    providing: () => this.#providing(),
+    actor: (request) => this.#auth(request),
+    graph: () => this.#graph,
+  })
+}
