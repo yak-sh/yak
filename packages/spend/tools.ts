@@ -19,7 +19,15 @@ import { accountLine, nextLines } from './now-words.ts'
 import { recompute } from './counting.ts'
 import { known, lineage, sessionRequests } from './day.ts'
 import { breakdown, cell, type Ranking } from './breakdown.ts'
-import { done, merged, ranked, type Spend, spendOf, tally } from './tally.ts'
+import {
+  done,
+  empty,
+  merged,
+  ranked,
+  type Spend,
+  spendOf,
+  tally,
+} from './tally.ts'
 import { type Line, said, type Use, uses } from './use.ts'
 import {
   accountNames,
@@ -377,9 +385,10 @@ export let session = async (
   eid: Eid,
 ): Promise<{ spend: Spend; requests: Asked[] }> => {
   let at = (b: Bundle) => String((b.created as { at?: string })?.at ?? '')
-  let day = (b?: Bundle) => b ? dayOf(Date.parse(at(b))) : ''
+  let day = (b: Bundle) => dayOf(Date.parse(at(b)))
   let seq = (b: Bundle) => Number((b.entry as { seq?: number })?.seq ?? 0)
   let rows = (await sessionRequests(g, eid)).sort((a, b) => seq(a) - seq(b))
+  if (!rows.length) return { spend: empty(''), requests: [] }
   let k = await known(g, day(rows[0]), rows)
   let requests = rows.map((b): Asked => {
     let one = tally(day(b), [b], k)
@@ -403,6 +412,9 @@ export let sessionReport = async (
   top = 100,
 ): Promise<string> => {
   let { spend: s, requests } = await session(g, eid)
+  if (!requests.length) {
+    return `${(await named(g, [eid])).get(eid) ?? eid}: no requests`
+  }
   let { accounts } = await plans(g)
   let rankings = breakdown(s, { only: ['parts', 'models'] })
   let name = await named(g, [eid, ...requests.map((r) => r.model)])

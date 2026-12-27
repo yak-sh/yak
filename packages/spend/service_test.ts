@@ -183,6 +183,11 @@ test("a session's report is its tally and its requests in order, each as paid", 
   ])
 })
 
+test('a session that made no requests is reported as having none', async () => {
+  let { graph } = await box()
+  equal(await sessionReport(graph, 's'), '#s s: no requests')
+})
+
 test('OpenAI bills the Codex plan until a key kept as a secret pays by the token', async () => {
   let { graph } = await box()
   let [, openai] = await graph.apply([
