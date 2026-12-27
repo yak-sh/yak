@@ -4,7 +4,7 @@
 // `expire: {days}`; without that nothing is ever deleted.
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { BindOpts, Driver } from '@yaks/sql'
-import { erase, eraseTrash, type Keeper, sweep } from '@yaks/sqlite/erase'
+import { erase, eraseTrash, type Keeper, sweep, warm } from '@yaks/sqlite/erase'
 import type { Holder } from '@yaks/sqlite/archive'
 import { unit } from '@yaks/sqlite/unit'
 import { CUT } from '@yaks/fts'
@@ -82,6 +82,11 @@ export let expireOutput = async (
         await sleep(resting(performance.now() - since), signal)
       }
       if (signal?.aborted) return 0
+      warm(
+        on,
+        patches.map((b) => b.entity.eid),
+        [...new Set(patches.flatMap((b) => Object.keys(b)))],
+      )
       let began = performance.now()
       await g.storage.tx((tx) =>
         erase(

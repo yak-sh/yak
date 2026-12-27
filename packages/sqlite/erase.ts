@@ -17,6 +17,7 @@ import {
   as,
   type BindOpts,
   call,
+  catalogue,
   col,
   cross,
   type Driver,
@@ -48,7 +49,7 @@ import {
 import { sleep } from '@yaks/fp'
 import { meta } from './meta.ts'
 import { erased } from './mode.ts'
-import { stood, tables } from './physical.ts'
+import { stood, tables, words } from './physical.ts'
 import { KEPT, savedBody, TRASH } from './trash.ts'
 import { filled, unlinked } from './trash-versions.ts'
 import { unit } from './unit.ts'
@@ -152,6 +153,52 @@ export let eraseSaved = (
     })
   }
   return gone
+}
+
+// The tables the insert and update triggers on `names` look a row up in by its
+// entity, each with the column that names it: a vector's, say.
+let lookedUp = (driver: Driver, names: string[]): [string, string][] => {
+  let said = new Set(
+    catalogue(driver).flatMap((o) =>
+      o.type == 'trigger' && names.includes(o.tbl_name) &&
+        !/\bafter delete\b/i.test(o.sql ?? '')
+        ? [...words(o.sql ?? '')]
+        : []
+    ),
+  )
+  let found = stood(driver, (n) => said.has(n) && !names.includes(n))
+  return Object.entries(found).flatMap(([name, { cols, keys }]) => {
+    let key = cols.find((c) => c.pk && keys.includes(String(c.name)))
+    return key ? [[name, String(key.name)] as [string, string]] : []
+  })
+}
+
+/** Read what {@link erase} will touch of these entities, before it takes the
+ * write lock: their rows in the tables `names`, what those tables' triggers
+ * look up, versions, saved deletions and what the keepers hold. A page that
+ * has to come from a busy disk is then waited for while others can write. */
+export let warm = (
+  { driver, also = [] }: Erasing,
+  eids: string[],
+  names: string[],
+): void => {
+  if (!eids.length) return
+  let ids = driver.query(select({
+    cols: [col('id')],
+    from: table('entity'),
+    where: among(col('eid'), array(eids)),
+  })).map((r) => Number(r.id))
+  let held = new Set(tables(driver))
+  let mine = [...names, ...names.map((name) => `${name}$versions`), TRASH]
+    .filter((name) => held.has(name))
+    .map((name): [string, string] => [name, 'entity'])
+  for (let [name, key] of [...mine, ...lookedUp(driver, names)]) {
+    driver.query(select({
+      from: table(name),
+      where: among(col(key), array(ids)),
+    }))
+  }
+  for (let keeper of also) keeper.naming([''], ids)
 }
 
 /** Take these fields out of these entities' live rows, through `clear`, and

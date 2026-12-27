@@ -1,6 +1,6 @@
 import { type Comp, graph, type Storage } from '@yaks/graph'
-import { equal, test } from '@yaks/testing'
-import { scan } from '@yaks/sql'
+import { equal, ok, test } from '@yaks/testing'
+import { col, eq, scan, type Stmt } from '@yaks/sql'
 import { blobKeywords, blobs, blobSchema, memoryBlobs } from '@yaks/blob'
 import { blobRead, sqliteBlobs } from '@yaks/blob/sqlite'
 import { packedScalar, packedText, packSchema, repack } from '@yaks/blob/packs'
@@ -10,7 +10,14 @@ import { history } from '@yaks/journal/graph'
 import { loadVocab } from '@yaks/vocab'
 import { age } from './archive-live.ts'
 import { open } from './db.ts'
-import { erase, eraseTrash, type Erasing, type Keeper, sweep } from './erase.ts'
+import {
+  erase,
+  eraseTrash,
+  type Erasing,
+  type Keeper,
+  sweep,
+  warm,
+} from './erase.ts'
 import { storage } from './mod.ts'
 import { unit } from './unit.ts'
 import { writtenDdl } from './written.ts'
@@ -230,4 +237,44 @@ test('a saved deletion loses its value once old, in its versions too', async () 
   equal(left.includes(own), true)
   let [saved] = trashed.db.trash(['d']).flatMap((t) => t.bundles)
   equal((saved.answer as Comp).ms, 7)
+})
+
+let ahead = await make()
+ahead.db.raise()
+ahead.driver.query({
+  t: 'create table',
+  name: 'vector',
+  cols: [{
+    name: 'owner',
+    type: 'integer',
+    pk: true,
+    ref: { table: 'entity', cols: ['id'] },
+  }],
+})
+ahead.driver.query({
+  t: 'create trigger',
+  name: 'vector_gone',
+  timing: 'after',
+  event: 'insert',
+  on: 'gone',
+  body: [{
+    t: 'delete',
+    from: 'vector',
+    where: eq(col('owner'), col('entity', 'new')),
+  }],
+})
+let asked: Stmt[] = []
+let before = ahead.everything()
+let query = ahead.driver.query
+ahead.driver.query = (s) => {
+  asked.push(s)
+  return query(s)
+}
+warm(ahead.o, ['a', 'b', 'd'], ['said', 'answer', 'gone', 'no_such_table'])
+ahead.driver.query = query
+
+test('reading ahead of an erase writes nothing, and reads what a trigger looks up', () => {
+  equal(asked.filter((s) => s.t != 'select' && s.t != 'pragma'), [])
+  ok(JSON.stringify(asked).includes('"name":"vector"'))
+  equal(ahead.everything(), before)
 })
