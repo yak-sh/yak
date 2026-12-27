@@ -84,7 +84,8 @@ import { scheduleBy } from '@yaks/directory/used'
 import { wake } from '@yaks/store/starting'
 import type { PoolCtx } from './declared.ts'
 import { commandIn, commandsIn, toolsOf, usedBy } from './app-command.ts'
-import { appMcp, isDoor } from './app-mcp.ts'
+import { appMcp } from './app-mcp.ts'
+import { isDoor } from '@yaks/connector/app-mcp-door'
 import type { Acts } from '@yaks/connector/app-command'
 
 /** An app's platform door, within its /api/ prefix. */

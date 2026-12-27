@@ -38,6 +38,8 @@
     "./agent-token": "./agent-token.ts",
     "./agent-consent": "./agent-consent.ts",
     "./app-mcp": "./app-mcp.ts",
+    "./app-mcp-door": "./app-mcp-door.ts",
+    "./app-command-run": "./app-command-run.ts",
     "./person-said": "./person-said.ts",
     "./support-tools": "./support-tools.ts",
     "./guide-door": "./guide-door.ts",

@@ -66,6 +66,10 @@ approved calls. `app-guide` builds that guide from one release and caller, and
   (`Acts`): `commandReply`, its floor checked and its answer said; `listed`, the
   commands a caller can discover; `workerReply`, the app worker's answer as a
   command's
+- `app-command-run`: an app's commands as every door runs them (`appCommands`),
+  over the declarations, app workers and customer record a host lends
+- `app-mcp-door`: the HTTP door of an app's own MCP server (`appMcp`), its OAuth
+  metadata, and the app an MCP address names (`appAt`)
 
 ```ts
 import { commandsOf } from '@yaks/connector/app-commands'

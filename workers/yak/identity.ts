@@ -78,7 +78,8 @@ let signIn: SignIn<Env> = signInOf<Env>({
   withAuth,
   endAll: async (env, person) =>
     await (await import('./browser-sessions.ts')).endAll(env, person),
-  appAt: async (...asked) => (await import('./app-mcp.ts')).appAt(...asked),
+  appAt: async (...asked) =>
+    (await import('@yaks/connector/app-mcp-door')).appAt(...asked),
   browsing,
   minted,
   sessionAt,

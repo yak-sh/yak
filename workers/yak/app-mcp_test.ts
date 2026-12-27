@@ -12,7 +12,7 @@ import { parseTools } from '@yaks/tools/declared'
 import * as apps from './apps.ts'
 import { releaseOf } from './directory.ts'
 import { keepDeclaration } from './declaration.ts'
-import { appAt } from './app-mcp.ts'
+import { appAt } from '@yaks/connector/app-mcp-door'
 import type { Dispatch } from '@yaks/store/door'
 import {
   ADA,
