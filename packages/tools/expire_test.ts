@@ -67,7 +67,10 @@ let make = async () => {
     graph: g,
     days: 30,
     now: () => now,
-    erase: (patches) => g.apply(patches, { trusted: true }),
+    erase: async (patches) => {
+      await g.apply(patches, { trusted: true })
+      return 0
+    },
   }
   let body = async (eid: string) =>
     ((await g.get([eid]))[0].content as Comp | undefined)?.body
@@ -122,17 +125,16 @@ await paced.apply(
   })),
   { trusted: true },
 )
-let batches: number[] = [], time = 0
+let batches: number[] = []
 await expire({
   graph: paced,
   days: 30,
   now: () => now,
-  hold: 200,
-  tick: () => time,
-  erase: (patches) => {
+  hold: 20,
+  erase: async (patches) => {
     batches.push(patches.length)
-    time += 100 * patches.length
-    return paced.apply(patches, { trusted: true })
+    await paced.apply(patches, { trusted: true })
+    return 10 * patches.length
   },
 })
 
@@ -141,9 +143,10 @@ let wide = await make()
 await expire({
   ...wide.o,
   most: 20,
-  erase: (patches) => {
+  erase: async (patches) => {
     long.push(patches.length)
-    return wide.g.apply(patches, { trusted: true })
+    await wide.g.apply(patches, { trusted: true })
+    return 0
   },
 })
 

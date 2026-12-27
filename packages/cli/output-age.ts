@@ -15,6 +15,7 @@ import {
   type Field,
   marking,
   outputFields,
+  resting,
 } from '@yaks/tools/expire'
 import { sleep } from '@yaks/fp'
 
@@ -78,9 +79,10 @@ export let expireOutput = async (
       while (long.length && o.shed && !signal?.aborted) {
         let since = performance.now()
         if (!unit(driver, () => o.shed!(long))) break
-        await sleep(Math.max(5, performance.now() - since), signal)
+        await sleep(resting(performance.now() - since), signal)
       }
-      if (signal?.aborted) return
+      if (signal?.aborted) return 0
+      let began = performance.now()
       await g.storage.tx((tx) =>
         erase(
           on,
@@ -90,6 +92,7 @@ export let expireOutput = async (
           () => void (tx.book ?? tx.patch)(patches),
         )
       )
+      return performance.now() - began
     },
   }, { signal, check })
   let saved = await eraseTrash(on, {
@@ -97,6 +100,7 @@ export let expireOutput = async (
     goes: answeredRow,
     fields: outputFields(g.vocab),
     mark: marked,
+    rest: resting,
     signal,
     check,
   })

@@ -273,7 +273,17 @@ let holding = (driver: Driver, eids: string[], fields: Holder[]) => {
  * the age limit spans. With `check` it counts and writes nothing. */
 export let eraseTrash = async (
   o: Erasing,
-  { before, goes, fields, mark, signal, check, rows = 1000, window = 50 }: {
+  {
+    before,
+    goes,
+    fields,
+    mark,
+    signal,
+    check,
+    rows = 1000,
+    window = 50,
+    rest = (ms) => Math.max(5, ms),
+  }: {
     before: string
     goes: (
       saved: Bundle,
@@ -285,6 +295,8 @@ export let eraseTrash = async (
     check?: boolean
     rows?: number
     window?: number
+    /** how long to rest after a transaction that took so many milliseconds */
+    rest?: (ms: number) => number
   },
 ): Promise<{ read: number; rows: number; size: number }> => {
   let { driver, vocab, opts } = o
@@ -359,7 +371,7 @@ export let eraseTrash = async (
       let live = holding(driver, eids, fields)
       let mine = some.filter((r) => !live.has(r.id)).map((r) => r.eid)
       erase(o, [...new Set(mine)], fields, count, () => {})
-      await sleep(Math.max(5, performance.now() - since), signal)
+      await sleep(rest(performance.now() - since), signal)
     }
     if (signal?.aborted) break
     at = Number(page.at(-1)!.id)

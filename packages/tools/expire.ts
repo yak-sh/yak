@@ -88,8 +88,9 @@ export type Expiring = {
   graph: Pick<Graph, 'rows' | 'get' | 'vocab'>
   days: number
   /** clear `fields` from these rows and from every copy of them, writing the
-   * patches in the same transaction */
-  erase: (patches: Bundle[], fields: Field[]) => unknown
+   * patches in the same transaction, and answer how many milliseconds that
+   * transaction took */
+  erase: (patches: Bundle[], fields: Field[]) => number | Promise<number>
   now?: () => number
   /** the most rows one transaction takes */
   window?: number
@@ -98,12 +99,19 @@ export type Expiring = {
   /** how long one transaction should take, in milliseconds: each takes as many
    * rows as the last one's pace fits in it, so long texts go a few at a time */
   hold?: number
-  /** the running time a transaction's pace is measured by, in milliseconds */
-  tick?: () => number
 }
 
 /** What a pass did, or with `check` would do. */
 export type Expired = { read: number; rows: number; size: number }
+
+/** How long to rest after a transaction that took `ms`: as long again, and
+ * longer the further it ran past `hold`, up to five minutes. A slow one means
+ * the disk or another writer is busy, so the work leaves them alone. */
+/// resting(100) -> 100
+/// resting(2000) -> 20000
+/// resting(60000) -> 300000
+export let resting = (ms: number, hold = 200): number =>
+  Math.min(300_000, Math.max(5, ms * Math.max(1, ms / hold)))
 
 // Patches in runs whose texts come to `most` characters or fewer. A longer
 // text goes alone.
@@ -132,7 +140,6 @@ export let expire = async (
   } = {},
 ): Promise<Expired> => {
   let { graph: g, days, window = 25, hold = 200, most = 1 << 20 } = o
-  let tick = o.tick ?? (() => performance.now())
   if (!(days > 0)) throw new Error('output expires after a number of days')
   let now = (o.now ?? Date.now)()
   let before = new Date(now - days * DAY).toISOString()
@@ -178,11 +185,13 @@ export let expire = async (
       if (check || !patches.length) continue
       for (let some of portions(patches, most)) {
         if (signal?.aborted) break
-        let began = tick()
-        await o.erase(some, fields)
-        let pace = (tick() - began) / some.length
+        let took = await o.erase(some, fields)
+        let pace = took / some.length
         size = Math.max(1, Math.min(window, size * 2, Math.floor(hold / pace)))
-        await sleep(Math.max(5, performance.now() - since), signal)
+        await sleep(
+          Math.max(resting(took, hold), performance.now() - since),
+          signal,
+        )
         since = performance.now()
       }
     }
