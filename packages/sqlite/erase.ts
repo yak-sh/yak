@@ -207,8 +207,10 @@ export let warm = (
     where: among(col('eid'), array(eids)),
   })).map((r) => Number(r.id))
   let held = new Set(tables(driver))
+  // The spine is read by id above. It has no `entity` column, and SQLite takes
+  // a quoted name it can't find for a string, so asking by one reads it whole.
   let mine = [...names, ...names.map((name) => `${name}$versions`), TRASH]
-    .filter((name) => held.has(name))
+    .filter((name) => name != 'entity' && held.has(name))
     .map((name): [string, string] => [name, 'entity'])
   for (let [name, key] of [...mine, ...lookedUp(driver, names)]) {
     driver.query(select({

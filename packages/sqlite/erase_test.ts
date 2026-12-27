@@ -270,11 +270,23 @@ ahead.driver.query = (s) => {
   asked.push(s)
   return query(s)
 }
-warm(ahead.o, ['a', 'b', 'd'], ['said', 'answer', 'gone', 'no_such_table'])
+// A patch's own keys name its tables, and `entity` is always one of them.
+warm(ahead.o, ['a', 'b', 'd'], [
+  'entity',
+  'said',
+  'answer',
+  'gone',
+  'no_such_table',
+])
 ahead.driver.query = query
 
 test('reading ahead of an erase writes nothing, and reads what a trigger looks up', () => {
   equal(asked.filter((s) => s.t != 'select' && s.t != 'pragma'), [])
   ok(JSON.stringify(asked).includes('"name":"vector"'))
+  // The spine is read by eid, once: it has no column called `entity`.
+  let spine = asked.filter((s) =>
+    s.t == 'select' && (s.from as { name?: string })?.name == 'entity'
+  )
+  equal(spine.length, 1)
   equal(ahead.everything(), before)
 })
