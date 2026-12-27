@@ -1,4 +1,4 @@
-// What a Store answers its inspection from (@yaks/store/store-inspect asks
+// What a Store answers its inspection from (./store-inspect.ts asks
 // it): counts and timings, never rows or SQL.
 
 import {
@@ -11,16 +11,17 @@ import {
 import { mainTables } from '@yaks/sqlite/physical'
 import type { Driver } from '@yaks/sql'
 import type { Event } from '@yaks/trace'
-import type { Inspection } from '@yaks/store/store-inspect'
-import { KV, shapeOf, slotsOf } from './store-schema.ts'
+import type { Inspection } from './store-inspect.ts'
+import { KV, type ShapeOf, slotsOf } from './store-schema.ts'
 import { versions } from '@yaks/platform/config'
-import type { StoreKind } from '@yaks/store/store-words'
+import type { StoreKind } from './store-words.ts'
 
 /** An unopened Store reads its layout from the declarations it already holds. */
 export let retained = (
   db: Driver,
   kind: StoreKind,
   dormant: boolean,
+  shapeOf: ShapeOf,
 ): Inspection['state'] => {
   let tables = mainTables(db)
   let metadata = tables.some((r) => r.name == KV)

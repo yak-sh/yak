@@ -7,8 +7,10 @@ import { imaged, type Snapshot } from '../../packages/sqlite/testing.ts'
 import { GIT_STORE } from '@yaks/store/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { StoreKind } from '@yaks/store/store-words'
-import { fitOf, KV, passed, shapeOf } from './store-schema.ts'
-import { born, RULES } from './mover.ts'
+import { shapeOf } from './store-schema.ts'
+import { fitOf, KV, passed } from '@yaks/store/store-schema'
+import { RULES } from './mover.ts'
+import { born } from '@yaks/store/mover'
 import { meant } from './vocab.ts'
 
 // A new test object's installed schema is what a store's first wake leaves:

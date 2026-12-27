@@ -19,7 +19,7 @@ import { KERNEL } from '@yaks/store/meta'
 import { platform, slot } from './testing.ts'
 import { sign } from '@yaks/identity/token'
 import * as sweep from './sweep.ts'
-import type { Rule } from './mover.ts'
+import type { Rule } from '@yaks/store/mover'
 
 let fixture = async () => {
   let now = Date.now()

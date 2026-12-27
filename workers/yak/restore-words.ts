@@ -8,7 +8,8 @@ import { numbered } from '@yaks/store/manifest-words'
 import type { Vocab } from '@yaks/vocab'
 import { PLATFORM_OBJECT } from './machine.ts'
 import { operatorReading, operatorVocab } from './operator-store.ts'
-import { shapeOf, slotsOf } from './store-schema.ts'
+import { shapeOf } from './store-schema.ts'
+import { slotsOf } from '@yaks/store/store-schema'
 
 /** The object a staged store is imported into. */
 export let objectName = ({ kind, handle }: StoreAddress): string =>

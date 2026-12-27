@@ -1,4 +1,4 @@
-import { SENT } from '@yaks/store/door'
+import { SENT } from './door.ts'
 
 /** A read's bytes belong to its caller and the data revision that answered it. */
 export let queryCache = (

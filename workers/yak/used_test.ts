@@ -11,7 +11,7 @@ import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { platform } from './testing.ts'
 import { Store } from './graph.ts'
-import type { Rule } from './mover.ts'
+import type { Rule } from '@yaks/store/mover'
 import { within } from '@yaks/workerd/defects'
 
 let ADMIN = derivedEid('fixture:admin')

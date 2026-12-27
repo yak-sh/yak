@@ -77,7 +77,11 @@
     "./app-letters-handed": "./app-letters-handed.ts",
     "./space-letters-handed": "./space-letters-handed.ts",
     "./app-declarations": "./app-declarations.ts",
-    "./store-expiry": "./store-expiry.ts"
+    "./store-expiry": "./store-expiry.ts",
+    "./mover": "./mover.ts",
+    "./store-schema": "./store-schema.ts",
+    "./store-physical": "./store-physical.ts",
+    "./query-cache": "./query-cache.ts"
   },
   "runs": {
     ".": [
@@ -109,6 +113,7 @@
     "@yaks/durable-object": "0.2.43",
     "@yaks/edge": "0.2.43",
     "@yaks/effects": "0.2.43",
+    "@yaks/embedding": "0.2.43",
     "@yaks/esbuild": "0.2.43",
     "@yaks/forms": "0.2.33",
     "@yaks/fp": "0.2.43",
@@ -117,6 +122,7 @@
     "@yaks/host": "0.2.43",
     "@yaks/html": "0.2.43",
     "@yaks/id": "0.2.43",
+    "@yaks/journal": "0.2.43",
     "@yaks/key": "0.2.43",
     "@yaks/lens": "0.2.43",
     "@yaks/mail": "0.2.43",
@@ -130,11 +136,13 @@
     "@yaks/provenance": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/reach": "0.2.43",
+    "@yaks/secrets": "0.2.43",
     "@yaks/session": "0.2.43",
     "@yaks/sql": "0.2.43",
     "@yaks/sqlite": "0.2.43",
     "@yaks/sync": "0.2.43",
     "@yaks/tools": "0.2.43",
+    "@yaks/trace": "0.2.43",
     "@yaks/tracker": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/vocab": "0.2.43",

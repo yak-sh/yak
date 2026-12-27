@@ -26,7 +26,7 @@ export let returnedMove = (
   }]
 }
 
-/** The store mover's rule (workers/yak mover.ts): every store's answered calls
+/** The store mover's rule (@yaks/store/mover): every store's answered calls
  * that wear no ending mark. */
 export let returnedRule: {
   mark: `yak/store/${string}`

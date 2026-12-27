@@ -6,7 +6,7 @@
 import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { christened } from '@yaks/persona/name'
-import type { Rule } from './mover.ts'
+import type { Rule } from '@yaks/store/mover'
 
 // Every space from before the word is named, clear of the Operators its
 // people reach: the spaces they hold seats in.

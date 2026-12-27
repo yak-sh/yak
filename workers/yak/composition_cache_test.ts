@@ -1,7 +1,7 @@
 // Fixed store compositions survive unrelated app declarations in the isolate.
 import { assertStrictEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { shapeOf } from './graph.ts'
+import { shapeOf } from './store-schema.ts'
 
 let fixed = (['directory', 'git', 'app'] as const).map((kind) =>
   [kind, shapeOf(kind, null)] as const

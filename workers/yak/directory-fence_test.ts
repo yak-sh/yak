@@ -31,7 +31,8 @@ import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { PAGE_PRESENCE } from '@yaks/directory/person-lines'
-import { type Rehearsal, rehearsal, walked } from '@yaks/admin/mover'
+import { rehearsal, walked } from '@yaks/admin/mover'
+import { type Rehearsal } from '@yaks/store/mover'
 import { installPair } from '../../packages/workerd/testing.ts'
 import {
   COPY,
@@ -48,9 +49,11 @@ import type { Env } from './env.ts'
 import { takingBells } from './bells-probe.ts'
 import { bells } from './config.ts'
 import { storeWords } from './vocab.ts'
-import { shapeOf, Store } from './graph.ts'
+import { Store } from './graph.ts'
+import { shapeOf } from './store-schema.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
-import { journalRule, type Rule } from './mover.ts'
+import { journalRule } from './mover.ts'
+import { type Rule } from '@yaks/store/mover'
 import { graves } from '@yaks/admin/graves'
 import {
   PAUSED,

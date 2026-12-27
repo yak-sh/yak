@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import type { Event } from '@yaks/trace'
-import { phases } from './store-inspect.ts'
+import { phases } from './store-physical.ts'
 
 let span = (
   name: string,

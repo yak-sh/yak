@@ -98,7 +98,7 @@ expand, move, contract, and nothing needs fencing. A table rebuild keeps every
 column its vocabulary stopped naming (packages/sqlite/ddl.ts `refitting`), and a
 platform store sheds a retired component's table, or a column its words stopped
 naming, only once nothing is held there (@yaks/sqlite `follow`, given what its
-schema names; workers/yak/store-schema.ts `passed`). So land the code that reads
+schema names; @yaks/store/store-schema `passed`). So land the code that reads
 the new shape first: any process's install, on old code or new, leaves the old
 column and its values standing. Then move the rows while everything serves; a
 `restart` meanwhile starts new code, which never writes the old shape.
@@ -146,7 +146,7 @@ message says what moved, with counts.
 ## On yaks.app stores
 
 A store that throws at boot answers nothing but errors, so rows don't move in
-boot. They move with the store mover (workers/yak/mover.ts), from each store's
+boot. They move with the store mover (@yaks/store/mover, its rules in workers/yak/mover.ts), from each store's
 alarm once it serves, fifty rows to a transaction. workers/yak/README.md,
 "Migration passes: expand, then contract", is the reference.
 

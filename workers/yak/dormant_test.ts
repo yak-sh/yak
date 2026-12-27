@@ -11,7 +11,7 @@ import { openIn } from './unseen.ts'
 import { db, declared, platform, state } from './testing.ts'
 import { mainTables } from '@yaks/sqlite/physical'
 import { population } from '../../packages/sqlite/population.ts'
-import { KV } from './store-schema.ts'
+import { KV } from '@yaks/store/store-schema'
 import type { Wire } from '@yaks/durable-object'
 
 test('trash makes a store dormant across every wake and restore keeps its data', async () => {

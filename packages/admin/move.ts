@@ -7,7 +7,8 @@
 // once; a rehearsal holds one store at a time and needs no pace. A store that
 // fails is said and the sweep goes on: the report is the point.
 import { Interrupted } from '@yaks/tools/errors'
-import type { Rehearsal, Standing, Swept } from '@yaks/admin/mover'
+import type { Swept } from '@yaks/admin/mover'
+import type { Rehearsal, Standing } from '@yaks/store/mover'
 
 /** What one store answers the sweep: woken, also the alarm it then holds. */
 export type Asked = {

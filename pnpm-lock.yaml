@@ -8834,6 +8834,9 @@ importers:
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
+      '@yaks/embedding':
+        specifier: 0.2.43
+        version: link:../embedding
       '@yaks/esbuild':
         specifier: 0.2.43
         version: link:../esbuild
@@ -8858,6 +8861,9 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
+      '@yaks/journal':
+        specifier: 0.2.43
+        version: link:../journal
       '@yaks/key':
         specifier: 0.2.43
         version: link:../key
@@ -8897,6 +8903,9 @@ importers:
       '@yaks/reach':
         specifier: 0.2.43
         version: link:../reach
+      '@yaks/secrets':
+        specifier: 0.2.43
+        version: link:../secrets
       '@yaks/session':
         specifier: 0.2.43
         version: link:../session
@@ -8912,6 +8921,9 @@ importers:
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/trace':
+        specifier: 0.2.43
+        version: link:../trace
       '@yaks/tracker':
         specifier: 0.2.43
         version: link:../tracker

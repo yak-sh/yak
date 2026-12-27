@@ -8,6 +8,7 @@ import { outbox, rowsErased, rowsKey } from '@yaks/directory/erasure-outbox'
 import { marked } from '@yaks/cloudflare/alarm-logs'
 import { formatted } from '@yaks/query/corrections'
 import { servingAuthority, told } from '@yaks/directory/app-serving-authority'
+import { shapeOf } from './store-schema.ts'
 import {
   contract,
   fitOf,
@@ -15,13 +16,11 @@ import {
   install,
   KV,
   type Shape,
-  shapeOf,
   SHARING,
   slotsOf,
   stands,
   unmoved,
-} from './store-schema.ts'
-export { fitOf, KV, shapeOf, stands } from './store-schema.ts'
+} from '@yaks/store/store-schema'
 import {
   appCopyOf,
   COPY,
@@ -47,7 +46,7 @@ import {
   RegionalAuthority,
   type RegionalJournal,
 } from '@yaks/serving/regional-route'
-import { queryCache } from './query-cache.ts'
+import { queryCache } from '@yaks/store/query-cache'
 import { answers, recalling } from '@yaks/durable-object/answered'
 import {
   appListing,
@@ -359,7 +358,7 @@ import {
   phases,
   physical as inspected,
   retained as inspectRetained,
-} from './store-inspect.ts'
+} from '@yaks/store/store-physical'
 import { MOURN, MOURNED, mourned } from './deaths.ts'
 import {
   announceRelease,
@@ -525,7 +524,7 @@ import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
 import type { StoreKind } from '@yaks/store/store-words'
 import { childrenOf, lentStore } from './machine.ts'
 import { KIND, settled } from '@yaks/durable-object/kind'
-import { type Mark, type Stamp, type Standing } from '@yaks/admin/mover'
+import { type Mark, type Stamp, type Standing } from '@yaks/store/mover'
 import { borrows, withBorrowedDocs } from '@yaks/reach'
 import { BEAT, onceRead, skewed, versionOf } from '@yaks/directory/running'
 import { type Relocating, relocation } from '@yaks/durable-object/relocate'
@@ -562,6 +561,7 @@ import {
 } from '@yaks/workerd/hops'
 import { once, timed } from './lib/stage.ts'
 import { headed } from '@yaks/workerd/upgrade'
+import { RULES } from './mover.ts'
 import {
   batch,
   BATCHES,
@@ -571,12 +571,11 @@ import {
   PAUSE,
   rehearse,
   type Rule,
-  RULES,
   runs,
   SHARE,
   SIZE,
   step,
-} from './mover.ts'
+} from '@yaks/store/mover'
 import { weighed } from './meter.ts'
 import { EMBEDDER, embedder } from './embedding.ts'
 import { withheld } from '@yaks/billing/withheld'
@@ -644,7 +643,7 @@ import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { connectionAccess } from '@yaks/connections/access'
 import { decoded, INTENT, logged, rekey, replayed, writes } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
-import { keyed } from './writes.ts'
+import { keyed } from '@yaks/store/write-log'
 import { apex, mailNaming } from '@yaks/platform/host'
 import { appWordAdvice, inAppWords } from '@yaks/store/app-words'
 
@@ -7021,7 +7020,7 @@ export class Store extends Durable {
     if (inspecting) {
       try {
         let sql = driver(this.#ctx.storage, undefined, this.#measure)
-        let state = inspectRetained(sql, this.kind, !awake)
+        let state = inspectRetained(sql, this.kind, !awake, shapeOf)
         if (state) {
           return this.#physicalInspection(sql, url.searchParams, state) ??
             refuse(

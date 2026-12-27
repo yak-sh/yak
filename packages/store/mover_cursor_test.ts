@@ -2,14 +2,14 @@
 // refuses a page past an identity it no longer holds.
 import { col, eq, select, sub, table, val } from '@yaks/sql'
 import { equal, test } from '@yaks/testing'
-import '../../packages/sqlite/sqlitepath.ts'
-import { Database } from '../../packages/sqlite/legacy.ts'
-import { driver } from '../../packages/sqlite/ffi/driver.ts'
+import '../sqlite/sqlitepath.ts'
+import { Database } from '../sqlite/legacy.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { storage } from '@yaks/sqlite'
 import { graph } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { line } from '@yaks/query'
-import type { Stamp } from '@yaks/admin/mover'
+import type { Stamp } from './mover.ts'
 import { type Moving, type Rule, step } from './mover.ts'
 
 let vocab = loadVocab([{

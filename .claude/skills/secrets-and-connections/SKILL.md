@@ -429,7 +429,7 @@ grants one the space already has. What app builders read is the guide's
   listed, kept as translations onto them (M-37853, packages/connections/listed-tools.ts).
   Where the person should paste the key themselves, use `connection_need`. T-34353 is the open problem with a tool that takes a
   key as an argument.
-- The write log never keeps a write that carries a value (workers/yak/writes.ts
+- The write log never keeps a write that carries a value (@yaks/store/write-log
   `keyed`, @yaks/secrets `carries`).
 
 ## Where an environment variable is still right

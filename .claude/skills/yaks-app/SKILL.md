@@ -406,7 +406,7 @@ A query that works on yak.sh can be refused in a store.
   values, an expression 100 deep, a compound select of 5 arms. Only
   `transactionSync` makes a transaction.
 - **No clock while code runs.** Time advances only across I/O, so a time budget
-  reads 0 ms. Work is bounded by rows or batches (`mover.ts`). The same holds
+  reads 0 ms. Work is bounded by rows or batches (@yaks/store/mover). The same holds
   for traces: every SQL span reads 0 ms, so a stretch of synchronous work is
   timed by the I/O on either side of it.
 - **A new object rarely shares an isolate with the last new one.** Six app
@@ -532,11 +532,11 @@ A query that works on yak.sh can be refused in a store.
   `instanceof Stopped`.
 - **A boot is all or nothing.** It runs in one transaction. A schema that won't
   stand unwinds, and the store answers every request 503 with the reason
-  (`graph.ts` `#stalled`), still keeping the writes it is sent (`writes.ts`),
+  (`graph.ts` `#stalled`), still keeping the writes it is sent (@yaks/api/log),
   until fixed code arrives as a new incarnation. A release whose words throw as
   the store selects it is no boot: the tracker hears it, the release before
   keeps serving, and the next deploy is selected (`#select`). So a shape change
-  or a backfill has no place in boot. It goes to the store mover (`mover.ts`):
+  or a backfill has no place in boot. It goes to the store mover (@yaks/store/mover):
   from the alarm, once the store serves, a few dozen rows a batch with requests
   in between. A batch that fails unwinds and waits for the next incarnation
   while the store keeps serving the shape it holds. `admin_move` with rehearse

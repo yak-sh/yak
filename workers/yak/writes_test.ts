@@ -27,7 +27,7 @@ import {
   remembered,
   ROOM,
 } from '@yaks/api/log'
-import { keyed } from './writes.ts'
+import { keyed } from '@yaks/store/write-log'
 
 let NAME = 'ada/notes'
 

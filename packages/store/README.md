@@ -199,6 +199,16 @@ work on whole stores, and `routes`, the client an app's pages import.
   its query route
 - `query-line`: `confirmedRefusal`, a store's refusal of a query line checked
   against the caller's own vocabulary while a deploy is half out
+- `store-schema`: `shapesOf(lending)`, the shape each kind of store stands at
+  (its words, schema and search indexes) over the words a host lends;
+  `fitSchema`, which brings a standing file to it; and `slotsOf`, the store's
+  own key and value slots
+- `mover`: a store's rows brought into a new shape while it serves, a batch at a
+  time. A `Rule` is data its host lists; `step` moves one batch, and `rehearse`
+  runs rules in a transaction that is rolled back
+- `store-physical`: what a store answers its inspection from, counts and timings
+  read without opening its graph
+- `query-cache`: a read's answer kept until the data's revision moves
 - `trash-wire`: the retained-trash request and answer a Store's clients share:
   `trashSearch`, `Restored`
 - `door`: the kernel's requests to one store:

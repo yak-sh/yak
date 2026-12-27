@@ -914,24 +914,24 @@ either: its transaction rolls back, the data did not move, and its marker stays
 unchanged. `yak admin deploys` still treats a version carrying that pass as a
 potential boundary, because another Store may have completed it.
 
-Rows move with the store mover (mover.ts, D-45640), never inside boot. A Store
-moves from its alarm once it serves, one transaction of fifty rows at a time,
-yielding between them; a batch that fails unwinds and is reported, and the store
-keeps serving the shape it holds until its next incarnation tries again. A rule
-is data, the rows still in the old shape and the patch that moves one, and lands
-rehearsal-only: `yak admin move --rehearse` moves every rule's rows in every
-store inside a transaction the store rolls back, up to twenty batches, and says
-what each found and moved, any failure, and how long each store took to answer.
-A store rehearses one rule a request, so its callers are answered between them,
-and `--rule <name>` rehearses that rule alone. A clean rule goes `live: 'apps'`,
-then `'all'`, the directory last, and its mark joins `BOUNDARIES` in that
-release. `yak admin move` wakes the dormant stores a few a minute and says where
-each rule stands in each.
+Rows move with the store mover (@yaks/store/mover, D-45640), never inside boot.
+A Store moves from its alarm once it serves, one transaction of fifty rows at a
+time, yielding between them; a batch that fails unwinds and is reported, and the
+store keeps serving the shape it holds until its next incarnation tries again. A
+rule is data, the rows still in the old shape and the patch that moves one, and
+lands rehearsal-only: `yak admin move --rehearse` moves every rule's rows in
+every store inside a transaction the store rolls back, up to twenty batches, and
+says what each found and moved, any failure, and how long each store took to
+answer. A store rehearses one rule a request, so its callers are answered
+between them, and `--rule <name>` rehearses that rule alone. A clean rule goes
+`live: 'apps'`, then `'all'`, the directory last, and its mark joins
+`BOUNDARIES` in that release. `yak admin move` wakes the dormant stores a few a
+minute and says where each rule stands in each.
 
 One pass moves slots rather than rows, so it is no rule and has no rehearsal:
-each release's vocabulary and tool list, kept once by its hash (store-schema.ts
-`share`), fifty a transaction from the same alarm. `yak admin move` lists it as
-`release-texts/1`.
+each release's vocabulary and tool list, kept once by its hash
+(@yaks/store/store-schema `share`), fifty a transaction from the same alarm.
+`yak admin move` lists it as `release-texts/1`.
 
 A rule whose move no patch can say gives `work` instead, the whole of a batch.
 `journalRule` is one: it rebuilds the directory's recorded values as versions,
@@ -945,10 +945,10 @@ for is unspoken there, so the rule is done with nothing to move. The directory
 and the git store, which speak only the platform's words, keep a retired
 component's table while it holds rows, and a retired property's column while a
 row holds a value there, for a rule to move or delete them, and drop each at the
-first schema pass that finds it empty (@yaks/sqlite `follow`, store-schema.ts
-`passed`). An app's store keeps both, since an app's words can shrink and grow
-back; only its explicit contract drops them. A core rule skips components owned
-by an app's own declaration.
+first schema pass that finds it empty (@yaks/sqlite `follow`,
+@yaks/store/store-schema `passed`). An app's store keeps both, since an app's
+words can shrink and grow back; only its explicit contract drops them. A core
+rule skips components owned by an app's own declaration.
 
 A rule can also forward records to the durable tracker queue. The mover prepares
 a bounded source snapshot, waits for every queue acknowledgement, then commits
@@ -1196,8 +1196,8 @@ window that is paid for files no bug. What a stopped object answers:
   202 `Pending` with `retry-after` (graph.ts `#kept`), which the kernel's
   `/api/apply` passes on (meta.ts `written`); a write the window stopped as it
   applied, or as the alarm replayed it, waits the same way, its try uncounted
-  (writes.ts `unstarted`). The alarm, armed for the window's end, replays them
-  in order. A page's outbox sends again no sooner than `retry-after` (@yaks/sync
+  (@yaks/api/log). The alarm, armed for the window's end, replays them in order.
+  A page's outbox sends again no sooner than `retry-after` (@yaks/sync
   `outbox`). Past its written rows only, a store still reads.
 - Its alarm and `tick` do nothing but come back when the window ends; replays,
   wakes, effects, moves and planner statistics wait and are marked neither

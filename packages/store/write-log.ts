@@ -4,6 +4,7 @@
 import type { Door } from '@yaks/durable-object/door'
 import { KERNEL } from './meta.ts'
 import { rejected } from '@yaks/tools/arguments'
+import { carries } from '@yaks/secrets'
 
 export type Write = {
   seq: number
@@ -104,3 +105,16 @@ export let said = (rows: Write[], whole = false) =>
         : ''
     }`
   ).join('\n')
+
+/** Whether a body carries a secret's value (@yaks/secrets `carries`). The log
+ * keeps none: a key is kept nowhere but the vault. A body that mentions a
+ * secret and cannot be read is taken to carry one. */
+export let keyed = (body: string): boolean => {
+  if (!body.includes('secret')) return false
+  try {
+    let said = JSON.parse(body)
+    return carries(Array.isArray(said) ? said : said?.entities)
+  } catch {
+    return true
+  }
+}
