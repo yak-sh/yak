@@ -7,6 +7,7 @@
     "./browser-reach": "./browser-reach.ts",
     "./capture": "./capture.ts",
     "./call-ledger": "./call-ledger.ts",
+    "./tool-reporter": "./tool-reporter.ts",
     "./outlasted-call": "./outlasted-call.ts",
     "./outlast-home": "./outlast-home.ts",
     "./code-tools": "./code-tools.ts",

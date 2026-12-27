@@ -83,6 +83,8 @@ approved calls. `app-guide` builds that guide from one release and caller, and
 - `outlasted-call`: a call that may outlast its caller (`outlasted`), run in an
   object a host lends, and its answer picked up later by its handle
   (`resultOf`); `outlast-home` names the object each run is kept in
+- `tool-reporter`: what a connector files when a tool breaks (`reporter`), with
+  its client and whose account it was
 - `call-ledger`: the in-memory graph a door records its calls in (`ledger`),
   passing what a tool wrote to the caller's graph
 - `store-commands` and `store-calls`: the commands and recorded calls an app's

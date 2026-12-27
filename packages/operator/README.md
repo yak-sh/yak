@@ -231,7 +231,8 @@ Each name below is an export of `@yaks/operator`.
   `operator-chat-move`, `operator-helpers`, `operator-skills`,
   `operator-skill-copy`, `operator-decisions`, `operator-alerts`,
   `operator-alerting` (how an alert is sent, and taken away once read),
-  `updates-desk` (what Updates are read from and answered in), `operator-push`,
+  `updates-desk` (what Updates are read from and answered in), `app-following`
+  (a caller's tool calls followed as work on an app), `operator-push`,
   `operator-schedule-move`, `operator-escalation-move`, `attachment-move`, and
   `operator-upkeep`, which runs every such pass and the task review from the
   store's alarm, in order (`upkeep`), and those a reader needs as the store

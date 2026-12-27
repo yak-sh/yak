@@ -1,6 +1,7 @@
 // Lend code_mode (@yaks/connector/code-tools) this Worker's reach, admission,
 // kept results, REPLs, evaluator and outlasting calls.
 import { codeTools } from '@yaks/connector/code-tools'
+import { reporter } from '@yaks/connector/tool-reporter'
 import { stripping } from '@yaks/esbuild/app-compiler'
 import { graphOver } from '@yaks/operator/operator-graph'
 import { url } from '@yaks/platform/host'
@@ -14,7 +15,7 @@ import { outlasted } from '@yaks/connector/outlasted-call'
 import { runKey } from '@yaks/connector/outlast-home'
 import { admitted, hearing } from './refusals.ts'
 import { resultStore, resultTools } from './result-tools.ts'
-import { type Ctx, inApp, inSpace, reporter } from './tool.ts'
+import { type Ctx, inApp, inSpace } from './tool.ts'
 
 // The puppeteer a script's browser runs (puppeteer-asset.ts), read from this
 // version's assets once per isolate, and only by a script that browses.

@@ -39,7 +39,6 @@ import {
 import type { Binding } from '@yaks/connector/connected-activity'
 import type { Outside } from '@yaks/connector/person-said'
 import type { Following } from '@yaks/operator/app-working'
-import type { Bundle, Comp } from '@yaks/graph'
 import { str } from '@yaks/tools/arguments'
 import * as AIM from '@yaks/platform/aim'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -53,13 +52,6 @@ import { type Caller, titling } from '@yaks/identity/session'
 import type { Who } from '@yaks/platform/caller'
 import type { Clock } from '@yaks/workerd/timing'
 import type { Called } from '@yaks/code-mode'
-import {
-  caught,
-  defect,
-  type Hit,
-  refused,
-  toolTags,
-} from '@yaks/workerd/defects'
 import type { Need } from '@yaks/platform/directory-types'
 
 export type Ctx = {
@@ -88,7 +80,7 @@ export type Ctx = {
   activity?: Binding
   /** Route an Operator conversation returned by this call into its activity. */
   activityLink?: (call: string, space: string, open: unknown) => void
-  /** This call followed as an agent's work on an app (app-following.ts), and
+  /** This call followed as an agent's work on an app (@yaks/operator/app-following), and
    * whose work it is, for a run that goes on elsewhere. */
   following?: Following
   appWork?: AppWork
@@ -193,8 +185,6 @@ export type Ctx = {
   sold?: Offered
 }
 
-/** Discard only the directory view, never carry its role or app into the next
- * operation. Callers must acquire both again before doing authorized work. */
 /** Where an outlasting call's run hands its Server-Timing: onto the
  * request's clock, and to the Operator for the call's turn part. */
 export let timedFor = (ctx: Ctx, call?: string) => (header: string) => {
@@ -202,6 +192,8 @@ export let timedFor = (ctx: Ctx, call?: string) => (header: string) => {
   if (call) ctx.staged?.(call, header)
 }
 
+/** Discard only the directory view, never carry its role or app into the next
+ * operation. Callers must acquire both again before doing authorized work. */
 export let renew = (ctx: Ctx) => {
   if (ctx.reopen) ctx.dir = ctx.reopen(true)
 }
@@ -212,28 +204,6 @@ export type Args = Record<string, unknown>
 // per tool on every listing.
 export let SPACE = str(AIM.SPACE)
 export let APP = str(AIM.APP)
-
-let accountOf = async (ctx: Ctx): Promise<Hit | undefined> => {
-  if (!ctx.person) return undefined
-  let test = await ctx.dir.tested(ctx.person).catch((error) => {
-    caught(error, { request: 'read reporting account', person: ctx.person })
-    return false
-  })
-  return { id: ctx.person, account: test ? 'test' : 'person' }
-}
-
-/** A connector failure keeps the named tool, space, app, client and account.
- * A write a tool's store kept is its answer, already reported where it was
- * held back ({@link refused}). */
-export let reporter =
-  (ctx: Ctx, client?: string) =>
-  async (err: unknown, call?: Bundle, tool?: string) => {
-    if (refused(err)) return
-    defect(err, {
-      ...toolTags(tool, (call?.call as Comp | undefined)?.args),
-      client,
-    }, { hit: await accountOf(ctx) })
-  }
 
 /** Admission (@yaks/identity/admission) over this Worker's stores and
  * directory. */
