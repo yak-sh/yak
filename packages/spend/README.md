@@ -1,8 +1,8 @@
 # @yaks/spend
 
 Where model tokens go: each day's requests tallied by part of the context,
-session, task, model and large entry, at the price paid, beside each plan
-limit's pace, and a page that reads the tallies, so looking costs nothing.
+session, task, model, harness and large entry, at the price paid, beside each
+plan limit's pace, and a page that reads the tallies, so looking costs nothing.
 
 ## Terms
 
@@ -41,6 +41,11 @@ A day's tally is a `spend` row on an eid derived from its `day`, holding its
   subagent across the tasks its brief names, else as the session that started
   it;
 - `models`: `[read, written, fresh, generated, dollars, requests]` by model;
+- `harnesses`: `[read, written, fresh, generated, dollars, requests]` by the
+  harness that ran the request: `yaks`, the graph's own, for one it wrote
+  itself, else the CLI whose transcript or output it was read from (`claude`,
+  `codex`, `grok`), by the account whose directory holds the file, else the
+  provider its session asked for (`harnessOf` in ./day.ts);
 - `entries`: `[tokens, dollars]` for the fifty transcript entries that cost most
   as they were carried request after request.
 - `plans`: by the account whose plan the requests billed against
@@ -152,6 +157,7 @@ let day = (date: string, spent: number) => ({
       sessions: {},
       tasks: {},
       models: {},
+      harnesses: {},
       entries: {},
     },
   },
@@ -218,8 +224,8 @@ to 30 days back, so a store that begins to tally fills in its past.
   default the Claude plan's week. A day is written in the time grammar
   (@yaks/vocab `timeSpan`): `2026-10-13`, `yesterday`, `3 days ago`. Its
   rankings are the page's, from one function (`breakdown`, ./breakdown.ts): the
-  parts with their read, written, fresh and generated tokens, the sessions with
-  their requests and tokens, the tasks, entries and models.
+  parts with their read, written, fresh and generated tokens, the harnesses and
+  sessions with their requests and tokens, the tasks, entries and models.
 - `yak spend show --history [since] [--until day]` reports up to 168 UTC hours
   of weekly plan-meter readings, ending in the current hour by default. For each
   account it shows the last observed percentage in each hour alongside dollars
@@ -233,9 +239,9 @@ to 30 days back, so a store that begins to tally fills in its past.
   many tasks are ready to start by themselves (@yaks/spawn). The Spend page says
   the same lines, from `GET /spend/now` (./now.ts). The duty also knocks the
   operator, once a week for each account, when a week is about to reset unused.
-- `yak spend show --session S-2491` reports one session: its totals, its parts
-  and models, and its requests in order, each with its model, account and tokens
-  as paid, tallied by the same `tally` the days are.
+- `yak spend show --session S-2491` reports one session: its totals, its parts,
+  harnesses and models, and its requests in order, each with its model, account
+  and tokens as paid, tallied by the same `tally` the days are.
 - `yak spend show [since] --done` reports only the cost per completed task in
   each UTC week (Monday to Sunday) from the one `since` falls in: the dollars
   every tally charged the tasks completed that week, over those of them charged

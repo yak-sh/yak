@@ -54,6 +54,32 @@ export let tokens = (n = 0): string => {
     : String(Math.round(n))
 }
 
+/** The harness a request ran in where no CLI's transcript holds it: the
+ * graph's own (@yaks/harness), which writes its requests as entries itself. */
+export let NATIVE = 'yaks'
+
+let HARNESSES: Record<string, string> = {
+  [NATIVE]: 'yaks harness',
+  claude: 'Claude Code',
+  codex: 'Codex CLI',
+  grok: 'Grok Build',
+  gemini: 'Gemini CLI',
+  antigravity: 'Antigravity',
+}
+
+/**
+ * What a harness a tally names is called.
+ *
+ * ```ts
+ * import { harness, NATIVE } from './words.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal([NATIVE, 'claude', 'other', ''].map(harness), ['yaks harness', 'Claude Code', 'other', 'unknown'])
+ * ```
+ */
+export let harness = (key: string): string =>
+  HARNESSES[key] ?? (key || 'unknown')
+
 let line = (text: unknown, n = 60) => {
   let first = String(text ?? '').trim().split('\n')[0]
   return first.length > n ? `${first.slice(0, n - 1)}…` : first

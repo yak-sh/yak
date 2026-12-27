@@ -85,21 +85,24 @@ export let pass = async (
   await tally(today)
   for (let m of await owed(g, now, counts)) unpriced.add(m)
   // A day of the past week tallied before tallies kept their plans, or kept
-  // them by provider before each account had its own, is tallied again, so
-  // its week reads in each account's shares too.
+  // them by provider before each account had its own, or before they said
+  // which harness ran each request, is tallied again, so its week reads whole.
   let kept = await g.read(
     line`.spend .spend.day>=${
       after(today, -8)
-    } .fields=spend.day,spend.plans,spend.hours`,
+    } .fields=spend.day,spend.plans,spend.hours,spend.harnesses`,
   )
   for (let b of kept) {
     let s = b.spend as {
       day: string
       plans?: Record<Eid, unknown>
       hours?: unknown
+      harnesses?: unknown
     }
     let byProvider = Object.keys(s.plans ?? {}).some((k) => PROVIDERS.has(k))
-    if ((!s.plans || byProvider || !s.hours) && s.day != today) {
+    if (
+      (!s.plans || byProvider || !s.hours || !s.harnesses) && s.day != today
+    ) {
       await tally(s.day)
     }
   }

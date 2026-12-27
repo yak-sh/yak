@@ -16,6 +16,7 @@
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import type { Paid, Price, Usage } from '@yaks/model'
 import { dollars, hourly, promptTokens, tier } from '@yaks/model/vocab'
+import { NATIVE } from './words.ts'
 
 /** One day's tally, as `spend{…}` holds it. */
 export type Spend = {
@@ -34,6 +35,9 @@ export type Spend = {
   tasks: Record<Eid, number[]>
   /** by model: [read, write, fresh, generated, dollars, requests] */
   models: Record<Eid, number[]>
+  /** by the harness that ran it (./words.ts `harness`): [read, write, fresh,
+   * generated, dollars, requests] */
+  harnesses: Record<string, number[]>
   /** by entry: [tokens, dollars] */
   entries: Record<Eid, number[]>
   /** by the account whose plan the requests billed against: what they ran
@@ -45,7 +49,13 @@ export type Spend = {
 }
 
 /** The rows a tally ranks. */
-export type Rows = 'parts' | 'sessions' | 'tasks' | 'models' | 'entries'
+export type Rows =
+  | 'parts'
+  | 'sessions'
+  | 'tasks'
+  | 'models'
+  | 'harnesses'
+  | 'entries'
 
 /** What one plan's requests ran up: their dollars, and each row's. */
 export type Plan =
@@ -60,7 +70,14 @@ export type Plan =
     Record<string, number>
   >
 
-let ROWS: Rows[] = ['parts', 'sessions', 'tasks', 'models', 'entries']
+let ROWS: Rows[] = [
+  'parts',
+  'sessions',
+  'tasks',
+  'models',
+  'harnesses',
+  'entries',
+]
 
 /** What a tally reads beside its requests. */
 export type Known = {
@@ -72,10 +89,12 @@ export type Known = {
   tasks: Map<Eid, Eid[]>
   /** the account whose plan each request billed against, where one did */
   plans?: Map<Eid, Eid>
+  /** the CLI each request ran in, for those the native harness did not run */
+  harnesses?: Map<Eid, string>
 }
 
 /** What weighing a request needs. */
-export type Rates = Pick<Known, 'prices' | 'plans'>
+export type Rates = Pick<Known, 'prices' | 'plans' | 'harnesses'>
 
 /** Requests added up, before what depends on their sessions is known: a tally
  * with no `tasks`, and the fixed parts left whole. Nothing is rounded. */
@@ -104,6 +123,7 @@ export let empty = (day: string): Spend => ({
   sessions: {},
   tasks: {},
   models: {},
+  harnesses: {},
   entries: {},
   plans: {},
   unpriced: [],
@@ -117,6 +137,7 @@ let unbilled = (): Plan => ({
   sessions: {},
   tasks: {},
   models: {},
+  harnesses: {},
   entries: {},
 })
 
@@ -219,6 +240,7 @@ export let nothing = (day: string): Sum => ({
  *   input: [0, 0, 1000000, 0, 4],
  * })
  * equal(t.tasks, { 'T-1': [1e6, 2.1], 'T-2': [1e6, 2.1] })
+ * equal(t.harnesses, { yaks: [1e6, 0, 1e6, 0, 4.2, 1] })
  * ```
  *
  * A model with no price, whose request reported no dollars, is named as
@@ -312,6 +334,9 @@ let gather = ({ spend: out, fixed, billed }: Sum, b: Bundle, rates: Rates) => {
   bill(plan, 'sessions', session, spent)
   add(out.models, model, [...all, spent, 1])
   bill(plan, 'models', model, spent)
+  let ran = rates.harnesses?.get(b.entity.eid) ?? NATIVE
+  add(out.harnesses, ran, [...all, spent, 1])
+  bill(plan, 'harnesses', ran, spent)
   meter(plan, model, session, spent)
   if (plan) plan.dollars += spent
   let made = comp(b, 'created').at
@@ -427,6 +452,7 @@ export let settled = (s: Spend): Spend => {
     sessions: each(s.sessions, [1]),
     tasks: each(s.tasks, [1]),
     models: each(s.models, [4]),
+    harnesses: each(s.harnesses, [4]),
     entries,
     ...s.hours
       ? {
@@ -524,7 +550,7 @@ export type Done = {
  * import { equal } from '@yaks/testing'
  *
  * let s = { ...empty('2026-11-09'), tasks: { a: [0, 5], b: [0, 1] },
- *   plans: { c: { dollars: 4, parts: {}, sessions: {}, tasks: { a: 4 }, models: {}, entries: {} } } }
+ *   plans: { c: { dollars: 4, parts: {}, sessions: {}, tasks: { a: 4 }, models: {}, harnesses: {}, entries: {} } } }
  * equal(done(s, [['a', '2026-11-09'], ['b', '2026-11-09'], ['z', '2026-11-16']]), [
  *   { week: '2026-11-09', tasks: 2, unpaid: 0, cash: 2, usage: 4 },
  *   { week: '2026-11-16', tasks: 1, unpaid: 1, cash: 0, usage: 0 },

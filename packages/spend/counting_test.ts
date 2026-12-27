@@ -25,6 +25,7 @@ let box = async () => {
       '@yaks/effects',
       '@yaks/secrets',
       '@yaks/doc',
+      '@yaks/file',
       '@yaks/task',
       '@yaks/session',
       '@yaks/model',
@@ -66,7 +67,7 @@ let box = async () => {
   return { graph, model, ask, counts, same }
 }
 
-let boxes = await Promise.all(Array.from({ length: 13 }, box))
+let boxes = await Promise.all(Array.from({ length: 14 }, box))
 
 test('a new request is added', async () => {
   let { ask, same } = boxes[0]
@@ -108,6 +109,34 @@ test('a task claimed and a fixed part learned late move the split', async () => 
     skills: [0, 0, 750000, 0, 3],
     system: [0, 0, 2250000, 0, 9],
   }])
+})
+
+test('a request is counted in the harness that ran it', async () => {
+  let { graph, model, counts } = boxes[13]
+  let [{ entity: provider }] = await graph.apply([{
+    entity: { eid: '$p' },
+    provider: { name: 'codex-cli', api: 'codex' },
+  }])
+  await graph.apply([
+    { entity: { eid: 'f' }, file: { path: 'runs/s.out' } },
+    {
+      entity: { eid: 'go' },
+      entry: { session: 's' },
+      using: { provider: provider.eid },
+    },
+    {
+      entity: { eid: 'd' },
+      entry: { session: 's' },
+      ask: { to: model.eid },
+      usage: { input_tokens: 1e6, output_tokens: 0 },
+      lines: { file: 'f', start: 1 },
+    },
+  ], { trusted: true, now: `${day}T12:01:00.000Z` })
+  let { harnesses } = await counts.tally(day)
+  equal(harnesses, {
+    yaks: [0, 0, 3e6, 0, 12, 3],
+    codex: [0, 0, 1e6, 0, 4, 1],
+  })
 })
 
 test('a change is owed until its day is tallied', async () => {

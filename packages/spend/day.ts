@@ -24,6 +24,7 @@ import { absolute } from '@yaks/file/local'
 import { secretEids } from '@yaks/secrets/sealed'
 import { after, midnight } from './window.ts'
 import type { Known } from './tally.ts'
+import { NATIVE } from './words.ts'
 
 let PAGE = 2000
 let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
@@ -47,6 +48,53 @@ export let plansOf = (providers: Bundle[], key = false): Map<Eid, Runner> => {
       ? [[b.entity.eid, runner]]
       : []
   }))
+}
+
+// What the account whose directory holds a file has in `homes`.
+let within = (homes: Map<string, Eid>, path = ''): Eid | undefined =>
+  [...homes].find(([dir]) => path.startsWith(`${dir}/`))?.[1]
+
+// The provider a request's session had asked for by then.
+let askedOf = (asked: Map<Eid, [number, Eid][]>, b: Bundle) => {
+  let { session, seq } = comp(b, 'entry')
+  return asked.get(str(session))?.findLast(([at]) => at <= Number(seq))?.[1]
+}
+
+/**
+ * The harness a request ran in. The native harness writes its requests into
+ * the graph itself; every other one's are read from what a CLI wrote, so they
+ * wear the line they came from. That file is in the home of an account, whose
+ * provider in `homes` is the CLI's, else it is a managed run's output, by the
+ * CLI of the provider its session asked for. `clis` says which CLI each
+ * provider's row speaks. One that neither names is `''`.
+ *
+ * ```ts
+ * import { harnessOf } from './day.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let ran = harnessOf(
+ *   new Map([['c', 'claude'], ['x', 'codex']]),
+ *   new Map([['f', '/u/.claude-work/projects/p/s.jsonl'], ['o', '/u/runs/s.out']]),
+ *   new Map([['/u/.claude-work', 'c']]),
+ *   new Map([['s', [[1, 'x']] as [number, string][]]]),
+ * )
+ * let from = (file: string, session = 's') =>
+ *   ran({ entity: { eid: 'r' }, lines: { file }, entry: { session, seq: 2 } })
+ * equal([from('f'), from('o'), from('o', 'other')], ['claude', 'codex', ''])
+ * equal(ran({ entity: { eid: 'r' }, using: { provider: 'c' } }), 'yaks')
+ * ```
+ */
+export let harnessOf = (
+  clis: Map<Eid, string> = new Map(),
+  paths: Map<Eid, string> = new Map(),
+  homes: Map<string, Eid> = new Map(),
+  asked: Map<Eid, [number, Eid][]> = new Map(),
+) =>
+(b: Bundle): string => {
+  if (!b.lines) return NATIVE
+  let at = within(homes, paths.get(str(comp(b, 'lines').file))) ??
+    askedOf(asked, b)
+  return clis.get(at ?? '') ?? ''
 }
 
 /**
@@ -106,13 +154,8 @@ export let planOf = (
     let { account, provider } = comp(b, 'using')
     if (account) return str(account)
     if (provider) return signed(str(provider))
-    let source = paths.get(str(comp(b, 'lines').file)) ?? ''
-    let kept = [...homes].find(([dir]) => source.startsWith(`${dir}/`))?.[1]
-    if (kept) return kept
-    let { session, seq } = comp(b, 'entry')
-    return signed(
-      asked.get(str(session))?.findLast(([at]) => at <= Number(seq))?.[1],
-    )
+    return within(homes, paths.get(str(comp(b, 'lines').file))) ??
+      signed(askedOf(asked, b))
   }
 }
 
@@ -337,35 +380,64 @@ export let workOf = async (
 /** Whether a request says itself who paid for it. */
 export let signedFor = (b: Bundle): boolean => !!comp(b, 'using').account
 
-/** Reads the accounts and providers once, and answers what finds the account
- * each of some requests billed ({@link planOf}). */
-export let payers = async (
+/** Who paid for a request, and the harness it ran in. */
+export type Origin = {
+  /** the account it billed ({@link planOf}) */
+  payer: (b: Bundle) => Eid | undefined
+  /** {@link harnessOf} */
+  harness: (b: Bundle) => string
+}
+
+/** Reads the accounts and providers once, and answers what finds where each of
+ * some requests came from. */
+export let origins = async (
   g: Graph,
-): Promise<(rows: Bundle[]) => Promise<(b: Bundle) => Eid | undefined>> => {
-  let homes = new Map(
-    (await g.read('.account *')).map((b) => [
-      str(comp(b, 'account').home),
-      b.entity.eid,
-    ]),
-  )
-  let plans = plansOf(await g.read('.provider *'), await keyed(g))
+): Promise<(rows: Bundle[]) => Promise<Origin>> => {
+  let accounts = await g.read('.account *')
+  let providers = await g.read('.provider *')
+  let homes = (of: (b: Bundle) => Eid) =>
+    new Map(accounts.map((b) => [str(comp(b, 'account').home), of(b)]))
+  let payers = homes((b) => b.entity.eid)
+  let runners = homes((b) => str(comp(b, 'account').provider))
+  let clis = new Map(providers.map((b) => {
+    let { api, name } = comp(b, 'provider')
+    return [b.entity.eid, str(api ?? name)]
+  }))
+  let plans = plansOf(providers, await keyed(g))
   // Where no account signs in, as in a hosted store, every request is paid by
   // the token, and who asked needs no reading.
   let signs = [...plans.values()].some((runner) => accountHome(runner, env.get))
-  if (!homes.size && !signs) {
-    return () =>
-      Promise.resolve((b) => str(comp(b, 'using').account) || undefined)
-  }
+  let tokens = !payers.size && !signs
   return async (rows) => {
-    let silent = rows.filter((b) => !signedFor(b) && !comp(b, 'using').provider)
-    return planOf(
-      plans,
-      await located(g, silent),
-      homes,
-      await requested(g, sessionsOf(silent)),
+    let silent = rows.filter((b) =>
+      b.lines || !tokens && !signedFor(b) && !comp(b, 'using').provider
     )
+    let paths = await located(g, silent)
+    let asked = await requested(g, sessionsOf(silent))
+    return {
+      payer: tokens
+        ? (b) => str(comp(b, 'using').account) || undefined
+        : planOf(plans, paths, payers, asked),
+      harness: harnessOf(clis, paths, runners, asked),
+    }
   }
 }
+
+/** What a tally reads of where these requests came from: the account each
+ * billed, where one did, and the CLI each ran in, where one did. */
+export let sources = (
+  rows: Bundle[],
+  { payer, harness }: Origin,
+): Required<Pick<Known, 'plans' | 'harnesses'>> => ({
+  plans: new Map(rows.flatMap((b): [Eid, Eid][] => {
+    let at = payer(b)
+    return at ? [[b.entity.eid, at]] : []
+  })),
+  harnesses: new Map(rows.flatMap((b): [Eid, string][] => {
+    let at = harness(b)
+    return at == NATIVE ? [] : [[b.entity.eid, at]]
+  })),
+})
 
 /** The sessions these requests were made in. */
 export let sessionsOf = (rows: Bundle[]): Eid[] => [
@@ -378,16 +450,10 @@ export let known = async (
   day: string,
   rows: Bundle[],
 ): Promise<Known> => {
-  let plan = await (await payers(g))(rows)
   return {
     prices: await pricing(g),
     ...await workOf(g, day, sessionsOf(rows)),
-    plans: new Map(
-      rows.flatMap((b): [Eid, Eid][] => {
-        let at = plan(b)
-        return at ? [[b.entity.eid, at]] : []
-      }),
-    ),
+    ...sources(rows, await (await origins(g))(rows)),
   }
 }
 

@@ -22,7 +22,7 @@ type Ctx<Node> = RenderContext<Node> & Partial<Shown<Node>>
 
 let title = (s?: Spend) => s ? `Spend on ${s.day}` : 'Spend'
 
-/// facts({ day: '2026-10-20', requests: 3, dollars: 1.5, tokens: [9e6, 0, 1e6, 0], parts: { skills: [9e6, 0, 0, 0, 1], input: [0, 0, 1e6, 0, 0.5] }, sessions: {}, tasks: {}, models: {}, entries: {} })
+/// facts({ day: '2026-10-20', requests: 3, dollars: 1.5, tokens: [9e6, 0, 1e6, 0], parts: { skills: [9e6, 0, 0, 0, 1], input: [0, 0, 1e6, 0, 0.5] }, sessions: {}, tasks: {}, models: {}, harnesses: {}, entries: {} })
 ///   -> ['$1.50', '3 requests', '10M tokens', 'most on skills']
 /** What a day's row says in a line. */
 export let facts = (s: Spend): string[] => {

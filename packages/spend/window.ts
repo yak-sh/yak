@@ -269,7 +269,7 @@ export let billedOn = (
  *   resets: '2026-10-27T11:00:00Z', at: '2026-10-21T12:00:00Z' }
  * let cap = { ...week, name: 'fable', model: 'f', used: 10 }
  * let day = { ...empty('2026-10-21'), plans: { c: { dollars: 300, parts: {}, sessions: {}, tasks: {},
- *   models: { f: 50, o: 250 }, entries: {} } } }
+ *   models: { f: 50, o: 250 }, harnesses: {}, entries: {} } } }
  * let rate = limitRates([week, cap], [day], Date.parse('2026-10-21T13:00:00Z'))
  * equal([rate.get(week), rate.get(cap)], [0.1, 0.2])
  * ```
@@ -300,7 +300,7 @@ export let limitRates = (
  * let week = { provider: 'claude', of: 'c', name: 'claude', window: 10080, used: 30,
  *   resets: '2026-10-27T11:00:00Z', at: '2026-10-21T12:00:00Z' }
  * let day = (d: string, dollars: number) => ({ ...empty(d),
- *   plans: { c: { dollars, parts: {}, sessions: {}, tasks: {}, models: {}, entries: {} } } })
+ *   plans: { c: { dollars, parts: {}, sessions: {}, tasks: {}, models: {}, harnesses: {}, entries: {} } } })
  * let days = [day('2026-10-19', 900), day('2026-10-20', 100), day('2026-10-21', 200)]
  * equal(rates([week], days, Date.parse('2026-10-21T13:00:00Z')).get('c'), 0.1)
  * ```
@@ -335,7 +335,7 @@ let weekDays = (l: Limit, days: Spend[], now: number): Spend[] | undefined => {
  *
  * let week = { provider: 'codex', of: 'c', name: 'codex', window: 10080, used: 30,
  *   resets: '2026-10-27T11:00:00Z', at: '2026-10-21T12:00:00Z' }
- * let plan = { dollars: 1, unpriced: ['m'], parts: {}, sessions: {}, tasks: {}, models: {}, entries: {} }
+ * let plan = { dollars: 1, unpriced: ['m'], parts: {}, sessions: {}, tasks: {}, models: {}, harnesses: {}, entries: {} }
  * let days = [{ ...empty('2026-10-20'), plans: { c: plan } }]
  * equal(unpricedRates([week], days, Date.parse('2026-10-21T13:00:00Z')).get('c'), ['m'])
  * ```

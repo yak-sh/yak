@@ -27,10 +27,11 @@ import { sleep } from '@yaks/fp'
 import {
   listed,
   nextRequest,
-  payers,
+  origins,
   pricing,
   requests,
   signedFor,
+  sources,
   workOf,
 } from './day.ts'
 import {
@@ -52,7 +53,7 @@ let SLICES = 864e5 / SLICE
 
 /** The version of what a slice holds: raise it when a request is added up
  * another way (./tally.ts `gathered`), so kept slices are counted again. */
-export let VERSION = 1
+export let VERSION = 2
 
 let KEPT = 'spend_slice'
 let HEARD = 'spend_heard'
@@ -172,9 +173,9 @@ export let counter = (g: Graph): Counter => {
   // to an account that is another now.
   let count = async (day: string, { slices, places }: Day) => {
     let prices = await pricing(g)
-    let paying = await payers(g)
+    let from = await origins(g)
     let kept = slices.flatMap((s) => s?.payers.map(([b]) => b) ?? [])
-    let payer = await paying(kept)
+    let { payer } = await from(kept)
     let start = Date.parse(midnight(day))
     let at = (n: number) => new Date(start + n * SLICE).toISOString()
     // The first slice from here on that can hold a request, once one was empty.
@@ -190,24 +191,22 @@ export let counter = (g: Graph): Counter => {
         let found = await nextRequest(g, at(i + 1), at(SLICES))
         next = found ? Math.floor((Date.parse(found) - start) / SLICE) : SLICES
       }
-      let of = rows.length ? await paying(rows) : () => undefined
-      let paid = rows.map((b) => [b, of(b)] as [Bundle, Eid | undefined])
+      let known = sources(rows, await from(rows))
       slices[i] = {
         sum: gathered(nothing(day), rows, {
           prices,
-          plans: new Map(
-            paid.flatMap(([b, p]): [Eid, Eid][] =>
-              p ? [[b.entity.eid, p]] : []
-            ),
-          ),
+          ...known,
         }),
         prices: new Map(
           rows.flatMap(modelsOf).map((m) => [m, said(prices.get(m))]),
         ),
         // Only what finds the payer is kept of a request.
-        payers: paid.filter(([b]) => !signedFor(b)).map((
-          [{ entity, using, lines, entry }, p],
-        ) => [{ entity, using, lines, entry } as Bundle, p]),
+        payers: rows.filter((b) => !signedFor(b)).map((
+          { entity, using, lines, entry },
+        ) => [
+          { entity, using, lines, entry } as Bundle,
+          known.plans.get(entity.eid),
+        ]),
         requests: rows.map((b) => b.entity.eid),
       }
       for (let b of rows) places.set(b.entity.eid, i)

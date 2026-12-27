@@ -18,7 +18,7 @@ import { planned } from './now.ts'
 import { accountLine, nextLines } from './now-words.ts'
 import { recompute } from './counting.ts'
 import { known, lineage, sessionRequests } from './day.ts'
-import { breakdown, cell, type Ranking } from './breakdown.ts'
+import { breakdown, cell, entities, plain, type Ranking } from './breakdown.ts'
 import {
   done,
   empty,
@@ -302,9 +302,7 @@ export let report = async (
   let rankings = breakdown(s, { top: o.top ?? 10 })
   let name = await named(
     g,
-    rankings.filter((r) => r.row != 'parts')
-      .flatMap((r) => r.rows.map((x) => x.key))
-      .concat(given.flatMap((u) => u.topic ?? [])),
+    entities(rankings).concat(given.flatMap((u) => u.topic ?? [])),
   )
   return [
     `${from} to ${to}: ${totals(s)}`,
@@ -362,7 +360,7 @@ let written = (r: Ranking, name: Map<string, string>): string[] => [
         dollars(x.dollars).padStart(9),
         ...x.cells.map((n, i) => cell(r.heads[i][1], n).padStart(6)),
       ].join(' ')
-    }  ${name.get(x.key) ?? (x.key || 'none')}`
+    }  ${plain(r.row, x.key) ?? name.get(x.key) ?? (x.key || 'none')}`
   ),
 ]
 
@@ -416,7 +414,7 @@ export let sessionReport = async (
     return `${(await named(g, [eid])).get(eid) ?? eid}: no requests`
   }
   let { accounts } = await plans(g)
-  let rankings = breakdown(s, { only: ['parts', 'models'] })
+  let rankings = breakdown(s, { only: ['parts', 'harnesses', 'models'] })
   let name = await named(g, [eid, ...requests.map((r) => r.model)])
   let kept = new Set(
     [...requests].sort((a, b) => b.dollars - a.dollars).slice(0, top),

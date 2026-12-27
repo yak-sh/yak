@@ -85,6 +85,7 @@ let box = async () => {
     sessions,
     tasks: {},
     models: {},
+    harnesses: {},
     entries: {},
   })
   let limit = (eid: string, account: string, resets: string) => ({
@@ -218,6 +219,7 @@ test('the cost per completed task is a line a week, cash beside usage, over the 
             sessions: {},
             tasks: { paid: 6 },
             models: {},
+            harnesses: {},
             entries: {},
           },
         },

@@ -15,7 +15,7 @@
       "wire": false,
       "embed": false,
       "type": "object",
-      "description": "where one UTC day's model requests went, tallied from each request's `usage` and `context_parts`: by part of the context, session, task, model and large entry, each as tokens by how they were paid (read from the provider cache, written to it, sent fresh, generated) and dollars. Dollars are what the provider reported, else the tokens at the model's list `price`. The totals are measured; the split across parts, and across the tasks a session worked on, is estimated",
+      "description": "where one UTC day's model requests went, tallied from each request's `usage` and `context_parts`: by part of the context, session, task, model, harness and large entry, each as tokens by how they were paid (read from the provider cache, written to it, sent fresh, generated) and dollars. Dollars are what the provider reported, else the tokens at the model's list `price`. The totals are measured; the split across parts, and across the tasks a session worked on, is estimated",
       "properties": {
         "day": {
           "$id": "urn:uuid:f3c6cd4d-ad07-421f-80b1-fe756454cd16",
@@ -107,6 +107,18 @@
           "stamped": true,
           "description": "by model eid: [read, write, fresh, generated, dollars, requests]"
         },
+        "harnesses": {
+          "$id": "urn:uuid:99788f6f-4dce-4eed-a8a6-e3cb89957f36",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 6,
+            "maxItems": 6
+          },
+          "stamped": true,
+          "description": "by the harness that ran the request: `yaks`, the graph's own, for one it wrote itself, else the CLI whose transcript or output it was read from (`claude`, `codex`, `grok`, …; empty where neither its account nor its session says): [read, write, fresh, generated, dollars, requests]"
+        },
         "plans": {
           "$id": "urn:uuid:5e71f0e6-5b7c-40fe-9f0e-20743d1c182b",
           "type": "object",
@@ -134,6 +146,10 @@
                 "type": "object",
                 "additionalProperties": { "type": "number" }
               },
+              "harnesses": {
+                "type": "object",
+                "additionalProperties": { "type": "number" }
+              },
               "models": {
                 "type": "object",
                 "additionalProperties": { "type": "number" }
@@ -145,7 +161,7 @@
             }
           },
           "stamped": true,
-          "description": "by the account whose plan its requests billed against (a transcript's request the account whose directory keeps it, a native harness's the account its provider's CLI signs in with here; a request paid per token bills none): the dollars they ran up on it, in all and by part, session, task, model, entry and (`metered`) each model's by session, which is what a limit on one model counts. Against that account's weekly limit, its dollars say what share of the week each row used"
+          "description": "by the account whose plan its requests billed against (a transcript's request the account whose directory keeps it, a native harness's the account its provider's CLI signs in with here; a request paid per token bills none): the dollars they ran up on it, in all and by part, session, task, model, harness, entry and (`metered`) each model's by session, which is what a limit on one model counts. Against that account's weekly limit, its dollars say what share of the week each row used"
         },
         "unpriced": {
           "$id": "urn:uuid:7ab5ece5-d15c-430b-84f4-210d37d17763",
@@ -289,7 +305,7 @@
       "noun": "spend",
       "verb": "show",
       "title": "Show where the tokens went",
-      "description": "Report where the model requests of a span of days went, from the tallies the duty keeps: each plan limit against its pace, a line for each topic with a share of the week (attended.share) saying how much of it the topic's sessions used, then the rankings the Spend page draws, from the same function: the parts of the context (read, written, fresh, generated), sessions (requests, tokens), tasks, large entries and models that cost most, by dollars. With session, reports one session instead: its totals, parts and models, and its requests in order, each with its model, account and tokens as paid. Reads only; changes nothing.",
+      "description": "Report where the model requests of a span of days went, from the tallies the duty keeps: each plan limit against its pace, a line for each topic with a share of the week (attended.share) saying how much of it the topic's sessions used, then the rankings the Spend page draws, from the same function: the parts of the context (read, written, fresh, generated), harnesses and sessions (requests, tokens), tasks, large entries and models that cost most, by dollars. With session, reports one session instead: its totals, parts, harnesses and models, and its requests in order, each with its model, account and tokens as paid. Reads only; changes nothing.",
       "input": {
         "since": {
           "type": "string",

@@ -23,7 +23,7 @@ import { partQuery } from '@yaks/session/parts'
 import { mention, type Props, useNamed, type View } from '@yaks/inspect'
 import { Head, Loading, Meter, Metrics, Rows, Section, Table } from '@yaks/ui'
 import { lasted, pretty } from '@yaks/ui/relative'
-import { breakdown, cell } from './breakdown.ts'
+import { breakdown, cell, entities, plain } from './breakdown.ts'
 import {
   merged,
   ranked,
@@ -381,12 +381,7 @@ let Breakdown = (
   },
 ) => {
   let rankings = breakdown(s)
-  useNamed(
-    io,
-    rankings.filter((r) => r.row != 'parts').flatMap((r) =>
-      r.rows.map((x) => x.key)
-    ),
-  )
+  useNamed(io, entities(rankings))
   let named = (k: string) => k ? mention(io, k) : h('span', {}, 'none')
   let parts = part(io, span)
   return h(
@@ -400,11 +395,16 @@ let Breakdown = (
         title: r.title,
         sub: r.sub,
         row: r.row,
-        named: r.row == 'parts' || r.row == 'models' ? 'whole' : 'name',
+        named: ['parts', 'harnesses', 'models'].includes(r.row)
+          ? 'whole'
+          : 'name',
         share,
         rows: r.rows.map((x): [string, number[]] => [x.key, [x.dollars]]),
         at: 0,
-        name: r.row == 'parts' ? parts : named,
+        name: r.row == 'parts' ? parts : (k) => {
+          let said = plain(r.row, k)
+          return said == null ? named(k) : h('span', {}, said)
+        },
         more: (_, k) => [
           ...cells.get(k)!.map((n, i) => cell(r.heads[i][1], n)),
           ...was ? [dollars(was.parts[k]?.[4] ?? 0)] : [],

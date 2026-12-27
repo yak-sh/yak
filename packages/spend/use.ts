@@ -102,7 +102,7 @@ export let charged = (shares: Shares, lines: Map<Eid, Line>) =>
  *   resets: '2026-10-27T12:00:00Z', at: '2026-10-21T12:00:00Z' }
  * let sessions = { head: 100, helper: 50, other: 150 }
  * let day = { ...empty('2026-10-21'), plans: { c: { dollars: 300, parts: {}, sessions, tasks: {},
- *   models: { f: 50 }, metered: { f: { head: 10, other: 40 } }, entries: {} } } }
+ *   models: { f: 50 }, metered: { f: { head: 10, other: 40 } }, harnesses: {}, entries: {} } } }
  * let asked = (limits: typeof week[]) => uses({
  *   shares: { share: new Map([['funnel', 0.25]]), up: new Map() },
  *   lines: new Map([['head', { topic: 'funnel' }], ['helper', { parent: 'head' }]]),

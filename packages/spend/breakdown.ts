@@ -7,7 +7,7 @@
  * @module
  */
 import { ranked, type Rows, type Spend } from './tally.ts'
-import { tokens } from './words.ts'
+import { harness, tokens } from './words.ts'
 
 /** A number beside a row's dollars, and how it reads. */
 export type Head = [name: string, kind: 'tokens' | 'count']
@@ -45,6 +45,15 @@ let SHAPES: [
       'tokens',
     ]],
     (ns) => ns.slice(0, 4),
+  ],
+  [
+    'harnesses',
+    'Harnesses',
+    'Which program ran the agent loop that made each request: our own, or a provider’s CLI whose transcript it was read from.',
+    Infinity,
+    4,
+    [['requests', 'count'], ['tokens', 'tokens']],
+    (ns) => [ns[5], sum(ns)],
   ],
   [
     'sessions',
@@ -117,6 +126,17 @@ export let breakdown = (
       cells: beside(ns),
     })),
   }))
+
+/** What a row is called where its key is no entity: a part by its own name, a
+ * harness by what it is called. An entity's row is named from the graph. */
+export let plain = (row: Rows, key: string): string | undefined =>
+  row == 'parts' ? key : row == 'harnesses' ? harness(key) : undefined
+
+/** The entities a tally's rankings name. */
+export let entities = (rankings: Ranking[]): string[] =>
+  rankings.flatMap((r) =>
+    r.rows.map((x) => x.key).filter((k) => plain(r.row, k) == null)
+  )
 
 /** A number beside a row's dollars, as it reads. */
 export let cell = (kind: Head[1], n: number): string =>
