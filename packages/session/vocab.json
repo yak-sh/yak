@@ -2423,7 +2423,7 @@
       "noun": "session",
       "verb": "compaction",
       "title": "Report how native sessions kept their context",
-      "description": "Report, for each native session started in [from, until) by its created.at, its asks, the most input tokens one request carried (usage.input_tokens), its summaries (checkpoint lines), its drop calls and its lines marked droppable and archived, with totals and the median peak. Imported transcripts are left out. No date bounds reads every session. Returns JSON in content.body and output.value; no stored rollup.",
+      "description": "Report, for each native session started in [from, until) by its created.at, its asks, the most tokens one request left in its context (peak_context_tokens), its summaries (checkpoint lines), its drop calls and its lines marked droppable and archived, with totals and the median peak. Imported transcripts are left out. No date bounds reads every session. Returns JSON in content.body and output.value; no stored rollup.",
       "input": {
         "from": {
           "type": "string",

@@ -116,6 +116,7 @@ export {
 } from './media.ts'
 
 export {
+  contextTokens,
   COST,
   dollars,
   hourly,
@@ -124,6 +125,7 @@ export {
   modelDoc,
   PRICE,
   type Price,
+  promptTokens,
   PROVIDER,
   RATE_LIMIT,
   tier,

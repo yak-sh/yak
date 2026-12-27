@@ -72,6 +72,7 @@ import type {
 import {
   ANSWER,
   type Answer,
+  contextTokens,
   declined,
   type Executor,
   type Item,
@@ -103,7 +104,6 @@ import {
   type Tool as Declared,
   type ToolCall,
   UNANCHORED,
-  USAGE,
   type WebRead,
   type Withholds,
 } from '@yaks/model'
@@ -178,6 +178,7 @@ import {
 import { StepHandoff } from './draining.ts'
 import {
   contextOf,
+  counted as contextAt,
   type Figures,
   meterLine,
   type Over,
@@ -186,12 +187,10 @@ import {
 } from './meter.ts'
 import { treeMeter } from './tree-meter.ts'
 
-/** The tokens an anchor's conversation holds, as its provider counted them:
- * the anchored ask's input and its reply's output (@yaks/model
- * `Request.history`); nothing where it kept no usage. */
+/** The tokens an anchor's conversation holds, as its provider counted them
+ * (@yaks/model `Request.history`); nothing where it kept no usage. */
 let historyOf = (ask: Bundle): { history?: number } => {
-  let usage = comp(ask, USAGE)
-  let n = Number(usage?.input_tokens) + Number(usage?.output_tokens)
+  let n = contextAt(ask)
   return Number.isSafeInteger(n) && n > 0 ? { history: n } : {}
 }
 
@@ -1184,17 +1183,24 @@ let compaction = async (o: {
   let asks = o.entries.filter((b) =>
     kindOf(b) == 'ask' && (!mark || seqOf(b) > seqOf(mark))
   )
-  let count = (b?: Bundle) =>
-    Number(comp(b ?? {} as Bundle, USAGE)?.input_tokens)
   // A count taken under other archive marks weighed another context.
-  let last = asks.findLast((b) => count(b) > 0 && comp(b, ASK)?.to == o.model)
+  let last = asks.findLast((b) =>
+    contextAt(b) > 0 && comp(b, ASK)?.to == o.model
+  )
   let counted = last && comp(last, ASK)?.pruning === pruning(o.entries)
     ? last
     : undefined
-  let after = counted ? o.said.filter((b) => seqOf(b) > seqOf(counted)) : o.said
+  // The count holds the reply too, so the lines that ask wrote are not added.
+  let wrote = (b: Bundle) =>
+    [OUTPUT, CALL, 'web_read'].some((c) =>
+      comp(b, c)?.source == counted!.entity.eid
+    )
+  let after = counted
+    ? o.said.filter((b) => seqOf(b) > seqOf(counted) && !wrote(b))
+    : o.said
   let weight = Math.max(
     o.measured,
-    counted ? count(counted) + sum((await weigh(after)).sizes) : 0,
+    counted ? contextAt(counted) + sum((await weigh(after)).sizes) : 0,
   )
   if (
     !o.force && weight <= hard &&
@@ -3743,11 +3749,11 @@ export let react = async (
   if (
     idle && summarizer && settled.status == 'settled' && !reply.cut &&
     !from && !questions && sending?.window == null &&
-    Number(reply.usage?.input_tokens) > idle.tokens
+    (contextTokens(reply.usage) ?? 0) > idle.tokens
   ) {
     idle.schedule(() =>
       prepareCheckpoint(
-        { ...cut, measured: Number(reply.usage?.input_tokens) },
+        { ...cut, measured: contextTokens(reply.usage)! },
         deps,
         ask.entity.eid,
         modelName,

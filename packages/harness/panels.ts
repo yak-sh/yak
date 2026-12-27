@@ -4,6 +4,7 @@ import { hideCompletedChild, sessionTree } from './tree.ts'
 /** Sidebar contributions: one graph read and one renderer, added as one row. */
 import { type ComponentType, createElement as h, Fragment } from 'react'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
+import { contextTokens } from '@yaks/model/vocab'
 import type { Local } from './local.ts'
 import { indicator } from './status.ts'
 
@@ -234,7 +235,7 @@ export let panels: Panel[] = [
         typeof value == 'number' && Number.isFinite(value) && value >= 0
           ? compactCount(value)
           : undefined
-      let input = tokens(usage?.input_tokens)
+      let context = tokens(contextTokens(usage))
       let output = tokens(usage?.output_tokens)
       let cached = tokens(usage?.cached_tokens)
       return h(
@@ -243,9 +244,9 @@ export let panels: Panel[] = [
         h(
           'div',
           { wrap: '1' },
-          input === undefined
-            ? 'Input context: unavailable'
-            : 'Input context: ' + input + ' tokens',
+          context === undefined
+            ? 'Context: unavailable'
+            : 'Context: ' + context + ' tokens',
         ),
         output === undefined
           ? null

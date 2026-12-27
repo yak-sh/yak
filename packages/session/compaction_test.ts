@@ -52,7 +52,7 @@ let lines = [
 let row = (session: string, o: Record<string, unknown>) => ({
   session,
   asks: 0,
-  peak_input_tokens: null,
+  peak_context_tokens: null,
   summaries: 0,
   drop_calls: 0,
   droppable: 0,
@@ -63,15 +63,15 @@ let row = (session: string, o: Record<string, unknown>) => ({
 test('compaction counts each native session and leaves out imported ones', () => {
   let r = compactionOf(sessions, lines, { from: at })
   equal(r.sessions.map(({ at: _, ...s }) => s), [
-    row('early', { asks: 1, peak_input_tokens: 1_000 }),
+    row('early', { asks: 1, peak_context_tokens: 1_000 }),
     row('a', {
       asks: 2,
-      peak_input_tokens: 90_000,
+      peak_context_tokens: 90_000,
       drop_calls: 1,
       droppable: 2,
       archived: 1,
     }),
-    row('b', { asks: 2, peak_input_tokens: 300_000, summaries: 2 }),
+    row('b', { asks: 2, peak_context_tokens: 300_000, summaries: 2 }),
   ])
   equal(r.total, {
     sessions: 3,
@@ -82,8 +82,8 @@ test('compaction counts each native session and leaves out imported ones', () =>
     dropping_sessions: 1,
     droppable: 2,
     archived: 1,
-    peak_input_tokens: 300_000,
-    median_peak_input_tokens: 90_000,
+    peak_context_tokens: 300_000,
+    median_peak_context_tokens: 90_000,
   })
   throws(() => compactionOf([], [], { from: at, until: at }))
 })

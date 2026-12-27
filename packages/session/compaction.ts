@@ -1,5 +1,5 @@
-// How native sessions kept their context: per session, the most input one
-// request carried, the summaries written for it, the `drop` calls it made and
+// How native sessions kept their context: per session, the fullest one
+// request left it, the summaries written for it, the `drop` calls it made and
 // the lines marked droppable and archived. Sessions are chosen by when they
 // started, so a period's figures compare with another's; an imported
 // transcript (`session.transcript`) is not a native session and is left out.
@@ -9,6 +9,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { and, eq, ge, list, lt, or, present, want } from '@yaks/query'
 import { cacheTime } from './cache.ts'
+import { counted } from './meter.ts'
 
 export type CompactionOpts = { from?: string; until?: string; session?: string }
 
@@ -16,7 +17,7 @@ export type CompactionSession = {
   session: string
   at: string | null
   asks: number
-  peak_input_tokens: number | null
+  peak_context_tokens: number | null
   summaries: number
   drop_calls: number
   droppable: number
@@ -32,8 +33,8 @@ export type CompactionTotals = {
   dropping_sessions: number
   droppable: number
   archived: number
-  peak_input_tokens: number | null
-  median_peak_input_tokens: number | null
+  peak_context_tokens: number | null
+  median_peak_context_tokens: number | null
 }
 
 export type CompactionReport = {
@@ -56,7 +57,7 @@ let median = (ns: number[]): number | null => {
 }
 
 let totals = (rows: CompactionSession[]): CompactionTotals => {
-  let peaks = rows.flatMap((r) => r.peak_input_tokens ?? [])
+  let peaks = rows.flatMap((r) => r.peak_context_tokens ?? [])
   return {
     sessions: rows.length,
     asks: sum(rows, 'asks'),
@@ -66,8 +67,8 @@ let totals = (rows: CompactionSession[]): CompactionTotals => {
     dropping_sessions: rows.filter((r) => r.drop_calls > 0).length,
     droppable: sum(rows, 'droppable'),
     archived: sum(rows, 'archived'),
-    peak_input_tokens: peaks.length ? Math.max(...peaks) : null,
-    median_peak_input_tokens: median(peaks),
+    peak_context_tokens: peaks.length ? Math.max(...peaks) : null,
+    median_peak_context_tokens: median(peaks),
   }
 }
 
@@ -97,7 +98,7 @@ export let compactionOf = (
       session: s.entity.eid,
       at: Number.isFinite(Date.parse(at)) ? new Date(at).toISOString() : null,
       asks: 0,
-      peak_input_tokens: null,
+      peak_context_tokens: null,
       summaries: 0,
       drop_calls: 0,
       droppable: 0,
@@ -111,9 +112,9 @@ export let compactionOf = (
     seen.add(b.entity.eid)
     if (b.ask) {
       row.asks++
-      let input = Number(comp(b, 'usage').input_tokens)
-      if (input > 0) {
-        row.peak_input_tokens = Math.max(row.peak_input_tokens ?? 0, input)
+      let held = counted(b)
+      if (held > 0) {
+        row.peak_context_tokens = Math.max(row.peak_context_tokens ?? 0, held)
       }
     }
     if (b.checkpoint) row.summaries++

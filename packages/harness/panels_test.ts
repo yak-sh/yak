@@ -45,7 +45,7 @@ test('context panel reads only the selected transcript, including its inherited 
   assertEquals(calls, [])
   assertEquals(await panel.read(context(read, 'child')), rows)
   assertEquals(calls, ['child'])
-  assert((text(rows)).includes('Input context: 12 tokens'))
+  assert((text(rows)).includes('Context: 12 tokens'))
 })
 
 test('context panel uses latest reported ask in transcript order, not totals or sequence order', () => {
@@ -69,7 +69,7 @@ test('context panel uses latest reported ask in transcript order, not totals or 
     },
   ])
   assert(!rendered.includes('Last reported request'))
-  assert(rendered.includes('Input context: 25 tokens'))
+  assert(rendered.includes('Context: 28 tokens'))
   assert(rendered.includes('Output: 3 tokens'))
   assert(rendered.includes('Cached: 0 tokens'))
   assert(!rendered.includes('900'))
@@ -79,7 +79,7 @@ test('context panel uses latest reported ask in transcript order, not totals or 
 test('context panel handles unavailable and optional usage without carrying old counts forward', () => {
   for (let rows of [[], [row('pending', 1)]]) {
     let rendered = text(rows)
-    assert(rendered.includes('Input context: unavailable'))
+    assert(rendered.includes('Context: unavailable'))
     assert(!rendered.includes('Output:'))
     assert(!rendered.includes('Cached:'))
   }
@@ -87,12 +87,12 @@ test('context panel handles unavailable and optional usage without carrying old 
     row('old', 1, { input_tokens: 55, output_tokens: 7, cached_tokens: 5 }),
     row('new', 2, { input_tokens: 0 }),
   ])
-  assert(rendered.includes('Input context: 0 tokens'))
+  assert(rendered.includes('Context: 0 tokens'))
   assert(!rendered.includes('Output:'))
   assert(!rendered.includes('Cached:'))
   assert(
     (text([row('partial', 1, { output_tokens: 4 })])).includes(
-      'Input context: unavailable',
+      'Context: unavailable',
     ),
   )
 })
@@ -130,7 +130,7 @@ test('context panel compacts displayed counts without changing usage', () => {
   }
   const before = JSON.stringify(usage)
   const rendered = text([row('large', 1, usage)])
-  assert(rendered.includes('Input context: 273k tokens'))
+  assert(rendered.includes('Context: 274.2k tokens'))
   assert(rendered.includes('Output: 1.2k tokens'))
   assert(rendered.includes('Cached: 1m tokens'))
   assert(!rendered.includes('Last reported request'))

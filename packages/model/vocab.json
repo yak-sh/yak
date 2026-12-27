@@ -289,7 +289,7 @@
       "component": true,
       "journal": false,
       "type": "object",
-      "description": "provider-reported token counts for one completed model request, stored on the entry for that request; not cumulative, and not an estimate of current context size",
+      "description": "provider-reported token counts for one completed model request, stored on the entry for that request; not cumulative across requests; a request that took several messages from the model sums them, and context_tokens says how full it left the context",
       "properties": {
         "input_tokens": {
           "$id": "urn:uuid:11c8aa4c-e270-4584-9cd8-c2ec572bef64",
@@ -335,6 +335,11 @@
           "$id": "urn:uuid:3f247ef3-4916-4ce1-a2ba-6b64eeba66f3",
           "type": "integer",
           "description": "web searches the provider ran for the request, each billed at the model's web_search price"
+        },
+        "context_tokens": {
+          "$id": "urn:uuid:e9b3a348-60f8-468a-ba35-3670165345b6",
+          "type": "integer",
+          "description": "tokens the context held as the request ended: what its last message read plus what it wrote; set where the other counts sum several messages, else input_tokens plus output_tokens says it"
         }
       }
     },

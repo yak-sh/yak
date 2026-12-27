@@ -260,7 +260,7 @@ export let transcriptUsage = async (
     let rows = await g.read(
       line`${
         sub(within(segment))
-      }&.ask&.usage&.fields=ask.to,ask.through,usage.input_tokens,usage.output_tokens,usage.total_tokens,usage.cached_tokens,usage.reasoning_tokens&.order=-entry.seq&.limit=1`,
+      }&.ask&.usage&.fields=ask.to,ask.through,usage.input_tokens,usage.output_tokens,usage.total_tokens,usage.cached_tokens,usage.reasoning_tokens,usage.context_tokens&.order=-entry.seq&.limit=1`,
     )
     if (rows.length) return rows
   }

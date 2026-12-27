@@ -21,6 +21,7 @@ import {
   ACCOUNTS,
   acknowledged,
   began,
+  contextTokens,
   type Item,
   type Lent,
   type Limit,
@@ -249,12 +250,16 @@ let hosted = (p: Frame) => p.type == 'tool_use' && WEB.includes(p.name)
 let searched = (p: Frame) => p.type == 'tool_use' && p.name == SEARCH
 
 // Two messages' usage as one: a step that read the web read and wrote what
-// each message the model wrote around its reads did.
+// each message the model wrote around its reads did. Each read the whole prompt
+// again, so the context is the last one's, never the sum.
 let plus = (a: Usage | undefined, b: Usage): Usage => {
   if (!a) return b
   let sum: Record<string, number> = { ...a }
   for (let [k, n] of Object.entries(b)) sum[k] = (sum[k] ?? 0) + (n ?? 0)
-  return sum as Usage
+  return {
+    ...sum,
+    context_tokens: contextTokens(b) || contextTokens(a),
+  } as Usage
 }
 
 /** A reply's usage from the API's usage fields, which count cache reads and
@@ -342,10 +347,11 @@ export type Turn = {
  * `message_delta` carries; an `assistant` frame holds the count it started
  * with. A message that used the CLI's web tools ({@link WEB}) is followed by
  * the one the model writes with what they read, and the reply holds both, its
- * usage their sum. So is a message cut at its output limit (`max_tokens`),
- * which the CLI has the model go on from whatever `--max-turns` says, and one
- * that came to nothing but thinking, which the CLI may ask for again when its
- * stream breaks. Any other second message is a protocol error.
+ * usage their sum and its `context_tokens` the last one's. So is a message cut
+ * at its output limit (`max_tokens`), which the CLI has the model go on from
+ * whatever `--max-turns` says, and one that came to nothing but thinking, which
+ * the CLI may ask for again when its stream breaks. Any other second message is
+ * a protocol error.
  * A message that requests a call is read through its `message_delta`,
  * which the CLI writes before it dispatches the call, and reading stops there,
  * or once the CLI has answered each web use written ahead of the call.

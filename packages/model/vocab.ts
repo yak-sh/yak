@@ -43,7 +43,30 @@ export type Usage = {
   /** web searches a provider ran for the request, each billed at
    * {@link Price} `web_search` */
   web_searches?: number
+  /** what the context held as the request ended, where its counts sum several
+   * messages (read it through {@link contextTokens}) */
+  context_tokens?: number
 }
+
+/** The prompt a long-context price is judged by: one message's, never the sum
+ * of several. */
+/// promptTokens({ input_tokens: 205, context_tokens: 109 }) -> 109
+/// promptTokens({ input_tokens: 100, output_tokens: 5 }) -> 100
+export let promptTokens = (n: Usage): number =>
+  Math.min(n.input_tokens ?? 0, n.context_tokens ?? Infinity)
+
+/** How full a request left its model's context: what its last message read
+ * plus what it wrote. The other counts are what the request cost, so a step of
+ * several messages, each reading the whole prompt again, sums them and says
+ * its context apart. */
+/// contextTokens({ input_tokens: 100, output_tokens: 5 }) -> 105
+/// contextTokens({ input_tokens: 205, output_tokens: 9, context_tokens: 109 }) -> 109
+/// contextTokens({ output_tokens: 5 }) -> undefined
+export let contextTokens = (n?: Usage): number | undefined =>
+  n?.context_tokens ??
+    (n?.input_tokens == null
+      ? undefined
+      : n.input_tokens + (n.output_tokens ?? 0))
 
 /** What a model costs, in dollars per million tokens: the `price` component
  * on its row. `cached` is the price of an input token the provider read from
@@ -140,7 +163,7 @@ export let tier = (price: Price, input: number): Price => {
  */
 export let weigh = (listed: Price, n: Usage): number => {
   let input = n.input_tokens ?? 0
-  let price = tier(listed, input)
+  let price = tier(listed, promptTokens(n))
   let cached = Math.min(n.cached_tokens ?? 0, input)
   let written = Math.min(n.cache_write_tokens ?? 0, input - cached)
   return dollars(

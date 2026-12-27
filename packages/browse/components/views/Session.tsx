@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import { type ReactNode, useMemo, useState } from 'react'
 import type { Bundle } from '@yaks/graph'
+import { contextTokens, type Usage } from '@yaks/model/vocab'
 import { block, Time } from '@yaks/ui'
 import { type Mention, mentions, parse } from '@yaks/markdown'
 import { UrlVal } from '@yaks/ux'
@@ -297,9 +298,10 @@ export let Session = (
   let live = awake(e)
   let status = graphStanding(e)
   let fault = e.exception?.value ?? e.failed?.reason
-  let context = rows.findLast((b) =>
-    (b.usage as { input_tokens?: number } | undefined)?.input_tokens
-  )?.usage as { input_tokens: number } | undefined
+  let context = contextTokens(
+    rows.findLast((b) => contextTokens(b.usage as Usage | undefined))
+      ?.usage as Usage | undefined,
+  )
   // The facts fold behind the one lifecycle fact worth keeping in the bar.
   let started = e.created?.at
   let gist = started ? `started ${ago(started)}` : 'not started'
@@ -355,7 +357,7 @@ export let Session = (
         <Dot status={status} />
         {embedded(e) && <Id e={e} />}
         <SessionSummary e={e} gist={gist} />
-        <SessionContext tokens={context?.input_tokens} />
+        <SessionContext tokens={context} />
         {live && (
           <Stop type='button' onClick={() => stopSession(e.eid)}>
             ■ stop

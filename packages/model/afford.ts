@@ -1,7 +1,7 @@
 // A caller supplies an upper bound on every input token the provider may bill,
 // including retained history and provider framing. Estimates are not bounds.
 import type { Request } from './mod.ts'
-import { type Price, tier, type Usage, weigh } from './vocab.ts'
+import { type Price, promptTokens, tier, type Usage, weigh } from './vocab.ts'
 
 export type Affordable = { tokens: number; dollars: number }
 
@@ -255,7 +255,7 @@ export let measured = (
   if (n.cache_write_tokens != null) {
     return { dollars: weigh(price, n), reported: false }
   }
-  price = tier(price, n.input_tokens)
+  price = tier(price, promptTokens(n))
   let input = Math.max(
     price.input,
     price.cached ?? price.input,

@@ -743,8 +743,12 @@ test('a step reading the web is one reply: the CLI runs its web tools, and the r
     got: 'Yaks are bovines.',
   }])
   assertEquals(
-    [reply!.usage?.input_tokens, reply!.usage?.output_tokens],
-    [20, 10],
+    [
+      reply!.usage?.input_tokens,
+      reply!.usage?.output_tokens,
+      reply!.usage?.context_tokens,
+    ],
+    [20, 10, 16],
   )
   await assertRejects(
     () => read(req, [said({ type: 'text', text: 'one' }), of('n')]),
@@ -814,8 +818,12 @@ test('a message cut at its output limit goes on in the next, as one reply', asyn
     ['one, ', 'two', 'call'],
   )
   assertEquals(
-    [reply!.usage?.input_tokens, reply!.usage?.output_tokens],
-    [30, 15],
+    [
+      reply!.usage?.input_tokens,
+      reply!.usage?.output_tokens,
+      reply!.usage?.context_tokens,
+    ],
+    [30, 15, 15],
   )
 })
 

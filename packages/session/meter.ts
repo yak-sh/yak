@@ -4,8 +4,14 @@
 // choose for itself to fork, script or drop before compaction must, and,
 // where its account runs over its weekly pace, finish rather than widen.
 
-import type { Bundle, Comp } from '@yaks/graph'
-import { type Price, tier, USAGE } from '@yaks/model/vocab'
+import type { Bundle } from '@yaks/graph'
+import {
+  contextTokens,
+  type Price,
+  tier,
+  USAGE,
+  type Usage,
+} from '@yaks/model/vocab'
 import type { TreeMeter } from './tree-meter.ts'
 import { kindOf, seqOf } from './state.ts'
 import { checkpointOf } from './pruning.ts'
@@ -13,7 +19,7 @@ import { checkpointOf } from './pruning.ts'
 /** An account running over its weekly pace: its name and the points. */
 export type Over = { account: string; points: number }
 
-/** A turn's figures: the input tokens its provider counted for the newest
+/** A turn's figures: the context its provider counted for the newest
  * request since the last checkpoint (none before one is counted), the
  * model's window in tokens, the context past which the oldest lines are
  * summarized (none without a summarizer), the session's spend in dollars
@@ -27,10 +33,11 @@ export type Figures = {
   over?: Over
 }
 
-let counted = (b: Bundle) =>
-  Number((b[USAGE] as Comp | undefined)?.input_tokens)
+/** How full an ask left its model's context, as its provider counted it. */
+export let counted = (ask: Bundle): number =>
+  contextTokens(ask[USAGE] as Usage | undefined) ?? 0
 
-/** The tokens the provider counted for the newest request since the last
+/** The context the provider counted for the newest request since the last
  * checkpoint: a request before it held what the summary replaced. */
 export let contextOf = (entries: Bundle[]): number | undefined => {
   let mark = checkpointOf(entries)

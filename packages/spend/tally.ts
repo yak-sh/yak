@@ -15,7 +15,7 @@
  */
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import type { Paid, Price, Usage } from '@yaks/model'
-import { dollars, hourly, tier } from '@yaks/model/vocab'
+import { dollars, hourly, promptTokens, tier } from '@yaks/model/vocab'
 
 /** One day's tally, as `spend{…}` holds it. */
 export type Spend = {
@@ -260,7 +260,7 @@ let gather = ({ spend: out, fixed, billed }: Sum, b: Bundle, rates: Rates) => {
   let model = models.find((m) => rates.prices.has(m)) ?? models[0] ?? ''
   let listed = rates.prices.get(model)
   // A long prompt is billed whole at its model's long-context rates.
-  let price = listed && tier(listed, u.input_tokens ?? 0)
+  let price = listed && tier(listed, promptTokens(u))
   let kept = hourly(u)
   let weigh = (p: Paid) => price ? dollars(price, p, kept) : 0
   let parts = partsOf(b)

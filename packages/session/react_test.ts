@@ -1499,6 +1499,34 @@ test('a transcript compacts where its window fits beside the reply, or at its ro
   assertEquals(await summarized(60_000, { compact_at: 50_000 }), true)
 })
 
+test('a step of two messages fills the context its last one held, not their sum', async () => {
+  let g = world()
+  await g.apply([{
+    entity: { eid: ids.m },
+    model: { context: 100_000, compact_at: 50_000 },
+  }])
+  let summarizer = counting(() => says('sum', 'The story so far.'))
+  let { model, asked } = scripted([
+    {
+      ...calls(['c1', 'hi']),
+      usage: {
+        input_tokens: 80_000,
+        output_tokens: 300,
+        context_tokens: 40_200,
+      },
+    },
+    says('r2', 'done'),
+  ])
+  await rest(g, ids.s, {
+    model,
+    tools: [echo],
+    mint,
+    compactModel: { model: summarizer.model, name: 'fake-1' },
+  })
+  assertEquals(summarizer.asked.length, 0)
+  assertStringIncludes(metered(asked[1])[0], 'held 40,200 of a 100,000-token')
+})
+
 test('a summary leaves the newest lines as they were', async () => {
   let g = world()
   await g.apply([{
