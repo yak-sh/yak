@@ -382,6 +382,8 @@ registration, takes an `answer`, lists a person's own (`mine`) and gives their
 `calendar` link. The host vouches for the person and lends their proved number
 and their row among the app's people. `@yaks/forms/feed` keeps each person's
 private calendar of the events they registered for, and answers its token.
+`formDoors` from `@yaks/forms/store-doors` is the routes a store answers both
+at, beside its forms.
 
 ## Filling forms
 

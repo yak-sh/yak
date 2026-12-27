@@ -3,7 +3,12 @@ import { gitLoan } from '@yaks/directory/directory-git'
 import { reset } from '@yaks/durable-object/door'
 import { type Row as DirectoryRow } from '@yaks/platform/directory-row'
 import { builtIn, PASS, passOpen, roleLevel, roleRows } from '@yaks/member'
-import { type Erasing, TRASH_DOORS, trashDoor } from '@yaks/store/graph-trash'
+import { type Erasing, TRASH_DOORS, trashDoors } from '@yaks/store/graph-trash'
+import { kernelOnly } from '@yaks/store/kernel-door'
+import { uploadDoors } from '@yaks/blob/upload-doors'
+import { formDoors } from '@yaks/forms/store-doors'
+import { searchRoutes } from '@yaks/documents/search-routes'
+import { recoveryDoor } from '@yaks/session/recovery-door'
 import { outbox, rowsErased, rowsKey } from '@yaks/directory/erasure-outbox'
 import { marked } from '@yaks/cloudflare/alarm-logs'
 import { formatted } from '@yaks/query/corrections'
@@ -219,7 +224,6 @@ import {
   type Handler,
   json,
   type PeerWriter,
-  readBody,
   refuse,
   served,
   signed,
@@ -310,7 +314,6 @@ import { mourned } from './deaths.ts'
 import {
   announceRelease,
   broadcast,
-  drafted,
   releaseVersion,
 } from '@yaks/store/page-notice'
 import { rowNames } from '@yaks/store/row-names'
@@ -333,7 +336,7 @@ import { heldBy } from '@yaks/mail/mailboxes'
 import { posting } from '@yaks/mail/posting'
 import { subscription } from '@yaks/mail/notices'
 import { noticing } from './notices.ts'
-import { door as formDoor, FORM } from '@yaks/forms/routes'
+import { door as formDoor } from '@yaks/forms/routes'
 import { formsOptions, signupHost } from './forms-host.ts'
 import {
   type Level,
@@ -5759,42 +5762,9 @@ export class Store extends Durable {
     return this.#routeStanding(request, () => this.#answer(request, notice))
   }
 
-  #uploadReads?: {
-    app: string
-    read: ReturnType<typeof import('@yaks/blob/uploads').uploadReads>
-  }
-  async #uploadServable(request: Request): Promise<Response> {
-    let { servableUploads, uploadReads, uploadAddress, UPLOAD_BATCH } =
-      await import('@yaks/blob/uploads')
-    let app = this.#get('app')
-    let batch = request.method == 'POST'
-    let query = new URL(request.url).searchParams
-    let asks: unknown = batch
-      ? await request.json()
-      : [{ sha: query.get('sha'), eid: query.get('rep') }]
-    if (
-      !app || !Array.isArray(asks) || !asks.length ||
-      asks.length > UPLOAD_BATCH || !asks.every(uploadAddress)
-    ) {
-      return json({ error: 'NotFound', message: 'no route' }, 404)
-    }
-    await this.#auth(request)
-    let read = (all: typeof asks) =>
-      servableUploads(
-        (line) => this.#graph.read(line as Line, { person: null, level: null }),
-        app,
-        all,
-      )
-    if (batch) return json(await read(asks))
-    if (this.#uploadReads?.app != app) {
-      this.#uploadReads = { app, read: uploadReads(read) }
-    }
-    return json(await this.#uploadReads.read(asks[0]))
-  }
-
   // What this store answers beside its reads and writes: the directory's own
-  // doors (@yaks/directory/directory-doors), and every store's
-  // (@yaks/store/store-doors).
+  // doors (@yaks/directory/directory-doors), every store's
+  // (@yaks/store/store-doors), and those of the packages an app composes.
   #doors = [
     ...directoryDoors({
       directory: () => this.kind == 'directory',
@@ -5864,8 +5834,113 @@ export class Store extends Durable {
         mourned: async () =>
           await this.#ctx.storage.get<string>?.(MOURNED) ?? null,
       },
+      broadcast: (packet, request) => this.#broadcast(packet, request),
+      traces: {
+        steer: (asked) => this.#traces.steer(asked),
+        delivery: () => !!this.#bind.ERRORS,
+      },
     }),
+    ...trashDoors({
+      graph: () => this.#graph,
+      kernel: () => this.#kernelGraph(this.#graph),
+      directory: () => this.kind == 'directory',
+      authenticate: (request) => this.#auth(request),
+      drop: (shas) => this.#dropUploads(shas),
+      purge: (write) => {
+        if (!this.#appCopy()) return write()
+        return this.#mutateApp('purge app history', () => {
+          let done = write()
+          if (isPromise(done)) throw new Error('App purge must be synchronous')
+        })
+      },
+      erasing: () => this.#erasing(),
+    }),
+    {
+      method: 'GET',
+      path: '/face/matches',
+      handle: (request: Request) => this.#faces.matches(request, this.#graph),
+    },
+    ...kernelOnly([
+      ...uploadDoors({
+        app: () => this.#get('app'),
+        authenticate: (request) => this.#auth(request),
+        read: (line) =>
+          this.#graph.read(line as Line, { person: null, level: null }),
+      }),
+      // An app's form, whoever asks: the edge vouches the person and answers
+      // the browser (@yaks/serving/app-forms).
+      ...formDoors({
+        signup: () => signupHost(this.#stored(this.#graph)),
+        form: (request) => this.#form(request, this.#graph),
+      }),
+      {
+        method: '*',
+        path: '/notices',
+        handle: (request) =>
+          subscription(request, noticing(this.#stored(this.#graph))),
+      },
+      {
+        method: '*',
+        path: '/branches*',
+        handle: (request) => this.#branching(request),
+      },
+      // #kernelGraph supplies trust and keeps the journal and observers.
+      {
+        method: '*',
+        path: '/attribute',
+        handle: (request) =>
+          attributeDoor(request, () => this.#kernelGraph(this.#graph)),
+      },
+      // Entities that died in another app of the space: what refers to them
+      // here follows its death rules, as the platform's own write.
+      {
+        method: 'POST',
+        path: MOURN,
+        handle: (request) =>
+          mournDoor(request, {
+            graph: () => this.#graph,
+            vocab: () => this.#vocab,
+            trust: (rows) => this.#trust(rows, null),
+          }),
+      },
+      {
+        method: 'POST',
+        path: '/face/clear',
+        handle: async () => {
+          await this.#faces.forget(this.#kernelGraph(this.#graph))
+          return Response.json({ ok: true })
+        },
+      },
+      ...searchRoutes({
+        get: (ids, comps, opts) => this.#graph.get(ids, comps, opts),
+        words: (text, reader, { limit, within }) =>
+          this.#found(text, reader, {
+            limit,
+            screen: within
+              ? this.#screened(reader)(within) ?? undefined
+              : undefined,
+          }),
+        meaning: (reader) =>
+          meaning({
+            storage: {
+              statements: this.#texts.statements,
+              screen: this.#screened(reader),
+            },
+            vocab: this.#vocab,
+            derived: this.#host.derived,
+            graph: this.#graph,
+            embedders: this.#embedders,
+          }, { embedder: EMBEDDER }),
+      }),
+      recoveryDoor(async () =>
+        (await import('./models.ts')).appModels(this.#stored(this.#graph))
+      ),
+    ]),
   ]
+
+  // A search narrowed by a filter line, over what a reader may see.
+  #screened = (reader: ReadOpts) => (line: string) =>
+    this.#texts.screen(line, this.#graph.scope(reader))
 
   async #answer(request: Request, notice: number | null): Promise<Response> {
     let path = new URL(request.url).pathname
@@ -5905,61 +5980,10 @@ export class Store extends Durable {
         () => this.#onBranch(request, id),
       )
     }
-    if (
-      kernel && (path == '/uploads/servable' && request.method == 'GET' ||
-        path == '/uploads/permissions' && request.method == 'POST')
-    ) {
-      return await this.#uploadServable(request)
-    }
-    if (
-      TRASH_DOORS.includes(path)
-    ) {
-      if (!kernel) await this.#auth(request)
-      return trashDoor(
-        request,
-        kernel ? this.#kernelGraph(this.#graph) : this.#graph,
-        this.kind == 'directory',
-        (shas) => this.#dropUploads(shas),
-        (write) => {
-          if (!this.#appCopy()) return write()
-          return this.#mutateApp('purge app history', () => {
-            let done = write()
-            if (isPromise(done)) {
-              throw new Error('App purge must be synchronous')
-            }
-          })
-        },
-        this.#erasing(),
-      )
-    }
     let said = await answering(this.#doors, request)
     if (said) return said
-    if (path == '/signup' && kernel) {
-      let { signupIn } = await import('@yaks/forms/signup')
-      return signupIn(request, signupHost(this.#stored(this.#graph)))
-    }
-    if (path == '/calendar' && kernel) {
-      let { calendarIn } = await import('@yaks/forms/feed')
-      return calendarIn(request, signupHost(this.#stored(this.#graph)))
-    }
-    // An app's form, whoever asks (@yaks/forms/routes): the edge vouches the
-    // person and answers the browser (@yaks/serving/app-forms).
-    if (path.startsWith(FORM) && kernel) {
-      return await this.#form(request, this.#graph)
-    }
-    if (path == '/notices' && kernel) {
-      return subscription(request, noticing(this.#stored(this.#graph)))
-    }
-    if (path.startsWith('/branches') && kernel) {
-      return this.#branching(request)
-    }
     // A release belongs to the store, not a subscription. Tell even sockets
     // whose page has not subscribed yet; the page decides when to reload.
-    if (path == '/attribute') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      // #asIs supplies trust and preserves the graph's journal and observers.
-      return await attributeDoor(request, () => this.#kernelGraph(this.#graph))
-    }
     if (notice != null) {
       let space = request.headers.get('x-yak-space')
       if (space && this.#get('space') != space) this.#put('space', space)
@@ -5969,97 +5993,6 @@ export class Store extends Durable {
       )
     }
 
-    // A write to the draft this store previews (preview.ts `told`), told to
-    // every page on its link the way a release is.
-    if (path == '/drafted') {
-      return drafted(
-        request,
-        (packet) => this.#broadcast(packet, 'POST /drafted'),
-      )
-    }
-    if (path == '/trace') {
-      if (!kernel || request.method != 'POST') {
-        return json({ error: 'NotFound', message: 'no route' }, 404)
-      }
-      let steered = this.#traces.steer(await request.json())
-      if (typeof steered == 'string') {
-        return json({ error: 'Refused', message: steered }, 400)
-      }
-      let space = request.headers.get('x-yak-space')
-      if (space && this.#get('space') != space) this.#put('space', space)
-      return json({
-        ...steered,
-        delivery: !!this.#bind.ERRORS,
-        lifetime: 'this Store incarnation; eviction clears next and rate',
-      })
-    }
-    // Entities that died in another app of the space (@yaks/directory/deaths): what
-    // refers to them here follows its death rules, as the platform's own
-    // write. Kernel only, like the effect retry.
-    if (path == MOURN && request.method == 'POST') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      return await mournDoor(request, {
-        graph: () => this.#graph,
-        vocab: () => this.#vocab,
-        trust: (rows) => this.#trust(rows, null),
-      })
-    }
-    if (path == '/face/clear' && request.method == 'POST') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      let graph = this.#kernelGraph(this.#graph)
-      await this.#faces.forget(graph)
-      return Response.json({ ok: true })
-    }
-    if (path == '/face/matches' && request.method == 'GET') {
-      return await this.#faces.matches(request, this.#graph)
-    }
-    if (path == '/documents/search' && request.method == 'POST') {
-      if (!kernel) return json({ error: 'NotFound' }, 404)
-      let { searchDoor } = await import('@yaks/documents/document-search')
-      let screen = (reader: ReadOpts) => (line: string) =>
-        this.#texts.screen(line, this.#graph.scope(reader))
-      return await searchDoor(request, {
-        get: (ids, comps, opts) => this.#graph.get(ids, comps, opts),
-        words: (text, reader, { limit, within }) =>
-          this.#found(text, reader, {
-            limit,
-            screen: within ? screen(reader)(within) ?? undefined : undefined,
-          }),
-        meaning: (reader) =>
-          meaning({
-            storage: {
-              statements: this.#texts.statements,
-              screen: screen(reader),
-            },
-            vocab: this.#vocab,
-            derived: this.#host.derived,
-            graph: this.#graph,
-            embedders: this.#embedders,
-          }, { embedder: EMBEDDER }),
-      })
-    }
-    if (path == '/recover' && request.method == 'POST') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      let models: typeof import('@yaks/session/model-recovery') | undefined
-      try {
-        let { call } = JSON.parse(await readBody(request)) as {
-          call?: unknown
-        }
-        if (typeof call != 'string') return json({ error: 'BadRequest' }, 400)
-        models = await import('@yaks/session/model-recovery')
-        let { appModels } = await import('./models.ts')
-        return Response.json(
-          await models.recovering(appModels(this.#stored(this.#graph)), call),
-        )
-      } catch (e) {
-        let none = models?.unrecoverable(e)
-        if (none) {
-          let [code, word, message] = none
-          return json({ error: 'ModelError', code: word, message }, code)
-        }
-        return refuse(e, request)
-      }
-    }
     // The socket is a read that stays open, and it is the one door @yaks/api
     // does not answer here — hibernation is the runtime's, so `sockets` takes
     // it — which would leave it the one door with no policy on it. So it asks

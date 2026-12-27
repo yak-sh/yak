@@ -13,6 +13,7 @@
     "./document-local": "./document-local.ts",
     "./document-ocr": "./document-ocr.ts",
     "./document-search": "./document-search.ts",
+    "./search-routes": "./search-routes.ts",
     "./raster-pdf": "./raster-pdf.ts",
     "./routes": "./routes.ts",
     "./graph": "./graph.ts",

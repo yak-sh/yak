@@ -3700,4 +3700,5 @@ ledger, the app's commands, who a call is for (`whose`) and a visitor's tools
   and reads them again as a hosted call runs
 - `./private-model-images`: only the private provider may read original photos
 - `./model-recovery`: delivers retained media without regenerating it
+- `./recovery-door`: the route a store answers that at, `POST /recover`
 - `./shown`: the memory the requests of one object share for the files they show

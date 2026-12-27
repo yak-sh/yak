@@ -13,8 +13,10 @@ import {
   type Trash,
 } from '@yaks/graph/trash'
 import { json } from '@yaks/api'
+import type { Route } from '@yaks/api/routed'
 import { appReader, vouchOf, writer } from '@yaks/member/app-authority'
 
+import { fromKernel } from './kernel-door.ts'
 import { type Restored, trashPage } from './trash-wire.ts'
 
 /** The Store's trash doors (`trashDoor`). */
@@ -155,3 +157,39 @@ export let trashDoor = async (
   let bundles = patches.length ? await as(patches) : []
   return json({ bundles, notices } satisfies Restored)
 }
+
+/** What a host lends its store's trash doors. */
+export type TrashHost = {
+  graph: () => Graph
+  /** the graph as the kernel writes it */
+  kernel: () => Graph
+  /** whether this store is the directory, whose trash is the kernel's alone */
+  directory: () => boolean
+  /** vouches the caller, throwing where it may not ask */
+  authenticate: (request: Request) => unknown
+  /** deletes uploads' bytes, answering how many went */
+  drop: (shas: string[]) => Promise<number>
+  /** runs a purge as one of the store's own writes */
+  purge: (write: () => void | Promise<void>) => void | Promise<void>
+  /** where erasures are recorded, if anywhere */
+  erasing: () => Erasing | undefined
+}
+
+/** The trash doors of one store, over what its host lends. */
+export let trashDoors = (host: TrashHost): Route[] =>
+  TRASH_DOORS.map((path) => ({
+    method: '*',
+    path,
+    handle: async (request) => {
+      let kernel = fromKernel(request)
+      if (!kernel) await host.authenticate(request)
+      return trashDoor(
+        request,
+        kernel ? host.kernel() : host.graph(),
+        host.directory(),
+        host.drop,
+        host.purge,
+        host.erasing(),
+      )
+    },
+  }))

@@ -52,9 +52,10 @@ A store config lists `@yaks/documents`:
 ## Search and questions
 
 `@yaks/documents/document-search` combines the store's text and semantic results
-and cites each page from the current attachment. `@yaks/documents/document-door`
-answers `/documents/search`, `/documents/ask` and `/pdf` with the store, models
-and rasterizer its host lends. `@yaks/documents/raster-pdf` is the rasterizer's
+and cites each page from the current attachment. `@yaks/documents/search-routes`
+is the route a store answers it at. `@yaks/documents/document-door` answers
+`/documents/search`, `/documents/ask` and `/pdf` with the store, models and
+rasterizer its host lends. `@yaks/documents/raster-pdf` is the rasterizer's
 side: `pdf(req, library)` reads a PDF page's text and draws a scanned one, and
 `split(req)` cuts a tall scan.
 

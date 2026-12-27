@@ -39,6 +39,13 @@ let hosted = ({ name = 'ada/notes', owed = false } = {}) => {
       alarm: () => Promise.resolve(0),
       mourned: () => Promise.resolve(null),
     },
+    write: (key: string, value: string) => did.push(`${key}=${value}`),
+    broadcast: (packet: string) => did.push(packet),
+    traces: {
+      steer: ({ next }: { next?: number }) =>
+        next == null ? 'next is missing' : { next, rate: 0 },
+      delivery: () => true,
+    },
   } as unknown as StoreDoorsHost
   let doors = storeDoors(host)
   return { did, answer: (request: Request) => answering(doors, request) }
@@ -55,6 +62,8 @@ test('a visitor reaches none of the doors that end, restore or move a store', as
       ['POST', '/move'],
       ['GET', '/writes'],
       ['POST', '/call'],
+      ['POST', '/trace'],
+      ['POST', '/drafted'],
     ]
   ) equal((await answer(ask(method, path, false)))?.status, 404)
   equal(did, [])
@@ -94,4 +103,20 @@ test('only a preview keeps an end', async () => {
   equal((await app.answer(end()))?.status, 404)
   equal((await preview.answer(end()))?.status, 200)
   equal([app.did, preview.did], [[], ['expires 5']])
+})
+
+test('a draft write is told to every open page', async () => {
+  let { did, answer } = hosted()
+  equal(
+    (await answer(ask('POST', '/drafted', true, { draft: { v: 1 } })))?.status,
+    200,
+  )
+  equal(did, ['{"draft":{"v":1}}'])
+})
+
+test('the kernel steers the traces, and is told why it may not', async () => {
+  let { answer } = hosted()
+  let set = await answer(ask('POST', '/trace', true, { next: 2 }))
+  equal((await set?.json()).next, 2)
+  equal((await answer(ask('POST', '/trace', true, {})))?.status, 400)
 })

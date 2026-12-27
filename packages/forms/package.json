@@ -12,7 +12,8 @@
     "./text": "./text.ts",
     "./routes": "./routes.ts",
     "./signup": "./signup.ts",
-    "./feed": "./feed.ts"
+    "./feed": "./feed.ts",
+    "./store-doors": "./store-doors.ts"
   },
   "runs": {
     ".": [

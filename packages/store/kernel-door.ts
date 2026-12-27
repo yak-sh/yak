@@ -41,3 +41,23 @@ export let kernelDoor = (
   path,
   handle: (request) => fromKernel(request) ? handle(request) : noRoute(),
 })
+
+/** Another package's routes, each reached by the kernel alone.
+ *
+ * ```ts
+ * import { answering } from '@yaks/api/routed'
+ * import { kernelOnly } from '@yaks/store/kernel-door'
+ * import { equal } from '@yaks/testing'
+ * let routes = kernelOnly([
+ *   { method: 'GET', path: '/feed', handle: () => new Response('feed') },
+ * ])
+ * let ask = (headers = {}) => new Request('http://store/feed', { headers })
+ * equal((await answering(routes, ask()))?.status, 404)
+ * equal((await answering(routes, ask({ 'x-yak-kernel': '1' })))?.status, 200)
+ * ```
+ */
+export let kernelOnly = (routes: Route[]): Route[] =>
+  routes.map((route) => ({
+    ...route,
+    ...kernelDoor(route.method, route.path, route.handle),
+  }))

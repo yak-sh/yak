@@ -3,7 +3,7 @@
 // words, slots and page storage are the kernel's alone, since only the
 // platform says what becomes of a store. The host lends the object's storage,
 // alarm and lifetime.
-import { json, refuse } from '@yaks/api'
+import { json, readBody, refuse } from '@yaks/api'
 import type { Handler, Passing } from '@yaks/api/routed'
 import { APP_REWIND } from '@yaks/durable-object/bookmarks'
 import { compile, lensDocAt, lensesIn } from '@yaks/lens'
@@ -15,6 +15,7 @@ import { kernelDoor } from './kernel-door.ts'
 import { spoken } from './lenses.ts'
 import type { LogDoors } from './log-doors.ts'
 import type { Moves } from './moves.ts'
+import { drafted } from './page-notice.ts'
 import { storageDoor } from './page-storage.ts'
 import type { ReleaseDoors } from './release-doors.ts'
 import { expiring, type Expiry } from './store-expiry.ts'
@@ -54,6 +55,15 @@ export type StoreDoorsHost = {
     keep: (expires: Expiry) => Promise<unknown>
   }
   move: MoveHost
+  /** sends one packet to every open page */
+  broadcast: (packet: string, request: string) => void
+  traces: {
+    steer: (
+      asked: { next?: unknown; rate?: unknown },
+    ) => { next: number; rate: number } | string
+    /** whether a captured trace has somewhere to go */
+    delivery: () => boolean
+  }
 }
 
 /** What a host lends the mover's door. */
@@ -146,6 +156,26 @@ export let storeDoors = (host: StoreDoorsHost): Passing[] => {
     return Response.json({ ok: true })
   }
 
+  // Traces the next requests, or a share of them, for this incarnation.
+  let trace: Handler = async (request) => {
+    let steered
+    try {
+      steered = host.traces.steer(JSON.parse(await readBody(request)))
+    } catch (e) {
+      return refuse(e, request)
+    }
+    if (typeof steered == 'string') {
+      return json({ error: 'Refused', message: steered }, 400)
+    }
+    let space = request.headers.get('x-yak-space')
+    if (space && host.read('space') != space) host.write('space', space)
+    return json({
+      ...steered,
+      delivery: host.traces.delivery(),
+      lifetime: 'this Store incarnation; eviction clears next and rate',
+    })
+  }
+
   return [
     {
       method: '*',
@@ -217,5 +247,14 @@ export let storeDoors = (host: StoreDoorsHost): Passing[] => {
     kernelDoor('POST', '/move', moving(host)),
     // Only the connector's checked store boundary reaches this runner.
     kernelDoor('POST', '/call', host.call),
+    kernelDoor('POST', '/trace', trace),
+    // A write to the draft this store previews, told to every page on its link
+    // the way a release is.
+    kernelDoor(
+      '*',
+      '/drafted',
+      (request) =>
+        drafted(request, (packet) => host.broadcast(packet, 'POST /drafted')),
+    ),
   ]
 }
