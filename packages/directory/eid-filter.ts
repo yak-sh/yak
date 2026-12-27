@@ -1,19 +1,17 @@
 // Which eids an app's store may hold (D-501), as the directory and the reach
-// read it: the store keeps its filter (@yaks/platform/eid-keeper) and tells
-// the directory its key (graph.ts `/eids`), with bytes for small filters. A
+// read it: the store keeps its filter (./eid-keeper.ts) and tells the
+// directory its key (its `/eids` door), with bytes for small filters. A
 // read across a reach asks the directory which filters the stores name as it
 // begins (`namedFilters`), so an invalidated filter costs a read, never an eid.
-import { DIRECTORY } from '@yaks/platform/names'
-import { within } from '@yaks/fp'
+import { type Clock, within } from '@yaks/fp'
 import { mayHold, type Probe, probe } from '@yaks/reach/filter'
 import { minted } from '@yaks/graph'
 import { aliasEid, namedEid } from '@yaks/alias'
-import { storedBytes } from '@yaks/workerd/cache'
-import type { Namespace } from '@yaks/durable-object/door'
-import { storeOf } from './speaks.ts'
+import { type Stored, storedBytes } from '@yaks/workerd/cache'
+import type { Bucket } from '@yaks/blob/object'
+import type { Door } from '@yaks/durable-object/door'
 import { answered, KERNEL } from '@yaks/store/meta'
 import { background, failing } from '@yaks/workerd/defects'
-import type { Env } from './env.ts'
 import { elapsed, hop } from '@yaks/workerd/hops'
 import {
   EIDS_INLINE,
@@ -22,24 +20,24 @@ import {
   matches,
   type Published,
   published,
-} from '@yaks/directory/directory-eid-filter'
-export { type Published } from '@yaks/directory/directory-eid-filter'
+} from './directory-eid-filter.ts'
+export type { Published } from './directory-eid-filter.ts'
 
 /** How long the directory has to take a store's eid filter (`tell`). Past it
  * the store reports the failure (eid-keeper `moved`) rather than hold its
  * answer, which waits on the directory for a write. */
-export let EIDS_WAIT = 3_000
+export let EIDS_WAIT: number = 3_000
 
-/** The directory told which filter app `app`'s store `store` holds, or null
- * for none (graph.ts `/eids`). A store the app's row no longer names is not
+/** The directory, at its store's `door`, told which filter app `app`'s store `store` holds, or null
+ * for none (its `/eids`). A store the app's row no longer names is not
  * the app's to speak for, and is told nothing. */
 export let tell = async (
-  ns: Namespace,
+  door: Door,
   app: string,
   store: string,
   filter: Published | null,
 ): Promise<boolean> => {
-  let call = storeOf(ns, DIRECTORY).consume(
+  let call = door.consume(
     '/eids',
     async (res) => {
       if (!res.ok && res.status != 404) throw await answered(res)
@@ -72,9 +70,12 @@ export let tell = async (
  * directory holds as this is asked, so a read across a reach trusts what
  * the stores say as it begins, however long ago the reach itself was read.
  * An app whose store names none is absent. */
-export let namedFilters = (ns: Namespace, apps: string[]) =>
+export let namedFilters = (
+  door: Door,
+  apps: string[],
+): Promise<Map<string, Published>> =>
   apps.length
-    ? storeOf(ns, DIRECTORY).consume(
+    ? door.consume(
       `/eids?apps=${apps.join(',')}&inline=1`,
       async (res) => {
         if (!res.ok) throw await answered(res)
@@ -95,11 +96,15 @@ export let namedFilters = (ns: Namespace, apps: string[]) =>
 
 /** A filter's bytes by its digest, or null where they cannot be read: from
  * the colo's cache of immutable bytes, which every isolate there shares
- * (env.ts `FILE_CACHE`), and from the bucket where it holds none. A cold
+ * (`FILE_CACHE`), and from the bucket where it holds none. A cold
  * isolate reads a filter for every store in its caller's reach before it asks
  * any, and from the bucket that was a second or two. */
 export let filterBytes = (
-  env: Pick<Env, 'BLOBS' | 'FILE_CACHE' | 'CLOCK'>,
+  env: {
+    BLOBS?: Bucket
+    FILE_CACHE?: () => Promise<Stored>
+    CLOCK?: Clock
+  },
 ): ((filter: string) => Promise<Uint8Array | null>) | undefined => {
   let bucket = env.BLOBS
   if (!bucket) return

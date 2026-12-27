@@ -6,7 +6,7 @@ import { loansOf } from './app-loans.ts'
 import { appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Stored } from './graph.ts'
-import { lexiconOf } from './lexicon.ts'
+import { lexiconOf } from '@yaks/store/lexicons'
 import { appVocab } from './vocab.ts'
 
 export let appRelay = relayOf<Env>({

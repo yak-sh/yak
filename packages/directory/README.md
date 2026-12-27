@@ -33,6 +33,12 @@ storage or transport; the client does not own either.
   its storage's `size()`, and that its data changed; `effects` tells the space's
   other apps of an entity that died (`notify_deaths`, lent `mourn`) and
   withdraws an upload no row names any more (`delete_upload`, lent `withdraw`).
+- `deaths` tells a death to the space's other apps: `mourning(host)` posts it to
+  the `MOURN` door of each whose release declares a reference with a death rule,
+  read from the declaration so no other store wakes.
+- `eid-filter` tells the directory which eids a store may hold (`tell`) and
+  reads back what a reach's stores say (`namedFilters`, `holding`), so a read by
+  eid asks only the stores that may hold it. `eid-keeper` keeps a store's own.
 - `used` keeps the hourly receipts of an app's or person's last use, an app's
   last change and error, and the retired query spellings its code still sends.
   `scheduleUse`, `scheduleBy`, `scheduleMark` and `scheduleRetired` send one per

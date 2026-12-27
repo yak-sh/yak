@@ -400,13 +400,13 @@ export let classes: Record<string, Deferred> = {
     async (ctx: never, env) =>
       new (await import('../chat.ts')).Listening(ctx, env),
   ),
-  // Every app store's lexicon (lexicon.ts): which stores a search could find
+  // Every app store's lexicon (@yaks/store/lexicons): which stores a search could find
   // anything in, asked instead of the stores themselves.
   Lexicon: entered(
     DurableObject,
     LEXICON,
-    async (ctx: never, env) =>
-      new (await import('../lexicon.ts')).LexiconStore(ctx, env),
+    async (ctx: never) =>
+      new (await import('@yaks/store/lexicons')).LexiconStore(ctx),
   ),
   // Files uses the local Cache API: a miss reaches its handler immediately,
   // without Workers Cache's tier routing or per-key fill lock (T-1116).

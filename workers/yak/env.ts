@@ -26,7 +26,7 @@ import type { Meta } from '@yaks/store/meta'
 import type { Purgers, Purges } from '@yaks/workerd/purge'
 import type { PreviewEnv } from '@yaks/release/app-preview'
 import type { Outlasts } from '@yaks/connector/outlasted-call'
-import type { Lexicons } from './lexicon.ts'
+import type { Lexicons } from '@yaks/store/lexicons'
 import type { Limiter } from '@yaks/workerd/rate'
 import type { Stored } from '@yaks/workerd/cache'
 import type { Sandboxes } from '@yaks/sandbox/cloudflare'
@@ -473,7 +473,7 @@ export type Env = AdSettings & AiBindings & {
     ReturnType<NonNullable<PreviewEnv['OUTLAST']>['get']>
   >
   // The object holding every app store's lexicon, which a search asks before
-  // waking stores (lexicon.ts, facets/kernel-worker.ts `Lexicon`). A test run binds none
+  // waking stores (@yaks/store/lexicons, facets/kernel-worker.ts `Lexicon`). A test run binds none
   // unless it asks, and then every store is asked.
   LEXICON?: Lexicons
   // The objects listening on chat platforms' sockets, one per bot (chat.ts,

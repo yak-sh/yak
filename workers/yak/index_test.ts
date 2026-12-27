@@ -24,7 +24,7 @@ import { Builder } from './build.ts'
 import { PublicDirectoryStore } from '@yaks/durable-object/public-directory'
 import { Purger } from '@yaks/workerd/purge'
 import { Outlast } from './outlast-object.ts'
-import { LexiconStore } from './lexicon.ts'
+import { LexiconStore } from '@yaks/store/lexicons'
 import { Listening } from './chat.ts'
 import { Repl } from '@yaks/code-mode/repl-object'
 

@@ -1,4 +1,4 @@
-// A reference's death rule across a space's apps (deaths.ts), through the
+// A reference's death rule across a space's apps (@yaks/directory/deaths), through the
 // whole kernel: a person deleted in one app takes the memberships naming them
 // in another, and clears another app's detached reference to them.
 import { test } from '@yaks/testing'

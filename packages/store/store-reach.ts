@@ -122,7 +122,7 @@ export let rejectedBy = async (
   return error
 }
 
-// Whether a store's filter (eid-filter.ts) says what this reach reads of it:
+// Whether a store's filter (@yaks/directory/eid-filter) says what this reach reads of it:
 // one read on a branch, through a mount or through its own door reads other
 // rows than the store's main ones.
 let filtered = (r: Reach) => !r.door && r.app.branch == null && !r.app.mount

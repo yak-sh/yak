@@ -81,7 +81,9 @@
     "./mover": "./mover.ts",
     "./store-schema": "./store-schema.ts",
     "./store-physical": "./store-physical.ts",
-    "./query-cache": "./query-cache.ts"
+    "./query-cache": "./query-cache.ts",
+    "./homes": "./homes.ts",
+    "./lexicons": "./lexicons.ts"
   },
   "runs": {
     ".": [

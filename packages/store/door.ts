@@ -155,7 +155,7 @@ export let GIT: Child = { kind: 'git', name: GIT_STORE }
 /** Word names vouched for by a previously accepted immutable release. */
 export let ACCEPTED = 'x-yak-accepted'
 /** The header a door asks a store with to be answered across the homes of
- * the words its app borrows (graph.ts `#across`, homes.ts), as an app's own
+ * the words its app borrows (graph.ts `#across`, ./homes.ts), as an app's own
  * pages and tools read and write it. Without it a store answers its own words
  * alone, as each member of a reach is asked. */
 export let ACROSS = 'x-yak-across'

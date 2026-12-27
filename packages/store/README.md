@@ -209,6 +209,12 @@ work on whole stores, and `routes`, the client an app's pages import.
 - `store-physical`: what a store answers its inspection from, counts and timings
   read without opening its graph
 - `query-cache`: a read's answer kept until the data's revision moves
+- `homes`: the apps whose words an app borrows. `homesOf` finds them with the
+  caller's standing at each, `reachIn` makes the store and its homes one reach,
+  and `unlent` refuses a read naming words of a home the caller may not read
+- `lexicons`: `LexiconStore`, the one object holding every app store's lexicon,
+  and `narrowed`, which leaves out of a search the stores that could hold none
+  of its words
 - `trash-wire`: the retained-trash request and answer a Store's clients share:
   `trashSearch`, `Restored`
 - `door`: the kernel's requests to one store:

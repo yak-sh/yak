@@ -1,7 +1,7 @@
 // The homes of the words an app borrows (T-32728). A word another app in the
 // space declared first is used here and kept there, so a store whose app uses
 // one answers a read naming it, a write carrying it and its pages' vocabulary
-// across itself and each home, as one reach (@yaks/reach, reach.ts). Like a
+// across itself and each home, as one reach (@yaks/reach, ./store-reach.ts). Like a
 // library's catalogue that lists the books of its branches beside its own:
 // the reader asks at one desk, and the desk asks the branches.
 //
@@ -14,15 +14,14 @@ import type { VocabDoc } from '@yaks/vocab'
 import { builtIn, Denied, mode, reads } from '@yaks/member'
 import { borrowed } from '@yaks/reach'
 import { sandboxed } from '@yaks/platform/installs'
-import { appRoleStanding, type Directory } from './directory.ts'
+import type { Directory } from '@yaks/platform/directory-client'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
-import type { Reach } from './reach.ts'
+import type { Reach } from './store-reach.ts'
 import type { Who } from '@yaks/platform/caller'
 
 /** Whether an app keeps to its own store: one scoped to it, or a sandboxed
  * install. Neither borrows across the space. */
-export let local = (app: App) => app.scope == 'store' || sandboxed(app)
+export let local = (app: App): boolean => app.scope == 'store' || sandboxed(app)
 
 type Home = { app: App; role: Role | null; roles?: string[] }
 
@@ -48,33 +47,49 @@ export let previewHomeReader = async (
   return link?.app == app ? link.person : null
 }
 
+/** What a host lends to find the homes of borrowed words. */
+export type HomesHost<E> = {
+  /** the caller's standing at an app, from their seat and grants there */
+  standing: (
+    env: E,
+    space: Space,
+    app: App,
+    seat: Role | null | undefined,
+    grants: string[] | undefined,
+  ) => Promise<{ role: Role | null; roles?: string[] }>
+  /** the words an app's live release declares (./store-reach.ts) */
+  vocabAt: (env: E, space: Space, app: App) => Promise<VocabDoc>
+}
+
 /** The homes of the words `app` uses: none where it borrows none or keeps to
  * its own store, and null where the directory has no such app. */
-export let homesOf = async (
-  env: Env,
-  dir: Pick<Directory, 'appAt' | 'page'>,
-  app: Eid,
-  uses: Record<string, string>,
-  person: string | null,
-): Promise<Homes | null> => {
-  let at = await dir.appAt(app)
-  if (!at) return null
-  let slugs = local(at.app) ? [] : [...new Set(Object.values(uses))]
-  let pages = await Promise.all(
-    slugs.map((slug) => dir.page(at.space.slug, slug, person)),
-  )
-  let homes = await Promise.all(
-    pages.flatMap(({ app: home, role, grants }): Promise<Home>[] =>
-      home && home.space == at.space.eid && !home.trashed && !sandboxed(home)
-        ? [
-          appRoleStanding(env, at.space, home, role, grants?.get(home.eid))
-            .then((standing) => ({ app: home, ...standing })),
-        ]
-        : []
-    ),
-  )
-  return { ...at, homes }
-}
+export let homesOf =
+  <E>({ standing }: Pick<HomesHost<E>, 'standing'>) =>
+  async (
+    env: E,
+    dir: Pick<Directory, 'appAt' | 'page'>,
+    app: Eid,
+    uses: Record<string, string>,
+    person: string | null,
+  ): Promise<Homes | null> => {
+    let at = await dir.appAt(app)
+    if (!at) return null
+    let slugs = local(at.app) ? [] : [...new Set(Object.values(uses))]
+    let pages = await Promise.all(
+      slugs.map((slug) => dir.page(at.space.slug, slug, person)),
+    )
+    let homes = await Promise.all(
+      pages.flatMap(({ app: home, role, grants }): Promise<Home>[] =>
+        home && home.space == at.space.eid && !home.trashed && !sandboxed(home)
+          ? [
+            standing(env, at.space, home, role, grants?.get(home.eid))
+              .then((held) => ({ app: home, ...held })),
+          ]
+          : []
+      ),
+    )
+    return { ...at, homes }
+  }
 
 // Whether the caller may read a home now: a private one is its members'.
 let readable = ({ app, role }: Home) => reads(mode(app.access), role)
@@ -147,23 +162,24 @@ export let reachIn = (
 /** The words a page of the reach's first store loads beside that store's
  * own documents: each home's declaration of the words this app uses from it,
  * and none of the other words a home speaks. */
-export let borrowedDocs = async (
-  env: Env,
-  reach: Reach[],
-  uses: Record<string, string>,
-): Promise<VocabDoc[]> => {
-  if (reach.length <= 1) return []
-  let { vocabAt } = await import('./reach.ts')
-  let docs = await Promise.all(
-    reach.slice(1).map(async ({ space, app: home }) => {
-      let doc = await vocabAt(env, space, home)
-      let $defs = Object.fromEntries(
-        Object.entries(doc.$defs ?? {}).filter(([name]) =>
-          uses[name] == home.slug
-        ),
-      )
-      return { title: home.slug, $defs } as VocabDoc
-    }),
-  )
-  return docs.filter((doc) => Object.keys(doc.$defs!).length)
-}
+export let borrowedDocs =
+  <E>({ vocabAt }: Pick<HomesHost<E>, 'vocabAt'>) =>
+  async (
+    env: E,
+    reach: Reach[],
+    uses: Record<string, string>,
+  ): Promise<VocabDoc[]> => {
+    if (reach.length <= 1) return []
+    let docs = await Promise.all(
+      reach.slice(1).map(async ({ space, app: home }) => {
+        let doc = await vocabAt(env, space, home)
+        let $defs = Object.fromEntries(
+          Object.entries(doc.$defs ?? {}).filter(([name]) =>
+            uses[name] == home.slug
+          ),
+        )
+        return { title: home.slug, $defs } as VocabDoc
+      }),
+    )
+    return docs.filter((doc) => Object.keys(doc.$defs!).length)
+  }

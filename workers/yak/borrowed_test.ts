@@ -1,5 +1,5 @@
 // A store whose app borrows a word from another app's store answers it
-// itself, across both (graph.ts `#across`, homes.ts): a read naming it, a
+// itself, across both (graph.ts `#across`, @yaks/store/homes): a read naming it, a
 // write carrying it, the words its pages load, and a page's watch of it
 // (`#lending`), which the home tells of each commit (`#herald`, `/heard`),
 // so neither store holds a socket to the other and both can sleep.
@@ -25,7 +25,7 @@ import type { App } from '@yaks/platform/directory-types'
 import { ACROSS, HEED_OPERATOR } from '@yaks/store/door'
 import { KERNEL } from '@yaks/store/meta'
 import { sampleAt } from '@yaks/visits/visits'
-import { homesOf } from './homes.ts'
+import { homesOf } from './reach.ts'
 import { fetch as serve } from './apps.ts'
 import { fetch as preview } from './preview.ts'
 import { GRANT } from '@yaks/platform/routes'

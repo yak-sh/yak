@@ -11,11 +11,9 @@
 import { fields } from '@yaks/fts/fields'
 import { fieldsSaid, type Lexicon, lexicon } from '@yaks/fts/lexicons'
 import { split } from '@yaks/fts'
-import { storeName } from './directory.ts'
-import { declarationOf } from './declaration.ts'
-import type { Env } from './env.ts'
-import type { Reach } from './reach.ts'
-import { appVocab } from './vocab.ts'
+import { storeName } from '@yaks/platform/names'
+import type { Vocab, VocabDoc } from '@yaks/vocab'
+import type { Reach, ReachHost } from './store-reach.ts'
 import { caught } from '@yaks/workerd/defects'
 import { Durable, type State } from '@yaks/durable-object/object'
 import { sharing } from '@yaks/workerd/shared'
@@ -26,27 +24,30 @@ export type Lexicons = {
   get(id: unknown): Lexicon
 }
 
-/** The one object (index.ts `Lexicon`): it holds no graph, only one key per
+/** The one object: it holds no graph, only one key per
  * store in its counted keys, which every app store's writes `grow`, and each
  * of its methods is an entry of its own. */
 export class LexiconStore extends Durable implements Lexicon {
   #held: Lexicon
-  constructor(ctx: State, _env: Env) {
+  constructor(ctx: State) {
     super(ctx, {
       report: (e, entry) => caught(e, { request: `lexicon ${entry}` }),
     })
     this.#held = lexicon(this.keys)
   }
-  admit(asked: { store: string; fields: string }[], words: string) {
+  admit(
+    asked: { store: string; fields: string }[],
+    words: string,
+  ): Promise<string[]> {
     return this.enter('admit', () => this.#held.admit(asked, words))
   }
-  grow(store: string, fields: string, words: string[]) {
+  grow(store: string, fields: string, words: string[]): Promise<boolean> {
     return this.enter('grow', () => this.#held.grow(store, fields, words))
   }
-  put(store: string, fields: string, words: string[]) {
+  put(store: string, fields: string, words: string[]): Promise<void> {
     return this.enter('put', () => this.#held.put(store, fields, words))
   }
-  forget(store: string) {
+  forget(store: string): Promise<void> {
     return this.enter('forget', () => this.#held.forget(store))
   }
 }
@@ -56,11 +57,23 @@ export let lexiconOf = (ns: Lexicons): Lexicon =>
   ns.get(ns.idFromName('lexicon'))
 
 // What each declaration indexes, by the key it is kept under: a declaration
-// never changes once written (declaration.ts), so neither does this.
+// never changes once written (./declaration.ts), so neither does this.
 let said = new Map<string, string>()
 let SAID = 256
 
-let indexed = (env: Env, r: Reach): Promise<string> => {
+/** What a host lends to know what a store indexes. */
+export type LexiconHost<E> = {
+  /** what an app's live release declares */
+  declaration: ReachHost<E>['declaration']
+  /** an app's whole vocabulary, from what it declares */
+  vocab: (declared: VocabDoc) => Vocab
+}
+
+let indexed = <E>(
+  { declaration, vocab }: LexiconHost<E>,
+  env: E,
+  r: Reach,
+): Promise<string> => {
   let key = `${r.app.eid} ${r.app.source ?? ''} ${r.app.declaration ?? ''} ${
     r.app.version ?? ''
   }`
@@ -68,8 +81,8 @@ let indexed = (env: Env, r: Reach): Promise<string> => {
     said,
     key,
     () =>
-      declarationOf(env, r.space, r.app)
-        .then((d) => fieldsSaid(fields(appVocab(d.vocab)))),
+      declaration(env, r.space, r.app)
+        .then((d) => fieldsSaid(fields(vocab(d.vocab)))),
     SAID,
   )
 }
@@ -83,8 +96,11 @@ let plain = (words: string) =>
  * The stores in reach a search for these words could find anything in. A
  * store with no whole lexicon under its current fields is always among them.
  */
-export let narrowed = async (
-  env: Env,
+export let narrowed = <E extends { LEXICON?: Lexicons }>(
+  host: LexiconHost<E>,
+) =>
+async (
+  env: E,
   reach: Reach[],
   words: string,
 ): Promise<Reach[]> => {
@@ -93,7 +109,7 @@ export let narrowed = async (
     let asked = await Promise.all(reach.map(async (r) => ({
       r,
       store: storeName(r.space, r.app),
-      fields: await indexed(env, r).catch(() => ''),
+      fields: await indexed(host, env, r).catch(() => ''),
     })))
     let ask = new Set(
       await lexiconOf(env.LEXICON).admit(

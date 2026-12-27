@@ -328,7 +328,7 @@ import {
 } from '@yaks/fts'
 import { fieldsSaid } from '@yaks/fts/lexicons'
 import { type Telling, telling } from '@yaks/fts/telling'
-import { lexiconOf } from './lexicon.ts'
+import { lexiconOf } from '@yaks/store/lexicons'
 import {
   type Field as Text,
   hasImages,
@@ -359,7 +359,8 @@ import {
   physical as inspected,
   retained as inspectRetained,
 } from '@yaks/store/store-physical'
-import { MOURN, MOURNED, mourned } from './deaths.ts'
+import { MOURN, MOURNED } from '@yaks/directory/deaths'
+import { mourned } from './deaths.ts'
 import {
   announceRelease,
   broadcast,
@@ -500,15 +501,13 @@ import {
   yielding,
 } from '@yaks/durable-object/door'
 import {
-  borrowedDocs,
   type Homes,
-  homesOf,
   personAtHome,
   previewHomeReader,
   reachIn,
   unlent,
-} from './homes.ts'
-import { type Reach, read, written } from './reach.ts'
+} from '@yaks/store/homes'
+import { borrowedDocs, homesOf, type Reach, read, written } from './reach.ts'
 import { UNREAD as UNREAD_ROWS } from '@yaks/api/headers'
 import { purgeEntities, readDeletions } from '@yaks/graph/trash'
 import type { Who } from '@yaks/platform/caller'
@@ -628,7 +627,7 @@ import {
   filterReply,
   published,
 } from '@yaks/directory/directory-eid-filter'
-import { tell as tellEids } from './eid-filter.ts'
+import { tell as tellEids } from '@yaks/directory/eid-filter'
 import { keeper } from '@yaks/directory/eid-keeper'
 import { added, eids as everyEid } from '@yaks/sqlite/meta'
 import { writeLog } from '@yaks/sqlite/writes'
@@ -976,7 +975,7 @@ type Word =
   // The committed fences it has not confirmed (`#outlasted`).
   | 'directory-fences'
   | 'app-copy-revision'
-  // The eid filter this store last made and told (eid-filter.ts `Kept`).
+  // The eid filter this store last made and told (@yaks/directory/eid-keeper `Kept`).
   | 'eids'
   | 'eids-remake'
   | 'regional-route-leases'
@@ -5960,7 +5959,7 @@ export class Store extends Durable {
   }
 
   // The graves this store held before a death here was told to the space's
-  // other apps (deaths.ts), told to them once, a page at a time, behind the
+  // other apps (@yaks/directory/deaths), told to them once, a page at a time, behind the
   // sweep's wake (`/move`). The mark is the hour the walk began, set once it
   // is through; a walk that fails is reported and taken again at the next.
   #mourning?: Promise<void>
@@ -6207,7 +6206,7 @@ export class Store extends Durable {
   // Its size told outside a write: its own upkeep grows the file too.
   #weigh = weighing(this.#kernel, () => bytesOf(this.#sql))
 
-  // Which eids this app's store may hold (@yaks/platform/eid-keeper), told to the
+  // Which eids this app's store may hold (@yaks/directory/eid-keeper), told to the
   // directory so a read across a reach asks this store only for an eid it
   // may hold. Only the store an app's row names keeps one, and not while its
   // rows are being put back as they were (`#rewindApp`).
@@ -6231,7 +6230,7 @@ export class Store extends Durable {
       ),
     tell: (filter) =>
       tellEids(
-        this.#bind.STORE!,
+        storeOf(this.#bind.STORE!, DIRECTORY),
         this.#get('app')!,
         this.#get('name')!,
         filter,
@@ -7275,7 +7274,7 @@ export class Store extends Durable {
     return null
   }
 
-  // ---- across the homes of the words this app borrows (homes.ts) ----------
+  // ---- across the homes of the words this app borrows (@yaks/store/homes) ----------
   // A door that asks for it (`ACROSS`) is answered across this store and the
   // homes of the words its app uses (@yaks/reach): a read naming one of them,
   // any write while it borrows from a home the caller may read, and the
@@ -7917,7 +7916,7 @@ export class Store extends Durable {
         write: (rows) => this.#asIs(rows, { stamp: false }),
       })
     }
-    // Which eids an app's store may hold, as the store says it (eid-filter.ts):
+    // Which eids an app's store may hold, as the store says it (@yaks/directory/eid-filter):
     // the key of its filter's bytes (with inline bytes for small filters),
     // or null when it holds an eid the filter lacks. The store waits for this
     // before it answers the write that moved it, so a read across the reach
@@ -8234,7 +8233,7 @@ export class Store extends Durable {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
       return await this.#homesSpoke()
     }
-    // Entities that died in another app of the space (deaths.ts): what
+    // Entities that died in another app of the space (@yaks/directory/deaths): what
     // refers to them here follows its death rules, as the platform's own
     // write. Kernel only, like the effect retry.
     if (path == MOURN && request.method == 'POST') {

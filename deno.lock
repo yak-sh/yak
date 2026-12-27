@@ -4535,6 +4535,7 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/alias@0.2.43",
             "npm:@yaks/api@0.2.43",
             "npm:@yaks/archetype@0.2.43",
             "npm:@yaks/backup@0.2.43",

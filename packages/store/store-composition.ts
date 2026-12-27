@@ -693,7 +693,7 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
 
   /** Ranked search over everything in reach, as the package's `search` seam:
    * of the stores in reach, only those whose lexicon admits the words
-   * (lexicon.ts). */
+   * (./lexicons.ts). */
   let searching = (ctx: C, reach: Reach[]): Search => async (words, opts) => {
     let q = `${encodeURIComponent(words)}&limit=${opts?.limit ?? 20}`
     let some = await lent.narrowed(ctx.env, reach, words)

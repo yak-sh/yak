@@ -60,7 +60,7 @@ import {
 } from './reach.ts'
 import { compositionOf } from '@yaks/store/store-composition'
 export { ROWS } from '@yaks/store/store-composition'
-import { narrowed } from './lexicon.ts'
+import { narrowed } from './reach.ts'
 import { queried } from './store-api.ts'
 import { declarationsFor } from './declaration.ts'
 import { elapsed } from '@yaks/workerd/hops'

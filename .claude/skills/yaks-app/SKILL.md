@@ -612,7 +612,7 @@ use of those apps, and adds no activity hop to those reads.
   graph boot or SQL, and a dormant fetch answers 404. Restore clears the mark
   and arms the store for owed wakes. Permanent erasure stays reachable while
   dormant.
-- **A death wakes only the stores it can change** (deaths.ts). A store applies a
+- **A death wakes only the stores it can change** (@yaks/directory/deaths). A store applies a
   delete to its own rows, so its `notify_deaths` effect tells the space's other
   apps (`/mourn`), retried until each takes it, and each applies its references'
   death rules (@yaks/graph `bereft`). Only a sibling whose release declaration
