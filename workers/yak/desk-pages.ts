@@ -35,19 +35,17 @@ import {
 } from '@yaks/connections/connections-view'
 import { pageOf } from '@yaks/connections/connections-page'
 import { raw } from '@yaks/html'
-import { drawnRows } from '@yaks/dashboard/page-graph'
-import { listedOf } from '@yaks/dashboard/space-apps'
+import { drawnView } from '@yaks/dashboard/drawn-view'
+import { appsPage, spacePage } from '@yaks/dashboard/space-page'
+import { billingPage } from '@yaks/billing/plan-page'
+import { sellingPage } from '@yaks/selling/payment-page'
+import { trashPage } from '@yaks/directory/trash-page'
 import { agentsOf } from '@yaks/dashboard/agents'
 import {
   agentsSearch,
   type AgentsView,
   agentsView,
 } from '@yaks/connector/agents-view'
-import {
-  appsSearch,
-  type AppsView,
-  appsView,
-} from '@yaks/dashboard/space-apps-view'
 import { type FriendsView, friendsView } from '@yaks/friends/friends-view'
 import {
   botTabs,
@@ -57,11 +55,7 @@ import {
 } from '@yaks/visits/visits-view'
 import { countsOf } from '@yaks/dashboard/visit-counts'
 import { addressBox, fieldsOf, saving } from '@yaks/dashboard/page-parts'
-import {
-  heldRows,
-  spacePageView,
-  spaceSearch,
-} from '@yaks/dashboard/space-pages-view'
+import { spaceSearch } from '@yaks/dashboard/space-pages-view'
 import {
   peopleContent,
   peopleRows,
@@ -93,24 +87,9 @@ import {
   sharedView,
 } from '@yaks/member/shared-view'
 import { appsOf, pickedOf } from '@yaks/dashboard/side-rows'
-import { domainRenewals } from '@yaks/domains/pages'
-import {
-  donationFunds,
-  paymentOf,
-  type PaymentView,
-  paymentView,
-} from '@yaks/selling/payment-view'
-import {
-  billingOf,
-  type BillingView,
-  billingView,
-} from '@yaks/billing/plan-view'
-import {
-  trashRows,
-  trashSearch,
-  type TrashView,
-  trashView,
-} from '@yaks/directory/trash-view'
+import { type PaymentView } from '@yaks/selling/payment-view'
+import { type BillingView } from '@yaks/billing/plan-view'
+import { trashSearch } from '@yaks/directory/trash-view'
 import { brand } from '@yaks/site/mascot'
 
 import type { Listed } from '@yaks/dashboard/space-index'
@@ -226,54 +205,17 @@ let deskSide = (at: DeskPage, view: Setting, env: Host, readOnly: boolean) => {
 }
 let named = (s: Pick<Picked, 'slug' | 'title'>) => s.title || s.slug
 
-// Each page graph view keeps its sections in a stack through redraws.
-let deskView = (name: string, view: object, at: DeskPage, content: Kids) =>
-  h(
-    Stack,
-    { 'data-view': name, [`data-${name}-view`]: JSON.stringify(view) },
-    content,
-    drawing(at),
-  )
-
 // Shared with you (Your account), drawn from the person's rows as the
 // browser draws it again (@yaks/member/shared-view), which the page carries
 // for its first paint (`data-view`).
 let sharedPage = (at: DeskPage, env: Host) => {
   let view: SharedView = { person: at.person ?? '', apex: apex(env) }
-  return deskView(
+  return drawnView(
     'shared',
     view,
     at,
     sharedView(view, sharedOf(at.drawn ?? [])),
   )
-}
-
-// Apps, drawn from the space's rows as the browser draws it again
-// (@yaks/dashboard/space-apps-view), which the page carries for its first
-// paint (`data-view`).
-export let library = (at: DeskPage, env: Host) => {
-  let view: AppsView = {
-    person: at.person ?? '',
-    space: { eid: at.spaceEid ?? '', slug: at.space },
-    host: spaceHost(env, at.space),
-    agent: url(env, AGENT.path),
-    sift: at.sift ?? { q: '', sort: '' },
-    canManage: !at.member,
-    undoTrash: at.undoTrash,
-  }
-  let rows = at.drawn ?? []
-  return {
-    search: appsSearch(view.sift),
-    body: deskView(
-      'apps',
-      view,
-      at,
-      appsView(view, {
-        apps: listedOf(rows, view.space.eid),
-        agents: agentsOf(rows)?.length,
-      }),
-    ),
-  }
 }
 
 // Agents (Your account) and a space's New app, drawn from the agents the
@@ -288,7 +230,7 @@ let agentsPage = (at: DeskPage, env: Host, page: 'agents' | 'new') => {
     agent: url(env, AGENT.path),
     ...page == 'new' ? { space: at.space } : {},
   }
-  return deskView(
+  return drawnView(
     'agents',
     view,
     at,
@@ -311,7 +253,7 @@ let profile = (
     ...spaceless ? { spaceless: true, phone: spaceless.phone } : {},
   }
   let rows = at.drawn ?? []
-  return deskView(
+  return drawnView(
     'profile',
     view,
     at,
@@ -361,17 +303,6 @@ export let customerPage = (
     ),
   )
 
-// The rows the page was drawn from, carried for its first paint
-// (@yaks/dashboard/page-graph `drawnRows`).
-let drawing = (at: DeskPage) =>
-  at.drawn && at.person
-    ? h('script', {
-      type: 'application/json',
-      'data-page-graph': '',
-      dangerouslySetInnerHTML: { __html: drawnRows(at.person, at.drawn) },
-    })
-    : null
-
 // A space's Connections, drawn from its `connectionsPage` row as the browser
 // draws it again (@yaks/connections/connections-view), which the page carries
 // for its first paint (`data-view`).
@@ -393,7 +324,7 @@ let connectionsPage = (at: DeskPage, env: Host, inspection?: string) => {
   let content = connectionsView(view, c)
   return {
     search: connectionsSearch(view, c),
-    body: inspection ? content : deskView('connections', view, at, content),
+    body: inspection ? content : drawnView('connections', view, at, content),
   }
 }
 
@@ -403,7 +334,7 @@ let connectionsPage = (at: DeskPage, env: Host, inspection?: string) => {
 // (`data-view`). Friends themselves are over every page (@yaks/friends/sidecar-view).
 let friendsPage = (at: DeskPage) => {
   let view: FriendsView = { person: at.person ?? '' }
-  return deskView(
+  return drawnView(
     'friends',
     view,
     at,
@@ -430,7 +361,7 @@ let visitsPage = (at: DeskPage, site: string) => {
   return {
     search: visitsSearch(hideTabs),
     tabs: botTabs(!!view.bots, 'page', hideTabs),
-    body: deskView('visits', view, at, reports),
+    body: drawnView('visits', view, at, reports),
   }
 }
 
@@ -480,53 +411,12 @@ let newSpace = (at: DeskPage, env: Host) =>
     'Create space',
   )
 
-// A space's Settings and Domains, drawn from its rows as the browser
-// draws them again (@yaks/dashboard/space-pages-view), which the page carries
-// for its first paint (`data-view`).
-let spacePage = (at: DeskPage) => {
-  let view = at.spaceView!
-  let rows = heldRows(view, at.held ?? { settings: [], apps: [] })
-  return h(
-    Stack,
-    { 'data-view': 'space-page', 'data-space-view': JSON.stringify(view) },
-    rows ? spacePageView(view, rows) : null,
-    drawing(at),
-  )
-}
-
-// A space's Trash, drawn from its rows as the browser draws it again
-// (@yaks/directory/trash-view), which the page carries for its first paint
-// (`data-view`).
-let trash = (at: DeskPage, env: Host) => {
-  let view: TrashView = {
-    person: at.person ?? '',
-    space: at.spaceEid ?? '',
-    apex: apex(env),
-  }
-  let rows = trashRows(at.held ?? { settings: [] })
-  return deskView('trash', view, at, rows ? trashView(view, rows) : null)
-}
-
 // What Selling and Billing say beside their rows.
 let paymentAt = (at: DeskPage, env: Host): PaymentView & BillingView => ({
   person: at.person ?? '',
   space: { eid: at.spaceEid ?? '', slug: at.space, title: named(picked(at)) },
   apex: apex(env),
 })
-
-// Selling (@yaks/selling/payment-view) and Billing (@yaks/billing/plan-view),
-// each drawn from the space's rows as the browser draws it again, which the
-// page carries for its first paint (`data-view`).
-let selling = (at: DeskPage, env: Host) => {
-  let view = paymentAt(at, env)
-  let rows = paymentOf(at.drawn ?? [])
-  return deskView('payment', view, at, rows ? paymentView(view, rows) : null)
-}
-let billing = (at: DeskPage, env: Host) => {
-  let view = paymentAt(at, env)
-  let rows = billingOf(at.drawn ?? [])
-  return deskView('billing', view, at, rows ? billingView(view, rows) : null)
-}
 
 // Who is in the space and its apps, drawn from the owner's rows as the
 // browser draws it again (@yaks/member/people-view), which the page carries
@@ -540,7 +430,7 @@ let peoplePage = (at: DeskPage) => {
     ...at.peopleAsk ? { ask: at.peopleAsk } : {},
   }
   let rows = at.drawn
-  return deskView(
+  return drawnView(
     'people',
     view,
     at,
@@ -627,7 +517,15 @@ export let desk = (
   }
   if (view == 'space') body = newSpace(at, env)
   if (view == 'apps') {
-    let apps = library(at, env)
+    let apps = appsPage({
+      person: at.person ?? '',
+      space: { eid: at.spaceEid ?? '', slug: at.space },
+      host: spaceHost(env, at.space),
+      agent: url(env, AGENT.path),
+      sift: at.sift ?? { q: '', sort: '' },
+      canManage: !at.member,
+      undoTrash: at.undoTrash,
+    }, at)
     search = apps.search
     body = apps.body
   }
@@ -636,28 +534,22 @@ export let desk = (
     body = agentsPage(at, env, view)
   }
   if (view == 'selling') {
-    body = [
-      selling(at, env),
-      at.donation ? donationFunds(at.donation) : null,
-    ]
+    body = sellingPage(paymentAt(at, env), at)
   }
   if (view == 'trash') {
     search = trashSearch()
-    body = trash(at, env)
+    body = trashPage({
+      person: at.person ?? '',
+      space: at.spaceEid ?? '',
+      apex: apex(env),
+    }, at)
   }
   if (view == 'settings' || view == 'domains') {
     search = spaceSearch(view)
-    body = spacePage(at)
+    body = spacePage(at.spaceView!, at)
   }
   if (view == 'billing') {
-    body = [
-      at.member ? null : billing(at, env),
-      at.support,
-      at.member ? null : domainRenewals(
-        managePath('domains', at.space),
-        at.renewals ?? [],
-      ),
-    ]
+    body = billingPage(paymentAt(at, env), at)
   }
   let connections = view == 'connections'
     ? connectionsPage(at, env, inspection?.path)

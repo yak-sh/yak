@@ -109,7 +109,10 @@ storage or transport; the client does not own either.
   since `member`, `email` and others are other packages' words elsewhere.
 - `trash-view` draws a space's Trash page from its `binned` rows
   (@yaks/dashboard/space-pages), and `trash-browser` keeps it current and
-  restores from it.
+  restores from it. `trash-page` is the page as the server sends it.
+- `space-page-rows` reads and writes what a space's Settings, Domains and Trash
+  pages show, as its owner, over a `SpacePagesHost`: a `DomainsHost` with the
+  tools, trash, numbers and logo its host lends.
 - `pages-graph`, `pages-effects` and `pages-vocab` are the edge purge a
   directory write owes (`purge_pages`), through the purge the host lends its
   effects (`pages`).

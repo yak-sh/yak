@@ -8,6 +8,8 @@
   ],
   "description": "The directory store for spaces, apps and their shared state: storage configuration, reads, writes and tools.",
   "exports": {
+    "./trash-page": "./trash-page.ts",
+    "./space-page-rows": "./space-page-rows.ts",
     "./tools": "./space-mutations-tools.ts",
     "./object-backup": "./object-backup.ts",
     "./backup-inventory": "./backup-inventory.ts",

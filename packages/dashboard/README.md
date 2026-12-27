@@ -100,8 +100,10 @@ that runs it in the browser.
 - Visits: `visit-counts`, the counts' rows and query lines.
 - Space pages: `dashboard` (with `-view` and `-browser`), `space-apps` (the
   same), `space-pages` (the same, for Settings and Domains, and the rows of
-  Trash, which @yaks/directory draws), `space-index` (a space's front door),
-  `confirm-kind`, and `number-login`, an owner's softphone sign-in.
+  Trash, which @yaks/directory draws), `space-page` (Settings, Domains and Apps
+  as the server sends them), `drawn-view` (a page sent with the rows it was
+  drawn from), `space-index` (a space's front door), `confirm-kind`, and
+  `number-login`, an owner's softphone sign-in.
 - Updates: `update-cards` (yaks.app's own cards and where cards lead, over
   `./updates-view`), `offer-rows` (the offers the directory holds for a person),
   `updates-across` (a person's Updates read and answered across their spaces,

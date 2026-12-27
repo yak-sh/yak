@@ -3,6 +3,8 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./drawn-view": "./drawn-view.ts",
+    "./space-page": "./space-page.ts",
     "./number-login": "./number-login.ts",
     "./places": "./places.ts",
     "./update-rows": "./update-rows.ts",

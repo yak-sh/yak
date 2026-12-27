@@ -91,10 +91,8 @@ import { updatesDesk } from './updates.ts'
 import { offersIn } from '@yaks/dashboard/updates-across'
 import { shelf } from '@yaks/serving/app-serving'
 import { kernels } from '@yaks/serving/ladder'
-import { part as readPart } from '@yaks/effects/progress'
-import { allowancesRow, missingRow } from '@yaks/billing/plan-rows'
 import { paymentPart } from '@yaks/selling/payment-rows'
-import { donationAccountsFor, invoiceProgress } from './payment-reads.ts'
+import { paymentRows } from './payment-reads.ts'
 import { provider } from './payments.ts'
 import { draftedRow } from '@yaks/operator/app-canvas'
 import { draftedApp } from '@yaks/platform/names'
@@ -106,9 +104,6 @@ import {
 } from '@yaks/connections/connections-page'
 import { connectionLinks } from '@yaks/connections/connection-links'
 import { directoryLinks } from '@yaks/dashboard/directory-jump'
-import { gauges } from '@yaks/billing/standing'
-import { budget, monthOf, spent } from '@yaks/billing/meter'
-import { split } from '@yaks/billing/budget'
 import type { Who } from '@yaks/platform/caller'
 import { grantRows, GRANTS } from '@yaks/dashboard/agents'
 import {
@@ -590,7 +585,7 @@ let sideRows = async (
     return await ownedBy(dir, person, moved) ? [movedRow(person, moved)] : []
   }
   let paid = paymentPart(line)
-  if (paid) return await paymentRows(dir, person, paid)
+  if (paid) return await paymentRows(env, dir, person, paid)
   let apps = appsSpace(line)
   let offers = offersSpace(line)
   let listed = listedSpace(line)
@@ -648,74 +643,3 @@ let draftedRows = async (
     source: app.source ?? null,
   })]
 }
-
-// A space's payments, to its owner. The allowances are the page's rows, the
-// month as the space's row holds it. The rest the page graph's door reads of
-// the provider (payment-reads.ts) on the space's row as the directory
-// answers it here, `paymentAccount`, which the page never sees.
-let paymentRows = async (
-  dir: Directory,
-  person: string,
-  { part, space: eid }: NonNullable<ReturnType<typeof paymentPart>>,
-): Promise<Bundle[]> => {
-  let seat = (await dir.seated(person)).find((s) =>
-    s.space.eid == eid && !s.space.trashed && s.role == 'owner'
-  )
-  if (!seat) return []
-  let { space } = seat
-  if (part == 'allowances') {
-    let month = await readPart(
-      async () => {
-        let { all } = shelf(await dir.live(space), { person, role: 'owner' })
-        let now = new Date()
-        let [paying, unsure] = await Promise.all([
-          dir.withBudget(space),
-          dir.unmeasured(walkTo(space.slug, space.eid), monthOf(now)),
-        ])
-        let draw = budget(paying, now)
-        return allowancesRow(eid, {
-          limits: gauges(space, all.length),
-          budget: {
-            ...split(draw.spent, unsure.get(space.eid)),
-            limit: draw.limit,
-          },
-          read: spent(space).at || null,
-        })
-      },
-      (error) =>
-        caught(error, { request: 'read billing usage', space: space.slug }),
-    )
-    return [
-      month.ok ? month.value : missingRow(
-        'allowances',
-        eid,
-        'We couldn’t load this month’s usage. Reload Billing to check your allowances.',
-      ),
-    ]
-  }
-  return [{
-    entity: { eid },
-    paymentAccount: {
-      ...accountOf(space),
-      ...part == 'planCard'
-        ? { invoicing: await invoiceProgress(dir, space) }
-        : {},
-    },
-    ...(part == 'selling'
-      ? { donations: await donationAccountsFor(dir, space, person) }
-      : {}),
-  }]
-}
-
-/** What a space's payments are read of its directory row: its plan,
- * seller, use past the plan and month. */
-export let accountOf = (space: Space) => ({
-  tier: space.tier,
-  plan: space.plan,
-  seller: space.seller ?? null,
-  overage: space.overage ?? null,
-  comped: space.comped ?? null,
-  budget: space.budget,
-  starter: space.starter ?? null,
-  meter: space.meter,
-})

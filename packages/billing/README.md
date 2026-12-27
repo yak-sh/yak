@@ -74,8 +74,10 @@ identity check and directory.
 `plan-rows` is what a space's Billing page is drawn from and what it writes
 (`planCard{space, tier}`, `billedTo{space, email, name}`,
 `allowances{space, limits, budget}`), `plan-view` draws it, and `plan-browser`
-keeps it current in the browser. The host answers the rows and does the writes
-as the space's owner.
+keeps it current in the browser. `plan-page` is the page as the server sends it.
+`plan-reads` reads the rows (`planRead`, `allowancesRead`) and does the writes
+as the space's owner (`planApply`), over the payment provider and `Billing` its
+host lends.
 
 ## Trials
 

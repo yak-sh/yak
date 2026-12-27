@@ -36,9 +36,8 @@ import {
   exportOf,
 } from './connections.ts'
 import { reachableSpaces } from '@yaks/friends/friend-reads'
-import { invoiceProgress, paymentRead } from './payment-reads.ts'
-import { allowancesLine } from '@yaks/billing/plan-rows'
-import type { Part } from '@yaks/selling/payment-rows'
+import { invoiceProgress } from '@yaks/billing/plan-reads'
+import { paymentDrawn } from './payment-reads.ts'
 import { monthOf } from '@yaks/billing/meter'
 import { type DeskPage } from './desk-pages.ts'
 import { nothingHere } from '@yaks/site/status-pages'
@@ -1601,31 +1600,6 @@ let desk = async (
     undoTrash,
   }, env)
   return spend(req, keptIn(page, space.slug))
-}
-
-// The rows Selling or Billing of `space` is drawn from: its plan card, and
-// on Selling where it stands, on Billing its month. The
-// payer joins through the page graph after paint, since that read goes to
-// the payment provider.
-let paymentDrawn = async (
-  env: Env,
-  dir: ReturnType<typeof directory>,
-  space: Space,
-  person: string,
-  view: 'selling' | 'billing',
-) => {
-  if (view == 'selling') {
-    let parts: Exclude<Part, 'allowances'>[] = ['planCard', 'selling']
-    return (await Promise.all(
-      parts.map((part) => paymentRead(env, dir, space, part, person)),
-    )).flat()
-  }
-  return (await Promise.all([
-    invoiceProgress(dir, { slug: space.slug }).then((invoicing) =>
-      paymentRead(env, dir, { ...space, invoicing }, 'planCard', person)
-    ),
-    personRows(dir, person, allowancesLine(space.eid), env),
-  ])).flat()
 }
 
 // The lines of the page graph each page of the person's own is drawn from

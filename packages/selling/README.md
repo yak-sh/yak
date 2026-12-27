@@ -63,8 +63,10 @@ equal(charge({ cents: 10000, cover: true }, card, 50), {
   `sale-private`, `sale-artifacts`, `service-quotes`, `service-refunds`,
   `space-selling-tools`, `price`, `pricing`, `fee`.
 - Payments and the Selling page: `payments`, `payment-doors`, `payment-rows`,
-  `payment-view`, `payment-browser`, `embedded-payment`. The Billing page is
-  @yaks/billing's.
+  `payment-view`, `payment-browser`, `payment-page` (the page as the server
+  sends it), `embedded-payment`. `payment-reads` reads and writes what the
+  Selling and Billing pages show, over the `PaymentHost` its host lends; a
+  plan's own rows and page are @yaks/billing's.
 - `space-reach`: what a host lends the space tools.
 - Giving and fundraising: `donation-loans`, `fundraising`, `fundraising-orders`,
   `gift-savings`, `giving`, `giving-view`, `giving-pages`, `giving-routes`,

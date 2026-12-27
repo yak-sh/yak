@@ -3,6 +3,8 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./plan-page": "./plan-page.ts",
+    "./plan-reads": "./plan-reads.ts",
     "./billing": "./billing.ts",
     "./billing-host": "./billing-host.ts",
     "./budget": "./budget.ts",
