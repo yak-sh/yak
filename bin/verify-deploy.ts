@@ -26,6 +26,7 @@
 // is in workers/yak/README.md, and it is that nothing in CI knows when the new
 // version went live, nor holds the token the tail needs.
 
+import { failing } from '@yaks/cloudflare/steps'
 import { PRICE } from '@yaks/platform/plans'
 import { managePath, signInAt } from '@yaks/platform/routes'
 
@@ -138,10 +139,19 @@ export let fault = (row: Row) => {
   return status >= 500 ? `5xx ${row.event?.request?.url ?? '?'}` : null
 }
 
-// The doors and the connector, as one list of complaints.
+// An app's API, which asks the directory and the app's own store: the home page
+// can answer while every store fails. Staging has no such space and answers
+// 404, so only a failure counts.
+export let app = async (get: Fetch, site: string) => {
+  let url = `https://yourname.${new URL(site).host}/recipes/api/me`
+  return await failing(url, get)
+}
+
+// The doors, an app and the connector, as one list of complaints.
 export let verify = async (get: Fetch = fetch, site = SITE) => {
   let out = await Promise.all([
     ...DOORS.map((p) => door(get, site, p)),
+    app(get, site),
     connector(get, site),
   ])
   return out.filter((x): x is string => x != null)

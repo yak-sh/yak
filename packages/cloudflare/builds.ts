@@ -112,9 +112,9 @@ let MARKER = /^(?:✘\s*\[ERROR\]|error(?:\[[^\]]*\])?:)\s*/i
 let PLUGIN = /\s\[plugin [^\]]+\]\s*$/
 let LOCATED_PLUGIN = /^\s*[^\s].*?:\d+:\d+:\s+ERROR:\s+\[plugin:[^\]]+\]/
 let rank = (line: string) =>
-  /Could not resolve ["']/.test(line) ||
-    MARKER.test(line.trimStart()) && PLUGIN.test(line) ||
-    LOCATED_PLUGIN.test(line)
+  line.includes(DOWN) ? 4 : /Could not resolve ["']/.test(line) ||
+      MARKER.test(line.trimStart()) && PLUGIN.test(line) ||
+      LOCATED_PLUGIN.test(line)
     ? 3
     : /\bBuild failed with \d+ errors?:/.test(line)
     ? 0
@@ -200,11 +200,17 @@ export let failure = (lines: string[]): Failure => {
  * everything else is live. */
 export let KEPT = 'keeps serving its last version'
 
+/** What a deploy says when production fails on the version it put live. It
+ * outranks any other error in the log. */
+export let DOWN = 'production is failing on the version just put live'
+
 /** What a failure left deployed: staging deploys after production, so its
  * failure leaves production's deploy standing, and the kernel's triggers are
  * applied after its version went live. */
 export let deployed = ({ step, reason }: Failure): string =>
-  step == 'deploy staging'
+  reason.includes(DOWN)
+    ? 'the new version serves and fails: roll back or fix forward'
+    : step == 'deploy staging'
     ? 'production deployed; staging did not'
     : PARTIAL.exec(reason)?.[1] == 'yak'
     ? 'the kernel went live without all its triggers; nothing after it deployed'

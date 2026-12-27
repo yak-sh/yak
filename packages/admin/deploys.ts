@@ -24,6 +24,8 @@ import {
   newest as latestOf,
   shaIn,
 } from '@yaks/cloudflare/deployed'
+import { ROLLBACK, rolledBack } from '@yaks/cloudflare/serving'
+import { UPDATE_MODE } from '@yaks/cloudflare/steps'
 import { measured } from '@yaks/tools/measurements'
 import { Refused } from './refusal.ts'
 import { output } from './subprocess.ts'
@@ -194,7 +196,7 @@ export let debuts = (deployments: Deployment[]) => {
     )
   ) {
     let sha = d.versions.length == 1 &&
-        d.annotations?.['workers/triggered_by'] != 'rollback'
+        !rolledBack(d)
       ? shaIn(d.annotations?.['workers/message'])
       : undefined
     if (sha && !first.has(sha)) {
@@ -271,7 +273,7 @@ export let deploysIn = (
       : log.find((c) => Date.parse(c.at) <= Date.parse(v.metadata.created_on))
     let served = deploymentsFor(v.id, history)
     let last = served.at(-1)
-    let deployed = last?.annotations?.['workers/triggered_by'] == 'rollback'
+    let deployed = rolledBack(last)
       ? undefined
       : shaIn(last?.annotations?.['workers/message'])
     return {
@@ -874,6 +876,48 @@ export let answering = async (id: string, o: {
   }
 }
 
+/** Another Worker put back with the kernel: its script and its history. */
+export type Peer = { name: string; ask: Sources['ask'] }
+
+/** The version of another Worker that served when the deploy door last put the
+ * kernel's version `id` live. Only Workers that go live before the kernel
+ * (its object hosts and Site) are read this way. Undefined when Cloudflare no
+ * longer lists that deployment. */
+export let besideVersion = (
+  id: string,
+  kernel: Deployment[],
+  peer: Deployment[],
+): string | undefined => {
+  let put = deploymentsFor(id, kernel).filter((d) => !rolledBack(d)).at(-1)
+  if (!put) return
+  let then = latestOf(
+    peer.filter((d) => Date.parse(d.created_on) <= Date.parse(put.created_on)),
+  )
+  return then?.versions.toSorted((a, b) => b.percentage - a.percentage)[0]
+    ?.version_id
+}
+
+type Probed = { code: number; said: string }
+
+/** What the probes say once they pass, or after `tries` failures. The gateway
+ * names only the kernel's version, and the other Workers' reach every place
+ * Cloudflare serves from some seconds later. */
+export let probed = async (
+  probe: () => Promise<Probed>,
+  wait: (ms: number) => Promise<void>,
+  tries = 6,
+): Promise<Probed> => {
+  for (let left = tries;; left--) {
+    let said = await probe()
+    if (!said.code || left <= 1) return said
+    await wait(5_000)
+  }
+}
+
+/** Put the kernel's target version back, and beside it the version each peer
+ * served then. All go together and their objects take the code at once: an
+ * object failing every request counts as busy, and would keep the broken code
+ * for as long as its deploys defer. */
 export let rollback = async (
   root: string,
   want: string | undefined,
@@ -882,45 +926,92 @@ export let rollback = async (
   login: Login,
   from: Sources,
   look: () => Promise<Gateway>,
-  observe?: Observe,
+  { kernel = 'yak', peers = [], staging = false, observe }: {
+    kernel?: string
+    peers?: Peer[]
+    staging?: boolean
+    observe?: Observe
+  } = {},
 ) => {
   let target = rollbackTarget(await deploys(from), want)
-  out(
-    await wrangler(
-      root,
-      [
-        'rollback',
-        target.id,
-        '-y',
-        '--message',
-        `yaks.app emergency rollback to ${target.commit?.sha}: build path broken`,
-      ],
-      stopping,
-      { login, observe },
-    ),
-  )
+  let history = async (ask: Sources['ask']) =>
+    rowsIn<Deployment>(await ask('/deployments'), 'deployments')
+  let served = await history(from.ask)
+  let put = async (name: string, version: string) => {
+    out(
+      await wrangler(
+        root,
+        [
+          'versions',
+          'deploy',
+          `${version}@100%`,
+          '--yes',
+          '--name',
+          name,
+          '--message',
+          `${ROLLBACK} to ${target.commit?.sha}`,
+          UPDATE_MODE,
+          'immediate',
+        ],
+        stopping,
+        { login, observe },
+      ),
+    )
+    out(`${name}: ${version} serves`)
+  }
+  let settled = await Promise.allSettled([
+    put(kernel, target.id),
+    ...peers.map(async ({ name, ask }) => {
+      let version = besideVersion(target.id, served, await history(ask))
+      if (!version) {
+        throw new Error(
+          `${name}: Cloudflare no longer lists what served beside ${target.id}`,
+        )
+      }
+      await put(name, version)
+    }),
+  ])
+  let failed = settled.flatMap((r) => r.status == 'rejected' ? [r.reason] : [])
+  if (failed.length) {
+    throw new AggregateError(
+      failed,
+      `rollback to ${target.id} is incomplete:\n${failed.join('\n')}`,
+    )
+  }
   await answering(target.id, {
     observe: look,
     wait: (ms) => sleep(ms, stopping),
   })
   let rolled = `${target.id} (${target.commit?.sha ?? 'unknown commit'}) serves`
   out(rolled)
-  let checked = await output(systemProcess.execPath(), {
-    cwd: root,
-    args: ['run', '-A', 'bin/verify-deploy.ts', '--tail', '0'],
-    env: login,
-    stdin: 'null',
-  }, stopping)
-  let said = new TextDecoder().decode(checked.stdout) +
-    new TextDecoder().decode(checked.stderr)
+  let checked = await probed(async () => {
+    let ran = await output(systemProcess.execPath(), {
+      cwd: root,
+      args: [
+        'run',
+        '-A',
+        'bin/verify-deploy.ts',
+        '--tail',
+        '0',
+        ...staging ? ['--staging'] : [],
+      ],
+      env: login,
+      stdin: 'null',
+    }, stopping)
+    let text = new TextDecoder()
+    return {
+      code: ran.code,
+      said: (text.decode(ran.stdout) + text.decode(ran.stderr)).trim(),
+    }
+  }, (ms) => sleep(ms, stopping))
   // The rollback stands whatever the probes say: a failure here is about the
   // version now serving, and says so, so nobody repeats the rollback.
   if (checked.code) {
     throw new Error(
       `${rolled}, but its probes failed (bin/verify-deploy.ts ended with ` +
-        `status ${checked.code}):\n${said.trim()}`,
+        `status ${checked.code}):\n${checked.said}`,
     )
   }
-  out(said.trim())
+  out(checked.said)
   return 0
 }

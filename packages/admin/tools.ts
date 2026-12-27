@@ -121,7 +121,11 @@ import { closing } from './support-task.ts'
 import type { Options } from './service.ts'
 import { gateway } from './gateway.ts'
 import { sleep } from '@yaks/fp'
-import { objectScript } from '@yaks/directory/object-hosts'
+import {
+  type ObjectHost,
+  objectHosts,
+  objectScript,
+} from '@yaks/directory/object-hosts'
 import { erase } from './erase.ts'
 import { marked, select, sweep, wait } from './move.ts'
 import { walked } from './mover.ts'
@@ -1831,6 +1835,14 @@ export let runs = (
         'Cloudflare rollback is for a broken build path. Code corrections ' +
           'belong on main: yak admin revert <sha>.',
       )
+      let staging = argsOf(call).staging == true
+      let kernel = staging ? 'yak-staging' : 'yak'
+      let from = (name: string) => deployed(() => name)
+      let peers = [
+        ...(Object.keys(objectHosts) as ObjectHost[])
+          .map((kind) => objectScript(kernel, kind)),
+        kernel.replace('yak', 'yak-site'),
+      ]
       return ended(
         'rollback',
         await rollback(
@@ -1839,9 +1851,26 @@ export let runs = (
           out,
           host.stopping,
           login,
-          await deployed(),
-          () => gateway(host.stopping, host.fetch),
-          host.observed,
+          await from(kernel),
+          () =>
+            gateway(
+              host.stopping,
+              host.fetch,
+              undefined,
+              undefined,
+              staging ? 'https://yaks.fyi' : undefined,
+            ),
+          {
+            kernel,
+            staging,
+            observe: host.observed,
+            peers: await Promise.all(
+              peers.map(async (name) => ({
+                name,
+                ask: (await from(name)).ask,
+              })),
+            ),
+          },
         ),
       )
     }),

@@ -29,6 +29,16 @@ is quick:
 - `admin_rollback` is for a broken build path. It refuses to cross a data
   migration boundary, so it never lands on code that can't read what a newer
   release moved.
+  It puts the kernel, the Store and Builder hosts and
+  Site back together, with immediate object updates; `--staging` rehearses it on
+  yaks.fyi. The Workers that go live after the kernel stay as they are.
+- A deploy asks the app probe once its version is live, and fails with
+  `production is failing on the version just put live` when it doesn't answer.
+  The version stays live: roll back or fix forward. Cloudflare refuses an upload
+  whose eager modules use randomness, timers or I/O as they load, but not one
+  whose `import()`ed modules do. Those are lent randomness
+  (@yaks/workerd/lent); a timer or a fetch at load still fails every request
+  that opens the module.
 - `deno task verify:yak` checks the public doors and watches three minutes of
   live traffic for a 5xx after a deploy.
 

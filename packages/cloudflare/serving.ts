@@ -50,6 +50,21 @@ export let messageOf = (
   return typeof message == 'string' ? message : ''
 }
 
+/** What a rollback's deployment message starts with. Cloudflare marks one made
+ * by `versions deploy`, and some made by `rollback`, as any other deployment,
+ * so the message tells it. */
+export let ROLLBACK = 'yaks.app emergency rollback'
+
+/// rolledBack({ annotations: { 'workers/message': 'yaks.app emergency rollback to 739f56b2', 'workers/triggered_by': 'deployment' } }) -> true
+/// rolledBack({ annotations: { 'workers/triggered_by': 'rollback' } }) -> true
+/// rolledBack({ annotations: { 'workers/message': '739f56b2 A subject' } }) -> false
+/** Whether an operator rolled back to what this deployment serves. */
+export let rolledBack = (
+  deployment: { annotations?: Record<string, string> } | null | undefined,
+): boolean =>
+  deployment?.annotations?.['workers/triggered_by'] == 'rollback' ||
+  messageOf(deployment).startsWith(ROLLBACK)
+
 /** The newest of a Worker's deployments. */
 export let newest = <T extends { created_on: string }>(
   deployments: T[],
@@ -98,7 +113,7 @@ export let serving = (deployments: Deployment[]): Serving | undefined => {
       versions: shares.filter((v) => v.percentage > 0).map((v) => v.version_id),
       sha: now.versions.length == 1 ? shaIn(messageOf(now)) : undefined,
       at: now.created_on,
-      rollback: now.annotations?.['workers/triggered_by'] == 'rollback',
+      rollback: rolledBack(now),
     }
     : undefined
 }

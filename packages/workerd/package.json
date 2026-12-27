@@ -13,6 +13,7 @@
     "./purge": "./purge.ts",
     "./fetch": "./fetch.ts",
     "./gzip": "./gzip.ts",
+    "./lent": "./lent.ts",
     "./upgrade": "./upgrade.ts",
     "./socket": "./socket.ts",
     "./defects": "./defects.ts",

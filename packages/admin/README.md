@@ -1016,7 +1016,11 @@ the commit that space's Operator store runs, and with `--live` waits for it
 too), `tail` follows live events, `revert <sha>` reverts a main commit and lands
 the revert, and `rollback [version]` is the emergency step back for when the
 build path itself is broken. It waits until the gateway answers from the version
-it promoted, then probes the public pages and says which failed.
+it promoted, then probes the public pages and an app, and says which failed. It
+puts back the kernel, the Store and Builder hosts and Site together, each to the
+version that served beside the kernel's target, and their objects take that code
+at once. `--staging` does the same on yaks.fyi, as a rehearsal. The Workers that
+go live after the kernel stay as they are.
 
 ```sh
 yak admin deploys

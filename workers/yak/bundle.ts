@@ -195,6 +195,103 @@ let headScripts = async () => {
   return JSON.stringify({ open, opening, recovery })
 }
 
+// The program every split entry starts with: `yakLend` (@yaks/workerd/lent).
+let lender = async () => {
+  let { outputFiles } = await build({
+    stdin: {
+      contents: `import { lending } from '@yaks/workerd/lent'
+globalThis.yakLend = lending(crypto)`,
+      resolveDir: dirname(fileURLToPath(import.meta.url)),
+      loader: 'ts',
+    },
+    bundle: true,
+    format: 'iife',
+    target: 'es2022',
+    minify: true,
+    write: false,
+  })
+  return outputFiles[0].text.trim()
+}
+
+/** Group a split build's eager modules into one, and have every `import()`
+ * draw the random values its module may ask for while it loads. `read` answers
+ * a file esbuild made, its source map beside it. */
+export let regroup = async (
+  root: string,
+  source: Metafile,
+  entryPoint: string,
+  output: string,
+  read: (file: string) => string,
+) => {
+  let entry = Object.keys(source.outputs).find((file) =>
+    source.outputs[file].entryPoint == entryPoint
+  )!
+  let first = resolve(root, entry)
+  let eager = new Set(
+    [...closure(source, entry)].map((file) => resolve(root, file)),
+  )
+  let lending = await lender()
+  let grouped = await rollup({
+    input: first,
+    external: native,
+    // esbuild already dropped what nothing uses; shaking its output again
+    // was half of this pass's CPU and kept only 1% fewer bytes.
+    treeshake: false,
+    plugins: [{
+      name: 'esbuild-output',
+      // esbuild just wrote every chunk a chunk imports. Rollup's own
+      // resolver reads the chunk's whole directory for each import to check
+      // its case, which was most of this pass.
+      resolveId: (source, importer) =>
+        !importer
+          ? source
+          : source.startsWith('.')
+          ? resolve(dirname(importer), source)
+          : null,
+      load(id) {
+        let code = read(id)
+        let map = JSON.parse(read(id + '.map'))
+        if (id != first) return { code, map }
+        // One line more, which `;` says in a source map.
+        return {
+          code: `${lending}\n${code}`,
+          map: { ...map, mappings: ';' + map.mappings },
+        }
+      },
+      renderDynamicImport: () => ({
+        left: '(globalThis.yakLend?.(),import(',
+        right: '))',
+      }),
+    }],
+    onwarn(warning) {
+      if (warning.code != 'CIRCULAR_DEPENDENCY') console.warn(warning.message)
+    },
+  })
+  try {
+    let written = await grouped.write({
+      dir: output,
+      format: 'es',
+      sourcemap: true,
+      sourcemapExcludeSources: true,
+      compact: true,
+      footer: '\n',
+      chunkFileNames: '[name]-[hash].js',
+      manualChunks: (id) => eager.has(id) ? 'entry' : undefined,
+      onlyExplicitManualChunks: true,
+    })
+    return written.output.filter((part) => part.type == 'chunk')
+      .map((part) => ({
+        file: part.fileName,
+        bytes: new TextEncoder().encode(part.code).byteLength,
+        entry: part.isEntry,
+        imports: part.imports,
+        dynamicImports: part.dynamicImports,
+      }))
+  } finally {
+    await grouped.close()
+  }
+}
+
 /** The query Worker has one entry and no asset manifest. A single module
  * lets esbuild discard unused exports across its shared app-serving code. */
 export let bundleServing = async (
@@ -222,10 +319,23 @@ export let bundleServing = async (
         },
       },
       entryPoints: [`${entry}/index.ts`],
-      splitting: entry == 'public-serving',
+      splitting: site,
+      write: !site,
       outdir: output,
     })
     let source = available(result.metafile!)
+    if (site) {
+      let made = new Map(
+        result.outputFiles!.map((file) => [file.path, file.text]),
+      )
+      await regroup(
+        root,
+        source,
+        `${entry}/index.ts`,
+        output,
+        (file) => made.get(file)!,
+      )
+    }
     io.writeTextFileSync(meta, JSON.stringify(source))
   } finally {
     stop()
@@ -266,67 +376,17 @@ export let bundle = async (
     })
     let source = available(built.metafile!)
     if (entryPoint == 'builder-entry.ts') operatorRead(source)
-    let entry = Object.keys(source.outputs).find((file) =>
-      source.outputs[file].entryPoint == entryPoint
-    )!
-    let eager = new Set(
-      [...closure(source, entry)].map((file) => resolve(root, file)),
+    let modules = await regroup(
+      root,
+      source,
+      entryPoint,
+      output,
+      io.readTextFileSync,
     )
-    let grouped = await rollup({
-      input: resolve(root, entry),
-      external: native,
-      // esbuild already dropped what nothing uses; shaking its output again
-      // was half of this pass's CPU and kept only 1% fewer bytes.
-      treeshake: false,
-      plugins: [{
-        name: 'source-maps',
-        // esbuild just wrote every chunk a chunk imports. Rollup's own
-        // resolver reads the chunk's whole directory for each import to check
-        // its case, which was most of this pass.
-        resolveId: (source, importer) =>
-          importer && source.startsWith('.')
-            ? resolve(dirname(importer), source)
-            : null,
-        load(id) {
-          return {
-            code: io.readTextFileSync(id),
-            map: JSON.parse(io.readTextFileSync(id + '.map')),
-          }
-        },
-      }],
-      onwarn(warning) {
-        if (warning.code != 'CIRCULAR_DEPENDENCY') {
-          console.warn(warning.message)
-        }
-      },
-    })
-    try {
-      let written = await grouped.write({
-        dir: output,
-        format: 'es',
-        sourcemap: true,
-        sourcemapExcludeSources: true,
-        compact: true,
-        footer: '\n',
-        chunkFileNames: '[name]-[hash].js',
-        manualChunks: (id) => eager.has(id) ? 'entry' : undefined,
-        onlyExplicitManualChunks: true,
-      })
-      let modules = written.output.filter((part) => part.type == 'chunk')
-        .map((part) => ({
-          file: part.fileName,
-          bytes: new TextEncoder().encode(part.code).byteLength,
-          entry: part.isEntry,
-          imports: part.imports,
-          dynamicImports: part.dynamicImports,
-        }))
-      io.writeTextFileSync(
-        meta + '.modules.json',
-        JSON.stringify(modules, null, 2),
-      )
-    } finally {
-      await grouped.close()
-    }
+    io.writeTextFileSync(
+      meta + '.modules.json',
+      JSON.stringify(modules, null, 2),
+    )
     io.writeTextFileSync(meta, JSON.stringify(source, null, 2))
   } finally {
     io.removeSync(scratch, { recursive: true })

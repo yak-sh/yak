@@ -195,6 +195,23 @@ export let failing = async (
   return res.status >= 500 ? `${url}: ${res.status}` : null
 }
 
+/** Why `url` still fails after a version went live, or null once it answers.
+ * Asked `tries` times: a version just put live starts cold. */
+export let stillFailing = async (
+  url: string,
+  { get = fetch, wait = sleep, tries = 3 }: {
+    get?: typeof fetch
+    wait?: (ms: number) => Promise<unknown>
+    tries?: number
+  } = {},
+): Promise<string | null> => {
+  for (let left = tries;; left--) {
+    let why = await failing(url, get)
+    if (!why || left <= 1) return why
+    await wait(2_000)
+  }
+}
+
 /** The update-mode arguments for a deploy whose Worker answers at `url`:
  * immediate when the probe finds it failing, none (wrangler.toml's deferred)
  * otherwise. */

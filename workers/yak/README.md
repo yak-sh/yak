@@ -221,8 +221,16 @@ the first of them.
 
 Correct a deployed regression with `yak admin revert <sha>`: main is always
 deployed. `yak admin rollback [version]` is for a broken build path and refuses
-to cross a data migration boundary. A Durable Object already migrated keeps its
-data, even when older code is deployed.
+to cross a data migration boundary. It puts the Store and Builder hosts and Site
+back with the kernel. A Durable Object already migrated keeps its data, even
+when older code is deployed.
+
+Cloudflare refuses randomness, timers and I/O while a module loads. It refuses
+the upload when a module the entry imports does this, but a module opened by
+`import()` uploads, then fails every request that opens it. So the split bundles
+(`bundle.ts` `regroup`) draw random bytes in the request before each `import()`
+and lend them to the module as it loads (@yaks/workerd/lent). A timer or a fetch
+at load still fails.
 
 ### Store and Builder releases
 

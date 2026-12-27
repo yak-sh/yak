@@ -18,6 +18,7 @@ import {
   scratch,
   serviceBound,
 } from './bundle.ts'
+import { DOWN } from './builds.ts'
 import { consumed, consuming, detach } from './consumers.ts'
 import {
   commits,
@@ -52,6 +53,7 @@ import {
   forwarded,
   runStep,
   stagedDeploy,
+  stillFailing,
   UPDATE_MODE,
   updateMode,
   without,
@@ -581,6 +583,14 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
   if (!code && live && !look?.declined() && !await live.warmed) {
     await warm(live.version)
   }
+  // Cloudflare takes an upload whose lazily opened modules cannot load, so only
+  // a request shows that a version works. The version stays live: whether to
+  // roll back is an agent's decision, and this failure is what tells one.
+  let probe = door.probes[at ?? 'production']
+  let why = live && probe && !look?.declined()
+    ? await stillFailing(probe)
+    : null
+  if (why) throw new Error(`${DOWN} (${live!.version}): ${why}`)
   // Everything else is live. The door still fails, so the build is reported.
   if (!code && kept.length) throw new Error(kept.join('; '))
   return code

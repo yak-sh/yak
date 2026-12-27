@@ -43,13 +43,18 @@ export let gateway = async (
   go: typeof fetch = fetch,
   wait = sleep,
   timeout = () => AbortSignal.timeout(10_000),
+  site = 'https://yaks.app',
 ): Promise<Gateway> => {
   let pauses = [200, 1000]
   for (let attempt = 0;; attempt++) {
     if (stopping.aborted) throw interrupted()
     let deadline = timeout()
     try {
-      let observed = await observe(AbortSignal.any([stopping, deadline]), go)
+      let observed = await observe(
+        AbortSignal.any([stopping, deadline]),
+        go,
+        site,
+      )
       if (stopping.aborted) throw interrupted()
       return observed
     } catch (error) {
@@ -68,8 +73,9 @@ export let gateway = async (
 let observe = async (
   signal: AbortSignal,
   go: typeof fetch,
+  site: string,
 ): Promise<Gateway> => {
-  let res = await go('https://yaks.app/_yak/version', {
+  let res = await go(site + '/_yak/version', {
     cache: 'no-store',
     redirect: 'error',
     signal,

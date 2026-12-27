@@ -1,7 +1,7 @@
 // How a deploy step is retried, and the steps a deploy becomes.
 import { clock, test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import { runStep, stagedDeploy, updateMode } from './steps.ts'
+import { runStep, stagedDeploy, stillFailing, updateMode } from './steps.ts'
 
 let apiFailure =
   'A request to the Cloudflare API (/accounts/a/workers/scripts/yak) failed.'
@@ -422,4 +422,20 @@ test('only a Wrangler step that changes what serves asks the guard', async () =>
     let ok = () => Promise.resolve({ code: 0, output: '' })
     assertEquals(await runStep(args, ok, { allowed: asked }), 0)
   }
+})
+
+test('a version just put live is failing only when it keeps failing', async () => {
+  let asked = async (...answers: number[]) => {
+    let get = (() =>
+      Promise.resolve(
+        new Response(null, { status: answers.shift()! }),
+      )) as typeof fetch
+    let why = await stillFailing('https://x.test/', {
+      get,
+      wait: () => Promise.resolve(),
+    })
+    return [why, answers.length]
+  }
+  assertEquals(await asked(500, 200, 200), [null, 1])
+  assertEquals(await asked(500, 503, 500), ['https://x.test/: 500', 0])
 })

@@ -5,7 +5,7 @@ import { assertEquals } from '@std/assert'
 import { build, stop } from 'esbuild'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { carried, lacking, options } from './bundle.ts'
+import { carried, lacking, options, regroup } from './bundle.ts'
 import { drawingAt } from '../../plugins/yaks-app/docs.ts'
 
 cleanup(stop)
@@ -66,5 +66,51 @@ test('Site carries each drawing the build wrote, by its page', async () => {
     assertEquals(await carried(dir), { '/docs/copy': '{"a":1}' })
   } finally {
     await Deno.remove(dir, { recursive: true })
+  }
+})
+
+test('a split bundle draws randomness before each module it opens', async () => {
+  let root = await Deno.realPath(await Deno.makeTempDir())
+  try {
+    await Deno.writeTextFile(
+      join(root, 'entry.ts'),
+      `export let open = () => import('./late.ts')`,
+    )
+    await Deno.writeTextFile(
+      join(root, 'late.ts'),
+      `export let id = crypto.randomUUID()`,
+    )
+    let made = await build({
+      absWorkingDir: root,
+      entryPoints: ['entry.ts'],
+      bundle: true,
+      splitting: true,
+      format: 'esm',
+      minify: true,
+      sourcemap: true,
+      metafile: true,
+      write: false,
+      outdir: join(root, 'out'),
+    })
+    let files = new Map(made.outputFiles.map((f) => [f.path, f.text]))
+    let modules = await regroup(
+      root,
+      made.metafile,
+      'entry.ts',
+      join(root, 'grouped'),
+      (file) => files.get(file)!,
+    )
+    let entry = modules.find((m) => m.entry)!
+    assertEquals(entry.dynamicImports.length, 1)
+    let code = await Promise.all(
+      [entry.file, ...entry.imports].map((file) =>
+        Deno.readTextFile(join(root, 'grouped', file))
+      ),
+    )
+    let all = code.join('\n')
+    assertEquals(all.includes('globalThis.yakLend='), true)
+    assertEquals(/yakLend\?\.\(\),import\(/.test(all), true)
+  } finally {
+    await Deno.remove(root, { recursive: true })
   }
 })

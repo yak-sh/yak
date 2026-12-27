@@ -16,6 +16,7 @@
     "./deploy": "./deploy.ts",
     "./deployed": "./deployed.ts",
     "./serving": "./serving.ts",
+    "./steps": "./steps.ts",
     "./version-commit": "./version-commit.ts",
     "./guard": "./guard.ts",
     "./image": "./image.ts",

@@ -76,7 +76,12 @@ test('verify: staging probes its own doors and tails its own worker', async () =
       0,
     )
     assertEquals(tailed, true)
-    assertEquals(seen, Array(DOORS.length + 2).fill(site))
+    let app = site.replace('//', '//yourname.')
+    assertEquals(seen.filter((at) => at == app), [app])
+    assertEquals(
+      seen.filter((at) => at != app),
+      Array(DOORS.length + 2).fill(site),
+    )
   }
 })
 
@@ -175,7 +180,7 @@ test('connector: the auth challenge is a failure here — this door is public', 
 
 test('verify: a fetch that throws is reported, not thrown', async () => {
   let dead = (() => Promise.reject(new Error('dns'))) as typeof fetch
-  assertEquals((await verify(dead, SITE)).length, DOORS.length + 1)
+  assertEquals((await verify(dead, SITE)).length, DOORS.length + 2)
 })
 
 test('events: pretty-printed objects, diagnostics skipped, tail kept', () => {

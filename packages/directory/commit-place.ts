@@ -2,7 +2,7 @@
 // it, and whether what yaks.app serves now does. Both are asked when somebody
 // reads, of the repository and of Cloudflare, so neither is anyone's claim.
 import { accountUrl, answered, resent } from '@yaks/cloudflare/api'
-import { messageOf, shaIn, sole } from '@yaks/cloudflare/serving'
+import { messageOf, rolledBack, shaIn, sole } from '@yaks/cloudflare/serving'
 import { contains, headOf } from '@yaks/git/ancestry'
 import { REPO } from '@yaks/platform/names'
 import { caught, observer } from '@yaks/workerd/defects'
@@ -48,9 +48,7 @@ export let liveCommits = async (env: Env): Promise<string[]> => {
   let serving = sole((await ask('/deployments')).deployments)
   let id = serving?.versions[0]?.version_id
   if (!id) return []
-  let sha = serving?.annotations?.['workers/triggered_by'] == 'rollback'
-    ? undefined
-    : shaIn(messageOf(serving))
+  let sha = rolledBack(serving) ? undefined : shaIn(messageOf(serving))
   sha ??= shaIn(messageOf(await ask(`/versions/${encodeURIComponent(id)}`)))
   return sha ? [sha] : []
 }

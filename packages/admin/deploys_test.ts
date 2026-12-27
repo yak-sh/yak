@@ -8,6 +8,7 @@ import { GatewayUnavailable } from './gateway.ts'
 import { Refused } from './refusal.ts'
 import {
   answering,
+  besideVersion,
   boundaries,
   type Commit,
   commitsIn,
@@ -21,6 +22,7 @@ import {
   deploys,
   deploysIn,
   marksIn,
+  probed,
   rollbackTarget,
   rowsIn,
   runningOf,
@@ -745,4 +747,35 @@ test("a store's version is read beside the one its host now serves", async () =>
   })
   assertEquals(current(behind), false)
   assertEquals(current(await runningOf(ask, 'v2')), true)
+})
+
+test('a rollback finds what each other Worker served beside its version', () => {
+  let put = (n: number, id: string, message = `${commit(n).sha} change`) => ({
+    ...deployment(n, id),
+    annotations: { 'workers/message': message },
+  })
+  // Each host goes live just before the kernel; 5 broke, 6 rolled it back.
+  let kernel = [
+    put(2, 'k1'),
+    put(4, 'k2'),
+    put(6, 'k1', 'yaks.app emergency rollback to abc'),
+  ]
+  let store = [put(1, 's1'), put(3, 's2')]
+  assertEquals(besideVersion('k1', kernel, store), 's1')
+  assertEquals(besideVersion('k2', kernel, store), 's2')
+  assertEquals(besideVersion('k1', kernel, [put(3, 's2')]), undefined)
+  assertEquals(besideVersion('k9', kernel, store), undefined)
+})
+
+test('a rollback believes a failed probe only when it keeps failing', async () => {
+  let asked = async (...codes: number[]) => {
+    let { code } = await probed(
+      () => Promise.resolve({ code: codes.shift()!, said: '' }),
+      () => Promise.resolve(),
+      3,
+    )
+    return [code, codes.length]
+  }
+  assertEquals(await asked(1, 0, 0), [0, 1])
+  assertEquals(await asked(1, 1, 1), [1, 0])
 })
