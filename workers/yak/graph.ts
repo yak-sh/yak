@@ -47,8 +47,6 @@ import {
 import { queryCache } from '@yaks/store/query-cache'
 import { answers, recalling } from '@yaks/durable-object/answered'
 import {
-  appListing,
-  appRead,
   queryPage,
   sharedReads,
   storedWindow,
@@ -63,6 +61,7 @@ import {
   fenceScope,
   NONE,
 } from '@yaks/store/fenced-graph'
+import { type GraphPages, graphPages } from '@yaks/store/graph-pages'
 import { branchStorage, mainStorage } from '@yaks/store/store-binding'
 import { type Kernel, type Lend, lends, type Lent } from '@yaks/store/lent'
 import { shellLend } from '@yaks/sandbox/shell'
@@ -95,7 +94,6 @@ import { storageDoor } from '@yaks/store/page-storage'
 import { PASSES } from '@yaks/platform/names'
 import {
   appGuard,
-  appReader,
   appStanding,
   authenticating,
   callerRead,
@@ -223,7 +221,6 @@ import { lensRule } from '@yaks/store/lens-rule'
 // batch's own transaction, so @yaks/member's guard has something to read when
 // the batch reaches it and a refused batch takes the rows back with it.
 import {
-  api,
   type Applier,
   applier,
   type Applying,
@@ -290,7 +287,6 @@ import {
   profile,
   queryMemory,
   type Sockets,
-  sockets,
   type Wire,
 } from '@yaks/durable-object'
 import { fencedBindings, STALLED, unserved } from '@yaks/durable-object/resets'
@@ -418,7 +414,6 @@ import {
   type Names,
   refsIn,
   type Row,
-  screened,
 } from '@yaks/platform/listing'
 import { type Assembling, lent, planned } from '@yaks/durable-object/compose'
 import { type Host as PluginHost, type Load } from '@yaks/host'
@@ -477,7 +472,7 @@ import { stamp, whereaboutsAsked } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import { monthOf, rowDollars } from '@yaks/billing/meter'
 import type { Payer } from '@yaks/durable-object/ceiling'
-import { beside, type Reached } from '@yaks/api/reached'
+import type { Reached } from '@yaks/api/reached'
 import { FILED } from '@yaks/api/refuse'
 import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
 import type { StoreKind } from '@yaks/store/store-words'
@@ -734,17 +729,6 @@ export type State = Held & {
   acceptWebSocket(ws: Wire, tags?: string[]): void
   getWebSockets(tag?: string): Wire[]
   getTags?(ws: Wire): string[]
-}
-
-// What a page reaches of one graph (`#pages`).
-type Pages = {
-  graph: Graph
-  subs: Subs
-  live: Sockets
-  route: Handler
-  reading: Handler
-  /** its pages' watches of lines naming a borrowed word (`#afar`) */
-  afar: Reached
 }
 
 // What a page's socket holds that its store reads: who opened it (`sockets`'
@@ -1049,7 +1033,7 @@ export class Store extends Durable {
     this.#traces.counted(rowsRead, rowsWritten, shape)
   }
   #people = new Map<string, string | null>()
-  #live!: ReturnType<typeof sockets>
+  #live!: Sockets
   #afar!: Reached
   // Opens this graph's raw feed to the news it owes (`#pages`).
   #feed: () => void = () => {}
@@ -1390,7 +1374,7 @@ export class Store extends Durable {
   // Each branch's graph this incarnation composed (`#build`), and the doors
   // its pages reach it through (`#doorsOn`).
   #forks = new Map<number, Graph>()
-  #branchDoors = new Map<number, Promise<Pages>>()
+  #branchDoors = new Map<number, Promise<GraphPages>>()
   #dormant: boolean | null = null
   #moveOnly = false
   #checking: Promise<boolean> | null = null
@@ -2468,37 +2452,11 @@ export class Store extends Durable {
     branch?: number,
   ) {
     let name = this.#name() ?? ''
-    let spared = screened((w) => !!g.vocab.comp(w), own)
-    // The lines naming a word another app homes are answered across those
-    // homes (`#spanning`), and asked again on each commit here and on each
-    // home's word (`/heard`), which this graph's raw feed says first.
-    let fed = false
-    let feed = () => {
-      if (fed) return
-      fed = true
-      subs.open(
-        (frame) => {
-          if (!frame.bundles?.length) return
-          let heard = afar.watching() ? afar.hear() : undefined
-          if (heard) this.#ctx.waitUntil?.(heard)
-          if (branch == null) this.#heralds.herald()
-        },
-        'news',
-        true,
-      )
-    }
-    let afar = this.#spanning.watches(branch, feed)
-    if (branch == null) this.#feed = feed
-    let local = policy(g.storage, { ignore: this.#staleGrant })
-    let watching = beside(
-      this.#naming(subs, spared),
-      afar,
-      (line) => borrows(line, this.#uses()),
-    )
-    let directory = branch == null && this.kind == 'directory'
-    if (directory) {
+    let main = branch == null
+    let person: Reached | undefined
+    if (main && this.kind == 'directory') {
       let env = this.#bind as Env, { storage } = this.#ctx
-      let pending = personWatch(g, {
+      this.#friendsWatch = person = personWatch(g, {
         committed: this.#committed,
         revision: () => revision(this.#sql, 'data'),
         whereabouts: (people) => this.#pageWhereabouts(g, people),
@@ -2520,94 +2478,55 @@ export class Store extends Durable {
         yielded,
         hold: (work) => this.#ctx.waitUntil?.(work),
       })
-      this.#friendsWatch = pending
-      watching = beside(
-        watching,
-        pending,
-        personLine,
-      )
     }
-    let live = sockets(
-      watching,
-      at,
-      (error) => defect(error, { request: 'socket restore', store: name }),
-      {
-        deferStatic: true,
-        read: (read, writer) => {
-          // The reach's kernel-only directory socket opens without a writer.
-          if (directory && !writer) return read ?? {}
-          let actor = writer?.actor
-          let authority = this.#authority(actor)
-          return {
-            ...read,
-            ...appReader({
-              person: read?.person ?? authority?.person ?? actor?.by ?? null,
-              via: authority?.via ?? (actor?.via && instrumentEid(actor.via)) ??
-                null,
-              level: authority?.roles
-                ? this.#roleLevel(authority.roles)
-                : authority?.level ?? null,
-              roles: authority?.roles,
-              browsers: authority?.browsers ??
-                (read?.browsers && [...read.browsers]),
-              passes: authority?.passes,
-            }),
-            administrative: false,
-          }
-        },
-        authorize: (read, writer, held) =>
-          directory && !writer ? !!read?.person : this.#socketStanding(
-            local,
-            read?.person ?? null,
-            writer?.actor,
-            held,
-            branch,
-          ),
-      },
-    )
-    let read = (request: Request) => this.#callerRead(request)
-    let route = api({
-      ...applying,
+    let local = policy(g.storage, { ignore: this.#staleGrant })
+    let pages = graphPages({
       graph: g,
       subs,
+      branch,
+      at,
+      applying,
+      own,
       // What this store's workers claim its runs through. The kernel's alone,
       // since `trust` answers for no one else, and main's: a branch owes none,
       // and answers only the reads (an app's tests run its builders there).
-      ...branch == null
+      trusted: main
         ? {
-          trusted: {
-            ...doors(() => this.#effects, saying),
-            ...standDoor(() => this.#host),
-            ...turnDoor(() => this.#modelTurns),
-            ...faceDoor(() => this.#faceWork),
-            ...callDoor(() => this.#callWork),
-            ...queueDoor(() => this.#owedTexts),
-            ...lexiconDoor(() => this.#lexicon),
-          },
+          ...doors(() => this.#effects, saying),
+          ...standDoor(() => this.#host),
+          ...turnDoor(() => this.#modelTurns),
+          ...faceDoor(() => this.#faceWork),
+          ...callDoor(() => this.#callWork),
+          ...queueDoor(() => this.#owedTexts),
+          ...lexiconDoor(() => this.#lexicon),
         }
-        : { trusted: readDoors },
-      list: appListing({
-        vocab: g.vocab,
-        read,
-        // The live index cannot supply a draft's ranks or snippets.
-        found: branch == null
-          ? (text, opts, limit) => this.#found(text, opts, { limit })
-          : undefined,
-        speak: this.#speak,
-      }),
-    })
-    let reading = appRead({
-      graph: g,
-      vocab: g.vocab,
-      route,
+        : readDoors,
+      across: this.#spanning,
+      uses: () => this.#uses(),
+      naming: (subs, words) => this.#naming(subs, words),
+      person: person && { watch: person, line: personLine },
+      news: () => {
+        if (main) this.#heralds.herald()
+      },
+      authority: (actor) => this.#authority(actor),
+      roleLevel: (roles) => this.#roleLevel(roles),
+      standing: (person, actor, held) =>
+        this.#socketStanding(local, person, actor, held, branch),
+      hold: (work) => this.#ctx.waitUntil?.(work),
+      report: (error, request) => defect(error, { request, store: name }),
+      // The live index cannot supply a draft's ranks or snippets.
+      found: main
+        ? (text, opts, limit) => this.#found(text, opts, { limit })
+        : undefined,
+      speak: this.#speak,
       authenticate: this.#auth,
-      read,
-      own,
+      read: (request) => this.#callerRead(request),
       spoke: (line) => this.#spoke(line),
-      trusted: () => this.#kernelGraph(g, branch),
+      kernel: () => this.#kernelGraph(g, branch),
       taught: (answer) => this.#taught(answer, g.vocab),
     })
-    return { graph: g, subs, live, route, reading, afar }
+    if (main) this.#feed = pages.feed
+    return pages
   }
 
   // The sockets of a branch (`tagOf`), or main's, the untagged, as the
@@ -4599,7 +4518,7 @@ export class Store extends Durable {
   // graph, a registry of its own, and the sockets tagged with it, taken up
   // again by each incarnation as main's are (`#build`). Its writes are
   // authorized by the grants it reads, and no receipt is kept of them.
-  #doorsOn = (id: number, request?: Request): Promise<Pages> => {
+  #doorsOn = (id: number, request?: Request): Promise<GraphPages> => {
     let doors = this.#branchDoors
     let held = doors.get(id)
     if (held) return held
