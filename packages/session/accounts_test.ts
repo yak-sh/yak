@@ -91,6 +91,20 @@ test('a native step keeps the offered account its session already has while it h
     '/u/.claude-teams',
   )
   equal((await accountUsing(g, on, NOW)).spent?.startsWith('No eligible'), true)
+  // At the account's hard limit running work leaves too, warm or not.
+  await g.apply([{
+    entity: { eid: mint() },
+    rate_limit: {
+      ...week(teams, 100).rate_limit,
+      window: 300,
+      at: '2026-11-13T23:30:00Z',
+    },
+  }])
+  equal(
+    (await accountUsing(g, on, NOW, undefined, undefined, true)).spent
+      ?.startsWith('No eligible'),
+    true,
+  )
   await g.apply([{
     entity: { eid: mint() },
     rate_limit: {

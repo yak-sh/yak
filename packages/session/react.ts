@@ -299,7 +299,9 @@ export type Tool = Declared & {
   /** The media a call has a model make, which a turn whose asker withholds
    * that output does not hold (@yaks/model `Withholds`). */
   makes?: Modality[]
-  /** Omit this tool from new model requests in a forked transcript. */
+  /** Omit this tool from a forked transcript's requests, once the prompt cache
+   * it inherited is cold; until then it is declared, and must refuse a call
+   * from a fork itself. */
   excludeFromForks?: boolean
   /** Its answer reaches the model whole, however long: instructions to
    * follow, or a page the model asked for by its size. Any other answer is
@@ -2741,7 +2743,25 @@ export let react = async (
   let visible = searching
     ? tools.filter((t) => t.name !== LOAD)
     : schemas(tools, toolHistory, priorTools)
-  let declared: Request['tools'] = visible.map(
+  // A line that selected its own tools since the newest ask is given those.
+  let selectedSince = entries.findLast((b) =>
+    kindOf(b) != 'ask' && Array.isArray(comp(b, 'sending')?.tools)
+  )
+  let reselected = !!selectedSince && !!preceding &&
+    seqOf(selectedSince) > seqOf(preceding)
+  // Tools lead the cached prefix, so a fork that left out one its parent sent
+  // would write the whole conversation again. While the prefix it continues is
+  // warm it declares that tool still; a call to it is refused by the tool.
+  let stillSent: Tool[] = []
+  if (
+    hidden.length && preceding && !reselected &&
+    comp(preceding, ASK)?.to === modelEid &&
+    warmPrefix(entries, String(comp(preceding, ENTRY)?.session), now())
+  ) {
+    let sent = new Set(toolNames(await toolsSent(g, preceding)))
+    stillSent = hidden.filter((t) => !t.withheld && sent.has(t.name))
+  }
+  let declared: Request['tools'] = [...visible, ...stillSent].map(
     ({ name, description, parameters, deferred }) => ({
       name,
       description,
@@ -2750,17 +2770,11 @@ export let react = async (
     }),
   )
   // The tools and the listing lead the conversation in the provider's cache,
-  // so while it is warm for this model both stand as they were sent. A line
-  // that selected its own tools since is given those.
-  let selectedSince = entries.findLast((b) =>
-    kindOf(b) != 'ask' && Array.isArray(comp(b, 'sending')?.tools)
-  )
+  // so while it is warm for this model both stand as they were sent.
   let holding = warm && preceding && comp(preceding, ASK)?.to === modelEid
     ? warm
     : undefined
-  if (
-    holding && !(selectedSince && seqOf(selectedSince) > seqOf(preceding!))
-  ) {
+  if ((holding || stillSent.length) && !reselected) {
     let sent = await toolsSent(g, preceding)
     let deferred = new Set(tools.filter((t) => t.deferred).map((t) => t.name))
     if (sent.length) {
@@ -2778,7 +2792,11 @@ export let react = async (
       anchorId = undefined
     }
   }
-  if (hidden.some((t) => heldTools.includes(t.name))) anchorId = undefined
+  if (
+    hidden.some((t) => heldTools.includes(t.name) && !stillSent.includes(t))
+  ) {
+    anchorId = undefined
+  }
   if (anchored && !anchorId) return whole()
   let boundary = asked &&
     entries.find((b) => b.entity.eid == comp(asked!, ASK)?.through)
