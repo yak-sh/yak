@@ -4,6 +4,7 @@
 import { closingOf } from '@yaks/directory/closing'
 import { FULL, siteOf, worded } from '@yaks/directory/newcomer'
 import { type SignIn, signInOf } from '@yaks/identity/signin-door'
+import { linked } from '@yaks/identity/signin-preview'
 import { installVersion } from '@yaks/serving/install-icons'
 import { asking, withAuth } from './asking.ts'
 import { woken } from './build-door.ts'
@@ -25,7 +26,6 @@ import { keep, oneBuild, openBuild, previewed } from './newcomer.ts'
 import { heldNumber, trashedNumber } from './number-trash.ts'
 import { lost } from './pages.ts'
 import { phoneOf, textable } from './phones.ts'
-import { linked } from './preview-route.ts'
 import {
   browsing,
   minted,
@@ -96,6 +96,8 @@ let signIn: SignIn<Env> = signInOf<Env>({
       dirOf(env),
       async (space, app) =>
         (await import('./gallery.ts')).pictureOf(env, space, app),
+      async (space, app) =>
+        (await import('./gallery.ts')).shotOf(space, app, env),
     ),
   installVersion,
   letterRows,

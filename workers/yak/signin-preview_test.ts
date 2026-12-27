@@ -3,7 +3,7 @@ import { assertEquals } from '@std/assert'
 import type { Directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { app, space } from './directory-fixture.ts'
-import { linked } from './preview-route.ts'
+import { linked } from '@yaks/identity/signin-preview'
 import { shotOf } from './gallery.ts'
 import { installAt } from '@yaks/platform/routes'
 
@@ -19,7 +19,13 @@ let grove = (over: { home?: Partial<App>; ledger?: Partial<App> } = {}) => {
       Promise.resolve({ app: slug == 'ledger' ? ledger : null, home }),
   } as Directory
   return (path: string) =>
-    linked({}, path, dir, (_, a) => Promise.resolve(`/pictures/${a.slug}`))
+    linked(
+      {},
+      path,
+      dir,
+      (_, a) => Promise.resolve(`/pictures/${a.slug}`),
+      shotOf,
+    )
 }
 
 test('a private page names its space and the kind of page, never what is in it', async () => {
@@ -79,7 +85,13 @@ test('install links use only a current public offer and its allowed picture', as
       offered: (name: string) =>
         Promise.resolve(name == 'recipes' ? offered : null),
     } as Directory
-    let preview = await linked({}, '/install?name=recipes', dir, noPicture)
+    let preview = await linked(
+      {},
+      '/install?name=recipes',
+      dir,
+      noPicture,
+      shotOf,
+    )
     assertEquals(preview?.title, 'Recipe box · yaks.app')
     assertEquals(preview?.description, offered.app.published?.about)
     assertEquals(
@@ -87,7 +99,8 @@ test('install links use only a current public offer and its allowed picture', as
       access == 'public' ? shotOf(offered.space, offered.app) : undefined,
     )
     assertEquals(
-      (await linked({}, '/install?name=unknown', dir, noPicture))?.title,
+      (await linked({}, '/install?name=unknown', dir, noPicture, shotOf))
+        ?.title,
       'Make your own copy · yaks.app',
     )
   }
@@ -100,7 +113,13 @@ test('an install link names the app a copy is of, free unless it is sold', async
       offered: (name: string) =>
         Promise.resolve(name == 'recipes' ? offered : null),
     } as Directory
-    return (await linked({}, installAt('recipes', back), dir, noPicture))
+    return (await linked(
+      {},
+      installAt('recipes', back),
+      dir,
+      noPicture,
+      shotOf,
+    ))
       ?.copy
   }
   let shown = shotOf(space(), app())

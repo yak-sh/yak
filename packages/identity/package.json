@@ -48,7 +48,8 @@
     "./connected": "./connected.ts",
     "./connector-grants": "./connector-grants.ts",
     "./oauth-door": "./oauth-door.ts",
-    "./signin-door": "./signin-door.ts"
+    "./signin-door": "./signin-door.ts",
+    "./signin-preview": "./signin-preview.ts"
   },
   "runs": {
     "./vocab": [

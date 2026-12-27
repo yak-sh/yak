@@ -4,7 +4,7 @@
 // strangers may open the app. Never a private app's title, a to-do or a
 // conversation.
 import { mode, reads } from '@yaks/member'
-import type { Directory } from './directory.ts'
+import type { Directory } from '@yaks/platform/directory-client'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { type Host, url } from '@yaks/platform/host'
 import {
@@ -18,11 +18,13 @@ import { isBack } from '@yaks/platform/routes'
 /** The app a stranger is signing in to get a copy of: its title, its card's
  * picture where a stranger may see it, whether a copy costs nothing, and
  * whether they pressed for it, so signing in is the last step (install.ts). */
-import type { Copy } from '@yaks/identity/signin-copy'
-export type { Copy } from '@yaks/identity/signin-copy'
+import type { Copy } from './signin-copy.ts'
 
-/** The picture an app's card shows (gallery.ts `pictureOf`), or ''. */
+/** The picture an app's card shows, or ''. */
 export type Picture = (space: Space, app: App) => Promise<string>
+
+/** The address of the picture a listed app is offered with. */
+export type Shot = (space: Space, app: App) => string | Promise<string>
 
 // Whether a stranger may open `app`.
 let open = (app: App | null): app is App =>
@@ -48,11 +50,13 @@ let named = async (
   }
 }
 
+/** What a link to a sign-in says of the address it hands back to. */
 export let linked = async (
   env: Host,
   back: string | null | undefined,
   dir: Directory,
   picture: Picture,
+  shot: Shot,
 ): Promise<(Preview & { copy?: Copy }) | undefined> => {
   let of = destination(back, env)
   if (of?.space) return named({ ...of, space: of.space }, dir, picture)
@@ -62,9 +66,8 @@ export let linked = async (
     return naming(of)
   }
   let { app, space } = offer
-  let { shotOf } = await import('./gallery.ts')
   let image = reads(mode(app.access), null) || app.gallery?.listedAt
-    ? shotOf(space, app, env)
+    ? await shot(space, app)
     : undefined
   return {
     title: `${app.title} · yaks.app`,
