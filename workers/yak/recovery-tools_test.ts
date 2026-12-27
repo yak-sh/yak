@@ -536,7 +536,6 @@ test('graph_query gives syntax and vocabulary guidance for ordering guesses', as
   for (
     let [guess, mentioned] of [
       ['.order=slug', '.app.slug'],
-      ['.grave', 'called grave'],
       ['.order=is', 'called is '],
     ]
   ) {
@@ -546,6 +545,12 @@ test('graph_query gives syntax and vocabulary guidance for ordering guesses', as
     ) as Error
     ok(message.includes(mentioned), message)
   }
+
+  let { message } = await throws(
+    () => ask('.app&.grave&.limit=1'),
+    'called grave',
+  ) as Error
+  ok(!message.includes('.order'), message)
 })
 
 test('graph_query reads a bare slug in the selected directory kind', async () => {
