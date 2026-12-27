@@ -3,6 +3,8 @@ import { equal, ok, test } from '@yaks/testing'
 import { assertRejects, assertThrows } from '@std/assert'
 import { compose } from '@yaks/cli/host'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
+import { message } from '@yaks/mail'
+import { mailHeaders } from '@yaks/host/senders'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { integrationEid } from '@yaks/connections/identity'
@@ -737,10 +739,11 @@ test("each support conversation is copied to the owner as its own thread, the re
       }
       let letters = await host.graph.read('.mail ?doc ?deliver')
       let [jeff] = await host.graph.read('.email.address=jeff@example.com')
-      let said = (eid: unknown) => {
-        let l = letters.find((l) => l.entity.eid == eid)
-        return l && String((l.doc as Comp).body).replace(/\n\n\[Open.*$/, '')
-      }
+      let said = (l: Bundle) =>
+        message(l, 'jeff@example.com').text.replace(
+          /\n\nOpen the conversation[^\n]*/,
+          '',
+        )
       // Each thread from its first letter, each letter answering the one
       // before it.
       return letters.filter((l) => !(l.mail as Comp).reply_to).map((first) => {
@@ -755,11 +758,23 @@ test("each support conversation is copied to the owner as its own thread, the re
           ok((l.deliver as Comp).to == jeff.entity.eid)
           equal((l.mail as Comp).from, 'support@box.test')
           equal((l.doc as Comp).title, (first.doc as Comp).title)
-          ok(String((l.doc as Comp).body).endsWith(')'))
+          ok(said(l).includes('This conversation is'))
+          let previous = thread[thread.indexOf(l) - 1]
+          if (previous) {
+            let outgoing = message(l, 'jeff@example.com', 'prior@example.com')
+            equal(mailHeaders(outgoing)?.['In-Reply-To'], '<prior@example.com>')
+            let [newWords, quote] = outgoing.html.split(
+              '<div class="gmail_quote">',
+            )
+            ok(newWords.includes('Open the conversation'))
+            ok(quote?.includes('<blockquote type="cite"'))
+            ok(quote?.includes('Fixed.'))
+            ok(!outgoing.html.includes(t1))
+          }
         }
         return [
           (first.doc as Comp).title,
-          ...thread.map((l) => said(l.entity.eid)),
+          ...thread.map(said),
         ]
       }).sort()
     } finally {
@@ -768,7 +783,7 @@ test("each support conversation is copied to the owner as its own thread, the re
   }
   let ann = 'ann@example.com', long = 'word '.repeat(80)
   let t1 = 'The board scrolls sideways. On my phone.'
-  let asked = `**Ann Lee wrote:**\n\n> ${t1}`
+  let asked = `Ann Lee wrote:\n\n${t1}`
   equal(
     await copies(copy, [
       [thread('t1', ann, t1, [['platform', 'Fixed.']]), { text: 'Fixed.' }],
@@ -802,16 +817,15 @@ test("each support conversation is copied to the owner as its own thread, the re
     [
       [
         'Ann Lee: Mailbox',
-        `**Ann Lee wrote:**\n\n> Mailbox\n> ${long.trim()}\n\n—\n\n` +
+        `Ann Lee wrote:\n\nMailbox\n${long.trim()}\n\n—\n\n` +
         'This conversation is closed.',
       ],
       [
         'Ann Lee: The board scrolls sideways.',
-        `${asked}\n\n**yaks.app wrote:**\n\n> Fixed.\n\n—\n\n` +
+        `${asked}\n\nyaks.app wrote:\n\nFixed.\n\n—\n\n` +
         'This conversation is still open.',
-        `${asked}\n\n**Ann Lee wrote:**\n\n> Still.\n\n` +
-        `**yaks.app wrote:**\n\n> ${long.trim()}\n\n—\n\n` +
-        'This conversation is closed.',
+        `Ann Lee wrote:\n\nStill.\n\nyaks.app wrote:\n\n${long.trim()}\n\n—\n\n` +
+        'This conversation is closed.\n\nyaks.app wrote:\n\n> Fixed.',
       ],
     ],
   )
@@ -858,7 +872,7 @@ test("a person's words reach the owner as their feedback letter arrives", async 
     }
     equal(await letter(false), [])
     equal(await letter(true), [
-      '**Ann Lee wrote:**\n\n> It scrolls.\n\n—\n\nNot answered yet.\n\n' +
+      '**Ann Lee wrote:**\n\nIt scrolls.\n\n—\n\nNot answered yet.\n\n' +
       '[Open the conversation](https://y.test/t)',
     ])
   } finally {

@@ -9,15 +9,14 @@
 //
 // Each conversation is one mail thread under one subject, what they asked. A
 // person's words are sent as their feedback letter arrives (./effects.ts), and
-// an answer as it is given; each letter opens with the request, then whatever
-// of the conversation the owner has not been sent yet, each message quoted
-// under who wrote it, and below them what was never part of the conversation:
-// what fixed it and whether it is closed. A letter's eid derives from the
-// newest turn it carries, so a call tried again finds the letter it already
-// wrote.
+// an answer as it is given. A letter leads with unsent turns and their outcome.
+// It quotes only the preceding turn, as context for readers outside the
+// conversation view, rather than repeating the opening request every time.
+// A letter's eid derives from its newest turn, so retries find the same letter.
 
 import type { Bundle, Eid, ReadTx } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
+import { escape, html } from '@yaks/mail'
 import { line } from '@yaks/query'
 import type { SupportThread } from './api.ts'
 import type { Options } from './service.ts'
@@ -87,35 +86,24 @@ let fixed = (t: SupportThread, turn: Turn): string[] =>
       : [`${t.completed ? 'Fixed by' : 'Tracked as'}: ${what}`]
   })
 
-/** What one letter says: the request, then `fresh`, the turns not sent yet,
- * each under who wrote it, and the owner's notes below them. */
-export let letter = (t: SupportThread, fresh: Turn[]) => {
-  let all = turns(t)
-  let [opening] = all
-  let from = all.findIndex((turn) => turn.id == fresh[0].id)
-  // The person's latest words before the fresh turns, which they answer.
-  let asked = all.slice(1, from).findLast((turn) => turn.from == 'person')
-  let shown = [
-    opening,
-    ...asked ? [asked] : [],
-    ...fresh.filter((turn) => turn.id != opening.id),
-  ]
-  let us = t.page && t.app ? 'App support' : 'yaks.app'
-  let messages = shown.flatMap((turn) =>
-    turn.words.trim()
-      ? [
-        `**${turn.from == 'person' ? named(t) : us} wrote:**`,
-        quoted(turn.words),
-      ]
-      : []
-  )
+let author = (t: SupportThread, turn: Turn): string =>
+  turn.from == 'person'
+    ? named(t)
+    : t.page && t.app
+    ? 'App support'
+    : 'yaks.app'
+
+// Keep the contributor's words literal in HTML, not live images or markup
+// inserted into the owner's inbox. Render our own links and notes separately.
+let words = (s: string): string => escape(s.trim()).replace(/\r\n?|\n/g, '<br>')
+
+let outcome = (t: SupportThread, fresh: Turn[]): string => {
   let state = t.completed
     ? 'This conversation is closed.'
-    : all.some((turn) => turn.from == 'platform')
+    : t.messages?.some((turn) => turn.from == 'platform')
     ? 'This conversation is still open.'
     : 'Not answered yet.'
   return [
-    ...messages,
     '—',
     ...new Set(fresh.flatMap((turn) => fixed(t, turn))),
     state,
@@ -123,18 +111,56 @@ export let letter = (t: SupportThread, fresh: Turn[]) => {
   ].join('\n\n')
 }
 
+let cite = (who: string, words: string): string =>
+  `<div class="gmail_quote"><div class="gmail_attr">${
+    escape(who)
+  } wrote:</div>` +
+  `<blockquote type="cite" class="gmail_quote" style="white-space:pre-wrap">` +
+  `${escape(words.trim())}</blockquote></div>`
+
 /** The letter copying `fresh` to the entity `to`, answering `before`. */
 export let copyOf = (
   t: SupportThread,
   fresh: Turn[],
   copy: { to: Eid; from: string },
-  before?: Eid,
-): Bundle => ({
-  entity: { eid: copyEid(fresh.at(-1)!.id) },
-  doc: { title: subject(t), body: letter(t, fresh) },
-  mail: { from: copy.from, ...before ? { reply_to: before } : {} },
-  deliver: { to: copy.to },
-})
+  before?: Turn,
+): Bundle => {
+  let notes = outcome(t, fresh)
+  let messages = fresh.filter((turn) => turn.words.trim())
+  let body = [
+    ...messages.flatMap((turn) => [
+      `**${author(t, turn)} wrote:**`,
+      turn.words.trim(),
+    ]),
+    notes,
+  ].join('\n\n')
+  let content = [
+    ...messages.map((turn) =>
+      `<p><strong>${escape(author(t, turn))} wrote:</strong></p>` +
+      `<p>${words(turn.words)}</p>`
+    ),
+    html(notes),
+  ]
+  let earlier = before?.words.trim() ? before : undefined
+  return {
+    entity: { eid: copyEid(fresh.at(-1)!.id) },
+    doc: {
+      title: subject(t),
+      body: earlier
+        ? `${body}\n\n${author(t, earlier)} wrote:\n\n${quoted(earlier.words)}`
+        : body,
+    },
+    mail: {
+      from: copy.from,
+      ...before ? { reply_to: copyEid(before.id) } : {},
+      html: [
+        ...content,
+        ...earlier ? [cite(author(t, earlier), earlier.words)] : [],
+      ].join('\n'),
+    },
+    deliver: { to: copy.to },
+  }
+}
 
 /** The rows copying to the owner what of `t` he has not been sent: none where
  * copying is off, the person is the owner or nobody's, or it is all copied. */
@@ -159,9 +185,8 @@ export let copying = async (
   if (!fresh.length) return []
   let [known] = await tx.read(line`.email.address=${owner}&.limit=1`)
   let to = known?.entity.eid ?? identityEid('support_copy_owner', [owner])
-  let before = last < 0 ? undefined : copyEid(all[last].id)
   return [
     ...known ? [] : [{ entity: { eid: to }, email: { address: owner } }],
-    copyOf(t, fresh, { to, from }, before),
+    copyOf(t, fresh, { to, from }, all[last]),
   ]
 }

@@ -455,12 +455,12 @@ With `copy` set, yak.sh sends the first address listed a copy of the
 conversation as letters from `copyFrom`, the way @yaks/mail's `bcc` copies
 letters and @yaks/phone's `copy` copies texts. A person's words are sent as
 their feedback letter arrives, and an answer as it is given. Each conversation
-is one mail thread, its subject the person and what they asked. A letter opens
-with their request, then carries whatever was not sent yet, each message quoted
-under who wrote it. Below the messages it says what fixed it and whether the
-conversation is closed. No copy is sent for a thread the owner opened himself,
-one opened by someone signed out, or one of a test account (@yaks/platform/bots
-`testIs`).
+is one mail thread, its subject the person and what they asked. Each letter
+leads with the messages not yet sent, who wrote them, and the current outcome. A
+reply quotes the preceding message below the new material, using email quotation
+markup in HTML and `>` in plain text. It does not repeat the opening request in
+every reply. No copy is sent for a thread the owner opened himself, one opened
+by someone signed out, or one of a test account (@yaks/platform/bots `testIs`).
 
 ```json
 {
