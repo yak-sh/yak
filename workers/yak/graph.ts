@@ -1,3 +1,4 @@
+import { storeSpec } from '@yaks/durable-object/store-spec'
 import { storeEntry } from '@yaks/store/store-entry'
 import { storeRequest } from '@yaks/store/store-request'
 import { moveCommit } from '@yaks/directory/move-commit'
@@ -3152,69 +3153,29 @@ export class Store extends Durable {
   // Whom this incarnation's tool claims name (`execution.by`).
   #incarnation = mint()
 
-  // What makes this object (@yaks/durable-object `Durable`): the runtime's
-  // clock going off is one slice of each of `#works`, which answer when they
-  // are next owed, and the alarm is set for the soonest. A stopped object's
-  // alarm does nothing but come back when the window ends, and one stopped
-  // as it ran comes back then too: what it owes stands as it was, owed and
-  // unmarked. A work that fails is reported and tried again a minute on, and
-  // the works after it still run. A run the runtime cut off is retried, on
-  // whatever instance holds the object then; one it killed for its limits
-  // ran none of our code and is reported from Cloudflare's own record of it
-  // (@yaks/directory/kills).
-  protected override specify = (): Spec => ({
-    socketOpenings: 1,
-    // An app's store is put back to a moment by its own notes. The directory
-    // is put back only to an exact bookmark.
-    noting: { clock: clockOf(this.#time), keeps: () => this.kind == 'app' },
-    open: () =>
-      Promise.resolve({
-        serve: (request: Request) => this.fetch(request),
-        works: this.#works,
-        // A dormant store hears no socket, and answers no clock probe.
-        admit: () => this.#awake(),
-        live: this.#listening,
-        frame: this.#framed,
-        closed: (ws) => this.#presence.closed(ws),
-      }),
-    report: (error, entry) =>
-      defect(error, { request: entry, store: this.#name() }),
-    alarm: {
+  protected override specify = (): Spec =>
+    storeSpec({
+      clock: clockOf(this.#time),
+      keepsNotes: () => this.kind == 'app',
+      serve: (request) => this.fetch(request),
+      works: () => this.#works,
+      awake: () => this.#awake(),
+      live: this.#listening,
+      frame: this.#framed,
+      closed: (ws) => this.#presence.closed(ws),
+      report: (error, entry) =>
+        defect(error, { request: entry, store: this.#name() }),
       now: this.#now,
       retry: Store.RETRY,
-      around: (job, run) => this.#alarmJob(job, run),
-    },
-    around: <T>(entry: string, run: () => Promise<T>) => {
-      // A clock's run and a socket's message may write, as a request may
-      // (`#eidsAfter`); a request says so itself (`fetch`).
-      let work = entry == 'alarm' || entry.startsWith('socket') ||
-          entry.startsWith('ws ')
-        ? async () => {
-          let out = await run()
-          await this.#eidsAfter(true, false)
-          return out
-        }
-        : run
-      let profiled = (kind: string) =>
-        this.#profile ? this.#profile.run(kind, work) : work()
-      let flushed = (traced: string, kind?: string) =>
-        this.#traced(traced, async () => {
-          try {
-            return await (kind ? profiled(kind) : work())
-          } finally {
-            this.#profile?.flush()
-          }
-        })
-      if (entry == 'alarm') return flushed('alarm', 'alarm')
-      if (entry == 'socket') return flushed('ws message')
-      if (entry == 'socket close') return profiled('ws close')
-      if (!entry.startsWith('ws ')) return work()
-      // The frame's kind names the message it is (@yaks/durable-object/held).
-      let doing = this.#doing.getStore()
-      if (doing) doing.what = doing.entry = entry
-      return profiled(entry)
-    },
-  })
+      alarmJob: (job, run) => this.#alarmJob(job, run),
+      afterWrite: () => this.#eidsAfter(true, false),
+      profile: () => this.#profile,
+      trace: (entry, work) => this.#traced(entry, work),
+      frameLabel: (entry) => {
+        let doing = this.#doing.getStore()
+        if (doing) doing.what = doing.entry = entry
+      },
+    })
 
   // Each job an alarm runs is its own piece of work in what this object ran
   // lately (@yaks/durable-object/held), so a request it held names the job.
