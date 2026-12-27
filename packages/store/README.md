@@ -193,6 +193,8 @@ work on whole stores, and `routes`, the client an app's pages import.
   with app services and compatibility exports
 - `vouches`: `vouches(vouchOf)`, whom the kernel vouched for at one store, by
   person, agent and browser
+- `caller-standing`: `callerStanding(host)`, who is calling a store and what
+  they may do there
 - `kernel-writes`: `kernelWrites(graph)`, the platform's own writes to a store,
   past that guard
 - `store-guard`: `storeGuard(app, vocab, manifest, host)`, @yaks/member's write

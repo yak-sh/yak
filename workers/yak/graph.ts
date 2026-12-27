@@ -1,3 +1,5 @@
+import { runsAs } from '@yaks/connector/app-command'
+import { callerStanding } from '@yaks/store/caller-standing'
 import { kernelWrites } from '@yaks/store/kernel-writes'
 import { queryAnswers } from '@yaks/directory/query-answers'
 import { socketStanding } from '@yaks/release/socket-standing'
@@ -11,7 +13,6 @@ import { mending } from '@yaks/durable-object/directory-protocol'
 import { readBatch } from '@yaks/api/read-batches'
 import { gitLoan } from '@yaks/directory/directory-git'
 import { reset } from '@yaks/durable-object/door'
-import { builtIn, PASS, passOpen, roleLevel, roleRows } from '@yaks/member'
 import { type Erasing, TRASH_DOORS, trashDoors } from '@yaks/store/graph-trash'
 import { kernelOnly } from '@yaks/store/kernel-door'
 import { uploadDoors } from '@yaks/blob/upload-doors'
@@ -77,13 +78,10 @@ import { sowing } from '@yaks/store/reseed'
 import { firstVersions } from '@yaks/store/first-versions'
 import { owedLenses } from '@yaks/store/lens-install'
 import {
-  appStanding,
   authenticating,
-  callerRead,
   editing,
   sessionAccess,
   signer,
-  type Vouch,
   vouchOf,
   writer,
 } from '@yaks/member/app-authority'
@@ -300,7 +298,6 @@ import type {
   Actor,
   ApplyOpts,
   Bundle,
-  Comp,
   Graph,
   Plugin,
   ReadOpts,
@@ -315,7 +312,6 @@ import { noticing } from './notices.ts'
 import { door as formDoor } from '@yaks/forms/routes'
 import { formsOptions, signupHost } from './forms-host.ts'
 import {
-  type Level,
   type Mode,
   type Personal,
   personalsIn,
@@ -447,7 +443,6 @@ import { EIDS_WAIT, tell as tellEids } from '@yaks/directory/eid-filter'
 import { keeper } from '@yaks/directory/eid-keeper'
 import { added, eids as everyEid } from '@yaks/sqlite/meta'
 import { writeLog } from '@yaks/sqlite/writes'
-import { runsAs } from '@yaks/connector/app-command'
 import { graphCommands } from '@yaks/connector/graph-commands'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { connectionAccess } from '@yaks/connections/access'
@@ -1056,7 +1051,7 @@ export class Store extends Durable {
       return store.#graph
     },
     authenticate: (request) => store.#auth(request),
-    read: (request) => store.#callerRead(request),
+    read: (request) => store.#callers.read(request),
     write: (request, rows) => store.#spokenWrites(request, rows),
     trust: (request) =>
       request.headers.get('x-yak-kernel') == '1'
@@ -1071,7 +1066,7 @@ export class Store extends Durable {
         policy(store.#graph.storage, { ignore: store.#vouches.stale }),
         () => store.#get('app'),
         store.#auth,
-        (req) => store.#vouchOf(req),
+        (req) => store.#callers.vouchOf(req),
       )(request),
     log: store.#log,
   }))(this)
@@ -1827,7 +1822,7 @@ export class Store extends Durable {
     }
     // Who an effect or a shell job runs for, and what they may do in the app.
     let caller = (app: string, actor: Actor | undefined) =>
-      this.#appCaller(app, actor)
+      this.#callers.inApp(app, actor)
     // A wake with `while` that stopped is armed again by the write that makes
     // one of its conditions hold (@yaks/wake `rousing`): a player arriving is a
     // write, so arriving is what starts a sleeping world again, with no page
@@ -2263,7 +2258,7 @@ export class Store extends Durable {
       (v) => {
         if (!this.#vouches.remembered()) this.#vouches.vouch(v)
       },
-      (req) => this.#vouchOf(req),
+      (req) => this.#callers.vouchOf(req),
     )
     ;({
       live: this.#live,
@@ -2367,7 +2362,7 @@ export class Store extends Durable {
         if (main) this.#heralds.herald()
       },
       authority: (actor) => this.#vouches.authority(actor),
-      roleLevel: (roles) => this.#roleLevel(roles),
+      roleLevel: (roles) => this.#callers.level(roles),
       standing: (person, actor, held) =>
         this.#socketStanding(local, person, actor, held, branch),
       hold: (work) => this.#ctx.waitUntil?.(work),
@@ -2378,7 +2373,7 @@ export class Store extends Durable {
         : undefined,
       speak: this.#rowNames.speak,
       authenticate: this.#auth,
-      read: (request) => this.#callerRead(request),
+      read: (request) => this.#callers.read(request),
       spoke: (line) => this.#spoke(line),
       kernel: () => this.#kernelWrites.graph(g, branch),
       taught: (answer) => this.#taught(answer, g.vocab),
@@ -2519,8 +2514,8 @@ export class Store extends Durable {
     now: () => this.#now(),
     transport: () => this.#directoryTransport(),
     vouch: (value) => this.#vouches.vouch(value),
-    roles: (names) => this.#roleLevel(names),
-    passes: (eids) => this.#passesOpen(eids),
+    roles: (names) => this.#callers.level(names),
+    passes: (eids) => this.#callers.passesOpen(eids),
     // Learning the directory's authority is store bookkeeping. A read
     // must be able to follow a new policy even when app writes are stopped.
     atomic: (run) => this.ceiling.free(() => this.#atomic(run)),
@@ -2735,7 +2730,7 @@ export class Store extends Durable {
       await this.#recheck(request)
       await this.#learn(request)
     },
-    vouchOf: (request) => this.#vouchOf(request),
+    vouchOf: (request) => this.#callers.vouchOf(request),
     vouch: (value) => this.#vouches.vouch(value),
     forget: (actor, person) => this.#vouches.forget(actor, person),
     failed: (error) =>
@@ -2743,7 +2738,7 @@ export class Store extends Durable {
   })
 
   // Whom the kernel vouched for (@yaks/store/vouches).
-  #vouches = vouches((request) => this.#vouchOf(request))
+  #vouches = vouches((request) => this.#callers.vouchOf(request))
 
   #vouching = vouching({
     app: () => this.#get('app'),
@@ -2790,7 +2785,7 @@ export class Store extends Durable {
   #guarding = (app: string, vocab: Vocab, manifest: VocabDoc): Plugin =>
     storeGuard(app, vocab, manifest, {
       authority: this.#vouches.authority,
-      roleLevel: (names) => this.#roleLevel(names),
+      roleLevel: (names) => this.#callers.level(names),
       ignore: this.#vouches.stale,
       now: () => this.#now(),
       kernel: () => this.#kernelWrites.running(),
@@ -2869,28 +2864,16 @@ export class Store extends Durable {
       storageStatements(graph.storage as { statements?: Statements }),
     person: (actor) => this.#vouches.authority(actor)?.person,
     level: async (space, app, person) =>
-      (await this.#standing(this.#directory(), space, app, person, mayWrite))
+      (await this.#callers.standing(
+        this.#directory(),
+        space,
+        app,
+        person,
+        mayWrite,
+      ))
         .role,
     signer: (request) => signer(vouchOf(request)),
   })
-
-  // Who an actor is in the app this store holds, and their level there.
-  async #appCaller(app: string, actor: Actor | undefined) {
-    let dir = this.#directory()
-    let held = await dir.appAt(app)
-    if (!held || held.app.trashed || held.space.trashed) {
-      throw new Refused('The app is unavailable.')
-    }
-    let authority = this.#vouches.authority(actor)
-    let person = runsAs(app, actor, authority?.person, false)
-    let level = person == app
-      ? 'editor' as const
-      : person && !authority?.visit
-      ? await dir.role(held.space, person) ??
-        (await dir.grant(held.app, person))?.access ?? null
-      : null
-    return { held, person, level }
-  }
 
   // ---- the calls (T-37605) -------------------------------------------------
 
@@ -2914,14 +2897,14 @@ export class Store extends Durable {
       return {
         appAt: dir.appAt,
         standing: (space, app, person, enough) =>
-          this.#standing(dir, space, app, person, enough),
+          this.#callers.standing(dir, space, app, person, enough),
       }
     },
     context: () => this.#expires?.context,
     ignore: this.#vouches.stale,
     authority: (actor) => this.#vouches.authority(actor),
     learn: (req) => this.#learn(req),
-    vouchOf: (req) => this.#vouchOf(req),
+    vouchOf: (req) => this.#callers.vouchOf(req),
     vouch: (value) => this.#vouches.vouch(value),
     commandAt: async (...args) =>
       (await import('./app-command.ts')).commandAt(this.#bind as Env, ...args),
@@ -2952,7 +2935,7 @@ export class Store extends Durable {
     caller: async (actor) => {
       let app = this.#get('app')
       if (!app) throw new Refused('The app is unavailable.')
-      let { person, level } = await this.#appCaller(app, actor)
+      let { person, level } = await this.#callers.inApp(app, actor)
       return { person, level }
     },
     live: async (holder) =>
@@ -3662,7 +3645,7 @@ export class Store extends Durable {
     faces: (request, g) => this.#faces.matches(request, g),
     paged: (request, read) => this.#queries.paged(request, read),
     authenticate: (request) => this.#auth(request),
-    reader: (request) => this.#callerRead(request),
+    reader: (request) => this.#callers.read(request),
     apply: (rows, branch) => this.#kernelWrites.asIs(rows, { branch }),
   })
 
@@ -3696,7 +3679,7 @@ export class Store extends Durable {
             policy(g.storage, { ignore: this.#vouches.stale }),
             () => this.#get('app'),
             this.#auth,
-            (req) => this.#vouchOf(req),
+            (req) => this.#callers.vouchOf(req),
           )(request),
         log: undefined,
       }, id)
@@ -4431,7 +4414,7 @@ export class Store extends Durable {
       app,
       manifest: () => meant(this.#get('vocab')),
       clock: clockOf(this.#time),
-      read: (req) => this.#callerRead(req),
+      read: (req) => this.#callers.read(req),
       speak: (rows, g) => this.#rowNames.speak(rows, g),
       vouch: (v) => this.#vouches.vouch(v),
       ignore: this.#vouches.stale,
@@ -4958,71 +4941,18 @@ export class Store extends Durable {
     return name ? { store: name } : {}
   }
 
-  // The branch a request is on (`#onBranch`), whose own role definitions say
-  // what a role there may do.
-  #branched = new AsyncLocalStorage<number>()
-
-  #roleDefinitions(names: string[]) {
-    let branch = this.#branched.getStore()
-    let g = branch == null
-      ? this.#graph
-      : this.#forks.get(branch) ?? this.#graph
-    let rows = names.some((name) => !builtIn(name)) && g
-      ? roleRows(g.storage)
-      : []
-    return Array.isArray(rows) ? rows : []
-  }
-
-  #roleLevel(names: string[]) {
-    return roleLevel(names, this.#roleDefinitions(names))
-  }
-
-  // Whether any of these passes works now, as this store's rows say: the
-  // standing a browser that holds nothing else keeps (@yaks/member/passes).
-  #passesOpen(eids: string[]) {
-    let rows = this.#graph ? this.#graph.storage.get(eids, [PASS]) : []
-    let now = this.#now()
-    return Array.isArray(rows) &&
-      rows.some((row) => passOpen(row[PASS] as Comp | undefined, now))
-  }
-
-  // A person's standing in this app. Where the seat and grants fall short of
-  // `enough` for the act, the platform's admin stands as an owner, as at every
-  // tool door (tool.ts `admin`), so what it set going keeps running in a space
-  // where it holds no seat. Only then is the directory asked who the admin is.
-  async #standing(
-    dir: ReturnType<typeof directory>,
-    space: Parameters<typeof dir.role>[0],
-    app: Parameters<typeof dir.appGrants>[0],
-    person: string | null,
-    enough: (role: Level | null) => boolean,
-  ) {
-    if (!person) return appStanding(null, null)
-    let seat = await dir.role(space, person)
-    if (seat == 'owner') return appStanding(seat, null)
-    let names = (await dir.appGrants(app, person)).map((g) => g.access)
-    let standing = appStanding(seat, names, this.#roleDefinitions(names))
-    if (enough(standing.role)) return standing
-    let { admin } = await import('./tool.ts')
-    return await admin({ dir, person }) ? appStanding('owner', null) : standing
-  }
-
-  #vouchOf(request: Request): Vouch {
-    let v = vouchOf(request)
-    return v.roles ? { ...v, level: this.#roleLevel(v.roles) } : v
-  }
-
-  // Only the kernel's own grant (dispatch.ts `owning`, `env.APP`) names this
-  // store's app as the person (@yaks/member `callerRead`).
-  #callerRead(request: Request): ReadOpts {
-    return {
-      ...spoken(request),
-      ...callerRead(this.#vouchOf(request), {
-        administrative: request.headers.get('x-yak-administrative') == '1',
-        app: this.#get('app'),
-      }),
-    }
-  }
+  // Who is calling and what they may do (@yaks/store/caller-standing).
+  #callers = callerStanding({
+    graph: () => this.#graph,
+    fork: (branch) => this.#forks.get(branch),
+    app: () => this.#get('app'),
+    now: () => this.#now(),
+    directory: () => this.#directory(),
+    admin: async (dir, person) =>
+      (await import('@yaks/identity/admission')).admin({ dir, person }),
+    authority: (actor) => this.#vouches.authority(actor),
+    runsAs: (app, actor, vouched) => runsAs(app, actor, vouched, false),
+  })
 
   #spokenWrites(
     request: Request,
@@ -5051,7 +4981,7 @@ export class Store extends Durable {
       graph: () => this.#graph,
       kernel: () => this.#kernelWrites.graph(this.#graph),
       write: (rows) => this.#kernelWrites.asIs(rows, { stamp: false }),
-      reader: (request) => this.#callerRead(request),
+      reader: (request) => this.#callers.read(request),
       accept: (request, read, opening) =>
         this.#live.accept(request, read, undefined, opening),
       presence: () => this.#presence,
@@ -5237,7 +5167,7 @@ export class Store extends Durable {
     }
     if (kernel && path == '/role-reach' && request.method == 'GET') {
       return Response.json(
-        await this.#graph.rows('.count', this.#callerRead(request)),
+        await this.#graph.rows('.count', this.#callers.read(request)),
       )
     }
     let branch = path.startsWith('/branches')
@@ -5255,7 +5185,7 @@ export class Store extends Durable {
     }
     if (branch != null) {
       let id = Number(branch)
-      return await this.#branched.run(
+      return await this.#callers.onBranch(
         id,
         () => this.#onBranch(request, id),
       )
@@ -5294,7 +5224,7 @@ export class Store extends Durable {
       } catch (e) {
         return refuse(e, request)
       }
-      let read = this.#callerRead(request)
+      let read = this.#callers.read(request)
       return this.#live.accept(request, read, { actor, speaks: read.speaks })
     }
     if (path == '/query') {
@@ -5353,7 +5283,7 @@ export class Store extends Durable {
       if (doing) doing.about = name
     },
     vouch: (request) => {
-      let vouch = this.#vouchOf(request)
+      let vouch = this.#callers.vouchOf(request)
       this.#vouches.vouch(vouch)
       return vouch
     },
@@ -5371,7 +5301,7 @@ export class Store extends Durable {
     revision: () => revision(this.#sql, 'data'),
     graph: () => this.#graph,
     reading: () => this.#reading,
-    reader: (request) => this.#callerRead(request),
+    reader: (request) => this.#callers.read(request),
     reaching: (request) => this.#reaching(request),
     fences: this.#fences,
     keep: (work) => this.#ctx.waitUntil?.(work()),
