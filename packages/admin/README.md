@@ -189,6 +189,8 @@ imports each as `@yaks/admin/<name>`, and @yaks/platform imports none of them.
 - `graves`: a page of the directory's tombstones laid in a window, each with
   what still tells of it: its death's transaction, last journaled components and
   retained trash copy
+- `sweep-stores`: the admin mover endpoint and fleet store inventory, including
+  sample and visitor stores
 - `mover`: what the store mover answers: a store a sweep asks, a rule's name,
   and where a rule stands in a store
 - `hosted-vocab`: the words a yaks.app store keeps, `admin_budget`, `admin_fee`

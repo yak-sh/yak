@@ -46,13 +46,17 @@ import { door as confirmationDoor } from '@yaks/identity/confirm'
 // page goes straight to the object, which answers only a
 // table its file holds.
 import * as dirPart from './directory.ts'
-import { appStore, directory, stamping, storeName } from './directory.ts'
+import { appStore, directory, stamping } from './directory.ts'
 import { mode } from '@yaks/member'
 import { GIT, GIT_STORE } from '@yaks/store/door'
-import { derivedEid } from '@yaks/graph/identity'
 import { storeOf } from './speaks.ts'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
-import { rehearsal, type Swept } from '@yaks/admin/mover'
+import {
+  fleetStores,
+  moveStore,
+  type SweepStores,
+} from '@yaks/admin/sweep-stores'
+import type { Swept } from '@yaks/admin/mover'
 import { bound, type Env } from './env.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
@@ -72,11 +76,10 @@ import { ICONS } from '@yaks/model/app-icon'
 import { backfill, VIDEO_POSTERS } from '@yaks/blob/poster-backfill'
 import { queuePoster } from '@yaks/blob/stream-posters'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { opaque } from '@yaks/durable-object/resets'
-import { caught, defect } from '@yaks/workerd/defects'
+import { caught } from '@yaks/workerd/defects'
 export { ICONS, VIDEO_POSTERS }
 
-export let PATH = '/api/move'
+export { GIT_COLLECT, PATH } from '@yaks/admin/sweep-stores'
 export let RELOCATE_PATH = '/api/relocate'
 export let IDLE_PATH = '/api/idle-spaces'
 export let ACCOUNT_PATH = '/api/account'
@@ -86,94 +89,25 @@ export let STORE_COPY_PATH = '/api/store-copy'
 export let GRAVES_PATH = '/api/graves'
 export let USES_PATH = '/api/uses'
 
-/** The rehearsal that counts the Git objects erasing everything now in the
- * trash would remove. It reads every commit and tree still needed, which
- * outlasts a request, so asking queues a one-shot run (@yaks/git/effects
- * `git_rehearse`) that logs its counts and changes no Git object. */
-export let GIT_COLLECT = 'yak/store/git-collect/1'
-
-let queueGitRehearsal = async (env: Env) => {
-  await meta(env).apply([{
-    entity: { eid: derivedEid('git object rehearsal') },
-    wake: {
-      at: new Date(env.CLOCK?.now() ?? Date.now()).toISOString(),
-      note: 'Count the Git objects erasing the trash would remove',
-    },
-    sweep: { kind: 'git_rehearse' },
-  }], KERNEL)
-  return Response.json({
-    store: GIT_STORE,
-    rules: [{
-      mark: `${GIT_COLLECT} queued; its counts are logged as ` +
-        `"yak-git: rehearsal"`,
-      moved: 0,
-      batches: 0,
-    }],
-  })
-}
-
 let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))
+
+let sweepStores = (env: Env): SweepStores => ({
+  directory: () => dirOf(env),
+  visits: (only) => visits(ledgerOf(env), only),
+  meta: () => meta(env),
+  write: stamping(env),
+  now: () => env.CLOCK?.now() ?? Date.now(),
+  store: (child) => storeOf(env.STORE, child),
+})
+
+export let stores = (env: Env): Promise<Swept[]> =>
+  fleetStores(sweepStores(env)).list()
+
+export let storeNamed = (env: Env, name: string): Promise<Swept | null> =>
+  fleetStores(sweepStores(env)).named(name)
 
 let json = (status: number, code: string, message: string) =>
   Response.json({ error: { code, message } }, { status })
-
-/** Every store there is, trashed apps' included: a restore brings one back
- * holding whatever shape it was left in. An app's sample and the stores its
- * visitors were given (@yaks/visits/visits) hold its words too, so a
- * migration reaches them as well. */
-export let stores = async (env: Env): Promise<Swept[]> => {
-  let dir = dirOf(env)
-  let spaces = await dir.all()
-  let of = new Map(spaces.map((s) => [s.eid, s]))
-  let at = new Map<string, string>()
-  let apps = (await dir.apps(spaces)).flatMap((app) => {
-    let space = of.get(app.space)
-    if (!space) return []
-    let name = `${space.slug}/${app.slug}`
-    at.set(app.eid, name)
-    return [
-      { store: storeName(space, app), at: name },
-      ...app.demo ? [{ store: app.demo.store, at: `${name} sample` }] : [],
-    ]
-  })
-  let visited = (await visits(ledgerOf(env))).flatMap(({ app, visit }) =>
-    at.has(app) ? [{ store: visit.store, at: `${at.get(app)} visit` }] : []
-  )
-  let all = [
-    ...apps,
-    ...visited,
-    { store: GIT_STORE, at: 'git', kind: 'git' as const },
-    { store: PLATFORM_STORE, at: 'directory', kind: 'directory' as const },
-  ]
-  // A directory app can name the same physical handle as a platform store.
-  // Keep its final listing so each handle is asked once, the directory last.
-  let last = new Map(all.map((row, i) => [row.store, i]))
-  return all.filter((row, i) => last.get(row.store) == i)
-}
-
-/** The store a handle names, as `stores` lists it, or null: that one handle
- * looked up, where the listing reads every space, app and visit. A sweep
- * asks one store a request, so a listing per request read the whole
- * directory once a store. */
-export let storeNamed = async (
-  env: Env,
-  name: string,
-): Promise<Swept | null> => {
-  if (name == PLATFORM_STORE) {
-    return { store: name, at: 'directory', kind: 'directory' }
-  }
-  if (name == GIT_STORE) return { store: name, at: 'git', kind: 'git' }
-  let dir = dirOf(env)
-  let found = name ? await dir.stored(name) : null
-  let named = (at: { space: { slug: string }; app: { slug: string } }) =>
-    `${at.space.slug}/${at.app.slug}`
-  if (found) {
-    return { store: name, at: named(found) + (found.sample ? ' sample' : '') }
-  }
-  let [given] = name ? await visits(ledgerOf(env), { store: name }) : []
-  let owner = given && await dir.appAt(given.app)
-  return owner ? { store: name, at: `${named(owner)} visit` } : null
-}
 
 let account = async (
   req: Request,
@@ -589,52 +523,5 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   if (new URL(req.url).pathname == USES_PATH) {
     return using(req, env, dir, who)
   }
-  if (req.method == 'GET') return Response.json(await stores(env))
-  if (req.method != 'POST') {
-    return json(405, 'method_not_allowed', 'list the stores, or post to one')
-  }
-  let name = url.searchParams.get('store') ?? ''
-  let named = await storeNamed(env, name)
-  if (!named) {
-    return json(404, 'no_store', `no store is named ${name || '(nothing)'}`)
-  }
-  let rehearse = url.searchParams.get('rehearse') == '1'
-  let past = url.searchParams.get('past')
-  // A walk is recorded once, at its first page.
-  if (!past) {
-    await audit(stamping(env), who, {
-      operation: 'move',
-      store: name,
-      rehearse,
-    })
-  }
-  if (
-    rehearse && name == GIT_STORE &&
-    url.searchParams.get('rule') == GIT_COLLECT
-  ) return await queueGitRehearsal(env)
-  let store = storeOf(env.STORE, { kind: named.kind ?? 'app', name })
-  let move = async (path: string) => {
-    try {
-      return await store(path, { method: 'POST' }, KERNEL)
-    } catch (error) {
-      // An opaque failure can leave no invocation at the Store. The
-      // gateway's report has no query string, so record what was sent here.
-      if (opaque(error)) {
-        let sent = new URL(path, 'http://store')
-        let rule = sent.searchParams.get('rule')
-        defect(error, {
-          request: 'store /move',
-          store: name,
-          move: rehearse ? 'rehearsal' : 'wake',
-          rule: rule && /^yak\/store\/[a-z0-9/_-]{1,128}$/i.test(rule)
-            ? rule
-            : undefined,
-        })
-      }
-      throw error
-    }
-  }
-  return rehearse
-    ? await rehearsal(move, url.searchParams.get('rule'), past)
-    : await move('/move')
+  return await moveStore(req, who, sweepStores(env))
 }

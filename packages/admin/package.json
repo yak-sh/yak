@@ -25,6 +25,7 @@
     "./graves": "./graves.ts",
     "./hosted-vocab": "./hosted-vocab.ts",
     "./mover": "./mover.ts",
+    "./sweep-stores": "./sweep-stores.ts",
     "./rates": "./rates.ts",
     "./calls": "./calls.ts",
     "./look": "./look.ts"
