@@ -75,6 +75,6 @@ export let docs: VocabDoc[] = [
   mcpRetirementDoc,
   useDoc,
   servingDoc,
-  // The release's start-up work that seeds the schedules (workers/yak facets/directory-work.ts).
+  // The release's start-up work that seeds the schedules (./schedules.ts).
   sweepInstallJson as VocabDoc,
 ]

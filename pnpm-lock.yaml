@@ -2604,6 +2604,9 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      '@yaks/wake':
+        specifier: 0.2.43
+        version: link:../wake
       '@yaks/workerd':
         specifier: 0.2.43
         version: link:../workerd

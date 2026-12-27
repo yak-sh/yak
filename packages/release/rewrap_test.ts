@@ -8,7 +8,8 @@ import { Unavailable } from '@yaks/cloudflare/api'
 import { type AppAccount, ESM } from '@yaks/cloudflare/app-scripts'
 import { shim, WRAP, wrapping } from './app-worker-shim.ts'
 import { uploadLimits } from '@yaks/store/app-worker'
-import { DAILY, forward, parts, rewrap, ROW, stale } from './rewrap.ts'
+import { forward, ROW, WRAP_DAILY as DAILY } from '@yaks/directory/schedules'
+import { parts, rewrap, stale } from './rewrap.ts'
 import { effects } from './effects.ts'
 
 let wait = () => Promise.resolve()

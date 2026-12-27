@@ -33,24 +33,8 @@ import { observability, WRAPPER } from '@yaks/store/app-worker-config'
 import { uploadLimits } from '@yaks/store/app-worker'
 import type { AppAccount } from '@yaks/cloudflare/app-scripts'
 import { hasAppAccount } from '@yaks/cloudflare/app-scripts'
-import type { Bundle } from '@yaks/graph'
 import { sleep } from '@yaks/fp'
 import { retirementExports } from '@yaks/store/app-migrations'
-
-/** The directory's wrap row, and the daily pass it is seeded with. */
-export let ROW: string = 'yak-wrap'
-export let DAILY: string = '10 5 * * *'
-
-/** The write that brings the wrap pass forward to `now`, for the wrap row as
- * the directory holds it: none where someone paused it (an explicit
- * `at: null`) or it is not there. */
-export let forward = (
-  row: Bundle | undefined,
-  now: number,
-): Bundle[] =>
-  (row?.wake as { at?: string | null } | undefined)?.at
-    ? [{ entity: { eid: ROW }, wake: { at: new Date(now).toISOString() } }]
-    : []
 
 let ENC = new TextEncoder()
 let DEC = new TextDecoder()

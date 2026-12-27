@@ -10,7 +10,7 @@ import { site } from '@yaks/platform/host'
 import { observer } from '@yaks/workerd/defects'
 
 let rows = async (at: Stored) =>
-  (await import('./facets/directory-work.ts')).inStore(at)
+  (await import('@yaks/directory/work')).inStore(at.graph)
 
 let platform = (at: Stored): Platform => ({
   letters: {
