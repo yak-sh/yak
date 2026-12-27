@@ -5,6 +5,9 @@
     "https://yak.sh/vocab/edge": true
   },
   "title": "workflow",
+  "nouns": {
+    "workflow": "Steps stored as rows, and the cases moving through them."
+  },
   "$defs": {
     "work_source": {
       "$id": "urn:uuid:7f40dc7b-45f7-46df-8756-18bccac8ba19",
