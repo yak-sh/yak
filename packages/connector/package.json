@@ -15,6 +15,7 @@
     "./connected-activity-view": "./connected-activity-view.ts",
     "./connected-activity-browser": "./connected-activity-browser.ts",
     "./command-pool": "./command-pool.ts",
+    "./app-views": "./app-views.ts",
     "./command-tools": "./command-tools.ts",
     "./agent-guide": "./agent-guide.ts",
     "./agents-view": "./agents-view.ts",

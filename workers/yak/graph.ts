@@ -8094,7 +8094,7 @@ export class Store extends Durable {
       // The views this manifest names, compared: the set of pages its
       // commands draw their answers in, which is what `resources/list` is made
       // of, and the kernel tells everyone who can reach the app when it moved
-      // (declared.ts `viewsMoved`). The commands themselves move no list —
+      // (@yaks/connector/app-views `viewsMoved`). The commands themselves move no list —
       // they are not tools, and the tool roster is fixed (T-34541).
       // The rows those commands are called at (@yaks/tools `ensure`): a
       // deploy is what moves the manifest, so a deploy is what stands them up.

@@ -1,7 +1,7 @@
 // The Worker lends invitation routes their mail, news and page rendering.
 import { invitations } from '@yaks/member/invite'
 import { stamp } from './directory.ts'
-import { reachChanged } from './declared.ts'
+import { reachChanged } from '@yaks/connector/app-views'
 import type { Env } from './env.ts'
 import { owe } from './mail-host.ts'
 import { closed, lost } from '@yaks/site/status-pages'

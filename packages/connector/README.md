@@ -68,6 +68,9 @@ approved calls. `app-guide` builds that guide from one release and caller, and
   command's
 - `app-command-run`: an app's commands as every door runs them (`appCommands`),
   over the declarations, app workers and customer record a host lends
+- `app-views`: the pages an app's commands draw in, as `ui://` resources a
+  caller lists and reads (`appViews`), and the news that they moved
+  (`viewsMoved`, `reachChanged`)
 - `app-mcp-door`: the HTTP door of an app's own MCP server (`appMcp`), its OAuth
   metadata, and the app an MCP address names (`appAt`)
 
