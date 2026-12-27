@@ -211,6 +211,8 @@ work on whole stores, and `routes`, the client an app's pages import.
   (its words, schema and search indexes) over the words a host lends;
   `fitSchema`, which brings a standing file to it; and `slotsOf`, the store's
   own key and value slots
+- `store-memory`: `storeMemory(host)`, what a store object remembers of itself,
+  and the transactions that forget what a rollback took back
 - `store-fitting`: `storeFitting(host)`, one store's file held to its words and
   its branches', and whether it already stands there
 - `store-selection`: `storeSelection(host)`, a store brought to the release each

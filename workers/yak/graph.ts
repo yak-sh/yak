@@ -37,7 +37,8 @@ import { storeWorks } from '@yaks/store/store-works'
 import { startStore } from '@yaks/store/store-start'
 import { servingAuthority, told } from '@yaks/directory/app-serving-authority'
 import { shapeOf } from './store-schema.ts'
-import { KV, type Shape, slotsOf } from '@yaks/store/store-schema'
+import { KV, type Shape } from '@yaks/store/store-schema'
+import { storeMemory } from '@yaks/store/store-memory'
 import { storeFitting } from '@yaks/store/store-fitting'
 import { copyOf, READS } from '@yaks/directory/directory-copy'
 import { recoverDirectory } from '@yaks/directory/directory-rewind'
@@ -204,7 +205,6 @@ import {
   type Raw,
   revision,
   type Selection,
-  type Settled,
   type Statements,
   statements as storageStatements,
 } from '@yaks/sql'
@@ -786,11 +786,11 @@ export class Store extends Durable {
     kind: () => this.kind,
     read: (key) => this.#get(key as Word),
     write: (key, value) => this.#put(key as Word, value),
-    drop: (key) => this.#kv.delete(key as Word),
+    drop: (key) => this.#memory.forget(key as Word),
     bind: () => this.#bind as Env,
     open: () => !!this.#sql,
-    tx: (body) => this.#tx(body),
-    forgetting: (body) => this.#forgetting(body),
+    tx: (body) => this.#memory.tx(body),
+    forgetting: (body) => this.#memory.forgetting(body),
     doing: () => this.#atWork.doing(),
     now: () => this.#now(),
     clock: () => clockOf(this.#time),
@@ -933,12 +933,18 @@ export class Store extends Durable {
     log: store.#log,
   }))(this)
   #apply: Applier = applier(this.#applying)
-  // The object's own memory (`yak_kv`), as this incarnation last read or
-  // wrote it. Only this object writes that table, so once a word is read the
-  // copy here is what the table says, and a request that asks it again costs
-  // no statement. A transaction that fails forgets the copy (`#atomic`),
-  // since what it wrote there rolled back.
-  #kv = new Map<Word, string | null>()
+  // What this object remembers of itself (@yaks/store/store-memory). A
+  // transaction that fails refuses the object (`#refusal`) unless its caller
+  // answers it another way.
+  #memory = storeMemory<Word>({
+    driver: () => this.#sql,
+    free: (body) => this.ceiling.free(body),
+    failed: (error) => this.#refusal.failed(error),
+  })
+  #get = this.#memory.read
+  #put = this.#memory.write
+  #name = () => this.#memory.said('name')
+
   // A draft changes the Store's in-memory graph while one request prepares it.
   // Other requests and alarms wait for that request to restore the serving
   // release; ordinary requests still run together.
@@ -1009,9 +1015,9 @@ export class Store extends Durable {
       // planted by deploy/control, but only selected work pays for that lookup.
       scope: (request) => ({
         space: request?.headers.get('x-yak-space') ??
-          (this.#started.ran ? this.#said('space') : null),
+          (this.#started.ran ? this.#memory.said('space') : null),
         app: request?.headers.get('x-yak-app') ??
-          (this.#started.ran ? this.#said('app') : null),
+          (this.#started.ran ? this.#memory.said('app') : null),
       }),
       // The directory has no app scope for a tracker trace. The operator who
       // asked for this capture can still see the statement costs in its log.
@@ -1123,8 +1129,8 @@ export class Store extends Durable {
     driver: () => this.#sql,
     read: (key) => this.#get(key as Word),
     write: (key, value) => this.#put(key as Word, value),
-    hold: (key, value) => this.#hold(key, value),
-    branches: () => this.#slots.branches(),
+    hold: (key, value) => this.#memory.hold(key, value),
+    branches: () => this.#memory.slots.branches(),
     words: appDoc,
     take: (body) => this.ceiling.take(body),
   })
@@ -1179,12 +1185,12 @@ export class Store extends Durable {
       dormant: () => this.#dormancy.asleep(),
       storage: () => {
         this.#sql = driver(this.#ctx.storage, undefined, this.#measure)
-        this.#slots.raise()
+        this.#memory.slots.raise()
       },
       writes: () => this.#writes,
       writer,
       gather: () => {
-        this.#tx(() => this.#slots.gather())
+        this.#memory.tx(() => this.#memory.slots.gather())
         this.#versioned = requirements(this.#sql).includes(versions.use)
       },
       settle: () => this.#settle(),
@@ -1199,7 +1205,7 @@ export class Store extends Durable {
       },
       prepare: () => this.#prepare(),
       fencing: (run) => this.#fences.mutate('open app data', run),
-      atomic: (run) => this.#atomic(run),
+      atomic: (run) => this.#memory.atomic(run),
       heard: this.#heard,
       write: (key, value) => this.#put(key, value),
       bind: () => {
@@ -1221,46 +1227,10 @@ export class Store extends Durable {
   // `prepare` (the vocab door); a text eid becoming a reference is converted
   // by schema fitting while the old rows stay in place until it succeeds.
   #boot(prepare = () => {}) {
-    this.#atomic(() => {
+    this.#memory.atomic(() => {
       prepare()
       this.#build()
     })
-  }
-
-  // A transaction over this object's storage, through the driver its graph
-  // reads with, so the storage beneath sees where each one begins and ends
-  // (@yaks/sql `revision`, @yaks/sqlite's memory of entities).
-  #tx<T extends Settled>(body: () => T): T {
-    return this.#sql.tx!(body)
-  }
-
-  // One transaction over this object's storage. A failure forgets the
-  // memory's copy, which may hold a word the rollback took back, and refuses
-  // the object (`#refusal`) unless the caller answers it another way.
-  #atomic(body: () => void, failed = (e: unknown) => this.#refusal.failed(e)) {
-    try {
-      this.#tx(body)
-    } catch (e) {
-      this.#kv.clear()
-      failed(e)
-    }
-  }
-
-  // A write that fails forgets the memory's copy, as `#atomic` does: a commit
-  // hook may have remembered a word the rollback took back. The serving fence
-  // remembers the directory revision a refused write raised, and a read that
-  // answered it would set the copy at a revision the directory never holds.
-  #forgetting<T>(body: () => T): T {
-    let forget = (e: unknown): never => {
-      this.#kv.clear()
-      throw e
-    }
-    try {
-      let out = body()
-      return (isPromise(out) ? out.catch(forget) : out) as T
-    } catch (e) {
-      return forget(e)
-    }
   }
 
   #build(teachUnknown?: string) {
@@ -1507,7 +1477,7 @@ export class Store extends Durable {
       main: drive,
       drive: () => driver(ctx.storage, observe, this.#measure),
       opened: forks,
-      said: (id) => this.#slots.said(id),
+      said: (id) => this.#memory.slots.said(id),
       shape: (said) => this.#fitting.shape(said),
       plan: (shape) => this.#plans.get(kind)!(wordsOf(shape)),
       report,
@@ -1620,7 +1590,7 @@ export class Store extends Durable {
             fence,
             scope: this.#fences.scope,
             trusted: (body) => this.#kernelWrites.during(body),
-            forgetting: (body) => this.#forgetting(body),
+            forgetting: (body) => this.#memory.forgetting(body),
             // Writes waiting on the directory fence follow the graph that stands.
             standing: meta
               ? (apply) => {
@@ -1869,14 +1839,9 @@ export class Store extends Durable {
       observed: {},
     })
 
-  #slots = slotsOf(() => this.#sql, this.#kv)
   // The write log beside the graph, on the object's own connection.
   get #writes() {
     return writeLog(this.#sql)
-  }
-
-  #get(k: Word): string | null {
-    return this.#slots.read(k)
   }
 
   // A copy owes none of the work its source owed (relocate.ts `copy`): every
@@ -1896,29 +1861,8 @@ export class Store extends Durable {
         null,
       )
     }
-    this.#slots.del('copied')
+    this.#memory.slots.del('copied')
   }
-
-  #put(k: Word, v: string) {
-    this.#slots.write(k, v)
-  }
-
-  // The words a read learned and answered under before writing them
-  // (@yaks/directory/app-serving-authority `unchanged`), written once its
-  // answer has left.
-  #unwritten = new Set<Word>()
-  #hold = (k: Word, v: string) => {
-    this.#slots.hold(k, v)
-    this.#unwritten.add(k)
-  }
-  #writeHeld = () =>
-    this.ceiling.free(() => {
-      for (let k of this.#unwritten) {
-        let v = this.#get(k)
-        if (v != null) this.#put(k, v)
-      }
-      this.#unwritten.clear()
-    })
 
   // Work behind an answer, a beat after its caller read it through (running.ts
   // `BEAT`, `onceRead`), so the answer never waits on that work's CPU or for
@@ -1945,7 +1889,7 @@ export class Store extends Durable {
   #serving = servingAuthority({
     read: (key) => this.#get(key),
     write: (key, value) => this.#put(key, value),
-    hold: (key, value) => this.#hold(key, value),
+    hold: (key, value) => this.#memory.hold(key, value),
     copy: () => this.#bind.SERVING_COPY,
     directory: () => this.#bind.STORE,
     now: () => this.#now(),
@@ -1955,7 +1899,7 @@ export class Store extends Durable {
     passes: (eids) => this.#callers.passesOpen(eids),
     // Learning the directory's authority is store bookkeeping. A read
     // must be able to follow a new policy even when app writes are stopped.
-    atomic: (run) => this.ceiling.free(() => this.#atomic(run)),
+    atomic: (run) => this.ceiling.free(() => this.#memory.atomic(run)),
     bind: () => this.#build(),
     mode: (value) => this.#mode(value),
   })
@@ -1984,7 +1928,8 @@ export class Store extends Durable {
     graph: () => this.#graph,
     plant: (rows, owed) =>
       this.#kernelWrites.asIs(rows, { deferEffects: owed }),
-    atomic: (run, failed) => this.#releasing(() => this.#atomic(run, failed)),
+    atomic: (run, failed) =>
+      this.#releasing(() => this.#memory.atomic(run, failed)),
     mutate: (why, body) => this.#fences.mutate(why, body),
     boot: () => this.#boot(),
     failed: (error, release) =>
@@ -2579,7 +2524,7 @@ export class Store extends Durable {
   #firstVersions = firstVersions({
     owed: () => !!this.#versioned && seeding(this.#sql),
     clearing: () => this.#clearing(),
-    page: (admit) => this.#tx(() => this.#maintain(admit)),
+    page: (admit) => this.#memory.tx(() => this.#maintain(admit)),
     take: (run) => this.ceiling.take(run),
     under: (share, written) => this.ceiling.under(share, written),
     pages: () => this.#ctx.work?.seedPages,
@@ -2631,11 +2576,11 @@ export class Store extends Durable {
     read: (key) => this.#get(key as Word),
     write: (key, value) => this.#put(key as Word, value),
     words: manifestWords,
-    said: (id) => this.#slots.said(id),
+    said: (id) => this.#memory.slots.said(id),
     say: (id, declared) => {
       let left: Error[] = []
-      this.#tx(() => {
-        this.#slots.say(id, declared)
+      this.#memory.tx(() => {
+        this.#memory.slots.say(id, declared)
         left = this.#fitting.fit(this.#fitting.fitted(this.#fitting.shape()))
       })
       if (left.length) throw left[0]
@@ -2703,7 +2648,7 @@ export class Store extends Durable {
       this.#fences.mutate(
         'enable branch versions',
         () =>
-          this.#atomic(() => {
+          this.#memory.atomic(() => {
             requires(this.#sql, [versions.use])
             this.#build()
           }, failed),
@@ -2720,7 +2665,7 @@ export class Store extends Durable {
   #bornMoved = () => {
     let at = new Date(this.#now()).toISOString()
     let complete = born(this.#rules, this.kind, this.#declares, at)
-    this.#slots.writeAll(complete.map(([mark, stamp]) => [
+    this.#memory.slots.writeAll(complete.map(([mark, stamp]) => [
       mark,
       JSON.stringify(stamp),
     ]))
@@ -2748,14 +2693,14 @@ export class Store extends Durable {
       ...this.#privacyMoves,
     ],
     declares: () => this.#declares,
-    prefetch: (marks) => this.#slots.prefetch(marks),
-    unshared: () => this.#slots.unshared(),
-    share: (n) => this.#slots.share(n),
+    prefetch: (marks) => this.#memory.slots.prefetch(marks),
+    unshared: () => this.#memory.slots.unshared(),
+    share: (n) => this.#memory.slots.share(n),
     shared: () => this.#weigh(),
     moving: (held, rule) => this.#mover(held, rule),
     size: () => this.#ctx.work?.moveRows,
     under: (share) => this.ceiling.under(share),
-    tx: (body) => this.#tx(body),
+    tx: (body) => this.#memory.tx(body),
     prepare: () => this.#prepare(true),
     deliver: async (record) => {
       if (!this.#bind.ERRORS) throw new Error('mover delivery is unavailable')
@@ -2763,7 +2708,7 @@ export class Store extends Durable {
     },
     commit: (rule, write) => this.#commitMove(rule, write),
     apart: (run) => this.#fences.scope.batch.run(-1, run),
-    forget: () => this.#kv.clear(),
+    forget: () => this.#memory.forget(),
     boot: () => this.#boot(),
     refused: () => !!this.#refused,
     idle: () => this.#dormancy.asleep() && !this.#dormancy.moving(),
@@ -2780,14 +2725,14 @@ export class Store extends Durable {
     fences: this.#fences,
     read: (key) => this.#get(key as Word),
     write: (key, value) => this.#put(key as Word, value),
-    tx: (body) => this.#tx(body),
+    tx: (body) => this.#memory.tx(body),
     versioned: () => this.#versioned,
     version: () => {
       requires(this.#sql, [versions.use])
       this.#versioned = true
       this.#build()
     },
-    forget: () => this.#kv.clear(),
+    forget: () => this.#memory.forget(),
     restore: (versioned) => {
       this.#versioned = versioned
       this.#boot()
@@ -2812,7 +2757,7 @@ export class Store extends Durable {
         versioned: () => this.#versioned,
         history: historyOf(directoryHistory)!,
         seed: () => void this.#maintain(() => true),
-        tx: (body) => this.#tx(body),
+        tx: (body) => this.#memory.tx(body),
         take: (body) => this.ceiling.take(body),
         prepared: (next) => this.#declaring.prepared(next),
         trusting: (body) => this.#kernelWrites.during(body),
@@ -2962,7 +2907,7 @@ export class Store extends Durable {
   // A page's watch this store refused, filed as its app's break
   // (@yaks/tracker/refused-watch).
   #mistook = refusedWatch({
-    app: () => this.#said('app'),
+    app: () => this.#memory.said('app'),
     original: (line) => this.#rowNames.original(line),
     at: (app) => this.#directory().appAt(app),
     noted: async (failure, { space, app }) =>
@@ -3138,8 +3083,8 @@ export class Store extends Durable {
     listed: (request, read) => this.#queries.listed(request, read),
     copy: (request, g) => this.#queries.forCopy(request, g),
     used: () => this.#usage.used(),
-    unwritten: () => this.#unwritten.size > 0,
-    flush: () => this.#behind(this.#writeHeld),
+    unwritten: () => this.#memory.owes(),
+    flush: () => this.#behind(this.#memory.flush),
     fell: (store, why) =>
       console.log({ message: 'yak listing start', store, why }),
   })
@@ -3355,17 +3300,6 @@ export class Store extends Durable {
     })
 
   // ---- the write log's door (T-37968, @yaks/api/receipts `door`) -----------
-  // A word, for a report from an object that may be too broken to say it.
-  #said(k: Word): string | null {
-    try {
-      return this.#get(k)
-    } catch {
-      return null
-    }
-  }
-
-  #name = () => this.#said('name')
-
   // What the first request here said of this object, until its storage does.
   #openedAs?: string | null
   #kindKept?: StoreKind
@@ -3375,7 +3309,7 @@ export class Store extends Durable {
    * app's, and keeps no kind. */
   override get kind(): StoreKind {
     if (this.#kindKept) return this.#kindKept
-    let kept = this.#said('kind') as StoreKind | null
+    let kept = this.#memory.said('kind') as StoreKind | null
     if (kept) return this.#kindKept = kept
     return this.#openedAs as StoreKind | null | undefined ?? 'app'
   }
@@ -3769,11 +3703,11 @@ export class Store extends Durable {
       clear: () => clearStorage(this.#ctx.storage),
       open: () => {
         this.#fences.reopen()
-        this.#kv.clear()
+        this.#memory.forget()
         // The erased database's connection is gone. Bind the empty file
         // before planting its schema.
         this.#sql = driver(this.#ctx.storage, undefined, this.#measure)
-        this.#slots.raise()
+        this.#memory.slots.raise()
         this.#writes.raise()
       },
       write: (key, value) => this.#put(key, value),
@@ -3799,8 +3733,8 @@ export class Store extends Durable {
     read: (key) => this.#get(key as Word),
     write: (key, value) => this.#put(key as Word, value),
     storage: () => this.#ctx.storage,
-    tx: (body) => this.#tx(body),
-    forgetting: (body) => this.#forgetting(body),
+    tx: (body) => this.#memory.tx(body),
+    forgetting: (body) => this.#memory.forgetting(body),
     fences: this.#fences,
     moved: () => this.#rewinds.moved(),
     keep: (work) => this.#ctx.waitUntil?.(work),
@@ -3881,11 +3815,11 @@ export class Store extends Durable {
     read: (key) => this.#get(key as Word),
     write: (key, value) => this.#put(key as Word, value),
     name: () => this.#name() ?? undefined,
-    tx: (body) => this.#tx(body),
-    atomic: (body) => this.#atomic(body),
+    tx: (body) => this.#memory.tx(body),
+    atomic: (body) => this.#memory.atomic(body),
     free: (body) => this.#releasing(body),
     declaring: (body) => this.#fences.mutate('declare vocabulary', body),
-    forget: () => this.#kv.clear(),
+    forget: () => this.#memory.forget(),
     schema: (declared) => this.#fitting.fit(this.#fitting.shape(declared)),
     bound: (declared) => this.#fitting.shape(declared).vocab == this.#vocab,
     build: (unknown) => this.#build(unknown),
