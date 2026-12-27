@@ -25,8 +25,8 @@ import { statusOf } from './words.ts'
 // A backend that says no vocabulary has none of the ladder to read by.
 let none = loadVocab([])
 
-/** `Status` for a task: `open`, `proposed` while it waits to be accepted, `done`, `cancelled`, or a rung another package
- * adds. */
+/** `Status` for a task: `open`, `proposed` while it waits to be accepted,
+ * `done`, `cancelled`, or a rung another package adds. */
 export let views: Registry = define([
   {
     view: 'Status',

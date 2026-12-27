@@ -421,7 +421,7 @@
         "done": "Checked its to-do list",
         "icon": "list"
       },
-      "description": "Return whole tasks matching query, always narrowed by .task. Without a query, selects open tasks, leaving out proposals nobody accepted (.proposed&!decided lists those). Filters use .component.property=value; bare words search text.",
+      "description": "Return whole tasks matching query, always narrowed by .task. Without a query, selects open tasks, leaving out proposals nobody accepted (.task.status=open&.proposed&!decided lists those). Filters use .component.property=value; bare words search text.",
       "input": {
         "query": {
           "type": "string",

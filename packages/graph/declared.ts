@@ -212,6 +212,20 @@ type Selection = {
   always: number[]
   covers: string[][]
 }
+// Whether a rule can never fire in this vocabulary: it requires, or writes, a
+// component nobody declares here. A package's rules travel with its words into
+// graphs that load only some of its neighbours, so that is no error, as it is
+// none for a rule written in code (./rules.ts).
+let inert = ({ plan }: Ready, vocab: Vocab): boolean => {
+  let lacks = (c: Clause): boolean =>
+    c.kind == 'and'
+      ? c.clauses.some(lacks)
+      : c.kind == 'pred' && c.path.length == 1 && c.op == '!' && !c.value &&
+        !vocab.comp(c.path[0]) && !vocab.assoc(c.path[0])
+  return plan.patterns.some((p) => lacks(p.filter)) ||
+    writes(plan).some((c) => !vocab.comp(c))
+}
+
 let selections = new WeakMap<Ready[], WeakMap<Vocab, Selection>>()
 let selection = (rules: Ready[], vocab: Vocab): Selection => {
   let held = selections.get(rules)
@@ -235,7 +249,9 @@ let selection = (rules: Ready[], vocab: Vocab): Selection => {
     ) return c.path[0]
     if (c.kind == 'gone') return c.comp
   }
-  rules.forEach(({ plan }, i) => {
+  rules.forEach((rule, i) => {
+    if (inert(rule, vocab)) return
+    let { plan } = rule
     let anchors = plan.patterns.filter((p) => !p.makes)
     let names = anchors.map((p) => guard(p.filter))
     if (!anchors.length || names.some((n) => !n)) always.push(i)
