@@ -1780,3 +1780,24 @@
     display: none;
   }
 }
+
+/* On a phone the search ends the brand's line, at the top right, and opens
+   over the brand as it does over a page's title (@yaks/ui Shell). The other
+   controls take the line below. */
+@media (max-width: 44rem) {
+  .Atlas_HeaderControls {
+    display: contents;
+  }
+  .Atlas_Brand {
+    flex: 1 0 calc(100% - 5rem);
+  }
+  .Atlas_Header:has(.Search .Field:is(:focus, :not(:placeholder-shown))) {
+    > .Atlas_Brand {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    .Search {
+      flex: 1 1 100%;
+    }
+  }
+}
