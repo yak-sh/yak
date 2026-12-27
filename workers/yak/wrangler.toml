@@ -278,9 +278,9 @@ name = "WIRE"
 class_name = "Wire"
 
 # One object per signed-in person and deploy, holding their tabs' page graph
-# sockets (@yaks/operator/page-graph-door `pageGraph`, `holderOf`): Cloudflare sheds a stateless
-# invocation held for a socket's life, and every shed dropped the tab's whole
-# page graph.
+# sockets (@yaks/operator/page-graph-door `pageGraph`, `holderOf`): Cloudflare
+# sheds a stateless invocation held for a socket's life, and every shed dropped
+# the tab's whole page graph.
 [[durable_objects.bindings]]
 name = "PAGE_GRAPH"
 class_name = "PageGraph"

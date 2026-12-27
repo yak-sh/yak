@@ -420,7 +420,7 @@ import {
 } from '@yaks/query'
 import { loadVocab, type Vocab, type VocabDoc, vocabFormat } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
-import { workerAnatomy } from './anatomy.ts'
+import { storeAnatomy } from '@yaks/host/store-anatomy'
 import { answerOf, toolEid } from '@yaks/tools/result'
 import { OPEN, runner } from '@yaks/tools'
 import { callDoor, type Calls, saying } from '@yaks/tools/call-door'
@@ -1228,7 +1228,7 @@ export class Store extends Durable {
   // The directory's standing graph's own `apply`, beneath its fences.
   #applies?: Graph['apply']
   #subs?: Subs
-  #anatomy: ReturnType<typeof workerAnatomy> | null = null
+  #anatomy: ReturnType<typeof storeAnatomy> | null = null
   // The object's SQLite, as the driver every statement here runs through.
   #sql!: Driver
   #profile: ReturnType<typeof profile> | null = null
@@ -2155,7 +2155,7 @@ export class Store extends Durable {
     // the write commits, by the same plugin; an app's store keeps none.
     let kind = planKind(this.kind, this.#versioned),
       config = configOf(kind)
-    let observed = workerAnatomy(config)
+    let observed = storeAnatomy(config)
     let host!: PluginHost
     // Keep one env for the directory's key cache. The local door is ready
     // once the store can run its effects and jobs.

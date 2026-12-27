@@ -1,6 +1,11 @@
-// The store's assembly supplies its composition. This adapter adds only the
-// Worker's host hooks, command runner and effect registrations, without calling
-// a factory, tool, graph query or binding to answer an anatomy read.
+/**
+ * What one store's composition declared, loaded and bound: its assembly's
+ * evidence (./anatomy.ts), with the host's own hooks, command runner and effect
+ * registrations added. Reading it calls no factory, tool, graph query or
+ * binding.
+ *
+ * @module
+ */
 import {
   type Anatomy,
   anatomy,
@@ -11,9 +16,9 @@ import {
 } from '@yaks/code/anatomy'
 import type { Effects, Slot } from '@yaks/effects'
 import type { NamedTool, Plugin as GraphPlugin } from '@yaks/graph'
-import { compositionAnatomy } from '@yaks/host/anatomy'
-import { type Config, facetsOf, used } from '@yaks/host/config'
-import { ROLES } from '@yaks/host/roles'
+import { type Composition, compositionAnatomy } from './anatomy.ts'
+import { type Config, facetsOf, used } from './config.ts'
+import { ROLES } from './roles.ts'
 import type { Tools } from '@yaks/tools/declared'
 
 let value = (input: unknown, key: string): unknown => {
@@ -48,8 +53,20 @@ let hints = (input: unknown) =>
       }),
   ))
 
+/** A store's evidence, gathered as it is composed. */
+export type StoreAnatomy = {
+  composition: Composition
+  /** the graph plugins, the host's own among them */
+  graph: (plugins: GraphPlugin[]) => void
+  commands: (definitions: Tools, bound: () => NamedTool[]) => void
+  /** names `owner` for the slots registered until the answer is called */
+  registration: (owner: string, registry: Effects) => () => void
+  effects: (registered: Slot[]) => void
+  read: () => Anatomy
+}
+
 /** Per-incarnation evidence; shared vocabulary caches hold no loading state. */
-export let workerAnatomy = (config: Config) => {
+export let storeAnatomy = (config: Config): StoreAnatomy => {
   let capture = compositionAnatomy(
     (config.plugins ?? []).map((p) => ({
       name: used(p),

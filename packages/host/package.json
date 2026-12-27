@@ -19,6 +19,7 @@
     "./documents": "./documents.ts",
     "./keywords": "./keywords.ts",
     "./anatomy": "./anatomy.ts",
+    "./store-anatomy": "./store-anatomy.ts",
     "./lending": "./lending.ts",
     "./loans": "./loans.ts",
     "./payments": "./payments.ts",

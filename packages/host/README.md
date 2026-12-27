@@ -895,8 +895,9 @@ equal(told, ['missing field'])
 `Host.anatomy()` answers what a composition declared, loaded and bound: its
 packages, roles, facets, components, tools and routes, and the names of the
 secrets its config refers to. `@yaks/host/anatomy` holds the record behind it.
-`compositionAnatomy` takes that evidence as it arrives, and `secretNames` reads
-the secret names out of a config without reading a secret:
+`@yaks/host/store-anatomy` adds a hosted store's hooks, commands and effect
+registrations to it. `compositionAnatomy` takes that evidence as it arrives, and
+`secretNames` reads the secret names out of a config without reading a secret:
 
 ```ts
 import { compositionAnatomy, secretNames } from '@yaks/host/anatomy'

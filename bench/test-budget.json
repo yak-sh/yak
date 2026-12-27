@@ -2137,6 +2137,9 @@
     "packages/hook/signed_test.ts": {
       "stripe: the exact bytes verify; a moved byte or another secret does not": 3.6
     },
+    "packages/host/store-anatomy_test.ts": {
+      "worker anatomy is per-store composition, not a native or connector roster": 2
+    },
     "packages/html/html_test.ts": {
       "HTML escapes content and agrees with the mounted Preact view": 2.6
     },
@@ -3687,9 +3690,6 @@
     },
     "workers/yak/admin_auth_test.ts": {
       "OAuth names the account and opens admin doors without a website cookie": 375.5
-    },
-    "workers/yak/anatomy_test.ts": {
-      "worker anatomy is per-store composition, not a native or connector roster": 2
     },
     "workers/yak/app-address_test.ts": {
       "app selector resolves commandless apps for owners and members, not strangers": 293.7

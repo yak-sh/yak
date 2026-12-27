@@ -3,7 +3,7 @@ import { test } from '@yaks/testing'
 import { effects } from '@yaks/effects'
 import { loadVocab } from '@yaks/vocab'
 import type { NamedTool, Plugin as GraphPlugin } from '@yaks/graph'
-import { workerAnatomy } from './anatomy.ts'
+import { storeAnatomy } from './store-anatomy.ts'
 
 let words = loadVocab([{
   label: 'fixture',
@@ -46,8 +46,8 @@ test('worker anatomy is per-store composition, not a native or connector roster'
       },
     },
   }
-  let app = workerAnatomy({ plugins: ['fixture'] })
-  let directory = workerAnatomy({ plugins: ['directory'] })
+  let app = storeAnatomy({ plugins: ['fixture'] })
+  let directory = storeAnatomy({ plugins: ['directory'] })
   app.composition.declarations(words.docs, words)
   directory.composition.declarations(words.docs, words)
   app.composition.loaded('fixture', 'graph', true)
@@ -108,7 +108,7 @@ test('worker anatomy is per-store composition, not a native or connector roster'
 })
 
 let effectRegistry = effects(effectWords)
-let effectCapture = workerAnatomy({})
+let effectCapture = storeAnatomy({})
 effectCapture.composition.declarations(effectWords.docs, effectWords)
 effectCapture.graph([])
 // Initial composition is fixture setup; registration and its snapshots remain
@@ -155,7 +155,7 @@ test('worker effect ownership observes registration once, never replays callback
   assert(!JSON.stringify(first).includes('"run":'))
 })
 
-let commandCapture = workerAnatomy({})
+let commandCapture = storeAnatomy({})
 commandCapture.composition.declarations(words.docs, words)
 commandCapture.graph([])
 commandCapture.commands({
@@ -176,7 +176,7 @@ test('worker command replacement updates loading evidence without invoking a run
   assertEquals(snapshot.commands, [])
 })
 
-let lazyCapture = workerAnatomy({ plugins: ['fixture'] })
+let lazyCapture = storeAnatomy({ plugins: ['fixture'] })
 lazyCapture.composition.declarations(words.docs, words)
 lazyCapture.composition.effects(new Map([['note_seen', 'fixture']]), true)
 lazyCapture.graph([])
