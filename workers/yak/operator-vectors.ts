@@ -33,8 +33,9 @@ export let operatorVectors = (
   let again = false
   let lend = (eid: string): Embedder => {
     let wired = once(async () => {
-      let [{ embedder, withheld }, { embeddings }] = await Promise.all([
+      let [{ embedder }, { withheld }, { embeddings }] = await Promise.all([
         import('./embedding.ts'),
+        import('@yaks/billing/withheld'),
         import('./metered.ts'),
       ])
       let model = embedder({

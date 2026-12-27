@@ -1,14 +1,15 @@
 // The doors a space's letters and an app's own model API go through, counted
 // against its allowances (@yaks/billing/meter) where they happen.
-import { type Host, mailNaming } from '@yaks/platform/host'
-import { type Sender, Undeliverable, Unsent } from '@yaks/mail'
+import type { Host } from '@yaks/platform/host'
+import { type Sender, Unsent } from '@yaks/mail'
 import { line } from '@yaks/query'
 import { ModelError, type Native } from '@yaks/model'
 import type { Namespace } from '@yaks/durable-object/door'
 import { type Directory, directoryOf, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { heldBy, mailedTo } from '@yaks/mail/mailboxes'
+import * as post from '@yaks/billing/space-post'
+import type { PostHost } from '@yaks/billing/space-post'
 import type { Handing } from '@yaks/store/app-letters-handed'
 import type { Handing as Spaces } from '@yaks/store/space-letters-handed'
 import { mailTags } from '@yaks/mail/sending'
@@ -28,98 +29,39 @@ export let charging = (
     return spaceMail(bind).used(space)
   })
 
-/**
- * A letter counted against the space whose mailbox an app store sends from
- * ({@link charging}).
- *
- * A store with no namespace bound and one that cannot name its own mailbox
- * both send uncounted — the stand-in in a test, an object that has not learned
- * its address yet — the way an unset analytics token meters nothing.
- */
-export let metering = (
-  bind: Partial<Env> & { STORE?: Namespace },
-  from: () => string | null,
-  sender: Sender,
-  app?: () => { app: string | null; space: string | null },
-): Sender => ({
-  send: async (m) => {
-    let ns = bind.STORE
-    if (m.connection && ns) {
-      let at = app?.()
-      let { mailboxFor, mailboxSender } = await import('./mail-arrivals.ts')
-      let box = at?.space && await mailboxFor({ ...bind, STORE: ns }, at.space)
-      if (!box || box.app != at?.app) {
-        throw new Undeliverable(
-          'This app no longer uses the space’s Gmail mailbox.',
-        )
-      }
-      let space = await directoryOf(ns).at(box.space)
-      if (!space || space.trashed) {
-        throw new Undeliverable('This space no longer has a mailbox.')
-      }
-      let env = { ...bind, STORE: ns }
-      // Queued app letters may still carry an older sender address.
-      return await charging(env, space, mailboxSender(env, box)).send({
-        ...m,
-        from: box.address,
-      })
-    }
-    let dir = ns && directoryOf(ns)
-    let box = dir ? await mailedTo(from() ?? '', dir, mailNaming(bind)) : null
-    let own = app?.().app
-    if (
-      dir && own && customFrom(bind, m.from) &&
-      !await heldBy(m.from, own, dir, mailNaming(bind))
-    ) {
-      throw new Undeliverable(`${m.from} is not this app's address`)
-    }
-    if (!ns || !box) return await sender.send(m)
-    return await charging({ ...bind, STORE: ns }, box.space, sender).send(m)
-  },
+let postAt = (env: Partial<Env> & { STORE: Namespace }): PostHost => ({
+  env,
+  directory: () => directoryOf(env.STORE),
+  mailbox: async (space) =>
+    (await import('./mail-arrivals.ts')).mailboxFor(env, space),
+  mailboxSender: (box) => ({
+    send: async (m) =>
+      (await import('./mail-arrivals.ts')).mailboxSender(env, box).send(m),
+  }),
+  custom: (address) => !!customFrom(env, address),
+  outgoing: (space) => outgoing(env, { yak_operator: space }),
+  charging: (space, sender) => charging(env, space, sender),
 })
 
-/**
- * The sender a space's Operator store lends @yaks/mail as `operator`
- * (operator-store.ts): a letter leaves from its space's own address, counted
- * against that space ({@link charging}), and its provider's notices about it
- * come back to that space's Operator (@yaks/mail/noticed). A letter from any
- * other address is not the Operator's to send, and bounces. A letter
- * yaks.app owes the person (`owed`, the letter's `operator_letter.platform`:
- * an invitation, a contact code) is sent in the Operator's name and never
- * counted, as the platform's own letters never are.
- */
+/** An app store's sender (@yaks/billing/space-post), uncounted where no
+ * directory is bound. */
+export let metering = (
+  bind: Partial<Env> & { STORE?: Namespace },
+  ...rest: Parameters<typeof post.metering> extends [unknown, ...infer R] ? R
+    : never
+): Sender =>
+  post.metering(
+    () => bind.STORE && postAt({ ...bind, STORE: bind.STORE }),
+    ...rest,
+  )
+
+/** The sender a space's Operator store lends @yaks/mail as `operator`. */
 export let operatorPost = (
   env: Partial<Env> & { STORE: Namespace },
-  owed: (letter: string) => Promise<boolean> = () => Promise.resolve(false),
-  spaceOf?: () => string | undefined | Promise<string | undefined>,
-): Sender => ({
-  send: async (m) => {
-    if (m.connection) {
-      let spaceId = await spaceOf?.()
-      if (!spaceId) {
-        throw new Undeliverable('This Operator has no Gmail mailbox.')
-      }
-      let { mailboxFor, mailboxSender } = await import('./mail-arrivals.ts')
-      let box = await mailboxFor(env, spaceId)
-      let space = box && await directoryOf(env.STORE).at(spaceId)
-      if (!box || !space || space.trashed) {
-        throw new Undeliverable('This space no longer uses a Gmail mailbox.')
-      }
-      return await charging(env, space, mailboxSender(env, box)).send(m)
-    }
-    let box = await mailedTo(m.from, directoryOf(env.STORE), mailNaming(env))
-    let custom = customFrom(env, m.from)
-    if (
-      !box || box.app || custom && spaceOf && await spaceOf() != box.space.eid
-    ) {
-      throw new Undeliverable(`${m.from} is not a space’s own address`)
-    }
-    let { space } = box
-    let sender = outgoing(env, { yak_operator: space.eid })
-    if (m.id && await owed(m.id)) return await sender.send(m)
-    return await charging(env, space, sender).send(m)
-  },
-})
+  ...rest: Parameters<typeof post.operatorPost> extends [unknown, ...infer R]
+    ? R
+    : never
+): Sender => post.operatorPost(postAt(env), ...rest)
 
 export let metered = (
   bind: Partial<Env> & { STORE?: Namespace } & Host,

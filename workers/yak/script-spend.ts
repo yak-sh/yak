@@ -1,103 +1,21 @@
-// A fresh script reserves its maximum CPU cost in the same ledger as an
-// app preview or a model call. The Dynamic Worker's tail settles the receipt,
-// so a script's open hold is the script running: a space runs at most `RUNS`.
-// A script that launches a browser holds its most browser time too, and is
-// charged the time its run took, as app_preview is (preview.ts `rendering`).
-import { HOSTED_LIMITS } from '@yaks/code-mode'
-import { ModelError } from '@yaks/model'
-import { line } from '@yaks/query'
-import { meta } from './speaks.ts'
-import { browserDollars, scriptDollars } from '@yaks/billing/meter'
-import type { Space } from '@yaks/platform/directory-types'
-import type {
-  ScriptBill as Bill,
-  ScriptTrace,
-} from '@yaks/code-mode/worker-loader'
+// Lend the scripts a space runs (@yaks/billing/script-spend) this Worker's
+// ledger and clock.
+import * as spend from '@yaks/billing/script-spend'
+import type { ScriptBill } from '@yaks/billing/script-spend'
+import type { ScriptTrace } from '@yaks/code-mode/worker-loader'
 import type { Env } from './env.ts'
-import { onHold, reserved, settled } from './model-spend.ts'
-import { refuse } from '@yaks/tools/arguments'
+import { ledger } from './model-spend.ts'
 
-export type ScriptBill = Bill & { space: Space; person: string }
+export { RUNS, type ScriptBill, tooManyRuns } from '@yaks/billing/script-spend'
 
-/** How many scripts one space runs at once. */
-export let RUNS = 4
+let clock = (env: Env) => () => env.CLOCK?.now() ?? Date.now()
 
-export let tooManyRuns = (slug: string) =>
-  `${slug} already runs ${RUNS} scripts at once; wait for one to finish, ` +
-  'or do more in each script.'
-
-// Two reservations made at the same moment may both see three running, as
-// sandboxes count who is awake (sandbox.ts `awake`): the limit is for
-// fairness, not a guard.
-let running = async (env: Env, space: Space, now: Date) =>
-  (await meta(env).query(
-    line`.model_reservation.space=${space.eid}&.model_reservation.source=scripts&.model_reservation.until>${now.toISOString()}&.limit=${RUNS}`,
-  )).length
-
-export let reserveScript = async (env: Env, bill: ScriptBill) => {
-  let now = new Date(env.CLOCK?.now() ?? Date.now())
-  let dollars = scriptDollars(HOSTED_LIMITS.cpuMs)
-  if (await running(env, bill.space, now) >= RUNS) {
-    throw refuse('limit', tooManyRuns(bill.space.slug))
-  }
-  try {
-    let hold = await reserved(env, bill.space, () => ({ dollars }), bill.call, {
-      source: 'scripts',
-      person: bill.person,
-      now,
-      likely: scriptDollars(0),
-      until: new Date(now.getTime() + 5 * 60_000),
-    })
-    return hold.release
-  } catch (error) {
-    if (
-      error instanceof ModelError && ['limit', 'submitted'].includes(error.code)
-    ) {
-      throw refuse(error.code, error.message)
-    }
-    throw error
-  }
-}
-
-export let settleScript = async (
-  env: Env,
-  call: string,
-  events: ScriptTrace[],
-) => {
-  if (!events.length) return
-  let cpuMs = events.reduce((ms, event) => ms + event.cpuTime, 0)
-  if (!await settled(env, call, scriptDollars(cpuMs))) {
-    throw new Error(
-      'A Dynamic Worker trace arrived without a script reservation',
-    )
-  }
-}
-
-/** `work`, a run whose script may launch a browser, charged to the space for
- * the time it took: no browser outlives its run (@yaks/code-mode `source`). */
+export let reserveScript = (env: Env, bill: ScriptBill) =>
+  spend.reserveScript(ledger(env), bill, clock(env))
+export let settleScript = (env: Env, call: string, events: ScriptTrace[]) =>
+  spend.settleScript(ledger(env), call, events)
 export let browseScript = <T>(
   env: Env,
   bill: ScriptBill,
   work: () => Promise<T>,
-): Promise<T> => {
-  let now = () => env.CLOCK?.now() ?? Date.now()
-  return onHold(
-    env,
-    bill.space,
-    browserDollars(HOSTED_LIMITS.wallMs),
-    'models',
-    async (spent) => {
-      let began = now()
-      try {
-        return await work()
-      } finally {
-        spent(browserDollars(now() - began))
-      }
-    },
-    { source: 'browser', person: bill.person },
-  ).catch((error) => {
-    throw error instanceof ModelError && error.code == 'limit'
-      ? refuse('limit', error.message)
-      : error
-  })
-}
+): Promise<T> => spend.browseScript(ledger(env), bill, work, clock(env))

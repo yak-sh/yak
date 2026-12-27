@@ -21,7 +21,8 @@ import { stamp } from './directory.ts'
 import { embeddings } from './metered.ts'
 import { state } from './testing.ts'
 import { modelPage } from '../../packages/workers-ai/testing.ts'
-import { DIM, embedder, SPACE, withheld } from './embedding.ts'
+import { DIM, embedder, SPACE } from './embedding.ts'
+import { withheld } from '@yaks/billing/withheld'
 
 // Workers AI, stood in for by word buckets: texts sharing words are near.
 let words = hashEmbedder(DIM)

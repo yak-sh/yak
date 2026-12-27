@@ -24,9 +24,7 @@ import configured from './embedding.json' with { type: 'json' }
 
 import { configured as plugged, holding } from '@yaks/host/config'
 import { lending } from '@yaks/host/lending'
-import { type Embedder, Withheld } from '@yaks/embedding'
-import { nextMonth } from '@yaks/billing/meter'
-import { BudgetError } from '@yaks/billing/meter'
+import type { Embedder } from '@yaks/embedding'
 import type { Taken } from '@yaks/host/words'
 import { observer } from '@yaks/workerd/defects'
 import { embedding } from './config.ts'
@@ -44,21 +42,4 @@ export let embedder = (bind: object): Embedder | null => {
   let made = lending(taken, { observed: observer() }, 'embedders')
     ?.[configured.provider]
   return made?.(configured) ?? null
-}
-
-/** A door the store lends an embedder, its spent budget said as the
- * embedder's `Withheld`. */
-export let withheld = <A extends Runs>(door: A, now = Date.now): A => ({
-  ...door,
-  run: async (model: string, input: unknown, options?: unknown) => {
-    try {
-      return await door.run(model, input, options)
-    } catch (error) {
-      if (!(error instanceof BudgetError)) throw error
-      throw new Withheld(error.message, { until: nextMonth(new Date(now())) })
-    }
-  },
-})
-type Runs = {
-  run(model: string, input: unknown, options?: unknown): Promise<unknown>
 }

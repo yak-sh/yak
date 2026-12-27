@@ -48,7 +48,10 @@
     "./comp-door": "./comp-door.ts",
     "./free-spaces-door": "./free-spaces-door.ts",
     "./invite-credit-door": "./invite-credit-door.ts",
-    "./trial-sweep": "./trial-sweep.ts"
+    "./trial-sweep": "./trial-sweep.ts",
+    "./script-spend": "./script-spend.ts",
+    "./withheld": "./withheld.ts",
+    "./space-post": "./space-post.ts"
   },
   "runs": {
     "./vocab": [
@@ -65,10 +68,12 @@
     "@yaks/browser": "0.2.43",
     "@yaks/client": "0.2.43",
     "@yaks/cloudflare": "0.2.43",
+    "@yaks/code-mode": "0.2.43",
     "@yaks/connections": "0.2.43",
     "@yaks/dashboard": "0.2.43",
     "@yaks/domains": "0.2.43",
     "@yaks/effects": "0.2.43",
+    "@yaks/embedding": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/host": "0.2.43",

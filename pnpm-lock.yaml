@@ -820,6 +820,9 @@ importers:
       '@yaks/cloudflare':
         specifier: 0.2.43
         version: link:../cloudflare
+      '@yaks/code-mode':
+        specifier: 0.2.43
+        version: link:../code-mode
       '@yaks/connections':
         specifier: 0.2.43
         version: link:../connections
@@ -832,6 +835,9 @@ importers:
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
+      '@yaks/embedding':
+        specifier: 0.2.43
+        version: link:../embedding
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp

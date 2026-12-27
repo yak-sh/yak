@@ -578,7 +578,8 @@ import {
   step,
 } from './mover.ts'
 import { weighed } from './meter.ts'
-import { EMBEDDER, embedder, withheld } from './embedding.ts'
+import { EMBEDDER, embedder } from './embedding.ts'
+import { withheld } from '@yaks/billing/withheld'
 import { meaning, type Options as Embedding } from '@yaks/embedding/graph'
 import {
   directory,
