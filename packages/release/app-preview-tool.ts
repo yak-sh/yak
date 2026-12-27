@@ -8,6 +8,7 @@ import { report } from '@yaks/browser/preview-audit'
 import { fitted } from '@yaks/browser/preview-fit'
 import { BROWSED, WAITED } from './stages.ts'
 import { firstPreview, toolDraft } from './draft-choice.ts'
+import { hexOf, SHORT } from '@yaks/id'
 import { mode, reads, writes } from '@yaks/member'
 import { appUrl, type Host } from '@yaks/platform/host'
 import { COOKIE } from '@yaks/platform/cookie'
@@ -155,9 +156,16 @@ let revoked = async (
   if (draft != null && (typeof draft != 'string' || !draft)) {
     throw refuse('arguments', 'draft: the id of the draft whose links to end')
   }
-  let links =
-    (await ctx.directory.previewLinks(draft ? draft : { app: app.eid }))
-      .filter((l) => l.app == app.eid)
+  // A list shows a draft by its `#…` handle too, which a link's row does not
+  // hold: the app's links are read and matched here.
+  let prefix = draft && SHORT.test(draft) ? hexOf(draft) : null
+  let links = (await ctx.directory.previewLinks({ app: app.eid }))
+    .filter((l) =>
+      !draft ||
+      (prefix
+        ? !!l.draft?.replaceAll('-', '').startsWith(prefix)
+        : l.draft == draft)
+    )
   if (links.length) {
     await ctx.directory.stamp({
       entities: links.map((l) => ({

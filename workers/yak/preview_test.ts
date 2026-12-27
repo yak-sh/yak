@@ -1,4 +1,5 @@
 import { clock, equal, ok, test, throws, until } from '@yaks/testing'
+import { short } from '@yaks/id'
 import { appStore, releaseOf, storeName } from './directory.ts'
 import { declarationOf, keepDeclaration } from './declaration.ts'
 import { handler } from './kernel.ts'
@@ -293,7 +294,7 @@ test('a link opens with no sign-in for as long as it stands, and opens nothing o
   let draft = String(out.value!.draft)
   let revoke = (args = {}) =>
     tools[0].run(ctx, { app: 'draft', revoke: true, ...args })
-  equal((await revoke({ draft })).value, { revoked: 1 })
+  equal((await revoke({ draft: short(draft) })).value, { revoked: 1 })
   equal((await request()).status, 404)
   equal((await revoke()).value, { revoked: 0 })
   let next = await tools[0].run(ctx, { app: 'draft', screenshot: false })
