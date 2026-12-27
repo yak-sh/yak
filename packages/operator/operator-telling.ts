@@ -155,7 +155,7 @@ let serving = (conversation: string, model?: Bundle, provider?: Bundle) => {
 // What the Operator is told when the person it is talking with has no seat
 // in its space to write with: it has only their permissions. Someone with no
 // seat at all is answered by the space's helper for visitors, which reads the
-// apps of the space anyone may read (declared.ts `visiting`), named here so
+// apps of the space anyone may read (@yaks/connector/app-reach `visiting`), named here so
 // that it looks there first.
 let outside = (
   space: Space,

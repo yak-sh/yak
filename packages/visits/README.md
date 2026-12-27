@@ -105,3 +105,4 @@ package draws them and answers for them:
 far something shared has spread.
 
 `facebook` (`syncPosts`) reconciles a Facebook Page's news feed into a graph.
+`facebook-tool` (`pageTools`) is the tool an app runs it with.

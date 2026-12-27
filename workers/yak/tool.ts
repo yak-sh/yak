@@ -76,7 +76,7 @@ export type Ctx = {
   /** The app whose code is calling, as the person using it (./api/command
    * with `at`), and what they hold on it: it reaches only the sources that
    * person granted it and the connections it uses that they may call out
-   * through (declared.ts `grants`). */
+   * through (@yaks/connector/command-sources `grants`). */
   app?: { space: Space; app: App; level?: Level | null }
   /** The page request when a member runs the tool directly. A failure on
    * an agent's own turn did not reach the member it works for. */

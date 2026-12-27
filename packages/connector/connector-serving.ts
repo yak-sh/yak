@@ -164,7 +164,7 @@ export type Serving<C extends Served, E> = {
 // server the package built (@yaks/mcp `extend`).
 //
 // The resources are the guide and its deep pages, which anybody may read, and
-// the pages an app declares (declared.ts, T-32687), which only someone who can
+// the pages an app declares (./app-views.ts), which only someone who can
 // reach that app is told about. The platform contributes none of its own. The
 // prompts are the ones a person picks by name (prompts.ts, T-32981).
 //

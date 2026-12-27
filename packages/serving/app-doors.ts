@@ -228,7 +228,7 @@ export let appDoors =
     }
     // `at` names a source outside the app (an MCP server, a connection, an app
     // service): the pool uses the person's grants and the connections the
-    // app's space opened to this caller (declared.ts `grants`).
+    // app's space opened to this caller (@yaks/connector/command-sources `grants`).
     let sourced = () => {
       if (who.service) {
         throw new CallError('access', 'Sign in to use what you connected')

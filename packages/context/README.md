@@ -185,6 +185,10 @@ the reader and chooses the graph. `@yaks/context/result-query` applies a jq
 filter to the kept answer after checking that reader. A public reader cannot
 distinguish another reader's result from a missing result.
 
+`@yaks/context/result-scope` (`resultStore`) finds which graph a caller's result
+is in: the space, public app or public catalogue of the call that kept it. The
+host lends the caller's admission and its call to that graph.
+
 The `./tools` facet defines the implementations for `result_query` and
 `result_wait`, with arguments declared by `./result-tools-vocab`. The host
 supplies the scope-aware query and wait operations.

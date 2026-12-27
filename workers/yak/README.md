@@ -1610,9 +1610,9 @@ address brings it back too.
 
 Every tool outside an app is one pool, each source named by an address
 (@yaks/connections `addressed`): `mcp:<server>`, `connection:<connection>` and
-`service:<service app>/<app>` (declared.ts `SOURCES`). A connection offers
-`request` through its credential (@yaks/connections `request`), and an
-integration built in here offers its own tools beside it (declared.ts `BUILT`:
+`service:<service app>/<app>` (@yaks/connector/command-sources). A connection
+offers `request` through its credential (@yaks/connections `request`), and an
+integration built in here offers its own tools beside it (declared.ts `built`:
 Google Calendar's and Gmail's, @yaks/connections/google-tools
 `connectionTools`). What an MCP server or a connection answers is `heard`. The
 Operator and the connector list and call the pool with `commands` and `command`;

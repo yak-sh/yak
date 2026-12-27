@@ -211,7 +211,7 @@ let deep = (words: Words, env: Host): Doc[] =>
   }))
 
 // The public resources: the guide and its pages, and nothing else. An app's
-// own `ui://` view belongs to whoever can reach that app (declared.ts), so it
+// own `ui://` view belongs to whoever can reach that app (./app-views.ts), so it
 // is not here and cannot be read from here.
 let docs = (
   words: Words,
