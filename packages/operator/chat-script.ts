@@ -1,6 +1,6 @@
 // The script a conversation's page runs: it mounts the conversation, its box,
 // voice and the pane beside it over what the server drew.
-import { type Aside as Asided } from './operator-aside.ts'
+import { type Aside as Asided } from '@yaks/session/now'
 import { type Who } from '@yaks/platform/caller'
 import { type Space } from '@yaks/platform/directory-types'
 import { type Asking } from './operator-box.ts'
@@ -422,7 +422,7 @@ let building = () => {
 }
 let datesBeat = setInterval(() => (dates(document), lengthy(), building()), 1000)
 // The yak beside the box shows what the Operator is doing, and once the
-// conversation rests, what its helpers are (operator-aside.ts \`showing\`,
+// conversation rests, what its helpers are (@yaks/session/now \`showing\`,
 // over the helpers the aside lists): a pose he holds while it lasts (mascot.ts
 // \`MOVES\`), a loop played once as the work ends, and his waiting otherwise
 // (idle.js).

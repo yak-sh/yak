@@ -7885,6 +7885,9 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id

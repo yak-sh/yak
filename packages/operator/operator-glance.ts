@@ -5,13 +5,13 @@
 // (@yaks/speech/talking), and looks up any of it with its status tools
 // (`looks`). All of it is read: every action stays with the Operator,
 // which the voice asks (operator-call-words.ts `ASK`).
+import { word } from '@yaks/session/now'
 import { line } from '@yaks/query'
 import { clockItem } from '@yaks/dashboard/local-time'
 import type { Directory } from '@yaks/directory/directory'
 import { pretty } from '@yaks/ui/relative'
 import { rootAt } from './operator-root.ts'
 import { type Helping, helpingOf } from './operator-host.ts'
-import { word } from './work-standing.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { updatesOf } from './operator-updates.ts'
 import { message } from '@yaks/model'

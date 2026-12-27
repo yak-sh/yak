@@ -1,7 +1,7 @@
+import { type Aside, now, ordered, turnOf } from '@yaks/session/now'
 import type { Bundle } from '@yaks/graph/bundle'
 import { define } from '@yaks/render'
 import { namer } from '@yaks/session/conversation-data'
-import { type Aside, ordered } from './operator-aside.ts'
 import {
   DEBUG,
   type Lines,
@@ -19,7 +19,7 @@ import {
   type SeenPicture,
 } from './operator-picture.ts'
 import type { TalkRead } from './operator-conversation.ts'
-import { now, talk, talkRead, turnOf } from './operator-view.ts'
+import { talk, talkRead } from './operator-view.ts'
 import { CONVERSATION } from './talk-views.ts'
 
 /** Entries and related graph data for a conversation. Only the runtime

@@ -29,6 +29,7 @@ import {
   kinds,
   lazyStep,
   type Said,
+  step,
 } from './conversation.ts'
 import { joined, type Named, namer, type Names } from './conversation-data.ts'
 import { CALL, ENTRY } from './native.ts'
@@ -137,12 +138,17 @@ let gist = (text: string) => {
   let line = text.trim().split('\n')[0]
   return line.length > 90 ? line.slice(0, 90) + '…' : line
 }
-let told = (match: string, name: string, says = false): Kind =>
+let told = (
+  match: string,
+  name: string,
+  says = false,
+  drawn = lazyStep,
+): Kind =>
   kind(
     match,
     (b): Said | undefined =>
       !body(b).trim() || OTHER.some((c) => b[c]) ? undefined : {
-        node: lazyStep(
+        node: drawn(
           'read',
           says ? `${name}: ${gist(body(b))}` : name,
           '',
@@ -153,15 +159,26 @@ let told = (match: string, name: string, says = false): Kind =>
       },
   )
 
+let kindsBy = (drawn: typeof lazyStep): Registry<Kind> =>
+  define<Kind>([
+    told(
+      `.${ENTRY}&.checkpoint`,
+      'Summarized the conversation so far',
+      false,
+      drawn,
+    ),
+    told('.prompt', 'Read its instructions', false, drawn),
+    told('.system', 'System', true, drawn),
+    told('.notice', 'Context', true, drawn),
+    ...kinds.renderers,
+  ])
+
 /** The kinds of line an agent's session has: every transcript's, and what the
  * host told the model. */
-export let sessionKinds: Registry<Kind> = define<Kind>([
-  told(`.${ENTRY}&.checkpoint`, 'Summarized the conversation so far'),
-  told('.prompt', 'Read its instructions'),
-  told('.system', 'System', true),
-  told('.notice', 'Context', true),
-  ...kinds.renderers,
-])
+export let sessionKinds: Registry<Kind> = kindsBy(lazyStep)
+
+// The same, each fold holding its inside before it is opened.
+let wholeKinds = kindsBy(step)
 
 /** What a call was for, in a line: what its caller said of it, else its
  * command, else its first words.
@@ -283,7 +300,12 @@ let sourceOf = (b: Bundle) =>
 
 // A line, with the way to its entry's page beside it, whose tip says what the
 // request that made it came to.
-let framed = (io: Io, b: Bundle, said: Said, came: string[]): ReactNode =>
+let framed = (
+  io: Pick<Io, 'link'>,
+  b: Bundle,
+  said: Said,
+  came: string[],
+): ReactNode =>
   h(
     ui.Transcript.Entry,
     { as: ui.Reveal, mod: [said.is, 'actions'] },
@@ -314,45 +336,68 @@ let waiting = (rows: Bundle[], names: Names): string => {
     : 'Thinking…'
 }
 
-// The session's entries, each line drawn as every transcript draws it.
-let Talk = ({ e, io, ctx }: Props): JSX.Element => {
-  let { notes = [], flow } = ctx as TalkCtx
-  let session = e.entity.eid
-  let { rows, ready, more, error, retry } = useEntries(io, session, { flow })
+/** The entities `rows` are said with, by eid: each tool by its title, the
+ * agent by the persona it wears, and each request by its model. */
+export let namedIn = (e: Bundle, rows: Bundle[]): string[] => {
   let persona = comp(e, SESSION)?.persona as string | undefined
-  // Each tool is said by its title, and the agent by the persona it wears.
-  let tools = [
-    ...new Set(rows.flatMap((b) => b[CALL] ? [String(comp(b, CALL)!.to)] : [])),
-  ].slice(-60)
+  let tools = rows.flatMap((b) => b[CALL] ? [String(comp(b, CALL)!.to)] : [])
+  let models = rows.flatMap((b) => b.ask ? [modelOf(b)] : [])
+  return [
+    ...persona ? [persona] : [],
+    ...[...new Set(tools)].slice(-60),
+    ...new Set(models.filter(Boolean)),
+  ]
+}
+
+/** How calls read, from the rows of the tools they name ({@link namedIn}). */
+export let namesFrom = (named: Bundle[]): Names => {
+  let tools = Object.fromEntries(
+    named.flatMap((b) => b.tool ? [[b.entity.eid, b.tool as Named]] : []),
+  )
+  return telling(
+    namer({ tools }),
+    (t) => !!(tools[t]?.title || tools[t]?.step),
+  )
+}
+
+/** What a session's conversation is drawn from, however it was read. */
+export type TalkedProps = TalkCtx & {
+  e: Bundle
+  rows: Bundle[]
+  /** the rows {@link namedIn} names */
+  named: Bundle[]
+  /** whether it is at work */
+  live: boolean
+  /** there may be earlier entries */
+  more?: boolean
+  /** what stands before the lines */
+  above?: ReactNode
+  /** draw every fold's inside, for a page no script opens them on */
+  whole?: boolean
+  io: Pick<Io, 'link' | 'name' | 'state' | 'set'>
+}
+
+/** A session's entries, each line drawn as every transcript draws it. */
+export let Talked = (
+  { e, rows, named, live, more, above, whole, notes = [], flow, io }:
+    TalkedProps,
+): JSX.Element => {
+  let session = e.entity.eid
+  let persona = comp(e, SESSION)?.persona as string | undefined
   // A request is an entry of the session too, so what it cost is at hand.
   let asks = new Map(
     rows.flatMap((b) => b.ask ? [[b.entity.eid, b] as const] : []),
   )
-  let models = [...new Set([...asks.values()].map(modelOf))].filter(Boolean)
-  let ids = [...persona ? [persona] : [], ...tools, ...models]
-  let { named } = io.ask(
-    ids.length ? { named: `.entity.eid=${ids.join(',')}&*` } : {},
-  )
-  let byId = new Map((named?.rows ?? []).map((b) => [b.entity.eid, b]))
-  let plain = namer({
-    tools: Object.fromEntries(
-      tools.flatMap((t) => {
-        let tool = comp(byId.get(t), 'tool')
-        return tool ? [[t, tool as Named]] : []
-      }),
-    ),
-  })
-  let names = telling(plain, (t) => {
-    let tool = comp(byId.get(t), 'tool')
-    return !!(tool?.title || tool?.step)
-  })
+  let byId = new Map(named.map((b) => [b.entity.eid, b]))
+  let names = namesFrom(named)
   let who = comp(byId.get(persona ?? ''), 'doc')?.title as string | undefined
-  let live = ['running', 'pending'].includes(
-    String(comp(e, SESSION)?.status ?? ''),
-  )
   let replies = new Set<string>()
   let lines = joined(rows).flatMap(({ entry, result }): Line[] => {
-    let said = draw(sessionKinds, entry, { result, names, who })
+    let said = draw(whole ? wholeKinds : sessionKinds, entry, {
+      result,
+      names,
+      who,
+    })
     if (!said) return []
     let id = entry.entity.eid
     if (!said.is) replies.add(id)
@@ -378,6 +423,34 @@ let Talk = ({ e, io, ctx }: Props): JSX.Element => {
   // A note from before the entries loaded so far waits for its own.
   let from = more ? comp(rows[0], 'created')?.at as string | undefined : ''
   let among = notes.filter((n) => !from || (n.at ?? '') >= from)
+  return h(Conversation, {
+    e: state,
+    onChange: (b) => io.set([b]),
+    state: io.state,
+    lines: woven(lines, among),
+    more,
+    flow,
+    news: (line) => replies.has(line.id),
+    beforeLines: above,
+    now: live && rows.length && !lines.some((l) => l.transient)
+      ? waiting(rows, names)
+      : undefined,
+  })
+}
+
+// The session's entries, asked for and kept live by its host.
+let Talk = ({ e, io, ctx }: Props): JSX.Element => {
+  let { notes, flow } = ctx as TalkCtx
+  let { rows, ready, more, error, retry } = useEntries(io, e.entity.eid, {
+    flow,
+  })
+  let ids = namedIn(e, rows)
+  let { named } = io.ask(
+    ids.length ? { named: `.entity.eid=${ids.join(',')}&*` } : {},
+  )
+  let live = ['running', 'pending'].includes(
+    String(comp(e, SESSION)?.status ?? ''),
+  )
   let above = error
     ? h(
       ui.ErrorNotice,
@@ -391,18 +464,16 @@ let Talk = ({ e, io, ctx }: Props): JSX.Element => {
     : !ready
     ? h(ui.Loading, {}, 'Loading entries…')
     : h(ui.Transcript.Status, {}, live ? 'No entries yet.' : 'No entries.')
-  return h(Conversation, {
-    e: state,
-    onChange: (b) => io.set([b]),
-    state: io.state,
-    lines: woven(lines, among),
+  return h(Talked, {
+    e,
+    rows,
+    named: named?.rows ?? [],
+    live,
     more,
+    above,
+    notes,
     flow,
-    news: (line) => replies.has(line.id),
-    beforeLines: above,
-    now: live && rows.length && !lines.some((l) => l.transient)
-      ? waiting(rows, names)
-      : undefined,
+    io,
   })
 }
 

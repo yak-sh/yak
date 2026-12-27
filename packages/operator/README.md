@@ -119,6 +119,10 @@ Each name below is an export of `@yaks/operator`.
   ways to reach the Operator) and `chat-script` (what the page runs).
   `page-assets` lists the files it loads, and `page-words` the words its graph
   holds.
+- What a conversation is doing now and its helpers' rows are @yaks/session's
+  (`@yaks/session/now`, `@yaks/session/ui`), as is the page of a session that is
+  no Operator's (`@yaks/session/page`). `operator-aside` is the pane that holds
+  them here.
 - What the page asks: `page-requests` (words sent, files, settings and
   attachments), `chat-files` (a sent form's files kept as they stream, and a
   kept one shown), `store-answer` (its store's doors and sockets) and

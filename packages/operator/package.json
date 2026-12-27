@@ -104,7 +104,6 @@
     "./talk-views": "./talk-views.ts",
     "./talk-views-browser": "./talk-views-browser.ts",
     "./operator-start": "./operator-start.ts",
-    "./work-standing": "./work-standing.ts",
     "./screen-pair": "./screen-pair.ts",
     "./screen-tools": "./screen-tools.ts",
     "./visitor-chat": "./visitor-chat.ts",

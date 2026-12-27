@@ -78,7 +78,7 @@ export let tidied = (at: string): ReturnType<typeof tidy> =>
   })
 
 /** The event the chat sends when the Operator starts work that will take a
- * while (operator-aside.ts `long`), which is when the offer asks; the chat
+ * while (@yaks/session/now `long`), which is when the offer asks; the chat
  * also marks the offer `data-due`, in case it said so before this ran. */
 export let LONG_WORK = 'yak-long-work'
 

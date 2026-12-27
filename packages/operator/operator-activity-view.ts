@@ -1,4 +1,5 @@
-import type { Standing } from './work-standing.ts'
+import { type Standing } from '@yaks/session/now'
+import { Mark } from '@yaks/session/ui'
 import type { ReactNode } from 'react'
 /** The Operator's Watching and Activity beside its chat: a card of rows
  * each, every row one line saying what the work did or found, how it stands
@@ -16,7 +17,6 @@ import { Disclosure } from '@yaks/ux'
 import { ActionMenu, type Actions, menuOf } from '@yaks/ux/context-menu'
 import type { Activity, ActivityItem } from './operator-activity.ts'
 import { APPROVE, chatPath } from '@yaks/platform/routes'
-import { Mark } from './work-standing.ts'
 
 // An approval's link is an act: its button, not a line of text.
 let approves = (href: string) =>

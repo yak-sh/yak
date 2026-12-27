@@ -1,4 +1,12 @@
 import {
+  going,
+  KEPT,
+  type Place,
+  type Standing,
+  standingIn,
+  turnOf,
+} from '@yaks/session/now'
+import {
   conversationPage,
   pageBytes,
   pageLimits,
@@ -95,15 +103,7 @@ import {
   type StepPicture,
   type ThreadPicture,
 } from './operator-picture.ts'
-import {
-  type frame as stepFrame,
-  type Place,
-  standingIn,
-  turnOf,
-  type Worked,
-} from './operator-view.ts'
-import { KEPT } from './operator-aside.ts'
-import { going, type Standing } from './work-standing.ts'
+import { type frame as stepFrame, type Worked } from './operator-view.ts'
 import { TAKE } from '@yaks/ux/conversation'
 import {
   type Asked,
@@ -277,7 +277,7 @@ let helpersOf = async (
 // its conversation draws of it, every helper's read together (`filled`):
 // of its newest `SHOWN`, what it was told (its asks and notes, which its
 // brief draws) and its newest `TAIL`, which its row says how it stands from
-// (operator-view.ts `helping`). Its calls and their words between are drawn
+// (@yaks/session/now `helperLine`). Its calls and their words between are drawn
 // on its own page alone: read whole for every helper of a page, they were
 // 300 lines each, and a page of a conversation that had started many
 // overran the Builder's memory (T-1616).
@@ -987,8 +987,8 @@ let sessionName = (session: Bundle, named: Named) =>
 let whose = async (session: Bundle, named: Named) =>
   `Conversation with ${await sessionName(session, named) ?? 'someone'}`
 
-// A helper the Operator started, as its work is listed (operator-view.ts
-// `helping`), its step named while it works, and its newest lines.
+// A helper the Operator started, as its work is listed (@yaks/session/now
+// `helperLine`), its step named while it works, and its newest lines.
 let helperOf = async (store: Store, helper: Bundle, named: Named) => {
   let lines = await linesOf(store, helper.entity.eid, TAIL)
   let names = namer(
@@ -1724,7 +1724,7 @@ let replyRows = async (
  * socket: the lines past `from` (by `entry.seq`, the last 30 when unknown),
  * and the newest seq it covers, to start the next from. A helper's step
  * shows in the conversation that started it (`frame`), and on the helper's
- * own page (`own`), each with the helper's row (operator-aside.ts `Work`);
+ * own page (`own`), each with the helper's row (@yaks/session/ui `Work`);
  * `opens` is where a conversation opens by its id. Only a step past a known
  * `from` says anything aloud: the lines drawn when it is unknown are old
  * news.

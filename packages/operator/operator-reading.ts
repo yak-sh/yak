@@ -8,11 +8,11 @@
  *
  * @module
  */
+import { type Aside } from '@yaks/session/now'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { and, eq, parse, stringify } from '@yaks/query/core'
 import type { Activity } from './operator-activity.ts'
-import type { Aside } from './operator-aside.ts'
 import type { TalkRead } from './operator-conversation.ts'
 import type { Lines } from './operator-draw.ts'
 import type { UpdateCounts } from '@yaks/dashboard/offer-rows'

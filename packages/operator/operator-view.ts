@@ -1,3 +1,13 @@
+import {
+  type Doing,
+  doingOf,
+  type HelperLine,
+  now,
+  type Turn,
+  turnOf,
+  type WorkLine,
+} from '@yaks/session/now'
+import { Work } from '@yaks/session/ui'
 import type { Lines } from './operator-draw.ts'
 import type { ReactNode } from 'react'
 import { BROWSER_VOICE } from './operator-voice.ts'
@@ -12,10 +22,6 @@ import { calledOn, scheduledNotice } from './operator-source.ts'
 // `mountTalk`).
 import { appChanges as CHANGES } from './operator-go-step.ts'
 import type { Bundle, Comp } from '@yaks/graph'
-import { progress } from '@yaks/effects/progress'
-import { statusOf } from '@yaks/session/status'
-import { passes, worded } from '@yaks/session/turn'
-import { clip } from '@yaks/markdown/clip'
 import { createElement as h } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import { Host } from '@yaks/markdown'
@@ -25,7 +31,6 @@ import { Search } from '@yaks/ui/Search'
 import { CONVERSATION_RESULTS } from './talk-views.ts'
 import { Rows } from '@yaks/ui/parts'
 import { pretty } from '@yaks/ui/relative'
-import type { Doing } from '@yaks/site/mascot'
 import {
   asked,
   briefs,
@@ -45,8 +50,6 @@ import {
 import { called } from '@yaks/session/conversation'
 import { type Names, opening, theirs } from '@yaks/session/conversation-data'
 import { readerAt, Talk, type TalkRead } from './operator-conversation.ts'
-import { type HelperLine, type Turn, Work } from './operator-aside.ts'
-import { going, type Standing } from './work-standing.ts'
 
 // A moment in prose, in UTC as the server writes it.
 let moment = (iso: string) =>
@@ -306,217 +309,6 @@ export let touched = (
   return lines(entries, names, seen).filter((l) =>
     (l.is == 'helper' ? l.uses : l.of ?? [l.id]).some((id) => ids.has(id))
   )
-}
-
-// The calls a session made that no result answers yet.
-let unanswered = (entries: Bundle[]) => {
-  let answered = new Set(
-    entries.filter((b) => b.result).map((b) => String(comp(b, 'result')!.call)),
-  )
-  return entries.filter((b) => b.call && !answered.has(b.entity.eid))
-}
-
-let atWork = (entries: Bundle[]) =>
-  ['pending', 'running'].includes(statusOf(entries))
-
-/** What the session is doing now, in a line; nothing once it ended, however
- * it ended: its lines say how. Between calls `words` says the last step's
- * words ahead of thinking; without it, only that it thinks. */
-export let now = (entries: Bundle[], names: Names, words = true): string => {
-  if (!atWork(entries)) return ''
-  let latest = entries.findLast((b) => b.ask || theirs(b))
-  if (latest?.ask && latest.provisional) {
-    let on = comp(latest, 'provisional')?.resume_on
-    return progress({ state: 'retry', waiting: !!on }, {
-      kept: 'Your message is saved.',
-      pending:
-        'The model didn’t finish the reply. The Operator will try again automatically.',
-      waiting: on == 'funds'
-        ? 'The Operator will resume when the space has funds again.'
-        : 'The Operator will resume when your machine reconnects.',
-      failed: 'The model stopped before finishing the reply.',
-    }).message
-  }
-  let open = unanswered(entries)
-  if (open.length) {
-    return open.map((b) => {
-      let c = comp(b, 'call')!
-      return names(String(c.to), c.args as Record<string, unknown>).doing
-    }).join(' ')
-  }
-  // Between calls the model is thinking; say what it last did, so a turn of
-  // silent tool calls reads as work moving, not a stalled "Thinking…". Only
-  // calls since the words it answers count: an earlier turn's are not this work.
-  let turn = entries.slice(entries.findLastIndex(theirs) + 1)
-  let last = comp(turn.findLast((b) => b.call), 'call')
-  let done = words && last &&
-    names(String(last.to), last.args as Record<string, unknown>).done
-  return done ? `${done}; thinking…` : 'Thinking…'
-}
-
-let at = (b: Bundle | undefined) => String(comp(b, 'created')?.at ?? '')
-
-/**
- * The turn a session has under way, for the aside (operator-aside.ts): the
- * tools it waits on, from the first one called, or its model thinking, from
- * the line it answers; none once it ended.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { now, turnOf } from './operator-view.ts'
- * let names = (to: string) => ({ doing: `Running ${to}…`, done: '' })
- * let line = (seq: number, b: object) => ({
- *   entity: { eid: `e${seq}` }, entry: { session: 's', seq },
- *   created: { at: `2026-11-08T15:00:0${seq}.000Z` }, ...b,
- * })
- * let asked = [
- *   line(1, { content: { body: 'Sort my people' }, using: {} }),
- *   line(2, { ask: {}, using: {} }),
- * ]
- * equal(turnOf(asked.slice(0, 1), names), {
- *   what: 'Thinking…', since: '2026-11-08T15:00:01.000Z',
- * })
- * equal(turnOf([...asked, line(3, { call: { to: 'shell' } })], names), {
- *   what: 'Running shell…', since: '2026-11-08T15:00:03.000Z',
- * })
- * let ran = (to: string) => ({ doing: '', done: `Ran ${to}` })
- * let answered = [...asked, line(3, { call: { to: 'shell' } }),
- *   line(4, { result: { call: 'e3' } }), line(5, { ask: {}, using: {} })]
- * equal(turnOf(answered, ran)?.what, 'Ran shell; thinking…')
- * equal(now(answered, ran, false), 'Thinking…')
- * let again = line(6, { content: { body: 'And my places' }, using: {} })
- * equal(turnOf([...answered, again], ran)?.what, 'Thinking…')
- * equal(turnOf([...asked, line(3, { output: {}, content: { body: 'Done.' } })], names), null)
- * ```
- */
-export let turnOf = (entries: Bundle[], names: Names): Turn | null => {
-  let what = now(entries, names)
-  if (!what) return null
-  let open = unanswered(entries)
-  return { what, since: at(open[0] ?? entries.at(-1)) }
-}
-
-/** Where a helper stands for a place to run (@yaks/session/admission
- * `dispatchStatus`): queued behind others, or stepped aside while its own
- * helpers work. */
-export type Place = 'queued' | 'waiting' | 'active' | null
-
-// How a session that is not at work stands, by its status.
-let STANDING: Record<string, Standing> = {
-  settled: 'done',
-  failed: 'failed',
-  stopped: 'stopped',
-  empty: 'waiting',
-}
-
-/** How a session stands, by its lines: waiting to start, running, or how
- * it ended. */
-export let standingIn = (entries: Bundle[]): Standing =>
-  atWork(entries) ? 'running' : STANDING[statusOf(entries)] ?? 'done'
-
-/**
- * A helper as the aside lists it, from its newest lines: how it stands, its
- * step under way or the fact it stopped, when it began and, once it ended,
- * when, and the line its final reply opens with, what it found or did.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { helping } from './operator-view.ts'
- * let names = (to: string) => ({ doing: `Running ${to}…`, done: '' })
- * let line = (seq: number, b: object) => ({
- *   entity: { eid: `e${seq}` }, entry: { session: 'h', seq },
- *   created: { at: `2026-11-08T15:00:0${seq}.000Z` }, ...b,
- * })
- * let begun = [line(1, { content: { body: 'Import the CSV' }, using: {} }), line(2, { ask: {}, using: {} })]
- * let of = { session: 'h', title: 'Import the CSV', since: '2026-11-08T15:00:00.000Z' }
- * equal(helping({ ...of, entries: [...begun, line(3, { call: { to: 'shell' } })] }, names), {
- *   ...of, standing: 'running', step: 'Running shell…',
- * })
- * equal(helping({ ...of, entries: [] }, names), {
- *   ...of, standing: 'waiting', step: 'Waiting to start',
- * })
- * equal(helping({ ...of, entries: begun, place: 'queued' }, names), {
- *   ...of, standing: 'waiting', step: 'Waiting for a place to run',
- * })
- * equal(helping({ ...of, entries: [...begun, line(3, { output: {}, content: { body: '**Imported 40 rows.**\n\nThe rest were there.' } })] }, names), {
- *   ...of, standing: 'done', step: '', until: '2026-11-08T15:00:03.000Z', recap: '**Imported 40 rows.**',
- * })
- * equal(helping({ ...of, entries: [...begun, line(3, { exception: {}, content: { body: 'The sandbox stopped.\nat …' } })] }, names).step,
- *   'The helper stopped before finishing. Open the work to see which steps completed.')
- * ```
- */
-export let helping = (
-  helper: {
-    session: string
-    title: string
-    since: string
-    entries: Bundle[]
-    fork?: boolean
-    place?: Place
-    href?: string
-    runs?: string
-    model?: string
-  },
-  names: Names,
-): HelperLine => {
-  let { entries, fork, place, ...of } = helper
-  let stands = standingIn(entries)
-  let [standing, step]: [Standing, string] = stands == 'waiting'
-    ? ['waiting', 'Waiting to start']
-    : stands == 'failed'
-    ? [
-      'failed',
-      'The helper stopped before finishing. Open the work to see which steps completed.',
-    ]
-    : stands != 'running'
-    ? [stands, '']
-    : place == 'queued'
-    ? ['waiting', 'Waiting for a place to run']
-    : place == 'waiting'
-    ? ['waiting', 'Waiting on its helpers']
-    : ['running', now(entries, names)]
-  let report = standing == 'done' ? reportOf(entries, !!fork) : ''
-  let recap = recapOf(report)
-  return {
-    ...of,
-    standing,
-    step,
-    ...going({ standing }) ? {} : { until: at(entries.at(-1)) },
-    ...recap ? { recap } : {},
-    ...fork && report ? { report } : {},
-  }
-}
-
-// The final reply alone, not a checkpoint or the signal to say nothing, which
-// leaves a helper's reply before it as its report.
-let reportOf = (entries: Bundle[], fork: boolean) => {
-  let last = entries.findLast((b) =>
-    b.output && b.content && !b.notice && !b.reasoning &&
-    (fork || !passes(String(comp(b, 'content')?.body ?? '')))
-  )
-  let report = worded(String(comp(last, 'content')?.body ?? '')).trim()
-  return passes(report) ? '' : report
-}
-
-// A compact recap for lists. The conversation's fork card has the report.
-let recapOf = (report: string) =>
-  clip(
-    report.split('\n').map((l) =>
-      l.replace(/^(?:\s*(?:#+|>|[*-](?=\s)))*\s*/, '').trimEnd()
-    ).find(Boolean) ?? '',
-    RECAP,
-  )
-
-let RECAP = 280
-
-/** What the session is doing as its yak shows it (mascot.ts `MOVES`):
- * thinking or using a tool while it works, done or failed as it ends, and
- * idle once stopped or before it starts. Writing is heard only as it is
- * written. */
-export let doingOf = (entries: Bundle[]): Doing => {
-  let status = statusOf(entries)
-  if (atWork(entries)) return unanswered(entries).length ? 'tool' : 'thinking'
-  return status == 'settled' ? 'done' : status == 'failed' ? 'failed' : 'idle'
 }
 
 // What it is doing now, in words, as the yak shows it, and as the aside
@@ -786,11 +578,11 @@ export let talkRead = (
 }
 
 /** A piece of the Operator's work as its lists show it, drawn by the row
- * every piece of work is (operator-aside.ts `Work`): what the page opens it
+ * every piece of work is (@yaks/session/ui `Work`): what the page opens it
  * by (a task, a session, or a request no task has taken yet), when it last
  * changed, and for a helper, the title of the conversation that started
  * it. */
-export type Worked = Omit<Work, 'session' | 'href'> & {
+export type Worked = Omit<WorkLine, 'session' | 'href'> & {
   open: string
   at: string
   from?: string

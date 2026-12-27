@@ -1,3 +1,5 @@
+import { going, type HelperLine } from '@yaks/session/now'
+import { Helping, Work } from '@yaks/session/ui'
 import type { Actor, Entity } from '@yaks/graph/bundle'
 import type { ReactNode } from 'react'
 import { BROWSER_VOICE, transcribed, turns } from './operator-voice.ts'
@@ -83,8 +85,6 @@ import {
 } from '@yaks/session/conversation-data'
 import { markdown } from '@yaks/ui/prose'
 import { passes, worded } from '@yaks/session/turn'
-import { type HelperLine, Helping, Work } from './operator-aside.ts'
-import { going } from './work-standing.ts'
 import type { Called as Call } from './operator-docs.ts'
 import { type IconName, icons } from '@yaks/dashboard/icons'
 import { PART } from '@yaks/persona/part'
@@ -632,7 +632,7 @@ type Told = {
 }
 
 /** A helper the Operator started: its session, the call that started it,
- * when one did, its transcript, and its row (operator-aside.ts `Work`). */
+ * when one did, its transcript, and its row (@yaks/session/ui `Work`). */
 export type Helper = {
   session?: string
   call?: string
@@ -678,7 +678,7 @@ export let helped = (h: Helper, sent?: Asked, page?: Drawn): Told[] =>
 let helperId = (helper: Helper) =>
   derivedEid(['Helper row', helper.line?.session].join('|'))
 
-/** A helper's row in its conversation (operator-aside.ts `Helping`), in the
+/** A helper's row in its conversation (@yaks/session/ui `Helping`), in the
  * frame of the call that started it, under an id made from its session: live
  * while it works, then what it came to. None for a helper with no row yet. */
 export let helperRow = (

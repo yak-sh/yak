@@ -17,7 +17,7 @@
 // same frame, the icons, the link preview (og.svg) and the connector's tile
 // (connector.svg). Beside the Operator's message box he shows what it is
 // doing (T-144829, `MOVES`), and once it rests, what its helpers are
-// (operator-aside.ts `showing`).
+// (@yaks/session/now `showing`).
 
 import type { ReactNode } from 'react'
 import { createElement as h } from 'react'

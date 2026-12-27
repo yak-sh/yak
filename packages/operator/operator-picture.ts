@@ -1,7 +1,7 @@
+import { type HelperLine, helperLine, type Place } from '@yaks/session/now'
 import type { Bundle, Comp } from '@yaks/graph'
 import { labelOf, type Tool } from '@yaks/model'
 import { namer } from '@yaks/session/conversation-data'
-import type { HelperLine } from './operator-aside.ts'
 import {
   type Helper,
   lines,
@@ -10,7 +10,7 @@ import {
   wire,
 } from './operator-draw.ts'
 import { onMachine } from '@yaks/model/machine'
-import { frame, helperFrame, helping, type Place } from './operator-view.ts'
+import { frame, helperFrame } from './operator-view.ts'
 
 /** A helper's recorded work and execution location, before display labels. */
 export type HelperPicture = {
@@ -40,7 +40,7 @@ export let drawHelper = (
   let label = machine
     ? machine.model
     : model && labelOf(model.row, missing, model.eid)
-  return helping({
+  return helperLine({
     ...work,
     ...runs ? { runs } : {},
     ...label ? { model: String(label) } : {},

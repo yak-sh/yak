@@ -3608,7 +3608,10 @@ The entry points:
 | `/views`, `/conversation`, `/talk`, `/inspect`                   | how a transcript is drawn                                                                                                                  |
 | `/conversation-data`, `/lines`                                   | what a conversation's lines say, loading no kit, and the lines a CLI or terminal prints                                                    |
 | `/service`                                                       | the duty that reads transcripts and delivers to native sessions                                                                            |
-| `/routes`                                                        | the hook door                                                                                                                              |
+| `/routes`                                                        | the hook door, and any session's page                                                                                                      |
+| `/now`                                                           | what a session is doing now and how its helpers stand, loading no kit                                                                      |
+| `/ui`                                                            | a piece of work as a row, a session's helpers, and its page around a conversation                                                          |
+| `/page`                                                          | any session's page, read from its graph and drawn on the server                                                                            |
 | `/tail`, `/files`, `/parts`                                      | the importer, the transcript files each CLI keeps, and what each request carried                                                           |
 | `/transcript`                                                    | `transcript()` alone, for a reader that runs no session                                                                                    |
 | `/status`, `/wait`, `/admission`, `/deferred`, `/told`, `/ended` | session status, waiting on commits, the bound on children, tools loaded on demand, the instructions an ask sent, and marking sessions over |
@@ -3637,6 +3640,16 @@ its conversation (`Inspect.Turn`), the turns either side of it
 (`Inspect.Conversation`, what a belief citing the entry shows), the entry's page
 inside its conversation, and a session's page with its status, brief and latest
 turns.
+
+`GET /session/page/<id>` serves any session's page: its conversation, how it
+stands, the helpers it set going and the way back to the session that started
+it. The id is any that names a session. The page is read as the person the host
+authenticates sees it, and opens with no script; `?before=<seq>` shows the
+entries before that sequence. `@yaks/session/page` is the same as functions:
+`readPage(graph, id)` and `drawPage(read)`. A host with a page of its own draws
+the parts instead: `turnOf`, `helperLine` and `glanceOf` from
+`@yaks/session/now`, and `Work`, `Happening` and `SessionPage` from
+`@yaks/session/ui`. The Operator's chat on yaks.app does.
 
 A conversation is split in two, so that a store reads one without loading how it
 is drawn. `@yaks/session/conversation-data` is what the lines say: which entries

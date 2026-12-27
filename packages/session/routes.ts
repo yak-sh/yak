@@ -18,6 +18,8 @@
 // What the person said to an assistant somewhere else comes in here too
 // (`POST /session/said`, ./said.ts).
 //
+// Any session's page is served here too (`GET /session/page/<id>`, ./page.ts).
+//
 // `/yak:continue` is answered here, before the harness asks its model
 // anything (./continue.ts), and so is Claude Code's status line
 // (`POST /session/status`, ./statusline.ts).
@@ -43,6 +45,7 @@ import { carryOn, continued } from './continue.ts'
 import { statusLine } from './statusline.ts'
 import { saidRoute } from './said.ts'
 import { activityRoute } from './connected-work.ts'
+import { PAGE_PATH } from './page-path.ts'
 
 export { RECALL }
 
@@ -88,6 +91,50 @@ let beside = (answer: object, text: string): object => {
 // screen a prompt's does.
 let WARM = 'warm the recall screens before the first prompt'
 
+// Any session's page as its reader sees it, and the stylesheet it wears. The
+// kit loads with the first page asked for.
+let pageRoutes = (
+  host: { graph: Graph; who?: Authenticate },
+): Route[] => [{
+  method: 'GET',
+  path: `${PAGE_PATH}/*`,
+  says: 'a session’s conversation, what it is doing and its helpers',
+  handle: async (request) => {
+    let person = (await host.who?.(request))?.by ?? null
+    let page = await import('./page.ts')
+    let url = new URL(request.url)
+    let said = ''
+    try {
+      said = decodeURIComponent(url.pathname.slice(PAGE_PATH.length + 1))
+    } catch {
+      // An address that is not one names no session.
+    }
+    let before = Number(url.searchParams.get('before') ?? NaN)
+    let read = await page.readPage(
+      page.seenBy(host.graph, { person }),
+      said,
+      Number.isSafeInteger(before) ? { before } : {},
+    )
+    return new Response(read ? page.drawPage(read) : page.missingPage(), {
+      status: read ? 200 : 404,
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'private, no-store',
+      },
+    })
+  },
+}, {
+  method: 'GET',
+  path: `${PAGE_PATH}.css`,
+  handle: async () =>
+    new Response(await (await import('./page.ts')).pageSheet(), {
+      headers: {
+        'content-type': 'text/css; charset=utf-8',
+        'cache-control': 'max-age=300',
+      },
+    }),
+}]
+
 /** `POST /session/hook`: one hook event in, the context it adds out. */
 export let routes = (
   host: Door & Recalling & {
@@ -109,7 +156,7 @@ export let routes = (
       new Date((host.clock ?? system).now()).toISOString(),
     )
   )
-  return [saidRoute(host), activityRoute(host), {
+  return [saidRoute(host), activityRoute(host), ...pageRoutes(host), {
     method: 'POST',
     path: STATUS,
     handle: async (request) => {

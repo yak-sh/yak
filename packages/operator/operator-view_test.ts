@@ -1,5 +1,6 @@
 // A member sees what each of the Operator's steps did. Diagnostics stay in
 // its transcript. An app beside the chat learns what the Operator changed.
+import { now } from '@yaks/session/now'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -12,7 +13,6 @@ import {
   frame,
   HEARD,
   helperFrame,
-  now,
   rows,
   touched,
 } from './operator-view.ts'

@@ -1,15 +1,15 @@
 // A conversation with an Operator, as a page. What it opens on is read by its
 // host (`ChatHost`), so any host with an Operator's store serves it.
+import {
+  type Aside as Asided,
+  glanceOf,
+  type HelperLine,
+} from '@yaks/session/now'
+import { Mark } from '@yaks/session/ui'
 import { type AlertsEnv, vapidOf } from './operator-alerting.ts'
 import { column, type TalkPage, talkPage } from './talk-page.ts'
 import { type UpdateCounts } from '@yaks/dashboard/offer-rows'
-import {
-  Aside,
-  type Aside as Asided,
-  Glance,
-  glanceOf,
-  type HelperLine,
-} from './operator-aside.ts'
+import { Aside, Glance } from './operator-aside.ts'
 import { type HelperPage } from './operator-host.ts'
 import { ActivityLists } from './operator-activity-view.ts'
 import { type Space } from '@yaks/platform/directory-types'
@@ -30,7 +30,6 @@ import {
 import { publicKey } from '@yaks/push'
 import { chatScript, type Follows } from './chat-script.ts'
 import { icons } from '@yaks/dashboard/icons'
-import { Mark } from './work-standing.ts'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { chatPath, managePath, type MarkedApp } from '@yaks/platform/routes'
 import { Ask, type Asking } from './operator-box.ts'
@@ -259,7 +258,7 @@ let starts = (operator: string, apps: Beside['apps'] = []) =>
 // bar is one line: the way back out to that conversation, then the helper's
 // title after the pip saying how it stands; the rest of its row (when it
 // began or ended, what it came to, its model) is its aside's
-// (operator-aside.ts `Self`). The box's Stop stops it while it works, which
+// (@yaks/session/ui `Self`). The box's Stop stops it while it works, which
 // that conversation hears as the person's own (@yaks/operator/operator-runtime `stop`).
 let backOut = (parent: HelperPage['parent']) => {
   let label = `Back to ${parentName(parent)}`

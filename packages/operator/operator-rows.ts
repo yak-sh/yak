@@ -2,6 +2,7 @@
 // (yaks.app's assets.ts): its conversation, mounted over what the server drew
 // (operator-talk-browser.ts), and the aside beside it, drawn as elements of the
 // page's document for the parts of the page the script puts in place.
+export { long, showing } from '@yaks/session/now'
 import './updates-browser.ts'
 
 export { mountTalk } from './operator-conversation-browser.ts'
@@ -22,7 +23,6 @@ export { browserDrafts } from '@yaks/draft/browser'
 export { takeEarlyDraft } from './operator-early-draft.ts'
 
 // The aside beside the lines, drawn the same way (operator-aside.ts).
-export { long, showing } from './operator-aside.ts'
 
 export { mountAside } from './operator-aside-browser.ts'
 

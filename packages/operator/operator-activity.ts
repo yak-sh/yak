@@ -1,3 +1,4 @@
+import { type Standing } from '@yaks/session/now'
 import {
   addressed,
   type Bundle,
@@ -13,7 +14,6 @@ import type { Tool } from '@yaks/session'
 import { answerFor } from '@yaks/session/answer'
 import { passes, worded as spoken } from '@yaks/session/turn'
 import { summary } from '@yaks/dashboard/dashboard'
-import type { Standing } from './work-standing.ts'
 import { WATCHED } from './operator-watches.ts'
 import { cameBy, scheduledText } from './operator-source.ts'
 import { askedOf, newestFirst } from './operator-arrival.ts'

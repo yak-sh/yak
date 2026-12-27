@@ -12,6 +12,9 @@
     "./tools": "./tools.ts",
     "./machine-tools": "./machine-tools.ts",
     "./views": "./views.ts",
+    "./ui": "./ui.ts",
+    "./now": "./now.ts",
+    "./page": "./page.ts",
     "./conversation": "./conversation.ts",
     "./conversation-data": "./conversation-data.ts",
     "./lines": "./lines.ts",
@@ -76,6 +79,12 @@
     ],
     "./views": [
       "browser"
+    ],
+    "./ui": [
+      "browser"
+    ],
+    "./now": [
+      "browser"
     ]
   },
   "license": "Apache-2.0",
@@ -96,6 +105,7 @@
     "@yaks/git": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/host": "0.2.43",
+    "@yaks/html": "0.2.43",
     "@yaks/id": "0.2.43",
     "@yaks/inbox": "0.2.43",
     "@yaks/inspect": "0.2.43",

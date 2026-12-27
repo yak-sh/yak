@@ -2,17 +2,16 @@
 // the bar's button to it wears and the pip in a helper's title, drawn over
 // what the server drew (./operator-aside.ts) from one state, as part of
 // `_talk.js` (./operator-rows.ts).
-import { createElement as h, type ReactNode } from 'react'
-import { render } from '@yaks/react/draw'
 import {
   type Aside,
-  Glance,
   glanceOf,
-  Happening,
   type HelperLine,
   ordered,
-} from './operator-aside.ts'
-import { Mark } from './work-standing.ts'
+} from '@yaks/session/now'
+import { Happening, Mark } from '@yaks/session/ui'
+import { createElement as h, type ReactNode } from 'react'
+import { render } from '@yaks/react/draw'
+import { Glance } from './operator-aside.ts'
 
 /** The aside of the page `doc`, drawn from `given` and again at each change:
  * the turn under way, a helper's line (its `own` page's, or one it lists),
