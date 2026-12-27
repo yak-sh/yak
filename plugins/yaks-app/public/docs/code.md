@@ -147,6 +147,11 @@ isolate against its own temporary branch of the app store, all at the same time;
 a file's tests run in order. The branches are dropped afterward
 (packages/release/app-tests.ts `runSuite`).
 
+The tests in one file share its branch. A test sees the rows, emails, builders
+and roles that earlier tests in the file wrote, so a builder one test adds also
+runs on the next test's `mail`. Put tests that need a clean store in separate
+files.
+
 ```ts ignore
 Deno.test('cards have titles', async ({ store }) => {
   const { result } = await store.query('.card .limit=20')
@@ -167,8 +172,8 @@ app passed a suite. Tests kept only in a source repository run there, not in
 ### Testing roles, the worker and incoming email
 
 Beside `store`, the callback receives `as`, `mail` and `role`. They act on the
-test's own branch, so a draft can be tried as each person it serves before it is
-released. The people and emails are made up: none reaches the live app, and
+test file's branch, so a draft can be tried as each person it serves before it
+is released. The people and emails are made up: none reaches the live app, and
 nothing is sent (packages/release/app-test-draft.ts `trying`).
 
 - `await as({ role: 'finance' })` is a made-up person holding that app role. Use
@@ -182,8 +187,8 @@ nothing is sent (packages/release/app-test-draft.ts `trying`).
   `api/` reaches `query`, `apply`, `who`, `me`, `vocab`, `vocab.json` and
   `blob`, uploads included. Other `api/` paths answer 501.
 - `await role('finance', { level, abilities })` defines or replaces a role for
-  this test, with the arguments `role_set` takes. The live app's roles are
-  already on the branch.
+  this test and the ones after it in the file, with the arguments `role_set`
+  takes. The live app's roles are already on the branch.
 - `await mail({ from, subject, text, attachments })` delivers an email. See
   [Testing incoming email](./mail.md#testing-incoming-email).
 

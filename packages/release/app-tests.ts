@@ -75,7 +75,7 @@ export default {
 
 // What a test's callback is handed beside `store`: made-up people, letters and
 // roles. The app's worker answers here, in the isolate, and each call it makes
-// of the app goes over the bridge to the test's own branch (./app-test-draft.ts).
+// of the app goes over the bridge to its file's branch (./app-test-draft.ts).
 let trying = `
     let ask = async (name, args) => (await call(name, args, 'app')).result;
     let to64 = (bytes) => {

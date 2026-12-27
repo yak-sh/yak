@@ -530,7 +530,7 @@ To show each team only its own papers, give each team an app role
 ### Testing incoming email
 
 An [app test](./code.md#app-tests) can deliver a made-up email to a draft before
-it is released. `mail` stores the email and its attachments on the test's own
+it is released. `mail` stores the email and its attachments on the test file's
 branch, runs each `immediate` builder that matches it, has the draft's
 `worker.js` answer, and stores the outputs. The live app receives nothing, and a
 `deliver` row written by the test is not sent:
@@ -564,7 +564,9 @@ for each builder that ran, with the ids of the rows it made. A builder whose
 tool is not one of the app's worker commands, such as a model, is listed with
 `failed` and not run. `to` defaults to the app's address at yaks.app, `html` and
 `verified` can be set, and an attachment's `body` is text or bytes. Write the
-builder in the test when the live app does not have it yet.
+builder in the test when the live app does not have it yet. Tests in one file
+share a branch, so that builder also runs on emails later tests in the file
+deliver. Put a test that needs only its own builder in a separate file.
 
 The worker is asked as the app: `x-yak-person` is the app's own id, `x-yak-role`
 is `editor`, `x-yak-command-call` is the call's id and `x-yak-command-source` is

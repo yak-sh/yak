@@ -1,4 +1,4 @@
-// What an app's test does with the app beyond its rows, on the test's own
+// What an app's test does with the app beyond its rows, on its file's
 // branch: made-up people holding the app's roles, the doors its worker reaches
 // as each of them, and a made-up letter its immediate builders answer. The
 // worker itself runs in the test's isolate (app-tests.ts `testProgram`), which
