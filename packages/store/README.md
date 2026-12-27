@@ -302,6 +302,10 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   Object migrations
 - `graph-pages`: `graphPages(host)`, the sockets and the write and read doors a
   page reaches of one graph, main's or a branch's
+- `first-versions`: `firstVersions(host)` takes a store's live rows as their
+  first versions, a page at a time, once it makes its first branch
+- `lens-install`: `owedLenses(graph, doc)`, the lens rows a deployment pass
+  still owes an app's store
 - `store-binding`: binds main and branch assemblies to their storage and search
   indexes, with effects disabled on branches.
 - `light-listing`: reads an app's fitted tables without opening the writable

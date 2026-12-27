@@ -91,6 +91,8 @@ import { movingOf } from '@yaks/store/moving'
 import { releaseDoors } from '@yaks/store/release-doors'
 import { sowing } from '@yaks/store/reseed'
 import { storageDoor } from '@yaks/store/page-storage'
+import { firstVersions } from '@yaks/store/first-versions'
+import { owedLenses } from '@yaks/store/lens-install'
 import { PASSES } from '@yaks/platform/names'
 import {
   appGuard,
@@ -123,7 +125,7 @@ import {
   type Expiry,
 } from '@yaks/store/store-expiry'
 import { spoken } from '@yaks/store/lenses'
-import { sessionLens, sessionRows } from '@yaks/session/lens'
+import { sessionRows } from '@yaks/session/lens'
 import { bytesOf, statements } from '@yaks/sqlite'
 import {
   CREDENTIAL_DRAFT_MOVE,
@@ -144,13 +146,7 @@ import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
 import { embeddings } from './metered.ts'
 import { attributeDoor } from '@yaks/identity/attribution'
 import { Stale } from '@yaks/graph/errors'
-import {
-  compile,
-  described as describedLenses,
-  lensDocAt,
-  lensesIn,
-  packageEid,
-} from '@yaks/lens'
+import { compile, lensDocAt, lensesIn } from '@yaks/lens'
 import { lensRule } from '@yaks/store/lens-rule'
 // The Store Durable Object, built out of the packages (T-33810, D-33490): one
 // app's graph, and nothing of the fleet's. It is composition, not code —
@@ -259,7 +255,6 @@ import {
   requires,
   seeding,
   storage as sqliteStorage,
-  Unseeded,
 } from '@yaks/sqlite'
 import { columns } from '@yaks/sqlite/physical'
 import {
@@ -488,7 +483,7 @@ import {
 import { once, timed } from '@yaks/durable-object/stage'
 import { headed } from '@yaks/workerd/upgrade'
 import { RULES } from './mover.ts'
-import { born, type Moving, PAUSE, type Rule, SHARE } from '@yaks/store/mover'
+import { born, type Moving, PAUSE, type Rule } from '@yaks/store/mover'
 import { weighed } from './meter.ts'
 import { EMBEDDER, embedder } from './embedding.ts'
 import { withheld } from '@yaks/billing/withheld'
@@ -876,12 +871,6 @@ let ANALYSES = 50
 // timers deep waits at least 4 ms (HTML's timer rule, which Deno keeps), and a
 // run yields once a piece.
 let yielded = () => new Promise<void>((turn) => void setImmediate(turn))
-// The most pages of first versions one alarm or one first branch takes
-// (`#seeding`): each fits a window's share on its own, and the alarm comes
-// back for the rest.
-let SEEDS = 8
-// The longest a first branch waits on its store's first versions (`#seeded`).
-let SEEDED = 20_000
 
 // A hibernatable socket the runtime will also close for us.
 type Closable = Wire & { close?(code: number, reason: string): void }
@@ -1081,7 +1070,7 @@ export class Store extends Durable {
   #analyze: (tables: number) => number = () => 0
   // One unit of the schema work a store owes past its install, admitted by
   // its estimated writes (@yaks/sqlite `maintain`): here, the first versions
-  // of a store that made its first branch (`#seeding`).
+  // of a store that made its first branch (`#firstVersions`).
   #maintain: (admit: (written: number) => boolean) => boolean = () => false
   #unanalyzed: boolean | null = null
   #host!: PluginHost
@@ -4054,7 +4043,7 @@ export class Store extends Durable {
     moves: this.#own(() => this.#moving(), () => true),
     credentialDrafts: this.#own(this.#migrateCredentialDrafts),
     statistics: this.#own(() => this.#analyzing()),
-    versions: this.#own(() => this.#seeding()),
+    versions: this.#own(() => this.#firstVersions.pass()),
   }
 
   // One packet to every socket, subscribed or not: a page decides what to do
@@ -4131,32 +4120,12 @@ export class Store extends Durable {
   }
 
   async #installAppLenses(): Promise<void> {
-    let graph = this.#graph
-    let session = sessionRows()
-    let anchored = (doc: VocabDoc, rows: Bundle[]): Bundle[] =>
-      rows.length
-        ? [{
-          entity: { eid: packageEid(doc.label!) },
-          _namespace: { name: doc.label! },
-        }, ...rows]
-        : []
-    let doc = this.#lensMove
-      ? lensDocAt(this.#name() ?? '', meant(this.#get('vocab')))
-      : null
-    let [held, lenses] = await Promise.all([
-      graph.get(session.map((row) => row.entity.eid), ['_lens']),
-      doc ? describedLenses(graph, [doc]) : [],
-    ])
-    let present = new Set(
-      held.filter((row) => row._lens).map((row) => row.entity.eid),
+    let rows = await owedLenses(
+      this.#graph,
+      this.#lensMove
+        ? lensDocAt(this.#name() ?? '', meant(this.#get('vocab')))
+        : null,
     )
-    let rows = [
-      ...anchored(
-        sessionLens,
-        session.filter((row) => !present.has(row.entity.eid)),
-      ),
-      ...doc ? anchored(doc, lenses) : [],
-    ]
     if (rows.length) await this.#asIs(rows)
   }
 
@@ -4203,58 +4172,19 @@ export class Store extends Durable {
   #soon = () => this.#now() + PAUSE
 
   // The live rows a store that made its first branch takes as their first
-  // versions (@yaks/sqlite `paced`): a page of entities a unit, each under
-  // the mover's share of its windows, up to SEEDS units with the object
-  // yielded between them, then the alarm again for the rest. A page no window
-  // could hold is taken, as a deploy's schema is. The versions are the
-  // store's file, so the bytes it tells the directory count them.
-  // A branch's own request (`#seeded`) takes each page (@yaks/durable-object
-  // `take`) without waiting on a window its store already spent: a store past
-  // its rows still makes the branch its fix is tested on. The first versions
-  // are the store's own size, once, so they never run away.
-  #seeding = async (asked = false): Promise<number | null> => {
-    if (!this.#versioned || !seeding(this.#sql)) return null
-    let wait = 0
-    let pages = this.#ctx.work?.seedPages ?? SEEDS
-    let taken = () =>
-      this.ceiling.take(() => this.#tx(() => this.#maintain(() => true)))
-    for (let n = 0; n < pages && seeding(this.#sql); n++) {
-      if (n) await yielded()
-      if (asked) {
-        taken()
-        continue
-      }
-      let fits = (written: number) =>
-        !(wait = this.ceiling.under(SHARE, written))
-      if (!this.#tx(() => this.#maintain(fits))) {
-        if (wait == Infinity) taken()
-        else break
-      }
-    }
-    this.#weigh()
-    if (!seeding(this.#sql)) return null
-    if (asked) return this.#now()
-    return wait && Number.isFinite(wait) ? this.#now() + wait : this.#soon()
-  }
-
-  // The live rows all taken as their first versions, for a first branch: the
-  // request takes pages itself (`#seeding`), one pass after another, for up to
-  // SEEDED. Between passes it waits on a timer already due, which lets in the
-  // requests waiting on the object. A store whose pages take longer is left to
-  // its alarm, and the branch refused for now.
-  #seeded = async () => {
-    let until = this.#now() + SEEDED
-    for (let next = await this.#seeding(true); next != null;) {
-      if (next > until) {
-        await this.#arm(next, 'versions')
-        throw new Unseeded()
-      }
-      await new Promise<void>((r) =>
-        clockOf(this.#time).after(Math.max(0, next! - this.#now()), r)
-      )
-      next = await this.#seeding(true)
-    }
-  }
+  // versions, by its alarm or by the request that makes the branch.
+  #firstVersions = firstVersions({
+    owed: () => !!this.#versioned && seeding(this.#sql),
+    page: (admit) => this.#tx(() => this.#maintain(admit)),
+    take: (run) => this.ceiling.take(run),
+    under: (share, written) => this.ceiling.under(share, written),
+    pages: () => this.#ctx.work?.seedPages,
+    weigh: () => this.#weigh(),
+    arm: (at) => this.#arm(at, 'versions'),
+    clock: () => clockOf(this.#time),
+    now: () => this.#now(),
+    yielded,
+  })
 
   // An app store's branches (@yaks/sqlite `branches`), for the kernel alone:
   // `/branches` lists them (GET, `?trash=true` for trash) and makes one
@@ -4264,7 +4194,7 @@ export class Store extends Durable {
   // writes on it, as the kernel's own writes are, and `merge` (POST
   // `{picks}`) writes what it changed to main (@yaks/store/branch-doors). A store's
   // first branch turns its versions on (`#versionsOn`), and waits while its
-  // live rows become versions (`#seeded`); one that would wait longer makes
+  // live rows become versions (`#firstVersions`); one that would wait longer makes
   // none, and answers 503 with `retry-after`.
   #branching = branching({
     kind: () => this.kind,
@@ -4272,7 +4202,7 @@ export class Store extends Durable {
     kernel: () => this.#kernelGraph(this.#graph),
     ready: async () => {
       await this.#versionsOn()
-      await this.#seeded()
+      await this.#firstVersions.all()
     },
     apply: (rows, branch) => this.#asIs(rows, { branch }),
   })
@@ -4387,7 +4317,7 @@ export class Store extends Durable {
   // The first branch's switch: the store records that its data requires
   // @yaks/journal (config.ts `versions`) and composes again with it, its
   // schema pass making the tables of versions and owing their first
-  // (`#seeding`), in one transaction. One that fails leaves the store as it
+  // (`#firstVersions`), in one transaction. One that fails leaves the store as it
   // was. A request arriving while it turns waits for it.
   #versionsOn = (): Promise<void> => {
     if (this.#versioned && !this.#turning) return Promise.resolve()

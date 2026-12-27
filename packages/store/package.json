@@ -91,6 +91,8 @@
     "./branch-doors": "./branch-doors.ts",
     "./branch-pages": "./branch-pages.ts",
     "./graph-pages": "./graph-pages.ts",
+    "./first-versions": "./first-versions.ts",
+    "./lens-install": "./lens-install.ts",
     "./log-doors": "./log-doors.ts",
     "./tool-door": "./tool-door.ts",
     "./moves": "./moves.ts",
