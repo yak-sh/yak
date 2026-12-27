@@ -406,7 +406,7 @@ grants one the space already has. What app builders read is the guide's
   say both.
 - An app's code also reaches each connection it uses as a source of tools,
   `connection:<connection>` at `./api/commands?at=` and `./api/command`
-  (workers/yak/declared.ts `grants`): `request` sends through @yaks/connections
+  (@yaks/connector/command-sources `grants`): `request` sends through @yaks/connections
   `call`, and a built-in integration's tools run beside it, each call admitted
   and counted on the app's link by @yaks/egress `admit`, the same rules as
   `./api/fetch`.
