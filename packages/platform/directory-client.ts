@@ -69,7 +69,7 @@ export type Shared = {
   featured?: boolean
 }
 
-/** A skill a space published (shared-skill.ts): the text on offer, at the
+/** A skill a space published (@yaks/gallery/shared-skill): the text on offer, at the
  * version on offer, read off its directory row. */
 export type SkillOffer = Shared & {
   published: Offer

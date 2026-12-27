@@ -23,14 +23,13 @@ import { score } from '@yaks/names'
 // like any skill. With no licence, or one that allows no copy, the listing is
 // a link to its source and holds none of its text. Either is reviewed before
 // it is listed.
-import type { Actor } from '@yaks/graph'
+import type { Actor, Bundle, Comp } from '@yaks/graph'
 import {
+  type Directory,
   NO_UPTAKE,
   type SkillOffer,
-  stamp,
-  stamping,
   type Uptake,
-} from './directory.ts'
+} from '@yaks/directory/directory'
 import type { Space } from '@yaks/platform/directory-types'
 import {
   credit,
@@ -47,13 +46,13 @@ import {
   ours,
   pending,
   review,
+  type Stamp,
   type Verdict,
-} from '@yaks/gallery/gallery-review'
-import { door, ticket } from '@yaks/gallery/review-ticket'
-import { mail } from './mail-host.ts'
+} from './gallery-review.ts'
+import { door, ticket } from './review-ticket.ts'
 import { SLUG } from '@yaks/platform/names'
-import { reputation, reputed } from '@yaks/gallery/gallery-reputation'
-import { standing } from '@yaks/gallery/gallery-review'
+import { reputation, reputed } from './gallery-reputation.ts'
+import { standing } from './gallery-review.ts'
 import type { Letter } from '@yaks/mail/directory-letter'
 import { INTERNAL } from '@yaks/mail/platform-letter'
 import {
@@ -61,12 +60,34 @@ import {
   skillAt,
   type SkillText,
 } from '@yaks/operator/operator-skills'
-import { storeSkillCopy, storeSkills } from './build-door.ts'
-import { asCaller } from '@yaks/platform/caller'
-import { admin, type Args, type Ctx, inSpace, type Out, owns } from './tool.ts'
-import { refuse, str, text } from '@yaks/tools/arguments'
+import type { Answer } from '@yaks/release/tools'
+import type { Skills } from './gallery-tools.ts'
+import { refuse, text } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Who } from '@yaks/platform/caller'
+
+type Seat = { space: Space; who: Who }
+
+/** What a host lends the acts on a shared skill. */
+export type SkillWork = {
+  person: string
+  /** the caller's verified session or credential */
+  instrument?: string
+  site: Host & { SESSION_SECRET?: string }
+  directory: Directory
+  stamp: Stamp
+  mail: (letter: Letter) => Promise<unknown>
+  /** the space `args` names, where the caller may write */
+  space: (args: Comp) => Promise<Seat>
+  /** the space `args` names, which the caller owns */
+  owns: (args: Comp) => Promise<Seat>
+  /** whether the caller is the platform's admin */
+  admin: () => Promise<boolean>
+  /** the skills a space keeps, as `who` reads them */
+  skills: (space: Space, who: Who) => Promise<Bundle[]>
+  /** keep a copy in a space, answering the text it replaced */
+  keep: (space: Space, who: Who, copy: Copy) => Promise<{ was?: unknown }>
+}
 
 /** A skill the space keeps, as its Operator reads it back. */
 type Kept = SkillText & {
@@ -92,7 +113,7 @@ let web = (address: string) => {
  * Someone else's names its source, author and commit, and a copy hosted
  * keeps its notice.
  */
-export let offered = (kept: Kept): Offered => {
+let offered = (kept: Kept): Offered => {
   let text = {
     title: kept.title,
     description: kept.description,
@@ -128,7 +149,7 @@ export let offered = (kept: Kept): Offered => {
 }
 
 /** What publishing a skill wrote, and whether it asked for review. */
-export type Published = {
+type Published = {
   offer: SkillOffer
   was: string | null
   asked: boolean
@@ -141,18 +162,18 @@ let same = (a: Offered, b: Offered) =>
     JSON.stringify(upstreamOf(b.upstream))
 
 /** Who an act is recorded as: the caller, through their credential. */
-export let actorOf = (ctx: Ctx): Actor => ({
+let actorOf = (ctx: SkillWork): Actor => ({
   by: ctx.person,
-  ...(ctx.who?.instrument ? { via: ctx.who.instrument } : {}),
+  ...(ctx.instrument ? { via: ctx.instrument } : {}),
 })
 
 /** A space's skill, by title, as `who` reads it there. */
-export let keptIn = async (
-  ctx: Ctx,
+let keptIn = async (
+  ctx: SkillWork,
   space: Space,
   who: Who,
   title: string,
-) => skillAt(await storeSkills(ctx, space, who.role), title)
+) => skillAt(await ctx.skills(space, who), title)
 
 /**
  * Offer `title`, a skill `space` keeps, under a platform-wide name. The first
@@ -160,8 +181,8 @@ export let keptIn = async (
  * later ones keep the name it has. A text that changed is a new version, and
  * a new version is not installable until it is reviewed.
  */
-export let publishSkill = async (
-  ctx: Ctx,
+let publishSkill = async (
+  ctx: SkillWork,
   space: Space,
   who: Who,
   at: { title: string; name?: string; about?: string },
@@ -178,11 +199,11 @@ export let publishSkill = async (
       ),
     )
   }
-  let prev = await ctx.dir.skillOffered({ eid: kept.eid })
+  let prev = await ctx.directory.skillOffered({ eid: kept.eid })
   let was = prev?.skill.published.name ?? null
   let name = at.name ?? was ?? kept.title
-  let app = await ctx.dir.offered(name)
-  let other = await ctx.dir.skillOffered({ name })
+  let app = await ctx.directory.offered(name)
+  let other = await ctx.directory.skillOffered({ name })
   if (app || (other && other.skill.eid != kept.eid)) {
     let by = app
       ? `${app.space.slug}/${app.app.slug}`
@@ -197,7 +218,7 @@ export let publishSkill = async (
   let moved = !prev || !same(prev.skill, text)
   let version = (prev?.skill.published.version ?? 0) + (moved ? 1 : 0)
   let about = at.about ?? prev?.skill.published.about ?? ''
-  await stamp(ctx.env, {
+  await ctx.stamp({
     entities: [{
       entity: { eid: kept.eid },
       doc: { title: text.title, body: text.description },
@@ -216,12 +237,12 @@ export let publishSkill = async (
       ...(moved ? { gallery: null, code_review: null } : {}),
     }],
   }, { actor: actorOf(ctx) })
-  let offer = (await ctx.dir.skillOffered({ eid: kept.eid }))!.skill
+  let offer = (await ctx.directory.skillOffered({ eid: kept.eid }))!.skill
   return { offer, was, asked: moved || standing(offer) == 'no' }
 }
 
 /** The copy a space installs, or updates to: the offer's text and version. */
-export let copyOf = (offer: SkillOffer, title = offer.title): Copy => ({
+let copyOf = (offer: SkillOffer, title = offer.title): Copy => ({
   title,
   description: offer.description,
   body: offer.body,
@@ -233,8 +254,8 @@ export let copyOf = (offer: SkillOffer, title = offer.title): Copy => ({
 
 /** Keep a copy of `offer` in `space`, refused unless its version is the one
  * reviewed and listed. */
-export let installSkill = async (
-  ctx: Ctx,
+let installSkill = async (
+  ctx: SkillWork,
   space: Space,
   who: Who,
   offer: SkillOffer,
@@ -252,16 +273,11 @@ export let installSkill = async (
     )
   }
   listedOnly(offer)
-  return await storeSkillCopy(
-    ctx.env,
-    space,
-    asCaller(ctx, who.role),
-    copyOf(offer, title),
-  )
+  return await ctx.keep(space, who, copyOf(offer, title))
 }
 
 /** A copy refused for the version on offer unless yaks.app listed it. */
-export let listedOnly = (offer: SkillOffer) => {
+let listedOnly = (offer: SkillOffer) => {
   if (standing(offer) != 'listed') {
     throw refuse(
       'conflict',
@@ -276,7 +292,7 @@ export let listedOnly = (offer: SkillOffer) => {
  * What changed between two texts of a skill, as lines a person reads: its
  * description, its frontmatter, and its instructions' lines gone and added.
  */
-export let changes = (was: SkillText, now: SkillText, most = 12): string[] => {
+let changes = (was: SkillText, now: SkillText, most = 12): string[] => {
   let said: string[] = []
   if (was.description != now.description) {
     said.push(`description: ${now.description}`)
@@ -301,7 +317,7 @@ export let changes = (was: SkillText, now: SkillText, most = 12): string[] => {
 
 /** One skill offer, as `app_published` lists it, with what the spaces that
  * installed it made of it. */
-export let line = (
+let line = (
   { space, skill }: { space: Space; skill: SkillOffer },
   uptake: Uptake = NO_UPTAKE,
 ) =>
@@ -337,7 +353,7 @@ let instructions = (skill: SkillOffer) =>
         : '')
 
 /** One skill offer in full, for whoever reviews or installs it. */
-export let full = (
+let full = (
   at: { space: Space; skill: SkillOffer },
   uptake: Uptake = NO_UPTAKE,
 ) =>
@@ -351,7 +367,7 @@ export let full = (
 let indented = (s: string) => s.split('\n').map((l) => `    ${l}`).join('\n')
 
 /** The letter to yaks.app's owner: the skill in full and his two answers. */
-export let skillLetter = (at: {
+let skillLetter = (at: {
   space: Space
   skill: SkillOffer
   owner: string
@@ -384,7 +400,7 @@ These links work until the request is answered.`,
 })
 
 /** The letter asking an agent to review a stranger's skill first. */
-export let skillReviewLetter = (at: {
+let skillReviewLetter = (at: {
   space: Space
   skill: SkillOffer
   owner: string
@@ -416,7 +432,7 @@ filed.`,
 })
 
 /** The owner's letter for `offer`, with both signed answers. */
-export let ownerLetter = async (
+let ownerLetter = async (
   env: Host & { SESSION_SECRET?: string },
   at: { space: Space; skill: SkillOffer; owner: string },
   code?: { verdict: string; findings: string },
@@ -432,13 +448,6 @@ export let ownerLetter = async (
 }
 
 // ---- the tools' words for a skill -----------------------------------------
-
-/** The argument every gallery verb takes to act on a skill. */
-export let SKILL_ARG = str(
-  'the title of a skill, to act on it instead of an app: a skill this space ' +
-    'keeps, or for gallery_review and gallery_code_review the name it is ' +
-    'published under',
-)
 
 let named = (v: unknown, what: string) => {
   let s = text(v, what)
@@ -462,19 +471,19 @@ let standingOf = (offer: SkillOffer) =>
 
 /** The review a new version asks for: the letter first, the mark second, as
  * an app's ask does (tools.ts `toGallery`). */
-let askReview = async (ctx: Ctx, space: Space, skill: SkillOffer) => {
-  let owner = await ctx.dir.nameAt(ctx.person) ?? space.slug
+let askReview = async (ctx: SkillWork, space: Space, skill: SkillOffer) => {
+  let owner = await ctx.directory.nameAt(ctx.person) ?? space.slug
   let now = new Date()
-  let letter = await ours(ctx.dir, space)
-    ? await ownerLetter(ctx.env, { space, skill: pending(skill, now), owner })
+  let letter = await ours(ctx.directory, space)
+    ? await ownerLetter(ctx.site, { space, skill: pending(skill, now), owner })
     : skillReviewLetter({ space, skill, owner })
-  await mail(ctx.env)(letter)
-  await ask(stamping(ctx.env), skill, now)
+  await ctx.mail(letter)
+  await ask(ctx.stamp, skill, now)
 }
 
 /** `app_publish(skill: …)`. */
-export let published = async (ctx: Ctx, args: Args): Promise<Out> => {
-  let { space, who } = await owns(ctx, args)
+let published = async (ctx: SkillWork, args: Comp): Promise<Answer> => {
+  let { space, who } = await ctx.owns(args)
   let { offer, was, asked } = await publishSkill(ctx, space, who, {
     title: text(args.skill, 'skill'),
     name: args.name == null ? undefined : named(args.name, 'name'),
@@ -483,7 +492,7 @@ export let published = async (ctx: Ctx, args: Args): Promise<Out> => {
   if (asked) await askReview(ctx, space, offer)
   let name = offer.published.name
   let now = asked
-    ? (await ctx.dir.skillOffered({ eid: offer.eid }))?.skill ?? offer
+    ? (await ctx.directory.skillOffered({ eid: offer.eid }))?.skill ?? offer
     : offer
   return {
     text: `published the skill ${offer.title} as ${name} ` +
@@ -498,12 +507,12 @@ export let published = async (ctx: Ctx, args: Args): Promise<Out> => {
 }
 
 /** `app_unpublish(skill: …)`: the offer off the directory; every copy stays. */
-export let unpublished = async (ctx: Ctx, args: Args): Promise<Out> => {
-  let { space, who } = await owns(ctx, args)
+let unpublished = async (ctx: SkillWork, args: Comp): Promise<Answer> => {
+  let { space, who } = await ctx.owns(args)
   let kept = await keptIn(ctx, space, who, text(args.skill, 'skill'))
-  let at = await ctx.dir.skillOffered({ eid: kept.eid })
+  let at = await ctx.directory.skillOffered({ eid: kept.eid })
   if (!at) throw refuse('conflict', `the skill ${kept.title} is not published`)
-  await stamp(ctx.env, {
+  await ctx.stamp({
     entities: [{
       entity: { eid: kept.eid },
       published: null,
@@ -522,22 +531,24 @@ export let unpublished = async (ctx: Ctx, args: Args): Promise<Out> => {
 }
 
 /** `app_install(name: …)` when the name is a skill's. */
-export let installed = async (
-  ctx: Ctx,
-  args: Args,
+let installed = async (
+  ctx: SkillWork,
+  args: Comp,
   offer: SkillOffer,
-): Promise<Out> => {
-  let { space, who } = await inSpace(ctx, args, true)
+): Promise<Answer> => {
+  let { space, who } = await ctx.space(args)
   let title = args.as == null ? undefined : named(args.as, 'as')
   let kept = await installSkill(ctx, space, who, offer, title)
   // Credited to the space that shared it (T-131912), once the copy is kept.
-  if (space.eid != offer.space) await ctx.dir.install(offer.eid, space.eid)
+  if (space.eid != offer.space) {
+    await ctx.directory.install(offer.eid, space.eid)
+  }
   let as = title ?? offer.title
   let said = reputed(
     reputation(
       offer,
-      await ctx.dir.uptake(offer.eid, offer.space),
-      await ctx.dir.at(offer.space) ?? undefined,
+      await ctx.directory.uptake(offer.eid, offer.space),
+      await ctx.directory.at(offer.space) ?? undefined,
     ),
   )
   return {
@@ -554,8 +565,8 @@ export let installed = async (
 
 /** `app_update(skill: …)`: the copy moved to the offer's reviewed version,
  * saying what changed. */
-export let updated = async (ctx: Ctx, args: Args): Promise<Out> => {
-  let { space, who } = await inSpace(ctx, args, true)
+let updated = async (ctx: SkillWork, args: Comp): Promise<Answer> => {
+  let { space, who } = await ctx.space(args)
   let kept = await keptIn(ctx, space, who, text(args.skill, 'skill'))
   let of = kept.installed?.of
   if (!of) {
@@ -568,7 +579,7 @@ export let updated = async (ctx: Ctx, args: Args): Promise<Out> => {
       ),
     )
   }
-  let at = await ctx.dir.skillOffered({ eid: of })
+  let at = await ctx.directory.skillOffered({ eid: of })
   if (!at) {
     throw refuse(
       'missing',
@@ -600,7 +611,7 @@ export let updated = async (ctx: Ctx, args: Args): Promise<Out> => {
     }
   }
   let copy = copyOf(at.skill, kept.title)
-  await storeSkillCopy(ctx.env, space, asCaller(ctx, who.role), copy)
+  await ctx.keep(space, who, copy)
   let moved = changes(kept, copy)
   return {
     text: `updated ${kept.title} from v${was} to v${to} of ${name}` +
@@ -609,20 +620,20 @@ export let updated = async (ctx: Ctx, args: Args): Promise<Out> => {
   }
 }
 
-let offerNamed = async (ctx: Ctx, args: Args) => {
+let offerNamed = async (ctx: SkillWork, args: Comp) => {
   let name = text(args.skill, 'skill')
-  let at = await ctx.dir.skillOffered({ name })
+  let at = await ctx.directory.skillOffered({ name })
   if (!at) throw refuse('missing', `no skill is published as ${name}`)
   return at
 }
 
 /** `gallery_review(skill: …)`: yaks.app's owner listing it, or not. */
-export let decided = async (
-  ctx: Ctx,
-  args: Args,
+let decided = async (
+  ctx: SkillWork,
+  args: Comp,
   actor: Actor,
-): Promise<Out> => {
-  if (!await admin(ctx)) {
+): Promise<Answer> => {
+  if (!await ctx.admin()) {
     throw refuse('access', 'gallery review is the platform admin’s act')
   }
   let { skill } = await offerNamed(ctx, args)
@@ -636,7 +647,7 @@ export let decided = async (
   }
   expecting(skill, args.submission)
   await judge(
-    stamping(ctx.env),
+    ctx.stamp,
     skill,
     approve,
     actor,
@@ -653,12 +664,12 @@ export let decided = async (
 
 /** `gallery_code_review(skill: …)`: an agent's reading of a stranger's
  * skill, which sends yaks.app's owner the request. */
-export let codeReviewed = async (
-  ctx: Ctx,
-  args: Args,
+let codeReviewed = async (
+  ctx: SkillWork,
+  args: Comp,
   actor: Actor,
-): Promise<Out> => {
-  if (!await admin(ctx)) {
+): Promise<Answer> => {
+  if (!await ctx.admin()) {
     throw refuse('access', 'a gallery code review is the platform admin’s')
   }
   let at = await offerNamed(ctx, args)
@@ -666,7 +677,7 @@ export let codeReviewed = async (
   if (standing(at.skill) != 'asked') {
     throw refuse('conflict', `${name} is not waiting for review`)
   }
-  if (await ours(ctx.dir, at.space)) {
+  if (await ours(ctx.directory, at.space)) {
     throw refuse(
       'conflict',
       `${name} is one of ours, so its review went to yaks.app's owner with ` +
@@ -679,21 +690,24 @@ export let codeReviewed = async (
   }
   let code: Verdict = { verdict, findings: text(args.findings, 'findings') }
   let owner = at.space.title || at.space.slug
-  await mail(ctx.env)(await ownerLetter(ctx.env, { ...at, owner }, code))
-  await review(stamping(ctx.env), at.skill, code, actor, null)
+  await ctx.mail(await ownerLetter(ctx.site, { ...at, owner }, code))
+  await review(ctx.stamp, at.skill, code, actor, null)
   return {
     text: `${name}: code review recorded (${code.verdict}); its review ` +
       "request went to yaks.app's owner",
   }
 }
 
-let visible = async (ctx: Ctx) => {
-  let [all, offers] = await Promise.all([admin(ctx), ctx.dir.skillOffers()])
+let visible = async (ctx: SkillWork) => {
+  let [all, offers] = await Promise.all([
+    ctx.admin(),
+    ctx.directory.skillOffers(),
+  ])
   return offers.filter(({ skill }) => all || standing(skill) == 'listed')
 }
 
 /** Names the caller can open, ranked against the name they asked for. */
-export let closest = async (ctx: Ctx, asked: string): Promise<string[]> =>
+let closest = async (ctx: SkillWork, asked: string): Promise<string[]> =>
   (await visible(ctx)).map(({ skill }) => ({
     name: skill.published.name,
     rank: score(asked, skill.published.name),
@@ -702,9 +716,9 @@ export let closest = async (ctx: Ctx, asked: string): Promise<string[]> =>
 
 /** The skills `app_published` lists: the installable ones, and for the
  * platform admin, who reviews them, those awaiting review too. */
-export let listing = async (ctx: Ctx, words: string[]): Promise<string[]> => {
+let listing = async (ctx: SkillWork, words: string[]): Promise<string[]> => {
   let shown = await visible(ctx)
-  let uptakes = await ctx.dir.uptakes(
+  let uptakes = await ctx.directory.uptakes(
     shown.map(({ skill }) => ({ of: skill.eid, maker: skill.space })),
   )
   return shown.map((at) => line(at, uptakes.get(at.skill.eid) ?? NO_UPTAKE))
@@ -712,8 +726,21 @@ export let listing = async (ctx: Ctx, words: string[]): Promise<string[]> => {
 }
 
 /** One skill offer in full, as `listing` would show it to the caller. */
-export let reading = async (ctx: Ctx, name: string) => {
-  let at = await ctx.dir.skillOffered({ name })
-  if (!at || (standing(at.skill) != 'listed' && !await admin(ctx))) return null
-  return full(at, await ctx.dir.uptake(at.skill.eid, at.skill.space))
+let reading = async (ctx: SkillWork, name: string) => {
+  let at = await ctx.directory.skillOffered({ name })
+  if (!at || (standing(at.skill) != 'listed' && !await ctx.admin())) return null
+  return full(at, await ctx.directory.uptake(at.skill.eid, at.skill.space))
 }
+
+/** The gallery's verbs on a shared skill, over what the host lends. */
+export let sharedSkills = (ctx: SkillWork): Skills => ({
+  installed: (args, offer) => installed(ctx, args, offer),
+  updated: (args) => updated(ctx, args),
+  published: (args) => published(ctx, args),
+  unpublished: (args) => unpublished(ctx, args),
+  decided: (args, actor) => decided(ctx, args, actor),
+  codeReviewed: (args, actor) => codeReviewed(ctx, args, actor),
+  reading: (name) => reading(ctx, name),
+  closest: (name) => closest(ctx, name),
+  listing: (words) => listing(ctx, words),
+})

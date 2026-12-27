@@ -7,6 +7,8 @@ them the caller's reach and the same work it lends the app tools.
 - `app-publish-tool`: `app_publish`, offering the serving release or a skill.
 - `gallery-listings`: `gallery_search` and the offers as a stranger reads them.
 - `gallery-tools`: `app_published`, `app_unpublish`, `app_rate` and the reviews.
+- `shared-skill`: the same verbs for a skill a space shares, over the stores,
+  letters and seats a host lends.
 - `gallery-ask`, `gallery-review`: asking to be listed, where something stands,
   and the decisions about it, each a directory write through the host's `Stamp`.
 - `gallery-reputation`: how far something shared has spread.

@@ -66,7 +66,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     },
     // The directory keeps the persona every Operator is worn on
     // (operator-persona.ts), each skill a space publishes, at the version
-    // on offer (shared-skill.ts), and each person's side of a friendship
+    // on offer (@yaks/gallery/shared-skill), and each person's side of a friendship
     // (@yaks/directory/friend-relationship).
     ...machine(['person', 'persona', 'skill', 'relationship']),
     // How every Operator's calls are answered, on that base persona: the

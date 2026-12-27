@@ -602,7 +602,7 @@ let offerOf = (r: Row): Offer | null =>
     }
     : null
 
-/** A skill offer's directory row, read back (shared-skill.ts). */
+/** A skill offer's directory row, read back (@yaks/gallery/shared-skill). */
 export let skillOfferOf = (r: Row): SkillOffer | null => {
   let published = offerOf(r)
   if (!published || !r.skill || !r.published?.space) return null
@@ -2930,7 +2930,7 @@ export let directoryRows = (rows: {
     },
     // The skill offered under a platform-wide name, or one by its eid, with
     // the space it came from: a trashed space offers nothing, as `offering`
-    // screens it (shared-skill.ts).
+    // screens it (@yaks/gallery/shared-skill).
     skillOffered: async (
       at: { name: string } | { eid: string },
     ): Promise<{ space: Space; skill: SkillOffer } | null> => {

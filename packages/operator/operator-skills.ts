@@ -152,7 +152,7 @@ export let keepCopy = async (
     content: { body: copy.body },
     skill: copy.skill,
     installed: { of: copy.of, version: copy.version },
-    // A copy of someone else's text keeps their notice (shared-skill.ts).
+    // A copy of someone else's text keeps their notice (@yaks/gallery/shared-skill).
     upstream: copy.upstream ?? null,
     $actor: { by },
   }], { trusted: true })

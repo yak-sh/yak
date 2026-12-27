@@ -89,7 +89,7 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
     { use: '@yaks/operator', words: words },
     // A skill installed from another space keeps where it came from and the
     // version it took, and one someone outside yaks.app wrote keeps its
-    // source and licence notice (shared-skill.ts).
+    // source and licence notice (@yaks/gallery/shared-skill).
     {
       use: '@yaks/platform',
       facets: ['vocab'],

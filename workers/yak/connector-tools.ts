@@ -95,8 +95,9 @@ import { pictureOf } from '@yaks/gallery/app-picture'
 import { submission } from '@yaks/gallery/gallery-review'
 import { payments, plans } from './payments.ts'
 import { demonstrate } from '@yaks/gallery/gallery-demo'
-import { letterRows } from './mail-host.ts'
-import * as skills from './shared-skill.ts'
+import { letterRows, mail } from './mail-host.ts'
+import { sharedSkills } from '@yaks/gallery/shared-skill'
+import { storeSkillCopy, storeSkills } from './build-door.ts'
 import { domainReach } from './domain-reach.ts'
 import { integrationsReach } from './connection-tools.ts'
 import { declarationOf } from './declaration.ts'
@@ -120,6 +121,7 @@ import {
   inPreviewApp,
   inSpace,
   noApp,
+  owns,
   ownSpace,
   reacquire,
   renew,
@@ -545,17 +547,22 @@ let appWork = (
           app,
           (await import('./tools.ts')).call,
         ),
-      skills: {
-        installed: (args, offer) => skills.installed(ctx, args, offer),
-        updated: (args) => skills.updated(ctx, args),
-        published: (args) => skills.published(ctx, args),
-        unpublished: (args) => skills.unpublished(ctx, args),
-        decided: (args, actor) => skills.decided(ctx, args, actor),
-        codeReviewed: (args, actor) => skills.codeReviewed(ctx, args, actor),
-        reading: (name) => skills.reading(ctx, name),
-        closest: (name) => skills.closest(ctx, name),
-        listing: (words) => skills.listing(ctx, words),
-      },
+      skills: sharedSkills({
+        person: ctx.person,
+        instrument: ctx.who?.instrument,
+        site: ctx.env,
+        get directory() {
+          return ctx.dir
+        },
+        stamp: stamping(ctx.env),
+        mail: (letter) => mail(ctx.env)(letter),
+        space: (args) => inSpace(ctx, args, true),
+        owns: (args) => owns(ctx, args),
+        admin: () => admin(ctx),
+        skills: (space, who) => storeSkills(ctx, space, who.role),
+        keep: (space, who, copy) =>
+          storeSkillCopy(ctx.env, space, asCaller(ctx, who.role), copy),
+      }),
     },
     deploying: {
       beforeEffect: ctx.beforeEffect,
