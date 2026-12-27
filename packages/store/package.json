@@ -10,6 +10,7 @@
     "./lens-rule": "./lens-rule.ts",
     ".": "./mod.ts",
     "./caller": "./caller.ts",
+    "./store-entry": "./store-entry.ts",
     "./store-request": "./store-request.ts",
     "./request": "./request.ts",
     "./graph-trash": "./graph-trash.ts",

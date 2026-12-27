@@ -1,3 +1,4 @@
+import { storeEntry } from '@yaks/store/store-entry'
 import { storeRequest } from '@yaks/store/store-request'
 import { moveCommit } from '@yaks/directory/move-commit'
 import { storeDesk } from '@yaks/mail/store-desk'
@@ -45,7 +46,6 @@ import {
   servingDirectory,
 } from '@yaks/directory/directory-copy'
 import { recoverDirectory } from '@yaks/directory/directory-rewind'
-import { plainRead } from '@yaks/store/store-listing'
 import { lightListing } from '@yaks/store/light-listing'
 import { alarmRecovery } from '@yaks/store/alarm-recovery'
 import { NONE } from '@yaks/store/fenced-graph'
@@ -208,7 +208,6 @@ import {
   subscriptions,
   type Tags,
   type Timer,
-  writeOptions,
 } from '@yaks/api'
 import { blobRead, patient, sqliteBlobs } from '@yaks/blob'
 import { keptFaces } from '@yaks/face/kept-faces'
@@ -287,11 +286,7 @@ import {
 } from '@yaks/store/store-physical'
 import { gravesTold, MOURN, mournDoor, MOURNED } from '@yaks/directory/deaths'
 import { mourned } from './deaths.ts'
-import {
-  announceRelease,
-  broadcast,
-  releaseVersion,
-} from '@yaks/store/page-notice'
+import { announceRelease, broadcast } from '@yaks/store/page-notice'
 import { rowNames } from '@yaks/store/row-names'
 import { teachQuery } from '@yaks/store/teach-query'
 import type {
@@ -348,7 +343,7 @@ import { appFor, versions } from '@yaks/platform/config'
 import { type AppAbout, copied } from '@yaks/platform/app-letters'
 import { privacyRules } from '@yaks/member/privacy-move'
 import { appConfig } from '@yaks/platform/config'
-import { COPY as READ_OUT, copying } from '@yaks/durable-object/copy-door'
+import { copying } from '@yaks/durable-object/copy-door'
 import { freely } from '@yaks/durable-object/sql'
 import { load } from './load.ts'
 import { metering } from './metered.ts'
@@ -371,7 +366,6 @@ import {
   STORE_STALL,
   WAKE,
   WARM,
-  WHOLE,
 } from '@yaks/store/door'
 import { meta as directoryMeta, storeOf } from './speaks.ts'
 import { type Namespace, yielding } from '@yaks/durable-object/door'
@@ -442,7 +436,7 @@ import { writeLog } from '@yaks/sqlite/writes'
 import { graphCommands } from '@yaks/connector/graph-commands'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { connectionAccess } from '@yaks/connections/access'
-import { rekey, writes } from '@yaks/api/log'
+import { rekey } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from '@yaks/store/write-log'
 import { apex, mailNaming } from '@yaks/platform/host'
@@ -489,20 +483,6 @@ let withWait = (answer: Response, name: string, ms: number): Response => {
   headers.set(WAITS, `${said ? `${said},` : ''}${name}=${ms}`)
   return headed(answer, headers)
 }
-
-let listingDoor = (request: Request, url: URL, kernel: boolean): boolean =>
-  request.method == 'GET' &&
-  (kernel
-    ? url.pathname == WAKE && !request.headers.has(WHOLE)
-    : plainRead(url) && ![
-      BRANCH,
-      'x-yak-base-release',
-      'x-yak-speaks',
-      HEED,
-      HEED_OPERATOR,
-      'x-yak-observe',
-      'x-yak-administrative',
-    ].some((h) => request.headers.has(h)))
 
 // Which plan a store composes: its kind's, or, for an app store whose data
 // requires @yaks/journal, `versions` (config.ts `appVersionsConfig`).
@@ -4344,39 +4324,13 @@ export class Store extends Durable {
     )
   }
 
-  async #door(
-    request: Request,
-    waking: boolean,
-    woke: number,
-  ): Promise<Response> {
-    let url = new URL(request.url), path = url.pathname
-    let kernel = request.headers.get('x-yak-kernel') == '1'
-    if (
-      this.#rewound && kernel && path == '/restart' && request.method == 'POST'
-    ) {
-      return this.#restart()
-    }
-    let notice = path == '/released' ? await releaseVersion(request) : null
-    if (notice instanceof Response) return notice
-    if (path == '/apply' && request.method == 'POST') {
-      try {
-        writeOptions(request, ['stamp'])
-      } catch (e) {
-        return refuse(e)
-      }
-    }
-    // The platform's admin's, through the kernel (sweep.ts): the file read out
-    // a page at a time as it stands (@yaks/durable-object/copy-door), whether
-    // or not the store is awake, made by no graph, counted and never stopped.
-    if (kernel && path == READ_OUT && request.method == 'POST') {
-      return copying(freely(this.#ctx.storage), await request.json())
-    }
-    if (kernel && path == '/dormant' && request.method == 'POST') {
-      await this.#sleep()
-      return json({ ok: true })
-    }
-    if (kernel && path == '/revive' && request.method == 'POST') {
-      return await reviveStore(this.#ctx.storage, {
+  #door = storeEntry({
+    rewound: () => this.#rewound,
+    restart: () => this.#restart(),
+    copy: (body) => copying(freely(this.#ctx.storage), body),
+    sleep: () => this.#sleep(),
+    revive: () =>
+      reviveStore(this.#ctx.storage, {
         activate: () => {
           this.#alarmRecovery.unrung(true)
           this.#dormant = false
@@ -4394,98 +4348,28 @@ export class Store extends Durable {
           await this.#arm(this.#now())
           this.#alarmRecovery.unrung(false)
         },
-      })
-    }
-
-    let clearing = kernel && path == '/face/clear' && request.method == 'POST'
-    if (clearing) {
-      // Consent is space-wide. Most of its apps may have no templates, even
-      // when a previous clearing left an empty image index behind.
+      }),
+    hasFaces: () => {
       let sql = freely(this.#ctx.storage, undefined, this.#measure)
-      if (!hasImages(sql) && !populated(sql, 'face_embedded')) {
-        return new Response(null, { status: 204 })
-      }
-    }
-    let inspecting = path == '/inspect'
-    if (inspecting && (!kernel || request.method != 'GET')) {
-      return json({ error: 'NotFound', message: 'no route' }, 404)
-    }
-    let listing = waking && listingDoor(request, url, kernel)
-    let name = request.headers.get('x-store')
-    // Before the door asks the ceiling: an instance restarted past a window
-    // (a deploy restarts every object) refuses here, before its start would
-    // name its payer.
-    this.#paying(name)
-    if (waking && !listing && !inspecting && name) {
-      this.#prepare().catch(() => {})
-    }
-    let checked = this.#awake()
-    let awake = typeof checked == 'boolean'
-      ? checked
-      : await waitingOn('dormancy', () => checked)
-    if (inspecting) {
-      try {
-        let sql = driver(this.#ctx.storage, undefined, this.#measure)
-        let state = inspectRetained(sql, this.kind, !awake, shapeOf)
-        if (state) {
-          return this.#physicalInspection(sql, url.searchParams, state) ??
-            refuse(
-              new Refused(
-                awake
-                  ? 'the store has no graph tables or write to dry-run'
-                  : 'a dry run needs the app running; omit seq for physical inspection, ' +
-                    'or restore the app from the trash before a dry run',
-              ),
-            )
-        }
-      } catch (e) {
-        if (stopped(e)) return refuse(e)
-        throw e
-      }
-    }
-    if (!awake) {
-      if (kernel && request.method == 'GET' && path == '/writes') {
-        let sql = driver(this.#ctx.storage, undefined, this.#measure)
-        let at = url.searchParams
-        let seq = at.has('seq') ? Number(at.get('seq')) : undefined
-        return Response.json(
-          writes(writeLog(sql), seq, at.get('recent') == '1'),
-        )
-      }
-      // A store in the trash still answers the kernel's trusted read: a
-      // store merge reads a retired app's rows without restoring it.
-      let reading = kernel && request.method == 'GET' && path == '/query' &&
-        url.searchParams.get('trusted') == '1'
-      if (
-        clearing || reading ||
-        kernel && path == '/move' && request.method == 'POST'
-      ) {
-        await this.#ensureStarted(request)
-        if (this.#refused) return this.#stalled()
-        let leave = await this.#enter(false)
-        try {
-          return await this.#serve(request)
-        } finally {
-          leave()
-        }
-      }
-      if (kernel && path == '/' && request.method == 'DELETE') {
-        await this.#fences.forget(name ?? '')
-        await clearStorage(this.#ctx.storage)
-        return json({ ok: true })
-      }
-      return this.#missing(request)
-    }
-    return this.#request(request, {
-      path,
-      kernel,
-      waking,
-      woke,
-      name,
-      listing,
-      notice,
-    })
-  }
+      return hasImages(sql) || populated(sql, 'face_embedded')
+    },
+    kind: () => this.kind,
+    paying: (name) => this.#paying(name),
+    prepare: () => this.#prepare(),
+    awake: () => this.#awake(),
+    driver: () => driver(this.#ctx.storage, undefined, this.#measure),
+    shape: shapeOf,
+    physical: (sql, at, state) => this.#physicalInspection(sql, at, state),
+    start: (request) => this.#ensureStarted(request),
+    refused: () => !!this.#refused,
+    stalled: () => this.#stalled(),
+    enter: (draft) => this.#enter(draft),
+    serve: (request) => this.#serve(request),
+    forget: (name) => this.#fences.forget(name),
+    clear: () => clearStorage(this.#ctx.storage),
+    missing: (request) => this.#missing(request),
+    request: (request, incoming) => this.#request(request, incoming),
+  })
 
   #request = storeRequest({
     refusal: (writing) => this.ceiling.refusal(writing),
