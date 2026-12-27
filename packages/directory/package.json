@@ -78,6 +78,7 @@
     "./store-frames": "./store-frames.ts",
     "./store-kernel": "./store-kernel.ts",
     "./store-uses": "./store-uses.ts",
+    "./store-routes": "./store-routes.ts",
     "./move-commit": "./move-commit.ts",
     "./query-answers": "./query-answers.ts",
     "./deaths": "./deaths.ts",

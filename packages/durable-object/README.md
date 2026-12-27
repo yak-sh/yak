@@ -975,6 +975,9 @@ that work computes, so a request that waited says so only by arriving late.
   request arrived, and `filled` whether the rows read account for the wait.
 - `./at-work`: `atWork(host)` runs each piece of an object's work, counts the
   rows it reads to it, and says which one a call runs within
+- `./object-state`: `ObjectState`, what the runtime gives a store's object;
+  `Time`, the time it keeps, with `clockOf` and `timeOf`; and `yielded`, which
+  lets waiting requests in between pieces of a long run
 - `./stage`: `once()` runs a start once and holds every caller that arrives
   before it finishes. `timed` reports a start, settle or replay that was slow.
 

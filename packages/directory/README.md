@@ -59,6 +59,8 @@ storage or transport; the client does not own either.
   whether it keeps a filter, when one is owed, and what follows each write
 - `store-uses`: `storeUses(host)`, the receipts an app's store sends of its use,
   and whose work each request is
+- `store-routes`: `routeKind(request)`, what a request to a store is called in
+  its row profile and reports
 - `store-frames`: `storeFrames(host)`, what a store notes of each frame its page
   sockets send
 - `store-kernel`: `storeKernel(host)`, what an app's store tells the directory

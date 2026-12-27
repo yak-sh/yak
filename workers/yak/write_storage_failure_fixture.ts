@@ -1,9 +1,10 @@
 // A storage exception that leaves the incarnation running must still answer
 // its waiting writer. The retained input then recovers through owner review.
-import { type State, Store } from './graph.ts'
+import type { ObjectState } from '@yaks/durable-object/object-state'
+import { Store } from './graph.ts'
 import { titling } from './testing.ts'
 
-export let writeStorageFailure = async (db: State['storage']) => {
+export let writeStorageFailure = async (db: ObjectState['storage']) => {
   let context = {
     storage: db,
     getWebSockets: () => [],

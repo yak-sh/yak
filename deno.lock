@@ -7200,6 +7200,7 @@
             "npm:@yaks/sync@0.2.43",
             "npm:@yaks/task@0.2.43",
             "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/timing@0.2.43",
             "npm:@yaks/tools@0.2.43",
             "npm:@yaks/trace@0.2.43",
             "npm:@yaks/tracker@0.2.43",

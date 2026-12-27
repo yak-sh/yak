@@ -14,7 +14,8 @@ import type { Actor, Bundle } from '@yaks/graph'
 import type { Level } from '@yaks/member'
 import { seededState, state } from './testing.ts'
 import { socketDirectory } from './socket-fixture.ts'
-import { Store, type Time } from './graph.ts'
+import type { Time } from '@yaks/durable-object/object-state'
+import { Store } from './graph.ts'
 import { cleanup, clock, test, until } from '@yaks/testing'
 
 let wire = (actor: Actor | null = { by: ADA }) => {

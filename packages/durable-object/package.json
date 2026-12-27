@@ -45,6 +45,7 @@
     "./wake-refusals": "./wake-refusals.ts",
     "./held": "./held.ts",
     "./at-work": "./at-work.ts",
+    "./object-state": "./object-state.ts",
     "./stage": "./stage.ts"
   },
   "license": "Apache-2.0",

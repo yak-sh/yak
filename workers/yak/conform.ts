@@ -12,13 +12,14 @@
 // friends for every other file in it. @yaks/durable-object and @yaks/workerd
 // keep the same gate, for the same reason.
 
-import { type State, Store } from './graph.ts'
+import type { ObjectState } from '@yaks/durable-object/object-state'
+import { Store } from './graph.ts'
 
 let ctx = null as unknown as DurableObjectState
 
 // The object is constructed the way the runtime constructs it: with its own
 // state, whole.
-let _state: State = ctx
+let _state: ObjectState = ctx
 let store = new Store(ctx)
 
 // And it answers the three handlers the runtime calls, with the runtime's own

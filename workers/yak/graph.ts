@@ -19,12 +19,11 @@ import { storeGuard } from '@yaks/store/store-guard'
 import { storeFences } from '@yaks/directory/store-fences'
 import { callerLeft } from '@yaks/store/caller-left'
 import { slowRequests } from '@yaks/directory/slow-requests'
-import { mending } from '@yaks/durable-object/directory-protocol'
 import { type StoreRewinds, storeRewinds } from '@yaks/store/store-rewinds'
 import { confirmations, storeHeld } from '@yaks/store/store-held'
 import { storeAnswer } from '@yaks/store/store-answer'
 import { gitLoan } from '@yaks/directory/directory-git'
-import { TRASH_DOORS, trashDoors } from '@yaks/store/graph-trash'
+import { trashDoors } from '@yaks/store/graph-trash'
 import { kernelOnly } from '@yaks/store/kernel-door'
 import { uploadDoors } from '@yaks/blob/upload-doors'
 import { formDoors } from '@yaks/forms/store-doors'
@@ -40,7 +39,7 @@ import { shapeOf } from './store-schema.ts'
 import { KV, type Shape } from '@yaks/store/store-schema'
 import { storeMemory } from '@yaks/store/store-memory'
 import { storeFitting } from '@yaks/store/store-fitting'
-import { copyOf, READS } from '@yaks/directory/directory-copy'
+import { copyOf } from '@yaks/directory/directory-copy'
 import { recoverDirectory } from '@yaks/directory/directory-rewind'
 import { lightListing } from '@yaks/store/light-listing'
 import { storeSchedule } from '@yaks/store/store-schedule'
@@ -105,7 +104,6 @@ import {
 } from '@yaks/connections/credential-draft-move'
 import { installedProviders } from '@yaks/model/graph'
 import { planting, providerRows } from './provider-names.ts'
-import { APP_REWIND } from '@yaks/durable-object/bookmarks'
 import { mint } from '@yaks/graph/mint'
 import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
 import { embeddings } from './metered.ts'
@@ -193,7 +191,6 @@ import {
   type Subs,
   subscriptions,
   type Tags,
-  type Timer,
 } from '@yaks/api'
 import { blobRead, sqliteBlobs } from '@yaks/blob'
 import { keptFaces } from '@yaks/face/kept-faces'
@@ -220,8 +217,6 @@ import { columns } from '@yaks/sqlite/physical'
 import {
   clearStorage,
   driver,
-  type DurableSql,
-  type DurableStorage,
   type Hibernation,
   looped,
   profile,
@@ -238,18 +233,16 @@ import {
 import { restoreSockets } from '@yaks/durable-object/restore-sockets'
 import { storeVisits } from '@yaks/durable-object/store-visits'
 import { earliest } from '@yaks/durable-object/alarm'
+import { Durable, type Spec } from '@yaks/durable-object/object'
 import {
-  Durable,
-  type Spec,
-  type State as Held,
-} from '@yaks/durable-object/object'
-import {
-  claimed,
-  doors,
-  type Effects,
-  PATHS as EFFECT_PATHS,
-  readDoors,
-} from '@yaks/effects'
+  clockOf,
+  type Closable,
+  type ObjectState,
+  type Time,
+  timeOf,
+  yielded,
+} from '@yaks/durable-object/object-state'
+import { doors, type Effects, readDoors } from '@yaks/effects'
 import { standDoor } from '@yaks/tools/stand'
 import { turnDoor, type Turns } from '@yaks/session/turn-door'
 import { fields, find, indexedText, worded } from '@yaks/fts'
@@ -264,11 +257,13 @@ import {
   queueOf,
   texts,
 } from '@yaks/embedding'
-import { type Clock, isPromise, lazy, sleep, system } from '@yaks/fp'
+import { isPromise, lazy, sleep } from '@yaks/fp'
 import '@yaks/trace/local'
-import { setImmediate } from 'node:timers'
 import { during, peek, shareChannel } from '@yaks/trace'
-import { type RequestTraces, requestTraces } from '@yaks/timing/traced'
+import type { RequestTraces } from '@yaks/timing/traced'
+import { storeTraces } from '@yaks/store/store-traces'
+import { callWork } from '@yaks/store/call-work'
+import { routeKind } from '@yaks/directory/store-routes'
 import { physicalAnswer } from '@yaks/store/store-physical'
 import { gravesTold, MOURN, mournDoor, MOURNED } from '@yaks/directory/deaths'
 import { mourned } from './deaths.ts'
@@ -367,7 +362,7 @@ import { fetch as directoryFetch, inTrash } from './directory.ts'
 import { pagePresence } from '@yaks/directory/page-presence'
 import { personLine } from '@yaks/directory/person-lines'
 import { personWatch } from '@yaks/directory/person-watch'
-import { USED, using } from '@yaks/directory/used'
+import { using } from '@yaks/directory/used'
 import { eidDoor } from '@yaks/directory/eid-door'
 import { storeEids } from '@yaks/directory/store-eids'
 import { asked, storeFrames } from '@yaks/directory/store-frames'
@@ -441,63 +436,6 @@ let wordsOf = (shape: Shape): Words => {
   return words
 }
 
-/**
- * The slice of a `DurableObjectState` this object needs: its storage, and its
- * hibernatable sockets. A Worker's own `DurableObjectState` satisfies it.
- *
- * Two things beyond @yaks/durable-object's own slice, because the platform asks
- * this object for them and no app ever does. `databaseSize` is how many bytes
- * it holds — the only per-app storage figure that exists, since Cloudflare's
- * storage dataset has no per-object dimension (the store tells the directory,
- * `#weigh`). `deleteAll` is the one way to empty an object: dropping the tables
- * leaves metadata behind, and an object whose storage is empty ceases to exist.
- */
-export type State = Held & {
-  id?: { toString(): string }
-  // Detached work belongs to this incarnation's runtime context, which keeps
-  // its storage alive until that work has finished.
-  waitUntil?(work: Promise<unknown>): void
-  // How long this runtime takes to send an answer on once its caller has read
-  // it, which work behind the answer waits out (running.ts `BEAT`, workerd's
-  // when unset). A stand-in that has sent it by then says 0.
-  beat?: number
-  // A host's page sizes for deferred work, and pages per seeding pass.
-  work?: { seedRows?: number; seedPages?: number; moveRows?: number }
-  storage: DurableStorage & {
-    sql: DurableSql & { databaseSize: number }
-    deleteAll(): Promise<void>
-    // Cloudflare's point-in-time recovery, which is a whole store's way back
-    // (recover.ts, T-34507): where this object's SQLite stands now, the
-    // bookmark for a moment in the last thirty days, and the one to restore to
-    // when it next starts. Optional because a back-end may not offer them —
-    // local workerd answers the first and refuses the other two — and the door
-    // says so rather than pretending.
-    getCurrentBookmark?(): Promise<string>
-    getBookmarkForTime?(at: number | Date): Promise<string>
-    onNextSessionRestoreBookmark?(bookmark: string): Promise<string>
-    // The object's key-value memory: what it knows before it opens its SQL,
-    // whether it is dormant or when it expires. Its alarm (`Held`) is this
-    // store's whole clock (D-37562): every wake row it holds is owed at an
-    // instant, and the earliest of them is what the runtime is asked to come
-    // back for.
-    get?<T>(key: string): Promise<T | undefined>
-    put?(key: string, value: unknown): Promise<void>
-    // Whatever was written, made durable before the object restarts itself
-    // (`#relocation`): a restart drops writes still in flight.
-    sync?(): Promise<void>
-  }
-  // Restarting the object on the spot, which is how a recovery takes effect
-  // now rather than at the next wake (`#rewinds`). Optional for the same
-  // reason: the stand-in has no session to end.
-  abort?(reason?: string): void
-  // A socket's tags, as the runtime holds them across hibernation: a page on
-  // a branch is tagged with it (`#onBranch`), so each branch's sockets are
-  // its own and main's are the untagged. A closed socket's tags are gone.
-  acceptWebSocket(ws: Wire, tags?: string[]): void
-  getWebSockets(tag?: string): Wire[]
-  getTags?(ws: Wire): string[]
-}
-
 /** The Worker's store capabilities lent to its own facets: what any host
  * lends an app store's (@yaks/store/lent), and the Worker's own. The
  * address and commands arrive on later requests, so a facet reads them when
@@ -550,23 +488,6 @@ export type Stored = Lent & {
 export type Bindings = Partial<Env> & {
   STORE?: Namespace
 }
-
-/** A Store's clock: the time its traces, row profile and write log are
- * stamped with, its wakes, alarms and effects keep, and the time and timers
- * its live queries and their sockets run on (@yaks/api `subscriptions`), its
- * directory reads and its model's deadline wait on; unset, the kernel's
- * (env.ts `CLOCK`), else the runtime's. Every Store in a process shares the
- * runtime's clock, so a test that moves one Store's time gives it a clock of
- * its own instead of faking the runtime's. */
-export type Time = { now?: () => number; timer?: Timer }
-
-// The kernel's clock as a Store's time, and a Store's time as a clock.
-let timeOf = (clock?: Clock): Time =>
-  clock ? { now: clock.now, timer: (fn, ms) => clock.after(ms, fn) } : {}
-let clockOf = ({ now, timer }: Time): Clock => ({
-  now: now ?? system.now,
-  after: timer ? (ms, fn) => timer(fn, ms) : system.after,
-})
 
 // What the object remembers about itself, and the table it remembers it in.
 // One row per word — the object's SQLite is the only memory that survives an
@@ -650,64 +571,9 @@ type Word =
   // their keys as one JSON object, kept here rather than as rows, which the
   // app's other readers could query.
   | `storage:${string}`
-// The object yielded between pieces of a long run, so the requests waiting on
-// it are let in: the next task, not a zero timer, since a timer set five
-// timers deep waits at least 4 ms (HTML's timer rule, which Deno keeps), and a
-// run yields once a piece.
-let yielded = () => new Promise<void>((turn) => void setImmediate(turn))
-
-// A hibernatable socket the runtime will also close for us.
-type Closable = Wire & { close?(code: number, reason: string): void }
-
-// Request paths become profile labels only for known Store doors. An arbitrary
-// caller path or method must not create a new label.
-let routes = new Set([
-  '/',
-  '/vocab',
-  '/vocab.json',
-  '/uses',
-  '/storage',
-  '/tools',
-  '/graph',
-  '/restore',
-  APP_REWIND,
-  '/writes',
-  '/effects',
-  MOURN,
-  '/alarm',
-  CHECK_ALARM,
-  '/expires',
-  '/move',
-  '/call',
-  '/recover',
-  ...TRASH_DOORS,
-  '/book',
-  '/ws',
-  '/person/ws',
-  '/apply',
-  '/query',
-  READS,
-  USED,
-  '/eids',
-  '/embeddings/owed',
-  ...Object.values(EFFECT_PATHS),
-])
-let routeKind = (request: Request): string => {
-  let url = new URL(request.url), path = url.pathname
-  if (
-    request.headers.get('x-store') == PLATFORM_STORE && mending(request, url)
-  ) {
-    return 'serving copy mend'
-  }
-  return routes.has(path) &&
-      ['GET', 'POST', 'PUT', 'DELETE'].includes(request.method)
-    ? `${request.method} ${path}`
-    : 'http other'
-}
-
 export class Store extends Durable {
   #load: Load
-  #ctx: State
+  #ctx: ObjectState
   #vocab!: Vocab
   #personal: Personal = {}
   #graph!: Graph
@@ -965,7 +831,7 @@ export class Store extends Durable {
   })
 
   constructor(
-    ctx: State,
+    ctx: ObjectState,
     bind: Bindings = {},
     rules: Rule[] = RULES,
     time: Time = timeOf(bind.CLOCK),
@@ -994,52 +860,16 @@ export class Store extends Durable {
     )
     this.#bind = bind
     this.#rules = rules
-    this.#traces = requestTraces({
+    this.#traces = storeTraces({
       owner: this,
       package: 'workers/yak',
       now: this.#now,
       off: bind.STORE_TRACING == 'off',
-      deliver: bind.ERRORS && ((rows) => {
-        let queue = bind.ERRORS!, store = this.#name()
-        // A trace is already complete. Queue latency must not hold the
-        // response it describes. Deliver the whole capture in one send.
-        this.#behind(async () => {
-          try {
-            await queue.send(rows)
-          } catch (error) {
-            defect(error, { request: 'trace delivery', store })
-          }
-        })
-      }),
-      // HTTP already carries vouched scope. Alarms/sockets can use metadata
-      // planted by deploy/control, but only selected work pays for that lookup.
-      scope: (request) => ({
-        space: request?.headers.get('x-yak-space') ??
-          (this.#started.ran ? this.#memory.said('space') : null),
-        app: request?.headers.get('x-yak-app') ??
-          (this.#started.ran ? this.#memory.said('app') : null),
-      }),
-      // The directory has no app scope for a tracker trace. The operator who
-      // asked for this capture can still see the statement costs in its log.
-      requested: (name, spans, rowsRead) => {
-        if (this.kind != 'directory' || rowsRead < 10_000) return
-        let costs = profile(({ total, statements }) =>
-          console.log(
-            'yak directory request rows',
-            name,
-            JSON.stringify({ total, statements }),
-          )
-        )
-        for (let span of spans) {
-          if (span.kind != 'sql' || span.stage != 'end') continue
-          costs.observe({
-            shape: span.name,
-            rowsRead: span.counts?.rowsRead ?? 0,
-            rowsWritten: span.counts?.rowsWritten ?? 0,
-          })
-        }
-        costs.flush()
-      },
+      queue: () => bind.ERRORS,
+      behind: (work) => this.#behind(work),
+      name: () => this.#name(),
+      remembered: (key) => this.#started.ran ? this.#memory.said(key) : null,
+      directory: () => this.kind == 'directory',
     })
     // What this object's statements may cost before it stops until a window
     // ends (@yaks/durable-object `bounded`, refusing as defects-runtime.ts
@@ -2177,25 +2007,16 @@ export class Store extends Durable {
   // What this store answers a kernel that runs its recorded calls. That runner
   // claims a call as its run's lease token, fresh each time the run is taken,
   // so a claim outlives neither its lease nor its run.
-  #callWork: Calls = {
-    tool: (to) => this.#host.registry.get(to),
-    command: (name) => {
-      let declared = readTools(this.#get('tools') || '{}')
-      return Object.hasOwn(declared, name) ? declared[name] : undefined
-    },
-    graph: () => this.#host.graph,
-    records: () =>
-      this.#kernelWrites.records(this.#host.graph, this.#get('app')),
-    caller: async (actor) => {
-      let app = this.#get('app')
-      if (!app) throw new Refused('The app is unavailable.')
-      let { person, level } = await this.#callers.inApp(app, actor)
-      return { person, level }
-    },
-    live: async (holder) =>
-      holder == this.#incarnation ||
-      await claimed(this.#kernelWrites.graph(this.#graph), holder, this.#now()),
-  }
+  #callWork: Calls = callWork({
+    host: () => this.#host,
+    commands: () => readTools(this.#get('tools') || '{}'),
+    app: () => this.#get('app'),
+    records: (graph, app) => this.#kernelWrites.records(graph, app),
+    caller: (app, actor) => this.#callers.inApp(app, actor),
+    kernel: () => this.#kernelWrites.graph(this.#graph),
+    incarnation: () => this.#incarnation,
+    now: () => this.#now(),
+  })
 
   // ---- the clock (D-37562) -------------------------------------------------
   //

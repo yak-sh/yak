@@ -1,13 +1,13 @@
 // Cold Store incarnations share in-memory storage and an accepted socket.
 import { Store } from './graph.ts'
-import type { State } from './graph.ts'
+import type { ObjectState } from '@yaks/durable-object/object-state'
 import type { Namespace } from '@yaks/durable-object/door'
 import { useUntil } from '@yaks/directory/used'
 import { EPOCH } from '@yaks/directory/directory-copy'
 
 let INCARNATIONS = 2
 
-export let reconnect = async (storage: State['storage']) => {
+export let reconnect = async (storage: ObjectState['storage']) => {
   let app = crypto.randomUUID(),
     person = crypto.randomUUID(),
     space = crypto.randomUUID(),
