@@ -30,6 +30,9 @@ equal(best.reads, 2)
 release notes, and links to it and the versions beside it. `./ui` is its card in
 the kit and style guide.
 
+`./preview-scripts` names the scripts an app's preview links run, for a host
+that binds connections to each.
+
 ## Compiling a release
 
 `./compiler` is what yaks.app lends @yaks/esbuild's compile: a release's

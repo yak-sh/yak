@@ -125,6 +125,12 @@ storage or transport; the client does not own either.
   `publishing{paths}`, in the transaction that writes its `public_file` rows
   (`pathsOf`).
 
+## Connection work
+
+`./connections-effects` declares what the directory owes its spaces'
+connections, and `./connection-work` does it on the host that holds the vault:
+`connectionWorks` takes that host's connection reads, mailboxes and letters.
+
 ## Friends, listings and letter links
 
 - `friend-relationship`, `friend-standing`, `friend-recipient`: a friendship two

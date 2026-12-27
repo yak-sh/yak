@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./preview-scripts": "./preview-scripts.ts",
     "./tools": "./app-tools.ts",
     "./build-worker": "./build-worker.ts",
     "./effects": "./effects.ts",
