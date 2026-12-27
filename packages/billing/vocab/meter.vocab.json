@@ -33,6 +33,10 @@
         "fired.at"
       ],
       "target": ".wake&.sweep.kind=meter",
+      "resource": {
+        "key": "meter",
+        "slots": 4
+      },
       "description": "Each hour, read what every app used and owe a run for each space, which names it in its arguments: that run writes the space's meter and its apps', charges its files past the allowance, and tells its owners what they are owed."
     },
     "tend_numbers": {
