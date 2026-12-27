@@ -6,7 +6,8 @@ import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { platform, signedInAs } from './testing.ts'
-import * as gallery from './gallery.ts'
+import { REVIEW as GALLERY_REVIEW } from '@yaks/gallery/review-ticket'
+import { galleryReview } from './listing-pages.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf, META } from './directory.ts'
 import { operatorMemory, storeApi, unwatched } from './operator-testing.ts'
@@ -417,13 +418,13 @@ test("a skill's review link decides only the version it was sent for", async () 
   let door = async (link: string, post = false) => {
     let t = new URL(link).searchParams.get('t')!
     let req = post
-      ? new Request(`https://yaks.app${gallery.REVIEW}`, {
+      ? new Request(`https://yaks.app${GALLERY_REVIEW}`, {
         method: 'POST',
         headers: { cookie },
         body: new URLSearchParams({ t }),
       })
       : new Request(link, { headers: { cookie } })
-    let r = (await gallery.answer(req, env, gallery.REVIEW, dir, call))!
+    let r = (await galleryReview(req, env, GALLERY_REVIEW, dir, call))!
     return { status: r.status, html: await r.text() }
   }
   let asked = async () => {

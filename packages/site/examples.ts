@@ -2,7 +2,7 @@
 // address in the demo space (@yaks/gallery/gallery-listings `DEMO`), its name and what it is
 // for. A page names its demos in its file. Each wears the platform's
 // `featured` mark, which is what lets the gallery serve a
-// private one's picture (gallery.ts `featured`); an app added here is featured
+// private one's picture (@yaks/gallery/app-picture `featured`); an app added here is featured
 // with `gallery_feature` so its card has its picture.
 
 /** Where the demo space's apps are, each at its slug under it. */

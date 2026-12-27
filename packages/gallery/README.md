@@ -28,6 +28,18 @@ of its own is compiled by today's.
 Where a copy lands and the sandbox it can be put in are every door's, so they
 stay in `@yaks/platform/installs`.
 
+## The public pages
+
+A host lends the site's header (@yaks/site/shell `Drawn`) and who is signed in.
+
+- `gallery-page`: the gallery, and an app as a card of it.
+- `app-picture`: the picture an app is shown by, and the address serving it.
+- `home-examples`: the demo space's apps, spliced into the home page's file.
+- `review-letters`, `review-ticket`, `review-page`: the letters a review is
+  asked for with, the signed links they carry, and the page those links open.
+- `reputation-view`: how a reputation and a standing are drawn.
+- `gallery-demo`: the demo space's copy of a listed app.
+
 ## The install page
 
 `@yaks/gallery/install-page` is the page where a person installs a listed app:

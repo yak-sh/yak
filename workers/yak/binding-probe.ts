@@ -20,7 +20,7 @@ import { assets, kv } from '../../packages/workerd/testing.ts'
 import { readAsset } from './site-assets-probe.ts'
 import { catalogue } from '../../packages/workers-ai/testing.ts'
 
-/** How many gallery cards a page draws (gallery.ts `card`), whatever other
+/** How many gallery cards a page draws (@yaks/gallery/gallery-page `card`), whatever other
  * classes a card wears beside its own. */
 export let cards = (html: string) =>
   html.match(/class="[^"]*\bMake_Card\b[^"]*"/g)?.length ?? 0

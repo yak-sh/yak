@@ -255,7 +255,7 @@ export type AppInfo = {
   // it was installed from, null unless it was.
   published: Offer | null
   installed: Pin | null
-  // Where this offer stands with the gallery (gallery.ts, T-34476): null for
+  // Where this offer stands with the gallery (@yaks/gallery/gallery-review, T-34476): null for
   // every app that never asked, which is almost all of them.
   gallery: Gallery | null
   // Whether the platform features it (`featured`, T-160642).
@@ -346,7 +346,7 @@ export type Pin = {
   sandboxed: string | null
 }
 
-// Where a published app stands with the gallery (gallery.ts, T-34476): when
+// Where a published app stands with the gallery (@yaks/gallery/gallery-review, T-34476): when
 // its owner asked to be shown on yaks.app, and when we said yes. Asked and not
 // yet listed is the waiting state. A decline clears both and keeps its review.
 export type Gallery = {

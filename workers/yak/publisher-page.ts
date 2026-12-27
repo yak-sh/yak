@@ -3,7 +3,7 @@
 // what yaks.app says of it, the installs across all of it, and the space's own
 // web address.
 //
-// It shows what is already public: the apps the gallery listed (gallery.ts),
+// It shows what is already public: the apps the gallery listed (@yaks/gallery/gallery-listings),
 // the skills yaks.app reviewed and listed (skill-page.ts), and the
 // integrations the space listed in the integration directory
 // (integrations.ts). A space that shares none of these has no page, so the
@@ -17,7 +17,8 @@ import { type Listed, listingIn } from '@yaks/connections/integrations'
 import { type Directory, NO_UPTAKE, type SkillOffer } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-import { card, listed, openable, type Shown } from './gallery.ts'
+import { card } from '@yaks/gallery/gallery-page'
+import { listed, openable, type Shown } from '@yaks/gallery/gallery-listings'
 import {
   integrationLogo,
   PUBLISHER,

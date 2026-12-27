@@ -1119,7 +1119,7 @@
     display: none;
   }
 
-  /* The gallery (gallery.ts), a page kind on its <body>: a grid of cards
+  /* The gallery (@yaks/gallery/gallery-page), a page kind on its <body>: a grid of cards
      as wide as the home page's, so as many columns fit as the screen has
      room for. */
   .Gallery {
@@ -1142,7 +1142,7 @@
     gap: var(--gap);
   }
 
-  /* A gallery entry (gallery.ts) is a card: its head the app's name and the
+  /* A gallery entry (@yaks/gallery/gallery-page) is a card: its head the app's name and the
      copy it offers, then its picture. The app's own share card where it has
      one, and the platform tile where it does not; a picture from somebody
      else's app is any shape it likes, so the box is what fixes the row:

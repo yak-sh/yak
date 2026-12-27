@@ -95,9 +95,9 @@ let signIn: SignIn<Env> = signInOf<Env>({
       back,
       dirOf(env),
       async (space, app) =>
-        (await import('./gallery.ts')).pictureOf(env, space, app),
+        (await import('@yaks/gallery/app-picture')).pictureOf(env, space, app),
       async (space, app) =>
-        (await import('./gallery.ts')).shotOf(space, app, env),
+        (await import('@yaks/gallery/app-picture')).shotOf(space, app, env),
     ),
   installVersion,
   letterRows,

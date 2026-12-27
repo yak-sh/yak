@@ -107,7 +107,7 @@ export let data = () => ({
 
 /** More examples, one card at a time (carousel.js): apps in yourname's space,
  * each named by its address there (`data-demo`), which the served page swaps
- * for the gallery's cards (gallery.ts `showcase`), and under them what a
+ * for the gallery's cards (@yaks/gallery/home-examples `showcase`), and under them what a
  * visitor can do with one, the snippet at `note` with its `slots`. */
 export let Examples = (
   { note, slots, apps = HOME }: {

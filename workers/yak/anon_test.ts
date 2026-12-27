@@ -25,7 +25,7 @@ let OPEN = [
   'app_published',
   'feedback',
   // The gallery: the apps their owners asked us to show, which is a public
-  // page whether or not anybody has signed in (gallery.ts, T-34478).
+  // page whether or not anybody has signed in (@yaks/gallery/gallery-page, T-34478).
   'gallery_search',
   'guide',
   // The integration directory: a public page too (integrations.ts, T-132636).

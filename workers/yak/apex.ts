@@ -32,7 +32,8 @@ import * as dirPart from './directory.ts'
 import { directory, directoryOf } from './directory.ts'
 import { copyOf } from '@yaks/directory/directory-copy'
 import { bound, type Env, type Handler } from './env.ts'
-import * as gallery from './gallery.ts'
+import { REVIEW as GALLERY_REVIEW } from '@yaks/gallery/review-ticket'
+import { galleryReview } from './listing-pages.ts'
 import * as skillPage from './skill-page.ts'
 import * as install from './install.ts'
 import * as appPage from './app-page.ts'
@@ -620,9 +621,9 @@ export let routes = (env: Env): Passing[] => {
       (req, path) => publisherPage.answer(req, env, path, listed()),
     ),
     // The gallery's ticketed review stays on this uncached gateway.
-    ...on(gallery.REVIEW, async (req, path) => {
+    ...on(GALLERY_REVIEW, async (req, path) => {
       let { call } = await import('./tools.ts')
-      return gallery.answer(req, env, path, listed(), call)
+      return galleryReview(req, env, path, listed(), call)
     }),
     // The MCP tools called by hand (@yaks/connector/mcp-repl): a signed-in page
     // of the apex's own, the one origin `/mcp` takes a cookie from.

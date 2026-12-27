@@ -10,31 +10,31 @@ import type { App, Gallery, Space } from '@yaks/platform/directory-types'
 import { decision, submission, unlike } from '@yaks/gallery/gallery-review'
 import {
   bound,
-  card,
   CODE_REVIEW,
-  codeReviewLetter,
   door,
-  examples,
-  found,
-  hostedPage,
-  IMAGE,
-  image,
-  install,
-  letter,
-  LIST,
-  listed,
-  made,
-  page,
-  pictured,
-  reputing,
-  screenshot,
-  searched,
   settled,
-  showcase,
-  type Shown,
   ticket,
   ticketed,
-} from './gallery.ts'
+} from '@yaks/gallery/review-ticket'
+import { card } from '@yaks/gallery/gallery-page'
+import { codeReviewLetter, letter } from '@yaks/gallery/review-letters'
+import {
+  examples,
+  hostedPage,
+  LIST,
+  made,
+  showcase,
+} from '@yaks/gallery/home-examples'
+import {
+  found,
+  install,
+  listed,
+  reputing,
+  searched,
+  type Shown,
+} from '@yaks/gallery/gallery-listings'
+import { IMAGE, image, pictured, screenshot } from '@yaks/gallery/app-picture'
+import { galleryPage as page } from './listing-pages.ts'
 import { said } from '@yaks/gallery/gallery-listings'
 import { token } from '@yaks/graph'
 import { reputed } from '@yaks/gallery/gallery-reputation'

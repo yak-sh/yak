@@ -90,7 +90,8 @@ import {
   stamping,
   url as appUrl,
 } from './directory.ts'
-import { codeReviewLetter, ownerLetter, pictureOf } from './gallery.ts'
+import { codeReviewLetter, ownerLetter } from '@yaks/gallery/review-letters'
+import { pictureOf } from '@yaks/gallery/app-picture'
 import { submission } from '@yaks/gallery/gallery-review'
 import { payments, plans } from './payments.ts'
 import { demonstrate } from '@yaks/gallery/gallery-demo'

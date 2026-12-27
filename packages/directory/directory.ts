@@ -3102,7 +3102,7 @@ export let directoryRows = (rows: {
           })`,
         ),
       ),
-    // The gallery's listings (gallery.ts `listed`) in one trip: every read
+    // The gallery's listings (@yaks/gallery/gallery-listings `listed`) in one trip: every read
     // names the listing rather than eids an earlier read found, so they go
     // out together (directory-copy.ts `gathered`). The uptakes are
     // `uptakes`', where an app's installs are its copies.

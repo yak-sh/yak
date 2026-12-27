@@ -109,7 +109,7 @@ let LISTED = [
   'fee',
 ]
 // What home and /gallery show of a published app beside its listing
-// (gallery.ts `shown`): its offer, its title, where it answers, and who may
+// (@yaks/gallery/gallery-listings `shown`): its offer, its title, where it answers, and who may
 // open it. A release changes none of these, so it leaves them in the cache.
 let LISTING = ['published', 'doc', 'installed', 'demo', ...ROUTING]
 let lists = (b: Bundle) =>
@@ -284,7 +284,7 @@ export let owed = (
       if (row?.app) {
         if ('withdrawn' in b) tags.add(uploadTag(b.entity.eid))
         if ((row.published || 'published' in b) && lists(b)) tags.add(SITE_TAG)
-        // A card with no screenshot points where its files say (gallery.ts
+        // A card with no screenshot points where its files say (@yaks/gallery/app-picture
         // `CARD`), so a release of a published app moves it.
         if (row.published && sets(b.app, ['source']) && !shot(row)) {
           tags.add(cardTag(b.entity.eid))

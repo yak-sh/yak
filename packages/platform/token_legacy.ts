@@ -74,7 +74,7 @@ let OLD: Partial<Record<Use, (v: unknown) => boolean>> = {
     only(v, ['space', 'person', 'exp'], ['forever']) && str(v.space) &&
     str(v.person) && ms(3600)(v.exp) &&
     (!('forever' in v) || v.forever === true),
-  // gallery.ts `ticket`: {app, list, exp in ms}, a week; still in ms today.
+  // @yaks/gallery/review-ticket `ticket`: {app, list, exp in ms}, a week; still in ms today.
   review: (v) =>
     only(v, ['app', 'list', 'exp']) && str(v.app) &&
     typeof v.list == 'boolean' && ms(7 * DAY)(v.exp),

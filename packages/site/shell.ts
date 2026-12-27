@@ -107,3 +107,6 @@ export let drawnUnder = (top: string) =>
   if (preload) page.headers.append('link', styleHint(asset(preload, SHEET)))
   return page
 }
+
+/** A page drawn under one header ({@link drawnUnder}), as a host lends it. */
+export type Drawn = ReturnType<typeof drawnUnder>

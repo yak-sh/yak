@@ -3753,9 +3753,18 @@ importers:
       '@yaks/host':
         specifier: 0.2.43
         version: link:../host
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
+      '@yaks/identity':
+        specifier: 0.2.43
+        version: link:../identity
+      '@yaks/mail':
+        specifier: 0.2.43
+        version: link:../mail
       '@yaks/member':
         specifier: 0.2.43
         version: link:../member
@@ -3768,6 +3777,12 @@ importers:
       '@yaks/selling':
         specifier: 0.2.43
         version: link:../selling
+      '@yaks/serving':
+        specifier: 0.2.43
+        version: link:../serving
+      '@yaks/site':
+        specifier: 0.2.43
+        version: link:../site
       '@yaks/store':
         specifier: 0.2.43
         version: link:../store

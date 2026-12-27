@@ -57,7 +57,7 @@ export type Use =
   | 'consent' // the OAuth consent form (identity.ts)
   | 'erase' // a space's deletion ticket (erase.ts)
   | 'confirm' // an act only a person may confirm (@yaks/identity/confirm)
-  | 'review' // a gallery review ticket (gallery.ts)
+  | 'review' // a gallery review ticket (@yaks/gallery/review-ticket)
   | 'invite' // an invitation's accept link (workers/yak/invite.ts)
   | 'page' // a sandboxed app's page speaking to its own API (page-token.ts)
   | 'service' // retained cross-app customer authority, rechecked against its connection

@@ -1,7 +1,7 @@
 // Each published app's own page on yaks.app (T-131911, D-131886 item 21):
 // what it is, who made it, a way to open it and a way to make your own copy,
 // which a priced app sells (D-464, @yaks/selling/price),
-// at https://yaks.app/apps/<name> (gallery.ts `pageAt`), where <name> is the platform-wide name it
+// at https://yaks.app/apps/<name> (@yaks/platform/routes `pageAt`), where <name> is the platform-wide name it
 // is published under (tools.ts app_publish), the one `app_install` takes.
 //
 // Opening the app comes first, because a stranger who has not seen it has not
@@ -12,14 +12,20 @@
 // Every published app has one, listed or not, the way every published app
 // already has its install page: it describes the person's own app to whoever
 // they send it to, and is never on a page of ours or in a search engine until
-// the gallery has listed it (gallery.ts). Unpublishing takes it away at once,
+// the gallery has listed it (@yaks/gallery/gallery-review). Unpublishing takes it away at once,
 // since it reads the offers (`shown`) and is served uncached, as the install
 // page is.
 import { mode, reads } from '@yaks/member'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { caught } from '@yaks/workerd/defects'
-import { openable, pictureOf, reputing, type Shown, shown } from './gallery.ts'
+import {
+  openable,
+  reputing,
+  type Shown,
+  shown,
+} from '@yaks/gallery/gallery-listings'
+import { pictureOf } from '@yaks/gallery/app-picture'
 import { PAGE, pageAt, publisherAt } from '@yaks/platform/routes'
 import { reputationOf } from '@yaks/gallery/reputation-view'
 import { createElement as h, type ReactNode } from 'react'

@@ -204,7 +204,7 @@ export let platformFee = (
  * The rate as the pricing page says it. The page is a file — hand-written,
  * crawled, served straight off the assets binding — so the live rate is
  * spliced into one marked element on the way out, the way the home page's
- * showcase is (gallery.ts `made`). The number in the file stays the fallback,
+ * showcase is (@yaks/gallery/home-examples `made`). The number in the file stays the fallback,
  * which is what a crawler reading the repo sees and what serves if the
  * directory will not answer. The element may carry more attributes than its
  * class, as the slot of the sentence it sits in (@yaks/site/copy).

@@ -9,7 +9,7 @@ import { score } from '@yaks/names'
 // instructions an agent follows, and the ones people share are where
 // instructions to fetch an address, read a secret or send something out hide
 // (C-160635: 13.4% of 3,984 skills had a critical issue). So each version
-// published asks the gallery's review again (gallery.ts): an agent reads a
+// published asks the gallery's review again (@yaks/gallery/gallery-review): an agent reads a
 // stranger's skill first, and yaks.app's owner decides. Until he says yes the
 // version is not installable, and a copy someone already took stays the text
 // it took. An installed copy is pinned to the version it took, and
@@ -49,7 +49,7 @@ import {
   review,
   type Verdict,
 } from '@yaks/gallery/gallery-review'
-import { door, ticket } from './gallery.ts'
+import { door, ticket } from '@yaks/gallery/review-ticket'
 import { mail } from './mail-host.ts'
 import { SLUG } from '@yaks/platform/names'
 import { reputation, reputed } from '@yaks/gallery/gallery-reputation'

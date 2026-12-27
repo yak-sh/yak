@@ -4,7 +4,7 @@ import type { Directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { app, space } from './directory-fixture.ts'
 import { linked } from '@yaks/identity/signin-preview'
-import { shotOf } from './gallery.ts'
+import { shotOf } from '@yaks/gallery/app-picture'
 import { installAt } from '@yaks/platform/routes'
 
 // A directory holding the space `grove`, its front page `home` and its app

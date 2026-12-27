@@ -611,7 +611,7 @@ let operated = async (
   }
   let c = lent.clock ?? clock()
   // Reading is the platform admin's in every space, the way the graph
-  // tier is: a gallery code review reads a stranger's files (gallery.ts).
+  // tier is: a gallery code review reads a stranger's files (@yaks/gallery/review-letters).
   let write = writesFiles(op)
   let { space, app, who } = await c.time(
     'inApp',

@@ -13,7 +13,7 @@ import { copyOf } from '@yaks/directory/directory-copy'
 // the apex's pages drawn from directory listings (the gallery and the
 // integration directory and the home page fresh for thirty seconds, then
 // answered stale while they render again), the app pictures those listings
-// show (gallery.ts `image`), each app's visitor counts (views.ts `counted`),
+// show (@yaks/gallery/app-picture `image`), each app's visitor counts (views.ts `counted`),
 // and every public page an
 // app serves (page-cache.ts, @yaks/serving/kept), keyed by the address it
 // answers. The uncached gateway sends only canonical,
@@ -60,7 +60,10 @@ import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import * as docs from './docs.ts'
-import * as gallery from './gallery.ts'
+import { CARD, IMAGE, image, pictures } from '@yaks/gallery/app-picture'
+import { listed as listings } from '@yaks/gallery/gallery-listings'
+import { hostedPage, made } from '@yaks/gallery/home-examples'
+import { galleryPage } from './listing-pages.ts'
 import { INTEGRATIONS } from '@yaks/site/listed-pages'
 import { page as integrations, rating } from './integrations.ts'
 import { apex, type Host, url } from '@yaks/platform/host'
@@ -346,7 +349,7 @@ export let statics = async (
     let headers = new Headers(page.headers)
     headers.delete('content-length')
     headers.delete('etag')
-    page = new Response(gallery.hostedPage(await page.text(), env), {
+    page = new Response(hostedPage(await page.text(), env), {
       status: page.status,
       headers,
     })
@@ -386,14 +389,14 @@ let rendered = async (
     return new Request(address)
   }
   let page: Response
-  if (path.startsWith(gallery.IMAGE)) {
+  if (path.startsWith(IMAGE)) {
     page = await c.time(
       'image',
-      () => gallery.image(dir, r2Objects(env.BLOBS), path, env),
+      () => image(dir, r2Objects(env.BLOBS), path, env),
     )
   } else if (path == '/gallery') {
-    let listed = await c.time('listed', () => gallery.listed(dir, env))
-    page = gallery.page(gallery.pictures(listed, env), env)
+    let listed = await c.time('listed', () => listings(dir, env))
+    page = galleryPage(pictures(listed, env), env)
   } else if (path == INTEGRATIONS.path) {
     page = await c.time('listed', () => integrationDirectory(env, dir))
       .then((all) => rating(dir, all))
@@ -417,9 +420,9 @@ let rendered = async (
     })
     page = file.status == 404
       ? lost(env)
-      : await c.time('showcase', () => gallery.made(env, dir, file))
+      : await c.time('showcase', () => made(env, dir, file))
   }
-  // A picture's address may answer where its picture is (gallery.ts `CARD`).
+  // A picture's address may answer where its picture is (@yaks/gallery/app-picture `CARD`).
   if (
     ![200, 302].includes(page.status) || page.headers.has('set-cookie') ||
     page.headers.get('cache-control')?.includes('no-store')
@@ -430,9 +433,9 @@ let rendered = async (
     c.include('copied;dur=1')
     return timed(unshared(page), c, 'site_')
   }
-  if (path.startsWith(gallery.IMAGE)) {
-    let [eid, sha] = path.slice(gallery.IMAGE.length).split('/')
-    let card = sha == gallery.CARD ? eid : undefined
+  if (path.startsWith(IMAGE)) {
+    let [eid, sha] = path.slice(IMAGE.length).split('/')
+    let card = sha == CARD ? eid : undefined
     return timed(pictured(req, page, card), c, 'site_')
   }
   return timed(await validated(req, page, env, path), c, 'site_')

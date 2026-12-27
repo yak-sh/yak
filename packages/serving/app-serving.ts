@@ -523,7 +523,7 @@ export let appServing = <E extends ServingEnv>(
         ? space.title
         : 'Sign in',
       unlisted,
-      // What the pill says about the gallery (gallery.ts, T-34476): listed,
+      // What the pill says about the gallery (@yaks/gallery/gallery-review, T-34476): listed,
       // said to anybody, since it is a public page. Waiting is news for its
       // owner alone, who is sent to the Dashboard.
       apps: mine.map((a) => ({
