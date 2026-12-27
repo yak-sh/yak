@@ -6,6 +6,7 @@ import type { Bundle } from '@yaks/graph'
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { storage } from '@yaks/sqlite'
 import { keyed } from '@yaks/sqlite/beside'
+import { requirements } from '@yaks/sqlite/meta'
 import { open } from '@yaks/sqlite/db'
 import { equal, ok, test, throws } from '@yaks/testing'
 import { compose, type Deferred } from '@yaks/workerd/compose'
@@ -17,6 +18,7 @@ import { RESTORE_PATH, restoreDoor } from './restore-door.ts'
 import { heldDoor, type Plan, recoverHeld } from './recover-held.ts'
 import { stagedStore } from './restore-stores.ts'
 import { vocab } from './restore_fixture_test.ts'
+import { RECONCILED } from './unreconciled.ts'
 
 let AT = '2026-03-01T00:00:00.000Z', LATER = '2036-04-01T00:00:00.000Z'
 let words = () => ({ vocab, options: { derived: directoryDerived } })
@@ -126,6 +128,7 @@ let held = async () => {
     },
     effect('letter', 'pending'),
   ])
+  keyed(driver(store), 'yak_kv').set('fitted', 'an older build')
   point('point')
   await apply([
     { entity: { eid: 'bo-seat' }, $delete: true },
@@ -148,6 +151,7 @@ let held = async () => {
       ),
     damage: () => void (damaged = true),
     one: async (eid: string) => (await graph().get([eid]))[0],
+    marked: () => requirements(driver(store)).includes(RECONCILED),
     kv: (key: string) => keyed(driver(store), 'yak_kv').get(key),
     recover: (more: {
       key?: string
@@ -192,6 +196,7 @@ test('a held directory goes back to its bookmark and keeps every change since', 
   ok(JSON.parse(h.kv('regional-route-leases')!).epoch > 1_000_000)
   // The next start takes a fence above every revision given out.
   equal(h.pointer().closed, undefined)
+  equal(h.marked(), false)
 })
 
 test('a directory that cannot be read lets nobody in on what it last said', async () => {
@@ -234,6 +239,9 @@ test('declining leaves the directory at its bookmark', async () => {
   ok(!(await h.one('bo-seat')).tombstone)
   // Bo's seat stands again, so lifting the hold now must open nothing.
   equal(h.pointer().closed, true)
+  // The file says so too, for a start that never reads the bucket, and an older
+  // build's own fit is gone, so it asks what the file requires.
+  equal([h.marked(), h.kv('fitted')], [true, null])
 })
 
 test('a run after one cut off takes the later file by its bookmark, never the file as it stands', async () => {

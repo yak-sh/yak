@@ -2,6 +2,8 @@
 // behind an asynchronous RPC-shaped door. No Store state is shared with it.
 import { FILED } from '@yaks/api/headers'
 import { handoff } from '@yaks/durable-object/rewind'
+import { driver } from '@yaks/durable-object/sql'
+import { reopen, shut } from '@yaks/directory/unreconciled'
 import { KIND } from '@yaks/durable-object/kind'
 import { HELD } from '@yaks/workerd/hops'
 import { line } from '@yaks/query'
@@ -244,6 +246,7 @@ let fixture = async (
     keys,
     env,
     epoch: () => Number(slot(ctx, 'directory-revision')),
+    sql: () => driver(ctx.storage),
     committed: () => ({
       access: db(ctx).query(select({ from: table('app') }))[0].access,
       epoch: slot(ctx, 'directory-revision'),
@@ -2467,6 +2470,39 @@ await proof(
         defer: true,
       }])
       equal(status, 200)
+    }
+  },
+)
+
+await proof(
+  'a file marked unreconciled is refused while the bucket fails, and one without the mark serves',
+  async () => {
+    let f = await fixture()
+    let down = () => Promise.reject(new Error('the bucket is unavailable'))
+    Object.assign(f.env, {
+      BLOBS: { get: down, put: down, delete: down, list: down },
+    })
+    let ask = async () => {
+      f.restartPrimary()
+      let r = await f.fetch(
+        new Request('http://store/query?q=.app', {
+          headers: {
+            'x-store': PLATFORM_STORE,
+            [KIND]: 'directory',
+            ...KERNEL,
+          },
+        }),
+      )
+      let body = await r.json()
+      return [r.status, r.headers.get(FILED), body.error]
+    }
+    shut(f.sql())
+    let marked = await ask()
+    reopen(f.sql())
+    let [open] = await ask()
+    return () => {
+      equal(marked, [503, '1', 'Unreconciled'])
+      equal(open, 200)
     }
   },
 )

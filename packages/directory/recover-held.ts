@@ -101,17 +101,21 @@ export let recoverHeld = async (
     told?.(step, Math.round(performance.now() - began))
     return out
   }
-  let instance = async () =>
-    (await (await door({ op: 'bookmark' })).json()).instance as string
+  let stands = async (): Promise<{ instance: string; marked: boolean }> =>
+    await (await door({ op: 'bookmark' })).json()
   let rewind = (to: string) =>
     timed('rewind', async () => {
-      let was = await instance()
+      let was = await stands()
       let { from } = await (await door({ op: 'rewind', bookmark: to })).json()
       for (let i = 0; i < 60; i++) {
         await wait(500)
         // The restart cuts off whatever call meets it.
-        let now = await instance().catch(() => was)
-        if (now != was) return String(from)
+        let now = await stands().catch(() => was)
+        if (now.instance == was.instance) continue
+        if (!now.marked) {
+          throw new Error('the file put back could not be marked unreconciled')
+        }
+        return String(from)
       }
       throw new Error('the directory did not restart at the bookmark')
     })

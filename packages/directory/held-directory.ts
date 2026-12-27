@@ -15,6 +15,7 @@ import { keyed } from '@yaks/sqlite/beside'
 import type { DirectoryRestore } from '@yaks/store/store-recovery'
 import { land, type Step } from './reconcile.ts'
 import { stagedStore } from './restore-stores.ts'
+import { reopen, shut } from './unreconciled.ts'
 
 /** What the held door asks of the directory's object. */
 export type DirectoryAsk =
@@ -96,17 +97,29 @@ export let heldDirectory = async (
 ): Promise<Response> => {
   let { storage } = state, pitr = storage as Bookmarked
   switch (ask.op) {
-    case 'bookmark':
+    case 'bookmark': {
+      let closed = !!(await handoff(bucket, PLATFORM_STORE).read())?.closed
+      // The rewind undoes what was written before it, so the file is marked by
+      // the first call its restarted object takes. A damaged one takes no mark.
+      let marked = false
+      if (closed) {
+        try {
+          shut(freely(storage))
+          marked = true
+        } catch { /* said in the answer */ }
+      }
       return Response.json({
         instance: instance(storage),
+        marked,
         // Whether an earlier run put it back and never finished.
-        closed: !!(await handoff(bucket, PLATFORM_STORE).read())?.closed,
+        closed,
         // A file too damaged to say where it stands can still be put back.
         now: await pitr.getCurrentBookmark?.().catch(() => undefined),
         ...ask.at
           ? { at: await pitr.getBookmarkForTime?.(new Date(ask.at)) }
           : {},
       })
+    }
     case 'copy': {
       // Held, nothing else writes: the file is read as it is, with none of the
       // triggers a serving store's copy leaves in it.
@@ -133,6 +146,7 @@ export let heldDirectory = async (
         JSON.stringify({ epoch: (was?.epoch ?? 0) + EPOCHS, until: {} }),
       )
       kv.set('directory-fences', '[]')
+      reopen(freely(storage))
       // The alarm came back with the file, and nothing scheduled it.
       await storage.setAlarm(Date.now())
       // Opens the directory. A restore that carries no revision has its next

@@ -360,8 +360,15 @@ back to a bookmark, and land changes.
 
 The hold stays on throughout. Lifting it is a deploy made afterwards. If a
 deploy lifts it early, the directory still refuses every request: a mark kept in
-the bucket from before the rewind closes it until the last comparison passes. A
-build from before this mark existed doesn't read it.
+the bucket from before the rewind closes it until the last comparison passes.
+
+The file carries a second mark (`./unreconciled`), for a start that can't reach
+the bucket and for builds that don't read the first one. It is a plugin the file
+requires and no build composes, so any build that checks a store's requirements
+(@yaks/host `meet`) refuses to start the directory. A rewind undoes whatever was
+written before it, so the first call after the restart writes this mark, and
+`recoverHeld` stops if it can't. Until that call, only the bucket's mark closes
+the directory. A file with neither mark still starts when the bucket fails.
 
 **When the file can't be read**, pass `unread` with a bookmark from before the
 damage. The changes up to that moment are kept, but nobody is let in on them:

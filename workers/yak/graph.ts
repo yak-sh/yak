@@ -24,6 +24,7 @@ import { storeGuard } from '@yaks/store/store-guard'
 import { storeFences } from '@yaks/directory/store-fences'
 import { callerLeft } from '@yaks/store/caller-left'
 import { slowRequests } from '@yaks/directory/slow-requests'
+import { reconciled } from '@yaks/directory/unreconciled'
 import { type StoreRewinds, storeRewinds } from '@yaks/store/store-rewinds'
 import { confirmations, storeHeld } from '@yaks/store/store-held'
 import { storeAnswer } from '@yaks/store/store-answer'
@@ -793,6 +794,7 @@ export class Store extends Durable {
       budget: (name) => {
         // The directory is never stopped: every door reads it.
         if (this.kind == 'directory') {
+          reconciled(this.#sql)
           this.#directoryRewind()?.look()
           this.ceiling.spare()
         } else this.#paying(name)

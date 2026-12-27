@@ -1859,9 +1859,11 @@ unavailable meanwhile, and a person decides to run it.
    secret and delete the copies.
 
 From the rewind until the last comparison passes, a mark in the `BLOBS` bucket
-keeps the directory closed even if the hold is lifted. A build older than
-`639ecfb30d` doesn't read that mark, and neither does a start that can't reach
-the bucket.
+keeps the directory closed even if the hold is lifted. A second mark in the
+directory's own file closes it to a start that can't reach the bucket, and to a
+build too old to read the first (`@yaks/directory/unreconciled`). It is written
+by the first call after the restart, which `recoverHeld` makes within a second;
+if that call never comes, keep the hold on and run `recoverHeld` again.
 
 ## Store archetypes
 

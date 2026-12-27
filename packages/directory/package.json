@@ -116,6 +116,7 @@
     "./sweep-vocab": "./sweep-vocab.ts",
     "./trash": "./trash.ts",
     "./trash-graph": "./trash-graph.ts",
+    "./unreconciled": "./unreconciled.ts",
     "./used": "./used.ts",
     "./views": "./views.ts",
     "./vocab": "./vocab.ts",

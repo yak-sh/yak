@@ -3,6 +3,7 @@
 // to read them, so it says why and answers nothing else. Fixed code arrives as
 // a new incarnation, which starts again.
 import { opaque, unserved } from '@yaks/durable-object/resets'
+import { Closed } from '@yaks/durable-object/rewind'
 import { stopped } from '@yaks/workerd/defects'
 
 /** What a store lends its refusal. */
@@ -53,7 +54,8 @@ export let storeRefusal = (host: StoreRefusalHost): StoreRefusal => {
       // A statement refused for the rows this object already spent is a wait,
       // not a schema that refused: the start runs again once the window ends,
       // and whoever met it is answered as stopped.
-      if (stopped(error)) {
+      // So is a directory put back and not yet reconciled.
+      if (stopped(error) || error instanceof Closed) {
         host.forget()
         throw error
       }
