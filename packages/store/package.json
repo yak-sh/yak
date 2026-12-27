@@ -85,6 +85,7 @@
     "./query-cache": "./query-cache.ts",
     "./homes": "./homes.ts",
     "./branch-doors": "./branch-doors.ts",
+    "./branch-pages": "./branch-pages.ts",
     "./log-doors": "./log-doors.ts",
     "./tool-door": "./tool-door.ts",
     "./moves": "./moves.ts",

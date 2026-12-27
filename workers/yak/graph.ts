@@ -10,7 +10,6 @@ import { formatted } from '@yaks/query/corrections'
 import { servingAuthority, told } from '@yaks/directory/app-serving-authority'
 import { shapeOf } from './store-schema.ts'
 import {
-  contract,
   fitOf,
   fitSchema,
   KV,
@@ -72,8 +71,6 @@ import {
   candidate,
   declarationSlot,
   heldDeclaration,
-  priorSeed,
-  redeclared,
   selectDeclaration,
   selectingDeclaration,
   toolsDoor,
@@ -412,10 +409,11 @@ import {
   sub,
   whole as wholeLine,
 } from '@yaks/query'
-import { type Vocab, type VocabDoc, vocabFormat } from '@yaks/vocab'
+import { type Vocab, type VocabDoc } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { storeAnatomy } from '@yaks/host/store-anatomy'
 import { branching } from '@yaks/store/branch-doors'
+import { branchPages } from '@yaks/store/branch-pages'
 import { logDoors } from '@yaks/store/log-doors'
 import { toolDoor } from '@yaks/store/tool-door'
 import { OPEN, runner } from '@yaks/tools'
@@ -470,7 +468,6 @@ import { ledger } from '@yaks/connector/call-ledger'
 import {
   ACROSS,
   BRANCH,
-  branchRun,
   doorOf,
   HEARD,
   HEED,
@@ -487,11 +484,7 @@ import {
 } from '@yaks/store/door'
 import { DIRECTORY_STALL, STORE_TIMEOUT } from '@yaks/workerd/defects-runtime'
 import { meta as directoryMeta, storeOf } from './speaks.ts'
-import {
-  IDEMPOTENCY,
-  type Namespace,
-  yielding,
-} from '@yaks/durable-object/door'
+import { type Namespace, yielding } from '@yaks/durable-object/door'
 import { borrowedDocs, homesOf, read, written } from './reach.ts'
 import { readDeletions } from '@yaks/graph/trash'
 import type { Who } from '@yaks/platform/caller'
@@ -518,7 +511,6 @@ import {
   defect,
   filed,
   invocationKey,
-  refusing,
   reported as onRecord,
   stopped,
 } from '@yaks/workerd/defects'
@@ -1890,7 +1882,7 @@ export class Store extends Durable {
   }
 
   // The schema this store's file holds: its own words, and every word a
-  // branch adds to them (`#branchWords`), so a draft's new component or
+  // branch adds to them (`#onBranch`), so a draft's new component or
   // property has its table and column beside main's, which main neither
   // speaks nor writes.
   //
@@ -2267,7 +2259,7 @@ export class Store extends Durable {
       kernel: at.kernel && { ...at.kernel, words: undefined },
       log: { name: '@yaks/api/log', hooks: {} },
     })
-    // A branch a draft gave words of its own (`#branchWords`) speaks them,
+    // A branch a draft gave words of its own (`#onBranch`) speaks them,
     // under the plan they assemble; any other speaks main's.
     let forked = (id: number): Graph => {
       let made = forks.get(id)
@@ -5303,126 +5295,37 @@ export class Store extends Durable {
     }, formsOptions(at))(request)
   }
 
-  // A page on a branch, a draft's preview (preview.ts): the doors a page
-  // uses, each on the branch's graph (`#doorsOn`) with the branch's own
-  // sockets, words and page storage, and nothing else. Its writes are the
-  // draft's test data and keep no receipt in the write log (`#door`), so a
-  // page's outbox key is let go and its write lands as sent.
-  async #onBranch(
-    request: Request,
-    path: string,
-    id: number,
-  ): Promise<Response> {
-    let missing = () =>
-      json({ error: 'NotFound', message: 'no such door on a branch' }, 404)
-    if (this.kind != 'app') return missing()
-    if (path == '/vocab') {
-      if (request.method == 'POST') return await this.#branchWords(request, id)
-      return Response.json(
-        meant(this.#slots.said(id) ?? this.#get('vocab') ?? '{}'),
-      )
-    }
-    if (path == '/storage') {
-      return storageDoor(
-        request,
-        (key) => this.#get(`${key}@${id}` as Word),
-        (key, value) => this.#put(`${key}@${id}` as Word, value),
-        true,
-      )
-    }
-    if (path == '/drafted') {
-      return drafted(
-        request,
-        (packet) => this.#broadcast(packet, 'POST /drafted', id),
-      )
-    }
-    if (path == '/uses' && request.method == 'GET') {
-      return this.#slot(request, 'uses')
-    }
-    if (path == '/graph') {
-      return Response.json({
-        db: `do:${this.#get('name') ?? ''}`,
-        bytes: this.#ctx.storage.sql.databaseSize,
+  // A page's doors on a branch, a draft's preview (@yaks/store/branch-pages).
+  #onBranch = branchPages({
+    kind: () => this.kind,
+    name: () => this.#name(),
+    sql: () => this.#sql,
+    read: (key) => this.#get(key as Word),
+    write: (key, value) => this.#put(key as Word, value),
+    words: manifestWords,
+    said: (id) => this.#slots.said(id),
+    say: (id, declared) => {
+      let left: Error[] = []
+      this.#tx(() => {
+        this.#slots.say(id, declared)
+        left = this.#schema(this.#fitted(this.#shape()))
       })
-    }
-    let on = await this.#doorsOn(
-      id,
-      path == '/query' || path == '/apply' ? request : undefined,
-    )
-    if (
-      path.startsWith(FORM) && request.method == 'GET' &&
-      request.headers.get('x-yak-kernel') == '1'
-    ) {
-      return await this.#form(request, on.graph, id)
-    }
-    if (
-      path == '/seed' && request.method == 'POST' &&
-      request.headers.get('x-yak-kernel') == '1'
-    ) {
-      return await branchRun(() => this.#branchSeed(request, on.graph, id))
-    }
-    if (path == '/face/matches' && request.method == 'GET') {
-      return await this.#faceMatches(request, on.graph)
-    }
-    if (path == '/api/vocab') {
-      return on.route(new Request(new URL('/vocab', request.url), request))
-    }
-    if (path == '/vocab.json') return Response.json(on.graph.vocab.docs)
-    if (path == '/query') {
-      return await branchRun(() => this.#appQueryPage(request, on.reading))
-    }
-    if (path == '/ws') {
-      let actor
-      try {
-        actor = await this.#auth(request)
-      } catch (e) {
-        return refuse(e, request)
-      }
-      let read = this.#callerRead(request)
-      return on.live.accept(request, read, { actor, speaks: read.speaks })
-    }
-    if (path == '/apply') {
-      let headers = new Headers(request.headers)
-      headers.delete(IDEMPOTENCY)
-      return await branchRun(() => on.route(new Request(request, { headers })))
-    }
-    if (
-      Object.hasOwn(readDoors, path) &&
-      request.headers.get('x-yak-kernel') == '1'
-    ) return await branchRun(() => on.route(request))
-    return missing()
-  }
-
-  // A seeded store's draft seed on its branch, merged as the release that
-  // takes it would merge it (`selectDeclaration`): against the seed the branch
-  // last took, else the one the store holds. A release plants nothing where
-  // the seed has not moved since the live one, so nor does a branch that never
-  // took another.
-  async #branchSeed(
-    request: Request,
-    g: Graph,
-    id: number,
-  ): Promise<Response> {
-    try {
-      let params = new URL(request.url).searchParams
-      let key = `seed@${id}` as Word
-      let took = this.#get(key)
-      if (!took && !params.has('moved')) return Response.json({ ok: true })
-      let bundles = JSON.parse(await readBody(request)) as Bundle[]
-      let previous = took
-        ? JSON.parse(took) as Bundle[]
-        : priorSeed((word) => this.#get(word as Word), params.get('from'))
-          .previous ?? []
-      await this.#asIs(
-        signed(sowing(g, bundles, previous).bundles, writer(request)),
-        { branch: id },
-      )
-      this.#put(key, JSON.stringify(bundles))
-      return Response.json({ ok: true })
-    } catch (e) {
-      return refuse(e, request)
-    }
-  }
+      if (left.length) throw left[0]
+      this.#forks.delete(id)
+      this.#branchDoors.delete(id)
+    },
+    declaring: () => this.#declaring,
+    bytes: () => this.#ctx.storage.sql.databaseSize,
+    broadcast: (packet, id) => this.#broadcast(packet, 'POST /drafted', id),
+    uses: (request) => this.#slot(request, 'uses'),
+    doors: (id, request) => this.#doorsOn(id, request),
+    form: async (request, g, id) => await this.#form(request, g, id),
+    faces: (request, g) => this.#faceMatches(request, g),
+    paged: (request, read) => this.#appQueryPage(request, read),
+    authenticate: (request) => this.#auth(request),
+    reader: (request) => this.#callerRead(request),
+    apply: (rows, branch) => this.#asIs(rows, { branch }),
+  })
 
   // A branch's pages (`#pages`), composed the first time one asks: its
   // graph, a registry of its own, and the sockets tagged with it, taken up
@@ -5476,57 +5379,6 @@ export class Store extends Durable {
     })
     doors.set(id, made)
     return made
-  }
-
-  // The words a draft's pages speak on its branch (preview.ts): its
-  // vocabulary document, refused as a deploy of it would be (`#declaring`),
-  // and kept for the branch alone, whose graph composes again under them.
-  // Main's declaration is untouched, so a word the draft adds is one main
-  // neither speaks nor holds a row of.
-  async #branchWords(request: Request, id: number): Promise<Response> {
-    let body = await readBody(request)
-    try {
-      if (!branchOf(this.#sql, id)) throw new Refused(`no branch ${id}`)
-      let { doc, dropped, added, kept, retyped } = redeclared(
-        manifestWords,
-        request,
-        appDoc(this.#get('vocab') ?? '{}'),
-        body,
-        (name, prop) => this.#declaring.rows(name, prop),
-      )
-      let no = this.#declaring.tried(
-        doc,
-        () => contract(this.#sql, [...dropped, ...retyped]),
-      )
-      if (no) return no
-      let said = JSON.stringify(vocabFormat.write(doc))
-      if (this.#slots.said(id) != said) {
-        let left: Error[] = []
-        this.#tx(() => {
-          this.#slots.say(id, said)
-          left = this.#schema(this.#fitted(this.#shape()))
-        })
-        if (left.length) throw left[0]
-        this.#forks.delete(id)
-        this.#branchDoors.delete(id)
-      }
-      return Response.json({
-        ok: true,
-        comps: Object.keys(doc.$defs ?? {}),
-        dropped,
-        added,
-        kept,
-      })
-    } catch (e) {
-      let status = refusing(e, {
-        request: 'POST /vocab on a branch',
-        store: this.#name(),
-      })
-      return Response.json({
-        error: 'Refused',
-        message: e instanceof Error ? e.message : String(e),
-      }, { status })
-    }
   }
 
   // A trashed branch keeps its words and pages' storage for restore; only
@@ -7211,7 +7063,7 @@ export class Store extends Durable {
       let id = Number(branch)
       return await this.#branched.run(
         id,
-        () => this.#onBranch(request, path, id),
+        () => this.#onBranch(request, id),
       )
     }
     if (

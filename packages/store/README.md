@@ -222,6 +222,8 @@ work on whole stores, and `routes`, the client an app's pages import.
   and `unlent` refuses a read naming words of a home the caller may not read
 - `branch-doors`: `branching(host)`, a store's draft branches made, listed,
   read, written, trashed, restored and merged into main
+- `branch-pages`: `branchPages(host)`, the doors a draft's pages reach on its
+  branch: its rows, sockets, words, seed and page storage
 - `log-doors`: `logDoors(host)`, the store's half of `write-log`: kept writes
   listed, retried and dry-run, and failed effect runs retried
 - `tool-door`: `toolDoor(host)`, the store's half of `callStored`: one declared
