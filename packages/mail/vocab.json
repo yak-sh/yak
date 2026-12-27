@@ -454,6 +454,7 @@
         "mail",
         "deliver"
       ],
+      "target": ".mail .deliver",
       "tries": 6,
       "description": "Hand an outbound letter to the sender and record its outcome. A send the sender knows never left is tried again; an unavailable configured sender defers its recorded run."
     },

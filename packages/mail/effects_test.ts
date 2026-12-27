@@ -212,6 +212,20 @@ test('adding a recipient to a saved letter sends it once', () => {
   assertEquals(lateRecipient.reports, [])
 })
 
+// A finished run's row is deleted, so what ran is what the handler was handed.
+let handed: string[] = []
+let arrivals = await rig({
+  mail_post: ({ entity }) => void handed.push(entity.eid),
+})
+await arrivals.apply([ana, {
+  entity: { eid: 'e-in' },
+  mail: { from: 'bea@out.example', to: 'hello@books.example' },
+}, letter('e-out')])
+await arrivals.fx.idle()
+test('a letter that arrived owes no delivery run', () => {
+  assertEquals([...new Set(handed)], ['e-out'])
+})
+
 let missing = await rig(effects(unready, { sender: unarmed }))
 await missing.apply([ana, {
   entity: { eid: 'e-in' },

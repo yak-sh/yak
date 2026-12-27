@@ -92,10 +92,10 @@ ok(letter.delivered)
 ## When a letter is sent
 
 An outgoing letter is sent; a letter with only `mail` is a draft or an arrival,
-so receiving one never sends it back out. The sending handler runs when either
-`mail` or `deliver` is created, so adding `deliver` to a draft sends it. It
-skips a letter that already has `delivered`, `bounced` or `deliver.tried`; to
-try such a letter again, write a new one.
+so receiving one never sends it back out. The sending handler runs once a letter
+has both `mail` and `deliver`, so adding `deliver` to a draft sends it. It skips
+a letter that already has `delivered`, `bounced` or `deliver.tried`; to try such
+a letter again, write a new one.
 
 A letter is delivered at most once. The handler stamps `deliver.tried` before
 the sender gets the message, so a crash between the send and its outcome leaves
