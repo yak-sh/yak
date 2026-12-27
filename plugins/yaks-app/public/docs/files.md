@@ -1044,16 +1044,16 @@ platform renders and transcribes scanned pages explicitly. See
 `eid` is the SHA-256 of the bytes, in hex. Nothing else affects it: not the
 name, not the mime, not who sent it. This has three consequences.
 
-**Uploading the same file twice gives one upload.** Send the same photo from two
-pages, two devices, or twice from one form, and the second upload gets the same
-eid, the same object, and the same row — so a page does not need to track what
-it has sent; it can send again and read the result.
+**Uploading the same file twice under one name gives one upload.** Send the same
+photo from two pages, two devices, or twice from one form, and the second upload
+gets the same eid, the same object, and the same row — so a page does not need
+to track what it has sent; it can send again and read the result.
 
-**The bytes at an address can never change.** The mime and filename can change
-if the file is uploaded again, so `GET ./api/blob/<eid>` redirects to a URL that
-also names that representation. The alias revalidates, and the versioned URL
-keeps its MIME and filename. An app checks access before serving either URL; its
-browser responses are private to that browser's cache.
+**The bytes at an address can never change.** The name and type can differ
+between uploads of the same bytes, so `GET ./api/blob/<eid>` redirects to a
+versioned URL that also names them. A browser may keep that redirect for a week
+and the versioned response for a year. An app checks access before serving
+either URL, and its browser responses are private to that browser's cache.
 
 **The address is not a secret.** Anyone who may read the app may read any blob
 in it, and someone holding the identical file can compute its eid without
@@ -1289,7 +1289,7 @@ A header must be ASCII and a file's name may not be, so the name is sent
 percent-encoded and the endpoint decodes it; the mime is kept to 120 characters
 and the name to 200. GET and HEAD return the mime and name from the attachment
 row. A single `Range: bytes=…` request gets `206` and `Content-Range`; a range
-beyond the end gets `416`. Responses include a revalidating cache header,
+beyond the end gets `416`. Responses include a private cache header,
 `content-security-policy: sandbox; script-src 'none'` and
 `x-content-type-options: nosniff` — an uploaded HTML page or SVG opened in a tab
 cannot run any script. A path that is not 64 hex characters, or bytes this app
