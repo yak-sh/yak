@@ -50,7 +50,9 @@ import { copyOf, READS } from '@yaks/directory/directory-copy'
 import { recoverDirectory } from '@yaks/directory/directory-rewind'
 import { lightListing } from '@yaks/store/light-listing'
 import { storeSchedule } from '@yaks/store/store-schedule'
-import { type GraphPages, graphPages } from '@yaks/store/graph-pages'
+import { graphPages } from '@yaks/store/graph-pages'
+import { branchOpenings } from '@yaks/store/branch-openings'
+import { versionsSwitch } from '@yaks/store/versions-switch'
 import { branchStorage, mainStorage } from '@yaks/store/store-binding'
 import type { Lent } from '@yaks/store/lent'
 import { shellLend } from '@yaks/sandbox/shell'
@@ -298,7 +300,7 @@ import {
   policy,
   writes as mayWrite,
 } from '@yaks/member'
-import { type Line, line } from '@yaks/query'
+import type { Line } from '@yaks/query'
 import { type Vocab, type VocabDoc } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { storeAnatomy } from '@yaks/host/store-anatomy'
@@ -1066,10 +1068,8 @@ export class Store extends Durable {
   // first branch records (`#branches`): read once an incarnation (`#start`),
   // it is what makes the store compose `appVersionsConfig`.
   #versioned = false
-  // Each branch's graph this incarnation composed (`#build`), and the doors
-  // its pages reach it through (`#doorsOn`).
+  // Each branch's graph this incarnation composed (`#build`).
   #forks = new Map<number, Graph>()
-  #branchDoors = new Map<number, Promise<GraphPages>>()
   // Whether it sleeps in the trash (@yaks/store/app-dormancy).
   #dormancy = dormancy({
     storage: () => this.#ctx.storage,
@@ -1598,7 +1598,7 @@ export class Store extends Durable {
       },
     })
     let forks = this.#forks = new Map<number, Graph>()
-    this.#branchDoors = new Map()
+    this.#opened.reset()
     let onBranch: Stored = Object.assign(Object.create(at) as Stored, {
       kernel: at.kernel && { ...at.kernel, words: undefined },
       log: { name: '@yaks/api/log', hooks: {} },
@@ -2587,7 +2587,10 @@ export class Store extends Durable {
     let branch = branchOfSocket(this.#ctx, ws)
     if (branch == null) return this.#live
     // A branch dropped since its page opened has nothing to serve it.
-    return await this.#doorsOn(branch).then((on) => on.live, () => undefined)
+    return await this.#opened.open(branch).then(
+      (on) => on.live,
+      () => undefined,
+    )
   }
 
   // A frame the sockets took, as this store notes it
@@ -2780,13 +2783,13 @@ export class Store extends Durable {
       })
       if (left.length) throw left[0]
       this.#forks.delete(id)
-      this.#branchDoors.delete(id)
+      this.#opened.forget(id)
     },
     declaring: () => this.#declaring,
     bytes: () => this.#ctx.storage.sql.databaseSize,
     broadcast: (packet, id) => this.#broadcast(packet, 'POST /drafted', id),
     uses: (request) => this.#slot(request, 'uses'),
-    doors: (id, request) => this.#doorsOn(id, request),
+    doors: (id, request) => this.#opened.open(id, request),
     form: async (request, g, id) => await this.#form(request, g, id),
     faces: (request, g) => this.#faces.matches(request, g),
     paged: (request, read) => this.#queries.paged(request, read),
@@ -2795,110 +2798,62 @@ export class Store extends Durable {
     apply: (rows, branch) => this.#kernelWrites.asIs(rows, { branch }),
   })
 
-  // A branch's pages (`#pages`), composed the first time one asks: its
-  // graph, a registry of its own, and the sockets tagged with it, taken up
-  // again by each incarnation as main's are (`#build`). Its writes are
-  // authorized by the grants it reads, and no receipt is kept of them.
-  #doorsOn = (id: number, request?: Request): Promise<GraphPages> => {
-    let doors = this.#branchDoors
-    let held = doors.get(id)
-    if (held) return held
-    let made = (async () => {
-      let branches = this.#graph.branches
-      if (!branches) throw new Refused(`no branch ${id}`)
-      let g = await branches.on(id)
-      let subs = subscriptions(g, {
+  // Its open branches' pages (@yaks/store/branch-openings).
+  #opened = branchOpenings({
+    graph: () => this.#graph,
+    kernel: (g, id) => this.#kernelWrites.graph(g, id),
+    applying: () => this.#applying,
+    authorize: (g) =>
+      editing(
+        policy(g.storage, { ignore: this.#vouches.stale }),
+        () => this.#get('app'),
+        this.#auth,
+        (req) => this.#callers.vouchOf(req),
+      ),
+    subs: (g, id) =>
+      subscriptions(g, {
         ...this.#time,
         refused: (error, query) => this.#mistook(error, query, id),
         readWindow: this.#queries.windows,
         yieldRecovery: yielded,
-      })
-      let pages = this.#pages(
+      }),
+    pages: (g, subs, applying, id) =>
+      this.#pages(
         g,
         subs,
         this.#shape().own,
         socketsOn(this.#ctx, id),
-        {
-          ...this.#applying,
-          graph: g,
-          trust: (request) =>
-            request.headers.get('x-yak-kernel') == '1'
-              ? {
-                graph: this.#kernelWrites.graph(g, id),
-                actor: writer(request),
-              }
-              : undefined,
-          authorize: (request) =>
-            editing(
-              policy(g.storage, { ignore: this.#vouches.stale }),
-              () => this.#get('app'),
-              this.#auth,
-              (req) => this.#callers.vouchOf(req),
-            )(request),
-          log: undefined,
-        },
+        applying,
         id,
-      )
-      await pages.live.wake(true)
-      // On opening or reopening a test branch, warm both the member policy
-      // and the schema. A fresh eid avoids scanning the branch's rows.
-      if (request) {
-        let url = new URL('/query', request.url)
-        url.searchParams.set('q', line`.entity.eid=${mint()}`)
-        let read = await pages.reading(
-          new Request(url, { headers: request.headers }),
-        )
-        await read.body?.cancel()
-      }
-      return pages
-    })()
-    made.catch(() => {
-      if (doors.get(id) == made) doors.delete(id)
-    })
-    doors.set(id, made)
-    return made
-  }
+      ),
+  })
 
   // A trashed branch keeps its words and pages' storage for restore; only
   // its open doors and sockets close.
   #unbranch(id: number) {
-    this.#branchDoors.delete(id)
+    this.#opened.forget(id)
     for (let ws of this.#ctx.getWebSockets(tagOf(id))) {
       ws.close?.(1000, 'branch trashed')
     }
   }
 
-  // The first branch's switch: the store records that its data requires
-  // @yaks/journal (config.ts `versions`) and composes again with it, its schema
-  // pass making the tables of versions and owing their first
-  // (`#firstVersions`), in one transaction. One that fails leaves the store as
-  // it was. A request arriving while it turns waits for it.
-  #versionsOn = (): Promise<void> => {
-    if (this.#versioned && !this.#turning) return Promise.resolve()
-    return this.#turning ??= this.#turnOn().finally(() => this.#turning = null)
-  }
-  #turning: Promise<void> | null = null
-  #turnOn = async (): Promise<void> => {
-    this.#versioned = true
-    let failed: unknown
-    try {
-      await this.#prepare()
-      await this.#fences.mutate(
+  // The first branch's switch to versions (@yaks/store/versions-switch).
+  #versionsOn = versionsSwitch({
+    versioned: () => this.#versioned,
+    set: (versioned) => this.#versioned = versioned,
+    prepare: () => this.#prepare(),
+    enable: (failed) =>
+      this.#fences.mutate(
         'enable branch versions',
         () =>
           this.#atomic(() => {
             requires(this.#sql, [versions.use])
             this.#build()
-          }, (e) => failed = e),
-      )
-    } catch (e) {
-      failed ??= e
-    }
-    if (failed === undefined) return
-    this.#versioned = false
-    await this.#fences.mutate('restore serving schema', () => this.#boot())
-    throw failed
-  }
+          }, failed),
+      ),
+    restore: () =>
+      this.#fences.mutate('restore serving schema', () => this.#boot()),
+  })
 
   // A file this code raised holds no row an older release wrote, so each
   // rule the code moves rows by is done before it has a row to move
@@ -3570,11 +3525,7 @@ export class Store extends Durable {
     homeHeard({
       watches: async () => [
         this.#afar,
-        ...await Promise.all(
-          [...this.#branchDoors.values()].map((on) =>
-            on.then((doors) => doors.afar, () => undefined)
-          ),
-        ),
+        ...(await this.#opened.all()).map((doors) => doors.afar),
       ],
       branched: () =>
         this.#ctx.getWebSockets().some((ws) =>
@@ -3834,7 +3785,7 @@ export class Store extends Durable {
       if (copy) await this.#fences.mend(copy)
     },
     subs: async (branch) =>
-      branch == null ? this.#subs! : (await this.#doorsOn(branch)).subs,
+      branch == null ? this.#subs! : (await this.#opened.open(branch)).subs,
     visitor: async (request, subs) =>
       (await import('@yaks/operator/visitor-stream')).streamChat(request, subs),
     branch: (request, id) => this.#onBranch(request, id),

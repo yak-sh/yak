@@ -230,6 +230,8 @@ work on whole stores, and `routes`, the client an app's pages import.
   and `unlent` refuses a read naming words of a home the caller may not read
 - `branch-doors`: `branching(host)`, a store's draft branches made, listed,
   read, written, trashed, restored and merged into main
+- `branch-openings`: `branchOpenings(host)`, each branch's pages, composed once
+  when first asked for
 - `branch-pages`: `branchPages(host)`, the doors a draft's pages reach on its
   branch: its rows, sockets, words, seed and page storage
 - `store-doors`: `storeDoors(host)`, the routes a store answers beside its reads
@@ -320,6 +322,8 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
   page reaches of one graph, main's or a branch's
 - `row-names`, `teach-query`: person names and kinds on query results and
   subscription frames, and advice for refused app queries
+- `versions-switch`: `versionsSwitch(host)`, a store turned to keeping versions
+  by its first branch, or left as it was
 - `first-versions`: `firstVersions(host)` takes a store's live rows as their
   first versions, a page at a time, once it makes its first branch
 - `lens-install`: `owedLenses(graph, doc)`, the lens rows a deployment pass
