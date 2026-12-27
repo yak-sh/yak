@@ -144,7 +144,7 @@ import { mint } from '@yaks/graph/mint'
 import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
 import { embeddings } from './metered.ts'
 import { attributeDoor } from '@yaks/identity/attribution'
-import { backed as journalBacked, type Choice, merge } from '@yaks/journal'
+import { backed as journalBacked } from '@yaks/journal'
 import { Stale } from '@yaks/graph/errors'
 import {
   compile,
@@ -415,6 +415,7 @@ import {
 import { type Vocab, type VocabDoc, vocabFormat } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { storeAnatomy } from '@yaks/host/store-anatomy'
+import { branching } from '@yaks/store/branch-doors'
 import { logDoors } from '@yaks/store/log-doors'
 import { toolDoor } from '@yaks/store/tool-door'
 import { OPEN, runner } from '@yaks/tools'
@@ -5275,103 +5276,20 @@ export class Store extends Durable {
   // (POST); and under it, `changes` (GET) is what it changed since its
   // fork, `query` (POST `{query}`) reads on it, `apply` (POST `{bundles}`)
   // writes on it, as the kernel's own writes are, and `merge` (POST
-  // `{picks}`) writes what it changed to main (`#merging`). A store's
+  // `{picks}`) writes what it changed to main (@yaks/store/branch-doors). A store's
   // first branch turns its versions on (`#versionsOn`), and waits while its
   // live rows become versions (`#seeded`); one that would wait longer makes
   // none, and answers 503 with `retry-after`.
-  #branching = async (request: Request, path: string): Promise<Response> => {
-    let missing = () => json({ error: 'NotFound', message: 'no route' }, 404)
-    if (this.kind != 'app') return missing()
-    let [, id, door] = path.match(/^\/branches(?:\/(\d+))?(?:\/(\w+))?$/) ??
-      []
-    let branch = id == null ? undefined : Number(id)
-    let method = request.method
-    try {
-      if (branch == null && !door) {
-        if (method == 'GET') {
-          return json({
-            branches: await this.#graph.branches?.list(
-              new URL(request.url).searchParams.get('trash') == 'true',
-            ) ?? [],
-          })
-        }
-        if (method != 'POST') return missing()
-        await this.#versionsOn()
-        await this.#seeded()
-        return json({ branch: await this.#graph.branches!.make() }, 201)
-      }
-      let branches = this.#graph.branches
-      if (branch == null || !branches) return missing()
-      if (!door && method == 'DELETE') {
-        await branches.drop(branch)
-        return new Response(null, { status: 204 })
-      }
-      if (door == 'restore' && method == 'POST') {
-        await branches.restore(branch)
-        return json({
-          branch: (await branches.list()).find((b) => b.id == branch),
-        })
-      }
-      if (door == 'changes' && method == 'GET') {
-        return json({ changes: await branches.changes(branch) })
-      }
-      if (door == 'query' && method == 'POST') {
-        let { query } = await request.json() as { query?: unknown }
-        if (typeof query != 'string') {
-          throw new Refused('a query is required')
-        }
-        // A branch's query door reads the caller's line whole, as their own
-        // store's query door does.
-        return json({
-          rows: await this.#graph.read(wholeLine(query), { branch }),
-        })
-      }
-      if (door == 'apply' && method == 'POST') {
-        let { bundles } = await request.json() as { bundles?: unknown }
-        if (!Array.isArray(bundles)) throw new Refused('bundles are required')
-        return json({
-          applied: await this.#asIs(bundles as Bundle[], { branch }),
-        })
-      }
-      if (door == 'merge' && method == 'POST') {
-        let { picks = [] } = await request.json() as { picks?: Choice[] }
-        if (!Array.isArray(picks)) throw new Refused('picks are a list')
-        return json(await this.#merging(branch, picks, writer(request)))
-      }
-      return missing()
-    } catch (e) {
-      if (e instanceof Unseeded) {
-        let retry = Math.ceil(PAUSE / 1000)
-        return Response.json({ error: e.name, message: e.message, retry }, {
-          status: 503,
-          headers: { 'retry-after': String(retry) },
-        })
-      }
-      if (e instanceof Refused) {
-        return json({ error: 'Refused', message: e.message }, 400)
-      }
-      throw e
-    }
-  }
-
-  // A branch merged into main (@yaks/journal `merge`), as `actor`, the
-  // releasing caller: three ways per property, one batch, and the branch
-  // dropped once it is in. While a conflict has no pick nothing is written
-  // and the branch stays, and the answer is the conflicts. A main that moved
-  // between the merge's read and its write refuses the write rather than
-  // lose that change, and the merge is worked out again over it.
-  async #merging(id: number, picks: Choice[], actor: Actor | null) {
-    let merged = merge(this.#kernelGraph(this.#graph))
-    for (let n = 0;; n++) {
-      try {
-        let m = await merged(id, picks, actor ?? undefined)
-        if (!m.conflicts.length) await this.#graph.branches!.drop(id)
-        return { conflicts: m.conflicts, merged: m.bundles.length }
-      } catch (e) {
-        if (!(e instanceof Stale) || n >= 2) throw e
-      }
-    }
-  }
+  #branching = branching({
+    kind: () => this.kind,
+    graph: () => this.#graph,
+    kernel: () => this.#kernelGraph(this.#graph),
+    ready: async () => {
+      await this.#versionsOn()
+      await this.#seeded()
+    },
+    apply: (rows, branch) => this.#asIs(rows, { branch }),
+  })
 
   #form = (request: Request, g: Graph, branch?: number) => {
     let at = { ...this.#stored(g), graph: this.#kernelGraph(g, branch) }
@@ -7387,7 +7305,7 @@ export class Store extends Durable {
       return Response.json(await this.#pageWhereabouts(this.#graph, people))
     }
     if (path.startsWith('/branches') && kernel) {
-      return this.#branching(request, path)
+      return this.#branching(request)
     }
     // What the directory keeps of its apps' and people's use.
     if (path == USED || path == TRANSLATED) {

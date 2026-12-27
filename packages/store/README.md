@@ -220,6 +220,8 @@ work on whole stores, and `routes`, the client an app's pages import.
 - `homes`: the apps whose words an app borrows. `homesOf` finds them with the
   caller's standing at each, `reachIn` makes the store and its homes one reach,
   and `unlent` refuses a read naming words of a home the caller may not read
+- `branch-doors`: `branching(host)`, a store's draft branches made, listed,
+  read, written, trashed, restored and merged into main
 - `log-doors`: `logDoors(host)`, the store's half of `write-log`: kept writes
   listed, retried and dry-run, and failed effect runs retried
 - `tool-door`: `toolDoor(host)`, the store's half of `callStored`: one declared
