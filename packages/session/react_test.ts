@@ -446,6 +446,23 @@ test("what a provider's web tools read is read again by the next request", async
   assertEquals(steered([...entries, next], undefined), false)
 })
 
+test("a provider's search of the request's own tools is read again, and is no stranger's words", async () => {
+  let g = world()
+  let { model, asked } = scripted([
+    {
+      ...calls(['c1', 'hi']),
+      web: [{ tool: 'ToolSearch', asked: 'land', got: 'Not run.', own: true }],
+    },
+    says('r2', 'done'),
+  ], false)
+  assertEquals(await rest(g, ids.s, { model, tools: [echo], mint }), 'settled')
+  assertEquals(asked[1].items[1], {
+    kind: 'user',
+    text: 'From the ToolSearch tool:\nland\n\nNot run.',
+  })
+  assertEquals(steered(await transcript(g, ids.s), undefined), false)
+})
+
 test('an anchor the provider no longer holds is answered by the whole conversation, once', async () => {
   let g = world()
   let { model, asked } = scripted([

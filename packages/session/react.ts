@@ -1809,14 +1809,15 @@ export let react = async (
         [OUTPUT]: { source: ask.entity.eid },
       }))
     }
-    // What the provider's own web tools read while writing the reply, kept as
+    // What the provider's own tools read while writing the reply, kept as
     // passive lines so the turns after it read it too. A page is someone else's
-    // words (`heard`), so what the turn does after one is steered.
+    // words (`heard`), so what the turn does after one is steered; a search of
+    // the request's own tools is not.
     for (let read of g.vocab.comp('web_read') ? reply.web ?? [] : []) {
-      let { tool, asked } = read
+      let { tool, asked, own } = read
       let row = line({
         notice: {},
-        heard: {},
+        ...own ? {} : { heard: {} },
         web_read: { source: ask.entity.eid, tool, asked },
       }, webWords(read))
       added.push({ ...row, [ENTRY]: { session, from: `the ${tool} tool` } })

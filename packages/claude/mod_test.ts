@@ -757,7 +757,7 @@ test('a step reading the web is one reply: the CLI runs its web tools, and the r
   )
 })
 
-test('the CLI loads a tool without handing the search to the harness', async () => {
+test('a tool search is no harness call, and the reply says what it loaded', async () => {
   let of = (id: string, name: string) => ({
     type: 'assistant',
     message: { id, content: [{ type: 'tool_use', name, id, input: {} }] },
@@ -767,7 +767,16 @@ test('the CLI loads a tool without handing the search to the harness', async () 
     event({ type: 'message_delta', delta: { stop_reason: 'tool_use' } }),
     {
       type: 'user',
-      message: { content: [{ type: 'tool_result', tool_use_id: 'search' }] },
+      message: {
+        content: [{
+          type: 'tool_result',
+          tool_use_id: 'search',
+          content: [{
+            type: 'tool_reference',
+            tool_name: 'mcp__harness__graph_query',
+          }],
+        }],
+      },
     },
     of('call', 'mcp__harness__graph_query'),
     event({ type: 'message_delta', delta: { stop_reason: 'tool_use' } }),
@@ -778,7 +787,29 @@ test('the CLI loads a tool without handing the search to the harness', async () 
     id: 'call',
     args: '{}',
   }])
-  assertEquals(reply?.web, undefined)
+  let [search] = reply!.web!
+  assertEquals([search.tool, search.own], ['ToolSearch', true])
+  assertEquals(search.got!.startsWith('Loaded graph_query for that turn'), true)
+})
+
+test('a tool search written after a harness call is kept as not run', async () => {
+  let { reply } = await read(req, [
+    said(
+      { type: 'text', text: 'Loading the landing tools.' },
+      { type: 'tool_use', name: 'mcp__harness__shell', id: 'c', input: {} },
+      {
+        type: 'tool_use',
+        name: 'ToolSearch',
+        id: 's',
+        input: { query: 'select:land' },
+      },
+    ),
+    event({ type: 'message_delta', delta: { stop_reason: 'tool_use' } }),
+  ])
+  assertEquals(reply!.items.map((i) => i.kind), ['assistant', 'call'])
+  let [search] = reply!.web!
+  assertEquals([search.asked, search.own], ['select:land', true])
+  assertEquals(search.got!.startsWith('Not run'), true)
 })
 
 test('a message cut at its output limit goes on in the next, as one reply', async () => {

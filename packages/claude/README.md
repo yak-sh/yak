@@ -78,19 +78,22 @@ allowed, the web tools. The harness is an SDK-hosted MCP server
 (`sdkMcpServers`): the CLI asks it for its tools over the same stdin and stdout,
 and it advertises exactly the request's tool definitions. Claude Code loads
 deferred MCP tools with ToolSearch, so discovering one does not change the tool
-catalog in the cached prefix. The adapter does not record ToolSearch as a
-harness call. The MCP server **never executes a tool**: a `tools/call` is never
-answered. On the completed assistant tool-use frame the adapter kills the child,
-returning neutral calls to the harness, whose ordinary loop persists and
-executes them. A call names its tool bare (`graph_query`) or as the CLI lists it
-(`mcp__harness__graph_query`); a call to a tool the step did not offer reaches
-the harness as asked, and the harness answers it with a refusal the model can
-read and recover from. `--max-turns` also bounds the CLI's loop. Text-only
-completion must end in a successful result. `--include-partial-messages` makes
-the CLI send text as it is written, and each piece reaches the request's
-`onText` as it arrives; the completed frame tells only what no piece carried.
-There are no retries within this adapter; durable submission/acknowledgement
-uses the same model callbacks as the HTTP providers.
+catalog in the cached prefix. What a search loads is gone with the step's
+process, and one written after a harness call never runs. The reply lists each
+search among its reads (`Reply.web`, marked `own`) with which of those happened,
+so later steps read it beside the words that announced it. The MCP server
+**never executes a tool**: a `tools/call` is never answered. On the completed
+assistant tool-use frame the adapter kills the child, returning neutral calls to
+the harness, whose ordinary loop persists and executes them. A call names its
+tool bare (`graph_query`) or as the CLI lists it (`mcp__harness__graph_query`);
+a call to a tool the step did not offer reaches the harness as asked, and the
+harness answers it with a refusal the model can read and recover from.
+`--max-turns` also bounds the CLI's loop. Text-only completion must end in a
+successful result. `--include-partial-messages` makes the CLI send text as it is
+written, and each piece reaches the request's `onText` as it arrives; the
+completed frame tells only what no piece carried. There are no retries within
+this adapter; durable submission/acknowledgement uses the same model callbacks
+as the HTTP providers.
 
 `input(request)` is the user message a step sends, `argv(model, effort?, web?)`
 the CLI's arguments, `opening(request, web?)` the control request that carries

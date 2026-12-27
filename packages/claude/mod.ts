@@ -249,6 +249,24 @@ let said = (content: unknown): string =>
 let hosted = (p: Frame) => p.type == 'tool_use' && WEB.includes(p.name)
 let searched = (p: Frame) => p.type == 'tool_use' && p.name == SEARCH
 
+// What a tool search came to, as later steps read it. Each step is a process
+// of its own, so what a search loads is gone with the step, and one written
+// after a harness call never runs.
+let AGAIN = 'Tools load for one turn: search in the turn that calls them.'
+let UNRUN = `Not run: the turn ended at a harness call. ${AGAIN}`
+let loaded = (content: unknown): string => {
+  let names = Array.isArray(content)
+    ? content.flatMap((p) =>
+      p.type == 'tool_reference'
+        ? [String(p.tool_name).replace(/^mcp__harness__/, '')]
+        : []
+    )
+    : []
+  return names.length
+    ? `Loaded ${names.join(', ')} for that turn. ${AGAIN}`
+    : said(content)
+}
+
 // Two messages' usage as one: a step that read the web read and wrote what
 // each message the model wrote around its reads did. Each read the whole prompt
 // again, so the context is the last one's, never the sum.
@@ -380,7 +398,7 @@ export let read = async (
   let more = false
   // How many of the reply's items came before the message read last.
   let start = 0
-  // Each use of a web tool by its id, and what came back once it has.
+  // Each use of a web or search tool by its id, and what came back once it has.
   let web = new Map<string, WebRead>()
   // The uses the CLI has yet to answer of those it runs now: one written after
   // a harness call waits on that call, which is never answered here.
@@ -454,10 +472,12 @@ export let read = async (
         let p of message.content.filter((p: Frame) => hosted(p) || searched(p))
       ) {
         more = true
-        if (hosted(p)) {
-          let asked = p.input?.url ?? p.input?.query ?? JSON.stringify(p.input)
-          web.set(p.id, { tool: p.name, asked: String(asked) })
-        }
+        let asked = p.input?.url ?? p.input?.query ?? JSON.stringify(p.input)
+        web.set(p.id, {
+          tool: p.name,
+          asked: String(asked),
+          ...searched(p) ? { got: UNRUN, own: true as const } : {},
+        })
         let before = message.content.slice(0, message.content.indexOf(p))
         let called = prior.some((i) => i.kind == 'call') ||
           before.some((b: Frame) =>
@@ -484,7 +504,7 @@ export let read = async (
     if (frame.type == 'user' && Array.isArray(frame.message?.content)) {
       for (let p of frame.message.content) {
         let read = p.type == 'tool_result' && web.get(p.tool_use_id)
-        if (read) read.got = said(p.content)
+        if (read) read.got = (read.own ? loaded : said)(p.content)
         owed.delete(p.tool_use_id)
       }
       if (ended && !owed.size) break

@@ -109,23 +109,23 @@ to use that provider; also load its `openaiDoc` vocabulary.
 
 The components beside `entry` say what kind of entry it is:
 
-| Components                            | Meaning                                    |
-| ------------------------------------- | ------------------------------------------ |
-| `content{body}` without `output`      | input from a person or system              |
-| `ask{to, served, through}`            | a request to a model, and what answered it |
-| `content{body}` with `output{source}` | model output                               |
-| `call{to, name, id, args, source}`    | a tool call requested by a model           |
-| `result{call}` with `content`         | a tool result                              |
-| `heard` beside a result or report     | what it brought, a stranger wrote          |
-| `web_read{source, tool, asked}`       | a provider's web read, `heard`             |
-| `using{provider, model, effort, …}`   | model selection on an input or ask         |
-| `usage` and `cost` beside an ask      | what the request used and cost             |
-| `voice_call{call, via, parts, …}`     | a line of a voice call                     |
-| `questions{asked}`                    | typed questions for the next ask           |
-| `answer{question, …}` with `output`   | a model's answer to one question           |
-| `stop`                                | no further transcript work                 |
-| `refusal{code}`                       | an expected failure                        |
-| `exception`                           | an unexpected failure                      |
+| Components                            | Meaning                                        |
+| ------------------------------------- | ---------------------------------------------- |
+| `content{body}` without `output`      | input from a person or system                  |
+| `ask{to, served, through}`            | a request to a model, and what answered it     |
+| `content{body}` with `output{source}` | model output                                   |
+| `call{to, name, id, args, source}`    | a tool call requested by a model               |
+| `result{call}` with `content`         | a tool result                                  |
+| `heard` beside a result or report     | what it brought, a stranger wrote              |
+| `web_read{source, tool, asked}`       | a provider's web read (`heard`) or tool search |
+| `using{provider, model, effort, …}`   | model selection on an input or ask             |
+| `usage` and `cost` beside an ask      | what the request used and cost                 |
+| `voice_call{call, via, parts, …}`     | a line of a voice call                         |
+| `questions{asked}`                    | typed questions for the next ask               |
+| `answer{question, …}` with `output`   | a model's answer to one question               |
+| `stop`                                | no further transcript work                     |
+| `refusal{code}`                       | an expected failure                            |
+| `exception`                           | an unexpected failure                          |
 
 `entry.seq` is assigned transactionally when omitted. `appendEntry()` is the
 usual way to append text.

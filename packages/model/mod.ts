@@ -474,8 +474,15 @@ export type Answer = {
 
 /** One use a model made of its provider's own web tools while writing a reply:
  * the tool, the address or query it asked, and what came back, where the
- * provider says. It is no {@link ToolCall}: nobody owes it an answer. */
-export type WebRead = { tool: string; asked: string; got?: string }
+ * provider says. It is no {@link ToolCall}: nobody owes it an answer. A
+ * provider's search of the request's own tools is one too, marked `own`: what
+ * it read is the harness's, not a stranger's words. */
+export type WebRead = {
+  tool: string
+  asked: string
+  got?: string
+  own?: true
+}
 
 /** One reply: the provider's id, the model that served it, and the items it
  * produced. */
@@ -487,7 +494,7 @@ export type Reply = {
    * provider returns it (a summary, or its thinking): for a person to read,
    * never sent back to a model */
   thought?: string
-  /** what the provider's own web tools read while the model wrote the reply,
+  /** what the provider's own tools read while the model wrote the reply,
    * which a caller keeps so a later request can read it again */
   web?: WebRead[]
   /** the answer to each of the request's questions, by the question's name */

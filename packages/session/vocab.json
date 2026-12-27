@@ -975,7 +975,7 @@
           "description": "the address or the query"
         }
       },
-      "description": "on a passive entry, one use a model made of its provider's own web search or page fetch while writing a reply; the entry's words hold what came back, so later requests read it"
+      "description": "on a passive entry, one use a model made of its provider's own web search, page fetch or tool search while writing a reply; the entry's words hold what came back, so later requests read it"
     },
     "resume": {
       "$id": "urn:uuid:30dd5ec0-fc86-4c58-be8b-43fc7afee5d1",
