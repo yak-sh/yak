@@ -25,6 +25,10 @@ them the caller's reach and the same work it lends the app tools.
   `reloads`).
 - `showcase`: what `app_set` and `app_files` ask of the gallery, as
   [@yaks/platform](../platform/README.md)'s `Showcase`.
+- `publishing-work`: what the app tools and the publishing tools work over for
+  one caller (`appWork`), and what proposing a change to an app takes
+  (`proposalHost`), over the admission, stores, previews, trash and providers a
+  host lends.
 
 A copy's release takes the packages its publication was compiled with
 (`@yaks/esbuild/hashed` `Hashed.pinned`), so an install starts as published

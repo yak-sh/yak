@@ -3861,6 +3861,9 @@ importers:
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
+      '@yaks/git':
+        specifier: 0.2.43
+        version: link:../git
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
@@ -3894,6 +3897,9 @@ importers:
       '@yaks/release':
         specifier: 0.2.43
         version: link:../release
+      '@yaks/sandbox':
+        specifier: 0.2.43
+        version: link:../sandbox
       '@yaks/selling':
         specifier: 0.2.43
         version: link:../selling
@@ -3915,6 +3921,9 @@ importers:
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
+      '@yaks/tracker':
+        specifier: 0.2.43
+        version: link:../tracker
       '@yaks/trial':
         specifier: 0.2.23
         version: link:../trial
