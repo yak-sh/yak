@@ -790,6 +790,8 @@ test('a release takes the draft named, else the conversation’s own, else the p
   assertEquals(releasing(APPROW, drafts.slice(0, 2), TWO, retry)?.eid, 'one')
   assertEquals(releasing(APPROW, [drafts[1]], TWO, retry), null)
   assertThrows(() => chosen(APPROW, drafts, ONE, 'gone'), Error, 'released')
+  let open = mine('460fbc34-7ea4-8eb8-bec1-39fc9ad4a50c', BEN, null)
+  assertEquals(chosen(APPROW, [...drafts, open], ONE, '#460fbc347e'), open)
   let two = [...drafts, mine('two', ADA, 'session-one')]
   assertThrows(
     () => chosen(APPROW, two, ONE),

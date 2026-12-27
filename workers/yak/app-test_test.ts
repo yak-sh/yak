@@ -1,4 +1,5 @@
 import { mint } from '@yaks/graph'
+import { short } from '@yaks/id'
 import { commandRef } from '@yaks/tools/errors'
 import { equal, match, test } from '@yaks/testing'
 import { line } from '@yaks/query'
@@ -93,6 +94,12 @@ test('app_test distinguishes an empty suite from a missing requested file', asyn
     equal(live.text.includes(list('new')), true)
     equal(live.value, out.value)
     equal(seen.asks, [])
+
+    // A draft's short handle names it, as it does to app_files.
+    let { value } = await agent.answer('app_files', { space, app, op: 'list' })
+    let handle = short(String(value?.draft))
+    let held = await agent.answer('app_test', { space, app, draft: handle })
+    equal(seen.asks, ['.yak-tests.js'], held.text)
   } finally {
     await k.stop()
   }

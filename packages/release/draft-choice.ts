@@ -83,20 +83,38 @@ export let crossedPaths = (
 export let current = <D extends Draft>(drafts: D[]): D[] =>
   drafts.filter((d) => !d.behind)
 
+/** The draft `asked` names among `drafts`: by its eid, or by a `#…` handle
+ * only one of them starts with.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { short } from '@yaks/id'
+ * import { namedDraft } from '@yaks/release/draft-choice'
+ * let eid = crypto.randomUUID()
+ * equal(namedDraft([{ eid }], eid), { eid })
+ * equal(namedDraft([{ eid }], short(eid)), { eid })
+ * equal(namedDraft([], short(eid)), undefined)
+ * ```
+ */
+export let namedDraft = <D extends Pick<Draft, 'eid'>>(
+  drafts: D[],
+  asked: string,
+): D | undefined => {
+  if (!SHORT.test(asked)) return drafts.find((d) => d.eid == asked)
+  let prefix = hexOf(asked)
+  let matches = drafts.filter((d) =>
+    d.eid.replaceAll('-', '').startsWith(prefix)
+  )
+  return matches.length == 1 ? matches[0] : undefined
+}
+
 /** A named draft, the caller's only current one, or the app's only current one. */
 let pick = <D extends AppDraft>(
   drafts: D[],
   asked?: string | null,
   owns?: (draft: AppDraft) => boolean,
 ) => {
-  if (asked) {
-    if (!SHORT.test(asked)) return drafts.find((d) => d.eid == asked)
-    let prefix = hexOf(asked)
-    let matches = drafts.filter((d) =>
-      d.eid.replaceAll('-', '').startsWith(prefix)
-    )
-    return matches.length == 1 ? matches[0] : undefined
-  }
+  if (asked) return namedDraft(drafts, asked)
   let open = current(drafts)
   let mine = owns ? open.filter(owns) : []
   return mine.length == 1 ? mine[0] : open.length == 1 ? open[0] : undefined

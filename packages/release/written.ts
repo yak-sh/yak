@@ -92,6 +92,7 @@ import {
   type AppDraft,
   current,
   draftOptions,
+  namedDraft,
   newest,
   withLegacy,
 } from './draft-choice.ts'
@@ -256,12 +257,12 @@ export let chosen = (
       : null
   }
   if (asked) {
-    let named = drafts.find((d) => d.eid == asked)
+    let named = namedDraft(drafts, asked)
     if (!named) {
       throw refuse(
         'missing',
-        `no open draft ${asked} of ${app.slug}: it was released or ` +
-          `discarded; ${
+        `no open draft ${asked} of ${app.slug}: it may have been released ` +
+          `or discarded; ${
             drafts.length
               ? whichDraft(drafts)
               : 'it has no open draft, so leave draft out: a read sees ' +

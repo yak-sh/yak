@@ -108,6 +108,8 @@ test('a released draft handle names the release and the current draft', async ()
     ok(error.message.includes(current), error.message)
   }
   equal((await read(short(current))).value?.content, '<h1>Current</h1>')
+  let deployed = await run('app_deploy', { app, draft: short(current) })
+  equal(deployed.value?.version, 2)
 })
 
 test('app_new stages a UI kit module page and dependencies in one draft', async () => {

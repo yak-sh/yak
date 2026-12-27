@@ -13,6 +13,7 @@ import {
 import { type Answer, type AppWork } from './app-tools.ts'
 import { configured } from '@yaks/store/app-worker-config'
 import { type App, type Space } from '@yaks/platform/directory-types'
+import { namedDraft } from './draft-choice.ts'
 import { draftArg } from './draft-files.ts'
 import { type Rows } from './draft-merge.ts'
 import { appUrl, type Host } from '@yaks/platform/host'
@@ -318,9 +319,7 @@ export let deploy = async (
   // Which draft it releases is read while the release reacquires its
   // caller (`released`), since neither waits on the other.
   let draft = draftsOf(host.directory, app).then(async (drafts) => {
-    if (
-      named && named != NEW && !drafts.some((draft) => draft.eid == named)
-    ) {
+    if (named && named != NEW && !namedDraft(drafts, named)) {
       throw await closedDeployDraft(
         host.directory,
         app,
