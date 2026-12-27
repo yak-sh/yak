@@ -99,7 +99,9 @@ from, with the app's doors beside them:
 
 The parent stack says who is asking. A write is held to the app's access by
 @yaks/member's guard, as on yaks.app: a stranger writes an `open` app and no
-other. Effects that need a loan this machine lacks (letters, models) owe no run.
+other. A person whose only roles are the app's own reads and writes just the
+rows those roles' abilities select. Effects that need a loan this machine lacks
+(letters, models) owe no run.
 
 Uploads are read with no model, so a scanned PDF is left unread and a picture is
 kept as it is. `--model-url <base> --model <name>` names a vision model on an

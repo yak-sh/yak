@@ -65,3 +65,29 @@ test('a PDF page is drawn where a rasterizer is lent', async () => {
   )
   equal(await res.text(), 'https://raster/pdf?page=2')
 })
+
+test('a search reads as the reader its host names', async () => {
+  let reader = { person: 'ana', level: 'viewer', roles: ['team'] }
+  let roles: unknown[] = []
+  let search = routes({
+    graph: {
+      get: (_ids: string[], _comps: unknown, opts: { roles?: unknown }) => {
+        roles.push(opts.roles)
+        return []
+      },
+    } as never,
+    who: () => ({ by: 'ana' }),
+    matches: (_text, opts) => {
+      roles.push((opts?.reader as { roles?: unknown } | undefined)?.roles)
+      return [{ entity: 'page' }]
+    },
+  }, { read: () => reader }).find((r) => r.path == '/api/documents/search')!
+  let res = await search.handle(
+    new Request('http://host/api/documents/search', {
+      method: 'POST',
+      body: JSON.stringify({ words: 'tart' }),
+    }),
+  )
+  equal(await res.json(), [])
+  equal(roles, [['team'], ['team'], ['team']])
+})

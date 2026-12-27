@@ -5,6 +5,7 @@
 // meaning; a question goes to the model the host lends, and a PDF page is
 // drawn by the rasterizer it lends.
 import type { Route } from '@yaks/api/routed'
+import type { ReadOpts } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import type { Rasterizer } from './document-convert.ts'
 import { documents, pdfDoor } from './document-door.ts'
@@ -18,6 +19,11 @@ export type Options = {
   answer?: (input: Record<string, unknown>) => Promise<unknown>
   /** reads and draws a PDF's page. A host that lends none has no `/api/pdf`. */
   raster?: Rasterizer
+  /** Whom a request reads as (as @yaks/api's `read`; default the person
+   * `host.who` names). */
+  read?: (
+    request: Request,
+  ) => ReadOpts | undefined | Promise<ReadOpts | undefined>
 }
 
 let refusal = (status: number, code: string, message?: string) =>
@@ -27,7 +33,7 @@ let refusal = (status: number, code: string, message?: string) =>
  * app's pages. */
 export let routes = (
   host: Pick<Host, 'graph' | 'who' | 'matches' | 'meaning' | 'report'>,
-  { answer, raster }: Options = {},
+  { answer, raster, read }: Options = {},
 ): Route[] => [
   // With no members, whoever reaches the app writes it too.
   ...raster
@@ -57,8 +63,9 @@ export let routes = (
         refuse: () => Promise.resolve(refusal(403, 'not_a_reader')),
         json: refusal,
         modelAccess: () => Promise.resolve(null),
-        search: ({ words, semantic, scope, ...reader }) =>
-          hits(
+        search: async ({ words, semantic, scope, ...caller }) => {
+          let reader = { ...caller, ...await read?.(req) }
+          return await hits(
             {
               get: (ids, comps, opts) =>
                 host.graph.get(ids, comps, { ...opts, ...reader }),
@@ -70,7 +77,8 @@ export let routes = (
             },
             String(words),
             String(scope),
-          ),
+          )
+        },
         answer: async (input) =>
           answer
             ? Response.json(await answer(input))

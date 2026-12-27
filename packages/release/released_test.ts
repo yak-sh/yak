@@ -140,15 +140,18 @@ test('the store’s doors answer under /api, where a page’s client finds them'
 
 type Row = { recipe: { heading: string } }
 
-let client = () => {
+let client = (who: Record<string, string> = {}) => {
   let connected: Promise<void> | undefined
   let page = store(origin + '/api/', {
-    fetch: (url, init) =>
-      Promise.resolve(host.handler!(new Request(url, init))),
+    fetch: (url, init) => {
+      let req = new Request(url, init)
+      for (let [k, v] of Object.entries(who)) req.headers.set(k, v)
+      return Promise.resolve(host.handler!(req))
+    },
     connect: (url) => {
       let { client, server } = pair()
       let req = new Request(origin + url.pathname + url.search, {
-        headers: { upgrade: 'websocket' },
+        headers: { upgrade: 'websocket', ...who },
       })
       sockets.set(req, server)
       connected = Promise.resolve(host.handler!(req)).then((res) => {
@@ -349,4 +352,80 @@ test('the same bytes under two names keep each name on a row of its own', async 
       true,
     )
   }
+})
+
+// A person whose only role on the app is one of its own, as the parent
+// vouches them, beside two recipes and two uploads of which it opens one each.
+let teammate = {
+  'x-yak-app': APP,
+  'x-yak-access': 'private',
+  'x-yak-person': mint(),
+  'x-yak-role': 'viewer',
+  'x-yak-roles': 'team',
+}
+let sentAs = async (name: string) =>
+  await client().page.upload(
+    new File([`Zucchini ${name}`], name, { type: 'text/plain' }),
+  ) as { eid: string; url: string }
+let ours = await sentAs('ours.txt'), theirs = await sentAs('theirs.txt')
+let teamRole = mint()
+await door('/apply', [
+  { entity: { eid: teamRole }, app_role: { name: 'team', level: 'viewer' } },
+  // A file is read through its content row and the attachment naming it.
+  ...[
+    '.recipe.heading=Team',
+    '.attachment.name=ours.txt',
+    `.blob&.entity.eid=${ours.eid}`,
+  ].map((query) => ({
+    entity: { eid: mint() },
+    app_ability: { role: teamRole, act: 'read', query },
+  })),
+  ...named('Team'),
+  ...named('Secret'),
+])
+
+test('a custom role reads the rows its abilities select through /query', async () => {
+  let got = async (q: string) =>
+    await (await forwarded(`/api/query?q=${q}`, 'private', teammate)).json()
+  equal((await got('.recipe')).map((r: Row) => r.recipe.heading), ['Team'])
+  equal(
+    (await got('.attachment')).map((r: { attachment: Comp }) =>
+      r.attachment.name
+    ),
+    ['ours.txt'],
+  )
+})
+
+test('a custom role hears the rows its abilities select over a socket', async () => {
+  let { page, connected } = client(teammate)
+  let seen: string[][] = []
+  let heard = Promise.withResolvers<void>()
+  let stop = page.subscribe('.recipe', (rows: Row[]) => {
+    seen.push(rows.map((r) => r.recipe.heading))
+    if (rows.length == 2) heard.resolve()
+  })
+  await stop.ready
+  await connected()
+  await door('/apply', [...named('Hidden'), ...named('Team')])
+  await heard.promise
+  equal([...new Set(seen.flat())], ['Team'])
+})
+
+test('a custom role opens the uploads it reads and no others', async () => {
+  let got = async ({ url }: { url: string }) => {
+    let { pathname, search } = new URL(url, origin)
+    let res = await forwarded(pathname + search, 'private', teammate)
+    await res.body?.cancel()
+    return [
+      res.status,
+      !!res.headers.get('content-disposition')?.includes('ours.txt'),
+    ]
+  }
+  equal(await got(ours), [200, true])
+  equal(await got(theirs), [404, false])
+})
+
+test('a custom role writes nothing its abilities do not', async () => {
+  let res = await forwarded('/api/apply', 'private', teammate, named('Team'))
+  equal(res.status >= 400, true)
 })

@@ -19,7 +19,13 @@ import { local, raster, seeing } from '@yaks/documents/document-local'
 import * as disk from '@yaks/file/io'
 import type { Actor } from '@yaks/graph'
 import type { AppRunner } from '@yaks/host/app-runner'
-import { appGuard, appReader } from '@yaks/member/app-authority'
+import { roleLevel, roleRows } from '@yaks/member'
+import {
+  appGuard,
+  appReader,
+  signer,
+  type Vouch,
+} from '@yaks/member/app-authority'
 import type { LocalApps } from '@yaks/native/app-runner'
 import { completions, type Server } from '@yaks/openai/completions'
 import { appConfig } from '@yaks/platform/config'
@@ -161,8 +167,18 @@ export let stack = async (
   // guard reads it from this graph.
   let known = caller(held)
   let mode: string | null = null
+  // Whom the parent last vouched, by who their writes are signed as: the
+  // guard is asked about a write by its signature alone.
+  let vouches = new Map<string, Vouch>()
   let called = async (req: Request) => {
     let who = await known(req)
+    // The app's own rows say what level its custom roles hold.
+    if (who?.roles) {
+      let rows = await roleRows(host!.graph.storage)
+      who = { ...who, level: roleLevel(who.roles, rows) }
+    }
+    let by = who && signer(who)?.by
+    if (who && by) vouches.set(by, who)
     let said = req.headers.get('x-yak-access')
     if (who && said && said != mode && !req.headers.has(GRANT)) {
       await host!.graph.apply([{ entity: { eid }, access: { mode: said } }], {
@@ -188,14 +204,24 @@ export let stack = async (
       `/${slug}`,
     ),
   })
-  // Its owner is the only person its parent vouches; its worker writes as the
-  // app; and what this process does itself is the store's own work.
+  // Its worker writes as the app, anyone else holds what the parent vouched,
+  // and what this process does itself is the store's own work.
   let level = (me: string) => (_who: unknown, { by, via }: Actor) =>
     by
-      ? by == eid ? 'editor' : by == person ? 'owner' : null
+      ? by == eid
+        ? 'editor'
+        : by == person
+        ? 'owner'
+        : vouches.get(by)?.level ?? null
       : via == me
       ? 'owner'
       : null
+  let holder = ({ by }: Actor) => {
+    let who = by ? vouches.get(by) : undefined
+    return who?.person && who.roles
+      ? { person: who.person, roles: who.roles }
+      : undefined
+  }
   let read = async (req: Request) => {
     let who = await called(req)
     return who && appReader(who)
@@ -207,12 +233,13 @@ export let stack = async (
       converter: ask ? seeing(ask) : local,
       answer: ask,
       raster,
+      read,
     },
     '@yaks/api': { read },
     '@yaks/blob': { read },
     '@yaks/member': {
       guard: (host: Pick<Host, 'vocab' | 'me'>) =>
-        appGuard(eid, host.vocab, vocab, { level: level(host.me) }),
+        appGuard(eid, host.vocab, vocab, { level: level(host.me), holder }),
     },
   }
   return {
