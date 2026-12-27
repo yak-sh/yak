@@ -66,7 +66,7 @@ test('private app blobs keep the cache behind authorization', async () => {
   assertEquals(whole.status, 200)
   assertEquals(
     whole.headers.get('cache-control'),
-    'private, max-age=31536000, immutable',
+    'private, no-cache',
   )
   // Nothing of Files' cache reaches the private answer (T-134925).
   for (let name of ['cf-cache-status', 'age', 'cache-tag']) {
@@ -98,7 +98,7 @@ test('private app blobs keep the cache behind authorization', async () => {
   assertEquals(await head.text(), '')
 })
 
-test('an anonymous blob read revives a removed immutable representation', async () => {
+test('an anonymous blob read needs the attachment, not the old representation', async () => {
   await using scenario = platform()
   let { env } = scenario
   let { space, app } = await seeded(env, 'open')
@@ -160,18 +160,14 @@ test('an anonymous blob read revives a removed immutable representation', async 
   let bare = await apps.fetch(visit(`/cookbook/api/blob/${file.sha}`), env)
   assertEquals(bare.status, 302)
   assertEquals(new URL(bare.headers.get('location')!).pathname, file.url)
-  // A repeat load follows the kept redirect without asking.
-  assertEquals(bare.headers.get('cache-control'), 'private, max-age=604800')
+  assertEquals(bare.headers.get('cache-control'), 'private, no-store')
   let served = await apps.fetch(visit(file.url), env)
   assertEquals(served.status, 200)
   assertEquals(new Uint8Array(await served.arrayBuffer()), body)
-  assertEquals((await rows.tx((tx) => tx.get([rep])))[0].tombstone, undefined)
-  let live = await (await store(`/inspect?eid=${rep}`, {}, KERNEL)).json()
-  assertEquals(live.identity.tombstoned, false)
-  assertEquals(live.identity.tables.includes('representation'), true)
+  assertEquals((await graph.query('.representation')).length, 0)
 })
 
-test('a dropped representation write still serves the file it redirects to', async () => {
+test('a readable attachment serves a blob without trying to write a representation', async () => {
   let told: unknown[] = [], kept: Promise<void>[] = []
   let time = clock()
   using _ = { [Symbol.dispose]: faults((e) => void told.push(e)) }
@@ -222,7 +218,7 @@ test('a dropped representation write still serves the file it redirects to', asy
   assertEquals(await graph.query('.representation'), [])
   assertEquals(
     told.some((e) => String(e).includes('was not written')),
-    true,
+    false,
   )
 })
 
@@ -253,50 +249,14 @@ test('a yes to whether a blob is served is kept, a no or a failure is not', asyn
   assertEquals([failed.status, kept(failed)], [503, false])
 })
 
-// The gateway asks Files first for an app anyone may read, and the store
-// itself for a private app or when Files has no yes; a Files that could not
-// say is a throw, which the gateway answers with a 503 (uploads.ts `servedTo`).
-test('the gateway asks Files about an app anyone may read, and the store when Files says no', async () => {
-  let asked = 0
-  let graph = {
-    query: () => {
-      asked++
-      return Promise.resolve([
-        { entity: { eid }, representation: row },
-        { entity: { eid: sha }, blob: {} },
-      ])
-    },
-  }
-  let gateway = (
-    said: keyof typeof answers,
-    access = 'public',
-    withdrawn?: string,
-  ) =>
-    servedTo(
-      { FILES: { fetch: () => servedAs(answers[said]) } } as never,
-      { eid: 'space', slug: 'ada' } as Space,
-      {
-        eid: 'app',
-        slug: 'cookbook',
-        space: 'space',
-        access,
-        withdrawn,
-      } as App,
-      graph,
-      sha,
-      eid,
-    )
-  assertEquals([(await gateway('yes'))?.address, asked], [sha, 0])
-  // A subsequent read uses the same positive proof without asking Files.
-  assertEquals([(await gateway('failed'))?.address, asked], [sha, 0])
-  assertEquals([(await gateway('no', 'public', 'next'))?.address, asked], [
-    sha,
-    1,
-  ])
-  assertEquals([(await gateway('failed', 'private'))?.address, asked], [
-    sha,
-    2,
-  ])
+test('the gateway ignores a representation that lacks a readable source', async () => {
+  let app = { eid: 'app', access: 'public' } as App
+  let query = () =>
+    Promise.resolve([
+      { entity: { eid }, representation: row },
+      { entity: { eid: sha }, blob: {} },
+    ])
+  assertEquals(await servedTo({} as never, app, { query }, sha, eid), null)
 })
 
 // A private app's permissions are still read as its caller, within a
@@ -305,7 +265,6 @@ test("a private app's store that stays silent leaves a bounded retry", async () 
   let time = clock()
   let read = servedTo(
     { CLOCK: time } as never,
-    { eid: 'space', slug: 'ada' } as Space,
     { eid: 'app', slug: 'cookbook', space: 'space', access: 'private' } as App,
     { query: () => new Promise<never>(() => {}) },
     sha,

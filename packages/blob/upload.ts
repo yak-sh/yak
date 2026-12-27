@@ -107,6 +107,8 @@ export type Naming = {
   /** What rows read at the use and the content say of the bytes, or null
    * where none names them. */
   said: (rows: Bundle[], at: { sha: string; use: string }) => Said | null
+  /** Allocate an independent use for each arrival. */
+  newUse?: () => string
   /** Find a named use when no canonical use exists at the content address. */
   current?: (read: Read, sha: string) => Promise<Said | null>
   /** The query for the rows still naming the bytes at `sha`. While one
@@ -304,8 +306,8 @@ export let described = async (
   bytes: number = head.byteLength,
 ): Promise<File> => {
   let naming = at.naming ?? artifacts
-  let use = await useOf(sha)
-  if (!name || mime == UNKNOWN) {
+  let use = naming.newUse ? naming.newUse() : await useOf(sha)
+  if (!naming.newUse && (!name || mime == UNKNOWN)) {
     let prior = naming.said(await read(line`.entity.eid=${use}`), { sha, use })
     name ||= prior?.name ?? ''
     if (mime == UNKNOWN && prior?.mime) mime = prior.mime

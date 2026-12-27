@@ -18,12 +18,9 @@
 // for a picture: the address to point a row at, the use naming it
 // (./upload.ts), and where to read it.
 //
-// The address is the name, which is what makes an upload a PUT: the same
-// file sent twice, by two people or by one client retrying, is one stored
-// object and one row, and bytes that do not hash to the address they were
-// sent to are refused. Every call of an upload in parts is safe to send
-// again too, so a page that lost its connection, or its tab, asks where it
-// stands and sends what is missing.
+// Bytes are stored once per content address. App uploads have separate use rows
+// so a second upload cannot rename an attachment that somebody else can read.
+// Every part of an upload can be sent again after an interruption.
 //
 // Who may upload is the graph's question, never a second one these endpoints
 // ask. An upload first runs its rows against the graph as a check, so
@@ -50,7 +47,13 @@ import type { Bundle, Taken } from '@yaks/graph'
 import { Stale, status } from '@yaks/graph/errors'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Accepts } from './accepts.ts'
-import { finishUpload, UPLOADS, uploads } from './uploads.ts'
+import {
+  currentUpload,
+  finishUpload,
+  servableUploads,
+  UPLOADS,
+  uploads,
+} from './uploads.ts'
 import { contentType } from './identify.ts'
 import { archive } from './archive.ts'
 import { found, MissingBlob, type Slice } from './found.ts'
@@ -514,19 +517,28 @@ export let doors = (
     let { sha, eid } = address
     try {
       if (!eid) {
-        let rep = await recovered(sha)
+        let rep = naming === uploads
+          ? await currentUpload(read, scope, sha)
+          : await recovered(sha)
         if (!rep) return await sliced(request, sha)
         let to = new URL(request.url)
         to.pathname += `/${rep.eid}`
         return new Response(null, {
           status: 302,
-          headers: { location: to.href, 'cache-control': REDIRECT },
+          headers: {
+            location: to.href,
+            'cache-control': naming === uploads
+              ? 'private, no-store'
+              : REDIRECT,
+          },
         })
       }
       let rep = await (options.served
         ? options.served(sha, eid)
+        : naming === uploads
+        ? (await servableUploads(read, scope, [{ sha, eid }]))[0]
         : servable(read, { scope, naming }, sha, eid)) ??
-        (await recovered(sha, eid))?.row
+        (naming === uploads ? null : (await recovered(sha, eid))?.row)
       if (!rep) {
         return missing()
       }
@@ -534,7 +546,7 @@ export let doors = (
         mime: rep.media_type,
         name: rep.name,
         etag: `"${eid}"`,
-        cache: 'browser',
+        cache: naming === uploads ? 'private' : 'browser',
         download: new URL(request.url).searchParams.has('download'),
       }
       let load = async (request: Request) => {

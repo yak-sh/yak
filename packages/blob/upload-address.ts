@@ -16,7 +16,7 @@ export let shaOf = (address: unknown): string | null => {
 
 // Where app_set's screenshot comes from: an image among the app's uploads,
 // named as the call that kept it answered. An upload also answers an
-// attachment, the row naming the image, which is 64 hex characters too.
+// attachment, the row naming the image, which is a separate row id.
 export let shotFrom = (app: string): string =>
   `the eid POST /${app}/api/blob answered for it (64 hex characters, not ` +
   'the attachment it answered beside it; the url it answered works too), ' +

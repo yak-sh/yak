@@ -431,10 +431,10 @@ export let pageAt = (
     ? `&pv=${encodeURIComponent(pageVersion)}`
     : ''
   return `https://site.invalid/@${encodeURIComponent(host)}${path}?g=${PAGES}${
-    mount ? `&mount=${encodeURIComponent(mount)}` : ''
-  }${/\.html$/i.test(decoded(path) ?? path) ? '&page=clean' : ''}${
-    session ? `&who=${heldBy(session)}` : ''
-  }${
+    uploaded(path) ? '&upload=2' : ''
+  }${mount ? `&mount=${encodeURIComponent(mount)}` : ''}${
+    /\.html$/i.test(decoded(path) ?? path) ? '&page=clean' : ''
+  }${session ? `&who=${heldBy(session)}` : ''}${
     read == 'query'
       ? `&q=${encodeURIComponent(search)}${version}`
       : read == 'vocab'
@@ -782,7 +782,7 @@ export let kept = async (
   if (
     !tags || personal && !alone.outsider ||
     (upload || read) && answer.status != 200 || read && alone.read != read ||
-    upload && answer.headers.get('cache-control') == UNKEPT
+    upload && !assetKept(answer.headers)
   ) {
     await answer.body?.cancel()
     return new Response(null, {

@@ -1057,15 +1057,16 @@ them:
     { entity: { eid: '…derived…' },
       attachment: { blob: '9f2a…', mime: 'image/jpeg', name: 'cake.jpg' } }
 
-The use row's eid is derived from the content's, as
-`sha256("attachment:" + sha)`, so it is stable but not the same eid. Because of
-this, a second upload of the same bytes renames the row that already exists
-instead of writing a second row with the same facts. A component may not point
-at its own entity, which is the other reason the two rows are separate.
+`upload()` returns the content eid as `eid` and the attachment eid as
+`attachment`. Keep the attachment eid when a row needs the file's name or type.
+Identical bytes share one content row, but separate uploads have separate
+attachment rows. An upload without a name does not inherit another upload's
+name.
 
-The rename is a patch: an upload with no name keeps the existing name. Send
-`cake.png`, then the same bytes as `the cake.png`, then a third time off a
-canvas with no name at all, and the row's name is `the cake.png`.
+The short blob address uses a readable attachment when one exists. With only
+access to the content row, it can serve unnamed bytes with a generic type. A
+versioned address does not grant access to the attachment that named it: if no
+readable row supports that version's name and type, it returns `404`.
 
 **To list uploads, subscribe to the use rows.** `subscribe('.attachment', draw)`
 keeps the list current as uploads appear, change or disappear.
@@ -1123,8 +1124,7 @@ the stored original, which is never changed:
   `?width=480&crop=0.5,0,0.5,1` is its right half, 480 pixels wide. A crop
   outside the image is `400 image_crop`. Images over 20 MB, and videos, have no
   crops.
-- It is read with the upload's own permissions, and the browser keeps it for a
-  year.
+- It is read with the upload's own permissions.
 - `?download` answers the original's bytes as a download, under the name it was
   uploaded with: `<a href="./api/blob/9f2a…?download">`. For many at once, see
   [`./api/blob/zip`](#many-files-as-one-download-apiblobzip).
@@ -1444,18 +1444,14 @@ A delete can be undone, so the app tells people the photo was removed, not
 deleted (Saying what the app does: hidden, or erased, below). To remove one for
 good, erase it (Erasing an upload, below).
 
-The same write deletes its `attachment` row, and every other attachment that
-points at it by `blob`. From that write on, `./api/blob/<eid>` and every
-`file.url` it handed out answer `404 no_such_file`, with two exceptions on an
-app anyone may read (`public` or `open`): the platform caches its check that a
-`file.url` may be served for 30 seconds, so that URL can go on serving the bytes
-for up to 30 seconds after the delete, and a browser that already loaded a
-`file.url` keeps its own copy, because that response is cached as immutable. The
-bytes stay in the app's storage with the deleted rows in recoverable trash.
-`store_restore` to a moment before the delete brings the upload back whole
-within its restore window; retained trash has no automatic purge. A page listing
-`.attachment` deletes `f.attachment.blob`, not the attachment row's own eid:
-deleting the attachment row alone removes the name and keeps the bytes.
+The same write deletes every attachment that points at the content row by
+`blob`. Subsequent requests to its short or versioned address return
+`404 no_such_file`. Bytes already downloaded cannot be recalled. The bytes stay
+in the app's storage with the deleted rows in recoverable trash. `store_restore`
+to a moment before the delete brings the upload back whole within its restore
+window; retained trash has no automatic purge. A page listing `.attachment`
+deletes `f.attachment.blob`, not the attachment row's own eid: deleting the
+attachment row alone removes the name and keeps the bytes.
 
 Delete your own row that points at the upload in the same batch, so the page
 never draws a picture that is gone:

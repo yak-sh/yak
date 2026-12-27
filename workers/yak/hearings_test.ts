@@ -15,7 +15,6 @@ import { budget } from '@yaks/billing/meter'
 import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
 import { unread } from '@yaks/serving/speech-account'
 import { shaOf } from '@yaks/blob/upload-address'
-import { useOf } from '@yaks/blob/upload'
 
 // Deepgram's answer to the bytes it is sent: two speakers' turns, or a 400
 // for bytes it can't hear.
@@ -141,7 +140,8 @@ test('a hearing cut off once the provider was asked is not paid for again until 
   unread()
   sent = []
   let url = await upload(new Uint8Array(24_000).fill(9))
-  let recording = await useOf(shaOf(url)!)
+  let [{ entity }] = await rows(`.attachment.blob=${shaOf(url)!}`)
+  let recording = entity.eid as string
   let at = new Date().toISOString()
   // What a run whose isolate ended mid-request leaves, taken up again.
   await g.apply([{

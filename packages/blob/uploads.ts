@@ -5,17 +5,16 @@
 // every host's file door writes for an app (@yaks/blob/routes `naming`). A
 // model's media is an `artifact` (@yaks/blob), which an attachment may name
 // instead.
-import { type Bundle, type Comp, minted } from '@yaks/graph'
+import { type Bundle, type Comp, mint, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { line, sub } from '@yaks/query'
-import type { Representation } from './mod.ts'
+import { line } from '@yaks/query'
+import { type Representation, representation } from './representation.ts'
 import { type Clock, resolvers, system, within } from '@yaks/fp'
 import {
   arrived,
   type File,
   type Naming,
   type Read,
-  servedRepresentation,
   Untaken,
 } from './upload.ts'
 import type { Slice } from './routes.ts'
@@ -113,6 +112,7 @@ let names = (sha: string | string[]) =>
 /** The rows naming an app's uploads, and what they say. Bytes none of
  * `names` answers for are served no more, and retained for recovery from trash. */
 export let uploads: Naming = {
+  newUse: mint,
   rows: ({ sha, use, mime, name, bytes, size }) => [
     { entity: { eid: sha }, blob: { bytes }, ...size ? { image: size } : {} },
     {
@@ -122,9 +122,9 @@ export let uploads: Naming = {
   ],
   said: (rows, { sha, use }) => {
     let file = comp(rows, use, 'attachment')
-    if (file) {
+    if (file && (file.blob == sha || file.artifact == sha)) {
       return {
-        mime: text(file.mime),
+        mime: text(file.mime) || text(file.media_type),
         name: text(file.name),
         fix: (mime) => [{
           entity: { eid: use },
@@ -151,11 +151,6 @@ export let uploads: Naming = {
         }],
       }
       : null
-  },
-  current: async (read, sha) => {
-    let rows = await read(line`.attachment.blob=${sha}&.limit=1`)
-    let use = rows[0]?.entity.eid
-    return use ? uploads.said(rows, { sha, use }) : null
   },
   names,
   // An upload's content is `blob{bytes}`; a model's media an attachment
@@ -207,47 +202,62 @@ export let uploadAddress = (value: unknown): value is UploadAddress =>
   typeof value.sha == 'string' && digest.test(value.sha) &&
   typeof value.eid == 'string' && digest.test(value.eid)
 
-/** The same question as @yaks/blob/upload's `servable`, for several
- * addresses in one graph read under the same reader's standing. */
+/** The default framing discloses nothing about an unreadable attachment. */
+export let unnamed = (
+  scope: string,
+  sha: string,
+): ReturnType<typeof representation> =>
+  representation(scope, sha, 'application/octet-stream')
+
+let describedBy = (scope: string, sha: string, row: Bundle) => {
+  let file = row.attachment as Comp | undefined
+  let artifact = row.artifact as Comp | undefined
+  return representation(
+    scope,
+    sha,
+    file
+      ? text(file.mime) || text(file.media_type)
+      : text(artifact?.media_type),
+    text(file?.name),
+  )
+}
+
+/** The short address prefers a readable use, then the readable content row. */
+export let currentUpload = async (
+  read: Read,
+  scope: string,
+  sha: string,
+): Promise<ReturnType<typeof representation> | null> => {
+  let [use] = await read(
+    line`(.attachment.blob=${sha}|.attachment.artifact=${sha}) .limit=1`,
+  )
+  if (use) return describedBy(scope, sha, use)
+  let [content] = await read(line`.entity.eid=${sha} (.blob|.artifact)`)
+  return content ? describedBy(scope, sha, content) : null
+}
+
+/** A version is a locator, not authority. Reconstruct it from visible source
+ * rows rather than reading snapshots that have lost their source permission. */
 export let servableUploads = async (
   read: Read,
   scope: string,
   asks: UploadAddress[],
 ): Promise<(Representation | null)[]> => {
   if (!asks.length) return []
-  let shas = [...new Set(asks.map(({ sha }) => sha))]
-  let eids = [...new Set(asks.map(({ eid }) => eid))]
-  let rows = await read(
-    line`(.entity.eid=${eids} .representation|${
-      sub(names(shas))
-    })&.fields=representation,blob,artifact,attachment.blob,attachment.artifact`,
-  )
-  let reps = new Map<string, Representation>()
-  let named = new Map<string, Set<string>>()
+  let rows = await read(names([...new Set(asks.map(({ sha }) => sha))]))
+  let allowed = new Map<string, Representation>()
+  let keep = ({ eid, row }: ReturnType<typeof representation>) =>
+    allowed.set(eid, row)
   for (let row of rows) {
-    let eid = row.entity.eid
-    if (row.representation) {
-      reps.set(eid, row.representation as Representation)
-    }
-    let attachment = row.attachment as Comp | undefined
-    for (
-      let sha of [
-        row.blob || row.artifact ? eid : null,
-        attachment?.blob,
-        attachment?.artifact,
-      ]
-    ) {
-      if (typeof sha != 'string') continue
-      let at = named.get(sha)
-      if (!at) named.set(sha, at = new Set())
-      at.add(eid)
-    }
+    let file = row.attachment as Comp | undefined
+    let sha = file ? text(file.blob) || text(file.artifact) : row.entity.eid
+    if (!sha) continue
+    keep(unnamed(scope, sha))
+    keep(describedBy(scope, sha, row))
   }
   return asks.map(({ sha, eid }) => {
-    let rows = named.get(sha)
-    return rows && rows.size > Number(rows.has(eid))
-      ? servedRepresentation(scope, sha, eid, reps.get(eid))
-      : null
+    let rep = allowed.get(eid)
+    return rep?.address == sha ? rep : null
   })
 }
 

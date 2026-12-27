@@ -97,7 +97,7 @@ test('a named media upload stays seekable when its metadata changes', async () =
   )
   assertEquals(
     first.headers.get('cache-control'),
-    'private, max-age=31536000, immutable',
+    'private, no-cache',
   )
   let etag = first.headers.get('etag')!
   await first.body?.cancel()
@@ -147,12 +147,13 @@ test('a named media upload stays seekable when its metadata changes', async () =
   assertEquals(owner.status, 200)
   assertEquals(
     owner.headers.get('cache-control'),
-    'private, max-age=31536000, immutable',
+    'private, no-cache',
   )
   await owner.body?.cancel()
 })
 
 type File = {
+  attachment: string
   eid: string
   url: string
   mime: string
@@ -577,7 +578,7 @@ test('the file door: a page uploads bytes and gets an address', async () => {
     assertEquals(got.headers.get('content-type'), 'image/png')
     assertEquals(
       got.headers.get('cache-control'),
-      'private, max-age=31536000, immutable',
+      'private, no-cache',
     )
     assertEquals(new Uint8Array(await got.arrayBuffer()), png)
 
@@ -590,23 +591,28 @@ test('the file door: a page uploads bytes and gets an address', async () => {
     assertEquals(files[0].attachment?.mime, 'image/png')
     assertEquals(files[0].attachment?.name, 'cake.png')
 
-    // The same bytes again are the same file: one address, one row, renamed
-    // by whatever the page calls them the second time.
+    // Bytes are shared, but each upload has its own name row.
     let again: File = await store.upload(
       new File([png], 'the cake.png', { type: 'image/png' }),
     )
     assertEquals(again.eid, file.eid)
     let one: Row[] = await store.query('.attachment')
-    assertEquals(one.length, 1)
-    assertEquals(one[0].entity.eid, files[0].entity.eid)
-    assertEquals(one[0].attachment?.name, 'the cake.png')
+    assertEquals(one.map((r) => r.attachment?.name).sort(), [
+      'cake.png',
+      'the cake.png',
+    ])
+    assert(again.attachment != file.attachment)
 
-    // …and a third that names nothing keeps the name it had: the same file is
-    // the same file, whatever a canvas had to call it.
-    await store.upload(new Blob([png], { type: 'image/png' }))
+    let unnamed: File = await store.upload(
+      new Blob([png], { type: 'image/png' }),
+    )
     let still: Row[] = await store.query('.attachment')
-    assertEquals(still.length, 1)
-    assertEquals(still[0].attachment?.name, 'the cake.png')
+    assertEquals(still.length, 3)
+    assertEquals(
+      still.find((row) => row.entity.eid == unnamed.attachment)?.attachment
+        ?.name,
+      undefined,
+    )
 
     // Another kind of picture states its size another way, and the door reads
     // that one too; a file that is not a picture says nothing, and gets no

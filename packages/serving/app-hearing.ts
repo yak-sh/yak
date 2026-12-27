@@ -21,7 +21,7 @@ import { KERNEL, metaOf } from '@yaks/store/meta'
 import { size } from '@yaks/fp'
 import { unaffordable } from '@yaks/billing/standing'
 import { fixed } from '@yaks/blob'
-import { useOf } from '@yaks/blob/upload'
+import { vouched } from '@yaks/platform/caller'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Asked } from './api-answers.ts'
 import { blobKey } from './app-uploads.ts'
@@ -64,14 +64,15 @@ export let asking = async <E extends SpeechEnv>(
       'post {"blob": "<the url ./api/blob answered for the recording>"}',
     )
   }
-  let graph = metaOf(host.store(env, space, app), KERNEL)
-  let recording = await useOf(sha)
-  let [row] = await graph.query(line`.entity.eid=${recording}&*`, {
-    trusted: true,
-  })
-  if ((row?.attachment as Comp | undefined)?.blob != sha) {
+  let store = host.store(env, space, app)
+  let graph = metaOf(store, KERNEL)
+  let [row] = await metaOf(store, vouched(asked.who)).query(
+    line`.attachment.blob=${sha} ?heard ?hearing ?failed .limit=1`,
+  )
+  if (!row) {
     return json(404, 'no_such_file', 'the app keeps no file at that address')
   }
+  let recording = row.entity.eid
   if (row.heard) return Response.json({ recording, ...row.heard as Comp })
   let under = { recording }
   if (row.hearing && !row.failed) return Response.json(under, { status: 202 })

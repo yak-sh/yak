@@ -498,7 +498,7 @@ async (request, sha, meta, read) => {
           })
         }
         : make,
-      undefined,
+      meta.cache == 'private' ? 'private, no-cache' : undefined,
       crop,
     )
   } catch (error) {

@@ -107,6 +107,7 @@ let HUB = {
         properties: {
           team: { type: 'string' },
           file: { type: 'string', ref: 'entity', death: 'detach' },
+          use: { type: 'string', ref: 'entity', death: 'detach' },
         },
       },
       on_email: {
@@ -147,7 +148,7 @@ let HUB = {
         let files = await read(env.APP, '.entity.eid=' + ids.join(',') + '&.attachment')
         let team = letter.doc.title.split(':')[0].trim().toLowerCase()
         return Response.json({
-          outputs: files.map(({ attachment }, i) => ({
+          outputs: files.map(({ entity, attachment }, i) => ({
             slot: 'file-' + i,
             inputs: [id],
             components: {
@@ -162,7 +163,7 @@ let HUB = {
                   !!request.headers.get('x-yak-command-source'),
                 ]),
               },
-              paper: { team, file: attachment.blob },
+              paper: { team, file: attachment.blob, use: entity.eid },
             },
           })),
         })
@@ -196,8 +197,8 @@ let HUB = {
       for (let name of ['finance', 'youth']) {
         await role(name, { level: 'viewer', abilities: [
           { act: 'read', query: '.paper.team=' + name },
-          { act: 'read', query: '.blob&.papers.paper.team=' + name },
-          { act: 'read', query: '.attachment.blob.papers.paper.team=' + name },
+          { act: 'read', query: '.blob&.papers_file.paper.team=' + name },
+          { act: 'read', query: '.attachment&.papers_use.paper.team=' + name },
         ] })
       }
       let ruth = await as({ role: 'finance' }), sam = await as({ role: 'youth' })
@@ -234,9 +235,26 @@ let HUB = {
       let next = await mail({
         from: 'ana@example.com',
         subject: 'Youth: the trip',
-        attachments: [{ name: 'trip.txt', type: 'text/plain', body: 'Friday' }],
+        attachments: [{ name: 'restricted.txt', type: 'text/markdown', body: 'Ten dollars' }],
       })
       is(next.ran.map((r) => [r.command, r.outputs.length, r.failed]), [['on_email', 1, undefined]], 'the next letter ran')
+      let { result: all } = await owner.store.query('.representation')
+      let privateRep = all.find((r) => r.representation.name === 'restricted.txt')
+      let restricted = 'api/blob/' + sha + '/' + privateRep.entity.eid
+      is((await ruth.fetch(restricted)).status, 404, 'known private version')
+      is((await sam.fetch(restricted)).headers.get('content-type'), 'text/markdown', 'the private version is intact')
+      let short = await ruth.fetch('api/blob/' + sha)
+      is(short.status, 302, 'short address')
+      is(new URL(short.headers.get('location')).pathname.endsWith(at), true, 'short address stays on the readable use')
+      is((await ruth.fetch(at)).headers.get('content-disposition').includes('budget.txt'), true, 'team filename')
+      let { result: attachments } = await ruth.store.query('.attachment')
+      is(attachments.map((r) => r.attachment.name), ['budget.txt'], 'distinct attachment rows')
+      await role('bytes', { level: 'viewer', abilities: [{ act: 'read', query: '.blob' }] })
+      let bytes = await as({ role: 'bytes' })
+      let bare = await bytes.fetch('api/blob/' + sha)
+      let neutral = await bytes.fetch(new URL(bare.headers.get('location')).pathname.split('/api/blob/').pop().replace(/^/, 'api/blob/'))
+      is([neutral.status, neutral.headers.get('content-type'), neutral.headers.get('content-disposition'), neutral.headers.get('last-modified')], [200, 'application/octet-stream', null, null], 'blob-only framing')
+      is((await bytes.fetch(at)).status, 404, 'blob access does not grant a filename')
       let { result: mine } = await sam.store.query('.mail')
       is(mine, [], 'a team reads no letters')
     })`,

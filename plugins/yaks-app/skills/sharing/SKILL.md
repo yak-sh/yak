@@ -286,25 +286,29 @@ for `.practice`.
 In a `private` app, a person whose only role is a custom one reads the rows its
 read abilities select and no others, through the page, `env.STORE` and an agent
 alike. The store applies the role, so `worker.js` does not check each request.
-For papers kept as `paper{team, file}`, where `file` references an upload by its
-eid (`attachment.blob`), one role for each team opens the papers, the uploads
-they name and the uploads' names:
+For papers kept as `paper{team, file, attachment}`, let `file` reference the
+content eid and let `attachment` reference the particular attachment eid. Use
+the attachment reference to grant access to names, not a reference through the
+content eid: many attachments can name the same bytes.
 
     role_set(app: 'hub', name: 'finance', title: 'Finance', level: 'viewer',
       abilities: [
         { act: 'read', query: '.paper.team=finance' },
-        { act: 'read', query: '.blob&.papers.paper.team=finance' },
-        { act: 'read', query: '.attachment.blob.papers.paper.team=finance' },
+        { act: 'read', query: '.blob&.papers_file.paper.team=finance' },
+        { act: 'read', query: '.attachment&.papers_attachment.paper.team=finance' },
       ])
     member_add(app: 'hub', email: 'ruth@example.com', roles: ['finance'])
 
-`.papers` are the `paper` rows that reference an upload
+`.papers_file` and `.papers_attachment` follow the two references back to the
+`paper` rows
 ([Query Syntax](./querying.md#following-references-and-back-references)).
-Someone on another team gets a 404 for the file at `./api/blob`, even with its
-address. A person on two teams holds both roles. An ability query may follow one
-such back-reference. Use `level: 'editor'` with write abilities for a team that
-also adds and changes its own rows. Do not also give these people the built-in
-viewer or editor role on the app, which reads every row.
+Someone on another team gets a 404 at `./api/blob` unless they can read a row
+that gives access to those bytes. A version with a private name still returns
+404 unless they can read a row that supplies that name and media type. A person
+on two teams holds both roles. An ability query may follow one such
+back-reference. Use `level: 'editor'` with write abilities for a team that also
+adds and changes its own rows. Do not also give these people the built-in viewer
+or editor role on the app, which reads every row.
 
 A person can use every ability granted by any of their roles. A write must match
 an allowed row in its stored state and in its new state. The app's normal write
