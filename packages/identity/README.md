@@ -56,6 +56,10 @@ Each name is `@yaks/identity/<name>`.
   (`keyring` is what a sandbox host lends @yaks/platform's workbench),
   `admission`, `authorization` (which `Authorization` values must not reach app
   code), `socket-bearer` and `socket-door`.
+- Connected agents: `oauth-door` (the OAuth 2.1 door, over the directory and
+  pages a host lends), `connector-grants` (whether a connector's token still
+  stands), `connected` (the agents and services holding a person's grants) and
+  `agent-rows` (those agents as a page's rows).
 - A browser: `attribution`, `attribution-effects`, `signed-in` and `place` (a
   signed-in browser in a person's words), and `site-data` (whose storage a
   hostname holds).

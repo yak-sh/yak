@@ -73,6 +73,9 @@ storage or transport; the client does not own either.
   `unplaced`, since the backup doesn't say where it went.
 - `whereabouts` keeps where each person is available now, and `located` roughly
   where they are, over the directory its host lends.
+- `people-reach` is what `member_add`, `member_remove`, `grant` and the app role
+  tools (@yaks/member) reach for one caller (`peopleReachOf`), over the stores,
+  letters and Operators its host lends.
 - `trashing` puts an app, a space or a number in the trash and takes it back out
   (`trashingOf`), over the stores and declarations its host lends.
 - `erasing` erases an app, a space or a saved credential for good, `trash-pass`

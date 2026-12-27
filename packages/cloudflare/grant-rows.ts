@@ -208,7 +208,7 @@ let fromKv = async (kv: Kv, person: string): Promise<Row[]> => {
 }
 
 /**
- * A person's grants, as connected.ts reads them: their rows, every one still
+ * A person's grants, as @yaks/identity/connected reads them: their rows, every one still
  * standing, in one page. A person whose rows are not yet whole is listed from
  * KV, and `behind` is handed the write of their rows and `grants_listed`,
  * for the caller to run past its answer; so is the removal of rows whose

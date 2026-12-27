@@ -6,7 +6,7 @@
  * - `agentsConnected{agents}`: the person's one row, each agent connected
  *   `{id, name, brand}`, in the order listed. No store holds it: the page
  *   graph's door reads it from the person's OAuth grants (yaks.app's
- *   connected.ts `agentsOf`), and again each time their grants move. Until it
+ *   @yaks/identity/connected `agentsOf`), and again each time their grants move. Until it
  *   is in, what depends on it stays unsettled (@yaks/dashboard/page-parts `state`).
  * - `disconnectAgent{agent, said}`: a press of Disconnect, which the door
  *   does as the person, revoking every grant the agent `agent` stands for,
