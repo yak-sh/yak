@@ -18,8 +18,8 @@ import { type Bought, boughtOf } from '@yaks/domains/erasure'
 import { bites } from '@yaks/fp'
 import { commitsOf } from '@yaks/git/app-collect'
 import { retiringCommits } from '@yaks/git/app-history'
-import { about, type Bundle, dead, type Graph } from '@yaks/graph'
-import { purgeEntities } from '@yaks/graph/trash'
+import { type Bundle, dead, type Graph } from '@yaks/graph'
+import { falling, purgeEntities } from '@yaks/graph/trash'
 import { keyId } from '@yaks/mail/mail-senders'
 import { isTestAddress } from '@yaks/platform/bots'
 import { ERASABLE } from '@yaks/platform/restore'
@@ -187,48 +187,6 @@ let copies = async (graph: Graph, exclusions: Omitted) => {
     (await reading(graph).standing([...new Set(died.map(eidOf))])).map(eidOf),
   )
   return { named, died: died.filter((b) => !back.has(eidOf(b))) as Row[] }
-}
-
-// Every entity a declared `cascade` takes with these. The graph's own cascade
-// leaves server-owned references to server code (@yaks/vocab `deaths`), so a
-// sign-in, a draft or a file's record outlives its person or app unless it is
-// named here. What `plan` moves elsewhere in the same commit stays.
-let falling = async (
-  graph: Graph,
-  seeds: string[],
-  plan: Bundle[],
-): Promise<string[]> => {
-  let { vocab } = graph
-  let refs = vocab.refProps()
-    .filter(([comp, prop]) => vocab.prop(comp, prop)?.death == 'cascade')
-  let planned = new Map<string, Row>()
-  for (let b of plan) {
-    planned.set(eidOf(b), { ...planned.get(eidOf(b)), ...b } as Row)
-  }
-  let named = (b: Row, comp: string, prop: string) => {
-    let to = planned.get(eidOf(b))?.[comp]
-    return to === null ? '' : id(to && prop in to ? to[prop] : b[comp]?.[prop])
-  }
-  let seen = new Set(seeds), out: string[] = []
-  for (let front = [...seen]; front.length;) {
-    let next: string[] = []
-    for (let some of bites(front, SOME)) {
-      let targets = new Set(some)
-      for (let names of bites([...new Set(refs.map(([c]) => c))], SOME)) {
-        let props = refs.filter(([c]) => names.includes(c))
-        let found = await about(graph.storage, vocab, some, names) as Row[]
-        for (let b of found) {
-          if (seen.has(eidOf(b)) || dead(b)) continue
-          if (!props.some(([c, p]) => targets.has(named(b, c, p)))) continue
-          seen.add(eidOf(b))
-          next.push(eidOf(b))
-        }
-      }
-    }
-    out.push(...next)
-    front = next
-  }
-  return out
 }
 
 // Every write that takes the named things out, for one commit.

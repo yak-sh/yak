@@ -133,6 +133,7 @@ let movingStore = async (
     write: (rowsWritten: number) =>
       bound.count({ shape: () => 'w', rowsRead: 0, rowsWritten, returned: 0 }),
     query: (q: string) => meta.query(whole(q)),
+    trash: (eids: string[]) => meta.trash!(eids),
     declare: (doc: unknown) => post('/vocab', JSON.stringify(doc)),
     apply: (rows: Bundle[]) => meta.apply(rows, KERNEL),
     source: (rows: Bundle[], doc: VocabDoc) => {
@@ -188,6 +189,24 @@ test('a live rule moves every row from the alarm, and says it is done', async ()
   assertEquals(await count(s, '.now'), rows)
   let [moved] = await s.query(`.entity.eid=${first.entity.eid}&.now`)
   assertEquals(moved.now, first.was)
+})
+
+test('a purging rule keeps no copy of what it deletes', async () => {
+  let s = await store(
+    BATCH + 1,
+    rule({
+      purge: true,
+      move: ({ entity }) => [{ entity, tombstone: {} }],
+    }),
+  )
+  let eids = (await s.query('.was')).map((b) => b.entity.eid)
+  assertEquals((await s.rehearse())[0].failed, undefined)
+  assertEquals(await count(s, '.was'), BATCH + 1)
+  for (let i = 0; i < 5 && (await s.moves())[0]?.done == null; i++) {
+    await s.alarm()
+  }
+  assertEquals(await count(s, '.was'), 0)
+  assertEquals(await s.trash(eids), [])
 })
 
 test('the alarm keeps each release text once, and says how many it moved', async () => {

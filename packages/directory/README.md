@@ -90,7 +90,11 @@ storage or transport; the client does not own either.
   is the day's pass over what is due (`trashDue`, `trashed`) and the test spaces
   nobody uses (`idle-spaces` says which), and `account-trash` ends an expendable
   test account. Each takes an `ErasingHost` (`erasing-host`): a `DomainsHost`
-  with the buckets, stores, releases, numbers and sign-in its host lends.
+  with the buckets, stores, releases, numbers and sign-in its host lends. Each
+  ends in `purgeTrashEntities`, which also removes every row a declared cascade
+  ties to what died: a delete's own cascade leaves the rows only server code
+  writes. `erased-move` is the store mover's rules for the rows earlier erasures
+  left.
 - `domains` is how a space's domains stand, are pointed, offered and renewed,
   `domain-zone` the ones connected by their nameservers, `domain-trash` their
   trash and release, and `domain-work` the work `domains-effects` asks for. Each

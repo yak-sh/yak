@@ -7,6 +7,7 @@ import { dead, type Graph, signed } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import {
   purgeEntities,
+  purgeFallen,
   readTrash,
   restoring,
   type Trash,
@@ -120,6 +121,9 @@ export let trashDoor = async (
       throw new Refused('this store cannot purge trash')
     }
     let entities = eidsOf(eids)
+    // What server code owns outlives the delete's own cascade. The named copies
+    // go last, since they are what finds an erasure cut off here.
+    if (directory) await purgeFallen(graph, entities)
     await purge(() => purgeEntities(graph, entities))
     return json({ ok: true })
   }

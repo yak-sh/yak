@@ -511,7 +511,7 @@ import {
 } from './homes.ts'
 import { type Reach, read, written } from './reach.ts'
 import { UNREAD as UNREAD_ROWS } from '@yaks/api/headers'
-import { readDeletions } from '@yaks/graph/trash'
+import { purgeEntities, readDeletions } from '@yaks/graph/trash'
 import type { Who } from '@yaks/platform/caller'
 import { vouched, vouchedAs } from '@yaks/platform/caller'
 import { stamp, whereaboutsAsked } from './directory.ts'
@@ -5912,6 +5912,7 @@ export class Store extends Durable {
           this.#kernelling = was
         }
       },
+      purge: (eids) => purgeEntities(g, eids),
       tx: (body) => this.#tx(body),
       journal: (after, n) =>
         // One that keeps versions has nothing left to move.

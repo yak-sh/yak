@@ -234,7 +234,10 @@ export let emptied = async (
   return files
 }
 
-/** Remove the recoverable copies of the rows a confirmed purge buried. */
+/** Remove the recoverable copies of the rows a confirmed purge buried, and with
+ * them what a declared cascade ties to those rows but the tombstone left: the
+ * rows only server code writes, such as an app's drafts and written files
+ * (@yaks/graph/trash `purgeFallen`). */
 export let purgedRows = (
   dir: Directory,
   rows: Bundle[],
@@ -313,9 +316,9 @@ export let erase = async (
   await host.wiped(d.space)
   // The row that says the space exists. Its death cascades in the store to
   // every app, deploy, hostname and membership that named it (the platform
-  // contract's `death = "cascade"`), so this one tombstone buries the
-  // directory's whole record of the space — and frees the slug, which is
-  // unique across the platform and now belongs to nobody.
+  // contract's `death = "cascade"`), so this one tombstone frees the slug,
+  // which is unique across the platform and now belongs to nobody. The rows
+  // only server code writes outlive it, and go in `purgedRows` below.
   // Keep the carrier work in the same commit as the space's death. A line
   // stays held until the carrier confirms its return, even past its space.
   let returns =

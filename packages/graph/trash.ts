@@ -1,9 +1,10 @@
 // Storage keeps a recoverable copy before a destructive write, in the same
 // transaction. One batch holds each entity as it first stood, including the
 // rows a death cascade detaches or releases.
-import { after, each } from '@yaks/fp'
+import { after, bites, each, pause } from '@yaks/fp'
 import { durableOf, syncOf, type Vocab } from '@yaks/vocab'
-import { type Bundle, type Comp, comps, dead } from './bundle.ts'
+import { type Bundle, type Comp, comps, dead, tombstoned } from './bundle.ts'
+import { about } from './gather.ts'
 import { mint } from './mint.ts'
 import type { Storage, Tx } from './storage.ts'
 import { Refused } from './errors.ts'
@@ -351,4 +352,82 @@ export let purgeEntities = (
       return each(steps, undefined as void, (_v, step) => step())
     })
   )
+}
+
+// A read, a delete or a purge of what fell names at most this many entities.
+let SOME = 50
+
+let idOf = (value: unknown): string =>
+  typeof value == 'string'
+    ? value
+    : (value as { eid?: string } | null | undefined)?.eid ?? ''
+
+/** Every entity a declared `cascade` takes with these, nearest first. A
+ * delete's own cascade leaves server-owned references to server code
+ * (@yaks/vocab `deaths`), so what holds one outlives its target unless it is
+ * named here. What `plan` moves elsewhere in the same commit stays. */
+export let falling = async (
+  graph: Graph,
+  seeds: string[],
+  plan: Bundle[] = [],
+): Promise<string[]> => {
+  let { vocab } = graph
+  let refs = vocab.refProps()
+    .filter(([comp, prop]) => vocab.prop(comp, prop)?.death == 'cascade')
+  let planned = new Map<string, Bundle>()
+  for (let b of plan) {
+    planned.set(b.entity.eid, { ...planned.get(b.entity.eid), ...b })
+  }
+  let named = (b: Bundle, comp: string, prop: string) => {
+    let to = planned.get(b.entity.eid)?.[comp] as Comp | null | undefined
+    let held = b[comp] as Comp | null | undefined
+    return to === null ? '' : idOf(to && prop in to ? to[prop] : held?.[prop])
+  }
+  let seen = new Set(seeds), out: string[] = []
+  for (let front = [...seen]; front.length;) {
+    let next: string[] = []
+    for (let some of bites(front, SOME)) {
+      let targets = new Set(some)
+      for (let names of bites([...new Set(refs.map(([c]) => c))], SOME)) {
+        let props = refs.filter(([c]) => names.includes(c))
+        for (let b of await about(graph.storage, vocab, some, names)) {
+          let { eid } = b.entity
+          if (seen.has(eid) || dead(b)) continue
+          if (!props.some(([c, p]) => targets.has(named(b, c, p)))) continue
+          seen.add(eid)
+          next.push(eid)
+        }
+      }
+    }
+    out.push(...next)
+    front = next
+  }
+  return out
+}
+
+/** Remove for good what a declared `cascade` still ties to those of `eids`
+ * that are gone: the rows {@link falling} finds, their saved copies and their
+ * history. It works a page at a time, the farthest first, so one cut off is
+ * finished by asking again, and what else waits on the store runs between
+ * pages. An entity still standing takes nothing with it. */
+export let purgeFallen = async (
+  graph: Graph,
+  eids: string[],
+): Promise<void> => {
+  let gone = new Set(eids)
+  for (let some of bites(eids, SOME)) {
+    for (let b of await graph.get(some)) {
+      if (!dead(b) && comps(b).length) gone.delete(b.entity.eid)
+    }
+  }
+  let fell = (await falling(graph, [...gone])).reverse()
+  for (let some of bites(fell, SOME)) {
+    let applied = await graph.apply(
+      some.map((eid) => tombstoned({ eid })),
+      { trusted: true },
+    )
+    let went = applied.filter(dead).map((b) => b.entity.eid)
+    await purgeEntities(graph, [...new Set([...some, ...went])])
+    await pause(0)
+  }
 }

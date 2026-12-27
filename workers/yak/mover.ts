@@ -38,7 +38,7 @@
 // the app stores, then every store, the directory last. The release that
 // makes a rule live adds its mark to migrate.ts `BOUNDARIES`, so a rollback
 // never lands on code that cannot read what it moved.
-import { type Bundle, type Comp, Refused, type Row } from '@yaks/graph'
+import { type Bundle, type Comp, dead, Refused, type Row } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { isPromise } from '@yaks/fp'
 import {
@@ -62,6 +62,7 @@ import {
   directoryHoldsMove,
   directoryIndexMove,
 } from '@yaks/directory/directory-index-move'
+import { erasedMoves } from '@yaks/directory/erased-move'
 import { returnedRule } from '@yaks/tools/returned'
 export type MoveContext = { store: string; app?: string; space?: string }
 
@@ -88,6 +89,8 @@ export type Rule = {
     read?: (line: Line) => Bundle[],
     context?: MoveContext,
   ) => Bundle[]
+  /** What it deletes goes for good: no saved copy or history is kept. */
+  purge?: boolean
   /** Where it runs for real. Absent, it is only rehearsed. */
   live?: 'apps' | 'all'
   /** The whole of a batch, for a move no patch says; `find` then only counts.
@@ -191,6 +194,7 @@ export let RULES: Rule[] = [
     move: dateDirect,
   },
   trialCompMove,
+  ...erasedMoves.map((rule): Rule => ({ ...rule, stores: 'directory' })),
   // Every message between friends says when it was sent, so a person's
   // newest are read from `knock.at`'s index (friends.ts `messageRows`,
   // T-5735). Only the directory holds them.
@@ -220,6 +224,8 @@ export type Moving = {
   ) => Bundle[] | Promise<Bundle[]>
   rows: (line: Line | Query) => Row[] | Promise<Row[]>
   apply: (patch: Bundle[]) => Bundle[] | Promise<Bundle[]>
+  /** Erase the saved copies and history of these. */
+  purge?: (eids: string[]) => void | Promise<void>
   tx: <T extends Settled>(body: () => T) => T
   drop?: (paths: string[]) => void
   /** A page of the store's recorded changes, become versions
@@ -413,7 +419,13 @@ export let step = (
   let writes = rows.length < n && rule.finish
     ? [...patch, ...rule.finish()]
     : patch
-  if (writes.length) sync(m.apply(writes))
+  if (writes.length) {
+    let applied = sync(m.apply(writes))
+    if (rule.purge) {
+      if (!m.purge) throw new Error('a store mover must support purging')
+      sync(m.purge(applied.filter(dead).map((b) => b.entity.eid)))
+    }
+  }
   if (rows.length < n && rule.drop?.length) {
     if (!m.drop) {
       throw new Error('a store mover must support property contraction')
