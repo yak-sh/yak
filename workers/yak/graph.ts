@@ -1,3 +1,4 @@
+import { storeRequest } from '@yaks/store/store-request'
 import { moveCommit } from '@yaks/directory/move-commit'
 import { storeDesk } from '@yaks/mail/store-desk'
 import { storeRewind } from '@yaks/directory/store-rewind'
@@ -409,10 +410,8 @@ import {
   HELD,
   hop,
   LOWER,
-  reported,
   type Tally,
   tallying,
-  waited,
   WAITS,
 } from '@yaks/workerd/hops'
 import { once, timed } from '@yaks/durable-object/stage'
@@ -443,7 +442,7 @@ import { writeLog } from '@yaks/sqlite/writes'
 import { graphCommands } from '@yaks/connector/graph-commands'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { connectionAccess } from '@yaks/connections/access'
-import { logged, rekey, writes } from '@yaks/api/log'
+import { rekey, writes } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from '@yaks/store/write-log'
 import { apex, mailNaming } from '@yaks/platform/host'
@@ -457,7 +456,6 @@ import { teach, widened } from '@yaks/store/manifest-words'
 type Uses = Record<string, string>
 // The wait for the storage to confirm a directory write, which `#slow`
 // leaves out of the object's hold.
-let CONFIRM_WAIT = 'apply_confirm_wait'
 // A bucket call or queue send past its wait (`BUCKET_WAITS`, `QUEUE_WAITS`)
 // restarts the object instead of holding its callers (`fenced`).
 //
@@ -489,14 +487,6 @@ let withWait = (answer: Response, name: string, ms: number): Response => {
   let headers = new Headers(answer.headers)
   let said = headers.get(WAITS)
   headers.set(WAITS, `${said ? `${said},` : ''}${name}=${ms}`)
-  return headed(answer, headers)
-}
-
-let countedAnswer = (answer: Response, tally: Tally): Response => {
-  let headers = new Headers(answer.headers)
-  for (let [name, value] of Object.entries(reported(tally))) {
-    headers.set(name, value)
-  }
   return headed(answer, headers)
 }
 
@@ -4486,162 +4476,66 @@ export class Store extends Durable {
       }
       return this.#missing(request)
     }
-    // A stopped object (`#ceiling`) answers a read at once with how long to
-    // wait, and keeps a person's write for the window's end (`#write`). The
-    // log authorizes it over the started graph, so an object that has so far
-    // answered only fitted reads (`#plain`) starts for it: the start opens
-    // free of the ceiling (`#start`). A write on a branch is a draft's test
-    // data (`#onBranch`), which the log would land on main.
-    let writing = logged(request) && !request.headers.has(BRANCH)
-    let stop = this.ceiling.refusal(writing)
-    if (stop && writing && !this.#started.ran) {
-      try {
-        await this.#ensureStarted(request)
-      } catch (e) {
-        if (!stopped(e)) throw e
-      }
-    }
-    if (stop && (!writing || !this.#started.ran || !this.#sql)) {
-      return refuse(stop)
-    }
-    if (
-      waking && !stop && !this.#rewound && path == '/uses' &&
-      request.method == 'GET'
-    ) {
-      let borrowing = this.#borrowing(request)
-      if (borrowing) return borrowing
-    }
-    let probe: Tally = new Map()
-    if (listing && !stop) {
-      let plain = await tallying(
-        probe,
-        () => this.#listing.read(request, path == WAKE),
-      )
-      if (plain) return countedAnswer(plain, probe)
-      if (this.#dormant) return this.#missing(request)
-    }
-    if (
-      kernel && path == WAKE && request.method == 'GET' && name &&
-      this.kind == 'app'
-    ) {
-      this.#warmStart(request, name)
-      return new Response(null, { status: 204 })
-    }
-    if (kernel && path == CHECK_ALARM && request.method == 'POST') {
-      return stop ? refuse(stop) : await this.#checkAlarm(request)
-    }
-    if (!stop) await waitingOn('start', () => this.#ensureStarted(request))
-    let across = stop ? null : await this.#spanning.answer(request)
-    if (across) return across
-    let tally = this.#pending
-    this.#pending = new Map()
-    for (let [name, value] of probe) hop(name, value, tally)
-    waited(tally, waking, woke, this.#now())
-    let run = () =>
-      tallying(tally, async () => {
-        let base = request.headers.get('x-yak-base-release')
-        let restore = kernel && (path == APP_REWIND || path == '/restore') &&
-          request.method == 'POST' &&
-          !!name &&
-          (this.kind == 'directory' || this.#appRewind.offered(name))
-        let leave: (() => void) | undefined
-        let answer: Response
-        try {
-          leave = await elapsed(
-            'draft_wait',
-            () => this.#enter(base != null || restore),
-          )
-          if (writing) {
-            answer = await elapsed(
-              'apply_wait',
-              () => this.#log.write(request),
-            )
-            // The runtime already holds the directory's response for SQLite.
-            // Measure that wait here so it shows beside the apply and vault.
-            if (
-              path == '/apply' && answer.ok && this.kind == 'directory' &&
-              this.#ctx.storage.sync
-            ) {
-              await this.#confirming(() =>
-                elapsed(CONFIRM_WAIT, () => this.#durable())
-              )
-            }
-          } else {
-            let no = await elapsed('ready_wait', () => this.#ready(request))
-            if (no) answer = no
-            else {
-              // Writes kept during an outage land before a read is answered.
-              // Recovery must be reachable even when a pending write cannot
-              // finish: inspecting it is how a caller learns what to fix.
-              if (
-                !['/writes', '/inspect'].includes(new URL(request.url).pathname)
-              ) {
-                await elapsed(
-                  'settle_wait',
-                  async () => await this.#log.settle(),
-                )
-              }
-              answer = await elapsed(
-                'serve_wait',
-                () => this.#serve(request, notice),
-              )
-            }
-          }
-        } finally {
-          try {
-            if (base != null) {
-              // A candidate may have refused while fitting its schema. Its
-              // transaction left the serving rows intact, but #build may have
-              // replaced part of this incarnation's graph before it failed.
-              // Restore the serving release and rebuild it before admitting
-              // another request. A serving schema that also fails stays
-              // refused, so fixed code can heal it on the next incarnation.
-              let refused = this.#refused
-              this.#refused = null
-              await this.#select(
-                new Request('http://store/', {
-                  headers: { 'x-yak-release': base },
-                }),
-              )
-              if (refused && !this.#refused) {
-                this.#boot()
-              }
-            }
-          } finally {
-            this.#profile?.flush()
-            leave?.()
-            // The rows put back may owe runs.
-            if (restore && !this.#rewound) this.#owedEffects()
-          }
-        }
-        if (
-          (answer.ok || answer.status == 101) &&
-          ['/query', '/apply', '/call', '/storage', '/ws'].includes(path) &&
-          (request.headers.has('x-yak-person') ||
-            request.headers.has('x-yak-via'))
-        ) {
-          this.#used()
-        }
-        return countedAnswer(answer, tally)
-      })
-    try {
-      return await (this.#profile
-        ? this.#profile.run(routeKind(request), run)
-        : run())
-    } catch (error) {
-      if (error instanceof Refused) {
-        return (error as Refused & { status?: number }).status == 503
-          ? json({ error: error.name, message: error.message }, 503)
-          : refuse(error)
-      }
-      if (error instanceof Error && error.name == 'Refused') {
-        return refuse(new Refused(error.message))
-      }
-      // The invocation that passed a window meets the ceiling mid-way: a
-      // read answers as a stopped one does.
-      if (stopped(error)) return refuse(error)
-      throw error
-    }
+    return this.#request(request, {
+      path,
+      kernel,
+      waking,
+      woke,
+      name,
+      listing,
+      notice,
+    })
+  }
+
+  #request = storeRequest({
+    refusal: (writing) => this.ceiling.refusal(writing),
+    started: () => !!this.#started.ran,
+    opened: () => !!this.#sql,
+    start: (request) => this.#ensureStarted(request),
+    rewound: () => this.#rewound,
+    borrowing: (request) => this.#borrowing(request),
+    listing: (request, wake) => this.#listing.read(request, wake),
+    dormant: () => !!this.#dormant,
+    missing: (request) => this.#missing(request),
+    kind: () => this.kind,
+    warm: (request, name) => this.#warmStart(request, name),
+    alarm: { path: CHECK_ALARM, check: (request) => this.#checkAlarm(request) },
+    spanning: (request) => this.#spanning.answer(request),
+    takeTally: () => {
+      let tally = this.#pending
+      this.#pending = new Map()
+      return tally
+    },
+    now: () => this.#now(),
+    offersRestore: (name) => this.#appRewind.offered(name),
+    enter: (draft) => this.#enter(draft),
+    log: {
+      write: (request) => this.#log.write(request),
+      settle: () => this.#log.settle(),
+    },
+    syncs: () => !!this.#ctx.storage.sync,
+    confirm: (run) => this.#confirming(run),
+    durable: () => this.#durable(),
+    ready: (request) => this.#ready(request),
+    serve: (request, notice) => this.#serve(request, notice),
+    restoreRelease: (base) => this.#restoreRelease(base),
+    owed: () => void this.#owedEffects(),
+    used: () => this.#used(),
+    profile: () => this.#profile,
+    routeKind,
+  })
+
+  // A candidate may have failed while fitting its schema. Its transaction
+  // left the serving rows intact, but it may have replaced part of this
+  // incarnation's graph. Rebuild the serving release before admitting another
+  // request. If that schema also fails, let the next incarnation heal it.
+  async #restoreRelease(base: string): Promise<void> {
+    let refused = this.#refused
+    this.#refused = null
+    await this.#select(
+      new Request('http://store/', { headers: { 'x-yak-release': base } }),
+    )
+    if (refused && !this.#refused) this.#boot()
   }
 
   #physicalInspection(
