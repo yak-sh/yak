@@ -194,7 +194,13 @@ export let RULES: Rule[] = [
     move: dateDirect,
   },
   trialCompMove,
-  ...erasedMoves.map((rule): Rule => ({ ...rule, stores: 'directory' })),
+  // These delete leftovers and change no shape, so a rollback may cross them:
+  // their marks stay out of migrate.ts `BOUNDARIES`.
+  ...erasedMoves.map((rule): Rule => ({
+    ...rule,
+    stores: 'directory',
+    live: 'all',
+  })),
   // Every message between friends says when it was sent, so a person's
   // newest are read from `knock.at`'s index (friends.ts `messageRows`,
   // T-5735). Only the directory holds them.
