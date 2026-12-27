@@ -18,6 +18,7 @@ import {
   sending,
 } from '@yaks/feedback/support'
 import type { Thread } from '@yaks/feedback/thread'
+import { markOf } from '@yaks/mail/sent'
 import {
   bearerFor,
   connector,
@@ -303,6 +304,12 @@ let support = (fields?: Record<string, string>, cookie = k.owner.cookie) =>
       }
       : { headers: { cookie } }),
   })
+let acknowledge = async (args: Record<string, string>) => {
+  let first = await support(args)
+  let seen = markOf((await first.clone().json()).review)
+  return seen ? support({ ...args, seen }) : first
+}
+
 // The threads Shep's list names, narrowed by `of`.
 let threadIds = async (of: Record<string, string> = {}) =>
   ((await (await k.at(k.host, `/api/support?${new URLSearchParams(of)}`, {
@@ -354,7 +361,7 @@ test('the page chat follows one support thread from receipt to progress and a fi
   equal(openedChat.messages.map((m) => m.from), ['platform'])
   ok((await letterOf(thread))?.delivered)
   let progress = 'We found a problem with the bottom margin.'
-  equal((await support({ thread, text: progress })).status, 200)
+  equal((await acknowledge({ thread, text: progress })).status, 200)
   let following = await chat({ thread })
   equal(following.messages.at(-1)?.words, progress)
   equal(following.completed, null)
@@ -363,7 +370,7 @@ test('the page chat follows one support thread from receipt to progress and a fi
   let done = 'The last entry now scrolls into view.'
   let fix = crypto.randomUUID()
   equal(
-    (await support({ thread, text: done, fix, complete: 'true' })).status,
+    (await acknowledge({ thread, text: done, fix, complete: 'true' })).status,
     200,
   )
   let resolved = await chat({ thread })
@@ -430,7 +437,7 @@ test('a signed-out page keeps a private chat receipt and evidence for support', 
     )).status,
     404,
   )
-  await support({ thread, text: 'Which printer?' })
+  await acknowledge({ thread, text: 'Which printer?' })
   let poll = await (await visitorFeedback({ thread: receipt })).json()
   equal(poll.messages.at(-1).words, 'Which printer?')
   equal(poll.page, undefined)
@@ -563,6 +570,47 @@ test('a thread is opened, answered and read in the same place', async () => {
   assertStringIncludes(String(followup?.doc.body), `app ${item.appAddress}`)
   equal(more.value.completed, null)
   ok((await threadIds({ open: 'true' })).includes(thread), 'reopened')
+})
+
+test('a support follow-up shows the previous answers before posting or closing', async () => {
+  let me = agent
+  let { value: { thread } } = await feedback(me, {
+    text: 'Dates are reversed.',
+  })
+  let ack = 'We are checking the dates.'
+  equal((await support({ thread, text: ack })).status, 200)
+  let draft = {
+    thread,
+    text: 'Fixed the order.',
+    complete: 'true',
+    fix: mint(),
+  }
+  let { review } = await (await support(draft)).json()
+  assertStringIncludes(review, ack)
+  assertStringIncludes(review, draft.text)
+  let seen = markOf(review)!
+  ok(seen)
+  let before = (await feedback(me, { thread })).value
+  equal(before.messages.map((m) => m.words), [ack])
+  equal(before.completed, null)
+
+  let update = 'The fix is on its way.'
+  equal((await support({ thread, text: update, seen })).status, 200)
+  let stale = await (await support({ ...draft, seen })).json()
+  assertStringIncludes(stale.review, update)
+  let current = markOf(stale.review)!
+  ok(current && current != seen)
+
+  // Both writers can read the same history; only one of their writes posts.
+  let results = await Promise.all(
+    [0, 1].map(async () => (await support({ ...draft, seen: current })).json()),
+  )
+  equal(results.filter((r) => r.completed).length, 1)
+  equal(results.filter((r) => r.review).length, 1)
+  let after = (await feedback(me, { thread })).value
+  ok(after.completed)
+  equal(after.messages.map((m) => m.words), [ack, update, draft.text])
+  equal(after.messages.at(-1)?.fixes, [draft.fix])
 })
 
 test('nobody else reads a thread, and nobody writes its owner', async () => {
@@ -804,7 +852,7 @@ test('a commit fix is shown as branch-only, on main, and then live without editi
       },
     ] as Record<string, string>[]
   ) {
-    equal((await support({ thread, ...fields })).status, 200)
+    equal((await acknowledge({ thread, ...fields })).status, 200)
   }
   let path = `/support/${thread}`
   let page = (await opened(path, me.cookie)).document

@@ -215,7 +215,7 @@ let fnv = (s: string): string => {
 
 /** A history's mark: what a writer hands back as `seen` once they read it,
  * so a message arriving meanwhile shows them the history again. */
-export let seal = ({ rows }: History): string =>
+export let seal = ({ rows }: Pick<History, 'rows'>): string =>
   fnv(rows.map((b) => b.entity.eid).join(' '))
 
 /** One history as a writer reads it: each message's time, direction,
@@ -241,7 +241,7 @@ export let told = (
 
 /** Whether a writer has read this history: there is nothing in it, or they
  * handed back its {@link seal}. */
-export let seen = (history: History, said: unknown): boolean =>
+export let seen = (history: Pick<History, 'rows'>, said: unknown): boolean =>
   !history.rows.length || str(said) == seal(history)
 
 /** What a send path answers instead of sending until the writer has read the
@@ -253,14 +253,28 @@ export let review = (
   draft: string,
   id?: (b: Bundle) => string,
 ): string =>
+  reviewing(
+    history,
+    'everything this person was sent in the last week (or their last 10 ' +
+      'messages), with their replies, oldest first',
+    told(history, id),
+    draft,
+  )
+
+/** Show a history and draft before sending, with the same `seen` mark on
+ * every channel. `scope` describes which messages the history contains. */
+export let reviewing = (
+  history: Pick<History, 'rows'>,
+  scope: string,
+  previous: string,
+  draft: string,
+): string =>
   [
     `Not sent yet. To send, call again with seen="${seal(history)}" once ` +
-    'you have read what follows: everything this person was sent in the ' +
-    'last week (or their last 10 messages), with their replies, oldest ' +
-    'first. If your message repeats something, crowds them, or answers ' +
-    'what was already answered, change or drop it.',
+    `you have read what follows: ${scope}. If your message repeats ` +
+    'something, crowds them, or answers what was already answered, change or drop it.',
     '',
-    told(history, id),
+    previous,
     '',
     '## Your draft',
     draft,

@@ -254,6 +254,27 @@ test('a support thread waiting on the bug is answered once the fix is live, befo
   }
 })
 
+test('the automated lander gives an existing support answer to a writer for review', async () => {
+  let review =
+    'Not sent yet. To send, call again with seen="1234". We are checking.'
+  let o = await office({
+    fix: { cause: 'No guard', recur: 'No', reply: 'It opens now.' },
+    waiting: true,
+    answers: { admin_support: { said: review, value: { review: true } } },
+  })
+  try {
+    await o.step()
+    await o.step()
+    equal((await o.stopped())?.step, 'answer')
+    let [turn] = await o.turns()
+    ok(String((turn.content as Comp).body).includes(review))
+    ok(!o.did.includes('bug_resolve'))
+    equal(o.did.filter((tool) => tool == 'admin_support').length, 1)
+  } finally {
+    await o.h.close()
+  }
+})
+
 test('a thread that came after the patch, with no reply for it, goes to a model', async () => {
   let o = await office({ waiting: true })
   try {

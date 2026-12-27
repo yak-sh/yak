@@ -13,7 +13,7 @@ import { vouched } from '@yaks/platform/caller'
 import { context, placed, type Thread, transcript } from '@yaks/feedback/thread'
 import { placesOf } from '@yaks/directory/commit-place'
 import {
-  answer,
+  answerAfter,
   appAddress,
   link,
   listed,
@@ -162,9 +162,9 @@ async (req: Request, env: E): Promise<Response> => {
   if (!words && !fix && !complete) {
     return no(400, 'nothing', 'give text, a fix or complete')
   }
-  await answer(
+  let review = await answerAfter(
     store,
-    t.eid,
+    t,
     {
       words,
       reply_to,
@@ -175,12 +175,14 @@ async (req: Request, env: E): Promise<Response> => {
         : null,
       complete,
     },
+    said('seen'),
     vouched({
       person: who.person,
       role: 'owner',
       ...who.via ? { via: who.via } : {},
     }),
   )
+  if (review) return Response.json({ review })
   return Response.json(
     await shown(env, dir, show, (await read(store, t.eid))!),
   )

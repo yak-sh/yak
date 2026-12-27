@@ -362,12 +362,13 @@ export let patchLanding = (
         )
       }
       for (let thread of threads) {
-        await use('answer', lander, 'admin_support', {
+        let answer = await use('answer', lander, 'admin_support', {
           thread,
           text: fix.reply,
           fix: sha,
           complete: true,
         })
+        if (answer.value?.review) throw new Stopped('answer', answer.said)
       }
       await use('resolve', lander, 'bug_resolve', {
         bug: fix.bug,

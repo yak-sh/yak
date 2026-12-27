@@ -1062,6 +1062,7 @@ export let runs = (
       let id = word(a, 'thread')
       let thread = id ? addressId(id).toLowerCase() : undefined
       let text = word(a, 'text'), reply_to = word(a, 'reply_to')
+      let seen = word(a, 'seen')
       let named = word(a, 'fix'), complete = a.complete === true
       let open = a.open === true
       let words = word(a, 'words'), person = word(a, 'person')
@@ -1133,7 +1134,11 @@ export let runs = (
         fix_message: word((row?.commit ?? {}) as Comp, 'message'),
         fix_title: word((row?.doc ?? {}) as Comp, 'title'),
         complete,
+        seen,
       })
+      if ('review' in t) {
+        return [{ ...said(call, t.review), ...valued(call, { review: true }) }]
+      }
       // The owner's copy of what the person was told (./support-copy.ts).
       let copies = await copying(options, graph, t)
       return [

@@ -587,7 +587,8 @@ ask them only what they wanted.
 
 Called with `text`, it opens a **support thread** in the platform's own store
 and answers with its `thread` id and a `link` to it, as words and as data. The
-people who run yaks.app are told by email and answer in the thread itself. The
+people who run yaks.app are told by email and answer in the thread itself.
+Before posting a follow-up answer, support reviews the earlier answers. The
 letter is kept with the words and sent from there, so a mail outage delays it
 and never loses either; there is no need to send it again.
 

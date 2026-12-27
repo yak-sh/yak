@@ -447,6 +447,12 @@ live kernel release. These facts are checked when the thread is read, including
 immediately after posting. If either check is unavailable, the thread says so;
 the reply is still posted as written.
 
+If the thread already has a platform answer, a write returns the conversation,
+the draft, and a `seen` mark without posting or closing the thread. Read the
+earlier answers and revise or drop the draft if it repeats them. To post, repeat
+the command with `--seen <mark>`. If an answer arrived in the meantime, the
+command shows the updated conversation and returns a new mark.
+
 ### The owner's copy
 
 `support` with text, a fix or `--complete` reaches whoever filed the thread:

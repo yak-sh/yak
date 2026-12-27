@@ -767,8 +767,9 @@ export let supportAnswer = (
     fix_message?: string
     fix_title?: string
     complete?: boolean
+    seen?: string
   },
-): Promise<SupportThread> =>
+): Promise<SupportThread | { review: string }> =>
   said(posted(
     apex(SUPPORT),
     {
@@ -779,6 +780,7 @@ export let supportAnswer = (
       ...answer.fix_message ? { fix_message: answer.fix_message } : {},
       ...answer.fix_title ? { fix_title: answer.fix_title } : {},
       ...answer.complete ? { complete: 'true' } : {},
+      ...answer.seen ? { seen: answer.seen } : {},
     },
     session,
   ))

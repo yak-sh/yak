@@ -137,7 +137,8 @@ export let answerThreads = (threads: string[]): string =>
       '`admin_support` (or `yak admin support`), its `thread`, `text`, ' +
       '`fix` naming the commit, and `complete`. If there is nothing to fix, ' +
       'answer with the reason and `complete`. Where you hold `submit_patch` ' +
-      'instead, give those words as its `reply`, and they are sent for you.'
+      'instead, give those words as its `reply`. If the thread already has ' +
+      'an answer, read the returned thread before posting with `seen`.'
     : ''
 
 /** The open task already about one of `about`, if any. */

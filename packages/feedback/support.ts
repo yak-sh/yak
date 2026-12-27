@@ -32,9 +32,17 @@
 import { joined, line, sub } from '@yaks/query'
 import { forApp } from './routing.ts'
 import type { Capture } from './page.ts'
-import { type Message, noted, type Thread, threadOf } from './thread.ts'
+import {
+  type Message,
+  noted,
+  type Thread,
+  threadOf,
+  transcript,
+} from './thread.ts'
 import { type Bundle, mint, minted } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
+import { Stale, token } from '@yaks/graph/guard'
+import { reviewing, seen } from '@yaks/mail/sent'
 import { link as linked } from '@yaks/edge'
 import {
   FEEDBACK,
@@ -440,6 +448,60 @@ export let answer = async (
   let rows = answering(thread, a)
   if (rows.length) await write(store, rows, headers)
   return rows[0]?.comment ? rows[0].entity.eid : null
+}
+
+// Mail's seen mark covers the thread history the writer reads. Before the
+// first platform answer (and while open), an answer needs no second call.
+let answersOf = (t: Thread) => t.messages.filter((m) => m.from == 'platform')
+
+let historyOf = (t: Thread) => ({
+  rows: answersOf(t).length || t.completed
+    ? [t.eid, ...t.messages.map((m) => m.eid), t.completed?.at ?? 'open']
+      .map((eid) => ({ entity: { eid } }))
+    : [],
+})
+
+/** Post an admin answer or return mail's review without storing anything.
+ * The next answer has one id for the set of preceding answers. If two calls
+ * see the same history, only one can create that id; the other reads again.
+ * Holding off on a write also leaves its fix and completion uncommitted. */
+export let answerAfter = async (
+  store: Meta,
+  t: Thread,
+  a: Answer,
+  mark: string | null,
+  headers: Record<string, string>,
+): Promise<string | null> => {
+  let history = historyOf(t)
+  let review = (thread: Thread) =>
+    reviewing(
+      historyOf(thread),
+      'this support thread, oldest first',
+      transcript(thread, null, true),
+      [
+        a.words,
+        a.fix && `Fix: ${a.fix.title || a.fix.eid}`,
+        a.complete && 'Mark the thread completed.',
+      ].filter(Boolean).join('\n'),
+    )
+  if (!seen(history, mark)) return review(t)
+  let eid = derived(
+    'answer',
+    JSON.stringify([t.eid, ...answersOf(t).map((m) => m.eid).sort()]),
+  )
+  let rows = answering(t.eid, a, eid)
+  if (rows[0]?.comment) rows[0].$was = { entity: { eid: null } }
+  let closing = rows.find((b) => b.completed)
+  if (closing) closing.$was = { completed: { at: token(t.completed?.at) } }
+  try {
+    await write(store, rows, headers)
+  } catch (error) {
+    if (!(error instanceof Stale)) throw error
+    let current = await read(store, t.eid)
+    if (!current) throw error
+    return review(current)
+  }
+  return null
 }
 
 /** The platform's answer `m` (none: the thread was only marked completed),
