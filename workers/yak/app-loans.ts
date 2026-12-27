@@ -10,7 +10,7 @@ import type { Lent as Selling } from '@yaks/selling/effects'
 import type { Lent as Speech } from '@yaks/speech/effects'
 import type { Lent as Workflow } from '@yaks/workflow/effects'
 import type { Env } from './env.ts'
-import type { Stored } from './graph.ts'
+import type { Stored } from './facets/store.ts'
 import { noticing } from './notices.ts'
 
 // The app this store serves live and its directory: none in a store holding no

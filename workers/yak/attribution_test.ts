@@ -20,7 +20,7 @@ import { effectDoc, effects } from '@yaks/effects'
 import { link } from '@yaks/edge'
 import type { Namespace } from '@yaks/durable-object/door'
 import { platformVocab } from './vocab.ts'
-import type { Stored } from './graph.ts'
+import type { Stored } from './facets/store.ts'
 import { EPOCH } from '@yaks/directory/directory-copy'
 
 let browser = '00000000-0000-4000-8000-000000000001'

@@ -8,7 +8,7 @@ import type { App } from '@yaks/platform/directory-types'
 import { ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import { effects } from '@yaks/directory/effects'
 import { loansOf } from './app-loans.ts'
-import type { Stored } from './graph.ts'
+import type { Stored } from './facets/store.ts'
 import { lending } from './inference.ts'
 import { appVocab } from './vocab.ts'
 

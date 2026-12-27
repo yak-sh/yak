@@ -2,7 +2,7 @@
 import { equal, test } from '@yaks/testing'
 import type { Reply } from '@yaks/model'
 import { lending, RELEASE } from './inference.ts'
-import type { Stored } from './graph.ts'
+import type { Stored } from './facets/store.ts'
 
 for (
   let version of [undefined, {}, { executor: RELEASE }, {

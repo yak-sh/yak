@@ -213,6 +213,15 @@ work on whole stores, and `routes`, the client an app's pages import.
   own key and value slots
 - `store-memory`: `storeMemory(host)`, what a store object remembers of itself,
   and the transactions that forget what a rollback took back
+- `store-marks`: `StoreMark`, the keys that memory is kept under
+- `store-plans`: `storePlans(host)`, which config a store composes, by its kind
+  and whether it keeps versions, and each one's plan once its facets are
+  imported
+- `stored`: `Stored` and `storedOf(host)`, what a store lends its plugins'
+  facets: its graph as the kernel writes it, a write as somebody, its app's
+  commands and its clock
+- `write-doors`: `writeDoors(host)`, a store's write log and apply doors, under
+  the authority each caller holds
 - `store-traces`: `storeTraces(host)`, a store object's request traces, whose
   they are and how they leave it
 - `call-work`: `callWork(host)`, what a store answers a kernel that runs its

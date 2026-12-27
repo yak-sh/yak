@@ -6,6 +6,7 @@ import type { FacetName } from '@yaks/host'
 import type { Config, Plug } from '@yaks/host/config'
 import {
   appConfig,
+  appFor,
   behind,
   machine,
   provenance,
@@ -18,6 +19,7 @@ import {
   versioned,
 } from '@yaks/directory/directory-config'
 import { staffed } from '@yaks/directory/staffed'
+import type { PlanKind } from '@yaks/store/store-plans'
 import { operatorConfig as operatorStack } from '@yaks/operator/operator-config'
 import { bindingOptions } from '@yaks/workers-ai/bindings'
 import { NANO_BANANA, PROVIDER as VERTEX } from '@yaks/vertex-ai'
@@ -703,3 +705,16 @@ export let domains = beside({
   },
   '@yaks/identity': { effects: './facets/attribution-effects.ts' },
 })
+
+/** The config each plan of a store composes (@yaks/store/store-plans). Its
+ * workers are declared whether or not this deploy binds their bells: a run
+ * whose bell is missing is owed all the same, and each ring for it is
+ * reported. */
+export let configOf = (kind: PlanKind): Config =>
+  kind == 'versions' || kind == 'app'
+    ? appFor(Object.keys(bells), kind == 'versions')
+    : kind == 'directory'
+    ? staffedConfig
+    : kind == 'directory versions'
+    ? staffedVersions
+    : worker.stacks[kind]

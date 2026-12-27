@@ -5,7 +5,7 @@ import { appRelay as relayOf } from '@yaks/operator/app-relay'
 import { loansOf } from './app-loans.ts'
 import { appStore, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
-import type { Stored } from './graph.ts'
+import type { Stored } from './facets/store.ts'
 import { lexiconOf } from '@yaks/store/lexicons'
 import { appVocab } from './vocab.ts'
 

@@ -17,7 +17,7 @@ import { keep, kept } from '@yaks/serving/kept'
 import { platformVocab } from './vocab.ts'
 import { plugins as pages } from '@yaks/directory/pages-graph'
 import { AGAIN, LATE, purging } from '@yaks/directory/pages-effects'
-import type { Stored } from './graph.ts'
+import type { Stored } from './facets/store.ts'
 
 // One directory's rows across incarnations, each with a fresh effect pool,
 // over a Purger that can refuse, and a clock nobody waits on.

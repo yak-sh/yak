@@ -8,7 +8,7 @@ import type { Bundle } from '@yaks/graph'
 import { e164 } from '@yaks/phone/mobile'
 import { seeking, whose } from '@yaks/people'
 import { directoryOf } from './directory.ts'
-import type { Stored } from './graph.ts'
+import type { Stored } from './facets/store.ts'
 
 /** What the platform proved of `person`: the number and the address they
  * sign in with, each null where they have none. */

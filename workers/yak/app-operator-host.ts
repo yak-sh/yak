@@ -18,7 +18,7 @@ import {
   tell as telling,
 } from '@yaks/operator/app-operator'
 import type { ReviewDelivery } from '@yaks/workflow/effects'
-import type { Stored } from './graph.ts'
+import type { Stored } from './facets/store.ts'
 import { appStore, directory, directoryOf, fetch } from './directory.ts'
 import { bound, type Env } from './env.ts'
 

@@ -4,7 +4,7 @@
 import type { Lent as Platform } from '@yaks/platform/effects'
 import type { Lent as Replay } from '@yaks/replay/effects'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import type { Stored } from './graph.ts'
+import type { Stored } from './facets/store.ts'
 import { anybodys } from '@yaks/platform/bots'
 import { site } from '@yaks/platform/host'
 import { observer } from '@yaks/workerd/defects'

@@ -12,7 +12,7 @@ import { signupIn } from '@yaks/forms/signup'
 import { signupHost } from './forms-host.ts'
 import { formRules } from '@yaks/forms/graph'
 import { plugins as people } from '@yaks/people/graph'
-import type { Stored } from './graph.ts'
+import type { Stored } from './facets/store.ts'
 import { platform } from './directory-rows-probe.ts'
 
 let { env, dir } = platform('form-signup')
