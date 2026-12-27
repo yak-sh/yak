@@ -316,6 +316,8 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
 - `app-letters-handed`: the sender, texter, chatters and notice links an app's
   `letters` worker is lent, served by the process that holds the keys
 - `fencing`: which directory writes raise the serving fence
+- `fenced-graph`: the commit hooks and `apply` that hold a store's writes to its
+  serving fence, for the directory (`directoryFence`) and an app (`appFence`)
 - `route-memory`, `erasure`, `local-worker-type`: route answers held until a
   write could change them, what stays of a thing erased for good, and what a
   local host runs an app's Worker as

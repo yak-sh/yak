@@ -76,6 +76,7 @@
     "./erasure": "./erasure.ts",
     "./local-worker-type": "./local-worker-type.ts",
     "./fencing": "./fencing.ts",
+    "./fenced-graph": "./fenced-graph.ts",
     "./route-memory": "./route-memory.ts",
     "./app-letters-handed": "./app-letters-handed.ts",
     "./space-letters-handed": "./space-letters-handed.ts",

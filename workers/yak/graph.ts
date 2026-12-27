@@ -57,6 +57,12 @@ import {
 import { plainRead } from '@yaks/store/store-listing'
 import { lightListing } from '@yaks/store/light-listing'
 import { alarmRecovery } from '@yaks/store/alarm-recovery'
+import {
+  appFence,
+  directoryFence,
+  fenceScope,
+  NONE,
+} from '@yaks/store/fenced-graph'
 import { branchStorage, mainStorage } from '@yaks/store/store-binding'
 import { type Kernel, type Lend, lends, type Lent } from '@yaks/store/lent'
 import { shellLend } from '@yaks/sandbox/shell'
@@ -354,16 +360,12 @@ import type {
   ApplyOpts,
   Bundle,
   Comp,
-  Eid,
   Graph,
   Plugin,
   ReadOpts,
 } from '@yaks/graph'
 import { who } from '@yaks/graph/call'
-import { comps, dead as deleted, TOMBSTONE } from '@yaks/graph/bundle'
-import { hook, type HookContext } from '@yaks/graph/plugin'
-import { doomed } from '@yaks/graph/read'
-import { applyOptions, foreseen, graph, REQUESTS } from '@yaks/graph'
+import { applyOptions, graph } from '@yaks/graph'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { Refused, status } from '@yaks/graph/errors'
 import { storeWorkspace } from './sandbox.ts'
@@ -542,13 +544,10 @@ import { movedSpace } from '@yaks/connections/connections-page'
 import { GRANTS } from '@yaks/dashboard/agents'
 import {
   type Committed,
+  DECIDES,
   fenceActivity,
-  type Fences,
-  fences,
   type FenceWaits,
   fenceWaits,
-  fenceWords,
-  fenceWrite,
   raisedAt,
   unconfirmed,
 } from '@yaks/directory/fence'
@@ -996,86 +995,6 @@ let routeKind = (request: Request): string => {
     : 'http other'
 }
 
-// A directory write that changes nothing an authorization reads raises no
-// serving fence. Each word says whether it does where it is declared, with
-// the `fence` keyword (@yaks/platform/fence): a use receipt
-// (@yaks/directory/used), a listing's order and test mark, an archetype
-// descriptor, and the rows only the directory's own work reads, such as an
-// effect's run or a sign-in code, raise none; nor does the delete of an entity
-// holding nothing else. So the receipts each hour's first use writes, and the
-// runs the directory's effects leave, hold back no serving check (T-131212,
-// T-147454). A word that says nothing fences.
-//
-// A write is tried under no fence when what it names raises none, and run
-// again under a fence when it commits what does (`Unraised`): a rule can
-// write more than its request names, such as the directory index's marks on
-// a receipt's app and space. A word declared with no `fence` then costs that
-// write a fence, never the write itself.
-//
-// A request a plugin decides inside the write carries none of the rows it
-// writes until it runs, so what it will decide is foreseen first, by a read
-// of committed state outside any transaction (@yaks/graph `foreseen`): a
-// guess that opens writes the person signing in only when it mints or names
-// them (@yaks/identity/graph), and a wrong one writes nothing but sign-in
-// rows. One foreseen to name what a copied line does takes its fence before
-// it writes. Trying it under no fence instead would cost the fence a wait:
-// a transaction rolled back still holds the object's output until storage
-// confirms the commit it opened, the fence's `begin` included (workerd
-// `transactionSync` notes a write before its savepoint). `$own` mints a
-// person's space and seat (@yaks/directory/directory-graph) whenever it is asked,
-// so it fences from the start. The directory's seed, which every caller's
-// write asks for first (@yaks/directory/directory-door `seeding`), is foreseen:
-// its rows have stood since the platform's first day, and a fence for each
-// asking doubled the queue behind a burst of writes.
-//
-// A write that says only what is stored commits nothing (@yaks/graph
-// `unchanged`), so it raises no fence either: it is foreseen the same way, and
-// its transaction finds out if a write since has made it a change. Live, 123
-// token refreshes at once each wrote their grant's row as it stood, and with
-// their seeds took some 240 turns: the last waited 9.7 s (bug 73244693,
-// 2026-12-25 00:58 UTC).
-let DECIDED = ['$own', '$appTransfer', '$domainTransfer']
-let CORE = new Set(REQUESTS)
-let deciding = (bundles: Bundle[]) =>
-  bundles.some((b) => Object.keys(b).some((k) => k[0] == '$' && !CORE.has(k)))
-
-/** A write raised no serving fence and committed what a copied line names.
- * Nothing of it was written. */
-class Unraised extends Error {}
-
-// `write`, else `fence` when it committed nothing for want of a fence.
-let refenced = <T>(write: () => T | Promise<T>, fence: () => Promise<T>) => {
-  let raise = (e: unknown) =>
-    e instanceof Unraised ? fence() : Promise.reject(e)
-  try {
-    let out = write()
-    return isPromise(out) ? out.catch(raise) : out
-  } catch (e) {
-    if (e instanceof Unraised) return fence()
-    throw e
-  }
-}
-let UNREAD = -2
-// Whether a write raises no fence (in a budget hold, with `held`), by what its
-// words declare. A request decided inside fences from the start.
-let unfenced = (f: Fences, bundles: Bundle[], held?: boolean): boolean =>
-  !decided(bundles) && f.unfenced(bundles, held)
-let decided = (bundles: Bundle[]) =>
-  bundles.some((b) => DECIDED.some((request) => request in b))
-// The entities a batch deletes.
-let killed = (bundles: Bundle[]): Eid[] => [
-  ...new Set(bundles.filter(deleted).map((b) => b.entity.eid)),
-]
-
-// A hold on a space's budget raises no fence either (T-141144): a `held`
-// spend the directory's own transaction refuses past the budget
-// (@yaks/billing/meter-graph `spend`), and what that rule commits with it. Nor
-// do the hourly meter's readings and month turns (@yaks/platform/fencing
-// `hold`): each space's run writes its own, and live the runs of one hour
-// queued behind each other for a fence 3.6 s (bug 73244693, 2026-12-25 07:00
-// UTC).
-let HOLD = -3
-
 // The eid a reference property names (a read hands one back bare or as
 // `{eid, name}`).
 let refOf = (v: unknown): string | null =>
@@ -1154,16 +1073,9 @@ export class Store extends Durable {
   #reading!: Handler
   #auth!: Authenticate
   #meta!: Meta
-  // The serving fence a directory write commits under: its revision, -1 for
-  // none, or UNREAD for a write no authorization reads (`unfenced`).
-  #copyWrite = new AsyncLocalStorage<number>()
-  // The entities an UNREAD write deletes, by its transaction, once read in
-  // it to hold nothing an authorization reads (`unheld`).
-  #unheld = new WeakMap<object, Set<Eid>>()
-  #copyBatch = new AsyncLocalStorage<number>()
-  // The fences raised for writes foreseen to withdraw nobody's access, under
-  // which the copy may stand on earlier answers (@yaks/platform/fence `keeps`).
-  #keeping = new Set<number>()
+  // The serving fence each write under way commits under
+  // (@yaks/store/fenced-graph).
+  #fence = fenceScope()
   // This object's write turns and the fences they hold: the isolate can
   // outlive the object, and a turn the reset one held must not hold this one
   // (directory-copy.ts `fenceTurns`).
@@ -1917,7 +1829,6 @@ export class Store extends Durable {
     // sentence to say to a caller of either one.
     let shape = this.#shape()
     let { vocab, own, derived, searchable } = shape
-    let fencing = fences(vocab)
     this.#lexicon = this.#bind.LEXICON && !own && this.kind == 'app' &&
         !name.startsWith('preview/')
       ? telling({
@@ -2277,6 +2188,33 @@ export class Store extends Durable {
         }),
       embedders: this.#embedders,
     }
+    let fence = meta
+      ? directoryFence(vocab, {
+        scope: this.#fence,
+        decides: DECIDES,
+        copy: this.#copy,
+        fenced: (...said) => this.#fenced(...said),
+        committed: () => Number(this.#get('directory-revision') ?? 0),
+        // The transaction commits synchronously from here, so the write holds
+        // its fence no longer, though its effects may run on for a while.
+        commit: (revision, words) => {
+          this.#put('directory-revision', String(revision))
+          this.#fenceCommitted(revision, words)
+          this.#releasedFence(revision)
+        },
+      })
+      : app
+      ? appFence(vocab, {
+        scope: this.#fence,
+        copy: this.#appCopy,
+        fenced: (...said) => this.#fenced(...said),
+        committed: this.#committed,
+        commit: (revision) => {
+          this.#put('app-copy-revision', String(revision))
+          this.#turns.released(revision)
+        },
+      })
+      : undefined
     let composed = plan.bind({
       observed: observed.composition,
       options: optionsOf(at, {
@@ -2304,8 +2242,7 @@ export class Store extends Durable {
           ...options,
           clock: clockOf(this.#time),
           observing: (effects) => {
-            let revision = this.#copyBatch.getStore() ??
-              this.#copyWrite.getStore()
+            let revision = this.#fence.at()
             if (revision != null) this.#turns.committed(revision)
             return effectsTimed(effects)
           },
@@ -2316,114 +2253,7 @@ export class Store extends Durable {
               (() => teach(this.#bind, undefined, this.#released())),
           }),
           plugins: [
-            ...(meta && this.#bind.SERVING_COPY
-              ? [{
-                name: 'yak/serving-fence',
-                hooks: {
-                  // What an UNREAD write deletes, cascades included, is read
-                  // while it stands.
-                  precondition: hook(
-                    ['$delete', TOMBSTONE],
-                    (bundles, tx, _err, context) => {
-                      let at = context?.transaction
-                      let gone = killed(bundles)
-                      if (
-                        !at || !gone.length ||
-                        this.#copyWrite.getStore() !== UNREAD
-                      ) return bundles
-                      return after(
-                        doomed(tx, vocab, gone),
-                        (all) =>
-                          after(tx.get(all), (rows) => {
-                            if (fencing.unheld(rows)) {
-                              this.#unheld.set(at, new Set(all))
-                            }
-                            return bundles
-                          }),
-                      )
-                    },
-                  ),
-                  commit: (
-                    bundles: Bundle[],
-                    _tx: unknown,
-                    _err: unknown,
-                    context?: HookContext,
-                  ) => {
-                    // A mover's retired vocabulary has its own graph, sharing
-                    // these hooks and the synchronous batch's serving fence.
-                    let revision = this.#copyBatch.getStore() ??
-                      this.#copyWrite.getStore()
-                    if (revision === -1) return bundles
-                    if (
-                      revision === HOLD && unfenced(fencing, bundles, true)
-                    ) {
-                      return bundles
-                    }
-                    if (revision === UNREAD || revision === HOLD) {
-                      let read = context?.transaction &&
-                        this.#unheld.get(context.transaction)
-                      let rest = bundles.filter((b) => !read?.has(b.entity.eid))
-                      if (unfenced(fencing, rest)) return bundles
-                      let named = rest.flatMap((b) =>
-                        deleted(b) ? ['$delete'] : comps(b).map(([n]) => n)
-                      )
-                      throw new Unraised(
-                        `An unfenced write committed ${named}`,
-                      )
-                    }
-                    if (
-                      revision == null ||
-                      revision < Number(this.#get('directory-revision') ?? 0)
-                    ) {
-                      throw new Unfenced()
-                    }
-                    // A rule can write more than its request named. What may
-                    // withdraw access commits only once the copy has dropped
-                    // its earlier answers.
-                    if (
-                      this.#keeping.has(revision) && !fencing.keeps(bundles)
-                    ) {
-                      throw new Unraised(
-                        'A write that may withdraw access kept earlier answers',
-                      )
-                    }
-                    this.#put('directory-revision', String(revision))
-                    this.#fenceCommitted(revision, fenceWords(vocab, bundles))
-                    // The transaction commits synchronously from here, so
-                    // the write holds its fence no longer, though its
-                    // effects may run on for a while (directory-copy.ts).
-                    this.#releasedFence(revision)
-                    return bundles
-                  },
-                },
-              }]
-              : []),
-            ...(!meta && app && this.#bind.SERVING_COPY
-              ? [{
-                name: 'yak/app-serving-fence',
-                hooks: {
-                  commit: (bundles: Bundle[]) => {
-                    if (
-                      !this.#appCopy() || this.#copyBatch.getStore() != null
-                    ) {
-                      return bundles
-                    }
-                    let at = this.#copyWrite.getStore()
-                    // A dry run commits nothing, so it holds no fence.
-                    if (at === -1) return bundles
-                    if (at == null) {
-                      throw new Unraised('App write needs its serving fence')
-                    }
-                    if (at <= this.#committed()) {
-                      throw new Unfenced('App write')
-                    }
-                    this.#put('app-copy-revision', String(at))
-                    this.#turns.released(at)
-                    return bundles
-                  },
-                },
-              }]
-              : []),
+            ...fence && this.#bind.SERVING_COPY ? [fence.plugin] : [],
             ...options.plugins ?? [],
             ...catalogue,
             // The Store lends the caller's standing.
@@ -2486,118 +2316,11 @@ export class Store extends Durable {
           applyOptions(opts)
           let run = () =>
             this.#forgetting(() => trusted(opts, () => apply(bundles, opts)))
-          if (!meta) {
-            if (
-              !app || opts?.branch != null ||
-              this.#copyBatch.getStore() != null
-            ) return run()
-            // A dry run rolls back before its commit, so it takes no fence;
-            // its commit hooks still run when a plugin can't rehearse it.
-            if (opts?.check) return this.#copyWrite.run(-1, run)
-            let copy = this.#appCopy()
-            let fenced = () => {
-              let copy = this.#appCopy()
-              if (!copy) return Promise.resolve(run())
-              return this.#fenced(
-                copy,
-                (at) => this.#copyWrite.run(at, run),
-                fenceWrite(vocab, bundles),
-              )
-            }
-            return copy ? fenced() : refenced(run, fenced)
-          }
-          let under = (revision: number) => this.#copyWrite.run(revision, run)
-          let batch = this.#copyBatch.getStore()
-          if (batch != null) return under(batch)
-          let copy = opts?.check ? undefined : this.#copy()
-          if (!copy) return under(-1)
-          // Effects may themselves write the directory and acquire a newer
-          // fence. Only explicit synchronous mover batches reuse an epoch.
-          let raise = (standing: boolean) =>
-            this.#fenced(
-              copy,
-              async (at) => {
-                if (standing) this.#keeping.add(at)
-                try {
-                  return await under(at)
-                } finally {
-                  this.#keeping.delete(at)
-                }
-              },
-              fenceWrite(vocab, bundles),
-              standing,
-            )
-          // A write that commits more than it names may withdraw access.
-          let strict = () => raise(false)
-          let raised = async () =>
-            !decided(bundles) && fencing.keeps(bundles)
-              ? await refenced(() => raise(true), strict)
-              : await strict()
-          // Whether the write says only what is stored, as foreseen. What
-          // cannot be foreseen is taken for a change. Answered at once where
-          // storage is, so writes take their turns in the order they came.
-          let still = () => {
-            if (decided(bundles)) return false
-            try {
-              let out = after(
-                foreseen(g, bundles, opts?.trusted),
-                (b) => !b.length,
-              )
-              return isPromise(out) ? out.catch(() => false) : out
-            } catch {
-              return false
-            }
-          }
-          let fence = () =>
-            after(
-              still(),
-              (same) => same ? refenced(() => under(UNREAD), raised) : raised(),
-            )
-          // A write no authorization reads raises no fence (`unfenced`), and
-          // one decided inside raises it as foreseen (`deciding`). Either
-          // raises it once it turns out to.
-          let unraised = () => refenced(() => under(UNREAD), strict)
-          let unread = () =>
-            deciding(bundles)
-              ? after(
-                foreseeing(bundles, opts?.trusted),
-                (raises) => raises ? strict() : unraised(),
-              )
-              : unraised()
-          // Whether what a batch's requests decide names what a copied line
-          // does, as foreseen. A foresight that fails foresees nothing: the
-          // write decides again, and says why.
-          let foreseeing = (b: Bundle[], trusted?: boolean) => {
-            let raises = (decided: Bundle[]) => {
-              let kept = decided.filter((d) => !deleted(d))
-              if (!unfenced(fencing, kept)) return true
-              let gone = killed(decided)
-              return !!gone.length &&
-                after(g.get(gone), (rows) => !fencing.unheld(rows))
-            }
-            try {
-              let out = after(foreseen(g, b, trusted), raises)
-              return isPromise(out) ? out.catch(() => false) : out
-            } catch {
-              return false
-            }
-          }
-          let gone = killed(bundles)
-          if (unfenced(fencing, bundles.filter((b) => !deleted(b)))) {
-            if (!gone.length) return unread()
-            return after(
-              g.get(gone),
-              (rows) => fencing.unheld(rows) ? unread() : fence(),
-            )
-          }
-          if (fencing.hold(bundles)) {
-            return refenced(() => under(HOLD), strict)
-          }
-          return fence()
+          return fence ? fence.apply(g, bundles, opts, run) : run()
         }
         g.admit = (bundles, opts) => {
           let run = () => trusted(opts, () => admit(bundles, opts))
-          return meta || app ? this.#copyWrite.run(-1, run) : run()
+          return fence ? this.#fence.write.run(NONE, run) : run()
         }
         return g
       },
@@ -3092,9 +2815,9 @@ export class Store extends Durable {
     write: () => T,
   ): T | Promise<T> => {
     let copy = this.#appCopy()
-    if (!copy || this.#copyBatch.getStore() != null) return write()
+    if (!copy || this.#fence.batch.getStore() != null) return write()
     return this.#fenced(copy, (at) => {
-      let result = this.#copyBatch.run(
+      let result = this.#fence.batch.run(
         at,
         () =>
           this.#forgetting(() =>
@@ -3232,7 +2955,7 @@ export class Store extends Durable {
     }))
     if (!rows.length) return
     this.#ctx.waitUntil?.(
-      this.#copyBatch.run(
+      this.#fence.batch.run(
         undefined as unknown as number,
         async () => void await this.#trust(rows, null),
       ).catch((e) => caught(e, { request: 'keep slow serving fence' })),
@@ -5114,7 +4837,7 @@ export class Store extends Durable {
       await this.#bind.ERRORS.send([record])
     },
     commit: (rule, write) => this.#commitMove(rule, write),
-    apart: (run) => this.#copyBatch.run(-1, run),
+    apart: (run) => this.#fence.batch.run(-1, run),
     forget: () => this.#kv.clear(),
     boot: () => this.#boot(),
     refused: () => !!this.#refused,
@@ -5134,7 +4857,7 @@ export class Store extends Durable {
     let versionedWas = this.#versioned
     let copy = this.kind == 'directory' ? this.#copy() : undefined
     let moved = (revision = -1) =>
-      this.#copyBatch.run(revision, () =>
+      this.#fence.batch.run(revision, () =>
         this.#tx(() => {
           if (revision != -1) {
             if (revision < Number(this.#get('directory-revision') ?? 0)) {
