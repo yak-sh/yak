@@ -4,13 +4,21 @@ import { type Clock, system } from '@yaks/fp'
 /** The handoff lives outside the SQLite file that is about to move. A pointer
  * without a count names an incomplete capture. Keep a completed capture
  * until replay has committed. */
-export type Handoff = { id: string; pages: number; count?: number }
+export type Handoff = {
+  id: string
+  pages: number
+  count?: number
+  /** the rows put back are not yet reconciled: the store answers nobody */
+  closed?: true
+}
 type BucketDoor = Pick<Bucket, 'get' | 'put' | 'delete' | 'list'>
 
 /** The persisted pages and the pointer used to find them after a restart. */
 export type Rewind = {
   read: () => Promise<Handoff | null>
   clear: (held: Handoff) => Promise<void>
+  /** keep the store shut from its next start until a `save` replaces this */
+  close: (id: string) => Promise<void>
   save: <T>(
     id: string,
     source: AsyncIterable<{ rows: T[]; count: number }>,
@@ -67,6 +75,8 @@ export let handoff = (
   return {
     read: () => read<Handoff>(key),
     clear,
+    close: (id) =>
+      put(key, { id, pages: 0, count: 0, closed: true }).then(() => {}),
     save: async <T>(
       id: string,
       source: AsyncIterable<{ rows: T[]; count: number }>,

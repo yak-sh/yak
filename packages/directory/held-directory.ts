@@ -54,12 +54,12 @@ let instance = (storage: object): string => {
 }
 
 let rewound = async (
-  { storage, abort }: HeldState,
+  state: HeldState,
   bucket: Pick<Bucket, 'get' | 'put' | 'delete' | 'list'>,
   bookmark: string,
 ): Promise<Response> => {
-  let pitr = storage as Bookmarked
-  if (!pitr.onNextSessionRestoreBookmark || !abort) {
+  let pitr = state.storage as Bookmarked
+  if (!pitr.onNextSessionRestoreBookmark || !state.abort) {
     return Response.json({ refused: 'no point-in-time recovery here' }, {
       status: 409,
     })
@@ -77,15 +77,13 @@ let rewound = async (
   await patient(() =>
     bucket.put(`.store-restores/${PLATFORM_STORE}/${restore.id}`, bytes)
   )
-  // A restore that carries no revision has the directory's next start take a
-  // new fence, above every revision given out (./directory-rewind.ts `settle`).
-  await handoff(bucket, PLATFORM_STORE).save(
-    restore.id,
-    (async function* () {})(),
-  )
+  // Kept before the file can move: should the hold be lifted early, a start
+  // that finds this answers nobody (./directory-rewind.ts `settle`).
+  await handoff(bucket, PLATFORM_STORE).close(restore.id)
   let undo = await pitr.onNextSessionRestoreBookmark(bookmark)
   // Answered first: the restart ends this call too.
-  setTimeout(() => abort('directory put back while held'), 100)
+  // Called on the state: the runtime refuses its method unbound.
+  setTimeout(() => state.abort!('directory put back while held'), 100)
   return Response.json({ ...restore, undo })
 }
 
@@ -133,6 +131,13 @@ export let heldDirectory = async (
         JSON.stringify({ epoch: (was?.epoch ?? 0) + EPOCHS, until: {} }),
       )
       kv.set('directory-fences', '[]')
+      // Opens the directory. A restore that carries no revision has its next
+      // start take a new fence, above every revision given out.
+      let kept = handoff(bucket, PLATFORM_STORE)
+      await kept.save(
+        (await kept.read())?.id ?? mint(),
+        (async function* () {})(),
+      )
       return Response.json({ ok: true })
     }
   }

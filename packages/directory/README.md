@@ -335,3 +335,41 @@ failed, ends the calls as interrupted and moves the wakes on. It also asks for
 each app's worker to be made again and clears the old account's resource ids.
 `bin/restore-yak.ts` runs it for yaks.app; the steps around it are in
 [the runbook](../../docs/yaks-disaster-restore.md).
+
+## Putting the directory back while held
+
+A directory whose graph won't start can't answer its own `/restore`. While the
+platform is held (`RESTORE=on`, above), the restore door also takes
+`/_restore/directory`, which works on the directory's file without starting its
+graph (`./held-directory`). It can say where the file stands, copy it, put it
+back to a bookmark, and land changes.
+
+`recoverHeld` (`./recover-held`) is the whole procedure from an owner's machine:
+
+1. Copy the file as it stands, put the directory back to the bookmark, and copy
+   it again.
+2. Compare the two copies entity by entity (`changes`, `./reconcile`). A
+   deletion, a cancelled credential or a finished effect is found from the rows
+   themselves, not from a time.
+3. Replay the changes on a local copy and check that it reads as the later file
+   did. Nothing is landed unless it does and `agree` accepts the plan.
+4. Land the changes, copy the directory once more and compare it with the local
+   result.
+
+The hold stays on throughout. Lifting it is a deploy made afterwards. If a
+deploy lifts it early, the directory still refuses every request: a mark kept in
+the bucket from before the rewind closes it until the last comparison passes. A
+build from before this mark existed doesn't read it.
+
+**When the file can't be read**, pass `unread` with a bookmark from before the
+damage. The changes up to that moment are kept, but nobody is let in on them:
+`closing` removes every seat, link and unanswered transfer offer, cancels every
+sign-in and grant, makes every app private and shuts every tunnel, except the
+rows named in `verified`. What it took out is answered in `held`. Effects still
+owed are marked failed, since they may have run already.
+
+**What a replay doesn't carry:**
+
+- Who made each change and when. The journal records the replay as its own.
+- The write log (`yak_writes`) and trash copies made since the bookmark.
+- Anything outside the directory's file, such as the vault and `OAUTH_KV`.

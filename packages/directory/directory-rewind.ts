@@ -134,6 +134,14 @@ export let directoryRewind = (host: RewindHost): DirectoryRewind => {
       }
       if (!answer.carried) return
       let { held, given } = answer.carried
+      if (held.closed) {
+        // Asked again by the next request: the mark goes once it is reconciled.
+        looked = waited = undefined
+        throw Object.assign(
+          new Refused('The directory was put back and is not yet reconciled'),
+          { status: 503 },
+        )
+      }
       // The mark was kept before the file moved, so a file that still has it
       // never moved, or has settled this restore already.
       if (host.mark()?.id != held.id) {

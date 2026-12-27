@@ -86,7 +86,7 @@ let still = (c: Changes): boolean =>
 
 /** Put the held directory back to `bookmark` with every change since that can
  * be read. Answers undefined where `agree` declined: the directory then stands
- * at the bookmark, still held. */
+ * at the bookmark, still held, and stays closed if the hold is lifted. */
 export let recoverHeld = async (
   { door, words, open, bookmark, unread, agree, told, wait = pause }:
     Recovering,
@@ -145,7 +145,6 @@ export let recoverHeld = async (
     for (let i = 0; i < steps.length; i += 5) {
       await door({ op: 'land', steps: steps.slice(i, i + 5) })
     }
-    await door({ op: 'finish' })
   })
   let done = await copy('done')
   let left = await timed('check', () => changes(done, want))
@@ -156,5 +155,7 @@ export let recoverHeld = async (
       }`,
     )
   }
+  // Only a directory that reads as it was checked is opened.
+  await door({ op: 'finish' })
   return { ...plan, from: from || back }
 }

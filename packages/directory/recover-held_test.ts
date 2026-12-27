@@ -55,7 +55,9 @@ let held = async () => {
     })
     return {
       storage: mine,
-      abort: () => {
+      abort(this: { storage?: unknown } | undefined) {
+        // The runtime refuses its own method called unbound.
+        if (this?.storage != mine) throw new TypeError('Illegal invocation')
         if (!next) return
         store = next()
         next = undefined
@@ -131,6 +133,12 @@ let held = async () => {
     point,
     bucket,
     started: () => started,
+    pointer: () =>
+      JSON.parse(
+        new TextDecoder().decode(
+          bucket.held.get('.store-rewinds/yak/platform')!,
+        ),
+      ),
     damage: () => void (damaged = true),
     one: async (eid: string) => (await graph().get([eid]))[0],
     kv: (key: string) => keyed(driver(store), 'yak_kv').get(key),
@@ -174,7 +182,7 @@ test('a held directory goes back to its bookmark and keeps every change since', 
   equal(h.started(), 0)
   ok(JSON.parse(h.kv('regional-route-leases')!).epoch > 1_000_000)
   // The next start takes a fence above every revision given out.
-  ok(h.bucket.held.has('.store-rewinds/yak/platform'))
+  equal(h.pointer().closed, undefined)
 })
 
 test('a directory that cannot be read lets nobody in on what it last said', async () => {
@@ -213,4 +221,6 @@ test('declining leaves the directory at its bookmark', async () => {
   equal(await h.recover({ agree: false, seen }), undefined)
   equal(seen[0].changes.deleted, 1)
   ok(!(await h.one('bo-seat')).tombstone)
+  // Bo's seat stands again, so lifting the hold now must open nothing.
+  equal(h.pointer().closed, true)
 })

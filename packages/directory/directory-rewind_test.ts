@@ -4,6 +4,7 @@ import {
   type RegionalCopySnapshot,
   RegionalServingCopy,
 } from '@yaks/durable-object/regional-serving-copy'
+import { handoff } from '@yaks/durable-object/rewind'
 import { ServingCopy } from '@yaks/durable-object/serving-copy'
 import {
   RegionalAuthority,
@@ -30,14 +31,15 @@ let ID = '00000000-0000-4000-8000-000000000001'
 let platform = () => {
   let time = clock(1_000_000)
   let { bucket, held } = memoryBucket()
+  let kept = handoff(bucket, 'yak/platform')
   let file: File = { revision: 3, mark: null }
   let files = new Map([['point', structuredClone(file)]])
   let copy = new ServingCopy({
     persistence: { read: () => undefined, write: () => {} },
   })
-  let kept: RegionalCopySnapshot | undefined
+  let snapshot: RegionalCopySnapshot | undefined
   let regional = new RegionalServingCopy({
-    persistence: { read: () => kept, write: () => {} },
+    persistence: { read: () => snapshot, write: () => {} },
     clock: time,
   })
   let authority = () =>
@@ -100,6 +102,7 @@ let platform = () => {
   return {
     time,
     held,
+    kept,
     copy,
     regional,
     authority,
@@ -208,4 +211,17 @@ test('an ordinary start changes nothing', async () => {
   let stood = structuredClone(p.file())
   await p.start().settle()
   equal(p.file(), stood)
+})
+
+test('a directory not yet reconciled answers nobody until it is', async () => {
+  let p = platform()
+  let stood = p.write()
+  await p.kept.close(ID)
+  let start = p.start()
+  await throws(() => start.settle(), /not yet reconciled/)
+  await throws(() => start.settle(), /not yet reconciled/)
+  equal(p.file().revision, stood)
+  await p.kept.save(ID, (async function* () {})())
+  await start.settle()
+  ok(p.file().revision > stood)
 })
