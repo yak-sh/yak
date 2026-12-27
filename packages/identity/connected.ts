@@ -59,7 +59,7 @@ let live = async function* (
   } while (cursor)
 }
 
-/** What a grant keeps of its client (identity.ts `consent`): the name the
+/** What a grant keeps of its client (./oauth-door.ts `consent`): the name the
  * person saw on the consent card, so listing it reads no registration. */
 export type Kept = { client?: string }
 
@@ -113,7 +113,7 @@ let identified = async (oauth: Clients, person: string, now: number) => {
 export let agentsOf = async (
   oauth: Clients,
   person: string,
-  now = Math.floor(Date.now() / 1000),
+  now: number = Math.floor(Date.now() / 1000),
 ): Promise<Agent[]> => {
   let found = new Map<string, Agent>()
   for (let { grant, agent } of await identified(oauth, person, now)) {
@@ -139,7 +139,7 @@ export let disconnect = async (
   oauth: Clients & Pick<OAuthHelpers, 'revokeGrant'>,
   person: string,
   agent: string,
-) => {
+): Promise<string[]> => {
   let gone = (await identified(oauth, person, 0))
     .filter((g) => g.agent?.id == agent).map((g) => g.grant.id)
   await Promise.all(gone.map((id) => oauth.revokeGrant(id, person)))
@@ -154,7 +154,7 @@ export let disconnect = async (
 export let disconnectAll = async (
   oauth: Pick<OAuthHelpers, 'listUserGrants' | 'revokeGrant'>,
   person: string,
-) => {
+): Promise<string[]> => {
   let gone: string[] = []
   for await (let grant of live(oauth, person, 0)) gone.push(grant.id)
   await Promise.all(gone.map((id) => oauth.revokeGrant(id, person)))
@@ -164,7 +164,7 @@ export let disconnectAll = async (
 // A client named by the URL of its metadata document (CIMD) is one id for
 // every account that uses it: every ChatGPT signs in as
 // https://chatgpt.com/oauth/client.json. A registered client's id is its own.
-let shared = (clientId: string) => clientId.startsWith('https://')
+let shared = (clientId: string): boolean => clientId.startsWith('https://')
 
 /**
  * The grants a newly exchanged one replaces: the person's others from the
@@ -185,7 +185,10 @@ let shared = (clientId: string) => clientId.startsWith('https://')
  *   g('elsewhere', gpt, 'https://chatgpt.com/cb/2'), here], here), ['old'])
  * ```
  */
-export let superseded = (grants: GrantSummary[], mine: GrantSummary) =>
+export let superseded = (
+  grants: GrantSummary[],
+  mine: GrantSummary,
+): string[] =>
   grants.filter((g) =>
     g.id != mine.id && g.clientId == mine.clientId &&
     (!shared(mine.clientId) || g.redirectUri == mine.redirectUri)
@@ -202,7 +205,7 @@ export let replace = async (
   oauth: Pick<OAuthHelpers, 'listUserGrants' | 'revokeGrant'>,
   person: string,
   grantId: string,
-) => {
+): Promise<string[]> => {
   let grants: GrantSummary[] = []
   for await (let grant of live(oauth, person, 0)) grants.push(grant)
   let mine = grants.find((g) => g.id == grantId)
@@ -215,7 +218,7 @@ export let replace = async (
 export let servicesOf = async (
   oauth: Pick<Clients, 'listUserGrants'>,
   person: string,
-  now = Math.floor(Date.now() / 1000),
+  now: number = Math.floor(Date.now() / 1000),
 ): Promise<Service[]> => {
   let found = new Map<string, number>()
   for await (let grant of live(oauth, person, now)) {
