@@ -49,6 +49,8 @@ storage or transport; the client does not own either.
   what a person writes there.
 - `person-watch`: `personWatch(graph, host)` keeps a signed-in person's lines
   (`person-lines`) live, asking again only those a commit changes
+- `page-presence`: `pagePresence(host)` says where a person is on a store's
+  pages, from the tabs their open sockets report
 - `store-alarm` finds a store that lost its alarm. Each app store and Operator
   tells the directory when its alarm is next due (`alarmTelling`, `tellAlarm`),
   kept as `store_alarm{at}` on its app or space row. The hourly `check_alarms`

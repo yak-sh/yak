@@ -418,15 +418,7 @@ import { expireDirect, nextDirect } from '@yaks/chat'
 import { mailTags } from '@yaks/mail/sending'
 import { appAddress, outgoing, platformPost, sendsFrom } from './mail-host.ts'
 import type { Env } from './env.ts'
-import {
-  pageWhereabouts,
-  pageWord,
-  type Row as WhereaboutsRow,
-  type Tab,
-  tabActivity,
-  tabSaid,
-  tabsState,
-} from '@yaks/notify/whereabouts'
+import { tabSaid } from '@yaks/notify/whereabouts'
 import { wakeRefusals } from '@yaks/durable-object/wake-refusals'
 import { ledger } from '@yaks/connector/call-ledger'
 import {
@@ -508,11 +500,8 @@ import {
   regionalPageAsked,
   regionalPageRows,
 } from './directory.ts'
-import {
-  PAGE_PRESENCE,
-  personLine,
-  presenceWatches,
-} from '@yaks/directory/person-lines'
+import { pagePresence } from '@yaks/directory/page-presence'
+import { personLine } from '@yaks/directory/person-lines'
 import { personWatch } from '@yaks/directory/person-watch'
 import {
   type Committed,
@@ -713,13 +702,6 @@ export type State = Held & {
   getWebSockets(tag?: string): Wire[]
   getTags?(ws: Wire): string[]
 }
-
-// What a page's socket holds that its store reads: who opened it (`sockets`'
-// `read`), and what it last said of its tab (`#framed`).
-type Paging = { read?: ReadOpts; tab?: Tab; page?: true }
-let QUIET_TAB: Tab = { visible: false, focused: false }
-
-let pageTag = (person: string) => `page:${person}`
 
 // The tag a branch's sockets are held under (`State`), and the word its
 // declaration is kept under (`Word`).
@@ -2442,7 +2424,7 @@ export class Store extends Durable {
       this.#friendsWatch = person = personWatch(g, {
         committed: this.#committed,
         revision: () => revision(this.#sql, 'data'),
-        whereabouts: (people) => this.#pageWhereabouts(g, people),
+        whereabouts: (people) => this.#presence.whereabouts(g, people),
         // What these lines take from outside the graph (a domain's DNS and
         // its certificate) is read as a page loads and kept through this
         // object's sleep, so a write elsewhere redraws without asking.
@@ -3877,7 +3859,7 @@ export class Store extends Durable {
         admit: () => this.#awake(),
         live: this.#listening,
         frame: this.#framed,
-        closed: (ws) => this.#whereabouts(ws, true),
+        closed: (ws) => this.#presence.closed(ws),
       }),
     report: (error, entry) =>
       defect(error, { request: entry, store: this.#name() }),
@@ -3943,7 +3925,7 @@ export class Store extends Durable {
   // A frame the sockets took, as this store notes it: a query in a retired
   // spelling (`#spoke`), and an app's page asking or relaying, which is its
   // use (`#used`). A page saying its tab is kept on its socket, for its
-  // person's whereabouts (`#whereabouts`), and asks the sockets nothing.
+  // person's whereabouts (`#presence`), and asks the sockets nothing.
   #framed = async (
     ws: Wire,
     data: string | ArrayBuffer,
@@ -3958,18 +3940,7 @@ export class Store extends Durable {
       'subscribe' in message && typeof message.subscribe == 'string'
     ) doing.about = mask(message.subscribe).slice(0, ABOUT)
     let tab = tabSaid(message)
-    if (tab) {
-      let held = ws.deserializeAttachment() as Paging | null
-      ws.serializeAttachment({ ...held, tab })
-      if (held?.page) {
-        let person = held.read?.person
-        if (person) {
-          await this.#pageChanged(person, ws, held.tab ?? QUIET_TAB, tab)
-        }
-        return
-      }
-      return await this.#whereabouts(ws)
-    }
+    if (tab) return await this.#presence.said(ws, tab)
     if (!await take()) return
     if (!message || typeof message != 'object') return
     if ('subscribe' in message) this.#spoke(message.subscribe)
@@ -3983,93 +3954,34 @@ export class Store extends Durable {
     if (active && ws.readyState == 1) this.#used()
   }
 
-  // Where a socket's person is on this store's pages, across those of their
-  // sockets that said their tab (all but `ws` when it is `closing`), kept as
-  // their whereabouts (whereabouts.ts): on an app's pages, the app is where.
-  // A hibernated socket's frame can be the one that wakes the store, so the
-  // store starts before its words are read.
-  #whereabouts = async (ws: Wire, closing = false) => {
-    let held = ws.deserializeAttachment() as Paging | null
-    let person = held?.read?.person
-    if (closing && held?.page && person) {
-      ws.serializeAttachment({ ...held, page: undefined })
-      return await this.#pageChanged(person, ws, held.tab ?? QUIET_TAB)
-    }
-    if (
-      !held?.tab || !person || held.read?.administrative || !this.#bind.STORE
-    ) return
-    await this.#ensureStarted()
-    let app = this.#get('app')
-    if (person == app) return
-    let tabs = this.#ctx.getWebSockets().flatMap((w) => {
-      let h = w.deserializeAttachment() as Paging | null
-      return h?.tab && h.read?.person == person && !h.read.administrative &&
-          !(closing && w == ws)
-        ? [h.tab]
-        : []
-    })
-    let { present } = await import('./whereabouts.ts')
-    await present(this.#bind as Env, {
-      person,
-      channel: 'apps',
-      ...app && this.kind == 'app' ? { place: app } : {},
-      state: tabsState(tabs),
-    })
-  }
-
-  #pageTabs(person: string, except?: Wire): Tab[] {
-    return this.#ctx.getWebSockets(pageTag(person)).flatMap((ws) => {
-      if (ws == except || ws.readyState != 1) return []
-      let held = ws.deserializeAttachment() as Paging | null
-      return held?.page ? [held.tab ?? QUIET_TAB] : []
-    })
-  }
-
-  async #pageWhereabouts(
-    g: Graph,
-    people: string[],
-  ): Promise<WhereaboutsRow[]> {
-    if (!people.length) return []
-    let rows = await g.read(
-      line`.whereabouts.person=${people}&*`,
-    ) as WhereaboutsRow[]
-    return people.flatMap((person) =>
-      pageWhereabouts(
-        rows.filter((row) => row.whereabouts?.person == person),
-        person,
-        this.#pageTabs(person),
-        this.#now(),
-      )
-    )
-  }
+  // Where a person is on this store's pages. The directory's own counts the
+  // pages its sockets follow.
+  #presence = pagePresence({
+    sockets: (tag) => this.#ctx.getWebSockets(tag),
+    graph: () => this.#graph,
+    started: () => this.#ensureStarted(),
+    watched: () => this.#pageWatchesReady,
+    app: () => this.#get('app'),
+    place: () => this.kind == 'app' ? this.#get('app') : null,
+    present: () =>
+      this.#bind.STORE
+        ? async (said) =>
+          (await import('./whereabouts.ts')).present(this.#bind as Env, said)
+        : null,
+    write: (rows) => this.#asIs(rows, { stamp: false }),
+    hear: (watch) => this.#friendsWatch?.hear(watch),
+    now: () => this.#now(),
+    hold: (work) =>
+      this.#ctx.waitUntil?.(work.catch((error) =>
+        defect(error, {
+          request: 'page presence open',
+          store: PLATFORM_STORE,
+        })
+      )),
+  })
 
   #friendsWatch?: Reached
   #pageWatchesReady: void | Promise<void> = undefined
-
-  // A tab's change only moves the friends read if it changes the aggregate.
-  // The first open and last close also keep a timestamp for last seen.
-  async #pageChanged(person: string, ws: Wire, before?: Tab, after?: Tab) {
-    if (
-      tabActivity(before ? [before] : []) == tabActivity(after ? [after] : [])
-    ) {
-      return
-    }
-    let tabs = this.#pageTabs(person, ws)
-    let was = tabActivity(before ? [...tabs, before] : tabs)
-    let now = tabActivity(after ? [...tabs, after] : tabs)
-    if (was == now) return
-    await this.#ensureStarted()
-    await this.#pageWatchesReady
-    if (was == 'offline' || now == 'offline') {
-      await this.#asIs([
-        pageWord(person, now == 'offline' ? 'away' : 'open', this.#now()),
-      ], { stamp: false })
-    } else {
-      await this.#friendsWatch?.hear(
-        await presenceWatches(this.#graph.read, [person]),
-      )
-    }
-  }
 
   // A work of the store's own: worked once it is awake and started, inside
   // the draft gate (`#enter`), and only while `may` holds. A dormant store
@@ -6083,30 +5995,11 @@ export class Store extends Durable {
     }
     if (path == '/person/ws' && kernel && this.kind == 'directory') {
       let read = this.#callerRead(request)
-      let person = read.person
       return this.#live.accept(
         request,
         read,
         undefined,
-        person && request.headers.get(PAGE_PRESENCE) == '1'
-          ? {
-            tags: [pageTag(person)],
-            opened: (ws) => {
-              ws.serializeAttachment({
-                ...ws.deserializeAttachment() as object,
-                page: true,
-              })
-              let work = this.#pageChanged(person, ws, undefined, QUIET_TAB)
-                .catch((error) =>
-                  defect(error, {
-                    request: 'page presence open',
-                    store: PLATFORM_STORE,
-                  })
-                )
-              this.#ctx.waitUntil?.(work)
-            },
-          }
-          : undefined,
+        this.#presence.opening(request, read.person),
       )
     }
     if (
@@ -6114,7 +6007,9 @@ export class Store extends Durable {
       (request.method == 'GET' || request.method == 'POST')
     ) {
       let people = await whereaboutsAsked(request)
-      return Response.json(await this.#pageWhereabouts(this.#graph, people))
+      return Response.json(
+        await this.#presence.whereabouts(this.#graph, people),
+      )
     }
     if (path.startsWith('/branches') && kernel) {
       return this.#branching(request)
