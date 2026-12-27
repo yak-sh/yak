@@ -1,3 +1,4 @@
+import { effectsTimed, storeApply } from '@yaks/store/store-apply'
 import { pluginLends, storeLoan } from '@yaks/store/plugin-lends'
 import { storeSpec } from '@yaks/durable-object/store-spec'
 import { storeEntry } from '@yaks/store/store-entry'
@@ -50,7 +51,6 @@ import {
 import { recoverDirectory } from '@yaks/directory/directory-rewind'
 import { lightListing } from '@yaks/store/light-listing'
 import { alarmRecovery } from '@yaks/store/alarm-recovery'
-import { NONE } from '@yaks/store/fenced-graph'
 import { type GraphPages, graphPages } from '@yaks/store/graph-pages'
 import { branchStorage, mainStorage } from '@yaks/store/store-binding'
 import type { Kernel, Lent } from '@yaks/store/lent'
@@ -290,15 +290,8 @@ import { mourned } from './deaths.ts'
 import { announceRelease, broadcast } from '@yaks/store/page-notice'
 import { rowNames } from '@yaks/store/row-names'
 import { teachQuery } from '@yaks/store/teach-query'
-import type {
-  Actor,
-  ApplyOpts,
-  Bundle,
-  Graph,
-  Plugin,
-  ReadOpts,
-} from '@yaks/graph'
-import { applyOptions, graph } from '@yaks/graph'
+import type { Actor, Bundle, Graph, Plugin, ReadOpts } from '@yaks/graph'
+import { graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { storeWorkspace } from './sandbox.ts'
 import { posting } from '@yaks/mail/posting'
@@ -797,14 +790,6 @@ let routeKind = (request: Request): string => {
       ['GET', 'POST', 'PUT', 'DELETE'].includes(request.method)
     ? `${request.method} ${path}`
     : 'http other'
-}
-
-// A write's answer waits on the effects it runs before answering (@yaks/graph
-// `observing`), so their time is summed on its request as `apply_effects_wait`
-// (@yaks/workerd/timing), apart from the commit before them.
-let effectsTimed = <T>(run: () => T): T => {
-  let out = run()
-  return (isPromise(out) ? elapsed('apply_effects_wait', () => out) : out) as T
 }
 
 export class Store extends Durable {
@@ -1986,39 +1971,27 @@ export class Store extends Durable {
             this.#rowNames.plugin,
           ],
         })
-        // Trusted plugin writes use the same kernel boundary as store
-        // bookkeeping.
-        let trusted = <T>(opts: ApplyOpts | undefined, body: () => T): T => {
-          return opts?.trusted ? this.#kernelWrites.during(body) : body()
-        }
-        let apply = g.apply, admit = g.admit, book = g.book
-        // A directory write that waited for its fence while the store
-        // composed again (`#moves`) goes through the graph that stands.
-        if (meta) {
-          this.#applies = apply
-          apply = (...said) => this.#applies!(...said)
-        }
-        if (!meta && app && this.#bind.SERVING_COPY) {
-          g.book = (...args) =>
-            this.#fences.mutate('book app data', () => {
-              let written = book(...args)
-              if (isPromise(written)) {
-                throw new Error('App bookkeeping must be synchronous')
-              }
-              return written
-            })
-        }
-        g.apply = (bundles, opts) => {
-          applyOptions(opts)
-          let run = () =>
-            this.#forgetting(() => trusted(opts, () => apply(bundles, opts)))
-          return fence ? fence.apply(g, bundles, opts, run) : run()
-        }
-        g.admit = (bundles, opts) => {
-          let run = () => trusted(opts, () => admit(bundles, opts))
-          return fence ? this.#fences.scope.write.run(NONE, run) : run()
-        }
-        return g
+        return storeApply(g, {
+          fence,
+          scope: this.#fences.scope,
+          trusted: (body) => this.#kernelWrites.during(body),
+          forgetting: (body) => this.#forgetting(body),
+          // A directory write that waited for its fence while the store
+          // composed again (`#moves`) goes through the graph that stands.
+          ...meta
+            ? {
+              standing: (apply) => {
+                this.#applies = apply
+                return (...said) => this.#applies!(...said)
+              },
+            }
+            : {},
+          ...!meta && app && this.#bind.SERVING_COPY
+            ? {
+              booking: (body) => this.#fences.mutate('book app data', body),
+            }
+            : {},
+        })
       },
       ready: (made) => {
         host = made
