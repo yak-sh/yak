@@ -12,13 +12,10 @@
 // switching tabs (Board ⇄ List) keeps the glance, and what is typed is the
 // person's draft, so a reload, another tab and the terminal keep it too.
 import type { SubscriptionRead } from '../live.ts'
-import { editKeys } from '@yaks/ux/edit-keys'
 import { parseQuery } from '../query.ts'
 import { useQueryResult } from './useQuery.ts'
-import { block } from '@yaks/ui'
+import { Search } from '@yaks/ui'
 import { fields } from './fields.tsx'
-
-let Frame = block('div', 'Filter', {})
 
 /** The field a viewed entity's filter line is typed in. */
 export let filterField = (eid: string) => `filter:${eid}`
@@ -78,26 +75,24 @@ export let usePassOf = (
   return pass
 }
 
-// the titlebar's half: the query field for this entity's line. What is typed
+// the titlebar's half: the kit's Search, holding the query field for this
+// entity's line, a button until it is opened or holds words. What is typed
 // there is the person's draft (./drafts.ts), so a remount, a reload, another
 // tab and the terminal's board all narrow by it until Escape clears it.
 export let FilterInput = (
   { eid, initial = '' }: { eid: string; initial?: string },
-) => {
-  let id = filterField(eid)
-  return (
-    <Frame>
+) => (
+  <Search
+    label='Search this page'
+    onSubmit={(e: Event) => e.preventDefault()}
+    field={
       <fields.Filter
-        id={id}
+        id={filterField(eid)}
+        type='search'
         initial={initial}
-        placeholder='filter…'
-        onKey={editKeys({
-          cancel: (el) => {
-            fields.set(id, '')
-            el.blur()
-          },
-        })}
+        placeholder='Search'
+        aria-label='Search this page'
       />
-    </Frame>
-  )
-}
+    }
+  />
+)

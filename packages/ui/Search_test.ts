@@ -3,6 +3,7 @@ import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Search } from './Search.ts'
+import { Shell } from './Shell.ts'
 import { Toolbar } from './Toolbar.ts'
 import { searchFields } from './search-fields.ts'
 
@@ -42,4 +43,30 @@ test('title bar search opens its own field, clears in place and returns on Escap
   equal(escaped.defaultPrevented, true)
   equal(focused, ['field', 'field', 'button'])
   equal(edits, ['', ''])
+})
+
+test("a host's own field in a page's bar closes its list before Escape clears it", () => {
+  let { document, Event } = parseHTML(
+    '<body>' + renderToStaticMarkup(h(
+      Shell.Tools,
+      {},
+      h(Search, {
+        label: 'Search',
+        field: h('input', { type: 'search', 'aria-expanded': 'true' }),
+      }),
+    )) + '</body>',
+  )
+  searchFields(document)
+  let field = document.querySelector('input')!
+  field.value = 'one'
+  let escape = () =>
+    field.dispatchEvent(Object.assign(
+      new Event('keydown', { bubbles: true, cancelable: true }),
+      { key: 'Escape' },
+    ))
+  escape()
+  equal(field.value, 'one')
+  field.setAttribute('aria-expanded', 'false')
+  escape()
+  equal(field.value, '')
 })

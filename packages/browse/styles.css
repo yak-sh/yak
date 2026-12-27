@@ -1266,21 +1266,6 @@ html {
   color: var(--muted);
 }
 
-/* The ephemeral filter (Filter.tsx): a quiet slot in the titlebar,
-   right-aligned before the tabs — the title flexes, this holds its
-   ground. No chrome until it speaks — a dim placeholder, ink when
-   typed. */
-.Filter {
-  /* shrinks 8× faster than the title and all the way to nothing: on a
-     narrow card the NAME wins the bar, the glance folds away */
-  flex: 0 8 14em;
-  min-width: 0;
-  font-weight: 400; /* the titlebar is bold; the glance is not */
-}
-.Filter > .Field {
-  width: 100%;
-}
-
 /* An edge row: the sentence at the body's size, and under it, smaller, what
    the entity is, one line cut short. */
 .Dependency {

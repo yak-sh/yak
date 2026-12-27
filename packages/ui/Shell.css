@@ -214,10 +214,28 @@
     flex-wrap: wrap;
     row-gap: var(--half-gap);
   }
+  /* The search stays on the title's line, at its right; tabs that don't fit
+     beside them take a line of their own. */
+  .Shell_Title {
+    flex: 1 1 8rem;
+  }
   .Shell_Tools {
-    flex: 1 0 100%;
+    display: contents;
+  }
+  .Shell_Tools > :not(.Search) {
+    max-inline-size: 100%;
+    margin-inline-start: auto;
     overflow-x: auto;
     scrollbar-width: none;
+  }
+  .Shell_Bar:has(.Search .Field:is(:focus, :not(:placeholder-shown))) {
+    > .Shell_Title {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    .Search {
+      flex: 1 1 9rem;
+    }
   }
 }
 

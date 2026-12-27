@@ -222,7 +222,11 @@ export let Card = (
         <Frame elRef={frame}>
           <Tabs>
             <Entity eid={p.target} view='Card.Title' />
-            {filterable.has(p.view) && <FilterInput eid={p.target} />}
+            {filterable.has(p.view) && (
+              <ui.Card.Actions>
+                <FilterInput eid={p.target} />
+              </ui.Card.Actions>
+            )}
             <ui.Tabs>
               {applicable(ent(p.target)).map((v) => (
                 <Tab

@@ -22,7 +22,7 @@
 .Search > .Search_Open.Button {
   display: none;
 }
-:is(.Toolbar_Actions, .Card_Actions) > .Search {
+:is(.Toolbar_Actions, .Card_Actions, .Shell_Tools) > .Search {
   --search-square: max(var(--control-height), var(--tap));
   position: relative;
   inline-size: 14rem;

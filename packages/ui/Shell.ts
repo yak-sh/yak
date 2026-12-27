@@ -34,6 +34,7 @@
 
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
+import { Search } from './Search.ts'
 import { Surface } from './Surface.ts'
 import { block, type Part } from './el.ts'
 import { withContents } from './container.ts'
@@ -168,7 +169,7 @@ export let specimens = (): Specimen[] => [
           {},
           h(Shell.Menu, {}, 'Menu'),
           h(Shell.Title, {}, 'Overview'),
-          h(Shell.Tools, {}, 'Actions'),
+          h(Shell.Tools, {}, h(Search, { label: 'Search this page' })),
         ),
         h(Shell.Body, padded, h(Shell.Content, {}, 'The page content.')),
       ),

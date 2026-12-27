@@ -1,5 +1,9 @@
 /** A page's search field, in its Toolbar before tabs and actions. @module */
-import { createElement as h, type FunctionComponent } from 'react'
+import {
+  createElement as h,
+  type FunctionComponent,
+  type ReactNode,
+} from 'react'
 import { block, type Props } from './el.ts'
 import { Field } from './Field.ts'
 import { Form } from './Form.ts'
@@ -16,16 +20,21 @@ let Line = block(Form, 'Search', { Status: 'span' })
 /** A named search field. Children are additional query fields, such as sort
  * order. For a list already on the page, give its row and group selectors to
  * @yaks/ux/search through `items` and `groups`. Set `controls` to the id of
- * the container to search when it is outside the form's parent. */
+ * the container to search when it is outside the form's parent. A host with
+ * a search field of its own (one that completes a query) gives it as `field`,
+ * a Field of type `search` with a placeholder. */
 export let Search: FunctionComponent<
   Props & {
     label: string
+    field?: ReactNode
     controls?: string
     defaultValue?: string
     items?: string
     groups?: string
   }
-> = ({ label, controls, defaultValue, items, groups, children, ...form }) =>
+> = (
+  { label, field, controls, defaultValue, items, groups, children, ...form },
+) =>
   h(
     Line,
     {
@@ -43,7 +52,7 @@ export let Search: FunctionComponent<
       label,
       'aria-expanded': 'false',
     }),
-    h(Field, {
+    field ?? h(Field, {
       type: 'search',
       name: 'q',
       defaultValue,

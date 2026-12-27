@@ -83,6 +83,8 @@ export type FieldProps = {
   'aria-label'?: string
   /** several lines: a newline can be typed (shift+Enter) */
   lines?: boolean
+  /** a search field, with its magnifier and clear button */
+  type?: 'search'
   /** @yaks/ui `Field` variants */
   mod?: string
   className?: string
@@ -368,6 +370,7 @@ export let completion = (front: Front, opts: Opts): Controller => {
       h(Input, {
         elRef: box,
         lines: p.lines,
+        type: p.type,
         mod: p.mod,
         className: p.className ?? p.class,
         placeholder: p.placeholder ?? 'Type to search…',

@@ -242,10 +242,14 @@ export let typing = (at: EventTarget | null | undefined): boolean => {
 
 // Whether an item is typed into once entered: a field, or text typed over in
 // place (`role="textbox"`), which opens as a double press opens it.
-let editable = (n: Element) => typing(n) || n.matches('[role=textbox]')
+// A search folded to its button opens to be typed into.
+let editable = (n: Element) =>
+  typing(n) || n.matches('[role=textbox], .Search_Open')
 
 let shown = (n: Element) =>
-  (n as { checkVisibility?: () => boolean }).checkVisibility?.() ?? true
+  (n as {
+    checkVisibility?: (o: { visibilityProperty: boolean }) => boolean
+  }).checkVisibility?.({ visibilityProperty: true }) ?? true
 
 /** The items under `root` the cursor stands on, in reading order: what can
  * be pressed or typed into, and is shown. */
@@ -382,7 +386,9 @@ export let walk = (o: {
       let closed = escapeOverlay(surface.ownerDocument, e)
       if (closed && stack.at(-1)?.layer == closed) put(stack.pop()?.opener)
       if (e.defaultPrevented && typing(e.target) && !closed) {
-        put(e.target as Element)
+        // A field that folds away hands the focus to what opens it.
+        let left = surface.ownerDocument.activeElement
+        put(left?.matches(reach) ? left : e.target as Element)
         setTimeout(heal)
       }
     }

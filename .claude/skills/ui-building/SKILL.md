@@ -131,7 +131,7 @@ building) @yaks/ux, that's probably a gap" (M-108).
 
 The pull the other way comes from packages/browse. The browsing app has parts
 from before the kits: `block` parts in its components, styled in
-packages/browse/styles.css (`Search`, `Filter`, `Row`, `Tray` and more). One of
+packages/browse/styles.css (`Row`, `Tray` and more). One of
 them sits beside the screen you're changing, already imported, and reusing it
 feels like looking first. But it isn't a kit part, and two copies of one part
 give two looks and two behaviors for one thing. Where the kit has the part, the

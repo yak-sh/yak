@@ -42,8 +42,12 @@ export let searchFields = (doc: Document): void => {
       ) return
       let field = event.target as HTMLInputElement
       if (!field.matches?.('input[type=search]')) return
+      // A list of completions open under the field closes first.
+      if (field.getAttribute('aria-expanded') == 'true') return
       let button = opener(field)
-      if (!button?.closest('.Toolbar_Actions, .Card_Actions')) return
+      if (!button?.closest('.Toolbar_Actions, .Card_Actions, .Shell_Tools')) {
+        return
+      }
       event.preventDefault()
       clear(field)
       field.blur()
