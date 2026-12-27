@@ -52,7 +52,7 @@ import { storeWords } from './vocab.ts'
 import { Store } from './graph.ts'
 import { shapeOf } from './store-schema.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
-import { journalRule } from './mover.ts'
+import { journalRule } from '@yaks/directory/journal-move'
 import { type Rule } from '@yaks/store/mover'
 import { graves } from '@yaks/admin/graves'
 import {

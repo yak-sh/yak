@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./dispatch-move": "./dispatch-move.ts",
     ".": "./mod.ts",
     "./access": "./access.ts",
     "./app-view": "./app-view.ts",

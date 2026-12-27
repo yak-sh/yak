@@ -1,10 +1,8 @@
 // The rules this release's stores move by (@yaks/store/mover).
-import type { Bundle, Comp } from '@yaks/graph'
-import { token } from '@yaks/graph/sha256'
-import { type Line, line as ql } from '@yaks/query'
+import { line as ql } from '@yaks/query'
 import type { Rule } from '@yaks/store/mover'
 import { metadataBackfill } from '@yaks/documents/metadata-effect'
-import { operatorNameRule } from './operator-name.ts'
+import { operatorNameRule } from '@yaks/directory/operator-name-move'
 import { trialCompMove } from '@yaks/billing/plan-trial-graph'
 import { dateDirect } from '@yaks/chat'
 import {
@@ -12,73 +10,8 @@ import {
   directoryIndexMove,
 } from '@yaks/directory/directory-index-move'
 import { erasedMoves } from '@yaks/directory/erased-move'
+import { journalRule } from '@yaks/directory/journal-move'
 import { returnedRule } from '@yaks/tools/returned'
-
-// This converter is rehearsed with an explicitly composed scratch vocabulary.
-// Registration in hosted RULES must wait for the app/retained-vocabulary scan.
-// This is only a rehearsal while old writers still set dispatch{state}.
-// Keep that vocabulary and its authoritative reader until the writer cutover.
-// The envelope stays on queued/active/waiting rows; settling gives it up.
-export let dispatchMove = (row: Bundle): Bundle[] => {
-  let dispatch = row.dispatch as Comp | undefined
-  let state = dispatch?.state
-  if (
-    typeof state != 'string' ||
-    !['queued', 'active', 'waiting', 'settled'].includes(state)
-  ) {
-    return []
-  }
-  let marks = ['admitted', 'waiting']
-  let was = Object.fromEntries(marks.map((name) => {
-    let mark = row[name] as Comp | undefined
-    return [
-      name,
-      Object.fromEntries(
-        ['at', 'by', 'via'].map((prop) => [prop, token(mark?.[prop])]),
-      ),
-    ]
-  }))
-  return [{
-    entity: row.entity,
-    dispatch: state == 'settled' ? null : { state: null },
-    admitted: state == 'active' ? {} : null,
-    waiting: state == 'waiting' ? {} : null,
-    $was: {
-      dispatch: {
-        state: token(state),
-        args: token(dispatch?.args),
-        order: token(dispatch?.order),
-      },
-      ...was,
-    },
-  }]
-}
-
-export let dispatchRule: Rule & { find: Line } = {
-  mark: 'yak/store/dispatch/1',
-  find: ql`.dispatch.state=queued,active,waiting,settled&*`,
-  move: dispatchMove,
-}
-
-/** The directory's journaled values, become versions. Rehearsal only: it goes
- * live, its mark in `BOUNDARIES`, once the directory has a recovery point
- * (T-10253), since older code would read a later change without its value. */
-export let journalRule: Rule = {
-  mark: 'yak/store/journal-versions/1',
-  stores: 'directory',
-  find: ql`._change`,
-  move: () => [],
-  work: (m, was, n, now) => {
-    if (!m.journal) throw new Error('a store mover must lend its journal')
-    let { after, changes, done } = m.journal(Number(was?.past ?? 0), n)
-    return {
-      moved: (was?.moved ?? 0) + changes,
-      at: now,
-      past: String(after),
-      ...done ? { done: now } : {},
-    }
-  },
-}
 
 /** Every rule a release carries. A rule leaves in the release after the sweep
  * reports every store done with it, with the old words it moved out of. */

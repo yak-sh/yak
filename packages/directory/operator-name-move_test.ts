@@ -6,11 +6,10 @@ import { assertEquals } from '@std/assert'
 import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
-import { kernelDoc } from '@yaks/kernel'
 import { NAMES, pick } from '@yaks/persona'
-import { operatorNameRule } from './operator-name.ts'
+import { operatorNameRule } from './operator-name-move.ts'
 
-let vocab = loadVocab([kernelDoc, {
+let vocab = loadVocab([{
   $defs: {
     space: { component: true, type: 'object', properties: {} },
     member: {

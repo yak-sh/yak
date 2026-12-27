@@ -32,7 +32,7 @@ import {
   type Stmt,
   table,
 } from '@yaks/sql'
-import { dispatchMove } from '../workers/yak/mover.ts'
+import { dispatchMove } from '@yaks/tools/dispatch-move'
 
 let AUTHORIZED = '/tmp/t59129-proof.IRXjON/copy.db'
 let FIND = line`.dispatch.state=queued,active,waiting,settled&*`

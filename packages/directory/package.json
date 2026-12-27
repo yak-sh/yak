@@ -8,6 +8,8 @@
   ],
   "description": "The directory store for spaces, apps and their shared state: storage configuration, reads, writes and tools.",
   "exports": {
+    "./operator-name-move": "./operator-name-move.ts",
+    "./journal-move": "./journal-move.ts",
     "./connection-work": "./connection-work.ts",
     "./trash-page": "./trash-page.ts",
     "./space-page-rows": "./space-page-rows.ts",
