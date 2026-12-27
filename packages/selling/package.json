@@ -17,6 +17,7 @@
     "./payment-view": "./payment-view.ts",
     "./payment-browser": "./payment-browser.ts",
     "./support-contract": "./support-contract.ts",
+    "./support-contract-door": "./support-contract-door.ts",
     "./support-contract-service": "./support-contract-service.ts",
     "./support-contract-view": "./support-contract-view.ts",
     "./price": "./price.ts",

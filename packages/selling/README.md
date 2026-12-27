@@ -74,7 +74,8 @@ equal(charge({ cents: 10000, cover: true }, card, 50), {
 - Order photos: `reference-files`, and `reference-probe`, a seller binding over
   an in-process bucket for an app's tests.
 - Support contracts: `support-contract`, `support-contract-service`,
-  `support-contract-view`.
+  `support-contract-view`, and `support-contract-door`, which reads and sets
+  them and answers their forms over what a host lends.
 - `vocab`: the words fundraising adds to an app's store.
 - `effects`: `refund_sale`, a merchant's payment refunded under its durable
   request identity, where the host lends the store's `shop`.
