@@ -1425,6 +1425,8 @@ the space's rows from its host.
   connection. The door it calls is `@yaks/serving/machine-link`.
 - `calls`: how many calls went out through a `uses` link this month, and the
   most it may make. [@yaks/egress](../egress/README.md) counts them.
+- `browser-signins`: the sign-ins a managed browser (@yaks/browser) opens with,
+  each an ordinary connection, and what a run keeps in the vault
 - `vault`: where yaks.app keeps a connection's credential: `vaultOf(env)`, the
   `VAULT` D1 database with every value sealed under `VAULT_KEY` (@yaks/d1
   `d1Vault`), each wait timed, or a shut vault where either is missing;

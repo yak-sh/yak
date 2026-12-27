@@ -1216,6 +1216,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/durable-object':
+        specifier: 0.2.43
+        version: link:../durable-object
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
@@ -1228,12 +1231,18 @@ importers:
       '@yaks/outside':
         specifier: 0.2.43
         version: link:../outside
+      '@yaks/platform':
+        specifier: 0.2.43
+        version: link:../platform
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
       '@yaks/trace':
         specifier: 0.2.43
         version: link:../trace
+      '@yaks/tracker':
+        specifier: 0.2.43
+        version: link:../tracker
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
@@ -6641,9 +6650,6 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
-      '@yaks/browser':
-        specifier: 0.2.43
-        version: link:../browser
       '@yaks/builders':
         specifier: 0.2.43
         version: link:../builders

@@ -66,9 +66,10 @@ receipt as the original call.
 
 `@yaks/billing/script-spend` holds the most a script may cost while it runs, at
 most four per space at once, and charges what its run took.
-`@yaks/billing/space-post` picks the mailbox a space's letter leaves from and
-counts it against that space. `@yaks/billing/withheld` tells an embedder that a
-spent budget is a wait until next month.
+`@yaks/billing/browser-spend` holds and settles a managed browser's cost a
+stretch at a time. `@yaks/billing/space-post` picks the mailbox a space's letter
+leaves from and counts it against that space. `@yaks/billing/withheld` tells an
+embedder that a spent budget is a wait until next month.
 
 `@yaks/billing/text-spend` holds a text's cost on the same budget before it goes
 and charges it once it went (`charged`). `@yaks/billing/line-spend` charges a

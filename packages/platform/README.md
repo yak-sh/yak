@@ -334,8 +334,6 @@ compositions above are the bulk. The rest:
 - **What this host lends a package below it.** `domain-host`, what
   [@yaks/domains](../domains/README.md#a-spaces-domains) is told of plans and
   page addresses.
-- `browser-visit` keeps the path scripts outside the platform import a browser
-  visit from.
 - `mod` is the package's own entry, `platformDoc`, and `token_legacy` reads the
   signed values `seal` issued before uses were named.
 

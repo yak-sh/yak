@@ -1,33 +1,9 @@
-import type { Relay } from '@yaks/browser/machine'
-import { jittered, retried, unserved } from '@yaks/durable-object/resets'
-import { MACHINE_BROWSER_PROTOCOL } from '@yaks/browser/machine-wire'
-import { identityEid } from '@yaks/graph/identity'
-import { sha256 } from '@yaks/graph/sha256'
-import type { BrowserMachine } from '@yaks/browser/managed-wire'
+// The browser machines registered in a space's store, lent to
+// @yaks/browser/space-machines.
+import { browserMachine as pick } from '@yaks/browser/space-machines'
 import type { RegisteredMachine } from '@yaks/spawn/machines'
 import { spaceGraph } from './build-door.ts'
-import type { Directory } from './directory.ts'
-import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
-
-export let browserRelayed = (env: Env, machine: BrowserMachine): Relay => ({
-  fetch: (req) => {
-    let send = () => {
-      req.signal.throwIfAborted()
-      let relay: Relay = env.BROWSER_MACHINES!.getByName(machine.relay)
-      return relay.fetch(
-        new Request(req.url, {
-          method: req.method,
-          headers: req.headers,
-          signal: req.signal,
-        }),
-      )
-    }
-    return new URL(req.url).pathname == '/close'
-      ? retried(send, true, unserved, jittered(env.CLOCK))
-      : send()
-  },
-})
 
 export let spaceMachines = async (
   env: Env,
@@ -37,65 +13,4 @@ export let spaceMachines = async (
   return await registeredMachines(spaceGraph(env, space))
 }
 
-let backend = (space: string, machine: RegisteredMachine): BrowserMachine => ({
-  id: machine.id,
-  relay: identityEid('machine_browser', [
-    space,
-    machine.id,
-    machine.browser!.key_hash,
-  ]),
-})
-
-let standing = (dir: Directory, space: Space, machine: RegisteredMachine) =>
-  machine.browser &&
-  dir.role(space, machine.browser.owner).then((role) => role == 'owner')
-
-export let browserMachine = async (
-  env: Env,
-  dir: Directory,
-  space: Space,
-  held?: BrowserMachine,
-) => {
-  if (!env.BROWSER_MACHINES) return
-  let machines = await spaceMachines(env, space.eid)
-  for (let machine of machines) {
-    if (held && machine.id != held.id || !await standing(dir, space, machine)) {
-      continue
-    }
-    let picked = backend(space.eid, machine)
-    if (!held || picked.relay == held.relay) return picked
-  }
-}
-
-export let attachBrowserMachine = async (
-  req: Request,
-  env: Env,
-  dir: Directory,
-) => {
-  let denied = () => new Response(null, { status: 404 })
-  let query = new URL(req.url).searchParams
-  let slug = query.get('space') ?? ''
-  let id = query.get('machine') ?? ''
-  let [protocol, credential, extra] =
-    (req.headers.get('sec-websocket-protocol') ?? '')
-      .split(',').map((item) => item.trim())
-  if (
-    !env.BROWSER_MACHINES || req.method != 'GET' ||
-    req.headers.get('upgrade')?.toLowerCase() != 'websocket' ||
-    protocol != MACHINE_BROWSER_PROTOCOL || extra !== undefined ||
-    !credential || !/^[0-9a-f]{64}$/.test(credential) ||
-    !/^[0-9a-f-]{36}$/.test(id) || !/^[a-z0-9-]{1,63}$/.test(slug)
-  ) return denied()
-  let space = await dir.space(slug)
-  if (!space || space.trashed) return denied()
-  let machines = await spaceMachines(env, space.eid)
-  let match = machines.find((row) =>
-    row.id == id && row.browser?.key_hash == sha256(credential)
-  )
-  if (!match || !await standing(dir, space, match)) return denied()
-  return await browserRelayed(env, backend(space.eid, match)).fetch(
-    new Request('https://machine-browser/attach', {
-      headers: { upgrade: 'websocket' },
-    }),
-  )
-}
+export let browserMachine = pick<Env>(spaceMachines)

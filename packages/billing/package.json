@@ -50,6 +50,7 @@
     "./invite-credit-door": "./invite-credit-door.ts",
     "./trial-sweep": "./trial-sweep.ts",
     "./script-spend": "./script-spend.ts",
+    "./browser-spend": "./browser-spend.ts",
     "./withheld": "./withheld.ts",
     "./space-post": "./space-post.ts"
   },

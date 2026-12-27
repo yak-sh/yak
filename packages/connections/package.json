@@ -43,6 +43,7 @@
     "./connection-icons": "./connection-icons.ts",
     "./connection-install": "./connection-install.ts",
     "./connection-reads": "./connection-reads.ts",
+    "./browser-signins": "./browser-signins.ts",
     "./connection-settling": "./connection-settling.ts",
     "./connection-signin": "./connection-signin.ts",
     "./connections-browser": "./connections-browser.ts",

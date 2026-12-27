@@ -408,7 +408,7 @@ export type Env = AdSettings & AiBindings & {
   MANAGED_BROWSER?: {
     getByName(
       id: string,
-    ): ReturnType<typeof import('./managed-browser.ts').browserObject>
+    ): import('@yaks/browser/managed-host').BrowserObject
   }
   MANAGED_BROWSER_RENDER?: import('@yaks/browser/cloudflare').Binding
   // The single static token OpenAI's apps directory fetches to verify the

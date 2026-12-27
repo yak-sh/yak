@@ -223,11 +223,20 @@ live page with.
 
 ## Managed browser
 
-`managedBrowser` (`./managed-browser`) runs one hosted browser for an agent's
+`managedBrowser` (`./managed`) runs one hosted browser for an agent's
 conversation. Its host lends it the browser, storage, the person's access and
 the spend ledger. It reserves spend a minute at a time, closes after five idle
 minutes and bills the time used. `./managed-wire` validates what a page or an
-agent sends it. Here the browser and the ledger are stand-ins:
+agent sends it.
+
+`managedHost` (`./managed-host`) is that browser on a hosting platform: the
+object each connection's browser runs in, the socket a person watches it
+through, and the pilot site our own checks sign in to. The host lends it the
+directory, sign-ins (@yaks/connections `browser-signins`), sessions and budget
+(@yaks/billing `browser-spend`). `./space-machines` picks a space's registered
+browser machine and lets a machine attach.
+
+Here the browser and the ledger are stand-ins:
 
 ```ts
 import { managedBrowser } from '@yaks/browser/managed'
