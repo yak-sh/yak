@@ -442,7 +442,7 @@ export type Meter = {
   files?: number
   emails: number
   // Dollars spent on models this month: the Operator's and the apps' calls,
-  // each weighed by its model's price (models.ts).
+  // each weighed by its model's price (@yaks/serving/store-models).
   models: number
   // Dollars an app's voices received this month (@yaks/serving/app-rtc): Cloudflare
   // Realtime's egress, weighed at each renewal of a session's lease. It spends

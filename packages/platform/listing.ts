@@ -45,7 +45,7 @@ export let KERNEL = ['exception', 'error', 'refusal']
 // reads that through the same listing. So a person is screened out of the
 // question, which only a page's doors ask, and never out of an answer.
 //
-// And the models a store may ask (models.ts `catalogued`) and the commands it
+// And the models a store may ask (@yaks/serving/store-models `catalogued`) and the commands it
 // answers (graph.ts `#planting`: the app's manifest, and the platform's own
 // `builder_model`): planted in every app's store by the platform, and saved by
 // nobody. So is who may reach the app (`access`, `grant`): the store keeps it

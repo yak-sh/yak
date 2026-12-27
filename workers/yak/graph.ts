@@ -2837,7 +2837,7 @@ export class Store extends Durable {
       },
       // A call is recorded as the store's own bookkeeping (`#asIs`); one in
       // a transcript is the transcript runner's, run in the order its model
-      // asked (@yaks/session, models.ts).
+      // asked (@yaks/session, @yaks/serving/store-models).
       // Its claims name this incarnation. Any other holder is over but a run
       // a worker has under a lease that stands (`#callWork`): one
       // object runs at a time, so a claim an earlier incarnation left
