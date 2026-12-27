@@ -4,6 +4,7 @@ import {
   comparePrefix,
   fingerprint,
   keptPrefix,
+  observePrefix,
   type Prefix,
   sharedBlocks,
 } from './prefix.ts'
@@ -84,4 +85,30 @@ test('a request holding only what follows a kept message is not read as a whole 
   })
   assertEquals(keptPrefix(part).tail, [])
   assertEquals(comparePrefix(undefined, first), { relation: 'unknown' })
+})
+
+test('where a request marks nothing, its own turn context is no part of the prompt a later one repeats', async () => {
+  let sent = async (said: string[], meter: string) => {
+    let body = {
+      input: [...said, meter].map((content) => ({ role: 'user', content })),
+    }
+    let attempt = await observePrefix(
+      {
+        model: 'm',
+        items: [],
+        tools: [],
+        turnContext: [{ kind: 'instruction', text: meter }],
+        onPrefix: () => {},
+      },
+      JSON.stringify(body),
+      'responses',
+    )
+    return attempt!.prefix!
+  }
+  let before = await sent(['one'], 'meter "1"')
+  assertEquals(compare(before, await sent(['one', 'two'], 'meter "2"')), {
+    relation: 'same',
+    of: 1,
+    moved: 1,
+  })
 })

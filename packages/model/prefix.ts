@@ -16,7 +16,7 @@ export type Prefix = {
    * hashes agree at a block agree on everything up to it */
   chain: string[]
   /** how many blocks lead up to the transcript's cache mark, that one
-   * included; all of them where the request marks none */
+   * included; where the request marks none, those before its turn context */
   end: number
   /** how many blocks are tools, and how many are tools or system */
   tools: number
@@ -91,12 +91,14 @@ let billing = (block: unknown) =>
 const LIMIT = 8 * 1024 * 1024
 
 /** The {@link Prefix} of a serialized request body, or nothing for one too
- * large to read. */
+ * large to read. `turn` is the text sent for this request alone, after the
+ * transcript: no later request begins with it. */
 export let fingerprint = async (
   serialized: string,
   boundary: Prefix['boundary'],
   shape: Prefix['shape'],
   account?: string,
+  turn: string[] = [],
 ): Promise<Prefix | undefined> => {
   if (serialized.length > LIMIT) return
   let at = performance.now()
@@ -127,6 +129,13 @@ export let fingerprint = async (
   if (body.cache_control != null) {
     marks.push([blocks.length - 1, lifetime(body.cache_control)])
     end = blocks.length
+  }
+  if (!end) {
+    let own = turn.filter(Boolean).map((t) => JSON.stringify(t).slice(1, -1))
+    end = blocks.findLastIndex((block) => {
+      let said = JSON.stringify(block)
+      return !own.some((text) => said.includes(text))
+    }) + 1
   }
   let last = ''
   let chain = (await Promise.all(blocks.map(digest)))
@@ -251,7 +260,13 @@ export let observePrefix = async (
   if (!req.onPrefix) return
   let attempt: PrefixAttempt = {}
   try {
-    attempt.prefix = await fingerprint(body, 'serialized', shape)
+    attempt.prefix = await fingerprint(
+      body,
+      'serialized',
+      shape,
+      undefined,
+      req.turnContext?.flatMap((i) => 'text' in i ? [String(i.text)] : []),
+    )
     req.onPrefix(attempt)
   } catch { /* evidence unavailable */ }
   return attempt
