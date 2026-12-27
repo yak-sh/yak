@@ -32,6 +32,7 @@ import {
   message,
   type Model,
   ModelError,
+  observePrefix,
   type Request,
   submitted,
   type Tool,
@@ -511,6 +512,8 @@ export let messages = (options: Options): Model => {
     }
     let started = Date.now()
     await submitted(req)
+    let serialized = JSON.stringify(body)
+    let attempt = await observePrefix(req, serialized, 'messages')
     // The reply streams through a fetch that fails once it goes quiet.
     let watching = {
       ...options,
@@ -525,12 +528,18 @@ export let messages = (options: Options): Model => {
         ...scoped.length
           ? { headers: { 'anthropic-beta': 'inline-tools-2026-09-15' } }
           : {},
-        body: JSON.stringify(body),
+        body: serialized,
         signal: req.signal,
       },
       { name: 'messages', stream: true },
       (r) => read(req, r),
     )
+    if (attempt) {
+      Object.assign(attempt, {
+        message: message.id,
+        usage: usage(message.usage),
+      })
+    }
     if (message.stop_reason == 'refusal') {
       throw new ModelError(
         'refusal',

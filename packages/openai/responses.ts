@@ -17,6 +17,7 @@ import {
   type MediaReceipts,
   type Model,
   ModelError,
+  observePrefix,
   receivedMedia,
   recoveredMedia,
   type Reply,
@@ -488,6 +489,7 @@ let ask =
       )
     }
     let responseId = ''
+    let attempt: Awaited<ReturnType<typeof observePrefix>>
     let background = !!opts.background && !!req.onAck
     let signal = req.signal && opts.signal
       ? AbortSignal.any([req.signal, opts.signal])
@@ -511,6 +513,11 @@ let ask =
               wire = request
               await opts.submit?.(request)
               await submitted(req)
+            }
+            : undefined,
+          sent: req.onPrefix
+            ? async (payload) => {
+              attempt = await observePrefix(req, payload, 'responses')
             }
             : undefined,
           omitRejectedReasoning: (request) => wire = request,
@@ -604,6 +611,9 @@ let ask =
         out.items.length ? out.items : responseItems(out.response),
         selected,
       )
+      if (attempt) {
+        Object.assign(attempt, { message: reply.id, usage: reply.usage })
+      }
       if (receipt) await opts.receipts?.save({ ...receipt, reply })
       let limits = planLimits(out.limits, opts.account)
       return {

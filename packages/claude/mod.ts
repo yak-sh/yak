@@ -22,12 +22,15 @@ import {
   acknowledged,
   began,
   contextTokens,
+  fingerprint,
   type Item,
   type Lent,
   type Limit,
   type Listed,
   type Model,
   ModelError,
+  type Prefix,
+  type PrefixAttempt,
   type Reply,
   type Request,
   signingIn,
@@ -39,6 +42,7 @@ import { metered } from './limits.ts'
 import { stallMs, watchdog, watchedBody } from '@yaks/model/stall'
 import { mark } from './mark.ts'
 import { offer } from './offer.ts'
+import { captureEnvironment, recordCapture, spool } from './prefix.ts'
 
 /** Host override, chiefly for deterministic CLI contract tests. */
 export type Options = {
@@ -380,6 +384,7 @@ export type Turn = {
 export let read = async (
   req: Request,
   frames: AsyncIterable<Frame> | Iterable<Frame>,
+  observations?: PrefixAttempt[],
 ): Promise<Turn> => {
   let turn: Turn = { session: '', terminal: false, limits: [] }
   let id = ''
@@ -391,6 +396,10 @@ export let read = async (
   // The message's usage as last reported, newest fields winning, and what the
   // turn's earlier messages counted.
   let usage: Frame = {}
+  let observed: PrefixAttempt | undefined
+  let measure = () => {
+    if (observed && Object.keys(usage).length) observed.usage = counted(usage)
+  }
   let before: Usage | undefined
   let count = () => plus(before, counted(usage))
   // Whether another message may follow the one read last: it handed the CLI a
@@ -419,6 +428,13 @@ export let read = async (
       more = false
     }
     id = message
+    if (
+      observations && message && message != 'undefined' &&
+      observations.length < 24
+    ) {
+      observed = { message }
+      observations.push(observed)
+    } else observed = undefined
   }
   let tell = (index: number, text: string) => {
     if (!text) return
@@ -444,9 +460,11 @@ export let read = async (
       if (e.type == 'message_start') {
         next(String(e.message?.id))
         usage = { ...e.message?.usage }
+        measure()
       }
       if (e.type == 'message_delta') {
         usage = { ...usage, ...e.usage }
+        measure()
         if (e.delta?.stop_reason == 'max_tokens') more = true
         if (turn.reply) turn.reply.usage = count()
         ended = !!turn.reply?.items.some((i) => i.kind == 'call')
@@ -487,6 +505,7 @@ export let read = async (
       }
       // The frame's count is the message's start: never below a later one.
       usage = { ...message.usage, ...usage }
+      measure()
       turn.reply = {
         id,
         model: message.model ?? req.model,
@@ -593,7 +612,7 @@ type Child = Pick<
 let spawn = (program: string, options: CommandOptions) =>
   command(program, options).spawn()
 /** A started CLI process and its empty working directory. */
-type Proc = { child: Child; cwd: string; ended: boolean }
+type Proc = { child: Child; cwd: string; ended: boolean; capture?: string }
 
 // What signs a step's CLI in with the account its request names: the
 // variable naming that account's directory, and nothing for the account
@@ -619,6 +638,7 @@ let webbed = (opts: Options, req: Request) =>
 let start = async (opts: Options, req: Request) => {
   let token = req.account && await opts.accountToken?.(req.account)
   let cwd = await io.makeTempDir({ prefix: 'yak-claude-' })
+  let capture = req.onPrefix ? await spool() : undefined
   try {
     let options: CommandOptions = {
       args: [
@@ -646,6 +666,7 @@ let start = async (opts: Options, req: Request) => {
             ...token ? { [ACCOUNTS.claude.token]: token } : {},
           }
           : signedIn(opts, req.account, token),
+        ...captureEnvironment(capture),
         ...CACHE_ENV,
         ...STEP_ENV,
         ENABLE_TOOL_SEARCH: 'true',
@@ -659,7 +680,7 @@ let start = async (opts: Options, req: Request) => {
       replay: { kind: 'never' },
     }, async () => {
       let child = (opts.spawn ?? spawn)(opts.command ?? 'claude', options)
-      let proc: Proc = { child, cwd, ended: false }
+      let proc: Proc = { child, cwd, ended: false, capture }
       let ended = () => {
         proc.ended = true
       }
@@ -670,16 +691,21 @@ let start = async (opts: Options, req: Request) => {
       return proc
     }, { clock: opts.clock, observe: opts.observe })
   } catch (error) {
+    await recordCapture(req, capture, undefined, [])
     await trashIfNotEmpty(cwd)
     throw original(error)
   }
 }
 
-let end = async (proc: Proc) => {
+let end = async (proc: Proc, record?: () => Promise<void>) => {
   // Its exit is waited for, so it holds the host open until then.
   proc.child.ref()
   proc.child.kill('SIGKILL')
   await proc.child.status.catch(() => {})
+  if (record) await record()
+  else if (proc.capture) {
+    await recordCapture({} as Request, proc.capture, undefined, [])
+  }
   await trashIfNotEmpty(proc.cwd)
 }
 
@@ -714,6 +740,7 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
       req.effort ?? null,
       req.account ?? null,
       webbed(opts, req),
+      !!req.onPrefix,
     ])
   let spare = (req: Request) => {
     if (spares.has(key(req))) return
@@ -758,6 +785,9 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
     req.signal?.throwIfAborted()
     let tools = offer(req.tools)
     let proc: Proc | undefined
+    let observations: PrefixAttempt[] = []
+    let fallback: (() => Promise<Prefix | undefined>) | undefined
+    let account = req.account ? accountEid(req.account) : opts.account
     let kill = () => proc?.child.kill('SIGKILL')
     let dog = watchdog(stallMs(req), opts.clock, req.signal)
     let signal = dog.signal
@@ -778,7 +808,28 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
       // A process that ended takes no more input; the end of its stdout says so.
       let send = (line: string) =>
         writer.write(new TextEncoder().encode(line)).catch(() => {})
-      await send(opening(req, webbed(opts, req)) + input(req))
+      let init = opening(req, webbed(opts, req)), data = input(req)
+      if (req.onPrefix) {
+        fallback = async () => {
+          let { request } = JSON.parse(init)
+          let { message } = JSON.parse(data)
+          let listed = tools({ method: 'tools/list', id: 0 })?.result as {
+            tools: unknown[]
+          }
+          return await fingerprint(
+            JSON.stringify({
+              model: req.model,
+              system: request.systemPrompt,
+              messages: [message],
+              tools: listed.tools,
+            }),
+            'claude-input',
+            'messages',
+            account,
+          ).catch(() => undefined)
+        }
+      }
+      await send(init + data)
       spare(req)
       let reader = lines(watchedBody(child.stdout, 0, undefined, signal))
         .getReader()
@@ -829,7 +880,11 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
           reader.releaseLock()
         }
       }
-      let { reply, session, terminal, limits } = await read(req, frames())
+      let { reply, session, terminal, limits } = await read(
+        req,
+        frames(),
+        req.onPrefix ? observations : undefined,
+      )
       kill()
       dog.kick()
       signal?.throwIfAborted()
@@ -872,7 +927,19 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
     } finally {
       try {
         dog.kick()
-        if (proc) await end(proc)
+        if (proc) {
+          await end(
+            proc,
+            () =>
+              recordCapture(
+                req,
+                proc?.capture,
+                account,
+                observations,
+                fallback,
+              ),
+          )
+        }
         await stderr?.catch(() => {})
       } finally {
         signal?.removeEventListener('abort', kill)

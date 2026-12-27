@@ -8,6 +8,7 @@ import {
   mediaRoom,
   type MediaStore,
   ModelError,
+  observePrefix,
   receivedMedia,
   type Reply,
   type Request,
@@ -141,7 +142,9 @@ export let chat = async (
   }
   if (media) await mediaRoom(options.media)
   await submitted(req)
+  let attempt: Awaited<ReturnType<typeof observePrefix>>
   let open = async (signal: AbortSignal): Promise<Response> => {
+    attempt = await observePrefix(req, init.body as string, 'chat')
     let response: Response
     try {
       // The answer streams through a fetch that fails once it goes quiet.
@@ -308,5 +311,6 @@ export let chat = async (
       : req.signal ?? options.signal,
   })
   await options.receipts?.save({ ...complete, cost: reply.cost, reply })
+  if (attempt) Object.assign(attempt, { message: reply.id, usage: reply.usage })
   return reply
 }

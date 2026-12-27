@@ -182,6 +182,35 @@
         }
       }
     },
+    "prefix_evidence": {
+      "$id": "urn:uuid:710a437d-0d91-4f4f-8ded-4c2ab79751c2",
+      "component": true,
+      "journal": false,
+      "wire": false,
+      "embed": false,
+      "type": "object",
+      "description": "Body-free prompt cache observations on an ask, grouped by its actual provider attempts. Missing evidence never implies an identical prefix.",
+      "properties": {
+        "before": {
+          "$id": "urn:uuid:22de730a-a2ce-40ee-a6d7-7acb5334d49c",
+          "type": "string",
+          "ref": "entry",
+          "death": "keep",
+          "description": "The preceding ask in the transcript this request read, including at a fork point."
+        },
+        "worker": {
+          "$id": "urn:uuid:16cf04de-c929-439f-b962-5905fa2e521a",
+          "type": "string",
+          "description": "Opaque identity of the runner instance that observed the attempt."
+        },
+        "attempts": {
+          "$id": "urn:uuid:e6e59d23-5d35-4b5a-8a67-d29d7453391a",
+          "type": "array",
+          "items": { "type": "object" },
+          "description": "Ordered block and breakpoint digests, capture boundary and coverage, and per-attempt usage where it can be paired."
+        }
+      }
+    },
     "context_parts": {
       "$id": "urn:uuid:473dea01-99f7-4202-9c46-82fd61fe4217",
       "component": true,

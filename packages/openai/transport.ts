@@ -136,6 +136,7 @@ export type RunOptions = {
   /** Await durable submission immediately before POST. Its presence forbids
    * replay, including authentication refresh, after an uncertain outcome. */
   submit?: (request: ResponseRequest) => unknown
+  sent?: (payload: string) => Promise<void>
   /** Correct an HTTP 400 that explicitly rejects reasoning.effort. Receives
    * the corrected wire request; does not claim a second paid submission. */
   omitRejectedReasoning?: (request: ResponseRequest) => void
@@ -797,7 +798,7 @@ export let transport = (options: ResponseOptions): {
             let complete = false
             try {
               let reply = await terminal(
-                socket.events(shaped, dog.signal),
+                socket.events(shaped, dog.signal, run.sent),
                 socket.headers,
                 secrets,
                 clock,
@@ -818,6 +819,7 @@ export let transport = (options: ResponseOptions): {
           }
           let response: Response
           try {
+            if (payload != null) await run.sent?.(payload)
             response = await fetcher(`${endpoint}/responses`, {
               method: 'POST',
               headers,

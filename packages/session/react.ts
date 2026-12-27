@@ -89,6 +89,7 @@ import {
   ModelError,
   type ModelResult,
   type Part,
+  type PrefixAttempt,
   PRICE,
   type Price,
   PROVIDER,
@@ -107,6 +108,7 @@ import {
   type WebRead,
   type Withholds,
 } from '@yaks/model'
+import { prefixEvidence } from './prefix-evidence.ts'
 import { WORK } from '@yaks/model/route'
 import {
   ASK,
@@ -1568,6 +1570,7 @@ export let react = async (
     turn ??= stood
       ? reading(g, session, deps, true).then((r) => r.entries)
       : Promise.resolve(entries)
+  let evidence: Comp | undefined
   let nothing: Step = { did: 'nothing', status, added: [] }
   // What the request this step sends carries (./parts.ts): the fixed part
   // (tools, instructions, the skills it lists) and the conversation, whole
@@ -1669,6 +1672,7 @@ export let react = async (
     try {
       return await append([{
         ...patch,
+        ...evidence ? { prefix_evidence: evidence } : {},
         ...g.vocab.comp('provisional') && !patch.provisional
           ? { provisional: null }
           : {},
@@ -3436,6 +3440,16 @@ export let react = async (
   }
   let reply: Reply
   let requestedAt: number | undefined
+  let observations: PrefixAttempt[] = []
+  if (!executor && g.vocab.comp('prefix_evidence')) {
+    req.onPrefix = (attempt) => {
+      if (observations.length < 24) observations.push(attempt)
+    }
+  }
+  let keepEvidence = async () => {
+    if (!req.onPrefix) return
+    evidence = await prefixEvidence(g, ask, preceding, observations)
+  }
   try {
     // No account with room: the plan is spent before anything is asked.
     if (signed?.spent) throw new ModelError('limit', signed.spent)
@@ -3463,6 +3477,7 @@ export let react = async (
     }
     requestedAt = Date.now()
     reply = await providerModel(req)
+    await keepEvidence()
     await ending()
     if (streamFailure) throw streamFailure
   } catch (error) {
@@ -3475,6 +3490,7 @@ export let react = async (
       throw error
     }
     let phase = 'model'
+    await keepEvidence()
     await ending()
     let partial = stream.size > 0 || streamedCalls.size > 0
     let e = !submitted && !partial

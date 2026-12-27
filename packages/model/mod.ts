@@ -347,7 +347,17 @@ export type Tool = {
  * Index identifies the final assistant item order in Reply.items. */
 export type TextDelta = { index: number; id?: string; text: string }
 export type ToolCall = Extract<Item, { kind: 'call' }>
+export {
+  comparePrefix,
+  fingerprint,
+  observePrefix,
+  type Prefix,
+  type PrefixAttempt,
+} from './prefix.ts'
+
 export type Request = {
+  /** Optional sink for body-free per-attempt evidence; adapters may fill usage on reply. */
+  onPrefix?: (attempt: import('./prefix.ts').PrefixAttempt) => void
   /** The original request entity, stable across delivery recovery. */
   call?: string
   /** Durably guard submission before the paid POST. Presence disables replay. */

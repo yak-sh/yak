@@ -10,6 +10,7 @@ type Exchange = {
   events: (
     request: Record<string, unknown>,
     signal: AbortSignal | undefined,
+    sent?: (payload: string) => Promise<void>,
   ) => AsyncIterable<ResponseEvent>
   release: (reuse: boolean) => void
 }
@@ -25,10 +26,11 @@ let eventsFrom = (
   socket: Socket,
   request: Record<string, unknown>,
   signal: AbortSignal | undefined,
+  sent?: (payload: string) => Promise<void>,
 ): AsyncIterable<ResponseEvent> => {
   let clean = () => {}
   return new ReadableStream<ResponseEvent>({
-    start: (stream) => {
+    start: async (stream) => {
       let finished = false
       let end = () => {
         if (finished) return
@@ -66,7 +68,9 @@ let eventsFrom = (
       if (signal?.aborted) return fail()
       let { stream: _, background: __, ...input } = request
       try {
-        socket.send(JSON.stringify({ ...input, type: 'response.create' }))
+        let payload = JSON.stringify({ ...input, type: 'response.create' })
+        if (sent) await sent(payload)
+        if (!finished) socket.send(payload)
       } catch {
         fail()
       }
@@ -126,7 +130,8 @@ export let responsesSocket = (fetcher: typeof fetch, clock: Clock) => {
       let { socket, headers: received } = held
       return {
         headers: received,
-        events: (request, signal) => eventsFrom(socket, request, signal),
+        events: (request, signal, sent) =>
+          eventsFrom(socket, request, signal, sent),
         release: (reuse) => {
           busy = false
           if (reuse && socket.readyState == 1) idle = clock.after(IDLE, close)

@@ -702,6 +702,7 @@ test('a step reading the web is one reply: the CLI runs its web tools, and the r
   })
   let use = (name: string) => ({ type: 'tool_use', name, id: name, input: {} })
   let deltas: TextDelta[] = []
+  let attempts: import('@yaks/model').PrefixAttempt[] = []
   let { reply } = await read({ ...req, onText: (d) => deltas.push(d) }, [
     start('m1'),
     begin(0, 'text'),
@@ -726,7 +727,11 @@ test('a step reading the web is one reply: the CLI runs its web tools, and the r
     of('m2', { type: 'text', text: 'more' }),
     of('m2', use('mcp__harness__graph_query')),
     event({ type: 'message_delta', usage: { output_tokens: 6 } }),
-  ])
+  ], attempts)
+  assertEquals(attempts.map((a) => [a.message, a.usage?.output_tokens]), [[
+    'm1',
+    4,
+  ], ['m2', 6]])
   assertEquals(deltas.map((d) => [d.index, d.text]), [
     [0, 'reading'],
     [1, 'found it'],
