@@ -111,7 +111,7 @@ import {
 } from '@yaks/connections/credential-draft-move'
 import { installedProviders } from '@yaks/model/graph'
 import { planting, providerRows } from './provider-names.ts'
-import { APP_REWIND, RESTORING } from '@yaks/durable-object/bookmarks'
+import { APP_REWIND } from '@yaks/durable-object/bookmarks'
 import { mint } from '@yaks/graph/mint'
 import { replaySales, salesForRestore } from '@yaks/selling/sale-recovery'
 import { embeddings } from './metered.ts'
@@ -243,6 +243,7 @@ import {
   socketsOn,
   tagOf,
 } from '@yaks/durable-object/branch-sockets'
+import { storeVisits } from '@yaks/durable-object/store-visits'
 import { earliest, type Work } from '@yaks/durable-object/alarm'
 import {
   Durable,
@@ -988,9 +989,7 @@ export class Store extends Durable {
   // A draft changes the Store's in-memory graph while one request prepares it.
   // Other requests and alarms wait for that request to restore the serving
   // release; ordinary requests still run together.
-  #visits = 0
-  #quiet: (() => void) | null = null
-  #draft: Promise<void> | null = null
+  #visits = storeVisits(() => this.#rewinds.rewound())
   #useScope = new AsyncLocalStorage<
     {
       kernel: boolean
@@ -1972,7 +1971,7 @@ export class Store extends Durable {
         await restored
         if (defer) {
           await yielded()
-          while (this.#draft) await this.#draft
+          while (this.#visits.draft) await this.#visits.draft
           if (live == this.#live) await live.wake()
         }
       }).catch((error) =>
@@ -2249,34 +2248,6 @@ export class Store extends Durable {
     return selectingDeclaration(req, standing)
       ? this.#fences.mutate('serve release', select)
       : select()
-  }
-
-  async #enter(draft: boolean): Promise<() => void> {
-    while (this.#draft) await this.#draft
-    if (this.#rewinds.rewound()) {
-      throw Object.assign(new Error(RESTORING), {
-        retryable: true,
-        durableObjectReset: true,
-      })
-    }
-    if (!draft) {
-      this.#visits++
-      return () => {
-        if (--this.#visits == 0) {
-          this.#quiet?.()
-          this.#quiet = null
-        }
-      }
-    }
-    let done!: () => void
-    this.#draft = new Promise((resolve) => (done = resolve))
-    if (this.#visits) {
-      await new Promise<void>((resolve) => (this.#quiet = resolve))
-    }
-    return () => {
-      this.#draft = null
-      done()
-    }
   }
 
   // What a request says about this object that it does not already hold.
@@ -2665,7 +2636,7 @@ export class Store extends Durable {
     start: (request) => this.#ensureStarted(request),
     slotted: () => this.#slotted(),
     refused: () => this.#refused ? this.#refusal.answer() : undefined,
-    enter: () => this.#enter(false),
+    enter: () => this.#visits.enter(false),
     profiled: async (run) => {
       let profile = this.#profile
       if (!profile) return await run()
@@ -2824,7 +2795,7 @@ export class Store extends Durable {
   // reopen the socket.
   #listening = async (ws: Wire): Promise<Sockets | undefined> => {
     await this.#ensureStarted()
-    while (this.#draft) await this.#draft
+    while (this.#visits.draft) await this.#visits.draft
     if (this.#refused != null) return undefined
     let branch = branchOfSocket(this.#ctx, ws)
     if (branch == null) return this.#live
@@ -2905,7 +2876,7 @@ export class Store extends Durable {
     if (!await this.#dormancy.awake() && !this.#dormancy.moving()) return null
     await this.#ensureStarted()
     if (!may()) return null
-    let leave = await this.#enter(false)
+    let leave = await this.#visits.enter(false)
     try {
       return await run(until)
     } finally {
@@ -2967,7 +2938,7 @@ export class Store extends Durable {
   // try again, still asleep.
   async #expiring(expires: Expiry) {
     await this.#dormancy.sleep()
-    let leave = await this.#enter(true)
+    let leave = await this.#visits.enter(true)
     try {
       await expired(this.#ctx.storage, expires)
       this.#expires = undefined
@@ -3754,7 +3725,7 @@ export class Store extends Durable {
     start: (request) => this.#ensureStarted(request),
     refused: () => !!this.#refused,
     stalled: () => this.#refusal.answer(),
-    enter: (draft) => this.#enter(draft),
+    enter: (draft) => this.#visits.enter(draft),
     serve: (request) => this.#serve(request),
     forget: (name) => this.#fences.forget(name),
     clear: () => clearStorage(this.#ctx.storage),
@@ -3786,7 +3757,7 @@ export class Store extends Durable {
     },
     now: () => this.#now(),
     offersRestore: (name) => this.#rewinds.app.offered(name),
-    enter: (draft) => this.#enter(draft),
+    enter: (draft) => this.#visits.enter(draft),
     log: {
       write: (request) => this.#log.write(request),
       settle: () => this.#log.settle(),
@@ -3870,7 +3841,7 @@ export class Store extends Durable {
     // A request selects the release it serves as any other does; a store that
     // cannot start answers as it answers alone.
     stopped: async (request) => {
-      let leave = await this.#enter(false)
+      let leave = await this.#visits.enter(false)
       try {
         return !!await this.#ready(request)
       } finally {

@@ -291,6 +291,10 @@ equal([sent[0].id, sent[0].bundles], ['shelf', []])
 branch's sockets. Pass `null` for main. `branchOfSocket(ctx, ws)` reads the
 branch from the attachment even after the runtime has removed the socket's tags.
 
+`@yaks/durable-object/store-visits` coordinates concurrent visits with an
+exclusive draft binding. Entering a draft waits for current visits to finish and
+blocks new visits until the draft restores the serving binding.
+
 ## The whole object
 
 This example stores books with title, body, price, status, and an author
