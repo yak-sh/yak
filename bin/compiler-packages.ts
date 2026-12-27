@@ -194,7 +194,19 @@ export let catalog = async (
       let dependency = member.manifest.dependencies?.[packageOf(spec)] ??
         member.manifest.peerDependencies?.[packageOf(spec)]
       if (target.startsWith('@yaks/')) {
-        member.dependencies[exported(target)] = 'platform'
+        let from = exported(target)
+        // JSON is data, with no module URL another package could import it
+        // by, so its importer carries a copy and needs nothing of its owner.
+        if (!target.endsWith('.json')) member.dependencies[from] = 'platform'
+        else {
+          let owner = members.get(from)!
+          let copy = `carried/${target}`
+          member.files[copy] = Deno.readTextFileSync(
+            join(owner.dir, owner.exports['.' + target.slice(from.length)]),
+          )
+          let to = relative(dirname(file), copy)
+          target = local(to) ? to : `./${to}`
+        }
       } else if (local(target)) {
         let at = resolve(dirname(path), target)
         if (!at.startsWith(member.dir + '/')) {

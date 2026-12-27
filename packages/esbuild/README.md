@@ -478,6 +478,10 @@ generator adds a module at that subpath which re-exports the owner's, and the
 owner to the package's catalog `dependencies`, so an app that imports the
 subpath compiles. The workspace package itself has no dependency on the owner.
 
+JSON has no module URL for another package to import it by. Where a package
+imports another's exported JSON, the generator puts a copy in the importer's
+`files`, under `carried/`, and points the import at it.
+
 A page imports toolkit packages, Preact and Preact Signals as **shared
 modules**: browser modules compiled separately from the app's entry. An npm
 package is a shared module too when more than one of a page's **consumers**

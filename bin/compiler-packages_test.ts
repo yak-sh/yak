@@ -2,7 +2,11 @@
 // browser exports, and captured source bytes own the compiler's provenance.
 import { assertEquals, assertMatch, assertRejects } from '@std/assert'
 import { test } from '@yaks/testing'
+import { compilePackage } from '../packages/esbuild/compile.ts'
 import { COMPILER, toolkits } from '../packages/esbuild/plan.ts'
+import { seed } from '../packages/esbuild/platform.ts'
+import { Files } from '../packages/esbuild/npm.ts'
+import { shared } from '../packages/esbuild/shared.ts'
 import { catalog, write } from './compiler-packages.ts'
 
 let scratch = async (
@@ -231,5 +235,45 @@ test('browser catalog captures declared resource globs, their digests and their 
     let b = await catalog(root)
     assertEquals(b['@yaks/a'].version == a['@yaks/a'].version, false)
     assertEquals(b['@yaks/b'].version, a['@yaks/b'].version)
+  })
+})
+
+test("a package's import of another package's JSON builds either way", async () => {
+  let files = {
+    'package.json': json({ workspaces: ['./packages/a', './packages/b'] }),
+    'packages/a/package.json': json({
+      name: '@yaks/a',
+      exports: { '.': './src/mod.ts' },
+      runs: { '.': ['browser'] },
+      dependencies: { '@yaks/b': '1.0.0' },
+    }),
+    'packages/a/src/mod.ts':
+      "import words from '@yaks/b/words.json' with { type: 'json' }\n" +
+      'export let title = words.title',
+    'packages/b/package.json': json({
+      name: '@yaks/b',
+      exports: { './words.json': './vocab/words.json' },
+    }),
+    'packages/b/vocab/words.json': '{"title": "carried words"}',
+  }
+  await scratch(files, async (root) => {
+    let out = await catalog(root)
+    let setup = seed({
+      'package.json': json({ dependencies: { '@yaks/a': 'platform' } }),
+    }, out)
+    let together = await shared(
+      new Files(setup.files),
+      setup,
+      out,
+      'https://kit.test',
+    )
+    assertMatch(Object.values(together.files).join(), /carried words/)
+    let toolkit = out['@yaks/a']
+    let alone = await compilePackage({
+      package: { name: '@yaks/a', version: toolkit.version, toolkit },
+      origin: 'https://kit.test',
+    })
+    assertEquals(alone.imports, [])
+    assertMatch(Object.values(alone.modules).join(), /carried words/)
   })
 })
