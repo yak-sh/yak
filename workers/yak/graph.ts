@@ -231,7 +231,6 @@ import {
   type Handler,
   json,
   type PeerWriter,
-  poured,
   readBody,
   refuse,
   served,
@@ -272,7 +271,6 @@ import {
 } from '@yaks/sql'
 import {
   branchOf,
-  inspect as inspectStorage,
   installed,
   moded,
   printed,
@@ -313,7 +311,6 @@ import {
   PATHS as EFFECT_PATHS,
   readDoors,
 } from '@yaks/effects'
-import { settling } from '@yaks/effects/tools'
 import { standDoor } from '@yaks/tools/stand'
 import { enqueue, onceOwed } from '@yaks/effects'
 import { turnDoor, type Turns } from '@yaks/session/turn-door'
@@ -351,10 +348,9 @@ import {
 import { AsyncLocalStorage } from 'node:async_hooks'
 import '@yaks/trace/local'
 import { setImmediate } from 'node:timers'
-import { context, during, peek, record, shareChannel } from '@yaks/trace'
+import { during, peek, shareChannel } from '@yaks/trace'
 import { type RequestTraces, requestTraces } from '@yaks/timing/traced'
 import {
-  phases,
   physical as inspected,
   retained as inspectRetained,
 } from '@yaks/store/store-physical'
@@ -418,6 +414,7 @@ import {
 import { type Vocab, type VocabDoc, vocabFormat } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { storeAnatomy } from '@yaks/host/store-anatomy'
+import { logDoors } from '@yaks/store/log-doors'
 import { toolDoor } from '@yaks/store/tool-door'
 import { OPEN, runner } from '@yaks/tools'
 import { callDoor, type Calls, saying } from '@yaks/tools/call-door'
@@ -603,7 +600,7 @@ import {
 } from '@yaks/connector/app-command'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
 import { connectionAccess } from '@yaks/connections/access'
-import { decoded, logged, rekey, replayed, writes } from '@yaks/api/log'
+import { logged, rekey, writes } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from '@yaks/store/write-log'
 import { apex, mailNaming } from '@yaks/platform/host'
@@ -688,15 +685,6 @@ let listingDoor = (request: Request, url: URL, kernel: boolean): boolean =>
       'x-yak-observe',
       'x-yak-administrative',
     ].some((h) => request.headers.has(h)))
-
-// A seq that names no write the store holds for review: what can be, and
-// where its seq is found (store_writes).
-let unheld = (seq: number, done: 'dry-run' | 'retried') =>
-  new Refused(
-    `write ${seq} is not held for review: only an interrupted, unreviewed ` +
-      `or failed write can be ${done}, never an applied one. The list of held writes gives each seq` +
-      (done == 'dry-run' ? '; omit seq to inspect the store’s size' : ''),
-  )
 
 // Which plan a store composes: its kind's, or, for an app store whose data
 // requires @yaks/journal, `versions` (config.ts `appVersionsConfig`).
@@ -7548,103 +7536,15 @@ export class Store extends Durable {
       let at = new URL(request.url).searchParams
       let physicalAnswer = this.#physicalInspection(this.#sql, at)
       if (physicalAnswer) return physicalAnswer
-      let seq = at.get('seq')
-      let n = Number(seq)
-      if (!Number.isSafeInteger(n) || n < 1) {
-        return refuse(new Refused('/inspect needs a positive seq'))
-      }
-      let row = this.#writes.kept(n)
-      if (!row) return refuse(unheld(n, 'dry-run'))
-      let original = replayed(row)
-      if (poured(original)) {
-        return refuse(new Refused('streaming writes cannot be dry-run'))
-      }
-      let bundles: Bundle[]
-      try {
-        bundles = decoded(this.#vocab, original.headers, row.body) as Bundle[]
-        if (!Array.isArray(bundles)) throw new Error('not a batch')
-      } catch {
-        return refuse(new Refused('held write is not a JSON batch'))
-      }
-      let names = bundles.flatMap((b) =>
-        Object.keys(b).filter((name) =>
-          name != 'entity' && !name.startsWith('$')
-        )
-      )
-      let physical = inspectStorage(this.#sql, 160, names)
-      let checked = new URL(original.url)
-      checked.searchParams.set('check', '1')
-      // The dry run is one span, begun as the recording starts, and every
-      // phase its apply runs is beneath it.
-      let { result: answer, spans } = await record(
-        this.#graph,
-        () =>
-          during(
-            peek(this.#graph)?.begin({
-              kind: 'request',
-              name: 'dry run',
-              package: 'worker/store',
-            }),
-            () => this.#apply.apply(new Request(checked, original)),
-          ),
-        { parent: context()?.parent },
-      )
-      let applied = answer.ok ? (await answer.json() as Bundle[]).length : null
-      return Response.json({
-        physical,
-        dryRun: {
-          seq: n,
-          status: answer.status,
-          bundles: applied,
-          ms: spans[0]?.duration ?? 0,
-          phases: phases(spans),
-        },
-      })
+      return await this.#logDoors.dryRun(request)
     }
     if (path == '/writes') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      let seq = Number(new URL(request.url).searchParams.get('seq'))
-      if (request.method == 'GET') {
-        return Response.json(
-          writes(
-            this.#writes,
-            Number.isSafeInteger(seq) && seq > 0 ? seq : undefined,
-            new URL(request.url).searchParams.get('recent') == '1',
-          ),
-        )
-      }
-      if (request.method != 'POST' || !Number.isSafeInteger(seq) || seq < 1) {
-        return refuse(new Refused('/writes retry needs a positive seq'))
-      }
-      if (!this.#writes.retry(seq)) {
-        return refuse(unheld(seq, 'retried'))
-      }
-      await this.#log.mend()
-      return Response.json({ seq, writes: writes(this.#writes, seq) })
+      return await this.#logDoors.kept(request)
     }
-    // Failed effect runs back to pending with a fresh allowance, for
-    // store_effect_retry once their cause is fixed: the write
-    // @yaks/effects' own effect_retry applies, then the workers are rung for them.
-    // Kernel only, like the kept writes: a run's state is the server's.
     if (path == '/effects') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      let of = new URL(request.url).searchParams.get('of') ?? ''
-      if (request.method != 'POST' || !of) {
-        return refuse(new Refused('/effects retry needs of'))
-      }
-      let bundles = await settling(
-        this.#graph,
-        this.#vocab,
-        'retry',
-        of,
-        this.#now(),
-      )
-      if (!bundles.length) {
-        return refuse(new Refused(`${of} names no failed effect run`))
-      }
-      await this.#trust(bundles, null)
-      this.#owedEffects()
-      return Response.json({ retried: bundles.length })
+      return await this.#logDoors.effects(request)
     }
     // A home of words this app borrows committed (`#heralds`). Kernel only:
     // only a store tells another.
@@ -7871,6 +7771,19 @@ export class Store extends Durable {
     }
     return await this.#route(request)
   }
+
+  // The kept writes and effect runs, for review (@yaks/store/log-doors).
+  #logDoors = logDoors({
+    graph: () => this.#graph,
+    vocab: () => this.#vocab,
+    sql: () => this.#sql,
+    writes: () => this.#writes,
+    now: () => this.#now(),
+    apply: (request) => this.#apply.apply(request),
+    mend: () => this.#log.mend(),
+    trust: (rows) => this.#trust(rows, null),
+    owed: () => this.#owedEffects(),
+  })
 
   // A connector's call of one declared tool (@yaks/store/tool-door).
   #toolDoor = toolDoor({

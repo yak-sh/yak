@@ -84,6 +84,7 @@
     "./store-physical": "./store-physical.ts",
     "./query-cache": "./query-cache.ts",
     "./homes": "./homes.ts",
+    "./log-doors": "./log-doors.ts",
     "./tool-door": "./tool-door.ts",
     "./moves": "./moves.ts",
     "./across": "./across.ts",
