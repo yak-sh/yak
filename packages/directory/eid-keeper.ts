@@ -35,6 +35,8 @@ export type Keeping = {
   drop: (key: string) => Promise<void>
   /** tell the directory what is current; true if it kept the publication */
   tell: (filter: Published | null) => Promise<boolean>
+  /** what `heard` answers, or null once an answer has waited long enough */
+  wait: <T>(heard: Promise<T>) => Promise<T | null>
   now: () => number
   sleep: (ms: number) => Promise<void>
   /** Work owed even if this instance stops or no request follows. */
@@ -111,6 +113,11 @@ export let keeper = (io: Keeping): Keeper => {
     // An eid gained while the bytes were kept leaves the filter short:
     // it is told only once nothing has moved since it was made.
     let told = io.added() == at
+    // A call that fails may still have been taken, so the store counts as told
+    // from before it asks: the next write then takes the filter back.
+    if (told && !k?.told) {
+      io.keep({ ...k ?? { ...next, at }, told: true, packed: undefined })
+    }
     let packed = told && await io.tell(next)
     io.keep({
       ...next,
@@ -137,14 +144,13 @@ export let keeper = (io: Keeping): Keeper => {
     let ready = await prepare()
     return turn(() => publish(ready))
   }
-  let owed = () =>
-    turn(async () => {
-      if (current || io.pending()) return
-      let last = io.kept()?.madeAt
-      let at = last == null ? io.now() : Math.max(io.now(), last + REMAKE)
-      await io.arm(at)
-      io.plan({ at, failures: 0 })
-    })
+  let owe = async () => {
+    if (current || io.pending()) return
+    let last = io.kept()?.madeAt
+    let at = last == null ? io.now() : Math.max(io.now(), last + REMAKE)
+    await io.arm(at)
+    io.plan({ at, failures: 0 })
+  }
   let retry = (failures: number) => {
     let at = io.now() + REMAKE
     io.plan({ at, failures })
@@ -159,7 +165,7 @@ export let keeper = (io: Keeping): Keeper => {
       if (!wrote) return void io.behind(() => kept.after(true, remake))
       let before = wrote ? io.kept() : null
       let withdrew = before?.told && before.at != io.added()
-      // What the directory did not hear is said again behind the answer.
+      let rebuild = remake || withdrew
       let told = (tries: number): Promise<boolean | null> =>
         kept.moved().catch(async (error) => {
           io.report(error, 'eid filter moved')
@@ -167,8 +173,19 @@ export let keeper = (io: Keeping): Keeper => {
           await io.sleep(1000)
           return told(tries - 1)
         })
-      if (await told(0) == null) io.behind(() => told(3))
-      if (!current && (remake || withdrew)) await owed()
+      let first = told(0)
+      if (await io.wait(first) != null) {
+        if (rebuild) await turn(owe)
+        return
+      }
+      // The answer goes now. The rebuild is owed first, outside the turn a slow
+      // call still holds, so it outlives this instance. Behind the answer a
+      // slow call runs to its end, and a failed one is said again.
+      if (rebuild) await owe()
+      io.behind(async () => {
+        if (await first == null) await told(3)
+        if (rebuild) await turn(owe)
+      })
     },
     work: async () => {
       let due = io.pending()
@@ -200,9 +217,10 @@ export let keeper = (io: Keeping): Keeper => {
         let k = io.kept()
         if (!k?.told) return current = false
         if (k.at == io.added()) return current = k.form == FORM && !!k.packed
+        current = false
         await io.tell(null)
         io.keep({ ...k, told: false })
-        return current = false
+        return false
       }),
     made: make,
     /** The directory told no filter, whatever this store believed it told:

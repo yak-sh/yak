@@ -25,6 +25,8 @@ let store = (kept: Kept | null = null) => {
   let during = () => {}, packs = true
   // A tell still under way until it is let go (`hangTell`).
   let tellGate: Promise<boolean> | null = null
+  // Calls the directory takes though the store hears them fail (`lose`).
+  let losses = 0
   // A put still under way until it is let go (`hold`).
   let gate: Promise<void> | null = null
   let now = 0
@@ -41,7 +43,18 @@ let store = (kept: Kept | null = null) => {
           ? Promise.reject(new Error('put: internal error (10001)'))
           : (bytes.set(key, b), during(), gate ?? Promise.resolve()),
       drop: (key) => (bytes.delete(key), Promise.resolve()),
-      tell: (f) => (told.push(f), tellGate ?? Promise.resolve(packs)),
+      tell: async (f) => {
+        await tellGate
+        told.push(f)
+        if (losses-- > 0) throw new Error('Network connection lost.')
+        return packs
+      },
+      // An answer waits a turn of the event loop for a call under way.
+      wait: (heard) =>
+        Promise.race([
+          heard,
+          new Promise<null>((r) => setTimeout(() => r(null), 0)),
+        ]),
       now: () => now,
       pending: () => due,
       plan: (work) => void (due = work),
@@ -64,6 +77,7 @@ let store = (kept: Kept | null = null) => {
     holds: (eid: string) => !!named() && mayHold(named()!, eid),
     reported,
     refuse: (n: number) => void (refusals = n),
+    lose: (n: number) => void (losses = n),
     hangTell: () => {
       let open = (_: boolean) => {}
       tellGate = new Promise<boolean>((r) => open = r)
@@ -361,4 +375,56 @@ test('a read is answered while the directory has not heard a filter it outgrew',
     'answered',
   )
   release()
+})
+
+// A directory still starting took a filter after the answer had stopped
+// waiting, and the store called it lost and said it again (bug 67ebe7f3).
+test('a directory slow to hear a write holds no answer and is told once', async () => {
+  let s = store()
+  await s.k.made()
+  s.gain('b')
+  let release = s.hangTell()
+  await s.k.after(true)
+  // The rebuild is owed before the answer goes, and outlives the instance.
+  assertEquals([s.told.length, s.alarm()], [1, REMAKE])
+  release()
+  assertEquals(await s.k.moved(), false)
+  assertEquals([s.told.length, s.told.at(-1)], [2, null])
+  assertEquals(s.reported, [])
+  s.time(REMAKE)
+  assertEquals(await s.k.work(), null)
+  assertEquals(s.holds('b'), true)
+})
+
+test('a write while a filter is slowly told takes it back after', async () => {
+  let s = store()
+  let release = s.hangTell()
+  let making = s.k.made()
+  await new Promise((r) => setTimeout(r, 0))
+  s.gain('b')
+  await s.k.after(true)
+  release()
+  await making
+  assertEquals(await s.k.moved(), false)
+  assertEquals([s.told.length, s.told.at(-1)], [2, null])
+})
+
+test('a filter the directory took though the call failed is taken back by the next write', async () => {
+  let s = store()
+  s.lose(1)
+  await s.k.made().catch(() => {})
+  assertEquals(s.holds('a'), true)
+  s.gain('b')
+  await s.k.after(true)
+  assertEquals(s.told.at(-1), null)
+})
+
+test('a call the directory refused is reported and said again', async () => {
+  let s = store()
+  await s.k.made()
+  s.gain('b')
+  s.lose(1)
+  await s.k.after(true)
+  await s.k.moved()
+  assertEquals([s.told.length, s.reported.length], [3, 1])
 })

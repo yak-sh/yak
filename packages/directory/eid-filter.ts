@@ -23,10 +23,15 @@ import {
 } from './directory-eid-filter.ts'
 export type { Published } from './directory-eid-filter.ts'
 
-/** How long the directory has to take a store's eid filter (`tell`). Past it
- * the store reports the failure (eid-keeper `moved`) rather than hold its
- * answer, which waits on the directory for a write. */
+/** How long a write's answer waits for the directory to hear its store's eid
+ * filter (eid-keeper `after`). Past it the answer goes, and the call goes on
+ * behind it. */
 export let EIDS_WAIT: number = 3_000
+
+/** How long the directory has to take a store's eid filter (`tell`) before the
+ * call is a failure. A directory still starting took one in 3.2 s and in 5 s
+ * (bug 67ebe7f3). */
+export let EIDS_LOST: number = 10_000
 
 /** The directory, at its store's `door`, told which filter app `app`'s store `store` holds, or null
  * for none (its `/eids`). A store the app's row no longer names is not
@@ -56,10 +61,10 @@ export let tell = async (
     },
     KERNEL,
   )
-  let told = await within(call, EIDS_WAIT)
+  let told = await within(call, EIDS_LOST)
   if (told == null) {
     throw new DOMException(
-      `The directory did not take the eid filter in ${EIDS_WAIT} ms`,
+      `The directory did not take the eid filter in ${EIDS_LOST} ms`,
       'TimeoutError',
     )
   }

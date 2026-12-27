@@ -551,7 +551,7 @@ import {
   using,
 } from '@yaks/directory/used'
 import { eidDoor } from '@yaks/directory/eid-door'
-import { tell as tellEids } from '@yaks/directory/eid-filter'
+import { EIDS_WAIT, tell as tellEids } from '@yaks/directory/eid-filter'
 import { keeper } from '@yaks/directory/eid-keeper'
 import { added, eids as everyEid } from '@yaks/sqlite/meta'
 import { writeLog } from '@yaks/sqlite/writes'
@@ -4898,6 +4898,7 @@ export class Store extends Durable {
         this.#get('name')!,
         filter,
       ),
+    wait: (heard) => within(heard, EIDS_WAIT),
     now: () => this.#now(),
     sleep: (ms) => sleep(ms, undefined, clockOf(this.#time)),
     // Behind the answer, and so no request's round trips (lib/hops.ts).
