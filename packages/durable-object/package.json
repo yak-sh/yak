@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./directory-copy": "./directory-copy.ts",
+    "./directory-protocol": "./directory-protocol.ts",
     "./public-directory": "./public-directory.ts",
     "./regional-door": "./regional-door.ts",
     "./regional-route-storage": "./regional-route-storage.ts",

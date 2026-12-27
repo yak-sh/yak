@@ -38,6 +38,8 @@ storage or transport; the client does not own either.
   read from the declaration so no other store wakes.
 - `directory-doors`: `directoryDoors(host)`, the routes only the directory's
   store answers, to the kernel alone
+- `slow-requests`: `slowRequests(host)`, the report of a request the directory
+  held a second or more, with what it waited on and what ran meanwhile
 - `eid-door`: `eidDoor(host)`, the directory's `/eids` door, where stores say
   which eids they may hold and a read across apps asks
 - `eid-filter` tells the directory which eids a store may hold (`tell`) and

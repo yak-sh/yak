@@ -230,6 +230,8 @@ work on whole stores, and `routes`, the client an app's pages import.
   another package's routes so
 - `graph-trash`: `trashDoors(host)`, a store's trash read, restored, erased and
   purged
+- `caller-left`: `callerLeft(host)`, the report of a request whose caller gave
+  up at its deadline, with what the store was waiting on
 - `log-doors`: `logDoors(host)`, the store's half of `write-log`: kept writes
   listed, retried and dry-run, and failed effect runs retried
 - `tool-door`: `toolDoor(host)`, the store's half of `callStored`: one declared

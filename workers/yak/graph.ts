@@ -1,3 +1,6 @@
+import { callerLeft } from '@yaks/store/caller-left'
+import { SLOW, slowRequests } from '@yaks/directory/slow-requests'
+import { mending } from '@yaks/durable-object/directory-protocol'
 import { readBatch } from '@yaks/api/read-batches'
 import { gitLoan } from '@yaks/directory/directory-git'
 import { reset } from '@yaks/durable-object/door'
@@ -398,17 +401,14 @@ import {
   HEARD,
   HEED,
   HEED_OPERATOR,
-  left,
   SENT,
   signedQuery,
   STATIC_QUERY,
   STORE_STALL,
-  STORE_WAKE_TIMEOUT,
   WAKE,
   WARM,
   WHOLE,
 } from '@yaks/store/door'
-import { DIRECTORY_STALL, STORE_TIMEOUT } from '@yaks/workerd/defects-runtime'
 import { meta as directoryMeta, storeOf } from './speaks.ts'
 import { type Namespace, yielding } from '@yaks/durable-object/door'
 import { borrowedDocs, homesOf, read, written } from './reach.ts'
@@ -429,7 +429,6 @@ import { BEAT, onceRead, skewed, versionOf } from '@yaks/directory/running'
 import { type Relocating, relocation } from '@yaks/durable-object/relocate'
 import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
 import {
-  bound,
   caught,
   defect,
   filed,
@@ -438,8 +437,8 @@ import {
   stopped,
 } from '@yaks/workerd/defects'
 import { stalled as fileStall } from '@yaks/workerd/stalls'
-import { standing, tagged, waiting as waitingOn } from '@yaks/workerd/waits'
-import { filled, held, lateness, type Ran } from '@yaks/durable-object/held'
+import { waiting as waitingOn } from '@yaks/workerd/waits'
+import { held, lateness, type Ran } from '@yaks/durable-object/held'
 import { mask } from '@yaks/query/core'
 import {
   ambient,
@@ -512,14 +511,6 @@ import { teach, widened } from '@yaks/store/manifest-words'
 // The doors a store answers across the homes of the words its app borrows
 // (`#spanning`), and what each is answered with.
 type Uses = Record<string, string>
-// A directory request held this long is a stall worth saying (`#slow`), and
-// one said stands for those behind it for as long again and more. One that
-// only arrived late is the directory's when the directory took nothing else
-// on for this long before it, and one piece of work read enough rows to fill
-// that quiet (@yaks/durable-object/held `filled`): otherwise the time was the caller's, or
-// the network's.
-let SLOW = 1_000
-let SLOW_TOLD = 5_000
 // The wait for the storage to confirm a directory write, which `#slow`
 // leaves out of the object's hold.
 let CONFIRM_WAIT = 'apply_confirm_wait'
@@ -880,11 +871,6 @@ let routes = new Set([
   '/embeddings/owed',
   ...Object.values(EFFECT_PATHS),
 ])
-let mending = (request: Request, url: URL) =>
-  request.method == 'POST' && url.pathname == MEND_PATH ||
-  request.method == 'GET' && url.pathname == '/query' &&
-    url.searchParams.get('mend') == '1'
-
 let routeKind = (request: Request): string => {
   let url = new URL(request.url), path = url.pathname
   if (
@@ -937,10 +923,22 @@ export class Store extends Durable {
   // the runtime holds this object's answers meanwhile (`#unsynced`).
   #syncing = 0
   #synced = -Infinity
-  // When this object last said a request was held, so the requests queued
-  // behind one stall say it once.
-  #slowSaid = -Infinity
-  #slowFence = false
+  // The directory's requests held too long (@yaks/directory/slow-requests), and
+  // a request whose caller left at its deadline (@yaks/store/caller-left).
+  #slow = slowRequests({
+    directory: () => this.kind == 'directory',
+    now: () => this.#now(),
+    born: () => this.#born,
+    doing: () => this.#doing.getStore(),
+    lately: this.#lately,
+    fenceWaits: (doing) => this.#fenceWaits.get(doing),
+    confirmed: (doing) => this.#confirms.get(doing),
+  })
+  #leaving = callerLeft({
+    directory: () => this.kind == 'directory',
+    now: () => this.#now(),
+    born: () => this.#born,
+  })
   #time: Time
   #now = () => this.#time.now?.() ?? Date.now()
   #measure = (
@@ -4930,170 +4928,6 @@ export class Store extends Durable {
     // takes a deploy, and a test of the fix on its branch.
     let door = () => this.#door(request, waking, woke)
     return await (this.#release(request) ? this.#releasing(door) : door())
-  }
-
-  // A graph request whose caller gave up on it at its deadline (door.ts
-  // `left`): what this object was still waiting on and had waited on, and how
-  // late the request arrived. Beside the door's own timeout, which knows none
-  // of this, it says whether the store's work held the request or the request
-  // reached a store that was not running. A timeout with no such report never
-  // ran here. A caller that left sooner was stopped or reset, not kept waiting:
-  // live, two reads a caller sent at one instant reached their stores 5 s late
-  // and were held 200 ms before it left (bug 9e9b3e3e, 2026-12-06 20:47 UTC).
-  #leaving(request: Request): (() => void) | undefined {
-    let url = new URL(request.url), path = url.pathname
-    let store = request.headers.get('x-store')
-    let wake = path == WAKE && request.headers.get('x-yak-kernel') == '1'
-    if (!store || (path != '/query' && path != '/apply' && !wake)) return
-    if (this.kind == 'directory' && mending(request, url)) return
-    let stands = standing()
-    // How much of the wait to arrive was before this incarnation began: the
-    // runtime making the object, not work queued in it. Live, a township read
-    // arrived 9,205 ms late with nothing logged by the object meanwhile, and
-    // nothing said which (bug 9e9b3e3e, 2026-12-16 13:06 UTC).
-    let { unborn } = lateness(
-      Number(request.headers.get(SENT) ?? NaN),
-      this.#born,
-      this.#now(),
-    )
-    return left(
-      request,
-      () => this.#now(),
-      bound((arrived, held) => {
-        let { waits, waited } = stands()
-        defect(
-          Error(
-            wake
-              ? 'The Store had not answered a wake when its caller left'
-              : 'The Store had not answered a graph request when its caller left',
-          ),
-          {
-            request: `store ${path}`,
-            store,
-            arrived_ms: arrived == null ? 'unknown' : String(arrived),
-            before_start_ms: unborn ? String(unborn) : undefined,
-            held_ms: String(held),
-            waiting: tagged(waits, 'nothing'),
-            waited: tagged(waited, 'none'),
-          },
-          { fault: wake ? STORE_WAKE_TIMEOUT : STORE_TIMEOUT },
-        )
-      }),
-    )
-  }
-
-  // A directory request this object held a second or more: what it waited
-  // on, how late it arrived, and what this object ran meanwhile
-  // (@yaks/durable-object/held). Lateness from before this incarnation began is the
-  // runtime's, starting it. A request that arrives late waited behind other
-  // work, which only the work itself can name, since the object's clock stands
-  // still while it computes. It is this object's stall only when the object
-  // took nothing else on for a second of that wait (`quiet`), as a busy
-  // object cannot, and one piece of work read enough rows in that quiet to
-  // fill it (`filled`). An idle object takes nothing on either, and a piece of
-  // work that awaited across the quiet, like an alarm firing wakes, read its
-  // rows outside it. Live, a `GET /reads` of 10,775 rows took 70 ms of a quiet
-  // of 1,402, while the Builder whose request came late computed for 1,366
-  // (bug 73244693, 2026-12-25 12:47 UTC).
-  // Otherwise the time was spent before the request reached this object: a
-  // caller's clock stands still too, so its send stamp is as late as the
-  // compute it did before sending. Live, stores' and Builders' requests
-  // arrived a second late while the kernel's, taken between them, arrived on
-  // time. The time a request spent on the serving copy's fence, its own
-  // writes' and the turns' it waited behind, is the copy's, not this object's
-  // hold: the copy's `begin` is one row of SQL, so that time is the runtime's,
-  // starting the copy's object as it does after the kernel deploys, or moving
-  // it. Live, a write waited 1,259 ms on a fence the copy ran in 88 (bug
-  // 73244693, 2026-12-06 04:38 UTC). The storage's confirmation that a
-  // committed write is durable (`apply_confirm_wait`) is the runtime's too:
-  // the object is free meanwhile, and work it takes on then is said by the
-  // requests that work delays. Live, after a deploy, writes waited 1.1-1.9 s
-  // on confirmations while the object read from 60 rows to 24,000, about
-  // 300 ms of work at most (bug 73244693, 2026-12-06 23:14-23:15 UTC). So is
-  // the serving copy's confirmation that it holds the revision answered, the
-  // repair a directory just started sends it before answering: the copy's
-  // round trips, the object free meanwhile. Live, right after a deploy, a
-  // `POST /eids` waited 1,000 ms on that repair (`copy_wait`) while the
-  // object ran its alarm's 1,272 rows in no measurable time, and reads held
-  // exactly LOWERED, the repair's limit (bug 73244693, 2026-12-15 17:22-17:58
-  // and 2026-12-16 05:54 UTC). A copy that does not confirm in time is filed
-  // on its own, as the directory serving fence. So is the bucket's word on
-  // whether a restore is owed, which every start asks (`#ensureStarted`): live,
-  // the reads behind a start after a restore waited 1,137 and 1,061 ms on two
-  // bucket reads (bug 73244693, 2026-12-25 21:48-21:49 UTC). A bucket that does
-  // not answer in time is filed as `read directory restore`. A copy that never
-  // answers leaves the write's caller without one, which `#leaving` reports.
-  // One report a few seconds: the requests queued behind one stall all say the
-  // same thing.
-  #slow(request: Request): (() => void) | undefined {
-    if (this.kind != 'directory') return
-    let received = this.#now()
-    // Sent before this incarnation began, a request waited first on the
-    // runtime making it: a deploy's restart, or the reset after a storage
-    // error, which live came after an immediate update and made the
-    // directory start twice (bug 73244693, 2026-12-08 12:18 and 20:20 UTC).
-    let { arrived, unborn, late } = lateness(
-      Number(request.headers.get(SENT) ?? NaN),
-      this.#born,
-      received,
-    )
-    let stands = standing()
-    return () => {
-      let now = this.#now()
-      let doing = this.#doing.getStore()
-      let waits = doing && this.#fenceWaits.get(doing)
-      let copied = waits?.spent('copy begin') ?? 0
-      let confirmed = (doing && this.#confirms.get(doing)) ?? 0
-      let held = now - received - copied - confirmed
-      if (late + held < SLOW) return
-      let url = new URL(request.url), path = url.pathname
-      // Both repair doors are called by a fill after the reader was answered.
-      // Failures of the repair itself are reported by `mend`.
-      if (mending(request, url)) return
-      let fence = (waits?.total() ?? 0) >= SLOW
-      // A slow holder can answer and report before its waiter. Keep the
-      // waiter that can tell what held the turn even within that window.
-      if (now - this.#slowSaid < SLOW_TOLD && (!fence || this.#slowFence)) {
-        return
-      }
-      let from = received - late
-      let ran = this.#lately.during(from, now, doing)
-      let quiet = this.#lately.quiet(from, received, doing)
-      let busy = this.#lately.busiest(received - quiet, received, doing)
-      // Held while this object ran nothing else and no write's turn stood
-      // before it, a request waited on its own calls out and on the
-      // storage's confirming its writes: the runtime's time. Live, a tool's
-      // writes were confirmed a second late while the directory was idle
-      // (bug 73244693, 2026-12-08 02:15 UTC).
-      let holding = held >= SLOW && (fence || ran.named.length > 0)
-      if (!holding && (quiet < SLOW || !filled(quiet, busy))) return
-      this.#slowSaid = now
-      this.#slowFence = fence
-      let blockers = waits?.longest()
-      defect(
-        Error(`The directory held a request ${late + held} ms`),
-        {
-          request: `directory ${request.method} ${path}`,
-          tool: path == '/call' && request.method == 'POST'
-            ? doing?.about
-            : undefined,
-          arrived_ms: String(arrived),
-          before_start_ms: unborn ? String(unborn) : undefined,
-          quiet_ms: String(quiet),
-          quiet_rows: String(busy),
-          held_ms: String(held),
-          copy_ms: String(copied),
-          waited: tagged(stands().waited.filter((w) => w.ms > 0), 'none'),
-          fence_blockers: blockers?.length
-            ? JSON.stringify(blockers)
-            : undefined,
-          ran_rows: String(ran.rows),
-          ran: ran.named.join('; ') || 'nothing',
-          statement: ran.statement,
-        },
-        { fault: DIRECTORY_STALL },
-      )
-    }
   }
 
   // Whether this object's own memory can be read, opening its storage to it
