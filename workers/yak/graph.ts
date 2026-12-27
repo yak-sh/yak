@@ -238,6 +238,11 @@ import {
 } from '@yaks/durable-object'
 import { fencedBindings, STALLED } from '@yaks/durable-object/resets'
 import { BUCKET_WAITS, QUEUE_WAITS } from '@yaks/durable-object/binding-waits'
+import {
+  branchOfSocket,
+  socketsOn,
+  tagOf,
+} from '@yaks/durable-object/branch-sockets'
 import { earliest, type Work } from '@yaks/durable-object/alarm'
 import {
   Durable,
@@ -532,20 +537,6 @@ export type State = Held & {
   acceptWebSocket(ws: Wire, tags?: string[]): void
   getWebSockets(tag?: string): Wire[]
   getTags?(ws: Wire): string[]
-}
-
-// The tag a branch's sockets are held under (`State`), and the word its
-// declaration is kept under (`Word`).
-let tagOf = (id: number) => `branch:${id}` as const
-// The branch a socket is held for, null for main's. It is written on the
-// socket (`#socketsOn`), which still answers once the socket has closed and
-// its tags are gone. A socket opened before carries only its tag.
-let branchOfSocket = (ctx: State, ws: Wire): number | null => {
-  let held = ws.deserializeAttachment() as { branch?: number } | null
-  if (typeof held?.branch == 'number') return held.branch
-  if (ws.readyState != 1) return null
-  let tag = ctx.getTags?.(ws).find((t) => t.startsWith('branch:'))
-  return tag ? Number(tag.slice('branch:'.length)) : null
 }
 
 /** The Worker's store capabilities lent to its own facets: what any host
@@ -1960,7 +1951,7 @@ export class Store extends Durable {
       route: this.#route,
       reading: this.#reading,
       afar: this.#afar,
-    } = this.#pages(g, subs, own, this.#socketsOn(null), this.#applying))
+    } = this.#pages(g, subs, own, socketsOn(this.#ctx, null), this.#applying))
     if (
       this.#heralds.told('borrowers').length ||
       this.#heralds.told('operators').length
@@ -2077,26 +2068,6 @@ export class Store extends Durable {
     })
     if (main) this.#feed = pages.feed
     return pages
-  }
-
-  // The sockets of a branch (`tagOf`), or main's, the untagged, as the
-  // runtime holds them.
-  #socketsOn(id: number | null): Hibernation {
-    let ctx = this.#ctx
-    return {
-      storage: ctx.storage,
-      waitUntil: (work) => ctx.waitUntil?.(work),
-      acceptWebSocket: (ws, tags) => {
-        if (id == null) return ctx.acceptWebSocket(ws, tags)
-        let held = ws.deserializeAttachment() as object | null
-        ws.serializeAttachment({ ...held, branch: id })
-        ctx.acceptWebSocket(ws, [...tags ?? [], tagOf(id)])
-      },
-      getWebSockets: () =>
-        id == null
-          ? ctx.getWebSockets().filter((ws) => branchOfSocket(ctx, ws) == null)
-          : ctx.getWebSockets(tagOf(id)),
-    }
   }
 
   /** What this object holds, and the seam that says who is asking it — the
@@ -2987,7 +2958,7 @@ export class Store extends Durable {
   // One packet to every socket, subscribed or not: a page decides what to do
   // with a release or a draft write.
   #broadcast(packet: string, request: string, id: number | null = null) {
-    broadcast(this.#socketsOn(id).getWebSockets(), packet, (error) => {
+    broadcast(socketsOn(this.#ctx, id).getWebSockets(), packet, (error) => {
       caught(error, { request, store: this.#name() })
     })
   }
@@ -3152,22 +3123,32 @@ export class Store extends Durable {
         readWindow: this.#queries.windows,
         yieldRecovery: yielded,
       })
-      let pages = this.#pages(g, subs, this.#shape().own, this.#socketsOn(id), {
-        ...this.#applying,
-        graph: g,
-        trust: (request) =>
-          request.headers.get('x-yak-kernel') == '1'
-            ? { graph: this.#kernelWrites.graph(g, id), actor: writer(request) }
-            : undefined,
-        authorize: (request) =>
-          editing(
-            policy(g.storage, { ignore: this.#vouches.stale }),
-            () => this.#get('app'),
-            this.#auth,
-            (req) => this.#callers.vouchOf(req),
-          )(request),
-        log: undefined,
-      }, id)
+      let pages = this.#pages(
+        g,
+        subs,
+        this.#shape().own,
+        socketsOn(this.#ctx, id),
+        {
+          ...this.#applying,
+          graph: g,
+          trust: (request) =>
+            request.headers.get('x-yak-kernel') == '1'
+              ? {
+                graph: this.#kernelWrites.graph(g, id),
+                actor: writer(request),
+              }
+              : undefined,
+          authorize: (request) =>
+            editing(
+              policy(g.storage, { ignore: this.#vouches.stale }),
+              () => this.#get('app'),
+              this.#auth,
+              (req) => this.#callers.vouchOf(req),
+            )(request),
+          log: undefined,
+        },
+        id,
+      )
       await pages.live.wake(true)
       // On opening or reopening a test branch, warm both the member policy
       // and the schema. A fresh eid avoids scanning the branch's rows.

@@ -14,6 +14,7 @@
     "./serving-copy": "./serving-copy.ts",
     ".": "./mod.ts",
     "./sql": "./sql.ts",
+    "./branch-sockets": "./branch-sockets.ts",
     "./store-spec": "./store-spec.ts",
     "./store": "./store.ts",
     "./resets": "./resets.ts",

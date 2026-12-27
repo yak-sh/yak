@@ -287,6 +287,10 @@ await live.message(ws, JSON.stringify({ subscribe: '.doc', id: 'shelf' }))
 equal([sent[0].id, sent[0].bundles], ['shelf', []])
 ```
 
+`@yaks/durable-object/branch-sockets` exposes `socketsOn(ctx, id)` for a
+branch's sockets. Pass `null` for main. `branchOfSocket(ctx, ws)` reads the
+branch from the attachment even after the runtime has removed the socket's tags.
+
 ## The whole object
 
 This example stores books with title, body, price, status, and an author
