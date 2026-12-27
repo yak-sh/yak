@@ -3406,12 +3406,27 @@ importers:
       '@yaks/draft':
         specifier: 0.2.43
         version: link:../draft
+      '@yaks/edge':
+        specifier: 0.2.43
+        version: link:../edge
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
+      '@yaks/id':
+        specifier: 0.2.43
+        version: link:../id
+      '@yaks/mail':
+        specifier: 0.2.43
+        version: link:../mail
+      '@yaks/platform':
+        specifier: 0.2.43
+        version: link:../platform
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react
@@ -3430,6 +3445,9 @@ importers:
       '@yaks/ux':
         specifier: 0.2.43
         version: link:../ux
+      '@yaks/workerd':
+        specifier: 0.2.43
+        version: link:../workerd
       html2canvas-pro:
         specifier: 2.6.6
         version: 2.6.6(patch_hash=c8f936c4cdbcf8470b466b597daa48c6f735d3f15884bef3e27324271e70c08f)

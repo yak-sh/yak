@@ -1,4 +1,4 @@
-// The platform's answer in a support thread (support.ts), carried to whoever
+// The platform's answer in a support thread (@yaks/feedback/support), carried to whoever
 // filed it (D-152906), so nobody forwards an answer by hand. These words are
 // for agents: no person is shown them, and nothing here posts to anyone's
 // Updates. The person's Operator reads them and posts an Update in its own
@@ -18,7 +18,7 @@
 //     answer is a line it reads on its next turn. Neither is drawn to the
 //     person (operator-draw.ts);
 //   - for a thread the platform's owner opened and somebody outside the fleet
-//     completed, a letter to Shep (support.ts `relayed`). An answer written
+//     completed, a letter to Shep (@yaks/feedback/support `relayed`). An answer written
 //     from the fleet's own account is Shep's already, so it is not mailed back
 //     to him, and neither is one that leaves the thread open.
 //
@@ -34,8 +34,16 @@ import { type Comp, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import type { Env } from './env.ts'
 import { KERNEL, type Meta } from '@yaks/store/meta'
+import { admin } from '@yaks/identity/admission'
 import { directoryOf, ownOf, seatsLine } from './directory.ts'
-import { answering, byFleet, link, owns, read, relayed } from './support.ts'
+import {
+  answering,
+  byFleet,
+  link,
+  owns,
+  read,
+  relayed,
+} from '@yaks/feedback/support'
 import type { Carried } from '@yaks/operator/operator-support'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Operator } from './operator-lent.ts'
@@ -176,7 +184,11 @@ export let carry = async (
   if (
     t.completed && !forApp(t) &&
     !await byFleet(dir, c.answer.by) &&
-    await owns(dir, t.person, await dir.emailAt(t.person!))
+    await owns(
+      t.person,
+      await dir.emailAt(t.person!),
+      () => admin({ dir, person: t.person! }),
+    )
   ) {
     await store.apply(relayed(env, t, what.m, eid), KERNEL)
   }

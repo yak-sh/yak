@@ -32,7 +32,7 @@ export let NOREPLY: string = 'noreply@bot.yak.sh'
 export let FEEDBACK: string = 'feedback@bot.yak.sh'
 
 // OWNER is Shep's address on the box, the one he writes to himself: a platform
-// support thread its owner opened is relayed there (support.ts `relayed`) when
+// support thread its owner opened is relayed there (@yaks/feedback/support `relayed`) when
 // somebody outside the fleet completes it. The fleet's own answers, and those
 // that leave the thread open, are not mailed.
 export let OWNER: string = 'shep@bot.yak.sh'

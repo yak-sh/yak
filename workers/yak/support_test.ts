@@ -1,4 +1,4 @@
-// Support threads (support.ts): feedback opens one, its person reads and adds
+// Support threads (@yaks/feedback/support): feedback opens one, its person reads and adds
 // to it, Shep answers it through the platform's door, and every message
 // from the thread's side owes a letter that waits out a mail outage.
 import { callNow } from '@yaks/connector/tool-by-name'
@@ -16,7 +16,7 @@ import {
   relayed,
   saying,
   sending,
-} from './support.ts'
+} from '@yaks/feedback/support'
 import type { Thread } from '@yaks/feedback/thread'
 import {
   bearerFor,

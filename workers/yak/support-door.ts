@@ -1,4 +1,4 @@
-// Shep's door to the support threads (support.ts): the recent threads,
+// Shep's door to the support threads (@yaks/feedback/support): the recent threads,
 // narrowed to those still open, by words or by whose they are, one thread whole, and an answer in it. Only an owner of the
 // platform's own space is answered, the seat every platform act answers to
 // (comp.ts), and an answer is written as that person through their verified
@@ -20,7 +20,7 @@ import {
   listed,
   read,
   reportedApp,
-} from './support.ts'
+} from '@yaks/feedback/support'
 
 export let PATH = '/api/support'
 
@@ -138,7 +138,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       words,
       reply_to,
       // What the box's graph holds of the fix, which this store cannot read:
-      // a commit's message, or another entity's title (support.ts `Fixing`).
+      // a commit's message, or another entity's title (@yaks/feedback/support `Fixing`).
       fix: fix
         ? { eid: fix, message: said('fix_message'), title: said('fix_title') }
         : null,

@@ -21,6 +21,13 @@ through which the workflow reads and writes threads, checks credentials and
 limits, and words its reply. On yaks.app a space's **Operator** is the agent
 that answers for the space's apps.
 
+## Threads in the platform's store
+
+`@yaks/feedback/support` makes a thread's rows and the letters it owes, and is
+the door to them: `open`, `say`, `adding`, `answer`, `read` and `listed`.
+`opens` decides who may read one. The host lends its directory, whether the
+caller is its admin, and the release it runs.
+
 ## The thread workflow
 
 `submit(support, args)` from `@yaks/feedback/hosted` opens a thread (`text`),

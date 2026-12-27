@@ -1,5 +1,5 @@
 // A new support thread's title and the letter to Shep that carries it
-// (support.ts). Both wait on a model, so they are owed: the thread is kept and
+// (@yaks/feedback/support). Both wait on a model, so they are owed: the thread is kept and
 // its sender answered at once under its first sentence, and `support_title`, a
 // run yak-account takes (facets/directory-work.ts), then writes what the words
 // ask as the title and sends the letter under it. A title that
@@ -16,7 +16,7 @@ import type { Env } from './env.ts'
 import { accounted } from './meter.ts'
 import { keyed } from './platform-keys.ts'
 import { platform, ready, served } from './providers.ts'
-import { letterEid, read, sending } from './support.ts'
+import { letterEid, read, sending } from '@yaks/feedback/support'
 
 /** What `words` ask, in a line, billed to the platform; empty where the model
  * said nothing. Each ask is a call of its own, since a call that failed

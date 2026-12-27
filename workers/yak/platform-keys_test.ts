@@ -448,7 +448,7 @@ test('feedback titles and first answers use the Operator key held only by its co
       headers: { 'content-type': 'text/event-stream' },
     })
   }
-  let { open, read } = await import('./support.ts')
+  let { open, read } = await import('@yaks/feedback/support')
   let { summary } = await import('./support-title.ts')
   let words = 'The board scrolls sideways on a phone.'
   let thread = (await read(

@@ -11,7 +11,7 @@ import { builderOf, SPACE } from './build-door.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
-import { answer, open } from './support.ts'
+import { answer, open } from '@yaks/feedback/support'
 import { carry, heard } from './support-reply.ts'
 
 let { env } = platform('support-reply')

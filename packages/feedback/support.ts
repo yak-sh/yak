@@ -16,9 +16,9 @@
 //
 // Each message from the thread's side owes Shep a letter, written in
 // the same batch as the words. A new thread's waits, unaddressed, for the title
-// `support_title` writes (support-title.ts), which sends it. @yaks/mail's
-// mail_post sends a letter once it is addressed, from the platform's own sender
-// (config.ts), and marks it delivered only once the sender took it. So a mail
+// the host's `support_title` writes, which sends it. @yaks/mail's
+// mail_post sends a letter once it is addressed, from the platform's own sender,
+// and marks it delivered only once the sender took it. So a mail
 // outage leaves the letter waiting beside words that were never at risk. A
 // thread or message said in a recorded tool call takes its eid from that call,
 // and its letter from it, so the same call run again lands on the same rows and
@@ -27,22 +27,15 @@
 // The bundles are made here as values; `open`, `say` (and `adding`, a
 // person's words with their letter), `answer` and `read` are the only doors
 // to the store, and `opens` the one decision about who reads. The feedback
-// tool and the thread's page (feedback.ts) both go through them, and
-// each platform answer is carried to whoever the thread is for
-// (support-reply.ts).
+// tool and the thread's page both go through them, and the host carries each
+// platform answer to whoever the thread is for (`carry`).
 import { joined, line, sub } from '@yaks/query'
-import { forApp } from '@yaks/feedback/routing'
-import type { Capture } from '@yaks/feedback/page'
-import {
-  type Message,
-  noted,
-  type Thread,
-  threadOf,
-} from '@yaks/feedback/thread'
+import { forApp } from './routing.ts'
+import type { Capture } from './page.ts'
+import { type Message, noted, type Thread, threadOf } from './thread.ts'
 import { type Bundle, mint, minted } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { link as linked } from '@yaks/edge'
-import { KERNEL, type Meta } from '@yaks/store/meta'
 import {
   FEEDBACK,
   NOREPLY,
@@ -50,18 +43,24 @@ import {
   toPlatform,
 } from '@yaks/mail/platform-letter'
 import { subjects } from '@yaks/mail'
-import { type Host, url as hostUrl } from '@yaks/platform/host'
+import { appUrl, type Host, url as hostUrl } from '@yaks/platform/host'
 import { isFleetAddress } from '@yaks/platform/bots'
-import { REPO } from '@yaks/platform/names'
+import { KERNEL, REPO } from '@yaks/platform/names'
 import { hexOf, SHORT } from '@yaks/id'
-import { type Directory, url } from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
-import { admin } from './tool.ts'
+import type { App, Meta, Role, Space } from '@yaks/platform/directory-types'
 import { caught } from '@yaks/workerd/defects'
-import { VERSION } from '@yaks/directory/running'
+
+/** What support asks of the host's directory. */
+export type Directory = {
+  at: (space: string) => Promise<Space | null>
+  appAt: (app: string) => Promise<{ space: Space; app: App } | null>
+  role: (space: Space, person: string) => Promise<Role | null>
+  nameAt: (person: string) => Promise<string | null>
+  emailAt: (person: string) => Promise<string | null>
+}
 
 /** Where a thread is read in a browser: `link`. */
-export let SUPPORT = '/support'
+export let SUPPORT: string = '/support'
 
 /** What was said, by whom and from where: the caller's credential, never
  * anything they typed, fills `person`, `session`, `call` and `agent`. */
@@ -97,8 +96,10 @@ export type Standing = {
  * no person's inbox. */
 export type Letter = { subject: string; lines: string[] }
 
-export let appAddress = (space: Pick<Space, 'slug'>, app: Pick<App, 'slug'>) =>
-  `${space.slug}/${app.slug}`
+export let appAddress = (
+  space: Pick<Space, 'slug'>,
+  app: Pick<App, 'slug'>,
+): string => `${space.slug}/${app.slug}`
 
 export let appLines = (
   space: Space,
@@ -107,7 +108,7 @@ export let appLines = (
   env: Host,
 ): string[] => [
   `app ${appAddress(space, app)}${version ? ` v${version}` : ''}`,
-  url(space, app, env),
+  appUrl(space, app, env),
 ]
 
 export let reportedApp = async (
@@ -129,7 +130,7 @@ let derived = (kind: string, of: string) =>
 /// title('word '.repeat(30)).endsWith('word…') -> true
 /** A thread's title until a summary of it is written, and where none could be
  * (support-title.ts): its first sentence, cut between words. */
-export let title = (words: string) => {
+export let title = (words: string): string => {
   let line = words.trim().split(/\n|(?<=[.!?])\s/)[0]
   if (line.length <= 80) return line
   return line.slice(0, 80).replace(/\s+\S*$/, '').replace(/[\s,;:–—-]+$/, '') +
@@ -137,7 +138,7 @@ export let title = (words: string) => {
 }
 
 /** Where a person reads a thread. */
-export let link = (env: Host, thread: string) =>
+export let link = (env: Host, thread: string): string =>
   hostUrl(env, `${SUPPORT}/${thread}`)
 
 let supportOf = (said: Said) => ({
@@ -149,7 +150,7 @@ let supportOf = (said: Said) => ({
 })
 
 /** The letter owed for `about`, a thread or a message in one. */
-export let letterEid = (about: string) => derived('letter', about)
+export let letterEid = (about: string): string => derived('letter', about)
 
 let subjectOf = (title: string) => `feedback: ${title}`
 
@@ -463,8 +464,9 @@ export let relayed = (
 /** Who asks to read a thread, as a door that holds the directory asks it:
  * `person` signed in, narrowed to one space or none. */
 export let asking = (
-  dir: Directory,
+  dir: Pick<Directory, 'at' | 'role'>,
   person: string,
+  admin: () => Promise<boolean>,
   narrowed: string | null = null,
 ): Asking => ({
   person,
@@ -474,7 +476,7 @@ export let asking = (
     let role = at && await dir.role(at, person)
     return owner ? role == 'owner' : !!role
   },
-  admin: () => admin({ dir, person }),
+  admin,
 })
 
 /** What `person` has added to threads this hour, out of the store itself.
@@ -496,7 +498,7 @@ export let lately = async (store: Meta, person: string): Promise<number> => {
 export let signer = async (
   dir: Pick<Directory, 'nameAt' | 'emailAt'>,
   person: string | null | undefined,
-) => {
+): Promise<{ email: string | null; from: string }> => {
   let by = person ? await dir.nameAt(person) : null
   let email = person ? await dir.emailAt(person) : null
   return {
@@ -514,24 +516,25 @@ export let byFleet = async (
 ): Promise<boolean> => !!by && isFleetAddress(await dir.emailAt(by) ?? '')
 
 /** Whether `person` is the platform's owner: an owner of its meta space
- * (tool.ts `admin`) who is a person, not the fleet's own admin account. */
+ * (`admin`) who is a person, not the fleet's own admin account. */
 export let owns = async (
-  dir: Pick<Directory, 'platform' | 'sitting'>,
   person: string | null | undefined,
   email: string | null,
-) =>
-  !!person && !!email && !isFleetAddress(email) &&
-  await admin({ dir, person })
+  admin: () => Promise<boolean>,
+): Promise<boolean> =>
+  !!person && !!email && !isFleetAddress(email) && await admin()
 
 /** Add a person's words to a thread, as the feedback tool and the thread's
  * page both do, with the letter Shep is owed; the message's eid. */
 export let adding = async (
   store: Meta,
   env: Host,
-  dir: Pick<Directory, 'nameAt' | 'emailAt' | 'platform' | 'sitting' | 'appAt'>,
+  dir: Pick<Directory, 'nameAt' | 'emailAt' | 'appAt'>,
   t: Thread,
   said: Said,
   headers: Record<string, string>,
+  /** the release the host runs */
+  release: string,
 ): Promise<string> => {
   if (forApp(t)) return await say(store, t.eid, said, null, headers)
   let [me, target] = await Promise.all([
@@ -551,7 +554,7 @@ export let adding = async (
           : t.app
           ? [`app ${t.app}`]
           : [],
-        `yaks.app ${VERSION} · ${new Date().toISOString()}`,
+        `yaks.app ${release} · ${new Date().toISOString()}`,
         // What the thread was opened about, so this message joins the work
         // on it and its holder hears (@yaks/mail `subjects`).
         ...subjects(t.words).map((eid) => `About: ${eid}`),

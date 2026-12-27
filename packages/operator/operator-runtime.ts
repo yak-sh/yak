@@ -1611,7 +1611,7 @@ export let runtime = <
   // already has files under that break's fault, at the time and release where
   // it happened. One that adds to an earlier report's open thread is a message
   // there and nothing more: its letter reaches whoever holds that report's bug
-  // (support.ts `adding`), and a second occurrence would start a second fixer.
+  // (@yaks/feedback/support `adding`), and a second occurrence would start a second fixer.
   // Once the thread is completed, a report in it means the fault is back, and
   // files under the fault the thread keeps. A report that files adds its words
   // to the bug's history, tagged `waiting`, since its person waits on it: heal

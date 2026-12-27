@@ -45,7 +45,7 @@ import {
   read,
   signer,
   SUPPORT,
-} from './support.ts'
+} from '@yaks/feedback/support'
 import { admin, apart, type Args, type Ctx, ownSpace } from './tool.ts'
 import { lost } from '@yaks/site/status-pages'
 import { page } from '@yaks/site/document'
@@ -161,7 +161,10 @@ let support = (
         (ctx.who?.space
           ? (await dir.space(ctx.who.space))?.eid ?? ctx.who.space
           : null)
-      return await opens(thread, asking(dir, person, narrowed))
+      return await opens(
+        thread,
+        asking(dir, person, () => admin({ dir, person }), narrowed),
+      )
     },
     recent: async (adding) => {
       if (adding) return await lately(store, person)
@@ -191,6 +194,7 @@ let support = (
         thread,
         { words, ...evidence },
         await headers(),
+        VERSION,
       )
       return (await read(store, thread.eid))!
     },
@@ -308,7 +312,7 @@ export let pageScreenshot = async (
   let id = path.split('/')[2]
   let t = req.method == 'GET' && person && await read(meta(env), id)
   let mayRead = t && t.page?.screenshot == path &&
-    await opens(t, asking(dir, person!))
+    await opens(t, asking(dir, person!, () => admin({ dir, person: person! })))
   return screenshot(mayRead ? path : undefined, r2RawObjects(env.BLOBS))
 }
 

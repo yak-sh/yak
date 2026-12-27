@@ -88,7 +88,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
     { use: '@yaks/blob', words: [] },
     { use: '@yaks/task', facets: ['vocab'], words: ['contains', 'requires'] },
     ...links,
-    // A support thread (support.ts): a conversation whose messages are
+    // A support thread (@yaks/feedback/support): a conversation whose messages are
     // comments, and the letter each message owes Shep, as each hour's
     // refusal report is one (refusals.ts), sent by
     // yak-letters through the platform's own sender so a mail outage
