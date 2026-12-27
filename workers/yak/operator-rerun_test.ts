@@ -18,6 +18,7 @@ import { operating } from './operator-lent.ts'
 import { handleChannels, hear } from './channels-host.ts'
 import { SUPPORT_CHANNEL } from '@yaks/operator/operator-trust'
 import { breakTask } from '@yaks/operator/task-rows'
+import { repairStands } from '@yaks/operator/operator-repairs'
 import { rerun } from '@yaks/operator/operator-rerun'
 import { conversationOf } from '@yaks/operator/operator-host'
 import { within } from '@yaks/workerd/defects'
@@ -153,9 +154,10 @@ test('a fixed app record turn resumes its own thread and answers the saved reque
   ])
 })
 
+let repaired = crypto.randomUUID()
 test('an interrupted app repair resumes privately with the same app and error', async () => {
   broken = true
-  let app = crypto.randomUUID()
+  let app = repaired
   let about = crypto.randomUUID()
   let notices = () =>
     store.g.read(q`.notification.to=${owner} .fields=entity.eid`)
@@ -199,6 +201,21 @@ test('an interrupted app repair resumes privately with the same app and error', 
   assertStringIncludes(heard.at(-1)!, 'Fix this error in cookbook')
   let task = breakTask(app)
   assertEquals((await store.g.read(q`.contains .edge.from=${task}`)).length, 1)
+})
+
+test("closing an app's repair and opening it again asks the model nothing", async () => {
+  let task = breakTask(repaired)
+  let status = async () =>
+    ((await store.g.get([task], ['task']))[0].task as Comp).status
+  let before = heard.length, seen: unknown[] = []
+  for (let open of [false, true]) {
+    await run(async () => {
+      await repairStands(store.g, repaired, open)
+      await drain(store)
+    })
+    seen.push(await status())
+  }
+  assertEquals([seen, heard.length], [['done', 'open'], before])
 })
 
 test("a turn that threw is filed under its conversation, even with a refusal's status, and stalls until its fix", async () => {

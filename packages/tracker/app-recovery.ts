@@ -88,20 +88,23 @@ export let repair = async <S extends Space, A extends App>(
     person: string,
     ask: ReturnType<typeof request>,
   ) => Promise<unknown>,
+  reopen: (space: S, app: A) => Promise<unknown>,
 ): Promise<void> => {
+  let broken = new Map<string, { space: S; app: A }>()
   let targets = new Map<string, ReturnType<Repairing<S, A>['appAt']>>()
   let owner: string | undefined
   for (let row of reports) {
     let app = String((row.during as Comp).app)
     let hit = trackedHit(row)
     let id = repairId(scope, app, hit)
-    if (accepted.has(id)) continue
     if (!targets.has(app)) targets.set(app, directory.appAt(app))
     let target = await targets.get(app)
     if (
       !target || target.space.eid != scope || target.space.trashed ||
       target.app.trashed
     ) continue
+    broken.set(app, target)
+    if (accepted.has(id)) continue
     if (!owner) {
       if (await testSpace(target.space)) return
       owner = (await directory.owners(target.space))[0]
@@ -115,6 +118,9 @@ export let repair = async <S extends Space, A extends App>(
     if (accepted.size > 1000) accepted.clear()
     accepted.add(id)
   }
+  // A failure already asked about starts no second repair, so its app's
+  // finished task is opened here rather than by the request.
+  for (let { space, app } of broken.values()) await reopen(space, app)
 }
 
 export const FIXED = 'The problem you ran into is fixed.'

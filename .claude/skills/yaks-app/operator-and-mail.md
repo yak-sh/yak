@@ -49,7 +49,10 @@ is how T-161675 measured 80 of them.
 
 - The space's Operator handles app errors. Tracker intake starts the repair
   (`@yaks/tracker/app-recovery`). Read its work with `operator_read` and
-  diagnostics with `app_errors`. Report a platform cause with `platform_bug`.
+  diagnostics with `app_errors`. An app's repairs share one task
+  (`breakTask`), done when the app has no unarchived error and open while it
+  has one: the space's tracker says which (`app_repair`, `repairStands`), so no
+  turn marks it. Report a platform cause with `platform_bug`.
   A member who encounters a problem sees progress in the app and on its card.
   Use `repairStatus` in app-errors.ts for that person's active repair or
   verified fix. Keep code, traces, counts, IDs and test output with the

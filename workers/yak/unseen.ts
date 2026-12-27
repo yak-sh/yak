@@ -46,7 +46,22 @@ export let {
       request,
     })
   },
+  reopen: (env, space, app) => repairing(env, space.eid, app.eid, true),
 })
+
+/** Whether an app has an unresolved error, told to its space's repair task. */
+export let repairing = async (
+  env: Env,
+  space: string,
+  app: string,
+  open: boolean,
+): Promise<void> => {
+  let [{ spaceGraph }, { repairStands }] = await Promise.all([
+    import('./build-door.ts'),
+    import('@yaks/operator/operator-repairs'),
+  ])
+  await repairStands(spaceGraph(env, space, space), app, open)
+}
 
 /** What yaks.app changed that bears on the space's apps, said once. */
 export let news = taking<Env>((env, body) => stamp(env, body))

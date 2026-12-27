@@ -113,6 +113,8 @@ export type BreaksHost<
     person: string,
     letter: Letter,
   ) => Promise<unknown>
+  /** open an app's finished repair task again */
+  reopen: (env: E, space: S, app: A) => Promise<unknown>
 }
 
 /** An app's breaks as one host reports, reads and says them. */
@@ -315,6 +317,7 @@ export let appBreaks = <
       dirOf(env),
       async (space) => await ownedBy(env, space) == 'test',
       (space, person, letter) => host.send(env, space, person, letter),
+      (space, app) => host.reopen(env, space, app),
     )
   }
 

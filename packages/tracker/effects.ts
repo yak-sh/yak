@@ -5,6 +5,7 @@
 
 import type { Graph } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
+import { and, eq, limit, parse } from '@yaks/query'
 import { gathered } from '@yaks/effects/gather'
 import { comp, type Desk, str } from './model.ts'
 import { type Enrich, groupAll, reframe, trim } from './group.ts'
@@ -49,6 +50,27 @@ export type Options = {
     bug: string,
     said?: Explanation,
   ) => Promise<unknown>
+  /** Say whether `app` has an unresolved error, to whoever keeps its repair
+   * task ({@link tend}): a space's tracker, whose Operator keeps one. */
+  repairing?: (app: string, open: boolean) => Promise<unknown>
+}
+
+/** An app's repair task is done once none of its occurrences is open. An
+ * occurrence is recorded before its arrival opens the task again
+ * (./app-recovery.ts `repair`), so one that landed while the task was being
+ * closed is found by the second look, and the task is opened. */
+export let tend = async (
+  g: Desk,
+  app: string,
+  say: NonNullable<Options['repairing']>,
+): Promise<void> => {
+  let broken = async () =>
+    (await g.read(
+      and(eq('during.app', app), parse('.error !archived !probe'), limit(1)),
+    )).length > 0
+  let open = await broken()
+  await say(app, open)
+  if (!open && await broken()) await say(app, true)
 }
 
 /** A resolved bug closes the reports its occurrences stand for elsewhere: an
@@ -184,5 +206,16 @@ export let effects = (
       }
     },
     bug_settle: (e) => settle(host.graph, e.entity.eid, options),
+    ...options.repairing
+      ? {
+        app_repair: gathered(async (events) => {
+          let rows = await host.graph.get(events.map((e) => e.entity.eid))
+          let apps = new Set(rows.map((b) => str(comp(b, 'during').app)))
+          for (let app of apps) {
+            if (app) await tend(host.graph, app, options.repairing!)
+          }
+        }, { report: (error) => void options.report?.(error) }),
+      }
+      : {},
   }
 }

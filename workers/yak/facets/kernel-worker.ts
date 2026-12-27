@@ -545,7 +545,7 @@ export let classes: Record<string, Deferred> = {
   // The tracker's private KERNEL binding.
   Reruns: entered(
     WorkerEntrypoint,
-    ['repair', 'rerun', 'trials'],
+    ['repair', 'repairing', 'rerun', 'trials'],
     async (_ctx, env) => {
       let [{ reruns }, { directoryOf }, { kernelOf }] = await Promise.all([
         import('@yaks/operator/operator-rerun'),
@@ -555,6 +555,11 @@ export let classes: Record<string, Deferred> = {
       return {
         repair: async (scope: string, rows: Bundle[]) =>
           (await import('../unseen.ts')).repairs(env, scope, rows),
+        repairing: async (space: string, app: string, open: boolean) => {
+          let at = await directoryOf(env.STORE).at(space)
+          if (!at || at.trashed) return
+          await (await import('../unseen.ts')).repairing(env, space, app, open)
+        },
         rerun: (
           space: string,
           faults: string[],

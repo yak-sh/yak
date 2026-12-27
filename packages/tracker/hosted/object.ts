@@ -103,6 +103,9 @@ export type Settings = {
       bug: string,
       said?: Explanation,
     ) => Promise<unknown>
+    /** Whether an app of the space has an unresolved error, for its repair
+     * task (@yaks/operator/operator-repairs `repairStands`). */
+    repairing?: (space: string, app: string, open: boolean) => Promise<void>
     /** The platform's trials of the Plus plan, in Markdown, for the
      * day's digest (@yaks/billing/trial `trialsSince`). */
     trials?: (now: number) => Promise<string[]>
@@ -167,6 +170,12 @@ export let rerunning =
   (kernel: NonNullable<Settings['KERNEL']>) =>
   (space: string, faults: string[], bug: string, said?: Explanation) =>
     behind(() => kernel.rerun(space, faults, bug, said))
+// A space's tracker saying whether one of its apps has an unresolved error
+// (`app_repair`), through the kernel.
+export let repairing =
+  (kernel: NonNullable<Settings['KERNEL']>, space: string) =>
+  (app: string, open: boolean) =>
+    behind(() => kernel.repairing!(space, app, open))
 // The ceiling's lanes (@yaks/durable-object `lane`): intake's deliveries and
 // the alarm's drain each spend a share of every window of their own.
 export let INTAKE = 'intake', DRAIN = 'drain'
@@ -241,6 +250,9 @@ export class Tracker extends Durable {
       // stopped, which runs it again.
       ...this.scope == platform && env.KERNEL
         ? { rerun: rerunning(env.KERNEL) }
+        : {},
+      ...this.scope != platform && env.KERNEL?.repairing
+        ? { repairing: repairing(env.KERNEL, this.scope) }
         : {},
       // and its digest says where yaks.app's trials stand.
       ...this.scope == platform && env.KERNEL?.trials

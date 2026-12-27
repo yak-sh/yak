@@ -580,6 +580,17 @@
       ],
       "target": ".digest .fired"
     },
+    "app_repair": {
+      "effect": true,
+      "description": "When an occurrence in a person's app is archived, or opened again, tell the space's Operator whether the app has any unresolved error left, so the app's repair task is done once it has none and open while it has one.",
+      "created": [
+        "archived"
+      ],
+      "removed": [
+        "archived"
+      ],
+      "target": ".error .during.app"
+    },
     "bug_settle": {
       "effect": true,
       "description": "Unless the resolution is for the tracker group alone, archive, in a space's tracker, the reports of a person's app that a resolved bug's occurrences stand for, and resolve with the resolution's explanation a bug of the space's they leave with no open occurrence, so its owner and Operator stop hearing of a break yaks.app fixed; and hand each space whose Operator conversations the bug stopped (occurrences tagged rerun) the faults they were filed under, so it runs them again.",

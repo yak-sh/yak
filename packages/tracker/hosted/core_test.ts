@@ -6,6 +6,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { capture, trail } from '../report.ts'
+import { tend } from '../effects.ts'
 import { group, trim } from '../group.ts'
 import { options, platform, store, vocab } from './core.ts'
 import { batch, consume } from './queue.ts'
@@ -428,4 +429,49 @@ test('an occurrence its bug trims away owes no frames', async () => {
   equal(await owed(), new Set(ids))
   await trim(g, bug!, 2)
   equal(await owed(), new Set(ids.slice(2)))
+})
+
+test("a space's tracker says when an app's last open error is archived, and when one is opened again", async () => {
+  let said: [string, boolean][] = []
+  let owned = store(ram(vocab, options), {
+    sink: () => {},
+    repairing: (app, open) => Promise.resolve(said.push([app, open])),
+  })
+  let a = '00000000-0000-4000-8000-000000000031'
+  let b = '00000000-0000-4000-8000-000000000032'
+  await deliver(
+    owned,
+    [a, b].map((eid) =>
+      capture(Error('broken'), {
+        eid,
+        sink: () => {},
+        during: { space, app: other },
+      })
+    ),
+  )
+  let mark = async (eids: string[], remove = false) => {
+    await owned.markErrors(other, eids, 'archived', remove)
+    await owned.drain()
+  }
+  await mark([a])
+  await mark([b])
+  await mark([b], true)
+  await owned.settle([b], 'Fixed by yaks.app: c')
+  await owned.drain()
+  equal(said, [[other, true], [other, false], [other, true], [other, false]])
+})
+
+test('an error that lands while its app is being called fixed opens the repair again', async () => {
+  let owned = fixture(), said: boolean[] = []
+  await tend(owned.graph, other, async (_, open) => {
+    said.push(open)
+    if (!open) {
+      await owned.ingest(capture(Error('broken'), {
+        eid: occurrence,
+        sink: () => {},
+        during: { space, app: other },
+      }))
+    }
+  })
+  equal(said, [false, true])
 })

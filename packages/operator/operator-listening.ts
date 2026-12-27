@@ -789,15 +789,17 @@ export let listeningOf = ({
           channel: channel?.name,
         })
         // The task, its link and its session's channel are one commit, so the
-        // task review never reads a repair as open work.
+        // task review never reads a repair as open work. A repair's task is
+        // open while its app has an unresolved error (operator-repairs.ts
+        // `repairStands`), whatever is said in it.
         await g.apply([
-          old ? reopened(task) : {
+          ...old ? channel?.name == 'error' ? [] : [reopened(task)] : [{
             entity: { eid: task },
             task: {},
             doc: taskText(body),
             filed: { project: space.eid },
             $actor: { by },
-          },
+          }],
           ...newest ? [] : [{
             entity: { eid: crypto.randomUUID() },
             edge: { from: task, to: session },

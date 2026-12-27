@@ -15,6 +15,7 @@ let report = (message: string, version = 1): Bundle => ({
   exception: { value: message },
   during: { app: app.eid, space: space.eid },
 })
+let reopened: string[] = []
 let send = (seen: string[], rows: Bundle[], away = false) =>
   repair(
     space.eid,
@@ -26,6 +27,7 @@ let send = (seen: string[], rows: Bundle[], away = false) =>
       seen.push(ask.options.id)
       return away ? Promise.reject(Error('offline')) : Promise.resolve()
     },
+    (_, { eid }) => Promise.resolve(reopened.push(eid)),
   )
 
 test('a failed delivery retries, repeats share work and later releases get a fresh repair', async () => {
@@ -54,4 +56,12 @@ test('a burst of distinct app failures reaches the Operator in full', async () =
   let seen: string[] = []
   await send(seen, Array.from({ length: 12 }, (_, i) => report('failure ' + i)))
   equal(new Set(seen).size, 12)
+})
+
+test("a failure already asked about still opens its app's task again, once a delivery", async () => {
+  let seen: string[] = [], failure = report('again')
+  await send(seen, [failure])
+  reopened.length = 0
+  await send(seen, [failure, report('again')])
+  equal([seen.length, reopened], [1, [app.eid]])
 })

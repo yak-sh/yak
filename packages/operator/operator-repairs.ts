@@ -5,11 +5,16 @@
  * `activeRepairs`). A repair counts whoever it runs for, so only the kernel
  * may ask, for the apps a member may see.
  *
+ * And whether an app's repair task is over, as its space's tracker says
+ * ({@link repairStands}).
+ *
  * @module
  */
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { and, eq, list, parse, stringify } from '@yaks/query/core'
+import { reopened } from '@yaks/session/conversation-task'
+import { breakTask } from './task-rows.ts'
 
 /** What is asked: the space, and the repairs' requests. */
 export type Repairing = { space: string; ids: string[] }
@@ -60,3 +65,20 @@ export let underwayOf = (rows: Bundle[]): string[] =>
   (rows.find((r) => r.operatorRepairs)?.operatorRepairs as
     | { underway: string[] }
     | undefined)?.underway ?? []
+
+/** Marks an app's repair task done once the app has no unresolved error, and
+ * open again while it has one. A task already so, or an app never repaired,
+ * is left alone. It starts no turn. */
+export let repairStands = async (
+  g: Pick<Graph, 'get' | 'apply'>,
+  app: string,
+  open: boolean,
+): Promise<void> => {
+  let task = breakTask(app)
+  let [row] = await g.get([task], ['task', 'completed', 'cancelled'])
+  if (!row?.task || open == !(row.completed || row.cancelled)) return
+  await g.apply(
+    [open ? reopened(task) : { entity: { eid: task }, completed: {} }],
+    { trusted: true },
+  )
+}

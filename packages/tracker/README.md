@@ -145,7 +145,7 @@ equal((await bugs('open')).length, 1)
 | `./report`     | Capture, transport, `coalesce` and a page's reports                                                          |
 | `./instrument` | A class whose construction and every method run inside a given reporting boundary                            |
 | `./page`       | Classic browser capture script and the page's trail of thirty breadcrumbs                                    |
-| `./effects`    | `error_group`, `error_frames`, `bug_settle`, `bug_digest`                                                    |
+| `./effects`    | `error_group`, `error_frames`, `bug_settle`, `app_repair`, `bug_digest`                                      |
 | `./views`      | Bug pages, list rows, error frames and the Bugs destination                                                  |
 | `./tools`      | The bug, turn and errors tools, over this graph, the yak.sh tracker, a remote, or the `tracker` a host lends |
 | `./timings`    | An Operator turn's timings, or the newest turns', read from the platform tracker                             |
@@ -1113,7 +1113,9 @@ leases and process wind-down. It imports no web routes.
 Those three roles run here in one process: a temporary directory is the spool,
 and a `stash` (@yaks/mail) stands in for the mail provider. The `./effects`
 handlers are `error_group` and `error_frames` on an occurrence, `bug_settle` on
-a resolution and `bug_digest` on the digest's wake. Occurrences that
+a resolution, `app_repair` on an archived occurrence of a person's app (a
+space's tracker's, which tells its Operator whether the app has an unresolved
+error left) and `bug_digest` on the digest's wake. Occurrences that
 `error_group` takes together write their bug once, each keeping its own receipt.
 The hosted tracker has no frame resolver, so it owes no `error_frames` runs:
 grouping writes the frames and the bug's place itself.
