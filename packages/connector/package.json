@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./capture": "./capture.ts",
     "./store-commands": "./store-commands.ts",
     "./store-calls": "./store-calls.ts",
     "./vocab": "./vocab.ts",
