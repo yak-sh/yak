@@ -70,7 +70,7 @@ export let specimens = (): Specimen[] => [
     'Metrics-plain',
     h(
       Metrics,
-      { mod: 'plain' },
+      { mod: 'plain', style: { inlineSize: '24rem', maxInlineSize: '100%' } },
       h(Item, {}, h(Value, {}, '76%'), h(Label, {}, 'used')),
       h(
         Item,

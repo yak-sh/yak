@@ -38,6 +38,8 @@
 .Metrics-plain .Metrics_Value {
   font-size: var(--size);
   font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .Metrics-plain .Metrics_Note {
   margin-top: 0;
