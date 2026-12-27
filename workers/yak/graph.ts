@@ -1,3 +1,5 @@
+import { socketStanding } from '@yaks/release/socket-standing'
+import { rowsBought } from '@yaks/billing/rows-bought'
 import { vouches } from '@yaks/store/vouches'
 import { storeGuard } from '@yaks/store/store-guard'
 import { storeFences } from '@yaks/directory/store-fences'
@@ -82,7 +84,6 @@ import { releaseDoors } from '@yaks/store/release-doors'
 import { sowing } from '@yaks/store/reseed'
 import { firstVersions } from '@yaks/store/first-versions'
 import { owedLenses } from '@yaks/store/lens-install'
-import { PASSES } from '@yaks/platform/names'
 import {
   appStanding,
   authenticating,
@@ -327,11 +328,9 @@ import { formsOptions, signupHost } from './forms-host.ts'
 import {
   type Level,
   type Mode,
-  mode,
   type Personal,
   personalsIn,
   policy,
-  reads,
   writes as mayWrite,
 } from '@yaks/member'
 import { type Line, line, sub, whole as wholeLine } from '@yaks/query'
@@ -398,8 +397,6 @@ import { borrowedDocs, homesOf, read, written } from './reach.ts'
 import type { Who } from '@yaks/platform/caller'
 import { stamp } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
-import { monthOf, rowDollars } from '@yaks/billing/meter'
-import type { Payer } from '@yaks/durable-object/ceiling'
 import type { Reached } from '@yaks/api/reached'
 import { FILED } from '@yaks/api/refuse'
 import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
@@ -2745,104 +2742,22 @@ export class Store extends Durable {
     })
   }
 
-  // The attachment keeps the identity across wakes. The directory supplies
-  // current standing for each frame, including a browser's visit to the app.
-  async #socketStanding(
-    local: ReturnType<typeof policy>,
-    person: string | null,
-    actor?: Actor | null,
-    held?: ReadOpts,
-    branch?: number,
-  ) {
-    let app = this.#get('app')
-    if (!this.#bind.STORE || !app) return false
-    let via = instrumentActor(actor)?.via
-    if (!person && via && held?.browsers?.length === 0 && held.level) {
-      return await this.#previewSocket(app, via, held, branch)
-    }
-    // Retire sockets opened by older links that impersonated their maker.
-    if (person && via == app && person != app) return false
-    let req = new Request('http://store', {
-      headers: {
-        'x-yak-app': app,
-        ...(person ? { 'x-yak-person': person } : {}),
-        ...(person && actor?.by && actor.by != person
-          ? { 'x-yak-actor': actor.by }
-          : {}),
-        ...(via ? { 'x-yak-via': via } : {}),
-        ...(held?.passes?.length ? { [PASSES]: held.passes.join(',') } : {}),
-      },
-    })
-    try {
-      await this.#recheck(req)
-      await this.#learn(req)
-      let v = this.#vouchOf(req)
-      let access = mode(req.headers.get('x-yak-access'))
-      if (
-        (held?.roles || v.roles) &&
-        (held?.level != v.level ||
-          (held?.roles ?? []).length != (v.roles ?? []).length ||
-          held?.roles?.some((role) => !v.roles?.includes(role)))
-      ) return false
-      if (
-        reads(access, v.level, v.friend) ||
-        !v.roles && reads(access, await local.levelOf(person, app))
-      ) {
-        this.#vouches.vouch(v)
-        return true
-      }
-    } catch (error) {
-      caught(error, { request: 'socket authorize', store: this.#name() })
-    }
-    if (person) this.#vouches.forget(actor, person)
-    return false
-  }
-
-  async #previewSocket(
-    app: string,
-    via: string,
-    held: ReadOpts,
-    branch?: number,
-  ) {
-    let dir = this.#directory()
-    let link = await dir.previewLinkAt(via)
-    if (!link || link.app != app) return false
-    let [{ targetOf }, { screen }, { reading, shows }] = await Promise.all([
-      import('@yaks/release/app-preview'),
-      import('@yaks/operator/screen-pair'),
-      import('@yaks/release/preview'),
-    ])
-    let [current, paired, drafts] = await Promise.all([
-      targetOf(dir, link.space, link.person, app),
-      link.screen ? screen(dir, link.screen) : null,
-      link.version == null ? dir.drafts({ eid: app }) : [],
-    ])
-    if (
-      !current.space || current.space.trashed || !current.app ||
-      current.app.trashed || !mayWrite(current.role) ||
-      link.screen && paired?.person != link.person
-    ) return false
-    let ticket = {
-      ...link,
-      of: link.draft,
-      screen: link.screen ?? undefined,
-      version: link.version ?? undefined,
-    }
-    let { withLegacy } = await import('@yaks/release/draft-choice')
-    let draft = shows(ticket, withLegacy(current.app, drafts))
-    let role = reading(ticket, !!draft) ? 'viewer' : current.role
-    if ((draft?.branch ?? undefined) != branch || role != held.level) {
-      return false
-    }
-    this.#vouches.vouch({
-      person: null,
-      via,
-      level: role,
-      title: null,
-      browsers: [],
-    })
-    return true
-  }
+  // Whether a socket may still be answered (@yaks/release/socket-standing).
+  #socketStanding = socketStanding({
+    app: () => this.#bind.STORE ? this.#get('app') : null,
+    directory: () => this.#directory(),
+    screen: async (dir, eid) =>
+      (await import('@yaks/operator/screen-pair')).screen(dir, eid),
+    learn: async (request) => {
+      await this.#recheck(request)
+      await this.#learn(request)
+    },
+    vouchOf: (request) => this.#vouchOf(request),
+    vouch: (value) => this.#vouches.vouch(value),
+    forget: (actor, person) => this.#vouches.forget(actor, person),
+    failed: (error) =>
+      caught(error, { request: 'socket authorize', store: this.#name() }),
+  })
 
   // Whom the kernel vouched for (@yaks/store/vouches).
   #vouches = vouches((request) => this.#vouchOf(request))
@@ -3005,59 +2920,20 @@ export class Store extends Durable {
     this.#graph.storage.tx((tx) => tx.patch(bundles))
   }
 
-  // What an app's store spends past its windows, bought from its space's one
-  // budget at what Cloudflare charges for the rows (@yaks/durable-object
-  // `pays`): a person's import of their own rows is a cost their space pays,
-  // never a count that stops it, and only a space whose budget is spent stops
-  // its store, until the window ends. The directory refuses the spend
-  // (@yaks/billing/meter-graph `spending`), and says why. A store with no
-  // space to pay from (none bound, or its app not in the directory) stops at
-  // its windows, as every object does.
+  // An app's store past its windows is paid for by its space
+  // (@yaks/billing/rows-bought).
   #paying = (name: string | null) => {
     if (name && this.kind == 'app') this.ceiling.pays(this.#rowsBought)
   }
 
-  #rowsBought: Payer = (kind, rows) => {
-    let env = this.#bind as Env
-    let eid = this.#get('app')
-    let unpaid = `this store is past its ${kind} rows for now, ` +
-      'and no space pays for more'
-    return eid && env.STORE
-      ? this.#buyRows(env, eid, kind, rows, unpaid)
-      : unpaid
-  }
-
-  #buyRows = async (
-    env: Env,
-    eid: string,
-    kind: 'read' | 'written',
-    rows: number,
-    unpaid: string,
-  ): Promise<true | string> => {
-    try {
-      let found = await this.#directory().appAt(eid)
-      if (!found) return unpaid
-      await stamp(env, {
-        entities: [{
-          entity: { eid: found.space.eid },
-          spend: {
-            month: monthOf(new Date(this.#now())),
-            models: rowDollars(kind, rows),
-            source: 'storage',
-            held: true,
-          },
-        }],
-      })
-      return true
-    } catch (error) {
-      let no = error as { name?: string; comp?: string; message?: string }
-      if (no?.name == 'Refused' && no.comp == 'spend') {
-        return String(no.message)
-      }
-      caught(error, { request: 'rows bought', store: this.#name() ?? '' })
-      throw error
-    }
-  }
+  #rowsBought = rowsBought({
+    app: () => this.#bind.STORE ? this.#get('app') : null,
+    directory: () => this.#directory(),
+    write: (mutation) => stamp(this.#bind as Env, mutation),
+    now: () => this.#now(),
+    failed: (error) =>
+      caught(error, { request: 'rows bought', store: this.#name() ?? '' }),
+  })
 
   // Face tools use the same app prefix and quota as uploads, and the same
   // budget as the app's models. This binding is private to the Store.

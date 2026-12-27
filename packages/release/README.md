@@ -241,6 +241,9 @@ takes the host's rows and its confirmation letters.
 
 ## Serving a preview
 
+`@yaks/release/socket-standing` says whether a socket a store holds, a preview
+link's included, may still be answered.
+
 `@yaks/release/app-preview` serves a draft at its private link and builds each
 state it reaches: `appPreviews(host)` takes the host's directory, stores, pages
 and app workers. `@yaks/release/preview` holds the rules it follows: where a

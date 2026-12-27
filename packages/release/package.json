@@ -69,6 +69,7 @@
     "./app-test-draft": "./app-test-draft.ts",
     "./draft-actions": "./draft-actions.ts",
     "./app-preview": "./app-preview.ts",
+    "./socket-standing": "./socket-standing.ts",
     "./remake": "./remake.ts",
     "./app-operations": "./app-operations.ts"
   },

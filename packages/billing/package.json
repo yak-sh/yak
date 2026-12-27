@@ -16,6 +16,7 @@
     "./graph": "./graph.ts",
     "./limit-notices": "./limit-notices.ts",
     "./meter": "./meter.ts",
+    "./rows-bought": "./rows-bought.ts",
     "./meter-graph": "./meter-graph.ts",
     "./metered": "./metered.ts",
     "./model-accounting": "./model-accounting.ts",

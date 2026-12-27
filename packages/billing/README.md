@@ -19,6 +19,8 @@ option: a directory (`billing-host`), a ledger, a payment provider.
 
 ## A space's month
 
+- `rows-bought`: `rowsBought(host)`, what an app's store spends past its
+  windows, bought from its space's budget
 - `meter`: a space's month as its plan and meter read it (`Metered`,
   `meteredOf`, `Meter`, `spent`): its budget, credit and visitors' share
   (`budget`, `limitOf`, `credited`, `visiting`, `left`), and the patches a spend
