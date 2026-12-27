@@ -13,6 +13,7 @@
     "./arrivals": "./arrivals.ts",
     "./conversions": "./conversions.ts",
     "./facebook": "./facebook.ts",
+    "./facebook-tool": "./facebook-tool.ts",
     "./firsts": "./firsts.ts",
     "./funnel-read": "./funnel-read.ts",
     "./funnel-step": "./funnel-step.ts",

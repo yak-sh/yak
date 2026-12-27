@@ -4369,6 +4369,8 @@
             "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/domains@0.2.43",
             "npm:@yaks/durable-object@0.2.43",
+            "npm:@yaks/effects@0.2.43",
+            "npm:@yaks/egress@0.2.43",
             "npm:@yaks/esbuild@0.2.43",
             "npm:@yaks/feedback@0.2.43",
             "npm:@yaks/fp@0.2.43",

@@ -68,6 +68,10 @@ approved calls. `app-guide` builds that guide from one release and caller, and
   command's
 - `app-command-run`: an app's commands as every door runs them (`appCommands`),
   over the declarations, app workers and customer record a host lends
+- `app-reach`: the apps a caller reaches (`appReach`): those of their spaces,
+  those they use as a customer, and one they address
+- `command-sources`: what the command pool runs beside apps' own commands
+  (`commandSources`): app services, MCP servers and connections
 - `app-views`: the pages an app's commands draw in, as `ui://` resources a
   caller lists and reads (`appViews`), and the news that they moved
   (`viewsMoved`, `reachChanged`)

@@ -2105,6 +2105,12 @@ importers:
       '@yaks/durable-object':
         specifier: 0.2.43
         version: link:../durable-object
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
+      '@yaks/egress':
+        specifier: 0.2.43
+        version: link:../egress
       '@yaks/esbuild':
         specifier: 0.2.43
         version: link:../esbuild
@@ -2141,6 +2147,9 @@ importers:
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react
@@ -2184,9 +2193,6 @@ importers:
       '@std/testing':
         specifier: npm:@jsr/std__testing@^1.0.0
         version: '@jsr/std__testing@1.0.21'
-      '@yaks/query':
-        specifier: 0.2.43
-        version: link:../query
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
