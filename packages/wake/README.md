@@ -361,10 +361,13 @@ that holds sets the next instant; when none does, `every` does, and a wake
 without one sleeps with `at` cleared. `rouse(graph, now)` arms each wake whose
 condition now holds at that cadence from `now`, when that is sooner than the
 instant it holds. `@yaks/wake/graph` calls it once each write commits
-(`rousing`), so the write that makes a condition hold is what wakes the wake.
-Each pass chooses every wake's cadence before writing its first wake. It reads
-each distinct `match` once and shares the answer across wakes. A wake's write
-can change the next pass's choices; each wake still writes separately.
+(`rousing`), so the write that makes a condition hold is what wakes the wake. On
+a host with `defer` whose store other processes write too, that pass runs behind
+the commit, commits made during it share the next, and the host waits for it
+before closing. Each pass chooses every wake's cadence before writing its first
+wake. It reads each distinct `match` once and shares the answer across wakes. A
+wake's write can change the next pass's choices; each wake still writes
+separately.
 
 ```ts
 import { assertEquals } from '@std/assert'

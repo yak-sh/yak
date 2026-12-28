@@ -291,6 +291,55 @@ test('a read past its longest is refused and frees its lane', async () => {
   }
 })
 
+// The box is why it is slow, so it is not told as slow, but it still holds a
+// lane others wait for (bug 5dc62b1c).
+test('a read the box holds past its longest frees its lane too', async () => {
+  for (let wait of [0, 1]) {
+    let { workers, restore } = fakes()
+    let clock = 0, told = 0
+    let due: { at: number; fn: () => void }[] = []
+    let reader = readThread('unused.json', {
+      now: () => clock,
+      // Held by the disk, or by other work on the CPUs.
+      measure: () => ({ cpu: 0, wait: wait * clock, read: 0 }),
+      starved: () => {},
+      diskStarved: () => {},
+      observe: (_thread, log) => {
+        log.add({ at: clock, state: 'D/folio_wait_bit_common' })
+        return () => {}
+      },
+      timer: (fn, ms) => {
+        let timer = { at: clock + ms, fn }
+        due.push(timer)
+        return () => due = due.filter((t) => t !== timer)
+      },
+    })
+    reader.overrun(() => void told++)
+    try {
+      let stuck = assertRejects(
+        () => Promise.resolve(reader.read('.doc')),
+        Refused,
+        'this read ran 120 s without an answer',
+      )
+      let to = (ms: number) => {
+        clock = ms
+        for (let timer of due.filter((t) => t.at <= clock)) {
+          due = due.filter((t) => t !== timer)
+          timer.fn()
+        }
+      }
+      for (let ms = 1000; ms < 120_000; ms += 1000) to(ms)
+      assertEquals([workers[0].ended, told], [false, 0])
+      for (let ms = 120_000; ms <= 122_000; ms += 1000) to(ms)
+      assertEquals([workers[0].ended, told], [true, 0])
+      await stuck
+    } finally {
+      await reader.close()
+      restore()
+    }
+  }
+})
+
 // A stopping web waits for its admitted writes, whose reads queue behind these
 // lanes. Reads nobody waits for, cancelled before the stop or let go with the
 // tool that asked them, give their workers up soon after.

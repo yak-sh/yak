@@ -155,8 +155,8 @@ let shut = (said: string, call: Call, by = asker()): string =>
  * less the time it was blocked on a disk others kept busy, so a busy box makes
  * no read slow: each is told once per box incident (./starvation.ts), a CPU
  * wait only once it is at least the read's own time. One the worker cuts off past its budget (@yaks/sqlite/budget) is a
- * refusal its caller hears, not a failure. A read told as slow that still runs
- * `longest` ms after its worker began it is refused to its caller and gives up
+ * refusal its caller hears, not a failure. A read that still runs
+ * `longest` ms after its worker began it, whatever held it, is refused to its caller and gives up
  * its worker: two that never ended once held both lanes, and the effects pool,
  * whose passes read here, stopped until the watchdog ended the process. A read asked `first` (a statement of
  * the journal feed's, which must keep up with what the store keeps, or a
@@ -181,7 +181,7 @@ export let readThread = (
     /** `grace` once the host is stopping */
     brief?: number
     slow?: number
-    /** ms a read may hold its lane, once it was told as slow */
+    /** ms a read may hold its lane, whatever slowed it */
     longest?: number
     /** ms an answer waits to have its prose drawn before it is given undrawn */
     draw?: number
@@ -414,8 +414,11 @@ export let readThread = (
       job.diskStarved = true
       diskStarved(waited(lane, job, ran, s), (error) => told(error))
     }
+    // The box's slowness excuses the report, never the lane: a read the disk
+    // held was looked at again for good, and the reads behind it waited.
+    if (looked && left > 0 && ran >= longest) return refuse(lane, job)
     if (!looked || at - due >= 1000 || left > 0) {
-      return again(Math.max(1000, left))
+      return again(Math.max(1000, Math.min(left, longest - ran)))
     }
     told(
       Object.assign(

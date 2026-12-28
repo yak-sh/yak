@@ -62,3 +62,71 @@ test('a wake that could not be armed is reported by its id', async () => {
   await g.apply([FERN])
   equal(told, ['world'])
 })
+
+// Its reads can queue behind slow ones for minutes, and the write has landed.
+test('a commit does not wait for rousing, which settles before the host closes', async () => {
+  let release = () => Promise.resolve() as void | Promise<void>
+  let open = Promise.withResolvers<void>(), catalogs = 0
+  let g: Graph = graph({
+    storage: store(),
+    vocab: home,
+    plugins: plugins({
+      get graph(): Graph {
+        return {
+          ...g,
+          read: async (q, o) => {
+            if (q == '.wake.while') catalogs++
+            await open.promise
+            return g.read(q, o)
+          },
+        }
+      },
+      defer: (run) => void (release = run),
+    }),
+  })
+  await g.apply([WORLD])
+  await g.apply([{ entity: { eid: 'note' }, entry: { name: 'note' } }])
+  await g.apply([FERN])
+  equal(catalogs, 1)
+  equal(wakeOf((await g.get(['world']))[0])?.at, undefined)
+  let settling = release()
+  open.resolve()
+  await settling
+  equal(typeof wakeOf((await g.get(['world']))[0])?.at, 'string')
+})
+
+test('a rousing that fails behind its commit is reported', async () => {
+  let release = () => Promise.resolve() as void | Promise<void>
+  let told: string[] = []
+  let g: Graph = graph({
+    storage: store(),
+    vocab: home,
+    plugins: plugins({
+      get graph(): Graph {
+        return { ...g, read: () => Promise.reject(new Error('no lane')) }
+      },
+      report: (error) => void told.push((error as Error).message),
+      defer: (run) => void (release = run),
+    }),
+  })
+  await g.apply([FERN])
+  await release()
+  equal(told, ['no lane'])
+})
+
+// Its host can be evicted without closing, so nothing may be left behind.
+test("a single owner's commit rouses before it answers", async () => {
+  let g: Graph = graph({
+    storage: store(),
+    vocab: home,
+    plugins: plugins({
+      get graph(): Graph {
+        return g
+      },
+      defer: () => {},
+    }, { singleOwner: true }),
+  })
+  await g.apply([WORLD])
+  await g.apply([FERN])
+  equal(typeof wakeOf((await g.get(['world']))[0])?.at, 'string')
+})
