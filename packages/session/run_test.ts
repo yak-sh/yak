@@ -1341,6 +1341,80 @@ test('a call whose worker crashed is recovered by the next, not ended or run aga
   assertEquals(statusOf(entries), 'settled')
 })
 
+// Calls a dead worker left held, whose own runs are spent: only the start-up
+// recovery takes them up.
+let left = async (s: Storage, name: string, calls: string[]) => {
+  let g = graph({ storage: s, vocab, plugins: [sessions()] })
+  await g.apply([
+    { entity: { eid: toolEid(name) }, tool: { name } },
+    { entity: { eid: 'w1' }, exit: {} },
+    ...ask('s1'),
+    {
+      entity: { eid: 's1:ask' },
+      entry: { session: 's1' },
+      ask: { through: 's1:in' },
+      attempt: {},
+    },
+    ...calls.map((id) => ({
+      entity: { eid: `s1:${id}` },
+      entry: { session: 's1' },
+      call: { to: toolEid(name), id, args: {}, source: 's1:ask' },
+      tool_async: {},
+      execution: { state: 'running', by: 'w1' },
+    })),
+  ], { trusted: true })
+}
+
+test('a recovered call that never ends holds back no other, and is handed back when its worker leaves', async () => {
+  let s = store(), time = clock(), stop = new AbortController()
+  let both = Promise.withResolvers<void>()
+  let hung = Promise.withResolvers<string>()
+  let begun: string[] = []
+  let { model } = script(() => done)
+  let tool: Runner['tools'][number] = {
+    name: 'read',
+    description: 'A read that hears no signal',
+    parameters: { type: 'object', properties: {} },
+    readOnly: true,
+    run: (_, ctx) => {
+      begun.push(ctx!.call.entity.eid)
+      if (begun.length == 2) both.resolve()
+      return hung.promise
+    },
+  }
+  await left(s, 'read', ['c1', 'c2'])
+  let p = proc(s, 'w2', model, {
+    tools: [tool],
+    stopping: stop.signal,
+    clock: time,
+    grace: 60_000,
+  })
+  let working = p.fx.work(p.g, stop.signal)
+  try {
+    await both.promise
+    stop.abort()
+    await time.advance(59_999)
+    let results = async () =>
+      (await transcript(p.g, 's1')).filter((b) => b.result).length
+    assertEquals(await results(), 0)
+    await time.advance(1)
+    await working
+    await p.fx.idle()
+    assertEquals(await results(), 2)
+    let entries = await transcript(p.g, 's1')
+    assertEquals(
+      entries.filter((b) => b.call).map((b) => (b.interrupted as Comp)?.code),
+      ['restart', 'restart'],
+    )
+    assertEquals(begun.sort(), ['s1:c1', 's1:c2'])
+  } finally {
+    stop.abort()
+    hung.resolve('late')
+    await working
+    await p.fx.idle()
+  }
+})
+
 // A worker leaves while its transcript waits on a child, and another takes the
 // call up once the child has stopped.
 let handed = await (async () => {

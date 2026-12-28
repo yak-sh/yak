@@ -1132,15 +1132,23 @@ export let running = (
       stop,
       () => halted(g, String(session), since),
     )
+    // A tool that does not hear its worker leave is let go as a step is, so
+    // it cannot hold the worker past its shutdown.
+    let drained = draining(r.stopping, stop, r.clock, r.grace)
     let signal = r.signal
       ? AbortSignal.any([r.signal, stop.signal])
       : stop.signal
     let s = await react(g, String(session), { ...deps, signal }, read)
-      .finally(unwatch)
+      .finally(() => {
+        drained()
+        unwatch()
+      })
     await r.each?.(s, String(session))
   }
   // Resume terminal children that still hold a place, and background calls
-  // claimed by a holder that exited or that the host says is gone.
+  // claimed by a holder that exited or that the host says is gone. Each call is
+  // owed a run of its own, so one that is slow holds back neither the others
+  // nor this one.
   let recover = async () => {
     let r = await ready
     if (pooled) {
@@ -1157,7 +1165,7 @@ export let running = (
       if (by == null || by == r.holder) continue
       let [holder] = await g.get([String(by)], ['exit'])
       if (holder?.exit || await r.gone?.(String(by) as Eid)) {
-        await tool(call.entity.eid)
+        await enqueue(g, 'session_tool', call.entity.eid)
       }
     }
   }
