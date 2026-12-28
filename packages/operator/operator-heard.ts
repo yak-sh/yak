@@ -6,7 +6,8 @@ import { deliveryField } from '@yaks/mail'
 import { authors } from '@yaks/provenance/authorship'
 import { idOf } from '@yaks/platform/listing'
 import { askedOf } from './operator-arrival.ts'
-import { appNotice } from './operator-source.ts'
+import { appNotice, cameBy } from './operator-source.ts'
+import { REPORTED } from './operator-trust.ts'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { Space } from '@yaks/platform/directory-types'
 
@@ -61,11 +62,13 @@ export let heardIn = async (
   if (!eids.length) return false
   if (worded(eids)) return true
   let rows = await g.read(
-    line`.entity.eid=${eids}&.fields=created,heard,operator_request.channel,operator_arrival.channel,notice,system,channel,content.body`,
+    line`.entity.eid=${eids}&.fields=created,heard,operator_request.channel,operator_arrival.channel,operator_watch,notice,system,channel,operator_channel,content.body`,
   )
   return rows.length < eids.length ||
     rows.some((b) =>
-      b.heard || askedOf(b)?.channel == 'app' ||
+      b.heard || b.operator_watch ||
+      (askedOf(b)?.channel == 'app' || askedOf(b)?.channel == 'error') ||
+      REPORTED.has(cameBy(b).name ?? '') ||
       appNotice(b, String((b.content as Comp | undefined)?.body ?? ''))
     )
 }

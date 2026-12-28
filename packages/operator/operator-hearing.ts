@@ -17,7 +17,7 @@ import {
 import { CHANNEL as PLATFORM } from '@yaks/mail/platform-news'
 import type { Request } from './operator-receive.ts'
 import { copyOf } from '@yaks/session/escalate'
-import { THREAD } from './operator-trust.ts'
+import { PersonalInput, THREAD } from './operator-trust.ts'
 import { SYSTEM_CHANNELS, UNASKED } from './operator-source.ts'
 import { currentStatus, topOf } from '@yaks/session'
 import { owns } from './operator-access.ts'
@@ -628,7 +628,16 @@ export let fire = async (
   if (!wake?.for || !wake.note?.trim()) return
   await give(
     { person: wake.for, channel, about: row.entity.eid },
-    what ? `${wake.note}\n\n${what}` : wake.note,
+    channel == 'subscription'
+      ? JSON.stringify({
+        ...(row.heard
+          ? { unverifiedSubscriptionNote: wake.note }
+          : { standingInstructions: wake.note }),
+        evidence: what,
+      })
+      : what
+      ? `${wake.note}\n\n${what}`
+      : wake.note,
     {
       entity: {
         eid: derivedEid(`operator-fired|${row.entity.eid}|${occurrence}`),
@@ -636,7 +645,11 @@ export let fire = async (
       ...row.heard ? { heard: {} } : {},
       ...row.withholds ? { withholds: row.withholds } : {},
     },
-  )
+  ).catch((error) => {
+    if (channel != 'subscription' || !(error instanceof PersonalInput)) {
+      throw error
+    }
+  })
 }
 
 /** How far back a text from someone the Operator texted from a person's own

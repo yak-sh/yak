@@ -1,3 +1,4 @@
+import { tellWatch, watchRecords } from '@yaks/operator/operator-watches'
 // An Operator's steps on its person's own machine: a platform admin who owns
 // a space with a tunnel, and chose their machine, is answered by the machine
 // behind it, through a stub gateway, and everyone else in the space by the
@@ -658,6 +659,7 @@ let shared = async (provider: Record<string, unknown> = {}) => {
       String((b.content as Comp | undefined)?.body).includes(words)
     )
   return {
+    session,
     comment: async (person: string, body: string) => {
       await holding()
       box.length = 0
@@ -710,6 +712,8 @@ test('no other way in gives a run on a person’s machine someone else’s words
   for (
     let [channel, by, system] of [
       ['thread', space.eid, true],
+      ['subscription', space.eid, true],
+      ['error', space.eid, true],
       ['email', bob, false],
       ['text', bob, false],
       ['chat', bob, false],
@@ -726,6 +730,57 @@ test('no other way in gives a run on a person’s machine someone else’s words
   }
   await run.give('chat', jeff, 'My own words')
   assertEquals(await run.said('My own words'), true)
+})
+
+test('a watch firing aimed at a personal-plan run is kept without waking it', async () => {
+  let run = await shared()
+  let wake = mint()
+  let row = {
+    entity: { eid: wake },
+    wake: {
+      target: run.session,
+      for: jeff,
+      note: 'Tell me when the row changes.',
+    },
+    watch: { query: '.doc' },
+  }
+  let [firing] = watchRecords(
+    row,
+    new Date().toISOString(),
+    'A changed row from Bob',
+  )
+  await store.g.apply([row, firing], { trusted: true })
+  box.length = 0
+  await tellWatch(store.g, firing.entity.eid, async ({ channel }, text) => {
+    await run.give(channel, space.eid, text, true)
+    return true
+  })
+  await drain(store)
+  let [saved] = await store.g.get([firing.entity.eid])
+  assertEquals((saved.doc as Comp).body, 'A changed row from Bob')
+  assertEquals(!!saved.completed, true)
+  assertEquals((saved.operator_watch as Comp).input, undefined)
+  assertEquals(await run.said('A changed row from Bob'), false)
+  assertEquals(box, [])
+})
+
+test('a fresh repair is hosted even when the person prefers their machine', async () => {
+  let { session, input } = await askOperator(
+    operator,
+    { person: jeff },
+    space,
+    { task: mint(), say: 'Investigate error #123' },
+    { channel: 'error' },
+  )
+  let [row] = await store.g.get([input])
+  assertEquals(row.heard, {})
+  box.length = 0
+  await drain(store)
+  assertEquals(box, [])
+  assertEquals(
+    (await transcript(store.g, session)).some((b) => !!b.output),
+    true,
+  )
 })
 
 test('a run on a hosted model still hears another member’s comment', async () => {

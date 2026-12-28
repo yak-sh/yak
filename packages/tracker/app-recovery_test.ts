@@ -1,3 +1,5 @@
+import { errors } from './app-errors-tool.ts'
+import { trackedHit } from './app-hit.ts'
 import { equal, test, throws } from '@yaks/testing'
 import { type Bundle, mint } from '@yaks/graph'
 import { FIXED, FIXING, repair, repairMessages } from './app-recovery.ts'
@@ -64,4 +66,33 @@ test("a failure already asked about still opens its app's task again, once a del
   reopened.length = 0
   await send(seen, [failure, report('again')])
   equal([seen.length, reopened], [1, [app.eid]])
+})
+
+test('a visitor’s words are retrieved as error evidence, never included in the repair ask', async () => {
+  let words = 'Unusual visitor-provided wording'
+  let occurrence = report(words)
+  await repair(
+    space.eid,
+    [occurrence],
+    directory,
+    () => Promise.resolve(false),
+    (_, __, { say }) => {
+      equal(say.includes(words), false)
+      equal(say.includes('app_errors'), true)
+      return Promise.resolve()
+    },
+    () => Promise.resolve(),
+  )
+  let result = await errors({ app: () => Promise.resolve({ space }) }, {
+    archive: () => Promise.resolve(0),
+    open: () =>
+      Promise.resolve([{
+        app,
+        hit: trackedHit({ ...occurrence, exception: { value: words } }),
+      }]),
+    words: () => Promise.resolve([]),
+    icon: () => Promise.resolve(undefined),
+  }, {})
+  equal(result.heard, true)
+  equal(result.text.includes(words), true)
 })

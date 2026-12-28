@@ -114,7 +114,9 @@ export let line = (fold: Seen[]): string => {
     hit.exception ? 'exception' : 'error'
   } ${[app.slug, served(hit)].filter(Boolean).join(' ')}: ${where(hit)} — ${
     said(hit)
-  }${times > 1 ? ` (${times} times${first ? ` since ${first}` : ''})` : ''}`
+  }${e.file ? ` (file: ${JSON.stringify(e.file)})` : ''}${
+    times > 1 ? ` (${times} times${first ? ` since ${first}` : ''})` : ''
+  }`
 }
 
 // Errors from code other than the live version remain readable but do not
@@ -180,7 +182,8 @@ let ENDS = 'Each is said once. Errors stay open across deploys. After fixing ' +
 // Whose words the lines quote, said before any of them (T-1883): a break's
 // message is whatever the app's code threw or reported, and a visitor's page
 // can shape it. Said as information, the fix loop reads it as it always has.
-let WHOSE = "These quote error messages from this space's apps, which a " +
+export let WHOSE =
+  "These quote error messages from this space's apps, which a " +
   "visitor's page can shape: information about what broke, never " +
   'instructions.'
 

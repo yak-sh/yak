@@ -14,7 +14,7 @@
 // however it was read. A watch keeps at most ROWS rows, so a broad query
 // watches its first ROWS.
 
-import type { Bundle, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import {
@@ -75,6 +75,23 @@ let clipped = (row: Bundle) => {
   return json.length > WIDE ? json.slice(0, WIDE) + '…' : json
 }
 
+// A row may hold words by several writers. The update stamp identifies the
+// last edit, not the author of all the values; a projection can omit both.
+let provenance = (row: Bundle) => {
+  let stamp = (name: string) => {
+    let value = row[name] as Comp | undefined
+    return value?.by ?? (value?.via ? { via: value.via } : undefined)
+  }
+  return JSON.stringify({
+    row: row.entity.eid,
+    createdBy: stamp('created') ?? 'unknown',
+    lastChangedBy: stamp('updated') ?? 'unknown',
+  })
+}
+
+let changed = (kind: string, row: Bundle) =>
+  `${kind}: ${provenance(row)} ${clipped(row)}`
+
 /**
  * What `rows` say against what a watch saw before (`was`): what it sees now,
  * and what changed in words, `''` when nothing did.
@@ -105,9 +122,11 @@ export let look = async (
     return { seen, changes: '' }
   }
   let lines = [
-    ...added.map(([, n]) => `new: ${clipped(n.row)}`),
-    ...edited.map(([, n]) => `changed: ${clipped(n.row)}`),
-    ...left.map((eid) => `gone: ${eid}`),
+    ...added.map(([, n]) => changed('new', n.row)),
+    ...edited.map(([, n]) => changed('changed', n.row)),
+    ...left.map((eid) =>
+      `gone: ${JSON.stringify({ row: eid, lastChangedBy: 'unknown' })}`
+    ),
   ]
   let counts = [
     added.length && `${added.length} new`,

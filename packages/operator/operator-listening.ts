@@ -65,6 +65,8 @@ import { CARRIED } from './operator-decisions.ts'
 import {
   COMMENT,
   PAGE,
+  PersonalInput,
+  REPORTED,
   strictness,
   THREAD,
   UNPROVEN,
@@ -331,6 +333,12 @@ export let usingOf = (
   effort?: string,
 ): Comp => ({ provider, model, ...effort ? { effort } : {} })
 
+// An admitted report remains hearsay even when a later turn reads it.
+let reported = (words: Intake): Intake =>
+  REPORTED.has(words.channel?.name ?? '')
+    ? { ...words, with: { ...words.with, heard: {} } }
+    : words
+
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
@@ -377,17 +385,13 @@ export let listeningOf = ({
     let was = await workingOf(store, session)
     // Every way in carries the session on before its words are written, so this
     // is where a run spending a person's own plan takes words from them alone.
-    let other = o.other || !!was && was.person != held.person
+    let other = o.other || REPORTED.has(o.channel ?? '') ||
+      !!was && was.person != held.person
     if (
-      o.other && onMachine(o.provider) ||
+      other && onMachine(o.provider) ||
       other && await onOwnMachine(g, session)
     ) {
-      throw refuse(
-        'access',
-        "That session runs on its person's own machine and plan, so only " +
-          'they can give it words. Comment on its task instead: it can read ' +
-          'the comment there.',
-      )
+      throw new PersonalInput()
     }
     spacedAt(store, space.eid)
     // A fixed bug's words carry on the stopped ones (operator-rerun.ts), so
@@ -565,13 +569,16 @@ export let listeningOf = ({
     asked?: string,
     from?: string,
     background = false,
+    channel?: string,
   ) =>
     chosen(
       await current(space.eid),
       asked,
       from,
       machines.serves(space, held.person),
-      machines.first(space, held.person, background),
+      REPORTED.has(channel ?? '')
+        ? undefined
+        : machines.first(space, held.person, background),
     )
 
   let preparing = async (held: Asker, space: Space) => {
@@ -595,8 +602,16 @@ export let listeningOf = ({
     asked?: string,
     from?: string,
     background = false,
+    channel?: string,
   ) => {
-    let selected = await selecting(held, space, asked, from, background)
+    let selected = await selecting(
+      held,
+      space,
+      asked,
+      from,
+      background,
+      channel,
+    )
     await preparing(held, space)
     return selected
   }
@@ -633,6 +648,7 @@ export let listeningOf = ({
         o.model,
         o.provider,
         UNASKED.has(o.channel ?? ''),
+        o.channel,
       ).then((model) => reached('admit_model', model)),
       prepared,
     ]).then(([selected]) =>
@@ -657,7 +673,6 @@ export let listeningOf = ({
       give: async (words, { files = [], said = '', with: more, turn } = {}) => {
         let channel = words.channel?.name
         let other = others(held, words)
-        let provider = other ? String((await using).provider) : undefined
         let theirs = words.by == held.person && !o.signup && !words.system &&
           !UNASKED.has(channel ?? '')
         let first = theirs && !words.with?.heard && !o.resume &&
@@ -716,22 +731,24 @@ export let listeningOf = ({
         notes.catch(() => {})
         let [selected, carried, inherited = [], opened] = await Promise.all([
           using,
-          carrying(
-            session,
-            held,
-            space,
-            {
-              files,
-              channel,
-              other,
-              provider,
-              confirm: o.confirm,
-              recordApp: o.recordApp,
-              contentApp: o.contentApp,
-              proposalReview: o.proposalReview,
-              ...o.signup ? { signup: o.signup } : {},
-            },
-            !o.signup && !o.resume,
+          using.then((selected) =>
+            carrying(
+              session,
+              held,
+              space,
+              {
+                files,
+                channel,
+                other,
+                provider: String(selected.provider),
+                confirm: o.confirm,
+                recordApp: o.recordApp,
+                contentApp: o.contentApp,
+                proposalReview: o.proposalReview,
+                ...o.signup ? { signup: o.signup } : {},
+              },
+              !o.signup && !o.resume,
+            )
           ).then((b) => reached('admit_carried', b)),
           more,
           opening
@@ -748,7 +765,7 @@ export let listeningOf = ({
           : words.channel
         let taking = take(
           g,
-          { ...words, channel: framed, using: selected },
+          { ...reported(words), channel: framed, using: selected },
           [carried, ...inherited, ...opened.map((b) => ({ ...b, notice: {} }))],
           { trusted: true },
         )
@@ -807,9 +824,8 @@ export let listeningOf = ({
     let [old] = await g.get([task])
     let newest = old ? await taskSession(g, task) : undefined
     let session = newest ?? o.session ?? crypto.randomUUID()
-    let using = readying(held, space, o.model, o.provider).then((m) =>
-      usingOf(m.model, m.provider)
-    )
+    let using = readying(held, space, o.model, o.provider, false, o.channel)
+      .then((m) => usingOf(m.model, m.provider))
     using.catch(() => {})
     return {
       session,
@@ -836,6 +852,7 @@ export let listeningOf = ({
             entity: { eid: task },
             task: {},
             doc: taskText(body),
+            ...REPORTED.has(channel?.name ?? '') ? { heard: {} } : {},
             filed: { project: space.eid },
             $actor: { by },
           }],
@@ -858,7 +875,7 @@ export let listeningOf = ({
         let taken = await take(
           g,
           {
-            ...words,
+            ...reported(words),
             id,
             body: newest || handoff ? body : JSON.stringify({ task: row }),
             using: selected,

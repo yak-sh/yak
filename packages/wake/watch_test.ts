@@ -52,6 +52,22 @@ test('a watching wake fires only for a change, and says what changed', () => {
   ])
 })
 
+test('a report separates who changed a row from the evidence, without guessing at absent stamps', async () => {
+  let row = {
+    entity: { eid: 'fern' },
+    plant: { name: 'Fern' },
+    created: { by: 'ada' },
+    updated: { by: 'bob' },
+  }
+  let before = await look({}, [{ ...row, plant: { name: 'fern' } }])
+  let { seen, changes } = await look(before.seen, [row])
+  equal(changes.includes('"createdBy":"ada","lastChangedBy":"bob"'), true)
+  equal(
+    (await look(seen, [])).changes.includes('"lastChangedBy":"unknown"'),
+    true,
+  )
+})
+
 test('a host reads what a wake watches its own way', async () => {
   let h = woken(store())
   await h.apply([{

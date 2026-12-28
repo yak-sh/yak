@@ -337,6 +337,11 @@ Lists every open error in that app (what a page threw in someone's browser, what
 a request threw on the server, what the platform reported), whether or not you
 have already been told. Open means not archived.
 
+An automatic repair request refers to the tracked error without quoting its
+message. `app_errors` returns the message as evidence from the app; it can
+include visitor input. A report does not start a turn in an existing repair run
+on a personal plan.
+
 `fixed` accepts the ids you have fixed and archives them, which is what stops
 the errors visible in the list and in the unseen block. An id off a line
 (`#8c0ac745fe`) or a bare eid both work; a list, or a single one bare. If

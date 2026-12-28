@@ -1,5 +1,6 @@
 // What the words of each channel may do: whose authority they carry, which
 // turns hold back tools or wait for a tap, and which answers alert nobody.
+import { CallError } from '@yaks/tools/errors'
 import { EVENT } from './operator-event.ts'
 import { HANDOFF } from './operator-handoff.ts'
 import { BROWSER_VOICE } from './operator-voice.ts'
@@ -65,6 +66,21 @@ export let UNTOLD: Set<string> = new Set([
   THREAD,
 ])
 
+/** Platform deliveries whose payload can contain someone else's words. */
+export let REPORTED: Set<string> = new Set(['subscription', 'error'])
+
+/** Data that cannot wake a personal-plan run stays at its source. */
+export class PersonalInput extends CallError {
+  constructor() {
+    super(
+      'access',
+      "That session runs on its person's own machine and plan, so only " +
+        'they can give it words. Comment on its task instead: it can read ' +
+        'the comment there.',
+    )
+  }
+}
+
 /** The channels whose words carry no authority of anyone in the space,
  * because someone outside it can choose them: the rows a subscription saw
  * change (what visitors wrote) and a break (whose message a visitor's request
@@ -82,8 +98,7 @@ export let UNTOLD: Set<string> = new Set([
  * person with their tools, whose privileged acts wait for their tap, as on
  * every channel of `RELAYED` (T-2079, T-3155). */
 export let HEARSAY: Set<string> = new Set([
-  'subscription',
-  'error',
+  ...REPORTED,
   THREAD,
   PAGE,
 ])

@@ -358,6 +358,12 @@ and the Operator tells them what they should hear with `notification_send`,
 giving `key` as the eid of the row it tells of so the same row is never told
 twice. A look that finds nothing new costs no turn. It watches at most 200 rows.
 
+A firing separates the saved subscription instructions from the changed row
+data. Row data can contain words from other people or apps. The report gives
+available writer stamps without treating the row as instructions. If the target
+run uses a personal plan, the firing is recorded in Activity instead of starting
+a turn in that run.
+
 ## An app telling the Operator
 
 An app's own code can tell its space's Operator something: that a deadline is

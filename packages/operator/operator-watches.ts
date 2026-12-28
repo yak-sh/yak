@@ -1,3 +1,4 @@
+import { PersonalInput } from './operator-trust.ts'
 import { type Bundle, composed, type Graph, type Plugin } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { type Occurrence, occurrenceOf, type Wake, watchOf } from '@yaks/wake'
@@ -65,15 +66,24 @@ let batchOf = ({ operator_watch: w, heard }: Firing) =>
   JSON.stringify([w.person, w.target ?? '', !!heard])
 
 let digestLine = (event: Firing) => {
-  let text = `${event.doc.title} ${event.doc.body}`.replace(/\s+/g, ' ').trim()
-  let summary = text.length > 1_200 ? text.slice(0, 1_199) + '…' : text
-  return `- ${summary} [Watch firing](#${event.entity.eid})`
+  let evidence = event.doc.body
+  let summary = evidence.length > 1_200
+    ? evidence.slice(0, 1_199) + '…'
+    : evidence
+  let { wake } = event.occurrence
+  return `Subscription ${wake}, [Watch firing](#${event.entity.eid}): ` +
+    JSON.stringify({
+      ...(event.heard
+        ? { unverifiedSubscriptionNote: event.doc.title }
+        : { standingInstructions: event.doc.title }),
+      evidence: summary,
+    })
 }
 
 /** Give the conversation a firing is for its words, with every other firing
  * that waits for the same one (the `operator_watch_tell` effect). */
 export let tellWatch = async (
-  g: Pick<Graph, 'read' | 'get'>,
+  g: Pick<Graph, 'read' | 'get' | 'apply'>,
   eid: string,
   give: Give,
 ) => {
@@ -88,19 +98,33 @@ export let tellWatch = async (
       (await g.read(
         line`.operator_watch.person=${person}&!operator_watch.input&!completed&.order=entity.eid&*`,
       ) as Firing[]).filter((b) => batchOf(b) == mine),
-    ([first, ...more], id, links) =>
-      give(
-        {
-          person,
-          channel: 'subscription',
-          about: first.occurrence.wake,
-          ...first.operator_watch.target
-            ? { resume: first.operator_watch.target }
-            : {},
-        },
-        [first, ...more].map(digestLine).join('\n'),
-        { entity: { eid: id }, ...first.heard ? { heard: {} } : {} },
-        links,
-      ),
+    async ([first, ...more], id, links) => {
+      try {
+        await give(
+          {
+            person,
+            channel: 'subscription',
+            about: first.occurrence.wake,
+            ...first.operator_watch.target
+              ? { resume: first.operator_watch.target }
+              : {},
+          },
+          [first, ...more].map(digestLine).join('\n'),
+          { entity: { eid: id }, heard: {} },
+          links,
+        )
+      } catch (error) {
+        if (!(error instanceof PersonalInput)) throw error
+        // No turn was admitted. The data stays in Activity and is not owed again.
+        await g.apply(
+          links.map(({ entity, $was }) => ({
+            entity,
+            $was,
+            completed: {},
+          })),
+          { trusted: true },
+        )
+      }
+    },
   )
 }

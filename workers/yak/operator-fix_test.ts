@@ -112,8 +112,14 @@ test('a break starts one Operator run that fixes the app', async () => {
     assertEquals(missing.status, 400)
     await missing.body?.cancel()
     await answered(4)
+    assertEquals(
+      JSON.stringify(model.asked[3].input).includes(
+        'no component called nothing',
+      ),
+      false,
+    )
     assertStringIncludes(
-      JSON.stringify(model.asked[3].input),
+      await agent.tool('app_errors', app),
       'no component called nothing',
     )
     // It is taken up in the app's one task, where the first fix is in view,
@@ -165,8 +171,14 @@ test('a break starts one Operator run that fixes the app', async () => {
       }],
     })
     await answered(asked + 1)
+    assertEquals(
+      JSON.stringify(model.asked.at(-1)!.input).includes(
+        'no component called spent',
+      ),
+      false,
+    )
     assertStringIncludes(
-      JSON.stringify(model.asked.at(-1)!.input),
+      await agent.tool('app_errors', app),
       'no component called spent',
     )
     assertEquals(model.asked.length, asked + 1)
@@ -328,7 +340,8 @@ test('a broken release reaches the Operator, which can roll back only that app',
     let [first, versions, refused] = model.asked.map(({ input }) =>
       JSON.stringify(input)
     )
-    assertStringIncludes(first, file)
+    assertEquals(first.includes(file), false)
+    assertStringIncludes(await agent.tool('app_errors', args), file)
     assertStringIncludes(first, 'in version 2')
     assertStringIncludes(first, 'app_rollback')
     assertStringIncludes(versions, 'v2 (live)')

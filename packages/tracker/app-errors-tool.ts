@@ -1,5 +1,5 @@
 import type { Comp } from '@yaks/graph'
-import { folds, line, type Seen } from '@yaks/tracker/unseen'
+import { folds, line, type Seen, WHOSE } from '@yaks/tracker/unseen'
 import { text } from '@yaks/tools/arguments'
 
 /** What this tool reads of its host's way to an app (`args`' `space` and
@@ -41,7 +41,7 @@ export let errors = async <At extends { space: S }, S>(
   reach: Reaching<At>,
   diagnostics: Diagnostics<At>,
   args: Comp,
-): Promise<{ text: string; space: S }> => {
+): Promise<{ text: string; space: S; heard?: true }> => {
   let done = errorSelection(args)
   let at = await reach.app(args, !!done, !done)
   let gone = done ? await diagnostics.archive(at, done) : 0
@@ -51,7 +51,10 @@ export let errors = async <At extends { space: S }, S>(
     diagnostics.words(at),
     diagnostics.icon(at),
   ])
-  let said = [...gone ? [`archived ${gone}`] : [], ...folds(seen).map(line)]
+  let said = [
+    ...gone ? [`archived ${gone}`] : [],
+    ...seen.length ? [WHOSE, ...folds(seen).map(line)] : [],
+  ]
   let warnings = [
     ...words,
     ...icon ? [icon] : [],
@@ -63,5 +66,6 @@ export let errors = async <At extends { space: S }, S>(
       ...warnings.map((one) => `warning: ${one}`),
     ].join('\n'),
     space: at.space,
+    ...(seen.length || warnings.length) ? { heard: true } : {},
   }
 }
