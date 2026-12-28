@@ -760,12 +760,17 @@ test("a call's turns answered together, and the helper they start, are each said
   let forked = (r: Request) =>
     /fork of (?:the|this) conversation/.test(JSON.stringify(r.items))
   let reply = (text: string) => [{ kind: 'assistant' as const, text }]
+  let STARTED = 'Adding a recipe now.'
+  let started = Promise.withResolvers<void>()
   let operator = operating(
     store,
     env,
-    operatorModel((req) => {
+    operatorModel(async (req) => {
       let last = req.items.at(-1)
-      return Promise.resolve({
+      // The helper runs beside the turn that started it, and each answer is
+      // said as it is written: this one finishes after that turn is heard.
+      if (forked(req)) await started.promise
+      return {
         id: crypto.randomUUID(),
         model: req.model,
         cost: 0,
@@ -774,14 +779,14 @@ test("a call's turns answered together, and the helper they start, are each said
           : last?.kind == 'user' && /Added Garlic/.test(last.text)
           ? reply('Done: Garlic Butter Chicken is in your recipe box.')
           : last?.kind == 'result'
-          ? reply('Adding a recipe now.')
+          ? reply(STARTED)
           : [{
             kind: 'call' as const,
             id: crypto.randomUUID(),
             name: 'fork',
             args: JSON.stringify({ title: 'Add a random recipe' }),
           }],
-      })
+      }
     }),
   )
   // As on Jeff's call of 2026-11-05: a request, and a fragment of the next
@@ -810,6 +815,7 @@ test("a call's turns answered together, and the helper they start, are each said
   handleChannels(operator, env, {
     voice: (_, answer) => {
       c.call.answered(answer.text)
+      if (answer.text == STARTED) started.resolve()
       return Promise.resolve({})
     },
   })
@@ -823,7 +829,7 @@ test("a call's turns answered together, and the helper they start, are each said
   await until(() => c.played() >= 3)
   equal(c.said, [
     HI,
-    'Adding a recipe now.',
+    STARTED,
     'Added Garlic Butter Chicken.',
   ])
   // Each request has its answers, and each reached the caller.
