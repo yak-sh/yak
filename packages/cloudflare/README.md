@@ -620,9 +620,9 @@ workers/yak/wrangler.ts is one.
   Objects take the new code at once rather than on their deferred schedule.
 - Wrangler attaches the queue consumers a config names and never detaches one it
   stopped naming, and Cloudflare refuses an upload with no `queue` handler while
-  one is attached. A deploy refused for that detaches the Worker from the queues
-  its config no longer names and runs again (`./consumers`). The queues and
-  their messages stay.
+  one is attached. A Worker refused for that waits for its turn to go live, is
+  then detached from the queues its config no longer names, and deploys again
+  (`./consumers`). The queues and their messages stay.
 
 `./guard` decides which commit may go live, since builds finish in any order:
 `seen(root, live)` says whether each live commit is ahead of the checkout's, and
