@@ -888,6 +888,10 @@ let sleep = (ms: number, signal: AbortSignal) =>
  * grows for as long as they go on: a merge of the box's substring index took
  * it past 3 GB (T-11628). So a window waits for the WAL to be cut back, but no
  * longer than `idle`, since a long read elsewhere can hold it.
+ *
+ * `held` is looked at before each window (./db.ts `held`). While it says so, no
+ * chore runs and no free pages are given back, the work that can be put off for
+ * as long as anyone likes; owed schema work and the dailies go on.
  */
 export let tend = async (
   driver: Driver,
@@ -898,6 +902,7 @@ export let tend = async (
     daily?: Daily[]
     chores?: Chore[]
     full?: () => boolean
+    held?: () => boolean
   },
 ): Promise<void> => {
   let idle = opts.idle ?? 60_000
@@ -918,7 +923,9 @@ export let tend = async (
     await drained()
     if (opts.signal.aborted) return
     let at = performance.now()
-    let did = work(driver, Date.now(), daily, SIZES, opts.chores)
+    let did = opts.held?.()
+      ? work(driver, Date.now(), daily, { ...SIZES, slack: Infinity })
+      : work(driver, Date.now(), daily, SIZES, opts.chores)
     if (did && 'error' in did) opts.report?.(did.error, did.name)
     let held = performance.now() - at
     let more = did && !('error' in did)

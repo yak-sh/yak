@@ -141,6 +141,27 @@ export let filled = (d: Driver, wal: number): () => boolean => {
   }
 }
 
+/** Whether upkeep of this database is held: a file named `<database>-hold`
+ * lies beside the one SQLite opened, whatever it holds. Making that file needs
+ * no lock and no restart, so it stops the work when the work is what holds the
+ * lock. For a graph opened through a link:
+ *
+ * ```sh
+ * touch "$(readlink -f ~/.yak/yak.db)-hold"
+ * ``` */
+export let held = (d: Driver): () => boolean => {
+  let main = d.query({ t: 'pragma', name: 'database_list' })
+    .find((r) => r.name == 'main')
+  let hold = `${main!.file}-hold`
+  return () => {
+    try {
+      return !!io.statSync(hold)
+    } catch {
+      return false
+    }
+  }
+}
+
 // Whether a statement leaves the WAL as it was: a query, a setting read, or a
 // transaction's edge. Anything else may have written, as giving free pages back
 // (./owe.ts `reclaim`) does, a pragma that sets nothing.

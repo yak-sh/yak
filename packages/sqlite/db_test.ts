@@ -15,7 +15,7 @@ import {
   val,
 } from '@yaks/sql'
 import { open as checkpointing } from './checkpoint_worker.ts'
-import { due, filled, open } from './db.ts'
+import { due, filled, held, open } from './db.ts'
 
 let value = (v: number) => select({ cols: [as(val(v), 'value')] })
 
@@ -264,7 +264,7 @@ test('the WAL is looked at once a write ends, and not after a read', () => {
   assertEquals(ran({ t: 'begin' }, read, { t: 'commit' }), [0, false])
 })
 
-test('a WAL past its mark is seen through a symlink to the file', () => {
+test('a WAL past its mark, and a hold on upkeep, are seen through a symlink to the file', () => {
   let dir = Deno.makeTempDirSync()
   Deno.mkdirSync(`${dir}/disk`)
   Deno.writeFileSync(`${dir}/disk/graph.db`, new Uint8Array())
@@ -275,6 +275,14 @@ test('a WAL past its mark is seen through a symlink to the file', () => {
     let size = Deno.statSync(`${dir}/disk/graph.db-wal`).size
     assert(filled(sql, size)())
     assert(!filled(sql, size + 1)())
+    // So is the file that holds its upkeep, as it comes and goes.
+    let holding = held(sql),
+      hold = `${Deno.realPathSync(dir)}/disk/graph.db-hold`
+    assert(!holding())
+    Deno.writeFileSync(hold, new Uint8Array())
+    assert(holding())
+    Deno.removeSync(hold)
+    assert(!holding())
   } finally {
     sql.close()
     Deno.removeSync(dir, { recursive: true })
