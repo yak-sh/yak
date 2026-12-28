@@ -241,7 +241,9 @@ id like `T-123` still resolve to it. List `@yaks/reach` in a stack to use it:
 - `@yaks/reach/vocab` declares `moved`, and `carried{}` for the copy in the
   store that took it: work somebody already has in hand.
 - `@yaks/reach/graph` adds a line to `graph_show` saying where the entity went,
-  as `T-45@yaks.app (jeff/recipes)`.
+  as `T-45@yaks.app (jeff/recipes)`. A tool refused the entity because it is no
+  longer the kind it takes says the same, with the `yak` command that calls that
+  tool there. The option `as` names the saved account that command runs as.
 - `@yaks/reach/views` draws it as a link to the space's Tasks page, in a browser
   and a terminal.
 - `movedTo` (`@yaks/reach/moved`) reads the label and the link off a bundle.

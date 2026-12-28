@@ -15,6 +15,16 @@ and give the task's words and feedback. Follow the returned task with
 `checks` account, so for a fixture in `checks` use `--space checks --as checks`
 with no `--provider`; its Operator answers on the hosted model.
 
+To start a run on a task a space already holds, no chat is needed:
+
+```sh
+yak --host yaks.app --as <tunnel-owner> session spawn <task> --space <space>
+```
+
+It runs on the tunnel owner's machine, on its subscription, with any `--model`
+that machine serves, and its report goes on the task. `session_spawn` here with
+the old id of a task that moved is refused with this command filled in.
+
 - **Serving an app**: `apps.ts` serves its files and `./api/*`; `door.ts` hands
   the store the caller's standing, including its access mode (`x-yak-access`).
   Every HTML page leaving for a browser is woven the platform's inline scripts

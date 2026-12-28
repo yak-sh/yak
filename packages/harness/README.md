@@ -2349,9 +2349,11 @@ reply as it arrives:
 `serve` lists providers by `provider.name`, each one a provider plugin the same
 config names. Without it there is no route, so listing the harness lends no
 subscription, and a model only an unlisted provider serves is refused
-(`provider`). The providers load at the first step. The route does not say who
-may ask: the machine opens the path to the other host as it opens any other, for
-example in [@yaks/tunnel](../tunnel/README.md)'s `routes`.
+(`provider`). The providers load at the first step. A provider whose plan has no
+room left answers no step (`limit`), as a step this machine takes itself is
+refused: past a plan's limit, a request spends paid credits. The route does not
+say who may ask: the machine opens the path to the other host as it opens any
+other, for example in [@yaks/tunnel](../tunnel/README.md)'s `routes`.
 
 The other host sends a step with
 [@yaks/model/step](../model/README.md#a-provider-served-by-a-machine)'s

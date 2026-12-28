@@ -19,6 +19,7 @@ import { chatted } from '@yaks/operator/testing-conversations'
 import { operatorMemory } from './operator-memory-fixture.ts'
 import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
 import { drain } from '@yaks/operator/operator-drain'
+import { calledIn } from '@yaks/operator/operator-called'
 import { operating, operatorChoice } from './operator-lent.ts'
 import { resumeWaiting } from '@yaks/operator/operator-wait'
 import {
@@ -506,6 +507,83 @@ test('a machine-only turn whose machine has no allowance cannot spend on a hoste
   } finally {
     spent = []
   }
+})
+
+// A run started on a task of the family space with no chat, its caller's words
+// alone saying what answers it.
+let spawned = async (person: string, args: Record<string, unknown> = {}) => {
+  let task = mint()
+  await familyStore.g.apply([
+    {
+      entity: { eid: task },
+      task: {},
+      doc: { title: 'Rename the Photos tab' },
+    },
+  ], { trusted: true })
+  box.length = hosted.length = 0
+  await calledIn(
+    {
+      store: familyStore,
+      work: () => Promise.resolve(familyOperator),
+      chat: () => Promise.reject(new Error('no chat opens')),
+    },
+    { person, role: 'owner', space: family.eid },
+    family,
+    { id: mint(), to: 'session_spawn', args: { task, ...args } },
+  )
+  await drain(familyStore)
+  let [row] = await familyStore.g.read(q`.session.task=${task}`)
+  let entries = await transcript(familyStore.g, row.entity.eid)
+  return {
+    // The model answers without closing its task, so it is asked once more to:
+    // what matters is who answered every step.
+    box: [...new Set(box)],
+    hosted: [...new Set(hosted.map((r) => r.model))],
+    using: entries.find((b) => b.using && !b.ask)?.using,
+  }
+}
+
+test('a run started with no chat is answered by its caller’s machine, on any model named, and the space pays nothing', async () => {
+  assertEquals(await spawned(jeff), {
+    box: [lent.model],
+    hosted: [],
+    using: on('machine-only', lent.model),
+  })
+  // A model this store has no row for.
+  assertEquals(await spawned(jeff, { model: 'gpt-6.1-terra' }), {
+    box: ['gpt-6.1-terra'],
+    hosted: [],
+    using: on('machine-only', 'gpt-6.1-terra'),
+  })
+})
+
+test('a run started with no chat takes a hosted provider and model by name', async () => {
+  let { provider } = operatorChoice(env)
+  assertEquals(
+    await spawned(jeff, { provider, model: paid.name }),
+    { box: [], hosted: [paid.name], using: on(provider, paid.name) },
+  )
+})
+
+test('a run started with no chat on a registered machine’s CLI is left for that machine', async () => {
+  let machine = mint(), provider = 'claude on mbp'
+  await familyStore.g.apply([
+    { entity: { eid: machine }, machine: {}, doc: { title: 'mbp' } },
+    {
+      entity: { eid: identityEid('provider', [provider]) },
+      provider: {
+        name: provider,
+        transport: 'process',
+        api: 'claude',
+        machine,
+      },
+    },
+  ], { trusted: true })
+  assertEquals(await spawned(jeff, { provider }), {
+    box: [],
+    hosted: [],
+    using: { provider: identityEid('provider', [provider]) },
+  })
 })
 
 test('words that name their own model, as a call’s do, are answered by the hosted one', async () => {

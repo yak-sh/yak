@@ -45,7 +45,7 @@
         },
         "chat": {
           "type": "string",
-          "description": "The session the run reports to, by its id (on yaks.app, the task or session operator_chat returned). On yaks.app, name this or a provider. The host then settles the provider and account, and model may be any name it knows"
+          "description": "The session the run reports to, by its id (on yaks.app, the task or session operator_chat returned). The host then settles the provider and account, and model may be any name it knows. On yaks.app a run needs no chat: with no provider either, it asks your own machine where a tunnel of yours serves you, and otherwise name a model or a provider. A tier is not read there: name a model"
         },
         "report": {
           "type": "string",

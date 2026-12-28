@@ -6,10 +6,12 @@ import type { Calling } from './operator-calling.ts'
 import { conversant, owns } from './operator-access.ts'
 import { writes } from '@yaks/member'
 import { refuse } from '@yaks/tools/arguments'
-import { commandRef, refusalWords } from '@yaks/tools/errors'
+import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { worded } from '@yaks/tools/result'
 import { valueIn } from '@yaks/tools/value'
-import { addressed, type Bundle } from '@yaks/graph'
+import { MACHINE_ONLY } from '@yaks/model/machine'
+import { seed } from '@yaks/session/seed'
+import { addressed, type Bundle, type Comp } from '@yaks/graph'
 import { WORK, worked } from './app-working.ts'
 import type { Role } from '@yaks/platform/directory-types'
 import type { Asker } from './operator-working.ts'
@@ -62,12 +64,54 @@ let reading = async ({ store }: Host, held: Held, to: string, args: Args) => {
   return JSON.parse(String((said.content as { body: string }).body))
 }
 
-let working = async (
-  { store, work }: Host,
+// The provider and model of a run that reports to no chat, settled as the
+// Operator settles its own: by any name it knows, whether or not this store
+// has a row for it, and written here so the run's request can point at them.
+// Naming no provider asks the caller's own machine where one serves them, so
+// their subscription answers and the space pays nothing. A provider a
+// registered machine lends (@yaks/spawn/machines) is left as named.
+let settled = async (
+  { store: { g }, work }: Host,
   held: Held,
   space: Space,
-  { to, args, talk }: Calling,
+  args: Args,
+): Promise<Args> => {
+  let named = async (comp: 'provider' | 'model') => {
+    let said = args[comp] ? String(args[comp]) : undefined
+    if (!said) return {}
+    let eid = (await g.address([said], comp)).get(said) ?? said
+    let row = (await g.get([eid], [comp]))[0]?.[comp] as Comp | undefined
+    return { row, name: String(row?.name ?? said) }
+  }
+  let [from, model] = await Promise.all([named('provider'), named('model')])
+  if (from.row?.machine) return args
+  let choose = async (provider?: string) =>
+    (await work()).choose(held, space, model.name, provider)
+  let own = () =>
+    choose(MACHINE_ONLY).catch((error) => {
+      if (!(error instanceof CallError)) throw error
+    })
+  let chosen = from.name
+    ? await choose(from.name)
+    : await own() ?? (model.name ? await choose() : undefined)
+  if (!chosen) return args
+  let rows = seed(chosen)
+  let kept = (await g.get(rows.map((b) => b.entity.eid))).filter(Boolean)
+  if (kept.length < rows.length) await g.apply(rows, { trusted: true })
+  let [provider, asked] = rows.map((b) => b.entity.eid)
+  return { ...args, provider, model: asked }
+}
+
+let working = async (
+  host: Host,
+  held: Held,
+  space: Space,
+  { to, args: given, talk }: Calling,
 ) => {
+  let { store, work } = host
+  let args = to == 'session_spawn' && !given.chat
+    ? await settled(host, held, space, given)
+    : given
   if (
     to == 'machine_register' && args.browser_key_hash != null &&
     held.role != 'owner'

@@ -4,6 +4,7 @@
 // composed handler the way a tunnel's gateway does.
 import { compose } from '@yaks/cli/host'
 import { edgeEid } from '@yaks/edge'
+import { mint } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import type { Plug } from '@yaks/host'
 import { type Model, ModelError } from '@yaks/model'
@@ -24,7 +25,7 @@ let stub = (name: string): Model => (request) => {
 
 // A machine whose config names two providers, `kept` and `lent`, each serving
 // one model under a name of its own, with the step path open to its tunnel.
-let machine = async (serve?: string[]) => {
+let machine = async (serve?: string[], used?: number) => {
   let harness: Plug = {
     use: '@yaks/harness',
     with: {
@@ -64,6 +65,26 @@ let machine = async (serve?: string[]) => {
     }),
     { trusted: true },
   )
+  // `lent` spends the plan of a CLI, whose window here reads `used` percent.
+  if (used != null) {
+    let plan = identityEid('provider', ['plan'])
+    await host.graph.apply([
+      { entity: { eid: plan }, provider: { name: 'plan' } },
+      {
+        entity: { eid: identityEid('provider', ['lent']) },
+        provider: { plan },
+      },
+      {
+        entity: { eid: mint() },
+        rate_limit: {
+          provider: plan,
+          window: 10080,
+          used,
+          resets: new Date(Date.now() + 3_600_000).toISOString(),
+        },
+      },
+    ], { trusted: true })
+  }
   // The other host, reaching this one the way the tunnel's gateway does.
   let through = forwarding({
     fetch: async (at, init) => {
@@ -117,6 +138,19 @@ let silent = await (async () => {
     await host.close()
   }
 })()
+
+let planned = await Promise.all([99, 100].map(async (used) => {
+  let { host, ask } = await machine(['lent'], used)
+  try {
+    return await coded(ask('lent-model'))
+  } finally {
+    await host.close()
+  }
+}))
+
+test('a provider whose plan is used up answers no step, which would spend paid credits', () => {
+  equal(planned, ['answered', 'limit'])
+})
 
 test('a step through the tunnel is answered by a provider the config serves, streamed', () => {
   equal(serving.lent, [

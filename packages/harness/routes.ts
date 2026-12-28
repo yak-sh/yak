@@ -19,12 +19,13 @@
 import type { Route } from '@yaks/api'
 import { signins } from '@yaks/connections'
 import type { Host } from '@yaks/host'
-import { type Model, serving } from '@yaks/model'
+import { identityEid } from '@yaks/graph/identity'
+import { type Model, ModelError, serving } from '@yaks/model'
 import { answering, PATH, TURN } from '@yaks/model/step'
 import * as systemProcess from '@yaks/process/system'
 import { pooledHttp } from './http.ts'
 import type { Opts } from './local.ts'
-import { configured, lending } from './providers.ts'
+import { accounts, configured, lending } from './providers.ts'
 import { hosted } from './store.ts'
 import { type Turns, turns } from './turns.ts'
 
@@ -52,6 +53,29 @@ let named = (
     )
   }
   return Object.fromEntries(names.map((name) => [name, all[name]]))
+}
+
+// Each provider, asked nothing while the plan it spends has no room, as a step
+// this machine takes itself is not (@yaks/session/accounts `accountUsing`):
+// past a plan's limit a request spends paid credits.
+let within = (
+  h: Parameters<typeof accounts>[0],
+  env: Parameters<typeof accounts>[1],
+  all: Record<string, Model>,
+): Record<string, Model> => {
+  let { account } = accounts(h, env, all)
+  if (!account) return all
+  return Object.fromEntries(
+    Object.entries(all).map(([name, model]) => {
+      let provider = identityEid('provider', [name])
+      let ask: Model = async (req) => {
+        let { spent } = await account({ provider }, { continuing: true })
+        if (spent) throw new ModelError('limit', spent)
+        return await model(req)
+      }
+      return [name, Object.assign(ask, model)]
+    }),
+  )
 }
 
 /** `POST /model/step`: one model step, answered from the providers `serve`
@@ -113,7 +137,8 @@ let steps = (
           options.env ?? systemProcess.env.get,
         ),
       )
-      return named({ ...all, ...options.providers }, names)
+      let env = options.env ?? systemProcess.env.get
+      return within(h, env, named({ ...all, ...options.providers }, names))
     })()
   let serve: Model = async (request) =>
     await serving(host.graph, await providers())(request)

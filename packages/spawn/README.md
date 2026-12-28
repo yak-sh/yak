@@ -188,6 +188,12 @@ start work under a chat, which model answers, what a child starts with and which
 `machine` can be reached. A host that lends nothing starts the child on the
 chat's own model. yaks.app lends @yaks/operator's `helpersFor`.
 
+On yaks.app a run needs no `chat`. The space's Operator settles its provider and
+model (@yaks/operator/operator-called), and `model` may be any name it knows.
+With no `provider`, the run asks the caller's own machine where a tunnel of
+theirs serves them (`machine-only`), so their subscription answers and the space
+pays nothing. For anyone else, name a `model` or a `provider`.
+
 A task takes one run at a time. A spawn on a task that a run is parked on
 ([below](#carrying-a-session-on)), whose run a wake has asked for or started, or
 whose earlier session is still at work after losing its claim, starts nothing:

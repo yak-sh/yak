@@ -114,8 +114,16 @@ let written = (vocab: Graph['vocab'], comp: string) => {
 // What an entity named in place of a `kind` is: its title and the components
 // written to it, and the `kind` it refers to where it holds one (a task's filed.project), which
 // is most often the one the caller meant.
-let otherwise = async (graph: Graph, eid: string, kind: string) => {
+let otherwise = async (
+  graph: Graph,
+  eid: string,
+  kind: string,
+  tool: Parameters<typeof resolved>[0],
+) => {
   let [row] = await graph.get([eid])
+  // A plugin that knows more of it, such as where it went, says so instead.
+  let told = row && graph.plugins.flatMap((p) => p.remark?.(row, tool) ?? [])
+  if (told?.length) return told.join('; ')
   let comps = Object.keys(row ?? {}).filter((c) => written(graph.vocab, c))
   let title = (row?.doc as { title?: unknown } | undefined)?.title
   let pointed = comps.flatMap((c) =>
@@ -158,7 +166,9 @@ let holding = async (
  * entity; a read may still ask about a missing or deleted durable eid.
  */
 export let resolved = async (
-  tool: Pick<NamedTool, 'scope' | 'inputSchema' | 'readOnly'>,
+  tool:
+    & Pick<NamedTool, 'scope' | 'inputSchema' | 'readOnly'>
+    & Partial<Pick<NamedTool, 'noun' | 'verb'>>,
   args: Args,
   graph: Graph,
 ): Promise<Args> => {
@@ -218,7 +228,7 @@ export let resolved = async (
           kind,
           `${said[i]} names no ${kind}: ${
             row && row[TOMBSTONE] == null
-              ? await otherwise(graph, eids[i], kind)
+              ? await otherwise(graph, eids[i], kind, tool)
               : `nothing here has that id`
           }; ${namedBy(graph.vocab, kind)}`,
         )
