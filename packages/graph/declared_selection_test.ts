@@ -63,6 +63,44 @@ await graphTests(async ({ adapter, test, store }) => {
     assertEquals(evaluated, binds ? 2 : 0)
   })
 
+  test('a rule needing two components asks nothing of an entity wearing one', async () => {
+    let both = ready([{ name: 'both', match: '.input .other, +!output' }])
+    let asked = async (batch: Bundle[]) => {
+      let evaluated = 0
+      let out = await storage.tx((tx) =>
+        settle(both, batch, {
+          ...tx,
+          ...tx.bindings && {
+            bindings: (plans, ...args) => {
+              evaluated += plans.length
+              return tx.bindings!(plans, ...args)
+            },
+          },
+        }, vocab)
+      )
+      return { evaluated, output: output(out) }
+    }
+    assertEquals(
+      await asked([
+        { entity: { eid: 'old' }, doc: { title: 'one of them' } },
+        { entity: { eid: 'apart' }, other: {} },
+      ]),
+      { evaluated: 0, output: false },
+    )
+    // One is stored and the other arrives; then both arrive in two patches.
+    assertEquals(
+      (await asked([{ entity: { eid: 'old' }, other: {} }])).output,
+      binds,
+    )
+    assertEquals(
+      (await asked([
+        { entity: { eid: 'split' }, input: {} },
+        { entity: { eid: 'split' }, other: {} },
+      ])).output,
+      binds,
+    )
+  })
+
   let scenario = async (match: string) =>
     graph({
       vocab,

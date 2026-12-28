@@ -202,13 +202,16 @@ export let emitted = (
 }
 
 // A binding must touch an entity in this batch, not necessarily a component
-// this batch changed. Index a necessary *presence* on every possible anchor
-// pattern; absence-only patterns stay in the fallback. Looking at the stored
+// this batch changed. Every possible anchor pattern names the *presences* it
+// needs, and the one entity it matches must wear them all, so a rule about
+// proposed tasks asks nothing of a task that is not proposed; absence-only
+// patterns stay in the fallback. Looking at the stored
 // entities as well as the patches preserves rules triggered by unrelated edits.
 // Nested collections are not anchors. A join with an unguarded outer pattern
 // is always eligible, even if another pattern has a selective guard.
 type Selection = {
-  by: Map<string, number[]>
+  /** Each pattern's rule, and all it needs worn, under the first of them. */
+  by: Map<string, { rule: number; worn: string[] }[]>
   always: number[]
   covers: string[][]
 }
@@ -232,34 +235,35 @@ let selection = (rules: Ready[], vocab: Vocab): Selection => {
   if (!held) selections.set(rules, held = new WeakMap())
   let known = held.get(vocab)
   if (known) return known
-  let by = new Map<string, number[]>()
+  let by: Selection['by'] = new Map()
   let always: number[] = []
-  let guard = (c: Clause): string | undefined => {
-    if (c.kind == 'and') {
-      for (let child of c.clauses) {
-        let name = guard(child)
-        if (name) return name
-      }
-    }
-    // Only an explicit component presence is used as a proof. Properties,
-    // reverse paths, disjunctions and absence can all match without it.
+  // Only an explicit component presence is used as a proof. Properties,
+  // reverse paths, disjunctions and absence can all match without it, and a
+  // computed component is on no bundle.
+  let needs = (c: Clause): string[] => {
+    if (c.kind == 'and') return c.clauses.flatMap(needs)
+    if (c.kind == 'gone') return [c.comp]
     if (
-      c.kind == 'pred' && c.path.length == 1 && c.op == '!' &&
-      !c.value && vocab.comp(c.path[0]) && !vocab.assoc(c.path[0])
-    ) return c.path[0]
-    if (c.kind == 'gone') return c.comp
+      c.kind != 'pred' || c.path.length != 1 || c.op != '!' || c.value ||
+      c.not || c.where
+    ) return []
+    let [name] = c.path
+    let comp = vocab.comp(name)
+    return comp && !comp.computed && !vocab.assoc(name) ? [name] : []
   }
   rules.forEach((rule, i) => {
     if (inert(rule, vocab)) return
     let { plan } = rule
     let anchors = plan.patterns.filter((p) => !p.makes)
-    let names = anchors.map((p) => guard(p.filter))
-    if (!anchors.length || names.some((n) => !n)) always.push(i)
-    else {for (let name of new Set(names as string[])) {
-        let bucket = by.get(name)
-        if (!bucket) by.set(name, bucket = [])
-        bucket.push(i)
-      }}
+    let needed = anchors.map((p) => needs(p.filter))
+    if (!needed.length || needed.some((n) => !n.length)) always.push(i)
+    else {
+      for (let worn of needed) {
+        let bucket = by.get(worn[0])
+        if (!bucket) by.set(worn[0], bucket = [])
+        bucket.push({ rule: i, worn })
+      }
+    }
   })
   let out = { by, always, covers: rules.map((r) => reads(r.plan, vocab)) }
   held.set(vocab, out)
@@ -299,9 +303,19 @@ export let settle = (
     let ids = [...new Set(bundles.map((b) => b.entity.eid))]
     return after(tx.get(ids), (stored) => {
       let selected = new Set(compiled.always)
+      // What each entity wears, stored or written here. One the batch removes
+      // still counts: a rule may ask for what is gone.
+      let wears = new Map<Eid, Set<string>>()
       for (let b of [...stored, ...bundles]) {
-        for (let name of Object.keys(b)) {
-          for (let i of compiled.by.get(name) ?? []) selected.add(i)
+        let worn = wears.get(b.entity.eid)
+        if (!worn) wears.set(b.entity.eid, worn = new Set())
+        for (let name of Object.keys(b)) worn.add(name)
+      }
+      for (let worn of wears.values()) {
+        for (let name of worn) {
+          for (let need of compiled.by.get(name) ?? []) {
+            if (need.worn.every((n) => worn.has(n))) selected.add(need.rule)
+          }
         }
       }
       if (!selected.size) return bundles
