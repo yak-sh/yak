@@ -644,6 +644,8 @@ export type Helper = {
   entries: Bundle[]
   line?: HelperLine
   work?: ActivityStep[]
+  /** what it is at between its calls (./operator-tool-work.ts) */
+  between?: ActivityStep
   children?: Helper[]
   href?: string
 }

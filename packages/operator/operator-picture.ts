@@ -90,15 +90,23 @@ let drawThread = (
   }
 }
 
-let toolWork = (h: Helper, names: ReturnType<typeof namer>): Helper => ({
-  session: h.session,
-  call: h.call,
-  entries: [],
-  work: [
+// Between calls a helper's work says it is thinking, unless work it started
+// is running; one that ended with no step to show says only that it thought.
+let toolWork = (h: Helper, names: ReturnType<typeof namer>): Helper => {
+  let work = [
     ...h.work ?? activitySteps(h.entries, names, h.href),
     ...h.children?.flatMap((c) => toolWork(c, names).work ?? []) ?? [],
-  ],
-})
+  ]
+  let { between, href } = h
+  let shown = between &&
+    (between.running ? !work.some((s) => s.running) : !work.length)
+  return {
+    session: h.session,
+    call: h.call,
+    entries: [],
+    work: shown ? [...work, { ...between!, ...href ? { href } : {} }] : work,
+  }
+}
 
 export let drawSeen = (
   { helpers, threads, offers, instructions, ...seen }: SeenPicture,

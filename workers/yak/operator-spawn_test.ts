@@ -241,6 +241,69 @@ test('parallel tool calls from a helper survive the socket frame and conversatio
   }], { trusted: true })
 })
 
+test('a helper between calls shows it is thinking until it ends', async () => {
+  let session = child.entity.eid
+  let opens = '/manage/claude/operator'
+  let step = async (...rows: object[]) => {
+    for (let row of rows) {
+      await store.g.apply([{
+        entity: { eid: crypto.randomUUID() },
+        entry: { session },
+        ...row,
+      }], { trusted: true })
+    }
+    let sent = await frameOf(store, session, 0, undefined, undefined, opens)
+    let page = await conversationOf(store, opens, out.session)
+    let { operator } = sent!.frame
+    return {
+      live: operator.active?.[session].map((s) => s.label),
+      running: drawLines(operator.lines).some((l) => l.running),
+      read: page.aside?.active?.[session]?.map((s) => s.label),
+    }
+  }
+  // A turn's request reaches its input, so its reply settles it.
+  let input = crypto.randomUUID()
+  let replied = (through: string) => [
+    { ask: { through } },
+    { output: {}, content: { body: 'Fixed.' } },
+  ]
+  assertEquals(
+    await step({
+      entity: { eid: input },
+      content: { body: 'And the footer' },
+      using: {},
+    }),
+    {
+      live: ['Thinking…'],
+      running: true,
+      read: ['Thinking…'],
+    },
+  )
+  assertEquals(await step(...replied(input)), {
+    live: [],
+    running: false,
+    read: undefined,
+  })
+  // Stopped from outside, it is not thinking though its turn never ended.
+  let later = crypto.randomUUID()
+  await step({
+    entity: { eid: later },
+    content: { body: 'And the header' },
+    using: {},
+  })
+  await store.g.apply([
+    { entity: { eid: session }, session: { ended: true } },
+  ], { trusted: true })
+  let stopped = await frameOf(store, session, 0, undefined, undefined, opens)
+  let page = await conversationOf(store, opens, out.session)
+  assertEquals(stopped!.frame.operator.active?.[session], [])
+  assertEquals(page.aside?.active?.[session], undefined)
+  await store.g.apply([
+    { entity: { eid: session }, session: { ended: null } },
+  ], { trusted: true })
+  await step(...replied(later))
+})
+
 // A helper's end reaches the conversation as one of the Operator's steps,
 // never as words the person said: the one that settled and the one whose
 // model was refused, as Opus was in Jeff's space for want of budget.

@@ -104,7 +104,11 @@ import {
   type ThreadPicture,
 } from './operator-picture.ts'
 import { type frame as stepFrame, type Worked } from './operator-view.ts'
-import { type ActiveWork, activitySteps } from './operator-tool-work.ts'
+import {
+  type ActiveWork,
+  activitySteps,
+  betweenCalls,
+} from './operator-tool-work.ts'
 import { TAKE } from '@yaks/ux/conversation'
 import {
   type Asked,
@@ -327,7 +331,15 @@ let helpedBy = async (
       ),
       newestStanding(store, session),
     ])
+    let between = betweenCalls(
+      session,
+      ...await Promise.all([
+        standsOf(store, session),
+        marksOf(store, session),
+      ]),
+    )
     return {
+      ...between ? { between } : {},
       session,
       call: comp(b, 'spawned')?.call as string | undefined,
       entries: [...entries, ...newest],
@@ -1817,9 +1829,14 @@ export let frameOf = async (
   // frame before.
   let { entries } = await historyOf(store, session, TAIL, from)
   let seq = Math.max(0, ...entries.map(seqOf))
-  let active = (entries: Bundle[], names: ReturnType<typeof namer>) => ({
-    [session]: activitySteps(entries, names).filter((s) => s.running),
-  })
+  let marks = await marksOf(store, session)
+  let active = (entries: Bundle[], names: ReturnType<typeof namer>) => {
+    let steps = activitySteps(entries, names).filter((s) => s.running)
+    let between = steps.length
+      ? undefined
+      : betweenCalls(session, entries, marks)
+    return { [session]: between?.running ? [between] : steps }
+  }
   let { rows, pending } = await replyRows(store, entries, deferred)
   let finalized = new Set(
     [...deferred ?? []].filter((eid) => !pending.has(eid)),
@@ -1979,6 +1996,11 @@ let parentStep = async (
 // frame says what it is doing now from (@yaks/session `statusEntries`).
 let standsOf = async (store: Store, session: string) =>
   (await import('@yaks/session')).statusEntries(store.g, session, ['created'])
+
+// What a session's own row says of its end: a stop from outside leaves no
+// entry to read it from.
+let marksOf = async (store: Store, session: string) =>
+  (await import('@yaks/session')).marksRead(store.g, session)
 
 /** Where the Operator's conversations are drawn from: its name, and where a
  * conversation opens by its id (./operator-object.ts). */

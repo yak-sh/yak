@@ -2,7 +2,10 @@
 // Tool wording comes from the same tool records as the step details.
 import type { Bundle, Comp } from '@yaks/graph/bundle'
 import { joined, type Names } from '@yaks/session/conversation-data'
+import { standingIn } from '@yaks/session/now'
+import type { Marks } from '@yaks/session/state'
 import { toolEid } from '@yaks/tools/result'
+import { derivedEid } from '@yaks/graph/identity'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -74,6 +77,30 @@ export let activitySteps = (
       ...href ? { href } : {},
     }]
   })
+
+/** What a session is at while no call of its is out: thinking, or finished.
+ * Its id stays the same, so the line it draws settles in place. */
+export let betweenCalls = (
+  session: string,
+  entries: Bundle[],
+  marks?: Marks,
+): ActivityStep | undefined => {
+  let standing = standingIn(entries, marks)
+  if (standing == 'waiting') return
+  let running = standing == 'running'
+  let answered = new Set(entries.map((b) => comp(b, 'result')?.call))
+  if (running && entries.some((b) => b.call && !answered.has(b.entity.eid))) {
+    return
+  }
+  return {
+    id: derivedEid(['Between calls', session].join('|')),
+    session,
+    at: String(comp(entries.at(-1), 'created')?.at ?? ''),
+    label: running ? 'Thinking…' : 'Thought it through',
+    icon: 'think',
+    ...running ? { running: true } : {},
+  }
+}
 
 export let inOrderOfWork = (rows: ActivityStep[]): ActivityStep[] =>
   rows.toSorted((a, b) => a.at.localeCompare(b.at))
