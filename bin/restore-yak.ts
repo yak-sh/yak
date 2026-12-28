@@ -13,7 +13,8 @@ import { STORES_AT } from '@yaks/platform/hosted-children'
 import { objectName, stagedWords } from '../workers/yak/restore-words.ts'
 
 let USAGE =
-  `Usage: deno run -A bin/restore-yak.ts <held Worker origin> <account id> <vault database id> <private directory> <stopped at, ISO time or now> <B2 origin> <bucket> <prefix/> <GitHub owner/repo> <branch> <UTC date> [older dates...]`
+  `Usage: deno run -A bin/restore-yak.ts <held Worker origin> <account id> <vault database id> <private directory> <stopped at, ISO time or now> <B2 origin> <bucket> <prefix/> <GitHub owner/repo> <branch> <UTC date> [older dates...]
+Set APEX to the source's domain when it isn't yaks.app, such as APEX=yaks.fyi for a night of staging.`
 
 let show = ({ inventory, owed, unplaced, missing }: Found) => {
   console.log(
@@ -85,7 +86,8 @@ if (import.meta.main) {
     remote: { origin, key, at: STORES_AT },
     vault: (vault) =>
       d1Vault(d1Over({ account, database, token }), vaultKey(vault)),
-    origin: (space) => `https://${spaceHost({}, space)}`,
+    origin: (space) =>
+      `https://${spaceHost({ APEX: Deno.env.get('APEX') }, space)}`,
     name: objectName,
     workspace: (resources) =>
       localWorkspace(

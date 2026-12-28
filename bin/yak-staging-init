@@ -5,7 +5,11 @@
 
 import { fileURLToPath } from 'node:url'
 export let DISPATCH = 'yak-apps-staging'
-export let BUCKETS = ['yak-blobs-staging']
+export let BUCKETS = [
+  'yak-blobs-staging',
+  'yak-model-receipts-staging',
+  'yak-backup-state-staging',
+]
 export let OAUTH_KV = 'yak-oauth-staging'
 
 // These are the deployed settings that are secrets, or optional settings the

@@ -67,7 +67,10 @@ test('staging repeats the kernel bindings without production resources', () => {
     ]
   ) {
     let live = config[key] as Record<string, string>[]
-    let isolated = staging[key] as Record<string, string>[]
+    // The backup is tried on staging before production has a progress bucket.
+    let isolated = (staging[key] as Record<string, string>[]).filter((r) =>
+      r.binding != 'BACKUP_STATE' || live.some((l) => l.binding == r.binding)
+    )
     assertEquals(isolated.map((r) => r.binding), live.map((r) => r.binding))
     for (let row of isolated) {
       if (key == 'services' && row.binding == 'TRACKER') continue
@@ -80,6 +83,10 @@ test('staging repeats the kernel bindings without production resources', () => {
       )
     }
   }
+  // A backup copies every bucket it is lent, and never its own progress.
+  let buckets = (staging.r2_buckets as { bucket_name: string }[])
+    .map((r) => r.bucket_name)
+  assertEquals(new Set(buckets).size, buckets.length)
   // Same doors and numbers, their own counters.
   let rates = (rows: unknown) =>
     (rows as { name: string; simple: unknown }[]).map((r) => [r.name, r.simple])

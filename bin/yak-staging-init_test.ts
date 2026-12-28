@@ -48,9 +48,9 @@ test('yak-staging-init reports existing resources without creating them', async 
   let lines: string[] = []
   assertEquals(await initialize(run, (line) => lines.push(line)), 'kv-id')
   assertEquals(calls.some((args) => args.includes('create')), false)
-  assertEquals(lines.slice(0, 3), [
+  assertEquals(lines.slice(0, BUCKETS.length + 2), [
     `exists: dispatch namespace ${DISPATCH}`,
-    `exists: R2 bucket ${BUCKETS[0]}`,
+    ...BUCKETS.map((name) => `exists: R2 bucket ${name}`),
     `exists: KV namespace ${OAUTH_KV}`,
   ])
   assertEquals(
@@ -67,12 +67,14 @@ test('yak-staging-init creates every missing resource once', async () => {
     calls.filter((args) => args.includes('create')),
     [
       ['dispatch-namespace', 'create', DISPATCH],
-      ['r2', 'bucket', 'create', BUCKETS[0]],
+      ...BUCKETS.map((name) => ['r2', 'bucket', 'create', name]),
       ['kv', 'namespace', 'create', OAUTH_KV],
     ],
   )
   assertEquals(
-    lines.slice(0, 3).every((line) => line.startsWith('created:')),
+    lines.slice(0, BUCKETS.length + 2).every((line) =>
+      line.startsWith('created:')
+    ),
     true,
   )
 })

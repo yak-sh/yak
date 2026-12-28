@@ -1096,15 +1096,21 @@ bucket_name = "yak-blobs-staging"
 
 [[env.staging.r2_buckets]]
 binding = "MODEL_RECEIPTS"
-# Staging stays inline and keeps the inference/ namespace in its existing
-# private bucket, without binding production receipts or provisioning another.
-bucket_name = "yak-blobs-staging"
+# A bucket of its own, as in production: a backup copies both buckets, so one
+# bound under both names would be copied twice.
+bucket_name = "yak-model-receipts-staging"
 
 # Staging reads production's map tiles: they are public and read only, and a
 # second planet archive would hold nothing different.
 [[env.staging.r2_buckets]]
 binding = "MAPS"
 bucket_name = "yak-maps"
+
+# The nightly backup's progress (backup.ts), for the trial restore (T-11535).
+# Nothing is copied until `BACKUP` is set.
+[[env.staging.r2_buckets]]
+binding = "BACKUP_STATE"
+bucket_name = "yak-backup-state-staging"
 
 [env.staging.cache]
 enabled = true

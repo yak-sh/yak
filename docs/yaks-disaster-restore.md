@@ -97,6 +97,9 @@ From the same checkout, with a new empty directory on an encrypted disk:
 deno run -A bin/restore-yak.ts <workers.dev origin> <account-id> <vault-database-id> <private-directory> <when-the-source-stopped|now> <B2-origin> <bucket> <prefix/> <owner/repo> <branch> <UTC-date> [older-dates...]
 ```
 
+For a night of staging, put `APEX=yaks.fyi` before the command. A space's Git
+history is found by the domain it was served from.
+
 It asks for the keys from step 1, the `RESTORE_KEY`, and a Cloudflare token with
 D1 Edit on the new account. It stages the night on this machine, removes what
 was erased since, and then lists what each store still owed when it was copied:
