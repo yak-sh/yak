@@ -223,7 +223,17 @@ let cloud = (r: () => number, x: number, y: number, w: number, h: number) => {
 // Where the dusk's clouds stand, in his units: the middle of each one's base,
 // how wide it is and how tall, and the window it is drawn in when it would
 // stand behind the words in the other (style.css `.Sky_Cloud-wide`).
-const CLOUDS: [number, number, number, number, string?][] = [
+/** A cloud: the middle of its base, how wide and how tall, and the window
+ * it is drawn in, if only one. */
+export type Cloud = readonly [
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  only?: string,
+]
+
+const CLOUDS: Cloud[] = [
   [811, -583, 280, 42, 'wide'],
   [489, -794, 420, 40, 'wide'],
   [1200, -300, 620, 44],
@@ -231,11 +241,11 @@ const CLOUDS: [number, number, number, number, string?][] = [
   [300, -1185, 380, 48, 'narrow'],
 ]
 
-let Clouds = () => {
+let Clouds = ({ at = CLOUDS }: { at?: readonly Cloud[] }) => {
   let r = rand(77)
   return (
     <g className='Sky_Drift'>
-      {CLOUDS.map(([x, y, w, h, only]) => (
+      {at.map(([x, y, w, h, only]) => (
         <g className={only && `Sky_Cloud-${only}`}>{cloud(r, x, y, w, h)}</g>
       ))}
     </g>
@@ -373,7 +383,12 @@ export let Walk = (): ReactElement => (
  * every frame, which is no change to keep the page again for
  * (`data-kept-moves`, @yaks/ui `MOVES`). */
 export let Sky = (
-  { landscape = false }: { landscape?: boolean } = {},
+  { landscape = false, clouds }: {
+    landscape?: boolean
+    /** The landscape's clouds, where a picture of the scene stands them
+     * (banner.tsx); the home page's when left out. */
+    clouds?: readonly Cloud[]
+  } = {},
 ): ReactElement => {
   let { stars, flies } = night()
   let ground = under(G, 240)
@@ -418,7 +433,7 @@ export let Sky = (
           </radialGradient>
         </defs>
         <g className='Sky_Day' data-depth={DEPTH.dusk}>
-          {landscape ? <Clouds /> : (
+          {landscape ? <Clouds at={clouds} /> : (
             <Sol>
               <Drift />
             </Sol>
