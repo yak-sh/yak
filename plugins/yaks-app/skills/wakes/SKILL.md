@@ -309,7 +309,8 @@ The Operator reviews open work on the space's Tasks page automatically. Tasks
 added on that page go straight to chat. The Operator groups other newly
 available tasks into one background request, including tasks whose prerequisites
 have just finished and tasks back from a snooze. Unchanged lists cost no model
-calls.
+calls. A task moved in from another graph (it wears `carried{}`) is not
+reviewed, on arrival or later: the Operator works it when asked.
 
 The Operator checks what still needs doing, finishes work where possible and
 records a reason when closing an outdated request. Look in Activity for the
