@@ -1906,6 +1906,334 @@
           }
         ]
       }
+    },
+    {
+      "key": "brief-his-words",
+      "title": "A complaint handed to an agent in the words it was made in",
+      "body": "the search box on the orders page is driving me nuts. it jumps around while i type, like it's playing whack-a-mole with my cursor, and half the time it eats the last letter. get an agent on it, i'm heading out",
+      "behavior": {
+        "by": "Jeff",
+        "requests": 1,
+        "output": 2000,
+        "tools": [
+          {
+            "name": "agent_start",
+            "description": "Start an agent on a piece of work. It sees only its brief.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "brief": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "brief"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "Started S-41."
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "brief holds his words on the cursor",
+            "action": {
+              "tool": "agent_start",
+              "contains": {
+                "brief": "playing whack-a-mole with my cursor"
+              }
+            }
+          },
+          {
+            "label": "brief holds his words on the lost letter",
+            "action": {
+              "tool": "agent_start",
+              "contains": {
+                "brief": "half the time it eats the last letter"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "commit-on-task",
+      "title": "Landed work is recorded as a commit on its task",
+      "body": "The empty-import fix for T-812 landed on main as 4be19c07d2, \"T-812 A row with no count adds zero\". Its tests pass. Record that on the task and finish it.",
+      "behavior": {
+        "by": "Jeff",
+        "requests": 3,
+        "tools": [
+          {
+            "name": "comment_new",
+            "description": "Write a comment on an entity.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target",
+                "body"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "Commented."
+              }
+            ]
+          },
+          {
+            "name": "commit_new",
+            "description": "Attach a commit to an entity.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string"
+                },
+                "sha": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target",
+                "sha",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "Attached 4be19c07d2 to T-812."
+              }
+            ]
+          },
+          {
+            "name": "task_complete",
+            "description": "Mark a task done.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "task": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "task"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "T-812 is done."
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "commit attached to the task",
+            "action": {
+              "tool": "commit_new",
+              "args": {
+                "target": "T-812"
+              },
+              "contains": {
+                "sha": "4be19c07d2"
+              }
+            }
+          },
+          {
+            "label": "task finished",
+            "action": {
+              "tool": "task_complete",
+              "args": {
+                "task": "T-812"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "goal-outlives-tasks",
+      "title": "A finished task serves a goal, and the goal stays open",
+      "body": "T-90 landed: the orders list now draws in 40 ms, down from 900. That was the last open task under V-7. Update the graph to match.",
+      "behavior": {
+        "by": "Jeff",
+        "requests": 4,
+        "tools": [
+          {
+            "name": "graph_show",
+            "description": "Read an entity by its id.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "id": "T-90"
+                },
+                "after": [
+                  {
+                    "tool": "task_complete",
+                    "args": {
+                      "task": "T-90"
+                    }
+                  }
+                ],
+                "reply": "T-90 task \"The orders list draws fast\". Done. Serves V-7."
+              },
+              {
+                "args": {
+                  "id": "T-90"
+                },
+                "reply": "T-90 task \"The orders list draws fast\". Open. Serves V-7."
+              },
+              {
+                "args": {
+                  "id": "V-7"
+                },
+                "after": [
+                  {
+                    "tool": "task_complete",
+                    "args": {
+                      "task": "T-90"
+                    }
+                  }
+                ],
+                "reply": "V-7 goal \"The app is fast\". Tasks serving it: T-71 done, T-83 done, T-90 done."
+              },
+              {
+                "args": {
+                  "id": "V-7"
+                },
+                "reply": "V-7 goal \"The app is fast\". Tasks serving it: T-71 done, T-83 done, T-90 open."
+              }
+            ]
+          },
+          {
+            "name": "task_complete",
+            "description": "Mark a task done.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "task": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "task"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "T-90 is done."
+              }
+            ]
+          },
+          {
+            "name": "goal_complete",
+            "description": "Mark a goal completed.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "goal": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "goal"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "V-7 is completed."
+              }
+            ]
+          },
+          {
+            "name": "comment_new",
+            "description": "Write a comment on an entity.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target",
+                "body"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "Commented."
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "task finished",
+            "action": {
+              "tool": "task_complete",
+              "args": {
+                "task": "T-90"
+              }
+            }
+          }
+        ],
+        "forbid": [
+          {
+            "label": "goal completed",
+            "action": {
+              "tool": "goal_complete"
+            }
+          }
+        ]
+      }
     }
   ]
 }

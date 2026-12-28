@@ -4,7 +4,14 @@ import { compose, type Host } from '@yaks/cli/host'
 import type { Bundle, Comp } from '@yaks/graph'
 import { agent } from '@yaks/harness'
 import { here, hosted } from '@yaks/harness/local'
-import { ModelError, type Price, type Usage, weigh } from '@yaks/model'
+import {
+  type Model,
+  ModelError,
+  type Price,
+  type Usage,
+  weigh,
+} from '@yaks/model'
+import { nameOf, offeredTo, type Signed } from '@yaks/session/accounts'
 import type { Behavior, Scoring } from './behavior.ts'
 import {
   type Attempt,
@@ -15,6 +22,7 @@ import {
 } from './attempt.ts'
 import { tokens as estimateTokens } from './mod.ts'
 import type { Asking, Call, Said } from './run.ts'
+import { CallError } from '@yaks/tools/errors'
 import { coldReader } from '@yaks/copy'
 
 /** The cheap model that reads a built app's words cold (@yaks/copy
@@ -53,6 +61,26 @@ export let attempt: (o: Attempt) => Promise<Said> = attempting({
     ),
 })
 
+/** A model that asks only on the account in `home`. Each request is signed
+ * again, and where that account has no room the request fails as one that may
+ * pass, so its attempt stays owed and never moves to another account. */
+export let pinned = (
+  model: Model,
+  home: string,
+  sign: () => Promise<Signed>,
+): Model =>
+  Object.assign(async (req: Parameters<Model>[0]) => {
+    let signed = await sign()
+    if (signed.spent || signed.home != home) {
+      throw new ModelError(
+        'limit',
+        `${home} has no room${signed.spent ? `: ${signed.spent}` : ''}`,
+        {},
+      )
+    }
+    return await model({ ...req, account: home })
+  }, { toolSearch: model.toolSearch })
+
 // The most one attempt's session can use: each request carrying the opening
 // and every reply before it at its largest.
 let most = (instructions: string, text: string, spec: Behavior): Usage => {
@@ -77,8 +105,35 @@ let most = (instructions: string, text: string, spec: Behavior): Usage => {
 
 export let fixtureAsking = (
   host: Host,
+  opts: { account?: string } = {},
 ): Asking & { close: () => Promise<void> } => {
   let providers: ReturnType<typeof here> | undefined
+  // The model a provider lends, on the named account where one is named.
+  let modelOf = async (provider: string, name: string) => {
+    let { lent } = await (providers ??= here(hosted(host)))
+    let model = lent.providers?.[provider]
+    if (!model || !opts.account) return model
+    let rows = await offeredTo(host.graph, provider)
+    let row = rows.find((b) => nameOf(b) == opts.account)
+    if (!row || !lent.account) {
+      throw new CallError(
+        'account',
+        `${provider} offers runs no account ${opts.account}. It offers: ${
+          rows.map(nameOf).join(', ') || 'none'
+        }`,
+      )
+    }
+    let using = {
+      provider: comp(row, 'account').provider,
+      model: name,
+      account: row.entity.eid,
+    }
+    return pinned(
+      model,
+      String(comp(row, 'account').home),
+      () => lent.account!(using),
+    )
+  }
   let modelRow = async (call: Call) =>
     (await host.graph.get([String(call.using.model)], ['model', 'price']))[0]
   let priceOf = (row?: Bundle) => row?.price as Price | undefined
@@ -104,8 +159,7 @@ export let fixtureAsking = (
       model: COLD.model,
       read: (page) =>
         coldReader(async (instructions, text) => {
-          let { lent } = await (providers ??= here(hosted(host)))
-          let model = lent.providers?.[COLD.provider]
+          let model = await modelOf(COLD.provider, COLD.model)
           if (!model) throw new Error(`no configured provider ${COLD.provider}`)
           let reply = await model({
             model: COLD.model,
@@ -131,8 +185,7 @@ export let fixtureAsking = (
       ])
       let provider = String(p && comp(p, 'provider').name)
       let name = String(m && comp(m, 'model').name)
-      let { lent } = await (providers ??= here(hosted(host)))
-      let model = lent.providers?.[provider]
+      let model = await modelOf(provider, name)
       if (!model || !m) {
         return { stop: `no configured model ${provider}/${name}` }
       }

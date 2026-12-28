@@ -321,6 +321,10 @@ yak trial run my-round --cap 0.65
 yak trial tally my-round
 ```
 
+`--account <name>` asks a behavior round on one subscription account, named by
+its directory (`.claude-teams-jeff`). When that account has no room, the run
+stops and leaves the rest owed.
+
 Choose a fresh round key for a new measurement. A second run of the same round
 picks up its pending attempts. Reuse the case keys to keep the fixtures and
 expectations fixed, and use new variant keys for changed text.
