@@ -6,6 +6,7 @@ import type { Config, Plug } from '@yaks/host/config'
 
 /** The effects it has run, by the plugin that declares them. */
 export let relayed: Record<string, string[]> = {
+  '@yaks/openrouter': ['model_prices_seed', 'model_prices_refresh'],
   '@yaks/builders': [
     'builder_install',
     'builder_open',

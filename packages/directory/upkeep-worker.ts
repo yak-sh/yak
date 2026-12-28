@@ -78,10 +78,20 @@ let embedding: Plug = {
 
 /** The worker that does it (./staffed.ts). */
 export let workers: Config['workers'] = {
-  upkeep: { plugins: ['@yaks/billing', directory, ...others, embedding] },
+  upkeep: {
+    plugins: [
+      '@yaks/billing',
+      directory,
+      ...others,
+      embedding,
+      '@yaks/openrouter',
+    ],
+  },
 }
 
 let facets: Record<string, () => Promise<unknown>> = {
+  '@yaks/openrouter/vocab': () => import('@yaks/openrouter/vocab'),
+  '@yaks/openrouter/effects': () => import('@yaks/openrouter/effects'),
   '@yaks/billing/vocab': () => import('@yaks/billing/vocab'),
   '@yaks/billing/effects': () => import('@yaks/billing/effects'),
   '@yaks/directory/vocab': () => import('./vocab.ts'),
@@ -157,7 +167,13 @@ export let upkeepWorker = <Env extends object>(
     {
       stacks: {
         directory: {
-          plugins: [billing, directory, ...others, embedding],
+          plugins: [
+            billing,
+            directory,
+            ...others,
+            embedding,
+            '@yaks/openrouter',
+          ],
           workers,
         },
         app: { plugins: app.plugins, workers: app.workers },

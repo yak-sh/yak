@@ -31,6 +31,7 @@ let patch = (row: Bundle, next: Price, at: string): Bundle | undefined => {
   if (!changed && prior) return
   return {
     entity: { eid: row.entity.eid },
+    $was: { price: { '': token(held) }, listed_price: { '': token(prior) } },
     ...changed ? { price } : {},
     listed_price: { hash: fingerprint(price), at },
   }

@@ -18,27 +18,24 @@ export let effects = (
       return
     }
     let now = clock.now()
-    await write(
-      [],
-      async (tx) =>
-        (await tx.get([schedule], ['wake']))[0]?.wake ? [] : [{
-          entity: { eid: schedule },
-          price_refresh: {},
-          wake: { at: new Date(now).toISOString(), every: '1d' },
-        }],
-    )
+    if ((await tx.get([schedule], ['wake']))[0]?.wake) return
+    await write([{
+      entity: { eid: schedule },
+      $was: { entity: { eid: null } },
+      price_refresh: {},
+      wake: { at: new Date(now).toISOString(), every: '1d' },
+    }])
   },
-  model_prices_refresh: async (_event, _tx, write) => {
+  model_prices_refresh: async (_event, tx, write) => {
     let imported = prices(await listing(host.fetch))
     if (!Object.keys(imported).length) {
       throw new Error('OpenRouter listed no model prices')
     }
     let at = new Date(clock.now()).toISOString()
-    await write([], async (tx) =>
-      refreshed(
-        await tx.read(line`.model ?price ?listed_price`),
-        imported,
-        at,
-      ))
+    await write(refreshed(
+      await tx.read(line`.model ?price ?listed_price`),
+      imported,
+      at,
+    ))
   },
 })
