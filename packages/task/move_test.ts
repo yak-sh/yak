@@ -13,6 +13,7 @@ import { plugins as stamping } from '@yaks/provenance/graph'
 import { reachDoc } from '@yaks/reach/vocab'
 import type { Member } from '@yaks/reach'
 import { taskDoc } from './comp.ts'
+import { unlanded } from './move.ts'
 import { tasks } from './plugin.ts'
 import { runs } from './tools.ts'
 
@@ -300,4 +301,15 @@ test('a burn-down names a place that does not answer', async () => {
   let said = await burn()
   equal(said.includes('yaks.app/jeff did not answer, so the 3 tasks'), true)
   equal(said.includes('1 filed'), true)
+})
+
+test('a handle the destination wrote out as the whole id has landed', () => {
+  let [eid, other] = [mint(), mint()]
+  let said = (id: string): Bundle => ({
+    entity: { eid: 'a' },
+    doc: { body: `Set up as ${id} there.` },
+  })
+  let handle = `#${eid.replaceAll('-', '').slice(0, 10)}`
+  equal(unlanded(said(handle), said(eid)), [])
+  equal(unlanded(said(handle), said(other)), ['doc.body'])
 })

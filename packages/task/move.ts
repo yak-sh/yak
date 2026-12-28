@@ -223,8 +223,20 @@ export let moving = (from: Moving): Move => {
   }
 }
 
+// Text with each full id in it written as its handle. A store that holds the
+// entity a handle names keeps the full id in its place, which says the same.
+let UUID = /#?\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/g
+let handled = (v: unknown): unknown =>
+  typeof v == 'string'
+    ? v.replace(
+      UUID,
+      (id) => '#' + id.replace(/[#-]/g, '').slice(0, 10),
+    )
+    : v
+
 /** What of `sent` the row `got` does not hold: `entity` where there is no row,
- * else each component or property that differs.
+ * else each component or property that differs. An id in text reads the same
+ * whole or as its handle.
  *
  * ```ts
  * import { unlanded } from './move.ts'
@@ -243,7 +255,7 @@ export let unlanded = (sent: Bundle, got?: Bundle): string[] => {
       let had = got[c] as Comp | undefined
       if (!had) return [c]
       return Object.entries(row as Comp)
-        .filter(([p, v]) => !same(v, had[p]))
+        .filter(([p, v]) => !same(handled(v), handled(had[p])))
         .map(([p]) => `${c}.${p}`)
     },
   )
