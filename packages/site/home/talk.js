@@ -87,7 +87,8 @@ export let talk = (root) => {
         globalThis.open(to.href, '_blank', 'noopener')
       }
     })
-    at.append(frame)
+    // above the email row, so the conversation stays where the box was
+    form.after(frame)
     reload()
     if (keep) keeping(chat, reload)
   }
