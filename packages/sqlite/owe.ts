@@ -902,8 +902,9 @@ export let tend = async (
 ): Promise<void> => {
   let idle = opts.idle ?? 60_000
   let daily = [statistics, ...opts.daily ?? []]
-  // A commit on a full WAL asks for a checkpoint (./db.ts `due`), and one that
-  // wrote nothing asks too, without the write lock.
+  // Once a write here has left the WAL full, every commit asks for a checkpoint
+  // until it is cut back (./db.ts `due`), so one that wrote nothing does, and
+  // takes no write lock.
   let drained = async () => {
     let until = performance.now() + idle
     while (

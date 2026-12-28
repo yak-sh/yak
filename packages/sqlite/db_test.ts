@@ -248,6 +248,13 @@ test('the WAL is looked at once a write ends, and not after a read', () => {
     }),
     [1, false],
   )
+  // Giving free pages back writes, though it sets no value.
+  assertEquals(
+    ran({ t: 'begin' }, { t: 'pragma', name: 'incremental_vacuum', arg: 9 }, {
+      t: 'commit',
+    }),
+    [1, false],
+  )
   // A full one is asked about until it is cut back.
   size = true
   assertEquals(ran(write), [1, true])

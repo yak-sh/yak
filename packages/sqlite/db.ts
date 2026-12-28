@@ -142,12 +142,13 @@ export let filled = (d: Driver, wal: number): () => boolean => {
 }
 
 // Whether a statement leaves the WAL as it was: a query, a setting read, or a
-// transaction's edge. Anything else may have written.
+// transaction's edge. Anything else may have written, as giving free pages back
+// (./owe.ts `reclaim`) does, a pragma that sets nothing.
 let still = (s: Stmt): boolean =>
   s.t == 'raw'
     ? !!s.origin && still(s.origin)
     : s.t == 'pragma'
-    ? s.value === undefined
+    ? s.value === undefined && s.name != 'incremental_vacuum'
     : [
       'select',
       'compound',
