@@ -151,7 +151,8 @@ let restoreVault = async (
   try {
     key = (await opened(sealed, identity)).worker
       ?.VAULT_KEY
-    stored = (await new Response(rows.body).json()).rows
+    stored =
+      (await new Response(rows.body).json() as { rows: StoredVaultRows }).rows
     if (
       typeof key !== 'string' || !key || !Array.isArray(stored) ||
       stored.some((r) =>
