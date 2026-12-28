@@ -12,6 +12,8 @@ import { terminal } from './doc.ts'
 import { render } from '@yaks/react/draw'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { ansi, TElement } from '@yaks/tui'
+import { interaction } from '@yaks/tui/interaction'
+import { act } from '@yaks/react/testing'
 import '../components/Entity.tsx'
 import { Session } from '../components/views/Session.tsx'
 import { ux } from '../components/registry.ts'
@@ -37,7 +39,10 @@ type Comps = Record<string, Record<string, unknown>>
 
 // The session's page as the terminal would receive it: every line, status
 // included, so a body on the last line is never mistaken for chrome.
-let painted = async (...entries: Comps[]) => {
+let painted = async (
+  entries: Comps[],
+  check?: (root: TElement, out: () => string) => Promise<void>,
+) => {
   let off = useRoute(() => {})
   let eid = 'terminal-session'
   cache.value = {
@@ -67,8 +72,12 @@ let painted = async (...entries: Comps[]) => {
       ),
     })
     await tick()
-    let { lines, status } = pane(root)
-    return [...lines, status].map(ansi).join('\n')
+    let out = () => {
+      let { lines, status } = pane(root)
+      return [...lines, status].map(ansi).join('\n')
+    }
+    await check?.(root, out)
+    return out()
   } finally {
     render(null, at)
     useRoute(off)
@@ -81,12 +90,12 @@ let asks = (body: string): Comps => ({ content: { body } })
 let says = (body: string): Comps => ({ content: { body }, output: {} })
 
 test('a session paints its conversation in the terminal', async () => {
-  let out = await painted(
+  let out = await painted([
     asks('run the tests'),
     { call: { to: 'gone', args: { command: 'deno task test' } } },
     { result: { call: 'line-2' }, content: { body: 'ok' } },
     says('done — **all** green'),
-  )
+  ])
   assertStringIncludes(out, 'run the tests')
   assertStringIncludes(out, 'Used a tool: deno task test')
   assertStringIncludes(out, 'done —')
@@ -95,10 +104,24 @@ test('a session paints its conversation in the terminal', async () => {
   assertEquals(out.indexOf('run the tests') < out.indexOf('done —'), true)
 })
 
+test('Enter and Space open and close the event at its number in the terminal', async () => {
+  await painted([says('The map is ready.')], async (root, out) => {
+    let mark = root.querySelector('[aria-label="Show raw event 1"]')!
+    let keys = interaction(root, () => {})
+    keys.focus(mark)
+    await act(() => void keys.press({ name: 'enter' }))
+    assertEquals(mark.attr('aria-expanded'), 'true')
+    assertStringIncludes(out(), '"body": "The map is ready."')
+    await act(() => void keys.press({ name: 'char', text: ' ' }))
+    assertEquals(mark.attr('aria-expanded'), 'false')
+    assertEquals(out().includes('"body"'), false)
+  })
+})
+
 test('a Session body cannot speak ANSI to the terminal', async () => {
   // A body carrying an OSC 52 clipboard write must reach the terminal defanged:
   // the escape stripped, only the inert text left.
-  let out = await painted(says('oops \x1b]52;c;QQ==\x07 done'))
+  let out = await painted([says('oops \x1b]52;c;QQ==\x07 done')])
   assertEquals(out.includes('\x1b]52'), false)
   assertStringIncludes(out, ']52;c;QQ==')
   assertStringIncludes(out, 'done')

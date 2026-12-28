@@ -60,4 +60,5 @@ test('a session draws as its conversation, from the entries it asks for', () => 
   )
   // Each line leads to its entry's own page.
   equal(document.querySelector('#row-o .Menu_More')?.getAttribute('href'), '/o')
+  equal(document.querySelector('#row-o [data-disclosure-mark]'), null)
 })

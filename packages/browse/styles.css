@@ -1819,6 +1819,27 @@ a[data-ref]:hover {
   min-width: 0;
   padding: var(--half-gap) var(--gap) var(--gap);
 }
+.SessionEvent {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: var(--half-gap);
+}
+.SessionEvent > .More_Mark {
+  justify-content: end;
+  min-inline-size: 3ch;
+  min-block-size: 1.75rem;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+.SessionEvent_Raw {
+  margin: 0;
+  grid-column: 1 / -1;
+  padding: var(--half-gap);
+  border: 1px solid var(--border);
+  max-block-size: 24lh;
+  overflow: auto;
+}
 .Session_References {
   grid-area: references;
   min-width: 0;

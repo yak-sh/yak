@@ -246,6 +246,8 @@ export let woven = (lines: Line[], notes: Note[]): Line[] => {
 /** What a page draws a session's conversation with. */
 export type TalkCtx = {
   notes?: Note[]
+  /** Wrap an entry's rendered line with controls supplied by the host. */
+  entryFrame?: (line: ReactNode, entry: Bundle, result?: Bundle) => ReactNode
   /** among a page's other parts (@yaks/ux `Conversation`) */
   flow?: boolean
 }
@@ -379,8 +381,19 @@ export type TalkedProps = TalkCtx & {
 
 /** A session's entries, each line drawn as every transcript draws it. */
 export let Talked = (
-  { e, rows, named, live, more, above, whole, notes = [], flow, io }:
-    TalkedProps,
+  {
+    e,
+    rows,
+    named,
+    live,
+    more,
+    above,
+    whole,
+    notes = [],
+    flow,
+    entryFrame,
+    io,
+  }: TalkedProps,
 ): JSX.Element => {
   let session = e.entity.eid
   let persona = comp(e, SESSION)?.persona as string | undefined
@@ -401,19 +414,20 @@ export let Talked = (
     if (!said) return []
     let id = entry.entity.eid
     if (!said.is) replies.add(id)
+    let line = framed(
+      io,
+      entry,
+      said,
+      requested(
+        asks.get(sourceOf(entry)),
+        (m) => String(comp(byId.get(m), 'model')?.name ?? io.name(m)),
+      ),
+    )
     return [{
       id,
       at: comp(entry, 'created')?.at as string | undefined,
       seq: seqOf(entry),
-      node: framed(
-        io,
-        entry,
-        said,
-        requested(
-          asks.get(sourceOf(entry)),
-          (m) => String(comp(byId.get(m), 'model')?.name ?? io.name(m)),
-        ),
-      ),
+      node: entryFrame ? entryFrame(line, entry, result) : line,
       // A call a session left unanswered as it ended is under way no more.
       transient: live && said.tone == 'on',
     }]
@@ -440,7 +454,7 @@ export let Talked = (
 
 // The session's entries, asked for and kept live by its host.
 let Talk = ({ e, io, ctx }: Props): JSX.Element => {
-  let { notes, flow } = ctx as TalkCtx
+  let { notes, flow, entryFrame } = ctx as TalkCtx
   let { rows, ready, more, error, retry } = useEntries(io, e.entity.eid, {
     flow,
   })
@@ -473,6 +487,7 @@ let Talk = ({ e, io, ctx }: Props): JSX.Element => {
     above,
     notes,
     flow,
+    entryFrame,
     io,
   })
 }

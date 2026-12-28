@@ -595,6 +595,72 @@ test('a session is embedded on every page but its own', () => {
   }
 })
 
+test('a session event number discloses its raw bundle in place', async () => {
+  let priorRoute = useRoute(() => {})
+  let eid = 'session-raw'
+  cache.value = {
+    [eid]: {
+      entity: { eid, num: 7105 },
+      session: { eid, id: eid, status: 'settled' },
+    },
+  }
+  resetSignals()
+  let mounted = mount(<Session e={ent(eid)} flow />)
+  try {
+    landSub({
+      sub: entryPage(eid),
+      replace: true,
+      changes: [
+        { eid: 'raw-call', name: 'entry', comp: { session: eid, seq: 1234 } },
+        {
+          eid: 'raw-call',
+          name: 'call',
+          comp: { to: 'read', args: { path: 'map' } },
+        },
+        { eid: 'raw-result', name: 'entry', comp: { session: eid, seq: 1235 } },
+        { eid: 'raw-result', name: 'result', comp: { call: 'raw-call' } },
+        {
+          eid: 'raw-result',
+          name: 'content',
+          comp: { body: 'unabridged result' },
+        },
+        { eid: 'raw-reply', name: 'entry', comp: { session: eid, seq: 1236 } },
+        { eid: 'raw-reply', name: 'output', comp: {} },
+        { eid: 'raw-reply', name: 'content', comp: { body: 'Found the map.' } },
+      ],
+    })
+    await until(() => !!mounted.root.querySelector('#row-raw-call'))
+    let row = mounted.root.querySelector('#row-raw-call')!
+    let mark = row.querySelector<HTMLButtonElement>('button[aria-expanded]')!
+    let panel = row.querySelector('pre')!
+    let link = row.querySelector('a[aria-label="Open entry 1234"]')!
+    assert(link.getAttribute('href'))
+    assertEquals(mark.textContent, '1234')
+    assertEquals(mark.getAttribute('aria-controls'), panel.id)
+    assertEquals(mark.getAttribute('aria-expanded'), 'false')
+    assert(panel.hidden)
+    mark.click()
+    await until(() => !panel.hidden)
+    let [call, result] = JSON.parse(panel.textContent!)
+    assertEquals(call.call.args.path, 'map')
+    assertEquals(result.entry.seq, 1235)
+    assertEquals(result.content.body, 'unabridged result')
+    assertEquals(mark.getAttribute('aria-expanded'), 'true')
+    assertEquals(row.querySelector('a[aria-label="Open entry 1234"]'), link)
+    assert(
+      mounted.root.querySelector<HTMLPreElement>('#row-raw-reply pre')!.hidden,
+    )
+    mark.click()
+    await until(() => panel.hidden)
+    assertEquals(panel.textContent, '')
+  } finally {
+    mounted.free()
+    useRoute(priorRoute)
+    cache.value = {}
+    resetSignals()
+  }
+})
+
 test('Session explains loading, ready-empty, rows, and read failure', async () => {
   let priorRoute = useRoute(() => {})
   let session = (

@@ -26,6 +26,7 @@ import { Ansi } from '../Ansi.tsx'
 import { graphStanding, SessionDot } from '../session_status.tsx'
 import { SessionInput, SessionRelated, stopSession } from './SessionManage.tsx'
 import { entityUrl } from '../../url.ts'
+import { eventFrame } from './SessionEvent.tsx'
 
 // A session's page: its conversation, drawn by the registry (@yaks/session's
 // `Conversation`), and what is the page's own around it: a sticky bar (task,
@@ -369,7 +370,13 @@ export let Session = (
       <Panel>
         {fault && <Fault mod='error'>{fault}</Fault>}
         <MarkdownHost repo={repo}>
-          <Entity eid={e.eid} view='Conversation' notes={notes} {...frame} />
+          <Entity
+            eid={e.eid}
+            view='Conversation'
+            notes={notes}
+            entryFrame={eventFrame}
+            {...frame}
+          />
         </MarkdownHost>
         <SessionDiagnostics exit={e.exit?.code} open={status == 'failed'} />
         {unsent.length > 0 && (
