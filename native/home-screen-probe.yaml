@@ -1,0 +1,31 @@
+appId: com.apple.mobilesafari
+---
+- openLink: https://checks.yaks.app/?utm_source=agent-check
+- extendedWaitUntil:
+    visible: Sign in
+    timeout: 30000
+- tapOn:
+    text: Share
+    optional: true
+- runFlow:
+    when:
+      notVisible: Add to Home Screen
+    commands:
+      - swipe:
+          start: 50%, 87%
+          end: 50%, 41%
+          duration: 450
+- tapOn: Add to Home Screen
+- tapOn: Add
+- pressKey: Home
+- takeScreenshot: home-installed
+- tapOn: checks
+- tapOn: Sign in
+- extendedWaitUntil:
+    visible: Send me a code
+    timeout: 30000
+- takeScreenshot: home-local-form
+# The passkey button uses the same origin change as the browser code form.
+# Observe where iOS opens the trusted page, then check the app remains open.
+- tapOn: Sign in with a passkey
+- takeScreenshot: home-apex
