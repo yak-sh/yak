@@ -43,7 +43,7 @@ export type Reader = Pick<Graph, 'read' | 'rows' | 'get'> & {
   /** what each lane is reading now, for how long, for whom and where its
    * worker's time went, and how many reads wait: what a caller with a short
    * wait says it ran beside */
-  doing: () => string
+  doing: (opts?: { brief?: boolean }) => string
   tool: (name: string, call: Bundle) => Promise<Bundle[]>
   readable: (answer: Bundle[]) => Promise<Bundle[]>
 }
@@ -552,7 +552,7 @@ export let readThread = (
         ),
     },
     // A reply posted and not yet heard is this thread's delay, not the lane's.
-    doing: () =>
+    doing: ({ brief = false } = {}) =>
       [
         ...[...lanes].map((lane) => {
           let { job, activity } = lane
@@ -564,6 +564,8 @@ export let readThread = (
             : `a read lane had ${what} for ${now() - job.sent} ms` +
               (activity.completed(job.id)
                 ? ', its reply not yet heard'
+                : brief
+                ? ''
                 : ` (${progress(lane, job)})`)
         }),
         `${waiting.length} reads waited for a lane`,

@@ -64,6 +64,34 @@ test('a loop that stopped turning stops the pings, told once', async () => {
   })
 })
 
+test('the watchdog takes one live snapshot when a loop stalls', async () => {
+  forget()
+  let at = 0, snapshots = 0, step = 'reading the effect queue'
+  let beat = pulse('the pool', 100, () => at, () => {
+    snapshots++
+    return step
+  })
+  try {
+    beat()
+    step = 'writing effect claims'
+    let looks = 0
+    let outcome = await runStalled(unit, () => {
+      at = ++looks < 3 ? 101 : 0
+      return stalled(at)
+    }, true)
+    equal(snapshots, 1)
+    equal(outcome, {
+      pings: 1,
+      told: [
+        'the pool stopped turning: the watchdog stops pinging, so systemd restarts this process\n' +
+        'the pool: writing effect claims',
+      ],
+    })
+  } finally {
+    forget()
+  }
+})
+
 test('a loop is stalled once it goes its bound without a beat', () => {
   forget()
   let at = 0

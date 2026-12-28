@@ -645,6 +645,12 @@ test('a reader says what its lanes are reading and what waits', async () => {
         'a read lane had .b for 40 ms, its reply not yet heard; ' +
         '1 reads waited for a lane',
     )
+    assertEquals(
+      reader.doing({ brief: true }),
+      'a read lane had .a for 40 ms; ' +
+        'a read lane had .b for 40 ms, its reply not yet heard; ' +
+        '1 reads waited for a lane',
+    )
     workers[1].answer()
     workers[0].answer()
     workers[1].answer()

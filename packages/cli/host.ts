@@ -1067,6 +1067,7 @@ let composed = async (
         sql.template ? sql.template(key, pass) : pass()
       },
       effects: (built, disabled) => {
+        let step: string | undefined
         return effects(vocab, {
           owes: roles.includes('effects') ? 'handled' : 'declared',
           disabled,
@@ -1080,7 +1081,17 @@ let composed = async (
             let { user, system } = process.cpuUsage()
             return (user + system) / 1000
           },
-          beat: pulse('the effects pool', STALLED),
+          beat: pulse(
+            'the effects pool',
+            STALLED,
+            undefined,
+            () =>
+              [step, opts.reader?.doing?.({ brief: true })].filter(Boolean)
+                .join('; '),
+          ),
+          step: (name) => {
+            step = name
+          },
           nudge: opts.thread?.nudge,
           // Runs another process commits wake this one's pool at once. Only
           // a new run wakes it: every other commit on the box would set it

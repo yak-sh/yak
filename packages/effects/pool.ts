@@ -340,6 +340,8 @@ export type PoolOpts = {
    * at rest from one whose pass never settles (@yaks/cli's watchdog stops
    * pinging for it). */
   beat?: () => void
+  /** The current step of a worker turn, for a host to report if it stalls. */
+  step?: (name: string) => void
   /** Hear the runs another process commits soon after they land (@yaks/sqlite
    * `Store.watch` of the `effect` component): `heard` is called, and a
    * worker that stays passes at once instead of at the next pass, up to
@@ -950,7 +952,11 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     return !other
   }
 
-  let due = async (g: Access, budget = page): Promise<Pass> => {
+  let due = async (
+    g: Access,
+    budget = page,
+    step?: PoolOpts['step'],
+  ): Promise<Pass> => {
     let now = clock()
     let started: Promise<void>[] = []
     type Claim = { eid: Eid; row: Comp; mine: Comp }
@@ -972,6 +978,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       }
     }
     if (!budget) return { started, more: true, progressed }
+    step?.('reading the effect queue')
     if (opts.singleOwner && await emptyQueue(g)) {
       return { started, more: false, progressed }
     }
@@ -1225,8 +1232,10 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     try {
       for (let [level, peers] of [...groups].sort(([a], [b]) => a - b)) {
         if (!room() || budget <= 0) break
+        step?.('selecting effect candidates')
         let drained = await select(level, peers)
         if (!member) return { started, more: false, progressed }
+        step?.('writing effect claims')
         await admit()
         if (!drained) break
         claims.length = limited.length = 0
@@ -1243,8 +1252,13 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // Drains may overlap on the same registry. Serialize selection
   // through attempt persistence and local admission: another pass must see the
   // running set before reading an attempt just written by this pass.
-  let pass = (g: Access, budget = page): Promise<Pass> => {
-    let next = all.passing.then(() => due(g, budget))
+  let pass = (
+    g: Access,
+    budget = page,
+    step?: PoolOpts['step'],
+  ): Promise<Pass> => {
+    step?.('waiting for the previous effect pass')
+    let next = all.passing.then(() => due(g, budget, step))
     all.passing = next.catch(() => {})
     return next
   }
@@ -1350,25 +1364,30 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         let more = false
         try {
           if (present && until - clock() < HOLD / 2) {
+            opts.step?.('renewing the worker presence lease')
             if (await take(g, seat, { holder: me, now: clock })) {
               until = clock() + HOLD
             }
           }
-          more = (await pass(g, budget)).more
+          more = (await pass(g, budget, opts.step)).more
           budget = page
+          opts.step?.('renewing effect claims')
           await renew(g)
           if (speaks && clock() - spoke >= SAY) {
             spoke = clock()
+            opts.step?.('writing worker status')
             await say()
           }
           if (clock() - saved >= SAY) {
             saved = clock()
+            opts.step?.('saving effect spans')
             await spans.save(g)
           }
         } catch (err) {
           if (signal.aborted) break
           told(err)
         }
+        opts.step?.('waiting for the next turn')
         opts.beat?.()
         // A turn for what the pass started, and a signal to stop, before
         // the next; a wake ends the nap at once, never the turn.
@@ -1502,6 +1521,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       // Discovery and claim persistence precede running.set. Wait for the
       // current admission pass before deciding whether anything is running.
       let pending = all.passing
+      if (!member) opts.step?.('waiting for an in-flight effect pass')
       await pending
       if (pending !== all.passing) continue
       let mine = own()
@@ -1521,7 +1541,12 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       while (await still(settled, beat, time)) {
         // A leaving worker's loop has ended, so its wait beats instead. One
         // that stays is judged by its loop alone.
-        if (!member) opts.beat?.()
+        if (!member) {
+          opts.step?.(
+            'renewing claims while waiting for active effects to finish',
+          )
+          opts.beat?.()
+        }
         if (!graph) continue
         await renew(graph).catch((err) =>
           ctx.report(err, {

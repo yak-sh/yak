@@ -1,6 +1,6 @@
 import { command } from '@yaks/process/command'
 import * as system from '@yaks/process/system'
-import { stalled as stopped } from './pulse.ts'
+import { details, stalled as stopped } from './pulse.ts'
 // systemd's watchdog (sd_notify(3)): a unit with `WatchdogSec=` gives its
 // process `WATCHDOG_USEC` and `NOTIFY_SOCKET`, and expects `WATCHDOG=1` at
 // least that often; one that goes quiet is stopped, its stop is reported as
@@ -43,10 +43,12 @@ export let watchdog = (
     let late = stalled()
     if (late.length) {
       if (!quiet) {
+        let evidence = details(late)
         report(Error(
           `${
             late.join(', ')
-          } stopped turning: the watchdog stops pinging, so systemd restarts this process`,
+          } stopped turning: the watchdog stops pinging, so systemd restarts this process` +
+            (evidence.length ? `\n${evidence.join('\n')}` : ''),
         ))
       }
       quiet = true

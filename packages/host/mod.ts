@@ -272,8 +272,9 @@ export interface Host {
         opts?: { first?: boolean },
       ) => Row[] | Promise<Row[]>
     }
-    /** What each of its threads is reading now, and how many reads wait. */
-    doing?: () => string
+    /** What each thread is reading and how many reads wait. `brief` omits
+     * the detailed account of each thread's time and statements. */
+    doing?: (opts?: { brief?: boolean }) => string
     /** Run an admitted read-only tool on the reader's graph. */
     tool?: (name: string, call: Bundle) => Promise<Bundle[]>
     /** Draw a large reply's prose using the reader's graph. */
