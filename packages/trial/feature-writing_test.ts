@@ -9,7 +9,6 @@ import { equal, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { fingerprint, offering, sit, variantOf } from './feature-run.ts'
 import { dueAsks, fileMisses, keepWriting } from './feature-writing.ts'
-import { featureOf } from './feature.ts'
 import { grid } from './grid.ts'
 import { trialDoc } from './vocab.ts'
 
@@ -36,7 +35,6 @@ let actions = ['roles', 'overview'].map((page) => ({
   ok: true,
 }))
 let usage = { input_tokens: 10, output_tokens: 2 }
-let features = [featureOf('tool:role_set')]
 let model = eidOf(modelDoc, 'model')('fixture')
 let door = (hit: boolean) => ({
   kind: 'operator' as const,
@@ -57,7 +55,6 @@ let scripted = (hit: boolean) =>
   sit({
     door: door(hit),
     ask,
-    features,
     model: () => Promise.reject('not called'),
     provider: 'test',
     name: 'fixture',

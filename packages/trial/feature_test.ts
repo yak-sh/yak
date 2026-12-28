@@ -3,6 +3,7 @@ import type { Action } from './behavior.ts'
 import {
   featureOf,
   inventory,
+  met,
   pagesRead,
   reached,
   recall,
@@ -141,4 +142,23 @@ test('a sitting rests on the tool it needed and the pages it read, not on others
   equal(shown('Sends mail.', texts) == was, false)
   equal(shown('Sends.', { ...texts, mail: '2' }) == was, false)
   equal(shown('Sends.', { ...texts, overview: '2' }) == was, false)
+})
+
+test('a need is met by any feature that does what was asked', () => {
+  let write = (path: string, content: string) =>
+    call('app_files', { files: [{ path, content }] })
+  let form = (row: Record<string, unknown>) =>
+    call('graph_apply', { bundles: [{ form: row }] })
+  let email = 'component:deliver|component:form.notify'
+  equal(met(email, [form({ notify: ['$me'] })]), true)
+  equal(met(email, [form({ thanks: 'Thank you' })]), false)
+  let hidden = 'ability:read|vocab:readers'
+  let rule = '{"$defs":{"salary":{"readers":"editor"}}}'
+  equal(met(hidden, [write('vocab.json', rule)]), true)
+  equal(met(hidden, [write('notes.json', rule)]), false)
+  equal(
+    met('query:mail', [write('main.tsx', "subscribe('.mail&?doc', f)")]),
+    true,
+  )
+  equal(met('query:mail', [write('main.tsx', 'let to = row.mail.to')]), false)
 })

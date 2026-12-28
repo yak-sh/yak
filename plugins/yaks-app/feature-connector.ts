@@ -51,28 +51,11 @@ let packages = async (): Promise<Record<string, string>> => {
   }
 }
 
-// No browser runs here: every page opens, blank and without errors.
-let BROWSER = {
-  fetch: () =>
-    Promise.resolve(Response.json({
-      image: '',
-      shots: [],
-      text: '',
-      status: 200,
-      duration: 200,
-      loading: 'complete',
-      console: [],
-      errors: [],
-      dialogs: [],
-      accessibility: { problems: [], review: [] },
-    })),
-}
-
 let space = (built: Record<string, string>): Promise<ConnectedDoor> =>
   sealed.run(true, async () => {
     let compile = serving()
     let k = await fresh(
-      { ESBUILD: compiler(compile), BROWSER },
+      { ESBUILD: compiler(compile) },
       (env) => {
         let assets = env.ASSETS
         env.ASSETS = {

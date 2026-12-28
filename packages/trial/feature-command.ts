@@ -389,7 +389,6 @@ export let featureCommand: Run = async (args, host, context) => {
             offer,
             ask,
             keep,
-            features: corpus.features,
             provider,
             name,
             model,

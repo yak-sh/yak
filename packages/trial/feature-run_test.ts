@@ -9,7 +9,6 @@ import {
 } from './feature-run.ts'
 
 import { editsIn } from './edit.ts'
-import { featureOf } from './feature.ts'
 let tool = {
   name: 'role_set',
   description: 'Define a role',
@@ -80,7 +79,6 @@ test('the Operator must use the tool, not just load it from its catalogue', asyn
       say: 'Only the finance team can see salary rows.',
       needs: ['tool:role_set'],
     },
-    features: [featureOf('tool:role_set')],
     provider: 'test',
     name: 'fixture',
     model: () => Promise.reject('not called'),
@@ -152,7 +150,6 @@ let { asked, called } = await (async () => {
     },
     offer,
     ask: { say: 'Who sees salaries?', needs: ['tool:role_set'] },
-    features: [featureOf('tool:role_set')],
     provider: 'test',
     name: 'fixture',
     model,

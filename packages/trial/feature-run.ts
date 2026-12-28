@@ -23,7 +23,7 @@ import {
   type Offered,
   type Varied,
 } from './edit.ts'
-import { type Ask, type Feature, pagesRead, reached } from './feature.ts'
+import { type Ask, type Feature, met, pagesRead } from './feature.ts'
 
 /** What a door hands an agent, and its tools really called. */
 export type ConnectedDoor = {
@@ -251,7 +251,6 @@ export let choices = (
 export let sit = async (o: {
   door: Door
   ask: Ask
-  features: readonly Feature[]
   model: Model
   provider: string
   name: string
@@ -265,18 +264,18 @@ export let sit = async (o: {
   offer?: Offer
   keep?: (shown: string, opening: Presentation | Offer) => void
 }): Promise<Sat> => {
-  let needs = o.features.filter((f) => o.ask.needs.includes(f.key))
+  let { needs } = o.ask
   if (o.door.kind == 'operator') {
     let { opening, ...result } = await o.door.run({
       ...o,
       say: o.ask.say,
-      chosen: (actions) => needs.every((f) => reached(f, actions)),
+      chosen: (actions) => needs.every((need) => met(need, actions)),
       requests: o.requests ?? 6,
       output: o.output ?? 2000,
     })
     let shown = await fingerprint(opening)
     o.keep?.(shown, opening)
-    let got = needs.filter((f) => reached(f, result.actions)).map((f) => f.key)
+    let got = needs.filter((need) => met(need, result.actions))
     return {
       say: o.ask.say,
       shown,
@@ -290,7 +289,7 @@ export let sit = async (o: {
   let door = o.door
   let offer = o.offer ?? await offering(door, 'deferred', o.model, o.provider)
   let actions: Action[] = []
-  let chosen = () => needs.every((f) => reached(f, actions))
+  let chosen = () => needs.every((need) => met(need, actions))
   let tools = offer.tools.map(({ readOnly, ...tool }) => ({
     ...tool,
     run: async (args: Action['args']) => {
@@ -351,7 +350,7 @@ export let sit = async (o: {
   // The transcript's calls include those refused before a tool ran (arguments
   // its schema does not take), which still show what the agent chose.
   let made = said.trace?.actions.length ? said.trace.actions : actions
-  let got = needs.filter((f) => reached(f, choices(made))).map((f) => f.key)
+  let got = needs.filter((need) => met(need, choices(made)))
   o.keep?.(offer.shown, offer)
   return {
     say: o.ask.say,

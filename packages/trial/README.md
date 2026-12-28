@@ -624,6 +624,9 @@ vocabulary (`role:`, `ability:` and `component:app_role`).
   itself. It can name a tool, package, part, role or ability, or evidence such
   as `component:wake`, `file:worker.js` or `api:./api/blob`.
 - Keep only requests spanning several features in `plugins/yaks-app/asks.json`.
+- Join features with `|` where any one does what was asked:
+  `component:deliver|component:form.notify`. `vocab:readers` is a rule written
+  in an app's `vocab.json`, and `query:mail` a filter its code reads by.
 
 Generate the catalogue and check coverage without a model or remote calls:
 
@@ -653,8 +656,8 @@ Discovery alone is not a hit on either door.
 Without `--url`, the connector is this checkout's, served in memory. Each
 sitting gets an empty space on the Plus plan and its writes are really made
 there, so a later read shows them. Nothing it does reaches an outside service,
-apart from reading npm packages. It has no browser (every preview is a blank
-page without errors), sandbox, `code_mode`, phone provider or payments. With
+apart from reading npm packages. It has no browser (`app_preview` says so),
+sandbox, `code_mode`, phone provider or payments. With
 `--url https://yaks.app/mcp`, reads go to the live server as the account `--as`
 names, and a write is recorded, answered `Done.` and not sent. An agent that
 looks for what it made there finds nothing, so read its misses with care.

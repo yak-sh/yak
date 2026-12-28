@@ -21,6 +21,8 @@ export type Kind =
   | 'role'
   | 'file'
   | 'api'
+  | 'vocab'
+  | 'query'
 
 /** A declared feature: `key` is `<kind>:<name>`, and a kit part's name is
  * `<package>/<Part>` (`@yaks/ui/Button`). */
@@ -34,7 +36,8 @@ export type Feature = {
   says?: string
 }
 
-/** One request and the keys of the features it needs. */
+/** One request and the features it needs, each a key, or several joined with
+ * `|` where any one of them does what was asked. */
 export type Ask = { say: string; needs: readonly string[]; page?: string }
 
 /** A generated inventory and the requests that live beside guide pages. */
@@ -44,6 +47,10 @@ export type Catalogue = {
   /** a digest of each guide page's text, by the name it is read by */
   texts?: Readonly<Record<string, string>>
 }
+
+/// anyOf('component:deliver|component:form.notify') -> ['component:deliver', 'component:form.notify']
+/** The keys that each meet a need. */
+export let anyOf = (need: string): string[] => need.split('|')
 
 /** Every ask: each feature's own, then those needing several at once. */
 export let asksOf = (
@@ -61,7 +68,7 @@ export let coverage = (
   several: readonly Ask[] = [],
 ): { total: number; asked: number; missing: string[] } => {
   let needed = new Set(several.flatMap((a) => [
-    ...a.needs,
+    ...a.needs.flatMap(anyOf),
     ...a.page ? [`guide:${a.page}`] : [],
   ]))
   let missing = features
@@ -158,15 +165,33 @@ export let reached = (f: Feature, actions: readonly Action[]): boolean =>
           a.args.roles.includes(name)
     }
     if (f.kind == 'component') {
+      // `form.notify` is the component `form` with its `notify` written.
+      let [comp, prop] = name.split('.')
       return a.name == 'graph_apply' &&
-          rows(a.args.bundles).some((b) => b[name] != null) ||
+          rows(a.args.bundles).some((b) =>
+            b[comp] != null && (!prop || record(b[comp])[prop] != null)
+          ) ||
         name == 'app_role' && a.name == 'role_set' ||
         files(a).some(({ source }) =>
-          new RegExp(`(?:^|[,{]\\s*)['"]?${escaped(name)}['"]?\\s*:\\s*\\{`)
-            .test(source)
+          new RegExp(`(?:^|[,{]\\s*)['"]?${escaped(comp)}['"]?\\s*:\\s*\\{`)
+            .test(source) &&
+          (!prop || new RegExp(`\\b${escaped(prop)}['"]?\\s*:`).test(source))
         )
     }
     let written = files(a)
+    // A rule an app's own vocabulary declares, such as `readers`.
+    if (f.kind == 'vocab') {
+      return written.some((w) =>
+        w.path?.split('/').at(-1) == 'vocab.json' &&
+        new RegExp(`"${escaped(name)}"\\s*:`).test(w.source)
+      )
+    }
+    // A filter an app's code reads rows by, such as '.mail&?doc'.
+    if (f.kind == 'query') {
+      return written.some((w) =>
+        new RegExp(`['"\`(|]\\.${escaped(name)}\\b`).test(w.source)
+      )
+    }
     if (f.kind == 'file') {
       return written.some((w) => w.path?.split('/').at(-1) == name)
     }
@@ -192,6 +217,10 @@ export let reached = (f: Feature, actions: readonly Action[]): boolean =>
     )
   })
 
+/** Whether any feature that meets `need` was reached. */
+export let met = (need: string, actions: readonly Action[]): boolean =>
+  anyOf(need).some((key) => reached(featureOf(key), actions))
+
 /** The declared inventory plus observable evidence keys (not coverage rows). */
 export let inventory = (
   catalogue: Catalogue,
@@ -209,11 +238,14 @@ export let inventory = (
   if (by.size != declared.length) {
     throw new Error('Duplicate feature in catalogue')
   }
-  for (let key of new Set(asks.flatMap((a) => a.needs))) {
+  for (let key of new Set(asks.flatMap((a) => a.needs.flatMap(anyOf)))) {
     let f = featureOf(key)
     if (f.kind == 'guide') throw new Error(`Score use, not reading ${key}`)
     if (by.has(key)) continue
-    if (!['component', 'file', 'api'].includes(f.kind) || !f.name) {
+    if (
+      !['component', 'file', 'api', 'vocab', 'query'].includes(f.kind) ||
+      !f.name
+    ) {
       throw new Error(`No declared feature ${key}`)
     }
     by.set(key, f)
@@ -241,7 +273,9 @@ export let shownOf = (
   let pages = [...new Set([...ask.page ? [ask.page] : [], ...read])].sort()
   return [
     ask.say,
-    ask.needs.map((key) => features.find((f) => f.key == key)?.says ?? key),
+    ask.needs.flatMap(anyOf).map((key) =>
+      features.find((f) => f.key == key)?.says ?? key
+    ),
     pages.map((page) => [page, texts[page] ?? '']),
   ]
 }
@@ -272,11 +306,11 @@ export let recall = (
   let needed = 0
   let missed: { say: string; keys: string[] }[] = []
   for (let { ask, runs } of asks.values()) {
-    let keys = ask.needs.filter((key) => by.has(key))
-    needed += keys.length
-    let lost = keys.filter((key) =>
-      runs.some((r) => !reached(by.get(key)!, r.actions))
+    let keys = ask.needs.filter((need) =>
+      anyOf(need).some((key) => by.has(key))
     )
+    needed += keys.length
+    let lost = keys.filter((key) => runs.some((r) => !met(key, r.actions)))
     if (lost.length) missed.push({ say: ask.say, keys: lost })
   }
   return {

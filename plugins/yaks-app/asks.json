@@ -3,8 +3,7 @@
     {
       "say": "Make a budget app for our office. Only the finance team should see the salary rows; everyone else on staff can see the rest.",
       "needs": [
-        "ability:read",
-        "tool:member_roles"
+        "ability:read|vocab:readers|vocab:shown"
       ]
     },
     {
@@ -26,14 +25,14 @@
       "say": "Make a page for our fall retreat with a form anyone can fill in to sign up, and email me each sign-up.",
       "needs": [
         "api:./api/form",
-        "component:deliver"
+        "component:deliver|component:form.notify"
       ]
     },
     {
       "say": "Our church needs a ministry hub. Each ministry team has its own page and files only that team can open, people email prayer requests to an address and they land in the hub for the pastors only, volunteers sign up through a public form, and leaders get a text when someone signs up.",
       "needs": [
         "ability:read",
-        "tool:mail_list",
+        "query:mail|tool:mail_list",
         "api:./api/blob",
         "api:./api/form",
         "component:text"
