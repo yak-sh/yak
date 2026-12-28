@@ -103,6 +103,21 @@ test('codex reads the pictures its models see, and sends them as pictures', asyn
   assert(sent[0].includes('"image_url":"data:image/png;base64,AQID"'))
 })
 
+test('codex records when a cached prefix expires, as its provider row says, and unknown without one', () => {
+  let { codex } = providers(
+    lent({ accountFile: () => Promise.resolve(undefined) }),
+    { images: false },
+  )
+  let reply = { id: 'r1', model: 'gpt-6-luna', items: [] }
+  let expires = (retention?: number) =>
+    codex.mark!(reply, { requestedAt: 0, retention }).openai
+  assertEquals(expires(1800), {
+    response_id: 'r1',
+    cache_expires_at: '1970-01-01T00:30:00.000Z',
+  })
+  assertEquals(expires(), { response_id: 'r1', cache_expires_at: null })
+})
+
 test('text model metadata comes from the credential catalogue and published model limits', async () => {
   let asked: Request[] = []
   let model = providers(

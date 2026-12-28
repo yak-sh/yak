@@ -144,7 +144,9 @@ export type RunOptions = {
   noRetry?: boolean | (() => boolean)
   /** Stable conversation affinity. Local Codex probes observed reuse with
    * `session_id`; upstream emits `session-id`. Keep the measured form until
-   * an independently warmed comparison justifies changing it. Cache reuse
+   * an independently warmed comparison justifies changing it. The Codex
+   * backend reads nothing back under a new one, whatever `prompt_cache_key`
+   * says, so a fork sends the one its prefix was cached under. Cache reuse
    * remains the provider's decision, never guaranteed by this header. */
   conversation?: string
   signal?: AbortSignal

@@ -1203,6 +1203,11 @@ test('a fork replays visible history instead of inheriting its parent’s hidden
   assertEquals(await kinds(g, ids.f), ['input', 'ask', 'input'])
   assertEquals(await rest(g, ids.f, deps), 'settled')
   assertEquals(asked[1].anchor, undefined)
+  // it is its own conversation, and names the one its prefix is cached under
+  assertEquals(asked.map((r) => [r.conversation, r.forkedFrom]), [
+    [ids.s, undefined],
+    [ids.f, ids.s],
+  ])
   assertEquals(asked[1].items, [{
     kind: 'user',
     text: 'From an unknown sender:\necho hi, then say done',

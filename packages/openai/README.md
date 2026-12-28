@@ -499,8 +499,10 @@ The `openai` provider on OpenAI's own API, with a key or through the AI Gateway,
 takes the retention from the model's name (`retention: 'openai-default'`): 30
 minutes for GPT-5.6 and later, 24 hours for GPT-4.1, GPT-5, GPT-5-Codex and the
 GPT-5.1, 5.2, 5.4 and 5.5 models, else 1 hour. For the Codex backend and another
-endpoint (`base`) it sets none. A request with a `cachePrefix` on GPT-5.6 and
-later records 30 minutes.
+endpoint (`base`) it sets none, so a `codex` provider row's `cache_retention`
+says it. The Codex backend finds a cached prefix by its `session_id` header: a
+fork (`Request.forkedFrom`) sends the conversation it came from. A request with
+a `cachePrefix` on GPT-5.6 and later records 30 minutes.
 
 ```ts
 import { responses } from '@yaks/openai'

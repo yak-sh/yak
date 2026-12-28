@@ -50,6 +50,7 @@ export type FrozenModelRequest =
     | 'anchor'
     | 'history'
     | 'conversation'
+    | 'forkedFrom'
     | 'sites'
     | 'cachePrefix'
     | 'cacheRetention'
@@ -112,6 +113,7 @@ export let frozenRequest = (
     anchor,
     history,
     conversation,
+    forkedFrom,
     sites,
     cachePrefix,
     cacheRetention,
@@ -132,6 +134,7 @@ export let frozenRequest = (
     anchor,
     history,
     conversation,
+    forkedFrom,
     sites,
     cachePrefix,
     cacheRetention,

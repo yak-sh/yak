@@ -828,6 +828,24 @@ export let reading = async (
   }
 }
 
+// The conversation the prefix a fork continues was cached under: the first of
+// those it was forked from. The same for each of its requests, however little
+// of its transcript a turn reads.
+let prefixRoot = async (g: Graph, session: Eid): Promise<Eid> => {
+  let seen = new Set<Eid>()
+  while (!seen.has(session)) {
+    seen.add(session)
+    let [row] = await g.get([session], [FORK])
+    let from = comp(row ?? {} as Bundle, FORK)?.from
+    if (typeof from != 'string') break
+    let [entry] = await g.get([from], [ENTRY])
+    let parent = comp(entry ?? {} as Bundle, ENTRY)?.session
+    if (typeof parent != 'string') break
+    session = parent
+  }
+  return session
+}
+
 // The names of the tools the newest ask among `entries` sent (its
 // `sending.offer`), read only where some tool waits to be loaded: a turn sends
 // them again (./deferred.ts `schemas`), whatever it reads of its transcript.
@@ -3065,6 +3083,7 @@ export let react = async (
     anchor: anchorId,
     ...anchorId ? { held: heldTools, ...historyOf(asked!) } : {},
     conversation: session,
+    ...forked ? { forkedFrom: await prefixRoot(g, session) } : {},
   }
   // Compact once the next request would fill `compactAt` of the model's
   // window, else near it or at its `compact_at`: the oldest lines become one summary checkpoint, and the newest

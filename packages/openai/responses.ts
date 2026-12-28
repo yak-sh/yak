@@ -525,7 +525,7 @@ let ask =
           noRetry: () =>
             checkpointed || deliveredCall ||
             !!req.onText && textIndexes.size > 0,
-          conversation: req.conversation,
+          conversation: req.forkedFrom ?? req.conversation,
           ...req.stallTimeout == null
             ? {}
             : { stallMs: Math.max(0, req.stallTimeout) * 1000 },

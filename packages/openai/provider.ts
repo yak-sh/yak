@@ -221,7 +221,14 @@ export let subscription = (
     })({ ...req, serviceTier: undefined })
   }
   // What it reads is known before a login is: a host asks before each step.
-  return Object.assign(ask, { reads, converts: true as const })
+  // The backend documents no cache lifetime, so its provider row's
+  // `cache_retention` says it, and the expiry is unknown without one.
+  return Object.assign(ask, {
+    reads,
+    converts: true as const,
+    vocab: openaiDoc,
+    mark: marking('openai'),
+  })
 }
 
 /** `openai`, served over what the host lends: a GPT Image model's name

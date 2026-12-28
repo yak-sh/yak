@@ -434,6 +434,10 @@ export type Request = {
    * requests, so a provider that keys its prompt cache by conversation finds
    * the prefix the last one cached */
   conversation?: string
+  /** for a fork, the conversation it came from, the first of them where that
+   * was a fork too: a provider that finds its cache by conversation finds the
+   * prefix they share under this one */
+  forkedFrom?: string
   /** the only sites the provider's own web tools may read, by hostname (a
    * name under one included), with no search; where absent, the web they
    * offer is the provider's whole web */
