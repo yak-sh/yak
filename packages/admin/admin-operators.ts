@@ -18,19 +18,23 @@ import { type Directory, spaceOf } from '@yaks/directory/directory'
 import { type Listed, listed } from '@yaks/operator/operator-view'
 import { column } from '@yaks/operator/talk-page'
 import type { Row } from '@yaks/platform/directory-row'
-import { SPACE_PARTS } from '@yaks/platform/directory-space'
 import type { Space } from '@yaks/platform/directory-types'
 import { ADMIN } from '@yaks/platform/routes'
+import type { Spending } from '@yaks/spend/ledger'
 import { caught } from '@yaks/workerd/defects'
 import { desk } from './admin-desk.ts'
 import { type Reading, rowsSearch } from './admin-directory-view.ts'
 import { tested } from './admin-entities.ts'
 import type { AdminHost } from './admin-host.ts'
 import { vouch } from './admin-inspect.ts'
+import { OPERATORS, receipted } from './admin-spending.ts'
 import { activeSpaces } from './census.ts'
 
 /** What these pages ask of a space's Operator. */
-export type Operators<E> = Pick<AdminHost<E>, 'operatorWork' | 'conversation'>
+export type Operators<E> = Pick<
+  AdminHost<E>,
+  'operatorWork' | 'operatorSpending' | 'conversation'
+>
 
 // What a space's Operator worked on, or what kept it from being read.
 let worked = <E>(host: Operators<E>, env: E, space: Space, person: string) =>
@@ -38,6 +42,27 @@ let worked = <E>(host: Operators<E>, env: E, space: Space, person: string) =>
     caught(e, { request: 'admin operator work' })
     return e instanceof Error ? e : new Error(String(e))
   })
+
+/** What a space's Operator spent, with what the directory's receipts settle,
+ * or what kept it from being read. */
+export let spendingRead = async <E>(
+  host: Operators<E>,
+  dir: Pick<Directory, 'read'>,
+  env: E,
+  space: Space,
+  person: string,
+  open?: string,
+): Promise<Spending | Error> => {
+  try {
+    return await receipted(
+      (q) => dir.read(q),
+      await host.operatorSpending(env, space, vouch(person), open),
+    )
+  } catch (e) {
+    caught(e, { request: 'admin operator spending' })
+    return e instanceof Error ? e : new Error(String(e))
+  }
+}
 let failed = (e: Error) => empty(`The Operator could not be read: ${e.message}`)
 
 // A space's Operator, inspected: every person's conversation with it and the
@@ -106,9 +131,6 @@ export let operatorPage = async <E>(
     talked instanceof Error || found ? 200 : 404,
   )
 }
-
-// What the Sessions page reads of each space: its space whole.
-let OPERATORS = ['space', ...SPACE_PARTS, 'trend']
 
 // How many spaces the Sessions page asks, and how many sessions it shows.
 let SPACES = 30

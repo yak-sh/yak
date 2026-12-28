@@ -37,6 +37,8 @@ export let { answer, funnelDoor } = adminDoor<Env>({
   speechKeyed: async (env) => (await import('./speech.ts')).speechKeyed(env),
   operatorWork: (env, space, who) =>
     storeInspect(env, space, who, { read: 'work' }),
+  operatorSpending: (env, space, who, open) =>
+    storeInspect(env, space, who, { read: 'spending', details: true, open }),
   conversation: async (...asked) =>
     (await import('./operator-page.ts')).conversationOf(...asked),
   storeAnswer: async (...asked) =>

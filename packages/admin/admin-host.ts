@@ -10,6 +10,7 @@ import type { Sessions } from '@yaks/identity/session'
 import type { Desk } from '@yaks/operator/desk-pages'
 import type { ConversationRead } from '@yaks/operator/conversation-read'
 import type { Worked } from '@yaks/operator/operator-view'
+import type { Spending } from '@yaks/spend/ledger'
 import type { StoreAnswers } from '@yaks/operator/store-answer'
 import type { Who } from '@yaks/platform/caller'
 import type { Meta, Space } from '@yaks/platform/directory-types'
@@ -61,6 +62,13 @@ export type AdminHost<E> =
     /** every person's conversation with a space's Operator and the work each
      * started, read as the admin and audited */
     operatorWork: (env: E, space: Space, who: Who) => Promise<Worked[]>
+    /** what they spent, with every request where `open` or an audit asks */
+    operatorSpending: (
+      env: E,
+      space: Space,
+      who: Who,
+      open?: string,
+    ) => Promise<Spending>
     /** one of them, as the chat's page draws it */
     conversation: ConversationRead<E>
     ledger: (env: E) => FunnelDoor['ledger']

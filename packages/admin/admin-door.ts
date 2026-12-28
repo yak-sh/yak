@@ -86,7 +86,7 @@ import type { AdminEnv, AdminHost } from './admin-host.ts'
 import { browsingAdmin } from './browse-door.ts'
 import { desk, drawnOn } from './admin-desk.ts'
 import { list, page } from './admin-entities.ts'
-import { operatorPage, sessionsPage } from './admin-operators.ts'
+import { operatorPage, sessionsPage, spendingRead } from './admin-operators.ts'
 import { INSPECTED, inspections } from './admin-inspect.ts'
 
 /** Where the admin's pages are. */
@@ -377,6 +377,10 @@ export let adminDoor = <E extends AdminEnv>(
         rest,
         await spendingPage({
           dir,
+          free: freeBudgetOf(
+            census.spaces.find((r) => platformSpace(r.space)),
+          ),
+          spending: (space) => spendingRead(host, dir, env, space, who),
           creditKey: () => host.creditKey(env),
         }),
       )
@@ -430,6 +434,23 @@ export let adminDoor = <E extends AdminEnv>(
         null,
         404,
       )
+    }
+    // The same bounded spending read as the page, with every helper retained
+    // for audits rather than the page's first few and a combined remainder.
+    if (
+      part == 'operator' && !open && asked.searchParams.get('format') == 'json'
+    ) {
+      let spending = await spendingRead(
+        host,
+        dir,
+        env,
+        spaceOf(r),
+        who,
+        asked.searchParams.get('conversation') ?? undefined,
+      )
+      return spending instanceof Error
+        ? Response.json({ message: spending.message }, { status: 503 })
+        : Response.json(spending)
     }
     return part
       ? await operatorPage(host, d, env, r, who, open)
