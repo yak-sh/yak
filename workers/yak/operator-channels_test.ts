@@ -38,7 +38,8 @@ import {
   operatorModel,
   promptOf,
 } from '@yaks/operator/operator-in-memory'
-import { operatorOn, operatorService } from './operator-testing.ts'
+import { operatorOn } from './directory-fixture.ts'
+import { operatorService } from './operator-testing.ts'
 import {
   attachmentTools,
   chatHeard,
