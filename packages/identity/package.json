@@ -100,6 +100,10 @@
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@yaks/doc": "0.2.43",
+    "@yaks/kernel": "0.2.43",
+    "@yaks/provenance": "0.2.43",
+    "@yaks/ram": "0.2.43",
     "@yaks/testing": "0.2.43",
     "linkedom": "^0.18.12",
     "react": "19.3.0",

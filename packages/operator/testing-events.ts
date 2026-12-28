@@ -1,11 +1,11 @@
 // What a space's Operator holds, read and written in its Builder's store as the
 // platform's admin does (operator-graph.ts `GRAPH`).
 import type { Bundle, Comp } from '@yaks/graph'
-import { rootOf } from '@yaks/operator/operator-root'
-import { notification } from '@yaks/operator/operator-updates'
+import { rootOf } from './operator-root.ts'
+import { notification } from './operator-updates.ts'
 import { type Telling } from '@yaks/platform/directory-types'
-import { SPACE } from './build-door.ts'
-import { GRAPH, type Graphed } from '@yaks/operator/operator-graph'
+import { SPACE } from './operator-seat.ts'
+import { GRAPH, type Graphed } from './operator-graph.ts'
 
 type At = {
   builder: (space: string) => { fetch: (req: Request) => Promise<Response> }

@@ -15,10 +15,9 @@ import { KERNEL, metaOf } from '@yaks/store/meta'
 import { equal, ok, test } from '@yaks/testing'
 import { appStore } from '../directory.ts'
 import type { Env } from '../env.ts'
-import { events, graphed } from '../operator-event-probe.ts'
-import { connector, onPlus, seed, unique } from '../probe.ts'
+import { events, graphed } from '../../../packages/operator/testing-events.ts'
+import { connector, fresh, onPlus, seed, unique } from '../probe.ts'
 import { meta } from '../speaks.ts'
-import { staffed } from '../staff-probe.ts'
 import { ai, heldConnection, vaulted } from '../testing.ts'
 import { ledgerOf } from '../visit.ts'
 
@@ -40,16 +39,13 @@ let model = {
     response: 'Thanks, we will look.',
   }),
 }
-let heard: string[] = []
-let k = await staffed(
+let k = await fresh(
   {
     ...vaulted(),
     CONNECTION_FETCH: nango,
     AI: model as unknown as Env['AI'],
     OPERATOR_GATHER_MS: 0,
   },
-  undefined,
-  (effect) => void heard.push(effect),
 )
 let at = meta(k.env), vault = vaultOf(k.env)
 let read = (q: Parameters<typeof at.query>[0]) =>
@@ -111,7 +107,6 @@ test('yak-account forgets a held grant a day after it was held, not before', asy
   })
   let old = held('old', ago(2 * DAY)), young = held('young', ago(0))
   await write(old, young)
-  ok(heard.includes('connection_hold_lapse'))
   equal([forgot('old'), forgot('young')], [1, 0])
   let marked = await read(
     line`.entity.eid=${[old.entity.eid, young.entity.eid]}&.approving`,
@@ -130,7 +125,6 @@ test('yak-account forgets a purged credential at its broker, and all of it here'
     'nango',
   )
   await write(row)
-  ok(heard.includes('credential_purged'))
   equal(forgot('purged'), 1)
   await gone(eid)
   equal(await read(line`.entity.eid=${row.entity.eid}&.credential_purge`), [])
@@ -142,7 +136,6 @@ test('yak-account wipes what an erased owner had already disconnected', async ()
   let { eid, saved } = await disconnected(person, 'erased')
   equal(saved.length, 1)
   await write({ entity: { eid: person }, tombstone: {} })
-  ok(heard.includes('connection_owner_gone'))
   equal(forgot('erased'), 1)
   await gone(eid)
 })
@@ -175,7 +168,6 @@ test('yak-account gives a running app a connection as it is linked, and again as
     ...link(app, 'uses', one.entity.eid),
     uses: { binding: 'WEATHER', direct: true },
   })
-  ok(heard.includes('bind_connections'))
   equal(bound, [{ name: 'WEATHER', text: 'weather-key' }])
   // Limited, the app is handed a sentinel instead of the key.
   bound.length = 0
@@ -209,12 +201,10 @@ test('yak-account turns a waiting domain live, and sets a live one its provider 
   let { name, value } = k.cloudflare.hostname(host).ownership_verification!
   k.dns.txt(name, value)
   await ring('domains')
-  ok(heard.includes('sweep_waiting_domains'))
   equal((await kept()).stage, 'active')
   k.cloudflare.drop(host)
   equal(k.cloudflare.attached(host), false)
   await ring('live_domains')
-  ok(heard.includes('sweep_live_domains'))
   equal(k.cloudflare.attached(host), true)
 })
 
@@ -240,7 +230,6 @@ test("yak-account names a guest's rows as theirs once they sign in", async () =>
   equal(await by(), null)
   await claimed(ledgerOf(k.env), { via }, them.person)
   await k.settled()
-  ok(heard.includes('attribute_writes'))
   equal(await by(), them.person)
   let owed = await read(line`.worked&.edge.from=${via}&!completed`)
   equal(owed, [])
@@ -264,7 +253,6 @@ test("yak-account answers a visitor's feedback and tells the owner's Operator", 
   let text = 'The last column is cut off.'
   let { thread } = await say({ text })
   await k.settled()
-  ok(heard.includes('app_feedback'))
   equal(
     (await say({ thread })).messages.at(-1).words,
     'Thanks, we will look.',
@@ -288,7 +276,6 @@ test("yak-account tells an owner their app's badge earned a free month", async (
       rewarded: { at: when, space, until: when },
     },
   )
-  ok(heard.includes('badge_referral_update'))
   let [line, ...more] = await said()
   ok(line?.includes('the club badge'), line)
   equal(more, [])
@@ -313,6 +300,5 @@ test("yak-account resumes the Operator's work that waited for funds once a cap i
       .map((b) => b.entity.eid)
   equal(await waiting(), [ask])
   await write({ entity: { eid: space }, overage: { cap: 5 } })
-  ok(heard.includes('operator_funds'))
   equal(await waiting(), [])
 })

@@ -4,7 +4,7 @@
 // cookie and borrows the space's words. Sandboxed, its page is walled, its API
 // hears its page token and never the cookie, one app's token opens no other, it
 // keeps its words to itself, and it keeps a page's storage.
-import { events } from './operator-event-probe.ts'
+import { events } from '../../packages/operator/testing-events.ts'
 import { test } from '@yaks/testing'
 import {
   assert,

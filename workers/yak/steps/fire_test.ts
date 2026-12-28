@@ -2,7 +2,8 @@
 // yak-steps its work.
 import { equal, test, until } from '@yaks/testing'
 import { appStore, storeName } from '../directory.ts'
-import { ADA_OWNS, seeded } from '../serving-probe.ts'
+import { seeded } from '../serving-probe.ts'
+import { ADA_OWNS } from '../../../packages/identity/testing.ts'
 import { stepped } from './testing.ts'
 
 test('a scheduled step writes its row where yak-steps is bound', async () => {

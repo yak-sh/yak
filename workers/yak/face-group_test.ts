@@ -7,7 +7,8 @@ import * as apps from './apps.ts'
 import { appStore } from './directory.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { vale } from './models-probe.ts'
-import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
+import { platform, seeded, visit } from './serving-probe.ts'
+import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 
 let faceRows = (photo: string, ids: string[]): Bundle[] =>
   ids.map((eid) => ({

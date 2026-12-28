@@ -9,7 +9,7 @@ import { agentEid } from '@yaks/platform/instrument'
 import { preparedPlatform as platform } from './testing.ts'
 import { callable, operatorModel } from '@yaks/operator/operator-in-memory'
 import { operatorService } from './operator-service-fixture.ts'
-import { calls } from './builder-probe.ts'
+import { calls } from '../../packages/operator/testing-kernel.ts'
 
 let p = platform('operator-withholds')
 let person = mint()

@@ -17,7 +17,8 @@ import { verify } from '@yaks/identity/token'
 import { browserOf } from '@yaks/identity/browser-cookie'
 import { ServingCopy } from '@yaks/durable-object/serving-copy'
 import * as site from './site.ts'
-import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
+import { platform, seeded } from './serving-probe.ts'
+import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 
 let continuations = async () => {
   // A turn apart: gathered reads leave on the next one (directory-copy.ts).

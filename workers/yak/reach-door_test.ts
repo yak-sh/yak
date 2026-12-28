@@ -2,7 +2,7 @@
 // across every store its person reaches, as its own session, and a tab drawn
 // for someone else writes nothing.
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
-import { posted } from './operator-event-probe.ts'
+import { posted } from '../../packages/operator/testing-events.ts'
 import { clock, equal, ok, test, until } from '@yaks/testing'
 import type { Frame } from '@yaks/api'
 import type { Bundle } from '@yaks/graph'
@@ -109,7 +109,8 @@ import { loadVocab } from '@yaks/vocab'
 import { installPair, made, type Pair } from '../../packages/workerd/testing.ts'
 import { parseHTML } from 'linkedom'
 import { PAGE } from '@yaks/ui/navigate'
-import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
+import { platform, seeded } from './serving-probe.ts'
+import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 import { manage } from './manage.ts'
 import { within } from '@yaks/workerd/defects'
 import { pageGraph, WHO } from './reach-door.ts'

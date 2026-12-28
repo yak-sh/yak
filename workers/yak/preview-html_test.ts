@@ -4,7 +4,7 @@ import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import './html-rewriter.ts'
 import { previewed } from '@yaks/serving/preview-html'
-import { app } from './directory-fixture.ts'
+import { app } from '../../packages/directory/testing.ts'
 import type { Env } from './env.ts'
 
 let read = async (response: Response) => {

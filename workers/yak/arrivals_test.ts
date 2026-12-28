@@ -6,7 +6,7 @@ import { ledgerOf } from './visit.ts'
 // followed to the sign-in page and to the box, then one read listing them
 // since a time.
 import { type Row } from '@yaks/platform/directory-row'
-import { events } from './operator-event-probe.ts'
+import { events } from '../../packages/operator/testing-events.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { cameSays, type Funnel } from '@yaks/visits/funnel'

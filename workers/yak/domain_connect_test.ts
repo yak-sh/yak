@@ -8,6 +8,7 @@ import { blockers, blockersHeld } from '@yaks/connections/blockers'
 import { domainsOf, spaceDomains } from '@yaks/dashboard/space-pages'
 import {
   connector,
+  fresh,
   meta,
   onPlus,
   reach,
@@ -23,10 +24,9 @@ import { trashed, trashSpace } from './erase.ts'
 import { previewed } from './newcomer.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Env } from './env.ts'
-import { staffed } from './staff-probe.ts'
 
 let env!: Env
-let k = await staffed({
+let k = await fresh({
   BACKUP_ERASURES: '1',
   CF_REGISTRAR_TOKEN: 'a-token',
   CF_TENANT_UNIT: 'unit',

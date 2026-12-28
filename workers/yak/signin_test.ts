@@ -35,7 +35,7 @@ import { visitor } from '@yaks/workerd/rate'
 import { chose, nameOf } from './names.ts'
 import type { Bundle } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
-import { held as holding } from './signin-fixture.ts'
+import { held as holding } from '../../packages/identity/testing.ts'
 import type { Meta } from '@yaks/store/meta'
 
 let n = 0

@@ -1,7 +1,7 @@
 import { KIND } from '@yaks/durable-object/kind'
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { clock, equal, test } from '@yaks/testing'
-import { ownedBy } from './directory-fixture.ts'
+import { ownedBy } from '../../packages/directory/testing.ts'
 import { evicted } from '@yaks/durable-object'
 import { appStore, directory, fetch as directoryFetch } from './directory.ts'
 import { storeOf } from './speaks.ts'

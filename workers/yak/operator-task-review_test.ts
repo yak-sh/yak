@@ -10,7 +10,7 @@ import {
 } from '@yaks/operator/operator-tasks'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
-import { owned } from './directory-fixture.ts'
+import { owned } from '../../packages/directory/testing.ts'
 import { operatorMemory } from './operator-memory-fixture.ts'
 import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
 import { operatorService } from './operator-service-fixture.ts'

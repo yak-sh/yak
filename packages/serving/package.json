@@ -161,6 +161,7 @@
     "@yaks/ram": "0.2.43",
     "@yaks/release": "0.2.43",
     "@yaks/testing": "0.2.43",
+    "jsdom": "^26.1.0",
     "linkedom": "^0.18.12",
     "react": "19.3.0"
   },

@@ -3,7 +3,7 @@
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { FILED } from '@yaks/api/headers'
 import { sign } from '@yaks/identity/token'
-import { SECRET } from './serving-data-probe.ts'
+import { SECRET } from '../../packages/identity/testing.ts'
 import type { Clock } from '@yaks/fp'
 import { clock, equal, ok, test, tick } from '@yaks/testing'
 import { fetch as appFetch } from './apps.ts'
@@ -33,7 +33,8 @@ import {
   type ServingCopyState,
   ServingCopyUnavailable,
 } from '@yaks/durable-object/serving-copy'
-import { ADA_OWNS, seeded, visit } from './serving-probe.ts'
+import { seeded, visit } from './serving-probe.ts'
+import { ADA_OWNS } from '../../packages/identity/testing.ts'
 import { preparedPlatform } from './testing.ts'
 import { type Wait, watching } from '@yaks/workerd/waits'
 

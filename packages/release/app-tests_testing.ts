@@ -2,9 +2,9 @@
 // with esbuild as yak-esbuild does, and an evaluator running each file's
 // program in this process (trusted fixture code only). `asks` counts the
 // compiles; `runs` the Workers.
+import type { Evaluate } from '@yaks/code-mode'
 import { compile } from '@yaks/esbuild/compile'
-import type { Env } from './env.ts'
-import { compiler } from '../../packages/esbuild/testing.ts'
+import { compiler } from '../esbuild/testing.ts'
 
 let url = (source: string) =>
   'data:text/javascript,' + encodeURIComponent(source)
@@ -19,7 +19,7 @@ export let testing = () => {
     delete ask.files['package.json']
     return Response.json(await compile(ask, catalog))
   })
-  let CODE_MODE: NonNullable<Env['CODE_MODE']> = async (modules, bridge) => {
+  let CODE_MODE: Evaluate = async (modules, bridge) => {
     seen.runs++
     // The hosted evaluator holds the run's budget through `prepare`.
     await bridge.prepare(() => Promise.resolve())

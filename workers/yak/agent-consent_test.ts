@@ -9,7 +9,8 @@ import {
 import { sign } from '@yaks/identity/token'
 import { hostCookie } from '@yaks/identity/browser-cookie'
 import { answer } from './apex.ts'
-import { ADA, SECRET, seeded } from './serving-data-probe.ts'
+import { seeded } from './serving-data-probe.ts'
+import { ADA, SECRET } from '../../packages/identity/testing.ts'
 import { declared } from './directory-fixture.ts'
 import { platform } from './testing.ts'
 

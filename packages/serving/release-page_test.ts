@@ -1,12 +1,12 @@
 import { createRequire } from 'node:module'
 import { JSDOM } from 'jsdom'
 import { equal, ok, test, throws } from '@yaks/testing'
-import { pageUpdates } from '../../packages/serving/release-page.js'
-import { reloadState } from '../../packages/serving/release-state.js'
-import { tick } from './page-release_fixture.ts'
+import { pageUpdates } from './release-page.js'
+import { reloadState } from './release-state.js'
+import { tick } from './testing.ts'
 
 let resolve = createRequire(
-  new URL('../../packages/serving/package.json', import.meta.url),
+  new URL('./package.json', import.meta.url),
 ).resolve
 let idiomorph = await Deno.readTextFile(
   resolve('idiomorph/dist/idiomorph.min.js'),

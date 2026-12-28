@@ -3,13 +3,16 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import words from '../../apps/vale/vocab.json' with { type: 'json' }
-import { client, connector, seed } from './probe.ts'
-import { serverSource, workerKernel } from './worker-probe.ts'
+import { client, connector, fresh, type Kernel, seed } from './probe.ts'
+import { appWorker, serverSource } from '../../packages/release/testing.ts'
 
 test('a Mossvale command becomes a playable objective with queryable progress', async () => {
-  let k = await workerKernel(
-    new URL('../../apps/vale/worker.js', import.meta.url),
-  )
+  let k: Kernel = await fresh({
+    DISPATCH: await appWorker(
+      new URL('../../apps/vale/worker.js', import.meta.url),
+      (...asked) => k.at(...asked),
+    ),
+  })
   try {
     let who = await seed(k, [{ slug: 'companionlab', apps: [] }])
     let agent = connector(k, who.cookie)

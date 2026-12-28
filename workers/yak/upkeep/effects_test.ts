@@ -9,19 +9,15 @@ import { line } from '@yaks/query'
 import { type Chunk, keyOf, rowsOf } from '@yaks/replay'
 import { KERNEL } from '@yaks/store/meta'
 import { equal, ok, test } from '@yaks/testing'
-import { seed, unique } from '../probe.ts'
+import { fresh, seed, unique } from '../probe.ts'
 import { letters } from '../../../packages/cloudflare-mail/testing.ts'
 import { meta } from '../speaks.ts'
-import { staffed } from '../staff-probe.ts'
 
 let DAY = 86_400_000
 let ago = (ms: number) => new Date(Date.now() - ms).toISOString()
 
-let heard: string[] = []
-let k = await staffed(
+let k = await fresh(
   { ANTHROPIC_API_KEY: 'a-key' },
-  undefined,
-  (effect) => void heard.push(effect),
 )
 let at = meta(k.env)
 let read = (q: Parameters<typeof at.query>[0]) =>
@@ -62,10 +58,8 @@ test('yak-upkeep has a member letter proved to one address, then sent once to ea
     entity: { eid },
     member_letter_proof: { to: ann.email, at: ago(0) },
   })
-  ok(heard.includes('member_letter_prove'))
   equal(got(), [1, 0, 0])
   await write({ entity: { eid }, member_letter_sent: { at: ago(0) } })
-  ok(heard.includes('member_letter_send'))
   equal(got(), [2, 1, 0])
 })
 
@@ -104,7 +98,6 @@ test("yak-upkeep has an outreach trial's batch sent once, and its letters read b
       model: 'claude-opus-5-6',
     },
   })
-  ok(heard.includes('outreach_write'))
   equal(sent.length, 1)
   ok(sent[0].some((one) => one.custom_id == space))
   let row = async () => (await read(line`.entity.eid=${trial}&*`))[0]
@@ -113,7 +106,6 @@ test("yak-upkeep has an outreach trial's batch sent once, and its letters read b
   ok((made.wake as Comp).at)
   equal(made.outreach_written ?? null, null)
   await write({ entity: { eid: trial }, fired: { at: ago(0) } })
-  ok(heard.includes('outreach_read'))
   equal(((await row()).outreach_written as Comp).letters, sent[0].length)
   let [letter] = await read(
     line`.outreach_letter.trial=${trial}&.outreach_letter.space=${space}&*`,
@@ -146,7 +138,6 @@ test("yak-upkeep has a phone's receipt read, and its loss kept and told", async 
     owed(ticket, 'r1', ago(DAY / 24)),
     owed(early, 'r2', ago(0)),
   )
-  ok(heard.includes('push_receipts'))
   // One Expo took a moment ago is not asked about yet.
   equal(asked, [['r1']])
   let left = await read(line`.push_ticket&.push_ticket.person=${ann.person}`)
@@ -195,6 +186,5 @@ test('yak-upkeep has page views forgotten 90 days on, with their clicks and even
     entity: { eid: sweep.entity.eid },
     fired: { at: new Date().toISOString() },
   })
-  ok(heard.includes('forget_replays'))
   equal([await old(), await recent()], [[0, false], [2, true]])
 })

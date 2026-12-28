@@ -44,7 +44,6 @@ import { handleChannels } from './channels-host.ts'
 import type { Request as ModelRequest } from '@yaks/model'
 import { drain } from '@yaks/operator/operator-drain'
 import { compiler } from '../../packages/esbuild/testing.ts'
-import { staff } from './staff-probe.ts'
 import { d1 } from '../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
 import { vaultOf } from '@yaks/connections/vault'
@@ -600,7 +599,7 @@ let vaultBindings = () => ({
   VAULT: d1() as unknown as D1Like,
   VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(42))),
 })
-let notices = staff(runtime('mcp-notices', vaultBindings()))
+let notices = runtime('mcp-notices', vaultBindings())
 let savedFor = (server: string, owner: string, value = 'fixture key') => {
   let name = `mcp:${server}`
   let key = sealed(`connection:${server}`, value)

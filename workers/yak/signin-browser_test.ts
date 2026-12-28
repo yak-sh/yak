@@ -17,7 +17,7 @@ import {
   spend,
   TRIES,
 } from '@yaks/identity/signin'
-import { held } from './signin-fixture.ts'
+import { held } from '../../packages/identity/testing.ts'
 import { contributed } from '@yaks/identity/attribution'
 import { link } from '@yaks/edge'
 import type { Bundle } from '@yaks/graph'

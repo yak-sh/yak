@@ -14,7 +14,7 @@ import { monthlyBudget, STARTER } from '@yaks/platform/plans'
 import { reserved } from './model-spend.ts'
 import { personRows } from './side.ts'
 import { allowancesLine } from '@yaks/billing/plan-rows'
-import { ADA, as, SECRET } from './serving-data-probe.ts'
+import { ADA, as, SECRET } from '../../packages/identity/testing.ts'
 
 let { dir, env } = platform(SECRET)
 let month = monthOf(new Date())

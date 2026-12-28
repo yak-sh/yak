@@ -8,13 +8,24 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import words from '../../apps/vale/vocab.json' with { type: 'json' }
-import { accepted, client, connector, seed, signIn } from './probe.ts'
-import { serverSource, workerKernel } from './worker-probe.ts'
+import {
+  accepted,
+  client,
+  connector,
+  fresh,
+  type Kernel,
+  seed,
+  signIn,
+} from './probe.ts'
+import { appWorker, serverSource } from '../../packages/release/testing.ts'
 
 test('the Mossvale owner turns a hero’s damage off and on', async () => {
-  let k = await workerKernel(
-    new URL('../../apps/vale/worker.js', import.meta.url),
-  )
+  let k: Kernel = await fresh({
+    DISPATCH: await appWorker(
+      new URL('../../apps/vale/worker.js', import.meta.url),
+      (...asked) => k.at(...asked),
+    ),
+  })
   try {
     let owner = await seed(k, [{ slug: 'damagelab', apps: [] }])
     let agent = connector(k, owner.cookie)

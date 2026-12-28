@@ -31,16 +31,10 @@ import { packed, type Quote } from '@yaks/host/payments'
 import { checkoutQuote, issueQuote } from '@yaks/selling/service-quotes'
 import { aim } from '@yaks/platform/routes'
 import { call, type Ctx } from './tools.ts'
-import {
-  ADA,
-  ADA_OWNS,
-  as,
-  SECRET,
-  seeded,
-  visit,
-} from './serving-data-probe.ts'
+import { seeded, visit } from './serving-data-probe.ts'
+import { ADA, ADA_OWNS, as, SECRET } from '../../packages/identity/testing.ts'
 import { preparedPlatform as bindings } from './testing.ts'
-import { operators } from './operator-service-probe.ts'
+import { operators } from '../../packages/operator/testing-kernel.ts'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 

@@ -8,7 +8,8 @@ import { appStore, stamp, storeName } from './directory.ts'
 import { DIM } from './embedding.ts'
 import type { Env } from './env.ts'
 import { relayDoor } from './relay-door.ts'
-import { ADA_OWNS, platform, seeded } from './serving-probe.ts'
+import { platform, seeded } from './serving-probe.ts'
+import { ADA_OWNS } from '../../packages/identity/testing.ts'
 
 let words = hashEmbedder(DIM)
 let lent = (env: Env) => {

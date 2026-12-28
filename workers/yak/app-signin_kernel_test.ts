@@ -19,7 +19,7 @@ import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { arrivals } from '@yaks/visits/arrivals'
 import { FUNNEL } from '@yaks/visits/view-point'
-import { events } from './operator-event-probe.ts'
+import { events } from '../../packages/operator/testing-events.ts'
 
 // Google's token endpoint, stood in for: every code is `gina`'s.
 let CLIENT = 'yaks-signin.apps.googleusercontent.com'

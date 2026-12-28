@@ -15,7 +15,8 @@ import * as apps from './apps.ts'
 import { stamp, storeName } from './directory.ts'
 import { endpoints } from './endpoints.ts'
 import { PER_SEGMENT } from '@yaks/billing/text-spend'
-import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
+import { platform, seeded, visit } from './serving-probe.ts'
+import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 
 let NUMBER = '+12695550100'
 let texted: { from: string; to: string; text: string }[] = []

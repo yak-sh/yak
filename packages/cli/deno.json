@@ -11,7 +11,9 @@
       "**/*_test.ts",
       "npm.json",
       "yak.mjs",
-      "fixtures"
+      "fixtures",
+      "page-module_testing.ts",
+      "page-source_testing.ts"
     ]
   }
 }

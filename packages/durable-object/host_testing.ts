@@ -6,6 +6,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { type Clock, system } from '@yaks/fp'
 import { type Clock as Virtual, tick } from '@yaks/testing'
+import type { Working } from './rung.ts'
 import { state } from './testing.ts'
 
 /** One object's state, as its constructor takes it. */
@@ -322,5 +323,50 @@ export let host = (
     hold,
     settled,
     [Symbol.asyncDispose]: close,
+  }
+}
+
+type Roomed = {
+  fetch(request: Request): Promise<Response>
+  alarm(): Promise<void>
+}
+type RoomState = ConstructorParameters<Working<object>['Room']>[0]
+
+/** A worker's rooms in memory. `worked` waits for them, and answers whether any
+ * had worked since the last wait. */
+export let roomsOf = (make: (ctx: RoomState) => Roomed) => {
+  let rooms = new Map<string, Roomed>()
+  let going = new Set<Promise<void>>(), rung = 0, waited = 0
+  return {
+    ROOMS: {
+      idFromName: (name: string) => name,
+      get: (id: unknown) => {
+        let name = String(id), held = rooms.get(name)
+        if (held) return held
+        let kept = new Map<string, unknown>(), last = Promise.resolve()
+        let room = make({
+          storage: {
+            get: <T>(key: string) => Promise.resolve(kept.get(key) as T),
+            put: (key, value) => Promise.resolve(void kept.set(key, value)),
+            setAlarm: () => {
+              rung++
+              let work = last = last.then(() => room.alarm())
+              going.add(work)
+              let over = () => void going.delete(work)
+              work.then(over, over)
+              return Promise.resolve()
+            },
+          },
+        })
+        rooms.set(name, room)
+        return room
+      },
+    },
+    worked: async () => {
+      while (going.size) await Promise.all(going)
+      let did = rung != waited
+      waited = rung
+      return did
+    },
   }
 }

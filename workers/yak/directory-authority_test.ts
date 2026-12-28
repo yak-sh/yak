@@ -4,7 +4,8 @@ import { type ServingCopyDoor } from '@yaks/directory/directory-copy'
 import { collected } from './erase-testing.ts'
 import { declared } from './testing.ts'
 import { ServingCopy } from '@yaks/durable-object/serving-copy'
-import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
+import { platform, seeded } from './serving-probe.ts'
+import { ADA, ADA_OWNS } from '../../packages/identity/testing.ts'
 
 let copy = new ServingCopy({
   persistence: { read: () => undefined, write: () => {} },

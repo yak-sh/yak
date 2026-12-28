@@ -5,7 +5,9 @@
       "testing.ts",
       "testing-load.ts",
       "testing-conversations.ts",
-      "fixtures"
+      "fixtures",
+      "testing-events.ts",
+      "testing-kernel.ts"
     ]
   }
 }

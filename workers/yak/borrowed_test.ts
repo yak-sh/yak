@@ -10,16 +10,13 @@ import type { VocabDoc } from '@yaks/vocab'
 import { store } from '@yaks/store/client'
 import { installPair, made } from '../../packages/workerd/testing.ts'
 import { call, type Ctx } from './tools.ts'
-import { heard as told, operators } from './operator-service-probe.ts'
-import { platform } from './testing.ts'
 import {
-  ADA,
-  ADA_OWNS,
-  as,
-  SECRET,
-  seeded,
-  visit,
-} from './serving-data-probe.ts'
+  heard as told,
+  operators,
+} from '../../packages/operator/testing-kernel.ts'
+import { platform } from './testing.ts'
+import { seeded, visit } from './serving-data-probe.ts'
+import { ADA, ADA_OWNS, as, SECRET } from '../../packages/identity/testing.ts'
 import { appStore, storeName } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
 import { ACROSS, HEED_OPERATOR } from '@yaks/store/door'

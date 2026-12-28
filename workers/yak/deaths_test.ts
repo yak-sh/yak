@@ -4,7 +4,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { connector, kernel, signIn, txt, vocabFile } from './probe.ts'
-import { minted } from './mcp-probe.ts'
+import { minted } from '../../packages/mcp/testing.ts'
 
 let ref = (death: string) => ({ type: 'string', ref: 'entity', death })
 

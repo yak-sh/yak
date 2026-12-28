@@ -95,12 +95,15 @@ let mended = (o: ReturnType<typeof object>) => {
 }
 
 // A failure only one write meets, the way any bug under a write throws: the
-// object's SQLite failing on the doc row titled `word`. The cure takes it away.
-let poisoned = (o: ReturnType<typeof object>, word: string) => {
+// object's SQLite failing on the doc row titled `word`, and where it `stays`
+// down, on every statement after. The cure takes it away.
+let poisoned = (o: ReturnType<typeof object>, word: string, stays = false) => {
   let sql = o.ctx.storage.sql
-  let exec = sql.exec
+  let exec = sql.exec, down = false
   sql.exec = (query, ...bindings) => {
-    if (titling(query, bindings, word)) {
+    let hit = titling(query, bindings, word)
+    down ||= stays && hit
+    if (hit || down) {
       throw new Error('SQLITE_IOERR: disk I/O error')
     }
     return exec.call(sql, query, ...bindings)
@@ -285,6 +288,17 @@ test('a write the store fails on is set aside, and the writes behind it go throu
   o.wake()
   assertEquals(await o.title('n1'), 'poison')
   assertEquals(o.writes(), 0)
+})
+
+test('a write whose storage goes down and stays down is answered, and waits for review', async () => {
+  let o = object()
+  await o.boot()
+  let cure = poisoned(o, 'poison', true)
+  await assertRejects(() => o.apply([titled('n1', 'poison')]), Pending)
+  cure()
+  o.wake()
+  assertEquals(await o.title('n1'), undefined)
+  assertEquals(o.writes('interrupted'), 1)
 })
 
 test('an alarm replay during async readiness answers the waiting writer', async () => {

@@ -15,7 +15,7 @@ import * as workersAi from '../../packages/workers-ai/testing.ts'
 export { modelPage, type Turn } from '../../packages/workers-ai/testing.ts'
 import { INSTRUCTIONS } from '../../packages/session/title.ts'
 import { DIM, MODEL } from './embedding.ts'
-export { app, declared, owned, space } from './directory-fixture.ts'
+export { declared } from './directory-fixture.ts'
 // Workers AI as the Worker binds it: its stores embed with embedding.json's
 // model at its width.
 let vectors = { model: MODEL, dimensions: DIM }

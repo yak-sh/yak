@@ -6,7 +6,7 @@ import type { Comp } from '@yaks/graph'
 import { inputOf } from '@yaks/session/intake'
 import { guestOf, linked } from './chat.ts'
 import { roomCall } from '@yaks/operator/operator-voice-rooms'
-import { owned } from './directory-fixture.ts'
+import { owned } from '../../packages/directory/testing.ts'
 import {
   heldConnection,
   preparedPlatform as platform,

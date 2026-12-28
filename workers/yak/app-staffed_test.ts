@@ -9,7 +9,8 @@ import { bells } from './config.ts'
 import { appStore, storeName } from './directory.ts'
 import type { Env } from './env.ts'
 import { Store } from './graph.ts'
-import { ADA_OWNS, platform, seeded } from './serving-probe.ts'
+import { platform, seeded } from './serving-probe.ts'
+import { ADA_OWNS } from '../../packages/identity/testing.ts'
 import { appVocab } from './vocab.ts'
 
 // The declared effects an app's store over `bound` has the code of. What arms

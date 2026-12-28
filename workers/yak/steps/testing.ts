@@ -2,6 +2,7 @@
 // in memory.
 import type { AppAbout } from '@yaks/platform/app-letters'
 import type { Env } from '../env.ts'
+import { roomsOf } from '../../../packages/durable-object/host_testing.ts'
 import { relayDoor } from '../relay-door.ts'
 import { platform } from '../serving-probe.ts'
 import worker, { Room } from './index.ts'
@@ -16,8 +17,6 @@ export let bindSteps = (
   env: Env,
   heard: (effect: string, store: string) => void | Promise<never> = () => {},
 ): () => Promise<boolean> => {
-  let rooms = new Map<string, Room>()
-  let going = new Set<Promise<void>>(), rung = 0, waited = 0
   let bound = {
     STORE: env.STORE,
     ERRORS: env.ERRORS,
@@ -30,41 +29,14 @@ export let bindSteps = (
         return silence ? Promise.race([ran, silence]) : ran
       },
     },
-    ROOMS: {
-      idFromName: (name: string) => name,
-      get: (id: unknown) => {
-        let name = String(id), held = rooms.get(name)
-        if (held) return held
-        let kept = new Map<string, unknown>(), last = Promise.resolve()
-        let room: Room = new Room({
-          storage: {
-            get: <T>(key: string) => Promise.resolve(kept.get(key) as T),
-            put: (key, value) => Promise.resolve(void kept.set(key, value)),
-            setAlarm: () => {
-              rung++
-              let work = last = last.then(() => room.alarm())
-              going.add(work)
-              let over = () => void going.delete(work)
-              work.then(over, over)
-              return Promise.resolve()
-            },
-          },
-        }, bound)
-        rooms.set(name, room)
-        return room
-      },
-    },
   } as unknown as Bound
+  let { ROOMS, worked } = roomsOf((ctx) => new Room(ctx, bound))
+  Object.assign(bound, { ROOMS })
   env.STEPS = {
     fetch: (request: Request) =>
       worker.fetch(request, bound, { waitUntil: () => {} }),
   } as unknown as Env['STEPS']
-  return async () => {
-    while (going.size) await Promise.all(going)
-    let worked = rung != waited
-    waited = rung
-    return worked
-  }
+  return worked
 }
 
 /** A test's platform whose app stores leave yak-steps its work, and whose

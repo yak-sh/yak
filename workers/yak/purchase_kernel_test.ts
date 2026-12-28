@@ -1,7 +1,7 @@
 // Buying a priced app through the whole kernel (install.ts, sell.ts, D-464):
 // the agent's link, the checkout on the maker's account, and the copy made
 // when the buyer comes back, whichever of the return and the webhook is first.
-import { events } from './operator-event-probe.ts'
+import { events } from '../../packages/operator/testing-events.ts'
 import { test } from '@yaks/testing'
 import {
   assert,

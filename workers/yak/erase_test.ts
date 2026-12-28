@@ -11,7 +11,7 @@ import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { operatorReading } from '@yaks/operator/operator-reading'
 import { asked } from '../../packages/durable-object/testing.ts'
 import { col, select, table } from '@yaks/sql'
-import { cleanup, test } from '@yaks/testing'
+import { test } from '@yaks/testing'
 import {
   assert,
   assertEquals,
@@ -26,7 +26,6 @@ import { addressed } from '@yaks/platform/versions'
 import { mint } from '@yaks/graph'
 import { digest } from '@yaks/graph/sha256'
 import { blobPrefix, receiptPrefix, uploadPrefix } from '@yaks/blob/blob-prefix'
-import type { Wire } from '@yaks/durable-object'
 import { DAILY } from '@yaks/directory/trash'
 import {
   type Doomed,
@@ -64,11 +63,9 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { declared } from './directory-fixture.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
-import { builders } from './builder-probe.ts'
 import { operatorStore } from './operator-store.ts'
-import { durable } from './store-state-probe.ts'
 import { preparedPlatform } from './testing.ts'
-import { operators } from './operator-service-probe.ts'
+import { operators } from '../../packages/operator/testing-kernel.ts'
 import { spending } from '@yaks/sandbox/workbench'
 import { workbench } from './sandbox.ts'
 import { named } from '@yaks/sandbox/cloudflare'
@@ -517,20 +514,7 @@ test('the idle preview ignores platform touches but keeps a space somebody used'
 // the code.
 test('a deleted space takes its conversation and its workbench', async () => {
   let box = sandboxes()
-  let stores: ReturnType<typeof durable>[] = []
-  let { builder, namespace } = builders(() => env, () => {
-    let storage = durable()
-    stores.push(storage)
-    cleanup(() => storage[Symbol.dispose]())
-    let live: Wire[] = []
-    return {
-      storage,
-      acceptWebSocket: (ws) => void live.push(ws),
-      getWebSockets: () => live,
-    }
-  })
-  let { env } = preparedPlatform('a probe secret', {
-    BUILDER: namespace,
+  let { env, builder, states } = preparedPlatform('a probe secret', {
     WORKBENCH: box.WORKBENCH as Env['WORKBENCH'],
   })
   let { dir, space } = await owned(env)
@@ -548,7 +532,8 @@ test('a deleted space takes its conversation and its workbench', async () => {
     }),
   )
   await read.body?.cancel()
-  let operator = await operatorStore(stores[0])
+  let { storage } = states.get(`builder ${space.eid}`)!
+  let operator = await operatorStore(storage)
   await operator.g.apply([{
     entity: { eid: crypto.randomUUID() },
     session: {},
@@ -557,12 +542,13 @@ test('a deleted space takes its conversation and its workbench', async () => {
   })
   // What the Operator's store holds, as entities.
   let kept = () =>
-    stores.flatMap((st) =>
-      asked(st, select({ cols: [col('name')], from: table('sqlite_master') }))
-          .some((r) => r.name == 'entity')
-        ? asked(st, select({ cols: [col('eid')], from: table('entity') }))
-        : []
-    ).length
+    asked(
+        storage,
+        select({ cols: [col('name')], from: table('sqlite_master') }),
+      ).some((r) => r.name == 'entity')
+      ? asked(storage, select({ cols: [col('eid')], from: table('entity') }))
+        .length
+      : 0
   assert(kept(), 'the Operator kept nothing')
   let bench = await workbench(env, space, ADA, spending())
   await bench.provider.exec(bench.ref, 'cargo build')

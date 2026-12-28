@@ -4,7 +4,10 @@ import { listed } from './standing.ts'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { platform } from './serving-probe.ts'
-import { app as fixture, space as home } from './testing.ts'
+import {
+  app as fixture,
+  space as home,
+} from '../../packages/directory/testing.ts'
 import type { Ctx } from './tools.ts'
 
 let text = (value: unknown) => new TextEncoder().encode(JSON.stringify(value))

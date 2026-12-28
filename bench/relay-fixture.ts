@@ -6,7 +6,7 @@
 // is its own: it never replaces the runtime's clock or timers.
 import { type Sample, stopwatch } from '@yaks/benchmark'
 import { until } from '@yaks/testing'
-import { socketDirectory } from '../workers/yak/socket-fixture.ts'
+import { socketDirectory } from '../packages/directory/testing.ts'
 import { stamps } from './vocabulary.ts'
 import type { durable } from '../packages/durable-object/testing.ts'
 

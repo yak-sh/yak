@@ -19,7 +19,7 @@ import type { Env } from './env.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { WAKE } from '@yaks/store/door'
 import { db, state, titling } from './testing.ts'
-import { socketDirectory } from './socket-fixture.ts'
+import { socketDirectory } from '../../packages/directory/testing.ts'
 import { Pending } from '@yaks/api/log'
 import { BINARY, binary } from '@yaks/vocab/wire'
 

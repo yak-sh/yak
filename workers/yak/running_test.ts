@@ -28,7 +28,11 @@ import {
 } from '@yaks/directory/running'
 import { memoryBucket } from '@yaks/blob/memory'
 import { durable as raw } from '../../packages/durable-object/testing.ts'
-import { app as appFixture, space as spaceFixture, state } from './testing.ts'
+import { state } from './testing.ts'
+import {
+  app as appFixture,
+  space as spaceFixture,
+} from '../../packages/directory/testing.ts'
 import { within } from '@yaks/workerd/defects'
 import { answered, KERNEL, metaOf } from '@yaks/store/meta'
 import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'

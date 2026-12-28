@@ -6,7 +6,7 @@
 // same-site with the apex, and anybody can serve code from a free space.
 import { managePath } from '@yaks/platform/routes'
 import { test } from '@yaks/testing'
-import { held } from './signin-fixture.ts'
+import { held } from '../../packages/identity/testing.ts'
 import { codeCheck } from './identity.ts'
 import { guess, mac, TRIES } from '@yaks/identity/signin'
 import { assertEquals, assertStringIncludes } from '@std/assert'

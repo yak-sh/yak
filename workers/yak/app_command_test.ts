@@ -15,16 +15,10 @@ import { listCommands } from './declared.ts'
 import { errorsAt } from './app-errors.ts'
 import type { Comp } from '@yaks/graph'
 import type { Dispatch } from '@yaks/store/door'
-import {
-  ADA,
-  ADA_OWNS,
-  as,
-  SECRET,
-  seeded,
-  visit,
-} from './serving-data-probe.ts'
+import { seeded, visit } from './serving-data-probe.ts'
+import { ADA, ADA_OWNS, as, SECRET } from '../../packages/identity/testing.ts'
 import { preparedPlatform as platform } from './testing.ts'
-import { operators } from './operator-service-probe.ts'
+import { operators } from '../../packages/operator/testing-kernel.ts'
 
 let ELI = 'e0000000-0000-4000-8000-000000000001'
 let words = {

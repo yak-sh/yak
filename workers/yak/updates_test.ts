@@ -1,6 +1,10 @@
 // A person's release is told to the Operator of each other member, and what an
 // Operator posts is read on the Updates page.
-import { begun, events, posted } from './operator-event-probe.ts'
+import {
+  begun,
+  events,
+  posted,
+} from '../../packages/operator/testing-events.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'

@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { assertStringIncludes } from '@std/assert'
-import { pageModule } from './page-module-probe.ts'
+import { pageModule } from './page-module_testing.ts'
 
 let at = 'https://yaks.app/manage/clerk/operator'
 let sources: Record<string, string> = {

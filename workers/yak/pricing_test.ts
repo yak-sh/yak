@@ -11,7 +11,8 @@ import { test } from '@yaks/testing'
 import { stamp } from './directory.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { sellerOf } from './sell.ts'
-import { ADA, SECRET, seeded } from './serving-data-probe.ts'
+import { seeded } from './serving-data-probe.ts'
+import { ADA, SECRET } from '../../packages/identity/testing.ts'
 import { call, type Ctx } from './tools.ts'
 
 let { env, dir: rows } = platform(SECRET)

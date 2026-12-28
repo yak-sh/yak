@@ -10,7 +10,8 @@ import type { Bundle, Comp } from '@yaks/graph'
 import type { Dispatch } from '@yaks/store/door'
 import { appStore, storeName } from './directory.ts'
 import { appArrived } from './app-texts.ts'
-import { ADA_OWNS, platform, seeded } from './serving-probe.ts'
+import { platform, seeded } from './serving-probe.ts'
+import { ADA_OWNS } from '../../packages/identity/testing.ts'
 
 let NUMBER = '+12695550100', FROM = '+12695550142'
 let words = {

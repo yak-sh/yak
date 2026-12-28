@@ -1,7 +1,8 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import * as apps from './apps.ts'
-import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
+import { platform, seeded, visit } from './serving-probe.ts'
+import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 
 let ELI = 'e0000000-0000-4000-8000-000000000001'
 let assets = {

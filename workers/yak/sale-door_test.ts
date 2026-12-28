@@ -5,14 +5,8 @@ import { assert, assertEquals } from '@std/assert'
 import { appStore, stamp, storeName } from './directory.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { preparedPlatform as platform } from './testing.ts'
-import {
-  ADA,
-  ADA_OWNS,
-  as,
-  SECRET,
-  seeded,
-  visit,
-} from './serving-data-probe.ts'
+import { seeded, visit } from './serving-data-probe.ts'
+import { ADA, ADA_OWNS, as, SECRET } from '../../packages/identity/testing.ts'
 import { fetch } from './apps.ts'
 import * as sell from './sell.ts'
 import { protectedSale } from '@yaks/selling/sale-private'

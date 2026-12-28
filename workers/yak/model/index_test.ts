@@ -16,7 +16,7 @@ import type { Env } from '../env.ts'
 import { operatorMemory } from '../operator-memory-fixture.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
 import { spaceRelay } from '../space-relay.ts'
-import { roomsOf } from '../staff-probe.ts'
+import { roomsOf } from '../../../packages/durable-object/host_testing.ts'
 import worker, { Room } from './index.ts'
 
 let p = platform('yak-model')

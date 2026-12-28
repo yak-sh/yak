@@ -1,6 +1,6 @@
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { browser, tick } from './page-release_fixture.ts'
+import { browser, tick } from './testing.ts'
 
 let socketPage = browser()
 test('page release watches only own sockets, forwards frames untouched, and never reloads without a click', async () => {

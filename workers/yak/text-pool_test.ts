@@ -11,7 +11,8 @@ import { declared } from './directory-fixture.ts'
 import { endpoints } from './endpoints.ts'
 import { arrived } from './operator-texts.ts'
 import { FULL } from '@yaks/phone/pool'
-import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
+import { platform, seeded, visit } from './serving-probe.ts'
+import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 
 let POOL = ['+18005550001', '+18005550002']
 let HOST = '+12695550142'

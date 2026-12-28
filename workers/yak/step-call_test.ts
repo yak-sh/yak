@@ -8,7 +8,8 @@ import { toolEid } from '@yaks/tools'
 import { parseTools } from '@yaks/tools/declared'
 import type { Dispatch } from '@yaks/store/door'
 import { appStore, storeName } from './directory.ts'
-import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
+import { platform, seeded } from './serving-probe.ts'
+import { ADA, ADA_OWNS } from '../../packages/identity/testing.ts'
 
 let words = {
   $defs: {

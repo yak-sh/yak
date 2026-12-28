@@ -1,4 +1,4 @@
-import { listen } from '../../packages/serving/release-browser.js'
+import { listen } from './release-browser.js'
 import { clock } from '@yaks/testing'
 // A local page environment for the served release script. No network or live store.
 

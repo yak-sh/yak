@@ -2,7 +2,8 @@ import { equal, test } from '@yaks/testing'
 import { token } from '@yaks/graph'
 import * as apps from './apps.ts'
 import { appStore } from './directory.ts'
-import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
+import { platform, seeded, visit } from './serving-probe.ts'
+import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 
 let p = platform()
 let { space, app } = await seeded(p.env, 'private')

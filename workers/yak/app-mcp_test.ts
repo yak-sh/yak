@@ -14,14 +14,8 @@ import { releaseOf } from './directory.ts'
 import { keepDeclaration } from './declaration.ts'
 import { appAt } from '@yaks/connector/app-mcp-door'
 import type { Dispatch } from '@yaks/store/door'
-import {
-  ADA,
-  ADA_OWNS,
-  as,
-  SECRET,
-  seeded,
-  visit,
-} from './serving-data-probe.ts'
+import { seeded, visit } from './serving-data-probe.ts'
+import { ADA, ADA_OWNS, as, SECRET } from '../../packages/identity/testing.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import {
   allowed,
@@ -33,7 +27,7 @@ import {
   unique,
 } from './probe.ts'
 import { letter } from '../../packages/cloudflare-mail/testing.ts'
-import { HELLO } from './mcp-probe.ts'
+import { HELLO } from '../../packages/mcp/testing.ts'
 
 let ELI = 'e0000000-0000-4000-8000-000000000002'
 let words = {

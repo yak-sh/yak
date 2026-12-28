@@ -8,7 +8,8 @@ import type { Env } from './env.ts'
 import { appTag, pageAt, SEEN } from '@yaks/serving/kept'
 import type { Purgers } from '@yaks/workerd/purge'
 import { fetch as siteFetch } from './site.ts'
-import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
+import { platform, seeded, visit } from './serving-probe.ts'
+import { ADA, as } from '../../packages/identity/testing.ts'
 
 let PAGE =
   '<!doctype html><head><title>Week 1</title></head><body>Psalm 23</body>'

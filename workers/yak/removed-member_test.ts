@@ -7,7 +7,8 @@ import { validateToolInput } from '@yaks/vocab/tools'
 import './html-rewriter.ts'
 import { fetch } from './apps.ts'
 import { preparedPlatform as platform } from './testing.ts'
-import { ADA, ADA_OWNS, SECRET, seeded, visit } from './serving-data-probe.ts'
+import { seeded, visit } from './serving-data-probe.ts'
+import { ADA, ADA_OWNS, SECRET } from '../../packages/identity/testing.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 
 let p = platform(SECRET)

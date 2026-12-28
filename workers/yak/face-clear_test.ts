@@ -4,7 +4,8 @@ import { settingsEid, settingsOf } from '@yaks/dashboard/space-pages'
 import { clock, equal, test } from '@yaks/testing'
 import { within } from '@yaks/workerd/defects'
 import { manage } from './manage.ts'
-import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
+import { platform, seeded } from './serving-probe.ts'
+import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 
 // Give the retries a fixed window between the directory's scheduled sweeps.
 let time = clock(Date.UTC(2026, 0, 1, 12, 30))

@@ -4199,8 +4199,10 @@
             "npm:es-module-lexer@2.3.2",
             "npm:esbuild@0.28.1",
             "npm:preact@10.29.7",
+            "npm:react-dom@19.3.0",
             "npm:react@19.3.0",
             "npm:smol-toml@^1.9.1",
+            "npm:sucrase@3.35.1",
             "npm:typescript@6.0.3"
           ]
         }
@@ -5442,12 +5444,14 @@
             "npm:@yaks/cloudflare@0.2.43",
             "npm:@yaks/connections@0.2.43",
             "npm:@yaks/dashboard@0.2.43",
+            "npm:@yaks/doc@0.2.43",
             "npm:@yaks/durable-object@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/effects@0.2.43",
             "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/html@0.2.43",
+            "npm:@yaks/kernel@0.2.43",
             "npm:@yaks/key@0.2.43",
             "npm:@yaks/mail@0.2.43",
             "npm:@yaks/member@0.2.43",
@@ -5456,7 +5460,9 @@
             "npm:@yaks/passkey@0.2.43",
             "npm:@yaks/phone@0.2.43",
             "npm:@yaks/platform@0.2.43",
+            "npm:@yaks/provenance@0.2.43",
             "npm:@yaks/query@0.2.43",
+            "npm:@yaks/ram@0.2.43",
             "npm:@yaks/sandbox@0.2.43",
             "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/store@0.2.43",
@@ -6872,6 +6878,7 @@
             "npm:entities@6.0.1",
             "npm:es-module-lexer@2.3.2",
             "npm:idiomorph@0.8.0",
+            "npm:jsdom@^26.1.0",
             "npm:linkedom@~0.18.12",
             "npm:react-dom@19.3.0",
             "npm:react@19.3.0"

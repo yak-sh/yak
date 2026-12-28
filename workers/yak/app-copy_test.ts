@@ -6,7 +6,8 @@ import {
   ServingCopyUnavailable,
 } from '@yaks/durable-object/serving-copy'
 import { within } from '@yaks/workerd/defects'
-import { declared, ownedBy } from './directory-fixture.ts'
+import { declared } from './directory-fixture.ts'
+import { ownedBy } from '../../packages/directory/testing.ts'
 import {
   appStore,
   directory,

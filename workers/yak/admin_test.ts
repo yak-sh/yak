@@ -3,7 +3,7 @@
 import { STEPS } from '@yaks/visits/funnel'
 import { type Row } from '@yaks/platform/directory-row'
 import { type Census, gather, TILES, uses } from '@yaks/admin/census'
-import { ownedBy } from './directory-fixture.ts'
+import { ownedBy } from '../../packages/directory/testing.ts'
 import { test } from '@yaks/testing'
 import { searchLists } from '@yaks/ux/search'
 import { assertEquals, assertStringIncludes } from '@std/assert'

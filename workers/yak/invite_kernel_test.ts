@@ -17,7 +17,7 @@ import {
 } from './probe.ts'
 import { letter, letters } from '../../packages/cloudflare-mail/testing.ts'
 import type { PeopleAct } from '@yaks/member/people-rows'
-import { HELLO } from './mcp-probe.ts'
+import { HELLO } from '../../packages/mcp/testing.ts'
 import { managePath } from '@yaks/platform/routes'
 
 // What others shared with a person, as their browser opens it.

@@ -24,7 +24,6 @@ import {
   platform as hosted,
   preparedPlatform as platform,
 } from './testing.ts'
-import { staff } from './staff-probe.ts'
 import { appStore, directory, over } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
 import { KERNEL, metaOf } from '@yaks/store/meta'
@@ -410,7 +409,6 @@ test('platform DMs reach the chosen Operator and a message sent before linking i
     AI: model as never,
     MODEL_FETCH: () => Promise.resolve(modelPage(0.15, 0.5)),
   })
-  staff(p)
   let at = meta(p.env)
   let [person, stranger, home, other] = Array.from(
     { length: 4 },

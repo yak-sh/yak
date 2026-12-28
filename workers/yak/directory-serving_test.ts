@@ -26,7 +26,8 @@ import {
   ServingCopy,
   type ServingCopyState,
 } from '@yaks/durable-object/serving-copy'
-import { ADA_OWNS, platform, seeded, visit } from './serving-probe.ts'
+import { platform, seeded, visit } from './serving-probe.ts'
+import { ADA_OWNS } from '../../packages/identity/testing.ts'
 import { digest } from '@yaks/graph/sha256'
 import { encode, META } from '@yaks/platform/release-index'
 import { addressed } from '@yaks/platform/versions'

@@ -5,7 +5,8 @@ import { parseTools } from '@yaks/tools/declared'
 import { keepDeclaration } from './declaration.ts'
 import { releaseOf, storeName } from './directory.ts'
 import { serviceOffer } from './connection-tools.ts'
-import { as, SECRET, seeded, visit } from './serving-data-probe.ts'
+import { seeded, visit } from './serving-data-probe.ts'
+import { as, SECRET } from '../../packages/identity/testing.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import * as apps from './apps.ts'
 import { answer as apex } from './apex.ts'
@@ -56,7 +57,7 @@ import {
   verifyService,
 } from './service-call.ts'
 import { meta } from './speaks.ts'
-import { ADA, ADA_OWNS } from './serving-data-probe.ts'
+import { ADA, ADA_OWNS } from '../../packages/identity/testing.ts'
 import type { Dispatch } from '@yaks/store/door'
 import { assertRejects } from '@std/assert'
 

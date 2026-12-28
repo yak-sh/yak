@@ -12,7 +12,7 @@ export let SUPPORT = [
   'packages/sqlite/fixtures/',
   'packages/tui/testing.ts',
   'workers/yak/endpoints.ts',
-  'workers/yak/mcp-probe.ts',
+  'packages/mcp/testing.ts',
   'workers/yak/probe.ts',
   'workers/yak/testing.ts',
 ]

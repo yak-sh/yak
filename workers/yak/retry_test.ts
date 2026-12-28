@@ -14,7 +14,7 @@ import {
   wiped,
 } from './build-door.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import { space as spaceOf } from './directory-fixture.ts'
+import { space as spaceOf } from '../../packages/directory/testing.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Env } from './env.ts'
 import { platform, sandboxes } from './testing.ts'

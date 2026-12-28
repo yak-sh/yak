@@ -11,14 +11,8 @@ let printboundPackage = Deno.readTextFileSync(
 )
 import { font } from '../../packages/print/font_fixture.ts'
 import { preparedPlatform as platform } from './testing.ts'
-import {
-  ADA,
-  ADA_OWNS,
-  as,
-  SECRET,
-  seeded,
-  visit,
-} from './serving-data-probe.ts'
+import { seeded, visit } from './serving-data-probe.ts'
+import { ADA, ADA_OWNS, as, SECRET } from '../../packages/identity/testing.ts'
 import { fetch as appFetch } from './apps.ts'
 import { appStore } from './directory.ts'
 import { declared } from './directory-fixture.ts'

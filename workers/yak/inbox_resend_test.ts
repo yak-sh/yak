@@ -2,7 +2,7 @@
 // `email.received` posted at `/mail/resend` (@yaks/mail/noticed), read in full
 // on the box with the full-access key, and filed by the path
 // a letter from Email Routing takes (mail-arrivals.ts `arrived`).
-import { events } from './operator-event-probe.ts'
+import { events } from '../../packages/operator/testing-events.ts'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { cleanup, clock, test, until } from '@yaks/testing'
 import { MailPending } from '@yaks/host/senders'

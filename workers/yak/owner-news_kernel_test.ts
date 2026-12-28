@@ -19,7 +19,7 @@ import {
   WEBHOOK_SECRET,
 } from './probe.ts'
 import { delivered, fakeSub } from '@yaks/stripe/testing'
-import { events } from './operator-event-probe.ts'
+import { events } from '../../packages/operator/testing-events.ts'
 
 let k = await kernel()
 let heard = async (k: Kernel) => {

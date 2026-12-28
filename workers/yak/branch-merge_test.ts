@@ -3,7 +3,7 @@
 // stays, and a property both changed waits for a pick made seeing the live
 // value as it stands.
 import { equal, test } from '@yaks/testing'
-import { ownedBy } from './directory-fixture.ts'
+import { ownedBy } from '../../packages/directory/testing.ts'
 import { directory, fetch as directoryFetch, storeName } from './directory.ts'
 import { storeOf } from './speaks.ts'
 import { KERNEL } from '@yaks/store/meta'

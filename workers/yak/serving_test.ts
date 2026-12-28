@@ -47,7 +47,8 @@ import type { Env } from './env.ts'
 import { memoryBucket } from '@yaks/blob/memory'
 import { analytics, dataset } from '../../packages/cloudflare/testing.ts'
 import { assets, installPair, made } from '../../packages/workerd/testing.ts'
-import { app as appFixture, declared } from './directory-fixture.ts'
+import { declared } from './directory-fixture.ts'
+import { app as appFixture } from '../../packages/directory/testing.ts'
 import { emptied, trash, trashSpace } from './erase.ts'
 import { call, type Ctx } from './tools.ts'
 import type { Listed } from '@yaks/directory/app-list-tool'
@@ -59,17 +60,11 @@ import { sweep } from './usage-testing.ts'
 import { FREE, PLUS } from '@yaks/platform/plans'
 import { monthOf } from '@yaks/billing/meter'
 import { size } from '@yaks/fp'
-import {
-  ADA,
-  ADA_OWNS,
-  as,
-  releaseFiles,
-  SECRET,
-  seeded,
-  visit,
-} from './serving-data-probe.ts'
+import { seeded, visit } from './serving-data-probe.ts'
+import { ADA, ADA_OWNS, as, SECRET } from '../../packages/identity/testing.ts'
+import { releaseFiles } from '../../packages/release/testing.ts'
 import { preparedPlatform as bindings } from './testing.ts'
-import { operators } from './operator-service-probe.ts'
+import { operators } from '../../packages/operator/testing-kernel.ts'
 import { appDoc } from './vocab.ts'
 import { addressed } from '@yaks/platform/versions'
 import { APP_WARM, appMark, iconAt } from '@yaks/platform/routes'

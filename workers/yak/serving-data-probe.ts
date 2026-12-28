@@ -2,28 +2,11 @@
 // (testing.ts) under one session secret, Ada signed in the way the browser
 // carries her, and her space and her app written the way `space_new` and
 // `app_new` write them.
-import { sign } from '@yaks/identity/token'
 import { type Directory, directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'
+import { ADA, ADA_OWNS } from '../../packages/identity/testing.ts'
 import { declared } from './directory-fixture.ts'
-import type { Serving } from '@yaks/platform/file-rules'
-import { staged } from '@yaks/release/release-files'
-import { r2RawObjects } from '@yaks/platform/bucket'
-
-export let SECRET = 'a probe secret'
-
-export let ADA = 'a0000000-0000-4000-8000-0000000000ad'
-
-/** Ada as the directory's door hears an owner. */
-export let ADA_OWNS = { 'x-yak-person': ADA, 'x-yak-role': 'owner' }
-
-/** A signed-in person's cookie, as the browser carries it. */
-export let as = async (person: string) =>
-  `yak_session=${await sign(
-    { person, space: null, exp: Date.now() + 60_000 },
-    SECRET,
-  )}`
 
 /** Ada's space `ada` and its app `cookbook`, open to `access`. */
 export let seeded = async (
@@ -61,21 +44,6 @@ export let seeded = async (
   let app = (await dir.app(space, 'cookbook'))!
   await declared(env, space, app)
   return { dir, space, app }
-}
-
-/** A release's published file bytes and index, at the source a reader selects. */
-export let releaseFiles = async (
-  env: Env,
-  source: string,
-  files: Record<string, string>,
-  config?: Serving,
-) => {
-  let release = staged(r2RawObjects(env.BLOBS), {}, source)
-  let encoding = new TextEncoder()
-  for (let [path, text] of Object.entries(files)) {
-    await release.files.put(`${source}/${path}`, encoding.encode(text))
-  }
-  return release.finish(config)
 }
 
 /** One request at the app's own address. */

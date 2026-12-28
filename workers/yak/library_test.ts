@@ -14,9 +14,9 @@ import * as io from '@yaks/file/io'
 import './html-rewriter.ts'
 import { ANSWER } from '@yaks/documents/document-door'
 import { embeds } from './testing.ts'
-import { client, connector, seed } from './probe.ts'
+import { client, connector, fresh, type Kernel, seed } from './probe.ts'
 import { appDoc } from './vocab.ts'
-import { serverSource, workerKernel } from './worker-probe.ts'
+import { appWorker, serverSource } from '../../packages/release/testing.ts'
 import type { Env } from './env.ts'
 
 // The page's indented code blocks, whole, blank lines inside them kept.
@@ -95,7 +95,13 @@ test('a library app keeps a web article and answers a visitor citing it', async 
       ? Promise.resolve(site(req))
       : real(input, init)
   }
-  let k = await workerKernel(new URL(`file://${dir}/worker.js`), { AI })
+  let k: Kernel = await fresh({
+    AI,
+    DISPATCH: await appWorker(
+      new URL(`file://${dir}/worker.js`),
+      (...asked) => k.at(...asked),
+    ),
+  })
   try {
     let who = await seed(k, [{ slug: 'church', apps: [] }])
     let agent = connector(k, who.cookie)

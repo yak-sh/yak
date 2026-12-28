@@ -7,7 +7,8 @@ import { callsOver } from '@yaks/tools/call-door'
 import { parseTools } from '@yaks/tools/declared'
 import { appStore } from './directory.ts'
 import { graphOver } from '@yaks/store/store-graph'
-import { ADA_OWNS, platform, seeded } from './serving-probe.ts'
+import { platform, seeded } from './serving-probe.ts'
+import { ADA_OWNS } from '../../packages/identity/testing.ts'
 import { appVocab } from './vocab.ts'
 
 let words = {

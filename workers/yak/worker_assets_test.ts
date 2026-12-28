@@ -8,8 +8,8 @@ import { digest } from '@yaks/graph/sha256'
 import { parseHTML } from 'linkedom'
 import { KERNEL } from '@yaks/store/meta'
 import { inline } from '@yaks/serving/woven'
-import { connector, seed, unique } from './probe.ts'
-import { serverSource, workerKernel } from './worker-probe.ts'
+import { connector, fresh, type Kernel, seed, unique } from './probe.ts'
+import { appWorker, serverSource } from '../../packages/release/testing.ts'
 
 let policy = "default-src 'none'; script-src 'self'; style-src 'self'"
 let worker = 'data:text/javascript,' + encodeURIComponent(`export default {
@@ -83,13 +83,14 @@ let worker = 'data:text/javascript,' + encodeURIComponent(`export default {
 let PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
 // yak-raster draws an app's icon.svg at icon.png: here, as that picture.
-let k = await workerKernel(new URL(worker), {
+let k: Kernel = await fresh({
   RASTER: {
     fetch: () =>
       Promise.resolve(
         new Response(Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0))),
       ),
   },
+  DISPATCH: await appWorker(new URL(worker), (...asked) => k.at(...asked)),
 })
 cleanup(() => k.stop())
 

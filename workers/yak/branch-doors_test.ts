@@ -3,7 +3,7 @@
 // what a dropped branch leaves.
 import { equal, ok, test } from '@yaks/testing'
 import { installPair, made as pairs } from '../../packages/workerd/testing.ts'
-import { ownedBy } from './directory-fixture.ts'
+import { ownedBy } from '../../packages/directory/testing.ts'
 import { directory, fetch as directoryFetch, storeName } from './directory.ts'
 import { within } from '@yaks/workerd/defects'
 import { BRANCH, branchCosts } from '@yaks/store/door'

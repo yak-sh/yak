@@ -10,8 +10,9 @@ import { within } from '@yaks/workerd/defects'
 import { fetch as gateway } from './apps.ts'
 import { appStore, storeName } from './directory.ts'
 import type { Env } from './env.ts'
-import { SECRET } from './serving-data-probe.ts'
-import { seeded, servingCopy, visit } from './serving-probe.ts'
+import { SECRET } from '../../packages/identity/testing.ts'
+import { seeded, visit } from './serving-probe.ts'
+import { servingCopy } from '../../packages/directory/testing.ts'
 import { preparedPlatform } from './testing.ts'
 
 type Case = {

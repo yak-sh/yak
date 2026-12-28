@@ -9,7 +9,8 @@ import type { Env } from './env.ts'
 import { pageAt } from '@yaks/serving/kept'
 import { recording } from './probe.ts'
 import { fetch as siteFetch } from './site.ts'
-import { ADA_OWNS, platform, seeded } from './serving-probe.ts'
+import { platform, seeded } from './serving-probe.ts'
+import { ADA_OWNS } from '../../packages/identity/testing.ts'
 
 let { purged, PURGER } = recording()
 let { env } = platform({ PURGER } as Partial<Env>)

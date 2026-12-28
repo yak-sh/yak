@@ -54,7 +54,7 @@ import {
   talkingCall,
 } from '@yaks/speech/testing'
 import { parseHTML } from 'linkedom'
-import { operators } from './operator-service-probe.ts'
+import { operators } from '../../packages/operator/testing-kernel.ts'
 import { personaFor } from '@yaks/operator/operator-model'
 import { setupOf } from '@yaks/speech/choices'
 import { onHere } from '@yaks/serving/speech-account'

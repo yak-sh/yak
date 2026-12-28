@@ -2,14 +2,8 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { preparedPlatform as platform } from './testing.ts'
-import {
-  ADA,
-  ADA_OWNS,
-  as,
-  SECRET,
-  seeded,
-  visit,
-} from './serving-data-probe.ts'
+import { seeded, visit } from './serving-data-probe.ts'
+import { ADA, ADA_OWNS, as, SECRET } from '../../packages/identity/testing.ts'
 import { appStore, storeName } from './directory.ts'
 import { GRANT } from '@yaks/platform/routes'
 import { owning } from '@yaks/release/app-worker-grant'

@@ -10,7 +10,8 @@ import { toolEid } from '@yaks/tools'
 import { parseTools } from '@yaks/tools/declared'
 import { appStore } from './directory.ts'
 import { graphOver } from '@yaks/store/store-graph'
-import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
+import { platform, seeded } from './serving-probe.ts'
+import { ADA, ADA_OWNS } from '../../packages/identity/testing.ts'
 
 let EVE = 'e0000000-0000-4000-8000-0000000000ee'
 let words = {

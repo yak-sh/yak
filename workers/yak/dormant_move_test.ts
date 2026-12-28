@@ -1,6 +1,6 @@
 // Explicit administrative migration is allowed while ordinary app work sleeps.
 import { line } from '@yaks/query'
-import { ownedBy } from './directory-fixture.ts'
+import { ownedBy } from '../../packages/directory/testing.ts'
 import { equal, test, until } from '@yaks/testing'
 import { system } from '@yaks/fp'
 import { type Bundle, token } from '@yaks/graph'

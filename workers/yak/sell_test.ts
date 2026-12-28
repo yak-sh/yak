@@ -29,7 +29,7 @@ import {
 import { packed, type Paid, unpacked } from '@yaks/host/payments'
 import { fee, rate } from '@yaks/selling/fee'
 import type { Space } from '@yaks/platform/directory-types'
-import { space as spaceOf } from './directory-fixture.ts'
+import { space as spaceOf } from '../../packages/directory/testing.ts'
 import { page as drawn } from './site/mod.ts'
 
 let space = (over: Partial<Space> = {}): Space =>

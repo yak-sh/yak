@@ -7,7 +7,8 @@ import type { Bundle } from '@yaks/graph'
 import { FILED } from '@yaks/api/refuse'
 import * as apps from './apps.ts'
 import { within } from '@yaks/workerd/defects'
-import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
+import { platform, seeded, visit } from './serving-probe.ts'
+import { ADA, as } from '../../packages/identity/testing.ts'
 
 let timeout = (filed: boolean) =>
   Response.json({

@@ -27,10 +27,10 @@ import type { Env } from './env.ts'
 import { blobKey } from '@yaks/serving/app-uploads'
 import { system } from '@yaks/fp'
 import { parseHTML } from 'linkedom'
-import { pageModule } from './page-module-probe.ts'
+import { pageModule } from '../../packages/cli/page-module_testing.ts'
 import { PANEL, PANEL_MESSAGE } from '@yaks/operator/operator-panel'
 import { fetch as directoryFetch } from './directory.ts'
-import { servingCopy } from './serving-probe.ts'
+import { servingCopy } from '../../packages/directory/testing.ts'
 
 let k = await kernel()
 let slug = unique('clerk')

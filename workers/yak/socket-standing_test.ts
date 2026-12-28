@@ -6,15 +6,9 @@ import type { Frame } from '@yaks/api'
 import { installPair, made } from '../../packages/workerd/testing.ts'
 import * as apps from './apps.ts'
 import { platform } from './testing.ts'
-import {
-  ADA,
-  ADA_OWNS,
-  as,
-  SECRET,
-  seeded,
-  visit,
-} from './serving-data-probe.ts'
-import { servingCopy } from './serving-probe.ts'
+import { seeded, visit } from './serving-data-probe.ts'
+import { ADA, ADA_OWNS, as, SECRET } from '../../packages/identity/testing.ts'
+import { servingCopy } from '../../packages/directory/testing.ts'
 import { grantEid } from '@yaks/member/app-authority'
 import { friendSide } from '@yaks/friends/friends'
 import { storeName } from './directory.ts'

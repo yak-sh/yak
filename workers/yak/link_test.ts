@@ -20,7 +20,7 @@ import {
   stand,
   whose,
 } from '@yaks/identity/link'
-import { held } from './signin-fixture.ts'
+import { held } from '../../packages/identity/testing.ts'
 import { mac, mint, spend } from '@yaks/identity/signin'
 import {
   type RemovalHost,

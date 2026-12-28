@@ -3,7 +3,7 @@
 // press Join; nobody else is offered anything.
 import { equal, ok, test } from '@yaks/testing'
 import { connector, kernel, reviewed, unique } from './probe.ts'
-import { begun, events } from './operator-event-probe.ts'
+import { begun, events } from '../../packages/operator/testing-events.ts'
 
 let k = await kernel()
 let owner = await k.account()

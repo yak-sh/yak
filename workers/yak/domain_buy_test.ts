@@ -10,6 +10,7 @@ import { parseHTML } from 'linkedom'
 import {
   apexPost,
   connector,
+  fresh,
   meta,
   onPlus,
   reach,
@@ -23,14 +24,13 @@ import { stamp } from './directory.ts'
 import { domainOffers, offersOf } from '@yaks/dashboard/space-pages'
 import type { DomainOffer } from '@yaks/domains/pages'
 import type { Env } from './env.ts'
-import { staffed } from './staff-probe.ts'
 import { stub } from '@std/testing/mock'
 import { derivedEid } from '@yaks/graph/identity'
-import { events } from './operator-event-probe.ts'
+import { events } from '../../packages/operator/testing-events.ts'
 
 // A checkout for `name` paid on the Stripe webhook, live unless it says not.
 let pay = (
-  k: Awaited<ReturnType<typeof staffed>>,
+  k: Awaited<ReturnType<typeof fresh>>,
   space: string,
   serves: string,
   name: string,
@@ -61,7 +61,7 @@ let pay = (
 
 test('a paid domain registers once, attaches to its app with its DNS written, and renews only when the plan covers it', async () => {
   let env!: Env
-  let k = await staffed({ CF_REGISTRAR_TOKEN: 'a-token' }, (e) => env = e)
+  let k = await fresh({ CF_REGISTRAR_TOKEN: 'a-token' }, (e) => env = e)
   let { eids, cookie } = await seed(k, [{ slug: 'bakery', apps: ['menu'] }])
   let space = eids.bakery
   await onPlus(k, space)
@@ -135,7 +135,7 @@ test('a sandbox payment and a second checkout for a taken name are refunded once
     })
   })
   let env!: Env
-  let k = await staffed(
+  let k = await fresh(
     { CF_REGISTRAR_TOKEN: 'a-token', STRIPE_KEY: 'sk_test' },
     (e) => env = e,
   )
@@ -188,7 +188,7 @@ test('a sandbox payment and a second checkout for a taken name are refunded once
 })
 
 test('erasing a space keeps a domain it bought for the next space its owner makes', async () => {
-  let k = await staffed({ CF_REGISTRAR_TOKEN: 'a-token' })
+  let k = await fresh({ CF_REGISTRAR_TOKEN: 'a-token' })
   let { eids, cookie, email, person } = await seed(k, [{
     slug: 'forge',
     apps: [],
@@ -253,7 +253,7 @@ test('Domains quotes checkout, changes the destination, and transfers ownership 
       },
     )
   })
-  let k = await staffed({
+  let k = await fresh({
     CF_REGISTRAR_TOKEN: 'a-token',
     STRIPE_KEY: 'sk_test_probe',
   })
@@ -484,7 +484,7 @@ for (
       throw new Error(`unexpected Stripe request ${req.method} ${url.pathname}`)
     })
     let env!: Env
-    let k = await staffed(
+    let k = await fresh(
       {
         CF_REGISTRAR_TOKEN: 'a-token',
         STRIPE_KEY: 'sk_test',
@@ -601,7 +601,7 @@ for (
 test('a renewal left to pay asks its owner’s Operator for a turn once, and a covered one waits as a line', async () => {
   let env!: Env
   let expires = new Date(Date.now() + 45 * 86_400_000).toISOString()
-  let k = await staffed(
+  let k = await fresh(
     { CF_REGISTRAR_TOKEN: 'a-token', REGISTRAR_EXPIRY: expires },
     (e) => env = e,
   )
@@ -659,7 +659,7 @@ test('a refunded renewal payment asks the owner’s Operator once, and never ren
     return Response.json({ id: 're_stale', amount: 1, status: 'succeeded' })
   })
   let expires = new Date(Date.now() + 45 * 86_400_000).toISOString()
-  let k = await staffed({
+  let k = await fresh({
     CF_REGISTRAR_TOKEN: 'a-token',
     STRIPE_KEY: 'sk_test',
     REGISTRAR_EXPIRY: expires,
@@ -705,7 +705,7 @@ test('a refunded renewal payment asks the owner’s Operator once, and never ren
 
 test('a renewal that keeps failing asks the owner’s Operator once, and one a retry clears asks nobody', async () => {
   let env!: Env
-  let k = await staffed({
+  let k = await fresh({
     CF_REGISTRAR_TOKEN: 'a-token',
     REGISTRAR_EXPIRY: new Date(Date.now() + 45 * 86_400_000).toISOString(),
   }, (e) => env = e)
@@ -766,7 +766,7 @@ test('a renewal that keeps failing asks the owner’s Operator once, and one a r
 // registrar", with the registrar holding the name no more.
 test('a bought domain moved to another registrar is asked about no more once its order is deleted, and stays connected here', async () => {
   let env!: Env
-  let k = await staffed({ CF_REGISTRAR_TOKEN: 'a-token' }, (e) => env = e)
+  let k = await fresh({ CF_REGISTRAR_TOKEN: 'a-token' }, (e) => env = e)
   let { eids, cookie, email } = await seed(k, [{ slug: 'leaving', apps: [] }])
   let space = eids.leaving
   let name = 'leaving-soon.com'

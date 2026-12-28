@@ -2,7 +2,9 @@
   "publish": {
     "exclude": [
       "**/*_test.ts",
-      "fixtures"
+      "fixtures",
+      "testing.ts",
+      "app-tests_testing.ts"
     ]
   }
 }

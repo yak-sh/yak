@@ -16,7 +16,8 @@ import * as apps from './apps.ts'
 import * as files from './files.ts'
 import * as site from './site.ts'
 import { type FrontEnv, serve } from '@yaks/serving/front'
-import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
+import { platform, seeded, visit } from './serving-probe.ts'
+import { ADA, as } from '../../packages/identity/testing.ts'
 
 // The runtime's cache boundary, with expiry controlled by the caller. No
 // stale answer is offered unless the origin explicitly permits one.

@@ -41,7 +41,7 @@ import {
   wrote,
 } from './probe.ts'
 import { letters } from '../../packages/cloudflare-mail/testing.ts'
-import { hearing, HELLO, minted } from './mcp-probe.ts'
+import { hearing, HELLO, minted } from '../../packages/mcp/testing.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { storeName } from './directory.ts'
 import { mint } from '@yaks/graph'
@@ -70,7 +70,7 @@ import modelWorker, { Room as ModelRoom } from './model/index.ts'
 import { GRAPH } from '@yaks/operator/operator-graph'
 import { letterRows } from './channels-host.ts'
 import type { spaceDoor } from './relay-door.ts'
-import { roomsOf } from './staff-probe.ts'
+import { roomsOf } from '../../packages/durable-object/host_testing.ts'
 import { ai, state } from './testing.ts'
 
 let k = await kernel()

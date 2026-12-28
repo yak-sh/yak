@@ -162,3 +162,44 @@ export let text = (out: object): string => {
   let blocks = 'content' in out ? out.content : undefined
   return Array.isArray(blocks) ? String(blocks[0]?.text ?? '') : ''
 }
+
+// The eid a batch minted under an alias, read off the batch as applied
+// (T-33812): graph_apply answers every entity the write touched, each carrying
+// the `$alias` the batch called it by.
+export let minted = (applied: string, alias: string) =>
+  (JSON.parse(applied) as { entity: { eid: string }; $alias?: string }[])
+    .find((b) => b.$alias == alias)!.entity.eid
+
+// What a client says when it opens the connection. The protocol machine is the
+// SDK's now (T-33812) and it holds a client to the spec's own shape, which
+// every client sends and only a test would leave out.
+export let HELLO = {
+  protocolVersion: '2025-03-26',
+  capabilities: {},
+  clientInfo: { name: 'probe', version: '0' },
+}
+
+// An SSE stream held open, as the text heard so far: a test asserts on what
+// has arrived, forgets it, and cancels when it is done.
+export let hearing = (res: Response) => {
+  let heard = ''
+  let bytes = new TextDecoder()
+  let reader = res.body!.getReader()
+  let reading = (async () => {
+    try {
+      for (;;) {
+        let { done, value } = await reader.read()
+        if (done) return
+        heard += bytes.decode(value, { stream: true })
+      }
+    } catch { /* cancelled with the test */ }
+  })()
+  return {
+    said: () => heard,
+    forget: () => heard = '',
+    stop: async () => {
+      await reader.cancel().catch(() => {})
+      await reading
+    },
+  }
+}

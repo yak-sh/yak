@@ -16,7 +16,10 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import { NOTES_LIMIT as CAP } from '@yaks/serving/files'
 import { tooLong } from '@yaks/serving/files'
 import { memoryBucket } from '@yaks/blob/memory'
-import { app as fixture, space as home } from './testing.ts'
+import {
+  app as fixture,
+  space as home,
+} from '../../packages/directory/testing.ts'
 import type { Ctx } from './tools.ts'
 
 let space = (slug: string) =>

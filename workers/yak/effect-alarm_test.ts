@@ -3,7 +3,7 @@
 import { clock, equal, test } from '@yaks/testing'
 import { INSTALLS, takingBells } from './bells-probe.ts'
 import { Store } from './graph.ts'
-import { ADA_OWNS } from './serving-probe.ts'
+import { ADA_OWNS } from '../../packages/identity/testing.ts'
 import { platform, state } from './testing.ts'
 
 let time = clock(Date.now())

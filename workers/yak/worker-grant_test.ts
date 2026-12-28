@@ -7,14 +7,9 @@ import { test } from '@yaks/testing'
 import * as apps from './apps.ts'
 import { granting, owning } from '@yaks/release/app-worker-grant'
 import { storeName } from './directory.ts'
-import {
-  ADA,
-  ADA_OWNS,
-  platform,
-  seeded,
-  servingCopy,
-  visit,
-} from './serving-probe.ts'
+import { platform, seeded, visit } from './serving-probe.ts'
+import { ADA, ADA_OWNS } from '../../packages/identity/testing.ts'
+import { servingCopy } from '../../packages/directory/testing.ts'
 
 let ELI = 'e0000000-0000-4000-8000-0000000000e1'
 

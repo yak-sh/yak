@@ -16,7 +16,8 @@ import * as apps from './apps.ts'
 import { ctxOf } from './connections.ts'
 import { seeding } from './directory.ts'
 import { ADA, vale } from './models-probe.ts'
-import { as as signedIn, visit } from './serving-probe.ts'
+import { visit } from './serving-probe.ts'
+import { as as signedIn } from '../../packages/identity/testing.ts'
 import { meta } from './speaks.ts'
 
 let component = (floor?: string) => ({

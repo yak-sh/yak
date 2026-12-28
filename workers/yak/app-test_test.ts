@@ -3,9 +3,9 @@ import { short } from '@yaks/id'
 import { commandRef } from '@yaks/tools/errors'
 import { equal, match, test } from '@yaks/testing'
 import { line } from '@yaks/query'
-import { testing } from './app-tests-probe.ts'
+import { testing } from '../../packages/release/app-tests_testing.ts'
 import { connector, fresh } from './probe.ts'
-import { servingCopy } from './serving-probe.ts'
+import { servingCopy } from '../../packages/directory/testing.ts'
 
 test('app_test compiles draft test files and drops their store writes after the run', async () => {
   let { seen, bindings } = testing()

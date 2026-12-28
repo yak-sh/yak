@@ -8,7 +8,8 @@ import { toolEid } from '@yaks/tools'
 import { parseTools } from '@yaks/tools/declared'
 import type { App } from '@yaks/platform/directory-types'
 import { appStore, storeName } from './directory.ts'
-import { ADA_OWNS, platform, seeded } from './serving-probe.ts'
+import { platform, seeded } from './serving-probe.ts'
+import { ADA_OWNS } from '../../packages/identity/testing.ts'
 
 let time = clock(Date.now())
 let p = platform({ CLOCK: time })

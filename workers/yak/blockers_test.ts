@@ -4,7 +4,7 @@
 import { equal, test } from '@yaks/testing'
 import { link } from '@yaks/edge'
 import { blockers, blockersHeld } from '@yaks/connections/blockers'
-import { ownedBy } from './directory-fixture.ts'
+import { ownedBy } from '../../packages/directory/testing.ts'
 import { directory, fetch as directoryFetch } from './directory.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'

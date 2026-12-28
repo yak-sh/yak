@@ -11,10 +11,11 @@ import * as apps from './apps.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { KERNEL } from '@yaks/store/meta'
 import { vouched } from '@yaks/platform/caller'
-import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
+import { platform, seeded, visit } from './serving-probe.ts'
+import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 import { storeOf } from './speaks.ts'
 import { Store } from './graph.ts'
-import { socketDirectory } from './socket-fixture.ts'
+import { socketDirectory } from '../../packages/directory/testing.ts'
 import { state } from './testing.ts'
 
 // Ada opens her cookbook's socket, with `uses` held by its store; what comes

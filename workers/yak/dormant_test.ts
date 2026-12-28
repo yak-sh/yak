@@ -1,7 +1,7 @@
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { equal, match, test, until } from '@yaks/testing'
 import { keyed } from '@yaks/sqlite/beside'
-import { ownedBy } from './directory-fixture.ts'
+import { ownedBy } from '../../packages/directory/testing.ts'
 import { directory, fetch as directoryFetch, storeName } from './directory.ts'
 import { trash, untrash } from './erase.ts'
 import { Store } from './graph.ts'

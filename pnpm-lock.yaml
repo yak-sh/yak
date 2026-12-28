@@ -1692,9 +1692,15 @@ importers:
       react:
         specifier: 19.3.0
         version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
       smol-toml:
         specifier: ^1.9.1
         version: 1.9.1
+      sucrase:
+        specifier: 3.35.1
+        version: 3.35.1
 
   packages/client:
     dependencies:
@@ -4780,6 +4786,18 @@ importers:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
+      '@yaks/doc':
+        specifier: 0.2.43
+        version: link:../doc
+      '@yaks/kernel':
+        specifier: 0.2.43
+        version: link:../kernel
+      '@yaks/provenance':
+        specifier: 0.2.43
+        version: link:../provenance
+      '@yaks/ram':
+        specifier: 0.2.43
+        version: link:../ram
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
@@ -8150,6 +8168,9 @@ importers:
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
+      jsdom:
+        specifier: ^26.1.0
+        version: 26.1.0(supports-color@10.2.2)
       linkedom:
         specifier: ^0.18.12
         version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)

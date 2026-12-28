@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { preparedPlatform as platform } from './testing.ts'
-import { ADA, SECRET } from './serving-data-probe.ts'
+import { ADA, SECRET } from '../../packages/identity/testing.ts'
 
 test('candidate declarations and seed trials leave the serving graph alone until selected', async () => {
   let { env } = platform(SECRET)

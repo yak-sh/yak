@@ -12,7 +12,7 @@ import type { Directory, Host, SkillOffer } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { pageAt, publisherAt, skillPageAt } from '@yaks/platform/routes'
-import { app, space } from './testing.ts'
+import { app, space } from '../../packages/directory/testing.ts'
 import { parseHTML } from 'linkedom'
 
 let listedAt = '2026-09-06T12:00:00.000Z'

@@ -28,7 +28,7 @@ import { sign } from '@yaks/identity/token'
 import { tokenOf as grantToken } from '@yaks/identity/grants'
 import { paging } from '@yaks/serving/page-token'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { space as spaceOf } from './directory-fixture.ts'
+import { space as spaceOf } from '../../packages/directory/testing.ts'
 import { ahead, commandWorker, ran, workerBreak } from './dispatch.ts'
 import { carried } from '@yaks/release/app-worker-modules'
 import {

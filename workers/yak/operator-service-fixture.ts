@@ -25,7 +25,7 @@ import { operatorPost } from './metered.ts'
 import { channels, operatorDoors } from './operator-host.ts'
 import { operating, type Options } from './operator-lent.ts'
 import { operatorMemory } from './operator-memory-fixture.ts'
-import { unwatched } from './builder-probe.ts'
+import { unwatched } from '../../packages/operator/testing-kernel.ts'
 
 let needed = async () => (await import('./tools.ts')).needed
 

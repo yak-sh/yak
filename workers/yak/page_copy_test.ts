@@ -3,8 +3,8 @@
 // draft's preview, which fills from the draft's copy.
 import { cleanup, equal, test } from '@yaks/testing'
 import { assertStringIncludes } from '@std/assert'
-import { connector, seed, unique } from './probe.ts'
-import { serverSource, workerKernel } from './worker-probe.ts'
+import { connector, fresh, type Kernel, seed, unique } from './probe.ts'
+import { appWorker, serverSource } from '../../packages/release/testing.ts'
 
 let worker = 'data:text/javascript,' + encodeURIComponent(`export default {
   fetch: (req) => new URL(req.url).pathname.endsWith('/made')
@@ -12,7 +12,9 @@ let worker = 'data:text/javascript,' + encodeURIComponent(`export default {
       { headers: { 'content-type': 'text/html' } })
     : new Response(null, { status: 404 }),
 }`)
-let k = await workerKernel(new URL(worker))
+let k: Kernel = await fresh({
+  DISPATCH: await appWorker(new URL(worker), (...asked) => k.at(...asked)),
+})
 cleanup(() => k.stop())
 
 let space = unique('copy')

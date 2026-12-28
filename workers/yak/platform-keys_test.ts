@@ -23,7 +23,7 @@ import {
   stamp,
 } from './directory.ts'
 import { FENCE_WAIT } from '@yaks/directory/directory-copy'
-import { servingCopy } from './serving-probe.ts'
+import { servingCopy } from '../../packages/directory/testing.ts'
 import { endpoints } from './endpoints.ts'
 import { meta } from './speaks.ts'
 import { invokePackage } from './package-tools.ts'

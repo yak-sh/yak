@@ -1,7 +1,7 @@
 // Run browser modules in the page's VM from source. Each module stays separate,
 // and each window gets its own module instances and browser globals.
 import { text } from '@yaks/api/asset'
-import { bundle } from '@yaks/cli/page'
+import { bundle } from './page.ts'
 import { once } from '@yaks/fp'
 import { transform } from 'sucrase'
 
