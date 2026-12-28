@@ -203,6 +203,21 @@ let block = (lines: string[], names?: Names): string => {
   return `<p>${lines.map((l) => inline(l, names)).join('<br>')}</p>`
 }
 
+// A `show` fence is a part of the body. The caller draws it as Markdown, and
+// the letter reads that Markdown; a body sent with no drawer leaves the fence
+// out, never sends it raw.
+export type Part = (info: string, body: string) => string | undefined
+
+let SHOW = /^```show((?:[ \t][^\n]*)?)\n([\s\S]*?)\n```[ \t]*$/gm
+let shown = (body: string, part?: Part): string =>
+  body.replace(/\r\n?/g, '\n').replace(
+    SHOW,
+    (_all, info: string, inner: string) => {
+      let drawn = part?.(info.trim(), inner)
+      return drawn ? `\n\n${drawn}\n\n` : '\n\n'
+    },
+  )
+
 let blocks = (body: string): string[][] =>
   body.replace(/\r\n?/g, '\n').split(/\n\s*\n/)
     .map((b) => b.split('\n').filter((l) => l.trim()))
@@ -218,16 +233,16 @@ let blocks = (body: string): string[][] =>
  * // '<p>Potluck <strong>Friday</strong> — <a href="…">sign up</a></p>'
  * ```
  */
-export let html = (body: string, names?: Names): string =>
-  blocks(body).map((lines) => block(lines, names)).join('\n')
+export let html = (body: string, names?: Names, part?: Part): string =>
+  blocks(shown(body, part)).map((lines) => block(lines, names)).join('\n')
 
 /**
  * The same body as plain text, for the message's text part: the markup goes,
  * the words stay, and a link keeps its address in parentheses so a reader with
  * no HTML can still follow it.
  */
-export let text = (body: string, names?: Names): string =>
-  blocks(body).map((lines) => {
+export let text = (body: string, names?: Names, part?: Part): string =>
+  blocks(shown(body, part)).map((lines) => {
     if (quotation(lines)) return lines.join('\n')
     let image = lines.length == 1 && IMAGE.exec(lines[0].trim())
     if (image) return `${image[1]} (${image[2]})`

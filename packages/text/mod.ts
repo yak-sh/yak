@@ -83,3 +83,45 @@ export let render = (
   ctx: Context = {},
   mode: Mode = 'markdown',
 ): string => format(tree(registry, bundle, view, vocab, ctx), mode)
+
+/** A part as a `show` block names it (@yaks/markdown `Part`): a stored entity
+ * by its id, the rows of a query, or a bundle written in the text itself. */
+export type Part =
+  & { view?: string }
+  & (
+    | { id: string }
+    | { query: string; app?: string }
+    | { bundle: Record<string, unknown>; name?: string }
+  )
+
+/** Draw a part through the same registry as every other view. `read` returns
+ * the bundles a part names (one for an id, its rows for a query), so the host
+ * reads its own store. A part nothing draws is its words, never the raw block. */
+export let drawPart = (
+  registry: Registry,
+  part: Part,
+  read: (part: Part) => Bundle[],
+  vocab: Vocab,
+  ctx: Context = {},
+): Node => {
+  let found: Bundle[] = 'bundle' in part ? [part.bundle as Bundle] : read(part)
+  let drawn = found
+    .map((b) => tree(registry, b, part.view, vocab, ctx))
+    .filter((n): n is Node => n != null)
+  if (!drawn.length) {
+    let words = 'id' in part
+      ? part.id
+      : 'query' in part
+      ? part.query
+      : part.name ?? 'part'
+    return h('code', null, words)
+  }
+  if ('query' in part) {
+    return h(
+      'ul',
+      null,
+      ...drawn.map((n) => h('li', null, n)),
+    )
+  }
+  return drawn[0]
+}

@@ -108,3 +108,23 @@ test('an address written bare keeps every character', () => {
   assertEquals(text(`Accept:\n\n${url}`), `Accept:\n\n${url}`)
   assertEquals(html(url), `<p>${url}</p>`)
 })
+
+test("a show fence is the caller's drawing, or left out", () => {
+  let body = 'Before\n\n```show Tile\nT-12\n```\n\nAfter'
+  let seen: string[] = []
+  let drawn = (info: string, inner: string) => {
+    seen.push(info, inner)
+    return `**${inner}** [Title](https://yaks.app/t)`
+  }
+  assertEquals(
+    text(body, undefined, drawn),
+    'Before\n\nT-12 Title (https://yaks.app/t)\n\nAfter',
+  )
+  assertEquals(seen, ['Tile', 'T-12'])
+  assertEquals(text(body), 'Before\n\nAfter')
+  assertStringIncludes(
+    html(body, undefined, drawn),
+    '<a href="https://yaks.app/t">Title</a>',
+  )
+  assertEquals(html(body), '<p>Before</p>\n<p>After</p>')
+})
