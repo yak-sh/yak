@@ -5,12 +5,14 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { agent } from '@yaks/harness'
 import { here, hosted } from '@yaks/harness/local'
 import {
+  accountHome,
   type Model,
   ModelError,
   type Price,
   type Usage,
   weigh,
 } from '@yaks/model'
+import * as system from '@yaks/process/system'
 import { nameOf, offeredTo, type Signed } from '@yaks/session/accounts'
 import type { Behavior, Scoring } from './behavior.ts'
 import {
@@ -71,7 +73,7 @@ export let pinned = (
 ): Model =>
   Object.assign(async (req: Parameters<Model>[0]) => {
     let signed = await sign()
-    if (signed.spent || signed.home != home) {
+    if (signed.spent || signed.over || signed.home != home) {
       throw new ModelError(
         'limit',
         `${home} has no room${signed.spent ? `: ${signed.spent}` : ''}`,
@@ -99,7 +101,12 @@ export let lentOn = async (
       `${provider} offers no subscription transport`,
     )
   }
-  let rows = await offeredTo(host.graph, subscription.plan)
+  let rows = await offeredTo(
+    host.graph,
+    subscription.plan,
+    undefined,
+    accountHome('codex', system.env.get),
+  )
   let row = rows.find((b) => nameOf(b) == account)
   if (!row || !lent.account) {
     throw new CallError(

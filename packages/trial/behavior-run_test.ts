@@ -11,7 +11,13 @@ test('a pinned model asks on its account and stops when that has no room', async
   let req = { model: 'm', items: [], tools: [] } as never
   await pinned(model, '/a', () => Promise.resolve({ home: '/a' }))(req)
   equal(asked, ['/a'])
-  for (let signed of [{ home: '/b' }, { spent: 'full' }]) {
+  for (
+    let signed of [
+      { home: '/b' },
+      { spent: 'full' },
+      { home: '/a', over: { account: 'a', points: 1 } },
+    ]
+  ) {
     let error = await pinned(model, '/a', () => Promise.resolve(signed))(req)
       .then(() => undefined, (e) => e)
     // A failure that may pass leaves the attempt owed rather than scored.
