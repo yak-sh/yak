@@ -25,6 +25,7 @@ import { platform } from './testing.ts'
 import type { Env } from './env.ts'
 import { COOKIE } from '@yaks/platform/cookie'
 import { sign } from '@yaks/identity/token'
+import { drawn } from './render/mod.ts'
 import { referralEid } from '@yaks/member/referral'
 import { CALL_MODELS } from '@yaks/speech/choices'
 
@@ -197,6 +198,56 @@ test('an app says when it was deployed, changed and broke, and who owns it', () 
     [a2.deployed, a2.changed, a2.errored, a2.visits],
     [null, null, null, null],
   )
+  let c = census()
+  let row = drawn(c.apps[0], 'Directory.List.Tile', { uses: a1, space: 'ann' })
+  let { document } = parseHTML(row)
+  assertEquals(
+    document.querySelector('.Rows_Meta')?.textContent,
+    'ann/notes · ann',
+  )
+  let facts = figures(document)
+  assertEquals(
+    [
+      'Deployed',
+      'Data changed',
+      'Last error',
+      'Requests this month',
+      'Visits, 30 days',
+    ]
+      .map((key) => facts[key]),
+    [
+      '2026-10-09T00:00:00Z',
+      '2026-10-11T00:00:00Z',
+      '2026-10-10T00:00:00Z',
+      '40',
+      '7',
+    ],
+  )
+  assertStringIncludes(
+    drawn(c.apps[1], 'Directory.List.Tile', { uses: a2, space: 'shop' }),
+    'not counted yet',
+  )
+})
+
+test("an app's row says whether it is published and in the gallery", () => {
+  let marks = (parts: Record<string, unknown>) => {
+    let row = drawn({ ...census().apps[0], ...parts }, 'Directory.List.Tile', {
+      space: 'ann',
+    })
+    return ['not published', '>published', 'in the gallery'].filter((said) =>
+      row.includes(said)
+    )
+  }
+  let published = { name: 'notes', version: 2 }
+  let listed = { asked_at: NOW, listed_at: NOW }
+  assertEquals(marks({}), ['not published'])
+  assertEquals(marks({ published }), ['>published'])
+  assertEquals(marks({ published, gallery: { asked_at: NOW } }), ['>published'])
+  assertEquals(marks({ published, gallery: listed }), [
+    '>published',
+    'in the gallery',
+  ])
+  assertEquals(marks({ gallery: listed }), ['not published'])
 })
 
 // The directory every page here reads: the rows the cases draw, written as
@@ -204,6 +255,10 @@ test('an app says when it was deployed, changed and broke, and who owns it', () 
 let world = platform('admin pages', { SESSION_SECRET: SECRET })
 let env = world.env
 let dir = directoryOf(env.STORE)
+// The directory's words, and its renderers' queries compiled against them,
+// are made once an isolate, by the first page to draw a row: made here, so
+// a case times its own page.
+drawn(census().people[0], 'Directory.List.Tile')
 // What the router hands the admin's door for `path`, signed in as `person`.
 let asking = (path: string, person?: string) =>
   [
@@ -352,6 +407,18 @@ test("a row's figures carry their days, and a person's are their own work's, in 
   assertEquals(all.get('ann')?.spending?.values.at(-1), 0.875)
   assertEquals(all.get('ann')?.spend?.spent, 0.875)
   assertEquals(all.get('s')?.requesting?.values.at(-2), 7)
+  let row = drawn(c.apps[0], 'Directory.List.Tile', {
+    uses: all.get('a'),
+    base: '/admin',
+  })
+  assertStringIncludes(row, 'data-chart="line"')
+  assertStringIncludes(row, 'data-noun="request"')
+  // A quiet row draws its number alone.
+  let quiet = drawn(c.apps[0], 'Directory.List.Tile', {
+    uses: { requests: 0 },
+    base: '/admin',
+  })
+  assertEquals(quiet.includes('data-chart'), false)
 })
 
 // A directory that fails every read: a page that asks it fails.
@@ -525,9 +592,11 @@ let page = async (path: string) => {
     ],
     signedUp: tiles('Signed up through an invite'),
     starters: tiles('Given the starter'),
+    invited: tiles('Invited'),
   }
 }
 let invites = await page('/admin/invites')
+let jeffs = await page('/admin/jeff')
 
 let filter = (doc: Document, value: string) => {
   searchLists(doc)
@@ -597,6 +666,10 @@ test("the admin's Invites page says who was given the starter, when and to which
   ])
 })
 
+test("an inviter's page lists whom they invited", () => {
+  assertEquals(jeffs.invited.map(([, name]) => name), ['Bo', 'Ana'])
+})
+
 test('the Letters page lists each trial, and a trial its letters beside what each Operator was told', async () => {
   let trial = {
     entity: { eid: 't1' },
@@ -656,21 +729,16 @@ test('the Letters page lists each trial, and a trial its letters beside what eac
   }
 })
 
-test("an app's visits and its space's say who visited, as the owner's Visits page does", async () => {
+test("an app's page and its space's say who visited, as the owner's Visits page does", async () => {
   // Its own app, so a module that ran before holds no answer.
-  let [eid, home] = [crypto.randomUUID(), crypto.randomUUID()]
+  let eid = crypto.randomUUID()
   let today = new Date().toISOString().slice(0, 10)
   let notes: Row = {
     entity: { eid },
-    app: { slug: 'notes', space: home, version: 1, access: 'public' },
+    app: { slug: 'notes', space: 'jhome', version: 1, access: 'public' },
     doc: { title: 'Notes' },
   }
-  await dir.stamp({
-    entities: [
-      { entity: { eid: home }, space: { slug: 'visited', store: 'visited' } },
-      notes,
-    ],
-  })
+  await dir.stamp({ entities: [notes] })
   let visited = admin
   let sql = analytics(() => [
     {
@@ -701,13 +769,13 @@ test("an app's visits and its space's say who visited, as the owner's Visits pag
       ]
     }
     let said = [
-      'https://visited.yaks.app/notes/',
+      'https://jeff.yaks.app/notes/',
       '5 visits',
       ['Pages', 'Came from', 'Countries'],
       ['/recipes', 'news.example', 'NZ'],
     ]
-    assertEquals(await report(`/admin/visits/${eid}`), said)
-    assertEquals(await report(`/admin/visits/${home}`), said)
+    assertEquals(await report(`/admin/${eid}`), said)
+    assertEquals(await report('/admin/jhome'), said)
   } finally {
     sql.done()
   }

@@ -8,6 +8,8 @@ import type { Bundle } from '@yaks/graph'
 import type { Asking } from '@yaks/identity/asking'
 import type { Sessions } from '@yaks/identity/session'
 import type { Desk } from '@yaks/operator/desk-pages'
+import type { ConversationRead } from '@yaks/operator/conversation-read'
+import type { Worked } from '@yaks/operator/operator-view'
 import type { StoreAnswers } from '@yaks/operator/store-answer'
 import type { Who } from '@yaks/platform/caller'
 import type { Meta, Space } from '@yaks/platform/directory-types'
@@ -56,6 +58,11 @@ export type AdminHost<E> =
       make: () => Request,
       options?: { replayable: true },
     ) => Promise<Response>
+    /** every person's conversation with a space's Operator and the work each
+     * started, read as the admin and audited */
+    operatorWork: (env: E, space: Space, who: Who) => Promise<Worked[]>
+    /** one of them, as the chat's page draws it */
+    conversation: ConversationRead<E>
     ledger: (env: E) => FunnelDoor['ledger']
     /** where page recordings are kept */
     replays: (env: E) => Parameters<typeof replayEvents>[0]

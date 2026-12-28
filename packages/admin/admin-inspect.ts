@@ -21,7 +21,7 @@ import type { AdminEnv, AdminHost } from './admin-host.ts'
 
 // What the admin is to a space's Builder object: the platform's
 // administrative access, which it checks against the directory again.
-let vouch = (person: string) => ({
+export let vouch = (person: string): Who => ({
   person,
   role: null,
   administrative: true,

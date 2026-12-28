@@ -3,10 +3,11 @@
 // uses, counted across the rows it depends on. Test accounts are left out as
 // the directory works them out (@yaks/directory/directory-derived). It reads through
 // whatever answers the directory's queries.
+import { prepare } from '@yaks/fts/terms'
 import type { Bundle } from '@yaks/graph'
 import { type Built, joined, line, sub } from '@yaks/query'
 import { type ByDay, series } from '@yaks/ui/chart'
-import type { List } from '@yaks/dashboard/admin-nav'
+import { isList, type List } from '@yaks/dashboard/admin-nav'
 import { testIs } from '@yaks/platform/bots'
 import { split, type Unmeasured, unmeasured } from '@yaks/billing/budget'
 import type { Row } from '@yaks/platform/directory-row'
@@ -160,6 +161,9 @@ export let TILES: Required<CensusFields> = fieldsOf(
   SPACE_TILES,
   APP_TILES,
 ) as Required<CensusFields>
+
+// How many rows a list draws to a page.
+export let PAGE: number = 50
 let unique = (all: string[]) => [...new Set(all)]
 /** The eids of these rows. */
 export let eids = (rows: Row[] = []): string[] => rows.map((r) => r.entity.eid)
@@ -297,6 +301,11 @@ let KIND: Record<List, Built> = {
   spaces: line`.space`,
   apps: line`.app`,
 }
+let OF: Record<List, 'people' | 'spaces' | 'apps'> = {
+  people: 'people',
+  spaces: 'spaces',
+  apps: 'apps',
+}
 let anded = (...parts: (Built | null | false)[]) =>
   joined(parts.filter((p): p is Built => !!p), '&')
 let where = (key: List, tests: boolean) =>
@@ -304,6 +313,56 @@ let where = (key: List, tests: boolean) =>
     KIND[key],
     !tests && line`!test`,
   )
+/** The `limit` most recently active spaces, each read with `fields`. */
+export let activeSpaces = (
+  dir: Pick<Reads, 'read'>,
+  tests: boolean,
+  limit: number,
+  fields: string[],
+): Promise<Row[]> =>
+  dir.read(anded(
+    tests
+      ? line`.directory_order.kind=space`
+      : line`.directory_order.visible_kind=space`,
+    line`.order=-directory_order.at`,
+    line`.limit=${limit}&.fields=${fields}`,
+  )) as Promise<Row[]>
+
+// What a search finds a row by: its id, its title, and a person's address
+// or number, a space's slug, an app's slug, published name or its space's
+// slug, and an app by its space and slug together.
+let searched = (key: List, q: string): Built => {
+  let { words } = prepare(q)
+  return words.length
+    ? anded(...words.map((word) => byTerm(key, word)))
+    : line`!entity`
+}
+let byTerm = (key: List, q: string): Built => {
+  let [space, slug] = q.split('/')
+  let said = {
+    people: [
+      line`.doc.title~=${q}`,
+      line`.email.address~=${q}`,
+      line`.phone.number~=${q}`,
+    ],
+    spaces: [line`.doc.title~=${q}`, line`.space.slug~=${q}`],
+    apps: [
+      line`.doc.title~=${q}`,
+      line`.app.slug~=${q}`,
+      line`.published.name~=${q}`,
+      line`.app.space.space.slug~=${q}`,
+      ...slug == undefined
+        ? []
+        : [line`.app.space.space.slug~=${space}&.app.slug~=${slug}`],
+    ],
+  }[key]
+  return joined(
+    [...UUID.test(q) ? [line`.entity.eid=${q}`] : [], ...said],
+    '|',
+  )
+}
+let UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 // Who invited whom, and the spaces the box opened newcomers, the test
 // accounts' left out.
 let INVITED = (tests: boolean) =>
@@ -333,6 +392,38 @@ export let countsOf = async (
     ].map((q) => dir.count(q)),
   )
   return { people, spaces, apps, invites, builds }
+}
+
+/** One page of a list: its rows in order, how many more a search finds among
+ * test accounts, and the row the next page starts after. */
+export type Page = { rows: Row[]; hidden: number; next: string | null }
+let pageOf = async (
+  dir: Reads,
+  key: List,
+  tests: boolean,
+  q: string,
+  after: string,
+): Promise<Page> => {
+  let kind = { people: 'person', spaces: 'space', apps: 'app' }[key]
+  let [rows, hidden] = await Promise.all([
+    dir.read(anded(
+      tests
+        ? line`.directory_order.kind=${kind}`
+        : line`.directory_order.visible_kind=${kind}`,
+      !!q && searched(key, q),
+      line`.order=-directory_order.at`,
+      !!after && line`.after=${after}`,
+      line`.limit=${PAGE + 1}&.fields=${TILES[OF[key]]}`,
+    )) as Promise<Row[]>,
+    tests
+      ? 0
+      : dir.count(anded(KIND[key], line`.test`, !!q && searched(key, q))),
+  ])
+  return {
+    rows: rows.slice(0, PAGE),
+    hidden,
+    next: rows.length > PAGE ? rows[PAGE - 1].entity.eid : null,
+  }
 }
 
 let latest = (...at: (string | null | undefined)[]) =>
@@ -454,18 +545,41 @@ export let uses = (c: Figures, now: Date = new Date()): Map<string, Uses> => {
   return out
 }
 
-/** What the page at `rest`, the path past the admin’s, draws of the
- * directory's rows: the invites and those given the starter, or the visitors'
- * builds. Any other page draws the counts down the side alone, or reads its
- * own rows. */
-export type At = { shown: Shown }
+// The pages that draw no row of the directory's but the counts down the side,
+// or read their own (`sessionsPage`, `spendingPage`, `visitsPage`).
+let NAMED = new Set([
+  'invites',
+  'builds',
+  'sessions',
+  'support-contracts',
+  'spending',
+  'operator-timings',
+  'calls',
+  'letters',
+  'funnel',
+  'visits',
+])
+
+/** What the page at `rest`, the path past the admin’s, draws: a list's page
+ * of rows, the invites and those given the starter, the visitors' builds,
+ * or a row read whole and the rows its page lists, each read by key. */
+export type At = { shown: Shown; found?: Page; row?: Row }
 export let shownAt = async (
   dir: Reads,
   rest: string,
   tests: boolean,
+  q: string,
+  after: string,
 ): Promise<At> => {
+  if (isList(rest)) {
+    let found = await pageOf(dir, rest, tests, q, after)
+    return { shown: { [OF[rest]]: found.rows }, found }
+  }
+  let [head, part] = rest.split('/')
   let read = (q: Built) => dir.read(q) as Promise<Row[]>
-  if (rest == 'invites') {
+  let seated = (some: string[]) =>
+    line`.member.space=${some}&.fields=${TILES.seats}`
+  if (head == 'invites') {
     let [referrals, people] = await Promise.all([
       read(line`${sub(INVITED(tests))}&.fields=${TILES.referrals}`),
       read(anded(
@@ -476,7 +590,7 @@ export let shownAt = async (
     ])
     return { shown: { referrals, people, named: namedBy(referrals, people) } }
   }
-  if (rest == 'builds') {
+  if (head == 'builds') {
     return {
       shown: {
         spaces: await read(
@@ -485,7 +599,68 @@ export let shownAt = async (
       },
     }
   }
-  return { shown: {} }
+  if (NAMED.has(head)) return { shown: {} }
+  let [row] = await read(line`.entity.eid=${head}`)
+  if (!row || part) return { shown: {}, row }
+  let eid = row.entity.eid
+  if (row.person) {
+    // Where they sit, the apps of the spaces they own, and whom they invited.
+    let [seats, referrals] = await Promise.all([
+      read(line`.member.person=${eid}&.fields=${TILES.seats}`),
+      read(line`.referral.inviter=${eid}&.fields=${TILES.referrals}`),
+    ])
+    let owned = seats.filter((s) => s.member!.role == 'owner').map(seatSpace)
+    let [spaces, apps] = await Promise.all([
+      keyed<Row>(
+        dir,
+        seats.map(seatSpace),
+        (some) => line`.entity.eid=${some}&.space&.fields=${TILES.spaces}`,
+      ),
+      keyed<Row>(
+        dir,
+        owned,
+        (some) => line`.app.space=${some}&.fields=${TILES.apps}`,
+      ),
+    ])
+    return {
+      row,
+      shown: {
+        people: [row],
+        spaces,
+        apps,
+        referrals,
+        named: namedBy(referrals, []),
+      },
+    }
+  }
+  if (row.space) {
+    // Who sits in it, and its apps.
+    let [seats, apps] = await Promise.all([
+      read(seated([eid])),
+      read(line`.app.space=${eid}&.fields=${TILES.apps}`),
+    ])
+    let people = await keyed<Row>(
+      dir,
+      seats.map(seatPerson),
+      (some) => line`.entity.eid=${some}&.person&.fields=${TILES.people}`,
+    )
+    return { row, shown: { spaces: [row], people, apps } }
+  }
+  if (row.app) {
+    // What it was installed from, and what was installed from it.
+    let [copies, from] = await Promise.all([
+      read(line`.installed.of=${eid}&.app&.fields=${TILES.apps}`),
+      row.installed?.of
+        ? read(
+          line`.entity.eid=${
+            idOf(row.installed.of)
+          }&.app&.fields=${TILES.apps}`,
+        )
+        : [],
+    ])
+    return { row, shown: { apps: [row, ...copies, ...from] } }
+  }
+  return { shown: {}, row }
 }
 // Who invited whom, the spaces each first app gave a month, and those the
 // starter went to: named on the Invites page, their own figures unsaid.

@@ -1,8 +1,13 @@
 /**
- * The platform admin's pages, at /admin on the apex. Its people, spaces and
- * apps are the directory's own store in the inspector, at /admin/_web, and a
- * space's Operator store is at /admin/<space>/_web (`inspecting`). The pages
- * here are those that count or change something no single row says. The
+ * The platform admin's directory, at /admin on the apex: every person, space
+ * and app on yaks.app and what each uses. A person's row says what they spent
+ * this month, the storage and apps of the spaces they own, and when they were
+ * last active; a space's says its own spend, storage, apps and latest use; an
+ * app's, its requests, visits, storage, version, owners, last deploy, last
+ * write to its store, last error and latest use. Each opens to a page of its
+ * own (./admin-entities.ts), and a space's opens on its Operator's
+ * conversations (./admin-operators.ts), which the Sessions page lists across
+ * spaces. The
  * Invites page says who signed up through whose invite and the month each
  * first app gave, and who was given the starter and when. The Visitor builds
  * page says how many builds the home page's box opened today against the
@@ -19,10 +24,13 @@
  *
  * Only an owner of the `yak` space sees any of it, signed in by the platform's
  * session cookie; anybody else is told nothing is here, and an agent reads the
- * same rows through `yak admin query yak/platform`. It only reads. A page here
- * reads only what it draws, each count down the side as a count, and holds no
- * socket; the inspector holds one, and each query and socket it opens is
- * recorded. Test accounts are left out unless asked for.
+ * same rows through `yak admin query yak/platform`. It only reads, and only
+ * what a page draws: a list's page of rows, in the order and with the test
+ * accounts left out as the directory works them out, each count down the side
+ * as a count, and the rows those rows point at by key (./census.ts `gather`).
+ * No page here holds a socket. For an agent, the directory's own store is in
+ * the inspector at /admin/_web and a space's Operator store at
+ * /admin/<space>/_web (`inspecting`); no page of the admin's side leads there.
  *
  * @module
  */
@@ -37,12 +45,8 @@ import { operatorTimingView } from '@yaks/operator/operator-timing-view'
 import { bound as trackerAt } from '@yaks/tracker/remote'
 import { timings } from '@yaks/tracker/timings'
 import { minted } from '@yaks/graph'
-import { line } from '@yaks/query'
 import { platformSpace } from '@yaks/platform/names'
-import {
-  contractAdmin,
-  supportHours,
-} from '@yaks/selling/support-contract-view'
+import { supportHours } from '@yaks/selling/support-contract-view'
 import { empty, linkedRow, listCard } from '@yaks/dashboard/page-parts'
 import { funnelSearch, funnelView } from '@yaks/visits/admin-funnel-view'
 import { freeBudgetOf } from '@yaks/billing/budget'
@@ -56,15 +60,11 @@ import {
   shownAt,
   uses,
 } from './census.ts'
-import { appSpace } from '@yaks/platform/directory-types'
 import { writers } from '@yaks/dashboard/stamps'
-import { createElement as h, Fragment } from 'react'
+import { createElement as h } from 'react'
 import { Form, Search } from '@yaks/ui/parts'
 import { lost } from '@yaks/site/status-pages'
 import { isList } from '@yaks/dashboard/admin-nav'
-import { spaceHost } from '@yaks/platform/host'
-import { DAYS } from '@yaks/cloudflare/view-queries'
-import { appVisits, botTabs } from '@yaks/visits/visits-view'
 import {
   type FunnelDoor,
   funnelDoor as funnelAnswer,
@@ -76,46 +76,30 @@ import { spendingPage } from './admin-spending.ts'
 import { visitsPage } from '@yaks/visits/admin-visits-page'
 import { GRAPH } from '@yaks/operator/operator-graph'
 import { caught } from '@yaks/workerd/defects'
-import {
-  ADMIN,
-  ADMIN_CONNECTIONS,
-  adminPath,
-  type MarkedApp,
-} from '@yaks/platform/routes'
+import { ADMIN, ADMIN_CONNECTIONS, adminPath } from '@yaks/platform/routes'
 import { lookingAhead } from '@yaks/ui/ahead'
 import { type Clock, clock } from '@yaks/workerd/timing'
 import { admin } from '@yaks/identity/admission'
 import { type Directory, spaceOf } from '@yaks/directory/directory'
-import { NOT_ON } from '@yaks/dashboard/visit-counts'
-import { platformOf, statsFor, statsOf } from '@yaks/visits/page-views'
+import { platformOf } from '@yaks/visits/page-views'
 import type { AdminEnv, AdminHost } from './admin-host.ts'
 import { browsingAdmin } from './browse-door.ts'
 import { desk, drawnOn } from './admin-desk.ts'
+import { list, page } from './admin-entities.ts'
+import { operatorPage, sessionsPage } from './admin-operators.ts'
 import { INSPECTED, inspections } from './admin-inspect.ts'
 
 /** Where the admin's pages are. */
 export let PATH: string = ADMIN
 
-// An app as the owner's pages name it.
-let marked = (r: Row): MarkedApp => ({
-  eid: r.entity.eid,
-  slug: r.app!.slug ?? r.former?.slug ?? '',
-  title: r.doc?.title ?? '',
-})
-
-// Where an address from before the inspector drew the directory's rows and an
-// Operator's conversations is now, or null for a page still here.
+// Where a page the inspector linked to is now: on its space's or app's own.
 let movedTo = (rest: string, q: URLSearchParams): string | null => {
-  let [head, part, open] = rest.split('/')
-  if (!rest || isList(rest)) {
-    return `${PATH}/_web/${q.has('tests') ? 'tests' : rest || 'people'}`
-  }
-  // The conversations the spaces that spend had, newest first.
-  if (rest == 'sessions') return `${PATH}/spending`
-  if (!minted(head)) return null
-  if (!part) return `${PATH}/_web/${head}`
-  return part == 'operator'
-    ? `${PATH}/${head}/_web/${open || 'sessions'}`
+  let [section, eid] = rest.split('/')
+  if (!eid || !minted(eid)) return null
+  return section == 'support-contracts'
+    ? `${PATH}/${eid}#support-contract`
+    : section == 'visits'
+    ? `${PATH}/${eid}${q.has('bots') ? '?bots=1' : ''}`
     : null
 }
 
@@ -163,91 +147,6 @@ export let adminDoor = <E extends AdminEnv>(
       apps: new Map(census.apps.map((r) => [r.entity.eid, r])),
       tests,
     }
-  }
-
-  // Who visited these apps of one space, each drawn as its owner's Visits page
-  // draws it (@yaks/visits/visits-view), read as the admin.
-  let visiting = async (
-    env: E,
-    slug: string,
-    apps: Row[],
-    bots: boolean,
-  ) => {
-    if (!apps.length) return null
-    let eids = apps.map((a) => a.entity.eid)
-    let now = Date.now()
-    let one = apps.length == 1 ? statsOf(env, eids[0], DAYS, now, bots) : null
-    let read = one
-      ? one.then((s) => new Map([[eids[0], s]]))
-      : statsFor(env, eids, DAYS, now, bots)
-    let counts = read && await read.catch((e) => {
-      caught(e, { request: 'admin visits' })
-      return e instanceof Error ? e : new Error(String(e))
-    })
-    let site = `https://${spaceHost(env, slug)}`
-    return h(
-      Fragment,
-      null,
-      !counts
-        ? h(Form.Hint, null, NOT_ON)
-        : counts instanceof Error
-        ? h(Form.Hint, null, `Visits could not be counted: ${counts.message}`)
-        : apps.flatMap((a) => {
-          let n = counts.get(a.entity.eid)
-          return n ? [appVisits(marked(a), n, site)] : []
-        }),
-    )
-  }
-
-  // Who visited an app, or each app of a space.
-  let visitsAt = async (
-    d: Reading,
-    dir: Directory,
-    env: E,
-    eid: string,
-    bots: boolean,
-  ) => {
-    let space = await dir.at(eid)
-    let apps = await dir.read(
-      space
-        ? line`.app.space=${eid}&.fields=app,doc.title,former`
-        : line`.entity.eid=${eid}&.app&.fields=app,doc.title,former`,
-    ) as Row[]
-    let home = space ?? (apps[0] && await dir.at(appSpace(apps[0])))
-    if (!home) return null
-    let name = space ? space.slug : `${home.slug}/${marked(apps[0]).slug}`
-    return desk(
-      d,
-      { title: `Visits to ${name}`, tabs: botTabs(bots) },
-      'visits',
-      await visiting(env, home.slug, apps, bots) ?? empty('No apps yet'),
-    )
-  }
-
-  // A space's support contract: its terms and the hours worked.
-  let contractAt = async (d: Reading, dir: Directory, env: E, eid: string) => {
-    let space = await dir.at(eid)
-    if (!space) return null
-    let [support, retry] = await Promise.all([
-      host.supportFor(env, space),
-      host.setupWaiting(env, space),
-    ])
-    let ended = ['canceled', 'incomplete_expired'].includes(
-      space.plan?.status ?? '',
-    )
-    return desk(
-      d,
-      `Support for ${space.slug}`,
-      'support-contracts',
-      contractAdmin(
-        space.slug,
-        support?.contract,
-        support ?? undefined,
-        ended ? undefined : space.plan?.subscription,
-        host.todayOf(env),
-        retry,
-      ),
-    )
   }
 
   // What the funnel is read with (@yaks/visits/admin-funnel).
@@ -336,7 +235,7 @@ export let adminDoor = <E extends AdminEnv>(
       let by: Who = { person: who, role: 'owner', ...via ? { via } : {} }
       return inspectConnections(asked, env, dir, by)
     }
-    let rest = path.slice(PATH.length + 1)
+    let rest = path.slice(PATH.length + 1) || 'people'
     let moved = movedTo(rest, asked.searchParams)
     if (moved) {
       return new Response(null, { status: 302, headers: { location: moved } })
@@ -348,10 +247,12 @@ export let adminDoor = <E extends AdminEnv>(
         lost(env)
     }
     let tests = asked.searchParams.has('tests')
+    let q = asked.searchParams.get('q') ?? ''
+    let after = asked.searchParams.get('after') ?? ''
     let [counts, at, panes] = await c.time('directory_read', () =>
       Promise.all([
         countsOf(dir, tests),
-        shownAt(dir, rest, tests),
+        shownAt(dir, rest, tests, q, after),
         dir.panes(who),
       ]))
     let census = await c.time(
@@ -363,6 +264,9 @@ export let adminDoor = <E extends AdminEnv>(
       () => read(env, census, tests, counts),
     )
     d.skin = panes.skin
+    if (isList(rest)) {
+      return c.measure('render', () => list(d, rest, q, at.found!))
+    }
     if (rest == 'invites') {
       return desk(
         d,
@@ -385,6 +289,7 @@ export let adminDoor = <E extends AdminEnv>(
         buildsView(d, await opened(dir)),
       )
     }
+    if (rest == 'sessions') return await sessionsPage(host, d, dir, env, who)
     if (rest == 'support-contracts') {
       let rows = await host.allSupport(env)
       return desk(
@@ -397,7 +302,7 @@ export let adminDoor = <E extends AdminEnv>(
         rows.length
           ? listCard(rows.map((r) =>
             linkedRow(
-              `${PATH}/support-contracts/${r.contract.space}`,
+              `${PATH}/${r.contract.space}#support-contract`,
               r.slug,
               supportHours(r),
             )
@@ -481,14 +386,6 @@ export let adminDoor = <E extends AdminEnv>(
       return drawnOn(d, rest, await visitsPage(dir, platformOf(env), bots))
     }
     let [section, inside] = rest.split('/')
-    let found = inside && minted(inside)
-      ? section == 'visits'
-        ? await visitsAt(d, dir, env, inside, asked.searchParams.has('bots'))
-        : section == 'support-contracts'
-        ? await contractAt(d, dir, env, inside)
-        : null
-      : null
-    if (found) return found
     if (section == 'letters') {
       return drawnOn(d, section, await lettersAt(dir, inside))
     }
@@ -519,14 +416,24 @@ export let adminDoor = <E extends AdminEnv>(
         funnelView(f, days),
       )
     }
-    return desk(
-      d,
-      'Not in the directory',
-      null,
-      empty('Nothing in the directory has that id'),
-      null,
-      404,
-    )
+    let [, part, open = ''] = rest.split('/')
+    let r = at.row
+    if (
+      !r || !(r.person || r.space || r.app) ||
+      part && !(part == 'operator' && r.space)
+    ) {
+      return desk(
+        d,
+        'Not in the directory',
+        null,
+        empty('Nothing in the directory has that id'),
+        null,
+        404,
+      )
+    }
+    return part
+      ? await operatorPage(host, d, env, r, who, open)
+      : await page(host, d, dir, r, env, asked.searchParams.has('bots'))
   }
 
   return { answer, funnelDoor }

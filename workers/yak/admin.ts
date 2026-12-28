@@ -2,7 +2,7 @@
 // directory, sign-in, Operators, analytics and support contracts.
 import { adminDoor } from '@yaks/admin/admin-door'
 import { adminWho } from './asking.ts'
-import { builderOf } from './build-door.ts'
+import { builderOf, storeInspect } from './build-door.ts'
 import { directory, fetch, stamping } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { keyed } from './platform-keys.ts'
@@ -35,6 +35,10 @@ export let { answer, funnelDoor } = adminDoor<Env>({
   replays: keepingOf,
   creditKey: async (env) => (await keyed(env)).ELEVENLABS_API_KEY,
   speechKeyed: async (env) => (await import('./speech.ts')).speechKeyed(env),
+  operatorWork: (env, space, who) =>
+    storeInspect(env, space, who, { read: 'work' }),
+  conversation: async (...asked) =>
+    (await import('./operator-page.ts')).conversationOf(...asked),
   storeAnswer: async (...asked) =>
     (await import('./operator-page.ts')).storeAnswer(...asked),
   deskPages: async () => (await import('./desk-pages.ts')).desk,

@@ -25,6 +25,7 @@ export type List = keyof typeof directoryLists
 
 let pages = {
   ...directoryLists,
+  sessions: { title: 'Sessions', icon: 'message-square' },
   spending: { title: 'Spending', icon: 'receipt' },
   'operator-timings': { title: 'Operator timings', icon: 'message-square' },
   calls: { title: 'Calls', icon: 'phone' },
@@ -45,13 +46,11 @@ export let adminPages = (tests = false): {
   icon: AdminIcon
 }[] =>
   (Object.keys(pages) as AdminPage[]).map((key) => {
-    let tested = tests && ['spending', 'invites', 'builds'].includes(key)
+    let tested = tests && (Object.hasOwn(directoryLists, key) ||
+      ['sessions', 'spending', 'invites', 'builds'].includes(key))
     return {
       key,
-      // The lists are the directory's inspector's.
-      href: `${ADMIN}/${isList(key) ? '_web/' : ''}${key}${
-        tested ? '?tests=1' : ''
-      }`,
+      href: `${ADMIN}/${key}${tested ? '?tests=1' : ''}`,
       ...pages[key],
     }
   })

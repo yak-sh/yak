@@ -33,7 +33,8 @@ let { socketTo, storeAnswer } = storeAnswers<Env>({
 })
 export { storeAnswer }
 
-let conversationOf = conversationReads<Env>({
+/** One conversation as a page draws it (@yaks/operator/conversation-read). */
+export let conversationOf = conversationReads<Env>({
   desk: (env) => updatesDesk(env),
   mentions: (...asked) => mentionsOf(...asked),
   reading: (...asked) => storeReading(...asked),
