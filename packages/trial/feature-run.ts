@@ -10,10 +10,18 @@
  */
 import { stateDir, tokenFor } from '@yaks/cli'
 import { connect } from '@yaks/mcp-client'
+import { derivedEid } from '@yaks/graph/identity'
 import { type Model, ModelError, type Request, type Tool } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
 import type { Action } from './behavior.ts'
 import { attempt } from './behavior-run.ts'
+import {
+  answered,
+  type Edit,
+  edited,
+  type Offered,
+  type Varied,
+} from './edit.ts'
 import { type Ask, type Feature, pagesRead, reached } from './feature.ts'
 
 /** What a door hands an agent, and its tools really called. */
@@ -77,20 +85,31 @@ export type ToolLoading = 'upfront' | 'deferred'
 export type Offer = Pick<ConnectedDoor, 'instructions' | 'tools'> & {
   loading: 'upfront' | 'native-search' | 'tool-load'
   shown: string
+  guides?: Offered['guides']
+  /** where parts were edited: the offer unedited, and the variant this is */
+  edited?: { whole: Offer; variant: Varied }
 }
+
+/** The eid of the variant an offer is kept as, by its `shown` hash. */
+export let variantOf = (shown: string): string =>
+  derivedEid(`feature-recall:variant:${shown}`)
 
 // Claude Code's default MCP server instruction limit. The CLI adapter puts
 // these instructions in its system prompt, so apply the limit before that.
 let CLAUDE_INSTRUCTIONS = 4096
 
-/** Deferral changes what the model sees, not which tools it can discover or call. */
+/** Deferral changes what the model sees, not which tools it can discover or
+ * call. Edits are made to what the door hands over, before a client's limit on
+ * it, and only in what the agent is shown. */
 export let offering = async (
   door: Pick<ConnectedDoor, 'instructions' | 'tools'>,
   loading: ToolLoading,
   model: Pick<Model, 'toolSearch'>,
   provider?: string,
+  edits: Edit[] = [],
 ): Promise<Offer> => {
-  let offer: Omit<Offer, 'shown'> = {
+  type Handed = typeof door & Pick<Offered, 'guides'>
+  let shape = (door: Handed): Omit<Offer, 'shown' | 'edited'> => ({
     loading: loading == 'upfront'
       ? 'upfront'
       : model.toolSearch
@@ -103,9 +122,22 @@ export let offering = async (
       ...tool,
       deferred: loading == 'deferred',
     })),
+    ...door.guides ? { guides: door.guides } : {},
+  })
+  let offer = shape(door)
+  let whole: Offer = { ...offer, shown: await fingerprint(offer) }
+  if (!edits.length) return whole
+  let { handed, variant } = edited<Handed>({
+    handed: door,
+    from: variantOf(whole.shown),
+    say: (d) => JSON.stringify(shape(d)),
+  }, edits)
+  let other = shape(handed)
+  return {
+    ...other,
+    shown: await fingerprint(other),
+    edited: { whole, variant },
   }
-  let shown = await fingerprint(offer)
-  return { ...offer, shown }
 }
 
 /** The door's tools as features, each with the asks written for it. */
@@ -254,6 +286,8 @@ export let sit = async (o: {
     ...tool,
     run: async (args: Action['args']) => {
       actions.push({ name: tool.name, args, ok: true })
+      let page = tool.name == 'guide' ? answered(offer, args.page) : undefined
+      if (page != null) return page
       return !readOnly ? 'Done.' : await door.call(tool.name, args)
     },
   }))

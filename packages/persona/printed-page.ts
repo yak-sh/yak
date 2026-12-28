@@ -42,7 +42,15 @@ import {
 import { mint } from '@yaks/graph/identity'
 import { EDGE, relations } from '@yaks/edge'
 import { PERSONA } from './comp.ts'
-import { type Printed, printed, type Said, voice, type Worn } from './voice.ts'
+import {
+  bodyIn,
+  changed,
+  type Printed,
+  printed,
+  type Said,
+  voice,
+  type Worn,
+} from './voice.ts'
 import { CONTAINS, wear } from './worn.ts'
 
 /** A text's cost in tokens, at four characters a token, as @yaks/trial
@@ -71,29 +79,6 @@ export let waiting = (b: Bundle): boolean => !!b.proposed && !b.decided
  * (`words` absent). */
 export type Change = { proposal: Bundle; words?: string }
 
-// The component a part's words are kept in: its doc's body, or, where a doc
-// has none, its content's.
-let home = (b: Bundle): string =>
-  typeof (b.doc as Comp | undefined)?.body == 'string' || !b.content
-    ? 'doc'
-    : 'content'
-
-/** A persona as it would be worn with `part` given `words`, or, with none,
- * without it. */
-export let changed = (worn: Worn, part: string, words?: string): Worn => {
-  let put = (b: Bundle): Bundle =>
-    b.entity.eid != part || words == null
-      ? b
-      : { ...b, [home(b)]: { ...(b[home(b)] as Comp ?? {}), body: words } }
-  return {
-    ...worn,
-    persona: put(worn.persona),
-    contains: worn.contains
-      .filter((b) => words != null || b.entity.eid != part)
-      .map(put),
-  }
-}
-
 /** The proposal that gives `part` new `words`, or, given the `edge` that
  * contains it and no words, takes it out: its body the whole persona as it
  * would be printed (`say`), its sets the rows adopting it writes. */
@@ -116,7 +101,7 @@ export let proposal = (o: {
     b.entity.eid == o.part
   )
   let sets = o.words != null
-    ? [{ entity: { eid: o.part }, [b ? home(b) : 'doc']: { body: o.words } }]
+    ? [{ entity: { eid: o.part }, [b ? bodyIn(b) : 'doc']: { body: o.words } }]
     : [{ entity: { eid: o.edge }, [CONTAINS]: null }]
   return {
     entity: { eid: o.eid },

@@ -116,16 +116,16 @@ let files = (a: Action): { path?: string; source: string }[] => {
   ]
 }
 
+/// [pageOf(' Mail.md'), pageOf(undefined)] -> ['mail', 'overview']
+/** The guide page a call's `page` names. */
+export let pageOf = (page: unknown): string =>
+  String(page ?? '').trim().toLowerCase().replace(/\.md$/, '') || 'overview'
+
 /** Distinct pages explicitly requested during the sitting. */
 export let pagesRead = (actions: readonly Action[]): string[] => [
   ...new Set(
     actions.flatMap((a) =>
-      a.name == 'guide' && a.ok
-        ? [
-          String(a.args.page ?? '').trim().toLowerCase().replace(/\.md$/, '') ||
-          'overview',
-        ]
-        : []
+      a.name == 'guide' && a.ok ? [pageOf(a.args.page)] : []
     ),
   ),
 ]

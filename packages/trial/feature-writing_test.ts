@@ -7,7 +7,7 @@ import { ram } from '@yaks/ram'
 import { taskDoc } from '@yaks/task/vocab'
 import { equal, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
-import { fingerprint, sit } from './feature-run.ts'
+import { fingerprint, offering, sit, variantOf } from './feature-run.ts'
 import { dueAsks, fileMisses, keepWriting } from './feature-writing.ts'
 import { featureOf } from './feature.ts'
 import { grid } from './grid.ts'
@@ -165,4 +165,33 @@ test('scripted recall attempts count on the grid with behavior attempts', async 
     door: 'operator',
     sitting: failed,
   })
+})
+
+test('an edited offer is kept as a variant from the unedited one', async () => {
+  let g = graph({ storage: ram(vocab), vocab })
+  await g.install()
+  let tool = {
+    name: 'role_set',
+    description: 'Define a role',
+    parameters: {},
+    readOnly: false,
+  }
+  let edits = [{ part: 'tool:role_set' }]
+  let offer = await offering(
+    { instructions: 'Hello', tools: [tool] },
+    'upfront',
+    {},
+    'test',
+    edits,
+  )
+  let sat = { ...await scripted(false), shown: offer.shown }
+  await keepWriting(g, sat, offer, { ...options, door: 'connected' })
+  let { whole } = offer.edited!
+  let body = (tools: unknown[]) =>
+    JSON.stringify({ loading: 'upfront', instructions: 'Hello', tools })
+  let rows = await g.get([variantOf(offer.shown), variantOf(whole.shown)])
+  equal(rows.map((b) => b.variant), [
+    { body: body([]), from: variantOf(whole.shown), edits },
+    { body: body([{ ...tool, deferred: false }]) },
+  ])
 })

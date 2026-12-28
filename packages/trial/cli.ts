@@ -217,7 +217,7 @@ export let commands: CliCommand[] = [{
   verb: 'ablate',
   title: 'Write a round that tests a persona without each of its documents',
   description:
-    "Write a behavior round file that sets a persona as worn against the same persona without each document it contains, one variant apiece, and against the persona as a model's guidance prunes it. Its cases and model are the suite file's unless `cases` and `model` name others, and its bar names the whole persona as current: a deletion is kept only where its variant is no worse (`yak trial tally`). Prints the file; load it with `yak trial load`.",
+    "Write a behavior round file that sets a persona as worn against the same persona without each document it contains, one variant apiece (or with the edits `leave` and `replace` name), and against the persona as a model's guidance prunes it. Its cases and model are the suite file's unless `cases` and `model` name others, and its bar names the whole persona as current: a deletion is kept only where its variant is no worse (`yak trial tally`). Prints the file; load it with `yak trial load`.",
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -289,7 +289,13 @@ export let commands: CliCommand[] = [{
         type: 'array',
         items: { type: 'string' },
         description:
-          "a bisection's step by hand: the groups to leave out, one variant each, in place of one per document: the documents of a group by id, joined with + (M-1+M-2). Its bar is a probe, so a win adopts nothing",
+          'the parts to leave out, one variant for each time it is given, in place of one per document: a document by id or `skill:<title>`, several joined with + (M-1+M-2). Its bar is a probe, so a win adopts nothing',
+      },
+      replace: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'a part to give other text, as `<part>=@<file>`, one variant for each time it is given; a part is named as for `leave`, and its bar is a probe too',
       },
     },
   },
@@ -300,6 +306,7 @@ export let commands: CliCommand[] = [{
     let { wearLayers } = await import('@yaks/persona')
     let { and, eq, list, present } = await import('@yaks/query')
     let { ablated } = await import('./ablate.ts')
+    let { editsIn } = await import('./edit.ts')
     let { bearing, halves, hurting, idle, measured, split } = await import(
       './bearing.ts'
     )
@@ -325,19 +332,20 @@ export let commands: CliCommand[] = [{
     let read = async (path: unknown) =>
       typeof path == 'string' ? JSON.parse(await readTextFile(path)) : undefined
     let served = (eids: Eid[]) => docs.filter((d) => eids.includes(d))
-    let groups: Eid[][] | undefined
+    let groups: { part: string; with?: string }[][] | undefined
+    let leaving = (gs: Eid[][]) => gs.map((g) => g.map((part) => ({ part })))
     // A bisection's steps are probes; only its last variant, every idle part
     // left out together, may be adopted on a win.
-    let probe = !!args.halves || Array.isArray(args.leave)
-    if (args.halves) groups = halves(docs)
-    if (Array.isArray(args.leave)) {
+    let asked = await editsIn(args, readTextFile)
+    let probe = !!args.halves || asked.length > 0
+    if (args.halves) groups = leaving(halves(docs))
+    if (asked.length) {
       let id = human(host.vocab)
-      let by = new Map(worn.contains.map((b) => [id(b), b.entity.eid]))
-      groups = args.leave.map((g) =>
-        String(g).split('+').map((d) => {
-          if (!by.has(d)) throw new Error(`${args.persona} holds no ${d}`)
-          return by.get(d)!
-        })
+      let by = new Map(
+        [worn.persona, ...worn.contains].map((b) => [id(b), b.entity.eid]),
+      )
+      groups = asked.map((g) =>
+        g.map((e) => ({ ...e, part: by.get(e.part) ?? e.part }))
       )
     }
     let after = Array.isArray(args.after)
@@ -351,7 +359,7 @@ export let commands: CliCommand[] = [{
           .map((b) => b.entity.eid),
       )
       let latest = calls.filter((t) => last.has(t.variant))
-      groups = split(latest, !!args.hurts).map(served)
+      groups = leaving(split(latest, !!args.hurts).map(served))
       probe = groups.length > 0
       if (args.hurts && !groups.length) {
         let id = human(host.vocab)
@@ -367,7 +375,7 @@ export let commands: CliCommand[] = [{
       let ran = latest.some((t) =>
         t.parts.length == rest.length && rest.every((p) => t.parts.includes(p))
       )
-      if (!groups.length && rest.length && !ran) groups = [rest]
+      if (!groups.length && rest.length && !ran) groups = leaving([rest])
       if (!groups.length) {
         context.out('nothing left to cut: see `yak trial bearing`')
         return 0
@@ -1253,6 +1261,18 @@ export let commands: CliCommand[] = [{
         enum: ['deferred', 'upfront'],
         description:
           'connector only: discover tools on demand (default), or offer every definition upfront',
+      },
+      leave: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'connector only: a part the agent is not shown, `instructions`, `tool:<name>` or `guide:<page>`; every edit named is made at once',
+      },
+      replace: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          "connector only: a part shown with other text, as `<part>=@<file>`: the instructions, a tool's description or a guide page",
       },
       out: {
         type: 'string',

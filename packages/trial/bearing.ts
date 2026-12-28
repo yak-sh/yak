@@ -81,7 +81,8 @@ export let told = (o: {
   let behaviors = [...new Set([...base.cases.keys()].flatMap(of))]
   return [...o.drops].flatMap(([variant, parts]) => {
     let arm = by.get(variant)
-    if (!arm) return []
+    // A variant that only replaced text left no part out to tell of.
+    if (!arm || !parts.length) return []
     return behaviors.flatMap((behavior) => {
       let mine = sum(arm.cases, behavior), whole = sum(base.cases, behavior)
       // A behavior the whole persona never brings about tells nothing of

@@ -19,12 +19,14 @@ import {
   type Sat,
   sit,
 } from './feature-run.ts'
+import { editsIn } from './edit.ts'
 import {
   type Ask,
   type Catalogue,
   type Feature,
   featureOf,
   inventory,
+  pageOf,
   recall,
   shownOf,
 } from './feature.ts'
@@ -204,10 +206,29 @@ export let featureCommand: Run = async (args, host, context) => {
   }
   let provider = String(args.provider)
   let name = String(args.model)
+  let edits = (await editsIn(args, readTextFile)).flat()
   let selected = args.door ??
-    (args.url && new URL(String(args.url)).hostname != 'yaks.app'
+    (edits.length ||
+        args.url && new URL(String(args.url)).hostname != 'yaks.app'
       ? 'connected'
       : 'both')
+  if (edits.length && selected != 'connected') {
+    throw new Error(
+      '--leave and --replace edit the connector: --door connected',
+    )
+  }
+  if (edits.length && args.file != null) {
+    throw new Error('A miss under an edit is no miss of ours: leave out --file')
+  }
+  for (let { part } of edits) {
+    if (!part.startsWith('guide:') || !Object.keys(corpus.texts).length) {
+      continue
+    }
+    let page = pageOf(part.slice('guide:'.length))
+    if (!Object.hasOwn(corpus.texts, page)) {
+      throw new Error(`There is no guide page ${page}`)
+    }
+  }
   let { lent } = await here(hosted(host))
   try {
     let transport = lent.providers?.[provider]
@@ -316,13 +337,25 @@ export let featureCommand: Run = async (args, host, context) => {
           args.tool_loading == 'upfront' ? 'upfront' : 'deferred',
           model,
           provider,
+          edits,
         )
         if (offer) {
           context.out(
             `connected tool loading: ${offer.loading} (${offer.shown})`,
           )
         }
-        opening = offer ? await fingerprint(offer.instructions) : ''
+        if (offer?.edited) {
+          for (let e of edits) {
+            context.out(
+              `connected ${e.with == null ? 'without' : 'with new'} ${e.part}`,
+            )
+          }
+        }
+        // An edited offer is another text, so its sittings never stand for
+        // the door's own.
+        opening = offer
+          ? await fingerprint(offer.edited ? offer : offer.instructions)
+          : ''
         let ask = (
           door: Door,
           ask: Ask,

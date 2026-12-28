@@ -316,6 +316,15 @@
           },
           "description": "the rows adopting it writes where the fleet reads it, each an entity patch: a persona's text or the `contains` on an edge to one of its documents, a model tier (a project's `helper{grade, effort}` or a scheduled step's `using{grade, work, effort}`), or a technique's switch. Empty sets nothing; absent, adopting it sets its skill's text"
         },
+        "edits": {
+          "$id": "urn:uuid:4afa3ee5-68f5-406d-9345-fe848017342d",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "what was changed of the text it is `from`, each `{part, with}`: a part left out, or, given `with`, that text in its place. A part is a document's eid, `skill:<title>`, `instructions`, `tool:<name>` or `guide:<page>`"
+        },
         "compacts": {
           "$id": "urn:uuid:828e96b8-0ad3-49cd-a214-f48f6c2987fc",
           "type": "string",

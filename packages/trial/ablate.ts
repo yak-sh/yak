@@ -1,6 +1,6 @@
 /** Instruction pruning: a behavior round that sets a persona as worn against
- * the same persona with a group of its documents left out, one variant per
- * group (each document alone unless `groups` says otherwise: a bisection,
+ * the same persona edited (./edit.ts), one variant per group of edits (each
+ * document left out alone unless `groups` says otherwise: a bisection,
  * ./bearing.ts, leaves out halves), and, given a model's own guidance,
  * against the persona with the deletions and additions it names. The round's bar names the whole persona
  * as the current setup (./verdict.ts), so a deletion is kept only where its
@@ -8,13 +8,15 @@
  *
  * Each variant says what adopting it writes (`variant{sets}`): the whole
  * persona nothing, a variant without a document the `contains` taken off the
- * edge that includes it, and the guided variant those edges' and its added
+ * edge that includes it, one with a document's text replaced that text, and
+ * the guided variant those edges' and its added
  * text after the persona's own. The round names the suite's cases by key and
  * carries none of them.
  * @module
  */
 import type { Bundle, Eid } from '@yaks/graph'
-import type { Worn } from '@yaks/persona'
+import { bodyIn, type Worn } from '@yaks/persona'
+import { docOf, type Edit, edited } from './edit.ts'
 import type { RoundFile, Using } from './skill.ts'
 
 /** What a model's migration guidance says of a persona: the documents it no
@@ -38,9 +40,9 @@ export type Ablation = {
   /** the model asked, in place of the suite's: the one its cases tell parts
    * apart on (./calibrate.ts) */
   using?: Using
-  /** the documents each variant leaves out, by eid; each contained
-   * document alone where absent */
-  groups?: Eid[][]
+  /** the edits each variant makes; each contained document left out alone
+   * where absent */
+  groups?: Edit[][]
   key: string
   cases?: string[]
   runs?: number
@@ -49,6 +51,12 @@ export type Ablation = {
   guided?: Guidance
   /** a bisection's step: its bar is a probe, so a win adopts nothing */
   probe?: boolean
+}
+
+let hashed = (text: string): string => {
+  let h = 0x811c9dc5
+  for (let c of text) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193)
+  return (h >>> 0).toString(16).padStart(8, '0')
 }
 
 /** A variant's key and title for the group it leaves out: its documents'
@@ -61,11 +69,26 @@ export let left = (ids: string[]): { key: string; title: string } => {
   if (ids.length <= 3) {
     return { key: `-${ids.join('+')}`, title: ids.join(', ') }
   }
-  let h = 0x811c9dc5
-  for (let c of ids.join('|')) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193)
   return {
-    key: `-${ids.length}x${(h >>> 0).toString(16).padStart(8, '0')}`,
+    key: `-${ids.length}x${hashed(ids.join('|'))}`,
     title: `${ids.length} documents: ${ids.join(', ')}`,
+  }
+}
+
+// The same for a group of edits: a replaced document by its id and a hash of
+// its new text, so two texts tried in one place are two variants.
+let called = (edits: { id: string; with?: string }[]) => {
+  let gone = edits.filter((e) => e.with == null).map((e) => e.id)
+  let put = edits.filter((e) => e.with != null)
+  return {
+    key: [
+      ...gone.length ? [left(gone).key] : [],
+      ...put.map((e) => `=${e.id}@${hashed(e.with!)}`),
+    ].join(''),
+    title: [
+      ...gone.length ? [`without ${left(gone).title}`] : [],
+      ...put.length ? [`with ${put.map((e) => e.id).join(', ')} replaced`] : [],
+    ].join(', '),
   }
 }
 
@@ -82,13 +105,17 @@ let without = (worn: Worn, gone: (b: Bundle) => boolean): Worn => ({
 /// let file = ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, guided: { drop: ['b'], add: 'Be brief.' } })
 /// file.variants!.map((v) => [v.key, v.body]) -> [['N-1@x.whole', 'ab'], ['N-1@x.-a', 'b'], ['N-1@x.-b', 'a'], ['N-1@x.guided', 'a\n\nBe brief.']]
 /// file.variants!.map((v) => v.sets) -> [[], [{ entity: { eid: 'ea' }, contains: null }], [{ entity: { eid: 'eb' }, contains: null }], [{ entity: { eid: 'eb' }, contains: null }, { entity: { eid: 'p' }, doc: { body: 'P\n\nBe brief.' } }]]
-/// ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, groups: [['a', 'b']], probe: true }).bar -> { against: 'N-1@x.whole', drop: 0.1, rise: 0.2, probe: true }
-/// ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, groups: [['a', 'b']] }).variants!.map((v) => [v.key, v.body]) -> [['N-1@x.whole', 'ab'], ['N-1@x.-a+b', '']]
+/// ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, groups: [[{ part: 'a' }, { part: 'b' }]], probe: true }).bar -> { against: 'N-1@x.whole', drop: 0.1, rise: 0.2, probe: true }
+/// ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, groups: [[{ part: 'a' }, { part: 'b' }]] }).variants!.map((v) => [v.key, v.body]) -> [['N-1@x.whole', 'ab'], ['N-1@x.-a+b', '']]
+/// let words = (w: { contains: { doc: { body: string } }[] }) => w.contains.map((b) => b.doc.body).join('')
+/// let { key: _, ...swap } = ablated({ worn, say: words as never, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, groups: [[{ part: 'a', with: 'C' }]] }).variants![1]
+/// swap -> { title: 'N-1@x with a replaced', body: 'CB', from: 'N-1@x.whole', edits: [{ part: 'a', with: 'C' }], sets: [{ entity: { eid: 'a' }, doc: { body: 'C' } }] }
 /// ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite: { ...suite, using: { provider: 'codex', model: 'g' } }, key: 'r', drop: 0.1, rise: 0.2, using: { provider: 'claude', model: 'h' } }).using -> { provider: 'claude', model: 'h' }
 /** The round file of one ablation: the whole persona, then one variant
- * without each group of documents it contains, then the guided variant. */
+ * for each group of edits, then the guided variant. */
 export let ablated = (o: Ablation): RoundFile => {
   let whole = `${o.version}.whole`
+  let served = [o.worn.persona, ...o.worn.contains]
   let off = (docs: Bundle[]): Bundle[] =>
     docs.flatMap((b) => {
       let edge = o.edges.get(b.entity.eid)
@@ -122,17 +149,30 @@ export let ablated = (o: Ablation): RoundFile => {
       body: o.say(o.worn),
       sets: [],
     },
-    ...(o.groups ?? o.worn.contains.map((b) => [b.entity.eid])).map((eids) => {
-      let docs = o.worn.contains.filter((b) => eids.includes(b.entity.eid))
-      let named = left(docs.map(o.id))
-      return {
-        key: `${o.version}.${named.key}`,
-        title: `${o.version} without ${named.title}`,
-        body: o.say(without(o.worn, (b) => docs.includes(b))),
-        from: whole,
-        sets: off(docs),
-      }
-    }),
+    ...(o.groups ?? o.worn.contains.map((b) => [{ part: b.entity.eid }])).map(
+      (group: Edit[]) => {
+        // In served order, so one group always has one key.
+        let made = group.map((edit) => ({ edit, b: docOf(o.worn, edit.part) }))
+          .sort((x, y) => served.indexOf(x.b) - served.indexOf(y.b))
+        let named = called(
+          made.map(({ edit, b }) => ({ id: o.id(b), with: edit.with })),
+        )
+        return {
+          key: `${o.version}.${named.key}`,
+          title: `${o.version} ${named.title}`,
+          ...edited(
+            { handed: o.worn, from: whole, say: o.say },
+            made.map((m) => m.edit),
+          ).variant,
+          sets: made.flatMap(({ edit, b }): Bundle[] =>
+            edit.with == null && b != o.worn.persona ? off([b]) : [{
+              entity: { eid: b.entity.eid },
+              [bodyIn(b)]: { body: edit.with ?? '' },
+            }]
+          ),
+        }
+      },
+    ),
     ...guided ? [guided] : [],
   ]
   // By default the behavior cases: a whole benchmark (the recall case) runs

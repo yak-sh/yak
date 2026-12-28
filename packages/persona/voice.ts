@@ -205,3 +205,27 @@ export let printed = (vocab: Vocab): (worn: Worn) => Printed => {
     }
   }
 }
+
+/** The component a document's words are kept in: its doc's body, or, where a
+ * doc has none, its content's. */
+export let bodyIn = (b: Bundle): 'doc' | 'content' =>
+  typeof (b[DOC] as Comp | undefined)?.body == 'string' || !b.content
+    ? 'doc'
+    : 'content'
+
+/** A persona as it would be worn with `part`, a document's eid, given
+ * `words`, or, with none, without it. */
+export let changed = (worn: Worn, part: string, words?: string): Worn => {
+  let put = (b: Bundle): Bundle => {
+    if (b.entity.eid != part || words == null) return b
+    let at = bodyIn(b)
+    return { ...b, [at]: { ...(b[at] as Comp ?? {}), body: words } }
+  }
+  return {
+    ...worn,
+    persona: put(worn.persona),
+    contains: worn.contains
+      .filter((b) => words != null || b.entity.eid != part)
+      .map(put),
+  }
+}

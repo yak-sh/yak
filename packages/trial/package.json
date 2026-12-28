@@ -24,6 +24,7 @@
     "./verdict": "./verdict.ts",
     "./contest": "./contest.ts",
     "./ablate": "./ablate.ts",
+    "./edit": "./edit.ts",
     "./recall": "./recall.ts",
     "./recall-run": "./recall-run.ts",
     "./uses": "./uses.ts",

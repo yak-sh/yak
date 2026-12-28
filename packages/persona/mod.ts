@@ -31,6 +31,8 @@
 
 export { PERSON, PERSONA, personaDoc, SKILL } from './comp.ts'
 export {
+  bodyIn,
+  changed,
   NAMED,
   PART,
   type Printed,

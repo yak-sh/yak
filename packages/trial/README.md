@@ -59,6 +59,7 @@ equal(tally([row], [c]), {
 | `./contest`                                           | [qualitative cases](#qualitative-cases)                                                  |
 | `./feature`, `./feature-run`                          | [feature recall](#feature-recall) with real agents                                       |
 | `./ablate`, `./bearing`, `./map`                      | [behavior map and ablation](#behavior-map-and-ablation)                                  |
+| `./edit`                                              | [edits](#edits) to what an agent reads                                                   |
 | `./adopt`, `./adoption`                               | [adoptions](#adoptions)                                                                  |
 | `./recall`, `./recall-run`                            | [recall score](#recall-score)                                                            |
 | `./uses`, `./voids`                                   | [app scores](#app-scores), [summary voids](#summary-voids)                               |
@@ -651,6 +652,54 @@ yak trial features plugins/yaks-app/asks.json --provider claude \
 the guide, the instructions and the tools' vocabularies, and a `while` on its
 `path_landed`.
 
+## Edits
+
+An **edit** changes one **part** of what an agent reads: `{part}` leaves the
+part out, and `{part, with}` puts the text `with` in its place. The edited text
+is a variant. Its `variant{from}` names the unedited variant, and
+`variant{edits}` lists the edits.
+
+| Part                     | What is edited                                     | Command              |
+| ------------------------ | -------------------------------------------------- | -------------------- |
+| a document's id (`M-96`) | a document a persona contains, or its own text     | `yak trial ablate`   |
+| `skill:<title>`          | a skill a persona contains, as the persona says it | `yak trial ablate`   |
+| `instructions`           | the connector's instructions                       | `yak trial features` |
+| `tool:<name>`            | the tool; `with` replaces its description          | `yak trial features` |
+| `guide:<page>`           | the page, as the `guide` tool answers it           | `yak trial features` |
+
+Both commands take `--leave <part>` and `--replace <part>=@<file>`, each as
+often as needed. `yak trial ablate` writes one variant per option.
+`yak trial features` makes every edit at once, in one offer, and works with the
+connector only.
+
+```sh
+yak trial ablate <persona> --suite packages/trial/suites/standing.json \
+  --leave M-96 --replace M-57=@.scratch/shorter.md > r1.json
+yak trial features plugins/yaks-app/asks.json --provider claude \
+  --model claude-haiku-5-5 --only 'finance team' --leave tool:role_set
+```
+
+An edit is made in what the runner shows the agent, so the persona and the live
+server stay as they are. Other text that mentions the part is unchanged: with a
+tool left out, a guide page can still name it.
+
+```ts
+import { equal } from '@yaks/testing'
+import { edited } from '@yaks/trial/edit'
+
+let door = {
+  instructions: 'Build apps.',
+  tools: [{ name: 'role_set', description: 'Define a role' }],
+}
+let { handed, variant } = edited(
+  { handed: door, from: 'whole', say: (d) => JSON.stringify(d) },
+  [{ part: 'tool:role_set', with: 'Say who may see what' }],
+)
+equal(handed.tools[0].description, 'Say who may see what')
+equal(variant.from, 'whole')
+equal(variant.edits, [{ part: 'tool:role_set', with: 'Say who may see what' }])
+```
+
 ## Behavior map and ablation
 
 Every part of a persona was written to bring about or stop something an agent
@@ -760,8 +809,8 @@ reversed to find the parts that hurt: `--hurts` with `--after` halves again each
 group the persona did better without (by the 95% interval), and once each is
 left out alone it names them. When the harm is spread over both halves of a
 group, neither half alone does better; `--leave <document>+<document>` names the
-groups to leave out by hand, one variant each. Both are probes, so a win adopts
-nothing.
+groups to leave out by hand, one variant each ([Edits](#edits)). Both are
+probes, so a win adopts nothing.
 
 ```sh
 yak trial ablate <persona> --suite … --halves --model claude-haiku-5-5 --cases nan-summary --runs 16 > r1.json

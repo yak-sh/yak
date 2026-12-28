@@ -1,3 +1,4 @@
+import type { Request } from '@yaks/model'
 import { equal, test } from '@yaks/testing'
 import {
   choices,
@@ -7,6 +8,7 @@ import {
   sit,
 } from './feature-run.ts'
 
+import { editsIn } from './edit.ts'
 import { featureOf } from './feature.ts'
 let tool = {
   name: 'role_set',
@@ -105,4 +107,69 @@ test('the rehearsal passes read arguments and context through without sending wr
   )
   equal(rehearse({ name: 'app_files', run })(args, context), 'Done.')
   equal(calls, [[args, context]])
+})
+
+// One sitting at an edited offer, run as the file loads: it starts a harness.
+let { asked, called } = await (async () => {
+  let guide = {
+    name: 'guide',
+    description: 'Read a page',
+    parameters: { type: 'object', properties: { page: { type: 'string' } } },
+    readOnly: true,
+  }
+  let edits = await editsIn({
+    leave: ['tool:role_set', 'guide:roles'],
+    replace: ['tool:guide=@guide.md', 'guide:mail=@mail.md'],
+  }, (path) => Promise.resolve(`new ${path}`))
+  let asked: Request[] = []
+  let called: unknown[] = []
+  let pages = ['roles', 'mail', 'forms']
+  let model = (req: Request) => {
+    asked.push(req)
+    return Promise.resolve({
+      id: 'reply',
+      model: 'fixture',
+      items: asked.length > 1
+        ? [{ kind: 'assistant' as const, text: 'ok' }]
+        : pages.map((page) => ({
+          kind: 'call' as const,
+          id: page,
+          name: 'guide',
+          args: JSON.stringify({ page }),
+        })),
+    })
+  }
+  let whole = { instructions: 'Hello', tools: [tool, guide] }
+  let offer = await offering(whole, 'upfront', {}, 'test', edits.flat())
+  await sit({
+    door: {
+      ...whole,
+      call: (name, args) => {
+        called.push([name, args])
+        return Promise.resolve('from the door')
+      },
+      close: () => Promise.resolve(),
+    },
+    offer,
+    ask: { say: 'Who sees salaries?', needs: ['tool:role_set'] },
+    features: [featureOf('tool:role_set')],
+    provider: 'test',
+    name: 'fixture',
+    model,
+  })
+  return { asked, called }
+})()
+
+test('a sitting with --leave and --replace shows the model the edited offer, and calls the door for the rest', () => {
+  let shown = asked[0].tools
+  equal(shown.some((t) => t.name == 'role_set'), false)
+  equal(shown.find((t) => t.name == 'guide')?.description, 'new guide.md')
+  equal(called, [['guide', { page: 'forms' }]])
+  let said = JSON.stringify(asked[1].items)
+  equal(
+    ['no guide page `roles`', 'new mail.md', 'from the door'].map((text) =>
+      said.includes(text)
+    ),
+    [true, true, true],
+  )
 })

@@ -3,7 +3,12 @@
 import { type Bundle, type Graph, mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
-import type { Offer, Presentation, Sat } from './feature-run.ts'
+import {
+  type Offer,
+  type Presentation,
+  type Sat,
+  variantOf,
+} from './feature-run.ts'
 import { type Ask, due, missTask } from './feature.ts'
 
 export let recallRound = (door: string): string =>
@@ -11,6 +16,20 @@ export let recallRound = (door: string): string =>
 
 let caseOf = (door: string, say: string) =>
   derivedEid(`feature-recall:case:${JSON.stringify([door, say])}`)
+
+// An offer as its variant: what the agent was shown, and, of an edited one,
+// the offer it came from and the edits.
+let offered = (shown: string, opening: Offer | Presentation): Bundle => {
+  let { shown: _, edited, ...offer } = opening as Offer
+  let parts = edited?.variant.edits.map((e) =>
+    `${e.with == null ? 'without' : 'with new'} ${e.part}`
+  )
+  return {
+    entity: { eid: variantOf(shown) },
+    variant: { ...edited?.variant ?? { body: JSON.stringify(offer) } },
+    doc: { title: [`Offer ${shown}`, ...parts ?? []].join(', ') },
+  }
+}
 
 /** Keep the offer and its result together, including on a partial command run. */
 export let keepWriting = async (
@@ -29,8 +48,8 @@ export let keepWriting = async (
   let eid = mint()
   let round = recallRound(o.door)
   let kase = caseOf(o.door, s.say)
-  let variant = derivedEid(`feature-recall:variant:${s.shown}`)
-  let { shown: _, ...offer } = opening as Offer
+  let variant = variantOf(s.shown)
+  let { edited } = opening as Offer
   await g.apply([
     ...(o.modelName
       ? [{
@@ -48,11 +67,8 @@ export let keepWriting = async (
       case: { body: s.say, behavior: { door: o.door, needs: s.needs } },
       doc: { title: s.say },
     },
-    {
-      entity: { eid: variant },
-      variant: { body: JSON.stringify(offer) },
-      doc: { title: `Offer ${s.shown}` },
-    },
+    ...edited ? [offered(edited.whole.shown, edited.whole)] : [],
+    offered(s.shown, opening),
     {
       entity: { eid },
       writing: {
