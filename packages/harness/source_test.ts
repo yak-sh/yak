@@ -2,7 +2,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import type { Bundle, Comp } from '@yaks/graph'
 import { type Item, type Request } from '@yaks/model'
-import { project } from '@yaks/session'
+import { INHERITED, project } from '@yaks/session'
 import { closed } from '../session/project.ts'
 import { inputText } from './input_text.ts'
 import { input } from '../openai/responses.ts'
@@ -133,7 +133,7 @@ test('closing a turn identifies the generated system message', () => {
   ok('text' in last && last.text.startsWith('From the system:\n'))
 })
 
-test('inherited history is worded as the parent sent it, so a fork can read the prompt its parent cached', () => {
+test('inherited history is worded as the parent sent it, and the words after it name the parent as its source', () => {
   let history = [
     line('parent-answer', {
       entry: { session: 'p' },
@@ -148,11 +148,20 @@ test('inherited history is worded as the parent sent it, so a fork can read the 
       entry: { session: 'p' },
       result: { call: 'parent-call' },
     }),
+    line('opening', {
+      prompt: { scope: 'local', source: 'harness:fork' },
+      content: { body: INHERITED },
+    }),
     line('own', { output: {}, content: { body: 'I finished it.' } }),
   ]
   let items = project(history, history, tools)
   let inherited = history.slice(0, 3)
   equal(items.slice(0, 3), project(inherited, inherited, tools))
   equal(items[0], { kind: 'assistant', text: 'I checked it.' })
+  // Whose it was is said once, after it.
+  equal(items[3], {
+    kind: 'instruction',
+    text: `From the system:\n${INHERITED}`,
+  })
   equal(items.at(-1), { kind: 'assistant', text: 'I finished it.' })
 })

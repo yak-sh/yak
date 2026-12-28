@@ -28,6 +28,12 @@ export let forkProgress = (step: Step): Bundle | undefined =>
     ? step.added.findLast((b) => said(b) && !!textOf(b).trim())
     : undefined
 
+/** Whose the history a fork inherits is, said in the words that open it: they
+ * follow the prefix its parent cached, where a label on each inherited line
+ * would change that prefix and have the whole of it written again. */
+export let INHERITED =
+  'The replies and tool calls above this message were made by your parent session, not by you.'
+
 // Words as a quote of them is matched: case and spacing aside.
 let plain = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim()
 

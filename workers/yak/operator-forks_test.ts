@@ -5,7 +5,14 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Comp } from '@yaks/graph'
 import type { Request } from '@yaks/model'
-import { deliverChild, statusOf, stopAll, transcript } from '@yaks/session'
+import {
+  deliverChild,
+  INHERITED,
+  statusOf,
+  stopAll,
+  textOf,
+  transcript,
+} from '@yaks/session'
 import { directoryOf } from './directory.ts'
 import { platform } from './directory-rows-probe.ts'
 import { operating } from './operator-lent.ts'
@@ -238,6 +245,10 @@ test('a chat fork excludes an unanswered parent tool turn', () => {
     inherited.some((b) => b.entity.eid == ask || b.entity.eid == call),
     false,
   )
+})
+
+test('a chat fork is told the replies above it are its parent session’s', () => {
+  assertEquals(fork.some((b) => textOf(b).includes(INHERITED)), true)
 })
 
 let inflight = operatorMemory()

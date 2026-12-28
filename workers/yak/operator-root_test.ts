@@ -11,7 +11,13 @@ import type { Item, Request } from '@yaks/model'
 import type { Message } from '@yaks/mail'
 import { type Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { deliverChild, forkAnswer, kindOf, textOf } from '@yaks/session'
+import {
+  deliverChild,
+  forkAnswer,
+  INHERITED,
+  kindOf,
+  textOf,
+} from '@yaks/session'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
@@ -44,7 +50,7 @@ let store = operatorMemory(undefined, {}, {
 let asked: Request[] = []
 let reply = (text: string): Item[] => [{ kind: 'assistant', text }]
 let instruction =
-  'You are a fork of this conversation; do the work the latest message asks for, then report'
+  `You are a fork of this conversation; do the work the latest message asks for, then report. ${INHERITED}`
 let forked = (r: Request) =>
   r.items.some((i) => i.kind == 'instruction' && i.text.includes(instruction))
 let check = 'Tell my helper that the word is basil.'

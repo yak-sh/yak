@@ -6,6 +6,7 @@ import { assert, assertEquals, assertRejects } from '@std/assert'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import {
   deliverChild,
+  INHERITED,
   sessionTools,
   statusOf,
   textOf,
@@ -96,6 +97,11 @@ for (let kind of ['fork', 'spawn']) {
     assert(!read.some((b) => b.call))
     assertEquals(
       read.some((b) => textOf(b).startsWith('You are a fork')),
+      kind == 'fork',
+    )
+    // It is told whose the replies above it are, after the inherited prefix.
+    assertEquals(
+      entries.some((b) => textOf(b).includes(INHERITED)),
       kind == 'fork',
     )
     assert(read.some((b) => textOf(b) == 'shared snapshot'))

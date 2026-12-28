@@ -43,7 +43,7 @@ import { costLine } from './cost-line.ts'
 import { landedLine } from './landed.ts'
 import { calledIn, childNotice, overheard } from './child-notice.ts'
 import { askedFor, steered } from './answer.ts'
-import { coldFork, forkMark, forkRequest } from './fork.ts'
+import { coldFork, forkMark, forkRequest, INHERITED } from './fork.ts'
 import { contextTools } from './context-management.ts'
 import { sessionFor, speaking } from './who.ts'
 import { spendAlerts, spendSaid } from './spend-alert.ts'
@@ -203,12 +203,12 @@ let titleOf = (title: unknown, body: string) =>
   body.trim().split('\n')[0].slice(0, 120)
 
 let FORK_LATEST =
-  'You are a fork of this conversation; do the work the latest message asks for, then report'
+  `You are a fork of this conversation; do the work the latest message asks for, then report. ${INHERITED}`
 
 // A fork for one of several asks waiting: the person's words name it, and the
 // others are not its work.
 let forkAsk = (ask: string) =>
-  'You are a fork of this conversation; do the work of this ask of theirs, then report. Their other asks are taken up apart from it:\n\n' +
+  `You are a fork of this conversation. ${INHERITED} Do the work of this ask of theirs, then report. Their other asks are taken up apart from it:\n\n` +
   ask
 
 let forkStarted = (
@@ -561,7 +561,7 @@ let delegation = (
           prompt: { scope: 'local', source: 'harness:fork' },
           content: {
             body:
-              'You are a fork of the conversation above, started for the task below. Do it here yourself: you already hold all of its context, so forking it again only repeats you. Start a fresh subagent only for a separate part that needs a clean start. Your final reply is your report to the parent and ends your work, so give it when the task is done, not before.',
+              `You are a fork of the conversation above, started for the task below. ${INHERITED} Do it here yourself: you already hold all of its context, so forking it again only repeats you. Start a fresh subagent only for a separate part that needs a clean start. Your final reply is your report to the parent and ends your work, so give it when the task is done, not before.`,
           },
         })
       }

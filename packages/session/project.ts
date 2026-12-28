@@ -359,7 +359,7 @@ export let project = (
     } else if (kind == 'call' && (!opts.anchor || c?.source != opts.anchor)) {
       // A fork's inherited lines are worded as its parent sent them, or it
       // could not read the prompt its parent cached. The words that open the
-      // fork say whose conversation it was.
+      // fork say whose these were (./fork.ts `INHERITED`).
       out.push({ kind: 'call', ...spelled(b) })
     } else if (kind == 'result') {
       let eid = String(answers(b))
