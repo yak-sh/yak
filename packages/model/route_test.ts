@@ -121,6 +121,7 @@ test('subscriptions count the full week, adding a held reset only once', () => {
       now,
     })
   equal(choose(), {
+    eligible: true,
     skipped: [{
       account: claude.account,
       why: '4.0 points over its weekly pace',

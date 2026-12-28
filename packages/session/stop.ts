@@ -23,6 +23,7 @@ import { entryStatus, usingOf } from './reach.ts'
 import { textOf } from './state.ts'
 import { belowOf } from './tree-meter.ts'
 import { sessionFor, speaking } from './who.ts'
+import { WAITS } from './waits.ts'
 import { spawnedOf, topOf } from './working.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -144,6 +145,9 @@ let halt = async (
       }]
       : [],
     ...(await Promise.all(waits.map((s) => unwait(g, s)))).flat(),
+    ...g.vocab.comp(WAITS)
+      ? ends.map(({ eid }) => ({ entity: { eid }, [WAITS]: null }))
+      : [],
     ...ends.filter((m) => m.cli).map(({ eid }) => ({
       entity: { eid },
       stop: {},

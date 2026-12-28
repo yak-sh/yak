@@ -485,11 +485,21 @@ let step = async (
 }
 
 // Whether a task the transcript holds was cancelled.
-let dropped = async (g: Graph, session: Eid): Promise<boolean> =>
-  holds(g) &&
-  (await g.read(
+let dropped = async (g: Graph, session: Eid): Promise<boolean> => {
+  if (!holds(g)) return false
+  if (
+    (await g.read(
       line`.task&.claim.session=${session}&.cancelled&.fields=entity.eid`,
-    )).length > 0
+    )).length
+  ) return true
+  // The cancellation may have already released the claim. A transcript
+  // still waiting to start must not take a turn on its cancelled assignment.
+  if (!g.vocab.comp(WAITS) || !(await one(g, session, [WAITS]))?.[WAITS]) {
+    return false
+  }
+  let task = await assignment(g, session)
+  return !!task && !!(await one(g, task, ['cancelled']))?.cancelled
+}
 
 // A cancelled task withdraws the work its transcript was doing: it stops the
 // transcript, unless the status it was read in is stopped already. Answers
@@ -500,11 +510,14 @@ let cancelled = async (
   status: TranscriptStatus,
 ): Promise<boolean> => {
   if (status == 'stopped' || !await dropped(g, session)) return false
-  await g.apply([{
-    entity: { eid: derivedEid(`${session}:cancelled`) },
-    entry: { session },
-    [STOP_ENTRY]: {},
-  }], { trusted: true })
+  await g.apply([
+    {
+      entity: { eid: derivedEid(`${session}:cancelled`) },
+      entry: { session },
+      [STOP_ENTRY]: {},
+    },
+    ...g.vocab.comp(WAITS) ? [{ entity: { eid: session }, [WAITS]: null }] : [],
+  ], { trusted: true })
   return true
 }
 

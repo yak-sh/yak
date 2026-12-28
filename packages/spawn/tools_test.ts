@@ -1,5 +1,6 @@
+import { system } from '@yaks/fp'
 import { line } from '@yaks/query'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import {
   assert,
   assertEquals,
@@ -16,10 +17,11 @@ import { nameKeywords } from '@yaks/names'
 import { kernelDoc, kernelKeywords, spineDoc } from '@yaks/kernel'
 import { ids } from '@yaks/id/graph'
 import { ram } from '@yaks/ram'
-import { effects } from '@yaks/effects'
+import { effectDoc, effects } from '@yaks/effects'
 import { contextDoc } from '@yaks/context/vocab'
 import { docDoc } from '@yaks/doc'
 import { taskDoc } from '@yaks/task'
+import { projectDoc } from '@yaks/project/vocab'
 import { notifyDoc } from '@yaks/notify'
 import { provenanceDoc } from '@yaks/provenance'
 import { accountEid, limitEid, modelDoc } from '@yaks/model'
@@ -29,13 +31,19 @@ import {
   carrying,
   planWait,
   planWaits,
+  queued,
   reported,
+  running,
   sessionDoc,
   sessions,
   startedBy,
   statusOf,
   wake,
 } from '@yaks/session'
+import {
+  NATIVE_SUBSCRIPTIONS,
+  subscriptionUsing,
+} from '@yaks/session/subscription'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { wakeDoc } from '@yaks/wake/vocab'
 import { fileDoc } from '@yaks/file/vocab'
@@ -52,7 +60,7 @@ let comp = (b: Bundle | undefined, name: string) =>
 // A host with every word a managed session touches, composed the way `yak
 // serve` composes one: the transcript's rules, the process's, and the human
 // ids every door takes.
-let host = () => {
+let host = (time?: ReturnType<typeof clock>) => {
   let vocab = loadVocab(
     [
       kernelDoc,
@@ -67,6 +75,8 @@ let host = () => {
       docDoc,
       contextDoc,
       taskDoc,
+      projectDoc,
+      ...time ? [effectDoc] : [],
       spawnDoc,
       edgeDoc,
       notifyDoc,
@@ -75,10 +85,14 @@ let host = () => {
     ],
     [kernelKeywords, nameKeywords, edgeKeywords],
   )
-  let fx = effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })
+  let fx = effects(vocab, {
+    clock: time && { ...system, now: time.now },
+    write: (b) => g.apply(b, { trusted: true }),
+  })
   let g: Graph = graph({
     storage: ram(vocab, { number: true }),
     vocab,
+    clock: time,
     plugins: [ids(vocab), sessions(), processes(), fx],
   })
   return { g, fx }
@@ -112,8 +126,9 @@ let through = async (
   g: Graph,
   name: string,
   args: Record<string, unknown>,
+  doors = tools,
 ): Promise<Bundle[]> => {
-  let r = runner(g, { tools: loadTools(spawnDoc, tools) })
+  let r = runner(g, { tools: loadTools(spawnDoc, doors) })
   await r.ensure()
   let id = mint()
   let records = await r.call({
@@ -317,7 +332,7 @@ test('work names a grade, and the plan with room runs its newest model of it', a
   )
 })
 
-test('spawns skip spent windows and refuse exhausted choices before claiming the task', async () => {
+test('spawns skip spent windows, and an automatic spawn queues when all are exhausted', async () => {
   let { g } = host()
   let claude = identityEid('provider', ['claude'])
   let codex = identityEid('provider', ['codex'])
@@ -386,12 +401,127 @@ test('spawns skip spent windows and refuse exhausted choices before claiming the
   let [request] = await g.read(line`.entry.session=${session} .using *`)
   assertEquals(comp(request, 'using')?.account, accountEid('/u/.codex'))
   await g.apply([{ entity: { eid: meters[2] }, rate_limit: { used: 100 } }])
-  await assertRejects(
-    () => spawn({ task: other }),
-    Error,
-    'No subscription has verified room',
+  assertStringIncludes(
+    body(await spawn({ task: other })),
+    'queued for capacity (#1',
   )
-  assertEquals((await g.get([other], ['claim']))[0].claim, undefined)
+  assert((await g.get([other], ['claim']))[0].claim)
+})
+
+let capacity = async () => {
+  let time = clock(Date.now())
+  let { g, fx } = host(time)
+  let codex = identityEid('provider', ['codex'])
+  let model = identityEid('model', ['routed'])
+  let home = '/u/.codex'
+  let account = accountEid(home)
+  let meter = limitEid(codex, 10080, account)
+  let started: string[] = []
+  fx.handle(running(g, {
+    holder: 'worker',
+    clock: { ...system, now: time.now },
+    tools: [],
+    account: (using) =>
+      subscriptionUsing(g, using!, NATIVE_SUBSCRIPTIONS, time.now()),
+    model: (request) => {
+      started.push(JSON.stringify(request.items))
+      return Promise.resolve({
+        id: mint(),
+        model: request.model,
+        items: [{ kind: 'assistant', text: 'done' }],
+      })
+    },
+  }))
+  await g.apply([
+    { entity: { eid: 'worker' }, process: {} },
+    {
+      entity: { eid: codex },
+      provider: { name: 'codex', transport: 'process' },
+    },
+    { entity: { eid: model }, model: { name: 'routed', grade: 'strong' } },
+    { ...link(codex, 'serves', model), serves: { name: 'routed' } },
+    {
+      entity: { eid: account },
+      account: { provider: codex, home, offered: true },
+    },
+    {
+      entity: { eid: meter },
+      rate_limit: {
+        provider: codex,
+        account,
+        window: 10080,
+        used: 95,
+        at: new Date(time.now()).toISOString(),
+        resets: new Date(time.now() + 48 * 3_600_000).toISOString(),
+        overage: false,
+      },
+    },
+    ...[1, 0].map((priority) => ({
+      entity: { eid: `task-${priority}` },
+      task: {},
+      filed: { priority },
+      doc: { title: `Priority ${priority}`, body: `Run P${priority} work.` },
+    })),
+  ])
+  let doors = runs({}, { clock: time })
+  let call = (name: string, args: Record<string, unknown>) =>
+    through(g, name, args, doors)
+  let spawn = async (priority: number) =>
+    body(await call('session_spawn', { task: `task-${priority}` }))
+  let work = async (ms = 0) => {
+    await time.advance(ms)
+    await fx.work(g)
+    await fx.idle()
+  }
+  let free = () =>
+    g.apply([{ entity: { eid: meter }, rate_limit: { used: 10 } }])
+  let line = () => queued(g, time.now())
+  return { g, call, spawn, work, free, started, line }
+}
+
+let priority = await capacity()
+test('a new P0 starts before the P1 already waiting when subscription capacity frees', async () => {
+  let { spawn, work, free, started, line } = priority
+  assertStringIncludes(await spawn(1), 'queued for capacity (#1')
+  await work()
+  assertStringIncludes(await spawn(0), 'queued for capacity (#1')
+  await work()
+  assertEquals(started, [])
+  assertEquals((await line()).map((w) => w.urgency), [2, 3])
+  await free()
+  await work(60_001)
+  if (started.length < 2) await work(5_001)
+  assertEquals(started.length, 2)
+  assertStringIncludes(started[0], 'Run P0 work.')
+  assertStringIncludes(started[1], 'Run P1 work.')
+})
+
+let stoppedWait = await capacity()
+test('asking for a waiting task again keeps one place, and stop gives it up', async () => {
+  let { call, spawn, work, free, started, line } = stoppedWait
+  let first = await spawn(0)
+  let [wait] = await line()
+  assertEquals(await spawn(0), first)
+  assertEquals(await line(), [wait])
+  await call('session_stop', { session: wait.session })
+  assertEquals(await line(), [])
+  await free()
+  await work(60_001)
+  assertEquals(started, [])
+})
+
+let cancelledWait = await capacity()
+test('cancelling a waiting task withdraws its start even if the claim was released first', async () => {
+  let { g, spawn, work, free, started, line } = cancelledWait
+  await spawn(0)
+  await work()
+  await g.apply([{ entity: { eid: 'task-0' }, cancelled: {}, claim: null }], {
+    trusted: true,
+  })
+  await free()
+  await work(60_001)
+  assertEquals(await line(), [])
+  assertEquals(started, [])
 })
 
 test('a forced spawn starts over pace as realtime work, never past a limit', async () => {

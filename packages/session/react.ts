@@ -183,6 +183,7 @@ import { planWaits } from './plan-wait.ts'
 import {
   ASK_AGAIN as ROOM_WAIT,
   asking as askQueue,
+  subscriptionLane,
   type Told as Queued,
 } from './queue.ts'
 import { StepHandoff } from './draining.ts'
@@ -2642,8 +2643,7 @@ export let react = async (
     if (deps.attempt?.defer && (signed?.spent || found)) {
       let waits = await queues(
         await askQueue(g, session, {
-          lane: [using!.grade, using!.work ?? 'code']
-            .concat(using!.realtime === true ? ['realtime'] : []).join(' '),
+          lane: subscriptionLane(using!),
           now: now(),
           full: signed?.spent,
           first: step.continuing,

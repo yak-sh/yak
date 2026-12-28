@@ -72,7 +72,9 @@ export let subscriptionUsing = async (
   login?: (runner: string) => string | undefined,
   accepts?: (account: string) => boolean,
   continuing = false,
-): Promise<Signed & { skipped?: { account: string; why: string }[] }> => {
+): Promise<
+  Signed & { eligible?: boolean; skipped?: { account: string; why: string }[] }
+> => {
   let grade = GRADES.find((g) => g == using.grade)
   let work = (using.work ?? 'code') as Work
   let unavailable = { spent: 'No subscription has verified room.' }
@@ -133,7 +135,7 @@ export let subscriptionUsing = async (
     ]),
   )
   let mine = await reserved(g, accounts)
-  let { chosen: choice, skipped } = subscriptionDecision({
+  let { chosen: choice, eligible, skipped } = subscriptionDecision({
     grade,
     work,
     now,
@@ -162,7 +164,7 @@ export let subscriptionUsing = async (
     continuing,
     readings: accounts.length ? await readingsOf(g, accounts, readUsage) : [],
   })
-  if (!choice) return { ...unavailable, skipped }
+  if (!choice) return { ...unavailable, eligible, skipped }
   let { under, ...chosen } = choice
   let row = accounts.find((b) => b.entity.eid == chosen.account)
   let home = comp(row, 'account')?.home

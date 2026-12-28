@@ -118,8 +118,14 @@ export {
   taskSession,
 } from './intake.ts'
 export { admitNext } from './admission.ts'
-export { asking, queued, urgencies } from './queue.ts'
-export { sooner, type Wait } from './waits.ts'
+export {
+  asking,
+  queued,
+  roomWait,
+  subscriptionLane,
+  urgencies,
+} from './queue.ts'
+export { sooner, urgency, type Wait, WAITS } from './waits.ts'
 export { kindOf, seqOf } from './state.ts'
 export * from './providers.ts'
 export { asks, type Read, sessionName, sessionTitle } from './name.ts'

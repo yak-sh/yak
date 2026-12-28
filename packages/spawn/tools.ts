@@ -10,7 +10,7 @@
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
-import { system } from '@yaks/fp'
+import { type Clock, system } from '@yaks/fp'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
 import { accountHome, type Runner } from '@yaks/model'
@@ -19,11 +19,18 @@ import { cheaply } from '@yaks/session/low-risk'
 import {
   actorOf,
   assign,
+  Bounced,
   type Choice,
   ENTRY,
   OUTPUT,
+  queued,
+  roomWait,
   SESSION,
+  sooner,
   stopSaid,
+  subscriptionLane,
+  urgency,
+  WAITS,
 } from '@yaks/session'
 import { CallError } from '@yaks/tools/errors'
 import {
@@ -49,6 +56,7 @@ import { runs as machineRuns } from './machines.ts'
  * what the host settles for a run that reports to a chat (./chat.ts), and what
  * it keeps on the session of any other, such as whom it works for. */
 export type Options = Waiting & {
+  clock?: Clock
   chats?: Lent
   session?: Record<string, Comp | null>
 }
@@ -155,10 +163,31 @@ let said = (call: Bundle, body: string): Bundle => ({
   [OUTPUT]: { source: call.entity.eid },
 })
 
+// A repeat observes the durable request instead of giving it a new input
+// (which would refresh its wait) or taking its claim a second time.
+let waitingOn = async (g: Graph, task: string): Promise<string | undefined> => {
+  if (!g.vocab.comp(WAITS)) return
+  let [row] = await g.get([task], ['claim'])
+  let session = comp(row, 'claim')?.session
+  if (typeof session != 'string') return
+  let [held] = await g.get([session], [WAITS])
+  if (held?.[WAITS]) return session
+}
+
+let waitingLine = async (g: Graph, session: string, now: number) => {
+  let waits = await queued(g, now)
+  let mine = waits.find((w) => w.session == session)
+  if (!mine) return
+  let place = waits.filter((w) => w.lane == mine.lane).indexOf(mine) + 1
+  let name = human(g.vocab)((await one(g, session))!)
+  return `${name} queued for capacity (#${place} in ${mine.lane}): ${mine.reason}`
+}
+
 export let runs = (
   host: Pick<Host, 'stopping'> = {},
   options: Options = {},
 ): Runs => {
+  let clock = options.clock ?? system
   // The account a spawn names, by its row, its directory or the directory's
   // name (`.claude-teams`), which must be one offered to its provider's CLI.
   let named = async (
@@ -234,9 +263,11 @@ export let runs = (
       let grade = (str(args.tier) || str(args.grade) || WORK[work]) as Grade
       let routed = !provider && !model
       let cli = str(served?.api ?? served?.name)
+      let actor = who(call)
+      let sessionId = uuid()
       let trial = routed && !args.tier && !args.grade && !args.work &&
           !args.effort && args.force !== true
-        ? await cheaply(graph, task, Date.now())
+        ? await cheaply(graph, task, clock.now())
         : undefined
       let parent = str(comp(call, ENTRY)?.session) || str(who(call)?.via)
       let owner = parent ? await one(graph, parent) : undefined
@@ -261,27 +292,52 @@ export let runs = (
         let account = args.account == null
           ? undefined
           : await named(graph, str(args.account), cli)
-        let now = system.now()
+        let now = clock.now()
         let why: unknown
+        let waiting: Comp | undefined
         if (trial) {
           provider = str(trial.using.provider)
           model = str(trial.using.model)
           effort = str(trial.using.effort)
         } else if (routed) {
           let { env } = await box()
-          let { using, spent } = await subscriptionUsing(
+          let requested = { grade, work, ...realtime ? { realtime } : {} }
+          let { using, spent, eligible } = await subscriptionUsing(
             graph,
-            { grade, work, ...realtime ? { realtime } : {} },
+            requested,
             NATIVE_SUBSCRIPTIONS,
             now,
             readUsage,
             (runner) => accountHome(runner as Runner, env.get),
           )
-          if (!using) throw new CallError('account', spent!)
-          provider = str(using.provider)
-          model = str(using.model)
-          account = str(using.account)
-          why = using.why
+          if (
+            !using &&
+            (!eligible || !graph.vocab.comp(WAITS) ||
+              args.force === true && realtime)
+          ) {
+            throw new CallError('account', spent!)
+          }
+          let lane = subscriptionLane(requested)
+          let person = realtime || !!(actor?.by && graph.vocab.comp('person') &&
+            (await graph.get([actor.by], ['person']))[0]?.person)
+          let rank = urgency({ person, priority: comp(on, 'filed')?.priority })
+          let self = { session: sessionId, urgency: rank, at: now }
+          let ahead = !spent && (await queued(graph, now))
+            .some((w) => w.lane == lane && sooner(w, self) < 0)
+          if (spent || ahead) {
+            waiting = roomWait({
+              now,
+              lane,
+              urgency: rank,
+              reason: spent ?? 'More urgent work goes first',
+            })
+          }
+          if (!waiting && using) {
+            provider = str(using.provider)
+            model = str(using.model)
+            account = str(using.account)
+            why = using.why
+          }
         } else if (!provider) {
           let { env } = await box()
           let choice = await automatic(
@@ -318,13 +374,17 @@ export let runs = (
         }
         // Work names a grade, and the provider runs its newest model of it;
         // a provider that grades none of its models runs its own default.
-        if (!model) {
+        if (!model && provider) {
           model = (await graded(graph, provider, grade, work))?.model ?? ''
         }
         return {
           using: {
-            provider,
-            ...trial ? { only: true } : routed ? { grade, work, why } : {},
+            ...provider ? { provider } : {},
+            ...trial
+              ? { only: true }
+              : routed
+              ? { grade, work, ...why ? { why } : {} }
+              : {},
             ...(model ? { model } : {}),
             ...(effort ? { effort } : {}),
             ...(account ? { account } : {}),
@@ -332,6 +392,7 @@ export let runs = (
           },
           session: {
             ...options.session,
+            ...waiting ? { [WAITS]: waiting } : {},
             [SESSION]: {
               source: call.entity.eid,
               operator: false,
@@ -358,25 +419,41 @@ export let runs = (
           rows: trial ? [trial.mark] : [],
         }
       }
-      let { session, carried } = await assign(graph, {
-        session: uuid(),
-        task: on,
-        files: !!filed,
-        // Words sent beside a task are kept on it; a filed one has them.
-        words: filed ? '' : str(args.instruction).trim(),
-        from: (args.from ?? []) as string[],
-        parent: parent || undefined,
-        actor: who(call),
-        spend: args,
-        carry: true,
-        // The account is picked and taken in one turn, so two starts never
-        // both take the last room on one.
-        turn: (work) => assigning(graph, work),
-        choose,
+      let start = () =>
+        assign(graph, {
+          session: sessionId,
+          task: on,
+          files: !!filed,
+          // Words sent beside a task are kept on it; a filed one has them.
+          words: filed ? '' : str(args.instruction).trim(),
+          from: (args.from ?? []) as string[],
+          parent: parent || undefined,
+          actor,
+          spend: args,
+          carry: true,
+          choose,
+        })
+      // Check the existing wait, pick room and commit the request in one turn.
+      let { session, carried } = await assigning(graph, async () => {
+        let waiting = !filed && await waitingOn(graph, task)
+        if (waiting) return { session: waiting, carried: false }
+        try {
+          return await start()
+        } catch (error) {
+          // Another process may have committed this task's request first.
+          if (error instanceof Bounced && !filed) {
+            let waiting = await waitingOn(graph, task)
+            if (waiting) return { session: waiting, carried: false }
+          }
+          throw error
+        }
       })
       let id = human(graph.vocab)
       let name = id((await one(graph, session))!)
-      let line = carried
+      let waiting = await waitingLine(graph, session, clock.now())
+      let line = waiting
+        ? waiting + (filed ? ` (on ${id((await one(graph, task))!)})` : '')
+        : carried
         ? `${name} carries on ${id(on)}: it was told to, on its own ` +
           'provider, and no second run started'
         : filed
@@ -387,7 +464,9 @@ export let runs = (
         ...options,
         stopping: host.stopping,
       })
-      return [said(call, carried || filed ? `${line}\n${ended}` : ended)]
+      return [
+        said(call, waiting || carried || filed ? `${line}\n${ended}` : ended),
+      ]
     },
 
     session_stop: async (call, graph): Promise<Bundle[]> => [

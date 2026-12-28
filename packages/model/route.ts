@@ -886,6 +886,7 @@ export let subscriptionDecision = ({
   continuing,
 }: SubscriptionAsked): {
   chosen?: SubscriptionChoice
+  eligible: boolean
   skipped: { account: Eid; why: string }[]
 } => {
   let allowed = offers.filter((o) => SUBSCRIPTIONS[work].includes(o.runner))
@@ -902,6 +903,7 @@ export let subscriptionDecision = ({
     if (!capped || !skipped.has(a.account)) skipped.set(a.account, why)
     return []
   }
+  let eligible = false
   let pick = (grade: string, capped = false) => {
     let tier = (o: SubscriptionOffer) =>
       work == 'code' && STANDS_IN[o.runner]?.[grade] || grade
@@ -913,6 +915,7 @@ export let subscriptionDecision = ({
     return routes.flatMap((route) =>
       accounts.flatMap((a) => {
         if (a.plan != route.plan) return []
+        eligible = true
         let own = readings.filter((r) =>
           r.provider == a.plan && r.account == a.account
         )
@@ -1001,9 +1004,10 @@ export let subscriptionDecision = ({
       return { account: a.account, why }
     },
   )
-  if (!chosen) return { skipped: passed }
+  if (!chosen) return { eligible, skipped: passed }
   let { route, a, under, more, soon } = chosen
   return {
+    eligible,
     skipped: passed,
     chosen: {
       provider: route.provider,

@@ -283,6 +283,25 @@ let redecide = async (
   }]
 }
 
+/** The queue lane for a graded subscription request. */
+export let subscriptionLane = (using: Comp): string =>
+  [
+    using.grade,
+    using.work ?? 'code',
+    ...using.realtime === true ? ['realtime'] : [],
+  ].join(' ')
+
+/** Mark a wait in the same write as its request, or refresh its place. */
+export let roomWait = (
+  { lane, urgency, reason, now, at = now }: {
+    lane: string
+    urgency: number
+    reason: string
+    now: number
+    at?: number
+  },
+): Comp => ({ at: iso(at), seen: iso(now), lane, urgency, reason })
+
 /** What a run asking for capacity is told: wait this long, for this reason,
  * or it is `over` and must not run. Nothing where it may go. */
 export type Told = { over: true } | { over?: false; wait: number; why: string }
@@ -348,13 +367,13 @@ export let asking = async (
   ) {
     await g.apply([{
       entity: { eid: session },
-      [WAITS]: {
-        at: iso(self.at),
-        seen: iso(now),
+      [WAITS]: roomWait({
+        at: self.at,
+        now,
         lane,
         urgency: work.urgency,
         reason: why,
-      },
+      }),
     }], { trusted: true, stamp: false })
   }
   return { wait: full ? ASK_AGAIN : GIVE_WAY, why }
