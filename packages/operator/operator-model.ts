@@ -63,6 +63,11 @@ export let designModelSet = (
 ): Tool & { role: 'owner' } => ({
   name: 'design_model_set',
   title: 'Set the model for app design',
+  step: {
+    doing: 'Setting the model for app design…',
+    done: 'Set the model for app design',
+    icon: 'edit',
+  },
   role: 'owner',
   description:
     'Set the space’s model for future app design work, only when its owner explicitly asks for a standing choice. Astra can produce better design and spends more of the space’s budget. Use usual to clear the standing choice so the Operator decides for each request. A choice for one request belongs to that request.',

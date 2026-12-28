@@ -36,6 +36,11 @@ export let activitySource = (
   missed?: (eid: string) => unknown,
 ): Tool => ({
   name: 'activity_read',
+  step: {
+    doing: 'Reading the details…',
+    done: 'Read the details',
+    icon: 'read',
+  },
   readOnly: true,
   description:
     'Read the source named by a standing brief or a watch firing link, including the full recorded report or changes.',

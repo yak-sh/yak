@@ -636,9 +636,8 @@ test('delegated calls stay at the launch point and redraw from the wire', () => 
   let [row] = sentRows(JSON.parse(JSON.stringify(sent)))
   let doc = parseHTML(`<main>${row.html}</main>`).document
   let summary = doc.querySelector('summary')!.textContent!
-  for (let text of ['Checking the site', 'Looking for errors', '3 more']) {
-    assertStringIncludes(summary, text)
-  }
+  assertStringIncludes(summary, 'Checking the site')
+  assertStringIncludes(summary, 'Looking for errors…, and 3 more')
   assertEquals(doc.querySelector('summary a'), null)
   assertEquals(doc.querySelector('details[open]'), null)
   assertEquals(doc.querySelectorAll('a[href="/operator/child"]').length, 5)
@@ -647,6 +646,27 @@ test('delegated calls stay at the launch point and redraw from the wire', () => 
   assertEquals(
     lines(turn, namer(seen), seen).some((r) => r.id == 'launch'),
     false,
+  )
+})
+
+test('a task review the platform asked for is one quiet step opening on its words', () => {
+  let turn = [
+    entry('review', 1, {
+      system: {},
+      channel: { name: 'tasks' },
+      content: { body: 'Review the linked tasks.' },
+    }),
+  ]
+  let [row] = rows(turn, namer({}))
+  let doc = parseHTML(`<main>${row.html}</main>`).document
+  assertEquals(
+    doc.querySelector('summary')?.textContent?.trim(),
+    'Review of open tasks',
+  )
+  assertEquals(doc.querySelector('.Transcript_Note'), null)
+  assertStringIncludes(
+    doc.querySelector('.More_Body')!.textContent!,
+    'Review the linked tasks.',
   )
 })
 

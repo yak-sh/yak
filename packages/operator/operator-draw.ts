@@ -705,25 +705,42 @@ let workRows = (work: ActivityStep[]) =>
     }
   })
 
+// A closed fold's words: each step it names on a line of its own, and how many
+// more it holds at the end of the last.
+let leading = (
+  shown: { id: string; live?: boolean; label: Node }[],
+  more: number,
+): Node =>
+  h(
+    Fragment,
+    null,
+    shown.map(({ id, live, label }, i) =>
+      h(
+        Transcript.Done,
+        { key: id },
+        live ? h(Transcript.Live, {}, label) : label,
+        more && i == shown.length - 1
+          ? h(Transcript.StepText, {}, `, and ${more} more`)
+          : null,
+      )
+    ),
+  )
+
 let workLabel = (work: ActivityStep[]) => {
   let active = work.filter((s) => s.running)
   let shown = active.length ? active : work.slice(-1)
   let rest = work.length - shown.length
-  return h(
-    Fragment,
-    null,
-    shown.map((s) =>
-      h(
-        s.running ? Transcript.Live : Fragment,
-        { key: s.id },
-        h(
-          StepLabel,
-          { icon: s.icon },
-          s.why ? `${s.label.replace(/…$/, '')} — ${s.why}` : s.label,
-        ),
-      )
-    ),
-    rest ? h(Transcript.StepText, {}, `and ${rest} more`) : null,
+  return leading(
+    shown.map((s) => ({
+      id: s.id,
+      live: s.running,
+      label: h(
+        StepLabel,
+        { icon: s.icon },
+        s.why ? `${s.label.replace(/…$/, '')} — ${s.why}` : s.label,
+      ),
+    })),
+    rest,
   )
 }
 
@@ -883,14 +900,10 @@ let closedLine = (run: Line[]): Node | undefined => {
   let active = said.filter((l) => l.tone == 'on')
   let newest = said.findLast((l) => l.is === 'step') ?? said.at(-1)!
   let shown = active.length ? active : [newest]
-  let more = run.length - shown.length
-  let name = shown.map((l) =>
-    l.tone == 'on' ? h(Transcript.Live, { key: l.id }, l.preview) : l.preview
+  return leading(
+    shown.map((l) => ({ id: l.id, live: l.tone == 'on', label: l.preview })),
+    run.length - shown.length,
   )
-  let count = more ? h(Transcript.StepText, {}, `, and ${more} more`) : null
-  return active.length
-    ? h(Fragment, null, ...name, count)
-    : h(Transcript.Done, {}, ...name, count)
 }
 
 // A run of steps drawn closed says closedLine and lists nothing beneath it;
@@ -1518,6 +1531,8 @@ let own = (summary: boolean): Kind<Heard>[] => [
         (recovery(said(b)) ||
             summary && ['error', 'support'].includes(cameBy(b).name ?? '')
           ? null
+          : said(b) && cameBy(b).name == 'tasks'
+          ? taskReview(b)
           : said(b)
           ? {
             node: system(b, said(b)),
@@ -1591,6 +1606,18 @@ let system = (b: Bundle, body: string, from?: string) => {
     h(Transcript.Source, {}, from ?? label ?? 'From the system'),
     written(spoken(b, body)),
   )
+}
+
+// The platform's own prompt to look over open tasks: one quiet step, opening
+// on what it asked.
+let taskReview = (b: Bundle): Said => {
+  let name = 'Review of open tasks'
+  return {
+    node: step('list', name, '', written(spoken(b, said(b)))),
+    preview: h(StepLabel, { icon: 'list' }, name),
+    text: name,
+    is: 'notice',
+  }
 }
 
 /** A closed outside conversation, drawn at its single delivery notice: who

@@ -209,6 +209,11 @@ export let textOutbox = (
 export let textStatus = (g: Graph, person: string): Tool => ({
   name: 'text_status',
   title: 'Check a queued text',
+  step: {
+    doing: 'Checking on a text…',
+    done: 'Checked on a text',
+    icon: 'chat',
+  },
   description:
     'Check a text_send or phone_send by its returned id. If asked to unsend, pass unsend to stop a queued text and keep the draft. A text already handed to the carrier cannot be recalled.',
   parameters: {
