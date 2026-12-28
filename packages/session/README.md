@@ -2173,7 +2173,7 @@ picker for a CLI that keeps several accounts on this machine
 pace, five-hour use and sessions already assigned (@yaks/model `freest`). The
 account a person's live session runs on (`reserved()`) is the operator's,
 whichever directory that is: it is left to them while another has room, given no
-new automatic work within 5 points of its weekly pace, and never given a run
+new automatic work within 2 points of its weekly pace, and never given a run
 over it. Nothing automatic starts on any account over its weekly pace; only
 realtime work (`using{realtime}`, a person waiting) may, never past a limit, and
 a step continuing its request, or one whose session's cached prompt is still

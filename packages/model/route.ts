@@ -478,8 +478,10 @@ const TIP = 5
 // The points under pace a `paced` account needs before work nobody waits on
 // starts there. Nothing runs on it over pace, so work started at its pace
 // leaves at its next step and writes its whole conversation to another
-// account's cache. Work already there stays down to the pace itself.
-const START = 5
+// account's cache. Usage is reported in whole points, so one point of room may
+// be none; more than two keeps work waiting while the account sits unused.
+// Work already there stays down to the pace itself.
+const START = 2
 let floor = (a: { paced?: boolean }, waited?: boolean) =>
   a.paced && !waited ? START : 0
 
