@@ -1,6 +1,8 @@
 import { equal, ok, test, throws } from '@yaks/testing'
 import type { Route } from '@yaks/api'
+import { unheard } from '@yaks/graph/errors'
 import { compose, type Entry, type WorkerFacet } from './compose.ts'
+import { asked } from './ended.ts'
 import * as workerd from './plugin.ts'
 import { VERSION } from './version.ts'
 
@@ -212,12 +214,13 @@ test('a held Worker answers through its hold alone, until its env lets it go', a
       classes: {
         Store: {
           base: Object,
-          methods: ['fetch', 'alarm', 'import'],
+          methods: ['fetch', 'alarm', 'import', 'swept'],
           load: () =>
             Promise.resolve(() => ({
               fetch: () => run('fetch').then((said) => new Response(said)),
               alarm: () => run('alarm'),
               import: () => run('import'),
+              swept: () => run('swept').then((value) => ({ value })),
             })),
         },
       },
@@ -241,6 +244,14 @@ test('a held Worker answers through its hold alone, until its env lets it go', a
   await shut.alarm()
   ok(alarm > Date.now())
   equal((await shut.fetch(at('/')) as Response).status, 503)
+  let swept = (object: ReturnType<typeof store>) =>
+    object.swept() as Promise<{ value: string }>
+  let refusal = await throws(() => swept(shut), 'this Worker is held')
+  ok(unheard(refusal))
+  // RPC drops the name on a thrown Error, and the hold refused the call
+  // before the method could return an Ended answer.
+  let received = new Error((refusal as Error).message)
+  ok(unheard(await throws(() => asked(() => Promise.reject(received)))))
   equal(ran, [])
   await shut.import()
   equal(ran.splice(0), ['import'])
@@ -251,5 +262,6 @@ test('a held Worker answers through its hold alone, until its env lets it go', a
   await yak.default.queue!({}, free, ctx)
   await open.alarm()
   await open.fetch(at('/'))
-  equal(ran, ['email', 'queue', 'alarm', 'fetch'])
+  equal(await asked(() => swept(open)), 'swept')
+  equal(ran, ['email', 'queue', 'alarm', 'fetch', 'swept'])
 })

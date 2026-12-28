@@ -4,6 +4,7 @@
 import { evicted } from '@yaks/durable-object/resets'
 import { Unsent } from '@yaks/host/senders'
 import { counted } from '@yaks/tracker/report'
+import { HELD, heldError } from './held.ts'
 
 /** How the work ended: with what it came to, or with the failure that ended
  * it and when it asks to be tried again. */
@@ -47,12 +48,14 @@ export let ended = async <T>(
 /** Ask for work {@link ended} answers: what it came to, or the failure it
  * ended with, thrown. A
  * deploy that replaces the Worker doing it cuts the call off: `Unsent`, so it
- * is asked for again and not reported. */
+ * is asked for again and not reported. A recovery hold refuses before
+ * the handler runs: `Busy`, so callers can defer as for a 503. */
 export let asked = async <T>(call: () => Promise<Ended<T>>): Promise<T> => {
   let answer: Ended<T>
   try {
     answer = await call()
   } catch (e) {
+    if (e instanceof Error && e.message == HELD) throw heldError(e)
     if (evicted(e)) throw new Unsent(`the work was cut off: ${e}`)
     throw e
   }

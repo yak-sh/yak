@@ -30,6 +30,7 @@ import {
   deferred,
   type Made,
 } from './deferred.ts'
+import { HELD, heldError } from './held.ts'
 import type { Context, Env } from './worker.ts'
 
 /** The boundary every invocation enters: the Worker's own handlers, and each
@@ -121,8 +122,6 @@ export type Composed = {
   classes: Record<string, new (...args: unknown[]) => object>
 }
 
-let HELD = 'this Worker is held'
-
 // How long a held object's alarm is put off each time it rings.
 let PUT_OFF = 60_000
 let putOff = (state: unknown) =>
@@ -210,7 +209,7 @@ export let compose = (
         if (method == 'alarm') return putOff(args[0])
         return method == 'fetch'
           ? Promise.resolve(new Response(HELD, { status: 503 }))
-          : Promise.reject(new Error(HELD))
+          : Promise.reject(heldError())
       }
       : own
 
