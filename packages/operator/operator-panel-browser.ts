@@ -6,11 +6,12 @@ import {
   type Reading,
   readingOf,
 } from './operator-reading.ts'
-import { type Client, shared } from '@yaks/client'
+import type { Client } from '@yaks/client'
 import type { Filed } from '@yaks/session/conversation'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { BrowserDrafts } from '@yaks/draft/browser'
 import { protocols } from '@yaks/identity/socket-bearer'
+import { panelGraph } from './operator-panel-graph.ts'
 import { type Capture, panelSnapshots } from './operator-panel-snapshot.ts'
 import { lending } from './operator-lend-browser.ts'
 import type { mountVoice, voicePage } from './operator-voice-browser.ts'
@@ -286,13 +287,12 @@ export let mountPanel = (
     })
   })
   let visible = () => shown && !signal.signal.aborted
-  let graph = (docs: VocabDoc[]) =>
-    shared(new URL(at, location.origin).href, docs, {
-      vault: false,
-      wireVault: false,
-      fetch: (request) => sendTo(request),
-      connect: (address) => lent.connect(address, protocols(ticket)),
-    })
+  let graph = panelGraph(new URL(at, location.origin).href, {
+    vault: false,
+    wireVault: false,
+    fetch: (request) => sendTo(request),
+    connect: (address) => lent.connect(address, protocols(ticket)),
+  }, signal.signal)
   let newest = () => {
     let latest = talk.latestReply()
     let unread = !!latest && gotBaseline && latest != seen
@@ -690,12 +690,9 @@ export let mountPanel = (
   globalThis.addEventListener('pagehide', (event) => {
     if (event.persisted) return
     signal.abort()
-    unhear()
-    conversation.close()
     talk.close()
     boxed.close()
     drafts.close()
-    graph([]).close()
   }, { once: false })
   let renewal = setTimeout(
     renew,
@@ -706,6 +703,8 @@ export let mountPanel = (
   }, { signal: signal.signal })
   signal.signal.addEventListener('abort', () => {
     clearTimeout(renewal)
+    unhear()
+    conversation.close()
     turns.close()
     observer.disconnect()
     for (let image of images) URL.revokeObjectURL(image)
