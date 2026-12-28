@@ -883,6 +883,15 @@ export let lines = (
 // The id a run of steps from the line `first` on is drawn under.
 let runFrom = (first: string) => derivedEid(['Steps', first].join('|'))
 
+/** Whether a held line is a run of steps already holding one of `line`'s: a
+ * step's frame can start partway through a run the page holds whole. */
+export let runHolds = (
+  held: { id: string; of?: string[] },
+  line: { id: string; of?: string[] },
+): boolean =>
+  !!held.of?.length && held.id == runFrom(held.of[0]) &&
+  (line.of ?? [line.id]).some((id) => held.of!.includes(id))
+
 /** Whether `line` stands for a line a page holds by an id: that line, or a
  * run of steps that took it in, as one step or as a shorter run from one of
  * them. */

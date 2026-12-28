@@ -1303,3 +1303,29 @@ test('a line that draws what a model was sent comes drawn with its fold closed, 
   p.talk.read(read)
   equal(p.rows(), rowsOf(talk(task, entries, names, seen)))
 })
+
+test('part of a run of steps the page holds joins it, never a second copy', () => {
+  let note = (n: number) =>
+    entry(`note${n}`, n, { system: {}, content: { body: `News ${n}.` } })
+  let notes = [2, 3, 4, 5, 6].map(note)
+  using p = page([asked, ...notes.slice(0, 3)])
+  let shows = () => [
+    p.box.querySelectorAll(
+      '.Transcript_Lines:not([data-rows]) > .Transcript_Row',
+    )
+      .length,
+    p.box.querySelector('summary .Transcript_Done')?.textContent,
+  ]
+  let hear = (from: number, to: number) =>
+    p.talk.heard(frame('task-1', notes.slice(from, to), names, 0).operator)
+  equal(shows(), [2, 'System update, and 2 more'])
+  // Every step is in the run the server drew.
+  hear(1, 3)
+  equal(shows(), [2, 'System update, and 2 more'])
+  // A new step: the part the page can draw stands in the run's place.
+  hear(1, 4)
+  equal(shows(), [2, 'System update, and 2 more'])
+  // From then on the run grows from the entries the page holds.
+  hear(3, 5)
+  equal(shows(), [2, 'System update, and 3 more'])
+})

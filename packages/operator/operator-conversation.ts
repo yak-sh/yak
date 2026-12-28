@@ -41,6 +41,7 @@ import {
   type Line as Drawn,
   type Lines,
   put,
+  runHolds,
   standsFor,
 } from './operator-draw.ts'
 
@@ -312,10 +313,33 @@ export let heard = (was: Held, sent: Lines): Held => {
   let lines = [...was.lines]
   let drawn = new Map(drawLines(sent).map((l) => [l.id, l]))
   for (let { id, uses, of, live, chat } of sent.lines) {
+    // Part of a run the page holds adds its steps to that run. A run held as
+    // the server drew it has no entries here to add to: it stays while it has
+    // every step and none was under way, else the part takes its place.
+    let run = lines.find((l) =>
+      l.id != id && runHolds(l, { id, of }) && !standsFor({ id, of })(l.id)
+    )
+    let part = drawn.get(id)
+    if (
+      run && !run.uses && !run.running && !run.transient && !part?.running &&
+      (of ?? [id]).every((eid) => run.of!.includes(eid))
+    ) continue
+    if (run?.uses) {
+      let { transient: _, running: __, ...rest } = run
+      let whole: Kept = {
+        ...rest,
+        uses: [...new Set([...run.uses, ...uses])],
+        of: [...new Set([...run.of!, ...of ?? [id]])],
+        ...part?.tone == 'on' ? { transient: true } : {},
+        ...part?.running ? { running: true } : {},
+      }
+      lines = lines.map((l) => l == run ? whole : l)
+      continue
+    }
     let is = drawn.get(id)?.is
     let theirs = is == 'theirs'
     // The line it is, or the one it took in, whose place it keeps.
-    let was = lines.find((l) => l.id == id) ??
+    let was = run ?? lines.find((l) => l.id == id) ??
       lines.find((l) => standsFor({ id, of })(l.id))
     let line: Kept = {
       id,
@@ -332,7 +356,9 @@ export let heard = (was: Held, sent: Lines): Held => {
       ...drawn.get(id)?.running ? { running: true } : {},
       ...drawn.get(id)?.anchored ? { anchored: true } : {},
     }
-    lines = put(lines, line, theirs)
+    lines = run
+      ? lines.map((l) => l == run ? line : l)
+      : put(lines, line, theirs)
   }
   return { ...was, lines, beside: gathered(was.beside, sent) }
 }
