@@ -20,6 +20,11 @@
     font: 400 var(--size)/1.6 var(--font);
     -webkit-font-smoothing: antialiased;
   }
+  /* Where a voice call is drawn (@yaks/site/document): no row of the page's
+     grid until it holds one. */
+  #operator-voice:empty {
+    display: none;
+  }
   :where(body:not([data-site-views]), .Site_Workspace) main {
     width: 100%;
     max-width: 34rem;
@@ -252,11 +257,13 @@
   .Tv_Said:empty {
     display: none;
   }
-  /* An app alone in the window (@yaks/platform/app-window-view): a slim
+  /* An app alone in the window (@yaks/dashboard/app-window-view): a slim
      bar back to the Dashboard, and the app filling the rest edge to edge. */
   .AppWindow {
+    display: block;
     --keyboard: fits;
     height: var(--viewport-height, 100dvh);
+    min-height: 0;
     overflow: clip;
   }
   .AppWindow_Main {
