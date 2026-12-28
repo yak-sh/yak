@@ -20,6 +20,7 @@ import {
   catalogue,
   col,
   cross,
+  desc,
   type Driver,
   eq,
   type Expr,
@@ -481,6 +482,42 @@ let savedNaming = (
   ].map((r) => String(r.sha))
 }
 
+// The newest saved deletion. A row saved after it has a higher rowid for as
+// long as it stands: once it is purged, SQLite may give its rowid again, so it
+// is known by its batch and entity too.
+type Saved = { rowid: number; batch?: unknown; entity?: unknown }
+let newestSaved = (driver: Driver): Saved => {
+  let [row] = driver.query(select({
+    cols: [as(col('rowid'), 'rowid'), col('batch'), col('entity')],
+    from: table(TRASH),
+    order: [desc(col('rowid'))],
+    limit: val(1),
+  }))
+  return row
+    ? { rowid: Number(row.rowid), batch: row.batch, entity: row.entity }
+    : { rowid: 0 }
+}
+
+// The saved deletions made since `was` was the newest, or every one of the
+// entities written since where `was` is gone. An entity can have tens of
+// thousands (a lease let go again and again), too many to read under the write
+// lock. An older row comes to name nothing a look did not see: a purge puts
+// back only what a version named, and packing one takes turns with a sweep.
+let savedSince = (driver: Driver, was: Saved, ids: number[]): Expr => {
+  let stands = !was.rowid || driver.query(select({
+        cols: [col('entity')],
+        from: table(TRASH),
+        where: and(
+          eq(col('rowid'), val(was.rowid)),
+          eq(col('batch'), val(String(was.batch))),
+          eq(col('entity'), val(Number(was.entity))),
+        ),
+      })).length > 0
+  return stands
+    ? gt(col('rowid', 't'), val(was.rowid))
+    : among(col('entity', 't'), array(ids))
+}
+
 /** Let go of the written-down addresses nothing names any longer, from the
  * blob table and from packs, whose next rewrite leaves them out
  * (@yaks/blob/packs `repack`). Everything is asked before the write lock is
@@ -516,25 +553,33 @@ export let sweep = async (
   if (!logs(driver, columns)) {
     throw new Error('sweeping erased text needs the log of written entities')
   }
+  // Where a look began, and what was written since one.
+  type Look = { at: number; saved: Saved }
+  type Since = { ids: number[]; saved: Saved }
   // Which of these something names, of everything or of what was written.
-  let asked = (shas: string[], since?: Set<number>): string[] => {
-    if (!shas.length || since?.size === 0) return []
-    let ids = since && [...since]
+  let asked = (shas: string[], since?: Since): string[] => {
+    if (!shas.length || since?.ids.length === 0) return []
+    let ids = since?.ids
     let list = ids && array(ids)
     return [
       ...named(driver, columns, shas, list && among(col('entity'), list)),
-      ...savedNaming(driver, shas, list && among(col('entity', 't'), list)),
+      ...savedNaming(
+        driver,
+        shas,
+        since && savedSince(driver, since.saved, since.ids),
+      ),
       ...also.flatMap((k) => k.naming(shas, ids)),
     ]
   }
-  let after = (at: number): Set<number> => {
-    let since = wrote(driver, at)
-    if (!since) {
+  let look = (): Look => ({ at: newest(driver), saved: newestSaved(driver) })
+  let after = ({ at, saved }: Look): Since => {
+    let ids = wrote(driver, at)
+    if (!ids) {
       throw new Error('the log no longer says what was written meanwhile')
     }
-    return since
+    return { ids: [...ids], saved }
   }
-  let at = newest(driver)
+  let last = look()
   let held = new Set(asked(shas))
   let unheld = (shas: string[]) => shas.filter((sha) => !held.has(sha))
   let hold = (shas: string[]) => {
@@ -545,12 +590,12 @@ export let sweep = async (
     let mine = shas.slice(i, i + window)
     // Where to look from is read first, so a write during a look is seen by
     // the next one.
-    let now = newest(driver), since = after(at)
-    if (now - at > behind) {
+    let now = look(), since = after(last)
+    if (now.at - last.at > behind) {
       hold(asked(unheld(shas.slice(i)), since))
-      at = now
-      now = newest(driver)
-      since = after(at)
+      last = now
+      now = look()
+      since = after(last)
     }
     hold(asked(unheld(mine), since))
     let began = performance.now()

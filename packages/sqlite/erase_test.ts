@@ -1,6 +1,6 @@
 import { type Comp, graph, type Storage } from '@yaks/graph'
 import { equal, ok, test } from '@yaks/testing'
-import { col, eq, scan, type Stmt, val } from '@yaks/sql'
+import { col, eq, scan, select, type Stmt, table, val } from '@yaks/sql'
 import { blobKeywords, blobs, blobSchema, memoryBlobs } from '@yaks/blob'
 import { blobRead, sqliteBlobs } from '@yaks/blob/sqlite'
 import { packedScalar, packedText, packSchema, repack } from '@yaks/blob/packs'
@@ -204,7 +204,11 @@ test('a text named again before the sweep stays', async () => {
 // A sweep that others write during. `during` runs at each look, told whether
 // the write lock is held; the looks it answers are what the sweep asked.
 let busy = async (
-  during: (write: (text: string) => void, look: number) => void,
+  during: (
+    write: (text: string) => void,
+    look: number,
+    query: (s: Stmt) => unknown,
+  ) => void,
   eids = ['a'],
   opts: Parameters<typeof sweep>[2] = {},
 ) => {
@@ -230,7 +234,7 @@ let busy = async (
     erase: () => [],
     naming: (_, ids) => {
       looks.push({ locked, ids })
-      during(write, looks.length)
+      during(write, looks.length, query)
       return []
     },
   }
@@ -252,6 +256,47 @@ let between = await busy((write, look) => {
 test('a write between the last look and the lock is asked about under it', () => {
   equal(between.did?.freed, 0)
   equal(between.addresses.includes(address(own)), true)
+})
+
+// A deletion of `a` saved as naming its old text.
+let save = (query: (s: Stmt) => unknown) =>
+  void query({
+    t: 'insert',
+    into: '_yaks_trash',
+    cols: ['batch', 'entity', 'at', 'body'],
+    q: select({
+      cols: [
+        val('later'),
+        col('id'),
+        val('2026-12-20'),
+        val(JSON.stringify({ $text: { 'said.body': address(own) } })),
+      ],
+      from: table('entity'),
+      where: eq(col('eid'), val('a')),
+    }),
+  })
+
+let saved = await busy((write, look, query) => {
+  if (look == 1) write(quoted)
+  if (look != 2) return
+  write(quoted)
+  save(query)
+})
+test('a deletion saved between the last look and the lock keeps its text', () => {
+  equal(saved.did?.freed, 0)
+  equal(saved.addresses.includes(address(own)), true)
+})
+
+let reused = await busy((write, look, query) => {
+  if (look == 1) write(quoted)
+  if (look != 2) return
+  write(quoted)
+  query({ t: 'delete', from: '_yaks_trash' })
+  save(query)
+})
+test("a deletion saved under a purged one's rowid keeps its text", () => {
+  equal(reused.did?.freed, 0)
+  equal(reused.addresses.includes(address(own)), true)
 })
 
 let many = await busy(
