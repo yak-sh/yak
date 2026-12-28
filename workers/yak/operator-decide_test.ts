@@ -12,7 +12,8 @@ import type { Item } from '@yaks/model'
 import { line } from '@yaks/query'
 import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
-import { operatorModel, operatorService, promptOf } from './operator-testing.ts'
+import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-service-fixture.ts'
 import { updatesOf } from '@yaks/operator/operator-updates'
 
 let p = platform('operator-decide')

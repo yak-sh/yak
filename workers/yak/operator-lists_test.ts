@@ -22,11 +22,9 @@ import { reachDoor } from './reach-door.ts'
 import { listOf } from '@yaks/operator/operator-lists-view'
 import { operatorContext } from './operator-lent.ts'
 import { chatPage, updatesPage } from './operator-page.ts'
-import {
-  operatorMemory,
-  operatorModel,
-  operatorService,
-} from './operator-testing.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
+import { operatorModel } from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-service-fixture.ts'
 import { waitingOn } from '@yaks/operator/operator-relay'
 
 let { box, env, dir, space, ada, bob, person } = await machineOf(

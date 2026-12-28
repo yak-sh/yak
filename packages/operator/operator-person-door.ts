@@ -45,7 +45,12 @@ export type PersonLent = {
   press: () => Promise<Pick<Operator, 'approve' | 'confirmContact'>>
   /** what the kernel's own calls work with: the Operator at work, and the way
    * to give a person words. A host with no kernel before it lends none. */
-  kernel?: { work: () => Promise<Operator>; give: Upkeep['give'] }
+  kernel?: {
+    work: () => Promise<Operator>
+    give: Upkeep['give']
+    /** Wait for a chat reply when the host drives the effect pool itself. */
+    settle?: (operator: Operator, session: string) => Promise<void>
+  }
   /** the alarm a write armed */
   armed: () => Promise<void> | undefined
   seat: (
@@ -168,7 +173,10 @@ export let personDoor = (lent: PersonLent): PersonDoor => {
                     held,
                     space,
                     args,
-                    (s) => settled(operator.store.g, s, { heard }),
+                    (session) =>
+                      kernel.settle
+                        ? kernel.settle(operator, session)
+                        : settled(operator.store.g, session, { heard }),
                   ),
               },
               held,

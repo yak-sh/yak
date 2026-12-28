@@ -8,12 +8,12 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf, stamp } from './directory.ts'
-import { operatorModel, operatorService } from './operator-testing.ts'
+import { operatorModel } from '@yaks/operator/operator-in-memory'
+import { operatorService, updating } from './operator-service-fixture.ts'
 import { operatorContext } from './operator-lent.ts'
 import { letterFor } from '@yaks/operator/operator-letters'
 import { textSigned } from '@yaks/operator/operator-text-words'
 import { notification, updatesOf } from '@yaks/operator/operator-updates'
-import { updating } from './operator-testing.ts'
 import {
   notificationSend,
   pushed,

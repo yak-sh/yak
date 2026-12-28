@@ -4,12 +4,9 @@ import { system } from '@yaks/fp'
 import { GATHER } from '@yaks/operator/operator-event'
 import { directoryOf } from './directory.ts'
 import { told } from './channels-host.ts'
-import {
-  operatorMemory,
-  operatorModel,
-  operatorService,
-  promptOf,
-} from './operator-testing.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
+import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-service-fixture.ts'
 import { platform } from './testing.ts'
 
 let ahead = 0

@@ -25,7 +25,8 @@ import { directoryOf } from './directory.ts'
 import { desk } from './desk-pages.ts'
 import type { Env } from './env.ts'
 import { preparedPlatform as platform } from './testing.ts'
-import { operatorModel, operatorService } from './operator-testing.ts'
+import { operatorModel } from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-service-fixture.ts'
 import { released } from './directory-fixture.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { operatorStop } from '@yaks/operator/operator-stop'
@@ -283,7 +284,7 @@ test('a conversation opens in the chat app: its words, each step in plain words,
     [
       'Tried texting Jeff',
       ', and 3 more',
-      'The context the Operator was given',
+      `The context ${space.operator} was given`,
       'Checked what the data looks like',
       'Tried listing the files of notices',
       'Tried texting Jeff',

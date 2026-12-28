@@ -13,7 +13,8 @@ import { equal, test } from '@yaks/testing'
 import { directoryOf } from './directory.ts'
 import { operatorChoice } from './operator-lent.ts'
 import { preparedPlatform as platform } from './testing.ts'
-import { operatorModel, operatorService } from './operator-testing.ts'
+import { operatorModel } from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-service-fixture.ts'
 
 let ada = crypto.randomUUID(), bea = crypto.randomUUID()
 let cal = crypto.randomUUID()

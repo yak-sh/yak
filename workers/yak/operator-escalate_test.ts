@@ -10,12 +10,9 @@ let equal = assertEquals
 import type { Item, Request } from '@yaks/model'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
-import {
-  callable,
-  operatorMemory,
-  operatorModel,
-  operatorService,
-} from './operator-testing.ts'
+import { callable, operatorModel } from '@yaks/operator/operator-in-memory'
+import { operatorMemory } from './operator-memory-fixture.ts'
+import { operatorService, updating } from './operator-service-fixture.ts'
 import { operatorContext } from './operator-lent.ts'
 import { safetyOf } from './channels-host.ts'
 import {
@@ -47,7 +44,6 @@ import { conversationOf } from '@yaks/operator/operator-host'
 import { mailFrom } from '@yaks/platform/host'
 import { arrived, reading } from './mail-arrivals.ts'
 import { updatesOf } from '@yaks/operator/operator-updates'
-import { updating } from './operator-testing.ts'
 import type { Inbound } from './env.ts'
 import { intake } from '@yaks/session/intake'
 

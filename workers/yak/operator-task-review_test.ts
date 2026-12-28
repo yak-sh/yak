@@ -11,12 +11,9 @@ import {
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { owned } from './directory-fixture.ts'
-import {
-  operatorMemory,
-  operatorModel,
-  operatorService,
-  promptOf,
-} from './operator-testing.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
+import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-service-fixture.ts'
 import { giving } from './channels-host.ts'
 import { answerFor } from '@yaks/session/answer'
 import { working } from '@yaks/operator/operator-work'

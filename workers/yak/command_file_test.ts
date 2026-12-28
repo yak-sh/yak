@@ -11,7 +11,8 @@ import { staged } from '@yaks/release/release-files'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { keepFile } from './channels-host.ts'
 import { attachmentId } from '@yaks/serving/space-file'
-import { operatorModel, operatorService } from './operator-testing.ts'
+import { operatorModel } from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-service-fixture.ts'
 import { resultFile } from './build-door.ts'
 
 let { env, dir } = platform('command-file')

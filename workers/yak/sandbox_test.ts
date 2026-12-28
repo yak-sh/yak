@@ -52,11 +52,9 @@ import { type Ctx, TOOLS } from './tools.ts'
 import { SECONDS } from '@yaks/platform/plans'
 import { attachmentKey } from '@yaks/serving/space-file'
 import { digest } from '@yaks/graph/sha256'
-import {
-  operatorMemory,
-  operatorModel,
-  operatorService,
-} from './operator-testing.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
+import { operatorModel } from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-service-fixture.ts'
 import { CallError } from '@yaks/tools/errors'
 import { connector, fresh, seed } from './probe.ts'
 

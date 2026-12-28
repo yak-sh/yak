@@ -6,7 +6,8 @@ import { assertEquals } from '@std/assert'
 import type { Item } from '@yaks/model'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
-import { operatorModel, operatorService } from './operator-testing.ts'
+import { operatorModel } from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-service-fixture.ts'
 import { present } from './whereabouts.ts'
 
 // A wake keeps whether the turn that set it was steered (T-3461): a

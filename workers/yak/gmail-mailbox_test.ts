@@ -21,11 +21,9 @@ import { platform } from './testing.ts'
 import { call } from './tools.ts'
 import { packageTools } from './package-tools.ts'
 import { post } from './agent.ts'
-import {
-  operatorMemory,
-  operatorModel,
-  operatorService,
-} from './operator-testing.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
+import { operatorModel } from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-service-fixture.ts'
 import type { Binding } from '@yaks/cloudflare-mail'
 import { CallError } from '@yaks/tools/errors'
 import { mailSend } from './channels-host.ts'

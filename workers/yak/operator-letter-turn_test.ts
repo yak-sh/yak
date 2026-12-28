@@ -12,10 +12,10 @@ import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
 import {
   operatorModel,
-  operatorService,
   overheard,
   promptOf,
-} from './operator-testing.ts'
+} from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-service-fixture.ts'
 import { arrived, reading } from './mail-arrivals.ts'
 import type { Inbound } from './env.ts'
 

@@ -20,7 +20,7 @@ import { addressOf } from '@yaks/blob'
 import { inputOf } from '@yaks/session/intake'
 import { directoryOf } from './directory.ts'
 import { embeds, platform } from './testing.ts'
-import { operatorService } from './operator-testing.ts'
+import { operatorService } from './operator-service-fixture.ts'
 import { calls } from './builder-probe.ts'
 import { chatPage, operatorAnswer } from './operator-page.ts'
 import { onPage } from '@yaks/operator/operator-view'
@@ -393,9 +393,10 @@ boxTest(
 
 // A model choice applies to file admission as well as the generated answer.
 let { operating } = await import('./operator-lent.ts')
-let { askOperator, chatted, operatorMemory } = await import(
-  './operator-testing.ts'
+let { askOperator, chatted } = await import(
+  '@yaks/operator/testing-conversations'
 )
+let { operatorMemory } = await import('@yaks/operator/testing')
 let { keepFile } = await import('./channels-host.ts')
 let { drain } = await import('@yaks/operator/operator-drain')
 let store = operatorMemory()
@@ -645,6 +646,7 @@ for (
     let response = await catalogueRun(service)
     assertEquals(response.status, 503)
     assertEquals(await response.json(), {
+      error: 'Refused',
       message:
         'openai model catalogue failed (auth): 401 Missing permissions: api.model.read',
     })
