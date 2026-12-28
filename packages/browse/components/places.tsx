@@ -63,7 +63,8 @@ export let allPlaces = (): Item[] => {
       : { href: '/', label: 'Home', icon: House },
     allDestinations(),
     !!vocab.comp('_namespace'),
-    !!vocab.comp('secret'),
+    !!vocab.comp('secret') && !hosting().readOnly,
+    !hosting().readOnly,
   )
 }
 

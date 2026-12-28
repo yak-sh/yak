@@ -393,6 +393,7 @@ export let App = () => {
         e.target.matches('input, textarea, select, [contenteditable]')
       ) return
       e.preventDefault()
+      if (n && hosting().readOnly) return
       if (n) navigate(newPath())
       else searchOpen.value = true
     }

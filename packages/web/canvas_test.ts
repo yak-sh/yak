@@ -19,3 +19,11 @@ test('a page that asks its package’s routes is offered only where they are com
   ok(bare.entry.code.includes('places: f'))
   ok(full.recipe != bare.recipe)
 })
+
+test('a host can name the packages whose pages it offers', async () => {
+  let plugins = ['@yaks/browse', '@yaks/task', '@yaks/directory']
+  let { recipe, entry } = await canvas(plugins, { offers: ['@yaks/directory'] })
+  ok(/package: "@yaks\/task", places: \[\]/.test(entry.code))
+  ok(!/package: "@yaks\/directory", places/.test(entry.code))
+  ok(recipe != (await canvas(plugins)).recipe)
+})

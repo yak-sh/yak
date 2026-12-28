@@ -40,7 +40,7 @@ import {
   sidecarScript,
   SKINS,
 } from '@yaks/identity/skins'
-import { nativeLooks } from '@yaks/identity/skin-assets'
+import { kitAssets, nativeLooks, productSkin } from '@yaks/identity/skin-assets'
 import { operatorChatScript } from '../../packages/operator/operator-chat-asset.ts'
 import { kit } from '@yaks/site/sheet-assets'
 import { SHEETS } from '@yaks/site/ui-guide'
@@ -355,7 +355,9 @@ export let drawn = async (): Promise<Asset[]> => {
     docs,
     { made: inspector },
     { directoryInspectorPlugins, inspectorPlugins },
-    { DIRECTORY_INSPECTOR, INSPECTOR },
+    { DIRECTORY_INSPECTOR, INSPECTOR, inspectorSheet },
+    { styles },
+    { app: browse },
   ] = await Promise.all([
     import('./site/mod.ts'),
     import('./operator-store.ts'),
@@ -364,6 +366,8 @@ export let drawn = async (): Promise<Asset[]> => {
     import('@yaks/web/canvas'),
     import('./config.ts'),
     import('@yaks/serving/web-page'),
+    import('@yaks/web/page'),
+    import('@yaks/browse/web'),
   ])
   let markdown = (file: string) => Deno.readTextFile(docFile(file))
   return [
@@ -379,8 +383,23 @@ export let drawn = async (): Promise<Asset[]> => {
     {
       name: `_web/${DIRECTORY_INSPECTOR}`,
       body: async (signal) =>
-        await inspector(directoryInspectorPlugins, {}, signal),
+        await inspector(
+          directoryInspectorPlugins,
+          { offers: ['@yaks/directory'] },
+          signal,
+        ),
     },
+    // The inspectors wear yaks.app's skins, with the font and textures its
+    // other pages load.
+    ...SKINS.map(({ name }) => ({
+      name: `_web/${inspectorSheet(name)}`,
+      body: async () => {
+        let { theme, skin } = productSkin(name)
+        return "@import url('/_nunito.css');\n" +
+          kitAssets()(await styles(browse, { theme, skin }))
+            .replaceAll('url("_ui/', 'url("/_ui/')
+      },
+    })),
     ...Object.keys(PAGES).map((name) => ({ name, body: () => page(name) })),
     ...docs.DRAWINGS.map((path) => ({
       name: docs.drawingAt(path).slice(1),

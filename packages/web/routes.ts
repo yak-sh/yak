@@ -142,7 +142,12 @@ export let filter =
   }
 
 /** The page at every entity's address, and `/web/*`. */
-export type Options = { home?: { title: string; query: string }; app?: string }
+export type Options = {
+  home?: { title: string; query: string }
+  app?: string
+  /** the packages whose pages the sidebar offers; every one's when unsaid */
+  offers?: string[]
+}
 
 export let routes = (host: Hosting, options: Options = {}): Route[] => {
   // Made as the host warms.

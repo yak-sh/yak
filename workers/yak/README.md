@@ -1920,9 +1920,12 @@ including the inspector in `public/_web/inspect`.
 `/admin/_web` over the directory's, for the platform's admin alone and
 read-only. What each draws with is a plugin list in config.ts,
 `inspectorPlugins` and `directoryInspectorPlugins`, built as
-`public/_web/inspector.js` and `public/_web/directory-inspector.js`. A person's
-view loads none of those renderers. The directory's socket is its `/person/ws`,
-opened with the kernel's administrative vouch and no writer.
+`public/_web/inspector.js` and `public/_web/directory-inspector.js`. Both wear
+the admin's choice of yaks.app's skins, built as
+`public/_web/inspector-<skin>.css`, and the directory's offers only the pages of
+@yaks/directory in its sidebar. A person's view loads none of those renderers.
+The directory's socket is its `/person/ws`, opened with the kernel's
+administrative vouch and no writer.
 
 ### Remote terminal inspector
 

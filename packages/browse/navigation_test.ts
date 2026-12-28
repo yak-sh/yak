@@ -115,3 +115,10 @@ for (let word of ['new', 'map', 'config', 'favorites', 'bugs', 'sessions']) {
     assertEquals(destinationAt(path, [bugs]), undefined)
   })
 }
+
+test('New is offered only where the page can write', () => {
+  let home = { href: '/', label: 'Home', icon: [] }
+  let labels = (writes: boolean) =>
+    places(home, [], false, false, writes).map((p) => p.label)
+  assertEquals([labels(true), labels(false)], [['Home', 'New'], ['Home']])
+})

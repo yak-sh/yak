@@ -80,7 +80,9 @@ export let canvas = async (
     `await mount([${
       specs.map((_, i) =>
         `{ ...f${i}, package: ${JSON.stringify(views[i])}${
-          dropped.includes(views[i])
+          options.offers && !options.offers.includes(views[i])
+            ? ', places: [], pinned: undefined'
+            : dropped.includes(views[i])
             ? `, places: f${i}.places.filter((p) => !p.page?.routed)`
             : ''
         } }`
@@ -93,6 +95,7 @@ export let canvas = async (
       views,
       home: options.home,
       ...dropped.length ? { dropped } : {},
+      ...options.offers ? { offers: options.offers } : {},
     }),
     entry: { code, at: chosen.entry },
   }

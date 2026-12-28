@@ -80,7 +80,10 @@ export let inspections = <E extends AdminEnv>(
           env,
           eid ? `${ADMIN}/${eid}` : ADMIN,
           person,
-          eid ? INSPECTOR : DIRECTORY_INSPECTOR,
+          {
+            script: eid ? INSPECTOR : DIRECTORY_INSPECTOR,
+            skin: (await dir.panes(person)).skin,
+          },
         )
     }
     // An app's page is on the same site, so its socket would carry the cookie.

@@ -234,6 +234,7 @@ test("the admin inspects a space's Operator store through the inspector's own vi
   let shown = await (await inspect('/_web')).text()
   assertStringIncludes(shown, `"api":"/admin/${eid}/api"`)
   assertStringIncludes(shown, `/admin/${eid}/_web/web/inspector.js?v=`)
+  assertStringIncludes(shown, '"readOnly":true')
   assertEquals(await (await inspect('/_web/owner')).json(), {})
   await inspect('/_web/web/inspector.js')
   assertEquals(served.at(-1), '/_web/inspector.js')

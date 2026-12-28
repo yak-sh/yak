@@ -108,15 +108,17 @@ export let newPath = (at: { in?: string; like?: string } = {}): string => {
   return '/new' + (Object.keys(state).length ? querySearch('', state) : '')
 }
 
-/** Every line in the sidebar: home, new, the destinations, the schema. */
+/** Every line in the sidebar: home, new, the destinations, the schema. New is
+ * offered only where the page can write. */
 export let places = (
   home: Item,
   all: Item[],
   schema: boolean,
   configuration = false,
+  writes = true,
 ): Item[] => [
   home,
-  { href: newPath(), label: 'New', icon: Plus },
+  ...writes ? [{ href: newPath(), label: 'New', icon: Plus }] : [],
   ...all,
   ...schema ? [{ href: schemaPath, label: 'Schema', icon: Database }] : [],
   ...configuration

@@ -11,6 +11,8 @@ export type Hosting = {
   owner: string
   storage?: string
   terminal?: boolean
+  /** the page only reads, so nothing on it offers to write */
+  readOnly?: boolean
 }
 let declared = () => (globalThis as { YAK_WEB?: Hosting }).YAK_WEB
 export let box: Hosting = {

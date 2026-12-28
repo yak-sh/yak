@@ -11,6 +11,7 @@ import { located } from '@yaks/cli/config'
 import { text } from '@yaks/api/asset'
 import type { Application } from './app.ts'
 import type { Asset } from './assets.ts'
+import type { Composition } from '@yaks/ui'
 
 // The page reporter as a script element at the page's root, where its door
 // `api/report` is. `</script` in its text would end the element early; `<\/`
@@ -38,9 +39,16 @@ let here = (name: string) => new URL(name, import.meta.url)
 
 // @yaks/ui's stylesheet carries every component's CSS, so it loads when the
 // stylesheet is first asked for, not before the server listens.
-let styles = async (app: Application) =>
+/** The stylesheet of `app`: the kit's in `look`, or its default theme and
+ * skin, then the app's own. */
+export let styles = async (
+  app: Application,
+  look?: Omit<Composition, 'kits'>,
+): Promise<string> =>
   (await Promise.all([
-    import('@yaks/ui').then((ui) => ui.stylesheet(ui.composition)),
+    import('@yaks/ui').then((ui) =>
+      ui.stylesheet({ ...ui.composition, ...look })
+    ),
     ...[app.styles ?? []].flat().map((sheet) => text(sheet)),
   ]))
     .join('\n')

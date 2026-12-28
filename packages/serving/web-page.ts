@@ -2,7 +2,7 @@
 // platform's admin. Its assets are built from the package at deploy; this
 // mounts that page onto the store's existing API and identity.
 import { esc } from '@yaks/html/escape'
-import { FEEDBACK_PILL } from '@yaks/identity/skins'
+import { FEEDBACK_PILL, skin } from '@yaks/identity/skins'
 import { type Host, url } from '@yaks/platform/host'
 import { ACCOUNT_SIDECAR_FOLD, APP_SIDECAR_FOLD } from '@yaks/platform/names'
 import { ADDRESS } from '@yaks/platform/routes'
@@ -102,6 +102,9 @@ export let dataAsset = async (
  * Operator's store and over the directory's. */
 export let INSPECTOR: string = 'inspector.js'
 export let DIRECTORY_INSPECTOR: string = 'directory-inspector.js'
+/** The inspectors' stylesheet in a person's choice of yaks.app's skins. */
+export let inspectorSheet = (name?: string | null): string =>
+  `inspector-${skin(name)}.css`
 
 export let webHost = (at: string): Address => ({
   page: at + '/_web',
@@ -143,14 +146,14 @@ export let webAsset = async (
 }
 
 /** The page mounted at `at` for `person`. The admin's runs
- * `inspecting`, a script built with the inspector's views, names no owner, so it only reads,
+ * `inspecting`, a script built with the inspector's views in yaks.app's `skin`, names no owner, so it only reads,
  * and loads the platform's scripts from the apex it is on. */
 export let webPage = async (
   req: Request,
   env: Mounting,
   at: string,
   person: string,
-  inspecting?: string,
+  inspecting?: { script: string; skin?: string },
 ): Promise<Response> => {
   let path = new URL(req.url).pathname
   if (path == at + '/_web/owner') {
@@ -163,16 +166,25 @@ export let webPage = async (
     new Request(new URL('/_web/', req.url), req),
   )
   if (!asset.ok) return asset
-  let host = { ...webHost(at), storage: `${at}:${person}` }
+  let host = {
+    ...webHost(at),
+    storage: `${at}:${person}`,
+    ...inspecting ? { readOnly: true } : {},
+  }
   let page = (await asset.text()).replaceAll('/web/', host.page + '/web/')
   // Keep a cached browser page from mixing one deploy's JS with another.
   let version = encodeURIComponent(env.CF_VERSION_METADATA?.id ?? '')
   let assets = '/web/'
   page = page.replaceAll(
     assets + 'app.js"',
-    `${assets}${inspecting ?? 'app.js'}?v=${version}"`,
+    `${assets}${inspecting?.script ?? 'app.js'}?v=${version}"`,
   )
-    .replaceAll(assets + 'styles.css"', `${assets}styles.css?v=${version}"`)
+    .replaceAll(
+      assets + 'styles.css"',
+      `${assets}${
+        inspecting ? inspectorSheet(inspecting.skin) : 'styles.css'
+      }?v=${version}"`,
+    )
   page = page.replace(
     'rel="manifest"',
     'rel="manifest" crossorigin="use-credentials"',
