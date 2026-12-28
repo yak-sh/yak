@@ -502,6 +502,30 @@
       },
       "description": "an admitted change to claimed task specifications, appended as passive context after its checkpoint; content carries the exact changes"
     },
+    "tool_context": {
+      "$id": "urn:uuid:353af56c-d78b-41aa-8e2b-cfaab5e7b93f",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "a line telling a session how its tools changed while the provider still cached the list it was sent; content carries the changes",
+      "properties": {
+        "offer": {
+          "$id": "urn:uuid:a00d3369-2e6b-42da-a8be-d01a371986f8",
+          "type": "string",
+          "ref": "offer",
+          "death": "keep",
+          "description": "the tools the session has once told, as the offer row named by their sha256"
+        }
+      }
+    },
+    "by_name": {
+      "$id": "urn:uuid:d692d91e-4557-47dd-b835-fb6fdd6a3551",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "a call the model made through tool_call, which names the tool and its arguments; the call names the tool itself",
+      "properties": {}
+    },
     "claim": {
       "$id": "urn:uuid:98fb4755-143d-4baa-a124-654f271a2a7c",
       "component": true,
@@ -2526,7 +2550,8 @@
         "admitted",
         "result",
         "checkpoint",
-        "task_context"
+        "task_context",
+        "tool_context"
       ],
       "changed": [
         "dispatch.state"
@@ -2836,6 +2861,13 @@
           "ref": "offer",
           "death": "keep",
           "description": "on an ask, the tools it sent the model, as the offer row named by their sha256"
+        },
+        "current": {
+          "$id": "urn:uuid:4af638a5-c56a-4399-96e5-d6f3c7b560ad",
+          "type": "string",
+          "ref": "offer",
+          "death": "keep",
+          "description": "on an ask that sent an older tool list to keep the provider's cache, the tools the model was told it has instead (tool_context), as their offer row"
         },
         "context": {
           "$id": "urn:uuid:ab9b5d34-f0e0-40c2-be60-43f84092b441",

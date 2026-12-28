@@ -144,53 +144,6 @@ test('once it has expired, both are sent as they read now', async () => {
   ])
 })
 
-test('while the cached prefix lasts, a tool no longer allowed leaves the next request, and the rest stands as it was sent', async () => {
-  let h = memory()
-  let asked: Request[] = []
-  let tool = (name: string) => ({
-    name,
-    description: name,
-    parameters: { type: 'object' },
-    run: () => name,
-  })
-  let allowed = [tool('look'), tool('spend')]
-  let model = Object.assign(
-    (req: Request): Promise<Reply> => {
-      asked.push(req)
-      return Promise.resolve({
-        id: crypto.randomUUID(),
-        model: 'fake',
-        items: [{ kind: 'assistant', text: 'ok' }],
-      })
-    },
-    {
-      mark: (reply: Reply, cache?: { requestedAt: number }) => ({
-        openai: {
-          response_id: reply.id,
-          ...prefixCacheMark(reply, cache && { ...cache, retention: 300 }),
-        },
-      }),
-    },
-  )
-  let a = agent({
-    h,
-    name: 'fake',
-    model,
-    instructions: 'Two apps.',
-    remote: () => Promise.resolve(allowed),
-  })
-  let session = await begin(h.g, 'hello', { using: { model: a.model } })
-  await a.idle(session)
-  allowed = [{ ...tool('look'), description: 'reworded' }]
-  await a.send(session, 'again')
-  await a.idle(session)
-  await a.close()
-  let [before, after] = asked
-  equal(before.tools.some((t) => t.name == 'spend'), true)
-  equal(after.tools, before.tools.filter((t) => t.name != 'spend'))
-  equal(after.instructions, before.instructions)
-})
-
 // A parent's request, then two of its fork's: the tools each declared.
 let forked = async (expires?: string) => {
   let h = memory()

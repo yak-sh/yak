@@ -6,6 +6,7 @@ import { edgeEid } from '@yaks/edge'
 import { MODEL, PROVIDER, TOOL } from '@yaks/model'
 import { toolEid } from '@yaks/tools/result'
 import { LOADER } from './deferred.ts'
+import { CALLER } from './tool-context.ts'
 import type { Tool } from './react.ts'
 
 /** The provider, model and tool rows a transcript is served from, as one
@@ -33,6 +34,7 @@ export let seed = (
     ...[
       ...o.tools ?? [],
       ...o.tools?.some((t) => t.deferred) ? [LOADER] : [],
+      ...o.tools?.length ? [CALLER] : [],
     ].map((
       t: Pick<Tool, 'name' | 'title' | 'step' | 'description' | 'readOnly'>,
     ) => ({

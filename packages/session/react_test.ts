@@ -696,7 +696,7 @@ test('an anchored turn sends only what its conversation lacks, and continues onl
   // The anchored turn's conversation holds the tools and the context.
   assertEquals(sent(), [
     [undefined, undefined, ['Help', here]],
-    ['r1', ['echo'], []],
+    ['r1', ['echo', 'tool_call'], []],
   ])
   // Current context travels whenever it changes, including a return to a
   // value sent before. A new reader or different instructions starts over.
@@ -713,8 +713,8 @@ test('an anchored turn sends only what its conversation lacks, and continues onl
   await appendEntry(g, ids.s, 'how about now?')
   assertEquals(await rest(g, ids.s, deps), 'settled')
   assertEquals(sent().slice(2), [
-    ['r2', ['echo'], ['Ada is out.']],
-    ['r3', ['echo'], ['Ada is home.']],
+    ['r2', ['echo', 'tool_call'], ['Ada is out.']],
+    ['r3', ['echo', 'tool_call'], ['Ada is home.']],
     [undefined, undefined, ['Help', 'Ada is home.']],
     [undefined, undefined, ['Help', 'Ada is home.']],
   ])
@@ -777,8 +777,8 @@ test('a turn whose using names tools is offered those alone, the runner’s by n
   let deps = { model, tools: [echo], named: () => [shout], mint }
   assertEquals(await rest(g, ids.s, deps), 'settled')
   assertEquals(asked.map((a) => a.tools?.map((t) => t.name)), [
-    ['shout'],
-    ['shout'],
+    ['shout', 'tool_call'],
+    ['shout', 'tool_call'],
   ])
   assertEquals(textOf((await transcript(g, ids.s))[3]), 'HI')
 })
@@ -811,9 +811,9 @@ test('a deferred tool is listed by tool_load and sent once a call loads it', asy
     'settled',
   )
   assertEquals(asked.map((a) => a.tools?.map((t) => t.name)), [
-    ['echo', 'tool_load'],
-    ['echo', 'shout', 'tool_load'],
-    ['echo', 'shout', 'tool_load'],
+    ['echo', 'tool_load', 'tool_call'],
+    ['echo', 'shout', 'tool_load', 'tool_call'],
+    ['echo', 'shout', 'tool_load', 'tool_call'],
   ])
   let load = asked[0].tools!.find((t) => t.name == 'tool_load')!
   assertEquals(load.description.split('\n').at(-1), '- shout: Shout words')
@@ -850,6 +850,7 @@ test('provider tool search keeps the catalog unchanged after a deferred tool is 
   assertEquals(asked[0].tools.map(({ name, deferred }) => [name, deferred]), [
     ['echo', undefined],
     ['shout', true],
+    ['tool_call', undefined],
   ])
   assertEquals(asked[1].tools, asked[0].tools)
   assertEquals(
@@ -889,7 +890,7 @@ test('a loaded tool stays sent after the turns read past its load', async () => 
   assertEquals(asked.at(-1)!.anchor, 'r24')
   assertEquals(
     [...new Set(asked.slice(1).map((a) => a.tools?.map((t) => t.name).join()))],
-    ['echo,shout,tool_load'],
+    ['echo,shout,tool_load,tool_call'],
   )
 })
 
@@ -914,6 +915,7 @@ test('a tool_load naming its tools in one string of JSON loads them as a list wo
     'echo',
     'shout',
     'tool_load',
+    'tool_call',
   ])
 })
 
@@ -3265,7 +3267,11 @@ test('a finished reply prepares its next checkpoint off the send path', async ()
     }
     try {
       assertEquals(await rest(g, ids.s, deps), 'settled')
-      assertEquals(asked[0].tools.map((t) => t.name), ['echo', 'tool_load'])
+      assertEquals(asked[0].tools.map((t) => t.name), [
+        'echo',
+        'tool_load',
+        'tool_call',
+      ])
       assertEquals(
         (await transcript(g, ids.s)).some((b) => b.checkpoint),
         false,
@@ -3293,7 +3299,10 @@ test('a finished reply prepares its next checkpoint off the send path', async ()
         await appendEntry(g, ids.s, 'Use that earlier decision.')
         assertEquals(await rest(g, ids.s, deps), 'settled')
         assertEquals(asked[1].anchor, undefined)
-        assertEquals(asked[1].tools.map((t) => t.name), ['tool_load'])
+        assertEquals(asked[1].tools.map((t) => t.name), [
+          'tool_load',
+          'tool_call',
+        ])
         let parts = JSON.stringify(asked[1].items)
         assertEquals(parts.includes('Prior decision kept.'), true)
         assertEquals(parts.includes('Keep this latest request.'), true)

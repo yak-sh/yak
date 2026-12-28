@@ -34,53 +34,18 @@ export let LOADER: Pick<Tool, 'name' | 'title' | 'step' | 'description'> = {
     'Load tools you are not sent yet by name. Their schemas are sent with your next turn. Load every one a task needs in one call.',
 }
 
-// A deferred tool as the catalog lists it: its title, or its description's
-// first sentence.
-let line = (t: Tool) =>
+/** A deferred tool as a catalog lists it: its title, or its description's
+ * first sentence. */
+export let catalogued = (
+  t: Pick<Tool, 'name' | 'title' | 'description'>,
+): string =>
   `- ${t.name}: ${t.title ?? t.description.split(/(?<=\.)\s/)[0].slice(0, 120)}`
-
-/** A tool as a request declares it. */
-type Declared = Pick<Tool, 'name' | 'description' | 'parameters'>
-
-/**
- * The tools a request declares while the provider still caches the last one's
- * (`sent`): those definitions as they were sent, less any no longer offered,
- * then the ones loaded since. A provider caches tools ahead of the whole
- * conversation, so one reworded description would have every running session
- * pay for its conversation again. A reworded or newly offered tool waits until
- * the cache expires or a checkpoint is cut; a call always runs the tool as it
- * is now.
- *
- * ```ts
- * import { steady } from './deferred.ts'
- * import { equal } from '@yaks/testing'
- *
- * let tool = (name: string, description = name) =>
- *   ({ name, description, parameters: {} })
- * let now = [tool('read', 'reworded'), tool('new'), tool('loaded')]
- * let sent = [tool('read'), tool('gone')]
- * equal(steady(now, sent, (name) => name == 'loaded'), [
- *   tool('read'),
- *   tool('loaded'),
- * ])
- * ```
- */
-export let steady = <T extends Declared>(
-  now: T[],
-  sent: T[],
-  loaded: (name: string) => boolean,
-): T[] => {
-  let offered = new Set(now.map((t) => t.name))
-  let had = new Set(sent.map((t) => t.name))
-  return [
-    ...sent.filter((t) => offered.has(t.name)),
-    ...now.filter((t) => !had.has(t.name) && loaded(t.name)),
-  ]
-}
 
 /** The turn's available deferred tools, independent of the loader schema. */
 export let catalog = (tools: Tool[]): string =>
-  tools.filter((t) => t.deferred && !t.withheld).map(line).sort().join('\n')
+  tools.filter((t) => t.deferred && !t.withheld).map(catalogued).sort().join(
+    '\n',
+  )
 
 /**
  * The tool among `known` a loaded name means: the name itself, or the name
@@ -191,7 +156,8 @@ export let loading = (offered: Tool[], separate = false): Tool[] => {
     description: LOADER.description +
       (separate
         ? ' The current context lists the tools you can load.'
-        : ' These are the tools you can load:\n' + later.map(line).join('\n')),
+        : ' These are the tools you can load:\n' +
+          later.map(catalogued).join('\n')),
     parameters,
     readOnly: true,
     run: (args) => {
@@ -204,7 +170,7 @@ export let loading = (offered: Tool[], separate = false): Tool[] => {
       return [
         ...loaded.length ? [`Loaded ${loaded.join(', ')}.`] : [],
         ...held.length ? [`${held.join(', ')} you hold already.`] : [],
-        'Call them directly.',
+        ...loaded.length ? ['Your next turn has their schemas.'] : [],
         ...refused ? [refused] : [],
       ].join(' ')
     },

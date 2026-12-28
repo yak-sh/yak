@@ -3,7 +3,8 @@ import { awaitedSince, taskContext } from './task-session.ts'
 import { compactAsk, summarizing } from './compact_ask.ts'
 import { answeredBy } from './cost.ts'
 import { archive, drop, leaving } from './dropping.ts'
-import { catalog, LOAD, loading, schemas, steady } from './deferred.ts'
+import { catalog, LOAD, loading, schemas } from './deferred.ts'
+import { BY_NAME, byName, calling, told as toolsTold } from './tool-context.ts'
 import {
   checkpointOf,
   elide,
@@ -857,9 +858,18 @@ let itemHash = (item: Item): string => sha256(JSON.stringify(item)).slice(0, 16)
 let strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x == 'string') : []
 
-// The names of the tools `ask` sent the model (its `sending.offer`).
-let toolsSent = async (g: Graph, ask?: Bundle): Promise<Request['tools']> => {
-  let offer = comp(ask ?? {} as Bundle, 'sending')?.offer
+// The tools `ask` sent the model (its `sending.offer`).
+let toolsSent = (g: Graph, ask?: Bundle): Promise<Request['tools']> =>
+  offerOf(g, comp(ask ?? {} as Bundle, 'sending')?.offer)
+
+// The tools the model knew it had once `ask` was sent: those it was told of
+// since the list the ask sent, else that list (./tool-context.ts).
+let toolsKnown = (g: Graph, ask?: Bundle): Promise<Request['tools']> => {
+  let sending = comp(ask ?? {} as Bundle, 'sending')
+  return offerOf(g, sending?.current ?? sending?.offer)
+}
+
+let offerOf = async (g: Graph, offer: unknown): Promise<Request['tools']> => {
   if (typeof offer != 'string' || !g.vocab.comp('offer')) return []
   let [row] = await g.get([offer], ['offer'])
   let sent = comp(row ?? {} as Bundle, 'offer')?.tools
@@ -1457,7 +1467,10 @@ let prepareCheckpoint = async (
     let said = lines(
       elide(context(entries), elidedBefore(entries, session)),
       askingOf(entries),
-    ).filter((b) => !b.prompt && !b.task_context && (!readable || readable(b)))
+    ).filter((b) =>
+      !b.prompt && !b.task_context && !b.tool_context &&
+      (!readable || readable(b))
+    )
     let [tasks, inputs] = await Promise.all([
       tasksOf(g, session),
       deps.inputText?.(entries),
@@ -1734,6 +1747,7 @@ export let react = async (
     ask: Bundle,
     item: ToolCall,
     args: Comp | undefined,
+    named = false,
   ): Bundle => ({
     ...line({
       [CALL]: {
@@ -1743,6 +1757,7 @@ export let react = async (
         ...args ? { args } : {},
         source: ask.entity.eid,
       },
+      ...named ? { by_name: {} } : {},
       ...deps.asyncTools ? { tool_async: {} } : {},
     }, args ? undefined : item.args),
     ...item.id
@@ -1890,7 +1905,8 @@ export let react = async (
         // the runner refuses it before reading its arguments (@yaks/tools).
         // The name the model wrote is kept beside the tool it names, since a
         // name nobody serves names no tool row: its refusal says that name.
-        let row = callLine(ask, item, objectIn(item.args))
+        let through = byName(item), made = through ?? item
+        let row = callLine(ask, made, objectIn(made.args), !!through)
         if (reply.cut && item == reply.items.at(-1)) row.cut = {}
         added.push(row)
       }
@@ -2157,7 +2173,7 @@ export let react = async (
   // input chose stands, and so does the one an ask resumed or still running
   // its calls was sent.
   const naming = !deps.runCall && !open.length && !(unfinished && executor) &&
-      cached == null && deps.resolveTools &&
+      deps.resolveTools &&
       !Array.isArray(sendingSelected(entries)?.tools)
     ? Promise.resolve(session).then(deps.resolveTools)
     : undefined
@@ -2239,14 +2255,14 @@ export let react = async (
     : []
   // A tool a fork does not hold stays named, so a `tool_load` or a call
   // naming it is told why rather than that no such tool exists.
-  const tools = loading(
+  const tools = calling(loading(
     hidden.length
       ? selected.map((t) =>
         hidden.includes(t) && !t.withheld ? { ...t, withheld: FORKED } : t
       )
       : selected,
     !!deps.requestInstructions,
-  )
+  ))
   // Keep names for transcript history and handlers for calls already recorded.
   let known = hidden.length
     ? [...tools, ...hidden.filter((t) => !t.withheld)]
@@ -2360,7 +2376,7 @@ export let react = async (
     const unserved: GraphTool = {
       name: 'unserved',
       description: 'a tool this session does not serve',
-      run: (call) => {
+      run: async (call) => {
         let c = comp(call, CALL)
         let withheld = selected.find((t) =>
           t.withheld && (t.name == c?.name || toolEid(t.name) == c?.to)
@@ -2371,7 +2387,17 @@ export let react = async (
             `${withheld.name} is not held in this turn: ${withheld.withheld}`,
           )
         }
-        throw new CallError('tool', 'no such tool: ' + (c?.name ?? c?.to))
+        let [source] = c?.source ? await g.get([String(c.source)]) : []
+        let had = [
+          ...await toolsSent(g, source),
+          ...await toolsKnown(g, source),
+        ]
+        throw new CallError(
+          'tool',
+          had.some((t) => t.name == c?.name)
+            ? `${c?.name} is no longer one of your tools, so it did not run. Work with the tools you have.`
+            : 'no such tool: ' + (c?.name ?? c?.to),
+        )
       },
     }
     // A Pending wakes the model while a tool is still running. The final
@@ -2754,9 +2780,7 @@ export let react = async (
       : preceding
   let searching = providerModel.toolSearch === true
   let priorTools = !searching && tools.some((t) => t.deferred)
-    ? lastOffer === asked && anchorId
-      ? heldTools
-      : toolNames(await toolsSent(g, lastOffer))
+    ? toolNames(await toolsKnown(g, lastOffer))
     : []
   let visible = searching
     ? tools.filter((t) => t.name !== LOAD)
@@ -2767,19 +2791,7 @@ export let react = async (
   )
   let reselected = !!selectedSince && !!preceding &&
     seqOf(selectedSince) > seqOf(preceding)
-  // Tools lead the cached prefix, so a fork that left out one its parent sent
-  // would write the whole conversation again. While the prefix it continues is
-  // warm it declares that tool still; a call to it is refused by the tool.
-  let stillSent: Tool[] = []
-  if (
-    hidden.length && preceding && !reselected &&
-    comp(preceding, ASK)?.to === modelEid &&
-    warmPrefix(entries, String(comp(preceding, ENTRY)?.session), now())
-  ) {
-    let sent = new Set(toolNames(await toolsSent(g, preceding)))
-    stillSent = hidden.filter((t) => !t.withheld && sent.has(t.name))
-  }
-  let declared: Request['tools'] = [...visible, ...stillSent].map(
+  let fresh: Request['tools'] = visible.map(
     ({ name, description, parameters, deferred }) => ({
       name,
       description,
@@ -2792,15 +2804,70 @@ export let react = async (
   let holding = warm && preceding && comp(preceding, ASK)?.to === modelEid
     ? warm
     : undefined
-  if ((holding || stillSent.length) && !reselected) {
-    let sent = await toolsSent(g, preceding)
-    let deferred = new Set(tools.filter((t) => t.deferred).map((t) => t.name))
-    if (sent.length) {
-      declared = steady(declared, sent, (name) => deferred.has(name))
+  // The list the provider still caches: this session's, or its parent's for a
+  // fork. Where something else rewrites the prefix (another model or account,
+  // new instructions, lines pruned from it) the tools are sent as they read
+  // now, which costs nothing more.
+  let usedBefore = comp(preceding ?? {} as Bundle, USING)
+  let lead = preceding && comp(preceding, ASK)?.to === modelEid &&
+      usedBefore?.provider === using?.provider &&
+      usedBefore?.account === using?.account &&
+      comp(preceding, ASK)?.pruning === pruning(entries) &&
+      (requested
+        ? preceding === asked && sameAuthority && sameTold
+        : sameScope) &&
+      warmPrefix(entries, String(comp(preceding, ENTRY)?.session), now())
+    ? await toolsSent(g, preceding)
+    : []
+  let leads = new Set(toolNames(lead))
+  // An anchored request declares tools after the conversation where its host
+  // splits them from the prefix (`cachePrefix.tools`); elsewhere a tool the
+  // list lacks is reached through `tool_call`.
+  let declares = !!anchorId && !!requested?.cachePrefix?.tools
+  let reaches = leads.has(BY_NAME)
+  // A list sent before `tool_call` was part of it cannot reach a tool loaded
+  // or selected since, so it is sent anew once.
+  if (
+    !declares && !reaches &&
+    (reselected || !searching && visible.some((t) => t.deferred)) &&
+    fresh.some((t) => t.name != BY_NAME && !leads.has(t.name))
+  ) lead = []
+  let declared = fresh
+  let knowing: Request['tools'] | undefined
+  if (lead.length) {
+    let since = entries.findLast((b) =>
+      b.tool_context && seqOf(b) > seqOf(preceding!)
+    )
+    let had = since
+      ? await offerOf(g, comp(since, 'tool_context')?.offer)
+      : await toolsKnown(g, preceding)
+    let added = declares ? fresh.filter((t) => !leads.has(t.name)) : []
+    let has = reaches && !declares
+      ? fresh
+      : fresh.filter((t) => leads.has(t.name))
+    let said = toolsTold(
+      had.filter((t) => !added.some((a) => a.name == t.name)),
+      has,
+      lead,
+      (name) =>
+        hidden.some((t) => t.name == name)
+          ? FORKED
+          : selected.find((t) => t.name == name)?.withheld,
+    )
+    // Once per step: a tool worded anew at each reading waits for the next ask.
+    if (said && entries.at(-1) !== since) {
+      let eid = sha256(JSON.stringify(has))
+      let [kept] = await g.get([eid], ['offer'])
+      return append([
+        ...kept?.offer ? [] : [{ entity: { eid }, offer: { tools: has } }],
+        line({ tool_context: { offer: eid }, notice: {} }, said),
+      ])
     }
+    declared = [...lead, ...added]
+    knowing = [...said ? had : has, ...added]
   }
   // A provider may keep inline tool declarations from the anchored request.
-  if (requested?.cachePrefix?.tools && heldOffer.length) {
+  if (!lead.length && requested?.cachePrefix?.tools && heldOffer.length) {
     let offered = new Map(declared.map((t) => [t.name, t]))
     if (
       heldOffer.some((t) =>
@@ -2810,9 +2877,7 @@ export let react = async (
       anchorId = undefined
     }
   }
-  if (
-    hidden.some((t) => heldTools.includes(t.name) && !stillSent.includes(t))
-  ) {
+  if (!lead.length && hidden.some((t) => heldTools.includes(t.name))) {
     anchorId = undefined
   }
   if (anchored && !anchorId) return whole()
@@ -2995,7 +3060,10 @@ export let react = async (
     turnItems,
     promptText: deps.promptText,
     projected: (entry, items) => {
-      if (!entry.prompt && !entry.task_context && !entry.checkpoint) {
+      if (
+        !entry.prompt && !entry.task_context && !entry.tool_context &&
+        !entry.checkpoint
+      ) {
         historyWeight += itemsTokens(items)
       }
     },
@@ -3098,7 +3166,7 @@ export let react = async (
     g,
     session,
     entries,
-    said: reads.filter((b) => !b.prompt && !b.task_context),
+    said: reads.filter((b) => !b.prompt && !b.task_context && !b.tool_context),
     tools: toolEntities,
     model: modelEid,
     window: ownWindow,
@@ -3246,6 +3314,10 @@ export let react = async (
   // the instructions, once per text (`told{instructions}`), so a reader sees
   // exactly what the model was offered and told.
   let offer = req.tools.length ? sha256(JSON.stringify(req.tools)) : ''
+  // What it was told it has, where that is not the list sent.
+  let knows = knowing && sha256(JSON.stringify(knowing)) != offer
+    ? sha256(JSON.stringify(knowing))
+    : undefined
   let told = req.instructions ? toldRow(req.instructions) : undefined
   let listed = !turnItems && dynamic.length == 1 &&
       dynamic[0].kind == 'instruction' && !dynamic[0].from &&
@@ -3287,6 +3359,9 @@ export let react = async (
           // again what these entries loaded of them.
           ...executor ? { tools: tools.map((tool) => tool.name) } : {},
           ...offer ? { offer } : {},
+          ...g.vocab.prop('sending', 'current')
+            ? { current: knows ?? null }
+            : {},
           ...holds ? { context: holds.length ? holds : null } : {},
         },
       }
@@ -3343,6 +3418,7 @@ export let react = async (
   }))
   let keep = [
     ...offer ? [{ entity: { eid: offer }, offer: { tools: req.tools } }] : [],
+    ...knows ? [{ entity: { eid: knows }, offer: { tools: knowing } }] : [],
     ...told ? [told] : [],
     ...listed ? [listed] : [],
   ]
@@ -3359,7 +3435,8 @@ export let react = async (
     let heldForReply = false
     req.onCall = (item) => {
       if (!accepting || heldForReply) return
-      let args = objectIn(item.args)
+      let through = byName(item), made = through ?? item
+      let args = objectIn(made.args)
       if (!item.id || !names.has(item.name) || !args) {
         // Keep later calls in response order behind an earlier call that
         // must wait for completion. One with no id could not be recognized
@@ -3374,7 +3451,7 @@ export let react = async (
             entity: ask.entity,
             $was: { attempt: { by: token(comp(ask, 'attempt')?.by) } },
           },
-          callLine(ask, item, args),
+          callLine(ask, made, args, !!through),
         ], { trusted: true })
         streamedCalls.add(item.id)
       })
@@ -3607,7 +3684,8 @@ export let react = async (
             askingOf(entries),
           )
             .filter((b) =>
-              !b.prompt && !b.task_context && (!readable || readable(b))
+              !b.prompt && !b.task_context && !b.tool_context &&
+              (!readable || readable(b))
             )
         }
         // Without a stated ceiling, cut relative to the refused payload,

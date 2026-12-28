@@ -28,7 +28,9 @@ export let source = (
       : 'the system'
   }
   if (comp(entry, 'notice').own) return 'your voice on the call'
-  if (entry.notice || entry.task_context) return 'the system'
+  if (entry.notice || entry.task_context || entry.tool_context) {
+    return 'the system'
+  }
   if (entry.result || entry.output || entry.call) return undefined
   let { by, via } = comp(entry, 'created')
   let session = comp(entry, 'entry').session

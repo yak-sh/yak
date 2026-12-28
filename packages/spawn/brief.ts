@@ -32,7 +32,9 @@ export let conversation = async (
     await reach(g, session, { turn: true, owed: true, bodies: true }),
   )
   let turns = entries.flatMap<Record<string, unknown>>((b) => {
-    if (b.entity.eid == current || b.prompt || b.task_context) return []
+    if (
+      b.entity.eid == current || b.prompt || b.task_context || b.tool_context
+    ) return []
     if (b.notice && !b.checkpoint) return []
     let kind = b.checkpoint ? 'Checkpoint' : kindOf(b)
     let call = b.call as Comp | undefined

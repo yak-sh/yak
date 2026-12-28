@@ -19,10 +19,13 @@ let load = loading([
 let run = (names: string[]) => load.run({ names })
 
 test('a deferred name loads, and a name already sent is held', async () => {
-  equal(await run(['mail_send']), 'Loaded mail_send. Call them directly.')
+  equal(
+    await run(['mail_send']),
+    'Loaded mail_send. Your next turn has their schemas.',
+  )
   equal(
     await run(['notification_send']),
-    'notification_send you hold already. Call them directly.',
+    'notification_send you hold already.',
   )
 })
 
@@ -65,6 +68,6 @@ test('a withheld tool is neither offered nor listed, and loading it says why', a
 test('a call naming one it cannot load loads the rest and names the refused one', async () => {
   equal(
     await run(['mail_send', 'app_list', 'search']),
-    'Loaded mail_send, search. Call them directly. There is no tool called app_list. Load one by a name tool_load lists.',
+    'Loaded mail_send, search. Your next turn has their schemas. There is no tool called app_list. Load one by a name tool_load lists.',
   )
 })

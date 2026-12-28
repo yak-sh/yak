@@ -13,6 +13,7 @@ export let NOT_INPUT = [
   'exception',
   'notice',
   'task_context',
+  'tool_context',
   'failed',
   'stop',
   'interrupted',

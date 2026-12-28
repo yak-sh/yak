@@ -2905,7 +2905,7 @@ export let runtime = <
         persona: BASE,
         key: 'yaks.app/operator',
         retention: 43_200,
-        tools: ['tool_load'],
+        tools: ['tool_call', 'tool_load'],
       },
       // The notes following the words this step answers (`arrive`), once,
       // as far as they arrive within NOTES_WAIT of their start. Later ones

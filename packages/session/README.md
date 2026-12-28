@@ -522,16 +522,31 @@ only what is sent changes. Providers with `toolSearch` receive the full
 authorized catalog and handle deferral themselves, without `tool_load`.
 
 While the provider still caches the newest ask's request, the next one leads
-with what that ask sent: its instructions, its tool definitions (`steady`,
-./deferred.ts), and what the host lists ahead of the conversation
-(`Deps.requestItems`, kept as `sending.listed`). A tool reworded or added since,
-or an edited skill description, is sent once the cache expires or a checkpoint
-is cut. Tools a line selects or loads are sent at once, a tool no longer offered
-is left out at once, and a call always runs the tool as it is now. A host that
-resends its own instructions each ask (`Deps.requestInstructions`) is sent
-everything as it reads now.
+with what that ask sent, byte for byte: its instructions, its tool list, and
+what the host lists ahead of the conversation (`Deps.requestItems`, kept as
+`sending.listed`). An edited skill description is sent once the cache expires or
+a checkpoint is cut.
 
-A turn that names its tools is offered those, and the call's result is an entry:
+A tool added, reworded, loaded or removed meanwhile is told in a line at the end
+of the conversation (`tool_context{offer}`, ./tool-context.ts), with the schema
+of each one the agent can now call. The ask records the list it sent as
+`sending.offer` and, where they differ, the tools the agent was told it has as
+`sending.current`. The new list is sent with the next request that writes the
+prefix anew: after a checkpoint, a prune, an expired cache, or a change of
+model, account or instructions. A fork starts from its parent's list the same
+way.
+
+A tool told this way is not in the list the provider holds, so every turn with
+tools also holds `tool_call{name, args}`, which calls any of them by name. The
+call is recorded as a call to the tool it names, marked `by_name`, and is sent
+to the model again as it wrote it. Given only a name, `tool_call` answers with
+that tool's description and arguments. A host that splits its shared tools from
+the rest (`cachePrefix.tools`) declares an added tool after the conversation
+instead, on an anchored request. A call always runs the tool as it is now, and a
+call to a removed one is refused, whatever the list says.
+
+A turn that names its tools is offered those and `tool_call`, and the call's
+result is an entry:
 
 ```ts
 import { graph } from '@yaks/graph'
@@ -589,7 +604,7 @@ await settle(g, 'chat', {
   tools: [tool('weather'), tool('clock')],
   named: () => [],
 })
-equal(offered[0], ['weather'])
+equal(offered[0], ['weather', 'tool_call'])
 let lines = await transcript(g, 'chat')
 equal(textOf(lines.find((b) => b.result)!), 'weather ran')
 ```

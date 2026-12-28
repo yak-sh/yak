@@ -4,6 +4,7 @@
 // transcript, never a pass over it per ask or per result.
 
 import type { Bundle, Comp, Eid } from '@yaks/graph'
+import { BY_NAME } from './tool-context.ts'
 import { type Item, message, type Tool as Declared } from '@yaks/model'
 import { type InputText, source } from './source.ts'
 import { ASK, CALL, OUTPUT, RESULT } from './native.ts'
@@ -274,7 +275,7 @@ export let project = (
   if (recaps.length) {
     logical = logical.filter((b) => !recaps.includes(b))
     let at = logical.findIndex((b) =>
-      !b.prompt && !b.checkpoint && !b.task_context
+      !b.prompt && !b.checkpoint && !b.task_context && !b.tool_context
     )
     logical.splice(at < 0 ? logical.length : at, 0, ...recaps)
   }
@@ -289,9 +290,15 @@ export let project = (
     (sent(call.entity.eid, seqOf(call)) || !finals.has(call.entity.eid))
   let spelled = (call: Bundle) => {
     let c = comp(call, CALL)!
+    let id = String(c.id ?? '')
+    let name = tools.get(String(c.to))?.name ?? String(c.name ?? 'tool')
+    // A call made through `tool_call` is sent again as the model wrote it.
+    if (call.by_name) {
+      return { id, name: BY_NAME, args: JSON.stringify({ name, args: c.args }) }
+    }
     return {
-      id: String(c.id ?? ''),
-      name: tools.get(String(c.to))?.name ?? String(c.name ?? 'tool'),
+      id,
+      name,
       args: c.args == null ? textOf(call) || '{}' : JSON.stringify(c.args),
     }
   }
@@ -316,7 +323,7 @@ export let project = (
     taken.add(b)
     let kind = kindOf(b)
     let c = comp(b, CALL)
-    if (b.prompt || b.checkpoint || b.task_context) {
+    if (b.prompt || b.checkpoint || b.task_context || b.tool_context) {
       if (b.checkpoint && !opts.history) {
         out.push(
           ...taskItems(

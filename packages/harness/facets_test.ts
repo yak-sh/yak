@@ -533,7 +533,7 @@ test('a transcript naming a plugin’s tool is offered it alone, and it runs', a
     ])
     await a.idle(s.entity.eid)
     assert(offered.length == 2 || offered.length == 3)
-    for (let tools of offered) assertEquals(tools, ['task_new'])
+    for (let tools of offered) assertEquals(tools, ['task_new', 'tool_call'])
     assertEquals((await a.h.g.read('.task&.doc.title=x')).length, 1)
   } finally {
     await a.close()

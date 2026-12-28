@@ -982,8 +982,9 @@ The default tool table includes `fork`, `spawn`, `wait`, and `stop`:
   transcript prefix **before the current tool turn**, then adds the prompt.
   Unanswered calls are not inherited. It returns a concurrent child session id.
   A fork is offered `spawn` for fresh children. While the prompt cache it
-  inherited is warm its requests still declare `fork`, since dropping a tool
-  would write the whole conversation again; a call to it is refused.
+  inherited is warm its requests still declare `fork`, and a line at the end of
+  the conversation says it is not the fork's to call; a call to it is refused
+  (@yaks/session, "Tools").
 - `spawn({prompt, instructions?, model?, effort?})` returns a fresh child
   session id. It inherits the serving configuration, not the transcript. `model`
   accepts a model name or an existing model entity id; the inherited provider
