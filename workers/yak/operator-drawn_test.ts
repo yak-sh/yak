@@ -47,10 +47,13 @@ test('a conversation shows a completed call without exposing its answer or value
   }
 })
 
-test('a conversation reads what its helper was told, where it changes, for a page to draw as it opens', () => {
+test('the helper’s instructions stay on its own transcript', async () => {
   let sent = JSON.stringify(read.lines())
   equal(
     ['Roll the dice.', 'Roll them again.'].map((s) => sent.includes(s)),
-    [true, true],
+    [false, false],
   )
+  let own = await conversationOf(store, '/operator', helper)
+  let details = JSON.stringify(own.lines())
+  equal(details.includes('Roll the dice.'), true)
 })

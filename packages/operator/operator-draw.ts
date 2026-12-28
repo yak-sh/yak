@@ -881,17 +881,16 @@ let closedLine = (run: Line[]): Node | undefined => {
   let said = run.filter((l) => l.preview)
   if (!said.length) return undefined
   let active = said.filter((l) => l.tone == 'on')
-  let shown = active.length ? active : said.slice(-1)
+  let newest = said.findLast((l) => l.is === 'step') ?? said.at(-1)!
+  let shown = active.length ? active : [newest]
   let more = run.length - shown.length
   let name = shown.map((l) =>
     l.tone == 'on' ? h(Transcript.Live, { key: l.id }, l.preview) : l.preview
   )
-  return h(
-    Fragment,
-    null,
-    ...name,
-    more ? h(Transcript.StepText, {}, `, and ${more} more`) : null,
-  )
+  let count = more ? h(Transcript.StepText, {}, `, and ${more} more`) : null
+  return active.length
+    ? h(Fragment, null, ...name, count)
+    : h(Transcript.Done, {}, ...name, count)
 }
 
 // A run of steps drawn closed says closedLine and lists nothing beneath it;

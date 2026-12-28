@@ -333,8 +333,8 @@ test('a conversation opens in the chat app: its words, each step in plain words,
   assertEquals(said.innerHTML.includes('<pre'), false)
   assertEquals(said.textContent?.includes('"'), false)
   assertEquals(text('.Transcript_Error > p'), [
-    'This step did not work, so the Operator went on without it.',
-    'This step did not work, so the Operator went on without it.',
+    'The tool could not find what it needed.',
+    'The tool could not find what it needed.',
   ])
   // A failed step opens on what it was for that its title doesn't say.
   assertEquals(text('.More-no .Pairs-nested dt'), ['Text'])

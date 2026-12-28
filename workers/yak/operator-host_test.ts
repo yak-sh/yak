@@ -381,13 +381,12 @@ test('a helper update preserves a parent’s live reply, replaced once when its 
   equal(latestStep(speaker)?.writing, true)
   let sent = pictures.at(-1)!
   equal(sent.map((s) => [s.task, s.helper?.machine?.model]), [
-    [speaker, 'Opus'],
+    [speaker, undefined],
     [fork, 'Opus'],
   ])
-  for (let step of [latestStep(speaker), latestStep(fork)]) {
-    let row = step?.helping as { runs?: string; model?: string }
-    equal([row?.runs, row?.model], ['Ada’s machine', 'Opus'])
-  }
+  equal(latestStep(speaker)?.helping, undefined)
+  let row = latestStep(fork)?.helping as { runs?: string; model?: string }
+  equal([row?.runs, row?.model], ['Ada’s machine', 'Opus'])
   equal(ops(before), [])
 
   await liveFrames.tell(speaker)

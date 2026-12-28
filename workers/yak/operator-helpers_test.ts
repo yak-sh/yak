@@ -1,4 +1,4 @@
-import { Work } from '@yaks/session/ui'
+import { WorkingOn } from '@yaks/operator/operator-aside'
 import { workingFrom } from '@yaks/operator/operator-working'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
@@ -314,23 +314,14 @@ test('the Operator’s own spawn tool also reports passively inside an outside c
   assertEquals((nativeReports[0].notice as Comp).child, nativeChild.entity.eid)
 })
 
-let listed = (
+let nativeAside = (
   await conversationOf(service.store, '/operator', String(nativeChat.session))
 ).aside!
-  .helpers
-let done = listed.find((h) => h.session == nativeChild.entity.eid)!
-test('the chat’s aside lists a helper by its title, how long ago it ended and what it came to', () => {
-  assertEquals(done.title, 'Friday schedule check')
-  assertEquals(done.recap, 'Helper checked the schedule; Tuesday is free.')
+test('finished helper work is not in the Working on panel', () => {
   let html = renderToStaticMarkup(
-    h(Work, { work: done, now: Date.parse(done.until!) + 2 * 86_400_000 }),
+    h(WorkingOn, { aside: nativeAside, now: Date.now() }),
   )
-  assertStringIncludes(html, 'aria-label="Done"')
-  assertStringIncludes(html, '2 days ago')
-  assertStringIncludes(
-    html,
-    '>Helper checked the schedule; Tuesday is free.</',
-  )
+  assertEquals(html.includes('data-working-on'), false)
 })
 
 let failing = (await call(ctx, 'helper_spawn', {

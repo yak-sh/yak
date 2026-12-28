@@ -977,7 +977,11 @@ test('a helper’s page says it is one, where its parent opens, and how it stand
   assertEquals(conversation.helper, undefined)
   assertStringIncludes(
     conversation.html,
-    `You stopped <a href="/chat/${below}">a helper</a>.`,
+    'You stopped this work.',
+  )
+  assertStringIncludes(
+    conversation.html,
+    `<a href="/chat/${below}">Open helper conversation</a>`,
   )
 })
 
@@ -1037,7 +1041,11 @@ test('the conversation draws the helper’s report as the person’s stop', asyn
   })
   assertStringIncludes(
     drawn.html,
-    `You stopped <a href="/chat/${started}">a helper</a>.`,
+    'You stopped this work.',
+  )
+  assertStringIncludes(
+    drawn.html,
+    `<a href="/chat/${started}">Open helper conversation</a>`,
   )
 })
 
@@ -1058,7 +1066,11 @@ test('the conversation draws a fork the Operator stopped as the Operator’s sto
   })
   assertStringIncludes(
     drawn.html,
-    `The Operator stopped <a href="/chat/${fork}">a helper</a>.`,
+    'The Operator stopped this work.',
+  )
+  assertStringIncludes(
+    drawn.html,
+    `<a href="/chat/${fork}">Open helper conversation</a>`,
   )
 })
 

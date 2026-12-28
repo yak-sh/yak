@@ -255,7 +255,7 @@
 .Transcript_Latest {
   display: none;
 }
-.Transcript[data-pending] > .Transcript_Lines > .Transcript_Row:last-child .Transcript_Done {
+.Transcript[data-pending] > .Transcript_Lines > .Transcript_Row:last-child .Transcript_Done:has(+ .Transcript_Latest) {
   display: none;
 }
 .Transcript[data-pending] > .Transcript_Lines > .Transcript_Row:last-child .Transcript_Latest {

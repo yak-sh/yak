@@ -536,7 +536,8 @@ let workingPictures = (helpers: Helper[], opens?: string): Helper[] =>
 
 let pictured = (store: Store, helpers: Helper[], opens?: string) =>
   Promise.all(helpers.map(async (h) => {
-    let picture = await helperPicture(store, h, opens)
+    let entries = h.session ? await linesOf(store, h.session, TAIL) : []
+    let picture = await helperPicture(store, { ...h, entries }, opens)
     return picture ? { ...h, picture } : h
   }))
 
