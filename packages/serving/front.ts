@@ -162,18 +162,17 @@ let claimed = (token: string) => {
  * out: past half its life it is re-minted (session.ts `browsing`, `slid`), and
  * a session with no browser in it gains one. No cookie owes nothing here: a
  * visitor gets their instrument at the first door that uses one. */
-let routedCookie = (req: Request, env: Host) => {
+let routedCookie = (req: Request) => {
   let header = req.headers.get('cookie')
-  let own = hostOf(req, env) == apex(env)
-  return (own ? cookieValue(header, HOST_COOKIE) : null) ?? cookieValue(header)
+  return cookieValue(header, HOST_COOKIE) ?? cookieValue(header)
 }
 
 export let settled = (
   req: Request,
   now: number = Date.now(),
-  env: Host = {},
+  _env: Host = {},
 ): boolean => {
-  let token = routedCookie(req, env)
+  let token = routedCookie(req)
   if (!token) return true
   let claims = claimed(token)
   return !!claims?.via && typeof claims.exp == 'number' &&
@@ -183,15 +182,15 @@ export let settled = (
 /** The session this request's cookie holds where it names a person, read only
  * to route: the kernel serves a signed-in request for a page kept for
  * strangers (kept-page.ts `asked`). */
-let session = (req: Request, env: Host) => {
-  let token = routedCookie(req, env)
+let session = (req: Request) => {
+  let token = routedCookie(req)
   return token && claimed(token)?.person ? token : null
 }
 
 // An existing anonymous browser seal can route to a public query. The
 // gateway still verifies the browser before identifying it in /who.
-let browser = (req: Request, env: Host): boolean => {
-  let token = routedCookie(req, env)
+let browser = (req: Request): boolean => {
+  let token = routedCookie(req)
   let claims = token && claimed(token)
   return !!claims && typeof claims == 'object' && !('person' in claims) &&
     typeof claims.via == 'string'
@@ -288,7 +287,8 @@ export let kept = (
   signal?: AbortSignal,
   countView: (count: () => void) => void = (count) => count(),
 ): Promise<Response | number | null> | null => {
-  let host = hostOf(req, env), path = new URL(req.url).pathname
+  let url = new URL(req.url)
+  let host = hostOf(req, env), path = url.pathname
   if (
     (req.method != 'GET' && req.method != 'HEAD') ||
     platform(host, path, env) || handedOff(host, path, env) ||
@@ -302,7 +302,10 @@ export let kept = (
     !settled(req, Date.now(), env)
   ) return null
   if (host == apex(env)) {
-    if (!isListing(path) || (path == LOGIN && !stranger(req))) return null
+    if (
+      !isListing(path) ||
+      path == LOGIN && (!stranger(req) || url.searchParams.has('app'))
+    ) return null
     return listing(
       req,
       path == '/docs' || path.startsWith('/docs/')
@@ -354,7 +357,7 @@ export let kept = (
     !foreign(host, env) && host.slice(0, -apex(env).length - 1).includes('.')
   ) return null
   if (spaceDoor(path)) return null
-  let person = session(req, env)
+  let person = session(req)
   let read = publicRead(path)
   return asked(
     req,
@@ -395,7 +398,7 @@ export let kept = (
       }),
     person,
     signal,
-    (read == 'query' || read == 'vocab') && browser(req, env) ? {} : undefined,
+    (read == 'query' || read == 'vocab') && browser(req) ? {} : undefined,
   )
 }
 
@@ -794,13 +797,13 @@ let serving = async (
     (documentPath(path) || fixed(path))
   let appFile = appAddress && !appLoad && settled(req, at, env)
   let publicData = host != apex(env) && (read == 'query' || read == 'vocab') &&
-    browser(req, env) &&
+    browser(req) &&
     dataAtEdge(req, path) && shareable(req, path) && settled(req, at, env)
   // Every app file gets a bounded Site head start, a crawler's robots.txt as
   // much as a browser's image, signed in or not. `kept` still uses the legacy
   // Site for a session and rejects stranger-only hits.
   let fileRace = appFile && !uploaded(path)
-  let pageRace = appLoad && !session(req, env) && publicSite(env, host) &&
+  let pageRace = appLoad && !session(req) && publicSite(env, host) &&
     !foreign(host, env) && splitPath(path)
   let race = (fileRace || pageRace) && !cli(req, env) &&
     !req.headers.has('Cloudflare-Workers-Version-Overrides')
@@ -843,7 +846,7 @@ let serving = async (
         : dashboard
         ? req
         : null
-      if (login && !routedCookie(req, env)) {
+      if (login && !routedCookie(req)) {
         let redirect = signInReturn(login, env)
         return finished(
           dashboard ? keep(req, redirect) : redirect,

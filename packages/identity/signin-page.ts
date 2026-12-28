@@ -1,9 +1,8 @@
 // An app's own sign-in page (D-523), at `/_yaks/signin` under the app's
 // address: the app's name, icon, colours and one line of its words, then an
-// email address or mobile number, then the code, all on the app's own host.
-// The page and what it reads off a request are here. Asking for a code,
-// spending one and setting this host's cookie are the host's (`Doors`), which
-// are yaks.app's sign-in's own, with its limits.
+// email address or mobile number, then the code. Browser windows continue
+// at the platform's own origin. Installed windows can still sign in locally
+// with a code that only opens their space.
 //
 // The other ways in (Google, Apple, a passkey) happen at yaks.app's own
 // address: one client is registered with each provider, and a passkey is made
@@ -80,6 +79,8 @@ export type Doors = {
   texts(): Promise<boolean>
   /** what a text agrees to, said under the box */
   note: string
+  /** The ordinary browser uses the platform form; the installed window keeps this one. */
+  apexCodes?: boolean
   /** ask for a code, to be handed back to `back` */
   ask(typed: string, back: string): Promise<Asked>
   /** spend a typed code: signed in here and sent to `back`, or null where
@@ -260,7 +261,10 @@ let why = (said?: string) =>
 
 let send = (label: string) => h(Button, { type: 'submit', mod: 'go' }, label)
 
-type At = { action: string; back: string; env: Host }
+type At = { action: string; back: string; env: Host; errand?: string }
+
+let context = (at: At) =>
+  at.errand ? held('app', at.errand) : held('return', at.back)
 
 // One form, a button a way: the press says which in `with`.
 let waysForm = (at: At, ways: Way[]) =>
@@ -270,7 +274,7 @@ let waysForm = (at: At, ways: Way[]) =>
       h(
         Form,
         { method: 'post', action: at.action, className: 'SignIn_Ways' },
-        held('return', at.back),
+        context(at),
         ...ways.map((way) =>
           h(
             Button,
@@ -288,7 +292,7 @@ let waysForm = (at: At, ways: Way[]) =>
 let addressForm = async (
   app: Drawn,
   at: At,
-  doors: Doors,
+  doors: Pick<Doors, 'stage' | 'texts' | 'ways' | 'note' | 'apexCodes'>,
   said?: string,
   status = 200,
 ) => {
@@ -299,8 +303,13 @@ let addressForm = async (
       why(said),
       h(
         Form,
-        { method: 'post', action: at.action },
-        held('return', at.back),
+        {
+          method: 'post',
+          action: at.action,
+          hidden: doors.apexCodes,
+          'data-local-code': doors.apexCodes || undefined,
+        },
+        context(at),
         h(
           Form.Field,
           null,
@@ -346,6 +355,30 @@ let addressForm = async (
             : null,
         ),
       ),
+      doors.apexCodes
+        ? h(
+          Form,
+          {
+            method: 'post',
+            action: at.action,
+            'data-apex-code': '',
+          },
+          context(at),
+          h(
+            Button,
+            { type: 'submit', name: 'with', value: 'code', mod: 'go' },
+            'Continue with email or text',
+          ),
+        )
+        : null,
+      doors.apexCodes
+        ? h('script', {
+          dangerouslySetInnerHTML: {
+            __html:
+              "if(navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches){document.querySelector('[data-local-code]').hidden=false;document.querySelector('[data-apex-code]').hidden=true}",
+          },
+        })
+        : null,
       ...waysForm(at, ways),
     ],
     doors,
@@ -356,7 +389,7 @@ let addressForm = async (
 let codeForm = (
   app: Look,
   at: At,
-  doors: Doors,
+  doors: Pick<Doors, 'stage'>,
   address: string,
   { said, status = 200, letter }: {
     said?: string
@@ -380,7 +413,7 @@ let codeForm = (
       h(
         Form,
         { method: 'post', action: at.action },
-        held('return', at.back),
+        context(at),
         held('address', address),
         h(
           Form.Field,
@@ -407,7 +440,7 @@ let codeForm = (
       h(
         Form,
         { method: 'post', action: at.action },
-        held('return', at.back),
+        context(at),
         held('address', address),
         h(Button, { type: 'submit' }, 'Send a new code'),
       ),
@@ -424,6 +457,26 @@ let codeForm = (
       )
     ),
   )
+}
+
+/** The app's branded address and code forms, served and posted on the apex. */
+export let apexCodePage = (
+  env: Host,
+  app: Errand,
+  errand: string,
+  doors: Pick<Doors, 'stage' | 'texts' | 'note'>,
+  result?: Asked,
+  mistyped?: string,
+): Response | Promise<Response> => {
+  let at = { action: '/login', back: app.to, env, errand }
+  let forms = { ...doors, ways: () => Promise.resolve([]) }
+  if (mistyped != null) {
+    return codeForm(app, at, forms, mistyped, { said: MISTYPED, status: 400 })
+  }
+  if (!result || 'why' in result) {
+    return addressForm(app, at, forms, result?.why, result?.status)
+  }
+  return codeForm(app, at, forms, result.address, { letter: result.letter })
 }
 
 /** Answer an app's sign-in page. `mount` is the root the app answers at for
@@ -492,7 +545,7 @@ export let signInPage = async (
 /** What an app's page sends to yaks.app with a person signing in there: the
  * app as its page looks, the page itself, where they go back to, the space and
  * app signed in to, and what the browser that began here holds in `BEGAN`. */
-export type Errand = Omit<Look, 'lead'> & {
+export type Errand = Look & {
   page: string
   to: string
   space: string

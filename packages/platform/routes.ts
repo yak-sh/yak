@@ -1238,17 +1238,16 @@ export let aim = (
 export let shownRoot = (req: Request, mount: string): URL =>
   new URL(mount, req.headers.get(ADDRESS) ?? req.url)
 
-// The path a customer's own hostname answers the handoff at (handoff.ts).
+// The path the destination host answers the sign-in handoff at (handoff.ts).
 // Namespaced so an app's own routes do not collide with it.
 export let HANDOFF = '/__yak/signin'
 
-/** Whether this is a custom domain's sign-in handoff, the one identity door
- * a customer's own hostname answers (workers/yak identity.ts `handoff`). */
+/** Whether this is a sign-in handoff on a non-apex host. */
 export let handedOff = (
   host: string,
   pathname: string,
   env: Host = {},
-): boolean => foreign(host, env) && pathname == HANDOFF
+): boolean => host != apex(env) && pathname == HANDOFF
 
 /** Whether a hostname is this machine's: a local dev run's, never deployed. */
 export let loopback = (host: string): boolean =>

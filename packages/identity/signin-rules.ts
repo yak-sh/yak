@@ -296,6 +296,8 @@ export type Arrival = {
   via?: Via
   person?: string
   space?: string
+  /** A code issued before app sign-ins were scoped can still sign in locally. */
+  legacy?: boolean
   source?: string
   arrived?: SignupArrival
   /** The visitor typing it (`visitor`), whose wrong guesses are counted

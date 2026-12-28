@@ -83,6 +83,7 @@ type Guess = {
   newcomer?: string
   person?: string
   space?: string
+  legacy?: boolean
   source?: string
   from?: string
   arrived?: Arrival['arrived']
@@ -389,7 +390,9 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [{
                     held && barred(held.misses, held.here, g.browser, now)
                   ) return []
                   let scoped = all.filter((r) =>
-                    r.signin.person == g.person && r.signin.space == g.space &&
+                    r.signin.person == g.person &&
+                    (r.signin.space == g.space ||
+                      typed && g.legacy && !g.person && !r.signin.space) &&
                     (typed
                       ? !r.signin.browser || r.signin.browser == g.browser
                       : r.signin.code == g.code)

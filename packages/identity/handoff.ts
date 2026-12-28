@@ -99,8 +99,13 @@ export let handoffTo = async (
   env: Host = {},
   space?: string,
   began?: string,
+  zone?: { host: string; space: string },
 ): Promise<string | null> => {
-  let at = await destination(dir, back, env)
+  let urlOnZone = zone && URL.parse(back)
+  let at = zone && urlOnZone && urlOnZone.protocol == 'https:' &&
+      urlOnZone.host == zone.host
+    ? { ...zone, url: urlOnZone }
+    : await destination(dir, back, env)
   if (!at || space && space != at.space) return null
   let { host, url } = at
   let hand: Hand = {
@@ -120,7 +125,7 @@ export let handoffTo = async (
 // A same-host relative path only: a scheme or a `//host` is coerced to '/', so
 // the handoff cannot be bent into a second open redirect off the app's domain.
 export let safeNext = (next: string): string =>
-  next.startsWith('/') && !next.startsWith('//') ? next : '/'
+  next.startsWith('/') && !/^\/[/\\]/.test(next) ? next : '/'
 
 // The person a valid token names, or null. Valid means: written under this
 // secret, unexpired, minted for this host, and not already spent. `spend`
@@ -133,6 +138,7 @@ export let opener = async (
   host: string,
   spend: (jti: string) => Promise<boolean>,
   now: number = Date.now(),
+  at: (hand: Hand) => boolean = () => true,
 ): Promise<
   { person: string; space: string | null; began?: string } | null
 > => {
@@ -141,7 +147,7 @@ export let opener = async (
   if (
     !h || typeof h.person != 'string' || typeof h.jti != 'string' ||
     typeof h.exp != 'number' || h.exp <= sec || h.host != host.toLowerCase() ||
-    h.space != null && (typeof h.space != 'string' || !h.space)
+    h.space != null && (typeof h.space != 'string' || !h.space) || !at(h)
   ) return null
   return await spend(h.jti)
     ? {

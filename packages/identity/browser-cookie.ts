@@ -21,9 +21,10 @@ export let sessionCookie = (
   now: number = Date.now(),
 ): string | null => {
   let header = req.headers.get('cookie')
-  if (hostOf(req, env) != apex(env)) return cookieValue(header)
   return cookieValue(header, HOST_COOKIE) ??
-    (now < SHARED_UNTIL ? cookieValue(header) : null)
+    (hostOf(req, env) != apex(env) || now < SHARED_UNTIL
+      ? cookieValue(header)
+      : null)
 }
 
 // Browsing, page admission and renewal verify the same seal on one request.

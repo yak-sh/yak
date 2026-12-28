@@ -19,7 +19,7 @@
 // is minted as, and the renewal that makes a session slide. The doors that
 // mint one (identity.ts) and the router the renewal hangs off (index.ts) are
 // elsewhere; what a session is belongs beside who is asking.
-import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
+import { COOKIE, cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
 import { domainOf, hostOf } from '@yaks/platform/routes'
 import { seal } from '@yaks/platform/seal'
 import { apex } from '@yaks/platform/host'
@@ -39,6 +39,7 @@ import type { SessionSeed } from './browser-session-rows.ts'
 import {
   type Browser,
   browserOf,
+  hostCookie,
   type Keeping,
   SESSION,
   sessionCookie,
@@ -118,7 +119,9 @@ export let titling = async (
 // handoff each set the cookie themselves, and each knows something about it
 // that a blanket renewal does not.
 let sets = (res: Response) =>
-  new RegExp(`(?:^|,\\s*)${COOKIE}=`).test(res.headers.get('set-cookie') ?? '')
+  res.headers.getSetCookie().some((set) =>
+    set.startsWith(`${COOKIE}=`) || set.startsWith(`${HOST_COOKIE}=`)
+  )
 
 // The instrument each request's browser was given on it, where it came with
 // none: nothing has been written with it, so it holds nothing
@@ -295,6 +298,19 @@ export let sessionsOf = <E extends Keeping>(
     }
   }
 
+  let sessionSet = (
+    req: Request,
+    env: E,
+    token: string,
+    space?: string | null,
+  ) => {
+    let domain = domainOf(req, env)
+    // A space's sign-in must not overwrite the account cookie for other hosts.
+    return space && domain
+      ? hostCookie(token, SESSION)
+      : cookie(token, domain, SESSION)
+  }
+
   let minted = async (
     req: Request,
     env: E,
@@ -304,7 +320,9 @@ export let sessionsOf = <E extends Keeping>(
     prepared?: SessionSeed,
   ) => {
     if (prepared) {
-      return cookie(
+      return sessionSet(
+        req,
+        env,
         await sign({
           person,
           space,
@@ -312,8 +330,7 @@ export let sessionsOf = <E extends Keeping>(
           session: prepared.eid,
           exp: Date.parse(prepared.until) / 1000,
         }, secret),
-        domainOf(req, env),
-        SESSION,
+        space,
       )
     }
     let [browser, current] = await Promise.all([
@@ -329,7 +346,7 @@ export let sessionsOf = <E extends Keeping>(
         ? sessionId(current)
         : crypto.randomUUID(),
     })
-    return cookie(token, domainOf(req, env), SESSION)
+    return sessionSet(req, env, token, space)
   }
 
   /** Explicit sign-out starts fresh guest work. The preceding instrument keeps
@@ -396,23 +413,30 @@ export let sessionsOf = <E extends Keeping>(
       })
       : await seal('browser', { via, exp } satisfies Browser, secret)
     let headers = new Headers(req.headers)
+    let protectedHere = hostOf(req, env) == apex(env) ||
+      cookieValue(headers.get('cookie'), HOST_COOKIE) != null
     let kept = (headers.get('cookie') ?? '').split(';').map((c) => c.trim())
       .filter((c) =>
         c && c.split('=')[0] != COOKIE &&
-        (hostOf(req, env) != apex(env) || c.split('=')[0] != HOST_COOKIE)
+        (!protectedHere || c.split('=')[0] != HOST_COOKIE)
       )
     headers.set(
       'cookie',
       [
         ...kept,
         `${COOKIE}=${token}`,
-        ...hostOf(req, env) == apex(env) ? [`${HOST_COOKIE}=${token}`] : [],
+        ...protectedHere ? [`${HOST_COOKIE}=${token}`] : [],
       ].join('; '),
     )
     let res = await serve(new Request(req, { headers }))
     if (!remember || res.status == 101 || sets(res)) return res
     let out = new Headers(res.headers)
-    out.append('set-cookie', cookie(token, domainOf(req, env), SESSION))
+    out.append(
+      'set-cookie',
+      protectedHere && hostOf(req, env) != apex(env)
+        ? hostCookie(token, SESSION)
+        : sessionSet(req, env, token, claims?.space),
+    )
     return new Response(res.body, {
       status: res.status,
       statusText: res.statusText,
@@ -454,7 +478,9 @@ export let sessionsOf = <E extends Keeping>(
     let headers = new Headers(res.headers)
     headers.append(
       'set-cookie',
-      cookie(
+      sessionSet(
+        req,
+        env,
         await renewed(req, env, env.SESSION_SECRET, {
           person: claims.person,
           space: claims.space,
@@ -462,8 +488,7 @@ export let sessionsOf = <E extends Keeping>(
           session: sessionId(claims),
           exp: Math.floor(Date.now() / 1000) + SESSION,
         }),
-        domainOf(req, env),
-        SESSION,
+        claims.space,
       ),
     )
     return new Response(res.body, {

@@ -19,7 +19,7 @@ let token = await sign({
   exp: Math.floor(Date.now() / 1000) + 3600,
 }, secret)
 
-test('the apex prefers its host cookie; spaces read the shared cookie', () => {
+test('a host-only cookie takes precedence without removing shared sessions', () => {
   for (
     let cookie of [
       `${COOKIE}=planted; ${HOST_COOKIE}=mine; ${COOKIE}=shared`,
@@ -27,7 +27,11 @@ test('the apex prefers its host cookie; spaces read the shared cookie', () => {
     ]
   ) {
     assertEquals(sessionCookie(request('yaks.app', cookie)), 'mine')
-    assertEquals(sessionCookie(request('space.yaks.app', cookie)), 'planted')
+    assertEquals(sessionCookie(request('space.yaks.app', cookie)), 'mine')
+    assertEquals(
+      sessionCookie(request('space.yaks.app', `${COOKIE}=planted`)),
+      'planted',
+    )
   }
   let req = request('yaks.app', `${COOKIE}=shared`)
   assertEquals(sessionCookie(req, {}, SHARED_UNTIL - 1), 'shared')

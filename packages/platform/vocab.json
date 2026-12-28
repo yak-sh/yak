@@ -1290,7 +1290,7 @@
           "ref": "space",
           "death": "cascade",
           "stamped": true,
-          "description": "the space in which the person requested contact verification"
+          "description": "the only space the code can sign in to, or the space in which the person requested contact verification"
         },
         "from": {
           "$id": "urn:uuid:4d1e274c-0c27-4f5a-bcb6-e91f99da492a",

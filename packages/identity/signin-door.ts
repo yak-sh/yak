@@ -96,6 +96,7 @@ import {
 import { strangerName } from './space-name.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import {
+  apexCodePage,
   type Asked,
   awayPage,
   BEGAN,
@@ -192,7 +193,6 @@ import { visitor } from '@yaks/workerd/rate'
 import { type Clock as Time, system } from '@yaks/fp'
 import { place, source, within } from '@yaks/workerd/rate'
 import { browserOf } from './browser-cookie.ts'
-import { domainOf } from '@yaks/platform/routes'
 import type { SessionSeed } from './browser-session-rows.ts'
 import { DASHBOARD, PENCIL } from '@yaks/dashboard/site-nav'
 import {
@@ -275,7 +275,12 @@ export type SignInEnv =
   & Steps
   & Parameters<typeof oidc.begin>[0]
   & Parameters<typeof passkeys.signInOptions>[0]
-  & { SESSION_SECRET?: string; SIGNIN_RATE?: Limiter; CLOCK?: Time }
+  & {
+    SESSION_SECRET?: string
+    SIGNIN_RATE?: Limiter
+    CLOCK?: Time
+    ENVIRONMENT?: string
+  }
 
 type Pressed = { confirm: string; token: string }
 
@@ -582,12 +587,16 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     return env.SESSION_SECRET
   }
 
-  // The custom-domain end of the handoff (index.ts routes HANDOFF here on a
-  // foreign host, before `aimed` would carry it to the app): the person
+  let spaceAtHost = async (env: E, host: string) => {
+    let dir = dirOf(env)
+    let slug = route(host, '/', env).space
+    return slug ? await dir.space(slug) : (await dir.serves(host))?.space
+  }
+
+  // The destination end of the handoff, routed before the app: the person
   // authenticated on the platform and arrived with a one-time token bound to this
   // host. `opener` (handoff.ts) verifies and spends it; on success we mint this
-  // hostname's own host-only cookie — `domainOf` answers '' for a foreign host,
-  // so the cookie sticks to it and no other — and send them on with the token
+  // hostname's own host-only cookie and send them on with the token
   // stripped from the address and no referrer to carry it off the page. A token
   // that fails any check becomes a fresh sign-in on the platform, aimed back at
   // where they were, with consent asked again before a handoff is issued. So
@@ -596,19 +605,23 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
   let handoff = async (req: Request, env: E): Promise<Response> => {
     let url = new URL(req.url)
     let to = safeNext(url.searchParams.get('next') ?? '/')
+    let host = hostOf(req, env)
+    let space = await spaceAtHost(env, host)
+    let began = cookieValue(req.headers.get('cookie'), BEGAN)
     let hand = await opener(
       url.searchParams.get('t') ?? '',
       secret(env),
-      hostOf(req, env),
+      host,
       spender((bundles) => meta(env).apply(bundles, KERNEL)),
+      Date.now(),
+      (hand) =>
+        !!space && (!hand.space || hand.space == space.eid) &&
+        (!hand.began || began == hand.began),
     )
-    let at = await dirOf(env).serves(hostOf(req, env))
-    let elsewhere = !!hand?.began &&
-      cookieValue(req.headers.get('cookie'), BEGAN) != hand.began
-    if (!hand || elsewhere || !at || hand.space && hand.space != at.space.eid) {
+    if (!hand || !space) {
       return redirect(
         `https://${apex(env)}/login?return=${
-          encodeURIComponent(`https://${hostOf(req, env)}${to}`)
+          encodeURIComponent(`https://${host}${to}`)
         }`,
       )
     }
@@ -620,7 +633,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         env,
         secret(env),
         hand.person,
-        at.space.eid,
+        space.eid,
       ),
       'referrer-policy': 'no-referrer',
     })
@@ -775,6 +788,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       /** asked on an app's own sign-in page: the letter's link hands them back
        * there, and the code names the app */
       on?: Errand
+      space?: string
     },
   ) => {
     let { address, ask, on } = o
@@ -790,13 +804,14 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       if (!text && !(await mailable(env))) return { why: NO_MAIL, told: false }
       let session = browserOf(req, env.SESSION_SECRET, env)
       let domain = on && new URL(on.page).hostname
-      let codeHost = domain && foreign(domain, env) ? domain : apex(env)
+      let codeHost = o.space && domain ? domain : apex(env)
       let once = {
         email: address,
         code: ask.code,
         q: o.q || undefined,
         back: o.back || undefined,
         errand: on,
+        space: o.space,
       }
       let letters = text ? [] : await Promise.all([
         onceLink(secret(env), once, apex(env)),
@@ -830,6 +845,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       }
       kept = !!await lodge(meta(env), secret(env), address, ask, o.from, {
         browser,
+        ...o.space ? { space: o.space } : {},
         ...letter?.signup_source ? { letter: letter.entity.eid } : {},
       }, letters)
       if (!kept) return null
@@ -886,6 +902,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       q: string | null
       back: string | null
       on?: Errand
+      space?: string
     },
     c: Clock,
   ): Promise<Asked> => {
@@ -1323,6 +1340,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     from?: string,
     arrived?: Arrival['arrived'],
     app?: boolean,
+    space?: string,
   ): Promise<Arrived | Response> =>
     await guess(store, address, digest, {
       newcomer,
@@ -1331,6 +1349,8 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       from,
       arrived,
       app,
+      space,
+      legacy: !!space,
     }) ??
       askCode({
         address,
@@ -1348,12 +1368,13 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
   let guessed = async (
     env: E,
     req: Request,
-    { address, code, q, back, app, from }: {
+    { address, code, q, back, app, from, space }: {
       address: string
       code: string
       q: string
       back: string
       app: boolean
+      space?: string
       /** the space whose own page it was typed on */
       from?: string
     },
@@ -1382,6 +1403,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         await visitor(secret(env), source(req)),
         origin,
         app,
+        space,
       ))
     return arrived instanceof Response
       ? arrived
@@ -1633,6 +1655,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       session: await sessionStart(req, env),
       newcomer,
       via: 'link',
+      space: once.space,
       app: app ?? !!await appNamed(env, once.q, once.back),
     })
     return arrived && proving(arrived, once.email, newcomer)
@@ -1687,8 +1710,13 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     env: E,
     errand: Errand,
     arrived: Landing,
+    code = false,
   ) => {
-    let to = foreign(new URL(errand.to).hostname, env)
+    let host = new URL(errand.to).hostname
+    let zone = !foreign(host, env)
+    let space = code && zone ? await spaceAtHost(env, host) : null
+    let fallback = code && zone && space?.eid != errand.space
+    let to = fallback ? null : !zone || space
       ? await handoffTo(
         secret(env),
         dirOf(env),
@@ -1698,6 +1726,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         env,
         errand.space,
         errand.nonce,
+        space ? { host, space: space.eid } : undefined,
       )
       : errand.to
     if (!to) return lost(env)
@@ -1731,10 +1760,10 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         )
       : undefined
     // Signed in here, as the app they are going back to reads it: the cookie
-    // of a whole account on our zone, or of this space on its own domain.
+    // held to this space, including on its address under yaks.app.
     let here = (to: string) => ({
       to,
-      space: domainOf(req, env) ? null : space.eid,
+      space: space.eid,
       app: app?.eid,
       from: space.eid,
     })
@@ -1749,6 +1778,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       name,
       icon: new URL(icon, root).href,
       theme: app?.theme,
+      lead: lead?.lead,
       page: page.href,
       to,
       space: space.eid,
@@ -1778,6 +1808,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
             void caught(e, { request: 'sign-in preview', app: app?.eid })
           ),
         note: CODE_NOTE,
+        apexCodes: env.ENVIRONMENT != 'production' || space.slug == 'checks',
         ask: (typed, back) => {
           let c = clock()
           let on = errandTo(back)
@@ -1786,7 +1817,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
               env,
               req,
               typed,
-              { q: null, back, on },
+              { q: null, back, on, space: space.eid },
               c,
             )
             return 'why' in asked ? asked : { ...asked, nonce: on.nonce }
@@ -1802,6 +1833,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
               q: '',
               back: to,
               app: !!app,
+              space: space.eid,
               from: app ? undefined : space.eid,
             }, c)
             return arrived instanceof Response
@@ -1831,7 +1863,9 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
           { name: 'passkey', label: 'Sign in with a passkey' },
         ],
         away: async (way, to) => {
-          let path = way == 'passkey'
+          let path = way == 'code'
+            ? '/login'
+            : way == 'passkey'
             ? PASSKEY
             : Object.hasOwn(oidc.PROVIDERS, way)
             ? oidc.beginPath(way as oidc.Named)
@@ -1904,6 +1938,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     let provider = oidc.routed(path)
     // What an app's page sent somebody here with, to sign in by Google, Apple
     // or a passkey (@yaks/identity/signin-page `sendAway`).
+    let appCode = hostOf(req, env) == apex(env) && path == '/login'
     let sent = req.method == 'GET' &&
         (path == PASSKEY || provider?.at == 'begin')
       ? url.searchParams.get('app')
@@ -1917,6 +1952,35 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       !await browserOf(req, env.SESSION_SECRET, env)
     ) {
       return browsing(req, env, (browser) => ours(browser, env))
+    }
+    let codePage = async (sent: string, field?: (name: string) => string) => {
+      let errand = await errandIn(secret(env), sent)
+      if (!errand) return signCard(env, { why: LAPSED, status: 400 })
+      let doors = { stage: staged, texts: () => textable(env), note: CODE_NOTE }
+      if (!field) return apexCodePage(env, errand, sent, doors)
+      let { to: back, app, space } = errand
+      let address = canon(field('address'))
+      let code = field('code')
+      let c = clock()
+      if (!code) {
+        let asked = await askedFor(env, req, address, {
+          q: null,
+          back,
+          on: errand,
+        }, c)
+        return apexCodePage(env, errand, sent, doors, asked)
+      }
+      let arrived = await guessed(env, req, {
+        address,
+        code,
+        q: '',
+        back,
+        app: !!app,
+        from: space,
+      }, c)
+      return arrived instanceof Response
+        ? apexCodePage(env, errand, sent, doors, undefined, address)
+        : returned(req, env, errand, arrived, true)
     }
     return identityRoute(req, {
       provider,
@@ -2065,6 +2129,8 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         return signCard(env, { by: await dir.nameAt(inviter) ?? '' })
       },
       signIn: async () => {
+        let errand = appCode && url.searchParams.get('app')
+        if (errand) return codePage(errand)
         let back = url.searchParams.get('return')
         // Signed in already: skip the email box. `landed` asks for consent on
         // a customer's own hostname, follows our zone and refuses a stranger's
@@ -2123,6 +2189,8 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       // The box was `email` before it took a number, and a card a browser still
       // holds from before posts that name.
       mailCode: () => {
+        let errand = appCode && field('app')
+        if (errand) return codePage(errand, field)
         let typed = field('address') || field('email')
         let q = field('q') || null
         let back = field('return') || null

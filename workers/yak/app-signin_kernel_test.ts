@@ -19,6 +19,9 @@ import {
 import { vaulted } from './testing.ts'
 import { PROVIDERS } from '@yaks/identity/oidc'
 import { verify } from '@yaks/identity/token'
+import { mint } from '@yaks/identity/signin'
+import { browserOf } from '@yaks/identity/browser-cookie'
+import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { seal } from '@yaks/platform/seal'
@@ -111,7 +114,7 @@ let browser = (host: string, agent = '') => {
       text: await r.text(),
     }
   }
-  return { ask, asked }
+  return { ask, asked, jar }
 }
 
 let read = (text: string) => parseHTML(text).document
@@ -253,8 +256,8 @@ test("a letter's link opened on another device asks before the app's domain", as
 
 test("a link sent to an app's address before is spent on yaks.app", async () => {
   let b = browser(shop), email = buyer()
-  await b.ask('/_yaks/signin', { address: email })
-  let code = /\b\d{6}\b/.exec((await letter(k, email, 'code')).subject)![0]
+  await b.ask('/_yaks/signin')
+  let code = (await mint(meta(env), k.secret, email))!
   let once = { email, code, back: `https://${shop}/?order=7` }
   let t = await seal('link', { once }, k.secret)
   for (
@@ -274,7 +277,7 @@ test("a link sent to an app's address before is spent on yaks.app", async () => 
   ok((await me(b, '/api/me')).person)
 })
 
-test("the app's page on the space's address signs in for the apex", async () => {
+test('a code entered at a space signs in only on that space', async () => {
   let host = `${owner.name}.${k.host}`
   let b = browser(host), email = buyer()
   let at = `/${app}/_yaks/signin`
@@ -296,9 +299,61 @@ test("the app's page on the space's address signs in for the apex", async () => 
     return: 'https://elsewhere.example/',
   })
   equal(inn.location, `https://${host}/${app}/`)
-  let session = inn.set.find((c) => c.startsWith('yak_session='))!
-  ok(session.toLowerCase().includes(`domain=${k.host}`))
+  let session = inn.set.find((c) => c.startsWith(`${HOST_COOKIE}=`))!
+  ok(session && !/domain=/i.test(session))
+  let claims = await verify(b.jar.get(HOST_COOKIE)!, k.secret)
+  equal(claims?.space, (await k.dir.space(owner.name))?.eid)
   ok((await me(b, `/${app}/api/me`)).person)
+})
+
+test('a browser enters its code on yaks.app and returns without sharing cookies', async () => {
+  let host = `${owner.name}.${k.host}`
+  let b = browser(host), apex = browser(k.host), email = buyer()
+  let at = `/${app}/_yaks/signin`, back = `/${app}/?order=7`
+  let page = read(
+    (await b.ask(`${at}?return=${encodeURIComponent(back)}`)).text,
+  )
+  ok(page.querySelector('[data-apex-code] button[value=code]'))
+  ok(page.querySelector('[data-local-code][hidden]'))
+  let away = await b.ask(at, { with: 'code', return: back })
+  let target = new URL(away.location!)
+  equal(target.host, k.host)
+  let branded = read((await apex.ask(path(target.href))).text)
+  equal(
+    branded.querySelector('h1')?.textContent,
+    page.querySelector('h1')?.textContent,
+  )
+  ok(branded.querySelector('input[name=address]'))
+  let context = branded.querySelector('input[name=app]')!.getAttribute('value')!
+  let sent = await apex.ask('/login', { app: context, address: email })
+  ok(read(sent.text).querySelector('input[name=code]'))
+  let got = await letter(k, email, 'code')
+  ok(got.body.includes(`Enter this code only on ${k.host}.`))
+  let code = /\b\d{6}\b/.exec(got.subject)![0]
+  let inn = await apex.ask('/login', { app: context, address: email, code })
+  equal(inn.status, 303)
+  let handoff = new URL(inn.location!)
+  equal([handoff.host, handoff.pathname], [host, '/__yak/signin'])
+  let wrongWindow = await browser(host).ask(path(handoff.href))
+  equal(new URL(wrongWindow.location!).host, k.host)
+  let resumed = await b.ask(path(handoff.href))
+  equal([resumed.status, resumed.location], [303, back])
+  let claims = await verify(b.jar.get(HOST_COOKIE)!, k.secret)
+  equal(claims?.space, (await k.dir.space(owner.name))?.eid)
+  equal((await me(b, `/${app}/api/me`)).person, claims?.person)
+})
+
+test('an already-sent code still opens the original app page', async () => {
+  let host = `${owner.name}.${k.host}`, b = browser(host), email = buyer()
+  let at = `/${app}/_yaks/signin`
+  await b.ask(at)
+  let cookie = `${COOKIE}=${b.jar.get(COOKIE)}`
+  let req = new Request(`https://${host}${at}`, { headers: { cookie } })
+  let via = (await browserOf(req, k.secret))!.via
+  let code = (await mint(meta(env), k.secret, email, '', { browser: via }))!
+  equal((await b.ask(at, { address: email, code })).status, 303)
+  let claims = await verify(b.jar.get(HOST_COOKIE)!, k.secret)
+  equal(claims?.space, (await k.dir.space(owner.name))?.eid)
 })
 
 // On the app's page, press `way` and follow it to yaks.app's address.

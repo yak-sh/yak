@@ -67,6 +67,8 @@ export let MOST = 365
 export type Once = {
   email: string
   code: string
+  /** The code was issued for this space, rather than the whole account. */
+  space?: string
   /** The authorize request in flight, whose consent card follows signing in. */
   q?: string
   /** Where they were headed when they were asked to sign in. */

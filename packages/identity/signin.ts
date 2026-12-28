@@ -317,6 +317,7 @@ export let guess = async (
     from,
     arrived,
     app,
+    legacy,
   }: Arrival = {},
 ): Promise<Arrived | null> => {
   for (;;) {
@@ -328,7 +329,9 @@ export let guess = async (
           code: want,
           via,
           ...(newcomer ? { newcomer } : {}),
-          ...(person ? { person, space, source } : {}),
+          ...(person ? { person, source } : {}),
+          ...(space ? { space } : {}),
+          ...(legacy ? { legacy } : {}),
           ...(session ? { session } : {}),
           ...(browser ? { browser } : {}),
           ...(from ? { from } : {}),

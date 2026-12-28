@@ -98,7 +98,7 @@ let asked = (cookie: string) =>
     headers: { cookie },
   })
 
-let value = (set: string) => set.slice(`${COOKIE}=`.length, set.indexOf(';'))
+let value = (set: string) => set.slice(set.indexOf('=') + 1, set.indexOf(';'))
 let cookieSet = (response: Response) =>
   response.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`)) ??
     null
