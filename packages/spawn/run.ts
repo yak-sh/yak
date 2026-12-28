@@ -53,7 +53,7 @@ import { type Clock, system as systemClock } from '@yaks/fp'
 // the other on an entry.
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { type Built, line, sub } from '@yaks/query'
+import { line } from '@yaks/query'
 import { guarded, token } from '@yaks/graph/guard'
 import { enqueue, sleep } from '@yaks/effects'
 import type { Room } from '@yaks/machine/room'
@@ -1337,19 +1337,27 @@ let readOn = async (g: Graph, session: string, o: Opts): Promise<void> => {
   }
 }
 
-// Another reboot can arrive after the watcher records the first one, before
-// it queues the continuation. Take responsibility for that final import.
-let finishReboot = async (g: Graph, session: string): Promise<boolean> => {
-  let row = await ran(g, session)
-  if (comp(row, EXIT)?.reason != 'reboot') return false
+// Final import belongs to one watcher, including when a reboot or worker
+// restart left an exit in the graph but not an ending in the transcript.
+let takeEnding = async (g: Graph, row: Bundle): Promise<boolean> => {
   let watcher = await watcherOf(g, row)
   if (watcher == 'reading') return false
   if (watcher == 'self') return true
   let p = proc(row)
   return guarded(g, [{
-    entity: { eid: session },
+    entity: { eid: row.entity.eid },
     [PROCESS]: { watcher: selfEid() },
-    $was: { [PROCESS]: { pid: token(p?.pid), watcher: token(p?.watcher) } },
+    $was: {
+      [PROCESS]: {
+        pid: token(p?.pid),
+        watcher: token(p?.watcher),
+        request: token(p?.request),
+      },
+      [EXIT]: {
+        code: token(comp(row, EXIT)?.code),
+        reason: token(comp(row, EXIT)?.reason),
+      },
+    },
   }])
 }
 
@@ -1452,37 +1460,10 @@ let again = async (g: Graph, row: Bundle, o: Opts): Promise<void> => {
   await readOn(g, session, o)
 }
 
-/**
- * Pick every managed session back up. Call it once at start-up, before
- * serving: every run nobody reads is taken up ({@link takeUp}); one that ended
- * while we were away is stamped now, and the lines it wrote in between are
- * imported in the same pass. So is a run that ended while nobody was reading
- * its log, whose transcript still reads as going: it is read to its end, and
- * its ending written.
- *
- * ```ts
- * import { resume } from '@yaks/spawn'
- *
- * // let runs = await resume(graph)
- * ```
- */
-export let resume = async (g: Graph, o: Opts = {}): Promise<Run[]> => {
-  let runs = await takeUp(g, o)
-  // A run asked here that is over, but whose request has no ending after it,
-  // was left unread partway. Each run asks once and ends once, so a session
-  // with more requests than stops is looked at.
-  let counts = async (q: Built) =>
-    new Map(
-      (await g.rows(line`${sub(q)}&.tally=entry.session`))
-        .map((r) => [String(r.value), Number(r.n)]),
-    )
-  let [asks, over] = await Promise.all([
-    counts(line`.using&!ask`),
-    counts(line`.stop`),
-  ])
-  // A provider can print its stop before the process exits. Logs remain
-  // until final import and completion succeed, so those left on disk also
-  // need a final pass. Cleaned historical runs owe no new notification.
+// A provider can print its stop before the process exits. Its output file
+// stays until final import and completion succeed, so look at it regardless
+// of the transcript's ending. Ignore files that belong to other processes.
+let logsOf = async (o: Opts): Promise<Set<string>> => {
   let logs = new Set<string>()
   let dir = paths('', o).out.replace(/\/[^/]*$/, '')
   try {
@@ -1494,25 +1475,75 @@ export let resume = async (g: Graph, o: Opts = {}): Promise<Run[]> => {
   } catch (error) {
     if (!(error instanceof disk.errors.NotFound)) throw error
   }
-  let read = new Set(runs.map((r) => r.eid))
-  // Project the eids and exit reasons to keep start-up reads small. More
-  // requests than stops only says where to look: a run
-  // carried on can end once for both, so one whose newest request has its
-  // ending is over, and its report was given then.
-  let ended = (await g.read(
-    line`.${SESSION}&.${PROCESS}&.${EXIT}&.fields=entity.eid,exit.reason`,
-  )).filter((row) => !read.has(row.entity.eid))
-  for (let row of ended) {
+  return logs
+}
+
+// Seek receipts by the request each process took, not by counting historical
+// entries. The work for a settled run is an indexed lookup, even if its
+// transcript has millions of entries. Older processes without a request key
+// use the transcript check while the session is still open.
+let receipted = async (g: Graph, rows: Bundle[]): Promise<Set<string>> => {
+  let requests = rows.flatMap((row) => {
+    let request = proc(row)?.request
+    return request ? [request] : []
+  })
+  let found = new Set<string>()
+  for (let i = 0; i < requests.length; i += 128) {
+    for (
+      let row of await g.read(
+        line`.ask.through=${
+          requests.slice(i, i + 128)
+        }&.stop&!lines&.fields=ask.through`,
+        { keyed: true },
+      )
+    ) found.add(str(comp(row, 'ask')?.through))
+  }
+  return found
+}
+
+/**
+ * Adopt live runs and finish importing exited runs that still have a log or
+ * no ending for the request they took. Call once on startup.
+ *
+ * ```ts
+ * import { resume } from '@yaks/spawn'
+ *
+ * // let runs = await resume(graph)
+ * ```
+ */
+export let resume = async (g: Graph, o: Opts = {}): Promise<Run[]> => {
+  let runs = await takeUp(g, o)
+  let [logs, exited] = await Promise.all([
+    logsOf(o),
+    g.read(
+      line`.${SESSION}&.${PROCESS}&.${EXIT}&.fields=session.ended,process.request,process.pid,process.watcher,exit.code,exit.reason`,
+    ),
+  ])
+  let adopted = new Set(runs.map((r) => r.eid))
+  let candidates = exited.filter((row) =>
+    !adopted.has(row.entity.eid) &&
+    (logs.has(row.entity.eid) || proc(row)?.request ||
+      !comp(row, SESSION)?.ended)
+  )
+  let receipts = await receipted(
+    g,
+    candidates.filter((row) => !logs.has(row.entity.eid)),
+  )
+  for (let row of candidates) {
     let eid = row.entity.eid
-    let short = (asks.get(eid) ?? 0) > (over.get(eid) ?? 0)
-    if (
-      (
-        logs.has(eid) ||
-        short && !await answered(g, eid, await latestRequest(g, eid))
-      ) && (comp(row, EXIT)?.reason != 'reboot' || await finishReboot(g, eid))
-    ) {
-      await readOn(g, eid, o)
+    let active = proc(row)?.request
+    let log = logs.has(eid)
+    if (!log) {
+      if (active && receipts.has(active)) continue
+      let request = active
+        ? await one(g, active, ['entry'])
+        : await latestRequest(g, eid)
+      if (!request || await answered(g, eid, request)) continue
     }
+    // An old log without a recorded request cannot tell which attempt its
+    // watcher ended. Leave its watcher alone unless recovering a reboot.
+    let claims = !log || active || comp(row, EXIT)?.reason == 'reboot'
+    if (!claims || await takeEnding(g, row)) await readOn(g, eid, o)
   }
   return runs
 }

@@ -75,7 +75,12 @@ export let adopting =
       detach: detaching(o, host),
       reveal: revealing(o, host),
     }
-    await resume(host.graph, opts).catch(report)
+    let at = performance.now()
+    await resume(host.graph, opts).then(() => {
+      console.info(
+        `spawn recovery checked in ${Math.round(performance.now() - at)} ms`,
+      )
+    }, report)
     let swept = Date.now()
     while (!signal.aborted) {
       await sleep(o.look ?? LOOK, signal)

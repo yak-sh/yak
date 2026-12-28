@@ -1483,6 +1483,38 @@ test('a run that ended while nobody read its log is read to its end on start-up'
   }
 })
 
+test('start-up records an unanswered exit even without its output file', async () => {
+  let { g, dir, close } = await logged([], 1)
+  let watcher = mint()
+  let releases: (() => Promise<void>)[] = []
+  let detach = detached((release) => void releases.push(release))
+  try {
+    Deno.removeSync(`${dir}/S1.out`)
+    await g.apply([
+      { entity: { eid: watcher }, process: { pid: 1 }, exit: {} },
+      {
+        entity: { eid: 'S1' },
+        session: { ended: true },
+        process: { watcher, request: 'E1' },
+      },
+    ])
+    await resume(g, {
+      dir,
+      adapters: { fake: claude },
+      detach,
+      report: () => {},
+    })
+    for (let release of releases) await release()
+    let stops = (await entries(g)).filter((row) => row.stop)
+    assertEquals(stops.map((row) => comp(row, 'ask').through), ['E1'])
+    releases.length = 0
+    await resume(g, { dir, adapters: { fake: claude }, detach })
+    assertEquals(releases.length, 0)
+  } finally {
+    close()
+  }
+})
+
 test('a run carried on and ended once is over: a start-up does not report it again', async () => {
   let { g, dir, close } = await logged(said)
   let releases: (() => Promise<void>)[] = []
