@@ -4,7 +4,14 @@ import { render } from '@yaks/react/draw'
 import { navigable } from '@yaks/ui/navigable'
 import { LEAVE } from '@yaks/ui/navigate'
 import { openOverlay } from '@yaks/ui/overlays'
-import { Combobox, ErrorNotice, marked, Modal, Notice } from '@yaks/ui/parts'
+import {
+  Combobox,
+  ErrorNotice,
+  marked,
+  Modal,
+  Notice,
+  Palette,
+} from '@yaks/ui/parts'
 import { createElement as h } from 'react'
 import type { Destination, Search } from './jump.ts'
 
@@ -75,33 +82,37 @@ let open = (
                 'min(calc(var(--viewport-height, 100dvh) * .1), 5rem)',
             },
           },
-          h(Combobox, {
-            inline: true,
-            autoFocus: true,
-            type: 'search',
-            defaultValue: initial,
-            placeholder: label,
-            'aria-label': label,
-            options: results.map((
-              { href, title, group, subtitle, fullText },
-            ) => ({
-              value: href,
-              label: title,
-              note: group,
-              group: fullText ? 'matches' : 'shortcuts',
-              subtitle: subtitle && marked(subtitle),
-            })),
-            active,
-            onActive: (index) => {
-              selected = results[index]?.href
-              if (index != active) draw(status, failed)
-            },
-            onText: ask,
-            onChoose: choose,
-          }),
-          failed
-            ? h(ErrorNotice, null, status)
-            : h(Notice, { role: 'status' }, status),
+          h(
+            Palette.Search,
+            null,
+            h(Combobox, {
+              inline: true,
+              autoFocus: true,
+              type: 'search',
+              defaultValue: initial,
+              placeholder: label,
+              'aria-label': label,
+              options: results.map((
+                { href, title, group, subtitle, fullText },
+              ) => ({
+                value: href,
+                label: title,
+                note: group,
+                group: fullText ? 'matches' : 'shortcuts',
+                subtitle: subtitle && marked(subtitle),
+              })),
+              active,
+              onActive: (index) => {
+                selected = results[index]?.href
+                if (index != active) draw(status, failed)
+              },
+              onText: ask,
+              onChoose: choose,
+            }),
+            failed
+              ? h(ErrorNotice, null, status)
+              : h(Notice, { role: 'status' }, status),
+          ),
         ),
       ),
       root,

@@ -105,6 +105,7 @@ export let WORN: string[] = [
   'Lightbox',
   'Annotated',
   'Preview',
+  'Palette',
   'Composer',
   'Popover',
   'Skip',

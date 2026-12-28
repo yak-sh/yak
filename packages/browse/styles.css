@@ -553,6 +553,12 @@ html {
   color: var(--text);
 }
 
+/* In the search palette a row's words start where its icon and hint do: its
+   own padding reaches out into the palette's. */
+.Palette_Hit > :is(.ListTile, .Row) {
+  margin-inline: calc(-1 * var(--half-gap));
+}
+
 /* A task's or a board's line: dot + wrapping title, then the shared meta
    line at dense scale. In a board's column it is a Trello-shaped card, the
    card its item's (.Board_Item). */

@@ -6,7 +6,7 @@
   background: color-mix(in srgb, var(--bg) 45%, transparent);
 }
 .Palette_Box {
-  width: min(600px, 92vw);
+  width: min(600px, 92%);
   max-height: calc(var(--viewport-height, 100dvh) * .76);
   margin: calc(var(--viewport-height, 100dvh) * .12) auto 0;
   background: var(--card);
@@ -20,12 +20,44 @@
   display: flex;
   align-items: center;
   gap: var(--half-gap);
-  padding-left: var(--gap);
+  min-block-size: 3rem;
+  padding-inline: var(--gap) var(--half-gap);
   border-bottom: 1px solid var(--border);
+  font-size: max(1rem, var(--size));
   color: var(--muted); /* the glyph; the input restores its own ink */
 }
+/* The input is as tall as its line, so a tap anywhere on it types. */
 .Palette_Line > .Field {
   flex: 1;
+  min-inline-size: 0;
+  align-self: stretch;
+}
+.Palette_Line > :is(.Palette_Page, .Button) {
+  flex: none;
+  justify-content: center;
+  min-inline-size: max(var(--control-small), var(--tap));
+  min-block-size: max(var(--control-small), var(--tap));
+}
+/* The same search with a framed field, inside a card: the glyph, the choices
+   and what is said under them start on one edge, the field's own padding in. */
+.Palette_Search {
+  --control-height: 3rem;
+  --palette-edge: calc(.75rem + 1px);
+  display: grid;
+  gap: var(--half-gap);
+  min-inline-size: 0;
+}
+.Palette_Search > .Field_Search > .Glyph {
+  inset-inline-start: var(--palette-edge);
+}
+.Palette_Search > .Choices_List > .Choices_Item {
+  padding-inline: var(--palette-edge);
+}
+.Palette_Search > .Choices_List > .Choices_Rule {
+  margin-inline: var(--palette-edge);
+}
+.Palette_Search > .Notice {
+  padding-inline: var(--palette-edge);
 }
 /* The board chip mid-flight: the veil stops catching pointers so the
    drop hit-tests through to the canvas, and fades to show the target. */
@@ -37,7 +69,6 @@
   display: flex;
   align-items: center;
   padding: var(--half-gap);
-  margin-right: var(--half-gap);
   color: var(--muted);
   background-color: transparent;
   border: 0;
@@ -58,6 +89,12 @@
 .Palette_Hit {
   padding: 2px var(--gap);
   cursor: pointer;
+}
+.Palette_Hit:last-child {
+  margin-bottom: var(--half-gap);
+}
+.Palette_Box > .Loading {
+  padding-inline: var(--gap);
 }
 .Palette_Hit-sel {
   background-color: var(--soft);
