@@ -205,13 +205,14 @@ export let driver = (
   observe?: Observe,
   measure?: Measure,
   physical = false,
+  ownWords = physical,
 ): Driver => {
   let reported = false
   // What this object's statements may cost together (./ceiling.ts).
   let bound = bounded(durable)
   let shared = connections.get(durable)
   if (!shared) connections.set(durable, shared = {})
-  let stored: typeof shared = physical ? {} : shared
+  let stored: typeof shared = ownWords ? {} : shared
   // The cursor is lazy: draining it is what runs the statement.
   let execute = (s: Stmt, counts?: Record<string, number>): Row[] => {
     // A stopped object's refusal is the caller's to wait out, not the
@@ -332,6 +333,14 @@ export let driver = (
     connection: shared,
   })
 }
+
+/** A branch shares SQLite's revision, but not the vocabulary that renders its SQL.
+ * A live release or another branch must not change what this one reads or writes. */
+export let branchDriver = (
+  durable: DurableStorage,
+  observe?: Observe,
+  measure?: Measure,
+): Driver => driver(durable, observe, measure, false, true)
 
 /**
  * A {@link driver} whose statements are counted against the object's ceiling

@@ -13,11 +13,14 @@ import {
   insert,
   lit,
   or,
+  revision,
   select,
+  storeAs,
   table,
   val,
 } from '@yaks/sql'
-import { driver, type DurableStorage } from './sql.ts'
+import { branchDriver, driver, type DurableStorage } from './sql.ts'
+import { loadVocab } from '@yaks/vocab'
 import { queryMemory } from './query-memory.ts'
 import { durable } from './testing.ts'
 
@@ -372,4 +375,42 @@ test('a transaction that rolls back takes back the schema its first statements s
     })
   )
   ok(!item().includes('mood'), item())
+})
+
+test('a branch keeps its SQL words when a release or another branch binds new words', () => {
+  using storage = durable()
+  let main = driver(storage)
+  let branch = branchDriver(storage)
+  let other = branchDriver(storage)
+  let word = crypto.randomUUID()
+  let v = loadVocab({
+    $defs: {
+      filing: {
+        $id: `urn:uuid:${word}`,
+        component: true,
+        properties: { status: { type: 'string' } },
+      },
+    },
+  })
+  storeAs(branch, v)
+  let before = revision(branch, 'schema')
+  main.query({
+    t: 'create table',
+    name: word,
+    cols: [{ name: 'entity', type: 'integer' }, {
+      name: 'status',
+      type: 'text',
+    }],
+  })
+  ok(revision(branch, 'schema') > before)
+  storeAs(main, loadVocab({}))
+  storeAs(other, loadVocab({}))
+  branch.query(insert('filing', { entity: 1, status: 'Filed' }))
+  equal(
+    branch.query(select({
+      cols: [col('status')],
+      from: table('filing'),
+    })),
+    [{ status: 'Filed' }],
+  )
 })

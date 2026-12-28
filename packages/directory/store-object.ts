@@ -289,7 +289,7 @@ import { versions } from '@yaks/platform/config'
 import { privacyRules } from '@yaks/member/privacy-move'
 import { appConfig } from '@yaks/platform/config'
 import { copying } from '@yaks/durable-object/copy-door'
-import { freely } from '@yaks/durable-object/sql'
+import { branchDriver, freely } from '@yaks/durable-object/sql'
 import { expireDirect, nextDirect } from '@yaks/chat'
 import { mailTags } from '@yaks/mail/sending'
 import { ledger } from '@yaks/connector/call-ledger'
@@ -1040,7 +1040,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
       defect(error, { request: 'store', store: name })
     let branches = branchStorage({
       main: drive,
-      drive: () => driver(ctx.storage, observe, this.#measure),
+      drive: () => branchDriver(ctx.storage, observe, this.#measure),
       opened: forks,
       said: (id) => this.#memory.slots.said(id),
       shape: (said) => this.#fitting.shape(said),
