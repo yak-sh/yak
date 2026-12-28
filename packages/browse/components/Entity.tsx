@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import { createContext, useContext } from 'react'
 import '../domain-host.tsx'
+import './Part.tsx'
 import { views as commentViews } from '@yaks/kernel/component-views'
 import { domainBundle } from '../domain-host.tsx'
 import { inspectViews } from './inspect.tsx'
@@ -293,6 +294,13 @@ define([
   { view: 'Tasks', match: and(), Render: Tasks },
   { view: 'Runs', match: and(), Render: Runs },
   { view: 'Similar', match: and(), Render: Similar },
+  // A reply's part (./Part.tsx) is the tile every entity stands for, unless a
+  // package says what one of its own is.
+  {
+    view: 'Part',
+    match: and(),
+    Render: ({ e }) => <Entity eid={e.eid} view='Tile' />,
+  },
   { view: 'Comments', match: and(), Render: Talkback },
   // The conversation alone, which a topic's page asks for as its Ask part.
   // Named when it draws, not here: ./Chat.tsx imports this module, so when it

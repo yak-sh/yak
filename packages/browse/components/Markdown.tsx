@@ -49,14 +49,22 @@ export let code = (text: string, language?: string): Run[] =>
     i ? [{ text: '\n', classes: [] }, ...line] : line
   )
 
+// A `show` block is drawn by ./Part.tsx, which says so as it loads: it draws
+// entities, which draw Markdown, so this module can't import it.
+let shows: Options['part']
+export let showParts = (draw: Options['part']) => {
+  shows = draw
+}
+let part: Options['part'] = (shown) => shows?.(shown)
+
 /** What browse gives every Markdown beneath it, inspect pages included. */
-export let host: Options = { refs: refs(), ids: heldId, code }
+export let host: Options = { refs: refs(), ids: heldId, code, part }
 
 let hosts = new Map<string, Options>()
 let hosted = (repo?: string | null) => {
   let key = repo ?? ''
   let found = hosts.get(key)
-  if (!found) hosts.set(key, found = { refs: refs(repo), ids: heldId, code })
+  if (!found) hosts.set(key, found = { ...host, refs: refs(repo) })
   return found
 }
 
