@@ -254,7 +254,7 @@ test('then one box takes an email or a mobile number, with what a number agrees 
 test('the platform texts the code and the code form names the mobile number', () => {
   assertEquals(asked.status, 200)
   assertEquals([sent.from, sent.to], [FREE, NUMBER])
-  assertEquals(sent.text, codeText(code))
+  assertEquals(sent.text, codeText(code, undefined, k.host))
   assert(codeCard.body.textContent!.includes('(269) 555-0142'))
   assertEquals(
     codeCard.querySelector('form[action="/login/code"] input[name="address"]')
@@ -274,7 +274,7 @@ test('the code lands a new person wearing the number, on their own space, not ye
 test("a number signing in for an app's return is sent the code and nothing else", () => {
   assert(shopper, 'the code signed them in')
   assertEquals(shopTexts.map((t) => t.text), [
-    codeText(shopCode, 'Bound Books'),
+    codeText(shopCode, 'Bound Books', k.host),
   ])
   assertEquals(shopperSpaces, [])
 })

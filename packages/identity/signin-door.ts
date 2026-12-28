@@ -789,6 +789,8 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       // none of its hour's letters (signin.ts sends) on it.
       if (!text && !(await mailable(env))) return { why: NO_MAIL, told: false }
       let session = browserOf(req, env.SESSION_SECRET, env)
+      let domain = on && new URL(on.page).hostname
+      let codeHost = domain && foreign(domain, env) ? domain : apex(env)
       let once = {
         email: address,
         code: ask.code,
@@ -805,13 +807,15 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         on?.name ?? appNamed(env, o.q, o.back),
       ]).then(([link, greeted, shop]) =>
         letterRows(
-          shop ? shopLetter(address, ask.code, link, shop) : codeLetter(
-            address,
-            ask.code,
-            link,
-            greeted ? 'back' : 'new',
-            env,
-          ),
+          shop
+            ? shopLetter(address, ask.code, link, shop, codeHost)
+            : codeLetter(
+              address,
+              ask.code,
+              link,
+              greeted ? 'back' : 'new',
+              env,
+            ),
           env,
         )
       )
@@ -836,6 +840,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
           text: codeText(
             ask.code,
             on?.name ?? await appNamed(env, o.q, o.back),
+            codeHost,
           ),
         })
         return null

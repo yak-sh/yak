@@ -144,6 +144,7 @@ test("a stranger signs in on the app's page at its own domain", async () => {
   ok(read(sent.text).querySelector('input[name=code]'))
   let got = await letter(k, email, 'code')
   equal(got.name, 'Bound Books')
+  ok(got.body.includes(`Enter this code only on ${shop}.`))
   let code = /\b\d{6}\b/.exec(got.subject)![0]
 
   let wrong = code == '000000' ? '111111' : '000000'

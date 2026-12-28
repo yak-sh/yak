@@ -46,7 +46,7 @@ import { minted } from '@yaks/store/page-wire'
 import { secretKey } from '@yaks/secrets/signed'
 
 import { type NameSource, nameVersion } from '@yaks/member/person-naming'
-import { type Host, signupAddress } from '@yaks/platform/host'
+import { apex, type Host, signupAddress } from '@yaks/platform/host'
 import type { Letter } from '@yaks/mail/directory-letter'
 import type { SessionSeed } from './browser-session-rows.ts'
 
@@ -59,15 +59,14 @@ export let VISITS = 5
 
 export { CODE_NOTE } from './signin-copy.ts'
 
-/** The text a code goes out in. With no app named it is the sample the
- * toll-free verification was filed with (T-138775). For an app's sign-in the
- * app's name follows the brand, `yaks.app: your <App> sign-in code is …`, and
- * the brand still leads with STOP and HELP after it. iOS offers a texted code
- * on the card's `one-time-code` box by itself. */
-export let codeText = (code: string, shop?: string) =>
-  `yaks.app: your ${
-    shop ? `${shop} ` : ''
-  }sign-in code is ${code}. It expires in 10 minutes. Reply STOP to opt out, HELP for help.`
+let typeAt = (host: string) => `Enter this code only on ${host}.`
+
+/** A sign-in text names the host that accepts the code. Contact verification
+ * omits the host because it does not open a sign-in session. */
+export let codeText = (code: string, shop?: string, host?: string): string =>
+  `yaks.app: your ${shop ? `${shop} ` : ''}sign-in code is ${code}. ${
+    host ? `${typeAt(host)} ` : ''
+  }It expires in 10 minutes. Reply STOP to opt out, HELP for help.`
 
 // What the Operator says to someone it has not met and to someone who already
 // has a space (identity.ts `met`): the one letter's only difference.
@@ -105,7 +104,7 @@ export let codeLetter = (
   name: 'yaks.app Operator',
   replyTo: signupAddress(env),
   body: `${GREETING[met].hi}\n\n` +
-    `Your sign-in code is ${code}.\n\n` +
+    `Your sign-in code is ${code}. ${typeAt(apex(env))}\n\n` +
     `Or sign in with one click: ${link}\n\n` +
     `${GREETING[met].reply}\n\n` +
     'The code and the link last ten minutes. If you did not ask for this, ' +
@@ -125,11 +124,12 @@ export let shopLetter = (
   code: string,
   link: string,
   shop: string,
+  host: string = apex(),
 ): Letter => ({
   to,
   subject: `${code} is your ${shop} sign-in code`,
   name: shop,
-  body: `Your code to sign in to ${shop} is ${code}.\n\n` +
+  body: `Your code to sign in to ${shop} is ${code}. ${typeAt(host)}\n\n` +
     `Or sign in with one click: ${link}\n\n` +
     'The code and the link last ten minutes. If you did not ask for this, ' +
     'nothing has happened and you can ignore it.\n\n' +

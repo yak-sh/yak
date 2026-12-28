@@ -544,7 +544,7 @@ test('a code letter leads with the code, and the Operator invites a reply', () =
     )
     assertMatch(
       l.body,
-      /sign-in code is 123456\.\n\nOr sign in with one click: https:\/\/yaks\.app\/login\/link\?t=x\n\nOr just reply to this email/,
+      /sign-in code is 123456\. Enter this code only on yaks\.app\.\n\nOr sign in with one click: https:\/\/yaks\.app\/login\/link\?t=x\n\nOr just reply to this email/,
     )
   }
   assertMatch(fresh.body, /^Hi, I'm your Operator.*\n[^]*set up your space/)
