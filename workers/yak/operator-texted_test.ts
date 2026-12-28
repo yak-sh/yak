@@ -13,7 +13,7 @@ import type { Request as Ask } from '@yaks/model'
 import { owned } from '../../packages/directory/testing.ts'
 import { directoryOf } from './directory.ts'
 import { sentRows } from '@yaks/operator/operator-view'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import {
   callable,
   operatorModel,
@@ -29,6 +29,8 @@ import { line } from '@yaks/query'
 import { inputOf } from '@yaks/session/intake'
 import { type Approval, digestOf } from '@yaks/operator/operator-approval-card'
 import type { Ctx } from './tools.ts'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let store = operatorMemory()
 let { env } = platform('operator-texted', { SESSION_SECRET: 'secret' })

@@ -11,7 +11,7 @@ import { comp } from '../../packages/graph/testing.ts'
 import { stopAll } from '@yaks/session'
 import { preparedPlatform as platform } from './testing.ts'
 import { chatted } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
 import { appStore } from './directory.ts'
 import { operating } from './operator-lent.ts'
@@ -28,9 +28,11 @@ import { servingCopy } from '../../packages/directory/testing.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { appDoc } from './vocab.ts'
 import { withKinds } from '@yaks/connector/app-commands'
-import { declared } from './directory-fixture.ts'
+import { declared } from './testing.ts'
 import { trashSpace } from './erase.ts'
 import { within } from '@yaks/workerd/defects'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let owner = crypto.randomUUID()
 let fixture = async () => {

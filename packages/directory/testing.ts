@@ -1,3 +1,4 @@
+import { ADA, ADA_OWNS } from '../identity/testing.ts'
 /**
  * Stand-ins for the directory, for tests of what asks it: its answers to a
  * store whose sockets refresh their standing, its serving copy in memory, and
@@ -149,4 +150,42 @@ export let owned = (
 export let ownedBy = async (dir: Directory, person: string, want?: string) => {
   await dir.stamp({ entities: [{ entity: { eid: person }, person: {} }] })
   return dir.own(person, want)
+}
+
+/** Ada's space `ada` and its app `cookbook`, open to `access`. */
+export let cookbook = async (
+  dir: Directory,
+  access: string,
+  declared: (space: Space, app: App) => Promise<void>,
+) => {
+  await dir.apply({
+    entities: [
+      { entity: { eid: ADA }, person: {} },
+      {
+        entity: { eid: '$space' },
+        doc: { title: 'ada' },
+        space: { slug: 'ada', store: 'ada' },
+      },
+      {
+        entity: { eid: '$seat' },
+        member: { space: '$space', person: ADA, role: 'owner' },
+      },
+      {
+        entity: { eid: '$app' },
+        doc: { title: 'Cookbook' },
+        app: {
+          slug: 'cookbook',
+          space: '$space',
+          version: 1,
+          access,
+          store: 'ada/cookbook.aaa111',
+        },
+        former: { slug: 'cookbook' },
+      },
+    ],
+  }, ADA_OWNS)
+  let space = (await dir.space('ada'))!
+  let app = (await dir.app(space, 'cookbook'))!
+  await declared(space, app)
+  return { dir, space, app }
 }

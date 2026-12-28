@@ -9,10 +9,12 @@ import type { Item } from '@yaks/model'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { ESCALATING } from '@yaks/operator/operator-approval-policy'
 import { heardWakes } from '@yaks/operator/operator-heard-wake-move'
 import { HEARD_WAKES } from '@yaks/operator/operator-heard-wakes'
+
+let operatorService = await hostedOperatorService()
 
 // Wakes kept before a steered turn's wakes carried its mark (T-3472): each
 // whose call is a privileged act is judged by the turn that set it.

@@ -11,7 +11,7 @@ import type { Bundle } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { line } from '@yaks/query'
 import type { Tool, ToolContext } from '@yaks/session'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { opened } from '@yaks/platform/seal'
 import {
   acquainted,
@@ -37,11 +37,13 @@ import { approvalCard } from '@yaks/operator/operator-approval-card'
 import { settle, waitingFor } from '@yaks/operator/operator-settle'
 import type { Member } from '@yaks/operator/operator-route'
 import { updatesOf } from '@yaks/operator/operator-updates'
-import { updating } from './operator-service-fixture.ts'
+import { updating } from './testing.ts'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import type { Env } from './env.ts'
 import type { OperatorStore } from '@yaks/operator/operator-store'
 import type { Role, Space } from '@yaks/platform/directory-types'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let SECRET = 'secret'
 let place = crypto.randomUUID()

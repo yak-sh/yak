@@ -5,7 +5,7 @@ import type { Bundle } from '@yaks/graph'
 import { assertEquals } from '@std/assert'
 import { fileAt } from '@yaks/serving/kept'
 import { warm } from '@yaks/serving/file-reads'
-import { platform } from './serving-probe.ts'
+import { signedPlatform as platform } from './testing.ts'
 
 let eid = '11111111-1111-4111-8111-111111111111'
 let source = 'ada/.releases/r1'

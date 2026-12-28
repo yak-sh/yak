@@ -7,7 +7,7 @@ import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { conversationOf, frameOf } from '@yaks/operator/operator-host'
@@ -17,6 +17,8 @@ import { drawLines } from '@yaks/operator/operator-draw'
 import { spawnChild, transcript } from '@yaks/session'
 import { PART } from '@yaks/persona'
 import { agents } from './config.ts'
+
+let operatorMemory = await hostedOperatorMemory()
 
 // The Operator runs on Sol and starts a helper in a child session, here on a
 // model its spawn names: each ask is priced at its own model's price.

@@ -1,7 +1,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import type { Ask } from '@yaks/esbuild'
 import { strip } from '@yaks/esbuild/strip'
-import { seeded } from './serving-data-probe.ts'
+import { seeded } from './testing.ts'
 import { ADA } from '../../packages/identity/testing.ts'
 import { preparedPlatform } from './testing.ts'
 import { operators } from '../../packages/operator/testing-kernel.ts'

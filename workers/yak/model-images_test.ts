@@ -9,7 +9,7 @@ import { objectBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
-import { executing, vale } from './models-probe.ts'
+import { executing, vale } from './testing.ts'
 import { blobPrefix } from '@yaks/blob/blob-prefix'
 import { meta } from './speaks.ts'
 

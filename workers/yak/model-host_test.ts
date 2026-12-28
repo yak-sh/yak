@@ -14,7 +14,7 @@ import { appStore } from './directory.ts'
 import type { Env } from './env.ts'
 import { classes } from './facets/kernel-worker.ts'
 import { HOST_STALL, RELEASE } from './inference.ts'
-import { vale } from './models-probe.ts'
+import { vale } from './testing.ts'
 
 let film = new Uint8Array([1, 2, 3])
 let artifact = await addressOf(film)

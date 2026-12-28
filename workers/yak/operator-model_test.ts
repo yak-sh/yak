@@ -1,3 +1,4 @@
+import { meta } from './speaks.ts'
 // The model an Operator answers with is a row in the directory
 // (@yaks/operator/operator-model): switching it is one write, the next turn is
 // answered by it and charged at its row's price, a space's own persona may
@@ -11,11 +12,13 @@ import { type Model, ModelError } from '@yaks/model'
 import { transcript } from '@yaks/session'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
-import { operatorMemory } from './operator-memory-fixture.ts'
-import { operatorOn } from './directory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
+import { operatorOn } from '../../packages/operator/testing.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { personaFor } from '@yaks/operator/operator-model'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let { env } = platform('operator-model', {
   ANTHROPIC_API_KEY: 'probe',
@@ -94,9 +97,9 @@ let turn = async (say = 'Hello') => {
 }
 
 test('the next turn is answered by the model the directory names, at its row’s price', async () => {
-  await operatorOn(env, 'openai', 'gpt-6.1-sol', { input: 2, output: 8 })
+  await operatorOn(meta(env), 'openai', 'gpt-6.1-sol', { input: 2, output: 8 })
   assertEquals(await turn(), { asked: ['openai gpt-6.1-sol'], cost: 2 })
-  await operatorOn(env, 'anthropic', 'claude-opus-5-5', {
+  await operatorOn(meta(env), 'anthropic', 'claude-opus-5-5', {
     input: 5,
     output: 25,
   })
@@ -109,7 +112,7 @@ test('a model’s row in the space takes the directory’s price, unless one was
     (await store.g.get([eid], ['price']))[0].price as Record<string, unknown>
   let long = { above: 272_000, input: 6, output: 12 }
   await store.g.apply([{ entity: { eid }, model: { name } }], { trusted: true })
-  await operatorOn(env, 'openai', name, { input: 3, output: 8, long })
+  await operatorOn(meta(env), 'openai', name, { input: 3, output: 8, long })
   await turn()
   let { input, long: tier } = await held()
   assertEquals([input, (tier as typeof long).input], [3, 6])
@@ -118,7 +121,7 @@ test('a model’s row in the space takes the directory’s price, unless one was
   })
   await turn()
   assertEquals((await held()).input, 9)
-  await operatorOn(env, 'anthropic', 'claude-opus-5-5', {
+  await operatorOn(meta(env), 'anthropic', 'claude-opus-5-5', {
     input: 5,
     output: 25,
   })
@@ -141,8 +144,8 @@ test('a space whose persona names its own model is answered by it, at the direct
 
 test('a space whose model its provider refuses is answered by the directory’s, at its price', async () => {
   for (let refused of [RETIRED, DRY, UNAVAILABLE]) {
-    await operatorOn(env, 'openai', refused, { input: 1, output: 1 })
-    await operatorOn(env, 'anthropic', 'claude-opus-5-5', {
+    await operatorOn(meta(env), 'openai', refused, { input: 1, output: 1 })
+    await operatorOn(meta(env), 'anthropic', 'claude-opus-5-5', {
       input: 5,
       output: 25,
     })
@@ -166,7 +169,7 @@ test('a space whose model its provider refuses is answered by the directory’s,
 })
 
 test('a conversation long enough to compact is summarized by the model the directory names, in its row’s window', async () => {
-  await operatorOn(env, 'anthropic', 'claude-haiku-5-5', {
+  await operatorOn(meta(env), 'anthropic', 'claude-haiku-5-5', {
     input: 0.1,
     output: 0.5,
   }, 60_000)

@@ -8,9 +8,9 @@ import type { Item, Request } from '@yaks/model'
 import { ORACLE } from '@yaks/topic'
 import { short } from '@yaks/id'
 import { preparedPlatform as platform, state } from './testing.ts'
-import { declared } from './directory-fixture.ts'
+import { declared } from './testing.ts'
 import { directoryOf, stamp } from './directory.ts'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
 import { operating, operatorContext } from './operator-lent.ts'
 import { drain } from '@yaks/operator/operator-drain'
@@ -32,6 +32,8 @@ import { meta } from './speaks.ts'
 import { owned } from '@yaks/operator/operator-access'
 import { operatorApi } from '@yaks/operator/operator-api'
 import { link } from '@yaks/edge'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let owner = crypto.randomUUID()
 let { env } = platform('operator-oracles')

@@ -11,11 +11,13 @@ import { preparedPlatform as platform } from './testing.ts'
 import { builderOf, SPACE } from './build-door.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { answer, open, say } from '@yaks/feedback/support'
 import { carry, heard } from './support-reply.ts'
 import { meta } from './speaks.ts'
+
+let operatorService = await hostedOperatorService()
 
 let { env } = platform('support-reply')
 // The platform store the thread is kept in.

@@ -42,10 +42,14 @@ import { standing } from '@yaks/gallery/gallery-review'
 import { DEMOS } from '@yaks/site/examples'
 import type { Env } from './env.ts'
 import { markup } from '@yaks/html'
-import { cards } from './testing.ts'
 import { app, space } from '../../packages/directory/testing.ts'
 import { seal } from '@yaks/platform/seal'
 import { parseHTML } from 'linkedom'
+
+/** How many gallery cards a page draws (@yaks/gallery/gallery-page `card`), whatever other
+ * classes a card wears beside its own. */
+export let cards = (html: string) =>
+  html.match(/class="[^"]*\bMake_Card\b[^"]*"/g)?.length ?? 0
 
 let counted = (n: Record<string, number> = {}) => (made: { of: string }[]) =>
   Promise.resolve(

@@ -5,11 +5,13 @@ import type { Item } from '@yaks/model'
 import type { Tool } from '@yaks/session'
 import { preparedPlatform as platform } from './testing.ts'
 import { callable, operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { heardIn, unvouched } from '@yaks/operator/operator-heard'
 import { ledger } from '@yaks/connector/call-ledger'
 import { readIn } from '@yaks/operator/operator-graph-tools'
 import type { Graph } from '@yaks/graph'
+
+let operatorService = await hostedOperatorService()
 
 // A member's own turn reads a letter a stranger wrote, through a tool that
 // answers in words and says nothing of who wrote them: its answer is `heard`

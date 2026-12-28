@@ -21,9 +21,9 @@ import { platform } from './testing.ts'
 import { call } from './tools.ts'
 import { packageTools } from './package-tools.ts'
 import { post } from './agent.ts'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import type { Binding } from '@yaks/cloudflare-mail'
 import { CallError } from '@yaks/tools/errors'
 import { mailSend } from './channels-host.ts'
@@ -32,6 +32,10 @@ import { operatorContext } from './operator-lent.ts'
 import { metering, operatorPost } from './metered.ts'
 import { written } from './reach.ts'
 import { inAppRows } from './tool.ts'
+
+let operatorService = await hostedOperatorService()
+
+let operatorMemory = await hostedOperatorMemory()
 
 /** A space whose Gmail mailbox is connected, polled once, and delivering
  * into its app `office`. */

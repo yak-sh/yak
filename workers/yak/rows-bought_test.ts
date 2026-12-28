@@ -5,7 +5,7 @@
 import { equal, ok, test, until } from '@yaks/testing'
 import { monthOf } from '@yaks/billing/meter'
 import { appStore, stamp } from './directory.ts'
-import { platform, seeded } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
 import { ADA_OWNS } from '../../packages/identity/testing.ts'
 import { bounded } from '@yaks/durable-object/ceiling'
 

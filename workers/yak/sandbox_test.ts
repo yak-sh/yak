@@ -52,11 +52,15 @@ import { type Ctx, TOOLS } from './tools.ts'
 import { SECONDS } from '@yaks/platform/plans'
 import { attachmentKey } from '@yaks/serving/space-file'
 import { digest } from '@yaks/graph/sha256'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { CallError } from '@yaks/tools/errors'
 import { connector, fresh, seed } from './probe.ts'
+
+let operatorService = await hostedOperatorService()
+
+let operatorMemory = await hostedOperatorMemory()
 
 let platform = (secret: string, vars: Partial<Env> = {}) =>
   preparedPlatform(secret, { BUILDER: operators, ...vars })

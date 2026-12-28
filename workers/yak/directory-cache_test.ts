@@ -3,7 +3,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { STATIC_QUERY } from '@yaks/store/door'
 import { storeOf } from './speaks.ts'
 import { KERNEL } from '@yaks/store/meta'
-import { platform, seeded } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
 
 let p = platform()
 let { dir, app } = await seeded(p.env)

@@ -14,9 +14,11 @@ import { filesOf, keptOf } from '@yaks/operator/operator-files'
 import { imageNew } from './operator-images.ts'
 import { attachmentsOf } from '@yaks/operator/operator-attachments'
 import { asking } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { rows } from '@yaks/operator/operator-view'
 import { platform } from './testing.ts'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG7cAAAAASUVORK5CYII='

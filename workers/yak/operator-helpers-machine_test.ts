@@ -17,12 +17,14 @@ import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf, META, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { rootAt } from '@yaks/operator/operator-root'
 import { sending } from '@yaks/operator/operator-own'
 import { reaches, sendReach } from '@yaks/operator/operator-session-send'
 import { call, type Ctx } from './tools.ts'
 import { builderOf, SPACE } from './build-door.ts'
+
+let operatorService = await hostedOperatorService()
 
 // The machine: each spawn it was asked for, what it answers one with, and
 // the model steps of its owner's own turns, which it answers too

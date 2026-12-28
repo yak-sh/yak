@@ -12,7 +12,7 @@ import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf, META, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { conversationOf } from '@yaks/operator/operator-host'
 import { textSigned } from '@yaks/operator/operator-text-words'
 import { rootOf } from '@yaks/operator/operator-root'
@@ -25,6 +25,8 @@ import type { Env, Inbound } from './env.ts'
 import { fetch as identity } from './identity.ts'
 import { meta } from './speaks.ts'
 import { line } from '@yaks/query'
+
+let operatorService = await hostedOperatorService()
 
 // A stranger signs up by sending one letter to the sign-up address
 // (D-136811): its domain vouches for them, and they are a person with their

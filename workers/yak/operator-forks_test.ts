@@ -10,10 +10,12 @@ import { directoryOf } from './directory.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { operating } from './operator-lent.ts'
 import { chatted } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
 import { drain } from '@yaks/operator/operator-drain'
 import { CHAT_QUIET } from '@yaks/operator/operator-chat-fork'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let person = crypto.randomUUID()
 let { env } = platform('outside-chat')

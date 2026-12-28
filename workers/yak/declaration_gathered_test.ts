@@ -3,7 +3,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { declarationOf, declarationsFor } from './declaration.ts'
-import { platform } from './serving-probe.ts'
+import { signedPlatform as platform } from './testing.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { type Tally, tallying } from '@yaks/workerd/hops'
 

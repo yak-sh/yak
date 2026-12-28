@@ -1,10 +1,11 @@
 // Work a store finds owed is taken by its worker, however much there is, and a
 // run put off stays put off, with what queues behind it.
 import { clock, equal, test } from '@yaks/testing'
-import { INSTALLS, takingBells } from './bells-probe.ts'
+import { takingBells } from '../../packages/effects/testing.ts'
+import { bells } from './config.ts'
 import { Store } from './graph.ts'
 import { ADA_OWNS } from '../../packages/identity/testing.ts'
-import { platform, state } from './testing.ts'
+import { INSTALLS, platform, state } from './testing.ts'
 
 let time = clock(Date.now())
 let p = platform('effect-alarm', { CLOCK: time })
@@ -17,6 +18,7 @@ let store: Store = p.register(
     new Store(
       ctx,
       takingBells(
+        Object.values(bells),
         () => store,
         [...INSTALLS, 'delete_upload'],
         (effect) => void (took += +(effect == 'delete_upload')),
@@ -77,6 +79,7 @@ test('a deferred FIFO head holds back later work until it is due', async () => {
       new Store(
         ctx,
         takingBells(
+          Object.values(bells),
           () => store,
           [...INSTALLS, 'metadata_extract'],
           (effect) => void (took += +(effect == 'metadata_extract')),

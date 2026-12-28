@@ -1,3 +1,7 @@
+import { KERNEL, type Meta } from '@yaks/store/meta'
+import type { Bundle } from '@yaks/graph'
+import type { Price } from '@yaks/model'
+import { choosing } from './operator-model.ts'
 /**
  * The Operator's in-memory fixture: its own plan, composed with its own
  * packages alone, over rows in memory. What a host lends (yaks.app's admin
@@ -34,3 +38,21 @@ export let NUMBERS: ReturnType<typeof prefixes> = prefixes(words.vocab)
 export let operatorMemory: OperatorMemory = operatorMemories(
   await planFor(inMemory(config), load, words)(),
 )
+
+/** Make `model`, priced at `price` with a window of `context` tokens, the
+ * one every Operator runs on, served by `provider`: the rows `yak admin model`
+ * writes in the directory. */
+export let operatorOn = (
+  meta: Pick<Meta, 'apply'>,
+  provider: string,
+  model: string,
+  price: Price,
+  context = 200_000,
+): Promise<Bundle[]> =>
+  meta.apply(
+    choosing(
+      { entity: { eid: model }, model: { name: model, context }, price },
+      provider,
+    ),
+    KERNEL,
+  )

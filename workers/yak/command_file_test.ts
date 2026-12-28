@@ -5,15 +5,17 @@ import { equal, test } from '@yaks/testing'
 import { assertRejects, assertStringIncludes } from '@std/assert'
 import { parseTools } from '@yaks/tools/declared'
 import { preparedPlatform as platform } from './testing.ts'
-import { declared } from './directory-fixture.ts'
+import { declared } from './testing.ts'
 import { call, type Ctx } from './tools.ts'
 import { staged } from '@yaks/release/release-files'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { keepFile } from './channels-host.ts'
 import { attachmentId } from '@yaks/serving/space-file'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { resultFile } from './build-door.ts'
+
+let operatorService = await hostedOperatorService()
 
 let { env, dir } = platform('command-file')
 let person = crypto.randomUUID()

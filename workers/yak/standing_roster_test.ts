@@ -3,7 +3,7 @@
 import { listed } from './standing.ts'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { platform } from './serving-probe.ts'
+import { signedPlatform as platform } from './testing.ts'
 import {
   app as fixture,
   space as home,

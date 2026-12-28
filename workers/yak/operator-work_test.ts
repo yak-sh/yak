@@ -8,7 +8,7 @@ import { directoryOf } from './directory.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
 import { wakeCall } from '@yaks/operator/testing-conversations'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { fired } from '@yaks/operator/operator-schedules'
 import { fire } from '@yaks/operator/operator-hearing'
 import { helperInput } from '@yaks/operator/operator-offering'
@@ -17,6 +17,8 @@ import { within } from '@yaks/workerd/defects'
 import { occurrenceOf } from '@yaks/wake'
 import { runner, toolEid } from '@yaks/tools'
 import { remove } from '@yaks/operator/operator-remove'
+
+let operatorService = await hostedOperatorService()
 
 let { env } = platform('operator-work', {
   CODE_MODE: evaluate,

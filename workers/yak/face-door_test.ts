@@ -10,7 +10,7 @@ import { equal, test } from '@yaks/testing'
 import { appStore } from './directory.ts'
 import { consenting } from '@yaks/face/app-store'
 import { graphOver } from '@yaks/store/store-graph'
-import { platform, seeded } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
 import { ADA, ADA_OWNS } from '../../packages/identity/testing.ts'
 import { spaceApply } from './space-pages.ts'
 

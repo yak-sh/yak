@@ -12,7 +12,7 @@ import { Store } from './graph.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { putBack, recorded } from '@yaks/store/store-recovery'
 import { apply, orderEid } from './sell.ts'
-import { seeded } from './serving-data-probe.ts'
+import { seeded } from './testing.ts'
 import { ADA, SECRET } from '../../packages/identity/testing.ts'
 
 let NAME = 'ada/cookbook.aaa111'

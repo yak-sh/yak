@@ -20,12 +20,14 @@ import { addressOf } from '@yaks/blob'
 import { inputOf } from '@yaks/session/intake'
 import { directoryOf } from './directory.ts'
 import { embeds, platform } from './testing.ts'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { calls } from '../../packages/operator/testing-kernel.ts'
 import { chatPage, operatorAnswer } from './operator-page.ts'
 import { onPage } from '@yaks/operator/operator-view'
 import { browserDrafts } from '@yaks/draft/browser'
 import { mountAsk } from '@yaks/operator/operator-box-browser'
+
+let operatorService = await hostedOperatorService()
 
 let p = platform('operator-files')
 let person = crypto.randomUUID(), eid = crypto.randomUUID()

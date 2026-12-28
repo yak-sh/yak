@@ -1,6 +1,7 @@
 {
   "publish": {
     "exclude": [
+      "./executor_testing.ts",
       "**/*_test.ts"
     ]
   }

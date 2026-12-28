@@ -2,7 +2,7 @@
 // yak-steps its work.
 import { equal, test, until } from '@yaks/testing'
 import { appStore, storeName } from '../directory.ts'
-import { seeded } from '../serving-probe.ts'
+import { seeded } from '../testing.ts'
 import { ADA_OWNS } from '../../../packages/identity/testing.ts'
 import { stepped } from './testing.ts'
 

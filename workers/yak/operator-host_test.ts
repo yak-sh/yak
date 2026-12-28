@@ -14,7 +14,9 @@ import {
   standingAt,
 } from '@yaks/operator/operator-host'
 import { talking } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
+
+let operatorMemory = await hostedOperatorMemory()
 
 // A conversation past a page's first read: a step, the person's words, then
 // more steps than a read of the newest lines holds.

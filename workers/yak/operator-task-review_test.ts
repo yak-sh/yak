@@ -11,12 +11,16 @@ import {
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { owned } from '../../packages/directory/testing.ts'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { giving } from './channels-host.ts'
 import { answerFor } from '@yaks/session/answer'
 import { working } from '@yaks/operator/operator-work'
+
+let operatorService = await hostedOperatorService()
+
+let operatorMemory = await hostedOperatorMemory()
 
 let { env } = platform('operator-task-review')
 let person = crypto.randomUUID()

@@ -1,3 +1,4 @@
+import { meta } from './speaks.ts'
 import { channels } from './operator-host.ts'
 import { receive } from '@yaks/operator/operator-receive'
 import { spacedAt } from '@yaks/operator/operator-root'
@@ -26,20 +27,20 @@ import { type Item, type Model, ModelError, type Request } from '@yaks/model'
 import { recordStatuses } from '@yaks/operator/operator-record'
 import { appStore, type Directory, directoryOf } from './directory.ts'
 import type { Role } from '@yaks/platform/directory-types'
-import { declared } from './directory-fixture.ts'
+import { declared } from './testing.ts'
 import { modelPage } from '../../packages/workers-ai/testing.ts'
 import { embeds, preparedPlatform as platform } from './testing.ts'
 import { appDoc } from './vocab.ts'
 import { talking } from '@yaks/operator/testing-conversations'
 import { sentRows } from '@yaks/operator/operator-view'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import {
   callable,
   operatorModel,
   promptOf,
 } from '@yaks/operator/operator-in-memory'
-import { operatorOn } from './directory-fixture.ts'
-import { operatorService } from './operator-service-fixture.ts'
+import { operatorOn } from '../../packages/operator/testing.ts'
+import { hostedOperatorService } from './testing.ts'
 import {
   attachmentTools,
   chatHeard,
@@ -93,6 +94,10 @@ import type { Reader } from '@yaks/operator/operator-room-reads'
 import { PASS } from '@yaks/session/turn'
 import { guestId } from '@yaks/chat/people'
 import { guestOf } from './chat.ts'
+
+let operatorService = await hostedOperatorService()
+
+let operatorMemory = await hostedOperatorMemory()
 
 let fixture = async () => {
   let p = platform('operator-intake')
@@ -838,7 +843,7 @@ let letters: {
   text?: string
   headers?: Record<string, string>
 }[] = []
-await operatorOn(f.env, 'workers-ai', '@cf/test/operator', {
+await operatorOn(meta(f.env), 'workers-ai', '@cf/test/operator', {
   input: 1,
   output: 2,
 })

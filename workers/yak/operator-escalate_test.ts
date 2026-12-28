@@ -10,8 +10,8 @@ import type { Item, Request } from '@yaks/model'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { callable, operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorMemory } from './operator-memory-fixture.ts'
-import { operatorService, updating } from './operator-service-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
+import { hostedOperatorService, updating } from './testing.ts'
 import { operatorContext } from './operator-lent.ts'
 import { safetyOf } from './channels-host.ts'
 import {
@@ -40,6 +40,10 @@ import { arrived, reading } from './mail-arrivals.ts'
 import { updatesOf } from '@yaks/operator/operator-updates'
 import type { Inbound } from './env.ts'
 import { intake } from '@yaks/session/intake'
+
+let operatorService = await hostedOperatorService()
+
+let operatorMemory = await hostedOperatorMemory()
 
 // A person's Operator writes to Dr Alvarez for them. Her reply is answered in
 // her own conversation, with only her permissions, which raises the time she

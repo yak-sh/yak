@@ -174,3 +174,7 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
     storage,
   }
 }
+
+/** One request at the app's own address. */
+export let visit = (path: string, init: RequestInit = {}) =>
+  new Request(`https://ada.yaks.app${path}`, init)

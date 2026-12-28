@@ -9,7 +9,7 @@ import { bells } from './config.ts'
 import { appStore, storeName } from './directory.ts'
 import type { Env } from './env.ts'
 import { Store } from './graph.ts'
-import { platform, seeded } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
 import { ADA_OWNS } from '../../packages/identity/testing.ts'
 import { appVocab } from './vocab.ts'
 

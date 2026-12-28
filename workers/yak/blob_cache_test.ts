@@ -20,7 +20,8 @@ import { address, representation } from '@yaks/blob'
 import type { Bundle, Comp } from '@yaks/graph'
 import { within } from '@yaks/workerd/defects'
 import { faults } from '@yaks/api'
-import { platform, seeded, visit } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
+import { visit } from '../../packages/serving/testing.ts'
 import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 
 test('private app blobs keep the cache behind authorization', async () => {

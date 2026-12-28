@@ -8,12 +8,14 @@ import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { wakeCall } from '@yaks/operator/testing-conversations'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { fire } from '@yaks/operator/operator-hearing'
 import { giving } from './channels-host.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { drain } from '@yaks/operator/operator-drain'
 import { present } from './whereabouts.ts'
+
+let operatorService = await hostedOperatorService()
 
 // A person asks their Operator to come back to something: it sets a wake-up
 // in its own store, a wake set for them (@yaks/wake `wake.for`), the store's

@@ -1,6 +1,7 @@
 {
   "publish": {
     "exclude": [
+      "./assets_testing.ts",
       "**/*_test.ts",
       "**/*_test.tsx",
       "**/*_bench.ts",

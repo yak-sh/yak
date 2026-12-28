@@ -10,7 +10,8 @@ import {
   preparedPlatform as rows,
   vaulted,
 } from './testing.ts'
-import { runningBells } from './bells-probe.ts'
+import { runningBells } from '../../packages/effects/testing.ts'
+import { bells } from './config.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 
@@ -85,9 +86,11 @@ test('DM admission keeps the last available slot for one concurrent arrival', as
   let p = rows('chat cap', {
     ...vaulted(),
     CLOCK: time,
-    ACCOUNT: runningBells(() => p.object(PLATFORM_OBJECT), () => ({
-      chat_dm_arrived: ({ entity }) => void heard.push(entity.eid),
-    })).ACCOUNT,
+    ACCOUNT: runningBells(Object.values(bells), () =>
+      p.object(PLATFORM_OBJECT), () => ({
+        chat_dm_arrived: ({ entity }) =>
+          void heard.push(entity.eid),
+      })).ACCOUNT,
   })
   let at = meta(p.env)
   let until = new Date(START + WEEK).toISOString()

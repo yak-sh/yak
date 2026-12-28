@@ -5,11 +5,13 @@ import type { Item, Request } from '@yaks/model'
 import { directoryOf, META } from './directory.ts'
 import { platform } from './testing.ts'
 import type { Env } from './env.ts'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { callable, operatorModel } from '@yaks/operator/operator-in-memory'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { handleChannels } from './channels-host.ts'
+
+let operatorMemory = await hostedOperatorMemory()
 
 // The platform admin's Operator reads the platform; nobody else's does
 // (T-146331). Each person asks their own Operator in their own space; the

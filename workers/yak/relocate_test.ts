@@ -14,7 +14,7 @@ import {
   type Relocating,
   relocation,
 } from '@yaks/durable-object/relocate'
-import { platform as probe, seeded as ada } from './serving-probe.ts'
+import { seeded as ada, signedPlatform as probe } from './testing.ts'
 import { platform, slot } from './testing.ts'
 
 let asked = (env: Env, query: string) =>

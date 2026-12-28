@@ -12,7 +12,7 @@ import { CallError } from '@yaks/tools/errors'
 import { directoryOf } from './directory.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { rootAt } from '@yaks/operator/operator-root'
 import { conversationOf } from '@yaks/operator/operator-host'
 import { createElement as h } from 'react'
@@ -20,6 +20,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { call, type Ctx } from './tools.ts'
 import { invokePackage } from './package-tools.ts'
 import { valueIn } from '@yaks/tools/value'
+
+let operatorService = await hostedOperatorService()
 
 let person = crypto.randomUUID()
 let { env } = platform('outside-helpers')

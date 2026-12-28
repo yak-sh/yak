@@ -5,12 +5,13 @@ import { driver } from '@yaks/durable-object'
 import { retries, TABLE } from '@yaks/embedding'
 import { col, eq, join, select, table } from '@yaks/sql'
 import { clock, test, until } from '@yaks/testing'
-import { INSTALLS, runningBells } from './bells-probe.ts'
+import { runningBells } from '../../packages/effects/testing.ts'
+import { bells } from './config.ts'
 import { embedding } from './embedding-work.ts'
 import type { Env } from './env.ts'
 import { Store } from './graph.ts'
 import { DIM } from './embedding.ts'
-import { state } from './testing.ts'
+import { INSTALLS, state } from './testing.ts'
 
 const headers = {
   'x-store': 'ada/embedding-alarm',
@@ -61,7 +62,7 @@ test('an embedding failure honors the store retry interval across reboot', async
   // legitimately own an earlier alarm after a platform deployment.
   let staffed = {
     ...bind,
-    ...runningBells(() => store, (go, name) => ({
+    ...runningBells(Object.values(bells), () => store, (go, name) => ({
       ...embedding(bind as unknown as Env, { go, space: null, store: name }),
       ...Object.fromEntries(INSTALLS.map((e) => [e, () => {}])),
     })),

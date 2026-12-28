@@ -4,13 +4,15 @@ import { webhook } from '../../packages/resend/testing.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { receipts } from './mail-receipts.ts'
 import { receipted } from '@yaks/mail'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { workerDoor } from '@yaks/operator/operator-worker-door'
 import { letterFor } from '@yaks/operator/operator-letters'
 import { notification } from '@yaks/operator/operator-updates'
-import { updating } from './operator-service-fixture.ts'
+import { updating } from './testing.ts'
 import { assertRejects } from '@std/assert'
 import type { Comp } from '@yaks/graph'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let secret = 'whsec_' + btoa('a receiver key for these fixtures')
 let env = {

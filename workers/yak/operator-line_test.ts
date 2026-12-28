@@ -15,11 +15,11 @@ import type { Binding } from '@yaks/cloudflare-mail'
 import { d1 } from '../../packages/d1/testing.ts'
 import { platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
-import { declared } from './directory-fixture.ts'
+import { declared } from './testing.ts'
 import { connecting, ctxOf, ended } from './connections.ts'
 import { replies } from '@yaks/phone'
 import { callable, operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { chosen } from '@yaks/connections/own-numbers'
 import { textedFor } from '@yaks/operator/operator-line'
 import { lineSender } from '@yaks/phone/number-door'
@@ -42,6 +42,8 @@ import {
   repliesOf,
 } from './operator-line.ts'
 import type { Ctx } from './tool.ts'
+
+let operatorService = await hostedOperatorService()
 
 // A person connects their own voip.ms account, which holds two numbers that
 // text, tells their Operator to text from the church line, their Operator

@@ -12,11 +12,13 @@ import { manage } from './manage.ts'
 import { directoryOf, META } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { historyIn } from '@yaks/operator/operator-host'
 import { COOKIE } from '@yaks/platform/cookie'
 import { sign } from '@yaks/identity/token'
+
+let operatorService = await hostedOperatorService()
 
 let p = platform('admin-operator', { SESSION_SECRET: 'secret' })
 let dir = directoryOf(p.env.STORE)

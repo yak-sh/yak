@@ -13,7 +13,7 @@ import { attachmentRows } from '@yaks/blob/attachment'
 import type { Held } from './build-door.ts'
 import type { Operator } from './operator-lent.ts'
 import { asking, talking } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { storeDoor } from '@yaks/operator/operator-api'
 import { managePath } from '@yaks/platform/routes'
 import { attachmentAt } from '@yaks/operator/operator-attachments'
@@ -33,6 +33,8 @@ import { activeRepairs } from '@yaks/operator/operator-wait'
 import { rootOf } from '@yaks/operator/operator-root'
 import { platform } from './testing.ts'
 import type { Space } from '@yaks/platform/directory-types'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let store = operatorMemory()
 let [

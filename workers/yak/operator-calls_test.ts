@@ -34,7 +34,7 @@ import {
 import { type Call, MINUTES } from '@yaks/speech/call'
 import { opened, seal } from '@yaks/platform/seal'
 import { directoryOf } from './directory.ts'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
 import { drain } from '@yaks/operator/operator-drain'
 import { line as q } from '@yaks/query'
@@ -59,6 +59,8 @@ import { personaFor } from '@yaks/operator/operator-model'
 import { setupOf } from '@yaks/speech/choices'
 import { onHere } from '@yaks/serving/speech-account'
 import { sourceWords } from '@yaks/operator/operator-source'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let NUMBER = '+18663141594', JEFF = '+12695550142', ANA = '+12695550143'
 

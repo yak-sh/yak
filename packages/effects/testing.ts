@@ -1,3 +1,6 @@
+import type { Handlers } from './mod.ts'
+import { remote, worker } from './work.ts'
+import type { Go } from '@yaks/tools/over'
 // Shared test fixtures (not part of the published package — see deno.json): a
 // blog, written as a vocabulary, over @yaks/ram. Posts that get published,
 // subscribers who get notified, and comments that point at a post — so a
@@ -119,3 +122,52 @@ export let announceExample = loadVocab({
     },
   },
 })
+
+/** Bells for a store built on its own, with no kernel behind it: one worker that
+ * runs the effects `handlers` has, given how it reaches the store. A ring
+ * settles once they have run, so the store's own wait covers it. */
+export let runningBells = <K extends string>(
+  names: readonly K[],
+  store: () => { fetch(request: Request): Promise<Response> },
+  handlers: (go: Go, name: string) => Handlers,
+): Record<K, { fetch(request: Request): Promise<Response> }> => {
+  let bell = {
+    fetch: async (request: Request) => {
+      let { name } = await request.json() as { name: string }
+      let go = (path: string, init: RequestInit = {}) =>
+        store().fetch(
+          new Request(new URL(path, 'http://store'), {
+            ...init,
+            headers: {
+              ...init.headers as Record<string, string>,
+              'x-yak-kernel': '1',
+              'x-store': name,
+            },
+          }),
+        )
+      await worker(
+        remote(go, { query: '/query?trusted=1' }),
+        handlers(go, name),
+      )
+        .work()
+      return new Response(null, { status: 202 })
+    },
+  }
+  return Object.fromEntries(
+    names.map((name) => [name, bell]),
+  ) as unknown as Record<K, { fetch(request: Request): Promise<Response> }>
+}
+
+/** {@link runningBells} whose worker takes the runs of `effects` and does
+ * nothing for them. */
+export let takingBells = <K extends string>(
+  names: readonly K[],
+  store: () => { fetch(request: Request): Promise<Response> },
+  effects: string[],
+  took: (effect: string) => void = () => {},
+): Record<K, { fetch(request: Request): Promise<Response> }> =>
+  runningBells(
+    names,
+    store,
+    () => Object.fromEntries(effects.map((e) => [e, () => took(e)])),
+  )

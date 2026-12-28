@@ -7,14 +7,14 @@ import { test, until } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Item } from '@yaks/model'
 import { preparedPlatform as platform } from './testing.ts'
-import { declared } from './directory-fixture.ts'
+import { declared } from './testing.ts'
 import { appDoc } from './vocab.ts'
 import { TOOLS } from './tools.ts'
 import { reaching } from './agent.ts'
 import { inReach } from './declared.ts'
 import { wakeCall } from '@yaks/operator/testing-conversations'
 import { callable, operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { heard, uncadenced } from '@yaks/operator/operator-schedules'
 import { ownCommits, watchRecords } from '@yaks/operator/operator-watches'
@@ -26,6 +26,8 @@ import { seatsAs } from '@yaks/member/space-people'
 import { present } from './whereabouts.ts'
 import { operatorActivity } from '@yaks/operator/operator-activity'
 import { seenBy } from '@yaks/operator/operator-access'
+
+let operatorService = await hostedOperatorService()
 
 // A person asks their Operator to tell them when something in the space
 // changes: it subscribes to a query, a wake that watches it (@yaks/wake

@@ -11,7 +11,7 @@ import {
 import { call, type Ctx } from './tools.ts'
 import { appStore, storeName } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
-import { declared } from './directory-fixture.ts'
+import { declared } from './testing.ts'
 import { preparedPlatform } from './testing.ts'
 import { operators } from '../../packages/operator/testing-kernel.ts'
 import { r2Objects } from '@yaks/platform/bucket'

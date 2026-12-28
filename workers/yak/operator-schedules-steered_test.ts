@@ -7,8 +7,10 @@ import type { Item } from '@yaks/model'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { present } from './whereabouts.ts'
+
+let operatorService = await hostedOperatorService()
 
 // A wake keeps whether the turn that set it was steered (T-3461): a
 // privileged act it carries, or one its words lead to, waits for the

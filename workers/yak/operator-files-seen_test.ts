@@ -4,8 +4,10 @@
 import { equal, test } from '@yaks/testing'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { asking } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { attachmentsOf } from '@yaks/operator/operator-attachments'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let store = operatorMemory()
 let space = crypto.randomUUID(),

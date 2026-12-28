@@ -10,10 +10,12 @@ import { identityEid } from '@yaks/graph/identity'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { chatted } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operating } from './operator-lent.ts'
 import { conversationRead } from '@yaks/operator/operator-host'
 import { within } from '@yaks/workerd/defects'
+
+let operatorMemory = await hostedOperatorMemory()
 
 type Event = Record<string, unknown>
 let sse = (events: Event[]) =>

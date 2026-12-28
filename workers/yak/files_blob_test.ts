@@ -10,7 +10,7 @@ import {
 import { blobAt } from '@yaks/serving/kept'
 import { fetch } from './files.ts'
 import { blobBytes } from '@yaks/serving/file-reads'
-import { platform } from './serving-probe.ts'
+import { signedPlatform as platform } from './testing.ts'
 import { within } from '@yaks/workerd/defects'
 
 let scenario = platform()

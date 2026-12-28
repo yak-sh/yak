@@ -7,7 +7,7 @@ import { seeds } from '@yaks/connections'
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { within } from '@yaks/workerd/defects'
-import { platform } from './serving-probe.ts'
+import { signedPlatform as platform } from './testing.ts'
 import { logoDoor } from '@yaks/connections/connection-catalog'
 
 let SVG = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1"/></svg>'

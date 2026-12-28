@@ -26,8 +26,7 @@ import { desk } from './desk-pages.ts'
 import type { Env } from './env.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
-import { released } from './directory-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { operatorStop } from '@yaks/operator/operator-stop'
 import { inputOf } from '@yaks/session/intake'
@@ -66,6 +65,26 @@ import {
 import { listedRows } from '@yaks/dashboard/space-apps'
 import { draftEid } from '@yaks/draft'
 import { line } from '@yaks/query'
+
+/** Publish a small app through the same tools as a person using the connector. */
+let released = async (
+  ctx: Parameters<typeof import('./tools.ts').call>[0],
+  slug: string,
+  title: string,
+): Promise<void> => {
+  let { call: run } = await import('./tools.ts')
+  await run(ctx, 'app_new', { slug, title })
+  await run(ctx, 'app_files', {
+    app: slug,
+    files: [{ path: 'index.html', content: `<h1>${title}</h1>` }],
+  })
+  await run(ctx, 'app_deploy', {
+    app: slug,
+    message: 'Publish the app used by this check.',
+  })
+}
+
+let operatorService = await hostedOperatorService()
 
 let p = platform('operator-chat')
 let person = crypto.randomUUID(), eid = crypto.randomUUID()

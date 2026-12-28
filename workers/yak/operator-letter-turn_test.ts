@@ -15,9 +15,11 @@ import {
   overheard,
   promptOf,
 } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { arrived, reading } from './mail-arrivals.ts'
 import type { Inbound } from './env.ts'
+
+let operatorService = await hostedOperatorService()
 
 let { env } = platform('operator-letter-turn')
 let dir = directoryOf(env.STORE)

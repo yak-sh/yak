@@ -7,7 +7,7 @@ import { POOL_BUSY } from '@yaks/sandbox/cloudflare'
 import { test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
-import { vale } from './models-probe.ts'
+import { vale } from './testing.ts'
 
 // Each app has a sandbox whose `compile` upper-cases the row it was given.
 let shop = async (full = false) => {

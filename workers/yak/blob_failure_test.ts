@@ -10,7 +10,7 @@ import * as files from './files.ts'
 import { blobBytes } from '@yaks/serving/file-reads'
 import { within } from '@yaks/workerd/defects'
 import { r2RawObjects } from '@yaks/platform/bucket'
-import { platform } from './serving-probe.ts'
+import { signedPlatform as platform } from './testing.ts'
 
 let internal = new Error(
   'head: We encountered an internal error. Please try again. (10001)',

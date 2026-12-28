@@ -2,7 +2,7 @@ import { equal, test } from '@yaks/testing'
 import { decodedPath } from '@yaks/platform/routes'
 import { fetch } from './files.ts'
 import { PREFIX } from '@yaks/serving/release-file'
-import { platform } from './serving-probe.ts'
+import { signedPlatform as platform } from './testing.ts'
 import { visitor } from '@yaks/serving/kept'
 
 let { env } = platform()

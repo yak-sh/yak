@@ -334,7 +334,13 @@ type RoomState = ConstructorParameters<Working<object>['Room']>[0]
 
 /** A worker's rooms in memory. `worked` waits for them, and answers whether any
  * had worked since the last wait. */
-export let roomsOf = (make: (ctx: RoomState) => Roomed) => {
+export let roomsOf = (
+  make: (ctx: RoomState) => Roomed,
+  { hold, run = (work) => work() }: {
+    hold?: (work: Promise<void>) => void
+    run?: (work: () => Promise<void>) => Promise<void>
+  } = {},
+) => {
   let rooms = new Map<string, Roomed>()
   let going = new Set<Promise<void>>(), rung = 0, waited = 0
   return {
@@ -350,7 +356,8 @@ export let roomsOf = (make: (ctx: RoomState) => Roomed) => {
             put: (key, value) => Promise.resolve(void kept.set(key, value)),
             setAlarm: () => {
               rung++
-              let work = last = last.then(() => room.alarm())
+              let work = last = last.then(() => run(() => room.alarm()))
+              hold?.(work)
               going.add(work)
               let over = () => void going.delete(work)
               work.then(over, over)
@@ -369,4 +376,51 @@ export let roomsOf = (make: (ctx: RoomState) => Roomed) => {
       return did
     },
   }
+}
+
+export type BellDoor = { fetch(request: Request): Promise<Response> }
+export type BellWorkers<E, K extends string> = Record<K, {
+  load: () => Promise<unknown>
+  bound: (env: E) => Promise<object>
+}>
+
+type Ctx = { waitUntil(work: Promise<unknown>): void }
+type Worker = {
+  default: { fetch(r: Request, env: never, ctx: Ctx): Promise<Response> }
+  Room?: new (ctx: RoomState, env: never) => Roomed
+}
+
+/** The bells of every worker over `env`, read as each is first rung. `hold`
+ * keeps the platform open for what a ring leaves running, and `stores` is where
+ * the workers find the stores that rang, if the kernel's own bindings lack them. */
+export let bellWorkers = <E extends { STORE: unknown }, K extends string>(
+  staff: BellWorkers<E, K>,
+  env: () => E,
+  hold: (work: Promise<void>) => void,
+  stores: () => E['STORE'] = () => env().STORE,
+): Record<K, BellDoor> => {
+  // A room's alarm is an event of its own: the platform's, never the ringing
+  // request's.
+  let event = AsyncLocalStorage.snapshot()
+  let bell = ([name, { load, bound }]: [string, BellWorkers<E, K>[K]]) => {
+    let ready: Promise<(request: Request) => Promise<Response>> | undefined
+    let start = async () => {
+      let [made, lent] = await Promise.all([load(), bound(env())])
+      let { default: worker, Room } = made as Worker
+      let own = Object.assign(Object.create(env()), { STORE: stores() }, lent)
+      if (Room) {
+        own.ROOMS = roomsOf((ctx) =>
+          new Room(ctx, own as never), { hold, run: event }).ROOMS
+      }
+      let ctx: Ctx = { waitUntil: (work) => hold(work.then(() => {})) }
+      return (request: Request) => worker.fetch(request, own as never, ctx)
+    }
+    return [name, {
+      fetch: async (request: Request) =>
+        await (await (ready ??= start()))(request),
+    }]
+  }
+  return Object.fromEntries(
+    (Object.entries(staff) as [string, BellWorkers<E, K>[K]][]).map(bell),
+  ) as Record<K, BellDoor>
 }

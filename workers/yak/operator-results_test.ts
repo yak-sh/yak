@@ -8,10 +8,12 @@ import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { operating, operatorContext, operatorRoster } from './operator-lent.ts'
 import { chatted } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
 import { compiler } from '../../packages/esbuild/testing.ts'
 import { evaluate } from '../../packages/code-mode/testing.ts'
+
+let operatorMemory = await hostedOperatorMemory()
 
 // Exercise the Operator's tools through the same presentation boundary a
 // session uses: the complete rows remain available after its small answer.

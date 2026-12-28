@@ -7,7 +7,7 @@ import {
   ServingCopy,
   type ServingCopyState,
 } from '@yaks/durable-object/serving-copy'
-import { seeded } from './serving-data-probe.ts'
+import { seeded } from './testing.ts'
 import { ADA, ADA_OWNS, SECRET } from '../../packages/identity/testing.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { operators } from '../../packages/operator/testing-kernel.ts'

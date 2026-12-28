@@ -5,10 +5,11 @@ import { line } from '@yaks/query'
 import { clock, test } from '@yaks/testing'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { within } from '@yaks/workerd/defects'
-import { INSTALLS, takingBells } from './bells-probe.ts'
+import { takingBells } from '../../packages/effects/testing.ts'
+import { bells } from './config.ts'
 import { Store } from './graph.ts'
 import { meta, storeOf } from './speaks.ts'
-import { platform, state } from './testing.ts'
+import { INSTALLS, platform, state } from './testing.ts'
 
 const headers = {
   'x-store': 'ada/lost',
@@ -22,7 +23,7 @@ const headers = {
 let open = (ctx: ReturnType<typeof state>, now: () => number) => {
   let store: Store = new Store(
     ctx,
-    takingBells(() => store, INSTALLS),
+    takingBells(Object.values(bells), () => store, INSTALLS),
     [],
     { now },
   )

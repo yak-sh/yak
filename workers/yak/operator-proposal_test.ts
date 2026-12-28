@@ -1,6 +1,7 @@
+import { meta } from './speaks.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { accepted, connector, fresh, signIn, unique } from './probe.ts'
-import { operatorOn } from './directory-fixture.ts'
+import { operatorOn } from '../../packages/operator/testing.ts'
 import { ai, type Turn } from './testing.ts'
 import type { Env } from './env.ts'
 import type { Proposal } from '@yaks/release/app-proposal'
@@ -12,7 +13,7 @@ let steps: Turn[] = []
 let model = ai(steps)
 let k = await fresh({ AI: model as Env['AI'] })
 await operatorOn(
-  k.env,
+  meta(k.env),
   'workers-ai',
   '@cf/meta/llama-3.2-11b-vision-instruct',
   {

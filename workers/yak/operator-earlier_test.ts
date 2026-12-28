@@ -7,9 +7,11 @@ import type { Request } from '@yaks/model'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { operatorStore } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
+
+let operatorService = await hostedOperatorService()
 
 let { env } = platform('operator-earlier')
 let dir = directoryOf(env.STORE)

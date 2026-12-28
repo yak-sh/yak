@@ -9,8 +9,10 @@ import { attachmentKey } from '@yaks/serving/space-file'
 import { addressOf } from '@yaks/blob'
 import { preparedPlatform as platform } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { calls } from '../../packages/operator/testing-kernel.ts'
+
+let operatorService = await hostedOperatorService()
 
 let p = platform('operator-conversations')
 let person = mint()

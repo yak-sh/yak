@@ -9,7 +9,7 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { Request } from '@yaks/model'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import {
   callable,
   operatorModel,
@@ -32,6 +32,8 @@ import { derivedEid } from '@yaks/graph/identity'
 import { PRICE } from '@yaks/platform/plans'
 import { short } from '@yaks/id'
 import { system } from '@yaks/fp'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let owner = crypto.randomUUID()
 // The platform holds Anthropic's key, so the Operator is on Claude.

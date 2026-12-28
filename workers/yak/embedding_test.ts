@@ -11,12 +11,13 @@ import { driver } from '@yaks/durable-object'
 import { col, select, table, val } from '@yaks/sql'
 import { doorOf } from '@yaks/store/door'
 import { refused } from '@yaks/workerd/defects'
-import { INSTALLS, runningBells } from './bells-probe.ts'
+import { runningBells } from '../../packages/effects/testing.ts'
+import { bells } from './config.ts'
 import { embedding } from './embedding-work.ts'
 import type { Env } from './env.ts'
 import { Store } from './graph.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
-import { preparedPlatform as platform, state } from './testing.ts'
+import { INSTALLS, preparedPlatform as platform, state } from './testing.ts'
 import { stamp } from './directory.ts'
 import { embeddings } from './metered.ts'
 import { modelPage } from '../../packages/workers-ai/testing.ts'
@@ -44,7 +45,7 @@ let NOTES = '.entity.eid=hobbit,flight,kitchen'
 let open = (st: ReturnType<typeof state>) => {
   let store: Store = new Store(st, {
     AI,
-    ...runningBells(() => store, (go, name) => ({
+    ...runningBells(Object.values(bells), () => store, (go, name) => ({
       ...embedding({ AI } as unknown as Env, { go, space: null, store: name }),
       ...Object.fromEntries(INSTALLS.map((e) => [e, () => {}])),
     })),

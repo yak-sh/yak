@@ -10,7 +10,8 @@ import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { installPair, made } from '../../packages/workerd/testing.ts'
 import * as apps from './apps.ts'
-import { platform, seeded, visit } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
+import { visit } from '../../packages/serving/testing.ts'
 import { ADA, as } from '../../packages/identity/testing.ts'
 
 test('kit views show the same app changes across tabs without a refresh', async () => {

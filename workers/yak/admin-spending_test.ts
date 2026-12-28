@@ -13,10 +13,12 @@ import { answer } from './admin.ts'
 import { directoryOf, META } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { COOKIE } from '@yaks/platform/cookie'
 import { sign } from '@yaks/identity/token'
 import { monthOf } from '@yaks/billing/meter'
+
+let operatorService = await hostedOperatorService()
 
 let p = platform('admin-spending', { SESSION_SECRET: 'secret' })
 let dir = directoryOf(p.env.STORE)

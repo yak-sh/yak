@@ -4,10 +4,14 @@ import { system } from '@yaks/fp'
 import { GATHER } from '@yaks/operator/operator-event'
 import { directoryOf } from './directory.ts'
 import { told } from './channels-host.ts'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { platform } from './testing.ts'
+
+let operatorService = await hostedOperatorService()
+
+let operatorMemory = await hostedOperatorMemory()
 
 let ahead = 0
 let time = { ...system, now: () => Date.now() + ahead }

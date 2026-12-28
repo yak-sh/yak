@@ -5,7 +5,7 @@ import { KERNEL, metaOf } from '@yaks/store/meta'
 import { equal, test } from '@yaks/testing'
 import { appStore } from './directory.ts'
 import { graphOver } from '@yaks/store/store-graph'
-import { platform, seeded } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
 import { meta } from './speaks.ts'
 
 test('a lookup over the door takes many eids and answers the deleted', async () => {

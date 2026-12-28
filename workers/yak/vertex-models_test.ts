@@ -9,11 +9,13 @@ import { NANO_BANANA, PROVIDER } from '@yaks/vertex-ai'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import { keyed } from './platform-keys.ts'
-import { vale } from './models-probe.ts'
+import { vale } from './testing.ts'
 import { imageNew } from './operator-images.ts'
 import { drain } from '@yaks/operator/operator-drain'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operating } from './operator-lent.ts'
+
+let operatorMemory = await hostedOperatorMemory()
 
 const FLASH = 'gemini-3.5-flash-lite'
 const PNG =

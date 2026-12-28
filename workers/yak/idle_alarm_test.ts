@@ -2,9 +2,10 @@
 // asleep across alarms and evictions. No live object or store is contacted.
 import { assertEquals } from '@std/assert'
 import { test, tick, until } from '@yaks/testing'
-import { INSTALLS, takingBells } from './bells-probe.ts'
+import { takingBells } from '../../packages/effects/testing.ts'
+import { bells } from './config.ts'
 import { Store } from './graph.ts'
-import { platform, seededState, state } from './testing.ts'
+import { INSTALLS, platform, seededState, state } from './testing.ts'
 import type { Env } from './env.ts'
 import words from '../../apps/vale/vocab.json' with { type: 'json' }
 
@@ -22,7 +23,10 @@ let alarm = async (store: Store) => {
 }
 
 let app = (ctx: ReturnType<typeof state>) => {
-  let store: Store = new Store(ctx, takingBells(() => store, INSTALLS))
+  let store: Store = new Store(
+    ctx,
+    takingBells(Object.values(bells), () => store, INSTALLS),
+  )
   let post = (path: string, body: unknown) =>
     store.fetch(
       new Request(`http://store${path}`, {

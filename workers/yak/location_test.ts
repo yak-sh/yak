@@ -2,7 +2,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { frames } from '../../packages/operator/frames.js'
 import { pageScript } from './page-script.ts'
-import { readAsset } from './site-assets-probe.ts'
+import { readAsset } from './testing.ts'
 import { assets } from '../../packages/workerd/testing.ts'
 
 let code = await Deno.readTextFile(

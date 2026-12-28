@@ -32,7 +32,7 @@ import { rootOf } from '@yaks/operator/operator-root'
 import { line } from '@yaks/query'
 import { entryAt, notification } from '@yaks/operator/operator-updates'
 import { type Update } from '@yaks/dashboard/offer-rows'
-import { operatorService, updating } from './operator-service-fixture.ts'
+import { hostedOperatorService, updating } from './testing.ts'
 import { parseHTML } from 'linkedom'
 import { allUpdatesPage, chatPage, updatesPage } from './operator-page.ts'
 import {
@@ -47,6 +47,8 @@ import { attachmentKey } from '@yaks/serving/space-file'
 import { chatPath, spaced, talkPath } from '@yaks/platform/routes'
 import { present } from './whereabouts.ts'
 import { CONTENT_CHAT } from '@yaks/operator/operator-panel'
+
+let operatorService = await hostedOperatorService()
 
 let p = platform('operator-updates')
 let [ada, bo, eid, hall] = [0, 1, 2, 3].map(() => crypto.randomUUID())

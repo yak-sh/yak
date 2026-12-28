@@ -9,9 +9,11 @@ import { CONTENT_CHAT } from '@yaks/operator/operator-panel'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
-import { declared } from './directory-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
+import { declared } from './testing.ts'
 import { present } from './whereabouts.ts'
+
+let operatorService = await hostedOperatorService()
 
 let { env } = platform('app-chat-notice')
 let dir = directoryOf(env.STORE)

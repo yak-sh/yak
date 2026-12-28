@@ -13,7 +13,7 @@ import { CALLBACK } from '@yaks/connections/connection-reads'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { callable, operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { operatorContext } from './operator-lent.ts'
 import { listCommands, runCommand } from './declared.ts'
 import { apiCall, integrationsTold } from './operator-rooms.ts'
@@ -27,6 +27,8 @@ import {
   READS,
 } from '@yaks/connections/google-tools'
 import { googleTold, googleTools } from './operator-google.ts'
+
+let operatorService = await hostedOperatorService()
 
 // A person connects their Google Calendar and Gmail from their connections
 // page, and their Operator reads their calendar, adds to it and sends mail

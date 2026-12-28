@@ -2,7 +2,8 @@ import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import * as apps from './apps.ts'
 import { stamp } from './directory.ts'
-import { platform, seeded, visit } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
+import { visit } from '../../packages/serving/testing.ts'
 
 let bytes = (s: string) => new TextEncoder().encode(s)
 let doc = (type = 'string') => ({

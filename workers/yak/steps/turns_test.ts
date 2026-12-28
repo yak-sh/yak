@@ -8,7 +8,7 @@ import type { AppAbout } from '@yaks/platform/app-letters'
 import { cleanup, equal, test, until } from '@yaks/testing'
 import { d1 } from '../../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
-import { vale } from '../models-probe.ts'
+import { vale } from '../testing.ts'
 import { relayDoor } from '../relay-door.ts'
 
 let FLASH = '@cf/deepseek-ai/deepseek-v4.1-flash-1017'

@@ -6,7 +6,7 @@ import type { Bundle } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
 import { talking, wakeCall } from '@yaks/operator/testing-conversations'
 import { sentRows } from '@yaks/operator/operator-view'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import {
   conversationOf,
   conversationRead,
@@ -22,6 +22,8 @@ import { pageDocs } from '@yaks/operator/page-words'
 import { threadsItem } from '@yaks/operator/operator-threads'
 import { kept, messageEid, roomEid, type Said } from '@yaks/chat'
 import { intake } from '@yaks/session/intake'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let store = operatorMemory()
 let [

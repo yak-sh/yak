@@ -10,7 +10,7 @@ import { preparedPlatform as platform } from './testing.ts'
 import { owned } from '../../packages/directory/testing.ts'
 import { directoryOf } from './directory.ts'
 import { asking } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
@@ -18,6 +18,8 @@ import { spaceSkills } from '@yaks/operator/operator-skills'
 import { SPACE, storeSkills } from './build-door.ts'
 import { handleChannels } from './channels-host.ts'
 import type { Ctx } from './tools.ts'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let store = operatorMemory()
 await store.g.apply([{

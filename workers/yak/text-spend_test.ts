@@ -7,7 +7,7 @@ import { assertAlmostEquals } from '@std/assert'
 import { type Texter, Unsure } from '@yaks/host/senders'
 import { stamp } from './directory.ts'
 import { charged, PER_SEGMENT } from '@yaks/billing/text-spend'
-import { platform, seeded } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
 
 await using p = platform()
 let { env } = p

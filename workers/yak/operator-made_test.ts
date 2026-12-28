@@ -13,12 +13,14 @@ import { appStore } from './directory.ts'
 import { toolEid } from '@yaks/tools'
 import { preparedPlatform as platform } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { TOOLS } from './tools.ts'
 import { chatPage } from './operator-page.ts'
 import { making } from './canvas-read.ts'
 import { drawCanvas } from '@yaks/operator/app-canvas-browser'
 import { DRAWN } from '@yaks/dashboard/page-graph'
+
+let operatorService = await hostedOperatorService()
 
 let p = platform('operator-made')
 let person = crypto.randomUUID(), eid = crypto.randomUUID()

@@ -5,7 +5,8 @@ import { createContext, runInContext } from 'node:vm'
 import { make } from '@yaks/web/assets'
 import { pageScript } from '@yaks/serving/page-script'
 import { ASSETS } from './assets.ts'
-import { PUBLIC } from './site-assets-probe.ts'
+
+let PUBLIC = new URL('./public/', import.meta.url)
 
 let sources = new Map<string, string>()
 let assets = {

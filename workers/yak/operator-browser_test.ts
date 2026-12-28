@@ -1,3 +1,4 @@
+import { meta } from './speaks.ts'
 // The tab a person lends their Operator from the yaks.app extension's side
 // panel: the panel's frame of the Operator chat says on its own socket to the
 // Operator's store that it lends the browser, and the Operator's browser
@@ -21,7 +22,7 @@ import { connector, fresh, seed, unique } from './probe.ts'
 import { ai, modelPage, platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
-import { operatorOn } from './directory-fixture.ts'
+import { operatorOn } from '../../packages/operator/testing.ts'
 
 let b64url = (s: string) =>
   btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -120,10 +121,15 @@ let k = await fresh({
   },
 }, (e) => env = e)
 // A model that reads pictures, so it is shown the page as one.
-await operatorOn(env, 'workers-ai', '@cf/meta/llama-3.2-11b-vision-instruct', {
-  input: 0.15,
-  output: 0.5,
-})
+await operatorOn(
+  meta(env),
+  'workers-ai',
+  '@cf/meta/llama-3.2-11b-vision-instruct',
+  {
+    input: 0.15,
+    output: 0.5,
+  },
+)
 let slug = unique('lent')
 let { cookie, person, eids } = await seed(k, [{ slug, apps: [] }])
 let KEPT =

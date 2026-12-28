@@ -13,12 +13,13 @@ import { equal, ok, test } from '@yaks/testing'
 import { background } from '@yaks/workerd/defects'
 import { preparedPlatform as platform } from '../testing.ts'
 import type { Env } from '../env.ts'
-import { operatorMemory } from '../operator-memory-fixture.ts'
+import { hostedOperatorMemory } from '../testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
 import { spaceRelay } from '../space-relay.ts'
 import { roomsOf } from '../../../packages/durable-object/host_testing.ts'
 import worker, { Room } from './index.ts'
 
+let operatorMemory = await hostedOperatorMemory()
 let p = platform('yak-model')
 let person = crypto.randomUUID()
 let space = await p.dir.mint(person, 'model-home', 'Home', {

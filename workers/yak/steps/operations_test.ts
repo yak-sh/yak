@@ -3,7 +3,7 @@
 import { effectEid } from '@yaks/effects/invocation'
 import type { Comp } from '@yaks/graph'
 import { cleanup, equal, test, until } from '@yaks/testing'
-import { vale } from '../models-probe.ts'
+import { vale } from '../testing.ts'
 
 test('a fetch under way as the kernel goes silent is not sent again', async () => {
   let started = Promise.withResolvers<void>()

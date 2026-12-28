@@ -15,7 +15,8 @@ import {
   operators,
 } from '../../packages/operator/testing-kernel.ts'
 import { platform } from './testing.ts'
-import { seeded, visit } from './serving-data-probe.ts'
+import { seeded } from './testing.ts'
+import { visit } from '../../packages/serving/testing.ts'
 import { ADA, ADA_OWNS, as, SECRET } from '../../packages/identity/testing.ts'
 import { appStore, storeName } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'

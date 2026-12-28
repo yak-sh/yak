@@ -7,7 +7,8 @@
       "testing-conversations.ts",
       "fixtures",
       "testing-events.ts",
-      "testing-kernel.ts"
+      "testing-kernel.ts",
+      "testing-service.ts"
     ]
   }
 }

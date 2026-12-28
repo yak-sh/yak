@@ -10,7 +10,7 @@ import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { preparedPlatform as platform } from './testing.ts'
 import { chatted } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
 import { operating, operatorContext } from './operator-lent.ts'
 import { confirmTextContact, contactAdd } from './operator-contacts.ts'
@@ -27,6 +27,8 @@ import { meta } from './speaks.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { arrive, LIFE, mint, spend } from '@yaks/identity/signin'
 import { seenBy } from '@yaks/operator/operator-access'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let setup = async (name: string, email?: string, time?: Clock) => {
   let { env, dir } = platform('contacts-' + name)

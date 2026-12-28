@@ -5,9 +5,13 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { mint } from '@yaks/graph'
 import type { Env } from './env.ts'
 import { connector, fresh, owned, unique } from './probe.ts'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
+
+let operatorService = await hostedOperatorService()
+
+let operatorMemory = await hostedOperatorMemory()
 
 let env: Env
 let k = await fresh({}, (e) => env = e)

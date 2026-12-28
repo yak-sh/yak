@@ -14,9 +14,10 @@ import { clock, test, until } from '@yaks/testing'
 import { within } from '@yaks/workerd/defects'
 import { SECRET } from '../../packages/identity/testing.ts'
 import { ADA_OWNS } from '../../packages/identity/testing.ts'
-import { INSTALLS, takingBells } from './bells-probe.ts'
+import { takingBells } from '../../packages/effects/testing.ts'
+import { bells } from './config.ts'
 import { Store } from './graph.ts'
-import { platform, state } from './testing.ts'
+import { INSTALLS, platform, state } from './testing.ts'
 import { meta } from './speaks.ts'
 import type { Wake } from '@yaks/wake/seed'
 import type { Load } from '@yaks/host'
@@ -31,7 +32,7 @@ import type { Env } from './env.ts'
 import { OUTAGE } from '@yaks/effects'
 import { appStore, storeName } from './directory.ts'
 import { trash, trashSpace, untrash, untrashSpace } from './erase.ts'
-import { platform as probe, seeded } from './serving-probe.ts'
+import { seeded, signedPlatform as probe } from './testing.ts'
 import { ADA } from '../../packages/identity/testing.ts'
 
 let at = (time: string) => Date.parse(`2026-09-07T${time}:00Z`)
@@ -494,7 +495,10 @@ let GARDEN = JSON.stringify({
 
 test("an app's rule on `fired` advances the row its wake was about", async () => {
   let ctx = state()
-  let store: Store = new Store(ctx, takingBells(() => store, INSTALLS))
+  let store: Store = new Store(
+    ctx,
+    takingBells(Object.values(bells), () => store, INSTALLS),
+  )
   let head = {
     'x-store': 'ada/garden',
     'x-yak-app': 'a0000000-0000-4000-8000-000000000001',

@@ -16,7 +16,7 @@ import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf, META, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { chatted } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
 import { drain } from '@yaks/operator/operator-drain'
 import { calledIn } from '@yaks/operator/operator-called'
@@ -28,6 +28,8 @@ import {
   personaFor,
 } from '@yaks/operator/operator-model'
 import { gatewayOf } from '@yaks/tunnel/hosted'
+
+let operatorMemory = await hostedOperatorMemory()
 
 // The machine: what it was asked for, the models it has no allowance left for
 // (`spent`), and whether its tunnel's gateway reaches it (`up`).

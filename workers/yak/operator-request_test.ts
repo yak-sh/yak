@@ -11,7 +11,7 @@ import type { Item, Request as Ask } from '@yaks/model'
 import { preparedPlatform as platform } from './testing.ts'
 import { owned } from '../../packages/directory/testing.ts'
 import { directoryOf } from './directory.ts'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
@@ -21,6 +21,8 @@ import { BROWSER_ZONE } from '@yaks/dashboard/local-time'
 import { CHANNEL as PLATFORM, SPEAKS } from '@yaks/mail/platform-news'
 import { answering } from '@yaks/operator/operator-host'
 import type { Ctx } from './tools.ts'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let store = operatorMemory()
 let { env } = platform('operator-request')

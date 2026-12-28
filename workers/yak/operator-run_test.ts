@@ -5,11 +5,13 @@ import type { Reply } from '@yaks/model'
 import { statusOf } from '@yaks/session'
 import { preparedPlatform as platform } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { calls } from '../../packages/operator/testing-kernel.ts'
 import { historyIn } from '@yaks/operator/operator-host'
 import { calledOf } from '@yaks/operator/operator-calling'
 import { entry } from './defects-runtime.ts'
+
+let operatorService = await hostedOperatorService()
 
 let fixture = async (name: string) => {
   let time = clock(Date.now()), errors: Bundle[] = []

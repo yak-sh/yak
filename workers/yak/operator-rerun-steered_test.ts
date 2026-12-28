@@ -7,10 +7,12 @@ import { type Item, ModelError } from '@yaks/model'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { rerun } from '@yaks/operator/operator-rerun'
 import { present } from './whereabouts.ts'
 import { within } from '@yaks/workerd/defects'
+
+let operatorService = await hostedOperatorService()
 
 // A conversation a yaks.app bug stopped, taken up again once it is fixed,
 // keeps whatever made its stopped words ask for a tap (T-3464): how they

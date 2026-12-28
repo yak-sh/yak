@@ -17,7 +17,7 @@ import { publicPage, type Site } from '@yaks/serving/public-site'
 import { pageAt } from '@yaks/serving/kept'
 import { FILE } from '@yaks/serving/release-file'
 import { mint } from '@yaks/graph'
-import { readAsset } from './site-assets-probe.ts'
+import { readAsset } from './testing.ts'
 import { assets } from '../../packages/workerd/testing.ts'
 import { clock } from '@yaks/workerd/timing'
 

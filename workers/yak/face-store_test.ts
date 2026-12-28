@@ -13,10 +13,10 @@ import { RECOGNITION_TERMS } from '@yaks/face/host'
 import { KERNEL } from '@yaks/store/meta'
 import { spaceApply } from './space-pages.ts'
 import type { Env } from './env.ts'
-import { platform, seeded } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
 import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 import { stepped } from './steps/testing.ts'
-import { visit } from './serving-data-probe.ts'
+import { visit } from '../../packages/serving/testing.ts'
 
 let original = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 1)
 let portrait = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 2)

@@ -3,7 +3,8 @@
     "exclude": [
       "**/*_test.ts",
       "fixtures",
-      "testing.ts"
+      "testing.ts",
+      "model_testing.ts"
     ]
   }
 }

@@ -35,9 +35,9 @@ import { ram } from '@yaks/ram'
 import type { Env } from './env.ts'
 import { directoryOf } from './directory.ts'
 import { chatted } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { operating } from './operator-lent.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import { attachmentBytes } from './build-door.ts'
@@ -45,6 +45,10 @@ import { attachmentKey } from '@yaks/serving/space-file'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { digest } from '@yaks/graph/sha256'
 import { scriptOutbound } from './outbound.ts'
+
+let operatorService = await hostedOperatorService()
+
+let operatorMemory = await hostedOperatorMemory()
 
 let fixture = (tools: Tool[]) => {
   let vocab = loadVocab([spineDoc, provenanceDoc, toolsDoc])

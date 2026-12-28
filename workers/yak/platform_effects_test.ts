@@ -4,7 +4,7 @@ import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
-import { vale } from './models-probe.ts'
+import { vale } from './testing.ts'
 
 let box = sandboxes(() => ({ running: true, stdout: 'running output' }))
 let model = 'typesafe/jev'

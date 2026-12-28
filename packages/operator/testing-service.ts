@@ -2,61 +2,69 @@
 // the model and effects, without running a Durable Object or a kernel server.
 import { assertEquals } from '@std/assert'
 import { queryMemory } from '@yaks/durable-object'
-import { storeDoor } from '@yaks/operator/operator-api'
-import { drain } from '@yaks/operator/operator-drain'
-import { conversationRead, operatorFrames } from '@yaks/operator/operator-host'
-import { kernelDoor } from '@yaks/operator/operator-kernel-door'
-import { personDoor } from '@yaks/operator/operator-person-door'
-import { threadChat } from '@yaks/operator/operator-replies'
-import { kernelOnly, SPACE } from '@yaks/operator/operator-seat'
-import type { OperatorStore } from '@yaks/operator/operator-store'
-import {
-  acting,
-  updating as updatingWith,
-} from '@yaks/operator/operator-updates-act'
-import { workerAsked, workerDoor } from '@yaks/operator/operator-worker-door'
-import { chatWork } from '@yaks/operator/testing-conversations'
+import { storeDoor } from './operator-api.ts'
+import { drain } from './operator-drain.ts'
+import { conversationRead, operatorFrames } from './operator-host.ts'
+import { kernelDoor } from './operator-kernel-door.ts'
+import { personDoor } from './operator-person-door.ts'
+import { kernelOnly, SPACE } from './operator-seat.ts'
+import type { OperatorStore } from './operator-store.ts'
+import { acting } from './operator-updates-act.ts'
+import { workerAsked, workerDoor } from './operator-worker-door.ts'
+import { chatWork } from './testing-conversations.ts'
 import { refusing } from '@yaks/workerd/defects'
-import type { Held } from './build-door.ts'
-import { attachmentTools, giving, handleChannels } from './channels-host.ts'
-import { directoryOf } from './directory.ts'
-import type { Env } from './env.ts'
-import { operatorPost } from './metered.ts'
-import { channels, operatorDoors } from './operator-host.ts'
-import { operating, type Options } from './operator-lent.ts'
-import { operatorMemory } from './operator-memory-fixture.ts'
-import { unwatched } from '../../packages/operator/testing-kernel.ts'
-
-let needed = async () => (await import('./tools.ts')).needed
-
-export let updating = (
-  store: Parameters<typeof updatingWith>[0],
-  held: Parameters<typeof updatingWith>[1],
-  args: Parameters<typeof updatingWith>[2],
-) => updatingWith(store, held, args, needed)
+import type { Asker, Lent } from './routes.ts'
+import type { Operator, Options } from './operator-runtime.ts'
+import type { PersonLent } from './operator-person-door.ts'
+import type { ChannelPictures } from './operator-host.ts'
+import type { Namespace } from '@yaks/durable-object/door'
+import type { Clock } from '@yaks/fp'
+import { unwatched } from './testing-kernel.ts'
 
 /** A hosted Operator's private graph, production HTTP doors and page frames. */
-export let operatorService = (
-  env: Env,
-  held: Held,
-  options: Options,
-  store: OperatorStore = operatorMemory(undefined, {}, {
-    operator: operatorPost(env),
-  }),
+export let serviceOf = <E extends { CLOCK?: Clock }, C>(host: {
+  operating(store: OperatorStore, env: E, options: Options<C>): Operator
+  memory(env: E): OperatorStore
+  attachments(env: E): Options<C>['tools']
+  channels(operator: Operator, env: E): void
+  give(
+    operator: Operator,
+    env: E,
+  ): Awaited<ReturnType<NonNullable<PersonLent['kernel']>['give']>>
+  seat(
+    env: E,
+    ...asked: Parameters<PersonLent['seat']>
+  ): ReturnType<PersonLent['seat']>
+  doors(
+    env: E,
+    store: OperatorStore,
+    work: () => Promise<Operator>,
+    seat: PersonLent['seat'],
+  ): Lent
+  pictures: ChannelPictures
+  assets(env: E): PersonLent['assets']
+  threaded(env: E, space: string): boolean
+  needed: Parameters<typeof acting>[3]
+}) =>
+(
+  env: E,
+  held: Asker,
+  options: Options<C>,
+  store: OperatorStore = host.memory(env),
 ) => {
   let frames = operatorFrames(store, (person) => operator.named(person))
   let pending: Promise<void>[] = []
-  let operator = operating(store, env, {
-    tools: attachmentTools(env),
+  let operator = host.operating(store, env, {
+    tools: host.attachments(env),
     ...options,
     tell: (session) => void pending.push(frames.tell(session)),
     typing: (session, text) => void pending.push(frames.typing(session, text)),
   })
-  handleChannels(operator, env)
+  host.channels(operator, env)
   let work = () => Promise.resolve(operator)
   let seat = (space: string, person: string, administrative: boolean) =>
-    directoryOf(env.STORE).seat(space, person, administrative)
-  store.lend(operatorDoors(env, store, work, undefined, { seat }))
+    host.seat(env, space, person, administrative)
+  store.lend(host.doors(env, store, work, seat))
 
   let read = { store, named: operator.named, door: storeDoor(store, {}) }
   let reads = queryMemory(() => store, (response, release) => {
@@ -69,17 +77,17 @@ export let operatorService = (
     press: work,
     kernel: {
       work,
-      give: () => Promise.resolve(giving(operator, env)),
+      give: () => Promise.resolve(host.give(operator, env)),
       settle: (operator, session) => chatWork(operator, env.CLOCK)(session),
     },
     armed,
     seat,
     reads,
-    threaded: (space) => threadChat(env.OPERATOR_THREAD_SPACES, space),
+    threaded: (space) => host.threaded(env, space),
     draw: (read, held, args, threaded, paint) =>
-      conversationRead(read, held, args, threaded, paint, channels),
-    assets: env.ASSETS,
-    update: (store, held, args) => acting(store, held, args, needed),
+      conversationRead(read, held, args, threaded, paint, host.pictures),
+    assets: host.assets(env),
+    update: (store, held, args) => acting(store, held, args, host.needed),
     mentions: () => Promise.resolve(undefined),
     took: () => {},
   })
@@ -110,7 +118,7 @@ export let operatorService = (
       }, { status: refusing(error, { request: 'operator' }) })
     }
   }
-  let binding: Env['BUILDER'] = {
+  let binding: Namespace = {
     idFromName: (name) => name,
     get: (name) =>
       name == held.space ? { fetch } : {
@@ -137,7 +145,7 @@ export let operatorService = (
       await Promise.all(pending.splice(0))
     },
     approve: async () => {
-      let { digestOf } = await import('@yaks/operator/operator-approval-card')
+      let { digestOf } = await import('./operator-approval-card.ts')
       let waiting = await store.g.read('.operator_approval !verified')
       let rows = await store.g.get(waiting.map((r) => r.entity.eid))
       return Promise.all(rows.map((r) => {

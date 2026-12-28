@@ -4,7 +4,7 @@ import { settingsEid, settingsOf } from '@yaks/dashboard/space-pages'
 import { clock, equal, test } from '@yaks/testing'
 import { within } from '@yaks/workerd/defects'
 import { manage } from './manage.ts'
-import { platform, seeded } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
 import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 
 // Give the retries a fixed window between the directory's scheduled sweeps.

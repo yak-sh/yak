@@ -15,7 +15,7 @@ import type { Item, Request } from '@yaks/model'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { callable, operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { operatorContext } from './operator-lent.ts'
 import { mailSend, owedRows } from './channels-host.ts'
 import { markOf } from '@yaks/mail/sent'
@@ -27,6 +27,8 @@ import { operatorReply } from '@yaks/operator/operator-reply-door'
 import { mailFrom } from '@yaks/platform/host'
 import { arrived, reading, Refused } from './mail-arrivals.ts'
 import type { Inbound } from './env.ts'
+
+let operatorService = await hostedOperatorService()
 
 // A person asks their Operator to write to someone for them: a fork sends the
 // letter from the Operator's own address with them copied, and the reply is

@@ -9,12 +9,14 @@ import type { Request } from '@yaks/model'
 import { embeds, modelPage, preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { hear } from './channels-host.ts'
 import { operatorStore } from './operator-store.ts'
 import { type OperatorStore } from '@yaks/operator/operator-store'
 import { operatorVectors } from './operator-vectors.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
+
+let operatorService = await hostedOperatorService()
 
 // An embedder that puts the memory .62 from the person's message, as near as
 // yaks.app's model puts a paraphrase: past its floor for memories (embedding.ts

@@ -1,6 +1,7 @@
 {
   "publish": {
     "exclude": [
+      "./hosted_testing.ts",
       "**/*_test.ts"
     ]
   }

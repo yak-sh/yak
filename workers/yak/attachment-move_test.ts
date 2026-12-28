@@ -1,12 +1,14 @@
 import { equal, test } from '@yaks/testing'
 import { preparedPlatform as platform } from './testing.ts'
 import { asking } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { operatorVocab } from './operator-store.ts'
 import { ram } from '@yaks/ram'
 import { attachmentBackfill, ATTACHMENTS } from '@yaks/operator/attachment-move'
 import { attachmentsOf } from '@yaks/operator/operator-attachments'
 import { sourceReference } from '@yaks/operator/operator-source'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let p = platform('attachment-move')
 let person = crypto.randomUUID()

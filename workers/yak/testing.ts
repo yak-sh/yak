@@ -1,3 +1,25 @@
+import { handing } from '@yaks/mail/handed'
+import { handing as texting } from '@yaks/phone/handed'
+import {
+  type BellWorkers,
+  bellWorkers,
+} from '../../packages/durable-object/host_testing.ts'
+import { memoryBucket } from '@yaks/blob/memory'
+import { hostedTracker } from '../../packages/tracker/hosted_testing.ts'
+import { assets, kv } from '../../packages/workerd/testing.ts'
+import { catalogue } from '../../packages/workers-ai/testing.ts'
+
+import { once } from '@yaks/fp'
+import { APP_GUIDE_ASSETS } from '@yaks/platform/routes'
+import { CLIENT_MODULES } from '../../packages/store/client-modules.ts'
+import { sourceAssets } from '../../packages/web/assets_testing.ts'
+import { ASSETS } from './assets.ts'
+import { kit } from '@yaks/site/sheet-assets'
+import { durableSchemas } from '../../packages/store/schema_testing.ts'
+import { GIT_STORE } from '@yaks/store/door'
+import type { StoreKind } from '@yaks/store/store-words'
+import { shapeOf } from './store-schema.ts'
+import { meant } from './vocab.ts'
 import { KIND } from '@yaks/durable-object/kind'
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { keyed } from '@yaks/sqlite/beside'
@@ -5,17 +27,112 @@ import { secretEid } from '@yaks/secrets'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import { type Clock, system } from '@yaks/fp'
-import { durable } from './store-state-probe.ts'
-export { durable } from './store-state-probe.ts'
-import { bellsOf } from './bells-probe.ts'
-import { bindings } from './binding-probe.ts'
-export { cards, kernelTime } from './binding-probe.ts'
 export { type Ran, sandboxes } from '../../packages/sandbox/testing.ts'
 import * as workersAi from '../../packages/workers-ai/testing.ts'
 export { modelPage, type Turn } from '../../packages/workers-ai/testing.ts'
 import { INSTRUCTIONS } from '../../packages/session/title.ts'
 import { DIM, MODEL } from './embedding.ts'
-export { declared } from './directory-fixture.ts'
+import { cookbook } from '../../packages/directory/testing.ts'
+import { SECRET } from '../../packages/identity/testing.ts'
+import { directory, fetch as directoryFetch } from './directory.ts'
+import { keepDeclaration } from './declaration.ts'
+import { declaring } from '../../packages/store/schema_testing.ts'
+
+import { serviceOf } from '../../packages/operator/testing-service.ts'
+import { threadChat } from '@yaks/operator/operator-replies'
+import { updating as updatingWith } from '@yaks/operator/operator-updates-act'
+import { attachmentTools, giving, handleChannels } from './channels-host.ts'
+import { operatorPost } from './metered.ts'
+import { channels, operatorDoors } from './operator-host.ts'
+import { operating } from './operator-lent.ts'
+import type { Ctx } from './tools.ts'
+import {
+  operatorMemories,
+  type OperatorMemory,
+} from '@yaks/operator/operator-in-memory'
+import { memoryPlan } from './operator-store.ts'
+
+/** The hosted Operator's store in memory, including the platform's admin tools. */
+let hostedMemory: Promise<OperatorMemory> | undefined
+export let hostedOperatorMemory = () =>
+  hostedMemory ??= memoryPlan().then(operatorMemories)
+
+let needed = async () => (await import('./tools.ts')).needed
+export let updating = (
+  store: Parameters<typeof updatingWith>[0],
+  held: Parameters<typeof updatingWith>[1],
+  args: Parameters<typeof updatingWith>[2],
+) => updatingWith(store, held, args, needed)
+
+export let hostedOperatorService = async () => {
+  let memory = await hostedOperatorMemory()
+  return serviceOf<Env, Ctx>({
+    operating,
+    memory: (env) => memory(undefined, {}, { operator: operatorPost(env) }),
+    attachments: attachmentTools,
+    channels: handleChannels,
+    give: giving,
+    seat: (env, ...args) => directoryOf(env.STORE).seat(...args),
+    doors: (env, store, work, seat) =>
+      operatorDoors(env, store, work, undefined, { seat }),
+    pictures: channels,
+    assets: (env) => env.ASSETS,
+    threaded: (env, space) => threadChat(env.OPERATOR_THREAD_SPACES, space),
+    needed,
+  })
+}
+
+import { modelApps } from '../../packages/serving/model_testing.ts'
+import { executions } from '../../packages/model/executor_testing.ts'
+import { model } from '../model/config.ts'
+import { hosting } from './inference.ts'
+import { bindSteps } from './steps/testing.ts'
+import * as apps from './apps.ts'
+import { as as signedIn } from '../../packages/identity/testing.ts'
+import { appVocab } from './vocab.ts'
+
+export let vale = modelApps({
+  platform: (AI, vars: Vars) => {
+    let p = preparedPlatform('a probe secret', {
+      AI: embeds({
+        ...AI,
+        gateway: () => ({ getUrl: () => Promise.resolve('') }),
+      }),
+      ...vars,
+    })
+    return {
+      env: p.env,
+      settled: p.settled,
+      close: p[Symbol.asyncDispose],
+      directory: directoryOf(p.env.STORE),
+      store: (name) => p.env.STORE.get(p.env.STORE.idFromName(name)),
+      object: p.object,
+      tick: (name, at) => p.object(name).tick(at),
+    }
+  },
+  steps: (env, heard) => bindSteps(env, heard),
+  words: (manifest) => appVocab(manifest).comps,
+  fetch: (req, env) => apps.fetch(req, env),
+  cookie: signedIn,
+})
+
+export let executing = (
+  env: Env,
+  settled: () => Promise<unknown>,
+  send?: typeof fetch,
+) => {
+  env.MODEL_RECEIPTS = env.BLOBS
+  let made = executions(model)(env.MODEL_RECEIPTS, hosting(env), settled, send)
+  env.MODEL = made.binding
+  return made
+}
+
+export let declared = declaring(keepDeclaration)
+export let seeded = (
+  env: Env,
+  access = 'public',
+  dir = directory({ fetch: (req: Request) => directoryFetch(req, env) }),
+) => cookbook(dir, access, (space, app) => declared(env, space, app))
 // Workers AI as the Worker binds it: its stores embed with embedding.json's
 // model at its width.
 let vectors = { model: MODEL, dimensions: DIM }
@@ -120,6 +237,7 @@ import type { Env, Vars } from './env.ts'
 import { directoryOf } from './directory.ts'
 import type { Store } from './graph.ts'
 import { config, facets } from './worker-facets.ts'
+import type { bells } from './config.ts'
 // What the classes load on their first call, loaded with the file instead of
 // inside whichever test makes that call.
 import './graph.ts'
@@ -129,6 +247,232 @@ import './defects-runtime.ts'
 import { RULES } from '@yaks/admin/store-rules'
 import { inProcess } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+
+export let PUBLIC = new URL('./public/', import.meta.url)
+export let CLIENT_SCRIPT = 'export const store = () => ({})\n'
+
+let scripts: Record<string, string> = {
+  '/_client.js': CLIENT_SCRIPT,
+  ...Object.fromEntries(
+    Object.values(CLIENT_MODULES).map((name) => ['/' + name, 'export {}\n']),
+  ),
+  '/_edit-query.js': 'export const editPlanner = () => {}\n',
+  '/_uploads.js': 'export const uploads = () => ({})\n',
+  '/data.js': 'export const open = () => {}\n',
+  '/release.js': "void 'release'\n",
+  '/_install.js': 'void 0\n',
+}
+let catalog = '{}'
+let site = once(() => import('./site/mod.ts'))
+let sheets = once(async () =>
+  new Map((await kit()).map((item) => ['/' + item.name, item]))
+)
+let sources = new Map(ASSETS.map((item) => ['/' + item.name, item]))
+
+export let readAsset = sourceAssets({
+  public: PUBLIC,
+  scripts: {
+    ...scripts,
+    '/_compiler/packages.json': catalog,
+    '/_compiler/toolkit.json': catalog,
+  },
+  page: async (name) => {
+    let { page, PAGES } = await site()
+    return Object.hasOwn(PAGES, name) ? page(name) : null
+  },
+  asset: async (path) =>
+    APP_GUIDE_ASSETS.includes(path) ||
+      /^\/(_ui(?:-[\w-]+)?\.css$|_ui\/|_guide\.)/.test(path)
+      ? (await sheets()).get(path)
+      : sources.get(path),
+})
+
+/** A test kernel's clock until a test hands it one: the runtime's time and
+ * timers, and a retry's pause (@yaks/fp `pause`) passed at once, since the
+ * fakes a kernel's retries ask fail the same way however long they wait. */
+export let kernelTime: Clock = { ...system, pause: () => Promise.resolve() }
+
+/** Worker bindings independent of the objects' host. Namespaces are
+ * supplied by the scenario that owns their behavior. */
+let bindings = (secret: string, vars: Vars = {}) => {
+  let tracker = hostedTracker(secret, async (scope, reports) => {
+    let { repairs } = await import('./unseen.ts')
+    await repairs(env, scope, reports)
+  })
+  let files = memoryBucket(Date.now)
+  let oauth = kv()
+  let assetFiles = assets(readAsset)
+  let env = {
+    SESSION_SECRET: secret,
+    TRACKER_SECRET: secret,
+    TRACKER: tracker.TRACKER,
+    ERRORS: tracker.ERRORS,
+    BLOBS: files.bucket,
+    // The grants ledger (@yaks/identity/grants): what a CLI token and the build
+    // sandbox's own sign-in are written down in.
+    OAUTH_KV: oauth,
+    ASSETS: {
+      fetch: async (req: Request) => {
+        if (req.method == 'POST') {
+          let { operatorRender } = await import(
+            '@yaks/operator/operator-render'
+          )
+          let drawn = operatorRender(req)
+          if (drawn) return drawn
+        }
+        return assetFiles.fetch(req)
+      },
+    },
+    // The object holding a person's page graph sockets, as the runtime
+    // answers it: a fetch of the object's own handler over this env.
+    PAGE_GRAPH: {
+      idFromName: (n: string) => n,
+      get: () => ({
+        fetch: async (r: Request) =>
+          (await import('./reach-door.ts')).pageGraph(env).fetch(r),
+      }),
+    },
+    // Cloudflare's model catalogue, which a test never reaches.
+    MODEL_FETCH: catalogue(),
+    CLOCK: kernelTime,
+    ...vars,
+  } as unknown as Env
+  // These bindings finish their work inside each request; no background
+  // work remains for their holder to drain. Store hosts add their own drain.
+  let settled = () => Promise.resolve()
+  let close = () => {
+    tracker.clear()
+    oauth.held.clear()
+    files.held.clear()
+    files.at.clear()
+    files.gets.length = 0
+  }
+  return {
+    env,
+    files,
+    settled,
+    [Symbol.dispose]: close,
+    [Symbol.asyncDispose]: () => Promise.try(close),
+  }
+}
+
+let schema = durableSchemas(shapeOf, meant, RULES)
+export let durable = (at = '', declaration: string | null = null) => {
+  let name = at == PLATFORM_OBJECT ? PLATFORM_STORE : at
+  let kind: StoreKind = name == PLATFORM_STORE
+    ? 'directory'
+    : name == GIT_STORE
+    ? 'git'
+    : 'app'
+  return schema(name, kind, declaration)
+}
+
+/** The initialization effects run by this platform’s app stores. */
+export let INSTALLS = ['builder_install', 'models_install']
+
+type Bell = typeof bells[keyof typeof bells]
+
+// What each Worker is bound to beside what the kernel is: the kernel's private
+// entrypoints (facets/kernel-worker.ts), by the names its wrangler.toml gives.
+let staff: BellWorkers<Env, Bell> = {
+  LETTERS: {
+    load: () => import('./letters/index.ts'),
+    bound: async (env) => {
+      let [
+        { platformPost },
+        { appLetters, spaceLetters },
+        { phoneAt },
+        { Unsent },
+      ] = await Promise.all([
+        import('./mail-host.ts'),
+        import('./metered.ts'),
+        import('./phones.ts'),
+        import('@yaks/host/senders'),
+      ])
+      let phone = async () => {
+        let found = await phoneAt(env)
+        if (!found) throw new Unsent('waiting for a configured phone')
+        return found
+      }
+      return {
+        MAIL: handing(platformPost(env)),
+        TEXTS: texting({
+          send: async (text) => await (await phone()).send(text),
+          went: async (text, since) =>
+            await (await phone()).went?.(text, since) ?? null,
+        }),
+        APP_LETTERS: await appLetters(env),
+        SPACE_LETTERS: await spaceLetters(env),
+      }
+    },
+  },
+  GIT_RINGS: {
+    load: () => import('./git/index.ts'),
+    bound: () => Promise.resolve({}),
+  },
+  BUILD: {
+    load: () => import('./build/index.ts'),
+    bound: async (env) => {
+      let { answering } = await import('./remake.ts')
+      return {
+        REMAKES: {
+          remake: (job: Parameters<typeof answering>[1]) => answering(env, job),
+        },
+      }
+    },
+  },
+  UPKEEP: {
+    load: () => import('./upkeep/index.ts'),
+    bound: async (env) => {
+      let [
+        { appUpkeep, backups, kills, pages, seats, trash, upkeep },
+        { relayDoor },
+      ] = await Promise.all([import('./upkeep.ts'), import('./relay-door.ts')])
+      return {
+        UPKEEP: {
+          ...upkeep(env),
+          ...trash(env),
+          ...kills(env),
+          ...backups(env),
+          ...pages(env),
+          ...seats(env),
+          ...relayDoor(env),
+          ...appUpkeep(env),
+        },
+      }
+    },
+  },
+  ACCOUNT: {
+    load: () => import('./account/index.ts'),
+    bound: async (env) => {
+      let [{ domainWork }, { connectionWork }, { relayDoor }] = await Promise
+        .all([
+          import('./domain-work.ts'),
+          import('./connection-work.ts'),
+          import('./relay-door.ts'),
+        ])
+      return {
+        ACCOUNT: {
+          ...domainWork(env),
+          ...connectionWork(env),
+          ...relayDoor(env),
+        },
+      }
+    },
+  },
+  STEPS: {
+    load: () => import('./steps/index.ts'),
+    bound: async (env) => ({
+      STEPS: (await import('./relay-door.ts')).relayDoor(env),
+    }),
+  },
+}
+
+export let bellsOf = (
+  env: () => Env,
+  hold: (work: Promise<void>) => void,
+  stores?: () => Env['STORE'],
+) => bellWorkers(staff, env, hold, stores)
 
 // The classes the runtime constructs by name, as the Worker's config composes
 // them (index.ts).
@@ -284,6 +628,9 @@ export let platform = (
   cleanup(p[Symbol.asyncDispose])
   return p
 }
+
+/** The in-memory platform using the sign-in fixture's secret. */
+export let signedPlatform = (vars: Vars = {}) => platform(SECRET, vars)
 
 /** The cookie of a browser at the apex signed in as `person`, as a Cookie
  * header sends it. */

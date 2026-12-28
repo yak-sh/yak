@@ -33,7 +33,8 @@ import {
   type ServingCopyState,
   ServingCopyUnavailable,
 } from '@yaks/durable-object/serving-copy'
-import { seeded, visit } from './serving-probe.ts'
+import { seeded } from './testing.ts'
+import { visit } from '../../packages/serving/testing.ts'
 import { ADA_OWNS } from '../../packages/identity/testing.ts'
 import { preparedPlatform } from './testing.ts'
 import { type Wait, watching } from '@yaks/workerd/waits'

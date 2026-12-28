@@ -6,8 +6,9 @@ import { equal, ok, test, until } from '@yaks/testing'
 import * as apps from './apps.ts'
 import { appStore } from './directory.ts'
 import { KERNEL } from '@yaks/store/meta'
-import { vale } from './models-probe.ts'
-import { platform, seeded, visit } from './serving-probe.ts'
+import { vale } from './testing.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
+import { visit } from '../../packages/serving/testing.ts'
 import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 
 let faceRows = (photo: string, ids: string[]): Bundle[] =>

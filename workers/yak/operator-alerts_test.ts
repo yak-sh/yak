@@ -9,7 +9,7 @@ import { line } from '@yaks/query'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf, stamp } from './directory.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorService, updating } from './operator-service-fixture.ts'
+import { hostedOperatorService, updating } from './testing.ts'
 import { operatorContext } from './operator-lent.ts'
 import { letterFor } from '@yaks/operator/operator-letters'
 import { textSigned } from '@yaks/operator/operator-text-words'
@@ -37,6 +37,8 @@ import {
 import { type PushTicket, RECEIPT } from '@yaks/push/delivery'
 import { browser } from '@yaks/push/testing'
 import { chatPath } from '@yaks/platform/routes'
+
+let operatorService = await hostedOperatorService()
 
 // A space's Operator tells its person something away from the page, the way
 // they chose to be alerted (T-145056).

@@ -17,7 +17,7 @@ import { verify } from '@yaks/identity/token'
 import { browserOf } from '@yaks/identity/browser-cookie'
 import { ServingCopy } from '@yaks/durable-object/serving-copy'
 import * as site from './site.ts'
-import { platform, seeded } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
 import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 
 let continuations = async () => {

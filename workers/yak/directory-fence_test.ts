@@ -50,7 +50,7 @@ import {
 } from '@yaks/directory/directory-copy'
 import { fetch as directoryFetch, over, seeding } from './directory.ts'
 import type { Env } from './env.ts'
-import { takingBells } from './bells-probe.ts'
+import { takingBells } from '../../packages/effects/testing.ts'
 import { bells } from './config.ts'
 import { storeWords } from './vocab.ts'
 import { Store } from './graph.ts'
@@ -167,6 +167,7 @@ let fixture = async (
     Object.fromEntries(Object.values(bells).map((name) => [name, bell])),
   )
   let { UPKEEP: taker } = takingBells(
+    Object.values(bells),
     () => store,
     effectsIn(storeWords('directory').docs).map((e) => e.name),
   )

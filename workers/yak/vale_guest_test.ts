@@ -17,7 +17,7 @@ import { flat } from '../../apps/vale/terrain.ts'
 import { rows as beasts } from '../../apps/vale/beasts_fixture.ts'
 import { rows as items } from '../../apps/vale/items_fixture.ts'
 import { workerOf } from '../../apps/vale/worker.js'
-import { vale } from './models-probe.ts'
+import { vale } from './testing.ts'
 
 let BOB = 'b0000000-0000-4000-8000-0000000000b0'
 let hero = crypto.randomUUID(), guest = crypto.randomUUID()

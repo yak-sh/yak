@@ -8,7 +8,7 @@ import { fetch } from './files.ts'
 import { keptBytes } from '@yaks/serving/file-reads'
 import { PREFIX } from '@yaks/serving/release-file'
 import { declarationOf, keepDeclaration } from './declaration.ts'
-import { platform } from './serving-probe.ts'
+import { signedPlatform as platform } from './testing.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { type Tally, tallying } from '@yaks/workerd/hops'
 

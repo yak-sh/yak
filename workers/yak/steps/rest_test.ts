@@ -3,7 +3,7 @@
 import type { Comp } from '@yaks/graph'
 import { cleanup, equal, test, until } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
-import { vale } from '../models-probe.ts'
+import { vale } from '../testing.ts'
 
 test('yak-steps runs what a wake, a cut shell job and a saved lookup owe', async () => {
   let heard = new Set<string>()

@@ -2,7 +2,8 @@ import { equal, test } from '@yaks/testing'
 import { token } from '@yaks/graph'
 import * as apps from './apps.ts'
 import { appStore } from './directory.ts'
-import { platform, seeded, visit } from './serving-probe.ts'
+import { seeded, signedPlatform as platform } from './testing.ts'
+import { visit } from '../../packages/serving/testing.ts'
 import { ADA, ADA_OWNS, as } from '../../packages/identity/testing.ts'
 
 let p = platform()

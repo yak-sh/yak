@@ -13,8 +13,10 @@ import { line } from '@yaks/query'
 import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorModel, promptOf } from '@yaks/operator/operator-in-memory'
-import { operatorService } from './operator-service-fixture.ts'
+import { hostedOperatorService } from './testing.ts'
 import { updatesOf } from '@yaks/operator/operator-updates'
+
+let operatorService = await hostedOperatorService()
 
 let p = platform('operator-decide')
 let [ada, eid] = [crypto.randomUUID(), crypto.randomUUID()]

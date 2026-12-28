@@ -17,7 +17,9 @@ import {
   sendReach,
 } from '@yaks/operator/operator-session-send'
 import { wakeCall } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let { env } = platform('operator-send')
 let dir = directoryOf(env.STORE)

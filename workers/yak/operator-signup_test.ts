@@ -6,7 +6,7 @@ import { preparedPlatform as platform } from './testing.ts'
 import { operating } from './operator-lent.ts'
 import { handleChannels } from './channels-host.ts'
 import { callable, operatorModel } from '@yaks/operator/operator-in-memory'
-import { operatorMemory } from './operator-memory-fixture.ts'
+import { hostedOperatorMemory } from './testing.ts'
 import { unwatched } from '../../packages/operator/testing-kernel.ts'
 import { operatorDoors } from './operator-host.ts'
 import { textControl, textStopped } from '@yaks/phone/opt-out'
@@ -14,10 +14,12 @@ import { textRoute } from '@yaks/operator/operator-signup'
 import { signupArrived, signupTools, spaceArrived } from './operator-signup.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { rootOf } from '@yaks/operator/operator-root'
-import { declared } from './directory-fixture.ts'
+import { declared } from './testing.ts'
 import { appStore, url } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Role } from '@yaks/platform/directory-types'
+
+let operatorMemory = await hostedOperatorMemory()
 
 let { env, dir } = platform('signup-operator')
 let spaceId = crypto.randomUUID(), member = crypto.randomUUID()

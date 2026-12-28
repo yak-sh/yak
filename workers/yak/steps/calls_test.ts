@@ -7,7 +7,7 @@ import { cleanup, equal, test, until } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
 import { parseTools } from '@yaks/tools/declared'
 import { appStore, storeName } from '../directory.ts'
-import { platform, seeded } from '../serving-probe.ts'
+import { seeded, signedPlatform as platform } from '../testing.ts'
 import { ADA, ADA_OWNS } from '../../../packages/identity/testing.ts'
 import { bindSteps } from './testing.ts'
 

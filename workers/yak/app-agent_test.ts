@@ -6,7 +6,8 @@ import { fetch } from './apps.ts'
 import { keepDeclaration } from './declaration.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { releaseOf } from './directory.ts'
-import { seeded, visit } from './serving-data-probe.ts'
+import { seeded } from './testing.ts'
+import { visit } from '../../packages/serving/testing.ts'
 import { ADA, SECRET } from '../../packages/identity/testing.ts'
 
 let vocab = {

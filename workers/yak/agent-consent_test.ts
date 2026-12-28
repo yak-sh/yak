@@ -9,9 +9,9 @@ import {
 import { sign } from '@yaks/identity/token'
 import { hostCookie } from '@yaks/identity/browser-cookie'
 import { answer } from './apex.ts'
-import { seeded } from './serving-data-probe.ts'
+import { seeded } from './testing.ts'
 import { ADA, SECRET } from '../../packages/identity/testing.ts'
-import { declared } from './directory-fixture.ts'
+import { declared } from './testing.ts'
 import { platform } from './testing.ts'
 
 test('an app reader must approve a scope on the platform before an agent gets a token', async () => {

@@ -4,7 +4,7 @@ import type { AppAbout } from '@yaks/platform/app-letters'
 import type { Env } from '../env.ts'
 import { roomsOf } from '../../../packages/durable-object/host_testing.ts'
 import { relayDoor } from '../relay-door.ts'
-import { platform } from '../serving-probe.ts'
+import { signedPlatform as platform } from '../testing.ts'
 import worker, { Room } from './index.ts'
 
 type Bound = Parameters<typeof worker.fetch>[1]
