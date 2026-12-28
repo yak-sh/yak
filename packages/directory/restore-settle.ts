@@ -157,15 +157,18 @@ export let owedAcross = async (
 
 // What named the source account: each app's worker is made again from its
 // release, and each database, bucket or index it binds is found or made again
-// by name. A deploy under way at the cut ended with the source.
+// by name. A deploy under way at the cut ended with the source. A store copied
+// after the directory may hold eids the filter named here lacks, so none is
+// named until the store tells its next one (./eid-filter.ts).
 let rehomed = async (g: Graph, at: number): Promise<Bundle[]> => {
-  let apps = await g.read(line`.app&?trashed`)
+  let apps = await g.read(line`.app&?trashed&?eids`)
   let bindings = await g.read(line`.binding`)
   return [
     ...apps.flatMap((row): Bundle[] => {
       let app = comp(row, 'app')!, { eid } = row.entity
       return [
         ...app.fence ? [{ entity: { eid }, app: { fence: null } }] : [],
+        ...row.eids ? [{ entity: { eid }, eids: null }] : [],
         ...said(app.source) && app.version && app.worker !== '' && !row.trashed
           ? [remakeRow(
             { app: eid, source: app.source as string, lost: true },

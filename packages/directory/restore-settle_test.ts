@@ -60,6 +60,7 @@ let directory = await store([
       ...more,
     },
   })),
+  { entity: { eid: 'live' }, eids: { filter: 'a'.repeat(64), inline: '' } },
   {
     entity: { eid: 'db' },
     binding: { app: 'live', name: 'DB', type: 'd1', id: 'old', resource: 'r' },
@@ -70,6 +71,7 @@ let stores = [
   [{ kind: 'app', handle: 'team/live', app: 'live' }, app],
 ] as [StoreAddress, typeof app][]
 
+let filtered = (await directory.read(line`.eids`)).length
 let owed = await owedAcross(stores, NOW)
 let listed = [...owed.values()].flat().map(({ kind, eid }) => [kind, eid])
 let before = await app.read(line`.effect.state=pending`)
@@ -104,6 +106,11 @@ test('a wake that came due while the source ran does not fire again', async () =
   equal(await at('hourly'), iso(NOW + 60_000))
   equal(await at('once') ?? null, null)
   equal(await at('later'), iso(NOW + 60_000))
+})
+
+test('a filter older than its store’s copy rules nothing out', async () => {
+  equal(filtered, 1)
+  equal(await directory.read(line`.eids`), [])
 })
 
 test('the directory remakes lost workers and forgets the old account', async () => {
