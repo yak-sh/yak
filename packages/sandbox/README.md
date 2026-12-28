@@ -667,10 +667,11 @@ key-value store that holds which archive is current, and the bucket. It answers:
 
 `filesystem(box)` makes that filesystem from a container's `exec`, by running a
 Python script in it. The script sends an archive in parts as it packs it, and
-extracts one as it arrives, so neither needs room on the container's disk.
-`snapshot(bucket, id, request)` answers both at `RECOVERY_HOST`: a container
-reads and writes only its own archives. The container, store and bucket in this
-example are stand-ins held in memory:
+extracts one as it arrives, so neither needs room on the container's disk. A
+download cut partway goes on from its last byte. `snapshot(bucket, id, request)`
+answers both at `RECOVERY_HOST`: a container reads and writes only its own
+archives. The container, store and bucket in this example are stand-ins held in
+memory:
 
 ```ts
 import { equal } from '@yaks/testing'

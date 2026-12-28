@@ -631,60 +631,43 @@ test('a container reads and writes only its own archives', async () => {
   ])
 })
 
-test('snapshot logs distinguish a storage read failure from proxy cancellation', async () => {
-  let warnings: unknown[][] = []
-  let warn = console.warn
-  console.warn = (...args: unknown[]) => void warnings.push(args)
-  try {
-    for (let stage of ['read', 'short', 'cancel']) {
-      let cancelled: unknown
-      let second = Promise.withResolvers<void>()
-      let sent = false
-      let body = new ReadableStream<Uint8Array>({
-        async pull(out) {
-          if (!sent) {
-            sent = true
-            out.enqueue(Uint8Array.of(7))
-            return
-          }
-          await second.promise
-          if (stage == 'read') throw new Error('storage stream failed')
-          if (stage == 'short') out.close()
+test('an archive is served as the bucket streams it, whole or from a byte', async () => {
+  let key = `${crypto.randomUUID()}.tar.gz`
+  let bodies: ReadableStream[] = []
+  let asked: unknown[] = []
+  let get = (range?: string) =>
+    snapshot(
+      {
+        get: (_key, options) => {
+          asked.push(options)
+          let from = options?.range.offset ?? 0
+          let body = new Blob([Uint8Array.of(1, 2, 3, 4, 5).slice(from)])
+            .stream()
+          bodies.push(body)
+          return Promise.resolve({ body, size: 5 })
         },
-        cancel(reason) {
-          cancelled = reason
-          second.resolve()
+        resumeMultipartUpload: () => {
+          throw new Error('unexpected upload')
         },
-      })
-      let response = await snapshot(
-        {
-          get: () => Promise.resolve({ body, size: 5 }),
-          resumeMultipartUpload: () => {
-            throw new Error('unexpected upload')
-          },
-        },
-        'mine',
-        new Request(`http://${RECOVERY_HOST}/${crypto.randomUUID()}.tar.gz`),
-      )
-      let reader = response.body!.getReader()
-      equal((await reader.read()).value, Uint8Array.of(7))
-      if (stage == 'cancel') {
-        await reader.cancel('client disconnected')
-        equal(cancelled, 'client disconnected')
-      } else {
-        second.resolve()
-        if (stage == 'read') {
-          await throws(() => reader.read(), 'storage stream failed')
-        } else equal((await reader.read()).done, true)
-      }
-      equal(warnings.length, 1)
-      let [label, details] = warnings.pop()!
-      equal(label, 'workbench snapshot stream interrupted')
-      match(details, { id: 'mine', stage, bytes: 1, expected: 5 })
-    }
-  } finally {
-    console.warn = warn
-  }
+      },
+      'mine',
+      new Request(`http://${RECOVERY_HOST}/${key}`, {
+        headers: range ? { range } : {},
+      }),
+    )
+  let whole = await get()
+  // Code between the bucket and the container would hold what passes.
+  equal(whole.body === bodies[0], true)
+  equal([whole.status, whole.headers.get('content-length')], [200, '5'])
+  let rest = await get('bytes=3-')
+  equal(rest.body === bodies[1], true)
+  equal([
+    rest.status,
+    rest.headers.get('content-length'),
+    rest.headers.get('content-range'),
+  ], [206, '2', 'bytes 3-4/5'])
+  equal(await rest.bytes(), Uint8Array.of(4, 5))
+  equal(asked, [undefined, { range: { offset: 3 } }])
 })
 
 // The recovery script, run over a directory standing in for the container's /.
@@ -702,13 +685,24 @@ let hosted = () => {
   let archives = new Map<string, Uint8Array<ArrayBuffer>>()
   let sizes: number[] = []
   let refusals = 0
+  let cuts: number[] = []
   let parts = new Map<number, Uint8Array<ArrayBuffer>>()
   let bucket = {
-    get: (key: string) => {
+    get: (key: string, options?: { range: { offset: number } }) => {
       let found = archives.get(key)
-      return Promise.resolve(
-        found ? { body: new Blob([found]).stream(), size: found.length } : null,
-      )
+      if (!found) return Promise.resolve(null)
+      let left = found.subarray(options?.range.offset ?? 0)
+      let cut = cuts.shift()
+      let body = cut == null
+        ? new Blob([left]).stream()
+        : new Blob([left.subarray(0, cut)]).stream().pipeThrough(
+          new TransformStream({
+            flush: () => {
+              throw new Error('cut')
+            },
+          }),
+        )
+      return Promise.resolve({ body, size: found.length })
     },
     resumeMultipartUpload: () => ({
       uploadPart: (partNumber: number, bytes: Uint8Array) => {
@@ -754,6 +748,8 @@ let hosted = () => {
       return sizes
     },
     refuse: (times: number) => void (refusals = times),
+    /** Drop the next downloads, each after so many bytes. */
+    cut: (...after: number[]) => void (cuts = after),
     [Symbol.asyncDispose]: () => server.shutdown(),
   }
 }
@@ -969,6 +965,39 @@ test('a sandbox with no room for its archive is still saved, and restores from i
     await fs.restore(name, size)
     equal(await Deno.readFile(`${woken}/big`), big)
     equal(await kept(woken), ['baseline.json', 'saved.json'])
+  } finally {
+    await Deno.remove(made, { recursive: true })
+  }
+})
+
+test('a restore cut partway goes on from its last byte, and gives up when none come', async () => {
+  await using host = hosted()
+  let made = await Deno.makeTempDir()
+  try {
+    let [was, woken] = [`${made}/was`, `${made}/woken`]
+    await Deno.mkdir(was)
+    await Deno.mkdir(woken)
+    await host.local(was).run('fresh')
+    let big = crypto.getRandomValues(new Uint8Array(65536))
+    await Deno.writeFile(`${was}/big`, big)
+    let { name, size } = await host.local(was).save()
+    let fs = host.local(
+      woken,
+      (command) => sh(command.replace('time.sleep(self.idle)', 'pass')),
+    )
+    await fs.run('fresh')
+    host.cut(30_000, 20_000)
+    let { cuts } = JSON.parse(await fs.restore(name, size))
+    equal(cuts.length, 2)
+    equal(await Deno.readFile(`${woken}/big`), big)
+    let warn = console.warn
+    console.warn = () => {}
+    try {
+      host.cut(30_000, 0, 0, 0, 0)
+      await throws(() => fs.restore(name, size), 'unexpected end of data')
+    } finally {
+      console.warn = warn
+    }
   } finally {
     await Deno.remove(made, { recursive: true })
   }

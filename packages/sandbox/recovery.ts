@@ -1,4 +1,4 @@
-import { bucketCode, BucketUnavailable, fixed, patient } from '@yaks/blob'
+import { bucketCode, BucketUnavailable, patient } from '@yaks/blob'
 import { type Clock, resolvers, sleep, within } from '@yaks/fp'
 import { SAVING } from './cloudflare.ts'
 import { script } from './recovery-script.ts'
@@ -71,7 +71,7 @@ let restoreProgress =
   /^workbench restore progress: (\d+) (\d+) (\d+) (None|-?\d+)\r?\n/m
 
 type Exchange = {
-  get(key: string): Promise<
+  get(key: string, options?: { range: { offset: number } }): Promise<
     {
       body: ReadableStream<Uint8Array>
       size: number
@@ -83,7 +83,8 @@ type Exchange = {
 }
 
 /** A container's own archives, through its outbound proxy: a `GET` streams one
- * to it, and a `PUT` takes one part of an upload its object began. */
+ * to it, from the byte its `Range` names where a download was cut, and a `PUT`
+ * takes one part of an upload its object began. */
 export let snapshot = async (
   bucket: Exchange,
   id: string,
@@ -124,49 +125,23 @@ export let snapshot = async (
       return new Response(String(error), { status: 503 })
     }
   }
-  let started = Date.now()
-  let found = await bucket.get(key)
+  let from = Number(
+    /^bytes=(\d+)-$/.exec(request.headers.get('range') ?? '')?.[1] ?? 0,
+  )
+  let found = await bucket.get(
+    key,
+    from ? { range: { offset: from } } : undefined,
+  )
   if (!found) return new Response(null, { status: 404 })
+  // The bucket's own body, unwrapped: the runtime streams it without running
+  // code here. Read through JavaScript, a 7 GB archive ran out of memory.
   let { body, size } = found
-  let reader = body.getReader()
-  let read = 0, stopped = false
-  let interrupted = (stage: 'read' | 'short' | 'cancel', error?: unknown) => {
-    console.warn('workbench snapshot stream interrupted', {
-      id,
-      stage,
-      bytes: read,
-      expected: size,
-      ms: Date.now() - started,
-      ...(error == null ? {} : { error: String(error) }),
-    })
-  }
-  let watched = new ReadableStream<Uint8Array>({
-    async pull(out) {
-      try {
-        let chunk = await reader.read()
-        if (stopped) return
-        if (chunk.done) {
-          if (read != size) interrupted('short')
-          out.close()
-        } else {
-          read += chunk.value.byteLength
-          out.enqueue(chunk.value)
-        }
-      } catch (error) {
-        if (stopped) return
-        interrupted('read', error)
-        throw error
-      }
+  return new Response(body, {
+    status: from ? 206 : 200,
+    headers: {
+      'Content-Length': String(size - from),
+      ...from ? { 'Content-Range': `bytes ${from}-${size - 1}/${size}` } : {},
     },
-    cancel(reason) {
-      stopped = true
-      interrupted('cancel')
-      return reader.cancel(reason)
-    },
-  })
-  // After wrapping the R2 body, keep its native wire length in Workers.
-  return new Response(fixed(watched, size).body, {
-    headers: { 'Content-Length': String(size) },
   })
 }
 

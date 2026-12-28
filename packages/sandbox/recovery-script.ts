@@ -220,18 +220,40 @@ elif mode in ('changed', 'save'):
         raise
     print(json.dumps(sent))
 elif mode == 'restore':
-    # The download is extracted as it arrives and kept nowhere else; a cut one
-    # fails curl, gzip or the size.
+    # The download is extracted as it arrives and kept nowhere else. A cut one
+    # goes on from its last byte, since an archive never changes; three tries
+    # in a row that bring nothing fail it.
     started = time.monotonic()
     for stale in (saved, archive, archive + '.part'):
         drop(stale)
-    class Counted:
-        def __init__(self, source):
-            self.source, self.size = source, 0
+    class Download:
+        def __init__(self, url):
+            self.url, self.size, self.cuts, self.idle = url, 0, [], 0
+            self.open()
+        def open(self):
+            # Asked to continue, curl fails unless the reply starts there.
+            self.curl = subprocess.Popen(
+                ['curl', '--fail', '--silent', '--show-error', '--noproxy', '*',
+                 *(['--continue-at', str(self.size)] if self.size else []),
+                 self.url], stdout=subprocess.PIPE)
         def read(self, n=-1):
-            chunk = self.source.read(n)
-            self.size += len(chunk)
-            return chunk
+            while True:
+                chunk = self.curl.stdout.read(n)
+                if chunk:
+                    self.size += len(chunk)
+                    self.idle = 0
+                    return chunk
+                code = self.curl.wait()
+                if not code or self.idle == 3:
+                    return chunk
+                self.idle += 1
+                self.cuts.append([self.size, code])
+                time.sleep(self.idle)
+                self.curl.stdout.close()
+                self.open()
+        def close(self):
+            if self.curl.poll() is None:
+                self.curl.kill()
     deleted = '.yak-recovery/deleted.json'
     def remove(source, entry):
         removed = json.load(source.extractfile(entry))
@@ -254,12 +276,8 @@ elif mode == 'restore':
         elif entry.isdir() and os.path.lexists(target) and not os.path.isdir(target):
             os.unlink(target)
         source.extract(entry, root, filter='fully_trusted')
-    download = arriving = None
+    arriving = Download(sys.argv[3])
     try:
-        download = subprocess.Popen(['curl', '--fail', '--silent',
-                                     '--show-error', '--noproxy', '*',
-                                     sys.argv[3]], stdout=subprocess.PIPE)
-        arriving = Counted(download.stdout)
         # Removed names and archived ones never overlap (save), so the
         # deletion list applies wherever it comes, first or, in older
         # archives, last.
@@ -271,22 +289,21 @@ elif mode == 'restore':
                     extract(source, entry)
         while arriving.read(1 << 20):
             pass
-        if download.wait():
+        if arriving.curl.wait():
             raise RuntimeError('workbench snapshot download failed')
         if arriving.size != int(sys.argv[4]):
             raise RuntimeError('workbench snapshot is incomplete')
     except Exception:
-        if arriving is not None:
-            print('workbench restore progress: %d %s %d %s'
-                  % (arriving.size, sys.argv[4],
-                  round(1000 * (time.monotonic() - started)), download.poll()),
-                  file=sys.stderr)
+        print('workbench restore progress: %d %s %d %s'
+              % (arriving.size, sys.argv[4],
+                 round(1000 * (time.monotonic() - started)),
+                 arriving.curl.poll()), file=sys.stderr)
         raise
     finally:
-        if download and download.poll() is None:
-            download.kill()
+        arriving.close()
     before = read_json(baseline)
     if before is not None:
         write_saved(saved, held_by(before, scan()))
-    print(json.dumps({'restoreMs': round(1000 * (time.monotonic() - started))}))
+    print(json.dumps({'restoreMs': round(1000 * (time.monotonic() - started)),
+                      'cuts': arriving.cuts}))
 `
