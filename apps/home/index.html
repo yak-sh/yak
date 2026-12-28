@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <base href="https://yaks.app/">
-    <meta name="yak-drawing" content="2f620f9a45">
+    <meta name="yak-drawing" content="4fea3d09d8">
     <meta charSet="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="preload" as="image"
@@ -895,14 +895,32 @@
                 id="hello"><label for="say" data-copy="home.hello.title" class="Form_Label">Build your ideas by asking.</label></h1>
               <p class="Note Note-lead Home_Lead"
                 data-copy="home.story.lead">Describe what you need, and an AI assistant builds your app and puts it online. You can also build and change your apps from Claude or ChatGPT via MCP.</p>
-              <form class="Form Home_Ask Home_Ask-hero" action="/start"
-                method="post">
-                <div class="Form_Field">
-                  <p class="Home_AskSays"></p>
-                  <div
-                    class="Form_Line"><textarea enterkeyhint="send" id="say" name="say" required="" maxLength="4000" placeholder="Type what you need, like “Make me a menu for my farmer’s market bakery”" data-copy-placeholder="home.hello.hint" class="Surface_Well Field Home_Field"></textarea><button type="submit" data-cta="start" data-copy="home.hello.go" class="Surface_Press Button Button-go Home_Build">Build my app</button></div>
-                </div>
-              </form>
+              <div class="Home_Talk" data-home-talk="">
+                <p class="Chat_Bubble Chat_Bubble-them Home_TalkSays"
+                  data-copy="home.hello.says">Hi! I’m your AI assistant. What should I build for you?</p>
+                <form class="Form Home_Ask Home_Ask-hero" action="/start"
+                  method="post">
+                  <div class="Form_Field">
+                    <p class="Home_AskSays"></p>
+                    <div
+                      class="Form_Line"><textarea enterkeyhint="send" id="say" name="say" required="" maxLength="4000" placeholder="Type what you need, like “Make me a menu for my farmer’s market bakery”" data-copy-placeholder="home.hello.hint" class="Surface_Well Field Home_Field"></textarea><button type="submit" data-cta="start" data-copy="home.hello.go" class="Surface_Press Button Button-go Home_Build">Build my app</button></div>
+                  </div>
+                </form>
+                <p class="Note Note-small Home_TalkNow" data-talk-now=""
+                  role="status" hidden=""
+                  data-copy="home.hello.starting">Starting your build…</p>
+                <p class="Note Note-small Home_TalkNow" data-talk-refused=""
+                  role="alert" hidden=""
+                  data-copy="home.hello.refused">That could not be sent. Try again.</p>
+                <form data-talk-keep="" data-private="" hidden=""
+                  class="Form Home_Keep" action="/login"
+                  method="post"><div class="Form_Field"><label for="keep-email" data-copy="home.hello.keep.label" class="Form_Label">Add your email to keep this app and open it on any device.</label><div class="Form_Line"><input id="keep-email" type="email" required="" autocomplete="email" placeholder="you@example.com" data-copy-placeholder="home.hello.keep.hint" class="Surface_Well Field Home_Field" name="address"/><button type="submit" data-copy="home.hello.keep.go" class="Surface_Press Button Button-go">Send me a code</button></div></div><input type="hidden" name="return" value=""/></form>
+                <p class="Note Note-small Home_TalkNow" data-talk-kept=""
+                  role="status" hidden=""
+                  data-copy="home.hello.keep.done">Saved. This app and this chat are yours.</p>
+              </div>
+              <p class="Note Note-small Home_Lead Home_Bring"
+                data-copy="home.hello.connect">Or connect <a href="/manage/account/agents" data-cta="connect" data-copy="home.hello.agent" data-copy-slot="agent">Claude, ChatGPT or another AI assistant</a> and build from there.</p>
               <p class="Note Note-small Home_Lead Hello_SignUp"
                 data-copy="home.hello.first">Or <a href="/login" data-warm="/login" data-cta="signup" data-copy="home.hello.signup" data-copy-slot="signup">sign up</a> first</p>
               <section data-yak-container=""

@@ -6962,6 +6962,7 @@
             "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/data-editor@0.2.43",
             "npm:@yaks/directory@0.2.43",
+            "npm:@yaks/extension@0.2.43",
             "npm:@yaks/file@0.2.43",
             "npm:@yaks/friends@0.2.43",
             "npm:@yaks/html@0.2.43",

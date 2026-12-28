@@ -139,6 +139,7 @@ import {
   chatPath,
   dashboardPath,
   foreign,
+  homePanel,
   hostOf,
   MANAGE,
   managePath,
@@ -538,6 +539,10 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     q: string | null | undefined,
     back: string | null | undefined,
   ) => (await shopFor(env, q, back))?.name
+
+  // A script's request, which reads its answer, not a form's navigation.
+  let jsonAsked = (req: Request) =>
+    req.headers.get('accept') == 'application/json'
 
   let redirect = (to: string, set?: string, status = 302) =>
     new Response(null, {
@@ -1269,7 +1274,11 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         ...site ? { site } : {},
       }
       let opened = await openBuild(env, network, person, opening)
-      if (!opened) return signCard(env, { why: FULL, status: 429 })
+      if (!opened) {
+        return jsonAsked(req)
+          ? Response.json({ error: { message: FULL } }, { status: 429 })
+          : signCard(env, { why: FULL, status: 429 })
+      }
       if (opened == 'counted') {
         await meta(env).apply([{
           entity: { eid: person },
@@ -1317,6 +1326,20 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       test: testIs(row),
       taker: await near,
     })
+    // A page that keeps the conversation where the words were typed asks for
+    // where it is, in place of being sent there.
+    if (jsonAsked(req)) {
+      return Response.json({
+        chat,
+        panel: hostUrl(env, homePanel(space.slug)),
+        newcomer: !row || newcomerIs(row),
+      }, {
+        headers: {
+          'cache-control': 'private, no-store',
+          ...set ? { 'set-cookie': set } : {},
+        },
+      })
+    }
     return redirect(chat, set, 303)
   }
 

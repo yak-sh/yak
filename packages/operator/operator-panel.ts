@@ -8,6 +8,7 @@ export { snapshotScale }
 
 export let PANEL = '/_operator-panel'
 export let PANEL_START = '/operator/panel'
+export { PANEL_HOME } from '@yaks/platform/routes'
 
 /** The query word that has an app's page open with its chat showing. */
 export let CHAT_OPEN = '_yak_chat'

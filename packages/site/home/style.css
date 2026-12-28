@@ -127,6 +127,70 @@
   align-items: end;
 }
 
+/* The hero's box is a conversation: the assistant speaks first, in a bubble
+   of the phone's, and the box under it is the visitor's answer (talk.js). */
+.Home_Talk {
+  display: grid;
+  gap: .7rem;
+  max-width: 40rem;
+}
+
+.Home_Talk > [hidden] {
+  display: none;
+}
+
+.Home_Talk > .Chat_Bubble {
+  --theirs: light-dark(#e6eef8, #344257);
+  --mine: light-dark(#fde7ec, #57344a);
+  margin: 0 0 .25rem;
+  padding: .6rem .9rem;
+  border-radius: .95rem;
+  color: var(--text);
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.Home_TalkNow {
+  margin: 0;
+}
+
+@media (max-width: 30rem) {
+  .Home_Talk {
+    gap: .5rem;
+  }
+
+  .Home_Talk > .Chat_Bubble {
+    margin: 0;
+    padding: .5rem .8rem;
+    font-size: var(--small);
+  }
+}
+
+.Home_TalkFrame {
+  width: 100%;
+  height: min(30rem, 70dvh);
+  border: 1px solid light-dark(#34446325, #f1f1f822);
+  border-radius: .95rem;
+  background: var(--bg);
+}
+
+.Home_Keep .Form_Field {
+  max-width: none;
+}
+
+.Home_Keep .Form_Line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .65rem;
+  align-items: end;
+}
+
+.Home_Story .Home_Bring a {
+  font-weight: 700;
+}
+
 .Home_Field {
   width: 100%;
   --well: light-dark(#fafbff, #222e40);

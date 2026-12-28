@@ -24,7 +24,12 @@ import { prior } from '@yaks/identity/browser-session-rows'
 import { carried } from '@yaks/identity/socket-door'
 import type { Claims } from '@yaks/identity/token'
 import { caught } from '@yaks/workerd/defects'
-import { PANEL, PANEL_START, type PanelProblem } from './operator-panel.ts'
+import {
+  PANEL,
+  PANEL_HOME,
+  PANEL_START,
+  type PanelProblem,
+} from './operator-panel.ts'
 import type { PageRequests } from './page-requests.ts'
 import type { PanelPage } from './panel-page.ts'
 import type { StoreAnswers } from './store-answer.ts'
@@ -95,6 +100,9 @@ type Ticket = {
   origin: string
   space: string
   app?: string
+  /** it stands in a page of the platform's own site, showing the person's
+   * whole conversation */
+  home?: true
 }
 
 // The longest a ticket stands before its frame asks for another, seconds.
@@ -133,7 +141,7 @@ let admit = async (
   env: Host,
   secret: string,
   claims: SignedIn,
-  at: Pick<Ticket, 'origin' | 'space' | 'app'>,
+  at: Pick<Ticket, 'origin' | 'space' | 'app' | 'home'>,
 ) =>
   launch(env, {
     ticket: await seal(
@@ -243,6 +251,35 @@ export let panelDoors = <E extends PanelEnv>(
     })
   }
 
+  /** A page of the platform's own site opens the conversation of a space
+   * its visitor writes (`home`, the space's slug), signed in as their
+   * browser is, and is sent on with a ticket as an app's frame is. */
+  let homePanel = async (
+    req: Request,
+    env: E,
+    q: URLSearchParams,
+  ): Promise<Response> => {
+    let { panelProblemPage } = await import('./panel-page.ts')
+    if (!env.SESSION_SECRET) {
+      caught(new Error('Operator panel cannot sign a ticket'), {
+        request: 'home panel',
+      })
+      return panelProblemPage(env, 'connect')
+    }
+    let dir = host.directory(env)
+    let claims = await host.session(req, env, null, dir)
+    if (!claims) return panelProblemPage(env, 'signedout')
+    let seat = (await dir.seated(claims.person)).find((s) =>
+      s.space.slug == q.get(PANEL_HOME) && !s.space.trashed && writes(s.role)
+    )
+    if (!seat) return panelProblemPage(env, 'connect')
+    return admit(env, env.SESSION_SECRET, claims, {
+      origin: url(env),
+      space: seat.space.eid,
+      home: true,
+    })
+  }
+
   /** The frame and its private transport, on the platform origin. */
   let answerPanel = async (
     req: Request,
@@ -259,6 +296,9 @@ export let panelDoors = <E extends PanelEnv>(
     opening &&= !credential
     if (opening && !bearer && address.searchParams.has('parent')) {
       return lendPanel(req, env, address.searchParams)
+    }
+    if (opening && !bearer && address.searchParams.has(PANEL_HOME)) {
+      return homePanel(req, env, address.searchParams)
     }
     let problem = async (why: PanelProblem, status = 403) =>
       opening
@@ -281,7 +321,7 @@ export let panelDoors = <E extends PanelEnv>(
       return problem('restore', 401)
     }
     let dir = host.directory(env)
-    let lent = !ticket.app
+    let lent = !ticket.app && !ticket.home
     let [{ space, app, role }, signed, panes] = await Promise.all([
       dir.target(ticket.space, ticket.person, ticket.app),
       host.held(env, ticket, dir),
@@ -289,8 +329,9 @@ export let panelDoors = <E extends PanelEnv>(
     ])
     if (!signed) return problem('signin', 401)
     if (
-      !space || space.trashed || lent && !writes(role) ||
-      !lent && (!app || app.space != space.eid || app.trashed || sandboxed(app))
+      !space || space.trashed || (lent || ticket.home) && !writes(role) ||
+      !lent && !ticket.home &&
+        (!app || app.space != space.eid || app.trashed || sandboxed(app))
     ) return problem('connect')
     let standing = app && !lent
       ? await host.standing(env, dir, space, app, ticket.person)
@@ -323,6 +364,7 @@ export let panelDoors = <E extends PanelEnv>(
           bearer,
           scope.origin,
           lent,
+          !!ticket.home,
         )
       } catch (error) {
         caught(error, {

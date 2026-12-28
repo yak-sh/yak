@@ -35,6 +35,18 @@
       "title": "Build your ideas by asking.",
       "hint": "Type what you need, like “Make me a menu for my farmer’s market bakery”",
       "go": "Build my app",
+      "says": "Hi! I’m your AI assistant. What should I build for you?",
+      "send": "Build it",
+      "starting": "Starting your build…",
+      "refused": "That could not be sent. Try again.",
+      "keep": {
+        "label": "Add your email to keep this app and open it on any device.",
+        "hint": "you@example.com",
+        "go": "Send me a code",
+        "done": "Saved. This app and this chat are yours."
+      },
+      "connect": "Or connect %{agent} and build from there.",
+      "agent": "Claude, ChatGPT or another AI assistant",
       "first": "Or %{signup} first",
       "signup": "sign up",
       "invite": {
@@ -826,7 +838,8 @@
       "kicker": "Make games by asking",
       "title": "Make games to play with your friends.",
       "hint": "Type your game, like “Make a 3D tower defense game for me and three friends”",
-      "go": "Build my game"
+      "go": "Build my game",
+      "says": "Hi! I’m your AI assistant. What game should I build for you?"
     },
     "yak": {
       "typing-type": "Make me a game where ",
@@ -1201,7 +1214,8 @@
     "hello": {
       "kicker": "Web hosting for Claude and ChatGPT",
       "title": "Put what you make with Claude online.",
-      "go": "Connect Claude"
+      "go": "Connect Claude",
+      "says": "Hi! I’m the AI assistant here. Connect Claude, or tell me what to build."
     },
     "yak": {
       "thinking": "What did you two make?",

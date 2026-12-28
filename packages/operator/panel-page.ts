@@ -76,6 +76,7 @@ export type PanelPage<E> = (
   ticket: string,
   parentOrigin: string,
   lent?: boolean,
+  home?: boolean,
 ) => Promise<Response>
 
 // The spaces the person may talk in beside a tab in the yaks.app extension,
@@ -127,6 +128,7 @@ export let panelPages =
     ticket,
     parentOrigin,
     lent = false,
+    home = false,
   ) => {
     let talked = await host.conversation(env, space, who, '', {})
     let here = app ? aboutPath(space.slug, app.slug) : chatPath(space.slug)
@@ -134,12 +136,14 @@ export let panelPages =
       ...askingAt(env, space, here),
       at: PANEL,
       inline: true,
-      voice: calls(who),
+      voice: !home && calls(who),
       ...app
         ? {
           app: { slug: app.slug, title: app.title },
           about: app.title || app.slug,
         }
+        : home
+        ? {}
         : { about: 'this page' },
     }
     let place = 'operator:' +
@@ -165,7 +169,9 @@ export let panelPages =
       null,
       200,
       html(panelView({
-        empty: `Ask ${space.operator} about the page you’re on.`,
+        empty: home
+          ? `Say what you’d like, and ${space.operator} builds it here.`
+          : `Ask ${space.operator} about the page you’re on.`,
         chat: here,
         composer: asking.voice
           ? [
@@ -174,7 +180,7 @@ export let panelPages =
           ]
           : h(Ask, { asking, place }),
         conversation: talked.html,
-        closable: !lent,
+        closable: !lent && !home,
         ...lent
           ? {
             space: lentSpaces(

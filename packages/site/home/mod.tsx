@@ -79,12 +79,13 @@ let pictured = (feature: string): feature is Pictures =>
   PICTURED.some((id) => id == feature)
 
 let Ask = (
-  { copy, action, id, cta, hint = 'home.story.prompt' }: {
+  { copy, action, id, cta, hint = 'home.story.prompt', go = 'home.hello.go' }: {
     copy: Copy
     action: string
     id: string
     cta: string
     hint?: string
+    go?: string
   },
 ): ReactElement => {
   let main = id == 'say'
@@ -113,7 +114,7 @@ let Ask = (
             mod='go'
             type='submit'
             data-cta={cta}
-            {...copy.text('home.hello.go')}
+            {...copy.text(go)}
           />
         </Form.Line>
       </Form.Field>
@@ -175,6 +176,78 @@ let Invite = ({ copy }: { copy: Copy }): ReactElement => (
   </Card>
 )
 
+/** The hero's conversation: the assistant speaks first, and the box under
+ * its line is the visitor's answer. It is whole as drawn, a form that posts
+ * the words to be built; talk.js keeps the conversation here once they are
+ * sent. `go` names the words of the box's button where the page's own button
+ * says something else. */
+let Talk = (
+  { copy, action, go, children }: {
+    copy: Copy
+    action: string
+    go?: string
+    children?: ReactNode
+  },
+): ReactElement => (
+  <div className='Home_Talk' data-home-talk=''>
+    <p
+      className='Chat_Bubble Chat_Bubble-them Home_TalkSays'
+      {...copy.text('home.hello.says')}
+    />
+    {children}
+    <Ask copy={copy} action={action} id='say' cta='start' go={go} />
+    <p
+      className='Note Note-small Home_TalkNow'
+      data-talk-now=''
+      role='status'
+      hidden
+      {...copy.text('home.hello.starting')}
+    />
+    <p
+      className='Note Note-small Home_TalkNow'
+      data-talk-refused=''
+      role='alert'
+      hidden
+      {...copy.text('home.hello.refused')}
+    />
+    <Form
+      className='Home_Keep'
+      method='post'
+      action='/login'
+      data-talk-keep=''
+      data-private=''
+      hidden
+    >
+      <Form.Field>
+        <Form.Label
+          htmlFor='keep-email'
+          {...copy.text('home.hello.keep.label')}
+        />
+        <Form.Line>
+          <Field
+            className='Home_Field'
+            id='keep-email'
+            name='address'
+            type='email'
+            required
+            autocomplete='email'
+            {...copy.attr('placeholder', 'home.hello.keep.hint')}
+          />
+          <Button mod='go' type='submit' {...copy.text('home.hello.keep.go')} />
+        </Form.Line>
+      </Form.Field>
+      <Form.Hidden name='return' value='' />
+    </Form>
+    <p
+      className='Note Note-small Home_TalkNow'
+      data-talk-kept=''
+      role='status'
+      hidden
+      {...copy.text('home.hello.keep.done')}
+    />
+  </div>
+)
+
 let Hero = (
   { copy, action, yak, works, offer, link }: {
     copy: Copy
@@ -204,7 +277,7 @@ let Hero = (
       {link
         ? (
           <div className='Home_Ask Home_Ask-hero'>
-            <p className='Home_AskSays' />
+            <Talk copy={copy} action={action} go='home.hello.send' />
             <Button
               className='Home_Build'
               mod='go'
@@ -216,7 +289,19 @@ let Hero = (
         )
         : (
           <>
-            <Ask copy={copy} action={action} id='say' cta='start' />
+            <Talk copy={copy} action={action} />
+            <p
+              className='Note Note-small Home_Lead Home_Bring'
+              {...copy.text('home.hello.connect', {
+                agent: (
+                  <a
+                    href={managePath('agents')}
+                    data-cta='connect'
+                    {...copy.text('home.hello.agent')}
+                  />
+                ),
+              })}
+            />
             <p
               className='Note Note-small Home_Lead Hello_SignUp'
               {...copy.text('home.hello.first', {

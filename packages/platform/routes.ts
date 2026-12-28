@@ -1014,6 +1014,13 @@ export let signInReturn = (req: Request, env: Host): Response => {
 /** Where the home page's box posts (@yaks/directory/newcomer). */
 export let START: string = '/start'
 
+/** The query word that opens a space's conversation in a frame on one of the
+ * platform's own pages (@yaks/operator/panel-door), and the frame's address
+ * for the space at `slug`. */
+export let PANEL_HOME: string = 'home'
+export let homePanel = (slug: string): string =>
+  `/_operator-panel?${new URLSearchParams({ [PANEL_HOME]: slug })}`
+
 /** The section of the home page each feature of its story is under, in the
  * order it tells them: what the page draws (@yaks/site/home) and an
  * interaction report names (interaction.ts). */

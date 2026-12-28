@@ -3,6 +3,7 @@ import { tips } from '@yaks/ui/parts'
 import { warmAhead } from '@yaks/ui/ahead'
 import { composing } from '@yaks/ux/composer'
 import { run } from './yak.js'
+import { talk } from './talk.js'
 
 // The reading line moves through the feature sections. The chosen example
 // answers at that same point, so changing examples leaves the reader in place.
@@ -400,6 +401,7 @@ let mount = (root) => {
   ideas(root)
   toBox(root)
   run(root)
+  talk(root)
   measure()
   draw(false)
   play(playing)

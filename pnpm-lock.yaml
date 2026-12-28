@@ -8385,6 +8385,9 @@ importers:
       '@yaks/directory':
         specifier: 0.2.43
         version: link:../directory
+      '@yaks/extension':
+        specifier: 0.2.43
+        version: link:../extension
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file
