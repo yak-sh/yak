@@ -61,6 +61,8 @@ export type AppModels = {
   accounted: Metered
   receipts: { available: boolean; get: () => MediaReceipts | undefined }
   catalog: () => Promise<Bundle[]>
+  /** bring the app's row of a model to the catalogue's price */
+  reprice: (model: Bundle) => Promise<void>
   providers: () => Record<string, Model>
   planting: () => Bundle[] | Promise<Bundle[]>
   first: () => string
@@ -208,6 +210,7 @@ let transcripts = (at: AppModels, app: string): Handlers => {
           selection: { row, listing },
         }
       }
+      await at.reprice(model)
       // A model no row says the provider of is asked of the first.
       if (
         !using?.provider &&

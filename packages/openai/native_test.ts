@@ -99,7 +99,8 @@ test('the door answers only its aliases and pays for what was used', async () =>
   })
   assertEquals([d.serves('asked'), d.serves('@cf/other')], [true, false])
   assertEquals((await d.run('asked') as { response: string }).response, 'Hi.')
-  assertEquals(d.settled, [0.125])
+  // Past 272,000 tokens the whole request is billed at the long rate.
+  assertEquals(d.settled, [0.25])
 })
 
 test('what OpenAI refuses is heard as whose it is, and costs nothing', async () => {

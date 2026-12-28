@@ -61,6 +61,7 @@ import {
   type NamedTool,
   namedTool,
 } from '@yaks/graph'
+import { repriced } from '@yaks/openrouter/refresh'
 import { SHOW_MISSING } from '@yaks/graph/errors'
 import { lend } from '@yaks/harness'
 import { skillRead } from '@yaks/harness/skills'
@@ -3047,7 +3048,18 @@ export let runtime = <
           naming: NAMING,
           resolveModel: async (using, row, prior) => {
             let selected = await family(using, row, prior)
-            if (!selected) return runner.resolveModel!(using, row)
+            if (!selected) {
+              // The store's row is a copy: it takes the price of the
+              // directory's, which the space is charged.
+              let name = String((row.model as Comp).name)
+              await repriced(
+                g,
+                row,
+                (await catalogued(name))?.price,
+                env.CLOCK?.now() ?? Date.now(),
+              )
+              return runner.resolveModel!(using, row)
+            }
             return {
               ...await runner.resolveModel!({
                 ...using,

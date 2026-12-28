@@ -24,6 +24,7 @@ import { PHONES } from './phone-move.ts'
 import { CALLS } from './call-move.ts'
 import { ESCALATIONS } from './operator-escalation-move.ts'
 import { CLOSED } from './operator-chat-move.ts'
+import { PRICE_WAKE } from './price-wake-move.ts'
 import { SUMMARIES } from './operator-summary-move.ts'
 import { ORACLES, PROJECTS } from './oracle-move.ts'
 import { HUNG_OWNERS, OWNERS } from './operator-owner.ts'
@@ -314,6 +315,7 @@ export let operatorStores = ({ config, load, vocabFacets, embedder }: {
             [CALLS]: 'done',
             [SUMMARIES]: 'done',
             [CLOSED]: 'done',
+            [PRICE_WAKE]: 'done',
             [SESSIONS]: 'done',
             [REQUESTS]: 'done',
             [TOLD]: 'done',

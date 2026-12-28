@@ -102,6 +102,10 @@ export let upkeep = (
     summaries: pass(async () =>
       (await import('./operator-summary-move.ts')).summaryBackfill(store)
     ),
+    // The daily price wake it once seeded for itself.
+    priceWake: pass(async () =>
+      (await import('./price-wake-move.ts')).priceWakeBackfill(store)
+    ),
     // The task of each chat that closed before closing settled it.
     closedChats: pass(async () =>
       (await import('./operator-chat-move.ts')).closedBackfill(store)

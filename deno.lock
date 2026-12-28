@@ -6842,6 +6842,7 @@
             "npm:@yaks/identity@0.2.43",
             "npm:@yaks/member@0.2.43",
             "npm:@yaks/model@0.2.43",
+            "npm:@yaks/openrouter@0.2.43",
             "npm:@yaks/outside@0.2.43",
             "npm:@yaks/people@0.2.33",
             "npm:@yaks/phone@0.2.43",

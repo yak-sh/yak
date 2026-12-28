@@ -18,7 +18,10 @@ import {
   type Model,
   ModelError,
   type Native,
+  type Price,
 } from '@yaks/model'
+import { repriced } from '@yaks/openrouter/refresh'
+import { line } from '@yaks/query'
 import {
   type Access,
   modelAccess as access,
@@ -274,6 +277,18 @@ export let storeModelsOf = <E extends InferenceEnv>(
           live: true,
           trusted: true,
         }) ?? Promise.resolve([]),
+      reprice: async (model) => {
+        let [row] = await host.graph(env)?.query(
+          line`.entity.eid=${model.entity.eid}&.model&?price`,
+          { trusted: true },
+        ) ?? []
+        await repriced(
+          at.graph,
+          model,
+          row?.price as Price | undefined,
+          env.CLOCK?.now() ?? Date.now(),
+        )
+      },
       providers: () => provided(at, keys),
       planting: () => planting(at.graph.read, at),
       first: () => names(env, serving)[0],

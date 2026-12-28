@@ -328,3 +328,8 @@ key and runs no sign-in: those are
 The effects facet installs a daily graph wake where the graph holds models. It
 refreshes OpenRouter list prices, including long-context token rates. A local
 override is preserved, and a failed fetch leaves all prices unchanged.
+
+Compose that facet once per catalogue. Stores that take their prices from
+another graph's model rows compose the `vocab` facet alone, so no daily wake
+starts them while they are idle. On yaks.app the directory holds the catalogue;
+app and Operator stores copy a model's price from it when a turn uses the model.

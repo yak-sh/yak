@@ -206,7 +206,13 @@ let appStack: Plug[] = [
   { use: '@yaks/blob', words: ['artifact', 'representation'] },
   { use: '@yaks/face', facets: toolFacets },
   '@yaks/openai',
-  '@yaks/openrouter',
+  // The directory alone refreshes prices, daily: a wake here would start every
+  // idle store each day to fetch the same list.
+  {
+    use: '@yaks/openrouter',
+    facets: ['vocab'],
+    words: ['openrouter', 'listed_price', 'price_refresh'],
+  },
   { use: '@yaks/anthropic', facets: ['vocab'] },
   {
     use: '@yaks/builders',

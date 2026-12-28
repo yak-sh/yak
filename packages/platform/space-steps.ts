@@ -6,7 +6,6 @@ import type { Config, Plug } from '@yaks/host/config'
 
 /** The effects it has run, by the plugin that declares them. */
 export let relayed: Record<string, string[]> = {
-  '@yaks/openrouter': ['model_prices_seed', 'model_prices_refresh'],
   '@yaks/operator': [
     'app_decision_answer',
     'draft_merge',
@@ -64,7 +63,6 @@ export let once = ['operator_alert', 'operator_deliver']
  * it these and keep its conversations' steps. `round_run` is not among them: cut
  * off, it pays again for the calls it had going. */
 export let unwaited: Record<string, string[]> = {
-  '@yaks/openrouter': relayed['@yaks/openrouter'],
   '@yaks/operator': [
     'operator_alert_answered',
     'operator_alert_read',

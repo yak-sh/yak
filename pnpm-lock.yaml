@@ -8050,6 +8050,9 @@ importers:
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
+      '@yaks/openrouter':
+        specifier: 0.2.43
+        version: link:../openrouter
       '@yaks/outside':
         specifier: 0.2.43
         version: link:../outside

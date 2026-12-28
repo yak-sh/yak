@@ -17,8 +17,6 @@ let relays = (plugin: string) =>
       relayed(relay, RELAYED[plugin], once),
   })
 let facets: Record<string, () => Promise<unknown>> = {
-  '@yaks/openrouter/vocab': () => import('@yaks/openrouter/vocab'),
-  '@yaks/openrouter/effects': () => import('@yaks/openrouter/effects'),
   '@yaks/operator/vocab': () => import('./vocab.ts'),
   '@yaks/operator/effects': () => relays('@yaks/operator'),
   '@yaks/session/vocab': () => import('@yaks/session/vocab'),

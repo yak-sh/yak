@@ -1501,6 +1501,12 @@ test('a model request and a Store alarm both use the platform vault', async () =
   })
   assertEquals([answer.status, answer.said.response], [200, 'Welcome.'])
 
+  // A turn naming a release takes the price the catalogue holds now.
+  await appMeta(v.env).apply([{
+    entity: { eid: identityEid('model', [model]) },
+    model: { name: model, vendor: 'openai' },
+    price: { ...listPrice(model)!, input: 0.3 },
+  }], KERNEL)
   let session = crypto.randomUUID()
   let rows = asking(session, model)
   rows[1].using = { provider: 'openai', model }
@@ -1509,6 +1515,8 @@ test('a model request and a Store alarm both use the platform vault', async () =
   await v.settled()
   let [reply] = await v.read(`.entry.session=${session}&.output&.content&*`)
   assertEquals(reply && said(reply), 'Welcome.')
+  let [priced] = await v.read(`.model.name=${model}&*`)
+  assertEquals((priced.price as Comp).input, 0.3)
   assertEquals(posts, ['/v1/chat/completions', '/v1/responses'])
 
   // Hosted execution may freeze and exchange the credentials in cold isolates.

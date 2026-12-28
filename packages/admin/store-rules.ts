@@ -48,6 +48,17 @@ export let RULES: Rule[] = [
     stores: 'directory',
     live: 'all',
   })),
+  // An app store's daily price wake, seeded for a day before the directory
+  // alone refreshed prices (T-11874). It deletes a leftover too.
+  {
+    mark: 'yak/store/price-wake/1',
+    stores: 'app',
+    core: ['price_refresh'],
+    live: 'apps',
+    find: ql`.price_refresh&.fields=entity.eid`,
+    move: (row) => [{ entity: { eid: row.entity.eid }, tombstone: {} }],
+    purge: true,
+  },
   // Every message between friends says when it was sent, so a person's
   // newest are read from `knock.at`'s index (friends.ts `messageRows`,
   // T-5735). Only the directory holds them.

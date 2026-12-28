@@ -1,5 +1,5 @@
-import type { Bundle, Comp } from '@yaks/graph'
-import { token } from '@yaks/graph/guard'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
+import { guarded, token } from '@yaks/graph/guard'
 import { listPrice, type Price } from '@yaks/model'
 
 let fields = (p: object | undefined) =>
@@ -49,3 +49,22 @@ export let refreshed = (
     let update = next && patch(row, next, at)
     return update ? [update] : []
   })
+
+/** Bring one store's copy of a model row to its catalogue's `price`. A price
+ * set on the copy itself stays, as in {@link refreshed}; a row another writer
+ * moved first is left for the next turn. */
+export let repriced = async (
+  g: Pick<Graph, 'apply'>,
+  row: Bundle,
+  price: Price | undefined,
+  now: number,
+): Promise<void> => {
+  let name = (row.model as Comp | undefined)?.name
+  if (!name || !price) return
+  let owed = refreshed(
+    [row],
+    { [String(name)]: price },
+    new Date(now).toISOString(),
+  )
+  if (owed.length) await guarded(g, owed, { trusted: true })
+}

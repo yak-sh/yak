@@ -59,7 +59,13 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
     // (`operatorProviders`); a model an input names is a row from then on
     // (`requesting`).
     '@yaks/model',
-    { use: '@yaks/openrouter', facets: ['vocab', 'effects'] },
+    // Its rows take their prices from the directory's as a turn starts
+    // (operator-runtime.ts `resolveModel`), so no wake refreshes them here.
+    {
+      use: '@yaks/openrouter',
+      facets: ['vocab'],
+      words: ['listed_price', 'price_refresh'],
+    },
     // How its persona speaks on a call (operator-persona.ts).
     '@yaks/speech',
     '@yaks/anthropic',
