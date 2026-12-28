@@ -56,6 +56,7 @@ import {
   watched,
 } from './integrations.ts'
 import { mcpIntegration as integration } from './mcp-retirement.ts'
+import { idleArgs, resting } from './spends.ts'
 import type { Shown } from './mcp-shown.ts'
 import { mcpAlternative, useIntegration } from './mcp-signin.ts'
 
@@ -1000,10 +1001,17 @@ export let remoteCommands = (
     let spend = approved
       ? undefined
       : spending(spendsAt(s.server.url), name, args)
-    if (spend) {
+    let idle = spend?.idle
+    let rests = idle &&
+      resting(
+        idle,
+        args,
+        outOf(await c.call(idle.tool, idleArgs(idle, args))).text,
+      )
+    if (spend && !rests) {
       throw refuse(
         'approval',
-        `${spend}. That waits for the yes of the person who connected ` +
+        `${spend.say}. That waits for the yes of the person who connected ` +
           `${s.label}: ask the space's Operator to call this tool directly, ` +
           'and it asks them.',
       )

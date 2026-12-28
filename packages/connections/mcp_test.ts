@@ -1148,8 +1148,16 @@ test('listing a server that waits on its sign-in writes nothing once its scopes 
 // X's own MCP server, as its metadata read on 2026-12-24: it registers no
 // client.
 let xAds = () => {
-  let f = fixture(), registered = 0
-  let fetcher: typeof fetch = (input, init) => {
+  let f = fixture(), registered = 0, status: string | undefined
+  // Its ad groups, as X lists them: one, l1, of the status last set.
+  let groups = (id: unknown) => {
+    let data = status ? [{ id: 'l1', entity_status: status }] : []
+    let content = [{ type: 'text', text: JSON.stringify({ data }) }]
+    return Response.json({ jsonrpc: '2.0', id, result: { content } }, {
+      headers: { 'mcp-session-id': 'test-session' },
+    })
+  }
+  let fetcher: typeof fetch = async (input, init) => {
     let req = new Request(input, init), path = new URL(req.url).pathname
     if (path.includes('oauth-protected-resource')) {
       return Promise.resolve(Response.json({
@@ -1187,9 +1195,18 @@ let xAds = () => {
         }),
       )
     }
+    if (req.method == 'POST') {
+      let { id, params } = await req.clone().json()
+      if (params?.name == 'list_line_items') return groups(id)
+    }
     return f.fetcher(req)
   }
-  return { ...f, fetcher, registered: () => registered }
+  return {
+    ...f,
+    fetcher,
+    registered: () => registered,
+    group: (now?: string) => void (status = now),
+  }
 }
 
 test('X Ads signs in as the client yaks.app holds, and a call that spends runs only with a yes', async () => {
@@ -1252,6 +1269,34 @@ test('X Ads signs in as the client yaks.app holds, and a call that spends runs o
   await remote.call(at, 'create_campaign', { name: 'Draft' })
   await remote.call(at, 'activate_campaign', start, true)
   assertEquals(sent(), 3)
+  // An ad added to an ad group, or a change to one, spends once it is live.
+  let group = { account_id: 'a1', line_item_id: 'l1' }
+  let ad = { ...group, tweet_ids: 't1' }
+  let raise = { ...group, daily_budget_amount_local_micro: 9_000_000 }
+  for (let rests of ['DRAFT', 'PAUSED']) {
+    x.group(rests)
+    await remote.call(at, 'promote_post', ad)
+    await remote.call(at, 'update_line_item', raise)
+  }
+  assertEquals(sent(), 7)
+  for (let unknown of ['ACTIVE', undefined]) {
+    x.group(unknown)
+    for (
+      let [name, args] of [
+        ['promote_post', ad],
+        ['update_line_item', raise],
+      ] as const
+    ) {
+      await assertRejects(() => remote.call(at, name, args), Error, 'waits for')
+    }
+  }
+  assertEquals(sent(), 7)
+  await remote.call(at, 'update_line_item', {
+    ...group,
+    entity_status: 'PAUSED',
+  })
+  await remote.call(at, 'promote_post', ad, true)
+  assertEquals(sent(), 9)
   assertEquals(failures, [])
 })
 

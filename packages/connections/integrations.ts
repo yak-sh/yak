@@ -57,16 +57,9 @@ import voipms from './voipms.json' with { type: 'json' }
 import visitorDefaults from './visitor-defaults.json' with { type: 'json' }
 import xAds from './x-ads.json' with { type: 'json' }
 import youtube from './youtube.json' with { type: 'json' }
+import { type Spend, spending } from './spends.ts'
 
 export type VisitorPolicy = 'never' | 'off' | 'on'
-
-/** A call that spends money: a tool, with these arguments where `when` names
- * any, and what it does, in the words its person approves. */
-export type Spend = {
-  tool: string
-  when?: Record<string, unknown>
-  say: string
-}
 
 /** An outside service, as data. */
 export type Integration = {
@@ -308,27 +301,7 @@ export let servedAt = (url?: string): Integration | undefined =>
 /** The calls that spend money among the tools of the MCP server at `url`. */
 export let spendsAt = (url?: string): Spend[] => servedAt(url)?.spends ?? []
 
-/** What a call of `tool` with `args` spends on, of `spends`; none where it
- * spends nothing.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { spending } from './integrations.ts'
- * let spends = [{ tool: 'update', when: { status: 'ACTIVE' }, say: 'Start it' }]
- * equal(spending(spends, 'update', { status: 'active' }), 'Start it')
- * equal(spending(spends, 'update', { status: 'PAUSED' }), undefined)
- * ``` */
-export let spending = (
-  spends: Spend[],
-  tool: string,
-  args: Record<string, unknown>,
-): string | undefined =>
-  spends.find((s) =>
-    s.tool == tool &&
-    Object.entries(s.when ?? {}).every(([k, v]) =>
-      String(args[k]).trim().toUpperCase() == String(v).toUpperCase()
-    )
-  )?.say
+export { type Spend, spending }
 
 export { keyed }
 

@@ -9,6 +9,7 @@ import { equal, test, throws } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
+import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
 import type { Tool, ToolContext } from '@yaks/session'
 import { hostedOperatorMemory } from './testing.ts'
@@ -1261,4 +1262,37 @@ test('a call that spends runs on the account holder’s own words, and waits for
     [person, person, jeff].map((of) => ['Start a campaign (campaign c1)', of]),
   )
   equal(await agreed(ads(jeff)).run({}), 'started')
+})
+
+test('a call that spends only on what is running runs on a draft, and waits for a yes once it is live', async () => {
+  let live = false, failing = false, asked: string[] = []
+  let idle = { tool: 'list', args: {}, of: 'line_item_id', is: {} }
+  let promote: Tool & Spending = {
+    ...tool('X_Ads__promote_post'),
+    run: () =>
+      failing
+        ? Promise.reject(new CallError('unavailable', 'X is away'))
+        : live
+        ? Promise.reject(new CallError('approval', 'waits for the yes'))
+        : Promise.resolve('attached'),
+    spending: {
+      name: 'promote_post',
+      spends: [{ tool: 'promote_post', idle, say: 'Run an ad' }],
+      by: jeff,
+      run: () => 'spent',
+    },
+  }
+  let [it] = confirming(
+    [promote],
+    (act) => (asked.push(act.say), Promise.resolve('asked')),
+    { known, person, role: 'owner' },
+    needed,
+  )
+  let run = () => it.run({ line_item_id: 'l1' })
+  equal([await run(), asked], ['attached', []])
+  live = true
+  equal([await run(), asked], ['asked', ['Run an ad (line item l1)']])
+  failing = true
+  await assertRejects(async () => await run(), Error, 'X is away')
+  equal(asked.length, 1)
 })

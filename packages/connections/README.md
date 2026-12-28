@@ -369,10 +369,14 @@ that server. X registers no client, so its sign-in uses the host's client
 `x-ads`.
 
 `spends` on an integration lists the calls of its MCP server's tools that spend
-the account's money: `{tool, when, say}`, a tool, the arguments that make a call
-of it spend, and what it does in the words its person approves. `./mcp` refuses
-such a call with code `approval` unless its caller passes `approved`, which a
-host does only once the person who connected the server said yes.
+the account's money: `{tool, when, unless, idle, say}`, a tool, the arguments
+that make a call of it spend, those that keep it from spending, and what it does
+in the words its person approves. `idle` is for a call that spends only on what
+is already running, such as adding an ad to a live ad group: it names a read of
+the same server, and the call goes ahead where that read shows a draft or a
+paused row. `./mcp` refuses such a call with code `approval` unless its caller
+passes `approved`, which a host does only once the person who connected the
+server said yes.
 
 An integration reached by OAuth signs in as the client it names
 (`client: 'google'`), registered once with the service and shared by every

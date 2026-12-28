@@ -50,6 +50,47 @@
         "entity_status": "ACTIVE"
       },
       "say": "Start an X ad group, which spends the ads account's money"
+    },
+    {
+      "tool": "update_line_item",
+      "unless": {
+        "entity_status": "PAUSED"
+      },
+      "idle": {
+        "tool": "list_line_items",
+        "args": {
+          "account_id": "$account_id",
+          "line_item_ids": "$line_item_id",
+          "with_draft": true
+        },
+        "of": "line_item_id",
+        "is": {
+          "entity_status": [
+            "DRAFT",
+            "PAUSED"
+          ]
+        }
+      },
+      "say": "Change a running X ad group, which can raise what the ads account spends"
+    },
+    {
+      "tool": "promote_post",
+      "idle": {
+        "tool": "list_line_items",
+        "args": {
+          "account_id": "$account_id",
+          "line_item_ids": "$line_item_id",
+          "with_draft": true
+        },
+        "of": "line_item_id",
+        "is": {
+          "entity_status": [
+            "DRAFT",
+            "PAUSED"
+          ]
+        }
+      },
+      "say": "Run an X ad in a running ad group, which spends the ads account's money"
     }
   ]
 }

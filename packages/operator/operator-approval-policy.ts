@@ -13,6 +13,7 @@ import { type Spend, spending } from '@yaks/connections'
 import { type Routed } from './operator-route.ts'
 import { allows, type Need, type Role } from '@yaks/platform/directory-types'
 import { refuse, text } from '@yaks/tools/arguments'
+import { CallError } from '@yaks/tools/errors'
 
 export type Needed = (tool: string) => Need | undefined
 
@@ -312,11 +313,12 @@ export type Spending = {
 // What a call of `t` spends on, with the ids it names, or nothing.
 let spendOf = (t: Tool & Spending, args: Args) => {
   let s = t.spending
-  let say = s && spending(s.spends, s.name, args)
-  if (!s || !say) return undefined
+  let spend = s && spending(s.spends, s.name, args)
+  if (!s || !spend) return undefined
+  let { say, idle } = spend
   let ids = Object.entries(args).filter(([k, v]) => /_id$/.test(k) && v)
     .map(([k, v]) => `${k.replace(/_id$/, '').replaceAll('_', ' ')} ${v}`)
-  return { ...s, say: ids.length ? `${say} (${ids.join(', ')})` : say }
+  return { ...s, idle, say: ids.length ? `${say} (${ids.join(', ')})` : say }
 }
 
 /** What a connected server's tool says of its calls that spend
@@ -444,10 +446,21 @@ export let confirming = (
     let spend = spendOf(t, args)
     if (spend) {
       let entries = await context?.entries()
-      return spend.by == turn.person && !steering(turn, entries) &&
-          asksItself(entries, turn.person)
-        ? { run: () => spend.run(args, context) }
-        : { act: spend.say, connections: [] }
+      if (
+        spend.by == turn.person && !steering(turn, entries) &&
+        asksItself(entries, turn.person)
+      ) return { run: () => spend.run(args, context) }
+      let waits = { act: spend.say, connections: [] }
+      if (!spend.idle || beyond(t)) return waits
+      // Whether this one spends turns on what is running there, which its own
+      // run reads: it does the work on a draft, and refuses what would spend.
+      try {
+        let done = await t.run(args, context)
+        return { run: () => done }
+      } catch (e) {
+        if (e instanceof CallError && e.code == 'approval') return waits
+        throw e
+      }
     }
     let connections = await connectionsFor(t.name, args)
     let act = await ESCALATING[t.name]?.(args, turn, connections)

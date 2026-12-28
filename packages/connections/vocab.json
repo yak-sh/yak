@@ -407,6 +407,14 @@
                 "type": "object",
                 "description": "the arguments that make a call of it spend: X Ads' entity_status ACTIVE. None is every call"
               },
+              "unless": {
+                "type": "object",
+                "description": "the arguments that keep a call of it from spending: X Ads' entity_status PAUSED"
+              },
+              "idle": {
+                "type": "object",
+                "description": "the read that shows a call changes something at rest, which spends nothing: the tool to ask, its args ($name is the call's own argument), the argument holding the row's id (of), and the values of the row at rest (is)"
+              },
               "say": {
                 "type": "string",
                 "description": "what the call does, in the words its person approves"

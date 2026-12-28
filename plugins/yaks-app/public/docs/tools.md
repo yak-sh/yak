@@ -203,9 +203,11 @@ Every tool outside an app is in one pool, each source named by an address:
   `command` reach one when `app` is its `mcp:<server>` address. **X Ads** is on
   every space's connections page: its tools report on the campaigns of the
   person's X ads account and draft new ones. A call that starts a campaign or ad
-  group spends money, so it waits until the person who connected the account
-  approves it with the space's Operator. An app's code, a script or a connector
-  that makes that call is refused with `approval`.
+  group, changes a running ad group or adds an ad to one can spend money, so it
+  waits until the person who connected the account approves it with the space's
+  Operator. An app's code, a script or a connector that makes that call is
+  refused with `approval`. Drafts and paused ad groups change freely, and
+  pausing never waits.
 - `connection:<connection>`: a connection, whether its key was pasted, it signs
   in through a built-in integration or through Nango. Each offers `request`,
   which sends an HTTPS request to the hosts its integration names with the
