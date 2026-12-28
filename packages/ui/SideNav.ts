@@ -54,8 +54,10 @@ export type Line = {
   /** What the page a line opens holds, where the host draws that page from
    * the line: the rows `query` finds, under the page part `view` draws, or
    * that part alone. `search` names the part drawn as the page's search, in
-   * its title bar; without one, a page of rows is searched by the host's. */
-  page?: { query?: string; view?: string; search?: string }
+   * its title bar; without one, a page of rows is searched by the host's.
+   * `routed` says the page asks its own package's `./routes`, so a host that
+   * composes the package without them offers no line to it. */
+  page?: { query?: string; view?: string; search?: string; routed?: boolean }
 }
 
 /** A side navigation. The light behind a link can lift and fade while

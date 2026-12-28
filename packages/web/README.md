@@ -458,6 +458,10 @@ and query-backed `inspectViews` enter the browsing app's shared registry, their
 README describes. Domain packages own the queries and readings, not the web
 door.
 
+A place whose page asks its own package's `./routes` says `page.routed`. Where
+the config composes that package without its `routes` facet, the canvas leaves
+the place out, since this host would answer the page's requests with a 404.
+
 `canvas(plugins, options)` of `./canvas` says what the canvas of a config is
 made of: its **recipe**, which names the application, the plugins that draw and
 the home query, and the entry module to bundle.

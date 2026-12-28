@@ -8,6 +8,7 @@
 // answers with that instead of bundling on the person's machine.
 
 import { located, type Plug, subpaths, used } from '@yaks/cli/config'
+import { facetsOf as selected } from '@yaks/host/config'
 import { ahead, bundle, keep, type Written } from '@yaks/cli/page'
 import type { Registry } from '@yaks/render'
 import { application } from './app.ts'
@@ -16,7 +17,7 @@ import type { Options } from './routes.ts'
 type Views = {
   views?: Registry
   inspectViews?: unknown[]
-  places?: { href: string; page?: unknown }[]
+  places?: { href: string; page?: { routed?: boolean } }[]
   home?: unknown
   tabs?: unknown[]
   pinned?: unknown
@@ -32,13 +33,27 @@ let draws = (facet: Views | null) =>
 let facetsOf = (plugins: Plug[]) =>
   subpaths(plugins.map((p) => [used(p), 'views'])) as Promise<(Views | null)[]>
 
+// The plugins composed without their `./routes`, whose routed pages would ask
+// a door this host does not serve.
+let unrouted = (plugins: Plug[]): Set<string> => {
+  let routed = new Set(
+    plugins.filter((p) => selected(p)?.includes('routes') ?? true).map(used),
+  )
+  return new Set(plugins.map(used).filter((name) => !routed.has(name)))
+}
+
 /** Page paths contributed by the same views the canvas mounts. */
-export let viewPages = async (plugins: Plug[]): Promise<string[]> =>
-  (await facetsOf(plugins)).flatMap((facet) =>
+export let viewPages = async (plugins: Plug[]): Promise<string[]> => {
+  let without = unrouted(plugins)
+  return (await facetsOf(plugins)).flatMap((facet, i) =>
     (facet?.places ?? []).flatMap(({ href, page }) =>
-      page && /^\/[a-z][a-z0-9-]*$/.test(href) ? [href] : []
+      page && !(page.routed && without.has(used(plugins[i]))) &&
+        /^\/[a-z][a-z0-9-]*$/.test(href)
+        ? [href]
+        : []
     )
   )
+}
 
 /** What the canvas of `plugins` is made of, and the entry it bundles. */
 export let canvas = async (
@@ -48,6 +63,14 @@ export let canvas = async (
   let names = plugins.map(used)
   let facets = await facetsOf(plugins)
   let views = names.filter((_, i) => draws(facets[i]))
+  let without = unrouted(plugins)
+  let dropped = [
+    ...new Set(
+      names.filter((name, i) =>
+        without.has(name) && facets[i]?.places?.some((p) => p.page?.routed)
+      ),
+    ),
+  ]
   let chosen = await application(plugins, options.app)
   let specs = views.map((p) => import.meta.resolve(located(`${p}/views`)))
   let code = [
@@ -55,12 +78,22 @@ export let canvas = async (
     `import { mount } from ${JSON.stringify(chosen.mount.href)}`,
     ...specs.map((s, i) => `import * as f${i} from ${JSON.stringify(s)}`),
     `await mount([${
-      specs.map((_, i) => `{ ...f${i}, package: ${JSON.stringify(views[i])} }`)
-        .join(',')
+      specs.map((_, i) =>
+        `{ ...f${i}, package: ${JSON.stringify(views[i])}${
+          dropped.includes(views[i])
+            ? `, places: f${i}.places.filter((p) => !p.page?.routed)`
+            : ''
+        } }`
+      ).join(',')
     }], ${JSON.stringify(options.home) ?? 'undefined'})`,
   ].join('\n')
   return {
-    recipe: JSON.stringify({ app: chosen.plugin, views, home: options.home }),
+    recipe: JSON.stringify({
+      app: chosen.plugin,
+      views,
+      home: options.home,
+      ...dropped.length ? { dropped } : {},
+    }),
     entry: { code, at: chosen.entry },
   }
 }
