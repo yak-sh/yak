@@ -124,3 +124,15 @@ test('a topic the same write makes is the one its prose names', async () => {
   ])
   equal(await names(g), ['organization'])
 })
+
+let copied = wiki()
+
+test('[[Name]] in a batch written as it is stays as written', async () => {
+  let body = 'See [[old-task-slug]]'
+  await copied.apply(
+    [{ entity: { eid: '$d' }, doc: { title: 'note', body } }],
+    { trusted: true, stamp: false },
+  )
+  let [d] = await copied.read('.doc.title=note')
+  equal([(d.doc as Comp).body, await names(copied)], [body, []])
+})

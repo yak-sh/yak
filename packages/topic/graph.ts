@@ -163,7 +163,8 @@ let resolved = async (
 }
 
 /** The topic plugin: a name folded on the way in, and, given the store's
- * vocabulary, each `[[Name]]` in prose linked to its topic. */
+ * vocabulary, each `[[Name]]` in prose linked to its topic, except in a batch
+ * written as it is (`ApplyOpts.stamp` false). */
 export let topics = (vocab?: Vocab): Plugin => {
   let link = vocab && vocab.comp(MENTIONED) && vocab.comp('edge')
     ? mentioned(vocab)
@@ -174,7 +175,12 @@ export let topics = (vocab?: Vocab): Plugin => {
     name: '@yaks/topic',
     hooks: {
       normalize: link
-        ? (bundles, tx) => link(folding(bundles), tx)
+        ? (bundles, tx, _err, context) =>
+          // Rows written as they are (copied from another graph) keep their
+          // text, and make no topics.
+          context?.stamp === false
+            ? folding(bundles)
+            : link(folding(bundles), tx)
         : hook([TOPIC], folding),
     },
   }
