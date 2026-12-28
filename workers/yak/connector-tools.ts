@@ -106,6 +106,10 @@ import type { LinkRewriter } from '@yaks/serving/page-links'
 import { spaceToolReach } from './space-tool-reach.ts'
 import type { SpaceReach } from '@yaks/directory/tools'
 
+import { publicUpload } from '@yaks/serving/public-files'
+import { publicRoot } from '@yaks/gallery/public-site'
+import { fullFiles } from './usage.ts'
+
 let { appAt, linking, everyConnection } = toolReach<Env, Ctx>({
   // Read when used: these modules load one another.
   inSpace: (...args) => inSpace(...args),
@@ -114,6 +118,20 @@ let { appAt, linking, everyConnection } = toolReach<Env, Ctx>({
   spaceConnections: (...args) => spaceConnections(...args),
   declaration: (...args) => declarationOf(...args),
   vocab: (words) => appVocab(words),
+  publishing: (ctx, { space, app, who }) => (path) =>
+    publicUpload(
+      {
+        env: ctx.env,
+        dir: ctx.dir,
+        space,
+        app,
+        at: '/',
+        root: publicRoot(ctx.env, space, app),
+        room: (space, writes) => fullFiles(ctx.env, space, writes),
+      },
+      who,
+      path,
+    ),
   belowFloor: (...args) => belowFloor(...args),
   acceptsOf: (...args) => acceptsOf(...args),
   uploaded: (...args) => uploaded(...args),

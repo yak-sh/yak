@@ -6,7 +6,7 @@ import { CallError } from '@yaks/tools/errors'
 import type { Signer } from './signer.ts'
 import { openUpload, type UploadTicket } from './connector-upload.ts'
 import { json } from './answer.ts'
-import { type Reach, save } from './upload-tools.ts'
+import { publishing, type Reach, save } from './upload-tools.ts'
 
 /** What a host lends the door: what its links are signed with, its clock,
  * the reach of the person a ticket names, and the status a failure that is not
@@ -34,8 +34,11 @@ export let receiveUpload = async (
   try {
     let reach = reaching(ticket)
     let at = await reach.rows({ space: ticket.space, app: ticket.app }, true)
+    let { file, path } = ticket
+    if (path !== undefined) {
+      return await (await publishing(at, path))(request, file)
+    }
     let keep = await at.uploads()
-    let { file } = ticket
     let value = await save(reach, at, keep, bodyOf(request), file, file)
     return Response.json(value, { headers: { 'cache-control': 'no-store' } })
   } catch (error) {

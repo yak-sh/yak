@@ -80,7 +80,7 @@
         "done": "Prepared an upload link for %{app}",
         "icon": "make"
       },
-      "description": "Authorize a binary upload to an app from Claude or any MCP client that can read a local file and send HTTPS. Give its original name, SHA-256 digest and size in bytes. Send the original bytes as the raw PUT body to the returned URL with the returned Authorization header. Use the link before expires_at and keep its authorization private. The PUT returns blob, attachment, sha256, name, mime, bytes and url. For an existing document, set its file reference with graph_apply. If outbound HTTPS is unavailable, send the original as an attachment to the app's inbound mailbox. See https://yaks.app/docs/files#uploading-through-mcp.",
+      "description": "Authorize a binary upload to an app from Claude or any MCP client that can read a local file and send HTTPS. Give its original name, SHA-256 digest and size in bytes. Send the original bytes as the raw PUT body to the returned URL with the returned Authorization header. Use the link before expires_at and keep its authorization private. For a public link to this picture or file, pass path (for example pictures/cover.png). Anyone can open the returned public URL; an existing published path is refused. Without path, the PUT returns blob, attachment, sha256, name, mime, bytes and url using the app's normal read permissions. For an existing document, set its file reference with graph_apply. If outbound HTTPS is unavailable, send the original as an attachment to the app's inbound mailbox. See https://yaks.app/docs/files#uploading-through-mcp.",
       "input": {
         "space": {
           "type": "string"
@@ -105,6 +105,10 @@
           "minimum": 0,
           "maximum": 104857600,
           "description": "the size of the original, in bytes"
+        },
+        "path": {
+          "type": "string",
+          "description": "publish at this app-relative path for anyone to open; omit for a normal upload"
         }
       },
       "required": [

@@ -41,6 +41,9 @@ export type At = {
   who: { actor?: string; via?: string }
   /** the app's uploads, refused where the caller is below its floor */
   uploads: () => Promise<Keep>
+  publishing?: (
+    path: string,
+  ) => Promise<(request: Request, file: BinaryFile) => Promise<Response>>
 }
 
 /** What these take of the reach a host lends the tools that work across a
@@ -55,6 +58,17 @@ export type Reach = {
   uploadLink?: (
     ticket: Omit<UploadTicket, 'person' | 'until'>,
   ) => Promise<{ url: string; token: string; until: number }>
+}
+
+/** Admit a caller to publish at a path, both when signing and when redeeming. */
+export let publishing = (
+  at: At,
+  path: string,
+): Promise<(request: Request, file: BinaryFile) => Promise<Response>> => {
+  if (!at.publishing) {
+    throw refuse('unavailable', 'Public upload links are unavailable.')
+  }
+  return at.publishing(path)
 }
 
 /** Keep one file's bytes in an app the caller was admitted to, and say where
@@ -128,8 +142,11 @@ export let runs = (
 
   app_upload_link: async (call) => {
     let args = argsOf(call)
-    let { space, app, who, uploads } = await reach.rows(args, true)
-    await uploads()
+    let at = await reach.rows(args, true)
+    let { space, app, who } = at
+    let path = args.path === undefined ? undefined : text(args.path, 'path')
+    if (path === undefined) await at.uploads()
+    else await publishing(at, path)
     if (!reach.uploadLink) {
       throw refuse('unavailable', 'Upload links are unavailable.')
     }
@@ -145,6 +162,7 @@ export let runs = (
       actor: who.actor,
       instrument: who.via,
       file: { name, mime, bytes: Number(args.bytes), sha },
+      ...(path === undefined ? {} : { path }),
     })
     return saying('', {
       url,

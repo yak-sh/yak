@@ -897,6 +897,17 @@ the original bytes. `attachment` identifies the row that records the filename
 and MIME type. These are the same uploads a page's `upload()` makes, so they
 keep embedded metadata and are available without a deploy.
 
+### Publishing a file through MCP
+
+For “a public link to this picture,” add `path` to `app_upload_link`, for
+example `pictures/cover.png`. Send the file with the same `PUT` request above.
+The `PUT` returns `{path, url, sha, mime, size}`. Give the person the returned
+`url`, not the upload URL. Anyone can open the public URL without signing in.
+
+Only the app's owners and editors can publish. If a file is already published at
+that path, the tool or the `PUT` refuses and names the existing URL. Omit `path`
+for an upload that uses the app's normal read permissions instead.
+
 ### Linking an upload to an existing document
 
 Use `graph_schema` in the destination app to inspect the document's file

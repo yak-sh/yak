@@ -653,7 +653,11 @@ export let routes = (env: Env): Passing[] => {
     }),
     // A space's own address, its Operator (D-473).
     ...on('*', (req, path) => spaced(path) ? toApps(req) : null),
-    ...on('*', (req, path) => site.statics(req, env, path, listed())),
+    ...on(
+      '*',
+      (req, path) =>
+        site.statics(req, env, path, listed(), (req) => homeDoor(req, env)),
+    ),
   ]
 }
 

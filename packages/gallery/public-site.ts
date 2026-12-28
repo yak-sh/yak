@@ -19,7 +19,12 @@ import { LANGUAGE, language } from '@yaks/copy'
 import { integrationDirectory } from '@yaks/connections/connection-catalog'
 import { EDGE_REGION, regionOf } from '@yaks/serving/regional-route'
 import { FEEDBACK_PILL, sidecarScript } from '@yaks/identity/skins'
-import { ACCOUNT_SIDECAR_FOLD, HOME_APP } from '@yaks/platform/names'
+import { askedFor } from '@yaks/serving/public-files'
+import {
+  ACCOUNT_SIDECAR_FOLD,
+  HOME_APP,
+  PLATFORM_SPACE,
+} from '@yaks/platform/names'
 import { sidecarFoldAttrs } from '@yaks/ux/sidecar-fold'
 import {
   isGuide,
@@ -61,7 +66,7 @@ import { listed as listings } from './gallery-listings.ts'
 import { hostedPage, made } from './home-examples.ts'
 import { INTEGRATIONS } from '@yaks/site/listed-pages'
 import { rating } from './integrations-page.ts'
-import { apex, type Host, url } from '@yaks/platform/host'
+import { apex, appUrl, type Host, url } from '@yaks/platform/host'
 import { lost } from '@yaks/site/status-pages'
 import { sheeted } from '@yaks/site/sheets'
 import { assetFile, named } from '@yaks/serving/web-page'
@@ -72,7 +77,7 @@ import { COUNTED, counted, type ViewsEnv } from '@yaks/visits/page-views'
 import { OPERATOR, PATHS } from '@yaks/visits/variant'
 import type { CatalogEnv } from '@yaks/connections/connection-catalog'
 import type { Directory } from '@yaks/directory/directory'
-import type { Space } from '@yaks/platform/directory-types'
+import type { App, Space } from '@yaks/platform/directory-types'
 import type { AppServing } from '@yaks/serving/app-serving'
 import type { cornersAt } from '@yaks/serving/page-corner'
 import type { galleryPage } from './gallery-page.ts'
@@ -117,6 +122,7 @@ export type PublicSite<E> = {
     env: E,
     path: string,
     dir: Directory,
+    publicFile?: (req: Request) => Promise<Response>,
   ) => Promise<Response>
 }
 
@@ -130,6 +136,25 @@ export let at = (env: Host, path: string): string => listingAt(apex(env), path)
  * apex's own (its reporter's `/api/report` is page-report.ts), and the copy
  * its release holds. */
 let HOME = { slug: HOME_APP }
+
+/** The home app publishes at the apex, not beneath its API mount. */
+export let publicRoot = (env: Host, space: Space, app: App): string =>
+  space.store == PLATFORM_SPACE && app.slug == HOME_APP
+    ? url(env, '/')
+    : appUrl(space, app, env)
+
+/** Only paths the home app published reach its file serving. All other apex
+ * requests keep their existing routes, without running the home app. */
+let homePublic = async (
+  dir: Directory,
+  path: string,
+): Promise<boolean> => {
+  let asked = askedFor(path)
+  if (!asked) return false
+  let target = await homeTarget(dir)
+  let app = target && await dir.app(target.space, target.app.slug)
+  return !!app?.publishing?.includes(asked)
+}
 
 /** The home app in the platform's own space, or null where there is none. */
 export let homeTarget = async (
@@ -396,6 +421,7 @@ export let publicSite = <E extends SiteEnv>(
     env: E,
     path: string,
     dir: Directory,
+    publicFile?: (req: Request) => Promise<Response>,
   ): Promise<Response> => {
     // Before the assets, which serve the same markdown as files at those pages'
     // `.md` addresses — the whole rule (T-37793).
@@ -412,7 +438,19 @@ export let publicSite = <E extends SiteEnv>(
     if (page.status == 404) {
       // A page held from before a deploy names the sheet that deploy replaced.
       let was = named(path)
-      return was ? Response.redirect(url(env, was), 302) : lost(env)
+      if (was) return Response.redirect(url(env, was), 302)
+      if (
+        publicFile && (req.method == 'GET' || req.method == 'HEAD') &&
+        await homePublic(dir, path)
+      ) {
+        await page.body?.cancel()
+        let answer = await publicFile(req)
+        let headers = new Headers(answer.headers)
+        // Public documents at the apex cannot act as a signed-in platform page.
+        headers.append('content-security-policy', 'sandbox')
+        return new Response(answer.body, { status: answer.status, headers })
+      }
+      return lost(env)
     }
     let type = page.headers.get('content-type')?.split(';')[0].trim() ?? ''
     if (

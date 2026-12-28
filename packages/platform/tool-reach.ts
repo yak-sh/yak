@@ -5,7 +5,7 @@
 import type { Comp, Graph } from '@yaks/graph'
 import type { Door } from '@yaks/durable-object/door'
 import type { Objects } from '@yaks/blob'
-import type { Keep } from '@yaks/blob/tools'
+import type { At as UploadAt, Keep } from '@yaks/blob/tools'
 import { refuse } from '@yaks/tools/arguments'
 import type { CallError } from '@yaks/tools/errors'
 import type { Who } from './caller.ts'
@@ -23,6 +23,7 @@ export type AppAt = {
   graph: Pick<Meta, 'query' | 'apply'>
   /** the app's uploads, refused where the caller is below its floor */
   uploads: () => Promise<Keep>
+  publishing?: UploadAt['publishing']
   /** the store itself, for a tool that moves it whole as the platform */
   store: Door
   /** the words its live release declares, over the platform's */

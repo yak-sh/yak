@@ -1,3 +1,10 @@
+import type { BinaryFile } from '@yaks/blob/connector-upload'
+import { UPLOAD_LIMIT } from '@yaks/blob/connector-upload'
+import { TooMany } from '@yaks/blob'
+import { CallError } from '@yaks/tools/errors'
+import { appCodes } from '@yaks/member/app-authority'
+import { sandboxed } from '@yaks/platform/installs'
+import type { Who } from '@yaks/platform/caller'
 import { ownedPrefix } from '@yaks/blob/file-root'
 // Public files (D-132641): an app publishes a file at a path of its own
 // address, and from then on that address answers those bytes to anyone,
@@ -29,6 +36,7 @@ import { ownedPrefix } from '@yaks/blob/file-root'
 // answers for the address the request came in on.
 import { bodyOf, carried, mimeOf, prefixed, stage } from '@yaks/blob'
 import { identityEid } from '@yaks/graph/identity'
+import { Stale } from '@yaks/graph/errors'
 import { caught } from '@yaks/workerd/defects'
 import type { Directory, PublicFile } from '@yaks/platform/directory-client'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -168,14 +176,59 @@ export let door = async (
   return no(405, 'method_not_allowed', 'PUT or DELETE a published path')
 }
 
-let published = async (ask: Ask & { room: Room }, path: string) => {
+let taken = (path: string, url: string) =>
+  new CallError('conflict', `${path} is already published at ${url}.`)
+
+/** Admit a public upload, using the same standing and storage as the page door. */
+export let publicUpload = async (
+  ask: Omit<Ask, 'req'> & { room: Room; root: string },
+  who: Who,
+  path: string,
+): Promise<(req: Request, file: BinaryFile) => Promise<Response>> => {
+  if (!appCodes(who) || sandboxed(ask.app)) {
+    throw new CallError(
+      'access',
+      'Only app owners and editors can publish files.',
+    )
+  }
+  if (!publicPath(path)) {
+    throw new CallError('arguments', 'Invalid published file path.')
+  }
+  let url = new URL(path, ask.root).href
+  if (await ask.dir.publicFile(ask.app, path)) throw taken(path, url)
+  return (req, file) => published({ ...ask, req }, path, { file, url })
+}
+
+let published = async (
+  ask: Ask & { room: Room },
+  path: string,
+  linked?: { file: BinaryFile; url: string },
+) => {
   let { req, env, dir, space, app, room } = ask
   let staged = await stage(
     prefixed(r2Objects(env.BLOBS), publicPrefix(space, app)),
     bodyOf(req),
-  )
+    linked ? Math.min(linked.file.bytes, UPLOAD_LIMIT) : Infinity,
+  ).catch((error) => {
+    if (linked && error instanceof TooMany) return null
+    throw error
+  })
+  if (!staged) {
+    return no(
+      400,
+      'upload_changed',
+      'The upload must match its SHA-256 and size.',
+    )
+  }
   let { sha, size } = staged
   try {
+    if (linked && (sha !== linked.file.sha || size !== linked.file.bytes)) {
+      return no(
+        400,
+        'upload_changed',
+        'The upload must match its SHA-256 and size.',
+      )
+    }
     if (!size) return no(400, 'no_bytes', 'nothing was sent')
     let key = publicPrefix(space, app) + sha
     let stopped = await room(space, [{ key, bytes: size }])
@@ -188,16 +241,31 @@ let published = async (ask: Ask & { room: Room }, path: string) => {
     app: app.eid,
     path,
     sha,
-    mime: typeOf(req.headers.get('content-type') ?? '', path),
+    mime: typeOf(
+      linked?.file.mime ?? req.headers.get('content-type') ?? '',
+      path,
+    ),
     size,
   }
   // The directory lists the path on the app's row as it writes the file
   // (@yaks/directory/publishing-graph), and that write purges the app's kept pages
   // (@yaks/directory/pages-graph).
   await dir.stamp({
-    entities: [{ entity: { eid: publicEid(app, path) }, public_file: file }],
+    entities: [{
+      entity: { eid: publicEid(app, path) },
+      public_file: file,
+      ...(linked ? { $was: { public_file: { sha: null } } } : {}),
+    }],
+  }).catch((error) => {
+    if (linked && error instanceof Stale) throw taken(path, linked.url)
+    throw error
   })
-  return Response.json(said({ eid: publicEid(app, path), ...file }, ask))
+  let value = said({ eid: publicEid(app, path), ...file }, ask)
+  return linked
+    ? Response.json({ ...value, url: linked.url }, {
+      headers: { 'cache-control': 'no-store' },
+    })
+    : Response.json(value)
 }
 
 let unpublished = async (ask: Ask, path: string) => {

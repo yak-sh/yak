@@ -51,6 +51,7 @@ export type ToolReachHost<E extends ToolReachEnv, C> =
   & Pick<ConnectionRows<E>, 'connectionsOf'>
   & Pick<AppUploads<E>, 'acceptsOf' | 'belowFloor' | 'uploaded'>
   & {
+    publishing?: (ctx: C, target: AppTarget) => ReachedApp['publishing']
     declaration: Declarations<E>['declarationOf']
     /** an app's own words over the platform's */
     vocab: (words: VocabDoc) => Graph['vocab']
@@ -80,8 +81,9 @@ export let toolReach = <E extends ToolReachEnv, C extends ToolReachCtx<E>>(
   // An app the caller was admitted to, as a tool reaches it.
   let appAt = (
     ctx: C,
-    { space, app, who, store }: AppTarget,
+    target: AppTarget,
   ): ReachedApp => {
+    let { space, app, who, store } = target
     let door = metaOf(store, vouched(who))
     // Rows wear the caller's name, which only a write has to read.
     let graph: typeof door = {
@@ -118,6 +120,7 @@ export let toolReach = <E extends ToolReachEnv, C extends ToolReachCtx<E>>(
         return (bytes, o) =>
           host.uploaded(ctx.env, space, app, graph, bytes, { ...o, accepts })
       },
+      publishing: host.publishing?.(ctx, target),
       store,
       vocab: async () =>
         host.vocab((await host.declaration(ctx.env, space, app)).vocab),

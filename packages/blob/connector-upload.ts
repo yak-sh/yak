@@ -26,6 +26,7 @@ export type UploadTicket = {
   instrument?: string
   until: number
   file: BinaryFile
+  path?: string
 }
 
 let label = 'yaks.app/connector-upload'
