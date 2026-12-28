@@ -1260,11 +1260,19 @@ test('erasing all the vault keeps of a credential records each value', async () 
 })
 
 test('a whole credential erase cut off after its record is finished by the sweep', async () => {
-  let { env, vault, eid, gone, send, through, box } = await secretive()
-  await box.record(eid, gone)
+  let { env, vault, eid, send, through, box } = await secretive()
+  await box.record(
+    eid,
+    (await vault.digests([eid])).map(([eid, digest]) => ({
+      kind: 'credential',
+      id: `${eid}/${digest}`,
+    })),
+  )
+  // Saved again before the sweep: it was never erased.
+  await vault.seal(eid, { handle: 'secret:a', value: 'newer' })
   await collected(env, new Date(Date.now() + 2 * 60 * 60_000))
   assertEquals(await vault.trash(), [])
-  assertEquals(await vault.read(eid), undefined)
+  assertEquals((await vault.read(eid))?.value, 'newer')
   while (await send());
-  assertEquals(await through(), 2)
+  assertEquals(await through(), 1)
 })

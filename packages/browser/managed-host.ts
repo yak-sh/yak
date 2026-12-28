@@ -22,7 +22,6 @@ import {
   checkpointId,
   extensionLogin,
   extensionRun,
-  savedId,
 } from './managed-identity.ts'
 import {
   browserPilot,
@@ -33,12 +32,8 @@ import {
 } from './managed-pilot.ts'
 import { EXTENSION_ID } from './managed-sites.ts'
 import { BROWSER_VIEW, type Lease, MANAGED_BROWSER } from './managed-wire.ts'
-import {
-  allowedHosts,
-  type Credential,
-  type SignInState,
-  type Site,
-} from './site.ts'
+import { type BrowserVault, savedSignIns } from './saved-sign-in.ts'
+import { allowedHosts, type Credential, type Site } from './site.ts'
 import {
   attachBrowserMachine,
   browserMachine,
@@ -47,14 +42,6 @@ import {
   type SpaceMachine,
 } from './space-machines.ts'
 import type { BrowserAnswer, BrowserLogin } from './tools.ts'
-
-/** What a browser keeps sealed: JSON values under ids of their own. */
-export type BrowserVault = {
-  read<T>(id: string): Promise<T | undefined>
-  keep(id: string, name: string, data: unknown): Promise<void>
-  erase(ids: string[]): Promise<void>
-  lock<T>(id: string, work: () => Promise<T>): Promise<T>
-}
 
 type Answered<T> = Promise<
   | { value: T; refusal: null; next?: undefined }
@@ -303,6 +290,7 @@ export let managedHost = <E extends ManagedEnv>(
       )
     }
     let clock = env.CLOCK ?? system
+    let saved = () => savedSignIns(host.vault(env), () => browserNow(env))
     let browser = managedBrowser({
       time: clock,
       hold: (work) => state.waitUntil(work),
@@ -320,43 +308,14 @@ export let managedHost = <E extends ManagedEnv>(
         let login = await authorized(env, lease)
         return login && await host.credential(env, login)
       },
-      remembered: async (lease) => {
-        let key = savedId(lease.revision)
-        let saved = await host.vault(env).read<{ until: number } & SignInState>(
-          key,
-        )
-        if (saved && saved.until > browserNow(env)) {
-          let { until: _, ...state } = saved
-          return state
-        }
-        if (saved) await host.vault(env).erase([key])
-      },
+      remembered: (lease) => saved().remembered(lease.revision),
       remember: (lease, state) =>
-        host.vault(env).lock(savedId(lease.revision), async () => {
-          if (!lease.remember || !await authorized(env, lease)) return
-          let until = Math.min(
-            browserNow(env) + 7 * 24 * 60 * 60_000,
-            ...state.cookies.filter((cookie) => cookie.expires > 0).map((
-              cookie,
-            ) => cookie.expires * 1000),
-          )
-          if (until > browserNow(env)) {
-            await host.vault(env).keep(
-              savedId(lease.revision),
-              'Managed browser sign-in',
-              {
-                until,
-                ...state,
-              },
-            )
-            return until
-          }
-        }),
-      forget: (revision) =>
-        host.vault(env).lock(
-          savedId(revision),
-          () => host.vault(env).erase([savedId(revision)]),
+        saved().remember(
+          lease.revision,
+          state,
+          async () => !!lease.remember && !!await authorized(env, lease),
         ),
+      forget: (revision) => saved().forget(revision),
       checkpoint: (lease) =>
         host.vault(env).read<Checkpoint>(checkpointId(lease.id)),
       saveCheckpoint: async (lease, checkpoint) => {

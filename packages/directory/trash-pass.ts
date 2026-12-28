@@ -207,9 +207,13 @@ let piece: Record<TrashPiece['kind'], Doing> = {
     let saved = addresses.find(({ kind }) => kind == 'credential')
     if (saved) {
       let [eid] = saved.id.split('/')
-      // Recorded under its own eid, all of it goes; else one saved version.
-      if (of == eid) await vaultOf(host).erase([eid], box)
-      else await purgeCredential(host, dir, { id: of, eid })
+      // Recorded under its own eid, every value recorded goes, and none saved
+      // since; else one saved version.
+      if (of == eid) {
+        await vaultOf(host).eraseValues(
+          addresses.map(({ id }) => id.split('/') as [string, string]),
+        )
+      } else await purgeCredential(host, dir, { id: of, eid })
       await box.finish(of)
       return true
     }

@@ -24,6 +24,7 @@
     "./preview-fit": "./preview-fit.ts",
     "./price": "./price.ts",
     "./render": "./render.ts",
+    "./saved-sign-in": "./saved-sign-in.ts",
     "./script": "./script.ts",
     "./session": "./session.ts",
     "./site": "./site.ts",

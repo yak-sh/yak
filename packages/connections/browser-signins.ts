@@ -5,7 +5,7 @@ import { browserRevision, savedId } from '@yaks/browser/managed-identity'
 import { PILOT_ID } from '@yaks/browser/managed-pilot'
 import { browserSite } from '@yaks/browser/managed-sites'
 import type { Lease } from '@yaks/browser/managed-wire'
-import type { BrowserVault } from '@yaks/browser/managed-host'
+import type { BrowserVault } from '@yaks/browser/saved-sign-in'
 import type { BrowserLogin } from '@yaks/browser/tools'
 import type { Credential, SignInState } from '@yaks/browser/site'
 import { system } from '@yaks/fp'
@@ -105,8 +105,19 @@ export let browserSignIns = <E extends ConnectionEnv>(
     return value ? JSON.parse(value) as T : undefined
   }
 
-  let keep = (env: E, id: string, name: string, data: unknown) =>
-    vaultOf(env).seal(id, { handle: id, name, value: JSON.stringify(data) })
+  let keep = async (
+    env: E,
+    id: string,
+    name: string,
+    data: unknown,
+    how?: { reused?: boolean },
+  ) => {
+    await vaultOf(env).seal(
+      id,
+      { handle: id, name, value: JSON.stringify(data) },
+      how,
+    )
+  }
 
   let erase = (env: E, ids: string[]) => vaultOf(env).erase(ids, erasures(env))
 
@@ -236,7 +247,9 @@ export let browserSignIns = <E extends ConnectionEnv>(
             let next = savedId(browserRevision(id, legacy))
             await vaultOf(env).lock(next, async () => {
               if (!await vaultOf(env).read(next)) {
-                await keep(env, next, 'Managed browser sign-in', saved)
+                await keep(env, next, 'Managed browser sign-in', saved, {
+                  reused: true,
+                })
               }
             })
           }
@@ -272,9 +285,7 @@ export let browserSignIns = <E extends ConnectionEnv>(
   }
   let browserVault = (env: E): BrowserVault => ({
     read: (id) => fromVault(env, id),
-    keep: async (id, name, data) => {
-      await keep(env, id, name, data)
-    },
+    keep: (id, name, data, how) => keep(env, id, name, data, how),
     erase: (ids) => erase(env, ids),
     lock: (id, work) => vaultOf(env).lock(id, work),
   })

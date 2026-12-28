@@ -333,7 +333,7 @@ test('a lost reply to a vault write keeps one archive and preserves a later rota
 
 test('a lost vault batch reply cannot repeat either key’s rotation', async () => {
   let db = d1(), k = await key(), time = clock()
-  let other = d1Vault(db, k)
+  let other = d1Vault(db, k, time)
   let afterCommit: (() => Promise<void>) | undefined
   let vault = d1Vault(
     {
@@ -487,4 +487,70 @@ test('an export opens for nobody but its recipients, and writes nothing for them
     await restored(vault, text, await generateIdentity())
   )
   assertEquals(await vault.all(), [])
+})
+
+let past = { handle: 'a', value: 'old' }
+let later = { handle: 'a', value: 'new' }
+
+// A vault whose batches can reach D1 late, or again, as a retry's do.
+let resending = () => {
+  let db = d1(), time = clock()
+  let last: Parameters<typeof db.batch>[0], lost = false
+  let vault = d1Vault(
+    {
+      ...db,
+      batch: (statements) => {
+        last = statements
+        if (!lost) return db.batch(statements)
+        lost = false
+        return Promise.resolve([])
+      },
+    },
+    key(),
+    time,
+  )
+  return {
+    vault,
+    time,
+    sent: () => last,
+    resend: db.batch,
+    // The next batch is still on its way when its caller goes on.
+    lose: () => lost = true,
+  }
+}
+
+let early = resending()
+test('a seal begun before an erase cannot bring a reused eid back', async () => {
+  let { vault, time, resend, sent, lose } = early
+  await vault.salt()
+  lose()
+  await vault.seal('x', past, { reused: true })
+  let begun = sent()
+  await time.advance(1)
+  await vault.erase(['x'])
+  await resend(begun)
+  assertEquals(await vault.read('x'), undefined)
+  await vault.seal('x', later, { reused: true })
+  assertEquals(await vault.read('x'), later)
+})
+
+let twice = resending()
+test('an erase that arrives twice leaves what a reused eid was given since', async () => {
+  let { vault, resend, sent } = twice
+  await vault.seal('x', past, { reused: true })
+  await vault.erase(['x'])
+  let erase = sent()
+  await vault.seal('x', later, { reused: true })
+  await resend(erase)
+  assertEquals(await vault.read('x'), later)
+})
+
+let named = d1Vault(d1(), key())
+test('erasing named values leaves the one saved since', async () => {
+  await named.seal('x', past)
+  let values = await named.digests(['x'])
+  await named.seal('x', later)
+  await named.eraseValues(values)
+  assertEquals(await named.trash(), [])
+  assertEquals(await named.read('x'), later)
 })

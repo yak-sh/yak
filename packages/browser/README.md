@@ -325,8 +325,8 @@ equal(spent[0].browserMs, 15_000)
 signed in for a space. The host lends them one caller's `Browsing`: the space's
 enrolled connections and pages, its sign-ins, its browsers and where a download
 is kept. `./managed-sites` and `./managed-pilot` say which sites a run may sign
-in to, `./managed-identity` the ids a run is kept under, and `./viewer` mounts a
-person's view of a run.
+in to, `./managed-identity` the ids a run is kept under, `./saved-sign-in` how a
+sign-in is kept between runs, and `./viewer` mounts a person's view of a run.
 
 ## Limits
 

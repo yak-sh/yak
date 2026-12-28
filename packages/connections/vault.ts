@@ -12,7 +12,7 @@
 // refused before anything commits, and a deleted connection has nothing to
 // drop.
 import { type D1Vault, d1Vault, vaultKey } from '@yaks/d1'
-import type { Vault } from '@yaks/secrets'
+import type { Sealed, Vault } from '@yaks/secrets'
 import type { D1Like } from '@yaks/d1'
 import { elapsed } from '@yaks/workerd/hops'
 
@@ -34,6 +34,16 @@ export type HostedVault = Vault & {
   /** Permanently erase these eids' values and saved versions, recorded in
    * `ledger` first. Every caller says where, or that its host records none. */
   erase: (eids: string[], ledger: Recording | undefined) => Promise<void>
+  /** Finish an erase cut off after its record: the recorded values alone, each
+   * an eid and digest, since a later one may be kept under the same eid. */
+  eraseValues: (values: [string, string][]) => Promise<void>
+  /** `reused`: this eid is saved under again after an erase, as a browser
+   * sign-in's is. Any other erased eid keeps nothing again. */
+  seal: (
+    eid: string,
+    sealed: Sealed,
+    how?: { reused?: boolean },
+  ) => void | Promise<void>
 }
 
 let shut: HostedVault = {
@@ -48,6 +58,7 @@ let shut: HostedVault = {
   restore: () => false,
   purge: () => {},
   erase: async () => {},
+  eraseValues: async () => {},
   lock: (_, fn) => fn(),
 }
 
@@ -93,6 +104,7 @@ let timed = (vault: D1Vault): HostedVault => {
     restore: waiting(vault.restore),
     purge: waiting(vault.purge),
     erase: waiting(recorded(vault)),
+    eraseValues: waiting(vault.eraseValues),
     lock: (eid, fn) => {
       // Only the wait for the lease is the lock's: what runs under it is
       // timed as itself.
@@ -124,6 +136,7 @@ let erasing = (vault: Vault): HostedVault => ({
       })
     }
   },
+  eraseValues: async () => {},
 })
 let lent = new WeakMap<Vault, HostedVault>()
 

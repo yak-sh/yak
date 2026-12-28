@@ -87,7 +87,13 @@ export type D1Vault = {
   readMany: (
     eids: readonly string[],
   ) => Promise<Map<string, PromiseSettledResult<Sealed>>>
-  seal: (eid: string, sealed: Sealed) => Promise<void>
+  /** An erased eid keeps nothing again, unless the caller says its eid is
+   * `reused`: then only a seal begun before the erase is refused. */
+  seal: (
+    eid: string,
+    sealed: Sealed,
+    how?: { reused?: boolean },
+  ) => Promise<void>
   sealMany: (
     entries: readonly (readonly [string, Sealed])[],
   ) => Promise<PromiseSettledResult<void>[]>
@@ -101,6 +107,9 @@ export type D1Vault = {
   digests: (eids: string[]) => Promise<[string, string][]>
   /** Permanently erase the active secrets and all saved versions of these eids. */
   erase: (eids: string[]) => Promise<void>
+  /** Permanently erase these values alone, as {@link D1Vault.digests} names
+   * them, wherever they are kept. A later value under the same eid stays. */
+  eraseValues: (values: [string, string][]) => Promise<void>
   all: () => Promise<[string, Sealed][]>
   /** Every stored row, the salt's included, as D1 keeps it: still sealed, in one SELECT. */
   rows: () => Promise<[string, string][]>
@@ -121,6 +130,8 @@ let TRASH = 'yak_vault_trash'
 // Erasure keeps only the identity so a seal already on its way cannot
 // recreate the deleted value.
 let ERASED = 'yak_vault_erased'
+// The writes that committed, and under its own eid when each was last erased:
+// a reused eid is held to that time instead of to its mark in `ERASED`.
 let WRITES = 'yak_vault_write'
 // Longer than a resend can be outstanding, including the binding's own wait.
 let KEEP_WRITES = 86_400_000
@@ -196,16 +207,27 @@ let present = (from: string, k: Expr) =>
     select({ cols: [col('k')], from: table(from), where: eq(col('k'), k) }),
   )
 
+let unerased = (k: string) => not(present(ERASED, val(k)))
+let unerasedSince = (k: string, begun: number) =>
+  not(exists(select({
+    cols: [col('k')],
+    from: table(WRITES),
+    where: and(eq(col('k'), val(k)), lt(val(begun), col('at'))),
+  })))
+
 // A secret's row written, and whether one already there is replaced.
-let put = (k: string, v: string, replace: boolean, fresh?: Expr): Insert => ({
+let put = (
+  k: string,
+  v: string,
+  replace: boolean,
+  where: Expr = unerased(k),
+): Insert => ({
   t: 'insert',
   into: VAULT,
   cols: ['k', 'v'],
   q: select({
     cols: [val(k), val(v)],
-    where: fresh
-      ? and(fresh, not(present(ERASED, val(k))))
-      : not(present(ERASED, val(k))),
+    where,
   }),
   upsert: [replace ? { on: [col('k')], set: { v: col('v', 'excluded') } } : {}],
 })
@@ -245,23 +267,26 @@ let removed = (from: string, id: string, fresh?: Expr): Delete => ({
 // Commit a receipt with the change, even when there was nothing to archive.
 // A resend must skip the entire change, including after a different writer
 // has changed or removed the active value in the meantime.
-let writeReceipt = (change: (fresh: Expr) => Stmt[]): Stmt[] => {
+let writeReceipt = (
+  now: number,
+  change: (fresh: Expr) => Stmt[],
+): Stmt[] => {
   let k = val(crypto.randomUUID())
-  let now = Date.now()
   return [
     ...change(not(present(WRITES, k))),
     { t: 'insert', into: WRITES, rows: [[k, val(now)]], upsert: [{}] },
   ]
 }
 
-let expireWrites = (): Delete => ({
+let expireWrites = (now: number): Delete => ({
   t: 'delete',
   from: WRITES,
-  where: lt(col('at'), val(Date.now() - KEEP_WRITES)),
+  where: lt(col('at'), val(now - KEEP_WRITES)),
 })
 let writing = (
+  now: number,
   change: (fresh: Expr) => Stmt[],
-): Stmt[] => [expireWrites(), ...writeReceipt(change)]
+): Stmt[] => [expireWrites(now), ...writeReceipt(now, change)]
 
 let base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
 let unbase64 = (text: string) =>
@@ -379,13 +404,15 @@ export let d1Vault = <S extends Prepared<S>>(
   let salt: Uint8Array | undefined
   // One lock per key within this isolate (@yaks/fp `locks`).
   let held = locks()
-  let sealing = async (eid: string, secret: Sealed) => {
+  let sealing = async (eid: string, secret: Sealed, reused = false) => {
+    let allowed = reused ? unerasedSince(eid, clock.now()) : unerased(eid)
     let value = await seal(eid, JSON.stringify(secret))
-    return writeReceipt((
-      fresh,
-    ) => [archived(eid, fresh), put(eid, value, true, fresh)])
+    return writeReceipt(clock.now(), (fresh) => {
+      let eligible = and(fresh, allowed)
+      return [archived(eid, eligible), put(eid, value, true, eligible)]
+    })
   }
-  let storing = (plans: Stmt[]) => run([expireWrites(), ...plans])
+  let storing = (plans: Stmt[]) => run([expireWrites(clock.now()), ...plans])
   return {
     // Two isolates asking at once each offer one; the first written wins and
     // both read it back.
@@ -414,8 +441,8 @@ export let d1Vault = <S extends Prepared<S>>(
       }
       return found
     },
-    seal: async (eid, sealed) => {
-      await storing(await sealing(eid, sealed))
+    seal: async (eid, sealed, how) => {
+      await storing(await sealing(eid, sealed, how?.reused))
     },
     sealMany: async (entries) => {
       let encrypted = await Promise.allSettled(
@@ -456,7 +483,10 @@ export let d1Vault = <S extends Prepared<S>>(
     },
     drop: async (eid) => {
       await run(
-        writing((fresh) => [archived(eid, fresh), removed(VAULT, eid, fresh)]),
+        writing(
+          clock.now(),
+          (fresh) => [archived(eid, fresh), removed(VAULT, eid, fresh)],
+        ),
       )
     },
     trash: async () => {
@@ -492,7 +522,7 @@ export let d1Vault = <S extends Prepared<S>>(
         where: eq(col('k'), val(id)),
       }))
       if (!row) return false
-      await run(writing((fresh) => {
+      await run(writing(clock.now(), (fresh) => {
         let eligible = and(
           fresh,
           present(TRASH, val(id)),
@@ -539,7 +569,9 @@ export let d1Vault = <S extends Prepared<S>>(
     erase: async (eids) => {
       for (let at = 0; at < eids.length; at += 50) {
         let ids = eids.slice(at, at + 50).map(val)
-        await run([
+        let now = clock.now()
+        // A resend must not take what was sealed under a reused eid since.
+        await run(writing(now, (fresh) => [
           {
             t: 'insert',
             into: ERASED,
@@ -547,9 +579,53 @@ export let d1Vault = <S extends Prepared<S>>(
             rows: ids.map((id) => [id]),
             upsert: [{}],
           },
-          { t: 'delete', from: VAULT, where: among(col('k'), ids) },
-          { t: 'delete', from: TRASH, where: among(col('eid'), ids) },
-        ])
+          {
+            t: 'delete',
+            from: VAULT,
+            where: and(fresh, among(col('k'), ids)),
+          },
+          {
+            t: 'delete',
+            from: TRASH,
+            where: and(fresh, among(col('eid'), ids)),
+          },
+          {
+            t: 'insert',
+            into: WRITES,
+            cols: ['k', 'at'],
+            rows: ids.map((id) => [id, val(now)]),
+            upsert: [{
+              on: [col('k')],
+              set: { at: col('at', 'excluded') },
+              when: lt(col('at', WRITES), col('at', 'excluded')),
+            }],
+          },
+        ]))
+      }
+    },
+    eraseValues: async (values) => {
+      for (let [eid, digests] of Map.groupBy(values, ([eid]) => eid)) {
+        let named = new Set(digests.map(([, digest]) => digest))
+        let kept = [
+          ...await run(get(eid)),
+          ...await run(select({
+            cols: [col('v')],
+            from: table(TRASH),
+            where: eq(col('eid'), val(eid)),
+          })),
+        ].map((r) => r.v).filter((v) => named.has(sha256(v)))
+        // Found by the value: a seal meanwhile moves the current one to trash.
+        let gone = (from: string, k: string, v: string): Delete => ({
+          t: 'delete',
+          from,
+          where: and(eq(col(k), val(eid)), eq(col('v'), val(v))),
+        })
+        if (kept.length) {
+          await run(kept.flatMap((v) => [
+            gone(VAULT, 'k', v),
+            gone(TRASH, 'eid', v),
+          ]))
+        }
       }
     },
     all: async () => {
