@@ -212,6 +212,14 @@ export let tasksChanged = (
   return due
 }
 
+/** Tasks copied here from another graph are not newly actionable work: the
+ * background review passes over them. */
+export let passOver = ({ marks }: Store, rows: Bundle[]): void => {
+  if (!marks) return
+  let ids = rows.filter((b) => b.task).map((b) => b.entity.eid)
+  marks.set(SEEN, JSON.stringify([...new Set([...seen(marks), ...ids])]))
+}
+
 let instruction =
   'Review the linked tasks in this space with activity_read. Check what is still open, its age and history. ' +
   'Finish what you can and use task_update to mark verified work done. Cancel stale or useless tasks with a one-line reason, including questions whose moment has passed. ' +

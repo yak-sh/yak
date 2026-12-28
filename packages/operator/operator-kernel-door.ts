@@ -7,6 +7,7 @@
  * @module
  */
 import type { queryMemory } from '@yaks/durable-object'
+import type { Comp } from '@yaks/graph'
 import { constrained } from '@yaks/api/log'
 import { HEARD } from '@yaks/store/door'
 import { refusing, stopped } from '@yaks/workerd/defects'
@@ -75,7 +76,8 @@ let graphed = async (
 ) => {
   let headers = version ? { [WORKER_VERSION]: version } : undefined
   let asked = await request.json() as Graphed
-  let { store: { g } } = await open()
+  let { store } = await open()
+  let { g } = store
   try {
     // The components and properties it declares, for rows bound for it.
     if (asked.words) {
@@ -95,9 +97,19 @@ let graphed = async (
     if (asked.bundles && asked.carried) {
       // Rows copied from another graph keep their own created, updated and
       // mark stamps (@yaks/graph README, "Trusted server code may correct
-      // metadata").
+      // metadata"). Nor are they news here: a comment counts as told, so no
+      // agent is started for it, and a task as looked at.
+      let rows = asked.bundles.map((b) =>
+        b.comment
+          ? { ...b, notified: { at: (b.created as Comp | undefined)?.at } }
+          : b
+      )
+      if (!asked.check) {
+        let { passOver } = await import('./operator-tasks.ts')
+        passOver(store, rows)
+      }
       return Response.json(
-        await g.apply(asked.bundles, {
+        await g.apply(rows, {
           trusted: true,
           stamp: false,
           check: asked.check,

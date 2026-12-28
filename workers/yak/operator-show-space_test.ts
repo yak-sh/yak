@@ -19,8 +19,16 @@ test('graph_show with a space reads the Operator store, by T-number and eid', as
   let apps = operatorMemory()
   let token = `Opshow${crypto.randomUUID().replaceAll('-', '')}`
   let task = mint()
+  let beside = `Beside${mint()}`
   await store.g.apply(
-    [{ entity: { eid: task }, task: {}, doc: { title: token } }],
+    [
+      { entity: { eid: task }, task: {}, doc: { title: token } },
+      {
+        entity: { eid: mint() },
+        comment: { target: task },
+        doc: { body: beside },
+      },
+    ],
     { trusted: true },
   )
   let [row] = await store.g.read(whole(`.entity.eid=${task}`)) as Bundle[]
@@ -54,7 +62,10 @@ test('graph_show with a space reads the Operator store, by T-number and eid', as
         apps.g as never,
       ),
     )
-  assertStringIncludes(await show([`T-${row.entity.num}`]), token)
+  let byNumber = await show([`T-${row.entity.num}`])
+  assertStringIncludes(byNumber, token)
+  // The comment has that number too, in its own series.
+  assert(!byNumber.includes(beside), 'T-1 is not shown C-1')
   assertStringIncludes(await show([task]), token)
 })
 

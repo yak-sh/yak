@@ -5,6 +5,9 @@ import { WORKER_VERSION } from '@yaks/workerd/worker-version'
 import { GRAPH } from './operator-graph.ts'
 import { operatorMemory } from './testing.ts'
 import { type KernelDoor, kernelDoor } from './operator-kernel-door.ts'
+import { spacedAt } from './operator-root.ts'
+import { SUMMARIES } from './operator-summary-move.ts'
+import { reviewTasks } from './operator-tasks.ts'
 
 let applied: unknown[] = []
 let lent = {
@@ -103,4 +106,49 @@ test('a carried task reads back from a real store with its stamps unchanged', as
   equal(answer?.status, 200)
   let [back] = await g.get([eid])
   equal([back.created, back.completed], [row.created, row.completed])
+})
+
+test('a carried task and comment are not news to the space', async () => {
+  let { g } = operatorMemory()
+  let store = { g, marks: new Map([[SUMMARIES, 'done']]) }
+  let [space, person, carried, filed, said] = Array.from(
+    { length: 5 },
+    () => crypto.randomUUID(),
+  )
+  spacedAt(store, space)
+  await g.apply([{ entity: { eid: person }, person: {} }], { trusted: true })
+  let at = '2025-11-03T09:00:00.000Z'
+  await kernelDoor(
+    new Request('https://builder' + GRAPH, {
+      method: 'POST',
+      body: JSON.stringify({
+        carried: true,
+        bundles: [
+          { entity: { eid: carried }, task: {}, created: { at, by: person } },
+          {
+            entity: { eid: said },
+            comment: { target: carried },
+            doc: { body: 'Still needed' },
+            created: { at, by: person },
+          },
+        ],
+      }),
+    }),
+    {
+      ...lent,
+      open: () => Promise.resolve({ store, door: { reseat: () => {} } }),
+    } as unknown as KernelDoor,
+  )
+  await g.apply([{ entity: { eid: filed }, task: {} }])
+  let asked: string[] = []
+  await reviewTasks(
+    store,
+    () => Promise.resolve(person),
+    (_, words) => Promise.resolve(!!asked.push(words)),
+    1,
+  )
+  let words = asked.join()
+  equal([words.includes(filed), words.includes(carried)], [true, false])
+  let [comment] = await g.get([said])
+  equal(comment.notified, { at })
 })

@@ -188,15 +188,16 @@ let inOperatorStore =
       throw error
     }
     if (!seat.who.person || seat.who.contentApp) return []
-    // The store reads an eid as an eid; a human id (T-12) as its number.
-    let lines = ids.map((id) => {
+    // The store reads an eid as an eid; a human id (T-12) as its number,
+    // which every series counts for itself, so its letter is matched here.
+    let answered = await Promise.all(ids.map(async (id) => {
       let p = parse(id)
-      return p ? `.entity.num=${p.num}` : `.entity.eid=${id}`
-    })
-    let answered = await Promise.all(lines.map((line) => seat.query(line)))
-    return answered.flatMap((rows) =>
-      Array.isArray(rows) ? rows as Bundle[] : []
-    )
+      let rows = await seat.query(
+        p ? `.entity.num=${p.num}` : `.entity.eid=${id}`,
+      )
+      return Array.isArray(rows) ? (rows as Bundle[]).filter(answers(id)) : []
+    }))
+    return answered.flat()
   }
 
 let located = async (
