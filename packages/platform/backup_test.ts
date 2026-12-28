@@ -56,6 +56,7 @@ test('a backup keeps what people have and says which named files are lost', asyn
     '.source-maps/yak/a.json.gz',
     '.platform-assets/_yak/x.js',
     'browse-replies/a/b',
+    `eids/${bench}`,
     'staging/1.00000000-0000-0000-0000-000000000000',
     '.uploads/by-prefix/a/b',
   ]

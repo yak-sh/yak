@@ -59,7 +59,8 @@ export type FilesHost = Classes & {
 
 // Left out: workbench archives, whose current ones are entries of their own;
 // what a deploy makes again (source maps, the platform's modules); replies
-// kept one day; uploads still under way, whose parts no other account has; and
+// kept one day; uploads still under way, whose parts no other account has;
+// stores' eid filters, which a store makes again and a reader does without; and
 // an order's reference photos, which its customer can delete for good and which
 // @yaks/selling keeps out of any restorable history.
 let LEFT = [
@@ -67,6 +68,7 @@ let LEFT = [
   /^\.source-maps\//,
   /^\.platform-assets\//,
   /^browse-replies\//,
+  /^eids\//,
   /^staging\/\d+\.[0-9a-f-]{36}$/,
   /^\.uploads\//,
   /^\.references\//,
