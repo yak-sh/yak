@@ -81,6 +81,46 @@ export let pinned = (
     return await model({ ...req, account: home })
   }, { toolSearch: model.toolSearch })
 
+/** The model `provider` lends, asked only on `account` (its directory's name)
+ * where one is named. */
+export let lentOn = async (
+  host: Host,
+  lent: Awaited<ReturnType<typeof here>>['lent'],
+  provider: string,
+  name: string,
+  account?: string,
+): Promise<Model | undefined> => {
+  let model = lent.providers?.[provider]
+  if (!model || !account) return model
+  let subscription = model.subscription
+  if (!subscription) {
+    throw new CallError(
+      'account',
+      `${provider} offers no subscription transport`,
+    )
+  }
+  let rows = await offeredTo(host.graph, subscription.plan)
+  let row = rows.find((b) => nameOf(b) == account)
+  if (!row || !lent.account) {
+    throw new CallError(
+      'account',
+      `${provider} offers runs no account ${account}. It offers: ${
+        rows.map(nameOf).join(', ') || 'none'
+      }`,
+    )
+  }
+  let using = {
+    provider: comp(row, 'account').provider,
+    model: name,
+    account: row.entity.eid,
+  }
+  return pinned(
+    subscription.model,
+    String(comp(row, 'account').home),
+    () => lent.account!(using),
+  )
+}
+
 // The most one attempt's session can use: each request carrying the opening
 // and every reply before it at its largest.
 let most = (instructions: string, text: string, spec: Behavior): Usage => {
@@ -108,39 +148,14 @@ export let fixtureAsking = (
   opts: { account?: string } = {},
 ): Asking & { close: () => Promise<void> } => {
   let providers: ReturnType<typeof here> | undefined
-  // The model a provider lends, on the named account where one is named.
-  let modelOf = async (provider: string, name: string) => {
-    let { lent } = await (providers ??= here(hosted(host)))
-    let model = lent.providers?.[provider]
-    if (!model || !opts.account) return model
-    let subscription = model.subscription
-    if (!subscription) {
-      throw new CallError(
-        'account',
-        `${provider} offers no subscription transport`,
-      )
-    }
-    let rows = await offeredTo(host.graph, subscription.plan)
-    let row = rows.find((b) => nameOf(b) == opts.account)
-    if (!row || !lent.account) {
-      throw new CallError(
-        'account',
-        `${provider} offers runs no account ${opts.account}. It offers: ${
-          rows.map(nameOf).join(', ') || 'none'
-        }`,
-      )
-    }
-    let using = {
-      provider: comp(row, 'account').provider,
-      model: name,
-      account: row.entity.eid,
-    }
-    return pinned(
-      subscription.model,
-      String(comp(row, 'account').home),
-      () => lent.account!(using),
+  let modelOf = async (provider: string, name: string) =>
+    await lentOn(
+      host,
+      (await (providers ??= here(hosted(host)))).lent,
+      provider,
+      name,
+      opts.account,
     )
-  }
   let modelRow = async (call: Call) =>
     (await host.graph.get([String(call.using.model)], ['model', 'price']))[0]
   let priceOf = (row?: Bundle) => row?.price as Price | undefined

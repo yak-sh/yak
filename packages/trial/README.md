@@ -189,7 +189,7 @@ yak trial recall sol-vs-next
 
 Models are the providers the host lends, as for a round's behavior attempts, so
 the openai provider spends the Codex plan and the claude provider the Claude
-subscription.
+subscription. `--account <name>` asks every answer and grade on one account.
 
 Each question's attempt is a row in the detail round
 `Recall: LongMemEval-S, question by question`: a `case` per question, wearing

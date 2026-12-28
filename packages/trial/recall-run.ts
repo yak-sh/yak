@@ -49,6 +49,7 @@ import {
   writing,
 } from './recall.ts'
 import { questioned } from './attempt.ts'
+import { lentOn } from './behavior-run.ts'
 import { gather, keyed, unreturned } from './round.ts'
 import type { Compacts } from './behavior.ts'
 import paper from './recall-paper.json' with { type: 'json' }
@@ -90,6 +91,9 @@ export type Recall = {
    * the provider it is asked on (default claude) */
   judge?: string
   judging?: string
+  /** the subscription account every answer and grade is asked on, by its
+   * directory's name (default the one with the most room) */
+  account?: string
   /** sessions at once */
   jobs?: number
   /** models by provider, in place of those the host lends */
@@ -240,7 +244,7 @@ export let recall = async (
   let providers = await answering(host)
   let judges = await fresh(providers)
   try {
-    let judged = lent.providers?.[judging]
+    let judged = await lentOn(host, lent, judging, judge, o.account)
     if (!judged) throw new Error(`no provider ${judging} is configured`)
     let scored: Scored[] = []
     for (let b of owed) {
@@ -253,7 +257,7 @@ export let recall = async (
       ])
       let provider = String(comp(p, 'provider').name)
       let name = String(comp(m, 'model').name)
-      let model = lent.providers?.[provider]
+      let model = await lentOn(host, lent, provider, name, o.account)
       if (!model || !m) {
         throw new Error(`no configured model ${provider}/${name}`)
       }

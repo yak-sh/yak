@@ -1177,6 +1177,11 @@ export let commands: CliCommand[] = [{
         type: 'string',
         description: "the judge's provider (default claude)",
       },
+      account: {
+        type: 'string',
+        description:
+          'the subscription account every answer and grade is asked on, by its directory name (.claude-teams-jeff) (default: the one with the most room)',
+      },
       jobs: {
         type: 'integer',
         minimum: 1,
@@ -1203,6 +1208,7 @@ export let commands: CliCommand[] = [{
         variant: str(args.variant),
         judge: str(args.judge),
         judging: str(args.judging),
+        account: str(args.account),
         jobs: int(args.jobs),
         dataset: str(args.dataset),
         log: context.note,
