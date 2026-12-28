@@ -31,6 +31,7 @@ import { waitLog, waits, watchWait } from './stall_wait.ts'
 import { type Found, searching } from './searching.ts'
 import type { Hit } from '@yaks/fts'
 import type { Stmt } from '@yaks/sql'
+import { interrupt as interruptRead } from '@yaks/sqlite/read-db'
 
 /** Everything a web host asks of its store that only reads it: the graph's
  * reads, ranked text search and search by meaning. */
@@ -103,6 +104,8 @@ export type Heard =
   | { closed: true }
   /** where the worker's thread is, for {@link spent} */
   | { thread: string }
+  /** its open connection, by which this thread stops a statement in it */
+  | { address: bigint }
   /** its worker composed its graph, or failed to: a read it was given begins */
   | { started: true }
 
@@ -156,9 +159,18 @@ let shut = (said: string, call: Call, by = asker()): string =>
  * no read slow: each is told once per box incident (./starvation.ts), a CPU
  * wait only once it is at least the read's own time. One the worker cuts off past its budget (@yaks/sqlite/budget) is a
  * refusal its caller hears, not a failure. A read that still runs
- * `longest` ms after its worker began it, whatever held it, is refused to its caller and gives up
- * its worker: two that never ended once held both lanes, and the effects pool,
- * whose passes read here, stopped until the watchdog ended the process. A read asked `first` (a statement of
+ * `longest` ms after its worker began it, whatever held it, is refused to its
+ * caller and stopped: two that never ended once held both lanes, and the
+ * effects pool, whose passes read here, stopped until the watchdog ended the
+ * process.
+ *
+ * Long reads share one lane. When reads wait while both shared lanes hold
+ * reads that have run `share` ms, the newer is stopped, and asked again from
+ * the start once no other long read runs: two searches of every kept tool
+ * result once held 489 reads behind them (T-11969). A read gives way at most
+ * once. Where the platform's SQLite can be interrupted, a stopped read, one
+ * its caller left among them, ends its statement and keeps its worker; the
+ * worker is ended only where that does not free it. A read asked `first` (a statement of
  * the journal feed's, which must keep up with what the store keeps, or a
  * prompt's recall, which has 700 ms) takes the next free lane, ahead of every
  * waiting read that was not. */
@@ -169,6 +181,8 @@ export let readThread = (
     brief = 1_000,
     slow = 10_000,
     longest = 120_000,
+    share = 2_000,
+    interrupt = interruptRead,
     draw = 5_000,
     timer = later,
     now = Date.now,
@@ -183,6 +197,10 @@ export let readThread = (
     slow?: number
     /** ms a read may hold its lane, whatever slowed it */
     longest?: number
+    /** ms after which a read is long, and long reads share one lane */
+    share?: number
+    /** stop the statement a worker's connection is running */
+    interrupt?: (address: bigint) => void
     /** ms an answer waits to have its prose drawn before it is given undrawn */
     draw?: number
     /** schedule `fn` after `ms` and return its cancellation */
@@ -217,6 +235,12 @@ export let readThread = (
     dropped?: boolean
     /** asked ahead of every read waiting that was not */
     first?: boolean
+    /** it has run `share` ms */
+    long?: boolean
+    /** being stopped so the reads waiting can run, then asked again */
+    yielding?: boolean
+    /** it gave way once: it runs beside no other long read, and to its end */
+    yielded?: boolean
     /** when its worker began it (`now`): given it, once started, and what
      * the worker's thread had spent then */
     sent?: number
@@ -231,6 +255,12 @@ export let readThread = (
     overdue?: () => void
     long?: () => void
     unwatch?: () => void
+    /** cancels the look at whether its read is long */
+    turn?: () => void
+    /** cancels the next try at stopping its read */
+    cut?: () => void
+    /** its worker's open connection, where one can be interrupted */
+    address?: bigint
     /** its worker has composed its graph, or failed to */
     started?: boolean
     /** its worker has answered a read */
@@ -247,14 +277,54 @@ export let readThread = (
   let waiting: Job[] = []
   let next = 0
   let closed = false
-  let stop = (lane: Lane) => {
+  let settle = (lane: Lane) => {
     lane.overdue?.()
     lane.long?.()
     lane.unwatch?.()
+    lane.turn?.()
+    lane.cut?.()
+  }
+  // Ending a worker leaves its statement running, so that is stopped first.
+  let stop = (lane: Lane) => {
+    settle(lane)
+    if (lane.job && lane.address != undefined) interrupt?.(lane.address)
     lane.worker.terminate()
     lanes.delete(lane)
   }
+  // Stop what a lane's read is running, again until it answers: an interrupt
+  // that lands between two of its statements stops neither. A worker given a
+  // read it has not begun may be refreshing what it holds, which goes on.
+  let cut = (lane: Lane, job: Job) => {
+    lane.cut?.()
+    if (
+      !interrupt || lane.address == undefined || lane.job !== job ||
+      lane.activity.completed(job.id)
+    ) return
+    if (lane.activity.begun(job.id) != undefined) interrupt(lane.address)
+    lane.cut = timer(() => cut(lane, job), 100)
+  }
+  let long = (job?: Job) => !!(job?.long || job?.yielded)
+  // A read that gave way waits while another long one runs.
+  let held = (job: Job) =>
+    !!job.yielded && [...lanes].some((l) => !l.keyed && long(l.job))
+  // Where reads wait behind two long ones, the newer gives way.
+  let giveWay = () => {
+    if (!waiting.some((j) => !held(j))) return
+    let running = [...lanes].filter((l) =>
+      !l.keyed && long(l.job) && !l.job!.dropped
+    )
+    if (running.length < 2 || running.some((l) => l.job!.yielding)) return
+    let [lane] = running
+      .filter((l) => !l.job!.yielded && l.address != undefined)
+      .sort((a, b) => b.job!.sent! - a.job!.sent! || b.job!.id - a.job!.id)
+    if (!lane) return
+    lane.job!.yielding = true
+    cut(lane, lane.job!)
+  }
   let finish = (lane: Lane, answer: Heard) => {
+    if ('address' in answer) {
+      return void (lane.address = answer.address)
+    }
     if ('thread' in answer) return void (lane.thread = answer.thread)
     if ('started' in answer) {
       lane.started = true
@@ -265,11 +335,21 @@ export let readThread = (
     let job = lane.job
     lane.job = undefined
     lane.heard = true
-    lane.overdue?.()
-    lane.long?.()
-    lane.unwatch?.()
+    settle(lane)
+    if (job.dropped) {
+      job.off()
+      return drain()
+    }
+    // Whatever it answered, a statement of it may have been stopped.
+    if (job.yielding) {
+      job.yielding = job.long = false
+      job.yielded = true
+      job.sent = job.spent = job.waitLog = undefined
+      // Ahead of the reads that never ran, behind others that gave way.
+      waiting.splice(waiting.findLastIndex((j) => j.yielded) + 1, 0, job)
+      return drain()
+    }
     job.off()
-    if (job.dropped) return drain()
     if (job.trace && answer.spans) {
       forward(job.trace, answer.spans, answer.origin)
     }
@@ -303,6 +383,8 @@ export let readThread = (
     worker.onerror = (event) => {
       event.preventDefault()
       let job = lane.job
+      // Its connection may have gone with it.
+      lane.address = undefined
       stop(lane)
       job?.off()
       job?.reject(
@@ -435,12 +517,13 @@ export let readThread = (
     lane.unwatch?.()
     lane.long = timer(() => refuse(lane, job), Math.max(0, longest - ran))
   }
-  // A read nobody cancelled that never ends. Its worker is let go, since one
-  // held in a synchronous statement hears nothing. That frees the lane, not
-  // the CPU: SQLite runs the statement on until it returns.
+  // A read nobody cancelled that never ends. Its statement is stopped, or,
+  // where that cannot be, its worker let go, since one held in a synchronous
+  // statement hears nothing.
   let refuse = (lane: Lane, job: Job) => {
     if (lane.job !== job || lane.activity.completed(job.id)) return
-    stop(lane)
+    if (interrupt && lane.address != undefined) leave(lane, job)
+    else stop(lane)
     job.off()
     job.reject(
       new Refused(
@@ -460,6 +543,13 @@ export let readThread = (
       drain()
     }, grace)
   }
+  // Nobody hears this read's answer any more.
+  let leave = (lane: Lane, job: Job) => {
+    job.dropped = true
+    if (job.sent == undefined) return
+    overdue(lane, job)
+    cut(lane, job)
+  }
   // A read's clocks start once its worker has: `slow` for its report, and
   // `grace` for one its caller already left.
   let begin = (lane: Lane, job: Job) => {
@@ -473,7 +563,13 @@ export let readThread = (
       lane.unwatch = observe(lane.thread, job.waitLog, { now })
     }, Math.min(1000, slow))
     lane.long = timer(check(lane, job, job.sent + slow), slow)
-    if (job.dropped) overdue(lane, job)
+    if (!lane.keyed && lane.address != undefined) {
+      lane.turn = timer(() => {
+        job.long = true
+        giveWay()
+      }, share)
+    }
+    if (job.dropped) leave(lane, job)
   }
   // The lane a read may take now. A keyed read leaves the shared lanes to the
   // queries where it can.
@@ -496,10 +592,15 @@ export let readThread = (
       observed: !!job.trace,
     })
   }
-  // Only two reads can be next: the first waiting, and, where that one has no
-  // lane, the first keyed one.
+  // Only two reads can be next: the first waiting that may run, and, where
+  // that one has no lane, the first keyed one.
   let upcoming = (): { lane: Lane; job: Job } | undefined => {
-    for (let job of [waiting[0], waiting.find((j) => keyed(j.call))]) {
+    for (
+      let job of [
+        waiting.find((j) => !held(j)),
+        waiting.find((j) => keyed(j.call)),
+      ]
+    ) {
       let lane = job && laneFor(job.call)
       if (job && lane) return { lane, job }
     }
@@ -507,7 +608,7 @@ export let readThread = (
   let drain = () => {
     while (!closed) {
       let next = upcoming()
-      if (!next) return
+      if (!next) return giveWay()
       waiting.splice(waiting.indexOf(next.job), 1)
       give(next.lane, next.job)
     }
@@ -529,8 +630,7 @@ export let readThread = (
         reject(left()!.reason)
         let lane = [...lanes].find((l) => l.job === job)
         if (!lane) return
-        job.dropped = true
-        if (job.sent != undefined) overdue(lane, job)
+        leave(lane, job)
       }
       let job: Job = {
         id: ++next,

@@ -3,10 +3,15 @@
 // Extensions can read existing indexes; SQLite's read-only handle refuses any
 // metadata they try to write.
 import { engine } from '#platform'
+import type { Engine } from '@yaks/sql/engine'
 import type { Opened } from './db.ts'
 import { type Param, render, type Row } from '@yaks/sql'
 import { driver } from './driver.ts'
 import { prepared } from './native.ts'
+
+/** Stop what a connection opened here is running, by its `address` and from
+ * any thread; absent where the platform's SQLite cannot. */
+export let interrupt: Engine['interrupt'] = engine.interrupt
 
 /** Open an existing SQLite file for reading, without changing journal
  * settings. Queries use the same SQL AST, snapshots and tracing as the
@@ -38,6 +43,7 @@ export let open = (path: string): Opened => {
     return Object.assign(driver(run, { file: !memory }), {
       ...db.extension && { extension: (file: string) => db.extension!(file) },
       ...db.scalar && { scalar: db.scalar },
+      ...engine.interrupt && { address: db.address },
       close: () => db.close(),
     })
   } catch (error) {

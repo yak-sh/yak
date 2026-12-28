@@ -72,6 +72,9 @@ self.onmessage = ({ data }: MessageEvent<Said>) => {
           }, { failed })
         }
         activity?.say('idle; waiting for a read')
+        if (host.address != undefined) {
+          tell({ address: host.address })
+        }
         return host
       } finally {
         tell({ started: true })

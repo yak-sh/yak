@@ -291,6 +291,122 @@ test('a read past its longest is refused and frees its lane', async () => {
   }
 })
 
+// A reader over workers whose statements can be stopped: `cut` lists the
+// connection of each interrupt.
+let stoppable = () => {
+  let { workers, restore } = fakes()
+  let clock = 0
+  let due: { at: number; fn: () => void }[] = []
+  let cut: bigint[] = []
+  let reader = readThread('unused.json', {
+    now: () => clock,
+    measure: () => undefined,
+    observe: () => () => {},
+    interrupt: (address) => void cut.push(address),
+    timer: (fn, ms) => {
+      let timer = { at: clock + ms, fn }
+      due.push(timer)
+      return () => due = due.filter((t) => t !== timer)
+    },
+  })
+  return {
+    workers,
+    reader,
+    cut,
+    /** what a real worker says and does as it takes up its latest read */
+    begin: (n: number) => {
+      workers[n].onmessage?.({ data: { address: BigInt(n) } })
+      workers[n].activity!.begin(workers[n].jobs.at(-1)!.id)
+    },
+    interrupted: (n: number) => {
+      let { id } = workers[n].jobs.at(-1)!
+      let error = { name: 'Error', message: 'interrupted', details: {} }
+      workers[n].onmessage?.({ data: { id, error } })
+    },
+    to: (ms: number) => {
+      clock = ms
+      for (let timer of due.filter((t) => t.at <= clock)) {
+        if (!due.includes(timer)) continue
+        due = due.filter((t) => t !== timer)
+        timer.fn()
+      }
+    },
+    [Symbol.asyncDispose]: async () => {
+      await reader.close()
+      restore()
+    },
+  }
+}
+
+// Two searches of every kept tool result held both lanes, and 489 reads
+// behind them (T-11969).
+test('the newer of two long reads gives way to the reads waiting', async () => {
+  await using f = stoppable()
+  let { reader, workers, cut, begin, to } = f
+  // Each worker has said where its connection is before these reads.
+  let warm = [reader.read('.w'), reader.read('.w')]
+  begin(0), begin(1)
+  workers[0].answer(), workers[1].answer()
+  await Promise.all(warm)
+  let long = [reader.read('.one'), reader.read('.two')]
+  begin(0), begin(1)
+  to(2_000)
+  assertEquals(cut, [], 'nothing waits, so both go on')
+  let queued = [reader.read('.three'), reader.read('.four')]
+  assertEquals(cut, [1n])
+  f.interrupted(1)
+  for (let [i, query] of ['.three', '.four'].entries()) {
+    assertEquals(workers[1].jobs.at(-1)?.query, query)
+    workers[1].answer()
+    assertEquals(await queued[i], [])
+  }
+  // The one that gave way waits for the other long read, then runs whole.
+  assertEquals(workers[1].jobs.at(-1)?.query, '.four')
+  workers[0].answer()
+  assertEquals(await long[0], [])
+  let again = workers.findIndex((w) => w.jobs.at(-1)?.query == '.two')
+  begin(again)
+  let other = reader.read('.five')
+  begin(1 - again)
+  let last = reader.read('.six')
+  to(4_000)
+  assertEquals(cut, [1n, BigInt(1 - again)], 'a read gives way once')
+  workers[again].answer()
+  assertEquals(await long[1], [])
+  f.interrupted(1 - again)
+  for (let w of workers) w.answer()
+  for (let w of workers) w.answer()
+  assertEquals(await Promise.all([other, last]), [[], []])
+  assertEquals(workers.map((w) => w.ended), [false, false])
+})
+
+test('a read left or past its longest is stopped and keeps its worker', async () => {
+  await using f = stoppable()
+  let { reader, workers, cut, begin, to } = f
+  let left = abandoned(reader, '.left')
+  begin(0)
+  left.abort()
+  await left.refused
+  assertEquals(cut, [0n])
+  to(100)
+  assertEquals(cut, [0n, 0n], 'tried again until it answers')
+  f.interrupted(0)
+  let endless = assertRejects(
+    () => Promise.resolve(reader.read('.endless')),
+    Refused,
+    'this read ran 120 s without an answer and was stopped',
+  )
+  begin(0)
+  for (let ms of [10_100, 11_100, 120_100]) to(ms)
+  await endless
+  assertEquals(cut.length, 3)
+  f.interrupted(0)
+  let next = reader.read('.next')
+  workers[0].answer()
+  assertEquals(await next, [])
+  assertEquals(workers.map((w) => w.ended), [false])
+})
+
 // The box is why it is slow, so it is not told as slow, but it still holds a
 // lane others wait for (bug 5dc62b1c).
 test('a read the box holds past its longest frees its lane too', async () => {

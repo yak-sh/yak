@@ -272,6 +272,9 @@ export type CliFacet = {
 /** An assembled host: everything a plugin factory was given, plus what only
  * the caller of {@link compose} needs. */
 export type Served = Host & {
+  /** what @yaks/sqlite/read-db `interrupt` stops this host's reads by, where
+   * its connection can be stopped */
+  address?: bigint
   storage: Omit<Store, keyof Storage> & Storage
   /** The file's upkeep on this connection. File hosts lend this only to
    * their dedicated upkeep thread; memory has no second connection. */
@@ -1482,6 +1485,7 @@ let composed = async (
       await record([started({ roles: [...roles] })])
     }
     let lifecycle = {
+      address: sql.address,
       storage: g.storage as Served['storage'],
       upkeep,
       graph: g,

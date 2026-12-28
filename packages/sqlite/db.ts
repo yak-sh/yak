@@ -22,7 +22,12 @@ import { open as reader } from './read-db.ts'
 
 /** A database this process opened: its {@link Driver}, and the way to close
  * it. */
-export type Opened = Driver & { scalar?: Scalars; close: () => void }
+export type Opened = Driver & {
+  scalar?: Scalars
+  /** what ./read-db.ts `interrupt` stops it by, where it can be */
+  address?: bigint
+  close: () => void
+}
 
 // The WAL a file's connection keeps, and lets grow before a checkpoint, in
 // bytes: 16384 pages of 4 KiB.

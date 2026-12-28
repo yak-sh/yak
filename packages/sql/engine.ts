@@ -51,6 +51,9 @@ export type Handle = {
   extension?: (file: string) => void
   /** Register a connection-local scalar, where the engine supports it. */
   scalar?: Scalars
+  /** Where the connection is in this process's memory, for another thread to
+   * hand {@link Engine.interrupt}. */
+  address?: bigint
   close: () => void
 }
 
@@ -65,4 +68,10 @@ export type Engine = {
     path: string,
     options?: { readOnly?: boolean; create?: boolean },
   ) => Handle
+  /**
+   * Stop what an open connection is running, from any thread, where the
+   * engine can: its statement throws, and the connection answers the next.
+   * One running nothing is left as it was. The connection must still be open.
+   */
+  interrupt?: (address: bigint) => void
 }

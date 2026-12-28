@@ -32,6 +32,7 @@ let bind = () =>
     },
     sqlite3_malloc64: { parameters: ['u64'], result: 'pointer' },
     sqlite3_free: { parameters: ['pointer'], result: 'void' },
+    sqlite3_interrupt: { parameters: ['pointer'], result: 'void' },
   }).symbols
 let bound: ReturnType<typeof bind> | undefined
 let api = () => bound ??= bind()
@@ -196,6 +197,7 @@ export let handle = (db: Database): Handle => {
       },
     },
     scalar: (name, read) => db.function(name, read),
+    address: Deno.UnsafePointer.value(db.unsafeHandle),
     close: () => db.close(),
   }
   handles.set(db, made)
@@ -204,6 +206,8 @@ export let handle = (db: Database): Handle => {
 
 /** @db/sqlite as @yaks/sqlite's engine. */
 export let engine: Engine = {
+  interrupt: (address) =>
+    api().sqlite3_interrupt(Deno.UnsafePointer.create(address)),
   open: (path, { readOnly = false, create = true } = {}) => {
     let db = new Database(path, { readonly: readOnly, create })
     try {

@@ -14,7 +14,7 @@ import {
   val,
 } from '@yaks/sql'
 import { open as writer } from './db.ts'
-import { open } from './read-db.ts'
+import { interrupt, open } from './read-db.ts'
 import { type Limits, metered, ROW, VALUE } from './budget.ts'
 import { Refused } from '@yaks/graph/errors'
 
@@ -166,6 +166,28 @@ test('a read past its budget is refused on either engine, and the next answers',
       'MiB',
     )
     assertEquals(within({ rows: 5, bytes: 5 * (ROW + VALUE) + 15 })().length, 5)
+  }
+})
+
+// The scalar stands in for the other thread: it runs mid-statement.
+test('an interrupted read throws, and its connection answers the next', () => {
+  let db = open(':memory:')
+  let stops = true
+  db.scalar!('stopping', (x) => {
+    if (stops) interrupt!(db.address!)
+    return x
+  })
+  let read = select({
+    cols: [as(fn('stopping', col('value')), 'x')],
+    from: call('json_each', [val('[1,2,3]')]),
+  })
+  try {
+    assertThrows(() => db.query(read), Error, 'interrupted')
+    stops = false
+    interrupt!(db.address!)
+    assertEquals(db.query(read).length, 3)
+  } finally {
+    db.close()
   }
 })
 
