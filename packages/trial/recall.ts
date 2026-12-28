@@ -154,7 +154,8 @@ export let reply = (entries: Bundle[]): string =>
   )
 
 /** What a question's transcript says it answered and spent: its newest reply,
- * its tool calls, and the usage and cost its requests recorded. */
+ * its tool calls, and the usage and cost its requests recorded. A failure after
+ * that reply is its `error`: what it had said by then is no answer. */
 export let answered = (
   item: Item,
   entries: Bundle[],
@@ -162,7 +163,10 @@ export let answered = (
 ): Answered => {
   let paid = entries.filter((b) => b.usage || b.cost)
   let said = reply(entries)
-  let failed = entries.findLast((b) => b.exception || b.refusal)
+  let last = entries.findLast((b) =>
+    b.exception || b.refusal || (b.output && b.content)
+  )
+  let failed = last?.exception || last?.refusal ? last : undefined
   return {
     question_id: item.question_id,
     question_type: item.question_type,
@@ -179,7 +183,7 @@ export let answered = (
     cached_tokens: total(paid, 'usage', 'cached_tokens'),
     dollars: total(paid, 'cost', 'dollars'),
     ms,
-    ...!said && failed
+    ...failed
       ? { error: String(comp(failed, 'content').body ?? 'failed') }
       : {},
   }

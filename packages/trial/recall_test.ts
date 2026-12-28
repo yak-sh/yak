@@ -104,6 +104,11 @@ Deno.test('a transcript answers with its newest reply, its calls and its spend',
       .error,
     'boom',
   )
+  let note = e({ content: { body: 'Looking.' }, output: {} })
+  let cut = e({ exception: {}, content: { body: 'no room' } })
+  let last = e({ content: { body: 'three' }, output: {} })
+  equal(answered(item(), [note, cut], 0).error, 'no room')
+  equal(answered(item(), [note, cut, last], 0).error, undefined)
 })
 
 Deno.test("the judge is asked the grader's prompt for the question's kind", () => {
