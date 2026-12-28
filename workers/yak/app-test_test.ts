@@ -5,6 +5,7 @@ import { equal, match, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import { testing } from './app-tests-probe.ts'
 import { connector, fresh } from './probe.ts'
+import { servingCopy } from './serving-probe.ts'
 
 test('app_test compiles draft test files and drops their store writes after the run', async () => {
   let { seen, bindings } = testing()
@@ -401,6 +402,56 @@ test('the same tests count the same statements, and one past twice its best is r
     match(JSON.stringify(k.reported), /reads ran \d+ SQL statements/)
     let again = await deploy(heavy + ' ')
     equal(/past twice/.test(again.text), false, again.text)
+  } finally {
+    await k.stop()
+  }
+})
+
+// A release goes live while its own tests run, which moves the revision the
+// store holds past the one those tests' requests carry.
+test("a test's made-up people keep their standing while the app changes", async () => {
+  let { bindings } = testing()
+  let run = bindings.CODE_MODE, meanwhile = async () => {}
+  bindings.CODE_MODE = async (...asked) => {
+    await meanwhile()
+    return await run(...asked)
+  }
+  let rpc = servingCopy()
+  let k = await fresh({
+    ...bindings,
+    SERVING_COPY: { idFromName: (name: string) => name, get: () => rpc },
+  })
+  try {
+    let agent = connector(k, k.owner.cookie)
+    let space = k.owner.name, app = 'late'
+    await agent.tool('app_new', {
+      space,
+      slug: app,
+      title: 'Late',
+      blank: true,
+    })
+    await agent.tool('app_set', { space, app, access: 'private' })
+    await agent.tool('app_files', {
+      space,
+      app,
+      files: [{ path: 'index.html', content: '<p>late</p>' }, {
+        path: 'a_test.js',
+        content: `test('made-up people read', async ({ as, role }) => {
+          await role('reader', { level: 'viewer' })
+          for (let name of ['owner', 'reader']) {
+            let who = await as({ role: name })
+            let r = await who.fetch('api/query?q=.doc')
+            if (!r.ok) throw Error(name + ': ' + await r.text())
+          }
+        })`,
+      }],
+    })
+    meanwhile = async () => {
+      await agent.tool('app_set', { space, app, title: 'Later' })
+      await agent.tool('graph_query', { q: `.in=${space}/${app}&.doc` })
+    }
+    let out = await agent.answer('app_test', { space, app })
+    equal([out.value?.passed, out.value?.failed], [1, 0], out.text)
   } finally {
     await k.stop()
   }

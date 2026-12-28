@@ -269,7 +269,13 @@ export let trying = (
   let person = async (args: Args) => {
     let id = mint(), via = mint()
     if (args.stranger) {
-      people.set(id, { person: null, role: null, via, browsers: [via] })
+      people.set(id, {
+        person: null,
+        role: null,
+        via,
+        browsers: [via],
+        madeUp: true,
+      })
       return introduced(id)
     }
     let names = (args.roles ?? (args.role ? [args.role] : [])) as string[]
@@ -288,6 +294,7 @@ export let trying = (
       title: typeof args.name == 'string' ? args.name : null,
       via,
       browsers: [],
+      madeUp: true,
       ...appStanding(names.includes('owner') ? 'owner' : null, names, rows),
     })
     return introduced(id)
@@ -353,35 +360,19 @@ export let trying = (
     let env = { ...host, TESTED: store } as unknown as
       & StoreApiEnv
       & { TESTED: Door }
-    let response = await api(
-      req,
-      env,
-      NOBODY,
-      space,
-      app,
-      door,
-      who,
-      clock(),
-      root.pathname,
+    return await said(
+      await api(
+        req,
+        env,
+        NOBODY,
+        space,
+        app,
+        door,
+        who,
+        clock(),
+        root.pathname,
+      ),
     )
-    // An owner should clear the app-level read check. Keep the harness's
-    // view of the request in the trace without keeping the query or identity.
-    if (door == '/query' && who.role == 'owner' && response.status == 403) {
-      let body = await response.clone().json().catch(() => null) as
-        | { error?: { name?: string } }
-        | null
-      console.warn(
-        'yak app test owner query refused',
-        JSON.stringify({
-          branch: app.branch,
-          version: app.version,
-          access: app.access,
-          namedRoles: !!who.roles,
-          storeDenied: body?.error?.name == 'Denied',
-        }),
-      )
-    }
-    return await said(response)
   }
 
   // The builders what arrived wakes, each asking for its command: the calls

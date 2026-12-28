@@ -393,6 +393,10 @@ export let APP_ROLES = 'x-yak-roles'
 /** The request vouch that the caller is a confirmed friend of a space owner. */
 export let FRIEND_READER = 'x-yak-friend-reader'
 
+/** The mark on a person an app test made up (@yaks/release/app-test-draft),
+ * whose standing on the test's branch no directory row holds. */
+export let MADE_UP = 'x-yak-made-up'
+
 /** The header naming the passes the kernel checked a request holds, by the
  * eids of their `pass` rows in the app's store: each opens rows of its own
  * to a caller who holds nothing else (@yaks/member/passes). */

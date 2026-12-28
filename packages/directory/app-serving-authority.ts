@@ -8,7 +8,7 @@ import { type Level, type Mode, mode } from '@yaks/member'
 import { EPOCH, FENCE_WAIT } from './directory-copy.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ROUTE_MEMORY } from '@yaks/store/route-memory'
-import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/names'
+import { APP_ROLES, FRIEND_READER, MADE_UP, PASSES } from '@yaks/platform/names'
 import {
   appStanding,
   VISIT,
@@ -16,7 +16,7 @@ import {
   vouchOf,
 } from '@yaks/member/app-authority'
 import { appAbout, directory } from './directory.ts'
-import { STATIC_QUERY } from '@yaks/store/door'
+import { BRANCH, STATIC_QUERY } from '@yaks/store/door'
 import { visitEdge, visitOfRow, visitorRole } from '@yaks/visits/visits'
 import { inFlight } from '@yaks/workerd/shared'
 
@@ -271,6 +271,9 @@ export let servingAuthority = (host: Host): ServingAuthority => {
     if (expired && space) req.headers.set('x-yak-space', space)
     req.headers.set('x-yak-access', mode(definition.access))
     req.headers.set('x-yak-policy', raw)
+    // An app test's made-up person has no row here to read: on the test's
+    // branch their standing stays the one the test gave them.
+    if (req.headers.has(MADE_UP) && req.headers.has(BRANCH)) return Number(raw)
     req.headers.delete('x-yak-role')
     req.headers.delete(APP_ROLES)
     req.headers.delete(VISIT)

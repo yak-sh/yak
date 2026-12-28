@@ -2,7 +2,7 @@
 import type { Bundle } from '@yaks/graph'
 import type { Withholds } from '@yaks/model'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
-import { APP_ROLES, FRIEND_READER, PASSES } from './names.ts'
+import { APP_ROLES, FRIEND_READER, MADE_UP, PASSES } from './names.ts'
 import type { Role } from './directory-types.ts'
 import { agentEid, agentRow, instrumentEid } from './instrument.ts'
 
@@ -43,6 +43,8 @@ export type Who = {
   role: Role | null
   friend?: boolean
   roles?: string[]
+  /** A person an app test made up, standing only on the test's branch. */
+  madeUp?: true
   /** An Operator panel admitted to the content conversation for this app. */
   contentApp?: string
   /** The instrument the kernel verified, independent of the person's level. */
@@ -102,6 +104,7 @@ export let vouched = (who: Who): Record<string, string> => ({
   ...(who.administrative ? { 'x-yak-administrative': '1' } : {}),
   ...(who.friend ? { [FRIEND_READER]: '1' } : {}),
   ...(who.visit ? { 'x-yak-visit': '1' } : {}),
+  ...(who.madeUp ? { [MADE_UP]: '1' } : {}),
   ...(who.passes?.length ? { [PASSES]: who.passes.join(',') } : {}),
 })
 
@@ -134,6 +137,7 @@ export let vouchedAs = (headers: Headers): Who => {
       ? { administrative: true }
       : {}),
     ...(headers.has(FRIEND_READER) ? { friend: true } : {}),
+    ...(headers.has(MADE_UP) ? { madeUp: true as const } : {}),
     ...(headers.get('x-yak-visit') == '1' ? { visit: { kept: false } } : {}),
     ...(headers.get(PASSES)
       ? { passes: headers.get(PASSES)!.split(',').filter(Boolean) }
