@@ -1694,6 +1694,16 @@ command. Run under `systemd-cat -t yak-backup`, its output is read with
 `journalctl -t yak-backup`. `YAK_BACKUP_BOUND` is internal to the supervised
 child, not a cron setting.
 
+`bin/offsite.ts <directory>` copies files the graph does not hold to storage at
+another company, encrypted first with restic. The directory lists the
+`repository`, `paths` and `excludes`, and may have a `gather` script that
+fetches files from other machines. It reads `OFFSITE_KEY_ID`,
+`OFFSITE_APPLICATION_KEY` and `OFFSITE_PASSWORD` from the vault, or from the
+environment away from the box. It keeps 7 daily, 4 weekly and 12 monthly copies.
+A failed step doesn't stop the others; the run then exits 1 and reports to the
+tracker. `bin/offsite.ts <directory> restore latest --target <new dir>`
+restores, and any other restic command works the same way.
+
 ### yak.sh request traces
 
 Every yak.sh host records request, effect and apply span trees in memory. HTTP
