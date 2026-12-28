@@ -307,12 +307,19 @@ export type Spending = {
     spends: Spend[]
     by?: string
     run: Tool['run']
+    /** what one call waits for and whose yes it is, for a tool whose calls
+     * each say it (`api_call`, by the service it reaches) */
+    of?: (args: Args) => Promise<{ say: string; by: string } | undefined>
   }
 }
 
 // What a call of `t` spends on, with the ids it names, or nothing.
-let spendOf = (t: Tool & Spending, args: Args) => {
+let spendOf = async (t: Tool & Spending, args: Args) => {
   let s = t.spending
+  if (s?.of) {
+    let one = await s.of(args)
+    return one && { ...s, ...one, idle: undefined }
+  }
   let spend = s && spending(s.spends, s.name, args)
   if (!s || !spend) return undefined
   let { say, idle } = spend
@@ -378,14 +385,14 @@ export let confirming = (
     let act = widening(tool, args)
     return act ? await turn.connections?.(args, act) ?? [] : []
   }
-  let request = (
+  let request = async (
     t: Tool,
     args: Args,
     act: Escalation,
     connections: string[],
   ) => {
     let call = typeof act == 'string' ? { say: act } : act
-    let of = spendOf(t, args)?.by
+    let of = (await spendOf(t, args))?.by
     if (call.lacking) throw refuse('arguments', call.lacking)
     let using = connections.length
       ? `, with the app using the space's ${listed(connections)} ` +
@@ -443,7 +450,7 @@ export let confirming = (
   > => {
     // Money moves on the yes of whoever's account it is: their own words
     // here, or their tap. An agent speaking for them may only ask.
-    let spend = spendOf(t, args)
+    let spend = await spendOf(t, args)
     if (spend) {
       let entries = await context?.entries()
       if (
@@ -537,7 +544,7 @@ export let confirming = (
         // privileged act as its own tool words it, any other beside the
         // name of the tool that runs.
         let said = String(args.say ?? '').trim().replace(/[.?!]+$/, '')
-        let act = spendOf(t, call)?.say ??
+        let act = (await spendOf(t, call))?.say ??
           await ESCALATING[name]?.(call, turn, connections) ??
           (said && `${said} (${t.title ?? name})`)
         if (!act) throw refuse('arguments', 'Say what it does.')

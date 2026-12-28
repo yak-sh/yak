@@ -1,0 +1,437 @@
+{
+  "name": "google-ads",
+  "visitors": "never",
+  "title": "Google Ads",
+  "tagline": "Your ads on YouTube and Google: drafted, measured and run.",
+  "description": "Reports on the campaigns of a Google Ads account, and drafts campaigns in it, YouTube video ads included. A new campaign is made paused. An ad starts, and spends the ads account's money, once the person who connected the account says yes.",
+  "site": "https://ads.google.com",
+  "docs": "https://developers.google.com/google-ads/api/docs/start",
+  "logo": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M12 5 5 18\" stroke=\"#fbbc04\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"m12 5 7 13\" stroke=\"#4285f4\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"5\" cy=\"18\" r=\"3\" fill=\"#34a853\"/></svg>",
+  "categories": [
+    "marketing"
+  ],
+  "authorize": "https://accounts.google.com/o/oauth2/v2/auth",
+  "token": "https://oauth2.googleapis.com/token",
+  "client": "google",
+  "scopes": [
+    "openid",
+    "email",
+    "https://www.googleapis.com/auth/adwords"
+  ],
+  "scope_labels": {
+    "https://www.googleapis.com/auth/adwords": "See, create, change and start the account’s Google Ads campaigns"
+  },
+  "params": {
+    "access_type": "offline",
+    "prompt": "consent"
+  },
+  "hosts": [
+    "googleads.googleapis.com"
+  ],
+  "api": {
+    "base": "https://googleads.googleapis.com/v26",
+    "docs": "https://developers.google.com/google-ads/api/rest/overview",
+    "reads": [
+      "POST /customers/*/googleAds:search",
+      "POST /customers/*/googleAds:searchStream",
+      "POST /googleAdsFields:search"
+    ]
+  },
+  "approval": {
+    "say": "Change something in Google Ads that is not a draft or a pause, which can spend the ads account's money",
+    "how": "Reports (googleAds:search) and drafts run without asking. A draft is a POST of /customers/{customer}/googleAds:mutate, its body a JSON object whose mutateOperations create assets, audiences, budgets, a campaign with status PAUSED, and ad groups, criteria and ads that are PAUSED or belong to a campaign or ad group made in the same call (a negative temporary id). Setting only status PAUSED (updateMask status) and any mutate with validateOnly true run too. Google starts a new campaign at once unless its status is PAUSED.",
+    "free": [
+      {
+        "call": "GET https://googleads.googleapis.com/{version}/customers:listAccessibleCustomers"
+      },
+      {
+        "call": "GET https://googleads.googleapis.com/{version}/googleAdsFields/{field}"
+      },
+      {
+        "call": "POST https://googleads.googleapis.com/{version}/googleAdsFields:search",
+        "body": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      },
+      {
+        "call": "POST https://googleads.googleapis.com/{version}/customers/{customer}/googleAds:search",
+        "body": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      },
+      {
+        "call": "POST https://googleads.googleapis.com/{version}/customers/{customer}/googleAds:searchStream",
+        "body": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      },
+      {
+        "call": "POST https://googleads.googleapis.com/{version}/customers/{customer}/googleAds:mutate",
+        "body": {
+          "type": "object",
+          "properties": {
+            "mutateOperations": {
+              "type": "array"
+            },
+            "validateOnly": {
+              "const": true
+            },
+            "partialFailure": {
+              "type": "boolean"
+            },
+            "responseContentType": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "mutateOperations",
+            "validateOnly"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "call": "POST https://googleads.googleapis.com/{version}/customers/{customer}/googleAds:mutate",
+        "body": {
+          "type": "object",
+          "properties": {
+            "mutateOperations": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "assetOperation": {
+                    "type": "object",
+                    "properties": {
+                      "create": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "create"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "audienceOperation": {
+                    "type": "object",
+                    "properties": {
+                      "create": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "create"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "campaignBudgetOperation": {
+                    "type": "object",
+                    "properties": {
+                      "create": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "create"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "campaignOperation": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "create": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "const": "PAUSED"
+                              }
+                            },
+                            "required": [
+                              "status"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "create"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "update": {
+                            "type": "object",
+                            "properties": {
+                              "resourceName": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "const": "PAUSED"
+                              }
+                            },
+                            "required": [
+                              "resourceName",
+                              "status"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "updateMask": {
+                            "const": "status"
+                          }
+                        },
+                        "required": [
+                          "update",
+                          "updateMask"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "campaignCriterionOperation": {
+                    "type": "object",
+                    "properties": {
+                      "create": {
+                        "type": "object",
+                        "properties": {
+                          "campaign": {
+                            "type": "string",
+                            "pattern": "^customers/[0-9]+/campaigns/-[0-9]+$"
+                          }
+                        },
+                        "required": [
+                          "campaign"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "create"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "adGroupOperation": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "create": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "const": "PAUSED"
+                              }
+                            },
+                            "required": [
+                              "status"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "create"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "create": {
+                            "type": "object",
+                            "properties": {
+                              "campaign": {
+                                "type": "string",
+                                "pattern": "^customers/[0-9]+/campaigns/-[0-9]+$"
+                              }
+                            },
+                            "required": [
+                              "campaign"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "create"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "update": {
+                            "type": "object",
+                            "properties": {
+                              "resourceName": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "const": "PAUSED"
+                              }
+                            },
+                            "required": [
+                              "resourceName",
+                              "status"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "updateMask": {
+                            "const": "status"
+                          }
+                        },
+                        "required": [
+                          "update",
+                          "updateMask"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "adGroupCriterionOperation": {
+                    "type": "object",
+                    "properties": {
+                      "create": {
+                        "type": "object",
+                        "properties": {
+                          "adGroup": {
+                            "type": "string",
+                            "pattern": "^customers/[0-9]+/adGroups/-[0-9]+$"
+                          }
+                        },
+                        "required": [
+                          "adGroup"
+                        ],
+                        "not": {
+                          "required": [
+                            "ad_group"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "create"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "adGroupAdOperation": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "create": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "const": "PAUSED"
+                              }
+                            },
+                            "required": [
+                              "status"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "create"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "create": {
+                            "type": "object",
+                            "properties": {
+                              "adGroup": {
+                                "type": "string",
+                                "pattern": "^customers/[0-9]+/adGroups/-[0-9]+$"
+                              }
+                            },
+                            "required": [
+                              "adGroup"
+                            ],
+                            "not": {
+                              "required": [
+                                "ad_group"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "create"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "update": {
+                            "type": "object",
+                            "properties": {
+                              "resourceName": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "const": "PAUSED"
+                              }
+                            },
+                            "required": [
+                              "resourceName",
+                              "status"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "updateMask": {
+                            "const": "status"
+                          }
+                        },
+                        "required": [
+                          "update",
+                          "updateMask"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "responseContentType": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "mutateOperations"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ]
+  },
+  "testing": true,
+  "userinfo": "https://openidconnect.googleapis.com/v1/userinfo"
+}

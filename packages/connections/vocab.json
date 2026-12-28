@@ -423,6 +423,27 @@
           },
           "description": "the calls of its MCP server's tools that spend the account's money. Each waits for the yes of the person who connected the account"
         },
+        "approval": {
+          "$id": "urn:uuid:74e69916-99ad-4160-bb85-1ad52cb22109",
+          "type": "object",
+          "required": ["say", "free"],
+          "properties": {
+            "say": {
+              "type": "string",
+              "description": "what a call that waits does, in the words its person approves"
+            },
+            "how": {
+              "type": "string",
+              "description": "what an agent may do without asking, told to it beside a call that waits"
+            },
+            "free": {
+              "type": "array",
+              "items": { "type": "object" },
+              "description": "the calls that spend nothing: call, METHOD url with a {slot} for each segment that varies, and body, the JSON Schema its body meets"
+            }
+          },
+          "description": "for an API that spends its account's money: every call but the free ones waits for the yes of the person who connected the account. Google Ads' reports and paused drafts are free, and starting a campaign waits. None waits for nothing"
+        },
         "mcp_tools": {
           "$id": "urn:uuid:bb952a42-2332-42d7-8321-65d06f5bac07",
           "type": "array",
@@ -546,6 +567,13 @@
           "$id": "urn:uuid:48393555-9e98-4eab-a827-13be1b11f659",
           "type": "string",
           "description": "the broker it was made through, by name; none is made directly. It keeps working through it whatever its integration names later"
+        },
+        "approver": {
+          "$id": "urn:uuid:35196ff3-09ff-4cfd-9b2b-ee98781c39c2",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "the person who signed in with it, where its integration has calls that wait for a yes (approval): theirs is the only one that counts, whoever else owns the space that keeps it"
         },
         "keep": {
           "$id": "urn:uuid:c5aeae2d-dc29-4a68-91ad-e7c4d93e4d85",

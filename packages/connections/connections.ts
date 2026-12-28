@@ -85,6 +85,7 @@ import {
 } from '@yaks/secrets'
 import {
   type About,
+  approvalAt,
   connectable,
   type Field,
   fieldsOf,
@@ -98,9 +99,11 @@ import {
   returnable,
   set,
   told,
+  waitsAt,
   watched,
   withheldFor,
 } from './integrations.ts'
+import { unapproved } from './approval.ts'
 import type { Place } from '@yaks/host/keepers'
 import {
   ANSWERED,
@@ -2120,7 +2123,10 @@ export let connect = async (
       )
     }
     account = who.account ?? account
-    made = grantWords(tokens, who.title)
+    made = {
+      ...grantWords(tokens, who.title),
+      ...i?.approval && given.person ? { approver: given.person } : {},
+    }
     if (i?.links && given.person) {
       linked = await linking(c, i.links, given.person, tokens)
         .catch((e) => (c.report?.(e), []))
@@ -2565,13 +2571,16 @@ export let call = (
 ): Promise<Response> => sending(c, connection, req, { beforeSend })
 
 /** `call`, for this package alone: only minting (./minting.ts) says `minting`,
- * which lets through the integration's own minting calls. */
+ * which lets through the integration's own minting calls, and only a
+ * connection's `request` (./requests.ts) says `approved`, for a call the
+ * person who connected it said yes to. */
 export let sending = async (
   c: Ctx,
   connection: Eid,
   req: Request,
-  { minting = false, beforeSend }: {
+  { minting = false, approved = false, beforeSend }: {
     minting?: boolean
+    approved?: boolean
     beforeSend?: (connection: Bundle) => void
   } = {},
 ): Promise<Response> => {
@@ -2596,6 +2605,10 @@ export let sending = async (
     if (calls && !permitted(calls, req)) {
       throw new CallError('access', outside(calls))
     }
+  }
+  if (!approved && approvalAt(req.url)) {
+    let rule = waitsAt(req, await req.clone().text())
+    if (rule) throw new CallError('approval', unapproved(rule))
   }
   return sent(c, b, i, req, true, beforeSend)
 }

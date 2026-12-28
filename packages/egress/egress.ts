@@ -43,6 +43,7 @@ export type { Caller }
 import { sentinels, swap, swapBytes } from '@yaks/secrets'
 import {
   among,
+  approvalAt,
   callsOf,
   CONNECTION,
   credential,
@@ -58,11 +59,13 @@ import {
   reachOf,
   refresh,
   type Resolved,
+  unapproved,
   used,
   USES,
   visitorPolicy,
   visitorsAllowed,
   waits,
+  waitsAt,
   watched,
   WITHHELD,
   withheldFor,
@@ -403,6 +406,13 @@ let prepare = async (
     // Checked as it leaves: a value swapped into the path or a header can make
     // it another call than the one its caller wrote.
     for (let grant of by) bounded(grant, out)
+    if (by.length && approvalAt(out.url)) {
+      let rule = waitsAt(
+        out,
+        body == null ? '' : new TextDecoder().decode(swapBytes(body, values)),
+      )
+      if (rule) throw new Refused(unapproved(rule))
+    }
     return ask(out)
   }
   return { url, found, sent }

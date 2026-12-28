@@ -57,6 +57,7 @@ export { connectionsDoc } from './vocab.ts'
 export {
   ABOUT,
   type About,
+  approvalAt,
   type Catalog,
   catalogHeld,
   type CatalogKept,
@@ -91,9 +92,11 @@ export {
   type VisitorPolicy,
   visitorPolicy,
   visitorsAllowed,
+  waitsAt,
   watched,
   withheldFor,
 } from './integrations.ts'
+export { type Approval, type Free, unapproved } from './approval.ts'
 export { namesOf } from './field.ts'
 export {
   ANSWERED,
@@ -248,6 +251,7 @@ export {
 } from './sources.ts'
 export {
   type Answer,
+  awaits,
   request,
   requestable,
   requests,

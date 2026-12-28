@@ -378,6 +378,16 @@ paused row. `./mcp` refuses such a call with code `approval` unless its caller
 passes `approved`, which a host does only once the person who connected the
 server said yes.
 
+`approval` is the same rule for a plain API: `{say, how, free}`. Every call to
+its hosts waits for a yes but those `free` names, each a `METHOD url` and the
+JSON Schema its body meets. `call` refuses the others with code `approval`, and
+the egress refuses them too. `awaits` says what one waits for and whose yes it
+is: the connection's `approver`, the person who signed in. A host passes
+`approved` to `request` once it has that yes, as the Operator's `api_call` does.
+`google-ads` is the one that has it. It is built on the `google` client, calls
+Google's REST API, and is `testing: true`. Google starts a new campaign unless
+it is made `PAUSED`, so its reports, its paused drafts and its pauses are free.
+
 An integration reached by OAuth signs in as the client it names
 (`client: 'google'`), registered once with the service and shared by every
 integration that names it: google-search-console, and the direct connections

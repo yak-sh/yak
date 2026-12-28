@@ -177,7 +177,15 @@ type ApprovalTurn = {
   role?: Role
 }
 type Spending = {
-  spending?: { name: string; spends: Spend[]; by?: string; run: Tool['run'] }
+  spending?: {
+    name: string
+    spends: Spend[]
+    by?: string
+    run: Tool['run']
+    of?: (
+      args: Record<string, unknown>,
+    ) => Promise<{ say: string; by: string } | undefined>
+  }
 }
 type At = {
   person: string

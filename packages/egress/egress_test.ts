@@ -853,3 +853,40 @@ test('an address an app chose is called once and never observed', async () => {
   )
   assertEquals([res.status, seen.length, heard], [500, 1, []])
 })
+
+test('a call that starts a Google ad is refused at the egress, and a report goes out', async () => {
+  let ads = await needs('google-ads')
+  let [row] = await g.read(line`.entity.eid=${ads}`)
+  await g.apply([{
+    entity: { eid: ads },
+    secret: {
+      name: (row.secret as Comp).name,
+      value: JSON.stringify({ access_token: 'G0', refresh_token: 'R9' }),
+    },
+  }])
+  let key = (await resolve(c, 'app', 'google-ads'))!.sentinels.key
+  let caller: Caller = { app: 'app', level: 'editor', person: 'ann' }
+  let ask = (path: string, body: unknown) =>
+    new Request(`https://googleads.googleapis.com/v26/customers/1/${path}`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${key}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+  answering([200])
+  await assertRejects(
+    () =>
+      forward(
+        c,
+        caller,
+        ask('campaigns:mutate', { operations: [{ create: {} }] }),
+      ),
+    Refused,
+    'waits for the yes',
+  )
+  assertEquals(seen.length, 0)
+  await forward(c, caller, ask('googleAds:search', { query: 'SELECT 1' }))
+  assertEquals(seen[0].headers.get('authorization'), 'Bearer G0')
+})

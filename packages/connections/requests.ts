@@ -12,11 +12,18 @@
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
-import { call, type Ctx } from './connections.ts'
+import { type Ctx, sending } from './connections.ts'
 import { CONNECTION, LIMITED } from './identity.ts'
 import { holds } from './answers.ts'
 import { hostsOf } from './mint.ts'
-import { type Integration, known, type Read } from './integrations.ts'
+import {
+  approvalAt,
+  type Integration,
+  known,
+  type Read,
+  waitsAt,
+} from './integrations.ts'
+import { put } from './approval.ts'
 
 /** One command a source offers, as a pool of tools lists it. */
 export type SourceCommand = {
@@ -214,8 +221,46 @@ let asked = (i: Integration, args: Record<string, unknown>): Request => {
   }
 }
 
+/** What a request through a connection waits for before it may be sent: what
+ * it does, as its person approves it, and who that is, the one who connected
+ * the account. Nothing for one that is sent as it is asked. */
+export let awaits = async (
+  c: Ctx,
+  a: { at: string; owners: Eid[]; args: Record<string, unknown> },
+): Promise<{ say: string; by: string } | undefined> => {
+  let { url } = a.args
+  if (typeof url != 'string' || !URL.canParse(url) || !approvalAt(url)) return
+  let i = await sendable(c.graph.read, a.at, a.owners)
+  let req = asked(i, a.args)
+  let body = await req.clone().text()
+  let rule = waitsAt(req, body)
+  if (!rule) return undefined
+  let title = i.title || i.name
+  let [b] = await c.graph.read(
+    line`.entity.eid=${a.at.slice('connection:'.length)}&.${CONNECTION}&*`,
+  )
+  let by = comp(b, CONNECTION).approver
+  if (!by) {
+    throw new CallError(
+      'access',
+      `${title} does not say who connected it, and only they can approve ` +
+        'this call: they connect it again, which records it',
+    )
+  }
+  let say = put(rule, req, body)
+  if (!say) {
+    throw new CallError(
+      'arguments',
+      'This call waits for a yes and is too long for a person to read. Draft ' +
+        `first, then send what starts it alone. ${rule.how ?? ''}`,
+    )
+  }
+  return { say, by: String(by) }
+}
+
 /** Run a connection's command for a caller that may send through what
- * `owners` hold: the request, sent through `call`. */
+ * `owners` hold: the request, sent through `call`. `approved` is for a host
+ * that has the yes `awaits` names. */
 export let request = async (
   c: Ctx,
   a: {
@@ -223,6 +268,7 @@ export let request = async (
     owners: Eid[]
     name: string
     args: Record<string, unknown>
+    approved?: boolean
   },
 ): Promise<{ text: string; value: Answer }> => {
   let eid = a.at.slice('connection:'.length)
@@ -233,7 +279,9 @@ export let request = async (
       `${i.title || i.name} has one command, request`,
     )
   }
-  let res = await call(c, eid, asked(i, a.args))
+  let res = await sending(c, eid, asked(i, a.args), {
+    approved: a.approved,
+  })
   let headers = Object.fromEntries(
     [...res.headers].filter(([k]) => k != 'set-cookie'),
   )

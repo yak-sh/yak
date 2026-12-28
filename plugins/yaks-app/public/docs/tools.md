@@ -213,6 +213,11 @@ Every tool outside an app is in one pool, each source named by an address:
   which sends an HTTPS request to the hosts its integration names with the
   credential added as a bearer token, and an integration built into yaks.app
   offers its own tools beside it, such as Google Calendar's `calendar_events`.
+  **Google Ads** (YouTube video ads included) offers `request` alone. Reports,
+  paused drafts and pausing run at once. Any other call can spend money, so it
+  waits until the person who connected the account approves it with the space's
+  Operator; from an app, a script or a connector it is refused. Google starts a
+  new campaign unless its `status` is `PAUSED`.
 - `service:<service app>/<app>`: an app service they connected.
 
 The person's Operator and agents list and call these with `commands` and

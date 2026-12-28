@@ -22,6 +22,7 @@ import type { Bundle, Eid, Reads } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import type { Scheme } from '@yaks/hook'
 import type { ApiToken } from '@yaks/oauth'
+import { type Approval, spendsNothing } from './approval.ts'
 import type { Observe } from '@yaks/outside'
 import { CallError } from '@yaks/tools/errors'
 import { INTEGRATION, integrationEid } from './identity.ts'
@@ -41,6 +42,7 @@ import slack from './slack.json' with { type: 'json' }
 import elevenlabs from './elevenlabs.json' with { type: 'json' }
 import { keyed } from './answers.ts'
 import facebook from './facebook.json' with { type: 'json' }
+import googleAds from './google-ads.json' with { type: 'json' }
 import googleCalendar from './google-calendar.json' with { type: 'json' }
 import googleDrive from './google-drive.json' with { type: 'json' }
 import googleSearchConsole from './google-search-console.json' with {
@@ -184,6 +186,9 @@ export type Integration = {
   /** the calls of that server's tools that spend the account's money, which
    * wait for the yes of the person who connected it */
   spends?: Spend[]
+  /** the calls of its API that wait for the yes of the person who connected
+   * it: every one but those it names as free (./approval.ts) */
+  approval?: Approval
   /** the only tools of that server offered when it is first connected, by
    * exact name; the person who connected it switches on others. None offers
    * every tool */
@@ -217,6 +222,7 @@ let SEEDS: Integration[] = [
   elevenlabs,
   { ...facebook, connects: 'signin' as const },
   gmail,
+  googleAds,
   googleCalendar,
   googleDrive,
   googleSearchConsole,
@@ -302,6 +308,24 @@ export let servedAt = (url?: string): Integration | undefined =>
 export let spendsAt = (url?: string): Spend[] => servedAt(url)?.spends ?? []
 
 export { type Spend, spending }
+
+/** What a call to `req.url` waits for a yes under, as this package ships it:
+ * nothing for a call that spends nothing, or to a host that asks for none. It
+ * goes by the host, so a custom integration naming a service's host is held
+ * to the same calls, and a graph write changes nothing here. */
+export let waitsAt = (
+  req: Pick<Request, 'method' | 'url' | 'headers'>,
+  body: string,
+): Approval | undefined => {
+  let rule = approvalAt(req.url)
+  return rule && !spendsNothing(rule.free, req, body) ? rule : undefined
+}
+
+/** The approval rule of the host at `url`, where it has one. */
+export let approvalAt = (url: string): Approval | undefined => {
+  let { host } = new URL(url)
+  return SEEDS.find((i) => i.approval && i.hosts.includes(host))?.approval
+}
 
 export { keyed }
 

@@ -135,6 +135,25 @@ export let commandSources = <E extends Host, C extends SourceCtx<E>>(
     return [...reaches(actor) ? [person] : [], ...space ? [named!] : []]
   }
 
+  // The space keeping the connection `said` names, for its owner. A person's
+  // connector lists no space's connections, but a request that names one is
+  // made by their seat there, as a space's MCP server is reached
+  // (connected-mcp.ts `spaceOf`). A credential narrowed to a space stays in it.
+  let keeping = async (ctx: Pooled<E>, said: string): Promise<string[]> => {
+    let eid = addressed(said)?.rest
+    if (!eid || ctx.app) return []
+    let actor = personal(ctx)
+    if (!reaches(actor) || await ctx.dir.narrowedTo()) return []
+    let [held] = await host.connections(ctx.env).graph.read(
+      line`.entity.eid=${eid}&.${CONNECTION}`,
+    )
+    let owner = held && String((held[CONNECTION] as Comp).owner)
+    return owner && owner != actor.person &&
+        await ctx.dir.role({ eid: owner }, actor.person) == 'owner'
+      ? [owner]
+      : []
+  }
+
   // The app's code calling, as the egress vouches for it: the person using the
   // app and what they hold on it.
   let callerOf = (
@@ -206,15 +225,17 @@ export let commandSources = <E extends Host, C extends SourceCtx<E>>(
     },
     connection: {
       list: async (ctx, said) => {
+        let mine = await owners(ctx)
+        let kept = await keeping(ctx, said)
         let listed = await requests(
           host.connections(ctx.env).graph.read,
-          await owners(ctx),
+          [...mine, ...kept],
           said.length > 'connection:'.length
             ? [addressed(said)!.rest]
             : undefined,
         )
         let built = await Promise.all(
-          listed.map(async (c) =>
+          (kept.length ? [] : listed).map(async (c) =>
             (await builtIn(ctx, c.at)).map((t): Command => ({
               at: c.at,
               name: t.name,
@@ -235,7 +256,7 @@ export let commandSources = <E extends Host, C extends SourceCtx<E>>(
           return {
             ...await request(host.connections(ctx.env), {
               at: said,
-              owners: held,
+              owners: [...held, ...await keeping(ctx, said)],
               name,
               args,
             }),
