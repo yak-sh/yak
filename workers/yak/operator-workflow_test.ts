@@ -2,15 +2,18 @@ import { receive } from '@yaks/operator/operator-receive'
 import { workingFrom } from '@yaks/operator/operator-working'
 import { WARMING } from '@yaks/release/app-worker-shim'
 import { line } from '@yaks/query'
-import { cleanup, equal, ok, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
 import type { Item, Request } from '@yaks/model'
 import type { Comp } from '@yaks/graph'
 import { integrationEid } from '@yaks/connections'
 import { tick } from '@yaks/wake'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
+import { cloudflare } from '../../packages/cloudflare/testing.ts'
+import { relayAppAccount } from '@yaks/cloudflare/app-account'
+import { NAMESPACE } from '@yaks/cloudflare/app-scripts'
+import type { Env } from './env.ts'
 import { platform } from './testing.ts'
-import { services, vars } from './probe.ts'
 import { appStore, directoryOf } from './directory.ts'
 import { connectionsOf } from './connections.ts'
 import { KERNEL } from '@yaks/store/meta'
@@ -27,10 +30,20 @@ import { seenBy } from '@yaks/operator/operator-access'
 let message =
   'do operators have tools for looking through connections? searching, listing, etc. How would they get info about them. i want to ask menno, "if i connect youtube, could you sync each sermon livestream video into our sermons data? thumbnail, title, series, link, description, etc. can you automate new ones for every saturday?". and i want him to understand what i\'m talking about, start building the integration and it should be marked as requested for me. and then, he should be able to schedule a weekly task that spawns a helper to get the video for the week and update the sermons. alternatively, he should be able to write a script that runs instead of a helper. but, the helper might be a bit more robust. perhaps some combo; the script runs and the helper checks its correct. so, basically, let\'s ensure this use-case is supported'
 
-let account = services()
-cleanup(() => account.stop())
+// The account the app is deployed to, kept in memory, and reached as an object
+// host reaches it: through the kernel's private relay.
+let account = cloudflare()
 let { env } = platform('operator-workflow', {
-  ...vars('operator-workflow', account.url),
+  APP_DISPATCH: {
+    appAccount: (request: globalThis.Request) =>
+      relayAppAccount(
+        { CF_ACCOUNT: 'account', WORKERS_API: 'https://cloudflare.test' },
+        'a-token',
+        NAMESPACE,
+        request,
+        (input, init) => account.fetch(new Request(input, init)),
+      ),
+  } as Env['APP_DISPATCH'],
   CODE_MODE: evaluate,
   ESBUILD: compiler(),
 })
