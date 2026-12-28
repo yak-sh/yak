@@ -211,7 +211,12 @@ test('Site restores the requested vocabulary projection on a cache miss', () => 
   assertEquals(visitor(key)?.headers.get('x-yak-version'), '7')
 })
 
-let fixture = async (access = 'public', published = false, purged = false) => {
+let fixture = async (
+  access = 'public',
+  published = false,
+  purged = false,
+  vars: Partial<Env> = {},
+) => {
   let time = clock(Date.now())
   let invalidated = 0
   let remove: (tags: string[]) => Promise<void>
@@ -230,6 +235,7 @@ let fixture = async (access = 'public', published = false, purged = false) => {
         },
       }
       : {},
+    ...vars,
   })
   let edge = cache((req) => site.fetch(req, env), time.now)
   remove = edge.evict
@@ -331,7 +337,13 @@ let fixture = async (access = 'public', published = false, purged = false) => {
   }
 }
 
-let gallery = await fixture()
+// Its uploads each owe extraction, which nothing here reads and closing would
+// wait out: its upkeep worker hears each ring and leaves the runs owed.
+let gallery = await fixture('public', false, false, {
+  UPKEEP: {
+    fetch: () => Promise.resolve(new Response(null, { status: 202 })),
+  },
+})
 let galleryUploads = Array.from({ length: 320 }, (_, i) => {
   let sha = address(`gallery image ${i}`)
   return { sha, rep: representation(gallery.app.eid, sha, 'image/png') }
