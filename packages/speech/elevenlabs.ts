@@ -1,12 +1,13 @@
-// ElevenLabs: Multilingual v2 speaks unless another of its models is asked
-// for (Flash v2.5, v4 Turbo and v3 Conversational, quicker and half the
-// price; v4), Scribe v2 hears a recording and tells its speakers apart, and
-// an account keeps voices of its own: the premade ones, voices designed from
-// a description, and voices cloned from recordings. It has no model here that
-// hears a stream or talks. The key goes in its own header, `xi-api-key`.
-// Prices are its API pay-as-you-go list, 2026-12-04: $0.08 per thousand
-// characters spoken by Multilingual v2 and v4, $0.04 by Flash v2.5, v4 Turbo
-// and v3 Conversational, and $0.20 an hour heard by Scribe v2.
+// ElevenLabs: v4 speaks unless another of its models is asked for (v4 Turbo,
+// Flash v2.5 and v3 Conversational, quicker and half the price; Multilingual
+// v2), Scribe v3 hears a recording and Scribe v3 Live a stream, each telling
+// its speakers apart, and an account keeps voices of its own: the premade
+// ones, voices designed from a description, and voices cloned from recordings.
+// It has no model here that hears a call or talks. The key goes in its own
+// header, `xi-api-key`. Prices are its API pay-as-you-go list, 2026-12-28:
+// $0.08 per thousand characters spoken by v4 and Multilingual v2, $0.04 by the
+// others, $0.20 an hour heard by Scribe v3 and $0.22 by Scribe v3 Live.
+// https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime
 // https://elevenlabs.io/docs/overview/models
 // https://elevenlabs.io/docs/api-reference/text-to-speech/convert
 // https://elevenlabs.io/docs/api-reference/speech-to-text/convert
@@ -17,12 +18,13 @@
 // https://elevenlabs.io/pricing/api
 import {
   audioForm,
+  type Cue,
   type Format,
   type Provider,
   type Turn,
   type Voice,
 } from './mod.ts'
-import { unbase64 } from './audio.ts'
+import { base64, unbase64 } from './audio.ts'
 import { query } from './query.ts'
 
 // The output format a request names: an MP3, μ-law at 8 kHz, or raw 16-bit
@@ -89,7 +91,7 @@ type Word = {
   type?: string
   start?: number
   end?: number
-  speaker_id?: string
+  speaker_id?: string | null
 }
 
 // Scribe's words in a row, a turn each time the speaker changes; spacing
@@ -116,6 +118,91 @@ let turnsOf = (words: Word[]): Turn[] =>
     }
     return turns
   }, []).map((t) => ({ ...t, text: t.text.trim() }))
+
+type Live = {
+  message_type?: string
+  text?: string
+  words?: Word[]
+  from_speaker_id?: string
+  to_speaker_id?: string
+  error?: string
+}
+
+// Answers to one commit, with the stream still open.
+let PASSING = ['commit_throttled', 'insufficient_audio_activity']
+
+/**
+ * What reads one Scribe v3 Live stream: a committed stretch is told once its
+ * speakers are known, a turn for each. Two speakers found to be one are one
+ * from then on, and words of nobody known are the last speaker's.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { ELEVENLABS } from '@yaks/speech'
+ * let read = ELEVENLABS.turns[0].reader()
+ * let said = (text: string, speaker_id: string | null, start: number) =>
+ *   JSON.stringify({
+ *     message_type: 'diarized_transcript',
+ *     text,
+ *     words: [{ text, type: 'word', speaker_id, start, end: start + 1 }],
+ *   })
+ * equal(read('{"message_type":"committed_transcript","text":"Hi."}'), {})
+ * equal(read(said('Hi.', 'speaker_1', 0)), {
+ *   ended: [{ speaker: 1, text: 'Hi.', from: 0, to: 1 }],
+ * })
+ * read(JSON.stringify({
+ *   message_type: 'speakers_merged',
+ *   from_speaker_id: 'speaker_2',
+ *   to_speaker_id: 'speaker_1',
+ * }))
+ * equal(read(said('Yes.', 'speaker_2', 2)).ended![0].speaker, 1)
+ * equal(read(said('So.', null, 4)).ended![0].speaker, 1)
+ * equal(read('{"message_type":"quota_exceeded","error":"None left"}'), {
+ *   error: 'quota_exceeded: None left',
+ * })
+ * ```
+ */
+let listening = () => {
+  let merged = new Map<string, string>()
+  let last: string | undefined
+  let who = (id?: string | null) => last = id ? merged.get(id) ?? id : last
+  return (data: unknown): Cue => {
+    let m: Live
+    try {
+      m = JSON.parse(String(data))
+    } catch {
+      return {}
+    }
+    let { message_type: type, from_speaker_id: from, to_speaker_id: to } = m
+    if (type == 'session_started') return { ready: true }
+    if (type == 'speakers_merged' && from && to) {
+      for (let [id, now] of merged) if (now == from) merged.set(id, to)
+      merged.set(from, to)
+      if (last == from) last = to
+      return {}
+    }
+    if (type == 'partial_transcript') return { hearing: { text: m.text ?? '' } }
+    if (type == 'diarized_transcript') {
+      return {
+        ended: turnsOf(
+          (m.words ?? []).map((w) => ({ ...w, speaker_id: who(w.speaker_id) })),
+        ),
+      }
+    }
+    return m.error && !PASSING.includes(type ?? '')
+      ? { error: `${type}: ${m.error}` }
+      : {}
+  }
+}
+
+let chunk = (bytes: Uint8Array, commit = false) =>
+  JSON.stringify({
+    message_type: 'input_audio_chunk',
+    audio_base_64: base64(bytes),
+    commit,
+    sample_rate: HEARS.rate,
+  })
+let HEARS = { encoding: 'linear16', rate: 16_000 } as const
 
 // Premade voices every account has, as it lists them (GET /v1/voices).
 let PREMADE: Voice[] = [
@@ -182,7 +269,30 @@ export let ELEVENLABS: Provider = {
       }
     },
   },
-  turns: [],
+  turns: [{
+    model: 'scribe_v3_live',
+    perMinute: 0.22 / 60,
+    speakers: true,
+    wire: HEARS,
+    // It takes up to a second of audio at a time.
+    most: HEARS.rate * 2,
+    path: (_, model) =>
+      `/v1/speech-to-text/realtime?${
+        query({
+          model_id: model,
+          audio_format: `pcm_${HEARS.rate}`,
+          commit_strategy: 'vad',
+          vad_silence_threshold_secs: 1,
+          diarize: 'true',
+        })
+      }`,
+    opening: () => [],
+    audio: (bytes) => chunk(bytes),
+    reader: listening,
+    closing: chunk(new Uint8Array(), true),
+    // It leaves the stream open after its last words.
+    quiet: 3000,
+  }],
   speak: {
     voice: PREMADE[0].id,
     voices: [...PREMADE, ...LIBRARY],

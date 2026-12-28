@@ -498,6 +498,11 @@ export type Stream = {
   /** what ends the stream: the provider tells what it still heard, then
    * closes */
   closing?: string
+  /** the milliseconds without a message, once `closing` is sent, that end the
+   * stream, where the provider leaves it open */
+  quiet?: number
+  /** the most bytes of audio one message may carry */
+  most?: number
 }
 
 /** The entry of `provider`'s that streams with `model`, or its first when
@@ -1139,7 +1144,13 @@ let browser: Open = (url, { protocols }) =>
 // it, and failing before then fails it. It goes once, and a stream that
 // opened never starts again by itself.
 let stream = (
-  o: { provider: Provider; key: string; open?: Open; observe?: Observe },
+  o: {
+    provider: Provider
+    key: string
+    open?: Open
+    observe?: Observe
+    time?: Clock
+  },
   url: string,
   opening: string[],
   heard: (data: unknown) => void,
@@ -1165,15 +1176,36 @@ let stream = (
   let untold = false
   let shut: () => void
   let gone = new Promise<void>((resolve) => shut = resolve)
+  // Asked to end a stream its provider leaves open: closed once it is quiet.
+  let quiet: number | undefined
+  let cancel = () => {}
+  let rest = () => {
+    if (quiet == undefined || !ready || down) return
+    cancel()
+    cancel = (o.time ?? system).after(quiet, () => {
+      down = true
+      try {
+        socket.close(1000)
+      } catch {
+        // A socket already gone has nothing more to close.
+      }
+      shut()
+    })
+  }
   socket.addEventListener('open', () => {
     ready = true
     for (let part of waiting.splice(0)) socket.send(part)
     took()
+    rest()
   })
-  socket.addEventListener('message', (event) => heard(event.data))
+  socket.addEventListener('message', (event) => {
+    heard(event.data)
+    rest()
+  })
   let dropped = (reason: string) => (event?: Fired) => {
     if (down) return
     down = true
+    cancel()
     let { code, reason: said } = event ?? {}
     let gave = [code, said].filter(Boolean).join(' ')
     let why = new Lost(gave ? `${reason}: ${gave}` : reason, { code })
@@ -1224,11 +1256,13 @@ let stream = (
       else waiting.push(data)
     },
     close,
-    end: (last: string) => {
+    end: (last: string, idle?: number) => {
       if (closing) return gone
       closing = true
+      quiet = idle
       if (ready) socket.send(last)
       else waiting.push(last)
+      rest()
       return gone
     },
   }
@@ -1265,6 +1299,7 @@ export let turns = (
     words?: readonly string[]
     open?: Open
     observe?: Observe
+    time?: Clock
   },
 ): Turns => {
   let t = streamOf(o.provider, o.model)
@@ -1303,8 +1338,12 @@ export let turns = (
       if (s.closed()) return
       bytes += audio.length
       let wired = into(audio)
-      if (waiting) waiting.push(wired)
-      else s.send(t.audio(wired))
+      let most = t.most ?? wired.length
+      for (let i = 0; i < wired.length; i += most) {
+        let part = wired.subarray(i, i + most)
+        if (waiting) waiting.push(part)
+        else s.send(t.audio(part))
+      }
     },
     spent,
     close: () => {
@@ -1312,7 +1351,7 @@ export let turns = (
       return spent()
     },
     end: async () => {
-      if (t.closing) await s.end(t.closing)
+      if (t.closing) await s.end(t.closing, t.quiet)
       else s.close()
       return spent()
     },

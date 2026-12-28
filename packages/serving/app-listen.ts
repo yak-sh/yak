@@ -15,7 +15,6 @@ import { type Clock, system } from '@yaks/fp'
 import { mint } from '@yaks/graph'
 import { ModelError } from '@yaks/model'
 import {
-  DEEPGRAM,
   heard,
   Lost,
   type Open,
@@ -31,6 +30,7 @@ import { defect } from '@yaks/workerd/defects'
 import type { Space } from '@yaks/platform/directory-types'
 import { type Ledger, reserved } from '@yaks/billing/model-spend'
 import {
+  defaultSpeech,
   paused,
   type SpeechEnv,
   type SpeechHost,
@@ -86,6 +86,7 @@ let minutes = (
   ledger: Ledger,
   space: Space,
   stream: Stream,
+  provider: string,
   report: (error: unknown) => void,
 ) => {
   let minute = heard(stream, 60)
@@ -98,7 +99,7 @@ let minutes = (
       space,
       (left) => minute <= left ? { dollars: minute } : null,
       mint(),
-      { what: 'models', source: DEEPGRAM.name },
+      { what: 'models', source: provider },
     ).then((h) => void holds.push(h)).finally(() => asking = undefined)
   // What was heard in hold `k`; the last also what was heard past it.
   let used = (seconds: number, k: number) =>
@@ -269,13 +270,14 @@ export let listen = async (
       1008,
     )
   }
-  let on = await speechOf(env, DEEPGRAM)
+  let provider = defaultSpeech(env)
+  let on = await speechOf(env, provider)
   let why = on
-    ? await paused(env, DEEPGRAM)
+    ? await paused(env, provider)
     : 'Speech is unavailable on yaks.app.'
   if (why || !on) return failed('speech_off', why!)
   let chosen = meeting(on.provider.turns)
-  meter = minutes(o.ledger, space, chosen, report)
+  meter = minutes(o.ledger, space, chosen, provider.name, report)
   try {
     await meter.hold()
   } catch (error) {
@@ -290,6 +292,7 @@ export let listen = async (
     model: chosen.model,
     format,
     open: o.open,
+    time,
     told: {
       end: (turn: Turn) => {
         resume = at + (turn.to ?? stream!.spent().seconds)
@@ -323,7 +326,8 @@ export let listen = async (
  */
 export let listens = <E extends SpeechEnv>(
   host: SpeechHost<E>,
-  { upgrade = workerUpgrade, open = upgrading(LISTEN), report }: {
+  { upgrade = workerUpgrade, open = upgrading(LISTEN), time, report }: {
+    time?: Clock
     upgrade?: Upgrade
     open?: Open
     report?: (error: unknown) => void
@@ -343,6 +347,7 @@ async (asked) => {
   let query = new URL(req.url).searchParams
   listen({
     env: keyed,
+    time,
     ledger: host.ledger(env),
     space,
     page,

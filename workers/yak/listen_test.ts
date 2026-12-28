@@ -1,11 +1,12 @@
 // A page's microphone heard through an app's ./api/speech/listen door
-// (@yaks/serving/app-listen), with the page's socket and Deepgram's stream stood in for: its
+// (@yaks/serving/app-listen), with the page's socket and the provider's stream stood in for: its
 // turns told back as they end with their speakers and seconds, its minutes
 // charged to the space, a stream opened again told from where it resumes,
 // and a space whose budget is spent told so.
 import type { Upgrade } from '@yaks/api'
 import type { Socket } from '@yaks/speech'
-import { equal, test, until } from '@yaks/testing'
+import { clock, equal, test, until } from '@yaks/testing'
+import type { Clock } from '@yaks/fp'
 import type { Asked } from './apps.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { stamp } from './directory.ts'
@@ -61,7 +62,12 @@ await p.dir.apply({
 
 // A space of its own with `dollars` to spend, and a page of one of its apps
 // opening the door with `query`.
-let listening = async (query: string, dollars = 1) => {
+let listening = async (
+  query: string,
+  dollars = 1,
+  env: object = {},
+  time?: Clock,
+) => {
   let eid = crypto.randomUUID()
   await p.dir.apply({
     entities: [
@@ -83,6 +89,7 @@ let listening = async (query: string, dollars = 1) => {
   let page = socket(), deepgram = socket(), opened: string[] = []
   let reported: unknown[] = []
   let door = listens(speechHost, {
+    time,
     upgrade: (() => ({
       socket: page.s,
       response: new Response('upgraded'),
@@ -95,7 +102,7 @@ let listening = async (query: string, dollars = 1) => {
     report: (e) => void reported.push(e),
   })
   let res = await door({
-    env: p.env,
+    env: { ...p.env, ...env },
     req: new Request(`https://choir.yaks.app/x/api/speech/listen?${query}`, {
       headers: { upgrade: 'websocket' },
     }),
@@ -196,4 +203,42 @@ test('a page naming no format the door hears is told how to open it', async () =
     'bad_request',
     0,
   ]])
+})
+
+test('ElevenLabs hears a page where its key is held, and its stream is ended once quiet', async () => {
+  let time = clock()
+  let { page, deepgram: scribe, opened, space } = await listening(
+    'encoding=mulaw&rate=8000',
+    1,
+    { ELEVENLABS_API_KEY: 'a-key' },
+    time,
+  )
+  await until(() => page.json().length)
+  equal(page.json(), [{ type: 'ready', at: 0, speakers: true }])
+  equal(new URL(opened[0]).searchParams.get('model_id'), 'scribe_v3_live')
+  page.fire('message', new Uint8Array(30 * 8000))
+  page.fire('message', '{"type":"end"}')
+  await until(() => scribe.json().at(-1)?.commit)
+  equal(scribe.json().every((m) => m.audio_base_64.length < 43_000), true)
+  scribe.fire(
+    'message',
+    JSON.stringify({
+      message_type: 'diarized_transcript',
+      words: [{
+        text: 'Carried.',
+        type: 'word',
+        speaker_id: 'speaker_1',
+        start: 28,
+        end: 29,
+      }],
+    }),
+  )
+  await time.advance(3000)
+  await until(() => page.closed.length)
+  equal(page.json().slice(1), [
+    { type: 'turn', speaker: 1, text: 'Carried.', from: 28, to: 29 },
+    { type: 'done', at: 30 },
+  ])
+  equal(scribe.closed.length, 1)
+  equal(budget(await space()).spent.toFixed(6), (0.22 / 120).toFixed(6))
 })

@@ -19,6 +19,10 @@ import {
 } from './mod.ts'
 import type { Calls, Offer } from './ui.ts'
 
+// Whether a provider hears a call's turns. A stream that tells speakers apart
+// is a meeting's, and is too slow to end a turn for a call.
+let callsOn = (p: Provider) => p.turns.some((t) => !t.speakers)
+
 /** The providers a host may keep a key of its own for, in the order their
  * voices are listed. */
 export let PROVIDERS: Provider[] = [
@@ -451,9 +455,9 @@ export let setupOf = (
     voice: !talk || talk.voices.some((v) => v.id == voice.id)
       ? voice.id
       : talk.voice,
-    hears: provider.turns.length
+    hears: callsOn(provider)
       ? provider
-      : PROVIDERS.find((p) => p.turns.length && on(p)) ??
+      : PROVIDERS.find((p) => callsOn(p) && on(p)) ??
         provider,
     speaker: provider.speak
       ? speakerOf(

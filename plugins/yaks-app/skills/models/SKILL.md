@@ -40,7 +40,7 @@ yaks.app, in the app or by asking their Operator there. A custom connector at
 | Ask a text model                     | Write a [transcript entry](#transcripts-entries-and-turns), or make a [synchronous call](#synchronous-calls-with-apiairun).                                                                                                                                                                         |
 | Read a scan or photo                 | Send an [uploaded image](#image-input-vision-models) to a vision model. [Document Processing Workflows](https://yaks.app/docs/code#document-processing-workflows) turns its answer into app rows for review.                                                                                        |
 | Search by meaning                    | Use [`.near`](https://yaks.app/docs/querying#similarity-search-near) with an entity's embedding to find similar rows, or [document search](https://yaks.app/docs/files#searching-documents) with query text. For raw embedding vectors, use a [synchronous call](#synchronous-calls-with-apiairun). |
-| Transcribe a recording or microphone | [ElevenLabs or Deepgram](#speech-with-apispeech) through `./api/speech/hear` for recordings or `./api/speech/listen` for microphones, using the space budget, or a connected [OpenRouter](#openrouter-transcription-provideropenrouter) account for recordings.                                     |
+| Transcribe a recording or microphone | [ElevenLabs](#speech-with-apispeech) through `./api/speech/hear` for recordings or `./api/speech/listen` for microphones, using the space budget, or a connected [OpenRouter](#openrouter-transcription-provideropenrouter) account for recordings.                                                 |
 | Generate spoken audio                | [ElevenLabs](#elevenlabs-voices-provider-elevenlabs) through `./api/speech/speak` or the Operator’s `speech_new`. Uses the space budget or the connected account when selected.                                                                                                                     |
 | Generate an image                    | [GPT Image or Nano Banana](#image-generation) writes an attachment the app can display.                                                                                                                                                                                                             |
 | Generate a video                     | [Veo](#video-generation) writes an MP4 attachment, with sound, the app can play.                                                                                                                                                                                                                    |
@@ -623,8 +623,8 @@ said, and deleting the upload deletes them.
 
 A page hears a microphone live through a WebSocket at `./api/speech/listen`: it
 sends raw audio as binary messages and is told each turn as it ends, one
-speaker's words up to a pause or another voice. Deepgram's Nova-3 hears it and
-tells the speakers apart, at $0.0097 per minute heard, from the same space
+speaker's words up to a pause or another voice. ElevenLabs' Scribe v3 Live hears
+it and tells the speakers apart, at $0.22 per hour heard, from the same space
 budget.
 
 The query says what the audio is: `encoding` is `linear16` (16-bit little-endian

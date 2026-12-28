@@ -69,11 +69,12 @@ equal(heard.dollars, 0.0043)
   file comes as a WAV of its 24 kHz PCM, a call's μ-law as it is said),
   gpt-realtime-2.1 and its mini hear and speak in one stream (`talk`), and
   gpt-live-1.2 hears, sees and speaks at once, taking its own turns.
-- `ELEVENLABS`: Multilingual v2 speaks unless Flash v2.5, v4 Turbo, v3
-  Conversational or v4 is asked for, Scribe v2 hears a recording and tells its
-  speakers apart, and the account keeps voices of its own, designed from a
-  description or cloned from recordings. It hears no stream and has no model
-  that talks. Its key goes in its own header, `xi-api-key` (`header`).
+- `ELEVENLABS`: v4 speaks unless v4 Turbo, Flash v2.5, v3 Conversational or
+  Multilingual v2 is asked for, Scribe v3 hears a recording and Scribe v3 Live a
+  stream, each telling its speakers apart, and the account keeps voices of its
+  own, designed from a description or cloned from recordings. It hears no call
+  and has no model that talks. Its key goes in its own header, `xi-api-key`
+  (`header`).
 - `OPENROUTER`: MAI-Transcribe 2.5 hears a recording and tells its speakers
   apart, at $0.10 an hour. It hears no stream and does not speak (`speak` is
   absent, and `speak` refuses it).
@@ -131,9 +132,9 @@ A **turn** is what one speaker said up to a pause or another's voice:
 took, where the provider says. `speaker` numbers the voices a provider tells
 apart from 0; `provider.hear.speakers` and each of `provider.turns`' `speakers`
 say whether it tells them apart, and one that does not answers every turn as
-speaker 0 (a recording's words as one turn). Nova-3 tells a recording's and a
-stream's speakers apart; Flux and OpenAI's models tell none apart.
-`heard(entry, seconds)` prices seconds on any of them.
+speaker 0 (a recording's words as one turn). Nova-3 and Scribe v3 tell a
+recording's and a stream's speakers apart; Flux and OpenAI's models tell none
+apart. `heard(entry, seconds)` prices seconds on any of them.
 
 `@yaks/speech/effects` runs `speech_hear`, which hears a stored upload whole and
 writes each turn as a `heard_turn` row and `heard` last
