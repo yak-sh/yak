@@ -59,9 +59,10 @@ let TASK = [
 ]
 let COMMENT = ['comment', 'review', 'doc', 'created', 'updated']
 let RELATIONS = ['requires', 'contains', 'cites']
-// What a task keeps here: its identity, and the stamps of who made it and
-// when the mark was written.
-let KEPT = ['entity', 'moved', 'created', 'updated']
+// What a task keeps here: its identity, the stamps of who made it and when the
+// mark was written, and what it was filed under, which says whose burn-down
+// still counts it (./tools.ts `burned`).
+let KEPT = ['entity', 'moved', 'created', 'updated', 'filed']
 // What is left behind without saying so: filed as the space files it, and
 // this graph's own records of who typed what and who holds it.
 let QUIET = ['entity', 'moved', 'filed', 'authorship', 'claim']

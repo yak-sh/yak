@@ -148,13 +148,21 @@ let world = async () => {
   }
   let all = async (g: Graph) =>
     new Map((await g.read('.entity&*')).map((b) => [b.entity.eid, b]))
-  return { box, space, move, all, there, wrote }
+  let burn = async (args: Record<string, unknown> = {}) => {
+    let [said] = await tools.task_burn!({
+      entity: { eid: 'call' },
+      call: { args: { days: 2, projects: ['home'], person: jeff, ...args } },
+    }, box) as Bundle[]
+    return String((said.content as { body: string }).body)
+  }
+  return { box, space, move, all, there, wrote, burn, member }
 }
 
 let ABC = { tasks: ['a', 'b', 'c'] }
-let [moves, again, checks, undoes, held, cut, large] = await Promise.all(
-  Array.from({ length: 7 }, world),
-)
+let [moves, again, checks, undoes, held, cut, large, burns, silent] =
+  await Promise.all(
+    Array.from({ length: 9 }, world),
+  )
 
 test('tasks go with their stamps, comments and links, and stay here as moved', async () => {
   let { box, space, move, all, there: known } = moves
@@ -182,9 +190,10 @@ test('tasks go with their stamps, comments and links, and stay here as moved', a
 
   let left = here.get('a')!
   equal(
-    ['task', 'doc', 'completed', 'filed'].filter((c) => left[c]),
+    ['task', 'doc', 'completed'].filter((c) => left[c]),
     [],
   )
+  equal(left.filed, was.filed)
   equal(left.moved, {
     host: 'yaks.app',
     space: 'jeff',
@@ -270,4 +279,25 @@ test('a large move is checked and sent in pages, its links across them kept', as
   equal((await space.read('.comment')).length, 250)
   equal((await space.read('.edge&.requires')).length, 1)
   equal((await box.read('.moved')).length, 250)
+})
+
+test('moving tasks leaves the burn-down as it was, and it follows them there', async () => {
+  let { space, move, burn } = burns
+  let [before, all] = [await burn(), await burn({ projects: [] })]
+  equal(before.includes('3 filed, 0 done and 0 cancelled, with 3 open'), true)
+  equal(before.includes('1 new and 1 finished'), true)
+  await move(ABC)
+  equal([await burn(), await burn({ projects: [] })], [before, all])
+  equal((await burn({ projects: ['other'] })).includes(' 0 filed'), true)
+  await space.apply([{ entity: { eid: 'b' }, completed: {} }])
+  equal((await burn()).includes('3 filed, 1 done'), true)
+})
+
+test('a burn-down names a place that does not answer', async () => {
+  let { move, burn, member } = silent
+  await move(ABC)
+  member.read = () => Promise.reject(new Error('503'))
+  let said = await burn()
+  equal(said.includes('yaks.app/jeff did not answer, so the 3 tasks'), true)
+  equal(said.includes('1 filed'), true)
 })

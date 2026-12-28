@@ -25,6 +25,7 @@ import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
 import { Arguments } from '@yaks/graph/errors'
 import { ACCEPTED, accepted, decide } from './proposal.ts'
 import type { Member } from '@yaks/reach'
+import { sideBySide } from '@yaks/reach/side'
 import { moving, unlanded } from './move.ts'
 import {
   conjoin,
@@ -469,24 +470,66 @@ let BURNED = [
 ]
 let READ = 5000
 
+type Read = (query: string) => Promise<Bundle[]>
+
 // Every row a query matches, a page at a time.
-let every = async (graph: Graph, query: string): Promise<Bundle[]> => {
+let every = async (read: Read, query: string): Promise<Bundle[]> => {
   let out: Bundle[] = []
   for (;;) {
-    let page = await graph.read(whole(conjoin(
+    let page = await read(conjoin(
       query,
       out.length ? `.after=${out.at(-1)!.entity.eid}` : '',
       `.limit=${READ}`,
-    )))
+    ))
     out.push(...page)
     if (page.length < READ) return out
   }
 }
 
+// The marks of the tasks that moved, read where they live now. What a task was
+// filed under and whom it was assigned to are this graph's, as they stayed
+// here. `silent` is told of a place that did not answer, and how many of the
+// tasks are there.
+let away = async (
+  gone: Bundle[],
+  remotes: Lending['remotes'],
+  marks: (read: Read) => Promise<Bundle[]>,
+  silent: (error: unknown, at: string, count: number) => void,
+): Promise<Bundle[]> => {
+  let places = new Map<string, Bundle[]>()
+  for (let b of gone) {
+    let { host, space } = b.moved as Comp
+    let at = `${host}/${space}`
+    let held = places.get(at)
+    if (held) held.push(b)
+    else places.set(at, [b])
+  }
+  let lists = await sideBySide(
+    [...places].map(([at, held]) => ({
+      at,
+      rows: async () => {
+        let { host, space } = held[0].moved as Comp
+        let open = remotes?.[String(host)]
+        if (!open) throw new Error(`no remote is lent for ${host}`)
+        let { member } = await open(String(space))
+        let here = new Map(held.map((b) => [b.entity.eid, b]))
+        let rows = await marks(async (q) => await member.read(q) as Bundle[])
+        return rows.flatMap((b) => {
+          let was = here.get(b.entity.eid)
+          return was ? [{ ...b, filed: was.filed ?? null }] : []
+        })
+      },
+    })),
+    (error, at) => silent(error, at, places.get(at)!.length),
+  )
+  return lists.flat()
+}
+
 // The burn-down a call asks for: the tasks still open, and those filed or
-// settled within its days, read with only the marks it counts.
+// settled within its days, read with only the marks it counts. A task that
+// moved to another graph is counted from there, so moving one changes no day.
 let burned =
-  (now: () => number) =>
+  (now: () => number, { remotes, report }: Lending) =>
   async (call: Bundle, graph: Graph): Promise<Bundle[]> => {
     let args = argsOf(call) as Args
     let days = Math.max(1, Math.min(62, Math.round(Number(args.days ?? 30))))
@@ -499,26 +542,53 @@ let burned =
     let since = new Date(now() - (days + 1) * 86_400_000).toISOString()
     let moved = ['created.at', 'completed.at', 'cancelled.at'].filter(has)
       .map((path) => `.${path}>"${since}"`).join('|')
-    let read = (which: string) =>
-      every(
-        graph,
-        conjoin(
-          '.task',
-          projects.length && has('filed.project')
-            ? `.filed.project=${members(projects)}`
-            : '',
-          which,
-          `.fields=${BURNED.filter(has).join(',')}`,
-        ),
-      )
-    let [open, touched] = await Promise.all([
-      read('.task.status=open,wip,snoozed'),
-      moved ? read(moved) : [],
+    let filing = projects.length && has('filed.project')
+      ? `.filed.project=${members(projects)}`
+      : ''
+    let marks = async (read: Read, filing = ''): Promise<Bundle[]> => {
+      let some = (which: string) =>
+        every(
+          read,
+          conjoin(
+            '.task',
+            filing,
+            which,
+            `.fields=${BURNED.filter(has).join(',')}`,
+          ),
+        )
+      let [open, touched] = await Promise.all([
+        some('.task.status=open,wip,snoozed'),
+        moved ? some(moved) : [],
+      ])
+      return [
+        ...new Map([...open, ...touched].map((b) => [b.entity.eid, b]))
+          .values(),
+      ]
+    }
+    let here: Read = async (q) => await graph.read(whole(q))
+    let missing: string[] = []
+    let [stayed, went] = await Promise.all([
+      marks(here, filing),
+      has('moved.space')
+        ? every(
+          here,
+          conjoin(
+            '.moved',
+            filing,
+            `.fields=moved${has('filed.project') ? ',filed' : ''}`,
+          ),
+        ).then((gone) =>
+          away(gone, remotes, marks, (error, at, count) => {
+            missing.push(
+              `${at} did not answer, so the ${count} tasks moved there are ` +
+                'left out.',
+            )
+            report?.(error)
+          })
+        )
+        : [],
     ])
-    let seen = new Set<string>()
-    let rows = [...open, ...touched].filter((b) =>
-      !seen.has(b.entity.eid) && !!seen.add(b.entity.eid)
-    )
+    let rows = [...stayed, ...went]
     let [whom] = person ? await graph.get([person]) : []
     let made = burn(rows, now(), {
       days,
@@ -530,11 +600,14 @@ let burned =
     return [{
       entity: { eid: '$said' },
       content: {
-        body: letter(
-          made,
-          args.door == null ? undefined : String(args.door),
-          name ? String(name) : undefined,
-        ),
+        body: [
+          letter(
+            made,
+            args.door == null ? undefined : String(args.door),
+            name ? String(name) : undefined,
+          ),
+          ...missing,
+        ].join('\n\n'),
       },
       output: { source: call.entity.eid, value: { chart: address(made.plot) } },
     }]
@@ -743,7 +816,7 @@ export let runs = (
       decide(eid, String(verdict), by as string | undefined)
     )
   },
-  task_burn: burned(now),
+  task_burn: burned(now, host),
 
   task_update: (call, graph) =>
     citing(call, graph, host, lent, (call) => updates(call, graph)),

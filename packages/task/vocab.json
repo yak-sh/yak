@@ -449,7 +449,7 @@
       "noun": "task",
       "verb": "burn",
       "title": "Chart the burn-down",
-      "description": "Report tasks filed, done and cancelled each day and the number open, computed from their marks. Returns Markdown in content.body: the chart as an image when door names a chart door, then the same in a sentence. With person, that person's own tasks and decisions are left out of the chart and said apart. Proposals nobody has accepted are counted apart. The last day is today and is marked unfinished.",
+      "description": "Report tasks filed, done and cancelled each day and the number open, computed from their marks. Returns Markdown in content.body: the chart as an image when door names a chart door, then the same in a sentence. With person, that person's own tasks and decisions are left out of the chart and said apart. Proposals nobody has accepted are counted apart. A task moved to a space is counted from there, under the project it was filed in here. The last day is today and is marked unfinished.",
       "input": {
         "projects": {
           "type": "array",
@@ -862,7 +862,7 @@
         "done": "Moved tasks",
         "icon": "edit"
       },
-      "description": "Send tasks, with their comments and the links among them, to the store of the space or app they are about, under the same ids. Once they read back there, each stays here as `moved`, saying where it went, and the rest of it goes to the trash. A claimed or wip task is refused; running again changes nothing. check answers what would move and writes nothing. To undo: graph_restore that deletion, set each task's moved to null, and delete the rows in the space (admin_apply, operator true).",
+      "description": "Send tasks, with their comments and the links among them, to the store of the space or app they are about, under the same ids. Once they read back there, each stays here as `moved`, saying where it went, with its filing, and the rest of it goes to the trash. A claimed or wip task is refused; running again changes nothing. check answers what would move and writes nothing. To undo: graph_restore that deletion, set each task's moved to null, and delete the rows in the space (admin_apply, operator true).",
       "destructive": true,
       "idempotent": true,
       "longRunning": true,

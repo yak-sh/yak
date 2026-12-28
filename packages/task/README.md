@@ -311,7 +311,9 @@ removes all three. An omitted argument leaves the stored value as it was.
 days ([@yaks/chart](../chart)) drawn at the `door` named, and the same in a
 sentence. With `person`, that person's own tasks and decisions are kept out of
 the chart and said apart; proposals nobody has accepted are counted apart too.
-Days are those of `zone`, and the last one is today, drawn unfinished.
+Days are those of `zone`, and the last one is today, drawn unfinished. A task
+`task_move` sent elsewhere is read where it lives now and counted under the
+project it was filed in here; a place that does not answer is named.
 `burn(tasks, now, reading)` from `@yaks/task/burn` computes it from rows.
 
 `listing(query, limit)` builds the query `task_list` runs, and `marked` holds
