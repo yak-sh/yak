@@ -5,7 +5,10 @@ import { equal, test, until } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
 import { appStore } from '../../workers/yak/directory.ts'
-import { platform, seeded } from '../../workers/yak/serving-probe.ts'
+import {
+  seeded,
+  signedPlatform as platform,
+} from '../../workers/yak/testing.ts'
 import { ADA_OWNS } from '../../packages/identity/testing.ts'
 import { connect } from './obs.js'
 import { desk } from './desk.js'

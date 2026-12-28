@@ -10,7 +10,10 @@ import { parseTools } from '@yaks/tools/declared'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Dispatch } from '@yaks/store/door'
 import { appStore, storeName } from '../../workers/yak/directory.ts'
-import { platform, seeded } from '../../workers/yak/serving-probe.ts'
+import {
+  seeded,
+  signedPlatform as platform,
+} from '../../workers/yak/testing.ts'
 import { ADA, ADA_OWNS } from '../../packages/identity/testing.ts'
 import worker, { cast, json } from './worker.js'
 import { mp3ms, progress, stage, timeline } from './model.js'
