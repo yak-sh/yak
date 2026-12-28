@@ -200,7 +200,8 @@ focused test is what remains, marks the task `low_risk`; a fixer that ends
 without finishing is told to. Heal takes the mark off a bug a person waits on, a
 regression, a CI failure and a store failure. A marked task's next new fixer is
 then a small model on trial (@yaks/session `cheaply`): one of the models the
-low-risk routing row routes, at max effort, asked alone. While that model's plan
+low-risk routing row routes, at the effort its `routes` edge names in
+`using{effort}` (max where it names none), asked alone. While that model's plan
 is full, the bug takes the default route instead of waiting for it. Its lander
 asks for the small tier. `model_bakeoff` compares the runs.
 

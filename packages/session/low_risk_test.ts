@@ -49,7 +49,7 @@ let vocab = loadVocab([
 
 let now = Date.parse('2026-12-22T12:00:00Z')
 
-// Two arms, Luna's open from 16:00.
+// Two arms: Haiku's asks for high effort, Luna's opens at 16:00.
 let arms = () => [
   { entity: { eid: 'claude' }, provider: { name: 'claude' } },
   { entity: { eid: 'codex' }, provider: { name: 'codex' } },
@@ -69,6 +69,7 @@ let arms = () => [
     entity: { eid: 'rh' },
     edge: { from: LOW_RISK, to: 'h', ord: 1 },
     routes: {},
+    using: { effort: 'high' },
   },
   {
     entity: { eid: 'rl' },
@@ -93,7 +94,7 @@ test('low-risk tasks take turns among the open arms, one run each', async () => 
     if (trial) await g.apply([trial.mark])
     return trial?.using
   }
-  let haiku = { provider: 'claude', model: 'haiku', effort: 'max', only: true }
+  let haiku = { provider: 'claude', model: 'haiku', effort: 'high', only: true }
   let luna = { provider: 'codex', model: 'luna', effort: 'max', only: true }
   equal(await run('plain', now), undefined)
   equal(await run('one', now), haiku)

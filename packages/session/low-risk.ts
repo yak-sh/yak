@@ -1,8 +1,9 @@
 // Low-risk coding goes to small models on trial. A task marked `low_risk` gets
-// one run on one of the offerings the {@link LOW_RISK} row routes, at max
-// effort, asked alone (`using.only`): where its plan has no room the run waits
-// and no other model answers it. The arms take turns by how many tasks each has
-// had. A task already tried goes on as any other work does.
+// one run on one of the offerings the {@link LOW_RISK} row routes, at the
+// effort its `routes` edge names (`using.effort`), else max, asked alone
+// (`using.only`): where its plan has no room the run waits and no other model
+// answers it. The arms take turns by how many tasks each has had. A task already
+// tried goes on as any other work does.
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -42,9 +43,9 @@ export let cheaply = async (
       (had.get(a.model) ?? 0) - (had.get(b.model) ?? 0)
     )[0]
   }
-  let { provider, model } = arm
+  let { provider, model, effort = 'max' } = arm
   return {
-    using: { provider, model, effort: 'max', only: true },
+    using: { provider, model, effort, only: true },
     mark: { entity: { eid: task }, low_risk: { model, provider } },
   }
 }

@@ -9,9 +9,10 @@ import type { Route } from '@yaks/model/route'
 
 let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
 
-/** An offering a row routes, the `routes` edge that routes it, and the moment
- * before which it is not taken (`routes.from`). */
-export type Routing = Route & { edge: Eid; from?: string }
+/** An offering a row routes, the `routes` edge that routes it, the moment
+ * before which it is not taken (`routes.from`), and the reasoning effort that
+ * edge asks of it (`using.effort`). */
+export type Routing = Route & { edge: Eid; from?: string; effort?: string }
 
 /** The reads routing takes. */
 export type Reads = Pick<Graph, 'get'> & {
@@ -48,6 +49,7 @@ export let offerings = async (g: Reads, of: Eid): Promise<Routing[]> => {
     if (!offer) return []
     let provider = String(comp(offer, 'edge').from)
     let { pinned, from } = comp(link, 'routes')
+    let { effort } = comp(link, 'using')
     return [{
       edge: link.entity.eid,
       provider,
@@ -56,6 +58,7 @@ export let offerings = async (g: Reads, of: Eid): Promise<Routing[]> => {
       plan: plans.get(provider) ?? provider,
       ...pinned ? { pinned: String(pinned) } : {},
       ...from ? { from: String(from) } : {},
+      ...effort ? { effort: String(effort) } : {},
     }]
   })
 }
