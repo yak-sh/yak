@@ -253,7 +253,17 @@ export let following = (host: Followed): Following => {
     ready: async (at, message) => {
       let was = talk && await stands(at)
       return was
-        ? { lacks: lacking(given(was), message, named(at)), title: was.title }
+        ? {
+          lacks: lacking(
+            given(was),
+            message,
+            named(at),
+            talk && 'agent' in talk && talk.agent != CLI
+              ? at.space.slug
+              : undefined,
+          ),
+          title: was.title,
+        }
         : {}
     },
     released: async (at, release) => {

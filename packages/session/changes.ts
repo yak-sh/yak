@@ -436,7 +436,7 @@ export let reminder = (
 }
 
 /** What a release still needs of its task, or nothing. Its message names a
- * task that has no name.
+ * task that has no name, and the space to send the update to when needed.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -450,6 +450,7 @@ export let lacking = (
   { task, asks }: Standing,
   message?: string,
   named: Named = plain,
+  space?: string,
 ): string | undefined => {
   let needs = [
     ...asks.includes('name') && !titled(message)
@@ -459,7 +460,7 @@ export let lacking = (
   ]
   return needs.length
     ? `A release says what it is for. Call ${named('task_update')} ` +
-      `with task "${task}" ` +
+      `with ${space ? `space: "${space}", ` : ''}task "${task}" ` +
       `and ${needs.join(', and ')}. Then deploy again; the draft is kept.`
     : undefined
 }

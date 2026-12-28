@@ -42,7 +42,7 @@ let page = (words: string) => ({
 })
 
 test('an agent is asked once for its task, seen by the next, and releases under it', async () => {
-  let { chat } = await opened()
+  let { chat, space } = await opened()
   let one = chat('one'), two = chat('two')
   let wrote = await one('app_files', page('Hi'))
   equal(wrote.failed, false)
@@ -61,7 +61,10 @@ test('an agent is asked once for its task, seen by the next, and releases under 
   // A release needs the request behind it, and keeps the draft meanwhile.
   let held = await one('app_deploy', { app: 'farm', draft })
   equal(held.failed, true)
-  assertStringIncludes(held.text, task)
+  assertStringIncludes(
+    held.text,
+    `task_update with space: "${space}", task "${task}"`,
+  )
 
   let named = await one('task_update', {
     task,
