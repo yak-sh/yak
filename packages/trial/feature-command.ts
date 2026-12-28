@@ -9,6 +9,7 @@ import { here, hosted } from '@yaks/harness/local'
 import {
   choices,
   connected,
+  type ConnectedDoor,
   type Door,
   fingerprint,
   type Offer,
@@ -37,30 +38,44 @@ type Run = CliCommand['run']
 type Args = Parameters<Run>[0]
 type Corpus = { asks: Ask[]; features?: Feature[] }
 
-let operator = async (): Promise<OperatorDoor> => {
-  // The checkout lends its Operator fixture; the trial package need not
-  // import a platform or depend on a package which uses @yaks/trial itself.
-  let path = new URL(
-    '../../plugins/yaks-app/feature-operator.ts',
-    import.meta.url,
-  )
-  let fixture: { operator: () => OperatorDoor }
+// The checkout lends its yaks.app fixtures; the trial package need not import
+// a platform or depend on a package which uses @yaks/trial itself.
+let lentBy = async <T>(file: string): Promise<T> => {
+  let root = new URL('../../', import.meta.url)
+  let path = new URL(`plugins/yaks-app/${file}`, root)
   try {
-    fixture = await import(path.href)
+    // A command runs from a snapshot of committed files, which holds none of
+    // the modules the platform generates.
+    let { generate } = await import(
+      new URL('bin/workspace-dependencies.ts', root).href
+    )
+    if (await generate()) {
+      throw new Error("The platform's generated modules could not be written")
+    }
+    return await import(path.href)
   } catch (error) {
     if (
       isNotFound(error) ||
+      String(error).includes(`Module not found "${root.href}bin/`) ||
       String(error).includes(`Module not found "${path.href}"`)
     ) {
       throw new Error(
-        'Run the Operator trial from a yaks checkout, or use --door connected.',
+        'Run a yaks.app trial from a yaks checkout, or name a live server: --door connected --url <server>.',
         { cause: error },
       )
     }
     throw error
   }
-  return fixture.operator()
 }
+
+let operator = async (): Promise<OperatorDoor> =>
+  (await lentBy<{ operator: () => OperatorDoor }>('feature-operator.ts'))
+    .operator()
+
+let connector = async (): Promise<ConnectedDoor> =>
+  await (await lentBy<{ connector: () => Promise<ConnectedDoor> }>(
+    'feature-connector.ts',
+  )).connector()
 
 let report = (
   label: string,
@@ -329,11 +344,12 @@ export let featureCommand: Run = async (args, host, context) => {
       },
     }
     let doors = [
-      ...selected == 'operator' ? [] : [() =>
-        connected(
-          String(args.url ?? 'https://yaks.app/mcp'),
-          String(args.as ?? 'checks'),
-        )],
+      ...selected == 'operator'
+        ? []
+        : [() =>
+          args.url
+            ? connected(String(args.url), String(args.as ?? 'checks'))
+            : connector()],
       ...selected == 'connected' ? [] : [operator],
     ]
     for (let open of doors) {

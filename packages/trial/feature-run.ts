@@ -1,7 +1,8 @@
 /**
  * Feature recall with real agents (./feature.ts): a native session per ask,
  * given the instructions and tools a door hands a customer's agent. Its
- * read-only calls are really made; a call that would write is recorded and
+ * calls are really made in a space of its own where the door opens one. At a
+ * live server only reads are made: a call that would write is recorded and
  * answered `Done.`, so nothing is built. A sitting ends once every feature
  * its ask needs was reached for, or at its request limit.
  *
@@ -31,6 +32,8 @@ export type ConnectedDoor = {
   tools: (Tool & { readOnly: boolean })[]
   call: (name: string, args: Record<string, unknown>) => Promise<string>
   close: () => Promise<void>
+  /** Opens a space for one sitting, whose writes are really made there. */
+  open?: () => Promise<Pick<ConnectedDoor, 'call' | 'close'>>
 }
 
 /** A short hash of a value's JSON. */
@@ -53,7 +56,13 @@ export let connected = async (
     as,
     agent: true,
   })
-  let server = connect({ name: 'door', url }, { token: () => token })
+  return await doorOf(connect({ name: 'door', url }, { token: () => token }))
+}
+
+/** A connected MCP server's instructions and tools, as a door. */
+export let doorOf = async (
+  server: ReturnType<typeof connect>,
+): Promise<ConnectedDoor> => {
   let [instructions, listed] = await Promise.all([
     server.instructions(),
     server.list(),
@@ -288,9 +297,11 @@ export let sit = async (o: {
       actions.push({ name: tool.name, args, ok: true })
       let page = tool.name == 'guide' ? answered(offer, args.page) : undefined
       if (page != null) return page
+      if (own) return await own.call(tool.name, args)
       return !readOnly ? 'Done.' : await door.call(tool.name, args)
     },
   }))
+  let own = await door.open?.()
   let steps: Sat['steps'] = []
   let failed: { error: unknown } | undefined
   let ask: Model = async (req) => {
@@ -328,7 +339,7 @@ export let sit = async (o: {
     name: o.name,
     effort: o.effort,
     signal: o.signal,
-  })
+  }).finally(() => own?.close())
   if (failed) throw failed.error
   if (!steps.length) {
     throw new Error(

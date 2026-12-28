@@ -1257,7 +1257,8 @@ export let commands: CliCommand[] = [{
       },
       url: {
         type: 'string',
-        description: 'the MCP server (https://yaks.app/mcp)',
+        description:
+          "a live MCP server, where writes are recorded and not sent (default this checkout's yaks.app connector in memory, where each sitting's writes are made in a space of its own)",
       },
       as: {
         type: 'string',

@@ -650,6 +650,15 @@ the connector, `--tool_loading deferred` discovers schemas on demand;
 `--tool_loading upfront` supplies all tool schemas and full instructions.
 Discovery alone is not a hit on either door.
 
+Without `--url`, the connector is this checkout's, served in memory. Each
+sitting gets an empty space on the Plus plan and its writes are really made
+there, so a later read shows them. Nothing it does reaches an outside service,
+apart from reading npm packages. It has no browser (every preview is a blank
+page without errors), sandbox, `code_mode`, phone provider or payments. With
+`--url https://yaks.app/mcp`, reads go to the live server as the account `--as`
+names, and a write is recorded, answered `Done.` and not sent. An agent that
+looks for what it made there finds nothing, so read its misses with care.
+
 With `--out`, each JSON line contains the sitting's calls, pages read, reply,
 scores and the eid of its attempt. A miss in any sitting counts as a miss for
 the ask; `--runs` sets how many times to repeat an ask that hits. Coverage
