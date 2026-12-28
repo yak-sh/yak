@@ -85,6 +85,7 @@ export let mailbox = (
     internal,
     report,
     files,
+    parts,
   }: Mailbox = {},
 ): Plugin => {
   if (effects && sender) {
@@ -98,6 +99,7 @@ export let mailbox = (
         internal,
         report,
         files,
+        parts,
       }),
     })
   }

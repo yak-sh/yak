@@ -38,7 +38,7 @@ import type { Handler, Handlers, Write } from '@yaks/effects'
 import { BODY, DOC, TITLE } from '@yaks/doc'
 import { at, within } from './addr.ts'
 import { human } from '@yaks/id'
-import { eids, escape, html, type Names, text } from './md.ts'
+import { eids, escape, html, type Names, type Part, text } from './md.ts'
 import { BOUNCED, DELIVER, DELIVERED, EMAIL, MAIL } from './comp.ts'
 import type { Files } from './files.ts'
 import type { MailSource, Message, Sender } from '@yaks/host/senders'
@@ -71,6 +71,16 @@ export type Post = {
   /** how the files a letter carries are read (./files.ts); with none, a
    * letter leaves as its words alone */
   files?: Files
+  /** how the parts a letter's body shows (its `show` blocks) are said in
+   * words: read what the body's parts name from the store, and answer what
+   * draws each as Markdown (./md.ts `Part`). The host lends it, since only
+   * the host has a registry; with none, a part is left out of the letter. */
+  parts?: (tx: ReadTx, body: string) =>
+    | Part
+    | undefined
+    | Promise<
+      Part | undefined
+    >
 }
 
 // What a person reads when a letter did not leave for a reason no sender
@@ -182,6 +192,7 @@ export let message = (
   to: string,
   replyTo?: string,
   names?: Names,
+  part?: Part,
 ): Message => {
   let mail = comp(letter, MAIL)
   let doc = comp(letter, DOC)
@@ -193,11 +204,11 @@ export let message = (
     to,
     ...(str(mail, 'cc') ? { cc: str(mail, 'cc') } : {}),
     subject: str(doc, TITLE),
-    text: mail?.public || mail?.plain ? body : text(body, names),
+    text: mail?.public || mail?.plain ? body : text(body, names, part),
     html: str(mail, 'html') ||
       (mail?.public || mail?.plain
         ? `<div>${escape(body).replaceAll('\n', '<br>')}</div>`
-        : html(body, names)),
+        : html(body, names, part)),
     ...(str(mail, 'unsubscribe')
       ? { unsubscribe: str(mail, 'unsubscribe') }
       : {}),
@@ -288,7 +299,8 @@ export let blind = (
  * graph is only the record.
  */
 export let sending = (
-  { sender, now = clock, local, mentions, bcc, internal, report, files }: Post,
+  { sender, now = clock, local, mentions, bcc, internal, report, files, parts }:
+    Post,
 ): Handlers[string] => {
   let send: Handler = (event, tx, write, attempt) =>
     after(letterOf(tx, event.entity), (letter) => {
@@ -367,10 +379,11 @@ export let sending = (
           Promise.all([
             answered ? threadOf(tx, answered) : '',
             mail.public || mail.plain ? undefined : namesOf(tx, body, mentions),
+            mail.public || mail.plain ? undefined : parts?.(tx, body),
           ]),
-          async ([replyTo, names]) => {
+          async ([replyTo, names, part]) => {
             let outgoing = blind(
-              message(letter!, to, replyTo || undefined, names),
+              message(letter!, to, replyTo || undefined, names, part),
               mail.public ? [] : bcc,
               internal,
             )

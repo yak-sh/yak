@@ -427,6 +427,24 @@ test('with nowhere to open it, an entity a letter names is its id alone', async 
   assertEquals(html, `<p>See T-453, the plan and ${lost}.</p>`)
 })
 
+test('a letter says each part its body shows in the words its host draws', async () => {
+  let body = 'Here it is:\n\n```show\nT-453\n```\n\nDone.'
+  let sent = async (parts?: Mailbox['parts']) => {
+    let post = stash()
+    let { go } = posting({ sender: post, parts }, {
+      [DELIVER]: { to: ana },
+      doc: { title: 'hi', body },
+    })
+    await go()
+    return post.last()!.text
+  }
+  assertEquals(
+    await sent(() => (_info, id) => `**${id}** is open`),
+    'Here it is:\n\nT-453 is open\n\nDone.',
+  )
+  assertEquals(await sent(), 'Here it is:\n\nDone.')
+})
+
 // Local delivery: the domain is the graph's own namespace, so a letter to it
 // has arrived by being written.
 let inhouse = async (to: string) => {
