@@ -202,6 +202,10 @@ repository becomes that person's draft; one to a space's repository releases
 each app it changed, and puts back what it made live when another push moved the
 branch first.
 
+`@yaks/release/draft-ref` says whether an app's draft branch is listed: while an
+open draft holds its commit, or the app serves it. A released or discarded
+draft's branch is not, so pushing its commit again opens a new draft.
+
 ## Saving from the page
 
 `@yaks/release/page-save` releases the words a member edited on an app's own

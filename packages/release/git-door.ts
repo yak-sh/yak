@@ -38,6 +38,7 @@ import type { Role } from '@yaks/platform/directory-types'
 import type { Clock as Time } from '@yaks/fp'
 import type { Meta } from '@yaks/store/meta'
 import type { Pushing } from './git-push.ts'
+import { draftRef } from './draft-ref.ts'
 import { held } from '@yaks/directory/directory-git'
 import {
   type GitLoan,
@@ -163,7 +164,7 @@ async (
   let stored = objectsOf(git)
   let from = objects(stored.objects, stored.bytes)
   let draft = app && who.person
-    ? async () => await refAt(held(rows), repository, DRAFT)
+    ? async () => (await draftRef(dir, held(rows), app)).tip
     : null
   return {
     reads: pushing ? writesHere : code,

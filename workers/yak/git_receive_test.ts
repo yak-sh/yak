@@ -38,11 +38,13 @@ let space = unique('git-push')
 let merged = unique('git-merge')
 let erasing = unique('git-erase')
 let seeded = unique('git-seed')
+let repeated = unique('git-again')
 let { cookie, eids, email } = await seed(k, [
   { slug: space, apps: ['east', 'west'] },
   { slug: merged, apps: ['north'] },
   { slug: erasing, apps: ['kept', 'gone'] },
   { slug: seeded, apps: ['shelf'] },
+  { slug: repeated, apps: ['page'] },
 ])
 let agent = connector(k, cookie)
 let at = (app: string) => ({ space, app })
@@ -446,7 +448,77 @@ let shelfPush = await send(
 await k.settled()
 let shelfRows = await client(k, `${seeded}.yaks.app`, 'shelf', cookie)
   .get('.shelf_book')
+// One commit pushed again after each way its draft closes.
+let page1 = { space: repeated, app: 'page' }
+let repeatHost = `${repeated}.yaks.app`
+let advertised = async () => {
+  let response = await k.at(
+    repeatHost,
+    '/page.git/info/refs?service=git-receive-pack',
+    { headers: { cookie } },
+  )
+  return (await response.text()).includes(DRAFT)
+}
+let openCommits = async () =>
+  (await meta(k).query(
+    line`.app_draft.app=${eids[`${repeated}/page`]}`,
+  )).map((r) => (r.app_draft as Comp).commit)
+let served = async () => (await k.at(repeatHost, '/page/')).text()
+await agent.tool('app_files', {
+  ...page1,
+  path: 'index.html',
+  content: '<h1>page one</h1>',
+})
+await agent.tool('app_deploy', { ...page1, message: 'Initial release' })
+let same = make()
+let sameTip = await same.commit(
+  await same.app('<h1>page two</h1>'),
+  await tip('page', MAIN, repeated),
+)
+let pushSame = (objects: Obj[]) =>
+  send('page', DRAFT, undefined, sameTip, objects, true, repeatHost)
+let releaseSame = async () =>
+  await agent.tool('app_deploy', {
+    ...page1,
+    draft: (await meta(k).query(
+      line`.app_draft.app=${eids[`${repeated}/page`]}`,
+    ))[0]?.entity.eid,
+    message,
+  })
+let firstPush = await pushSame(same.objects)
+let whileOpen = await advertised()
+await agent.tool('app_files', { ...page1, op: 'discard' })
+let afterDiscard = await advertised()
+let discardedPush = await pushSame(same.objects)
+let discardedOpen = await openCommits()
+await releaseSame()
+let whileLive = await advertised()
+await agent.tool('app_rollback', { ...page1, version: 1 })
+let rolledBack = await served()
+let afterRollback = await advertised()
+// `main` still names the commit, so git has no objects to send.
+let mainAfterRollback = await tip('page', MAIN, repeated)
+let rollbackPush = await pushSame([])
+let rollbackOpen = await openCommits()
+await releaseSame()
+let servedAgain = await served()
 await k.stop()
+
+test('pushing a commit again opens a new draft once its draft was discarded', () => {
+  assertStringIncludes(firstPush.text, `ok ${DRAFT}`)
+  assertEquals([whileOpen, afterDiscard], [true, false])
+  assertStringIncludes(discardedPush.text, `ok ${DRAFT}`)
+  assertEquals(discardedOpen, [sameTip])
+})
+
+test('pushing a released commit again after a rollback opens a draft that releases', () => {
+  assertStringIncludes(rolledBack, '<h1>page one</h1>')
+  assertEquals([whileLive, afterRollback], [true, false])
+  assertEquals(mainAfterRollback, sameTip)
+  assertStringIncludes(rollbackPush.text, `ok ${DRAFT}`)
+  assertEquals(rollbackOpen, [sameTip])
+  assertStringIncludes(servedAgain, '<h1>page two</h1>')
+})
 
 test('a seed changed before the last pushed commit still reaches the store', () => {
   assertStringIncludes(shelfPush.text, `ok ${MAIN}`)

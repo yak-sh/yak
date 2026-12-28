@@ -41,6 +41,7 @@ import {
 import { type Drafting, pinRelease, wroteGitDraft } from './draft-files.ts'
 import { recordLive, recordPush } from './release-record.ts'
 import { ownBy } from './written.ts'
+import { draftRef } from './draft-ref.ts'
 import { filesAt } from './release-files.ts'
 import { caught } from '@yaks/workerd/defects'
 import { waiting } from '@yaks/workerd/waits'
@@ -104,6 +105,19 @@ let stageApp = async (
 ) => {
   let { app: standing, who } = await host.reacquire(space, app)
   let { bytes } = objectsOf(host.git)
+  // A push that saw no draft branch moves the ref a closed draft left.
+  let before = update.before
+  if (!before) {
+    let { stored, tip } = await draftRef(
+      host.directory,
+      held(host.rows, true),
+      standing!,
+    )
+    if (tip && tip != update.after) {
+      throw new BadPush('branch moved; pull before pushing again')
+    }
+    before = stored
+  }
   await refusing(app.slug, async () => {
     let files = await filesOf(() => atCommit(host.git, update.after))
     await wroteGitDraft(
@@ -115,13 +129,14 @@ let stageApp = async (
       (sha) => incoming.get(sha) ?? bytes.get(sha, 'blob'),
       {
         commit: update.after,
-        ref: advancing(app.eid, DRAFT, update.before, update.after),
+        ref: advancing(app.eid, DRAFT, before, update.after),
       },
       (_dir, _app, drafts) =>
         Promise.resolve(
           drafts
             .find((d) =>
-              update.before && d.commit == update.before && ownBy(who)(d)
+              d.commit && ownBy(who)(d) &&
+              (d.commit == update.before || d.commit == update.after)
             ) ?? null,
         ),
       host.clock,

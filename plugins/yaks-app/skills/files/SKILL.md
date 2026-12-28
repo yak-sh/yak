@@ -587,7 +587,8 @@ until it is erased.
 
 In an individual app clone, use `git push origin HEAD:draft`. This stages the
 commit for `app_deploy`, which releases the draft and advances the app’s `main`
-branch.
+branch. Once that draft is released or discarded, pushing the same commit again
+opens a new draft of it, unless the app is already serving that commit.
 
     app_deploy(app: 'church', base: 19, message: `Adds a Christmas services
     page and links it from the home page's menu.
