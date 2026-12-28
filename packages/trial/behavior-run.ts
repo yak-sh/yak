@@ -113,7 +113,14 @@ export let fixtureAsking = (
     let { lent } = await (providers ??= here(hosted(host)))
     let model = lent.providers?.[provider]
     if (!model || !opts.account) return model
-    let rows = await offeredTo(host.graph, provider)
+    let subscription = model.subscription
+    if (!subscription) {
+      throw new CallError(
+        'account',
+        `${provider} offers no subscription transport`,
+      )
+    }
+    let rows = await offeredTo(host.graph, subscription.plan)
     let row = rows.find((b) => nameOf(b) == opts.account)
     if (!row || !lent.account) {
       throw new CallError(
@@ -129,7 +136,7 @@ export let fixtureAsking = (
       account: row.entity.eid,
     }
     return pinned(
-      model,
+      subscription.model,
       String(comp(row, 'account').home),
       () => lent.account!(using),
     )
