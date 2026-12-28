@@ -604,7 +604,8 @@ let door = native(
 equal([door.serves!('quick'), door.serves!('other')], [true, false])
 let answer = await door.run('quick', { prompt: 'hi', max_tokens: 10 })
 equal((answer as { response: string }).response, 'Hi.')
-equal(settled, [0.125])
+// Past 272,000 input tokens, the whole request is billed at the long rate.
+equal(settled, [0.25])
 ```
 
 ## Chat Completions servers
