@@ -125,6 +125,7 @@ test('the configured Operator reviews and releases a content pencil proposal', a
     'app_proposal_review',
     'app_proposals',
     'proposal_source',
+    'tool_call',
   ])
   ok(JSON.stringify(model.asked[first + 2]).includes('Volunteer days'))
   // The platform queued the review: no person is named as its writer.

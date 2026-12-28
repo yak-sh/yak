@@ -218,12 +218,12 @@ test('a session wearing nothing keeps the instructions its first line chose', ()
 })
 
 test('a session is offered exactly the tools its persona and the personas it contains contain', () => {
-  equal(offered, ['task_new', 'read'])
+  equal(offered, ['task_new', 'read', 'tool_call'])
   equal(helped, offered)
 })
 
 test("a tool its persona gains is offered at the transcript's next ask", () => {
-  equal(gained, ['task_new', 'spend_show', 'read'])
+  equal(gained, ['task_new', 'spend_show', 'read', 'tool_call'])
 })
 
 test('a persona containing no tool leaves the runner its own', () => {
@@ -231,7 +231,7 @@ test('a persona containing no tool leaves the runner its own', () => {
 })
 
 test('a line that selected its own tools keeps them', () => {
-  equal(kept, ['search'])
+  equal(kept, ['search', 'tool_call'])
 })
 
 test('a transcript drops where a base kept elsewhere says so', async () => {

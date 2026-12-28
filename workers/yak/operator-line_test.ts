@@ -744,7 +744,7 @@ test("a text back from one of the fleet's numbers is a test account's, and a str
 test('a fresh text to the chosen voip.ms inbound number reaches only sign-up tools, and keywords preserve its opt-out', () => {
   assertEquals(
     signupOffered.map((t) => t.name).sort(),
-    signupTools(env, space, '', '').map((t) => t.name).sort(),
+    [...signupTools(env, space, '', '').map((t) => t.name), 'tool_call'].sort(),
   )
   assertEquals(signupBack.get('did'), '2695550111')
   assertEquals(signupBack.get('dst'), '2695550199')

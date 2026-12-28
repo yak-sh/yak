@@ -128,7 +128,7 @@ test("a visitor's talk with a villager is answered, bounded and theirs after sig
   let offered = v.asked[0].input.tools as { function: { name: string } }[]
   assertEquals(
     offered.map((t) => t.function.name).sort(),
-    [...GUEST_TOOLS].sort(),
+    [...GUEST_TOOLS, 'tool_call'].sort(),
   )
   // The job is the villager's own, and the visitor's page can tell it came of
   // their talk; nobody else reads the talk, the app's owner included.

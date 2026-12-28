@@ -131,14 +131,14 @@ test('embedded Operator chat saves and shares only as the visitor and charges th
     (v.asked[n].input.tools as { function: { name: string } }[]).map((t) =>
       t.function.name
     ).sort()
-  equal(tools(0), ['add_program'])
+  equal(tools(0), ['add_program', 'tool_call'])
   ok((await v.spent()).meter!.visitors! > 0)
   await set('signed-in')
   equal((await chat(guest)).status, 401)
   command = 'add_notebook'
   let second = await send(signed)
   equal(second.lines.map((l) => l.text), [ask.say, 'Open result', 'Saved.'])
-  equal(tools(2), ['add_notebook', 'add_program'])
+  equal(tools(2), ['add_notebook', 'add_program', 'tool_call'])
   let [note] = await v.read('.notebook&*', person)
   equal((note.created as { by: string }).by, person)
   await dir.stamp({

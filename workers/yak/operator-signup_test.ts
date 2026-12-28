@@ -174,7 +174,8 @@ test('a text to a space is answered by keyword, kept quiet after STOP, and other
 
 test('a text from someone with no seat in the space runs as them, with only form tools', async () => {
   equal([accepted, redelivered], [true, false])
-  equal([tools(0), tools(1)], [FORMS, FORMS])
+  let held = [...FORMS, 'tool_call']
+  equal([tools(0), tools(1)], [held, held])
   equal([asked(stranger).length, asked(walkIn).length], [1, 1])
   equal(replies, ['Which form would you like?', 'Which form would you like?'])
   ok(!JSON.stringify(seen.slice(0, 2)).includes('Private member tool'))

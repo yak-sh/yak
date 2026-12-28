@@ -850,7 +850,7 @@ test('a model calls only the commands marked for it, as the person who asked', a
   )
   assertEquals(v.asked.length, 2)
   let offered = v.asked[0].input.tools as { function: { name: string } }[]
-  assertEquals(offered.map((t) => t.function.name), ['set_mood'])
+  assertEquals(offered.map((t) => t.function.name), ['set_mood', 'tool_call'])
   let [mood] = await v.read('.mood&*')
   // `$session` is the transcript whose turn made the call.
   assertEquals(mood.mood, { feeling: 'glad', of: s, speaker: 'smith' })
