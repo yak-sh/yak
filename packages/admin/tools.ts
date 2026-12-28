@@ -1327,9 +1327,9 @@ export let runs = (
         })
         : await storeQuery(at.bearer, String(a.where), filters)
       // What the answer lacks is also said where a pipe through jq shows it.
-      // A count, tally or distinct answers an object, with no rows to read.
-      for (let row of Array.isArray(rows) ? rows as Bundle[] : []) {
-        let body = row.entity.eid == '$said' && (row.content as Comp)?.body
+      // A batch wraps each answer; aggregates do not carry an entity.
+      for (let row of Array.isArray(rows) ? rows.flat() as Bundle[] : []) {
+        let body = row.entity?.eid == '$said' && (row.content as Comp)?.body
         if (body) note(String(body))
       }
       return [valued(call, { result: rows })]

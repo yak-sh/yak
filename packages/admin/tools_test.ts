@@ -1061,6 +1061,34 @@ test('the Git store is read through the platform’s own door', async () => {
   }
 })
 
+test('an admin query returns mixed batch answers intact', async () => {
+  let { host, kept, ask } = await box()
+  try {
+    await kept(ADMIN)
+    let rows = [[{ entity: { eid: '97d31ac6-ffce-46ef-b88f-f31868df02a6' } }], {
+      count: 1,
+    }]
+    await answering(() => Response.json(rows), async () => {
+      let answer = await ask('admin_query', {
+        where: 'yak/git',
+        filters: ['.unreached; .unreached .count'],
+        as: ADMIN,
+      })
+      equal(
+        structured(
+          adminDoc.$defs!.admin_query as Comp,
+          readable(host.vocab)(answer),
+        ),
+        {
+          result: rows,
+        },
+      )
+    })
+  } finally {
+    await host.close()
+  }
+})
+
 test("an app's vocabulary is read from its store's vocab door, never probed for", async () => {
   let { host, kept, ask } = await box()
   try {
