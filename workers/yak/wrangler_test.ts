@@ -4,7 +4,8 @@ import { assertEquals } from '@std/assert'
 import { DASHBOARD_WARM_VERSION } from '@yaks/platform/routes'
 import { catalogKey, toolkits } from '@yaks/esbuild/plan'
 import { digest } from '@yaks/graph/sha256'
-import { keptCatalog, warmDashboard } from './wrangler.ts'
+import { postDeployProbe, stillFailing } from '@yaks/cloudflare/steps'
+import { door, keptCatalog, warmDashboard } from './wrangler.ts'
 
 test('the dashboard warm targets the promoted version without signing in', async () => {
   let version = crypto.randomUUID()
@@ -35,6 +36,58 @@ test('the dashboard warm targets the promoted version without signing in', async
   )
   assertEquals(await warm(crypto.randomUUID()), false)
   assertEquals(await warm(version, false), false)
+})
+
+test('a committed restore hold changes only the post-deploy check for its own environment', async () => {
+  let stagingOnly = '[env.staging.vars]\nRESTORE = "on"'
+  let productionOnly = '[vars]\nRESTORE = "on"'
+  assertEquals(postDeployProbe(door, stagingOnly), door.probes.production)
+  assertEquals(
+    postDeployProbe(door, productionOnly, 'staging'),
+    door.probes.staging,
+  )
+  assertEquals(
+    postDeployProbe(door, '[env.staging.vars]\nRESTORE = "off"', 'staging'),
+    door.probes.staging,
+  )
+
+  for (
+    let { env, config, url } of [
+      {
+        env: 'staging',
+        config: stagingOnly,
+        url: 'https://yaks.fyi/_restore/directory',
+      },
+      {
+        env: undefined,
+        config: productionOnly,
+        url: 'https://yaks.app/_restore/directory',
+      },
+    ]
+  ) {
+    let probe = postDeployProbe(door, config, env)!
+    let check = (status: number, body: string) =>
+      stillFailing(probe, {
+        get: (at, init) => {
+          let req = new Request(at, init)
+          assertEquals([req.url, req.method, req.redirect], [
+            url,
+            'POST',
+            'manual',
+          ])
+          assertEquals(req.headers.get('authorization'), null)
+          return Promise.resolve(new Response(body, { status }))
+        },
+        tries: 1,
+      })
+    assertEquals(await check(403, 'the restore key is required'), null)
+    assertEquals(
+      await check(403, 'blocked at the edge'),
+      `${url}: 403 with an unexpected response body`,
+    )
+    assertEquals(await check(404, 'not held'), `${url}: 404, expected 403`)
+    assertEquals(await check(503, 'unavailable'), `${url}: 503, expected 403`)
+  }
 })
 
 test('a deploy keeps its catalog by the digest a compile makes of its toolkit.json', async () => {

@@ -2,6 +2,8 @@
 // becomes the steps that upload a version, put it live and apply its triggers.
 import { command as spawnCommand } from '@yaks/process/command'
 import { sleep } from '@yaks/fp'
+import { vars } from './deployed.ts'
+import type { Door, Probe } from './door.ts'
 import {
   command,
   DEPLOY_ATTEMPTS,
@@ -175,30 +177,63 @@ export let stagedDeploy = async (
  * preparation, so waiting costs the deploy nothing. */
 export let PROBE_WAIT = 10_000
 
-/** Why `url` shows production failing (no answer within `wait`, or a 5xx), or
- * null when it answers. */
+/** Check the state this deploy intends for its environment. Wrangler does not
+ * inherit top-level vars into a named environment. */
+export let postDeployProbe = (
+  { probes, held }: Pick<Door, 'probes' | 'held'>,
+  config: string,
+  env?: string,
+): Probe | string | undefined => {
+  let at = env ?? 'production'
+  return held && vars(config, env)[held.variable] === held.value
+    ? held.probes[at] ?? probes[at]
+    : probes[at]
+}
+
+/** Why the probe failed, or null when the Worker answers as expected. A plain
+ * liveness URL accepts any response below 500. */
 export let failing = async (
-  url: string,
+  probe: Probe | string,
   get: typeof fetch = fetch,
   wait: number = PROBE_WAIT,
 ): Promise<string | null> => {
-  let res = await get(url, {
-    redirect: 'manual',
-    signal: AbortSignal.timeout(wait),
-  }).catch((e: Error) => e)
-  if (res instanceof Error) {
+  let { url, method, expect } = typeof probe == 'string'
+    ? { url: probe }
+    : probe
+  try {
+    let res = await get(url, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(wait),
+      ...(method ? { method } : {}),
+    })
+    if (res.status === expect?.status && expect.body !== undefined) {
+      return await res.text() === expect.body
+        ? null
+        : `${url}: ${res.status} with an unexpected response body`
+    }
+    await res.body?.cancel()
+    return expect
+      ? res.status === expect.status
+        ? null
+        : `${url}: ${res.status}, expected ${expect.status}`
+      : res.status >= 500
+      ? `${url}: ${res.status}`
+      : null
+  } catch (e) {
     return `${url}: ${
-      res.name == 'TimeoutError' ? `no answer in ${wait / 1000} s` : res.message
+      e instanceof Error && e.name == 'TimeoutError'
+        ? `no answer in ${wait / 1000} s`
+        : e instanceof Error
+        ? e.message
+        : String(e)
     }`
   }
-  await res.body?.cancel()
-  return res.status >= 500 ? `${url}: ${res.status}` : null
 }
 
-/** Why `url` still fails after a version went live, or null once it answers.
- * Asked `tries` times: a version just put live starts cold. */
+/** Why the probe still fails after a version went live, or null once it
+ * answers. Asked `tries` times: a version just put live starts cold. */
 export let stillFailing = async (
-  url: string,
+  probe: Probe | string,
   { get = fetch, wait = sleep, tries = 3 }: {
     get?: typeof fetch
     wait?: (ms: number) => Promise<unknown>
@@ -206,7 +241,7 @@ export let stillFailing = async (
   } = {},
 ): Promise<string | null> => {
   for (let left = tries;; left--) {
-    let why = await failing(url, get)
+    let why = await failing(probe, get)
     if (!why || left <= 1) return why
     await wait(2_000)
   }
@@ -225,7 +260,7 @@ export let updateMode = async (
   let why = await failing(url, get, wait)
   note(
     why
-      ? `production is failing (${why}); Durable Objects take this deploy immediately`
+      ? `The deploy probe failed (${why}); Durable Objects take this deploy immediately`
       : `${url} answers`,
   )
   return why ? [UPDATE_MODE, 'immediate'] : []

@@ -51,6 +51,7 @@ import {
   deploying,
   descendants,
   forwarded,
+  postDeployProbe,
   runStep,
   stagedDeploy,
   stillFailing,
@@ -70,7 +71,7 @@ import {
   WRANGLER,
 } from './wrangler.ts'
 
-export type { Assets, Door, Hosts, Owners } from './door.ts'
+export type { Assets, Door, Hosts, Owners, Probe } from './door.ts'
 
 type Headers = () => Promise<Record<string, string>>
 
@@ -586,11 +587,14 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
   // Cloudflare takes an upload whose lazily opened modules cannot load, so only
   // a request shows that a version works. The version stays live: whether to
   // roll back is an agent's decision, and this failure is what tells one.
-  let probe = door.probes[at ?? 'production']
-  let why = live && probe && !look?.declined()
-    ? await stillFailing(probe)
-    : null
-  if (why) throw new Error(`${DOWN} (${live!.version}): ${why}`)
+  if (live && !look?.declined()) {
+    let env = at ?? 'production'
+    let probe = bare(argv) && door.held
+      ? postDeployProbe(door, toml(door), at)
+      : door.probes[env]
+    let why = probe && await stillFailing(probe)
+    if (why) throw new Error(`${env} ${DOWN} (${live.version}): ${why}`)
+  }
   // Everything else is live. The door still fails, so the build is reported.
   if (!code && kept.length) throw new Error(kept.join('; '))
   return code

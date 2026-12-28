@@ -9,7 +9,12 @@ import { command as spawnCommand } from '@yaks/process/command'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { installed } from '@yaks/cli/dependencies'
-import { type Door, type Hosts, wrangle } from '@yaks/cloudflare/deploy'
+import {
+  type Door,
+  type Hosts,
+  type Probe,
+  wrangle,
+} from '@yaks/cloudflare/deploy'
 import { readiness, timed } from '@yaks/cloudflare/lanes'
 import {
   bindObjectHosts,
@@ -160,6 +165,14 @@ export let keptCatalog = async (
   return { [catalogKey(await digest(kit))]: '_compiler/packages.json' }
 }
 
+// The restore door proves the held Worker started without opening the
+// directory or sending a restore key. Other 403s do not prove it is held.
+let restoreProbe = (host: string): Probe => ({
+  url: `https://${host}/_restore/directory`,
+  method: 'POST',
+  expect: { status: 403, body: 'the restore key is required' },
+})
+
 // The Workers this one is a contract with, deployed from the same commit and
 // to the same environment, so no Worker is ever deployed by hand: yak-out
 // (outbound/) is this Worker's dispatch namespace's outbound Worker, handing
@@ -224,6 +237,14 @@ export let door: Door = {
   probes: {
     production: 'https://yourname.yaks.app/recipes/api/me',
     staging: 'https://yourname.yaks.fyi/recipes/api/me',
+  },
+  held: {
+    variable: 'RESTORE',
+    value: 'on',
+    probes: {
+      production: restoreProbe('yaks.app'),
+      staging: restoreProbe('yaks.fyi'),
+    },
   },
   prepare,
   bundle: (name, output, meta, entry, apart = []) =>

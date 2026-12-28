@@ -200,9 +200,9 @@ export let failure = (lines: string[]): Failure => {
  * everything else is live. */
 export let KEPT = 'keeps serving its last version'
 
-/** What a deploy says when production fails on the version it put live. It
+/** What a deploy says when its environment fails on the version it put live. It
  * outranks any other error in the log. */
-export let DOWN = 'production is failing on the version just put live'
+export let DOWN = 'is failing on the version just put live'
 
 /** What a failure left deployed: staging deploys after production, so its
  * failure leaves production's deploy standing, and the kernel's triggers are

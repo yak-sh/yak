@@ -631,6 +631,27 @@ test('builds: triggers that failed are named, and the version that went live is 
   )
 })
 
+test('builds: a failed post-deploy probe names the environment and says the version is live', () => {
+  for (let env of ['staging', 'production']) {
+    let step = env == 'staging' ? 'deploy staging' : 'deploy yak'
+    let reason =
+      `${env} is failing on the version just put live (v1): https://example.com/me: 503`
+    let failed = failure([
+      `--- ${step}`,
+      `error: Uncaught (in promise) Error: ${reason}`,
+      'Failed: error occurred while running deploy command',
+    ])
+    assertEquals(failed, {
+      step,
+      reason: `Uncaught (in promise) Error: ${reason}`,
+    })
+    assertEquals(
+      deployed(failed),
+      'the new version serves and fails: roll back or fix forward',
+    )
+  }
+})
+
 test('builds: a container left on its last version does not deny the deploy', () => {
   assertEquals(
     deployed(failure([

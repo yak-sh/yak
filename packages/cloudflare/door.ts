@@ -58,6 +58,13 @@ export type Assets = {
   bucket: string
 }
 
+/** An HTTP check whose answer proves the Worker is in its intended state. */
+export type Probe = {
+  url: string
+  method?: string
+  expect?: { status: number; body?: string }
+}
+
 export type Door = {
   /** The main Worker's directory, which holds its wrangler.toml. */
   root: string
@@ -83,6 +90,12 @@ export type Door = {
   executor: { config: string; binding: string; publish: () => Promise<number> }
   /** An address in each environment that answers when the Worker is well. */
   probes: Record<string, string>
+  /** The alternate post-deploy checks when a committed var puts the Worker on hold. */
+  held?: {
+    variable: string
+    value: string
+    probes: Record<string, Probe>
+  }
   /** Start making what the bundles and uploads read. */
   prepare: () => Ready
   /** Bundle `entry` into `output`, writing esbuild's account of it to `meta`.
