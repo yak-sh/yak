@@ -1,9 +1,9 @@
 # @yaks/speech
 
 Speech to text, text to speech and speech to speech, with each provider given as
-data: Deepgram, OpenAI, ElevenLabs, OpenRouter and Google. One implementation
-calls any provider described that way. The key is an argument; nothing here
-reads the environment.
+data: Deepgram, OpenAI, ElevenLabs, OpenRouter, Google and Gemini. One
+implementation calls any provider described that way. The key is an argument;
+nothing here reads the environment.
 
 The terms the rest of this page uses:
 
@@ -83,6 +83,12 @@ equal(heard.dollars, 0.0043)
   Live hears and speaks at once, taking its own turns. It is asked in a Google
   Cloud project (`placed`), with a service account's short-lived token as the
   key.
+- `GEMINI`: the Gemini API's own Live models, on an API key sent as
+  `x-goog-api-key`. Gemini Live 1 (`gemini-live-1`) talks a turn at a time and
+  is priced by the token; Gemini Live Duplex 1 (`gemini-live-duplex-1`) hears
+  and speaks at once, at $0.09 a minute with silence counted, its thinking
+  billed by the token. It hears no recording and speaks no text (`hear` and
+  `speak` are absent).
 
 ## Speaking
 
@@ -373,6 +379,12 @@ gpt-6.2-sol), it hands its work to that larger model on the provider's side
 instead, which searches the web itself and calls `tools` through
 `told.call(name, args)`, each answer letting its work go on. It is priced by the
 minute, and its backend by the token.
+
+Gemini Live 1 ends its turns itself, so it is a `Duplex` entry too. Gemini Live
+Duplex 1 takes no words once its session is on (`Talk.wordless`): its greeting
+is in its instructions, what `say` and `tell` are given goes with the next work
+it is answered, and it fills its own waits. So a goodbye at a call's time limit
+goes unsaid.
 
 ## Checking a setup
 

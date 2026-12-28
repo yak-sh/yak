@@ -257,6 +257,13 @@ export let speechDoor = <E extends SpeechEnv>(
           }),
         })
       }
+      if (!on.provider.hear) {
+        return json(
+          400,
+          'bad_request',
+          `${on.provider.title} hears no recordings: name another provider`,
+        )
+      }
       let type = req.headers.get('content-type') ?? ''
       if (type.startsWith('application/json')) {
         let body = await req.json().catch(() => null) as { blob?: unknown }

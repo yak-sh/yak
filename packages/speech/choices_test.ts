@@ -60,6 +60,23 @@ test('Google’s voices, Gemini 3.8 Live and its voice models are offered where 
   ])
 })
 
+test('Gemini’s two talkers are offered where its key is, and their voice gives way to one an Operator’s own model speaks', () => {
+  let gemini = on('gemini', 'deepgram')
+  equal(call(undefined, gemini).ways.map((w) => w.model), [
+    'gemini-live-1',
+    'gemini-live-duplex-1',
+    HAIKU,
+    SONNET,
+    OPUS,
+  ])
+  let of = (voice_model: string) => {
+    let s = setupOf(gemini, { voice: 'Fola', voice_model })
+    return [s.provider.name, s.voice, s.hears.name, s.speaker, s.duplex]
+  }
+  equal(of('gemini-live-duplex-1'), ['gemini', 'Fola', 'deepgram', '', true])
+  equal(of(HAIKU), ['deepgram', 'aura-2-draco-en', 'deepgram', 'aura-2', false])
+})
+
 test('an Operator’s setup: its voice names the provider, its pace how fast it speaks, and its model whether that provider talks', () => {
   let of = (
     voice?: string,

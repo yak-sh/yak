@@ -330,7 +330,7 @@
       "input": {
         "provider": {
           "type": "string",
-          "description": "deepgram, openai or google"
+          "description": "deepgram, openai, google or gemini"
         },
         "model": {
           "type": "string",

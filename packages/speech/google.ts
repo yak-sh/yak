@@ -12,9 +12,8 @@
 // https://docs.cloud.google.com/gemini/platform/models/live-api
 // https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-live
 //
-// The Gemini API's own Live models (gemini-live-1, gemini-live-duplex-1)
-// speak the same Live wording (`live`) at another address with another key,
-// so a talker for them reads its messages with the same `heard`.
+// The Gemini API's own Live models (gemini-live-1, gemini-live-duplex-1) are
+// in gemini.ts; gemini-live-1 talks in the same wording (`liveTalker`).
 import {
   type Cue,
   type Format,
@@ -23,6 +22,7 @@ import {
   type Said,
   type Setup,
   SpeechError,
+  type Talker,
   type Voice,
 } from './mod.ts'
 import { base64, recoded, unbase64, wav } from './audio.ts'
@@ -69,8 +69,8 @@ let HOST = `aiplatform.${REGION}.rep.googleapis.com`
 let TOKENS = 25
 
 // Live's audio: 16-bit PCM heard at 16 kHz and said at 24 kHz.
-let HEARS: Raw = { encoding: 'linear16', rate: 16000 }
-let SAYS: Raw = { encoding: 'linear16', rate: 24000 }
+export let HEARS: Raw = { encoding: 'linear16', rate: 16000 }
+export let SAYS: Raw = { encoding: 'linear16', rate: 24000 }
 
 // What a minute of Gemini 3.8 Live costs per million tokens, by modality;
 // its thought is text out.
@@ -83,6 +83,9 @@ type Count = { modality?: string; tokenCount?: number }
 type Usage = {
   promptTokensDetails?: Count[]
   candidatesTokensDetails?: Count[]
+  // the Gemini API's name for them
+  responseTokensDetails?: Count[]
+  cacheTokensDetails?: Count[]
   thoughtsTokenCount?: number
 }
 
@@ -93,9 +96,11 @@ let priced = (counts: Count[] = [], rates: Record<string, number>) =>
   )
 
 // What a Live turn cost: the whole session so far is heard again each turn.
-let liveCost = (u: Usage) =>
-  (priced(u.promptTokensDetails, LIVE.in) +
-    priced(u.candidatesTokensDetails, LIVE.out) +
+// What is cached is among it, at `cached` of the price.
+let liveCost = (u: Usage, cached: number) =>
+  (priced(u.promptTokensDetails, LIVE.in) -
+    priced(u.cacheTokensDetails, LIVE.in) * (1 - cached) +
+    priced(u.responseTokensDetails ?? u.candidatesTokensDetails, LIVE.out) +
     (u.thoughtsTokenCount ?? 0) * LIVE.out.TEXT) / 1e6
 
 type Message = {
@@ -130,7 +135,7 @@ let parsed = (data: unknown): Message => {
 
 // What the caller hands over: a talking model's tool, which is whoever runs
 // the call (`Said.delegated`).
-let DELEGATE = {
+export let DELEGATE = {
   name: 'delegate',
   description:
     'Hand to your backend, the Operator’s own work, what the caller wants done, found, remembered or changed, or a question you cannot answer yourself. It answers in a while; say what it answers in your own voice.',
@@ -146,7 +151,7 @@ let DELEGATE = {
 }
 
 // What Gemini Live is asked for as its session opens.
-let greet = (text: string) =>
+export let greet = (text: string) =>
   `Say exactly this to the caller now, word for word: "${text}" Then pause and listen.`
 
 let realtime = (input: object) => JSON.stringify({ realtimeInput: input })
@@ -159,8 +164,8 @@ let realtime = (input: object) => JSON.stringify({ realtimeInput: input })
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { GOOGLE } from '@yaks/speech'
- * let live = GOOGLE.talk![0]
- * let read = (m: object) => live.read(JSON.stringify(m), 'gemini-3.8-live')
+ * let live = GOOGLE.talk![0].reader()
+ * let read = (m: object) => live(JSON.stringify(m), 'gemini-3.8-live')
  * equal(read({ setupComplete: {} }), [{ ready: true }])
  * equal(read({ serverContent: { inputTranscription: { text: 'Hi' } } }), [{ hearing: 'Hi' }])
  * equal(read({ toolCall: { functionCalls: [{ id: 'c1', name: 'delegate' }] } }), [{ delegated: 'c1' }])
@@ -171,7 +176,7 @@ let realtime = (input: object) => JSON.stringify({ realtimeInput: input })
  * }), [{ done: true }, { spent: 12 }])
  * ```
  */
-let heard = (data: unknown): Said[] => {
+let heard = (cached = 1) => (data: unknown): Said[] => {
   let m = parsed(data)
   let said: Said[] = []
   if (m.setupComplete) said.push({ ready: true })
@@ -192,7 +197,7 @@ let heard = (data: unknown): Said[] => {
     if (f.id) said.push({ delegated: f.id })
   }
   if (c.turnComplete) said.push({ done: true })
-  if (m.usageMetadata) said.push({ spent: liveCost(m.usageMetadata) })
+  if (m.usageMetadata) said.push({ spent: liveCost(m.usageMetadata, cached) })
   if (m.error) said.push({ error: String(m.error.message) })
   return said
 }
@@ -321,6 +326,69 @@ let changing = (change: (bytes: Uint8Array) => Uint8Array) =>
       if (bytes.length) out.enqueue(bytes)
     },
   })
+
+/** A model that talks over Gemini's Live wording (`BidiGenerateContent`), on
+ * Vertex AI or the Gemini API: `named` is a model as its setup names it, and
+ * `cached` the share of its price a token heard again from cache costs. It
+ * ends its turns itself, so it is a `Duplex` here even where Google calls it
+ * turn-based. */
+export let liveTalker = (o: {
+  models: string[]
+  voice: string
+  voices: Voice[]
+  path: string
+  named: (model: string) => string
+  cached?: number
+}): Talker => ({
+  models: o.models,
+  duplex: true,
+  // Priced by the tokens each turn reports (`spent`), not the minute.
+  perMinute: 0,
+  voice: o.voice,
+  voices: o.voices,
+  speeds: { min: 1, max: 1 },
+  wire: { hears: HEARS, says: SAYS },
+  path: () => o.path,
+  opening: (setup: Setup) => [JSON.stringify({
+    setup: {
+      model: o.named(setup.model),
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: { prebuiltVoiceConfig: { voiceName: setup.voice } },
+        },
+      },
+      systemInstruction: { parts: [{ text: setup.instructions }] },
+      tools: [{ functionDeclarations: [DELEGATE] }],
+      inputAudioTranscription: setup.words?.length
+        ? { customVocabulary: setup.words }
+        : {},
+      outputAudioTranscription: {},
+      // A session's audio fills its context in about 15 minutes; the
+      // oldest of it then gives way.
+      contextWindowCompression: { slidingWindow: {} },
+    },
+  })],
+  audio: (bytes) =>
+    realtime({ audio: { data: base64(bytes), mimeType: MIME } }),
+  reader: () => heard(o.cached),
+  answer: (call, output) => [answered(call, output)],
+  result: (call, output) => [answered(call, output)],
+  backends: [],
+  say: (text) => [
+    realtime({
+      text: `Say this to the caller now, in your own words: ${text}`,
+    }),
+  ],
+  opens: (text) => [realtime({ text: greet(text) })],
+  // Words it knows from now on, with no answer asked for.
+  tell: (text) => [JSON.stringify({
+    clientContent: {
+      turns: [{ role: 'user', parts: [{ text }] }],
+      turnComplete: false,
+    },
+  })],
+})
 
 /** Google's speech models on Vertex AI in Google Cloud `project`. */
 let google = (project: string): Provider => {
@@ -470,56 +538,15 @@ let google = (project: string): Provider => {
       },
       media: (format) => format.encoding == 'mp3' ? 'audio/wav' : undefined,
     },
-    talk: [{
-      models: ['gemini-3.8-live'],
-      duplex: true,
-      // Priced by the tokens each turn reports (`spent`), not the minute.
-      perMinute: 0,
-      voice: 'Charon',
-      voices: VOICES,
-      speeds: { min: 1, max: 1 },
-      wire: { hears: HEARS, says: SAYS },
-      path: () => live,
-      opening: (setup: Setup) => [JSON.stringify({
-        setup: {
-          model: model(setup.model),
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: { prebuiltVoiceConfig: { voiceName: setup.voice } },
-            },
-          },
-          systemInstruction: { parts: [{ text: setup.instructions }] },
-          tools: [{ functionDeclarations: [DELEGATE] }],
-          inputAudioTranscription: setup.words?.length
-            ? { customVocabulary: setup.words }
-            : {},
-          outputAudioTranscription: {},
-          // A session's audio fills its context in about 15 minutes; the
-          // oldest of it then gives way.
-          contextWindowCompression: { slidingWindow: {} },
-        },
-      })],
-      audio: (bytes) =>
-        realtime({ audio: { data: base64(bytes), mimeType: MIME } }),
-      read: heard,
-      answer: (call, output) => [answered(call, output)],
-      result: (call, output) => [answered(call, output)],
-      backends: [],
-      say: (text) => [
-        realtime({
-          text: `Say this to the caller now, in your own words: ${text}`,
-        }),
-      ],
-      opens: (text) => [realtime({ text: greet(text) })],
-      // Words it knows from now on, with no answer asked for.
-      tell: (text) => [JSON.stringify({
-        clientContent: {
-          turns: [{ role: 'user', parts: [{ text }] }],
-          turnComplete: false,
-        },
-      })],
-    }],
+    talk: [
+      liveTalker({
+        models: ['gemini-3.8-live'],
+        voice: 'Charon',
+        voices: VOICES,
+        path: live,
+        named: model,
+      }),
+    ],
   }
 }
 

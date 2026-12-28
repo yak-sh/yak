@@ -7,6 +7,7 @@ import { CallError } from '@yaks/tools/errors'
 import {
   DEEPGRAM,
   ELEVENLABS,
+  GEMINI,
   GOOGLE,
   inTheirLanguage,
   OPENAI,
@@ -20,7 +21,13 @@ import type { Calls, Offer } from './ui.ts'
 
 /** The providers a host may keep a key of its own for, in the order their
  * voices are listed. */
-export let PROVIDERS: Provider[] = [DEEPGRAM, OPENAI, ELEVENLABS, GOOGLE]
+export let PROVIDERS: Provider[] = [
+  DEEPGRAM,
+  OPENAI,
+  ELEVENLABS,
+  GOOGLE,
+  GEMINI,
+]
 
 /** Whether a provider is on here: its host holds a key for it. */
 export type On = (provider: Provider) => boolean
@@ -39,6 +46,7 @@ export type CallSetup = {
   provider: Provider
   voice: string
   hears: Provider
+  /** the model that says its answers, empty where its provider only talks */
   speaker: string
   pace: string
   speed: number
@@ -129,6 +137,16 @@ let WAYS: Way[] = [
     model: 'gemini-3.8-live',
     about:
       'Google’s: listens while it talks, like GPT-Live, its first word as quick. About $0.015 a minute early in a call, more as the call goes on, since each reply hears the call so far again. Google’s voices only, at its own pace.',
+  },
+  {
+    model: 'gemini-live-1',
+    about:
+      'Google’s newest that takes turns: you can cut in, and it speaks 70+ languages. Audio $3 in, $12 out per 1M tokens, about $0.005 a minute heard and $0.018 spoken, more as the call goes on. Speaks as Fola, at its own pace.',
+  },
+  {
+    model: 'gemini-live-duplex-1',
+    about:
+      'Google’s first that truly listens while it talks, and murmurs along as you speak. Best in English. $0.09 a minute, silence included, its thinking billed apart. It takes no words mid-call, so news that comes unasked waits for your next request. Speaks as Fola, at its own pace.',
   },
   {
     model: CALL_MODELS[0],
@@ -260,6 +278,7 @@ let OFFERED = [
   ...VOICES.filter((v) => v.provider == OPENAI).map((v) => v.id),
   'Charon',
   'Kore',
+  'Fola',
   'JBFqnCBsd6RMkjVDRZzb',
   'onwK4e9ZLuTAKqWW03F9',
   'Xb7hH8MSUJpSbSDYk0k2',
@@ -408,7 +427,10 @@ export let setupOf = (
   // provider's gives way to its own, as the model is the platform's choice.
   let talker = VOICES.find((v) => talkerOf(v.provider, model))?.provider
   let own = talker && talkerOf(talker, model)!.voice
-  let picked = VOICES.find((v) => v.id == space.voice)
+  // Nor does a voice only a talking model speaks answer for one that isn't.
+  let picked = VOICES.find((v) =>
+    v.id == space.voice && (!!talker || !!v.provider.speak)
+  )
   let voice = (!talker || picked?.provider == talker ? picked : undefined) ??
     VOICES.find((v) => v.id == (own ?? BUTLERS[0])) ?? voiceOf(BUTLERS[0])
   // Nobody picked one: a voice in the person's language, where the model
@@ -433,12 +455,14 @@ export let setupOf = (
       ? provider
       : PROVIDERS.find((p) => p.turns.length && on(p)) ??
         provider,
-    speaker: speakerOf(
-      provider,
-      [space.voice_speaker, ...SPEAKERS.map((s) => s.model)].find((m) =>
-        !!m && models.includes(m)
-      ),
-    ).model,
+    speaker: provider.speak
+      ? speakerOf(
+        provider,
+        [space.voice_speaker, ...SPEAKERS.map((s) => s.model)].find((m) =>
+          !!m && models.includes(m)
+        ),
+      ).model
+      : '',
     pace: pace.id,
     speed: pace.speed,
     model,

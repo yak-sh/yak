@@ -29,7 +29,7 @@ let turnsOf = (segments: Segment[]): Turn[] =>
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { OPENROUTER } from '@yaks/speech'
- * equal(OPENROUTER.hear.read({
+ * equal(OPENROUTER.hear!.read({
  *   text: 'Hello there. Hi.',
  *   duration: 3.1,
  *   segments: [

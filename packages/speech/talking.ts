@@ -153,7 +153,8 @@ export let talking = (o: Talking): Call => {
   }
   let working = async <T>(read: () => Promise<T>, speaking = true) => {
     activity('working')
-    let work = speaking ? feedback.work() : undefined
+    // A model that takes no words mid-call fills its own waits.
+    let work = speaking && !talker?.wordless ? feedback.work() : undefined
     try {
       if (work) await work.ready
       return await read()

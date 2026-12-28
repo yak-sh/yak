@@ -684,7 +684,7 @@ export let OPENAI: Provider = {
         type: 'input_audio_buffer.append',
         audio: base64(bytes),
       }),
-    read: (data, model) => {
+    reader: () => (data, model) => {
       let e = parsed(data)
       let said: Said[] = []
       switch (e.type) {
@@ -890,7 +890,7 @@ export let OPENAI: Provider = {
         type: 'session.input_audio.append',
         audio: base64(bytes),
       }),
-    read: (data, _, backend) => {
+    reader: () => (data, _, backend) => {
       let e = parsed(data) as Event & {
         delegation?: { id?: string; target?: string }
         event?: {

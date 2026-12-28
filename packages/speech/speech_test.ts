@@ -11,6 +11,7 @@ import {
   ELEVENLABS,
   type Fired,
   type Format,
+  GEMINI,
   hangup,
   hear,
   type Keyed,
@@ -1832,6 +1833,78 @@ test('GPT-Live is asked to say what comes while the caller talks once they are q
   stream.close()
 })
 
+test('Gemini Live Duplex 1 greets from its setup, is told words with the work it is answered, and costs its minutes and thinking', async () => {
+  let s = socket()
+  let asked: string[] = [], heard: string[] = [], header: unknown
+  let stream = talk({
+    provider: GEMINI,
+    key: 'k1',
+    model: 'gemini-live-duplex-1',
+    format: MULAW,
+    instructions: 'Be brief.',
+    opens: 'Hello there.',
+    open: (url, key) => {
+      header = [key.header, key.authorization]
+      return s.open(url, key)
+    },
+    told: {
+      audio: () => {},
+      call: () => Promise.resolve(''),
+      heard: (text) => void heard.push(text),
+      delegate: (text) => {
+        asked.push(text)
+        return Promise.resolve('Two.')
+      },
+    },
+  })
+  let tell = (event_type: string, more = {}) =>
+    s.fire('message', JSON.stringify({ event_type, ...more }))
+  s.fire('open')
+  equal(header, ['x-goog-api-key', 'k1'])
+  equal(s.opened[0].url.endsWith('/v1beta/interactions/live'), true)
+  let [setup] = s.json()
+  equal([setup.event_type, setup.store], ['interaction.create', false])
+  equal(setup.system_instruction.includes('Hello there.'), true)
+  tell('interaction.created')
+  equal(stream.wordless, true)
+  stream.say('Shipped three.', 'the Operator')
+  equal(s.json().length, 1)
+  tell('output.transcript.start', { transcript_id: 'u', source: 'user' })
+  tell('output.transcript.delta', { transcript_id: 'u', text: 'How many?' })
+  tell('function_call', { call_id: 'c1', name: 'delegate' })
+  await until(() => s.json().length == 2)
+  equal([asked, heard], [['How many?'], ['How many?']])
+  equal(s.json()[1], {
+    event_type: 'function_result',
+    call_id: 'c1',
+    name: 'delegate',
+    is_error: false,
+    result: {
+      output: 'From the Operator:\nShipped three.\n\nFrom the delegate:\nTwo.',
+    },
+  })
+  tell('interaction.status_update', {
+    usage: { total_audio_seconds: 60, total_output_tokens: 1000 },
+  })
+  equal(stream.close().dollars.toFixed(4), '0.0975')
+})
+
+test('Gemini Live 1 prices what it hears again from cache at a twentieth', () => {
+  let read = GEMINI.talk![0].reader()
+  let tokens = (tokenCount: number) => [{ modality: 'AUDIO', tokenCount }]
+  let [{ spent }] = read(
+    JSON.stringify({
+      usageMetadata: {
+        promptTokensDetails: tokens(1e6),
+        cacheTokensDetails: tokens(1e6),
+        responseTokensDetails: tokens(1e6),
+      },
+    }),
+    'gemini-live-1',
+  )
+  equal(spent?.toFixed(2), '12.15')
+})
+
 test('GPT-Live hands work only to a larger model it has', () => {
   let s = socket()
   let opened = () =>
@@ -1919,7 +1992,11 @@ test('ElevenLabs receives the unchanged bytes of a streamed recording as an audi
       stream.close()
     },
   })
-  let { path, init } = ELEVENLABS.hear.request(audio, 'audio/mpeg', 'scribe_v3')
+  let { path, init } = ELEVENLABS.hear!.request(
+    audio,
+    'audio/mpeg',
+    'scribe_v3',
+  )
   equal(path, '/v1/speech-to-text')
   let form = await new Response(init.body, { headers: init.headers }).formData()
   let file = form.get('file') as File

@@ -40,8 +40,8 @@ export let opening = (
     headers,
   ) => new WebSocket(url, { headers }),
 ): Open =>
-(url, { authorization }) => {
-  let socket = make(url, { authorization })
+(url, { authorization, header = 'authorization' }) => {
+  let socket = make(url, { [header]: authorization })
   return {
     send: (data) => socket.send(data),
     close: (code, reason) => socket.close(code, reason),

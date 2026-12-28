@@ -1,5 +1,5 @@
 // The account a host hears and speaks through, onto @yaks/speech's providers
-// (Deepgram, OpenAI, ElevenLabs, OpenRouter, Google): the keys they are asked
+// (Deepgram, OpenAI, ElevenLabs, OpenRouter, Google, Gemini): the keys they are asked
 // with, what the pilot may spend, and what each space is charged, from its
 // budget shared with models. An app's ./api/speech/ doors (app-speech.ts,
 // app-listen.ts) and an Operator's calls both speak through it.
@@ -53,6 +53,7 @@ import {
   DEEPGRAM,
   ELEVENLABS,
   type Format,
+  GEMINI,
   GOOGLE,
   hear,
   type Heard,
@@ -85,6 +86,7 @@ export type SpeechKeys = {
   OPENAI_VOICE_KEY?: string
   ELEVENLABS_API_KEY?: string
   GOOGLE_VERTEX_SERVICE_ACCOUNT?: string
+  GEMINI_API_KEY?: string
   /** what a provider's own line signs its webhook with, and whether its
    * carriers prove their attestation (`LINES`) */
   OPENAI_CALLS_SECRET?: string
@@ -120,6 +122,7 @@ export let SECRETS: Map<Provider, keyof SpeechKeys> = new Map([
   [OPENAI, 'OPENAI_VOICE_KEY'],
   [ELEVENLABS, 'ELEVENLABS_API_KEY'],
   [GOOGLE, 'GOOGLE_VERTEX_SERVICE_ACCOUNT'],
+  [GEMINI, 'GEMINI_API_KEY'],
 ])
 
 /** What makes the key a provider asked in a place of its account's own
@@ -552,12 +555,19 @@ export let speechAccount = <E extends SpeechEnv>(
     if (!on) {
       throw new ModelError('speech_off', 'Speech is unavailable on yaks.app.')
     }
+    let priced = on.provider.hear
+    if (!priced) {
+      throw new ModelError(
+        'speech_off',
+        `${on.provider.title} hears no recordings.`,
+      )
+    }
     let work = () => hear({ ...on, audio, type, seconds })
     if (on.own) return await work()
     return await charged(
       env,
       space,
-      heard(on.provider.hear, seconds),
+      heard(priced, seconds),
       on.provider,
       work,
       person,

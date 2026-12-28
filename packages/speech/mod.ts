@@ -7,6 +7,7 @@
 
 export { DEEPGRAM } from './deepgram.ts'
 export { ELEVENLABS } from './elevenlabs.ts'
+export { GEMINI } from './gemini.ts'
 export { GOOGLE } from './google.ts'
 export { OPENAI, openaiLiveBackend } from './openai.ts'
 export { OPENROUTER } from './openrouter.ts'
@@ -357,8 +358,9 @@ export type Provider = {
   placed?: (place: string) => Provider
   /** the WebSocket subprotocols a browser offers a key under */
   protocols: (key: string) => string[]
-  /** a recording heard whole, priced by the minute of audio */
-  hear: {
+  /** a recording heard whole, priced by the minute of audio; absent where
+   * the provider hears none */
+  hear?: {
     model: string
     perMinute: number
     /** whether it tells one speaker from another */
@@ -530,9 +532,9 @@ export type Talker = {
    * the caller's is turned into `hears` before `audio`, and what it says
    * comes as `says`, turned into the stream's format (`recoded`) */
   wire?: { hears: Raw; says: Raw }
-  /** what one message means, on a stream talking with `model`, handing its
-   * work to `backend` where it has one */
-  read: (data: unknown, model: string, backend?: string) => Said[]
+  /** a new reader for each stream, saying what each of its messages means
+   * when talking with `model`, handing its work to `backend` where it has one */
+  reader: () => (data: unknown, model: string, backend?: string) => Said[]
   /** a tool's answer given back, or a delegation's */
   answer: (call: string, output: string) => string[]
   /** something the model is told mid-stream, for what it says next,
@@ -588,8 +590,10 @@ export type Duplex = {
   /** what a minute costs on each model, in dollars: of audio, of audio
    * while the caller shares video, and on standby, where it bills them */
   rates?: Record<string, { audio: number; video?: number; standby?: number }>
-  /** the model asked to say `text` now */
-  say: (text: string) => string[]
+  /** the model asked to say `text` now; absent where it takes no words
+   * mid-stream, so what it is asked to say or told goes with the next work
+   * it is answered (`Talk.wordless`) */
+  say?: (text: string) => string[]
   /** the model asked for its first words, `text`, once its session started;
    * the session it is set up with (`Setup.opens`) asks the same */
   opens: (text: string) => string[]
@@ -598,6 +602,8 @@ export type Duplex = {
   backends: string[]
   /** a backend's tool call answered, and its work let go on */
   result: (call: string, output: string) => string[]
+  /** what ends the session, sent as its stream closes */
+  close?: string
   /** a session the caller's browser connects to itself over WebRTC, its
    * camera or screen included where the model sees: made from the
    * browser's `sdp` offer (`connect`), whose answer goes back to it, and
@@ -932,6 +938,9 @@ export let hear = async (
   o: Calling & { audio: BodyInit; type: string; seconds?: number },
 ): Promise<Heard> => {
   let { hear } = o.provider
+  if (!hear) {
+    throw new SpeechError(`${o.provider.title} hears no recording here`, 400)
+  }
   let { path, init } = hear.request(o.audio, o.type, hear.model)
   let said = hear.read(await (await asking(o)(path, init)).json())
   let seconds = said.seconds ?? o.seconds ?? 0
@@ -1107,7 +1116,13 @@ export class Lost extends Error {
 
 /** How a stream's key is offered: as a header where the platform's sockets
  * take one, else as subprotocols. */
-export type Keyed = { authorization: string; protocols: string[] }
+export type Keyed = {
+  authorization: string
+  /** the header `authorization` goes in, where it is another
+   * (`Provider.header`) */
+  header?: string
+  protocols: string[]
+}
 
 /** What makes a stream's socket. */
 export type Open = (url: string, key: Keyed) => Socket
@@ -1132,6 +1147,7 @@ let stream = (
 ) => {
   let socket = (o.open ?? browser)(url, {
     authorization: o.provider.authorization(o.key),
+    ...o.provider.header ? { header: o.provider.header } : {},
     protocols: o.provider.protocols(o.key),
   })
   let ready = false, closing = false, down = false
@@ -1363,6 +1379,9 @@ export type Talk = {
       outputTranscript: boolean
       outputAudio: boolean
     })
+  /** it takes no words mid-stream: `say` and `tell` wait for the next work
+   * it is answered, and it says its own filler meanwhile */
+  wordless?: true
   /** tell the model something it knows from now on, saying nothing of it */
   tell: (text: string, from?: string) => void
   /** the seconds heard so far, and what the stream cost */
@@ -1894,12 +1913,13 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
     busy = true
     s.send(last = waiting.shift()!)
   }
+  let read = t.reader()
   let s = stream(
     o,
     o.provider.live + (joined ? joined.join(o.call!) : t.path(model)),
     joined ? [] : t.opening(set),
     (data) => {
-      for (let said of t.read(data, model)) {
+      for (let said of read(data, model)) {
         if (said.start) {
           if (pending) withdraw()
           hearing = '', spoke = true, awaiting = false
@@ -2133,6 +2153,11 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   // What is sent before the stream is ready, sent once it is.
   let held: string[] | undefined = attached ? undefined : []
   let send = (m: string) => held ? held.push(m) : s.send(m)
+  // What a model that takes no words mid-stream is to say or know, given
+  // with the next work it is answered.
+  let later: string[] = []
+  let tell = (text: string) =>
+    t.say ? t.tell(text).forEach(send) : void later.push(text)
   // Its first words (`opens`): whether it has begun them, the seconds it has
   // been quiet since, and the seconds the caller's line ran before them.
   // Its audio comes as it is said, so they are over once it has spoken and
@@ -2151,12 +2176,13 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     if (opens.quiet >= PAUSED) opens = undefined
   }
   let opened = (): ReturnType<typeof stream> => {
+    let read = t.reader()
     let me: ReturnType<typeof stream> = stream(
       o,
       o.provider.live +
         (attached ? t.webrtc!.attach(attached) : t.path(set.model)),
       attached ? [] : t.opening(set),
-      (data) => s == me && reading(data),
+      (data) => s == me && reading(read(data, set.model, set.backend?.model)),
       (why) => {
         if (s != me) return
         heard()
@@ -2166,8 +2192,8 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     )
     return me
   }
-  let reading = (data: unknown) => {
-    for (let x of t.read(data, set.model, set.backend?.model)) {
+  let reading = (all: Said[]) => {
+    for (let x of all) {
       if (x.ready && held) { for (let m of held.splice(0)) s.send(m) }
       if (x.ready) held = undefined
       if (x.hearing) {
@@ -2260,7 +2286,11 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
           }))
           .then((output) => {
             if (output) {
-              t.answer(id, wording(output, 'the delegate')).forEach(send)
+              t.answer(
+                id,
+                [...later.splice(0), wording(output, 'the delegate')]
+                  .join('\n\n'),
+              ).forEach(send)
             }
           })
       }
@@ -2287,11 +2317,11 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     let now = time.now()
     if (since != undefined) shared += now - since
     since = source ? now : undefined
-    t.tell(wording(
+    tell(wording(
       source
         ? `The caller is sharing their ${source} with you now: you see what it shows.`
         : 'The caller stopped sharing what you saw. The last view may be out of date.',
-    )).forEach(send)
+    ))
   }
   let s = opened()
   let spent = () => {
@@ -2324,7 +2354,9 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       send(t.audio(hear(audio)))
       took(audio)
     },
+    ...t.say ? {} : { wordless: true },
     say: (text, from) => {
+      if (!t.say) return void later.push(wording(text, from))
       let m = t.say(wording(text, from))
       let transcript = transcripts, audio = audioFrames
       let waitingForQuiet = talking
@@ -2341,12 +2373,12 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
         outputAudio: audioFrames > audio,
       })
     },
-    tell: (text, from) => t.tell(wording(text, from)).forEach(send),
+    tell: (text, from) => tell(wording(text, from)),
     spent,
     see,
     close: () => {
       heard(), said()
-      s.close(attached ? t.webrtc?.close : undefined)
+      s.close(attached ? t.webrtc?.close : t.close)
       return spent()
     },
   }
@@ -2465,7 +2497,8 @@ export let checkSetup = (
       words: o.words,
       instructions: 'A check of this session’s setup: nobody is on the call.',
     }, format))
-    read = (data) => t.read(data, model)
+    let reader = t.reader()
+    read = (data) => reader(data, model)
   }
   return new Promise((resolve) => {
     let time = o.time ?? system

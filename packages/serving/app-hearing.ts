@@ -84,6 +84,13 @@ export let asking = async <E extends SpeechEnv>(
     return json(404, 'no_such_file', 'the app keeps no file at that address')
   }
   let { hear } = on.provider
+  if (!hear) {
+    return json(
+      400,
+      'bad_request',
+      `${on.provider.title} hears no recordings: name another provider`,
+    )
+  }
   if (head.size > hear.bytes) {
     return json(
       413,
@@ -150,6 +157,9 @@ async ({ sha, type, request }) => {
     env.BLOBS.get(key),
   ])
   if (!head || !file) return { refused: 'The recording is no longer kept.' }
+  if (!on.provider.hear) {
+    return { refused: `${on.provider.title} hears no recordings.` }
+  }
   let { bytes, speakers } = on.provider.hear
   if (head.size > bytes) {
     return { refused: `Speech hears a recording of up to ${size(bytes)}.` }

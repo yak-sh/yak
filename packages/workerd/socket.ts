@@ -23,8 +23,12 @@ export type Socket = {
   ) => void
 }
 
-/** Opens a socket to `url`, its key sent as the Authorization header. */
-export type Open = (url: string, key: { authorization: string }) => Socket
+/** Opens a socket to `url`, its key sent as the Authorization header, or as
+ * the `header` its service names. */
+export type Open = (
+  url: string,
+  key: { authorization: string; header?: string },
+) => Socket
 
 type Tags = Record<string, string>
 type Ask = (url: string, init: RequestInit) => Promise<Response>
@@ -43,14 +47,14 @@ export let tied = (socket: Socket, tags: Tags): Socket => ({
 
 /**
  * An outside service's stream as Workers open one: a fetch with `Upgrade`, which also
- * carries the key as the request's Authorization rather than subprotocols,
+ * carries the key in a header of the request rather than subprotocols,
  * its events tied to the invocation with `tags`. What is sent before it opens
  * is dropped, so its user holds it until `open`. A service that answers the
  * upgrade with anything else fires `error` with its `status` and words.
  */
 export let upgrading =
   (tags: Tags, ask: Ask = (url, init) => fetch(url, init)): Open =>
-  (url, { authorization }) => {
+  (url, { authorization, header = 'authorization' }) => {
     let on: Record<string, ((event: Fired) => void)[]> = {}
     let fire = (type: string, event: Fired = {}) =>
       on[type]?.forEach((f) => f(event))
@@ -58,7 +62,7 @@ export let upgrading =
     // Closed before it opened: closed as it opens.
     let closed: [number?, string?] | undefined
     ask(url.replace(/^wss:/, 'https:'), {
-      headers: { upgrade: 'websocket', authorization },
+      headers: { upgrade: 'websocket', [header]: authorization },
     }).then(async (res) => {
       let socket = (res as Response & { webSocket?: Upgraded }).webSocket
       if (!socket) {
