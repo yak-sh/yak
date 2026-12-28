@@ -12,6 +12,7 @@
  */
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { mint } from '@yaks/graph/mint'
+import { type Runs, share } from './count.ts'
 
 /** What an adoption changed. */
 export type What = 'instruction' | 'persona' | 'model' | 'best'
@@ -87,7 +88,7 @@ export let reverting = (a: Bundle, eid: Eid = mint()): Bundle[] => {
 
 let pct = (x: number) => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%`
 
-/// verdictLine({ passes: { arm: [9, 10], against: [8, 10] }, rise: -0.12, size: [2900, 3100] }) -> 'passes 9/10 (was 8/10) · tokens -12% · instructions 2900 tokens (was 3100)'
+/// verdictLine({ passes: { arm: [9, 10], against: [8, 10] }, rise: -0.12, size: [2900, 3100] }) -> 'passes 9/10 (up to 39% may miss), was 8/10 (up to 51% may miss) · tokens -12% · instructions 2900 tokens (was 3100)'
 /// verdictLine({ dimensions: { looks: 'better', ease: 'same' } }) -> 'looks better · ease same'
 /// verdictLine(undefined) -> ''
 /** An adoption's verdict in a line: passes, tokens and the instructions'
@@ -98,10 +99,10 @@ export let verdictLine = (v: Comp | undefined): string => {
     return Object.entries(v.dimensions as Record<string, string>)
       .map(([d, call]) => `${d} ${call}`).join(' · ')
   }
-  let { arm, against } = (v.passes ?? {}) as Record<string, number[]>
+  let { arm, against } = (v.passes ?? {}) as Record<string, Runs>
   let size = v.size as number[] | undefined
   return [
-    arm && `passes ${arm[0]}/${arm[1]} (was ${against[0]}/${against[1]})`,
+    arm && `passes ${share(arm)}, was ${share(against)}`,
     typeof v.rise == 'number' && `tokens ${pct(v.rise)}`,
     size && `instructions ${size[0]} tokens (was ${size[1]})`,
   ].filter(Boolean).join(' · ')

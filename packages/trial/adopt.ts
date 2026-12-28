@@ -17,7 +17,8 @@
  *
  * `adoptWin` is a behavior round adopting its own win once it owes nothing:
  * of the variants that beat the bar it stated (./verdict.ts `won`), the one
- * with the smallest instructions.
+ * with the smallest instructions that has passed the critical and regression
+ * cases it answers for (./cases.ts `unrun`).
  *
  * @module
  */
@@ -27,8 +28,13 @@ import { Refused } from '@yaks/graph/errors'
 import { line } from '@yaks/query'
 import { behaviorOf } from './behavior.ts'
 import { outcome, rubricOf, standing } from './contest.ts'
-import { find, gather, keyed, unreturned } from './round.ts'
-import { barOf, verdicts, winner } from './verdict.ts'
+import { find, gather, keyed } from './round.ts'
+import { toAsk } from './arms.ts'
+import { told } from './bearing.ts'
+import { standings, unrun } from './cases.ts'
+import { PASSES } from './count.ts'
+import { evidence } from './evidence.ts'
+import { barOf, verdicts, winners } from './verdict.ts'
 import { restoring, verdictLine, type What } from './adoption.ts'
 
 /** The rows that adopt: `clear` takes off a mark first, so it is stamped
@@ -138,9 +144,7 @@ export let adopting = async (
     : 'instruction'
   let found = bar && !late &&
     verdicts(bar, all).find((x) => x.variant == v.entity.eid)
-  let verdict = found
-    ? (({ variant: _, fewer: __, ...rest }) => rest)(found)
-    : undefined
+  let verdict = found ? (({ variant: _, ...rest }) => rest)(found) : undefined
   let restores = sets &&
     restoring(sets, await graph.get(sets.map((b) => b.entity.eid)))
   return {
@@ -183,26 +187,62 @@ export let adopting = async (
 }
 
 /** Adopts a behavior round's win, once it owes nothing and adopted nothing
- * yet, unless its bar is a bisection's probe: says what it adopted, or
- * nothing. */
+ * yet, unless its bar is a bisection's probe: says what it adopted, or, where
+ * a win has yet to pass the cases that would tell, which those are. A run
+ * asked for fewer than `PASSES` is a diagnostic, and adopts nothing on them. */
 export let adoptWin = async (
   graph: Graph,
   round: Eid,
+  asked: number = PASSES,
 ): Promise<string | undefined> => {
+  let passes = Math.max(asked, PASSES)
   let all = await gather(graph, round, true)
-  let head = all.find((b) => b.entity.eid == round)
-  if (!head || !behaviorOf(head) || all.some(unreturned)) return
+  let rows = new Map(all.map((b) => [b.entity.eid, b]))
+  let head = rows.get(round)
+  if (!head || !behaviorOf(head)) return
+  if (toAsk(all.filter((b) => b.writing), rows, passes).length) return
   let { bar, late } = barOf(head, all)
-  let won = bar && !late && !bar.probe && winner(bar, all)
-  if (!won) return
+  let wins = bar && !late && !bar.probe ? winners(bar, all, passes) : []
+  if (!bar || !wins.length) return
   let had = await graph.read(
     line`.adoption .adoption.round=${round} .limit=1 .fields=entity.eid`,
   )
   if (had.length) return
-  let a = await adopting(graph, round, won.variant)
-  await graph.apply(a.clear)
-  await graph.apply(a.rows)
-  return `A win against the bar: ${a.said}`
+  let ran = await evidence(graph)
+  let stands = standings(ran, told(ran, passes), passes)
+  let checked = wins.map((w) => ({
+    variant: w.variant,
+    ...unrun(ran, stands, {
+      round,
+      variant: w.variant,
+      against: bar.against,
+      passes,
+    }),
+  }))
+  let win = checked.find((c) => c.telling && !c.left.length)
+  if (win) {
+    let a = await adopting(graph, round, win.variant)
+    await graph.apply(a.clear)
+    await graph.apply(a.rows)
+    return `A win against the bar: ${a.said}`
+  }
+  let cases = new Map(
+    (await graph.get([
+      ...new Set(checked.flatMap((c) => c.left.map((l) => l.case))),
+    ], ['doc'])).map((b) => [b.entity.eid, title(b)]),
+  )
+  return checked.map((c) =>
+    `${
+      title(rows.get(c.variant)) || c.variant
+    } beats the bar and is not adopted: ${
+      c.telling
+        ? `it has yet to pass ${
+          c.left.map((l) => `${cases.get(l.case) || l.case} on ${l.model}`)
+            .join(', ')
+        }`
+        : 'no critical or regression case ran (`yak trial cases`)'
+    }`
+  ).join('\n')
 }
 
 /** The adoptions since `since`, newest first, a line each: what changed,

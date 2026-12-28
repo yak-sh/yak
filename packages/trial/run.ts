@@ -50,6 +50,8 @@ import {
   status,
   type Trace,
 } from './behavior.ts'
+import { armOf, single as graded, toAsk, toPlan } from './arms.ts'
+import { PASSES } from './count.ts'
 import { address, unreturned } from './round.ts'
 import { named as keyed } from './skill.ts'
 import { Refused } from '@yaks/graph/errors'
@@ -265,6 +267,9 @@ export type Call = {
   persona?: Eid
   using: Row
   session?: Eid
+  /** the arm a behavior attempt is a run of, where each run is a pass or a
+   * miss: its first miss ends it (./arms.ts) */
+  arm?: string
   /** a guess at an attempt not yet written: counted in what the run will
    * cost, and asked once its attempt is */
   waits?: boolean
@@ -305,6 +310,8 @@ export let owed = async (
   round: Eid,
   labelOf: Label = (b) => str(comp(b, 'doc').title),
   see?: Asking['see'],
+  /** the passes an arm with no miss runs to */
+  passes: number = PASSES,
 ): Promise<Call[]> => {
   let r = round
   let [[head], attempts, guesses, compared] = await Promise.all([
@@ -377,7 +384,10 @@ export let owed = async (
       scoring.set(key, { key, text: str(comp(kase, 'case').body), spec })
     }
   }
-  let writers = attempts.filter(unreturned).filter(single).map((a): Call => {
+  let left = behaviorOf(head)
+    ? toAsk(attempts, named, passes)
+    : attempts.filter(unreturned)
+  let writers = left.filter(single).map((a): Call => {
     let at = comp(a, 'writing')
     let { variant, kase, name } = of(a)
     let parts = list(comp(head, 'round').parts)
@@ -386,6 +396,7 @@ export let owed = async (
       comp: 'writing',
       kind: behaviorOf(head) ? 'behavior' : at.persona ? 'persona' : 'blank',
       label: name,
+      ...behaviorOf(head) && graded(kase) ? { arm: armOf(a) } : {},
       text: behaviorOf(head)
         ? str(comp(kase, 'case').body)
         : task(head, variant, kase),
@@ -803,6 +814,9 @@ export type Opts = {
   asking?: Asking
   /** how many calls go at once (default 6) */
   jobs?: number
+  /** the passes a behavior round's arm with no miss runs to (default
+   * `PASSES`, ./count.ts) */
+  passes?: number
   /** each line of progress */
   out?: (line: string) => void
   /** names a variant, a case or a judge in a line */
@@ -849,10 +863,10 @@ export type Owed = {
 export let owing = async (
   g: Graph,
   round: Eid,
-  o: { asking?: Asking; label?: Label } = {},
+  o: { asking?: Asking; label?: Label; passes?: number } = {},
 ): Promise<Owed> => {
   let [calls, cost] = await Promise.all([
-    owed(g, round, o.label, o.asking?.see),
+    owed(g, round, o.label, o.asking?.see, o.passes),
     costs(g),
   ])
   let each = new Map<Call, number>()
@@ -899,6 +913,9 @@ export let spent = async (g: Graph, round: Eid): Promise<number> => {
  * judges of what was written. Each row is written the moment its call
  * returns. It stops asking at the cap or at a refusal, and a call that
  * returns nothing readable is asked again by the next run.
+ *
+ * A behavior round's arms are planned up to `passes` first. Each arm is asked
+ * one run at a time, and its first miss ends it.
  */
 export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
   let out = o.out ?? (() => {})
@@ -935,6 +952,8 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
       builtApp(c.behavior.spec, end.trace.actions)
     let scored = built && await score(built.app, built.files)
     let cold = built && await coldRead(built, c.text)
+    let missed = !!c.arm && !!read &&
+      (read.output as Row).behavior != 'pass'
     await g.apply([{
       entity: { eid: c.row },
       [c.comp]: some({
@@ -951,7 +970,7 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
         : { cost: { dollars: end.cost, reported: !!end.reported } },
     }])
     out(
-      `${c.label}: ${
+      `${missed ? 'miss: ' : ''}${c.label}: ${
         read
           ? c.comp == 'writing'
             ? c.behavior ? result({ output: read.output }) : 'written'
@@ -966,7 +985,7 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
           })`
       }${end.cost == null ? '' : ` ${dollars(end.cost)}`}`,
     )
-    return { returned: !!read, cost: end.cost }
+    return { returned: !!read, missed, cost: end.cost }
   }
 
   let ask = async (c: Call) => {
@@ -979,23 +998,49 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
     return await settle(c, end, Date.now() - began)
   }
 
-  // Every call of `calls`, `jobs` at a time, until the cap or the signal.
-  let work = async (calls: Call[], each: (c: Call) => Promise<void>) => {
-    let queue = [...calls]
+  // Every call of `calls`, `jobs` at a time, until the cap or the signal: an
+  // arm's one after another, each arm in turn, until `each` answers that it is
+  // over.
+  let work = async (
+    calls: Call[],
+    each: (c: Call) => Promise<boolean | void>,
+  ) => {
+    let queue = [...Map.groupBy(calls, (c) => c.arm ?? c).values()]
     await Promise.all(
       Array.from({ length: Math.max(1, o.jobs ?? 6) }, async () => {
-        while (queue.length && !o.signal?.aborted) await each(queue.shift()!)
+        while (queue.length && !o.signal?.aborted) {
+          let [next, ...rest] = queue.shift()!
+          if (!await each(next) && rest.length) queue.push(rest)
+        }
       }),
     )
   }
 
-  let first = await owing(g, round, { asking: answers, label: o.label })
-  out(`${owes(first)}. Cap ${dollars(o.cap)}.`)
+  let [head] = await g.get([round])
+  if (behaviorOf(head)) {
+    let attempts = await g.read(line`.writing .writing.round=${round} *`)
+    let cases = await g.get([
+      ...new Set(attempts.map((a) => str(comp(a, 'writing').case))),
+    ])
+    let more = toPlan(
+      attempts,
+      new Map(cases.filter((b) => b).map((b) => [b.entity.eid, b])),
+      o.passes,
+    )
+    if (more.length) await g.apply(more)
+  }
+  let looking = { asking: answers, label: o.label, passes: o.passes }
+  let first = await owing(g, round, looking)
+  out(
+    `${owes(first)}${
+      behaviorOf(head) ? ', at most: an arm stops at its first miss' : ''
+    }. Cap ${dollars(o.cap)}.`,
+  )
   // Two looks: the writers and the judges of what was already written, then
   // the judges of what the first look wrote.
   for (let look of [first, undefined]) {
     let { calls, each } = look ??
-      await owing(g, round, { asking: answers, label: o.label })
+      await owing(g, round, looking)
     calls = calls.filter((c) => !c.waits && (look || c.comp != 'writing'))
     // What an earlier run asked is read first, and costs this run nothing.
     let again: Call[] = []
@@ -1031,6 +1076,7 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
       ran.spent += did?.cost ?? (did ? est : 0)
       if (did?.returned) ran.returned++
       else if (did) ran.failed++
+      return did?.missed
     })
   }
   // Dollars are sums of fractions of a cent, kept to a millionth.

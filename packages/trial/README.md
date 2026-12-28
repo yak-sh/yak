@@ -47,25 +47,26 @@ equal(tally([row], [c]), {
 
 ## Exports
 
-| Export                                                | Provides                                                                                 |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `@yaks/trial`                                         | `trial` and `tally`, the context trial's rows; `trialDoc`                                |
-| `@yaks/trial/vocab`                                   | the components                                                                           |
-| `./moment`, `./arrive`                                | [rebuilding the front](#reconstructing-the-front) and [added doors](#added-doors)        |
-| `./skill`, `./round`, `./run`                         | [round files](#skill-trials), loading them and [running a round](#running-a-round)       |
-| `./rating`, `./match`, `./pick`                       | [rating sides](#rating), [match rounds](#match-rounds) and [picking](#picking)           |
-| `./measured`, `./grid`                                | [a round's results](#measured-round-results) and the [Trials page](#trials-page)'s table |
-| `./verdict`                                           | [the bar](#standing-suite-and-bar) a behavior round is held to                           |
-| `./contest`                                           | [qualitative cases](#qualitative-cases)                                                  |
-| `./feature`, `./feature-run`                          | [feature recall](#feature-recall) with real agents                                       |
-| `./ablate`, `./bearing`, `./map`                      | [behavior map and ablation](#behavior-map-and-ablation)                                  |
-| `./edit`                                              | [edits](#edits) to what an agent reads                                                   |
-| `./adopt`, `./adoption`                               | [adoptions](#adoptions)                                                                  |
-| `./recall`, `./recall-run`                            | [recall score](#recall-score)                                                            |
-| `./uses`, `./voids`                                   | [app scores](#app-scores), [summary voids](#summary-voids)                               |
-| `./sides`, `./page`, `./views`                        | the [judging page](#judging-page) and the browsing app's pages                           |
-| `./tools`, `./effects`, `./routes`, `./cli`, `./main` | what a host composes: tools, the `round_run` effect, `/trial/<round>` and `yak trial`    |
-| `./testing`                                           | `open()`, a graph in memory with the trial vocabulary                                    |
+| Export                                                | Provides                                                                                            |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `@yaks/trial`                                         | `trial` and `tally`, the context trial's rows; `trialDoc`                                           |
+| `@yaks/trial/vocab`                                   | the components                                                                                      |
+| `./moment`, `./arrive`                                | [rebuilding the front](#reconstructing-the-front) and [added doors](#added-doors)                   |
+| `./skill`, `./round`, `./run`                         | [round files](#skill-trials), loading them and [running a round](#running-a-round)                  |
+| `./rating`, `./match`, `./pick`                       | [rating sides](#rating), [match rounds](#match-rounds) and [picking](#picking)                      |
+| `./measured`, `./grid`                                | [a round's results](#measured-round-results) and the [Trials page](#trials-page)'s table            |
+| `./verdict`                                           | [the bar](#standing-suite-and-bar) a behavior round is held to                                      |
+| `./contest`                                           | [qualitative cases](#qualitative-cases)                                                             |
+| `./feature`, `./feature-run`                          | [feature recall](#feature-recall) with real agents                                                  |
+| `./ablate`, `./bearing`, `./map`                      | [behavior map and ablation](#behavior-map-and-ablation)                                             |
+| `./count`, `./evidence`, `./cases`                    | [run counting](#counting-runs), every graded attempt, and [why a case is kept](#why-a-case-is-kept) |
+| `./edit`                                              | [edits](#edits) to what an agent reads                                                              |
+| `./adopt`, `./adoption`                               | [adoptions](#adoptions)                                                                             |
+| `./recall`, `./recall-run`                            | [recall score](#recall-score)                                                                       |
+| `./uses`, `./voids`                                   | [app scores](#app-scores), [summary voids](#summary-voids)                                          |
+| `./sides`, `./page`, `./views`                        | the [judging page](#judging-page) and the browsing app's pages                                      |
+| `./tools`, `./effects`, `./routes`, `./cli`, `./main` | what a host composes: tools, the `round_run` effect, `/trial/<round>` and `yak trial`               |
+| `./testing`                                           | `open()`, a graph in memory with the trial vocabulary                                               |
 
 ## Context trials
 
@@ -218,9 +219,10 @@ failed. The dataset is fetched once into `~/.cache/yak/recall`.
 
 Run a behavior round when changing a persona, skill or guide. Keep the same case
 prompts, fixture tools and model across variants. Put the current instructions
-in one variant and the proposed instructions in another. `plan.runs` repeats
-each variant on each case to show the spread. Start with one run when you want
-an inexpensive diagnostic.
+in one variant and the proposed instructions in another. Each variant stops at
+its first miss on a case, or runs to `--passes`
+([Counting runs](#counting-runs)). Use `--passes 1` for an inexpensive
+diagnostic, which adopts nothing.
 
 Use the round file described below with `behavior: true`, `output: ["behavior"]`
 and `plan.personas: [false]`. In a behavior round, `variant{body}` supplies the
@@ -368,8 +370,7 @@ runs:
   "plan": {
     "variants": ["now", "next"],
     "cases": ["sprig-preview", "nan-summary", "recall"],
-    "personas": [false],
-    "runs": 10
+    "personas": [false]
   }
 }
 ```
@@ -399,43 +400,67 @@ runs:
   }
   ```
 
-The pass-share test is `newcombe` and `call`, and `more` says how many attempts
-per variant would tell:
-
-```ts
-import { equal } from '@yaks/testing'
-import { call, more, newcombe } from '@yaks/trial/verdict'
-
-equal(call(newcombe([8, 10], [8, 10]), 0.1), "can't tell")
-equal(more([8, 10], [8, 10], 0.1), 124)
-// A setup that always passes, at a drop of 0.1 and of 0.2.
-equal(more([1, 1], [1, 1], 0.1), 35)
-equal(more([1, 1], [1, 1], 0.2), 16)
-```
-
 - `bar{against, drop, rise}` is stamped on the round when it loads. A file that
   changes the bar states it again with a new stamp.
 - The tally reads the verdict of each other variant against `against` from the
   rows (./verdict.ts):
-  - **Passes**: a non-inferiority test on the pass share, the 95% Newcombe
-    interval of the difference, with an incomplete attempt counted as a miss.
-    - The interval stays above `-drop`: no worse.
-    - It stays below `-drop`: worse.
-    - Otherwise: can't tell, with about how many attempts per variant would tell
-      at these shares.
+  - **Passes**, case by case ([Counting runs](#counting-runs)). A variant is
+    worse where it misses a case the current setup passes, and no worse once it
+    has its passes with no miss. A case both miss says nothing. The tally names
+    the cases it is worse at, better at, and needs more runs at.
+  - **Scored cases** (recall, prompt writing) are a share of many questions, so
+    they are held to `drop`: no worse when the 95% Newcombe interval of the
+    difference stays above `-drop`, worse when it stays below.
   - **Tokens**: the mean input and output per attempt against `rise`.
   - **Instructions**: each variant's instructions in tokens. The context ratchet
     wants the smallest instructions that are no worse.
-  - **Fewer**: the cases a variant passed less often.
   - A bar stamped after an attempt returned gives no verdict.
 
 A run (`yak trial run`, or `yak trial recall` for the recall case) that leaves
 the round owing nothing adopts its win (./adopt.ts `adoptWin`). A variant wins
 when its passes and tokens are both no worse and one of them is better: smaller
-instructions, a pass share whose whole interval is above the current one, or
-tokens that fell by more than `rise`. Of the winners, the one with the smallest
-instructions is adopted, then the one with the fewest tokens, and a round adopts
-once. Anyone can still adopt or revert by hand (`trial_adopt`, `trial_revert`).
+instructions, a case passed that the current setup misses, or tokens that fell
+by more than `rise`. It is adopted only once it has passed the
+[critical and regression cases](#why-a-case-is-kept) it answers for. Until then
+the run names the cases left, and a win on cases that tell nothing adopts
+nothing. Of the winners that have, the one with the smallest instructions is
+adopted, then the one with the fewest tokens, and a round adopts once. Anyone
+can still adopt or revert by hand (`trial_adopt`, `trial_revert`).
+
+### Counting runs
+
+An **arm** is one text at one case on one model. A miss settles an arm, and a
+pass needs repeats (./count.ts). `yak trial run` asks each arm of a behavior
+round one run at a time. It reports a miss as it happens and ends that arm; an
+arm with no miss runs to `--passes`, 16 by default. Different arms run at once.
+
+The tally, `yak trial bearing` and an adoption's verdict print a pass share with
+its runs and the largest miss rate they still allow, the one-sided 95% bound: 1
+− 0.05^(1/n) for n passes and no miss.
+
+```ts
+import { equal } from '@yaks/testing'
+import { flip, holds, share } from '@yaks/trial/count'
+
+equal(share([16, 16]), '16/16 (up to 17% may miss)')
+equal([holds([3, 3]), holds([16, 16]), holds([3, 4])], [
+  'short',
+  'passes',
+  'fails',
+])
+// The changed text's runs, then the current text's.
+equal(flip([0, 1], [16, 16]), 'worse')
+```
+
+### Why a case is kept
+
+`yak trial cases` lists how each behavior case stands and why, read from every
+attempt in the graph and never stored (./cases.ts):
+
+- **critical**: passes with some text and fails without it, on a model we offer.
+- **regression**: passes, and `checks` a behavior.
+- **unsolved**: missed under every text tried.
+- **nothing**: tells nothing of an edit, so it is a candidate to delete.
 
 ### App scores
 
@@ -743,106 +768,115 @@ yak trial merge --to .scratch/plan.json     # propose; read and edit the file
 yak trial merge --from .scratch/plan.json   # write it
 ```
 
-What each part holds up is read from ablation rounds, never stored
-(./bearing.ts). A variant that leaves out a group of parts is compared with the
-whole persona on each behavior, pooling the behavior's cases, by the
-non-inferiority test a round's verdict uses:
+What each part holds up is read from every graded attempt in the graph,
+whichever round ran it, by case and by model with its effort, and never stored
+(./evidence.ts, ./bearing.ts). A part **bears** a case on a model when the case
+passes with it and fails without it ([Counting runs](#counting-runs)):
 
-- **idle**: some variant without the part did no worse on the behavior.
-- **bears**: every variant without it that told did worse; `alone` when it was
-  left out by itself, else `within` the smallest group that did worse.
-- **untold**: no variant without it told yet, or no case measures the behavior
-  though the part `shapes` it.
+- **bears**: the text with the part has its passes, and the text without it
+  missed; `alone` when the part was changed by itself, else `within` the
+  smallest group that missed.
+- **idle**: a text without the part passed.
+- **untold**: too few runs, or no case that ran checks a behavior the part
+  `shapes`.
 
-`bearing` reads those three words from the comparisons, and `halves` splits the
-parts for the next round:
+Ask from either end:
+
+```sh
+yak trial bearing --part M-96            # what it holds up, on which models
+yak trial bearing --case digest-schedule # what holds it up
+```
+
+`told` reads each edited text's call at each case, and `bearing` what they say
+of each part:
 
 ```ts
 import { equal } from '@yaks/testing'
-import { bearing, halves } from '@yaks/trial/bearing'
+import { bearing, halves, told } from '@yaks/trial/bearing'
 
 equal(halves(['a', 'b', 'c', 'd']), [['a', 'b'], ['c', 'd']])
-let [row] = bearing([{
-  variant: 'without-p',
-  behavior: 'b',
-  parts: ['p'],
-  passes: [[16, 16], [16, 16]],
-  call: 'no worse',
-  better: false,
-}])
-equal([row.part, row.holds], ['p', 'idle'])
+let cell = (variant: string, passed: number, tried: number) => ({
+  variant,
+  case: 'digest',
+  model: 'haiku',
+  runs: [passed, tried] as [number, number],
+  rounds: new Set<string>(),
+})
+let [row] = bearing(told({
+  cells: [cell('whole', 16, 16), cell('without-p', 0, 1)],
+  edits: new Map([['without-p', { from: 'whole', parts: ['p'], swapped: [] }]]),
+  bare: new Set(),
+}))
+equal([row.part, row.holds, row.model, row.within], ['p', 'bears', 'haiku', 1])
 ```
 
 A bisection finds the parts that bear without one variant per part: leave out
 each half, keep the halves that did no worse, halve again those that did worse,
 run again those it could not tell, and stop when each part that bears is left
 out alone. Idle is said of each part on its own, and two idle parts can hold a
-behavior up between them, so the last round leaves out every part idle on every
-behavior it shapes together; only that variant is adopted. A part idle on every
-behavior the cases measure is still kept while a behavior it shapes goes
-unmeasured. Every round before the last is a probe (`bar{probe}`): its verdicts
-feed the bisection, and a win in it adopts nothing.
+behavior up between them, so the last round leaves out together every part idle
+at every case and for every behavior it shapes; only that variant is adopted. A
+part idle on every behavior the cases measure is still kept while a behavior it
+shapes goes unmeasured. Every round before the last is a probe (`bar{probe}`):
+its verdicts feed the bisection, and a win in it adopts nothing.
 
-The cases and model are those that tell the persona's parts apart
+The cases and model are those the persona is critical on
 ([Calibrating cases](#calibrating-cases)): `--cases` and `--model` name them,
 and each round is keyed by the persona, the model and its place in the
 bisection.
 
 ```sh
 yak trial ablate <persona> --suite packages/trial/suites/standing.json --halves \
-  --model claude-haiku-5-5 --cases digest-schedule,ask-after-topic --runs 24 > r1.json
+  --model claude-haiku-5-5 --cases digest-schedule,ask-after-topic > r1.json
 yak trial load r1.json && yak trial run <r1> --cap 5
 yak trial ablate <persona> --suite … --model claude-haiku-5-5 --cases … --after <r1> > r2.json
 # … until it prints "nothing left to cut"
-yak trial bearing <r1>,<r2>,…
+yak trial bearing --part <document>
 ```
 
 The rounds share the whole persona's variant (its key is the persona's id and a
 hash of its text), so its attempts count for every round. The persona must hold
 still while a bisection runs: edits wait as proposals until it is done.
 
-A behavior the whole persona passes none of says nothing of any part, so it is
-left out of every call.
+A case both texts miss says nothing of any part, so it is left out of every
+call.
 
 Where the model does better with no persona than with the whole one, the bar is
 reversed to find the parts that hurt: `--hurts` with `--after` halves again each
-group the persona did better without (by the 95% interval), and once each is
+group the persona did better without (a case it misses whole), and once each is
 left out alone it names them. When the harm is spread over both halves of a
 group, neither half alone does better; `--leave <document>+<document>` names the
 groups to leave out by hand, one variant each ([Edits](#edits)). Both are
 probes, so a win adopts nothing.
 
 ```sh
-yak trial ablate <persona> --suite … --halves --model claude-haiku-5-5 --cases nan-summary --runs 16 > r1.json
+yak trial ablate <persona> --suite … --halves --model claude-haiku-5-5 --cases nan-summary > r1.json
 yak trial ablate <persona> --suite … --model claude-haiku-5-5 --cases nan-summary --after <r1> --hurts > r2.json
 yak trial ablate <persona> --suite … --model claude-haiku-5-5 --cases nan-summary --leave <document>+<document> > r3.json
 ```
 
 ### Ablation cost
 
-To call a behavior no worse at a 0.1 drop, when the whole persona always passes
-it, takes 35 attempts per variant; at a 0.2 drop, 16
-([`more`](#standing-suite-and-bar)). Leaving each of N parts out alone takes N+1
-variants. A bisection takes about 2k·log₂(N/k) variants for k parts that bear,
-so it costs less where few parts bear.
+An arm that fails usually costs a run or two, and one that passes costs
+`--passes`. Leaving each of N parts out alone takes N+1 variants. A bisection
+takes about 2k·log₂(N/k) variants for k parts that bear, so it costs less where
+few parts bear.
 
 ### Calibrating cases
 
-A case only tells parts apart on a model that passes it with the whole persona
-and fails it with none (./calibrate.ts). A calibration round runs every behavior
-case under the persona as worn and under no instructions, on one model; it
-states no bar, so it adopts nothing. The next model up is asked only the cases
-every cheaper one failed whole (`--after`), since a bigger model passes a bare
-case at least as often. `yak trial apart` reads the rounds, cheapest first, and
-says for each case the cheapest model it stands apart on, and how it stood on
-each: `apart`, `bare` (passes with no instructions), `whole` (fails even with
-the persona) or `mixed` (more runs settle it).
+A calibration round (./calibrate.ts) runs every behavior case under the persona
+as worn and under no instructions, on one model. A case that passes with the
+persona and misses without it is critical there. The round states no bar, so it
+adopts nothing. The next model up is asked only the cases every cheaper one
+missed with the persona (`--after`), since a bigger model passes a bare case at
+least as often. `yak trial cases` then says how each case stands.
 
 ```sh
 yak trial calibrate <persona> --suite packages/trial/suites/standing.json --model claude-haiku-5-5 > h.json
 yak trial load h.json && yak trial run <h> --cap 1
 yak trial calibrate <persona> --suite … --model claude-sonnet-5-5 --after <h> > s.json
-yak trial apart <h>,<s>
+yak trial run <s> --cap 1
+yak trial cases
 ```
 
 A case that passes bare everywhere needs a harder moment or is not about the
@@ -931,7 +965,7 @@ default), newest first, a line each.
 The sidebar's **Adopted** (`/adopted`, ./adopted-page.ts) lists every adoption,
 newest first, in a browser and a terminal: when, what changed (its title and
 `what`, and `reverted` where it was), the verdict in a line
-(`passes 9/10 (was 8/10) · tokens -12% · instructions 2900 tokens (was 3100)`),
+(`passes 9/10 (up to 39% may miss), was 8/10 (up to 51% may miss) · tokens -12% · instructions 2900 tokens (was 3100)`),
 who, and a **Revert** button that calls `trial_revert`.
 
 An adoption's page shows what changed: the instructions as a diff (@yaks/ui

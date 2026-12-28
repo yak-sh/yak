@@ -1,146 +1,163 @@
-/** What each part of a persona holds up, read from ablation rounds' rows and
- * never stored: a variant that leaves out a group of parts is compared with
- * the whole persona on each behavior its cases check (`checks` edges, a case
- * that checks none standing for itself), by the same non-inferiority test a
- * round's verdict uses (./verdict.ts).
+/** What each part of a text holds up, read from every graded attempt in the
+ * graph (./evidence.ts) and never stored. A part **bears** a case on a model
+ * when the case passes with it and fails without it (./count.ts): the text
+ * that has the part ran its passes with no miss, and the text without it
+ * missed.
  *
- * - A part is `idle` for a behavior when some variant without it did no
- *   worse there: the rest of the persona holds the behavior up without it.
- * - It `bears` a behavior when every variant without it that told did worse
- *   there; `within` is the smallest such group, 1 when it was left out alone.
- * - Otherwise it is `untold`: no variant without it gave a call yet, or no
- *   case measures the behavior though the part `shapes` it (./map.ts). A
- *   behavior the whole persona passed none of is measured by nothing.
+ * - `within` is how many parts the smallest text that missed had changed: 1
+ *   when the part was changed alone.
+ * - A part is `idle` at a case where a text without it passed. A part given
+ *   other text that still passed is not idle: its new words may hold the case.
+ * - Otherwise it is `untold`: the runs are too few, or no case that ran checks
+ *   a behavior the part `shapes` (./map.ts).
  *
- * A bisection (`split`) leaves out halves, keeps halves that told no worse,
- * halves again those that did worse, and runs again those it could not
- * tell, until each part that bears is left out alone. Idle is said of each
- * part on its own: two idle parts can hold a behavior up between them, so
- * dropping every idle part is trialed as one more variant (`idle`) before
- * anyone adopts it. A part idle on every behavior the cases measured still
- * holds up what it shapes and they don't, so it is idle only once each
- * behavior it shapes was told.
+ * A text tried against no instructions is one part, borne or idle whole.
  *
- * With the bar reversed it finds the parts that hurt, where the model does
- * better with no persona than with the whole: it halves again each group
- * the persona did better without, until each such part is left out alone.
+ * A bisection (`split`) leaves out halves, drops those that told no worse,
+ * halves again those that did worse, and runs again those it could not tell,
+ * until each part that bears is left out alone. Two idle parts can hold a case
+ * up between them, so dropping every idle part is trialed as one more variant
+ * (`idle`). With the bar reversed it finds the parts that hurt, halving each
+ * group the text did better without.
  * @module
  */
-import type { Bundle, Eid, Graph } from '@yaks/graph'
-import { and, eq, list, present } from '@yaks/query'
-import { gather } from './round.ts'
-import { arms, barOf, type Call, call, newcombe } from './verdict.ts'
+import type { Eid, Graph } from '@yaks/graph'
+import { Refused } from '@yaks/graph/errors'
+import { type Call, flip, PASSES, type Runs } from './count.ts'
+import { type Evidence, evidence } from './evidence.ts'
 
-/** One variant's call on one behavior: the parts it left out, its passes on
- * the behavior's cases, and the whole persona's on the same cases. */
+/** One changed text's call at one case on one model. */
 export type Told = {
   variant: Eid
-  behavior: Eid
-  parts: Eid[]
-  passes: [[number, number], [number, number]]
+  /** the text it was changed from */
+  against: Eid
+  case: Eid
+  model: string
+  parts: string[]
+  /** the parts given other text, not left out */
+  swapped: string[]
+  /** its runs, and those of the text it was changed from */
+  passes: [Runs, Runs]
   call: Call
-  /** it passed more often than the whole persona, by the 95% interval: what
-   * it left out hurts the behavior */
+  /** it passed what the other text missed: what it changed hurts the case */
   better: boolean
 }
 
-export type Holds = 'bears' | 'idle' | 'untold'
+export type Bears = 'bears' | 'idle' | 'untold'
 
-/** What one part holds up of one behavior, and the variant that says so. */
+/** What one part holds up at one case on one model; or, with no case, a
+ * behavior it shapes that no case has told of. */
 export type Bearing = {
-  part: Eid
-  behavior: Eid
-  holds: Holds
-  /** with `bears`: how many parts the smallest variant that did worse left
-   * out with it, itself included */
+  part: string
+  case?: Eid
+  model?: string
+  behavior?: Eid
+  holds: Bears
   within?: number
-  /** the variant that says so; none where no case measures the behavior */
+  /** the text that says so, and the runs without the part and with it */
   variant?: Eid
+  passes?: [Runs, Runs]
+  /** that text gave the part other words, and did not leave it out */
+  swapped?: boolean
 }
 
-/** Each variant's call on each behavior its attempts reached. */
-export let told = (o: {
-  /** the rows of the rounds: their `writing` attempts */
-  all: Bundle[]
-  /** the variant that is the whole persona */
-  against: Eid
-  /** each variant's left-out parts, by variant eid */
-  drops: Map<Eid, Eid[]>
-  /** each case's behaviors, by case eid */
-  checks: Map<Eid, Eid[]>
-  drop: number
-}): Told[] => {
-  let by = arms(o.all)
-  let base = by.get(o.against)
-  if (!base) return []
-  let of = (kase: Eid) =>
-    o.checks.get(kase)?.length ? o.checks.get(kase)! : [kase]
-  let sum = (cases: Map<Eid, [number, number]>, behavior: Eid) =>
-    [...cases].filter(([kase]) => of(kase).includes(behavior))
-      .reduce<[number, number]>(([k, n], [, [a, b]]) => [k + a, n + b], [0, 0])
-  let behaviors = [...new Set([...base.cases.keys()].flatMap(of))]
-  return [...o.drops].flatMap(([variant, parts]) => {
-    let arm = by.get(variant)
-    // A variant that only replaced text left no part out to tell of.
-    if (!arm || !parts.length) return []
-    return behaviors.flatMap((behavior) => {
-      let mine = sum(arm.cases, behavior), whole = sum(base.cases, behavior)
-      // A behavior the whole persona never brings about tells nothing of
-      // any part: leaving one out can only fail it as often.
-      if (!mine[1] || !whole[0]) return []
-      let interval = newcombe(mine, whole)
-      return [{
-        variant,
-        behavior,
-        parts,
-        passes: [mine, whole] as Told['passes'],
-        call: call(interval, o.drop),
-        better: interval[0] > 0,
-      }]
+/// let cell = (variant: string, k: number, n: number) => ({ variant, case: 'c', model: 'm', runs: [k, n] as [number, number], rounds: new Set<string>() })
+/// let edits = new Map([['-a', { from: 'whole', parts: ['a'], swapped: [] }]])
+/// told({ cells: [cell('whole', 16, 16), cell('-a', 2, 3), cell('bare', 0, 1)], edits, bare: new Set(['bare']) }).map((t) => [t.parts, t.call]) -> [[['a'], 'worse'], [['whole'], 'worse']]
+/** Each changed text's call at each case and model it and the text it was
+ * changed from both ran. */
+export let told = (
+  { cells, edits, bare }: Pick<Evidence, 'cells' | 'edits' | 'bare'>,
+  passes: number = PASSES,
+): Told[] => {
+  let spot = (c: { case: Eid; model: string }) => `${c.case}|${c.model}`
+  let by = Map.groupBy(cells, spot)
+  return cells.flatMap((c) => {
+    let e = edits.get(c.variant)
+    let beside = by.get(spot(c))!
+    let pairs = e
+      ? beside.filter((b) => b.variant == e.from).map((b) => ({ b, ...e }))
+      : bare.has(c.variant)
+      ? beside.filter((b) => !bare.has(b.variant) && !edits.has(b.variant))
+        .map((b) => ({ b, parts: [b.variant], swapped: [] }))
+      : []
+    return pairs.flatMap(({ b, parts, swapped }): Told[] => {
+      let said = flip(c.runs, b.runs, passes)
+      return said
+        ? [{
+          variant: c.variant,
+          against: b.variant,
+          case: c.case,
+          model: c.model,
+          parts,
+          swapped,
+          passes: [c.runs, b.runs],
+          call: said == 'better' ? 'no worse' : said,
+          better: said == 'better',
+        }]
+        : []
     })
   })
 }
 
-/// let t = (variant: string, parts: string[], call: string) => ({ variant, behavior: 'b', parts, passes: [[0, 0], [0, 0]], call }) as never
+// A part changed alone that missed settles it; then a text without the part
+// that passed, then the smallest group that missed.
+let rank = (b: Bearing) =>
+  b.holds == 'untold'
+    ? Infinity
+    : b.holds == 'idle'
+    ? 1
+    : b.within == 1
+    ? 0
+    : b.within!
+
+/// let t = (variant: string, parts: string[], call: string, swapped: string[] = []) => ({ variant, case: 'c', model: 'm', parts, swapped, call }) as never
 /// bearing([t('v1', ['a', 'b'], 'worse'), t('v2', ['a'], 'no worse'), t('v3', ['b'], 'worse')]).map((x) => [x.part, x.holds, x.within]) -> [['a', 'idle', undefined], ['b', 'bears', 1]]
-/// bearing([t('v1', ['a', 'b'], "can't tell")]).map((x) => x.holds) -> ['untold', 'untold']
-/// bearing([t('v1', ['a'], 'no worse')], new Map([['a', ['b', 'c']]])).map((x) => [x.behavior, x.holds]) -> [['b', 'idle'], ['c', 'untold']]
-/** What each part holds up of each behavior, from every variant's calls, and
- * of each behavior it `shapes` that no call measured: untold. */
+/// bearing([t('v1', ['a'], 'no worse'), t('v2', ['a'], 'worse')]).map((x) => x.holds) -> ['bears']
+/// bearing([t('v1', ['a'], 'no worse', ['a'])]).map((x) => x.holds) -> ['untold']
+/// bearing([t('v1', ['a'], 'no worse')], new Map([['a', ['b1', 'b2']]]), new Map([['c', ['b1']]])).map((x) => [x.case ?? x.behavior, x.holds]) -> [['c', 'idle'], ['b2', 'untold']]
+/** What each part holds up, from every call, and each behavior it `shapes`
+ * that no case checking it told of. */
 export let bearing = (
   calls: Told[],
-  /** each part's behaviors, by the `shapes` edges from it */
   shapes: Map<Eid, Eid[]> = new Map(),
+  checks: Map<Eid, Eid[]> = new Map(),
 ): Bearing[] => {
   let at = new Map<string, Bearing>()
-  let rank = (b: Bearing) =>
-    b.holds == 'idle' ? 0 : b.holds == 'bears' ? 1 + (b.within ?? 0) : Infinity
   for (let t of calls) {
     for (let part of t.parts) {
-      let key = `${part}|${t.behavior}`
-      let mine: Bearing = t.call == 'no worse'
-        ? { part, behavior: t.behavior, holds: 'idle', variant: t.variant }
-        : t.call == 'worse'
-        ? {
-          part,
-          behavior: t.behavior,
-          holds: 'bears',
-          within: t.parts.length,
-          variant: t.variant,
-        }
-        : { part, behavior: t.behavior, holds: 'untold', variant: t.variant }
+      let mine: Bearing = {
+        part,
+        case: t.case,
+        model: t.model,
+        holds: t.call == 'worse'
+          ? 'bears'
+          : t.call == 'no worse' && !t.swapped.includes(part)
+          ? 'idle'
+          : 'untold',
+        ...t.call == 'worse' ? { within: t.parts.length } : {},
+        variant: t.variant,
+        passes: t.passes,
+        ...t.swapped.includes(part) ? { swapped: true } : {},
+      }
+      let key = [part, t.case, t.model].join('|')
       let was = at.get(key)
       if (!was || rank(mine) < rank(was)) at.set(key, mine)
     }
   }
-  let parts = new Set(calls.flatMap((t) => t.parts))
-  for (let part of parts) {
-    for (let behavior of shapes.get(part) ?? []) {
-      let key = `${part}|${behavior}`
-      if (!at.has(key)) at.set(key, { part, behavior, holds: 'untold' })
-    }
-  }
-  return [...at.values()]
+  let rows = [...at.values()]
+  let known = new Set(
+    rows.filter((r) => r.holds != 'untold').flatMap((r) =>
+      (checks.get(r.case!) ?? []).map((b) => `${r.part}|${b}`)
+    ),
+  )
+  return [
+    ...rows,
+    ...[...shapes].flatMap(([part, behaviors]) =>
+      behaviors.filter((b) => !known.has(`${part}|${b}`))
+        .map((behavior): Bearing => ({ part, behavior, holds: 'untold' }))
+    ),
+  ]
 }
 
 /// halves(['a', 'b', 'c']) -> [['a', 'b'], ['c']]
@@ -151,131 +168,65 @@ export let halves = <T>(xs: T[]): T[][] => {
   return [xs.slice(0, mid), xs.slice(mid)].filter((h) => h.length)
 }
 
-/// let g = (parts: string[], call: string, better = false) => ({ variant: parts.join(''), behavior: 'b', parts, passes: [[0, 0], [0, 0]], call, better }) as never
+/// let g = (parts: string[], call: string, better = false) => ({ parts, call, better }) as never
 /// split([g(['a', 'b'], 'worse'), g(['c', 'd'], 'no worse'), g(['e'], 'worse'), g(['f', 'g'], "can't tell")]) -> [['a'], ['b'], ['f', 'g']]
 /// split([g(['a', 'b'], 'no worse', true), g(['c', 'd'], 'no worse'), g(['e'], 'no worse', true)], true) -> [['a'], ['b']]
-/** The groups a bisection leaves out next: each group that did worse on any
- * behavior, cut in half; each it could not tell on any and did worse on
- * none, again, to be run more; none of a group that did no worse
- * everywhere, nor of a single part that did worse (it bears).
+/** The groups a bisection leaves out next: each group that did worse at any
+ * case, cut in half; each it could not tell at any and did worse at none,
+ * again; none of a group that did no worse everywhere, nor of a single part
+ * that did worse (it bears).
  *
- * With the bar reversed (`hurts`), it looks for the parts that hurt: each
- * group the persona did better without on any behavior is cut in half, and
- * a single part that did better is found (`hurting`). */
-export let split = (calls: Told[], hurts = false): string[][] => {
-  let groups = new Map<string, { parts: Eid[]; calls: Told[] }>()
-  for (let t of calls) {
-    let key = t.parts.join('|')
-    let g = groups.get(key) ?? { parts: t.parts, calls: [] }
-    g.calls.push(t)
-    groups.set(key, g)
-  }
-  return [...groups.values()].flatMap(({ parts, calls }) =>
-    hurts
-      ? calls.some((t) => t.better) && parts.length > 1 ? halves(parts) : []
-      : calls.some((t) => t.call == 'worse')
-      ? parts.length > 1 ? halves(parts) : []
-      : calls.some((t) => t.call == "can't tell")
-      ? [parts]
-      : []
-  )
-}
+ * With the bar reversed (`hurts`), each group the text did better without at
+ * any case is cut in half, and a single part that did better is found
+ * (`hurting`). */
+export let split = (calls: Told[], hurts = false): string[][] =>
+  [...Map.groupBy(calls, (t) => t.parts.join('|')).values()].flatMap((ts) => {
+    let { parts } = ts[0]
+    let cut = parts.length > 1 ? halves(parts) : []
+    if (hurts) return ts.some((t) => t.better) ? cut : []
+    if (ts.some((t) => t.call == 'worse')) return cut
+    return ts.some((t) => t.call == "can't tell") ? [parts] : []
+  })
 
-/// let h = (parts: string[], better: boolean) => ({ variant: parts.join(''), behavior: 'b', parts, passes: [[0, 0], [0, 0]], call: 'no worse', better }) as never
+/// let h = (parts: string[], better: boolean) => ({ parts, call: 'no worse', better }) as never
 /// hurting([h(['a', 'b'], true), h(['a'], true), h(['b'], false)]) -> ['a']
-/** The parts that hurt: each left out alone by a variant that did better
- * than the whole persona on some behavior. */
-export let hurting = (calls: Told[]): Eid[] => [
+/** The parts that hurt: each left out alone by a text that passed a case the
+ * whole one missed. */
+export let hurting = (calls: Told[]): string[] => [
   ...new Set(
-    calls.filter((t) => t.better && t.parts.length == 1)
-      .map((t) => t.parts[0]),
+    calls.filter((t) => t.better && t.parts.length == 1).map((t) => t.parts[0]),
   ),
 ]
 
-/// idle([{ part: 'a', behavior: 'x', holds: 'idle', variant: 'v' }, { part: 'a', behavior: 'y', holds: 'idle', variant: 'v' }, { part: 'b', behavior: 'x', holds: 'idle', variant: 'v' }, { part: 'b', behavior: 'y', holds: 'bears', within: 1, variant: 'w' }]) -> ['a']
-/** The parts idle for every behavior they were told on: what one last
- * variant leaves out together, so dropping them all is trialed as a whole. */
-export let idle = (rows: Bearing[]): Eid[] => {
-  let by = Map.groupBy(rows, (r) => r.part)
-  return [...by].filter(([, rs]) => rs.every((r) => r.holds == 'idle'))
+/// idle([{ part: 'a', case: 'x', holds: 'idle' }, { part: 'b', case: 'x', holds: 'idle' }, { part: 'b', case: 'y', holds: 'bears', within: 1 }]) -> ['a']
+/** The parts idle everywhere: what one last variant leaves out together, so
+ * dropping them all is trialed as a whole. */
+export let idle = (rows: Bearing[]): string[] =>
+  [...Map.groupBy(rows, (r) => r.part)]
+    .filter(([, rs]) => rs.every((r) => r.holds == 'idle'))
     .map(([part]) => part)
-}
 
-/** Each edge's far ends, by its near one. */
-let fromTo = (edges: Bundle[]): Map<Eid, Eid[]> => {
-  let by = new Map<Eid, Eid[]>()
-  for (let e of edges) {
-    let { from, to } = e.edge as { from: Eid; to: Eid }
-    by.set(from, [...by.get(from) ?? [], to])
-  }
-  return by
-}
-
-/** What a set of ablation rounds told, read from the graph: their attempts,
- * the whole persona their bars name, each variant's left-out parts (the
- * documents at the far end of the `contains` edges its `sets` take off), and
- * the behaviors each case `checks`. The rounds share their whole persona, as
- * a bisection's rounds do, so its attempts count once for all of them. */
-export let measured = async (
+/** What a bisection has told so far: every call on the text its last round
+ * names as current, on that round's model, by a variant that only left parts
+ * out; the last round's own calls; and what each part holds up. */
+export let bisected = async (
   g: Graph,
-  rounds: Eid[],
-): Promise<{
-  calls: Told[]
-  /** each left-out part's behaviors, by the `shapes` edges from it */
-  shapes: Map<Eid, Eid[]>
-  against: Eid
-  drop: number
-  rows: Bundle[]
-}> => {
-  let gathered = await Promise.all(rounds.map((r) => gather(g, r)))
-  let seen = new Set<Eid>()
-  let rows = gathered.flat().filter((b) =>
-    !seen.has(b.entity.eid) && !!seen.add(b.entity.eid)
-  )
-  let heads = gathered.map((all, i) =>
-    all.find((b) => b.entity.eid == rounds[i])
-  )
-  let bar = heads.map((h, i) => h && barOf(h, gathered[i]).bar).find(Boolean)
-  if (!bar) throw new Error('no round named has a bar')
-  let variants = rows.filter((b) => b.variant && b.entity.eid != bar.against)
-  let off = (b: Bundle) =>
-    ((b.variant as { sets?: Bundle[] }).sets ?? [])
-      .filter((s) => s && 'contains' in s && s.contains == null)
-      .map((s) => s.entity.eid)
-  let edges = variants.flatMap(off)
-  let to = new Map(
-    (edges.length ? await g.get(edges, ['edge']) : []).map((
-      e,
-    ) => [e.entity.eid, String((e.edge as { to: unknown }).to)]),
-  )
-  let drops = new Map(
-    variants.map((v) => [
-      v.entity.eid,
-      off(v).flatMap((e) => to.has(e) ? [to.get(e)!] : []),
-    ]),
-  )
-  let cases = rows.filter((b) => b.case).map((b) => b.entity.eid)
-  let checked = cases.length
-    ? await g.read(and(eq('edge.from', list(...cases)), present('checks')))
-    : []
-  let checks = fromTo(checked)
-  let parts = [...new Set([...drops.values()].flat())]
-  let shapes = fromTo(
-    parts.length
-      ? await g.read(and(eq('edge.from', list(...parts)), present('shapes')))
-      : [],
+  last: Eid,
+  passes: number = PASSES,
+): Promise<{ calls: Told[]; latest: Told[]; rows: Bearing[] }> => {
+  let [[head], all] = await Promise.all([g.get([last], ['bar']), evidence(g)])
+  let against = (head?.bar as { against?: Eid } | undefined)?.against
+  if (!against) throw new Refused('the last round named has no bar')
+  let ran = all.cells.filter((c) => c.rounds.has(last))
+  let models = new Set(ran.map((c) => c.model))
+  let variants = new Set(ran.map((c) => c.variant))
+  let calls = told(all, passes).filter((t) =>
+    t.against == against && models.has(t.model) && all.edits.has(t.variant) &&
+    !t.swapped.length
   )
   return {
-    calls: told({
-      all: rows,
-      against: bar.against,
-      drops,
-      checks,
-      drop: bar.drop,
-    }),
-    shapes,
-    against: bar.against,
-    drop: bar.drop,
-    rows,
+    calls,
+    latest: calls.filter((t) => variants.has(t.variant)),
+    rows: bearing(calls, all.shapes, all.checks),
   }
 }

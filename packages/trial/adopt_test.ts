@@ -60,11 +60,31 @@ let round = (arms: Record<string, Arm>): RoundFile => ({
   ),
 })
 
-let adopt = async (arms: Record<string, Arm>, probe?: boolean) => {
+// Links each case to a behavior it checks, so one that passes is a regression
+// case.
+let checked = async (g: Graph) => {
+  let behavior = mint()
+  let cases = await g.read('.case')
+  await g.apply([
+    { entity: { eid: behavior }, behavior: {}, doc: { title: 'Reads first' } },
+    ...cases.map((c) => ({
+      entity: { eid: mint() },
+      edge: { from: c.entity.eid, to: behavior },
+      checks: {},
+    })),
+  ])
+}
+
+let adopt = async (
+  arms: Record<string, Arm>,
+  probe?: boolean,
+  link = checked,
+) => {
   let g = await open()
   let file = round(arms)
   if (probe) file.bar = { ...file.bar!, probe }
   let { round: eid } = await load(g, file)
+  await link(g)
   return { g, eid, said: await adoptWin(g, eid) }
 }
 
@@ -114,7 +134,7 @@ test("a round that owes attempts, whose variants are worse, or that is a bisecti
   let short = 'x'.repeat(200)
   let owing = await adopt({
     now: { body: 'x'.repeat(400) },
-    short: { body: short, said: 'p'.repeat(59) + '.' },
+    short: { body: short, said: 'p'.repeat(10) + '.' },
   })
   equal(owing.said, undefined)
   let worse = await adopt({
@@ -128,6 +148,37 @@ test("a round that owes attempts, whose variants are worse, or that is a bisecti
     short: { body: short },
   }, true)
   equal(probe.said, undefined)
+})
+
+test('a win on cases that tell nothing, or short of one that does, is not adopted and says why', async () => {
+  let arms = {
+    now: { body: 'x'.repeat(400) },
+    short: { body: 'x'.repeat(200) },
+  }
+  let idle = await adopt(arms, false, async () => {})
+  ok(idle.said?.includes('no critical or regression case ran'), idle.said)
+  equal(await adoptions(idle.g), [])
+  // The current text also passes a case under the skill the round left out.
+  let more = await adopt(arms, false, async (g) => {
+    let other = round({ now: arms.now })
+    other.key = 'other'
+    other.bar = undefined
+    other.cases = [{ key: 'c', title: 'Third', body: 'c', behavior }]
+    other.attempts = other.attempts!.map((a) => ({ ...a, case: 'c' }))
+    await load(g, other)
+    await checked(g)
+  })
+  ok(more.said?.includes('it has yet to pass Third on sol'), more.said)
+  equal(await adoptions(more.g), [])
+})
+
+test('a diagnostic of a pass or two adopts nothing', async () => {
+  let { g, eid } = await adopt({
+    now: { body: 'x'.repeat(400), said: 'pp' },
+    short: { body: 'x'.repeat(200), said: 'pp' },
+  })
+  equal(await adoptWin(g, eid, 1), undefined)
+  equal(await adoptions(g), [])
 })
 
 // Adopting changes what the fleet runs: an ablation's win takes the document
@@ -150,6 +201,7 @@ test('an ablation win edits the persona as worn, and its revert restores it', as
   let worn = async () => say((await wear(g.storage, vocab)(p))!)
   let { bar: _, ...suite } = round({})
   await load(g, suite)
+  await checked(g)
   let file = ablated({
     worn: (await wear(g.storage, vocab)(p))!,
     say,

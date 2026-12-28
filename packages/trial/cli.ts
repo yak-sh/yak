@@ -33,6 +33,37 @@ let wornAs = async (host: Host, said: string) => {
   return { eid, worn, say, text, version }
 }
 
+let passes = {
+  type: 'integer',
+  minimum: 1,
+  description:
+    'the passes with no miss that count as passing (default 16); one miss is a miss',
+}
+let passesOf = (args: Record<string, unknown>) =>
+  args.passes == null ? undefined : Number(args.passes)
+
+/** Names what a trial read answers with: a case by its key, another row by its
+ * id and title, and a part that is no row (`tool:role_set`) as it is said. */
+let namer = async (host: Host, words: string[]) => {
+  let { human } = await import('@yaks/id')
+  let id = human(host.vocab)
+  let eids = [...new Set(words)].filter((w) => !w.includes(':'))
+  let rows = eids.length ? await host.graph.get(eids) : []
+  let names = new Map(
+    rows.filter((b) => b).map((b) => {
+      let key = String((b.alias as { name?: unknown } | undefined)?.name ?? '')
+      let title = (b.doc as { title?: string } | undefined)?.title
+      return [
+        b.entity.eid,
+        b.case && key.startsWith('case:')
+          ? key.slice('case:'.length)
+          : [id(b), title].filter(Boolean).join(' '),
+      ]
+    }),
+  )
+  return (word: string) => names.get(word) ?? word
+}
+
 let words = (v: unknown): string[] =>
   (Array.isArray(v) ? v : v == null ? [] : [v]).flatMap((r) =>
     String(r).split(',')
@@ -239,15 +270,10 @@ export let commands: CliCommand[] = [{
         description:
           "the suite's cases to run, by key (default every behavior case, so recall only where named; the cheapest first)",
       },
-      runs: {
-        type: 'integer',
-        minimum: 1,
-        description: 'attempts per variant and case (default 1)',
-      },
       drop: {
         type: 'number',
         description:
-          'the largest fall in pass share that is no worse (default 0.1)',
+          "the largest fall in a scored case's share (recall) that is no worse (default 0.1); any other case is worse at its first miss",
       },
       rise: {
         type: 'number',
@@ -262,7 +288,7 @@ export let commands: CliCommand[] = [{
       model: {
         type: 'string',
         description:
-          "the model, by name, in place of the suite's: the one the cases tell parts apart on (`yak trial apart`)",
+          "the model, by name, in place of the suite's: one its cases are critical on (`yak trial cases`)",
       },
       provider: {
         type: 'string',
@@ -278,7 +304,7 @@ export let commands: CliCommand[] = [{
         type: 'array',
         items: { type: 'string' },
         description:
-          "carry a bisection on from its rounds so far, the last one last: each group the last did worse without is halved, each it couldn't tell is run again, and once nothing is left to cut, one variant leaves out every document idle for every behavior it shapes (./bearing.ts)",
+          "carry a bisection on from its rounds so far, the last one last: each group the last did worse without is halved, each it couldn't tell is run again, and once nothing is left to cut, one variant leaves out every document idle at every case and for every behavior it shapes (./bearing.ts)",
       },
       hurts: {
         type: 'boolean',
@@ -307,10 +333,10 @@ export let commands: CliCommand[] = [{
     let { and, eq, list, present } = await import('@yaks/query')
     let { ablated } = await import('./ablate.ts')
     let { editsIn } = await import('./edit.ts')
-    let { bearing, halves, hurting, idle, measured, split } = await import(
+    let { bisected, halves, hurting, idle, split } = await import(
       './bearing.ts'
     )
-    let { find, gather } = await import('./round.ts')
+    let { find } = await import('./round.ts')
     let { eid, worn, say, version } = await wornAs(host, String(args.persona))
     // The edge including each document, from this persona, its bases or a
     // persona it includes: what adopting a variant without it takes off.
@@ -352,13 +378,10 @@ export let commands: CliCommand[] = [{
       ? args.after.flatMap((r) => String(r).split(','))
       : []
     if (after.length) {
-      let rounds = await Promise.all(after.map((r) => find(host.graph, r)))
-      let { calls, shapes } = await measured(host.graph, rounds)
-      let last = new Set(
-        (await gather(host.graph, rounds.at(-1)!)).filter((b) => b.variant)
-          .map((b) => b.entity.eid),
+      let { calls, latest, rows } = await bisected(
+        host.graph,
+        await find(host.graph, after.at(-1)!),
       )
-      let latest = calls.filter((t) => last.has(t.variant))
       groups = leaving(split(latest, !!args.hurts).map(served))
       probe = groups.length > 0
       if (args.hurts && !groups.length) {
@@ -371,7 +394,7 @@ export let commands: CliCommand[] = [{
         )
         return 0
       }
-      let rest = served(idle(bearing(calls, shapes)))
+      let rest = served(idle(rows))
       let ran = latest.some((t) =>
         t.parts.length == rest.length && rest.every((p) => t.parts.includes(p))
       )
@@ -399,7 +422,6 @@ export let commands: CliCommand[] = [{
       cases: Array.isArray(args.cases)
         ? args.cases.flatMap((c) => String(c).split(','))
         : undefined,
-      runs: Number(args.runs) || 1,
       drop: typeof args.drop == 'number' ? args.drop : 0.1,
       rise: typeof args.rise == 'number' ? args.rise : 0.2,
       guided: await read(args.guided),
@@ -422,7 +444,7 @@ export let commands: CliCommand[] = [{
   verb: 'calibrate',
   title: 'Write a round that tests a persona against no instructions',
   description:
-    "Write a calibration round file: every behavior case of the suite (or `cases`) under a persona as worn and under no instructions, on one model. A case measures the persona's parts on a model only where it passes whole and fails bare (`yak trial apart`). With `after`, it asks only the cases every earlier round failed whole, so the next model up is asked only what the cheaper ones couldn't pass. States no bar, so it adopts nothing. Prints the file; load it with `yak trial load`.",
+    "Write a calibration round file: every behavior case of the suite (or `cases`) under a persona as worn and under no instructions, on one model. A case that passes whole and fails bare is critical there (`yak trial cases`). With `after`, it asks only the cases every earlier round missed with the persona, so the next model up is asked only what the cheaper ones couldn't pass. States no bar, so it adopts nothing. Prints the file; load it with `yak trial load`.",
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -454,23 +476,18 @@ export let commands: CliCommand[] = [{
         description:
           "the suite's cases to run, by key (default every behavior case)",
       },
-      runs: {
-        type: 'integer',
-        minimum: 1,
-        description: 'attempts per arm and case (default 1)',
-      },
       after: {
         type: 'array',
         items: { type: 'string' },
         description:
-          'the calibration rounds on cheaper models: only the cases each of them failed whole are run',
+          'the calibration rounds on cheaper models: only the cases each of them missed with the persona are run',
       },
     },
   },
   positional: ['persona'],
   run: async (args, host, context) => {
     let { readTextFile } = await import('@yaks/file/io')
-    let { calibration, standing } = await import('./calibrate.ts')
+    let { calibration, missed } = await import('./calibrate.ts')
     let { address, find, gather } = await import('./round.ts')
     let { named } = await import('./skill.ts')
     let { text, version } = await wornAs(host, String(args.persona))
@@ -480,11 +497,7 @@ export let commands: CliCommand[] = [{
     if (after.length) {
       let rounds = await Promise.all(after.map((r) => find(host.graph, r)))
       let failed = (await Promise.all(rounds.map((r) => gather(host.graph, r))))
-        .map((all) =>
-          new Set(
-            standing(all).filter((c) => c.stands == 'whole').map((c) => c.case),
-          )
-        )
+        .map(missed)
       // Each failed in every round so far, in the suite's order.
       let keyed = await Promise.all(
         (suite.cases as { key: string }[]).map(async (
@@ -497,7 +510,7 @@ export let commands: CliCommand[] = [{
       cases = keyed.filter(([e]) => e && failed.every((f) => f.has(e)))
         .map(([, k]) => k!).filter((k) => !cases || cases.includes(k))
       if (!cases.length) {
-        context.out('no case failed whole on every model so far')
+        context.out('no case was missed with the persona on every model so far')
         return 0
       }
     }
@@ -515,127 +528,131 @@ export let commands: CliCommand[] = [{
         ? args.key
         : `calibrate-${version.replace('@', '-')}-${model}`,
       cases,
-      runs: Number(args.runs) || 1,
     })
     context.out(JSON.stringify(file, null, 2))
     return 0
   },
 }, {
-  name: 'trial_apart',
+  name: 'trial_cases',
   noun: 'trial',
-  verb: 'apart',
-  title: 'Say the cheapest model each case tells a persona apart on',
+  verb: 'cases',
+  title: 'Say why each behavior case is kept',
   description:
-    "Say, from calibration rounds given cheapest model first, the cheapest model each case tells a persona's parts apart on: passes it whole and fails it bare. Beside it, how the case stood on each model asked: apart, bare (passes with no instructions), whole (fails even with the persona) or mixed (more runs settle it). Read from the rounds' rows, never stored.",
+    'Say how each behavior case stands, and why, from every attempt in the graph: critical (passes with some text and fails without it, on a model we offer), regression (passes, and `checks` a behavior), unsolved (missed under every text tried), or nothing, which tells nothing of an edit. Read from the rows, never stored (./cases.ts).',
   inputSchema: {
     type: 'object',
     additionalProperties: false,
-    required: ['rounds'],
-    properties: {
-      rounds: {
-        type: 'array',
-        items: { type: 'string' },
-        description:
-          'the calibration rounds, by key, id or eid, cheapest model first',
-      },
-    },
+    properties: { passes },
   },
-  positional: ['rounds'],
   run: async (args, host, context) => {
-    let { cheapest, standing } = await import('./calibrate.ts')
-    let { find, gather } = await import('./round.ts')
-    let rounds = await Promise.all(
-      words(args.rounds).map((r) => find(host.graph, r)),
-    )
-    let gathered = await Promise.all(rounds.map((r) => gather(host.graph, r)))
-    let using = gathered.map((all, i) =>
-      String(
-        (all.find((b) => b.entity.eid == rounds[i])?.using as {
-          model?: unknown
-        })?.model ?? '',
+    let { line } = await import('@yaks/query')
+    let { told } = await import('./bearing.ts')
+    let { standings } = await import('./cases.ts')
+    let { evidence } = await import('./evidence.ts')
+    let n = passesOf(args)
+    let [all, every] = await Promise.all([
+      evidence(host.graph),
+      host.graph.read(line`.case.behavior .fields=entity.eid`),
+    ])
+    let stood = standings(all, told(all, n), n)
+    let ran = new Set(stood.map((s) => s.case))
+    let rest = every.map((b) => b.entity.eid).filter((e) => !ran.has(e))
+    let name = await namer(host, [
+      ...ran,
+      ...rest,
+      ...stood.flatMap((s) => s.flips.flatMap((t) => t.parts)),
+    ])
+    let order = ['critical', 'regression', 'unsolved', undefined]
+    for (
+      let s of stood.sort((a, b) =>
+        order.indexOf(a.stands) - order.indexOf(b.stands)
       )
-    )
-    let models = new Map(
-      (await host.graph.get(using.filter(Boolean), ['model'])).map((b) => [
-        b.entity.eid,
-        String((b.model as { name?: unknown }).name ?? b.entity.eid),
-      ]),
-    )
-    let said = cheapest(gathered.map((all, i) => ({
-      model: models.get(using[i]) ?? (using[i] || `round ${i + 1}`),
-      cases: standing(all),
-    })))
-    let titles = new Map(
-      (said.length ? await host.graph.get(said.map((c) => c.case)) : []).map((
-        b,
-      ) => [
-        b.entity.eid,
-        String((b.doc as { title?: unknown })?.title ?? b.entity.eid),
-      ]),
-    )
-    context.out(
-      said.map((c) =>
-        `${titles.get(c.case) ?? c.case}: ${c.model ?? 'no model yet'}  (${
-          c.on.join(', ')
-        })`
-      ).join('\n') || 'no attempt has returned yet',
-    )
+    ) {
+      let held = s.flips.length
+        ? `: ${[...new Set(s.flips[0].parts)].map(name).join(' + ')}`
+        : ''
+      context.out(
+        `${name(s.case)}: ${s.stands ?? 'nothing'}, ${s.why}${held}${
+          s.on.length ? ` (${s.on.join(', ')})` : ''
+        }`,
+      )
+    }
+    for (let e of rest) context.out(`${name(e)}: nothing, never run`)
     return 0
   },
 }, {
   name: 'trial_bearing',
   noun: 'trial',
   verb: 'bearing',
-  title: 'Say what each part of a persona holds up',
+  title: 'Say what each text holds up, or what holds a case up',
   description:
-    "Say what each part of a persona holds up, from its ablation rounds: for each part and each behavior its cases `checks` (a case that checks none stands for itself), whether it bears it (a variant without it did worse there; `within` how many parts that variant left out), is idle (a variant without it did no worse) or is untold yet, as is each behavior it `shapes` that no case measured (./bearing.ts). Read from the rounds' rows, never stored.",
+    'Say what a part of what agents read holds up, and on which models (`part`), or what holds a case up (`case`), from every attempt in the graph. A part bears a case on a model when the case passes with it and fails without it; it is idle where a text without it passed, and untold where the runs are too few or no case that ran checks a behavior it `shapes`. With neither, says every part tried. Read from the rows, never stored (./bearing.ts).',
   inputSchema: {
     type: 'object',
     additionalProperties: false,
-    required: ['rounds'],
     properties: {
-      rounds: {
-        type: 'array',
-        items: { type: 'string' },
+      part: {
+        type: 'string',
         description:
-          "the ablation rounds, by key, id or eid: one, or a bisection's rounds",
+          "a document's id (M-96), `skill:<title>`, `instructions`, `tool:<name>` or `guide:<page>`",
       },
+      case: {
+        type: 'string',
+        description:
+          'a case, by its key (digest-schedule), its name (case:standing:digest-schedule) or its eid',
+      },
+      passes,
     },
   },
-  positional: ['rounds'],
   run: async (args, host, context) => {
-    let { human } = await import('@yaks/id')
-    let { bearing, measured } = await import('./bearing.ts')
-    let { find } = await import('./round.ts')
-    let words = (Array.isArray(args.rounds) ? args.rounds : [args.rounds])
-      .flatMap((r) => String(r).split(','))
-    let rounds = await Promise.all(words.map((r) => find(host.graph, r)))
-    let { calls, shapes, rows } = await measured(host.graph, rounds)
-    let held = bearing(calls, shapes)
-    let eids = [...new Set(held.flatMap((r) => [r.part, r.behavior]))]
-    let known = new Map(
-      [...rows, ...await host.graph.get(eids)].map((b) => [b.entity.eid, b]),
+    let { bearing, told } = await import('./bearing.ts')
+    let { share } = await import('./count.ts')
+    let { evidence } = await import('./evidence.ts')
+    let { address } = await import('./round.ts')
+    let all = await evidence(host.graph)
+    let rows = bearing(told(all, passesOf(args)), all.shapes, all.checks)
+    if (args.part) {
+      let word = String(args.part)
+      let eid = await address(host.graph, word)
+      rows = rows.filter((r) => r.part == word || r.part == eid)
+    } else rows = rows.filter((r) => r.case)
+    let name = await namer(
+      host,
+      rows.flatMap((r) => [r.part, r.case, r.behavior, r.variant])
+        .filter((e) => e != null),
     )
-    let id = human(host.vocab)
-    let name = (eid: Eid) => {
-      let b = known.get(eid)
-      let title = (b?.doc as { title?: string } | undefined)?.title
-      return b ? `${id(b)}${title ? ` ${title}` : ''}` : eid
+    if (args.case) {
+      let word = String(args.case)
+      let eid = await address(host.graph, word)
+      rows = rows.filter((r) =>
+        r.case == word || r.case == eid ||
+        `case:${name(r.case!)}`.endsWith(`:${word}`)
+      )
     }
-    let by = Map.groupBy(held, (r) => r.part)
+    let by = Map.groupBy(rows, (r) => args.case ? r.case! : r.part)
     context.out(
-      [...by].map(([part, rs]) =>
+      [...by].map(([key, rs]) =>
         [
-          name(part),
+          name(key),
           ...rs.map((r) =>
             `  ${r.holds}${
-              r.holds == 'bears'
-                ? r.within == 1 ? ' alone' : ` within ${r.within}`
-                : ''
-            }  ${name(r.behavior)}`
+              r.holds != 'bears'
+                ? ''
+                : r.within == 1
+                ? ' alone'
+                : ` within ${r.within}`
+            }  ${
+              r.behavior
+                ? `${name(r.behavior)}: no case has told`
+                : `${name(args.case ? r.part : r.case!)} on ${r.model}: ${
+                  share(r.passes![0])
+                } ${r.swapped ? 'with other text' : 'without'}, ${
+                  share(r.passes![1])
+                } with`
+            }`
           ),
         ].join('\n')
-      ).join('\n') || 'no variant has told on any behavior yet',
+      ).join('\n') || 'no attempt has told of it yet',
     )
     return 0
   },
@@ -1025,7 +1042,7 @@ export let commands: CliCommand[] = [{
   verb: 'run',
   title: 'Run what a skill round still owes',
   description:
-    'Run what a skill round still owes: each attempt planned and not yet written is asked of a writer, then each guess planned of a judge, Skill rounds use sessions offered no tools. Behavior rounds run isolated native sessions with fixture tools and grade recorded actions. An attempt at the recall case is left to `yak trial recall`. Says first what it will cost at list price by what earlier rows cost, writes each row as its session ends, and asks nothing more at the cap. Running it again asks only what never returned. A behavior round that owes nothing more and has a winner against its bar adopts it.',
+    'Run what a skill round still owes: each attempt planned and not yet written is asked of a writer, then each guess planned of a judge, Skill rounds use sessions offered no tools. Behavior rounds run isolated native sessions with fixture tools and grade recorded actions. An attempt at the recall case is left to `yak trial recall`. Says first what it will cost at list price by what earlier rows cost, writes each row as its session ends, and asks nothing more at the cap. Running it again asks only what never returned. Each arm of a behavior round (a variant at a case) stops at its first miss, and one with no miss runs to `passes`. A behavior round that owes nothing more and has a winner against its bar adopts it, once that has passed its critical and regression cases (`yak trial cases`).',
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -1043,6 +1060,12 @@ export let commands: CliCommand[] = [{
         minimum: 1,
         description: 'how many calls go at once (default 6)',
       },
+      passes: {
+        type: 'integer',
+        minimum: 1,
+        description:
+          'the passes a behavior arm with no miss runs to (default 16)',
+      },
     },
   },
   positional: ['round'],
@@ -1059,11 +1082,16 @@ export let commands: CliCommand[] = [{
       asking,
       cap: Number(args.cap),
       jobs: args.jobs == null ? undefined : Number(args.jobs),
+      passes: passesOf(args),
       label: await keyed(host.graph, await gather(host.graph, eid, true)),
       out: context.out,
       signal: host.stopping,
     }).finally(() => asking?.close())
-    let won = await (await import('./adopt.ts')).adoptWin(host.graph, eid)
+    let won = await (await import('./adopt.ts')).adoptWin(
+      host.graph,
+      eid,
+      passesOf(args),
+    )
     if (won) context.out(won)
     return ran.failed ? 1 : 0
   },

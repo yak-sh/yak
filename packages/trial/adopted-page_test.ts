@@ -71,8 +71,8 @@ test('each adoption is a line, newest first, and a reverted one says so', () => 
   })
   equal(lines(main), [
     '2026-12-06 | short, for standing (a3) persona |  | Jeff | ',
-    '2026-12-05 | short, for standing (a2) persona | passes 9/10 (was 8/10) · tokens -12% · instructions 2900 tokens (was 3100) | Jeff | Revert',
-    '2026-12-01 | short, for standing (a1) persona reverted | passes 9/10 (was 8/10) · tokens -12% · instructions 2900 tokens (was 3100) | Jeff | ',
+    '2026-12-05 | short, for standing (a2) persona | passes 9/10 (up to 39% may miss), was 8/10 (up to 51% may miss) · tokens -12% · instructions 2900 tokens (was 3100) | Jeff | Revert',
+    '2026-12-01 | short, for standing (a1) persona reverted | passes 9/10 (up to 39% may miss), was 8/10 (up to 51% may miss) · tokens -12% · instructions 2900 tokens (was 3100) | Jeff | ',
   ])
 })
 

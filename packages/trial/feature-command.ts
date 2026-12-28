@@ -19,6 +19,7 @@ import {
   type Sat,
   sit,
 } from './feature-run.ts'
+import { missRate } from './count.ts'
 import { editsIn } from './edit.ts'
 import {
   type Ask,
@@ -153,6 +154,12 @@ let measure = async (
     `${kind} recall ${args.provider}/${args.model}: ${r.reached} of ${r.needed} features reached over ${count} requests, ${sat.length} sittings, ${r.tokens} tokens (${
       sat.reduce((n, s) => n + tokens(s, 'cached_tokens'), 0)
     } read from cache)`,
+  )
+  let runs = Number(args.runs ?? 2)
+  out(
+    `${kind}: a miss ends an ask's runs; ${runs} hits in a row still allow up to ${
+      Math.round(missRate([runs, runs]) * 100)
+    }% to miss`,
   )
   out(
     `${kind} guide reads: ${

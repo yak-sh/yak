@@ -146,7 +146,7 @@
       "component": true,
       "type": "object",
       "embed": false,
-      "description": "on a behavior round: the bar its variants are held to, stated before it runs. A variant is no worse than the current setup (`against`) when the 95% interval of its fall in pass share stays under `drop`, and its mean tokens per attempt rise no more than `rise`. The tally reads the verdict from the round's rows (@yaks/trial/verdict); a bar stamped after an attempt returned gives none, and a `probe` adopts nothing. It refuses nothing",
+      "description": "on a behavior round: the bar its variants are held to, stated before it runs. A variant is no worse than the current setup (`against`) when it has its passes with no miss at each case that setup passes (a case scored over many questions: when the 95% interval of its fall stays under `drop`), and its mean tokens per attempt rise no more than `rise`. The tally reads the verdict from the round's rows (@yaks/trial/verdict); a bar stamped after an attempt returned gives none, and a `probe` adopts nothing. It refuses nothing",
       "properties": {
         "against": {
           "$id": "urn:uuid:518bb612-03b6-4a44-9b87-26568e660576",
@@ -160,7 +160,7 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "the largest fall in pass share, 0 to 1, that still counts as no worse"
+          "description": "the largest fall in the share of a case scored over many questions, 0 to 1, that still counts as no worse"
         },
         "rise": {
           "$id": "urn:uuid:9e77b727-60fc-4187-afe2-f318600520a3",
@@ -435,7 +435,7 @@
         "verdict": {
           "$id": "urn:uuid:0360ef9a-ebcd-4b47-bb48-2af0f03a3eb3",
           "type": "object",
-          "description": "what the round said of `to` when it was adopted: for a behavior round passes and against (passed, tried), interval, call, rise in tokens per attempt, tokens, and size (its instructions' tokens and the current setup's) (@yaks/trial/verdict); for a contest each dimension's call"
+          "description": "what the round said of `to` when it was adopted: for a behavior round passes and against (passed, tried), call, the cases it was worse, better and untold at, rise in tokens per attempt, tokens, and size (its instructions' tokens and the current setup's) (@yaks/trial/verdict); for a contest each dimension's call"
         },
         "reverts": {
           "$id": "urn:uuid:8c74580b-49d6-462d-b035-f679313f8ead",
@@ -1632,7 +1632,7 @@
       "component": true,
       "type": "object",
       "properties": {},
-      "description": "an entity that is something agents do or should not do, which a persona is written to bring about or stop: its doc{title} says the behavior in a line (\"Each of Jeff's asks is done, none dropped or folded into another\"). It `cites` the corrections it comes from, a case `checks` it, and a persona's part `shapes` it; what each part holds up of it is read from ablation rounds (@yaks/trial/bearing)"
+      "description": "an entity that is something agents do or should not do, which a persona is written to bring about or stop: its doc{title} says the behavior in a line (\"Each of Jeff's asks is done, none dropped or folded into another\"). It `cites` the corrections it comes from, a case `checks` it, and a persona's part `shapes` it; what each part holds up is read from every attempt (@yaks/trial/bearing)"
     },
     "shapes": {
       "$id": "urn:uuid:5af1984e-830d-403a-abbd-ab64e35a820e",

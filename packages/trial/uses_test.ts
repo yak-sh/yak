@@ -271,6 +271,7 @@ test('a run records the scores beside the attempt, and the tally reads them', as
   let read: unknown[] = []
   await run(g, round, {
     cap: 1,
+    passes: 1,
     asking: {
       ask: () =>
         Promise.resolve({ reply: '', trace: { actions, requests: 1 } }),

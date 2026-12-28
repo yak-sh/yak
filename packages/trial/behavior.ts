@@ -3,6 +3,7 @@
  * and replies enter the session.
  * @module
  */
+import { share } from './count.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Tool } from '@yaks/model'
 import { type AppScore, CHECKS, takes } from './uses.ts'
@@ -386,7 +387,7 @@ export let behaviorTally = (
       ([k, n], l) => [k + (l.counted?.[0] ?? 0), n + (l.counted?.[1] ?? 1)],
       [0, 0],
     )
-    let heading = `${label(variant)} — ${passed}/${tried} passed${
+    let heading = `${label(variant)} — passed ${share([passed, tried])}${
       grew(group.map((row) => row.writing as Comp))
     }, ${sum('input_tokens')} input + ${sum('output_tokens')} output tokens (${
       sum('cached_tokens')

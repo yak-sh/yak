@@ -68,13 +68,14 @@ let verdict = async (file: RoundFile) => {
 
 test('a variant that passes as often is no worse only once the attempts can tell', async () => {
   equal(await verdict(round({ now: 'pppppppppp', next: 'pppppppppp' })), [
-    "Next — passes can't tell: 10/10 against 10/10, difference -28% to 28%; about 35 attempts each would tell",
+    "Next — passes can't tell: 10/10 (up to 26% may miss) against 10/10 (up to 26% may miss)",
+    '  needs more runs at: a, b',
     '  tokens no worse: +0% per attempt; instructions 50 tokens against 100',
   ])
   let many = 'p'.repeat(60)
   equal(
     (await verdict(round({ now: many, next: many })))[0],
-    'Next — passes no worse: 60/60 against 60/60, difference -6% to 6%',
+    'Next — passes no worse: 60/60 (up to 5% may miss) against 60/60 (up to 5% may miss)',
   )
 })
 
@@ -86,9 +87,9 @@ test('a variant that passes less often, or spends more, is worse, and says on wh
       }),
     ),
     [
-      'Next — passes worse: 20/40 against 40/40, difference -65% to -33%',
+      'Next — passes worse: 20/40 (up to 64% may miss) against 40/40 (up to 7% may miss)',
+      '  worse at: b',
       '  tokens worse: +30% per attempt; instructions 50 tokens against 100',
-      '  passed less often on b',
     ],
   )
 })
@@ -155,9 +156,10 @@ test('a recall score counts its questions beside the behavior attempts, and its 
       attempts: [...file.attempts!, scored('now', 27), scored('next', 15)],
     }),
     [
-      'Next — passes worse: 17/32 against 29/32, difference -55% to -16%',
+      'Next — passes worse: 17/32 (up to 63% may miss) against 29/32 (up to 22% may miss)',
+      '  worse at: recall',
+      '  needs more runs at: a, b',
       '  tokens no worse: +0% per attempt; instructions 50 tokens against 100',
-      '  passed less often on recall',
     ],
   )
   let g = await open()

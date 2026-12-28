@@ -37,15 +37,14 @@ export type Ablation = {
   version: string
   /** the round file whose cases, model and skill the round reuses */
   suite: RoundFile
-  /** the model asked, in place of the suite's: the one its cases tell parts
-   * apart on (./calibrate.ts) */
+  /** the model asked, in place of the suite's: one its cases are critical
+   * on (./cases.ts) */
   using?: Using
   /** the edits each variant makes; each contained document left out alone
    * where absent */
   groups?: Edit[][]
   key: string
   cases?: string[]
-  runs?: number
   drop: number
   rise: number
   guided?: Guidance
@@ -201,7 +200,6 @@ export let ablated = (o: Ablation): RoundFile => {
       variants: variants.map((v) => v.key),
       cases,
       personas: [false],
-      runs: o.runs ?? 1,
     },
   }
 }
