@@ -346,6 +346,31 @@ test("a platform resolution leaves a space's bug open while it has an open occur
   equal(await resolved(), true)
 })
 
+test("a bug resolved in a space's own tracker archives its app's reports from before the resolution", async () => {
+  let owned = fixture()
+  let earlier = '00000000-0000-4000-8000-000000000041'
+  let later = '00000000-0000-4000-8000-000000000042'
+  let broke = (eid: string, at: string) =>
+    capture(Error('broken'), {
+      eid,
+      at,
+      sink: () => {},
+      during: { space, app: other },
+    })
+  let { bugs: [bug] } = await deliver(owned, [
+    broke(earlier, '2026-10-18T15:49:30Z'),
+    broke(later, '2999-01-01T00:00:00Z'),
+  ])
+  await owned.mark(bug.entity.eid, 'resolved', { cause: 'c', recur: 'no' })
+  await owned.drain()
+  equal(
+    (await owned.graph.read('.error !archived')).map((r) => r.entity.eid),
+    [later],
+  )
+  let [row] = await owned.graph.get([earlier], ['archived'])
+  equal((row.archived as Comp).reason, 'Fixed by yaks.app: c')
+})
+
 test("a space's tracker on the release before settle waits for it, unreported", async () => {
   let owned = fixture(), reports: unknown[] = []
   let behind = () => {

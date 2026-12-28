@@ -213,11 +213,11 @@ reports.
 
 The `./tools` facet's runs are `bug_list`, `bug_resolve` and the rest as
 functions of a call and a graph. A resolution of a yak.sh bug comes back as a
-patch for the runner to apply. `settle` from `./effects` then closes what the
-bug's occurrences stand for elsewhere: an occurrence tagged with a space's
-`scope` and its `occurrence` there is archived in that space's tracker, and each
-space whose stopped work one names in a `rerun` tag is handed the faults to run
-again.
+patch for the runner to apply. `settle` from `./effects` then archives the bug's
+own reports of a person's app, which a space's tracker holds, and closes what
+its occurrences stand for elsewhere: an occurrence tagged with a space's `scope`
+and its `occurrence` there is archived in that space's tracker, and each space
+whose stopped work one names in a `rerun` tag is handed the faults to run again.
 
 ```ts
 import { loadVocab } from '@yaks/vocab'

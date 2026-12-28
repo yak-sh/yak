@@ -3,7 +3,7 @@
 // letter about one bug: agents hear of each bug from the open-bug watch
 // (@yaks/heal), and a person from the daily digest (./digest.ts).
 
-import type { Graph } from '@yaks/graph'
+import type { Bundle, Graph } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
 import { and, eq, limit, parse } from '@yaks/query'
 import { gathered } from '@yaks/effects/gather'
@@ -77,7 +77,9 @@ export let tend = async (
  * occurrence tagged with another tracker's `scope` and its `occurrence` there
  * (a break in a person's app, which yaks.app also records) is archived in
  * that tracker, so the app's owner and their Operator stop hearing of a break
- * yaks.app fixed; the reason is the resolution's cause. The resolution's
+ * yaks.app fixed; the reason is the resolution's cause. A space's tracker
+ * holds those reports itself, so a bug resolved there archives its own the
+ * same way. The resolution's
  * explanation goes with them, and resolves the space's bug they leave with no
  * open occurrence, so one fix never leaves a second copy open. An occurrence
  * tagged `rerun` stopped work its owner (a space) keeps under the
@@ -122,7 +124,6 @@ export let settle = async (
   eid: string,
   options: Options,
 ): Promise<void> => {
-  if (!options.settle && !options.rerun) return
   let [row] = await g.get([eid])
   if (!row?.bug || !row.resolved) return
   let resolved = comp(row, 'resolved')
@@ -135,15 +136,20 @@ export let settle = async (
     ? undefined
     : explanation(resolved) as Explanation
   let by = new Map<string, string[]>(), runs = new Map<string, Set<string>>()
+  let own: Bundle[] = []
   for (let b of await g.read(occurring(eid))) {
     let error = comp(b, 'error')
     if (str(error.at) > until) continue
+    if (comp(b, 'during').app && !b.archived) {
+      own.push({ entity: { eid: b.entity.eid }, archived: { reason } })
+    }
     let { scope, occurrence, rerun } = Object.fromEntries(tags(b))
     if (scope && occurrence) by.set(scope, [...by.get(scope) ?? [], occurrence])
     if (rerun && error.fault) {
       runs.set(rerun, (runs.get(rerun) ?? new Set()).add(str(error.fault)))
     }
   }
+  if (own.length) await g.apply(own, { trusted: true })
   if (options.settle) {
     for (let [scope, eids] of by) {
       await options.settle(scope, eids, reason, said)
