@@ -364,9 +364,12 @@ type Uses = Record<string, string>
  * extends this one and answers `lends` from its prototype, since the fields
  * here ask it as they are made. */
 export abstract class StoreObject<E extends StoreBindings> extends Durable {
-  /** What the host lends its stores. */
-  protected abstract lends(): StoreLends<E>
-  #lent: StoreLends<E> = this.lends()
+  /** What the host lends its stores. A getter, since each method here is one
+   * the deployed object answers. */
+  protected get lends(): StoreLends<E> {
+    throw new Error(`${this.constructor.name} lends its stores nothing`)
+  }
+  #lent: StoreLends<E> = this.lends
 
   // How long a refused occurrence waits. A refusal leaves its wake due — a
   // precondition moved, a rule said no — and nothing else will touch that row,

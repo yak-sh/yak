@@ -111,7 +111,7 @@ export class Store extends StoreObject<Env> {
     super(ctx, bind as Env, rules, time, facetLoad)
   }
 
-  protected override lends(): StoreLends<Env> {
+  protected override get lends(): StoreLends<Env> {
     return lends
   }
 }

@@ -60,7 +60,7 @@ storage or transport; the client does not own either.
 - `store-uses`: `storeUses(host)`, the receipts an app's store sends of its use,
   and whose work each request is
 - `store-object`: `StoreObject`, the Durable Object class every app's store and
-  the directory run in. A host extends it and answers `lends()`.
+  the directory run in. A host extends it and answers `lends`.
 - `store-lends`: `StoreLends`, what that host lends its stores: its config and
   words, its providers, mail and forms, and its ways to its other stores.
   `StoreBindings` names the bindings a store reads itself.
