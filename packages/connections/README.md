@@ -150,7 +150,7 @@ them.
 ## Stored data
 
 - `integration{name, title, tagline, site, logo, authorize, token, scopes,
-  params, auth, refresh_encoding, client, client_id, broker, hosts, api,
+  params, auth, refresh_encoding, client, client_id, redirect, broker, hosts, api,
   signature, testing, built, instructions, owner, account, chat}`
   is an outside service. `name` is its identity, so one name is one integration.
   `title`, `tagline`, `site` and `logo` are how a page shows it: what a person
@@ -389,7 +389,12 @@ custom integration never signs in as a client a built one names, whose secret
 would go to the custom one's token endpoint. `connectable` says whether an
 integration can be connected there at all, and the page offers only those. A
 built integration with a public OAuth client carries its `client_id` directly as
-data; there is no secret to register or reveal.
+data; there is no secret to register or reveal. `redirect` beside it is the only
+address that client returns a person to, where the service registered one.
+`returnable(i, at)` says whether a sign-in can return to `at`: the page does not
+offer one that can't, and `begin` refuses it. OpenAI's client returns only to a
+loopback address, so its sign-in is offered by `yak auth` and Configuration on
+yak.sh, never on yaks.app, where `openai-api` takes a key.
 
 ## Verbs
 

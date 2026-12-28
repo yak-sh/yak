@@ -98,6 +98,40 @@ test(
   },
 )
 
+test('a sign-in whose client cannot return here is neither offered nor begun', async () => {
+  let s = await setup()
+  let service = (name: string, redirect?: string) => ({
+    entity: { eid: integrationEid(name) },
+    integration: {
+      name,
+      built: true,
+      hosts: ['api.example.org'],
+      authorize: 'https://example.org/authorize',
+      token: 'https://example.org/token',
+      client_id: 'public',
+      ...redirect ? { redirect } : {},
+    },
+  })
+  await s.at.apply([
+    service('anywhere'),
+    service('looped', 'http://127.0.0.1:1455/auth/callback'),
+  ], KERNEL)
+  let offered = (await s.shown()).built.map((i) => i.name)
+  assertEquals(
+    ['anywhere', 'looped', 'openai', 'openai-api'].filter((n) =>
+      offered.includes(n)
+    ),
+    ['anywhere', 'openai-api'],
+  )
+  let said = await s.post({ do: 'add', integration: 'looped' })
+  assert(!(said instanceof Response))
+  assertEquals(said.no, true)
+  assertStringIncludes(said.say, "can't send you back to this page")
+  let sent = await s.post({ do: 'add', integration: 'anywhere' })
+  assert(sent instanceof Response)
+  assertEquals(sent.status, 303)
+})
+
 test('a connection elsewhere is not this page to change', async () => {
   let s = await setup()
   let eid = crypto.randomUUID()

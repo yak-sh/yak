@@ -55,6 +55,7 @@ import {
   PUBLISHED,
   type Read,
   REFUSED,
+  returnable,
   signsInWith,
   standIn,
   standing,
@@ -474,6 +475,7 @@ export let connectionRows = <
       if (taken.has(i.name) || i.testing && !enable.includes(i.name)) {
         return false
       }
+      if (!i.broker && !returnable(i, ctxOf(env).redirect)) return false
       if (connectable(i) || !vault) return connectable(i)
       if (!(await configured)?.integrations.has(i.name)) return false
       return !i.chat_grant ||

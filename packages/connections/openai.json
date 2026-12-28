@@ -21,5 +21,6 @@
   },
   "refresh_encoding": "json",
   "client_id": "app_EMoamEEZ73f0CkXaXp7hrann",
+  "redirect": "http://127.0.0.1:1455/auth/callback",
   "hosts": ["chatgpt.com"]
 }

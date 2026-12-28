@@ -131,6 +131,11 @@
           "type": "string",
           "description": "a public OAuth client's id, shipped with a built integration"
         },
+        "redirect": {
+          "$id": "urn:uuid:478c71ab-47ae-45d4-a404-01628e2c21d0",
+          "type": "string",
+          "description": "the only address the public client `client_id` returns a person to, as the service registered it; a host at any other address does not offer the sign-in"
+        },
         "broker": {
           "$id": "urn:uuid:f1939f88-569e-42a2-b797-0e7cbd02af61",
           "type": "object",

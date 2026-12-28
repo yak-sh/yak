@@ -6,7 +6,7 @@ import { allowMinting, bounded } from './minting.ts'
 import type { Bundle, Eid, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import type { Vault } from '@yaks/secrets'
-import { install, type Integration, known } from './integrations.ts'
+import { install, type Integration, known, returnable } from './integrations.ts'
 import { clientOf } from './clients.ts'
 import { REDIRECT, signins } from './signin.ts'
 
@@ -65,7 +65,9 @@ export let returnsTo = async (
   i: Integration,
   at?: string,
 ): Promise<boolean> => {
-  if (!at || i.client_id) return false
+  if (!at) return false
+  if (i.redirect) return returnable(i, at)
+  if (i.client_id) return false
   let client = await clientOf(vault, read, i)
   return !client || client.redirect == at
 }
@@ -125,10 +127,7 @@ export let authorize = (
         : undefined
       target = {
         ...target,
-        redirect: target.redirect ?? door ??
-          (target.integration == 'openai'
-            ? 'http://127.0.0.1:1455/auth/callback'
-            : REDIRECT),
+        redirect: target.redirect ?? door ?? i?.redirect ?? REDIRECT,
       }
       if (options.mints || options.calls) {
         let i = integrations.find((i) => i.name == target!.integration)

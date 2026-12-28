@@ -95,6 +95,7 @@ import {
   knownAll,
   knownIn,
   type Read,
+  returnable,
   set,
   told,
   watched,
@@ -1668,6 +1669,12 @@ export let begin = async (
     return { url }
   }
   if (!c.redirect) throw new Error('signing in needs a redirect')
+  if (i && !returnable(i, c.redirect)) {
+    throw new CallError(
+      'rejected',
+      `${i.title ?? i.name} can't send you back to this page after signing in.`,
+    )
+  }
   return (await signIn(c, b, undefined, again)).begin()
 }
 

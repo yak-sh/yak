@@ -143,6 +143,9 @@ export type Integration = {
   client?: string
   /** a public OAuth client's id; no secret or registration is needed */
   client_id?: string
+  /** the only address that public client returns a person to, where the
+   * service registered one: a sign-in from any other address is refused */
+  redirect?: string
   /** the broker new connections through it are made through (./brokers.ts),
    * and what the broker calls it; none is direct */
   broker?: {
@@ -365,6 +368,22 @@ export let connectable = (i: Integration, kept?: unknown): boolean =>
     ? !!kept
     : keyed(i) || i.answers == 'key' || !!i.client_id || !!kept ||
       !!i.mcp && !i.client
+
+/** Whether a sign-in to it can return to `at`. Only an integration whose
+ * public client is registered to one address says no.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { returnable } from './integrations.ts'
+ * let i = { redirect: 'http://127.0.0.1:1455/back' }
+ * equal(returnable(i, 'https://kitchen.example/back'), false)
+ * equal(returnable(i, 'http://127.0.0.1:1455/back'), true)
+ * equal(returnable({}, 'https://kitchen.example/back'), true)
+ * ``` */
+export let returnable = (
+  i: Pick<Integration, 'redirect'>,
+  at?: string,
+): boolean => !i.redirect || i.redirect == at
 
 /** An integration by name, as the graph holds it. */
 export let known = async (
