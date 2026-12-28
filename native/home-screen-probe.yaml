@@ -1,12 +1,15 @@
 appId: com.apple.mobilesafari
 ---
 - openLink: https://checks.yaks.app/?utm_source=agent-check
-- extendedWaitUntil:
-    visible: Sign in
-    timeout: 30000
+- runFlow:
+    when:
+      visible: View Bookmarks,.*
+    commands:
+      - tapOn:
+          point: 91%,71%
 - tapOn:
-    text: Share
-    optional: true
+    point: 86%,94%
+- tapOn: Share
 - runFlow:
     when:
       notVisible: Add to Home Screen
