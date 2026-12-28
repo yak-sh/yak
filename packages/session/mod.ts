@@ -145,6 +145,7 @@ export * from './stop.ts'
 export * from './takeover.ts'
 export { awaited } from './woken.ts'
 export { contextManagement, contextTools } from './context-management.ts'
+export { pruneTool } from './prune.ts'
 export {
   forkAnswer,
   forkProgress,

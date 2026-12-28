@@ -1338,8 +1338,10 @@ configured failover. Grok Build and Google Antigravity can be configured as
 named providers on a local effects host. See
 [@yaks/model-cli](../model-cli/README.md).
 
-A request by tier compacts with the selected subscription. The `agent()` option
-`compact: false` leaves a session's context to its own `drop` and `summarize`.
+A session whose model is chosen by tier is never summarized by the runner: what
+leaves its context is what it marks with its own `drop` and `summarize`, and its
+meter says so near its model's long-context line. The `agent()` option
+`compact: false` does the same for every session.
 
 `yak model pin <model>` pins the default to one of the models it routes,
 whatever the plans read, and `yak model pin --clear` resumes routing; alone,

@@ -45,6 +45,7 @@ import { calledIn, childNotice, overheard } from './child-notice.ts'
 import { askedFor, steered } from './answer.ts'
 import { coldFork, forkMark, forkRequest, INHERITED } from './fork.ts'
 import { contextTools } from './context-management.ts'
+import { pruneTool } from './prune.ts'
 import { sessionFor, speaking } from './who.ts'
 import { spendAlerts, spendSaid } from './spend-alert.ts'
 import { assign } from './assign.ts'
@@ -741,7 +742,7 @@ export let taskEntry = async (
 export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
   let fork = delegation(g, limits, limits.forkLatest ? 'latest' : true)
   let spawn = delegation(g, limits, false)
-  return [fork, spawn, ...alerting(g), ...contextTools(g), {
+  return [fork, spawn, ...alerting(g), ...contextTools(g), pruneTool(), {
     name: 'notice',
     description:
       'Append your words as passive context to a session without waking it, identified as coming from your session. Sequence is assigned atomically; do not guess entry.seq.',

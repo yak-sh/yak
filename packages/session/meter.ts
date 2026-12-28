@@ -15,6 +15,7 @@ import {
 import type { TreeMeter } from './tree-meter.ts'
 import { kindOf, seqOf } from './state.ts'
 import { checkpointOf } from './pruning.ts'
+import { type Line, lineText } from './long.ts'
 
 /** An account running over its weekly pace: its name and the points. */
 export type Over = { account: string; points: number }
@@ -23,13 +24,15 @@ export type Over = { account: string; points: number }
  * request since the last checkpoint (none before one is counted), the
  * model's window in tokens, the context past which the oldest lines are
  * summarized (none without a summarizer), the session's spend in dollars
- * (none where no request records a cost), and how far over its weekly pace
- * the account the step runs on is (none under it). */
+ * (none where no request records a cost), where it stands by the model's
+ * long-context line (./long.ts; none far under it), and how far over its
+ * weekly pace the account the step runs on is (none under it). */
 export type Figures = {
   context?: number
   window: number
   summary?: number
   spent?: number
+  line?: Line
   over?: Over
 }
 
@@ -83,6 +86,7 @@ export let meterLine = (f: Figures, more: string[] = []): string =>
       ? []
       : [`the oldest lines are summarized past ${count(f.summary)} tokens`],
     ...f.spent == null ? [] : [`this session has spent ${money(f.spent)}`],
+    ...f.line ? [lineText(f.line)] : [],
     ...f.over
       ? [
         `this session runs on ${f.over.account}, ${f.over.points} points ` +

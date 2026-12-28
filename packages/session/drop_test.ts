@@ -9,7 +9,13 @@ import { ram } from '@yaks/ram'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
 import { effectDoc } from '@yaks/effects'
-import { type Model, modelDoc, type Reply, type Request } from '@yaks/model'
+import {
+  type Model,
+  modelDoc,
+  type Price,
+  type Reply,
+  type Request,
+} from '@yaks/model'
 import { executionComputed, toolEid } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { contextDoc } from '@yaks/context'
@@ -23,6 +29,7 @@ import { seedIdentities } from './testing.ts'
 import { settle } from './run.ts'
 import { transcript } from './transcript.ts'
 import { dropTool } from './drop.ts'
+import { pruneTool } from './prune.ts'
 import { expandTool, summarizeTool } from './summarize.ts'
 import { contextCall } from './context-management.ts'
 import { archivedOf, drop } from './dropping.ts'
@@ -207,7 +214,15 @@ let turns = async (
     args: '{"ids":["c1"]}',
   },
   summarizes = true,
-  { limit, again = 'and once more' }: { limit?: number; again?: string } = {},
+  { limit, again = 'and once more', price, used = [], when }: {
+    limit?: number
+    again?: string
+    price?: Price
+    /** the input tokens the provider counts for each request */
+    used?: number[]
+    /** what the session chooses of its prune, beside its second call */
+    when?: 'now' | 'stay'
+  } = {},
 ) => {
   let g = world()
   let summaries = 0
@@ -220,9 +235,9 @@ let turns = async (
     })
   }
   await g.apply([
-    { entity: { eid: m }, model: { name: 'fake-1' } },
+    { entity: { eid: m }, model: { name: 'fake-1' }, ...price && { price } },
     { entity: { eid: toolEid('echo') }, tool: { name: 'echo' } },
-    ...['drop', 'summarize'].map((name) => ({
+    ...['drop', 'summarize', 'prune'].map((name) => ({
       entity: { eid: toolEid(name) },
       tool: { name },
     })),
@@ -243,7 +258,17 @@ let turns = async (
     {
       id: 'r2',
       model: 'fake-1',
-      items: [{ kind: 'call', id: 'c2', ...second }],
+      items: [
+        { kind: 'call', id: 'c2', ...second },
+        ...when
+          ? [{
+            kind: 'call' as const,
+            id: 'c3',
+            name: 'prune',
+            args: JSON.stringify({ when }),
+          }]
+          : [],
+      ],
     },
     ...['done', 'done again'].map((text, i): Reply => ({
       id: 'r' + (i + 3),
@@ -254,7 +279,11 @@ let turns = async (
   let asked: Request[] = []
   let model: Model = (req) => {
     asked.push(req)
-    return Promise.resolve(replies.shift()!)
+    let input_tokens = used[asked.length - 1]
+    return Promise.resolve({
+      ...replies.shift()!,
+      ...input_tokens ? { usage: { input_tokens } } : {},
+    })
   }
   model.mark = (reply) => ({
     fake: { reply: reply.id, cache_expires_at: expires },
@@ -263,7 +292,7 @@ let turns = async (
     settle(g, 's', {
       holder: 'runner',
       model,
-      tools: [echo, dropTool(g), summarizeTool(g)],
+      tools: [echo, dropTool(g), summarizeTool(g), pruneTool()],
       ...summarizes
         ? { compactModel: { model: summarizer, name: 'fake-1' } }
         : {},
@@ -318,6 +347,51 @@ test('with no summarizer, marked lines leave a warm request at the limit only on
   }
   equal(await at(), [false, ['call', 'result']])
   equal(await at('and more '.repeat(8000)), [true, []])
+})
+
+// A model that bills a request over 3,000 input tokens at twice its rates. The
+// echo weighs about 3,500, so dropping it from 4,000 pays after 2 requests.
+let long: Price = {
+  input: 2,
+  cached: 0.1,
+  cache_write: 2.5,
+  output: 10,
+  long: { above: 3000, input: 4, cached: 0.2, cache_write: 5, output: 15 },
+}
+let billed = (o: { used: number[]; when?: 'now' | 'stay'; price?: Price }) =>
+  turns(WARM, undefined, undefined, false, { price: long, ...o })
+
+test('while warm, marked lines leave once as many long requests were made as make the prune pay', async () => {
+  let { sent, archived } = await billed({ used: [1000, 4000, 4000, 1000] })
+  equal(sent, [false, true, true, false])
+  equal(archived, ['call', 'result'])
+})
+
+test('a session that chose to stay keeps its long context past that point', async () => {
+  let { sent } = await billed({ used: [1000, 4000, 4000, 4000], when: 'stay' })
+  equal(sent, [false, true, true, true])
+})
+
+test('a session that chose to stay is not held to a compact_at set to keep it under the line', async () => {
+  let at = async (when?: 'stay') => {
+    let { sent, summaries } = await turns(WARM, undefined, undefined, true, {
+      limit: 3000,
+      price: long,
+      used: [1000, 4000, 4000, 4000],
+      when,
+    })
+    return [sent.at(-1), summaries]
+  }
+  equal(await at(), [false, 0])
+  equal(await at('stay'), [true, 0])
+})
+
+test('a session that chose now drops what it marked at its next request, at any price', async () => {
+  let used = [1000, 1000, 1000, 1000]
+  equal((await billed({ used, when: 'now' })).sent, [false, true, false, false])
+  let flat = { input: 2, output: 10 }
+  let { sent } = await billed({ used, when: 'now', price: flat })
+  equal(sent, [false, true, false, false])
 })
 
 let summarizing = async (args: Record<string, unknown>) => {

@@ -116,6 +116,7 @@ import {
   type WebRead,
   type Withholds,
 } from '@yaks/model'
+import { hourly, USAGE, type Usage } from '@yaks/model/vocab'
 import { prefixEvidence } from './prefix-evidence.ts'
 import { WORK } from '@yaks/model/route'
 import {
@@ -197,6 +198,8 @@ import {
   treeLine,
 } from './meter.ts'
 import { treeMeter } from './tree-meter.ts'
+import { type Line as Long, NEAR, overs, payback } from './long.ts'
+import { chosen } from './prune.ts'
 
 /** The tokens an anchor's conversation holds, as its provider counted them
  * (@yaks/model `Request.history`); nothing where it kept no usage. */
@@ -1131,6 +1134,7 @@ let metered = async (
     now: number
     point?: { share?: number; output?: number; cap: number }
     word: Deps['meter']
+    line?: Long
     over?: Over
   },
 ): Promise<string> => {
@@ -1143,6 +1147,7 @@ let metered = async (
     window,
     ...o.point ? { summary: compactPoint(window, o.point) } : {},
     ...tree.own.dollars == null ? {} : { spent: tree.own.dollars },
+    ...o.line ? { line: o.line } : {},
     ...o.over ? { over: o.over } : {},
   }
   // A host that words its own meter says all of it: the Operator's people are
@@ -2976,13 +2981,66 @@ export let react = async (
   // Where this turn's context reaches its limit (./compact.ts
   // `compactPoint`): past it, what the session marked leaves, and where a
   // summarizer is set, a summary follows. The meter names it only then.
+  let price = planPrice(
+    (release[PRICE] ?? modelEntity[PRICE] ?? listPrice(modelName)) as
+      | Price
+      | undefined,
+    modelName,
+    providerModel.subscription?.plan,
+  )
+  let above = price?.long?.above
+  let choice = chosen(entries, session)
+  // A `compact_at` at or under the long-context line is there to keep a session
+  // below it, so a session that chose to stay long is not held to it.
+  let lifted = choice == 'stay' && above && Number(compactCap) <= above
   let limits = {
     output: (sending?.tokens ? Number(sending.tokens) : undefined) ??
       (Number(served?.output) || undefined),
     share: deps.compactShare?.(using, modelName) ?? deps.compactAt,
-    cap: compactCap ?? COMPACT_AT,
+    cap: lifted ? COMPACT_AT : compactCap ?? COMPACT_AT,
   }
   let point = summarizer ? limits : undefined
+  // Where the model bills a long request at higher rates (`price.long`), what
+  // a prune would leave and how many more requests make it pay (./long.ts).
+  // The session chooses (./prune.ts); with no choice, what it marked leaves
+  // once the long requests already made reach that many.
+  let filled = contextOf(entries) ?? 0
+  let hour = hourly((asked?.[USAGE] ?? {}) as Usage)
+  let long: Long | undefined
+  if (
+    !dropped && !(unfinished && executor) && !from && sending?.window == null &&
+    (choice == 'now' || (above && filled > above * NEAR))
+  ) {
+    let gone = await leaving(g, session, replied(entries, session), deps.drops)
+    let out = new Set(gone)
+    let going = entries.filter((b) => out.has(b.entity.eid))
+    if (!bodies) await withProse(g, going)
+    let freed = 0
+    project(entries, going, toolEntities, {
+      history: true,
+      projected: (_, items) => {
+        freed += itemsTokens(items)
+      },
+    })
+    let kept = Math.max(0, filled - freed)
+    let pays = price && gone.length
+      ? payback(price, filled, kept, hour)
+      : Infinity
+    if (
+      gone.length &&
+      (choice == 'now' ||
+        (choice != 'stay' && above && overs(entries, above) >= pays)) &&
+      await archive(g, session, gone)
+    ) return react(g, session, deps, undefined, true)
+    if (above) {
+      long = {
+        above,
+        held: filled,
+        times: (price!.long!.input ?? price!.input) / price!.input,
+        ...gone.length ? { kept, pays } : {},
+      }
+    }
+  }
   try {
     let [attachments, request, own, meter, notes, task] = await Promise.all([
       deps.contextItems?.(window, entries, {
@@ -3001,13 +3059,8 @@ export let react = async (
         model: served,
         provider: using?.provider,
         account: using?.account as Eid | undefined,
-        price: planPrice(
-          (release[PRICE] ?? modelEntity[PRICE] ?? listPrice(modelName)) as
-            | Price
-            | undefined,
-          modelName,
-          providerModel.subscription?.plan,
-        ),
+        price,
+        line: long,
         output: limits.output,
         now: now(),
         point,
@@ -3194,6 +3247,17 @@ export let react = async (
     media,
     resultText,
     inputText: inputs,
+  }
+  // A summary brings a session back under its model's long-context line on the
+  // same terms: at once where the cache is cold, and while it is warm once the
+  // long requests made reach what a summary costs, its own reading included.
+  if (summarizer && price && above && choice != 'stay') {
+    let kept = cut.fixed + Math.max(0, above - cut.fixed) * KEEP_SHARE
+    if (
+      cold(entries, session) ||
+      overs(entries, above) >=
+        payback(price, filled, kept, hour, filled)
+    ) cut.cap = Math.min(cut.cap, above)
   }
   let summarizing = !from && sending?.window == null
     ? await compaction(cut)

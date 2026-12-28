@@ -72,6 +72,7 @@ import {
   contextTools,
   forkProgress,
   handling,
+  pruneTool,
   sessionTools,
   stopFork,
   type Told,
@@ -2656,6 +2657,7 @@ export let runtime = <
           // What the session keeps in front of it is its own to manage, in
           // any turn: these change no row but its own lines' marks.
           ...contextTools(g),
+          pruneTool(),
           ...holding(
             [
               ...sessionTools(g, children).filter((t) => t.name == 'fork'),
@@ -2709,6 +2711,7 @@ export let runtime = <
           ? sessionTools(g, children).filter((t) => t.name == 'fork')
           : [],
         ...contextTools(g),
+        pruneTool(),
         // A conversation and its forks start helpers, which start no other.
         ...seated && !(row?.spawned && !row.fork && !topicOf(row))
           ? [consulting]

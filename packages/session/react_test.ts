@@ -1551,6 +1551,38 @@ test('a step of two messages fills the context its last one held, not their sum'
   assertStringIncludes(metered(asked[1])[0], 'held 40,200 of a 100,000-token')
 })
 
+test('while warm, a summary follows once as many long requests were made as make it pay', async () => {
+  // Every rate doubles over 30,000 tokens, so from 40,000 a summary, its own
+  // reading included, pays after 2 requests.
+  let rate = (n: number) => ({ input: n, cached: n, cache_write: n, output: n })
+  let summaries = async (used: number[]) => {
+    let g = world()
+    await g.apply([{
+      entity: { eid: ids.m },
+      model: { context: 1_000_000 },
+      price: { ...rate(0.1), long: { above: 30_000, ...rate(0.2) } },
+    }])
+    let summarizer = counting(() => says('sum', 'The story so far.'))
+    let { model } = scripted([
+      ...used.map((input_tokens, i) => ({
+        ...calls([`c${i}`, 'hi']),
+        usage: { input_tokens },
+      })),
+      says('end', 'done'),
+    ], false)
+    await rest(g, ids.s, {
+      model,
+      tools: [echo],
+      mint,
+      compactModel: { model: summarizer.model, name: 'fake-1' },
+    })
+    return summarizer.asked.length
+  }
+  assertEquals(await summaries([20_000, 20_000]), 0)
+  assertEquals(await summaries([20_000, 40_000]), 0)
+  assertEquals(await summaries([40_000, 40_000]), 1)
+})
+
 test('a summary leaves the newest lines as they were', async () => {
   let g = world()
   await g.apply([{

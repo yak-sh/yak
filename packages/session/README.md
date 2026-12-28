@@ -790,6 +790,22 @@ A session that summarizes as it goes keeps itself under the limit: the drop
 before a checkpoint takes those lines first, and the checkpoint follows only if
 what is left still passes it.
 
+Some providers bill a request whole at higher rates once its input passes a
+size, which the model's row records (`price.long{above, …}`, @yaks/model). A
+prune brings a session back under that line, but writes every token it keeps to
+the cache again, so while the cache is warm it pays only after some number of
+further requests (`payback`, ./long.ts, from the row's own prices). From three
+quarters of the line on, the meter says how far the context is from it, what the
+marked lines would leave, and that number. The session decides with the `prune`
+tool (./prune.ts): `now` has what it marked leave at its next request, and
+`stay` keeps the long context until it chooses again, past a `compact_at` set at
+or under the line too. The call, on the transcript, is the record of the choice.
+With no choice, marked lines leave once the requests already made over the line
+reach that number, and a summary, where a summarizer is set, follows on the same
+terms with its own reading counted. A cold cache needs no such count: marked
+lines leave at once. A session with no summarizer that marks nothing stays long,
+and the meter tells it that nothing is marked.
+
 A drop changes the archive marks, so the next request replays the conversation
 with no provider anchor. A checkpoint stands while the lines it read keep their
 marks: what it summarized, and the summaries before it. A drop after the
@@ -1231,6 +1247,14 @@ than widen it:
 
 ```text
 Meter: …; this session runs on .claude-teams-bob, 3.2 points over its weekly pace, so finish the work in hand rather than widen it.
+```
+
+Near a model's long-context line, the meter also says where the session stands
+by it (`Figures.line`, ./long.ts), without dollars, so a host that never shows
+them can say it too:
+
+```text
+Meter: …; a request over 272,000 input tokens is billed whole at 2 times the input rate, and this context is 8,000 over; what you marked would leave 90,000 tokens, and pruning now pays after 5 more requests.
 ```
 
 `meterLine(figures, more)` words it; a host words it its own way through
