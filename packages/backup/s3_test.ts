@@ -70,7 +70,7 @@ test('hidden and superseded versions are read back by their exact ID', async () 
   equal((await account.fetch(signed)).status, 204)
   equal(text(await read.get('a b+c', first)), 'one')
   equal(text(await read.get('a b+c', second)), 'two')
-  await throws(() => read.get('a b+c', 'v-none'), '404 NoSuchVersion')
+  await throws(() => read.get('a b+c', 'v-none'), '403 AccessDenied')
   await throws(() => read.get('a b+c', ''), 'exact version')
 })
 
@@ -93,7 +93,7 @@ test('a refused key is said once, in the code alone', async () => {
     secretAccessKey: 'hush',
   })
   let e = await gone.put('part', bytes('x'), soon(1)).catch((e) => e)
-  equal(e.message, 'S3 refused to write: 401 InvalidAccessKeyId')
+  equal(e.message, 'S3 refused to write: 403 InvalidAccessKeyId')
   ok(!(e instanceof CallFailed))
   equal(account.sent.length, 1)
 })
@@ -218,7 +218,7 @@ test('an overwritten version lasts its full lock, then every copy expires', asyn
   account.days(23)
   equal(text(await over('read').get('p', version)), 'good')
   account.days(3) // 27 after the first upload, 26 after the second
-  await throws(() => over('read').get('p', version), 'NoSuchVersion')
+  await throws(() => over('read').get('p', version), 'AccessDenied')
   equal(account.versions(), [])
 })
 

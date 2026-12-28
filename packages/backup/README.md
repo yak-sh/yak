@@ -186,6 +186,10 @@ Each request is signed over the SHA-256 of its body, and an upload carries the
 without a version ID in the answer, and `get` fails unless the answer names the
 version it asked for. No redirect is followed.
 
+Backblaze answers `403 AccessDenied`, not 404, when a `readFiles` key asks for a
+version that has expired or never existed. It gives the same answer when the key
+may not read that name, so the code alone doesn't tell the two apart.
+
 `lockDays` repeats the bucket's setting, since the writer's key can't read it.
 `put` refuses an expiry the lock doesn't reach.
 

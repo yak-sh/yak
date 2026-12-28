@@ -1,6 +1,7 @@
 // A Backblaze account in memory: the native calls that set a bucket up, the S3
-// API over its versions, and the daily lifecycle run, as B2's docs describe
-// them. It checks each S3 signature and each key's limits, as the service does.
+// API over its versions, and the daily lifecycle run. It checks each S3
+// signature and each key's limits, and refuses in the codes the real service
+// gave on 2026-12-28 (T-12049). The lifecycle run is from B2's docs.
 import { createHash } from 'node:crypto'
 import { AwsV4Signer } from 'aws4fetch'
 import { system } from '@yaks/fp'
@@ -152,7 +153,7 @@ export let b2 = (start = Date.parse('2026-01-01')) => {
     let given = headers.get('authorization') ?? ''
     let id = given.match(/Credential=([^/]+)/)?.[1] ?? ''
     let key = keys.get(id), hash = headers.get('x-amz-content-sha256') ?? ''
-    if (!key || id == MASTER.keyId) return xml(401, 'InvalidAccessKeyId')
+    if (!key || id == MASTER.keyId) return xml(403, 'InvalidAccessKeyId')
     let signed = await new AwsV4Signer({
       method,
       url: url.href,
@@ -172,7 +173,7 @@ export let b2 = (start = Date.parse('2026-01-01')) => {
       return xml(403, 'SignatureDoesNotMatch')
     }
     if (hash != await digest(body)) {
-      return xml(400, 'XAmzContentSHA256Mismatch')
+      return xml(403, 'SignatureDoesNotMatch')
     }
     let [, at, ...rest] = decodeURIComponent(url.pathname).split('/')
     let name = rest.join('/'), version = url.searchParams.get('versionId')
@@ -213,7 +214,12 @@ export let b2 = (start = Date.parse('2026-01-01')) => {
     let found = versions.find((v) =>
       v.name == name && (version ? v.id == version : v.hiddenAt == null)
     )
-    if (!found) return xml(404, version ? 'NoSuchVersion' : 'NoSuchKey')
+    // A key that can't list files is told a missing name or version is denied.
+    if (!found) {
+      return !version && versions.some((v) => v.name == name)
+        ? xml(404, 'NoSuchKey')
+        : xml(403, 'AccessDenied')
+    }
     return new Response(new Uint8Array(found.body), {
       headers: {
         'x-amz-version-id': found.id,
