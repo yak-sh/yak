@@ -2,7 +2,7 @@
 // a space with a tunnel, and chose their machine, is answered by the machine
 // behind it, through a stub gateway, and everyone else in the space by the
 // hosted model.
-import { askOperator } from './operator-testing.ts'
+import { askOperator } from '@yaks/operator/testing-conversations'
 import { line as q } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
@@ -15,12 +15,8 @@ import { agents } from './config.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf, META, stamp } from './directory.ts'
 import type { Env } from './env.ts'
-import {
-  chatted,
-  operatorMemory,
-  operatorModel,
-  promptOf,
-} from './operator-testing.ts'
+import { chatted } from '@yaks/operator/testing-conversations'
+import { operatorMemory, operatorModel, promptOf } from './operator-testing.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating, operatorChoice } from './operator-lent.ts'
 import { resumeWaiting } from '@yaks/operator/operator-wait'

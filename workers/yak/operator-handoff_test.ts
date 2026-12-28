@@ -1,5 +1,5 @@
 import { acrossSpaces } from './build-door.ts'
-import { askOperator } from './operator-testing.ts'
+import { askOperator } from '@yaks/operator/testing-conversations'
 import { assertEquals, assertMatch } from '@std/assert'
 import { test } from '@yaks/testing'
 import type { Item, Request } from '@yaks/model'

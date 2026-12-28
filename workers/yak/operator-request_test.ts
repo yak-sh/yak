@@ -4,7 +4,7 @@
 // `tool_load`), so a tool the platform gains costs every ask a line, not a
 // schema.
 import { receive } from '@yaks/operator/operator-receive'
-import { askOperator } from './operator-testing.ts'
+import { askOperator } from '@yaks/operator/testing-conversations'
 import { equal, ok, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import type { Item, Request as Ask } from '@yaks/model'

@@ -22,8 +22,8 @@ import {
 import { UPDATE_WAITING, waitingFrom } from '@yaks/dashboard/update-waiting'
 import { actedOf, type Acting, updateAct } from '@yaks/dashboard/updates-act'
 import { storeApply } from './build-door.ts'
+import { asking } from '@yaks/operator/testing-conversations'
 import {
-  asking,
   callable,
   operatorModel,
   operatorService,

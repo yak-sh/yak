@@ -12,12 +12,8 @@ import { appDoc } from './vocab.ts'
 import { TOOLS } from './tools.ts'
 import { reaching } from './agent.ts'
 import { inReach } from './declared.ts'
-import {
-  callable,
-  operatorModel,
-  operatorService,
-  wakeCall,
-} from './operator-testing.ts'
+import { wakeCall } from '@yaks/operator/testing-conversations'
+import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { heard, uncadenced } from '@yaks/operator/operator-schedules'
 import { ownCommits, watchRecords } from '@yaks/operator/operator-watches'

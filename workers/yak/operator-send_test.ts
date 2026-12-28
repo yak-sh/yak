@@ -16,7 +16,8 @@ import {
   reaches,
   sendReach,
 } from '@yaks/operator/operator-session-send'
-import { operatorMemory, wakeCall } from './operator-testing.ts'
+import { wakeCall } from '@yaks/operator/testing-conversations'
+import { operatorMemory } from './operator-testing.ts'
 
 let { env } = platform('operator-send')
 let dir = directoryOf(env.STORE)

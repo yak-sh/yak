@@ -4,12 +4,9 @@ import { act } from '@yaks/react/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
-import {
-  operatorMemory,
-  sentRows,
-  talking,
-  wakeCall,
-} from './operator-testing.ts'
+import { talking, wakeCall } from '@yaks/operator/testing-conversations'
+import { sentRows } from '@yaks/operator/operator-view'
+import { operatorMemory } from './operator-testing.ts'
 import {
   conversationOf,
   conversationRead,

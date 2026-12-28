@@ -12,13 +12,10 @@ import { draftEid } from '@yaks/draft'
 import { attachmentRows } from '@yaks/blob/attachment'
 import type { Held } from './build-door.ts'
 import type { Operator } from './operator-lent.ts'
-import {
-  asking,
-  conversing,
-  operatorMemory,
-  storeApi,
-  talking,
-} from './operator-testing.ts'
+import { asking, talking } from '@yaks/operator/testing-conversations'
+import { operatorMemory } from './operator-testing.ts'
+import { storeDoor } from '@yaks/operator/operator-api'
+import { managePath } from '@yaks/platform/routes'
 import { attachmentAt } from '@yaks/operator/operator-attachments'
 import {
   conversationRead,
@@ -365,6 +362,7 @@ test('live transcript and typing frames go only to the conversation’s owner', 
 })
 
 let { env } = platform('operator-privacy')
+let door = storeDoor(store, {})
 env.BUILDER = {
   idFromName: (name) => name,
   get: () => ({
@@ -372,10 +370,15 @@ env.BUILDER = {
       let held = who(req.headers.get('x-yak-person')!)
       let path = new URL(req.url).pathname
       if (path.startsWith('/api/')) {
-        return await storeApi(store).answer(req, {
+        return await door.answer(req, {
           person: held.person,
           space,
-          conversation: conversing(operator, held, req),
+          conversation: ({ page, space: _, ...asked }) =>
+            conversationRead(operator, held, {
+              ...asked,
+              at: managePath('operator', at.slug),
+              ...page || asked.line ? {} : { data: true },
+            }),
         })
       }
       return (await operatorRequest(

@@ -1,6 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { preparedPlatform as platform } from './testing.ts'
-import { asking, operatorMemory } from './operator-testing.ts'
+import { asking } from '@yaks/operator/testing-conversations'
+import { operatorMemory } from './operator-testing.ts'
 import { operatorVocab } from './operator-store.ts'
 import { ram } from '@yaks/ram'
 import { attachmentBackfill, ATTACHMENTS } from '@yaks/operator/attachment-move'

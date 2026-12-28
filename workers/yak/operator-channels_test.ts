@@ -1,7 +1,7 @@
 import { channels } from './operator-host.ts'
 import { receive } from '@yaks/operator/operator-receive'
 import { spacedAt } from '@yaks/operator/operator-root'
-import { askOperator } from './operator-testing.ts'
+import { askOperator } from '@yaks/operator/testing-conversations'
 import { KERNEL } from '@yaks/store/meta'
 import { retried } from '@yaks/operator/operator-retried'
 import { retryOf } from '@yaks/operator/operator-retry'
@@ -30,6 +30,8 @@ import { declared } from './directory-fixture.ts'
 import { modelPage } from '../../packages/workers-ai/testing.ts'
 import { embeds, preparedPlatform as platform } from './testing.ts'
 import { appDoc } from './vocab.ts'
+import { talking } from '@yaks/operator/testing-conversations'
+import { sentRows } from '@yaks/operator/operator-view'
 import {
   callable,
   operatorMemory,
@@ -37,8 +39,6 @@ import {
   operatorOn,
   operatorService,
   promptOf,
-  sentRows,
-  talking,
 } from './operator-testing.ts'
 import {
   attachmentTools,

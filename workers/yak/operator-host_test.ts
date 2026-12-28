@@ -13,7 +13,8 @@ import {
   operatorFrames,
   standingAt,
 } from '@yaks/operator/operator-host'
-import { operatorMemory, talking } from './operator-testing.ts'
+import { talking } from '@yaks/operator/testing-conversations'
+import { operatorMemory } from './operator-testing.ts'
 
 // A conversation past a page's first read: a step, the person's words, then
 // more steps than a read of the newest lines holds.

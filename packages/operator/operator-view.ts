@@ -35,6 +35,7 @@ import {
   asked,
   briefs,
   cameBy,
+  drawLines,
   helped,
   type Helper,
   helperRow,
@@ -196,6 +197,20 @@ export let channelOf = (name: string, framing = '') => ({
 /** A drawn line of a transcript: what it shows, under the id it is put by. */
 export type Row = { id: string; html: string }
 
+let row = (
+  { id, node }: Pick<Line, 'id' | 'node'>,
+  mentions?: string,
+): Row => ({
+  id,
+  html: renderToString(
+    h(
+      Host.Provider,
+      { value: opening(mentions) },
+      h(Folds, { line: id }, node),
+    ),
+  ),
+})
+
 /** Every line of a transcript worth showing, drawn as HTML, in order. */
 export let rows = (
   entries: Bundle[],
@@ -203,16 +218,11 @@ export let rows = (
   seen: Seen = {},
   view?: View,
 ): Row[] =>
-  lines(entries, names, seen, view).map(({ id, node }) => ({
-    id,
-    html: renderToString(
-      h(
-        Host.Provider,
-        { value: opening(seen.mentions) },
-        h(Folds, { line: id }, node),
-      ),
-    ),
-  }))
+  lines(entries, names, seen, view).map((line) => row(line, seen.mentions))
+
+/** The lines sent on a conversation's socket, drawn as HTML. */
+export let sentRows = (sent: Lines, mentions?: string): Row[] =>
+  drawLines(sent).map((line) => row(line, mentions))
 
 /**
  * A conversation's words as plain lines, for a reader that hears rather than

@@ -259,6 +259,7 @@
     "./operator-plan": "./operator-plan.ts",
     "./operator-in-memory": "./operator-in-memory.ts",
     "./testing": "./testing.ts",
+    "./testing-conversations": "./testing-conversations.ts",
     "./phone-move": "./phone-move.ts",
     "./operator-update-title": "./operator-update-title.ts",
     "./operator-updates": "./operator-updates.ts",

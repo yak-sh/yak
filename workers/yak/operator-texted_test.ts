@@ -12,12 +12,12 @@ import { equal, test } from '@yaks/testing'
 import type { Request as Ask } from '@yaks/model'
 import { owned } from './directory-fixture.ts'
 import { directoryOf } from './directory.ts'
+import { sentRows } from '@yaks/operator/operator-view'
 import {
   callable,
   operatorMemory,
   operatorModel,
   overheard,
-  sentRows,
 } from './operator-testing.ts'
 import { frameOf } from '@yaks/operator/operator-host'
 import { drain } from '@yaks/operator/operator-drain'

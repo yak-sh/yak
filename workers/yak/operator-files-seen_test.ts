@@ -3,7 +3,8 @@
 // conversation each came with, and never the messages themselves.
 import { equal, test } from '@yaks/testing'
 import { attachmentRows } from '@yaks/blob/attachment'
-import { asking, operatorMemory } from './operator-testing.ts'
+import { asking } from '@yaks/operator/testing-conversations'
+import { operatorMemory } from './operator-testing.ts'
 import { attachmentsOf } from '@yaks/operator/operator-attachments'
 
 let store = operatorMemory()

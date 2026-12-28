@@ -1,4 +1,4 @@
-import { askOperator } from './operator-testing.ts'
+import { askOperator } from '@yaks/operator/testing-conversations'
 import { assertAlmostEquals, assertEquals, assertRejects } from '@std/assert'
 import { toBase64 } from '@yaks/fp'
 import { type Comp, mint } from '@yaks/graph'

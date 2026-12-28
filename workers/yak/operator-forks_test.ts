@@ -1,5 +1,5 @@
 import { workingFrom } from '@yaks/operator/operator-working'
-import { askOperator } from './operator-testing.ts'
+import { askOperator } from '@yaks/operator/testing-conversations'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
@@ -16,7 +16,8 @@ import {
 import { directoryOf } from './directory.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { operating } from './operator-lent.ts'
-import { chatted, operatorMemory, operatorModel } from './operator-testing.ts'
+import { chatted } from '@yaks/operator/testing-conversations'
+import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { CHAT_QUIET, chatFork } from '@yaks/operator/operator-chat-fork'
 

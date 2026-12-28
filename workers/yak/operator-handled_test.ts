@@ -10,7 +10,7 @@ import { HUNG_OWNERS, OWNERS } from '@yaks/operator/operator-owner'
 import { reclassify } from '@yaks/sqlite'
 import { unit } from '@yaks/sqlite/unit'
 import { durable } from '../../packages/durable-object/testing.ts'
-import { asking } from './operator-testing.ts'
+import { asking } from '@yaks/operator/testing-conversations'
 import { operatorStore } from './operator-store.ts'
 
 let id = () => crypto.randomUUID()

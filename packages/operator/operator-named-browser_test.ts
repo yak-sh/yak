@@ -2,11 +2,11 @@
 // id, the way the model reads it, wherever the page draws its lines.
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { operatorMemory, sentRows } from './operator-testing.ts'
-import { conversationOf } from '@yaks/operator/operator-host'
-import { mountTalk } from '@yaks/operator/operator-conversation-browser'
-import { operatorVocab } from './operator-store.ts'
-import { pageDocs } from '@yaks/operator/page-words'
+import { sentRows } from './operator-view.ts'
+import { operatorMemory, operatorVocab } from './testing.ts'
+import { conversationOf } from './operator-host.ts'
+import { mountTalk } from './operator-conversation-browser.ts'
+import { pageDocs } from './page-words.ts'
 
 let store = operatorMemory()
 let session = crypto.randomUUID()

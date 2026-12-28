@@ -1,5 +1,5 @@
 import { receive } from '@yaks/operator/operator-receive'
-import { askOperator } from './operator-testing.ts'
+import { askOperator } from '@yaks/operator/testing-conversations'
 import { pageWords } from '@yaks/operator/operator-voice'
 // Calling the Operator (@yaks/operator/operator-calls): whom a ring on the
 // platform's number answers, the stream door's refusals, the `voice` channel,

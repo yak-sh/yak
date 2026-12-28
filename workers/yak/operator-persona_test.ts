@@ -2,7 +2,7 @@
 // platform's base persona in the directory, with the space's own worn on it,
 // then where it is. An edit to the base reaches the turns after BASE_HELD,
 // once the turn that found it stale has read it again behind its answer.
-import { askOperator } from './operator-testing.ts'
+import { askOperator } from '@yaks/operator/testing-conversations'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'

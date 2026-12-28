@@ -1,5 +1,5 @@
 import { spacedAt } from '@yaks/operator/operator-root'
-import { askOperator } from './operator-testing.ts'
+import { askOperator } from '@yaks/operator/testing-conversations'
 import { line as ql } from '@yaks/query'
 import { test, until } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
@@ -10,7 +10,8 @@ import type { Item, Model, Request } from '@yaks/model'
 import { comp } from '../../packages/graph/testing.ts'
 import { stopAll } from '@yaks/session'
 import { preparedPlatform as platform } from './testing.ts'
-import { chatted, operatorMemory, operatorModel } from './operator-testing.ts'
+import { chatted } from '@yaks/operator/testing-conversations'
+import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { appStore } from './directory.ts'
 import { operating } from './operator-lent.ts'
 import {
@@ -19,7 +20,7 @@ import {
   operatorRead,
   workOf,
 } from '@yaks/operator/operator-host'
-import { sentRows } from './operator-testing.ts'
+import { sentRows } from '@yaks/operator/operator-view'
 import { TOOLS } from './tools.ts'
 import { operatorContext } from './operator-lent.ts'
 import { servingCopy } from './serving-probe.ts'

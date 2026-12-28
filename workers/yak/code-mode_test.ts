@@ -34,8 +34,8 @@ import { loadVocab } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
 import type { Env } from './env.ts'
 import { directoryOf } from './directory.ts'
+import { chatted } from '@yaks/operator/testing-conversations'
 import {
-  chatted,
   operatorMemory,
   operatorModel,
   operatorService,
