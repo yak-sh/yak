@@ -3,6 +3,7 @@
 import { command as spawnCommand } from '@yaks/process/command'
 import { sleep } from '@yaks/fp'
 import { stripVTControlCharacters } from 'node:util'
+import { handlerless } from './consumers.ts'
 import { vars } from './deployed.ts'
 import type { Door, Probe } from './door.ts'
 import {
@@ -87,12 +88,16 @@ let UPLOADED = /Worker Version ID: ([0-9a-f]{8}-[0-9a-f-]{27})/
 
 /// tooSoon('This Worker has a pending Durable Object migration') -> true
 /// tooSoon("Cannot create binding for class 'A' that is not exported by script 'b'. [code: 10061]") -> true
+/// tooSoon('Queue handler is missing. [code: 11001]') -> true
 /// tooSoon('Uncaught Error: Disallowed operation called within global scope. [code: 10021]') -> false
 /** Whether an upload was refused only for coming before its turn: it has a
  * migration or is a new Worker, which only `wrangler deploy` makes live, or it
  * binds a Worker (10143) or an object class (10061) that goes live before it
- * in the same deploy. */
+ * in the same deploy. One that dropped a queue its serving version still
+ * consumes ({@link handlerless}) waits too: detaching the queue changes what
+ * serves. */
 export let tooSoon = (output: string): boolean =>
+  handlerless(output) ||
   /pending Durable Object migration|a Worker that does not yet exist|\[code: (10143|10061)\]/
     .test(stripVTControlCharacters(output))
 

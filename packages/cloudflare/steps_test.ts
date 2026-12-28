@@ -385,6 +385,10 @@ test('a staged deploy uploads, puts its version live, then applies its triggers'
     await deploy('This Worker has a pending Durable Object migration', 1),
     [0, 'ready', 'deploy --message m'],
   )
+  // A queue is detached only at the Worker's turn: what serves still reads it.
+  let queued = 'Queue handler is missing. [code: 11001]'
+  assertEquals(await deploy(queued, 1), [0, 'ready', 'deploy --message m'])
+  assertEquals(await deploy(queued, 1, { ready: false }), [0, 'ready'])
   assertEquals(await deploy('Authentication error', 1), [1])
   assertEquals(await deploy('Uploaded yak'), [1])
 })

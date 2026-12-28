@@ -488,7 +488,7 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
     stagedDeploy(
       args,
       (args) =>
-        retried(args, () => sent(args, unpinned), {
+        retried(args, () => spawned(args, unpinned), {
           signal,
           attempts: DEPLOY_ATTEMPTS,
         }),
