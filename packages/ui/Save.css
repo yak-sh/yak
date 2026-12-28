@@ -93,8 +93,9 @@
 .Save:where(:not(.Save-inline)):has(> .ErrorNotice):not(:has(> .Save_Actions)) {
   width: min(26rem, calc(100% - 2 * var(--gap)));
 }
-/* A save that worked says so, then fades before the bar goes. */
-.Save-done {
+/* A save that worked says so, then fades before the bar goes. A sample stays
+   as it is drawn, so a style guide keeps it readable. */
+.Save-done:where(:not(.Save-sample)) {
   animation: Save-fade 2.5s ease-in forwards;
 }
 @keyframes Save-fade {
