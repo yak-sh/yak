@@ -3,7 +3,7 @@
 // interface that draws them (./inspect.ts); the tab a persona or a skill opens
 // on; and the page the sidebar offers, Context, every persona and skill on the
 // desk.
-import type { Line } from '@yaks/ui/SideNav'
+import type { Line, Makes } from '@yaks/ui/SideNav'
 import type { View } from '@yaks/inspect'
 // @ts-types="@yaks/ui/lucide"
 import NotebookPen from 'lucide/dist/esm/icons/notebook-pen.mjs'
@@ -15,6 +15,9 @@ export let inspectViews = (): Promise<View[]> =>
 /** The tab a persona or a skill wears first, so it opens at the desk. */
 export let tabs = [{ view: 'Context', icon: 'notebook-pen' }]
 
+/** What a list of them offers to make, beside the page's own. */
+export let makes: Makes[] = [{ kind: 'skill' }]
+
 /** The page the sidebar offers: every persona and skill, and the field that
  * finds one. */
 export let places: Line[] = [
@@ -23,7 +26,11 @@ export let places: Line[] = [
     label: 'Context',
     icon: NotebookPen,
     needs: ['persona'],
-    page: { view: 'Context.Page', search: 'Context.Search' },
+    page: {
+      view: 'Context.Page',
+      search: 'Context.Search',
+      makes: { kind: 'persona' },
+    },
   },
 ]
 

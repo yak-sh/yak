@@ -7,6 +7,7 @@ import * as tasks from '@yaks/task/views'
 import { cache, config, owner } from '../live.ts'
 import { host } from '../host_testing.ts'
 import { bindHistory } from '../history.ts'
+import { newAt } from '../navigation.ts'
 import { mount } from './mount.ts'
 import { Page } from './App.tsx'
 import { AppSidebar } from './places.tsx'
@@ -29,6 +30,9 @@ test('the sidebar offers Tasks, and its page asks for the open tasks', async () 
       'Tasks',
     )
     assert(seen.root.querySelector('.Shell_Tools > .Search input'))
+    let make = seen.root.querySelector('.Shell_Tools > .Button-go:last-child')
+    assertEquals(make?.textContent, 'New task')
+    assertEquals(newAt(make!.getAttribute('href')!)?.from, '.kind=task')
     assertEquals(
       wire.asked().some((a) =>
         a.subscribe.includes('.task') && a.subscribe.includes('limit=100')

@@ -13,7 +13,7 @@
 
 import { parse } from '@yaks/query/core'
 import type { View } from '@yaks/inspect'
-import type { Line } from '@yaks/ui/SideNav'
+import type { Line, Makes } from '@yaks/ui/SideNav'
 // @ts-types="@yaks/ui/lucide"
 import ListChecks from 'lucide/dist/esm/icons/list-checks.mjs'
 import { define, type Registry } from '@yaks/render'
@@ -48,6 +48,9 @@ export let inspectViews = async (): Promise<View[]> => {
   return [...page.inspectViews, ...all.overviewViews]
 }
 
+/** What a list of them offers to make, beside the Tasks page's own. */
+export let makes: Makes[] = [{ kind: 'decision' }, { kind: 'goal' }]
+
 /** The page the sidebar offers: the open tasks and the goals. */
 export let places: Line[] = [
   {
@@ -55,6 +58,10 @@ export let places: Line[] = [
     label: 'Tasks',
     icon: ListChecks,
     needs: ['task'],
-    page: { view: 'Tasks.Page', search: 'Tasks.Search' },
+    page: {
+      view: 'Tasks.Page',
+      search: 'Tasks.Search',
+      makes: { kind: 'task' },
+    },
   },
 ]

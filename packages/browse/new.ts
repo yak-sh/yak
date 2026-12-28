@@ -11,6 +11,8 @@
 // are handed in.
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
+import { type Clause, parse, type Value } from '@yaks/query'
+import type { Makes } from '@yaks/ui/SideNav'
 
 /** What a person has typed toward new entities: each component chosen, with
  * the text typed in each of its properties, and an outline. */
@@ -19,9 +21,9 @@ export type Sketch = {
   outline: string
 }
 
-/** Where a sketch is made: in an entity (`contains`), like another. Each is
- * an eid. */
-export type At = { in?: string; like?: string }
+/** Where a sketch is made: in an entity (`contains`), like another, each an
+ * eid; or from a list, by the query that finds what it lists. */
+export type At = { in?: string; like?: string; from?: string }
 
 /** The draft a sketch is kept in: one per place it is made from.
  *
@@ -36,6 +38,7 @@ export let placeOf = (at: At): string =>
     'new',
     ...(at.in ? ['in', at.in] : []),
     ...(at.like ? ['like', at.like] : []),
+    ...(at.from ? ['from', at.from] : []),
   ].join(':')
 
 /// sketchOf('') -> undefined
@@ -69,6 +72,116 @@ export let like = (v: Vocab, has: Record<string, unknown>): Sketch => ({
   ),
   outline: '',
 })
+
+// Every clause a query holds at once: what stands under `|` is a choice, and
+// asks nothing of its own.
+let asked = (clauses: Clause[]): Clause[] =>
+  clauses.flatMap((c) => c.kind == 'and' ? asked(c.clauses) : [c])
+
+let raws = (value: Value | null): string[] =>
+  value?.kind == 'list'
+    ? value.items.flatMap(raws)
+    : value?.kind == 'scalar' || value?.kind == 'time'
+    ? [value.raw]
+    : []
+
+let COUNTS = ['count', 'tally', 'distinct']
+
+// What a clause asks a new entity to carry, as typed text; undefined where
+// nothing new could answer it (a finished task, a link nobody has drawn).
+let carries = (v: Vocab, c: Clause): Sketch['comps'] | undefined => {
+  if (COUNTS.includes(c.kind)) return undefined
+  if (c.kind == 'walk') {
+    let [comp, prop] = c.path
+    return c.dir == '->' && prop && v.comp(comp)?.writable.includes(prop)
+      ? { [comp]: { [prop]: c.target } }
+      : undefined
+  }
+  if (c.kind != 'pred' || c.path.length > 2) return {}
+  let values = raws(c.value)
+  if (
+    ['?', '!='].includes(c.op) ||
+    c.op == '=' && c.value?.kind == 'scalar' && !c.value.raw
+  ) {
+    return {}
+  }
+  let [comp, prop] = c.path
+  if (comp == 'kind' && !prop) {
+    let is = v.kind(values[0])?.is ?? []
+    return Object.fromEntries(is.map((n) => [n, {}]))
+  }
+  let info = v.comp(comp)
+  if (!info) return {}
+  // A stamp the server writes on everything is met by being new, unless it
+  // must name somebody.
+  if (!writable(v, comp)) {
+    return history(v, comp) && (!prop || v.prop(comp, prop)?.category != 'ref')
+      ? {}
+      : undefined
+  }
+  if (!prop) return { [comp]: {} }
+  if (prop == 'status' && info.ladder) {
+    return c.op != '=' || values.includes(info.ladder.default)
+      ? { [comp]: {} }
+      : undefined
+  }
+  if (!info.writable.includes(prop)) return undefined
+  return {
+    [comp]: c.op == '=' && values.length == 1 ? { [prop]: values[0] } : {},
+  }
+}
+
+/** What New makes in the list `query` finds, of what the store's packages say
+ * people make by hand (`offers`): the most particular kind the query asks for,
+ * and a sketch of one that belongs there, each value it asks for filled in.
+ * Undefined where the list holds no such kind, or nothing new could be in it. */
+export let made = (
+  v: Vocab,
+  query: string,
+  offers: Makes[],
+): { makes: Makes; sketch: Sketch } | undefined => {
+  let clauses: Clause[]
+  try {
+    clauses = asked(parse(query).clauses)
+  } catch {
+    return undefined
+  }
+  let comps: Sketch['comps'] = {}
+  let add = (more: Sketch['comps']) => {
+    for (let [name, typed] of Object.entries(more)) {
+      comps[name] = { ...comps[name], ...typed }
+    }
+  }
+  let parts = clauses.map((c) => carries(v, c))
+  for (let part of parts) {
+    if (!part) return undefined
+    add(part)
+  }
+  let makes = v.kinds.flatMap((k) => offers.filter((o) => o.kind == k))
+    .find((o) => v.kind(o.kind)!.is.every((n) => n in comps))
+  if (!makes) return undefined
+  // The kind and what a whole one carries come first, so its name does.
+  let kind = v.kind(makes.kind)!
+  let found = comps
+  comps = {}
+  add(Object.fromEntries(kind.is.map((n) => [n, {}])))
+  for (let [name, given] of Object.entries(kind.with)) {
+    if (!writable(v, name)) continue
+    add({
+      [name]: typeof given == 'object'
+        ? Object.fromEntries(
+          Object.entries(given).map(([p, x]) => [p, String(x)]),
+        )
+        : {},
+    })
+  }
+  add(found)
+  return { makes, sketch: { comps, outline: '' } }
+}
+
+/** What New says it makes, such as `New task`. */
+export let says = (v: Vocab, { kind, name }: Makes): string =>
+  `New ${name ?? (v.kind(kind)?.label ?? kind).replaceAll('_', ' ')}`
 
 /** A component as the owner reads one: its name and its properties. */
 export let signature = (v: Vocab, name: string): string =>

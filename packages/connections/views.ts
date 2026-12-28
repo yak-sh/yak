@@ -28,6 +28,7 @@ export let places: Line[] = [
       view: 'Connections.Page',
       search: 'Connections.Search',
       routed: true,
+      makes: { kind: 'connection', href: '/connections#find' },
     },
   },
 ]

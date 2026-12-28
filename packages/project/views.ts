@@ -141,13 +141,16 @@ export let places: Line[] = [
     label: 'Projects',
     icon: Folder,
     needs: ['project'],
-    page: { query: '.project !archived * .order=doc.title' },
+    page: {
+      query: '.project !archived * .order=doc.title',
+      makes: { kind: 'project' },
+    },
   },
   {
     href: '/searches',
     label: 'Saved searches',
     icon: Bookmark,
     needs: ['board'],
-    page: { query: '.board *' },
+    page: { query: '.board *', makes: { kind: 'board', name: 'saved search' } },
   },
 ]

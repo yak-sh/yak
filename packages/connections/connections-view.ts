@@ -42,7 +42,7 @@ import { Notice } from '@yaks/ui/Notice'
 import { Reason } from '@yaks/ui/Reason'
 import { Rows } from '@yaks/ui/Rows'
 import { Search } from '@yaks/ui/Search'
-import { Section, Select, Stack } from '@yaks/ui/parts'
+import { type Making, Section, Select, Stack } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { reasonFor } from './why.ts'
 import { Answer, Save, SENT } from '@yaks/ux'
@@ -2074,6 +2074,13 @@ export let connectionPath = (
 /** The untrimmed words to keep in the field between keystrokes. */
 export let connectionWords = (asked: URLSearchParams): string =>
   asked.getAll('q').join(',')
+
+/** What the Connections page's title bar offers to make: the services to
+ * connect, further down the page. */
+export let connectionsNew: Making = {
+  label: 'New connection',
+  href: `#${availableSection.id}`,
+}
 
 /** The search in the Connections page title bar. */
 export let connectionsSearch = (

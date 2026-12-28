@@ -4,8 +4,8 @@
 import { createElement as h } from 'react'
 import type { Bundle } from '@yaks/graph'
 import { writes } from '@yaks/member'
-import { Head } from '@yaks/ui/parts'
-import { type TaskPaths, tasksSearch } from '@yaks/task/page'
+import { Head, Toolbar } from '@yaks/ui/parts'
+import { type TaskPaths, tasksNew, tasksSearch } from '@yaks/task/page'
 import { PRIVATE, tasksAt } from '@yaks/task/door'
 import { updateAnchor } from '@yaks/dashboard/update-rows'
 import { breakTask } from './task-rows.ts'
@@ -142,6 +142,9 @@ export let tasksPages =
             title,
             sub: space.title,
             search: item ? null : tasksSearch(),
+            actions: item || who.administrative || !host.add
+              ? null
+              : h(Toolbar.New, tasksNew),
             person: who.person,
             corner: serves(env, 'friends') && corner({
               person: who.person,

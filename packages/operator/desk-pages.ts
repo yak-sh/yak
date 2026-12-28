@@ -13,6 +13,7 @@ import {
   Head,
   Icon,
   Loading,
+  type Making,
   Stack,
   Toolbar,
 } from '@yaks/ui/parts'
@@ -33,6 +34,7 @@ import { createElement as h } from 'react'
 import { NAMES } from '@yaks/ui/navigate'
 import { LONGEST } from '@yaks/persona/name'
 import {
+  connectionsNew,
   connectionsSearch,
   type ConnectionsView,
   connectionsView,
@@ -46,6 +48,7 @@ import { sellingPage } from '@yaks/selling/payment-page'
 import { trashPage } from '@yaks/directory/trash-page'
 import { agentsOf } from '@yaks/dashboard/agents'
 import {
+  agentsNew,
   agentsSearch,
   type AgentsView,
   agentsView,
@@ -59,9 +62,12 @@ import {
 } from '@yaks/visits/visits-view'
 import { countsOf } from '@yaks/dashboard/visit-counts'
 import { addressBox, fieldsOf, saving } from '@yaks/dashboard/page-parts'
+import { appsNew } from '@yaks/dashboard/space-apps-view'
+import { domainsNew } from '@yaks/domains/pages'
 import { spaceSearch } from '@yaks/dashboard/space-pages-view'
 import {
   peopleContent,
+  peopleNew,
   peopleRows,
   peopleSearch,
   type PeopleView,
@@ -530,6 +536,8 @@ export let deskPages = (host: DeskHost): Desk => {
       : null
     let visits = view == 'visits' ? visitsPage(at, site) : null
     let search: Kids = visits?.search
+    // What the page lists more of, where the person may add one.
+    let makes: Making | undefined
     let body: Kids = visits?.body ?? null
     if (view == 'account') body = accountPage(env)
     if (view == 'profile') body = profile(at, env)
@@ -550,10 +558,14 @@ export let deskPages = (host: DeskHost): Desk => {
         undoTrash: at.undoTrash,
       }, at)
       search = apps.search
+      makes = appsNew(at.space)
       body = apps.body
     }
     if (view == 'agents' || view == 'new') {
-      if (view == 'agents') search = agentsSearch()
+      if (view == 'agents') {
+        search = agentsSearch()
+        makes = agentsNew
+      }
       body = agentsPage(at, env, view)
     }
     if (view == 'selling') {
@@ -569,6 +581,7 @@ export let deskPages = (host: DeskHost): Desk => {
     }
     if (view == 'settings' || view == 'domains') {
       search = spaceSearch(view)
+      if (view == 'domains') makes = domainsNew
       body = spacePage(at.spaceView!, at)
     }
     if (view == 'billing') {
@@ -579,10 +592,12 @@ export let deskPages = (host: DeskHost): Desk => {
       : null
     if (connections) {
       search = connections.search
+      makes = connectionsNew
       body = connections.body
     }
     if (view == 'people') {
       search = peopleSearch()
+      makes = peopleNew
       body = peoplePage(at)
     }
     // The Operator's page is drawn by operator-page.ts, as markup.
@@ -622,19 +637,7 @@ export let deskPages = (host: DeskHost): Desk => {
         title: titles[view],
         sub: over,
         search,
-        actions: view == 'apps'
-          ? h(
-            Button,
-            {
-              mod: 'go',
-              href: managePath('new', at.space),
-              'aria-label': 'New app',
-              'data-tip': 'New app',
-            },
-            h(Icon, { of: icons.plus }),
-            h(Toolbar.Label, null, 'New app'),
-          )
-          : undefined,
+        actions: makes && !inspection ? h(Toolbar.New, makes) : undefined,
         tabs: visits?.tabs,
         // A press on another of the space's pages draws its heading at once,
         // and the page under it as it comes.

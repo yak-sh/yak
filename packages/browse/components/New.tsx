@@ -40,6 +40,7 @@ import {
   batch,
   find,
   like,
+  made,
   placed,
   placeOf,
   press,
@@ -52,6 +53,7 @@ import {
 import { ux } from './registry.ts'
 import { navigate } from './nav.tsx'
 import { useReference } from './subscriptions.ts'
+import { makesOffers } from './offers.ts'
 import { Id } from './views/Inline.tsx'
 
 let Frame = ui.block('form', 'New', {
@@ -398,6 +400,36 @@ let opened = (applied: Bundle[], b: Batch, inEid?: string) => {
     : madeId(applied, first.alias)
 }
 
+// A reference a list names, as its eid: one already written so is itself.
+let refOf = (text: string) => EID.test(text) ? text : eidOf(text)
+
+// Whether a list's references are still being read as the entities they name.
+let waits = (s: Sketch): boolean =>
+  Object.entries(s.comps).some(([comp, typed]) =>
+    Object.entries(typed).some(([p, text]) =>
+      vocab.prop(comp, p)?.category == 'ref' && !refOf(text) &&
+      resolvingId(text)
+    )
+  )
+
+// The sketch a list starts one from: what the list asks for, each reference
+// it names read as its eid once the server has said it.
+let listed = (sketch: Sketch): Sketch => {
+  let eid = (comp: string, prop: string, text: string) =>
+    vocab.prop(comp, prop)?.category == 'ref' ? refOf(text) ?? '' : text
+  return {
+    ...sketch,
+    comps: Object.fromEntries(
+      Object.entries(sketch.comps).map(([comp, typed]) => [
+        comp,
+        Object.fromEntries(
+          Object.entries(typed).map(([p, text]) => [p, eid(comp, p, text)]),
+        ),
+      ]),
+    ),
+  }
+}
+
 export let New = ({ at }: { at: At }) => {
   useHold(at.in && { entity: at.in }, at.like && { entity: at.like })
   let inEid = eidOf(at.in), likeEid = eidOf(at.like ?? at.in)
@@ -414,9 +446,19 @@ export let New = ({ at }: { at: At }) => {
       ? <ui.Loading>Loading {lost}…</ui.Loading>
       : <p>{lost} names nothing here.</p>
   }
-  let where: At = { in: inEid, like: at.like ? likeEid : undefined }
+  let from = at.from ? made(vocab, at.from, makesOffers())?.sketch : undefined
+  if (from && waits(from)) return <ui.Loading>Loading…</ui.Loading>
+  let where: At = {
+    in: inEid,
+    like: at.like ? likeEid : undefined,
+    from: at.from,
+  }
   let place = placeOf(where)
-  let seed = likeEid ? like(vocab, ent(likeEid)) : { comps: {}, outline: '' }
+  let seed = likeEid
+    ? like(vocab, ent(likeEid))
+    : from
+    ? listed(from)
+    : { comps: {}, outline: '' }
   let s = sketchOf(useDraft(place, drafts)) ?? seed
   let put = (next: Sketch) => {
     setRefused(undefined)

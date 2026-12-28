@@ -34,6 +34,15 @@ A **place** is a line of the sidebar and the page it opens
 cannot be read without: a store may declare only some of a package's words, and
 a place whose own are missing is left out there.
 
+A page a package lists (`places`) says what a person adds to it as `page.makes`:
+`{kind, name, href}`, a kind of the vocabulary, the word a person knows it by
+where that differs, and the kind's own way to be made where it has one. The
+page's title bar then offers New, which opens `href`, or the entity builder with
+the kind and what the list filters on filled in. `makes`, a list beside
+`places`, names kinds people make that no page lists. A search, a board and a
+project's tasks offer the kind their query asks for, where a package says people
+make it. A list of anything else, and a page that names no owner, offers none.
+
 A **tab** is `{view, icon}`: a view offered on every entity it draws, ahead of
 the app's own, so an entity it draws opens on it. A project's cockpit
 (`Dashboard`) draws a cell for each tab that applies to the project: the project

@@ -46,6 +46,12 @@ import { Icon } from './Icon.ts'
 import { Identity } from './Identity.ts'
 import type { Colors, Specimen } from './theme.ts'
 
+/** What a person makes by hand where a list of them stands: a `kind` of the
+ * vocabulary, called `name` where a person knows it by another word. A kind
+ * with its own way to be made opens `href`; any other opens the host's entity
+ * builder, started on that kind. */
+export type Makes = { kind: string; name?: string; href?: string }
+
 /** What one line of a sidebar says, as a package offers it. */
 export type Line = {
   href: string
@@ -56,8 +62,16 @@ export type Line = {
    * that part alone. `search` names the part drawn as the page's search, in
    * its title bar; without one, a page of rows is searched by the host's.
    * `routed` says the page asks its own package's `./routes`, so a host that
-   * composes the package without them offers no line to it. */
-  page?: { query?: string; view?: string; search?: string; routed?: boolean }
+   * composes the package without them offers no line to it. `makes` is what
+   * a person adds to the list, offered as New in its title bar; a list of
+   * things nobody makes by hand says none. */
+  page?: {
+    query?: string
+    view?: string
+    search?: string
+    routed?: boolean
+    makes?: Makes
+  }
   /** The components that page cannot be read without. A host whose store
    * declares only some of a package's words leaves out a line whose own are
    * missing. */

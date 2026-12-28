@@ -7,7 +7,10 @@ import { block, type Part, type Props } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Tabs } from './Tabs.ts'
 import { Button } from './Button.ts'
+import { Icon } from './Icon.ts'
 import { IconButton } from './IconButton.ts'
+// @ts-types="./lucide.d.ts"
+import Plus from 'lucide/dist/esm/icons/plus.mjs'
 // @ts-types="./lucide.d.ts"
 import ScanSearch from 'lucide/dist/esm/icons/scan-search.mjs'
 import { Search } from './Search.ts'
@@ -21,10 +24,24 @@ let Bar = block(Surface.Bar, 'Toolbar', {
   Actions: 'div',
 })
 
+/** What a list page's New says and where it leads. */
+export type Making = { label: string; href: string }
+
+// What a list page makes, last on the right of its title bar, in a `Toolbar` or
+// a `Shell.Bar`: `label` says what, such as `New task`.
+let New: Part = ({ label, ...props }) =>
+  h(
+    Button,
+    { mod: 'go', 'aria-label': label, 'data-tip': label, ...props },
+    h(Icon, { of: Plus }),
+    h(Bar.Label, null, String(label)),
+  )
+
 /** Controls following Toolbar.Text stay together when the title and
  * actions need separate lines. Leading controls stay with the title. */
-export let Toolbar: Part & Record<'Text' | 'Title' | 'Sub' | 'Label', Part> =
-  Object.assign(
+export let Toolbar:
+  & Part
+  & Record<'Text' | 'Title' | 'Sub' | 'Label' | 'New', Part> = Object.assign(
     ({ children, ...props }: Props) => {
       let parts = Children.toArray(children)
       let title = parts.findIndex((part) =>
@@ -39,6 +56,7 @@ export let Toolbar: Part & Record<'Text' | 'Title' | 'Sub' | 'Label', Part> =
       )
     },
     Bar,
+    { New },
   )
 /** What this part presents. */
 export let description = 'A compact heading and its adjacent controls.'
@@ -87,6 +105,7 @@ let page = (current: string): Specimen => [
           }, label)
         ),
       ),
+      h(Toolbar.New, { href: '#Toolbar', label: 'New task' }),
     ),
     h('div', { style: { padding: 'var(--gap)' } }, current || 'Search results'),
   ),

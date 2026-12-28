@@ -212,7 +212,7 @@ export { menus } from './menus.ts'
 // @ask Identity "Show who made the note, including their display name and picture."
 export { Identity } from './Identity.ts'
 // @ask Toolbar "Gather the editing controls into one horizontal strip above the document."
-export { Toolbar } from './Toolbar.ts'
+export { type Making, Toolbar } from './Toolbar.ts'
 // @ask ChannelBadge "Beside each message, indicate whether it arrived by phone, email, or site chat."
 // @ask MessageOrigin "Tell staff where each customer message came from when several sources feed the same conversation."
 // @ask MessageQuote "Show the excerpt I’m replying to above my answer in the thread."

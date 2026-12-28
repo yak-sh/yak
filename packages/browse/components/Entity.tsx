@@ -99,6 +99,7 @@ import { openRun } from './Run.tsx'
 import { viaName } from '@yaks/kernel/Comments'
 import { Button, el } from '@yaks/ui'
 import { Ux } from '@yaks/ux'
+import { projectTasks } from '../boards.ts'
 import { favoriteChange, favoriteLabel, newPath } from '../navigation.ts'
 import { TitleText } from './title.tsx'
 
@@ -142,9 +143,7 @@ define([
     Render: ({ e }) => (
       <QueryList
         eid={e.eid}
-        query={acceptedOnly(
-          `.task.status=open,wip&.filed.project->${e.eid}`,
-        )}
+        query={acceptedOnly(projectTasks(e.eid))}
       />
     ),
   },

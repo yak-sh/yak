@@ -90,20 +90,28 @@ export let configAt = (at: string): boolean =>
 export let schemaAt = (at: string): boolean =>
   new URL(at, 'http://x').pathname == schemaPath
 
-/** New entities, made in an entity or like one, each named by human id or eid. */
+/** New entities: made in an entity or like one, each named by human id or eid,
+ * or as one that belongs in the list the query `from` finds. */
 /// newAt('/new') -> {}
 /// newAt('/new?in=T-1&like=T-2') -> {in: 'T-1', like: 'T-2'}
 /// newAt('/map') -> undefined
-export let newAt = (at: string): { in?: string; like?: string } | undefined => {
+/// newAt(newPath({from: '.task&.filed.project=P-1'})) -> {from: '.task&.filed.project=P-1'}
+export let newAt = (
+  at: string,
+): { in?: string; like?: string; from?: string } | undefined => {
   let url = new URL(at, 'http://x')
   if (url.pathname != '/new') return undefined
   let { state } = queryAt(url.search)
   return Object.fromEntries(
-    ['in', 'like'].flatMap((k) => state.get(k) ? [[k, state.get(k)!]] : []),
+    ['in', 'like', 'from'].flatMap((k) =>
+      state.get(k) ? [[k, state.get(k)!]] : []
+    ),
   )
 }
 /// newPath({in: 'T-1', like: undefined}) -> '/new?in=T-1'
-export let newPath = (at: { in?: string; like?: string } = {}): string => {
+export let newPath = (
+  at: { in?: string; like?: string; from?: string } = {},
+): string => {
   let state = Object.fromEntries(Object.entries(at).filter(([, v]) => v))
   return '/new' + (Object.keys(state).length ? querySearch('', state) : '')
 }

@@ -1,6 +1,10 @@
 // The inspector's belief page is loaded only by the interface that draws
 // it. A portable printer reads this facet without loading UI.
 import type { View } from '@yaks/inspect'
+import type { Makes } from '@yaks/ui/SideNav'
+
+/** What a list of memories offers to make. */
+export let makes: Makes[] = [{ kind: 'memory' }]
 
 /** How many turns either side of a cited one a belief's page shows. */
 export let AROUND = { before: 3, after: 2 }

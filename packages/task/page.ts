@@ -7,6 +7,7 @@
  * @module
  */
 import { Search } from '@yaks/ui/Search'
+import type { Making } from '@yaks/ui/parts'
 import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -150,6 +151,7 @@ let add = (
       Form.Line,
       null,
       h(Field, {
+        id: tasksNew.href.slice(1),
         type: 'text',
         name: 'title',
         'aria-label': 'Task description',
@@ -161,6 +163,10 @@ let add = (
     ),
     draft.error ? h(Form.Hint, { role: 'alert' }, draft.error) : null,
   )
+
+/** What the page's title bar offers to make, where it draws the form: the
+ * link puts the person in its field. */
+export let tasksNew: Making = { label: 'New task', href: '#new-task' }
 
 /** The search that narrows the page's lists. */
 export let tasksSearch = (): ReactElement<Parameters<typeof Search>[0]> =>

@@ -5,6 +5,7 @@ import {
   type El,
   Field,
   Form,
+  type Making,
   More,
   Notice,
   Pairs,
@@ -48,6 +49,12 @@ export let domainSections: {
     'attach custom connect',
   ),
   find: section('domain-search', 'Find a domain', 'buy register'),
+}
+
+/** What the Domains page's title bar offers to make. */
+export let domainsNew: Making = {
+  label: 'New domain',
+  href: `#${domainSections.find.id}`,
 }
 
 export type Domain = {

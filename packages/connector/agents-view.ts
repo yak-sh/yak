@@ -12,6 +12,7 @@
  * @module
  */
 import { Search } from '@yaks/ui/Search'
+import type { Making } from '@yaks/ui/parts'
 import { createElement as h, type ReactNode as Kids } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Composer } from '@yaks/ui/Composer'
@@ -115,6 +116,12 @@ let listed = (agents: Agent[], pressed: Pressed) =>
       mod: pressed.said?.refused ? 'negative' : undefined,
     }, pressed.said?.words),
   )
+
+/** What the Agents page's title bar offers to make. */
+export let agentsNew: Making = {
+  label: 'New agent',
+  href: `#${connectAgent.id}`,
+}
 
 export let agentsSearch = (): Kids =>
   h(Search, { label: 'Search agents', items: '.Agents > li' })

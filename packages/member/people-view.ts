@@ -31,7 +31,15 @@ import {
   menuOf,
   MoreMenu,
 } from '@yaks/ux/context-menu'
-import { Chip, type El, More, Pills, Select, Stack } from '@yaks/ui/parts'
+import {
+  Chip,
+  type El,
+  type Making,
+  More,
+  Pills,
+  Select,
+  Stack,
+} from '@yaks/ui/parts'
 import { possessive } from '@yaks/text/possessive'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -936,6 +944,12 @@ export let peopleView = (
       )
     ),
   ]
+}
+
+/** What the People page's title bar offers to make. */
+export let peopleNew: Making = {
+  label: inviteSection.title,
+  href: `#${inviteSection.id}`,
 }
 
 export let peopleSearch = (): El =>

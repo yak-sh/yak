@@ -14,7 +14,15 @@ import { docs as task } from '@yaks/task/vocab'
 import { docs as session } from '@yaks/session/vocab'
 import { docs as topic } from '@yaks/topic/vocab'
 import { keywords } from './types.ts'
-import { batch, type Context, find, like, type Sketch } from './new.ts'
+import {
+  batch,
+  type Context,
+  find,
+  like,
+  made,
+  says,
+  type Sketch,
+} from './new.ts'
 
 let vocab = loadVocab([
   ...kernel,
@@ -157,4 +165,32 @@ test('a search ranks by name, then by what a component is said to be', () => {
   })
   equal(find(vocab, 'doc', ['doc']).some((h) => h.name == 'doc'), false)
   equal(find(vocab, 'zzz'), [])
+})
+
+test('a list makes one that belongs in it: its kind, with what it filters on', () => {
+  let offers = [{ kind: 'task' }, { kind: 'topic' }]
+  let making = (q: string) => made(vocab, q, offers)
+  let task = making('.task.status=open,wip&!archived&(.a|.b)&.order=queue')!
+  equal(says(vocab, task.makes), 'New task')
+  equal(task.sketch.comps, { task: {}, doc: {} })
+  equal(making('.kind=topic&.topic.name=breads soup')!.sketch.comps, {
+    topic: { name: 'breads' },
+    doc: {},
+  })
+  // One of several values is the person's to choose.
+  equal(making('.topic.name=breads,rye')!.sketch.comps.topic, {})
+})
+
+test('a list offers nothing where nobody makes its kind, or none new could be in it', () => {
+  let making = (q: string) => made(vocab, q, [{ kind: 'task' }])
+  for (
+    let q of [
+      '.doc',
+      '.session',
+      '.task.status=done',
+      '.task .created.by=ada',
+      '.task .count',
+      '.task (',
+    ]
+  ) equal(making(q), undefined)
 })

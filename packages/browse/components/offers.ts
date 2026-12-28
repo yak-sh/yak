@@ -8,6 +8,7 @@ import { owner } from '../live.ts'
 import { vocab } from '../types.ts'
 import type { Bundle, Io } from '@yaks/inspect'
 import type { Item } from '@yaks/dashboard/places'
+import type { Makes } from '@yaks/ui/SideNav'
 import type { Update } from '@yaks/dashboard/update-rows'
 
 /** A view a package offers as a place: a tab on each entity it draws. */
@@ -65,25 +66,27 @@ let offered: {
   tabs: Offer[]
   places: Item[]
   pinned: Pinned[]
+  makes: Makes[]
   ranking?: string
   aside?: Aside
-} = { tabs: [], places: [], pinned: [] }
+} = { tabs: [], places: [], pinned: [], makes: [] }
 
 /** Set what the configured packages offer: a home page, and every tab and
  * place in the order the packages come. The function returned puts back what
  * was offered before. */
 export let offerPlaces = (
-  { home, tabs = [], places = [], pinned = [], ranking, aside }: {
+  { home, tabs = [], places = [], pinned = [], makes = [], ranking, aside }: {
     home?: Home
     tabs?: Offer[]
     places?: Item[]
     pinned?: Pinned[]
+    makes?: Makes[]
     ranking?: string
     aside?: Aside
   },
 ): () => void => {
   let prior = offered
-  offered = filled({ home, tabs, places, pinned, ranking, aside })
+  offered = filled({ home, tabs, places, pinned, makes, ranking, aside })
   return () => {
     offered = prior
   }
@@ -111,6 +114,13 @@ export let destinationOffers = (): Item[] =>
   used(offered).places.filter((p) =>
     (p.needs ?? []).every((n) => vocab.comp(n))
   )
+
+/** What people make by hand in this store: what each page packages list makes,
+ * and the kinds they offer beside those. */
+export let makesOffers = (): Makes[] => [
+  ...destinationOffers().flatMap((p) => p.page?.makes ?? []),
+  ...used(offered).makes,
+]
 
 /** How Updates are put away, where a package offers it. */
 export let asideOffer = (): Aside | undefined => used(offered).aside

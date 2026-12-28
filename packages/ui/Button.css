@@ -78,6 +78,8 @@
 :where(.Button) {
   --ink: var(--button-ink);
   --line: var(--button-line);
+  /* one that is a link wears no underline unless its variant says so */
+  text-decoration: none;
 }
 /* offers what is not there yet */
 .Button-add {

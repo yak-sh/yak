@@ -25,7 +25,11 @@ export let places: Line[] = [
     label: 'Topics',
     icon: Library,
     needs: ['topic'],
-    page: { view: 'Topics.Page', search: 'Topics.Search' },
+    page: {
+      view: 'Topics.Page',
+      search: 'Topics.Search',
+      makes: { kind: 'topic' },
+    },
   },
 ]
 

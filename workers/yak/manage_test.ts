@@ -1089,14 +1089,16 @@ test('the Manage pages put their primary actions beside the page title', async (
   for (
     let [view, title, action] of [
       ['apps', 'Apps', 'New app'],
-      ['connections', 'Connections', null],
+      ['connections', 'Connections', 'New connection'],
+      ['people', 'People', 'Invite someone'],
+      ['domains', 'Domains', 'New domain'],
       ['operator', 'Operator settings', 'Open chat'],
       ['billing', 'Billing', null],
     ] as const
   ) {
     let { status, document } = await drawn(managePath(view, slug))
     assertEquals(status, 200)
-    let searchable = view == 'apps' || view == 'connections'
+    let searchable = view != 'operator' && view != 'billing'
     let heading = document.querySelector(
       searchable ? '.Frame_Bar' : '.Desk_Head',
     )!

@@ -27,6 +27,21 @@ export let RESULTS = ['List', 'Table', 'Grid']
  * never what opens unasked. */
 export let REMEMBERED = new Set([...RESULTS, 'Split'])
 
+/** The query of a project's list: its open tasks. */
+export let projectTasks = (eid: string): string =>
+  `.task.status=open,wip&.filed.project->${eid}`
+
+/** What finds the rows an entity's page lists in `view`, or none where that
+ * view lists none. */
+export let listQuery = (e: Ent, view = ''): string | undefined =>
+  !e.board || !REMEMBERED.has(view) && view != 'Board'
+    ? undefined
+    : e.project
+    ? projectTasks(e.eid)
+    : `${view == 'Board' ? '.task&' : ''}${
+      readable(String(e.board.query ?? ''))
+    }`
+
 /** A search: its query, the view it shows in and a table's columns. */
 export type Search = { query: string; view: string; columns: string[] }
 

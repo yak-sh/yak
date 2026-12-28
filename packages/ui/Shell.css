@@ -222,6 +222,15 @@
   .Shell_Tools {
     display: contents;
   }
+  .Shell_Tools > .Tabs {
+    order: 1;
+  }
+  /* A page's New is its plus here, as in a narrow Toolbar, so it stays on the
+     title's line whatever it makes. */
+  .Shell_Tools > .Button:has(> .Icon) > .Toolbar_Label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
   .Shell_Tools > :not(.Search) {
     max-inline-size: 100%;
     margin-inline-start: auto;

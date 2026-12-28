@@ -534,6 +534,11 @@ collapses it. If the title needs its own line, the actions stay together. An
 overflowing action row scrolls horizontally. `Toolbar-plain` wraps controls
 without a background or edge.
 
+A list a person may add to has `Toolbar.New` last in its title bar, in a
+`Toolbar` or in `Shell.Tools`: `label` says what it makes (`New task`) and
+`href` is where it is made. A narrow bar shows only its plus, the label still
+its name and its tip.
+
 `Rows.Note` is a full-size muted line for an empty list or a count of items left
 out.
 

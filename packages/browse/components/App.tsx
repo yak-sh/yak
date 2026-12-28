@@ -14,7 +14,7 @@ import {
 import { addressId, entityPath } from '../url.ts'
 import { useEffect, useRef } from 'react'
 import { walk } from '@yaks/ux/keys'
-import { idOf } from '../types.ts'
+import { idOf, vocab } from '../types.ts'
 import {
   config,
   ent,
@@ -46,7 +46,16 @@ import { useDrafts } from '../domain-host.tsx'
 import { Run, run } from './Run.tsx'
 import { Search, searchOpen } from './Search.tsx'
 import { SearchResults, SearchTools } from './views/Results.tsx'
-import { boardView, REMEMBERED, searchOf, viewChange } from '../boards.ts'
+import {
+  boardView,
+  listQuery,
+  REMEMBERED,
+  searchOf,
+  viewChange,
+} from '../boards.ts'
+import { Make } from './Make.tsx'
+import { makesOffers } from './offers.ts'
+import { made, says } from '../new.ts'
 import { Status } from './Status.tsx'
 import { Entity } from './Entity.tsx'
 import { tips } from '@yaks/ui'
@@ -189,6 +198,18 @@ export let Page = ({ at }: { at: string }) => {
     : page && filterable.has(view ?? '')
     ? page.eid
     : undefined
+  let makes = place?.page?.makes
+  let listing = place
+    ? makes && [`.kind=${makes.kind}`, place.page?.query].filter(Boolean)
+      .join('&')
+    : found
+    ? found.query
+    : list
+    ? hosting().home?.query
+    : page && listQuery(page, view)
+  let start = making?.from
+    ? made(vocab, making.from, makesOffers())?.makes
+    : undefined
   return (
     <>
       <Shell.Bar>
@@ -216,7 +237,7 @@ export let Page = ({ at }: { at: string }) => {
                 <Shell.Icon>
                   <Icon className='Shell_Glyph' name='plus' size={16} />
                 </Shell.Icon>
-                New
+                {start ? says(vocab, start) : 'New'}
               </>
             )
             : named && (
@@ -276,6 +297,13 @@ export let Page = ({ at }: { at: string }) => {
                 <Icon name='ellipsis-vertical' />
               </Tab>
             </Tabs>
+          )}
+          {listing && (
+            <Make
+              query={listing}
+              list={filter ?? (found ? `search:${found.query}` : at)}
+              only={makes}
+            />
           )}
         </Shell.Tools>
       </Shell.Bar>

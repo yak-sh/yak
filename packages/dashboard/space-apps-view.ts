@@ -1,4 +1,5 @@
 import { Search } from '@yaks/ui/Search'
+import type { Making } from '@yaks/ui/parts'
 import { Select } from '@yaks/ui/Select'
 import { matches } from '@yaks/ux/search'
 /**
@@ -87,6 +88,12 @@ export let sifted = <T extends Listed>(
 }
 
 let SEARCH = 'search-apps'
+
+/** What the Apps page's title bar offers to make in `space`. */
+export let appsNew = (space: string): Making => ({
+  label: 'New app',
+  href: managePath('new', space),
+})
 
 /** The title bar's search and the list's order submit together. */
 export let appsSearch = (sift: AppsView['sift']): El =>

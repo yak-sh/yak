@@ -296,7 +296,8 @@ export let InspectPage = (
 
 /** What a package's `./views` facet offers the app: its renderers, its
  * inspector views, the pages it lists in the sidebar, the owner's home page,
- * tabs on what its views draw, and the glyphs those wear. */
+ * tabs on what its views draw, the kinds people make by hand, and the glyphs
+ * those wear. */
 export type Facet = {
   package?: string
   views?: import('@yaks/render').Registry<
@@ -317,6 +318,7 @@ export type Facet = {
   home?: Home
   tabs?: Offer[]
   pinned?: Pinned
+  makes?: import('@yaks/ui/SideNav').Makes[]
   ranking?: string
   icons?: Record<string, IconNode>
 }
@@ -357,6 +359,7 @@ export let contribute = async (facets: Facet[]): Promise<() => void> => {
     places: facets.flatMap((f) => f.places ?? []),
     aside: facets.find((f) => f.aside)?.aside,
     pinned: facets.flatMap((f) => f.pinned ? [f.pinned] : []),
+    makes: facets.flatMap((f) => f.makes ?? []),
     ranking: facets.find((f) => f.ranking)?.ranking,
   })
   for (let f of facets) learnGlyphs(f.icons ?? {})
