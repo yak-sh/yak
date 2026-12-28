@@ -2,6 +2,7 @@
 // and refuses one no tool has with the names nearest it, loading the rest.
 import { equal, test, throws } from '@yaks/testing'
 import { loading } from './deferred.ts'
+import { missing } from './tool-context.ts'
 import type { Tool } from './react.ts'
 
 let tool = (name: string, deferred = false): Tool => ({
@@ -69,5 +70,18 @@ test('a call naming one it cannot load loads the rest and names the refused one'
   equal(
     await run(['mail_send', 'app_list', 'search']),
     'Loaded mail_send, search. Your next turn has their schemas. There is no tool called app_list. Load one by a name tool_load lists.',
+  )
+})
+
+test("a held tool called behind a server's prefix is refused with the name to call", () => {
+  let tools = loading([tool('graph_show'), tool('mail_send', true)])
+  equal(
+    ['tasks__graph_show', 'mcp__tasks__mail_send'].map((n) =>
+      missing(n, tools)
+    ),
+    [
+      'There is no tool called tasks__graph_show. Call graph_show.',
+      'There is no tool called mcp__tasks__mail_send. Call mail_send.',
+    ],
   )
 })

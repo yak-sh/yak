@@ -2002,6 +2002,9 @@ Updates. The connector lists the same task and goal declarations
 (@yaks/operator/operator-work `shared`), each taking `space`, for a member who
 writes there. A call is written to the space's Operator store through its
 `/apply` (@yaks/operator/operator-calling) and runs there as the caller.
+`task_list` takes `.in=` in its query as `graph_query` does: an app, by its slug
+or its `<space>/<app>` address, lists the work filed under it, and the space's
+own slug lists all of its work (@yaks/operator/operator-filing `listedUnder`).
 
 The fork inherits the main conversation's completed context. Each caller input
 and reply stays in the fork. Five minutes without another input closes a settled

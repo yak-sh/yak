@@ -7,6 +7,10 @@
  * @module
  */
 import type { App, Space } from '@yaks/platform/directory-types'
+import { conjoin, line } from '@yaks/query'
+import { scope } from '@yaks/store/query-line'
+import { ACCEPTED } from '@yaks/task'
+import { refuse } from '@yaks/tools/arguments'
 
 type Args = Record<string, unknown>
 type Placed = { space: Space; app: App }
@@ -94,6 +98,73 @@ export let filedUnder = (
         key,
         (args[key] as unknown[]).map((row) => isRow(row) ? filed(row) : row),
       ]),
+    ),
+  }
+}
+
+type Address = {
+  space: Pick<Space, 'eid' | 'slug'>
+  app: Pick<App, 'slug'>
+}
+
+/** What a task_list's query names with `.in=`, or nothing. */
+export let listedIn = (tool: string, args: Args): string | undefined =>
+  tool == 'task_list' && typeof args.query == 'string' &&
+    args.query.includes('.in=')
+    ? scope(args.query).said || undefined
+    : undefined
+
+/** The apps of `reach` that `said` names, by slug or by address. */
+export let appsAt = <A extends Address>(said: string, reach: A[]): A[] =>
+  reach.filter(({ space, app }) =>
+    said == app.slug || said == `${space.slug}/${app.slug}`
+  )
+
+/** A task_list's `args` with the `.in=` of its query said as the store of
+ * `home` keeps it: an app is the `domain` its work is filed under
+ * (`filedUnder`), and the space itself is the whole store. A query of `.in=`
+ * alone lists what a call without a query does, the open tasks.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * let home = { eid: 's', slug: 'ada' }
+ * let reach = [{ space: home, app: { slug: 'shop' } }]
+ * let query = (query: string) =>
+ *   listedUnder('task_list', { query }, home, reach).query
+ * equal(query('.task.status=done&.in=shop'), '.task.status=done&.filed.domain=shop')
+ * equal(query('.task.status=done .in=ada'), '.task.status=done')
+ * ```
+ */
+export let listedUnder = (
+  tool: string,
+  args: Args,
+  home: { eid: string; slug?: string },
+  reach: Address[],
+): Args => {
+  let said = listedIn(tool, args)
+  if (!said) return args
+  let found = appsAt(said, reach)
+  let ours = found.find(({ space }) => space.eid == home.eid)
+  if (!ours && said != home.slug && found.length != 1) {
+    throw refuse(
+      'arguments',
+      found.length
+        ? `.in=${said} is an app in ${
+          found.map(({ space }) => space.slug).join(' and ')
+        }: write .in=<space>/${said}.`
+        : `.in=${said} is no app you can reach. Leave .in out to list every ` +
+          'task of the space.',
+    )
+  }
+  let at = ours ?? (said == home.slug ? undefined : found[0])
+  let domain = at && (ours ? at.app.slug : `${at.space.slug}/${at.app.slug}`)
+  let rest = scope(String(args.query)).line
+  if (!domain) return { ...args, query: rest || undefined }
+  return {
+    ...args,
+    query: conjoin(
+      rest || `.task.status=open&${ACCEPTED}`,
+      line`.filed.domain=${domain}`,
     ),
   }
 }

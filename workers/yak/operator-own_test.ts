@@ -378,3 +378,30 @@ test("a turn's text edit of its own task reads the text it changes without self"
   equal(await body(), 'Socks. Boots. Hat. Done.')
   ok((await store.g.get([task]))[0].completed)
 })
+
+test('task_list takes .in, for the space and for what is no app of it', async () => {
+  let task = mint()
+  await store.g.apply([
+    { entity: { eid: task }, task: {}, doc: { title: 'Sweep the porch' } },
+  ], { trusted: true })
+  let ctx = await operatorContext(env, { person: ada }, space, () => dir)
+  let tools = await operatorRoster(ctx, store, { space: eid })
+  let list = (query: string) => {
+    let args = { query, limit: 100 }
+    let call = {
+      entity: { eid: mint() },
+      call: { to: toolEid('task_list'), args },
+    }
+    return Promise.resolve().then(() =>
+      tools.find((t) => t.name == 'task_list')!.run(args, {
+        session: conversation,
+        call,
+        entries: () => Promise.resolve([]),
+      })
+    ).then(wordsOf, String)
+  }
+  ok((await list('.task.status=open&.in=own')).includes('Sweep the porch'))
+  ok(
+    (await list('.task.status=open&.in=nope')).includes('no app you can reach'),
+  )
+})

@@ -1,4 +1,9 @@
-import { appsNamed, filedUnder } from './operator-filing.ts'
+import {
+  appsNamed,
+  filedUnder,
+  listedIn,
+  listedUnder,
+} from './operator-filing.ts'
 import { named } from './operator-named.ts'
 import { SIGNUP } from './operator-signup.ts'
 import { approvals } from './operator-approval-answer.ts'
@@ -1182,6 +1187,10 @@ export let runtime = <
           await appsNamed(t.name ?? '', args, () => reach),
           space,
         )
+        if (listedIn(t.name ?? '', args)) {
+          let slug = (await ctx.dir.at(space))?.slug
+          args = listedUnder(t.name!, args, { eid: space, slug }, reach)
+        }
       }
       let fault: unknown
       let out = await invoke(
@@ -1517,6 +1526,16 @@ export let runtime = <
             t,
             true,
           )
+          // Watched as it is read: `.in=` said as this store keeps it.
+          let { watch } = tool
+          if (watch && t.name == 'task_list') {
+            let slug = reach.find((r) => r.space.eid == space)?.space.slug
+            return {
+              ...tool,
+              watch: (args: Record<string, unknown>) =>
+                watch(listedUnder(t.name, args, { eid: space, slug }, reach)),
+            }
+          }
           if (tasked && t.name == 'task_update') {
             return { ...tool, description: t.description + ON_TASK }
           }

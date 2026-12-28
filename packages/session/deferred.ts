@@ -67,7 +67,8 @@ export let named = (name: string, known: Set<string>): string | undefined => {
 
 /**
  * The refusal of names a turn cannot load: a withheld tool with why it is
- * withheld, and a name no tool has with the tools whose name, title or
+ * withheld, a tool's name behind a `<server>__` prefix with the name to call,
+ * and any other name no tool has with the tools whose name, title or
  * description say what its words do (@yaks/tools/registry `found`), so the
  * next call names one that is there. A turn with no `tool_load` (`loads` false)
  * is told its tools are all there are.
@@ -82,6 +83,8 @@ export let named = (name: string, known: Set<string>): string | undefined => {
  * // 'There is no tool called file_attach; nearest: attachment_read. Load one by a name tool_load lists.'
  * unknown(['code_mode'], tools, new Map([['code_mode', 'it writes']]))
  * // 'code_mode is not held in this turn: it writes. Load one by a name tool_load lists.'
+ * unknown(['tasks__mail_send'], tools)
+ * // 'There is no tool called tasks__mail_send. Call mail_send.'
  * ```
  */
 export let unknown = (
@@ -92,14 +95,20 @@ export let unknown = (
 ): string => {
   let said = (t: (typeof tools)[number]) =>
     `${t.name} ${t.title ?? ''} ${t.description}`
+  let known = new Set(tools.map((t) => t.name))
+  let lost = missing.some((n) => !named(n, known))
   return missing.map((n) => {
     let why = withheld.get(named(n, new Set(withheld.keys())) ?? '')
     if (why) return `${n} is not held in this turn: ${why.replace(/\.+$/, '')}`
+    let meant = named(n, known)
+    if (meant) return `There is no tool called ${n}. Call ${meant}`
     let near = found(n.split('__').at(-1)!, tools, said).slice(0, 5)
     return `There is no tool called ${n}` +
       (near.length ? `; nearest: ${near.map((t) => t.name).join(', ')}` : '')
   }).join('. ') +
-    (loads
+    (!lost
+      ? '.'
+      : loads
       ? `. Load one by a name ${LOAD} lists.`
       : '. The tools you were given are all this session has.')
 }

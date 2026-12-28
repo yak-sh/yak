@@ -14,7 +14,13 @@ import type { Space } from '@yaks/platform/directory-types'
 import { operatorRetry, retryOf } from './operator-retry.ts'
 import type { HistoryAsked, OperatorRead } from './operator-history.ts'
 import type { Open } from './operator-settle.ts'
-import { appsNamed, filedUnder } from './operator-filing.ts'
+import {
+  appsAt,
+  appsNamed,
+  filedUnder,
+  listedIn,
+  listedUnder,
+} from './operator-filing.ts'
 import { operatorStop } from './operator-stop.ts'
 
 /** What a host lends to ask Operators as one person. */
@@ -137,7 +143,7 @@ let elsewhere = async (
 /** A tool on the space's tasks and goals, run in its Operator's store,
  * answering the bundles it applied there. A new task for an app is filed in
  * the app's own space where the call names no other and the caller writes
- * there. */
+ * there, and a list of one app's or space's tasks (`.in=`) reads that space. */
 export let working = async (
   host: Operating,
   name: string,
@@ -153,11 +159,28 @@ export let working = async (
     space = [...apps.values()].find((at) => !at.guest && writes(at.role))
       ?.space.slug
   }
+  let said = listedIn(name, args)
+  let reach = said ? await host.directory.reachable(host.person, true) : []
+  if (space == null && said) {
+    let own = appsAt(said, reach).filter((at) => !at.guest && writes(at.role))
+    space = own.length == 1
+      ? own[0].space.slug
+      : own.length
+      ? undefined
+      : (await host.directory.seats(host.person))
+        .find((s) => s.space.slug == said)?.space.slug
+  }
   return (await ask(
     host,
     { space },
     write,
-    (at, who) => host.call(at, who, name, filedUnder(args, apps, at.eid)),
+    (at, who) =>
+      host.call(
+        at,
+        who,
+        name,
+        listedUnder(name, filedUnder(args, apps, at.eid), at, reach),
+      ),
   )).value as unknown as Bundle[]
 }
 
