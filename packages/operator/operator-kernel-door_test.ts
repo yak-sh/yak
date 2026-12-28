@@ -2,7 +2,7 @@
 import type { Bundle } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
 import { WORKER_VERSION } from '@yaks/workerd/worker-version'
-import { GRAPH } from './operator-graph.ts'
+import { GRAPH, PACE } from './operator-graph.ts'
 import { operatorMemory } from './testing.ts'
 import { type KernelDoor, kernelDoor } from './operator-kernel-door.ts'
 import { spacedAt } from './operator-root.ts'
@@ -122,6 +122,22 @@ test('a carried task reads back from a real store with its stamps unchanged', as
   equal(answer?.status, 200)
   let [back] = await g.get([eid])
   equal([back.created, back.completed], [row.created, row.completed])
+})
+
+test('copied rows are answered with how long to wait before more', async () => {
+  let paced = async (ms: number) =>
+    (await kernelDoor(
+      new Request('https://builder' + GRAPH, {
+        method: 'POST',
+        body: JSON.stringify({
+          carried: true,
+          check: true,
+          bundles: [{ entity: { eid: 'a' } }],
+        }),
+      }),
+      { ...lent, pace: () => ms },
+    ))!.headers.get(PACE)
+  equal([await paced(0), await paced(42_000)], [null, '42000'])
 })
 
 test('a carried task and comment are not news to the space', async () => {

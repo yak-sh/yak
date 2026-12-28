@@ -105,12 +105,13 @@ let world = async () => {
     person(there),
     { entity: { eid: 'space' }, project: {}, doc: { title: 'jeff' } },
   ])
-  let wrote = { count: 0 }
+  let wrote = { count: 0, most: 0 }
   let member: Member = {
     at: 'yaks.app',
     read: async (q) => await space.read(whole(q)),
     apply: async (bundles, check) => {
       if (!check) wrote.count++
+      wrote.most = Math.max(wrote.most, bundles.length)
       return await space.apply(bundles, { trusted: true, stamp: false, check })
     },
     vocab: () =>
@@ -151,8 +152,8 @@ let world = async () => {
 }
 
 let ABC = { tasks: ['a', 'b', 'c'] }
-let [moves, again, checks, undoes, held, cut] = await Promise.all(
-  Array.from({ length: 6 }, world),
+let [moves, again, checks, undoes, held, cut, large] = await Promise.all(
+  Array.from({ length: 7 }, world),
 )
 
 test('tasks go with their stamps, comments and links, and stay here as moved', async () => {
@@ -243,4 +244,30 @@ test('rows already there are only marked here', async () => {
   await move(ABC)
   equal(wrote.count, 1)
   equal((await box.read('.moved')).length, 3)
+})
+
+test('a large move is checked and sent in pages, its links across them kept', async () => {
+  let { box, space, move, wrote } = large
+  let eids = Array.from({ length: 250 }, mint)
+  await box.apply([
+    ...eids.map((eid) => ({ entity: { eid }, task: {}, doc: { title: eid } })),
+    ...eids.map((eid) => ({
+      entity: { eid: mint() },
+      comment: { target: eid },
+      doc: { body: 'said' },
+    })),
+    ...linking(eids[0], 'requires', [eids[249]]),
+  ])
+  let said = await move({ tasks: eids, check: true })
+  equal(
+    said.split('\n')[0].includes('250 tasks, 250 comments and 1 edge'),
+    true,
+  )
+  equal([wrote.count, (await space.read('.task')).length], [0, 0])
+  await move({ tasks: eids })
+  equal([wrote.count, wrote.most], [3, 200])
+  equal((await space.read('.task')).length, 250)
+  equal((await space.read('.comment')).length, 250)
+  equal((await space.read('.edge&.requires')).length, 1)
+  equal((await box.read('.moved')).length, 250)
 })

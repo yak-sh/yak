@@ -12,7 +12,7 @@ import { constrained } from '@yaks/api/log'
 import { HEARD } from '@yaks/store/door'
 import { refusing, stopped } from '@yaks/workerd/defects'
 import { WORKER_VERSION } from '@yaks/workerd/worker-version'
-import { GRAPH, type Graphed } from './operator-graph.ts'
+import { GRAPH, type Graphed, PACE } from './operator-graph.ts'
 import { READY, SEATED } from './operator-seat.ts'
 import type { OperatorStore } from './operator-store.ts'
 
@@ -29,6 +29,8 @@ export type KernelDoor = {
   reads: ReturnType<typeof queryMemory>
   /** the version the object runs, which can be older than the one deployed */
   version?: string
+  /** how long rows copied in should wait before more of them, in ms */
+  pace?: () => number
 }
 
 let done = (status = 204) => new Response(null, { status })
@@ -72,7 +74,7 @@ let seated = async (_: Request, { open, arm }: KernelDoor) => {
 // journal and trash.
 let graphed = async (
   request: Request,
-  { open, reads, version }: KernelDoor,
+  { open, reads, version, pace }: KernelDoor,
 ) => {
   let headers = version ? { [WORKER_VERSION]: version } : undefined
   let asked = await request.json() as Graphed
@@ -117,12 +119,16 @@ let graphed = async (
             : {},
         }
       })
+      let applied = await g.apply(rows, {
+        trusted: true,
+        stamp: false,
+        check: asked.check,
+      })
+      // A rehearsal's rows are written and rolled back, so they count too.
+      let wait = pace?.() ?? 0
       return Response.json(
-        await g.apply(rows, {
-          trusted: true,
-          stamp: false,
-          check: asked.check,
-        }),
+        applied,
+        wait ? { headers: { [PACE]: String(wait) } } : undefined,
       )
     }
     if (asked.bundles) {

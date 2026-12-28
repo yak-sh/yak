@@ -8,6 +8,11 @@ import type { Bundle } from '@yaks/graph'
 /** The path the Operator's object answers it on, for the kernel alone. */
 export let GRAPH = '/graph'
 
+/** The header an applied batch answers with when the store has spent its share
+ * of a window's rows: how many milliseconds to wait before the next batch, so
+ * a copy of many rows never reaches the store's ceiling. */
+export let PACE = 'x-yak-pace'
+
 /** What is asked: the store's `words`, a query line, or bundles applied by `by`, rehearsed when
  * `check`. When `carried`, the bundles keep the stamps they hold (rows copied
  * from another graph), and `by` is not stamped. */

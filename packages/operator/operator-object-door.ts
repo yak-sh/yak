@@ -68,6 +68,8 @@ export type ObjectLent = {
   alarm: () => AlarmKept
   /** why the object takes no work now, where it is stopped */
   stop: () => unknown
+  /** how long rows copied in should wait before more of them, in ms */
+  pace: () => number
   /** the space was restored: an alarm under way leaves the object awake */
   revived: () => void
   /** empties the object */
@@ -220,6 +222,7 @@ let answer = async (asked: Asked): Promise<Response> => {
     arm: (at) => lent.clock().arm(at),
     reads: lent.reads,
     version: lent.version(),
+    pace: lent.pace,
   })
   if (kernels) return kernels
   if (workerAsked(request)) return workers(asked)

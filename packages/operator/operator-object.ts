@@ -357,6 +357,8 @@ export let spaceObject = (host: SpaceHost) => (object: Durable): Spec => {
     ringing: () => object.ringing,
     alarm: () => alarm,
     stop: () => object.ceiling.refusal(false),
+    // Half of each window, so the rest is left to the people in the space.
+    pace: () => object.ceiling.under(0.5),
     revived: () => void revivals++,
     // The space was deleted: what its Operator keeps lives in this object's
     // SQLite and nowhere else. Emptied again, an empty object stays so, since

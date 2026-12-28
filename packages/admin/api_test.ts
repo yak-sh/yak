@@ -1,7 +1,7 @@
 // The pure seams of the platform client: where a store answers, what a
 // session says about itself, which letter carries the code, and how a tool's
 // reply reads once the envelope is off.
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import {
   assertEquals,
   assertRejects,
@@ -17,6 +17,7 @@ import { mailDoc } from '@yaks/mail/vocab'
 import { CallError } from '@yaks/tools'
 import { lined } from '@yaks/store/page-wire'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+import { PACE } from '@yaks/operator/operator-graph'
 import { DEPLOY_RECEIPTS, IDEMPOTENCY } from '@yaks/api/headers'
 import { FORWARDED } from './forward.ts'
 import {
@@ -31,6 +32,7 @@ import {
   inviteIn,
   linkFor,
   listedOn,
+  operatorCopies,
   operatorPage,
   plain,
   reconnect,
@@ -65,6 +67,42 @@ test('an invitation is accepted through the invitee session', async () => {
       cookie: 'yak_session=private.session; __Host-yak_session=private.session',
     })
     assertEquals(sent?.redirect, 'manual')
+  } finally {
+    globalThis.fetch = old
+  }
+})
+
+test('rows copied to a space wait as its store asks, and a stopped one is sent again', async () => {
+  let old = globalThis.fetch
+  let time = clock(), at: number[] = []
+  let answers = [
+    Response.json([], { headers: { [PACE]: '30000' } }),
+    Response.json({ message: 'over' }, {
+      status: 429,
+      headers: { 'retry-after': '50' },
+    }),
+    Response.json([]),
+    Response.json([], { headers: { [PACE]: '1800000' } }),
+    Response.json([], { headers: { [PACE]: '1800000' } }),
+  ]
+  globalThis.fetch = (() => {
+    at.push(time.now())
+    return Promise.resolve(answers.shift()!)
+  }) as typeof fetch
+  try {
+    let copy = operatorCopies('private.session', 'ada', undefined, time)
+    let send = (check = false) => copy([{ entity: { eid: 'a' } }], check)
+    await send()
+    let second = send()
+    await time.advance(30_000)
+    await time.advance(50_000)
+    await second
+    await send()
+    // An hour's share is not waited out.
+    await assertRejects(() => send(), CallError, 'are not sent twice')
+    await send(true)
+    await assertRejects(() => send(true), CallError, 'with fewer rows')
+    assertEquals(at, [0, 30_000, 80_000, 80_000, 80_000])
   } finally {
     globalThis.fetch = old
   }

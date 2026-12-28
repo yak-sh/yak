@@ -543,6 +543,22 @@ let burned =
 // How many rows one read of the destination names.
 let ASKED = 200
 
+// How many rows one write to the destination carries. A row there costs about
+// 60 with its indexes, stamps and effects, and a store on yaks.app takes
+// 100,000 a minute: a whole project sent as one write stopped two spaces'
+// stores (bugs 0aa515a1 and 10808600). The remote waits between writes where
+// its store asks it to.
+let SENT = 200
+
+// Rows sent in order, tasks before the comments and edges that name them. A
+// rehearsed page is rolled back before the next, which names its rows by eid
+// all the same.
+let paged = async (member: Member, rows: Bundle[], check: boolean) => {
+  for (let i = 0; i < rows.length; i += SENT) {
+    await member.apply(rows.slice(i, i + SENT), check)
+  }
+}
+
 // The rows of `eids` as `member` holds them, by eid.
 let heldBy = async (
   member: Member,
@@ -662,10 +678,10 @@ let sent = async (
     output: { source: call.entity.eid },
   })
   if (check) {
-    if (fresh.length) await member.apply(fresh, true)
+    await paged(member, fresh, true)
     return [told('Would move')]
   }
-  if (fresh.length) await member.apply(fresh, false)
+  await paged(member, fresh, false)
   let got = await heldBy(member, wanted)
   let off = there.flatMap((b) =>
     unlanded(b, got.get(b.entity.eid)).map((p) => `${b.entity.eid} ${p}`)

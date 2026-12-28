@@ -10,12 +10,12 @@ import { line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 import type { VocabDoc } from '@yaks/vocab'
 import { account } from './account.ts'
-import { operatorGraph, storeQuery } from './api.ts'
+import { operatorCopies, operatorGraph, storeQuery } from './api.ts'
 
 /** `<space>/<app>` or a space, as the admin reads the directory and writes
  * that space's Operator store. */
 export let remotes = (
-  host: Pick<Host, 'vault' | 'config' | 'graph'>,
+  host: Pick<Host, 'vault' | 'config' | 'graph' | 'stopping'>,
 ): Record<string, Remote> => ({
   'yaks.app': async (to) => {
     let [slug, app, ...rest] = to.split('/')
@@ -40,8 +40,7 @@ export let remotes = (
       member: {
         at: 'yaks.app',
         read: (q) => operatorGraph(bearer, slug, { q }),
-        apply: (bundles, check) =>
-          operatorGraph(bearer, slug, { bundles, check, carried: true }),
+        apply: operatorCopies(bearer, slug, host.stopping),
         vocab: async () => {
           let said = await operatorGraph(bearer, slug, {
             words: true,

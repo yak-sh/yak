@@ -551,6 +551,11 @@ are about, through a remote the host lends (`@yaks/host/remotes`). `moving`
   `moved{host, space, app, num}` (@yaks/reach). Its other components and its
   comments go to the trash.
 
+Rows are sent, and rehearsed by `check`, 200 to a write, and the remote waits
+between writes where its store asks it to, so a whole project does not stop the
+store it moves to. A move cut off is finished by running it again; a check
+starts over, so one too large for its store's hour names fewer tasks.
+
 There, each task also wears `carried{}` (@yaks/reach): the space's Operator
 takes it up only when asked, both on arrival and once what it waits for is done.
 

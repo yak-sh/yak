@@ -21,7 +21,7 @@ import type { Checked } from '@yaks/speech'
 // rather than a puzzling 401.
 
 import * as systemProcess from '@yaks/process/system'
-import { sleep } from '@yaks/fp'
+import { type Clock, sleep } from '@yaks/fp'
 import { type Bundle, type Comp, mint, minted } from '@yaks/graph'
 import { everyPage } from '@yaks/query/paged'
 import { timed } from '@yaks/api/timing'
@@ -40,6 +40,7 @@ import {
   REACH,
   SLUG,
 } from '@yaks/platform/names'
+import { PACE } from '@yaks/operator/operator-graph'
 import { GIT_STORE } from '@yaks/store/door'
 import type { Swept } from '@yaks/admin/mover'
 import type { Asked } from './move.ts'
@@ -946,6 +947,61 @@ export let operatorGraph = (
       rereads: !('bundles' in asked),
     },
   ))
+}
+
+// The longest a copy waits on its store: a minute's window. A store past its
+// hour is left, and the copy asked for again later.
+let LONGEST = 60_000
+
+/** Batches of rows copied into a space's Operator store, keeping the stamps
+ * they carry. Each waits as long as the store asked after the one before it
+ * (`PACE`), and one refused by a stopped store, which kept none of it, is sent
+ * again once the wait it named is over. */
+export let operatorCopies = (
+  session: string,
+  space: string,
+  signal?: AbortSignal,
+  clock?: Clock,
+): (bundles: Bundle[], check: boolean) => Promise<Bundle[]> => {
+  let wait = 0
+  return async (bundles, check) => {
+    for (let resent = false;; resent = true) {
+      if (wait > LONGEST) {
+        let seconds = Math.ceil(wait / 1000)
+        wait = 0
+        throw new CallError(
+          'limit',
+          `${space}'s Operator store has taken its share of rows for this ` +
+            `hour; run this again in ${seconds} s` +
+            // A rehearsal keeps nothing, so the same one would stop here again.
+            (check
+              ? ', with fewer rows: a check starts over each time'
+              : '. Rows already written there are not sent twice'),
+        )
+      }
+      if (wait) await sleep(wait, signal, clock)
+      signal?.throwIfAborted()
+      let r = await sent(
+        apex(`${OPERATOR_GRAPH}?${new URLSearchParams({ space })}`),
+        session,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ bundles, check, carried: true }),
+        },
+      )
+      let stopped = r.status == 429
+        ? Number(r.headers.get('retry-after')) * 1000 || 0
+        : 0
+      wait = stopped || Number(r.headers.get(PACE)) || 0
+      if (!stopped || resent || stopped > LONGEST) {
+        // The store's own refusal says how long; the next call asks afresh.
+        if (stopped) wait = 0
+        return said(Promise.resolve(r))
+      }
+      await r.body?.cancel()
+    }
+  }
 }
 
 /** The Worker version the space's Operator store runs, which a busy one keeps
