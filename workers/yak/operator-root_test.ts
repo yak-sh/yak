@@ -445,7 +445,7 @@ test('threaded replies retain each message and give the root only the plan, pare
   assertEquals(
     photoPage.lines()?.lines.filter((l) => l.chat?.to == photoInput.entity.eid)
       .map((l) => l.chat?.app),
-    ['recipes', 'recipes'],
+    ['recipes', 'recipes', 'recipes'],
   )
 })
 
@@ -477,7 +477,7 @@ test('a context checkpoint after an answer does not produce another fork receipt
   )
 })
 
-test('the full fork report is in its card, not a parent reply, on read and on the socket', async () => {
+test('the full fork report is a parent reply, without a helper card or duplicate', async () => {
   let echo = {
     ...finished,
     entity: {
@@ -489,21 +489,13 @@ test('the full fork report is in its card, not a parent reply, on read and on th
   await store.g.apply([echo], { trusted: true })
   let page = await conversationOf(store, '/at', root, { root, threaded: true })
   let shown = parseHTML(page.html).document
-  let card = shown.querySelector(
-    `[data-help="${delivered.child}"] [data-report]`,
-  )
-  assertEquals(card?.querySelector('a')?.textContent, 'See the photo')
+  let reply = shown.querySelector(`#row-${finished.entity.eid}`)
+  assertEquals(reply?.querySelector('a')?.textContent, 'See the photo')
   assertEquals(
-    shown.querySelectorAll(`[data-help="${delivered.child}"] [data-report]`)
-      .length,
-    1,
+    shown.querySelectorAll(`[data-help="${delivered.child}"]`).length,
+    0,
   )
-  assertEquals(shown.querySelector(`#row-${finished.entity.eid}`), null)
   assertEquals(shown.querySelector(`#row-${echo.entity.eid}`), null)
-  assertEquals(
-    page.lines()?.lines.find((l) => l.chat?.report)?.chat?.app,
-    'recipes',
-  )
   let frame = await frameOf(
     store,
     delivered.child,
@@ -512,10 +504,6 @@ test('the full fork report is in its card, not a parent reply, on read and on th
     undefined,
     '/at',
     true,
-  )
-  assertEquals(
-    frame?.frame.operator.lines.lines.find((l) => l.chat?.report)?.chat?.app,
-    'recipes',
   )
   assert(
     frame?.own?.operator.lines.entries.some((b) =>

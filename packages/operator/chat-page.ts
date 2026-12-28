@@ -1,10 +1,7 @@
 // A conversation with an Operator, as a page. What it opens on is read by its
 // host (`ChatHost`), so any host with an Operator's store serves it.
-import {
-  type Aside as Asided,
-  glanceOf,
-  type HelperLine,
-} from '@yaks/session/now'
+import { workGlance } from './operator-aside.ts'
+import { type Aside as Asided, type HelperLine } from '@yaks/session/now'
 import { Mark } from '@yaks/session/ui'
 import { type AlertsEnv, vapidOf } from './operator-alerting.ts'
 import { column, type TalkPage, talkPage } from './talk-page.ts'
@@ -686,7 +683,7 @@ let chatParts = async <E extends ChatEnv>(
       })
       : undefined,
     mark: h(Glance, { aside: happening }),
-    asideDescription: glanceOf(happening).label,
+    asideDescription: workGlance(happening).label,
     // The fold its opening frame drew first, then what the conversation's
     // read brought, below it: nothing drawn at first moves.
     activity: work || agents ? [agents, work] : undefined,

@@ -98,3 +98,11 @@ The event stream sends updated snapshots as entries arrive and closes when
 `busy` is false. Reconnect to pick up a reply after closing the page.
 
 Back to the guide at <https://yaks.app/docs.md>.
+
+## Operator conversation activity
+
+The Operator conversation shows tool activity under the request that started it.
+Tool steps show what is running, what finished, or why a step failed. Open a
+folded activity list to see all its steps. When a step ran in a helper session,
+its details link to that session. The **Working on** panel shows only the tool
+steps currently running.

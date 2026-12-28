@@ -11,6 +11,7 @@ import {
 } from './operator-draw.ts'
 import { onMachine } from '@yaks/model/machine'
 import { frame, helperFrame } from './operator-view.ts'
+import { type ActiveWork, activitySteps } from './operator-tool-work.ts'
 
 /** A helper's recorded work and execution location, before display labels. */
 export type HelperPicture = {
@@ -89,6 +90,16 @@ let drawThread = (
   }
 }
 
+let toolWork = (h: Helper, names: ReturnType<typeof namer>): Helper => ({
+  session: h.session,
+  call: h.call,
+  entries: [],
+  work: [
+    ...h.work ?? activitySteps(h.entries, names, h.href),
+    ...h.children?.flatMap((c) => toolWork(c, names).work ?? []) ?? [],
+  ],
+})
+
 export let drawSeen = (
   { helpers, threads, offers, instructions, ...seen }: SeenPicture,
 ): Seen => ({
@@ -96,7 +107,12 @@ export let drawSeen = (
   ...helpers
     ? {
       helpers: helpers.map(({ picture, ...h }) =>
-        picture ? { ...h, line: drawHelper(picture, namer(seen)) } : h
+        picture
+          ? {
+            ...toolWork(h, namer(seen)),
+            line: drawHelper(picture, namer(seen)),
+          }
+          : toolWork(h, namer(seen))
       ),
     }
     : {},
@@ -122,6 +138,7 @@ export type StepPicture =
     seen: SeenPicture
     stands: Bundle[]
     helper?: HelperPicture | null
+    active?: ActiveWork
   }
   & ({ started?: never; finalized: string[] } | {
     started: Omit<Helper, 'line'>
@@ -129,7 +146,7 @@ export type StepPicture =
   })
 
 let drawStep = (
-  { task, entries, from, seen, stands, helper, started, finalized }:
+  { task, entries, from, seen, stands, helper, started, finalized, active }:
     StepPicture,
 ): ReturnType<typeof frame> => {
   let shown = drawSeen(seen)
@@ -144,6 +161,7 @@ let drawStep = (
       from,
       shown,
       stands,
+      active,
     )
     : frame(task, entries, names, from, shown, line, stands, new Set(finalized))
 }

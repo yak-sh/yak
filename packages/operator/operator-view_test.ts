@@ -19,7 +19,7 @@ import {
 import { channelMove } from './channel-move.ts'
 import { chatMarks } from './operator-replies.ts'
 import { heard } from './operator-conversation.ts'
-import { drawLines, lines as conversationLines, put } from './operator-draw.ts'
+import { drawLines, put } from './operator-draw.ts'
 
 let error =
   '400 {"type":"error","error":{"type":"invalid_request_error","message":"tools.26.custom.input_schema: input_schema does not support oneOf"}}'
@@ -610,46 +610,14 @@ test('a deferred reply tells the person what the Operator is waiting on until th
   assert(!waiting('funds', true).includes('funds'))
 })
 
-test('a helper card stays where its call started it as replies arrive', () => {
-  let call = entry('call-helper', 2, { call: { to: 'tool', args: {} } })
-  let reply = entry('reply-after', 3, { content: { body: 'Next' }, output: {} })
-  let helper = {
-    call: 'call-helper',
-    entries: [],
-    line: {
-      session: 'child',
-      title: 'Work',
-      standing: 'running' as const,
-      step: 'Thinking',
-      since: '2026-12-21T00:00:00Z',
-    },
-  }
-  let drawn = conversationLines([call, reply], names, { helpers: [helper] })
-  let card = drawn.findIndex((l) => l.is == 'helper')
-  let after = drawn.findIndex((l) => l.id == 'reply-after')
-  assert(card >= 0 && after > card)
-  let held = [{ id: 'call' }, { id: 'helper', live: true }]
-  assertEquals(put(held, { id: 'reply' }).map((l) => l.id), [
-    'call',
-    'helper',
-    'reply',
-  ])
+test('work first seen after a reply is inserted at the launch point', () => {
+  let held = [{ id: 'reply', seq: 3 }]
+  let work = { id: 'launch', seq: 2, anchored: true }
+  assertEquals(put(held, work).map((l) => l.id), ['launch', 'reply'])
+  assertEquals(put(put(held, work), work).map((l) => l.id), ['launch', 'reply'])
 })
 
-test('a late helper update enters at its call rather than after newer replies', () => {
-  let held: { id: string; seq: number; is?: string; live?: boolean }[] = [
-    { id: 'call', seq: 2 },
-    { id: 'reply', seq: 3 },
-  ]
-  let helper = { id: 'helper', seq: 2, is: 'helper', live: true }
-  assertEquals(put(held, helper).map((l) => l.id), ['call', 'helper', 'reply'])
-  assertEquals(
-    put(put(held, helper), { ...helper, live: false }).map((l) => l.id),
-    ['call', 'helper', 'reply'],
-  )
-})
-
-test('a closed run of steps names the step that mattered, a failed one too, and how many more', () => {
+test('a closed run of steps names the newest step and how many more', () => {
   let names = (t: string) =>
     t == toolEid('app_files')
       ? { doing: 'Reading notes', done: 'Read notes', icon: 'read' }
@@ -664,7 +632,7 @@ test('a closed run of steps names the step that mattered, a failed one too, and 
     let doc = parseHTML(
       `<main>${rows(es, names).map((r) => r.html).join('')}</main>`,
     ).document
-    return doc.querySelector('.Transcript_Step')?.textContent ?? ''
+    return doc.querySelector('.More > summary')?.textContent ?? ''
   }
   let read = pair(1, 'app_files', { op: 'read', app: 'notes' }, {})
   let done = closed([...read, ...pair(3, 'app_deploy', { app: 'notes' }, {})])
@@ -680,7 +648,7 @@ test('a closed run of steps names the step that mattered, a failed one too, and 
   assertStringIncludes(failed, 'and 1 more')
   let running = closed([...read, ...pair(3, 'app_deploy', { app: 'notes' })])
   assertStringIncludes(running, 'Deploying notes')
-  assert(!running.includes('and 1 more'), running)
+  assertStringIncludes(running, 'and 1 more')
 })
 
 test('a script names a closed run of steps only when no other call does', () => {
@@ -696,7 +664,7 @@ test('a script names a closed run of steps only when no other call does', () => 
     `<main>${rows(es, names).map((r) => r.html).join('')}</main>`,
   ).document
   assertStringIncludes(
-    doc.querySelector('.Transcript_Done')?.textContent ?? '',
+    doc.querySelector('.More > summary')?.textContent ?? '',
     'Read notes, and 1 more',
   )
 })

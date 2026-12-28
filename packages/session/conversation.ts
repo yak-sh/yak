@@ -100,6 +100,7 @@ export type Tone = 'on' | 'no'
  * (`who`, "the Operator"), and whether the conversation is `stalled`: a
  * failure the host files to fix and then takes it up again on its own. */
 export type Beside = {
+  failureReason?: string
   result?: Bundle
   names: Names
   /** Show the action and its outcome without tool arguments or diagnostics. */
@@ -425,7 +426,8 @@ let tool = (call: Bundle, beside: Beside): Said => {
   let name = said.logo === undefined
     ? words
     : h(Logo, { src: said.logo ?? undefined }, words)
-  let problem = `This step did not work, so ${who(beside)} went on without it.`
+  let problem = beside.failureReason ??
+    `This step did not work, so ${who(beside)} went on without it.`
   let part = (label: string, nodes: Node[] = []) =>
     nodes.length ? [h(More.Label, {}, label), ...nodes] : []
   let shown = beside.stepDetails

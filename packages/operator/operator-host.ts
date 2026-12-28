@@ -104,6 +104,7 @@ import {
   type ThreadPicture,
 } from './operator-picture.ts'
 import { type frame as stepFrame, type Worked } from './operator-view.ts'
+import { type ActiveWork, activitySteps } from './operator-tool-work.ts'
 import { TAKE } from '@yaks/ux/conversation'
 import {
   type Asked,
@@ -251,9 +252,14 @@ let metadataOf = async (store: Store, entries: Bundle[]) => {
 }
 
 // A conversation's lines and its helpers', whose steps it names too.
+let helperEntries = (h: Helper): Bundle[] => [
+  ...h.entries,
+  ...h.children?.flatMap(helperEntries) ?? [],
+]
+
 let withHelpers = (entries: Bundle[], helpers: Helper[]) => [
   ...entries,
-  ...helpers.flatMap((h) => h.entries),
+  ...helpers.flatMap(helperEntries),
 ]
 
 let entriesOf = async (store: Store, sessions: Bundle[]) =>
@@ -268,34 +274,65 @@ let helpersOf = async (
   sessions: Bundle[],
   calls?: Set<string>,
 ): Promise<Helper[]> => {
-  let started = (await childrenOf(store, sessions, calls))
-    .filter((b) => comp(b, 'spawned')?.quiet == null)
-  return await helpedBy(store, started)
+  return await helpedBy(store, await childrenOf(store, sessions, calls))
 }
 
-// These helper sessions, each with the call that started it and the lines
-// its conversation draws of it, every helper's read together (`filled`):
-// of its newest `SHOWN`, what it was told (its asks and notes, which its
-// brief draws) and its newest `TAIL`, which its row says how it stands from
-// (@yaks/session/now `helperLine`). Its calls and their words between are drawn
-// on its own page alone: read whole for every helper of a page, they were
-// 300 lines each, and a page of a conversation that had started many
-// overran the Builder's memory (T-1616).
-let helpedBy = async (store: Store, started: Bundle[]): Promise<Helper[]> => {
-  let slims = await Promise.all(
-    started.map(async (b) =>
-      (await store.g.read(
-        newestOf(b.entity.eid, SHOWN, [...SLIM, 'ask', 'prompt']),
-      )).filter((s, i) => i < TAIL || s.ask || s.prompt)
-    ),
+// Read the bounded transcript window as call/answer projections, not the
+// helper's conversation, prompt, or tool output. A descendant's work belongs
+// at the same launch point as the branch that started it.
+let newestStanding = (store: Store, session: string) =>
+  store.g.read(
+    q`.entry.session=${session}&.order=-entry.seq&.limit=1&.fields=entry.session,entry.seq`,
   )
-  let rows = new Map(
-    (await filled(store, slims.flat())).map((b) => [b.entity.eid, b]),
+
+let workOfSession = async (store: Store, session: string) => {
+  let fields = [
+    'entry.seq',
+    'entry.session',
+    'created.at',
+    'call',
+    'interrupted',
+    'returned',
+  ]
+  let calls = await store.g.read(
+    q`.entry.session=${session}&.call&!archived&.order=-entry.seq&.limit=${SHOWN}&.fields=${fields}`,
   )
-  return started.map((b, i) => ({
-    session: b.entity.eid,
-    call: comp(b, 'spawned')?.call as string | undefined,
-    entries: slims[i].flatMap((s) => rows.get(s.entity.eid) ?? []).reverse(),
+  if (!calls.length) return []
+  let results = await store.g.read(
+    q`.entry.session=${session}&.result.call=${
+      calls.map((c) => c.entity.eid)
+    }&.order=entry.seq&.fields=result.call,refusal.code,exception.type,failed,interrupted`,
+  )
+  return [...calls.reverse(), ...results]
+}
+
+let helpedBy = async (
+  store: Store,
+  started: Bundle[],
+  path = new Set<string>(),
+): Promise<Helper[]> => {
+  let helpers = started.filter((b) =>
+    !path.has(b.entity.eid) && comp(b, 'spawned')?.quiet == null
+  )
+  if (!helpers.length) return []
+  let below = await childrenOf(store, helpers)
+  return await Promise.all(helpers.map(async (b) => {
+    let session = b.entity.eid
+    let [entries, children, newest] = await Promise.all([
+      workOfSession(store, session),
+      helpedBy(
+        store,
+        below.filter((c) => comp(c, 'spawned')?.parent == session),
+        new Set([...path, session]),
+      ),
+      newestStanding(store, session),
+    ])
+    return {
+      session,
+      call: comp(b, 'spawned')?.call as string | undefined,
+      entries: [...entries, ...newest],
+      children,
+    }
   }))
 }
 
@@ -312,7 +349,7 @@ let childrenOf = async (
       store.g.read(
         q`.spawned.parent=${b.entity.eid}${
           sub(calls ? q`&.spawned.call=${[...calls]}` : q``)
-        }&.fields=spawned.call,spawned.quiet`,
+        }&.fields=spawned.parent,spawned.call,spawned.quiet`,
       )
     ),
   )).flat()
@@ -489,6 +526,13 @@ let helperPicture = async (
     ...opens ? { href: `${opens}/${session}` } : {},
   }
 }
+
+let workingPictures = (helpers: Helper[], opens?: string): Helper[] =>
+  helpers.map((h) => ({
+    ...h,
+    ...h.session && opens ? { href: `${opens}/${h.session}` } : {},
+    ...h.children ? { children: workingPictures(h.children, opens) } : {},
+  }))
 
 let pictured = (store: Store, helpers: Helper[], opens?: string) =>
   Promise.all(helpers.map(async (h) => {
@@ -691,10 +735,7 @@ let seenOf = async (
   let helpers = await helpersOf(store, sessions, calls)
   return {
     helpers,
-    ...await askedOf(store, [
-      ...entries,
-      ...helpers.flatMap((h) => h.entries),
-    ]),
+    ...await askedOf(store, entries),
     files: await drawnFiles(store, entries),
     calls: await drawnCalls(store, entries, channels),
     // A fault stopped it, and the fault's fix takes it up again
@@ -768,7 +809,7 @@ let threadsOf = async (
       ...naming,
       called,
       opens,
-      helpers: await pictured(store, helped.helpers, opens),
+      helpers: workingPictures(helped.helpers, opens),
     })
     let from = own.find((b) => comp(b, 'entry')?.from)
     return [
@@ -1196,7 +1237,7 @@ const EMPTY_CONVERSATION = {
 // helpers they started, by their newest lines and archive membership, so a
 // reconnect reads again only when a line landed or an archive mark changed.
 let standing = (sessions: string[], entries: Bundle[], archived: Bundle[]) =>
-  sessions.map((eid) => {
+  [...new Set(sessions)].sort().map((eid) => {
     let seqs = entries.filter((b) => comp(b, 'entry')?.session == eid)
       .map((b) => Number(comp(b, 'entry')?.seq ?? 0))
     return stand(eid, Math.max(0, ...seqs))
@@ -1212,6 +1253,25 @@ let archivesOf = (store: Store, sessions: string[]) =>
     )
     : Promise.resolve([])
 // The standing of these sessions and the helpers drawn with them.
+let workSessions = (h: Helper): string[] => [
+  ...h.session ? [h.session] : [],
+  ...h.children?.flatMap(workSessions) ?? [],
+]
+
+let descendantIds = async (
+  store: Store,
+  roots: Bundle[],
+  seen = new Set<string>(),
+): Promise<string[]> => {
+  let own = roots.filter((b) =>
+    !seen.has(b.entity.eid) && comp(b, 'spawned')?.quiet == null
+  )
+  if (!own.length) return []
+  for (let b of own) seen.add(b.entity.eid)
+  await descendantIds(store, await childrenOf(store, own), seen)
+  return [...seen]
+}
+
 let standingOf = async (
   store: Store,
   sessions: Bundle[],
@@ -1220,11 +1280,11 @@ let standingOf = async (
 ) => {
   let ids = [
     ...sessions.map((b) => b.entity.eid),
-    ...helpers.flatMap((h) => h.session ? [h.session] : []),
+    ...helpers.flatMap(workSessions),
   ]
   return standing(
     ids,
-    [...entries, ...helpers.flatMap((h) => h.entries)],
+    [...entries, ...helpers.flatMap(helperEntries)],
     await archivesOf(store, ids),
   )
 }
@@ -1257,13 +1317,10 @@ export let standingAt = async (
       ? await besideOf(store, found.session.entity.eid, calls)
       : [],
   ]
-  let drawn = [...sessions, ...helpers].map((b) => b.entity.eid)
+  let below = await descendantIds(store, helpers)
+  let drawn = [...sessions.map((b) => b.entity.eid), ...below]
   let [newest, archived] = await Promise.all([
-    Promise.all(drawn.map((eid) =>
-      store.g.read(
-        q`.entry.session=${eid}&.order=-entry.seq&.limit=1&.fields=entry.session,entry.seq`,
-      )
-    )),
+    Promise.all(drawn.map((eid) => newestStanding(store, eid))),
     archivesOf(store, drawn),
   ])
   return standing(drawn, newest.flat(), archived)
@@ -1493,7 +1550,7 @@ let conversationPicture = async (
       ...helped,
       // Words not yet taken in are drawn with the files they came with.
       files: { ...helped.files, ...await drawnFiles(store, arrived.lines) },
-      helpers: await pictured(store, helped.helpers, opens),
+      helpers: workingPictures(helped.helpers, opens),
       threads: await threadsOf(
         store,
         entries,
@@ -1592,7 +1649,7 @@ let conversationPicture = async (
   )
   let seen = seePicture({
     ...helped,
-    helpers: await pictured(store, helped.helpers, opens),
+    helpers: workingPictures(helped.helpers, opens),
     threads: await threadsOf(
       store,
       entries,
@@ -1748,6 +1805,7 @@ export let frameOf = async (
     pending: Set<string>
     frame: ReturnType<typeof stepFrame>
     own?: ReturnType<typeof stepFrame>
+    above?: ReturnType<typeof stepFrame>[]
   } | null
 > => {
   let [row] = await store.g.read(
@@ -1758,6 +1816,9 @@ export let frameOf = async (
   // frame before.
   let { entries } = await historyOf(store, session, TAIL, from)
   let seq = Math.max(0, ...entries.map(seqOf))
+  let active = (entries: Bundle[], names: ReturnType<typeof namer>) => ({
+    [session]: activitySteps(entries, names).filter((s) => s.running),
+  })
   let { rows, pending } = await replyRows(store, entries, deferred)
   let finalized = new Set(
     [...deferred ?? []].filter((eid) => !pending.has(eid)),
@@ -1771,8 +1832,7 @@ export let frameOf = async (
       comp(row, 'fork')?.request as string | undefined,
     ),
   )
-  // The session's own conversation: the steps it changed that started
-  // helpers are drawn with what each was told inside.
+  // The session's own frame includes tool work already started at any launch it changed.
   let own = async (helper?: HelperPicture | null): Promise<StepPicture> => {
     let since = from ?? seq - 30
     let changed = rows.filter((b) =>
@@ -1789,14 +1849,18 @@ export let frameOf = async (
     )
     let helpers = await helpersBy(store, calls)
     let stands = await standsOf(store, session)
-    let naming = await namingOf(store, [...entries, ...stands], named)
+    let naming = await namingOf(
+      store,
+      withHelpers([...entries, ...stands], helpers),
+      named,
+    )
     return {
       task: await keyOf(store, session),
       entries: rows,
       from: since,
       seen: seePicture({
         ...row.stalled ? { stalled: true } : {},
-        helpers: await pictured(store, helpers, opens),
+        helpers: workingPictures(helpers, opens),
         threads: await threadsOf(
           store,
           changed,
@@ -1806,7 +1870,7 @@ export let frameOf = async (
           opens,
         ),
         ...await channels.rooms?.(store, changed),
-        ...await askedOf(store, withHelpers(entries, helpers)),
+        ...await askedOf(store, entries),
         files: await drawnFiles(store, changed),
         ...(threaded || workingFrom(row)?.person) &&
             changed.some((b) =>
@@ -1824,68 +1888,90 @@ export let frameOf = async (
       finalized: [...finalized],
     }
   }
-  let parent = String(comp(row, 'spawned')?.parent ?? '')
-  if (!parent || comp(row, 'spawned')?.quiet != null) {
+  let owner = await ancestors(store, row)
+  if (!owner.length) {
     let pictures = [await own()]
     let [frame] = await paint('steps', pictures, () => drawSteps(pictures))
     return { seq, go, pending, frame }
   }
-  let call = comp(row, 'spawned')?.call as string | undefined
-  // What a helper was told changes only at an ask: only then is the step
-  // that started it drawn again, from as many of its lines as a
-  // conversation draws.
-  let told = from == null ||
-    entries.some((b) =>
-      (b.ask || b.prompt) && Number(comp(b, 'entry')?.seq ?? 0) > from
-    )
-  let lines = {
-    session,
-    call,
-    entries: told && call ? await linesOf(store, session, SHOWN) : entries,
+  let helper = await helperPicture(store, { session, entries }, opens)
+  let pictures = await Promise.all([
+    ...owner.map(({ parent, call }) =>
+      parentStep(store, parent, call, {
+        entries,
+        active,
+        from,
+        named,
+        called,
+        opens,
+        threaded,
+      })
+    ),
+    own(helper),
+  ])
+  let drawn = await paint('steps', pictures, () => drawSteps(pictures))
+  let self = drawn.pop()!
+  return { seq, go, pending, frame: drawn[0], own: self, above: drawn.slice(1) }
+}
+
+let ancestors = async (store: Store, first: Bundle) => {
+  let out: { parent: string; call?: string }[] = []
+  let seen = new Set([first.entity.eid])
+  let row: Bundle | undefined = first
+  while (comp(row, 'spawned')?.quiet == null) {
+    let link = comp(row, 'spawned')
+    let parent = link?.parent
+    if (typeof parent != 'string' || seen.has(parent)) break
+    seen.add(parent)
+    out.push({ parent, call: link?.call as string | undefined })
+    ;[row] = await store.g.get([parent], ['spawned'])
   }
-  // The step that started it, though older than the newest lines, with what
-  // answered it: alone, it reads as a helper still starting, and the
-  // conversation as still at work.
-  let { entries: started } = await historyOf(store, parent, TAIL)
-  if (call && !started.some((b) => b.entity.eid == call)) {
-    let [step] = await store.g.get([call])
-    if (comp(step, 'entry')?.session == parent) {
-      started.unshift(
-        step,
-        ...await drawnOf(
-          store,
-          q`.entry.session=${parent}&.result.call=${call}&.order=entry.seq`,
-        ),
-      )
-    }
-  }
-  // what the Operator that started it is doing now, read as its own frame
-  // reads it
-  let stands = await standsOf(store, parent)
-  // its own steps named as well as the one that started it
+  return out
+}
+
+let parentStep = async (
+  store: Store,
+  parent: string,
+  call: string | undefined,
+  { entries, active, from, named, called, opens, threaded }: {
+    entries: Bundle[]
+    active: (entries: Bundle[], names: ReturnType<typeof namer>) => ActiveWork
+    from?: number
+    named: Named
+    called?: string
+    opens?: string
+    threaded: boolean
+  },
+): Promise<StepPicture> => {
+  let [step, stands, task, helpers] = await Promise.all([
+    call ? store.g.get([call], ['call', 'entry', 'archived', 'created']) : [],
+    standsOf(store, parent),
+    keyOf(store, parent),
+    call ? helpersBy(store, new Set([call])) : [],
+  ])
+  let source = step.filter((b) => comp(b, 'entry')?.session == parent)
   let naming = await namingOf(
     store,
-    [...started, ...stands, ...lines.entries],
+    withHelpers([...source, ...stands, ...entries], helpers),
     named,
   )
-  let helper = await helperPicture(store, lines, opens)
-  let pictures: StepPicture[] = [{
-    task: await keyOf(store, parent),
-    started: lines,
-    helper,
-    entries: started,
+  return {
+    task,
+    entries: source,
+    started: { entries },
     from: from ?? 0,
+    active: active(entries, namer(naming)),
     seen: seePicture({
-      ...await askedOf(store, [...started, ...lines.entries]),
-      ...threaded ? { chat: await chatMarks(store.g, started) } : {},
+      helpers: workingPictures(helpers, opens),
+      ...threaded
+        ? { chat: await chatMarks(store.g, source, appLabels(store.chatApps)) }
+        : {},
       called,
       opens,
       ...naming,
     }),
     stands,
-  }, await own(helper)]
-  let [frame, self] = await paint('steps', pictures, () => drawSteps(pictures))
-  return { seq, go, pending, frame, own: self }
+  }
 }
 
 // What a session's status reads, and when each line of it came, which a
@@ -2133,12 +2219,15 @@ export let operatorFrames = (
   let ownersOf = async (session: string) => {
     if (!all().length) return []
     let owner = await chatOwner(store, session)
-    return owner
-      ? all().filter((w) =>
-        w.person == owner.person &&
-        (!w.contentRoot || w.contentRoot == session)
-      )
-      : []
+    if (!owner) return []
+    let related = all().filter((w) => w.person == owner.person)
+    if (!related.some((w) => w.contentRoot)) return related
+    let [row] = await store.g.get([session], ['spawned'])
+    let belongs = new Set([
+      session,
+      ...(row ? await ancestors(store, row) : []).map((a) => a.parent),
+    ])
+    return related.filter((w) => !w.contentRoot || belongs.has(w.contentRoot))
   }
   // A step's frame on each of `watches`, ending only its finalized reply.
   let step = (
@@ -2373,11 +2462,19 @@ export let operatorFrames = (
         // A frame is written once for every socket it goes to (`once`): its
         // lines, too, which a page's own moves (`go`) carry beside them.
         let at = stand(session, made.seq)
-        for (let frame of made.own ? [made.frame, made.own] : [made.frame]) {
+        for (
+          let frame of [
+            made.frame,
+            ...made.above ?? [],
+            ...made.own ? [made.own] : [],
+          ]
+        ) {
           let { lines } = frame.operator as { lines?: object }
           if (lines && typeof lines == 'object') once(lines)
           step(
-            watches,
+            watches.filter((w) =>
+              !w.contentRoot || w.contentRoot == frame.operator.task
+            ),
             once({ ...frame.operator, at, ...caption ? { caption } : {} }),
             ended ? session : undefined,
             made.go,

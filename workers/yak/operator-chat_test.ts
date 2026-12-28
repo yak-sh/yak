@@ -560,7 +560,7 @@ test('the page lists every way to reach the Operator below its helpers, each one
   )
   // Contact remains visible when there are no helpers to list.
   let happening = section.previousElementSibling!
-  assert(happening.querySelector('[data-helpers]'))
+  assertEquals(happening.querySelector('[data-working-on]'), null)
   assert(contentsHidden(happening))
   assert(!contentsHidden(section.closest('[data-aside]')!))
   assertEquals(
@@ -1264,23 +1264,16 @@ test('a helper’s page is zoomed in: one line in the bar, the way back out, its
     '<!doctype html><body><div data-aside><div data-happening></div></div></body>',
   ).document
   let mounted = mountAside(listed, { turn: null, helpers: [] })
-  assert(contentsHidden(listed.querySelector('[data-helpers]')!))
-  mounted.helper({
-    session: helper,
-    title: 'Import the CSV',
-    step: '',
-    since: new Date().toISOString(),
-    standing: 'running',
-    runs: 'Your machine',
-    model: 'Sonnet 5.5',
+  assertEquals(listed.querySelector('[data-working-on]'), null)
+  mounted.work({
+    [helper]: [{ id: 'read', at: '', label: 'Reading the CSV', running: true }],
   })
-  assert(!contentsHidden(listed.querySelector('[data-helpers]')!))
-  // Where it runs and its model share its status line, never a fold.
-  assertEquals(listed.querySelector('[data-helping] [data-fold]'), null)
-  assertEquals(
-    listed.querySelector('[data-helping] [data-runs]')?.textContent,
-    'Your machine · Sonnet 5.5',
+  assertStringIncludes(
+    listed.querySelector('[data-working-on]')!.textContent!,
+    'Reading the CSV',
   )
+  mounted.work({ [helper]: [] })
+  assertEquals(listed.querySelector('[data-working-on]'), null)
   // What it was asked shows open at the top, marked as the conversation's,
   // never inside a fold of its steps.
   let brief = document.querySelector('[data-conversation] [data-brief]')!

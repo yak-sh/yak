@@ -1,4 +1,4 @@
-import { type Aside, now, ordered, turnOf } from '@yaks/session/now'
+import { now, ordered, turnOf } from '@yaks/session/now'
 import type { Bundle } from '@yaks/graph/bundle'
 import { define } from '@yaks/render'
 import { namer } from '@yaks/session/conversation-data'
@@ -20,6 +20,8 @@ import {
 } from './operator-picture.ts'
 import type { TalkRead } from './operator-conversation.ts'
 import { talk, talkRead } from './operator-view.ts'
+import { type OperatorAside } from './operator-aside.ts'
+import { activeWork, activitySteps, workNames } from './operator-tool-work.ts'
 import { CONVERSATION } from './talk-views.ts'
 
 /** Entries and related graph data for a conversation. Only the runtime
@@ -84,8 +86,15 @@ let pageOf = (
   let { task, entries, self, page, at } = picture
   let working = [...entries, ...picture.waiting ?? []]
   let own = self && drawHelper(self, names)
-  let aside: Aside = {
-    turn: self === undefined ? turnOf(working, names) : null,
+  let work = activeWork([
+    ...activitySteps(entries, names),
+    ...(seen.helpers ?? []).flatMap((one) => one.work ?? []),
+    ...picture.beside?.flatMap((one) => activitySteps(one.entries, names)) ??
+      [],
+  ])
+  let aside: OperatorAside = {
+    active: work,
+    turn: self === undefined ? turnOf(working, workNames(names)) : null,
     helpers: ordered(
       [
         ...(seen.helpers ?? []).flatMap((h) => h.line ? [h.line] : []),
@@ -111,7 +120,7 @@ let pageOf = (
         read: talkRead(about, working, names, seen, { ...window, shown }),
       }
       : { html: talk(about, working, names, seen, window) },
-    now: now(working, names),
+    now: now(working, workNames(names)),
     aside,
   }
 }
@@ -131,7 +140,7 @@ export let drawConversation = (picture: ConversationPicture): {
   title: string
   html: string
   now: string
-  aside: Aside
+  aside: OperatorAside
   lines: (only?: string) => Lines
 } => {
   let drawn = drawing(picture)
@@ -145,7 +154,7 @@ export let conversationDrawing = (picture: ConversationPicture): {
   html?: string
   read?: TalkRead
   now?: string
-  aside?: Aside
+  aside?: OperatorAside
   lines?: Lines
 } => {
   let drawn = drawing(picture)

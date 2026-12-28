@@ -330,6 +330,7 @@ export let heard = (was: Held, sent: Lines): Held => {
       ...live ? { live } : {},
       ...drawn.get(id)?.tone == 'on' ? { transient: true } : {},
       ...drawn.get(id)?.running ? { running: true } : {},
+      ...drawn.get(id)?.anchored ? { anchored: true } : {},
     }
     lines = put(lines, line, theirs)
   }

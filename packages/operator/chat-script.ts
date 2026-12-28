@@ -430,7 +430,9 @@ let moves = ${JSON.stringify(MOVES)}
 let yak = form?.querySelector('[data-idle]')
 let talking = 'idle', last = 'idle'
 let show = () => {
-  let now = showing(talking, happening.now().helpers)
+  let aside = happening.now()
+  let now = talking == 'idle' && Object.values(aside.active || {}).some(work => work.length)
+    ? 'tool' : showing(talking, aside.helpers)
   if (!yak || now == last) return
   last = now
   let move = moves[now]
@@ -556,6 +558,7 @@ let hear = (o) => {
   if (talk.task() != o.task) return
   if ('turn' in o) happening.turn(o.turn)
   if (o.helping) helped(o.helping)
+  if (o.active) happening.work(o.active), show(), lengthy()
   standing = undefined
   talk.heard(o)
   dates(document)

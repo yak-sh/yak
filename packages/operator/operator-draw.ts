@@ -1,5 +1,10 @@
-import { going, type HelperLine } from '@yaks/session/now'
-import { Helping, Work } from '@yaks/session/ui'
+import type { HelperLine } from '@yaks/session/now'
+import {
+  type ActivityStep,
+  inOrderOfWork,
+  launching,
+  whyStep,
+} from './operator-tool-work.ts'
 import type { Actor, Entity } from '@yaks/graph/bundle'
 import type { ReactNode } from 'react'
 import { BROWSER_VOICE, transcribed, turns } from './operator-voice.ts'
@@ -34,8 +39,6 @@ import {
   Notice,
   Quote,
   Reveal,
-  Rows,
-  RunLabel,
   StepLabel,
   Transcript,
 } from '@yaks/ui/parts'
@@ -131,6 +134,8 @@ export type Line = {
   tone?: Tone
   /** A separate conversation or channel, with its own fold. */
   alone?: boolean
+  /** An update belongs at its recorded position even when first seen late. */
+  anchored?: boolean
 }
 let cut = (text: string, most: number) =>
   text.length > most ? text.slice(0, most) + '…' : text
@@ -638,6 +643,9 @@ export type Helper = {
   call?: string
   entries: Bundle[]
   line?: HelperLine
+  work?: ActivityStep[]
+  children?: Helper[]
+  href?: string
 }
 
 /** What a conversation draws beside its own transcript: the helpers it
@@ -675,33 +683,79 @@ export type Seen = {
 export let helped = (h: Helper, sent?: Asked, page?: Drawn): Told[] =>
   briefed(h.entries, 'the helper', sent, page)
 
-let helperId = (helper: Helper) =>
-  derivedEid(['Helper row', helper.line?.session].join('|'))
+let workRows = (work: ActivityStep[]) =>
+  work.map((item): Row => {
+    let label = h(StepLabel, { icon: item.icon }, item.label)
+    let mark: '' | Tone = item.running ? 'on' : item.why ? 'no' : ''
+    let via = item.href
+      ? h('a', { href: item.href }, 'Open helper conversation')
+      : null
+    let name = item.why
+      ? `${item.label.replace(/…$/, '')} — ${item.why}`
+      : item.label
+    return {
+      id: item.id,
+      node: via
+        ? step(item.icon ?? 'tool', name, mark, via)
+        : item.running
+        ? h(Transcript.Live, {}, label)
+        : item.why
+        ? h(StepLabel, { icon: item.icon, failed: 1 }, name)
+        : label,
+    }
+  })
 
-/** A helper's row in its conversation (@yaks/session/ui `Helping`), in the
- * frame of the call that started it, under an id made from its session: live
- * while it works, then what it came to. None for a helper with no row yet. */
-export let helperRow = (
-  helper: Helper,
+let workLabel = (work: ActivityStep[]) => {
+  let active = work.filter((s) => s.running)
+  let shown = active.length ? active : work.slice(-1)
+  let rest = work.length - shown.length
+  return h(
+    Fragment,
+    null,
+    shown.map((s) =>
+      h(
+        s.running ? Transcript.Live : Fragment,
+        { key: s.id },
+        h(
+          StepLabel,
+          { icon: s.icon },
+          s.why ? `${s.label.replace(/…$/, '')} — ${s.why}` : s.label,
+        ),
+      )
+    ),
+    rest ? h(Transcript.StepText, {}, `and ${rest} more`) : null,
+  )
+}
+
+/** The work started by one delegation call, in the call's position. */
+let Delegated = ({ work }: { work: ActivityStep[] }) => {
+  let fold = useFold()
+  let body = rows(workRows(work))
+  return work.length <= 3 ? body : h(Disclosure, {
+    ...fold,
+    mod: ['quiet', 'step', work.some((s) => s.running) && 'running'],
+    summary: h('div', {}, workLabel(work)),
+  }, body)
+}
+
+let delegated = (
+  helpers: Helper[],
   call: Bundle,
-  view: View = person,
-  beside: Heard = UNNAMED,
   chat?: ChatMark,
 ): Line | undefined => {
-  let work = helper.line
-  if (!work) return
-  let line: Line = {
-    id: helperId(helper),
-    ...chat
-      ? { chat: { ...chat, ...work.report ? { report: true } : {} } }
-      : {},
+  let work = inOrderOfWork(helpers.flatMap((one) => one.work ?? []))
+  if (!work.length) return
+  return {
+    id: call.entity.eid,
     uses: [call.entity.eid],
-    node: h(Helping, { work }),
-    text: [work.title, work.report ?? work.recap].filter(Boolean).join('\n\n'),
-    is: 'helper',
-    ...going(work) ? { live: true } : {},
+    node: h(Delegated, { work }),
+    text: work.map((s) => s.label).join('\n'),
+    chat,
+    is: 'step',
+    alone: true,
+    anchored: true,
+    ...work.some((s) => s.running) ? { running: true } : {},
   }
-  return framed(line, [call], view, beside)
 }
 
 /** A line in its row, under its id, as the conversation and every fold in it
@@ -821,34 +875,23 @@ export let standsFor = (
   return (id: string) => ids.has(id)
 }
 
-// The words a closed run of steps says: the step under way, live; once none
-// is, the call that mattered most and how many steps came with it. A change
-// matters more than a read, and either more than what the model was told or
-// thought. While the turn runs on between calls, its latest step shows
-// instead (@yaks/ui `RunLabel`).
-let READS = new Set(['read', 'look', 'list', 'search', 'think', 'remember'])
+// Running calls remain visible together; when none are running the newest
+// step stands for the fold. Keep the count visible while work is in progress.
 let closedLine = (run: Line[]): Node | undefined => {
   let said = run.filter((l) => l.preview)
   if (!said.length) return undefined
-  let under = said.findLast((l) => l.tone == 'on')
-  if (under) return h(Transcript.Live, {}, under.preview)
-  // Only a call carries an icon, and `steps` (a script, a tool load) names nothing done.
-  // A change that failed still outranks a read.
-  let calls = said.filter((l) => l.icon && l.icon != 'steps')
-  let ok = (l: Line) => l.tone != 'no'
-  let changed = (l: Line) => !READS.has(l.icon!)
-  let named = calls.find((l) => ok(l) && changed(l)) ?? calls.find(changed) ??
-    calls.find(ok) ?? calls[0] ?? said.findLast((l) => l.icon) ?? said[0]
-  let more = run.length - 1
-  return h(RunLabel, {
-    done: h(
-      Fragment,
-      null,
-      named.preview,
-      more ? h(Transcript.StepText, {}, `, and ${more} more`) : null,
-    ),
-    latest: h(Transcript.Live, {}, said.at(-1)!.preview),
-  })
+  let active = said.filter((l) => l.tone == 'on')
+  let shown = active.length ? active : said.slice(-1)
+  let more = run.length - shown.length
+  let name = shown.map((l) =>
+    l.tone == 'on' ? h(Transcript.Live, { key: l.id }, l.preview) : l.preview
+  )
+  return h(
+    Fragment,
+    null,
+    ...name,
+    more ? h(Transcript.StepText, {}, `, and ${more} more`) : null,
+  )
 }
 
 // A run of steps drawn closed says closedLine and lists nothing beneath it;
@@ -868,7 +911,7 @@ let Activity = (
     mod: ['quiet', 'step', run.some((l) => l.tone == 'on') && 'running'],
     summary: says
       ? h(
-        Transcript.Step,
+        'div',
         {},
         says,
         failed ? h(Transcript.StepFailed, {}, `${failed} failed`) : null,
@@ -914,7 +957,6 @@ let gathered = (
 // different `delivery.through` entries. Keep unrelated work and failures.
 let echoOf = (
   b: Bundle,
-  reports: Map<string, string>,
   echoes: Map<string, Set<string>>,
 ) => {
   let delivery = comp(b, 'delivery')
@@ -924,7 +966,6 @@ let echoOf = (
     (delivery?.outcome && delivery.outcome != 'settled')
   ) return false
   let words = said(b).trim()
-  if (reports.get(child) == words) return true
   if (!b.operator_reply) return false
   let seen = echoes.get(child) ?? new Set<string>()
   let echo = seen.has(words)
@@ -958,9 +999,8 @@ let drawing = (
   view: View,
 ) => {
   let page: Drawn = new Set()
-  let sources = new Map<string, string[]>()
   let told = new Map(
-    briefed(entries, called, { offers, instructions, whole }, page, sources)
+    briefed(entries, called, { offers, instructions, whole }, page)
       .map((
         r,
       ) => [r.id, r]),
@@ -979,21 +1019,6 @@ let drawing = (
   let frame = (line: Line, rows: Bundle[]) => {
     framing.set(line.id, rows)
     return framed(line, rows, view, beside)
-  }
-  // A helper is told mostly what the ask before it was, which the page drew
-  // above it: a line drawing what a helper was told reads that ask too, so
-  // drawn alone it says the same is above where the page does.
-  let before: string[] = []
-  // What came back of a step that started helpers: each one's row, which
-  // opens its own conversation, over what it was told; never its id.
-  let came = (call: string) => {
-    let started = helpers.filter((one) => one.call == call)
-    return started.length
-      ? started.flatMap((one) => [
-        one.line ? h(Rows, null, h(Work, { work: one.line })) : null,
-        rows(context(one)),
-      ])
-      : undefined
   }
   // A helper's context, each line of it drawn and framed as the
   // conversation's are.
@@ -1019,44 +1044,41 @@ let drawing = (
   let folds = new Map<string, Fold>()
   let drawn: (Line | Fold)[] = []
   let byId = new Map(talked.map((b) => [b.entity.eid, b]))
-  // The card carries the full report. Its receipts stay in the model's
-  // history, but do not become replies where the card already shows them.
-  let reports = new Map(
-    helpers.flatMap(({ call, line }) =>
-      call && byId.get(call)?.call && line?.report
-        ? [[line.session, line.report]]
-        : []
-    ),
-  )
   let echoes = new Map<string, Set<string>>()
   for (let { entry: b, result } of joined(talked)) {
     let id = b.entity.eid
     let body = String(comp(b, 'content')?.body ?? '')
-    let helping = b.call && helpers.some((one) => one.call == id)
+    let started = b.call ? helpers.filter((one) => one.call == id) : []
+    let work = !b.archived && started.length &&
+      delegated(started, b, chat?.[id])
     let thread = threads[id]
-    let saying = thread || echoOf(b, reports, echoes) ? null : draw(view, b, {
-      ...beside,
-      names: steps?.[id] ? () => steps[id] : names,
-      details: details?.[id],
-      result,
-      came: b.call ? came(id) : undefined,
-      told,
-    })
-    let unwrapped: Line[] = thread
+    let saying = thread || launching(b) || work || echoOf(b, echoes)
+      ? null
+      : draw(view, b, {
+        ...beside,
+        names: steps?.[id] ? () => steps[id] : names,
+        details: details?.[id],
+        result,
+        told,
+      })
+    let unwrapped: Line[] = work
+      ? [work]
+      : thread
       ? [{ id, uses: [id], ...threaded(thread, whole) }]
       : saying
       ? [{
         id,
-        uses: told.get(id)?.uses ?? (b.call
-          ? [...helping ? before : [], id, ...result ? [result.entity.eid] : []]
-          : saidIn(id)),
+        uses: told.get(id)?.uses ??
+          (b.call ? [id, ...result ? [result.entity.eid] : []] : saidIn(id)),
         ...turnOf.has(id) ? { of: saidIn(id), text: spoken(b, body) } : {},
         ...saying,
       }]
       : []
     let these = unwrapped.map((l) =>
       frame(
-        chat?.[id] && (l.is == 'theirs' || l.is == null || chat[id].work)
+        chat?.[id] &&
+          (l.is == 'theirs' || l.is == null || chat[id].work ||
+            b.operator_reply && b.delivery)
           ? { ...l, chat: chat[id] }
           : l,
         result ? [b, result] : linesOf(id),
@@ -1066,7 +1088,6 @@ let drawing = (
     if (rooms[id]) {
       these.unshift(frame({ ...roomed(rooms[id], called), uses: [id] }, [b]))
     }
-    before = sources.get(id) ?? before
     let at = inside.get(id)
     let fold = at && folds.get(at)
     if (fold) {
@@ -1101,23 +1122,6 @@ let drawing = (
   }
   let gather = (run: Line[]) =>
     gathered(run, frame, (l) => framing.get(l.id) ?? [])
-  // Each helper stays immediately after the step that started it.
-  for (let one of helpers) {
-    let call = byId.get(one.call ?? '')
-    let line = call &&
-      helperRow(one, call, view, beside, chat?.[call.entity.eid])
-    if (!line) continue
-    let at = drawn.findIndex((l) =>
-      'nodes' in l ? l.of.includes(one.call!) : l.id == one.call
-    )
-    if (at < 0) continue
-    // Keep helpers started by the same call in their original order.
-    while (
-      drawn[at + 1] && !('nodes' in drawn[at + 1]) &&
-      (drawn[at + 1] as Line).is == 'helper'
-    ) at++
-    drawn.splice(at + 1, 0, line)
-  }
   return {
     gather,
     drawn: [
@@ -1136,7 +1140,7 @@ let drawing = (
       // A helper no step of these started (one given a task) closes the
       // list.
       ...helpers.filter((h) => !h.call || !calls.has(h.call))
-        .flatMap((h) => context(h).map((l) => ({ ...l, uses: before }))),
+        .flatMap((h) => context(h)),
     ],
   }
 }
@@ -1378,13 +1382,14 @@ let halted = (
   { opens }: Heard,
   who = 'You',
 ): Said => ({
-  node: h(
-    Notice,
-    {},
-    `${who} stopped `,
-    opens ? h('a', { href: `${opens}/${helper}` }, 'a helper') : 'a helper',
-    '.',
-  ),
+  node: opens
+    ? step(
+      'run',
+      `${who} stopped this work.`,
+      '',
+      h('a', { href: `${opens}/${helper}` }, 'Open helper conversation'),
+    )
+    : h(Notice, {}, `${who} stopped this work.`),
 })
 
 // How `stopAll` words a stop a session made, which ends its receipt; the last
@@ -1468,8 +1473,12 @@ let own = (summary: boolean): Kind<Heard>[] => [
   // Each file a step made or read, named in a quiet line that opens to
   // what it holds: "Made export.pdf", "Read notes.txt".
   kind('.call', (b, heard) => {
+    let why = whyStep(heard.result) ?? whyStep(b)
+    let result = heard.result ?? (why ? { ...b, failed: {} } : undefined)
     let step = draw(conversation, b, {
       ...heard,
+      result,
+      failureReason: why,
       summary,
       ...summary
         ? { stepDetails: drawDetails(heard.details ?? accountOf(b, heard)) }
@@ -1500,6 +1509,7 @@ let own = (summary: boolean): Kind<Heard>[] => [
     return helper == null ? undefined : halted(helper, heard)
   }),
   kind(WORDS, proseLine),
+  kind('.delivery&.operator_reply&.output', proseLine),
   kind('.delivery&.output', proseLine),
   kind('.delivery&!result', (b, heard) => delivered(b, { ...heard, summary })),
   kind(
@@ -1793,6 +1803,7 @@ export let put = <
     id: string
     of?: string[]
     live?: boolean
+    anchored?: boolean
     seq?: number
     is?: string
   },
@@ -1807,7 +1818,7 @@ export let put = <
   let next = [...held]
   if (at >= 0) next[at] = line
   else {
-    at = line.is == 'helper' && line.seq != null
+    at = (line.anchored || line.is == 'helper') && line.seq != null
       ? next.findIndex((l) => l.seq != null && l.seq > line.seq!)
       : -1
     if (at < 0) at = next.length
@@ -1875,7 +1886,7 @@ export let wire = (
       let id = b.entity.eid
       steps[id] = names(String(call.to), call.args as Comp)
       details[id] = accountOf(b, { names, result: results.get(id) })
-      return { ...b, call: { to: call.to, args: {} } }
+      return { ...b, call: { to: call.to, name: call.name, args: {} } }
     }
     let receipt = String(comp(b, 'content')?.body ?? '').match(LEGACY)
     let outcome = comp(b, 'delivery')?.outcome ?? receipt?.[1]
@@ -1953,7 +1964,7 @@ export let drawLines = (
   sent: Lines,
 ): (
   & Sending
-  & Pick<Line, 'node' | 'at' | 'seq' | 'is' | 'tone' | 'running'>
+  & Pick<Line, 'node' | 'at' | 'seq' | 'is' | 'tone' | 'running' | 'anchored'>
 )[] => {
   let seen = {
     ...sent,
@@ -1977,7 +1988,7 @@ export let drawLines = (
     let line = drawn.find((l) => l.id == id) ??
       (of.length ? gather(drawn.filter((l) => of.includes(l.id))) : undefined)
     if (!line || line.id != id) return []
-    let { at, seq, is, live, tone, running } = line
+    let { at, seq, is, live, tone, running, anchored } = line
     return [{
       id,
       uses,
@@ -1988,6 +1999,7 @@ export let drawLines = (
       ...is ? { is } : {},
       ...tone ? { tone } : {},
       ...running ? { running } : {},
+      ...anchored ? { anchored } : {},
       ...line.of ? { of: line.of } : {},
       ...live ? { live } : {},
     }]

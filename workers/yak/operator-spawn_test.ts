@@ -4,18 +4,15 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { type Item, type Model, ModelError, type Request } from '@yaks/model'
 import { parseHTML } from 'linkedom'
-import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { hostedOperatorMemory } from './testing.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { conversationOf, frameOf } from '@yaks/operator/operator-host'
-import { reply } from '@yaks/session/conversation'
-import { sentRows } from '@yaks/operator/operator-view'
 import { drawLines } from '@yaks/operator/operator-draw'
+import { toolEid } from '@yaks/tools/result'
 import { spawnChild, transcript } from '@yaks/session'
-import { PART } from '@yaks/persona'
 import { agents } from './config.ts'
 
 let operatorMemory = await hostedOperatorMemory()
@@ -143,130 +140,105 @@ test('a successful report can stay in Activity while a failed helper resumes its
   assertEquals(parentAsks, 2)
 })
 
-// Everything the Operator and its helper were sent besides the conversation
-// is one entry each, closed, opening on each layer of the system prompt and
-// on the tools (each with its description and schema), the helper's inside
-// the step that started it. What the page drew above is not drawn again.
-test('the conversation shows the context the Operator and each helper were given, closed until opened', async () => {
-  let page = async (everyone?: () => Promise<null>) =>
-    parseHTML(
-      `<main>${
-        (await conversationOf(store, '/manage/claude/operator', out.session, {
-          everyone,
-          called: space.operator,
-        })).html
-      }</main>`,
-    ).document
-  let named = (d: Element) => d.querySelector(':scope > summary')!.textContent
-  // The person's page draws each closed, holding only Loading, for its
-  // script to fetch as it opens (operator-talk-browser.ts); the admin's, with no script,
-  // draws them whole.
-  let contexts = (d: Document) =>
-    [...d.querySelectorAll('.More')].filter((m) =>
-      named(m)!.startsWith('The context')
-    )
-  let lazy = contexts(await page())
-  assertEquals(lazy.length, 2)
-  for (let d of lazy) {
-    assertEquals(d.hasAttribute('data-lazy'), true)
-    assertEquals(
-      d.querySelector(':scope > .More_Body')!.textContent!.trim(),
-      'Loading…',
-    )
-  }
-  let document = await page(() => Promise.resolve(null))
-  let layers = (d: Element) => [
-    ...d.querySelectorAll(':scope > .More_Body > .More'),
-  ]
-  let [operator, helper, ...more] = [...document.querySelectorAll('.More')]
-    .filter((d) => named(d)!.startsWith('The context'))
-  assertEquals(more, [])
-  assertEquals(named(operator), `The context ${space.operator} was given`)
-  assertEquals(named(helper), 'The context the helper was given')
-  let first = (m: string) => asked.find((r) => r.model == m)!
-  let shown = (at: Element) =>
-    at.querySelector(':scope > .More_Body > .Body')?.outerHTML ??
-      at.querySelector(':scope > .More_Body > p')?.textContent
-  let drawn = (md: string) =>
-    parseHTML(renderToString(reply(md))).document.querySelector(
-      '.Transcript_Reply',
-    )!
-      .innerHTML
-  let whoOf = (m: string) =>
-    first(m).instructions!.split(' Who you are\n')[1].split(PART)[0].trim()
-  for (let [d, m] of [[operator, SOL], [helper, OTHER]] as const) {
-    let given = layers(d)
-    let own = (l: Element) => named(l) == 'That the task is its own'
-    assertEquals(given.filter(own).length, d == helper ? 1 : 0)
-    let all = given.filter((l) => !own(l))
-    assertEquals(
-      [all[0], ...all.slice(-3)].map(named),
-      [
-        'yaks.app Operator',
-        'Reads',
-        'Its spaces, apps and connections',
-        `${first(m).tools.length} tools`,
-      ],
-    )
-    for (let l of [d, ...all]) assertEquals(l.hasAttribute('open'), false)
-    // Every layer is its part of what the model received, in order: each
-    // document under its heading, drawn as written unless drawn above; what
-    // the host added after them has no heading, and the tools come last.
-    let said = first(m).instructions!
-    let at = 0
-    for (let l of all.slice(0, -2)) {
-      let found = said.indexOf(` ${named(l)}\n`, at)
-      assert(found >= at, named(l))
-      at = found
-    }
-    let who = all.find((l) => named(l) == 'Who you are')!
-    assertEquals(
-      shown(who),
-      d == helper && whoOf(m) == whoOf(SOL)
-        ? 'The same as above.'
-        : drawn(whoOf(m)),
-    )
-  }
-  // Each tool is drawn once on the page, where it was first offered.
-  let offers = [SOL, OTHER].flatMap((m) =>
-    first(m).tools.map((t) => JSON.stringify(t))
+test('the helper keeps its own context, not a copy on the parent page', async () => {
+  let parent = await conversationOf(
+    store,
+    '/manage/claude/operator',
+    out.session,
+    {
+      called: space.operator,
+    },
   )
+  let own = await conversationOf(
+    store,
+    '/manage/claude/operator',
+    child.entity.eid,
+    {
+      called: space.operator,
+    },
+  )
+  assertStringIncludes(parent.html, `The context ${space.operator} was given`)
+  assertEquals(parent.html.includes('The context the helper was given'), false)
+  assertEquals(parent.html.includes('Started a helper'), false)
+  assertStringIncludes(own.html, 'The context')
+})
+
+test('parallel tool calls from a helper survive the socket frame and conversation read', async () => {
+  let reading = toolEid('fixture_read_list')
+  let exporting = toolEid('fixture_export_pdf')
+  let first = crypto.randomUUID()
+  let second = crypto.randomUUID()
+  let session = child.entity.eid
+  await store.g.apply([
+    {
+      entity: { eid: reading },
+      tool: { name: 'fixture_read_list', title: 'Read the list' },
+    },
+    {
+      entity: { eid: exporting },
+      tool: { name: 'fixture_export_pdf', title: 'Export the PDF' },
+    },
+    {
+      entity: { eid: first },
+      entry: { session },
+      call: { to: reading, args: {} },
+    },
+    {
+      entity: { eid: second },
+      entry: { session },
+      call: { to: exporting, args: {} },
+    },
+  ], { trusted: true })
+  let opens = '/manage/claude/operator'
+  let one = await frameOf(store, session, 0, undefined, undefined, opens)
+  assertEquals(one?.frame.operator.active?.[session].map((s) => s.id), [
+    first,
+    second,
+  ])
   assertEquals(
-    [operator, helper].flatMap((d) => layers(layers(d).at(-1)!)).length,
-    new Set(offers).size,
+    drawLines(one!.frame.operator.lines).filter((l) => l.running).length,
+    1,
   )
-  // Each tool by its name, opening on its description and its schema.
-  let spawn = first(SOL).tools.find((t) => t.name == 'spawn')!
-  let tool = layers(layers(operator).at(-1)!).find(
-    (d) => named(d) == 'spawn',
-  )!
-  assertEquals(shown(tool), drawn(spawn.description))
-  assertEquals(
-    tool.querySelector('pre')!.textContent,
-    JSON.stringify(spawn.parameters, null, 2),
-  )
-  // The helper's context sits inside the step that started it.
-  let step = helper.parentElement!.closest('.More')!
-  assertEquals(named(step), 'Started a helper')
-  let words = document.querySelectorAll(
-    '.Transcript_Bubble, .Transcript_Reply, .Transcript_Error',
-  )
-  for (let w of words) {
-    assertEquals(w.textContent!.includes('The context'), false)
+  let parent = await conversationOf(store, opens, out.session)
+  for (
+    let words of [
+      'Reading the list',
+      'Exporting the PDF',
+      'Open helper conversation',
+    ]
+  ) {
+    assertStringIncludes(parent.html, words)
   }
-  let live = await frameOf(store, child.entity.eid)
-  assertEquals(live!.frame.operator.task, out.session)
-  // A helper's step brings the page that step, live, its context inside.
-  let rows = sentRows(live!.frame.operator.lines)
-  let top = [...document.querySelectorAll('[id^="row-"]')].find((r) =>
-    r.contains(step) && !r.parentElement!.closest('[id^="row-"]')
-  )!
-  assertEquals(rows[0].id, top.id.slice('row-'.length))
-  assertStringIncludes(rows[0].html, 'The context the helper was given')
-  // and its row under the turn, which the page drew there too.
-  assertEquals(rows.length, 2)
-  assert(document.getElementById(`row-${rows[1].id}`))
-  assertStringIncludes(rows[1].html, `data-help="${child.entity.eid}"`)
+  assertEquals(parent.aside?.active?.[session].map((s) => s.id), [
+    first,
+    second,
+  ])
+  await store.g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    entry: { session },
+    result: { call: second },
+    refusal: { code: 'access' },
+    content: { body: 'private diagnostic' },
+  }], { trusted: true })
+  let settled = await frameOf(
+    store,
+    session,
+    one?.seq,
+    undefined,
+    undefined,
+    opens,
+  )
+  assertEquals(settled?.frame.operator.active?.[session].map((s) => s.id), [
+    first,
+  ])
+  let wire = JSON.stringify(settled?.frame.operator.lines)
+  assertStringIncludes(wire, 'The tool did not have access.')
+  assert(!wire.includes('private diagnostic'))
+  await store.g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    entry: { session },
+    result: { call: first },
+  }], { trusted: true })
 })
 
 // A helper's end reaches the conversation as one of the Operator's steps,

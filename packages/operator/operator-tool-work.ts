@@ -1,0 +1,97 @@
+// The Operator's visible tool work, projected from transcript calls and answers.
+// Tool wording comes from the same tool records as the step details.
+import type { Bundle, Comp } from '@yaks/graph/bundle'
+import { joined, type Names } from '@yaks/session/conversation-data'
+import { toolEid } from '@yaks/tools/result'
+
+let comp = (b: Bundle | undefined, name: string) =>
+  b?.[name] as Comp | undefined
+
+let launches = new Set(['fork', 'spawn', 'helper_spawn', 'session_spawn'])
+let launchIds = new Set([...launches].map(toolEid))
+
+export let launching = (b: Bundle): boolean => {
+  let c = comp(b, 'call')
+  return !!c && (launches.has(String(c.name)) || launchIds.has(String(c.to)))
+}
+
+/** Public explanation of a tool failure. Provider diagnostics and raw
+ * tool output stay in the original transcript. */
+export let whyStep = (result?: Bundle): string | undefined => {
+  if (result?.interrupted) return 'The step was interrupted.'
+  if (result?.exception || result?.failed) {
+    return 'The tool stopped before completing the step.'
+  }
+  if (!result?.refusal) return
+  switch (comp(result, 'refusal')?.code) {
+    case 'access':
+      return 'The tool did not have access.'
+    case 'arguments':
+      return 'The tool could not use the information it was given.'
+    case 'conflict':
+      return 'The requested change conflicted with existing information.'
+    case 'limit':
+      return 'The tool reached a limit.'
+    case 'missing':
+      return 'The tool could not find what it needed.'
+    case 'unavailable':
+      return 'The service did not respond.'
+    default:
+      return 'The tool declined the request.'
+  }
+}
+
+export type ActivityStep = {
+  id: string
+  session?: string
+  at: string
+  label: string
+  icon?: string
+  running?: true
+  why?: string
+  href?: string
+}
+
+export let activitySteps = (
+  entries: Bundle[],
+  names: Names,
+  href?: string,
+): ActivityStep[] =>
+  joined(entries).flatMap(({ entry, result }) => {
+    let call = comp(entry, 'call')
+    if (!call || entry.archived || launching(entry)) return []
+    let named = names(String(call.to), call.args as Comp)
+    let why = whyStep(result) ?? whyStep(entry)
+    let running = !result && !why && !entry.returned
+    return [{
+      id: entry.entity.eid,
+      session: comp(entry, 'entry')?.session as string | undefined,
+      at: String(comp(entry, 'created')?.at ?? ''),
+      label: running || why ? named.doing : named.done,
+      icon: named.icon,
+      ...running ? { running: true } : {},
+      ...why ? { why } : {},
+      ...href ? { href } : {},
+    }]
+  })
+
+export let inOrderOfWork = (rows: ActivityStep[]): ActivityStep[] =>
+  rows.toSorted((a, b) => a.at.localeCompare(b.at))
+
+/** The active calls a session contributes to the conversation's aside. */
+export type ActiveWork = Record<string, ActivityStep[]>
+
+/** Tool work on reload and on the socket uses the same per-session grouping. */
+export let activeWork = (steps: ActivityStep[]): ActiveWork => {
+  let work: ActiveWork = {}
+  for (let s of steps) {
+    if (s.session && s.running) (work[s.session] ??= []).push(s)
+  }
+  return work
+}
+
+/** Keep delegation bookkeeping out of the turn status, not just its rows. */
+export let workNames = (names: Names): Names => (tool, args) =>
+  launchIds.has(tool)
+    ? { doing: 'Preparing the work…', done: '', icon: 'run' }
+    : names(tool, args)

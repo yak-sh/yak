@@ -7,6 +7,12 @@ import {
   turnOf,
   type WorkLine,
 } from '@yaks/session/now'
+import {
+  type ActiveWork,
+  activeWork,
+  activitySteps,
+  workNames,
+} from './operator-tool-work.ts'
 import { Work } from '@yaks/session/ui'
 import type { Lines } from './operator-draw.ts'
 import type { ReactNode } from 'react'
@@ -36,9 +42,7 @@ import {
   briefs,
   cameBy,
   drawLines,
-  helped,
   type Helper,
-  helperRow,
   type Line,
   lines,
   type Seen,
@@ -329,9 +333,9 @@ let doingNow = (
 ): { now: string; doing: Doing; turn: Turn | null } => ({
   // The step line above already says the last step's words, so the status
   // says only that the turn goes on; its time is `turn.since`.
-  now: now(entries, names, false),
+  now: now(entries, workNames(names), false),
   doing: doingOf(entries),
-  turn: turnOf(entries, names),
+  turn: turnOf(entries, workNames(names)),
 })
 
 /** An app a step put out a new version of: the space its call named ('' for
@@ -376,6 +380,7 @@ export let frame = (
 ): {
   operator: {
     helping?: HelperLine | undefined
+    active?: ActiveWork
     now: string
     doing: Doing
     turn: Turn | null
@@ -394,15 +399,19 @@ export let frame = (
     ),
     changed: changed(entries, from),
     ...doingNow(stands, names),
+    active: {
+      ...Object.fromEntries(entries.flatMap((b) => {
+        let id = comp(b, 'entry')?.session
+        return typeof id == 'string' ? [[id, []]] : []
+      })),
+      ...activeWork(activitySteps(stands, names)),
+    },
     ...line ? { helping: line } : {},
   },
 })
 
-/** A helper's frame: what it was told past `from`, drawn inside the step
- * that started it (that step drawn again) or, for a helper no step drawn
- * started, on its own; the apps it changed; what the Operator that started
- * it is doing now, read off `stands` as {@link frame} reads it; and the
- * helper's row (`helping`), which the step that started it draws too. */
+/** A descendant's step refreshes the work at its launch point, without
+ * moving it past newer replies. Its own page receives its own frame. */
 export let helperFrame = (
   task: string,
   helper: Helper,
@@ -411,49 +420,16 @@ export let helperFrame = (
   from: number,
   seen: Seen = {},
   stands: Bundle[] = entries,
-): {
+  active?: ActiveWork,
+): ReturnType<typeof frame> => ({
   operator: {
-    helping?: HelperLine | undefined
-    now: string
-    doing: Doing
-    turn: Turn | null
-    task: string
-    lines: Lines
-    changed: Changed[]
-  }
-} => {
-  let seq = (id: string) =>
-    Number(
-      comp(helper.entries.find((b) => b.entity.eid == id), 'entry')?.seq ?? 0,
-    )
-  let told = helped(helper, seen).filter((r) => seq(r.id) > from)
-  let call = entries.find((b) => b.entity.eid == helper.call)
-  let shown = { ...seen, helpers: [helper] }
-  // Its row in the conversation, live while it works, sent with each frame.
-  let row = call &&
-    helperRow(helper, call, undefined, undefined, seen.chat?.[call.entity.eid])
-  return {
-    operator: {
-      task,
-      lines: wire(
-        told.length && call
-          ? lines(entries, names, shown).filter((l) =>
-            (l.is == 'helper' ? l.uses : l.of ?? [l.id]).includes(helper.call!)
-          )
-          : [
-            ...told.map((r) => ({ id: r.id, uses: [], node: r.draw() })),
-            ...row ? [row] : [],
-          ],
-        entries,
-        shown,
-        names,
-      ),
-      changed: changed(helper.entries, from),
-      ...doingNow(stands, names),
-      ...helper.line ? { helping: helper.line } : {},
-    },
-  }
-}
+    task,
+    lines: wire(lines(entries, names, seen), entries, seen, names),
+    changed: changed(helper.entries, from),
+    ...doingNow(stands, names),
+    active,
+  },
+})
 
 // The sequence before the first of these entries.
 let firstOf = (entries: Bundle[]) => {
@@ -485,7 +461,7 @@ export let talk = (
     from?: number
   } = {},
 ): string => {
-  let turn = turnOf(entries, names)
+  let turn = turnOf(entries, workNames(names))
   let working = turn?.what ?? ''
   let eid = task.entity.eid
   return renderToString(h(
@@ -543,7 +519,7 @@ export let talkRead = (
     from?: number
   },
 ): TalkRead => {
-  let turn = turnOf(entries, names)
+  let turn = turnOf(entries, workNames(names))
   let settled = drawn.filter((l) => l.tone != 'on')
   let earlier = Math.max(0, settled.length - take)
   let before = new Set(settled.slice(0, earlier))

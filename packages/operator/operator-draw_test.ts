@@ -2,19 +2,17 @@
 // each line, sent alone and read back from JSON, draws from the entries it
 // sends what the whole conversation draws of it.
 import { test } from '@yaks/testing'
-import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { PART } from '@yaks/persona/part'
 import { createElement as h, Fragment } from 'react'
 import { parseHTML } from 'linkedom'
 import { type Box, look as kit, mount, type Node } from '@yaks/native'
 import type { Colors } from '@yaks/ui'
-import { Running } from '@yaks/ui/parts'
 import {
   CONTEXT,
   DEBUG,
   drawLines,
-  type Line,
   lines,
   look,
   put,
@@ -249,7 +247,7 @@ test('a view draws what it loads: the context a model was given, a margin beside
       [...s.matchAll(/data-sequence[^>]*>([^<]*)/g)].at(-1)?.[1]
     )
   let briefless = define(DEBUG.filter((k) => !CONTEXT.includes(k)))
-  assertEquals(drawn().join('').match(/The context/g)!.length, 3)
+  assertEquals(drawn().join('').match(/The context/g)!.length, 2)
   assertEquals(drawn(briefless).filter((s) => /context(?!-menu)/.test(s)), [])
   assertEquals(drawn(briefless).length, 4)
   assertEquals(numbers(), Array(5).fill(undefined))
@@ -584,77 +582,71 @@ test('the lines sent paint natively, each step one line until pressed', async ()
   free()
 })
 
-test('a helper’s row sits after the call that started it, live while it works, then says what it came to', () => {
-  let work = (standing: 'running' | 'done') => ({
-    session: 'yak',
-    href: '/manage/mill/operator/yak',
-    title: 'Building the yak generator',
-    standing,
-    step: standing == 'running' ? 'Writing files…' : '',
-    since: '2026-11-20T05:00:00.000Z',
-    ...standing == 'done'
-      ? {
-        until: '2026-11-20T05:09:00.000Z',
-        recap: 'The [generator](https://mill.yaks.app/yak/) is *live*.',
-      }
-      : {},
-  })
+test('delegated calls stay at the launch point and redraw from the wire', () => {
   let turn = [
     entry('in', 1, { content: { body: 'Make a yak generator' } }),
-    entry('c2', 2, { call: { to: 'help', args: {} } }),
-    entry('r3', 3, { result: { call: 'c2' }, content: { body: 'yak' } }),
-    entry('a4', 4, { output: {}, content: { body: 'I’ll build it.' } }),
-    entry('in5', 5, { content: { body: 'Thanks' } }),
+    entry('launch', 2, { call: { name: 'fork', to: 'fork', args: {} } }),
+    entry('reply', 3, { output: {}, content: { body: 'I’ll build it.' } }),
   ]
-  let drawing = (standing: 'running' | 'done') => {
-    let at = {
-      ...seen,
-      helpers: [{
-        session: 'yak',
-        call: 'c2',
-        entries: [],
-        line: work(standing),
-      }],
-    }
-    let drawn = lines(turn, namer(at), at)
-    let row = drawn.find((l) => l.is == 'helper')!
-    let html = (l: Line) => renderToString(h(Fragment, null, l.node))
-    return { at, drawn, row, html }
+  let at = {
+    ...seen,
+    helpers: [{
+      session: 'child',
+      call: 'launch',
+      entries: [],
+      work: [
+        {
+          id: 'read',
+          at: '1',
+          label: 'Read the files',
+          href: '/operator/child',
+        },
+        {
+          id: 'write',
+          at: '2',
+          label: 'Wrote the changes',
+          href: '/operator/child',
+        },
+        {
+          id: 'publish',
+          at: '3',
+          label: 'Published the site',
+          href: '/operator/child',
+        },
+        {
+          id: 'check',
+          at: '4',
+          label: 'Checking the site…',
+          running: true as const,
+          href: '/operator/child',
+        },
+        {
+          id: 'other',
+          at: '5',
+          label: 'Looking for errors…',
+          running: true as const,
+          href: '/operator/child',
+        },
+      ],
+    }],
   }
-  let words = (s: string) =>
-    parseHTML(`<!doctype html><html><body>${s}</body></html>`).document.body
-      .textContent!
-  let { at, drawn, row, html } = drawing('running')
-  assertEquals(drawn.map((l) => l.is == 'helper' ? 'row' : l.id), [
-    'in',
-    'c2',
-    'row',
-    'a4',
-    'in5',
-  ])
-  assertEquals(row.live, true)
-  let text = words(html(row))
-  for (let said of ['Building the yak generator', 'Writing files']) {
-    assertStringIncludes(text, said)
+  let drawn = lines(turn, namer(at), at)
+  assertEquals(drawn.map((l) => l.id), ['in', 'launch', 'reply'])
+  let sent = wire([drawn[1]], turn, at)
+  let [row] = sentRows(JSON.parse(JSON.stringify(sent)))
+  let doc = parseHTML(`<main>${row.html}</main>`).document
+  let summary = doc.querySelector('summary')!.textContent!
+  for (let text of ['Checking the site', 'Looking for errors', '3 more']) {
+    assertStringIncludes(summary, text)
   }
-  assertStringIncludes(html(row), 'aria-label="Running"')
-  assertStringIncludes(html(row), 'href="/manage/mill/operator/yak"')
-  // The step that started it holds the same row, never the helper's id.
-  let step = words(html(drawn[1]))
-  assertStringIncludes(step, 'Building the yak generator')
-  assertEquals(step.includes('What came back'), false)
-  // Sent alone, it draws as the whole conversation draws it.
-  let sent = JSON.parse(JSON.stringify(wire([row], turn, at)))
+  assertEquals(doc.querySelector('summary a'), null)
+  assertEquals(doc.querySelector('details[open]'), null)
+  assertEquals(doc.querySelectorAll('a[href="/operator/child"]').length, 5)
+  assertEquals(doc.querySelector('.Card'), null)
+  assertEquals(drawLines(sent)[0].running, true)
   assertEquals(
-    sentRows(sent),
-    rows(turn, namer(at), at).filter((r) => r.id == row.id),
-  )
-  assertEquals(sent.lines[0].live, true)
-  let ended = drawing('done')
-  assertEquals(ended.row.live, undefined)
-  assertStringIncludes(
-    ended.html(ended.row),
-    'The <a href="https://mill.yaks.app/yak/" target="_blank" rel="noopener" class="Body_Link">generator</a> is <em class="Body_Emphasis">live</em>.',
+    lines(turn, namer(seen), seen).some((r) => r.id == 'launch'),
+    false,
   )
 })
 
@@ -695,7 +687,7 @@ test('a run of steps shows a failure only when its work ended on one', () => {
   assertEquals(fold(true, false, false), ['no', false, '2 failed', 2])
 })
 
-test('a closed fold says the step under way, then the one that mattered and how many more, with the latest step for a turn still going', async () => {
+test('a closed fold says the running or latest step and how many more', () => {
   let calls = Array.from(
     { length: 5 },
     (_, i) => entry(`call${i}`, i * 2, { call: { to: `Tool ${i}` } }),
@@ -719,33 +711,10 @@ test('a closed fold says the step under way, then the one that mattered and how 
     document.querySelector('.More > summary')?.textContent?.trim()
   let before = draw(4, true), after = draw(5, true)
   assertEquals(before.fold.id, after.fold.id)
-  assertEquals(says(before.document), 'Running Tool 3')
-  assertEquals(says(after.document), 'Running Tool 4')
+  assertEquals(says(before.document), 'Running Tool 3, and 3 more')
+  assertEquals(says(after.document), 'Running Tool 4, and 4 more')
   let done = draw(5, false)
-  let part = (name: string) =>
-    done.document.querySelector(`.More > summary .Transcript_${name}`)
-      ?.textContent
-  assertEquals(part('Done'), 'Finished Tool 0, and 4 more')
-  assertEquals(part('Latest'), 'Finished Tool 4')
-  // The native look has no stylesheet: its host says which row is running.
-  let ink = new Proxy({}, { get: () => 'ink' }) as Colors
-  let themed = kit(ink)
-  let painted = async (running: boolean) => {
-    let tree: Node | null = null
-    let free = mount(
-      h(Running.Provider, { value: running }, done.fold.node),
-      { ...themed, classes: { ...themed.classes, ...look(ink) } },
-      (n) => tree = n,
-    )
-    await new Promise((r) => setTimeout(r))
-    free()
-    return said(tree!).replace(/\|+/g, '|')
-  }
-  let [between, after4] = [await painted(true), await painted(false)]
-  assertStringIncludes(between, 'Finished Tool 4')
-  assert(!/Tool 0|more/.test(between), between)
-  assertStringIncludes(after4, 'Finished Tool 0, and 4 more')
-  assert(!after4.includes('Tool 4'), after4)
+  assertEquals(says(done.document), 'Finished Tool 4, and 4 more')
   assertEquals(
     done.document.querySelectorAll('.More_Body [id^="row-"]').length,
     5,
