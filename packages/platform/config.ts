@@ -191,6 +191,7 @@ let appStack: Plug[] = [
     use: '@yaks/model',
     words: [
       'model',
+      'price',
       'submitted',
       'usage',
       'cost',

@@ -15,11 +15,13 @@ import type { Bundle, Comp, Hook } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { after } from '@yaks/fp'
 import type { Reply } from '@yaks/model'
+import { planPrice } from '@yaks/model/plan-price'
 import {
   COST,
   MODEL,
   PRICE,
   type Price,
+  PROVIDER,
   USAGE,
   type Usage,
   weigh,
@@ -77,23 +79,45 @@ export let weighing: Hook = (bundles, tx) => {
       let over = (c: string) => ({ ...w?.[c] as Comp, ...b[c] as Comp })
       return served({ ...b, [ASK]: over(ASK), [USING]: over(USING) })
     }
-    let models = [...new Set(fresh.flatMap(model))]
-    return after(models.length ? tx.get(models, [PRICE]) : [], (rows) => {
-      let price = new Map(
-        [...rows, ...bundles].filter((r) => r[PRICE]).map((r) => [
-          r.entity.eid,
-          r[PRICE],
-        ]),
-      )
-      return bundles.map((b) => {
-        let at = fresh.includes(b) &&
-          model(b).map((m) => price.get(m)).find(Boolean)
-        if (!at) return b
-        let usage = { ...was(b)?.[USAGE] as Usage, ...b[USAGE] as Usage }
-        let dollars = weigh(at as Price, usage)
-        return { ...b, [COST]: { dollars, reported: false } }
-      })
-    })
+    let provider = (b: Bundle) =>
+      ((b[USING] as Comp)?.provider ?? (was(b)?.[USING] as Comp)?.provider) as
+        | string
+        | undefined
+    let ids = [
+      ...new Set(
+        fresh.flatMap((
+          b,
+        ) => [...model(b), ...(provider(b) ? [provider(b)!] : [])]),
+      ),
+    ]
+    return after(
+      ids.length ? tx.get(ids, [PRICE, MODEL, PROVIDER]) : [],
+      (rows) => {
+        let byId = new Map(rows.map((r) => [r.entity.eid, r]))
+        let price = new Map(
+          [...rows, ...bundles].filter((r) => r[PRICE]).map((
+            r,
+          ) => [r.entity.eid, r[PRICE] as Price]),
+        )
+        let names = new Map(
+          [...rows, ...bundles].filter((r) => (r[MODEL] as Comp)?.name).map((
+            r,
+          ) => [r.entity.eid, String((r[MODEL] as Comp).name)]),
+        )
+        return bundles.map((b) => {
+          let id = fresh.includes(b) && model(b).find((m) => price.has(m))
+          if (!id) return b
+          let plan = (byId.get(provider(b) ?? '')?.[PROVIDER] as Comp)?.name
+          let at = planPrice(price.get(id), names.get(id) ?? '', plan)
+          if (!at) return b
+          let usage = { ...was(b)?.[USAGE] as Usage, ...b[USAGE] as Usage }
+          return {
+            ...b,
+            [COST]: { dollars: weigh(at, usage), reported: false },
+          }
+        })
+      },
+    )
   })
 }
 

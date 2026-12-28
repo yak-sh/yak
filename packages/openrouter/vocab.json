@@ -2,6 +2,40 @@
   "$id": "urn:uuid:5667b827-4689-439e-b74c-bb439879ee99",
   "title": "openrouter",
   "$defs": {
+    "listed_price": {
+      "$id": "urn:uuid:f7a84a33-7f60-4ccc-b3c9-9d62200596f9",
+      "component": true,
+      "description": "the fingerprint of the model price last imported from OpenRouter and when it was set; a different price on the row is a local override",
+      "properties": {
+        "hash": {
+          "$id": "urn:uuid:917aad40-50d0-491a-a561-de05d5365d5d",
+          "type": "string"
+        },
+        "at": {
+          "$id": "urn:uuid:ccfff79a-8392-4ba8-9952-cd8a804a0043",
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "price_refresh": {
+      "$id": "urn:uuid:7315e86a-6ea1-4372-b49a-acaa763f1ed8",
+      "component": true,
+      "description": "the graph's daily OpenRouter model price refresh schedule"
+    },
+    "model_prices_seed": {
+      "effect": true,
+      "start": true,
+      "created": ["model"],
+      "description": "install the daily price wake in a graph that has models"
+    },
+    "model_prices_refresh": {
+      "effect": true,
+      "created": ["fired"],
+      "changed": ["fired.at"],
+      "target": ".price_refresh",
+      "description": "read OpenRouter's public prices and update this graph's model prices"
+    },
     "openrouter": {
       "$id": "urn:uuid:5329e80a-39a6-436f-b3e4-24c00cadc962",
       "component": true,

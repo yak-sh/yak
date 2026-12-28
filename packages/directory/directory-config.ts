@@ -203,6 +203,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
       words: ['cost', 'model', 'price', 'provider'],
     },
     { use: '@yaks/session', facets: ['vocab'], words: ['using', 'drops'] },
+    { use: '@yaks/openrouter', facets: ['vocab', 'effects'] },
     {
       use: '@yaks/platform',
       facets: ['vocab'],

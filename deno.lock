@@ -4595,6 +4595,7 @@
             "npm:@yaks/memory@0.2.43",
             "npm:@yaks/model@0.2.43",
             "npm:@yaks/notify@0.2.43",
+            "npm:@yaks/openrouter@0.2.43",
             "npm:@yaks/outside@0.2.43",
             "npm:@yaks/persona@0.2.43",
             "npm:@yaks/phone@0.2.43",
@@ -6034,11 +6035,17 @@
           "dependencies": [
             "npm:@jsr/std__assert@1",
             "npm:@yaks/blob@0.2.43",
+            "npm:@yaks/effects@0.2.43",
             "npm:@yaks/fp@0.2.43",
+            "npm:@yaks/graph@0.2.43",
             "npm:@yaks/model@0.2.43",
             "npm:@yaks/openai@0.2.43",
+            "npm:@yaks/outside@0.2.43",
+            "npm:@yaks/query@0.2.43",
+            "npm:@yaks/ram@0.2.43",
             "npm:@yaks/testing@0.2.43",
-            "npm:@yaks/vocab@0.2.43"
+            "npm:@yaks/vocab@0.2.43",
+            "npm:@yaks/wake@0.2.43"
           ]
         }
       },
@@ -6103,6 +6110,7 @@
             "npm:@yaks/model@0.2.43",
             "npm:@yaks/notify@0.2.43",
             "npm:@yaks/openai@0.2.43",
+            "npm:@yaks/openrouter@0.2.43",
             "npm:@yaks/outside@0.2.43",
             "npm:@yaks/persona@0.2.43",
             "npm:@yaks/phone@0.2.43",

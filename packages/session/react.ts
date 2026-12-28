@@ -1,3 +1,4 @@
+import { planPrice } from '@yaks/model/plan-price'
 import { Lapsed } from '@yaks/effects/remote-graph'
 import { awaitedSince, taskContext } from './task-session.ts'
 import { compactAsk } from './compact_ask.ts'
@@ -3000,9 +3001,13 @@ export let react = async (
         model: served,
         provider: using?.provider,
         account: using?.account as Eid | undefined,
-        price: (release[PRICE] ?? modelEntity[PRICE] ?? listPrice(modelName)) as
-          | Price
-          | undefined,
+        price: planPrice(
+          (release[PRICE] ?? modelEntity[PRICE] ?? listPrice(modelName)) as
+            | Price
+            | undefined,
+          modelName,
+          providerModel.subscription?.plan,
+        ),
         output: limits.output,
         now: now(),
         point,

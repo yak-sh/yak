@@ -329,7 +329,13 @@
       "input": 2.5,
       "output": 15,
       "cached": 0.25,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 5,
+        "output": 22.5,
+        "cached": 0.5
+      }
     },
     "gpt-5.4-image-2": {
       "input": 8,
@@ -352,25 +358,48 @@
     "gpt-5.4-pro": {
       "input": 30,
       "output": 180,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 60,
+        "output": 270
+      }
     },
     "gpt-5.5": {
       "input": 5,
       "output": 30,
       "cached": 0.5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 10,
+        "output": 45,
+        "cached": 1
+      }
     },
     "gpt-5.5-pro": {
       "input": 30,
       "output": 180,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 60,
+        "output": 270
+      }
     },
     "gpt-5.6-cyber": {
       "input": 12.5,
       "output": 75,
       "cached": 1.25,
       "cache_write": 15.625,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 25,
+        "output": 112.5,
+        "cached": 2.5,
+        "cache_write": 31.25
+      }
     },
     "gpt-5.6-luna": {
       "input": 0.2,
@@ -378,7 +407,14 @@
       "cached": 0.02,
       "cache_write": 0.25,
       "cache_write_12h": 0.5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 0.4,
+        "output": 1.8,
+        "cached": 0.04,
+        "cache_write": 0.5
+      }
     },
     "gpt-5.6-luna-pro": {
       "input": 0.2,
@@ -386,7 +422,14 @@
       "cached": 0.02,
       "cache_write": 0.25,
       "cache_write_12h": 0.5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 0.4,
+        "output": 1.8,
+        "cached": 0.04,
+        "cache_write": 0.5
+      }
     },
     "gpt-5.6-sol": {
       "input": 5,
@@ -394,7 +437,14 @@
       "cached": 0.5,
       "cache_write": 6.25,
       "cache_write_12h": 10,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 11,
+        "output": 49.5,
+        "cached": 1.1,
+        "cache_write": 13.75
+      }
     },
     "gpt-5.6-sol-pro": {
       "input": 5,
@@ -402,7 +452,14 @@
       "cached": 0.5,
       "cache_write": 6.25,
       "cache_write_12h": 10,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 10,
+        "output": 45,
+        "cached": 1,
+        "cache_write": 12.5
+      }
     },
     "gpt-5.6-terra": {
       "input": 2,
@@ -410,7 +467,14 @@
       "cached": 0.2,
       "cache_write": 2.5,
       "cache_write_12h": 5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 4,
+        "output": 18,
+        "cached": 0.4,
+        "cache_write": 5
+      }
     },
     "gpt-5.6-terra-pro": {
       "input": 2,
@@ -418,7 +482,14 @@
       "cached": 0.2,
       "cache_write": 2.5,
       "cache_write_12h": 5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 4,
+        "output": 18,
+        "cached": 0.4,
+        "cache_write": 5
+      }
     },
     "gpt-6-astra": {
       "input": 10,
@@ -426,7 +497,14 @@
       "cached": 1,
       "cache_write": 12.5,
       "cache_write_12h": 25,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 20,
+        "output": 75,
+        "cached": 2,
+        "cache_write": 25
+      }
     },
     "gpt-6-astra-pro": {
       "input": 10,
@@ -434,7 +512,14 @@
       "cached": 1,
       "cache_write": 12.5,
       "cache_write_12h": 25,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 20,
+        "output": 75,
+        "cached": 2,
+        "cache_write": 25
+      }
     },
     "gpt-6-luna": {
       "input": 0.1,
@@ -442,7 +527,14 @@
       "cached": 0.01,
       "cache_write": 0.125,
       "cache_write_12h": 0.25,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 0.2,
+        "output": 0.75,
+        "cached": 0.02,
+        "cache_write": 0.25
+      }
     },
     "gpt-6-luna-pro": {
       "input": 0.1,
@@ -450,7 +542,14 @@
       "cached": 0.01,
       "cache_write": 0.125,
       "cache_write_12h": 0.25,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 0.2,
+        "output": 0.75,
+        "cached": 0.02,
+        "cache_write": 0.25
+      }
     },
     "gpt-6-sol": {
       "input": 2,
@@ -458,7 +557,14 @@
       "cached": 0.2,
       "cache_write": 2.5,
       "cache_write_12h": 5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 4,
+        "output": 15,
+        "cached": 0.4,
+        "cache_write": 5
+      }
     },
     "gpt-6-sol-pro": {
       "input": 2,
@@ -466,7 +572,14 @@
       "cached": 0.2,
       "cache_write": 2.5,
       "cache_write_12h": 5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 4,
+        "output": 15,
+        "cached": 0.4,
+        "cache_write": 5
+      }
     },
     "gpt-6.1-sol": {
       "input": 2,
@@ -474,7 +587,14 @@
       "cached": 0.1,
       "cache_write": 2.5,
       "cache_write_12h": 5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 4,
+        "output": 15,
+        "cached": 0.2,
+        "cache_write": 5
+      }
     },
     "gpt-6.1-sol-pro": {
       "input": 2,
@@ -482,7 +602,14 @@
       "cached": 0.1,
       "cache_write": 2.5,
       "cache_write_12h": 5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 4,
+        "output": 15,
+        "cached": 0.2,
+        "cache_write": 5
+      }
     },
     "gpt-6.1-terra": {
       "input": 1,
@@ -490,7 +617,14 @@
       "cached": 0.05,
       "cache_write": 1.25,
       "cache_write_12h": 2.5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 2,
+        "output": 7.5,
+        "cached": 0.1,
+        "cache_write": 2.5
+      }
     },
     "gpt-6.1-terra-pro": {
       "input": 1,
@@ -498,7 +632,14 @@
       "cached": 0.05,
       "cache_write": 1.25,
       "cache_write_12h": 2.5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 2,
+        "output": 7.5,
+        "cached": 0.1,
+        "cache_write": 2.5
+      }
     },
     "gpt-6.2-astra": {
       "input": 8,
@@ -506,7 +647,14 @@
       "cached": 0.4,
       "cache_write": 10,
       "cache_write_12h": 20,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 16,
+        "output": 60,
+        "cached": 0.8,
+        "cache_write": 20
+      }
     },
     "gpt-6.2-astra-pro": {
       "input": 8,
@@ -514,13 +662,27 @@
       "cached": 0.4,
       "cache_write": 10,
       "cache_write_12h": 20,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 16,
+        "output": 60,
+        "cached": 0.8,
+        "cache_write": 20
+      }
     },
     "gpt-6.2-cyber": {
       "input": 40,
       "output": 200,
       "cached": 2,
-      "cache_write": 50
+      "cache_write": 50,
+      "long": {
+        "above": 272000,
+        "input": 80,
+        "output": 300,
+        "cached": 4,
+        "cache_write": 100
+      }
     },
     "gpt-6.2-sol": {
       "input": 2,
@@ -528,7 +690,14 @@
       "cached": 0.1,
       "cache_write": 2.5,
       "cache_write_12h": 5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 4,
+        "output": 15,
+        "cached": 0.2,
+        "cache_write": 5
+      }
     },
     "gpt-6.2-sol-pro": {
       "input": 2,
@@ -536,14 +705,28 @@
       "cached": 0.1,
       "cache_write": 2.5,
       "cache_write_12h": 5,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 4,
+        "output": 15,
+        "cached": 0.2,
+        "cache_write": 5
+      }
     },
     "gpt-6.3-astra": {
       "input": 8,
       "output": 40,
       "cached": 0.4,
       "cache_write": 10,
-      "web_search": 0.01
+      "web_search": 0.01,
+      "long": {
+        "above": 272000,
+        "input": 16,
+        "output": 60,
+        "cached": 0.8,
+        "cache_write": 20
+      }
     },
     "gpt-audio": {
       "input": 2.5,
@@ -578,37 +761,73 @@
       "input": 1.25,
       "output": 2.5,
       "cached": 0.2,
-      "web_search": 0.005
+      "web_search": 0.005,
+      "long": {
+        "above": 200000,
+        "input": 2.5,
+        "output": 5,
+        "cached": 0.4
+      }
     },
     "grok-4.20-multi-agent": {
       "input": 1.25,
       "output": 2.5,
       "cached": 0.2,
-      "web_search": 0.005
+      "web_search": 0.005,
+      "long": {
+        "above": 200000,
+        "input": 2.5,
+        "output": 5,
+        "cached": 0.4
+      }
     },
     "grok-4.3": {
       "input": 1.25,
       "output": 2.5,
       "cached": 0.2,
-      "web_search": 0.005
+      "web_search": 0.005,
+      "long": {
+        "above": 200000,
+        "input": 2.5,
+        "output": 5,
+        "cached": 0.4
+      }
     },
     "grok-4.5": {
       "input": 2,
       "output": 6,
       "cached": 0.3,
-      "web_search": 0.005
+      "web_search": 0.005,
+      "long": {
+        "above": 200000,
+        "input": 4,
+        "output": 12,
+        "cached": 0.6
+      }
     },
     "grok-4.6": {
       "input": 2,
       "output": 6,
       "cached": 0.5,
-      "web_search": 0.005
+      "web_search": 0.005,
+      "long": {
+        "above": 200000,
+        "input": 4,
+        "output": 12,
+        "cached": 1
+      }
     },
     "grok-4.7": {
       "input": 2,
       "output": 6,
       "cached": 0.5,
-      "web_search": 0.005
+      "web_search": 0.005,
+      "long": {
+        "above": 200000,
+        "input": 4,
+        "output": 12,
+        "cached": 1
+      }
     },
     "o3": {
       "input": 2,

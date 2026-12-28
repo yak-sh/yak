@@ -324,3 +324,7 @@ The package sends no native web search or image generation tool, keeps no
 conversation at the provider, and records no cache-write tokens. It stores no
 key and runs no sign-in: those are
 [@yaks/connections](../connections/README.md)'s.
+
+The effects facet installs a daily graph wake where the graph holds models. It
+refreshes OpenRouter list prices, including long-context token rates. A local
+override is preserved, and a failed fetch leaves all prices unchanged.

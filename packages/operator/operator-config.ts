@@ -59,6 +59,7 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
     // (`operatorProviders`); a model an input names is a row from then on
     // (`requesting`).
     '@yaks/model',
+    { use: '@yaks/openrouter', facets: ['vocab', 'effects'] },
     // How its persona speaks on a call (operator-persona.ts).
     '@yaks/speech',
     '@yaks/anthropic',

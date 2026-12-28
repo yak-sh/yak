@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
+    "./plan-price": "./plan-price.ts",
     "./vocab": "./vocab.ts",
     "./asking": "./asking.ts",
     "./batch": "./batch.ts",

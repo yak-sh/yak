@@ -398,6 +398,7 @@
     "@yaks/outside": "0.2.43",
     "@yaks/persona": "0.2.43",
     "@yaks/phone": "0.2.43",
+    "@yaks/openrouter": "0.2.43",
     "@yaks/platform": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/project": "0.2.43",

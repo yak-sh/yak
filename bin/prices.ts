@@ -16,48 +16,8 @@
 import { listing } from '@yaks/openrouter'
 import type { Listed, Price } from '@yaks/model'
 
-let VENDOR = /^(anthropic|openai|x-ai)\/([^:]+)$/
-
-// The long-context rates OpenRouter does not list: Anthropic bills a Haiku 5.5
-// prompt over 100,000 tokens, cache reads and writes included, whole at these
-// (https://platform.claude.com/docs/en/about-claude/pricing).
-let LONG: Record<string, Price['long']> = {
-  'claude-haiku-5-5': {
-    above: 100_000,
-    input: 0.5,
-    output: 2.5,
-    cached: 0.05,
-    cache_write: 0.625,
-    cache_write_1h: 1,
-  },
-}
-
-// A listing's Anthropic, OpenAI and xAI models, each by its transcripts' name.
-let named = (listed: Listed[]): [string, string, Listed][] =>
-  listed.flatMap((l): [string, string, Listed][] => {
-    let [, vendor, name] = l.name.match(VENDOR) ?? []
-    if (!vendor) return []
-    return [[
-      vendor,
-      vendor == 'anthropic' ? name.replaceAll('.', '-') : name,
-      l,
-    ]]
-  }).sort(([, a], [, b]) => a < b ? -1 : 1)
-
-/** A listing's Anthropic, OpenAI and xAI models' prices, by their transcripts'
- * names. */
-export let prices = (listed: Listed[]): Record<string, Price> =>
-  Object.fromEntries(
-    named(listed).flatMap(([vendor, name, l]): [string, Price][] =>
-      !l.price ? [] : vendor == 'anthropic'
-        ? [[name, {
-          cache_write_1h: l.price.input * 2,
-          ...l.price,
-          ...LONG[name] ? { long: LONG[name] } : {},
-        }]]
-        : [[name, l.price]]
-    ),
-  )
+import { named, prices } from '@yaks/openrouter/prices'
+export { prices }
 
 /** What a person sees each of a listing's Anthropic, OpenAI and xAI models
  * called, by their transcripts' names: OpenRouter's name for it without its

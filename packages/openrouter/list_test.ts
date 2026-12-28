@@ -96,3 +96,39 @@ test('a listed price keeps the rate of an hour-long cache write', async () => {
   )
   equal(model.price, { input: 4, output: 20, cache_write_1h: 8 })
 })
+
+test('a context override carries all listed cache and token rates', async () => {
+  let [row] = await listing(() =>
+    Promise.resolve(Response.json({
+      data: [{
+        id: 'openai/gpt-6.2-sol',
+        pricing: {
+          prompt: '0.000002',
+          completion: '0.00001',
+          input_cache_read: '0.0000001',
+          overrides: [{
+            min_prompt_tokens: 272_000,
+            prompt: '0.000004',
+            completion: '0.000015',
+            input_cache_read: '0.0000002',
+            input_cache_write: '0.000005',
+            input_cache_write_1h: '0.000010',
+          }],
+        },
+      }],
+    }))
+  )
+  equal(row.price, {
+    input: 2,
+    output: 10,
+    cached: 0.1,
+    long: {
+      above: 272_000,
+      input: 4,
+      output: 15,
+      cached: 0.2,
+      cache_write: 5,
+      cache_write_1h: 10,
+    },
+  })
+})

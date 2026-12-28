@@ -5,7 +5,9 @@
   "exports": {
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
-    "./provider": "./provider.ts"
+    "./provider": "./provider.ts",
+    "./effects": "./effects.ts",
+    "./prices": "./prices.ts"
   },
   "runs": {
     ".": [
@@ -21,14 +23,20 @@
   ],
   "description": "Implements the model interface over OpenRouter's streaming Responses API, reusing the portable transport from @yaks/openai without its credentials or native tools.",
   "dependencies": {
+    "@yaks/effects": "0.2.43",
     "@yaks/fp": "0.2.43",
+    "@yaks/graph": "0.2.43",
     "@yaks/model": "0.2.43",
     "@yaks/openai": "0.2.43",
-    "@yaks/vocab": "0.2.43"
+    "@yaks/outside": "0.2.43",
+    "@yaks/query": "0.2.43",
+    "@yaks/vocab": "0.2.43",
+    "@yaks/wake": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/blob": "0.2.43",
+    "@yaks/ram": "0.2.43",
     "@yaks/testing": "0.2.43"
   }
 }

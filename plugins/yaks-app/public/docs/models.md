@@ -917,6 +917,11 @@ lines and replies are then read by that person alone.
 
 ## Models and pricing
 
+For models listed by OpenRouter, the model catalogue refreshes API list prices
+daily, including the higher rate above a long-context threshold. If the listing
+is unavailable, the last known rates remain in use. Past request costs are not
+recalculated.
+
 These platform models spend the space's monthly yaks.app budget:
 
 | model                                                      | for             | per million tokens in | out   |

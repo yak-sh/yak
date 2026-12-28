@@ -2656,6 +2656,9 @@ importers:
       '@yaks/notify':
         specifier: 0.2.43
         version: link:../notify
+      '@yaks/openrouter':
+        specifier: 0.2.43
+        version: link:../openrouter
       '@yaks/outside':
         specifier: 0.2.43
         version: link:../outside
@@ -6048,18 +6051,33 @@ importers:
 
   packages/openrouter:
     dependencies:
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
       '@yaks/openai':
         specifier: 0.2.43
         version: link:../openai
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
+      '@yaks/wake':
+        specifier: 0.2.43
+        version: link:../wake
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
@@ -6067,6 +6085,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/ram':
+        specifier: 0.2.43
+        version: link:../ram
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
@@ -6238,6 +6259,9 @@ importers:
       '@yaks/openai':
         specifier: 0.2.43
         version: link:../openai
+      '@yaks/openrouter':
+        specifier: 0.2.43
+        version: link:../openrouter
       '@yaks/outside':
         specifier: 0.2.43
         version: link:../outside
