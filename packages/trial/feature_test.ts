@@ -164,4 +164,5 @@ test('a need is met by any feature that does what was asked', () => {
   let post = (to: string) => [write('index.html', `fetch('${to}')`)]
   equal(met('api:./api/form', post('../hub/api/form/volunteer')), true)
   equal(met('api:./api/form', post('./api/apply')), false)
+  equal(met('api:./api/blob', post('api/blob/1')), true)
 })
