@@ -67,6 +67,7 @@ import {
   joinable as joinPage,
   nothingHere,
   spaceBinned,
+  spaceHome,
   spaceIndex,
 } from '@yaks/site/status-pages'
 import { editor } from '@yaks/site/data-page'
@@ -382,6 +383,7 @@ export let { fetch, query, edged, index, closed, shut }: AppServing<Env> =
       (await import('@yaks/site/crawlers')).spaceRobots(origin, listed),
     pill: (app) => standing(app) == 'listed' ? pilled('listed') : '',
     spaceIndex,
+    spaceHome,
     spaceBinned,
     binned,
     invitedTo,

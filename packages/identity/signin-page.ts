@@ -507,7 +507,8 @@ export type Errand = Omit<Look, 'lead'> & {
   page: string
   to: string
   space: string
-  app: string
+  /** none where the page is the space's own */
+  app?: string
   nonce: string
 }
 

@@ -1,5 +1,7 @@
 // An app served at its address: its published files, its worker, its own files
 // and the doors under `/api/`, in the order @yaks/serving/ladder gives them.
+import type { SpaceHome } from '@yaks/dashboard/space-home'
+import { spaceIcon, spaceManifest } from './space-manifest.ts'
 import * as fileRules from '@yaks/platform/file-rules'
 import * as files from './file-reads.ts'
 import * as fence from './files.ts'
@@ -125,6 +127,7 @@ import {
   queryPath,
   shownRoot,
   SIGNIN_PAGE,
+  signInAppAt,
   signInAt,
 } from '@yaks/platform/routes'
 import { asset as siteAsset } from '@yaks/platform/site-assets'
@@ -305,7 +308,7 @@ export type ServingHost<E extends ServingEnv> =
     appSignInPage: (
       req: Request,
       env: E,
-      at: { space: Space; app: App; mount: string },
+      at: { space: Space; app?: App; mount: string },
     ) => Promise<Response>
     interactions: (req: Request, env: E, app?: string) => Promise<Response>
     /** The app as an agent reads it, or null where `path` is no guide. */
@@ -334,6 +337,8 @@ export type ServingHost<E extends ServingEnv> =
     /** What an app's listing says of the gallery. */
     pill: (app: App) => string
     spaceIndex: (at: Listing, env: E) => Response
+    /** The Dashboard of a space with no home app, at its own address. */
+    spaceHome: (at: SpaceHome, env: E) => Response
     spaceBinned: (
       at: { slug: string; title: string; goes: string | null },
       env: E,
@@ -478,9 +483,9 @@ export let appServing = <E extends ServingEnv>(
   // dashboard. The apps and the asker's seat are the route's own read
   // (directory.ts `page`), so the listing waits on no directory read of its own.
   // A stranger's view can be kept at the edge. A member who may change the
-  // space is sent to its Dashboard at the apex (T-3702), the same page as
-  // yaks.app/<space>: what touches their Operator and Updates is drawn there,
-  // where no app's code on this origin can reach it.
+  // space is shown its Dashboard: here where the space's root is its own
+  // (`root`, no home app, T-12002), so a home screen keeps it and its apps in
+  // one window, else at the apex, yaks.app/<space>.
   let index = async (
     req: Request,
     env: E,
@@ -488,6 +493,7 @@ export let appServing = <E extends ServingEnv>(
     apps: App[],
     seatOf: (person: string) => Promise<Role | null>,
     dir?: Directory,
+    root = false,
   ): Promise<{ page: Response; alone: Alone | null }> => {
     let who = await host.whoIs(req, env, seatOf, space.eid, dir)
     if (
@@ -495,7 +501,25 @@ export let appServing = <E extends ServingEnv>(
       (req.method == 'GET' || req.method == 'HEAD')
     ) {
       return {
-        page: redirect(hostUrl(env, dashboardPath(space.slug))),
+        page: root
+          ? host.spaceHome({
+            space: {
+              slug: space.slug,
+              title: space.title,
+              operator: space.operator,
+            },
+            icon: spaceIcon(space, env),
+            apps: shelf(apps, who).all.map((a) => ({
+              eid: a.eid,
+              slug: a.slug,
+              title: a.title,
+              source: a.source,
+              generatedIcon: a.generatedIcon,
+              installed: !!a.installed,
+              visits: a.meter?.visits,
+            })),
+          }, env)
+          : redirect(hostUrl(env, dashboardPath(space.slug))),
         alone: null,
       }
     }
@@ -534,11 +558,13 @@ export let appServing = <E extends ServingEnv>(
       role: who.role,
       person: !!who.person,
       build: spaceReferralLink('/', space.eid, hostUrl(env)),
-      signIn: spaceReferralLink(
-        signInAt(req.url, env),
-        space.eid,
-        hostUrl(env),
-      ),
+      signIn: root
+        ? signInAppAt(shownRoot(req, '/'), env, shownRoot(req, '/').href)
+        : spaceReferralLink(
+          signInAt(req.url, env),
+          space.eid,
+          hostUrl(env),
+        ),
     }, env)
     return { page, alone }
   }
@@ -982,6 +1008,17 @@ export let appServing = <E extends ServingEnv>(
       let word = step.to == 'app' ? crawler as 'robots' | 'sitemap' : step.to
       return edge ? passed() : await crawlerFile(req, word, env, space, routing)
     }
+    if (step.to == 'signin') {
+      if (edge) return passed()
+      return host.appSignInPage(req, env, { space, mount: '/' })
+    }
+    if (step.to == 'manifest') {
+      if (edge) return passed()
+      let who = await host.whoIs(req, env, seatOf, space.eid, dir)
+      return who.person && writes(who.role)
+        ? spaceManifest(space, env)
+        : host.nothingHere(env)
+    }
     if (step.to == 'index') {
       // Site keeps the stranger's view. Signed-in visitors go through the
       // kernel's access check (kept-page.ts `asked`).
@@ -992,6 +1029,7 @@ export let appServing = <E extends ServingEnv>(
         routing.roster!,
         seatOf,
         dir,
+        true,
       )
       if (!edge) return page
       return alone ? marked(keep(page, space, null, [200], alone)) : passed()

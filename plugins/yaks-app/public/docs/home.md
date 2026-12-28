@@ -36,9 +36,9 @@ Back to the map: <https://yaks.app/docs.md>
 
 No app becomes the front page automatically, not even the first one created.
 Until someone sets one, a space has no front page, and its bare address lists
-the apps a visitor may open; `app_list` reports which app is the front page, if
-any. Only an owner may change it, since everyone given the space's address lands
-there.
+the apps a visitor may open, or shows its owners and editors their apps as
+tiles; `app_list` reports which app is the front page, if any. Only an owner may
+change it, since everyone given the space's address lands there.
 
 **Search everywhere.** On yaks.app, press Cmd-K on Mac or Ctrl-K on Windows and
 Linux. You can also press `/` when you're outside a field. Type an app name, a
@@ -60,6 +60,13 @@ Apps list, choose **Open** in an app's menu to open its Preview beside the
 Operator. Choose the app's name in the list to visit its live site. `/manage`
 opens the space your profile says to open first. The dashboard is served at the
 platform's address, not a space's, so no app, front page or not, can replace it.
+
+**A space's apps on a home screen.** In a space with no front page,
+`<space>.yaks.app/` shows an owner or editor who is signed in the apps they can
+open as tiles, with links to the Operator's chat, Updates and settings on
+yaks.app. Save that address to a phone's home screen and each app opens in the
+same window. An app opened that way has a **Dashboard** button in its yaks.app
+corner that goes back to the tiles.
 
 **Sign-in addresses.** [Profile](https://yaks.app/manage/account/profile) lists
 every email address and mobile number that signs you in. Choose **Remove**

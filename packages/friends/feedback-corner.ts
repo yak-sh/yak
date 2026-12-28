@@ -1,6 +1,7 @@
 /** The feedback pane of a hosted page's sidecar. @module */
 import { feedbackSidecar } from '@yaks/feedback/sidecar'
 import { sidecar } from '@yaks/ux/sidecar'
+import { bindHome } from '@yaks/dashboard/way-home'
 export { prepareSidecarFold, resolveSidecarFold } from '@yaks/ux/sidecar-fold'
 
 /** The platform's own support door, for yaks.app's pages (including the home
@@ -26,5 +27,8 @@ export let feedbackCorner = (
 /** The sidecar for a visitor without editing tools. */
 export let appSidecar = (
   { root, api }: { root: ShadowRoot; api: string },
-): () => void =>
-  feedbackCorner(root.querySelector<HTMLElement>('.Sidecar')!, api)
+): () => void => {
+  let car = root.querySelector<HTMLElement>('.Sidecar')!
+  bindHome(car)
+  return feedbackCorner(car, api)
+}

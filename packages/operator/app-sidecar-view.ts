@@ -9,11 +9,13 @@ import type { ReactElement } from 'react'
  *
  * @module
  */
-import { createElement as h } from 'react'
+import { cloneElement, createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { feedbackPane, feedbackTab } from '@yaks/feedback/sidecar-view'
 import { Icon } from '@yaks/ui/Icon'
 import { item, pane, Sidecar, yak } from '@yaks/ui/Sidecar'
+// @ts-types="@yaks/ui/lucide"
+import grid from 'lucide/dist/esm/icons/layout-grid.mjs'
 // @ts-types="@yaks/ui/lucide"
 import pencil from 'lucide/dist/esm/icons/pencil.mjs'
 // @ts-types="@yaks/ui/lucide"
@@ -24,8 +26,17 @@ import { translationNote } from '@yaks/serving/edit-note'
 import { CHAT } from './operator-corner.ts'
 import { DOCK, FRIENDS_TAB, friendsTab } from '@yaks/friends/friends-dock-view'
 import { INVITE_TAB } from '@yaks/dashboard/site-nav'
+import { HOME } from '@yaks/dashboard/way-home'
 import { inviteTab } from '@yaks/member/invite-view'
 import { EDIT } from './app-sidecar.ts'
+
+// The way back to the space's Dashboard, shown where the app was opened from
+// it in a home-screen window (@yaks/dashboard/way-home).
+let homeTab = () =>
+  cloneElement(
+    item({ name: HOME, label: 'Dashboard', face: h(Icon, { of: grid }) }),
+    { hidden: true },
+  )
 
 /** The side-car an app's page holds: the edit tab, the friends tab, the
  * gift tab, the Operator's chat, and their panes, shut. Friends and the
@@ -77,6 +88,7 @@ export let appSidecarView = (): ReactElement =>
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'yaks.app' },
+        homeTab(),
         item({
           name: EDIT,
           label: "Edit this page's words",
@@ -107,6 +119,7 @@ let visitor = (): ReactElement =>
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'Support' },
+        homeTab(),
         feedbackTab(),
       ),
       h(

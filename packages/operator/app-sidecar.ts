@@ -17,6 +17,7 @@
 import { type Bound, type Change, sidecar } from '@yaks/ux/sidecar'
 export { prepareSidecarFold } from '@yaks/ux/sidecar-fold'
 import { tips } from '@yaks/ui/parts'
+import { bindHome } from '@yaks/dashboard/way-home'
 import { CHAT, operatorCorner } from './operator-corner.ts'
 import { draftFrameOf, frameCamera } from '@yaks/release/draft-frame-browser'
 import { selected } from './operator-page-context.ts'
@@ -56,6 +57,7 @@ export let appSidecar = (o: Opening): void => {
     car.querySelector(`[data-item="${EDIT}"]`)?.remove()
     car.querySelector(`[data-pane="${EDIT}"]`)?.remove()
   }
+  bindHome(car)
   let side = sidecar(car)
   // On a draft's frame page the draft draws itself (@yaks/release/draft-frame-browser).
   let framed = draftFrameOf(doc)

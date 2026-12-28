@@ -74,7 +74,9 @@
     "./friend-message-view": "./friend-message-view.ts",
     "./page-feedback": "./page-feedback.ts",
     "./frame": "./frame.ts",
-    "./space-index": "./space-index.ts"
+    "./space-index": "./space-index.ts",
+    "./space-home": "./space-home.ts",
+    "./way-home": "./way-home.ts"
   },
   "runs": {
     "./places": [

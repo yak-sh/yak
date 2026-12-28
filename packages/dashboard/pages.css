@@ -845,6 +845,17 @@
       padding: 1.5rem 2rem;
     }
   }
+  /* The Dashboard at a space's own address (@yaks/dashboard/space-home): the
+     space's name, its apps, then the ways to work on it. */
+  .SpaceHome {
+    place-items: start center;
+  }
+  .SpaceHome_Main {
+    display: grid;
+    gap: 1.25rem;
+    max-width: 72rem;
+    padding: 1.25rem 1rem 5rem;
+  }
   .Dash_Apps {
     grid-area: apps;
   }

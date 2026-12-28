@@ -10,10 +10,11 @@ import { FILED } from '@yaks/api/refuse'
 import { dropZone, held, send } from '@yaks/dashboard/page-parts'
 import { home, run } from '@yaks/dashboard/page-presentation'
 import { type SpaceIndex, spaceIndexView } from '@yaks/dashboard/space-index'
+import { type SpaceHome, spaceHomeView } from '@yaks/dashboard/space-home'
 import { esc } from '@yaks/html/escape'
 import type { Role } from '@yaks/platform/directory-types'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
-import { managePath } from '@yaks/platform/routes'
+import { managePath, SPACE_MANIFEST } from '@yaks/platform/routes'
 import { Button, Card, Form, Stack } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
 import { page } from './document.ts'
@@ -209,6 +210,31 @@ export let dropped = (at: {
     ),
     dropping(),
   )
+
+/** A space's Dashboard at the space's own address, installable from there. */
+export let spaceHome = (at: SpaceHome, env: Host = {}): Response => {
+  let name = esc(at.space.title || at.space.slug)
+  return page(
+    env,
+    {
+      title: at.space.title || at.space.slug,
+      layout: 'SpaceHome',
+      headers: {
+        'cache-control': 'private, no-store',
+        'x-robots-tag': 'noindex',
+        'content-security-policy': "frame-ancestors 'none'",
+      },
+      head:
+        `<link rel="manifest" href="${SPACE_MANIFEST}" crossorigin="use-credentials">` +
+        `<link rel="apple-touch-icon" href="${esc(at.icon)}">` +
+        '<meta name="mobile-web-app-capable" content="yes">' +
+        '<meta name="apple-mobile-web-app-capable" content="yes">' +
+        '<meta name="apple-mobile-web-app-status-bar-style" content="default">' +
+        `<meta name="apple-mobile-web-app-title" content="${name}">`,
+    },
+    spaceHomeView(at, env),
+  )
+}
 
 export let spaceIndex = (at: SpaceIndex, env: Host = {}): Response =>
   page(

@@ -205,6 +205,13 @@ test("rung: an app's sign-in page is under its mount, the home app's at the root
   ])
 })
 
+test('rung: a space with no home app has its own sign-in page and manifest', async () => {
+  let manifest = '/_yaks/manifest.webmanifest'
+  assertEquals(await stop('/_yaks/signin'), ['signin', {}])
+  assertEquals(await stop(manifest), ['manifest', {}])
+  assertEquals((await stop(manifest, { home: site }))[0], 'nothing')
+})
+
 test('rung: a reserved first segment is never looked for as a moved app', async () => {
   // `former` and `formerly` are not told, so asking either throws.
   let home = { home: site }

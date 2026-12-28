@@ -583,6 +583,9 @@ let SHA = /^[0-9a-f]{64}$/
 /** The name a web manifest answers at, under an app's mount or a space's
  * Operator. */
 export const MANIFEST = 'manifest.webmanifest'
+/** What a space's own address installs from, where its Dashboard is its root
+ * (@yaks/serving/ladder). */
+export const SPACE_MANIFEST = '/_yaks/' + MANIFEST
 /** The Operator's public icon. */
 export let OPERATOR_ICON = '/connector-512.png'
 /** What a space's Operator page installs from (operator-page.ts

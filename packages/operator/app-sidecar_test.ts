@@ -12,12 +12,14 @@ test("an app's side-car holds the edit tab, friends, the gift, the Operator's ch
   let { document } = parseHTML(`<html><body>${html}</body></html>`)
   let tabs = [...document.querySelectorAll<HTMLElement>('.Sidecar_Item')]
   equal(tabs.map((t) => t.dataset.item), [
+    'dashboard',
     'edit',
     'friends',
     'invite',
     'chat',
   ])
   equal(tabs.map((t) => t.dataset.tip), [
+    'Dashboard',
     "Edit this page's words",
     'Friends',
     'Invite a friend',
@@ -36,6 +38,8 @@ test("an app's side-car holds the edit tab, friends, the gift, the Operator's ch
     let pane = document.getElementById(tab.getAttribute('aria-controls')!)!
     equal([pane.hidden, pane.dataset.pane], [true, panes])
   }
+  // The Dashboard tab waits hidden for a window that came from there.
+  equal(tabs.map((t) => t.hidden), [true, false, false, false, false])
   equal(!!document.querySelector('.Sidecar_Bar > .Sidecar_Yak'), true)
   // Its look is its shadow root's alone: no sheet of it reaches the page.
   equal([css.includes(':root'), css.includes('.Sidecar_Pill')], [false, true])
@@ -101,7 +105,7 @@ test('visitors can give feedback without access to editing or a member’s conve
     [...document.querySelectorAll('[data-item]')].map((t) =>
       t.getAttribute('data-item')
     ),
-    ['feedback'],
+    ['dashboard', 'feedback'],
   )
   equal(
     document.querySelector('[data-pane=feedback]')?.hasAttribute(

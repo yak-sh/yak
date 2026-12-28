@@ -107,7 +107,10 @@ test('a space with no front page lists what you may open', async () => {
   assertStringIncludes(cold, 'href="/recipes/"')
   assert(!cold.includes('garden'), cold)
   assert(!cold.includes('Ask a space owner for access'), cold)
-  assertStringIncludes(cold, 'https://yaks.app/login?return=')
+  assertStringIncludes(cold, `https://${jeff21}.yaks.app/_yaks/signin`)
+  let signin = await k.at(`${jeff21}.yaks.app`, '/_yaks/signin')
+  assertEquals(signin.status, 200)
+  assertStringIncludes(await signin.text(), `Sign in to ${jeff21}.yaks.app`)
   assertStringIncludes(cold, 'What is yaks.app?')
   // Nothing about choosing a front page: the choice is not a stranger's.
   // The words move (7b586b44 reworded them); what has to hold is that only
@@ -115,14 +118,34 @@ test('a space with no front page lists what you may open', async () => {
   // block is about rather than the sentence it says it in.
   assert(!cold.includes('front page'), cold)
 
-  // The owner is sent to the space's Dashboard at the apex, where its apps
-  // and its Operator are, and no app's code here can reach them.
+  // The owner is shown the space's Dashboard here, each app at this same
+  // address, kept by no cache and installable from this address.
   let mine = await at(them.cookie)
-  assertEquals(mine.status, 302)
-  assertEquals(
-    mine.headers.get('location'),
-    `https://yaks.app${dashboardPath(jeff21)}`,
+  assertEquals(mine.status, 200)
+  assertEquals(mine.headers.get('cache-control'), 'private, no-store')
+  let page = parseHTML(await mine.text()).document
+  let tiles = [...page.querySelectorAll('.Dash_App')].map((a) =>
+    a.getAttribute('href')
   )
+  assertEquals(tiles.toSorted(), ['/garden/', '/recipes/'])
+  let manifest = page.querySelector('link[rel=manifest]')!.getAttribute('href')!
+  let installs = await k.at(`${jeff21}.yaks.app`, manifest, {
+    headers: { cookie: them.cookie },
+  })
+  let { start_url, scope, display } = await installs.json()
+  assertEquals([start_url, scope, display], ['/', '/', 'standalone'])
+  let shut = await k.at(`${jeff21}.yaks.app`, manifest)
+  await shut.body?.cancel()
+  assertEquals(shut.status, 404)
+  // The live Dashboard's door reaches every space a person has, so it does
+  // not answer at a space's address.
+  let door = await k.at(
+    `${jeff21}.yaks.app`,
+    '/manage/account/reach/query?q=.app',
+    { headers: { cookie: them.cookie } },
+  )
+  await door.body?.cancel()
+  assertEquals(door.status, 404)
 
   // Someone signed in who is nobody here sees what the stranger sees, minus
   // the sign-in and the pitch: they have an account already.
@@ -146,11 +169,8 @@ test('a space with no front page lists what you may open', async () => {
     headers: { cookie: them.cookie },
     redirect: 'manual',
   })
-  await ready.body?.cancel()
-  assertEquals(
-    ready.headers.get('location'),
-    `https://yaks.app${dashboardPath(bare21Space)}`,
-  )
+  assertEquals(ready.status, 200)
+  assertStringIncludes(await ready.text(), 'No apps in ')
 
   // An API address is still a machine door when no app answers there: a
   // missing space, a bare space with no front app, and a missing named app
@@ -275,11 +295,8 @@ test('Settings and the app page move the front page and restore the dashboard', 
     redirect: 'manual',
     headers: { cookie: them.cookie },
   })
-  assertEquals(root.status, 302)
-  assertEquals(
-    root.headers.get('location'),
-    `https://${k.host}${dashboardPath(slug)}`,
-  )
+  assertEquals(root.status, 200)
+  assertStringIncludes(await root.text(), 'href="/garden/"')
   let dashboard = await k.at(k.host, dashboardPath(slug), {
     headers: { cookie: them.cookie },
   })
@@ -325,6 +342,20 @@ test('the front page is served at the space root', async () => {
   })
   await agent.tool('app_deploy', { space: jeff23, app: 'site' })
 
+  // Its owner is shown the same page, not the Dashboard, whose old address
+  // here still leads to yaks.app.
+  let owners = await k.at(`${jeff23}.yaks.app`, '/', {
+    redirect: 'manual',
+    headers: { cookie: world.them.cookie },
+  })
+  assertEquals(owners.status, 200)
+  assertStringIncludes(await owners.text(), 'Her business')
+  let old = await k.at(`${jeff23}.yaks.app`, '/_yaks', { redirect: 'manual' })
+  await old.body?.cancel()
+  assertEquals(
+    old.headers.get('location'),
+    `https://yaks.app${dashboardPath(jeff23)}`,
+  )
   // The root is the app: 200 with its page, not a 302 into `/site/`.
   let root = await k.at(`${jeff23}.yaks.app`, '/', { redirect: 'manual' })
   assertEquals(root.status, 200)
@@ -764,7 +795,7 @@ test('a dashboard page reads the directory in one trip', async () => {
 })
 
 // A space with no front page answers its bare address from the one read that
-// routed it: its listing to a stranger, and its owner sent to its Dashboard.
+// routed it: its listing to a stranger, and its Dashboard to its owner.
 test("a space's listing reads the directory in one trip", async () => {
   let { k, at: { shown: slug }, them: { cookie } } = world
   for (let headers of [{}, { cookie }] as Record<string, string>[]) {
@@ -773,13 +804,8 @@ test("a space's listing reads the directory in one trip", async () => {
       headers,
       redirect: 'manual',
     })
-    if (headers.cookie) {
-      assertEquals(page.status, 302)
-      await page.body?.cancel()
-    } else {
-      assertEquals(page.status, 200)
-      assertStringIncludes(await page.text(), 'href="/recipes/"')
-    }
+    assertEquals(page.status, 200)
+    assertStringIncludes(await page.text(), 'href="/recipes/"')
     assertEquals(
       /hops;dur=(\d+)/.exec(page.headers.get('server-timing') ?? '')?.[1],
       '1',

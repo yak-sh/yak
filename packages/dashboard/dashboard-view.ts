@@ -71,8 +71,8 @@ export type Dashboard = {
 
 type Opening = Pick<Dashboard, 'pending' | 'apps' | 'suggestions'>
 
-// Most opened first, then by name.
-let opened = (a: ListedApp, b: ListedApp) =>
+/** Most opened first, then by name. */
+export let opened = (a: ListedApp, b: ListedApp): number =>
   (b.visits ?? 0) - (a.visits ?? 0) ||
   (a.title || a.slug).localeCompare(b.title || b.slug)
 
@@ -123,23 +123,26 @@ export let INSTALLED = 'data-installed-href'
 // name, and how often it was opened; a press opens it to use. A home-screen
 // yaks.app opens it alone in its own window (`INSTALLED`), as its own
 // address would open in a sheet over that window.
+// `at` is the space's address, or '' on a page already there, whose tiles
+// open in its own window.
 let tile = (
-  view: DashboardView,
+  at: string,
   a: ListedApp,
   first: boolean,
+  installed?: string | null,
 ): El => {
   let path = a.home ? '' : `${a.slug}/`
-  let mark = appMarkImage(`${view.at}/${a.slug}`, a, first)
+  let mark = appMarkImage(`${at}/${a.slug}`, a, first)
   return h(
     Card.Frame,
     {
       key: a.eid,
       mod: 'link',
-      className: 'Dash_App',
+      className: at ? 'Dash_App' : 'Dash_App Dash_App-window',
       'data-search-text': [a.title, a.slug].join(' '),
-      href: `${view.at}/${path}`,
+      href: `${at}/${path}`,
       target: '_self',
-      [INSTALLED]: windowPath(view.space.slug, path) ?? undefined,
+      [INSTALLED]: installed ?? undefined,
     },
     h(
       'span',
@@ -153,6 +156,18 @@ let tile = (
       : null,
   )
 }
+
+/** The tiles of `apps`, for a space answering at `at`. */
+export let appGrid = (
+  at: string,
+  apps: ListedApp[],
+  installed?: (a: ListedApp) => string | null,
+): El =>
+  h(
+    'div',
+    { className: 'Dash_AppGrid' },
+    apps.map((a, i) => tile(at, a, i < FIRST_SCREEN, installed?.(a))),
+  )
 
 /** Search the apps in this Dashboard, including those drawn after opening. */
 export let dashboardSearch = (): El =>
@@ -178,10 +193,10 @@ let appsPart = (
       ),
     ),
     apps.length || pending
-      ? h(
-        'div',
-        { className: 'Dash_AppGrid' },
-        apps.map((a, i) => tile(view, a, i < FIRST_SCREEN)),
+      ? appGrid(
+        view.at,
+        apps,
+        (a) => windowPath(view.space.slug, a.home ? '' : `${a.slug}/`),
       )
       : h(
         'p',

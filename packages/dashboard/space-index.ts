@@ -11,8 +11,8 @@ import { createElement as h, type ReactNode } from 'react'
 import { home } from './page-presentation.ts'
 
 // A space's front door shows the apps whoever is asking may open; account
-// controls never enter it. A member who may change the space is sent to its
-// Dashboard at the apex instead (apps.ts `index`).
+// controls never enter it. A member who may change the space is shown its
+// Dashboard instead (./space-home.ts).
 /** The page's facts: whose space it is, the apps its visitor may open, and
  * who is asking. */
 export type SpaceIndex = {

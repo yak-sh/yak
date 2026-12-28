@@ -45,7 +45,7 @@ import { SENDS } from '@yaks/identity/signin'
 import { NO_MAIL, NO_MAILBOX, NOT_EMAIL } from '@yaks/identity/signin-door'
 import { INVITE_CODE } from '@yaks/dashboard/site-nav'
 import { ours } from '@yaks/identity/authorization'
-import { chatPath, dashboardPath, managePath } from '@yaks/platform/routes'
+import { chatPath, managePath } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
 import { settingsEid as spaceEid } from '@yaks/dashboard/space-pages'
 import { type Agent, AGENTS, agentsOf } from '@yaks/dashboard/agents'
@@ -1363,15 +1363,12 @@ test(
       })
       assertEquals(back.status, 303)
       await back.body?.cancel()
-      // Its page serves again, sending its owner on to its Dashboard.
+      // Its page serves again, its owner's Dashboard.
       let now = await k.at(`${slug}.yaks.app`, '/', {
         headers: { cookie },
         redirect: 'manual',
       })
-      assertEquals(
-        [now.status, now.headers.get('location')],
-        [302, `https://yaks.app${dashboardPath(slug)}`],
-      )
+      assertEquals(now.status, 200)
       await now.body?.cancel()
     } finally {
       await k.stop()

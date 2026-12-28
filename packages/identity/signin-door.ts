@@ -142,6 +142,7 @@ import {
   MOUNT,
   OAUTH,
   onZone,
+  OPERATOR_ICON,
   PASSKEY,
   PASSKEY_ADD,
   PASSKEY_ADD_OPTIONS,
@@ -429,7 +430,7 @@ export type SignIn<E> =
     appSignInPage: (
       req: Request,
       env: E,
-      at: { space: Space; app: App; mount: string },
+      at: { space: Space; app?: App; mount: string },
     ) => Promise<Response>
   }
 
@@ -1028,8 +1029,9 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
      * where it lands on an app. */
     invited?: boolean
     /** Signed in on an app's own page: where they go back to, the space the
-     * cookie is held to (none on our own zone) and the app that brought them. */
-    here?: { to: string; space: string | null; app: string }
+     * cookie is held to (none on our own zone) and the app that brought them,
+     * or the space whose own page it was (`from`). */
+    here?: { to: string; space: string | null; app?: string; from?: string }
   }
 
   // The person is known: the cookie, the space that is theirs, the first-owner
@@ -1060,7 +1062,12 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     // as it was accepted (invite.ts `seated`); else the referral link their
     // browser kept is credited.
     let by = proved?.first && !inviter
-      ? referred(req) ?? (here ? { from_app: here.app } : null)
+      ? referred(req) ??
+        (here?.app
+          ? { from_app: here.app }
+          : here?.from
+          ? { from_space: here.from }
+          : null)
       : null
     let credited = !!inviter || proved?.first && (by || newcomer) &&
         await c.time('referral', () => broughtIn(env, person, newcomer, by))
@@ -1091,9 +1098,10 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     // An app's sign-in mints no space (T-9173), and neither does a browser that
     // is signed in already and only being sent on: a person with a space lands
     // on it, and anybody else on their account page (D-523).
-    let shop = here
+    // A space's own page is yaks.app's sign-in, at that space's address.
+    let shop = here?.app
       ? { app: here.app }
-      : invited
+      : here || invited
       ? undefined
       : await shopFor(env, q, back)
     let own = home || shop || held ? null : dir.own(person)
@@ -1672,7 +1680,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       )
       : errand.to
     if (!to) return lost(env)
-    let here = { to, space: null, app: errand.app }
+    let here = { to, space: null, app: errand.app, from: errand.space }
     return quiet(
       await landed(req, env, { ...arrived, here }, '', errand.to),
     )
@@ -1680,18 +1688,22 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
 
   /** An app's own sign-in page (@yaks/identity/signin-page, D-523), wired to
    * this sign-in: the same asks, limits, guesses and landing as yaks.app's
-   * card, on the app's host. `mount` is the root the app answers at. */
+   * card, on the app's host. `mount` is the root the app answers at. With no
+   * app it is the space's own, for its Dashboard at its root, named by its
+   * address unless its title is public. */
   let appSignInPage = async (
     req: Request,
     env: E,
-    { space, app, mount }: { space: Space; app: App; mount: string },
+    { space, app, mount }: { space: Space; app?: App; mount: string },
   ): Promise<Response> => {
     let root = shownRoot(req, mount)
     let page = new URL(SIGNIN_PAGE.slice(1), root)
-    let name = shownName(space, app, req.headers.has(MOUNT))
+    let name = app
+      ? shownName(space, app, req.headers.has(MOUNT))
+      : space.publicName && space.title || root.host
     // The app's line is read beside its name, and a stranger kept from the
     // name is kept from the line too.
-    let lead = name == (app.title || app.slug)
+    let lead = app && name == (app.title || app.slug)
       ? await meta(env).query(line`.entity.eid=${app.eid}&.app ?signin_page`)
         .then(
           ([row]) => (row as { signin_page?: { lead?: string } })?.signin_page,
@@ -1703,19 +1715,22 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     let here = (to: string) => ({
       to,
       space: domainOf(req, env) ? null : space.eid,
-      app: app.eid,
+      app: app?.eid,
+      from: space.eid,
     })
     let land = async (to: string, arrived: Landing | null, c = clock()) =>
       arrived &&
       quiet(await landed(req, env, { ...arrived, here: here(to) }, '', to, c))
-    let icon = `${page.pathname}?icon&v=${installVersion(app)}`
+    let icon = app
+      ? `${page.pathname}?icon&v=${installVersion(app)}`
+      : hostUrl(env, OPERATOR_ICON)
     return signInPage(
       req,
       {
         name,
         lead: lead?.lead,
         icon,
-        theme: app.theme,
+        theme: app?.theme,
       },
       mount,
       env,
@@ -1729,7 +1744,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         // A preview that can't be read leaves the page naming the app.
         preview: (back) =>
           previewOf(env, back).catch((e) =>
-            void caught(e, { request: 'sign-in preview', app: app.eid })
+            void caught(e, { request: 'sign-in preview', app: app?.eid })
           ),
         note: CODE_NOTE,
         ask: (typed, back) => {
@@ -1751,7 +1766,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
               code,
               q: '',
               back: to,
-              app: true,
+              app: !!app,
             }, c)
             return arrived instanceof Response
               ? null
@@ -1766,7 +1781,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         },
         link: async (t, to) => {
           let once = (await passOf(t, secret(env)))?.once
-          return once ? land(to, await spent(env, req, once, true)) : null
+          return once ? land(to, await spent(env, req, once, !!app)) : null
         },
         ways: async () => [
           ...(await oidc.offered(env)).map(({ name, title, logo }) => ({
@@ -1786,11 +1801,11 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
           return await sendAway(env, secret(env), path, {
             name,
             icon: new URL(icon, root).href,
-            theme: app.theme,
+            theme: app?.theme,
             page: page.href,
             to,
             space: space.eid,
-            app: app.eid,
+            app: app?.eid,
             nonce: crypto.randomUUID(),
           })
         },
@@ -2236,7 +2251,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
               newcomer,
               session,
               browser: instrumentEid(session.via),
-              app: !!errand || !!await appNamed(env, said.q, said.back),
+              app: !!errand?.app || !!await appNamed(env, said.q, said.back),
             })
             let landing = proving(arrived, said.address, newcomer)
             return errand

@@ -68,6 +68,7 @@ import {
   OURS,
   route,
   SIGNIN_PAGE,
+  SPACE_MANIFEST,
   spaced,
 } from '@yaks/platform/routes'
 
@@ -146,6 +147,10 @@ export type Rung<R extends Reading> =
   | ({ to: 'binned'; app: App<R> } & At<R>)
   /** the old builder door, forwarded to the Operator */
   | ({ to: 'build' } & At<R>)
+  /** the space's own sign-in page, where no home app has one */
+  | ({ to: 'signin' } & At<R>)
+  /** what the space's Dashboard installs from, where it is the root */
+  | ({ to: 'manifest' } & At<R>)
   /** the space's index, at `/` */
   | ({ to: 'index' } & At<R>)
   /** the platform's crawler files */
@@ -288,6 +293,12 @@ let stop = async <R extends Reading>(
   // its owner the page that brings it back.
   if (space.trashed) {
     return appApi(pathname) ? { to: 'nothing', ...at } : { to: 'closed', ...at }
+  }
+  // A space with no front page is its own root: its sign-in page and what a
+  // phone installs its Dashboard from are the space's.
+  if (!mount && (!read.home || kernels(read.home))) {
+    if (pathname == SIGNIN_PAGE) return { to: 'signin', ...at }
+    if (pathname == SPACE_MANIFEST) return { to: 'manifest', ...at }
   }
   // Where the dashboard was before it moved to the apex: letters still carry
   // these addresses, so each view is sent on to its new one, query and all. A
