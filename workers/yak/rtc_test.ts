@@ -147,9 +147,12 @@ test('a lease nobody renewed closes its call at Realtime and drops its row', asy
       'x-yak-access': 'public',
       'x-yak-kernel': '1',
     }
+    // Closing the call tells the store its policy revision, and from then on it
+    // refuses the app's metadata sent without one, so a read sends neither.
+    let plain = { 'x-store': 'ada/room', 'x-yak-kernel': '1' }
     let read = async () =>
       await (await store.fetch(
-        new Request('http://store/query?q=.sfu', { headers }),
+        new Request('http://store/query?q=.sfu', { headers: plain }),
       )).json()
     let row = {
       entity: { eid: crypto.randomUUID() },

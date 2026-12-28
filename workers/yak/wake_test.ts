@@ -20,7 +20,7 @@ import { platform, state } from './testing.ts'
 import { meta } from './speaks.ts'
 import type { Wake } from '@yaks/wake/seed'
 import type { Load } from '@yaks/host'
-import { staffedConfig } from './config.ts'
+import { staffedConfig, staffedVersions } from './config.ts'
 import { load } from './load.ts'
 import { API } from '@yaks/cloudflare/analytics'
 import { GIT, GIT_STORE } from '@yaks/store/door'
@@ -76,7 +76,9 @@ test(
         }
         : null
     }) as Load
-    staffedConfig.plugins!.push(configured)
+    // The directory composes the second once its journal's values are versions.
+    let configs = [staffedConfig, staffedVersions]
+    for (let { plugins } of configs) plugins!.push(configured)
     try {
       let p = platform('wake fixture', {
         CLOCK: { ...system, now: () => at('09:00') },
@@ -130,10 +132,9 @@ test(
       assertEquals(seen.length, 2)
       assertEquals(seen[1].fired, { at: iso('09:35') })
     } finally {
-      staffedConfig.plugins!.splice(
-        staffedConfig.plugins!.indexOf(configured),
-        1,
-      )
+      for (let { plugins } of configs) {
+        plugins!.splice(plugins!.indexOf(configured), 1)
+      }
     }
   },
 )
