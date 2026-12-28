@@ -165,4 +165,7 @@ test('a need is met by any feature that does what was asked', () => {
   equal(met('api:./api/form', post('../hub/api/form/volunteer')), true)
   equal(met('api:./api/form', post('./api/apply')), false)
   equal(met('api:./api/blob', post('api/blob/1')), true)
+  let code = (row: string) => [write('main.tsx', `apply({ game, ${row} })`)]
+  equal(met('component:wake', code('wake: due ? { at: due } : null')), true)
+  equal(met('component:wake', code('wake: null')), false)
 })

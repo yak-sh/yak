@@ -166,6 +166,7 @@ export let reached = (f: Feature, actions: readonly Action[]): boolean =>
     }
     if (f.kind == 'component') {
       // `form.notify` is the component `form` with its `notify` written.
+      // Code may write one on a condition: `wake: due ? { at: due } : null`.
       let [comp, prop] = name.split('.')
       return a.name == 'graph_apply' &&
           rows(a.args.bundles).some((b) =>
@@ -173,7 +174,11 @@ export let reached = (f: Feature, actions: readonly Action[]): boolean =>
           ) ||
         name == 'app_role' && a.name == 'role_set' ||
         files(a).some(({ source }) =>
-          new RegExp(`(?:^|[,{]\\s*)['"]?${escaped(comp)}['"]?\\s*:\\s*\\{`)
+          new RegExp(
+            `(?:^|[,{]\\s*)['"]?${
+              escaped(comp)
+            }['"]?\\s*:\\s*(?:[^,{}]*\\?\\s*)?\\{`,
+          )
             .test(source) &&
           (!prop || new RegExp(`\\b${escaped(prop)}['"]?\\s*:`).test(source))
         )
