@@ -307,6 +307,10 @@ export type Log = {
    * of those with these spine ids, leaving out those with the ids in `but`.
    * Without ids it reads every value. */
   naming: (values: string[], ids?: number[], but?: number[]) => string[]
+  /** Begin a look: what this returns answers as `naming` does, but only from
+   * values recorded after now. An entity can have tens of thousands recorded,
+   * too many to read while the write lock is held. */
+  namingSince: () => (values: string[], ids?: number[]) => string[]
   /** Candidate strings still named by surviving recorded values. */
   retained: (values: string[]) => string[]
   /** the host this log writes as ({@link LogOpts.host}) */
@@ -1191,6 +1195,37 @@ export let log = (opts: LogOpts): Log => {
           : [],
       ),
     })).map((r) => String(dec(r.value)))
+  // A value's id is given again once a purge took the newest, and its change's
+  // too, but a transaction's never is: its row outlives a purge. So the newest
+  // value is known by its transaction as well, and where it is gone the written
+  // entities' values are all read.
+  let recorded = (where?: Expr) =>
+    one(select({
+      cols: [as(jf('id'), 'id'), as(jc('tx'), 'tx')],
+      from: table('journal_field', 'jf'),
+      joins: [join(table('journal_change', 'jc'), eq(jc('id'), jf('change')))],
+      ...where ? { where } : {},
+      order: [desc(jf('id'))],
+      limit: lit(1),
+    }))
+  let namingSince = () => {
+    let was = recorded()
+    return (values: string[], ids?: number[]): string[] => {
+      let id = num(was?.id ?? 0)
+      let stands = !was ||
+        num(recorded(eq(jf('id'), val(id)))?.tx) == num(was.tx)
+      if (!stands) return naming(values, ids)
+      return rows(select({
+        cols: [col('value')],
+        from: table('journal_field'),
+        distinct: true,
+        where: and(
+          gt(col('id'), val(id)),
+          among(col('value'), array(values.map((v) => JSON.stringify(v)))),
+        ),
+      })).map((r) => String(dec(r.value)))
+    }
+  }
   let retained = (values: string[]): string[] => {
     let candidates = new Set(values), found = new Set<string>()
     let visit = (value: unknown): void => {
@@ -1226,6 +1261,7 @@ export let log = (opts: LogOpts): Log => {
     purge,
     erase,
     naming,
+    namingSince,
     retained,
     write,
     patches,
@@ -1310,6 +1346,7 @@ export let journal = (
     purge: (_graph, eids) => n.purge(eids),
     erase: (_graph, eids, fields) => n.erase(eids, fields),
     naming: (_graph, values, ids, but) => n.naming(values, ids, but),
+    namingSince: () => n.namingSince(),
     retained: (_graph, values) => n.retained(values),
     admission: () => true,
     requests: ['$journal_from'],

@@ -400,6 +400,11 @@ export type Plugin = {
     ids?: number[],
     but?: number[],
   ) => string[]
+  /** Begin a look: what this returns answers as `naming` does, but only from
+   * values this plugin's history gained after now. */
+  namingSince?: (
+    graph: Graph,
+  ) => (values: string[], ids?: number[]) => string[]
   /** Candidate strings still referenced by this plugin's surviving history. */
   retained?: (graph: Graph, values: string[]) => string[] | Promise<string[]>
   /** Release orphaned content after an explicit purge removed its references. */

@@ -74,6 +74,9 @@ export type Keeper = {
   /** which of these strings it still holds, of every entity or of those with
    * these spine ids, leaving out those with the ids in `but` */
   naming: (values: string[], ids?: number[], but?: number[]) => string[]
+  /** begin a look: what this returns answers as `naming` does, but only from
+   * values kept after now */
+  namingSince?: () => (values: string[], ids?: number[]) => string[]
 }
 
 export type Erasing = {
@@ -554,8 +557,9 @@ export let sweep = async (
     throw new Error('sweeping erased text needs the log of written entities')
   }
   // Where a look began, and what was written since one.
-  type Look = { at: number; saved: Saved }
-  type Since = { ids: number[]; saved: Saved }
+  type Naming = (values: string[], ids?: number[]) => string[]
+  type Look = { at: number; saved: Saved; also: Naming[] }
+  type Since = { ids: number[]; saved: Saved; also: Naming[] }
   // Which of these something names, of everything or of what was written.
   let asked = (shas: string[], since?: Since): string[] => {
     if (!shas.length || since?.ids.length === 0) return []
@@ -568,16 +572,21 @@ export let sweep = async (
         shas,
         since && savedSince(driver, since.saved, since.ids),
       ),
-      ...also.flatMap((k) => k.naming(shas, ids)),
+      ...(since?.also ?? also.map((k) => k.naming))
+        .flatMap((naming) => naming(shas, ids)),
     ]
   }
-  let look = (): Look => ({ at: newest(driver), saved: newestSaved(driver) })
-  let after = ({ at, saved }: Look): Since => {
+  let look = (): Look => ({
+    at: newest(driver),
+    saved: newestSaved(driver),
+    also: also.map((k) => k.namingSince?.() ?? k.naming),
+  })
+  let after = ({ at, ...from }: Look): Since => {
     let ids = wrote(driver, at)
     if (!ids) {
       throw new Error('the log no longer says what was written meanwhile')
     }
-    return { ids: [...ids], saved }
+    return { ids: [...ids], ...from }
   }
   let last = look()
   let held = new Set(asked(shas))

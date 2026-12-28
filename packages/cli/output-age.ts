@@ -74,6 +74,7 @@ export let expireOutput = async (
       ? [{
         erase: (eids, fields) => p.erase!(g, eids, fields),
         naming: (values, ids, but) => p.naming!(g, values, ids, but),
+        ...p.namingSince && { namingSince: () => p.namingSince!(g) },
       }]
       : []
   )

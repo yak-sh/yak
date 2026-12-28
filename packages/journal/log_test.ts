@@ -479,6 +479,23 @@ test('purging the last journal subject keeps its sequence anchor', async () => {
   assert(j.tip() > tip)
 })
 
+test('a look finds a value recorded after it, and none from before', async () => {
+  let { g, j } = wikiGraph()
+  await g.apply([{ entity: { eid: 'p1' }, page: { title: 'before' } }])
+  let since = j.namingSince()
+  await g.apply([{ entity: { eid: 'p2' }, page: { title: 'after' } }])
+  assertEquals(since(['before', 'after']), ['after'])
+})
+
+test("a look finds a value recorded under a purged one's id", async () => {
+  let { g, j } = wikiGraph()
+  await g.apply([{ entity: { eid: 'gone' }, page: { title: 'private' } }])
+  let since = j.namingSince()
+  await purgeEntities(g, ['gone'])
+  await g.apply([{ entity: { eid: 'later' }, page: { title: 'public' } }])
+  assertEquals(since(['public']), ['public'])
+})
+
 test('erasing a field empties it in the log and leaves the rest', async () => {
   let { g, j } = wikiGraph()
   await g.apply([

@@ -309,6 +309,37 @@ test('a write during a sweep is asked about once, not again each window', () => 
   equal(many.looks.length, 2)
 })
 
+// A keeper that says what it gained since a look. It gains the old text, and a
+// row is written, while the sweep first asks it about everything.
+let gaining = await make()
+await gaining.expire(['a'])
+let gained: string[] = [], perEntity = 0
+let gainer: Keeper = {
+  erase: () => [],
+  naming: (_, ids) => {
+    if (ids) perEntity++
+    else {
+      gained.push(address(own))
+      gaining.driver.query({
+        t: 'update',
+        table: 'said',
+        set: { body: val(address(quoted)) },
+      })
+    }
+    return []
+  },
+  namingSince: () => {
+    let from = gained.length
+    return (values) => gained.slice(from).filter((v) => values.includes(v))
+  },
+}
+let gainedSwept = await sweep(gaining.driver, holders, { also: [gainer] })
+test('a keeper is asked only for what it gained since the last look', () => {
+  equal(gainedSwept?.freed, 0)
+  equal(gaining.addresses().includes(address(own)), true)
+  equal(perEntity, 0)
+})
+
 let kept = await make()
 await kept.expire(['a'])
 let journal: Keeper = { erase: () => [], naming: () => [address(own)] }
