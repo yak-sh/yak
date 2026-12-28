@@ -4,6 +4,9 @@
     "https://yak.sh/vocab/core": true
   },
   "title": "page",
+  "nouns": {
+    "feed": "A feed is a source of news, read for what it published since a time."
+  },
   "$defs": {
     "web": {
       "$id": "urn:uuid:216402d4-2d15-45ff-87d3-c89e9b5e60d3",
