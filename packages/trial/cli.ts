@@ -329,6 +329,7 @@ export let commands: CliCommand[] = [{
   run: async (args, host, context) => {
     let { readTextFile } = await import('@yaks/file/io')
     let { human } = await import('@yaks/id')
+    let { relationIn } = await import('@yaks/edge')
     let { wearLayers } = await import('@yaks/persona')
     let { and, eq, list, present } = await import('@yaks/query')
     let { ablated } = await import('./ablate.ts')
@@ -338,7 +339,7 @@ export let commands: CliCommand[] = [{
     )
     let { find } = await import('./round.ts')
     let { eid, worn, say, version } = await wornAs(host, String(args.persona))
-    // The edge including each document, from this persona, its bases or a
+    // The edges including each document, from this persona, its bases or a
     // persona it includes: what adopting a variant without it takes off.
     let personas = new Set([
       ...(await wearLayers(host.storage, host.vocab)(eid))
@@ -351,10 +352,11 @@ export let commands: CliCommand[] = [{
         and(eq('edge.to', list(...docs)), present('contains')),
       )
       : []
-    let edges = new Map(linked.flatMap((b) => {
-      let { from, to } = b.edge as { from: string; to: string }
-      return personas.has(from) ? [[to, b.entity.eid] as const] : []
-    }))
+    let ends = (b: Bundle) => b.edge as { from: Eid; to: Eid }
+    let edges = Map.groupBy(
+      linked.filter((b) => personas.has(ends(b).from)),
+      (b) => ends(b).to,
+    )
     let read = async (path: unknown) =>
       typeof path == 'string' ? JSON.parse(await readTextFile(path)) : undefined
     let served = (eids: Eid[]) => docs.filter((d) => eids.includes(d))
@@ -409,6 +411,7 @@ export let commands: CliCommand[] = [{
       say,
       id: human(host.vocab),
       edges,
+      cites: relationIn(host.vocab, 'cites'),
       version,
       suite: await read(args.suite),
       // Each round of a bisection, and each model's, under its own key, so

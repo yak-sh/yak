@@ -708,6 +708,9 @@ yak trial features plugins/yaks-app/asks.json --provider claude \
   --model claude-haiku-5-5 --only 'finance team' --leave tool:role_set
 ```
 
+Adopting a replaced document puts a new document in its place in each persona
+that holds it. The new one `cites` the old, whose own words stay as they were.
+
 An edit is made in what the runner shows the agent, so the persona and the live
 server stay as they are. Other text that mentions the part is unchanged: with a
 tool left out, a guide page can still name it.

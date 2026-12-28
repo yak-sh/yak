@@ -7,14 +7,17 @@
  * variant is no worse.
  *
  * Each variant says what adopting it writes (`variant{sets}`): the whole
- * persona nothing, a variant without a document the `contains` taken off the
- * edge that includes it, one with a document's text replaced that text, and
+ * persona nothing, a variant without a document the `contains` taken off each
+ * edge that includes it, one with a document's text replaced a new document in
+ * its place that cites it (`instead`), and
  * the guided variant those edges' and its added
  * text after the persona's own. The round names the suite's cases by key and
  * carries none of them.
  * @module
  */
-import type { Bundle, Eid } from '@yaks/graph'
+import { link, type Relation } from '@yaks/edge'
+import type { Bundle, Comp, Eid } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
 import { bodyIn, type Worn } from '@yaks/persona'
 import { docOf, type Edit, edited } from './edit.ts'
 import type { RoundFile, Using } from './skill.ts'
@@ -29,9 +32,12 @@ export type Ablation = {
   say: (worn: Worn) => string
   /** a document's short id (@yaks/id `human`) */
   id: (b: Bundle) => string
-  /** each contained document's eid → the `contains` edge that includes it,
-   * from the persona or a persona it includes */
-  edges: Map<Eid, Eid>
+  /** each contained document's eid → every `contains` edge that includes it,
+   * from the persona, its bases or a persona it includes */
+  edges: Map<Eid, Bundle[]>
+  /** the `cites` relation as the graph's vocabulary declares it (@yaks/edge
+   * `relationIn`), whose identity its links' ids derive from */
+  cites: Relation
   /** the persona's id and a version of its text, keying every variant so
    * another persona's ablation never restates this one's */
   version: string
@@ -91,6 +97,31 @@ let called = (edits: { id: string; with?: string }[]) => {
   }
 }
 
+/// let old = { entity: { eid: 'm' }, doc: { title: 'Say less', body: 'His words, at length.' }, memory: {} }
+/// let rows = instead(old, 'Say less.', [{ entity: { eid: 'e' }, edge: { from: 'p', to: 'm', ord: 2 } }, { entity: { eid: 'f' }, edge: { from: 'q', to: 'm' } }], 'cites')
+/// rows[0].doc -> { title: 'Say less', body: 'Say less.' }
+/// rows.slice(1).map((r) => [r.cites ? 'cites' : 'contains', r.edge.from == rows[0].entity.eid ? 'new' : r.edge.from, r.edge.to == rows[0].entity.eid ? 'new' : r.edge.to, r.edge.ord]) -> [['cites', 'new', 'm', undefined], ['contains', 'p', 'new', 2], ['contains', 'q', 'new', undefined]]
+/** The rows that put `text` where the document `b` stood in each persona its
+ * `edges` include it from: a new document that cites `b`, whose own words are
+ * a record and stay as they were said. */
+export let instead = (
+  b: Bundle,
+  text: string,
+  edges: Bundle[],
+  cites: Relation,
+): Bundle[] => {
+  let eid = derivedEid(`instead|${b.entity.eid}|${text}`)
+  let title = (b.doc as Comp | undefined)?.title
+  return [
+    { entity: { eid }, doc: { ...title ? { title } : {}, body: text } },
+    link(eid, cites, b.entity.eid),
+    ...edges.map((e) => {
+      let { from, ord } = e.edge as { from: Eid; ord?: number }
+      return link(from, 'contains', eid, ord ?? undefined)
+    }),
+  ]
+}
+
 let without = (worn: Worn, gone: (b: Bundle) => boolean): Worn => ({
   ...worn,
   contains: worn.contains.filter((b) => !gone(b)),
@@ -100,15 +131,18 @@ let without = (worn: Worn, gone: (b: Bundle) => boolean): Worn => ({
 /// let worn = { persona: doc('p', 'P'), contains: [doc('a', 'A'), doc('b', 'B')], names: [], tools: [], queries: [], goals: [] } as never
 /// let say = (w: { contains: { entity: { eid: string } }[] }) => w.contains.map((b) => b.entity.eid).join('')
 /// let suite = { key: 's', title: 'S', skill: 'standing', output: ['behavior'], behavior: true, cases: [{ key: 'c', title: 'C', body: '' }] }
-/// let edges = new Map([['a', 'ea'], ['b', 'eb']])
+/// let edges = new Map(['a', 'b'].map((to) => [to, [{ entity: { eid: `e${to}` }, edge: { from: 'p', to } }]]))
 /// let file = ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, guided: { drop: ['b'], add: 'Be brief.' } })
 /// file.variants!.map((v) => [v.key, v.body]) -> [['N-1@x.whole', 'ab'], ['N-1@x.-a', 'b'], ['N-1@x.-b', 'a'], ['N-1@x.guided', 'a\n\nBe brief.']]
 /// file.variants!.map((v) => v.sets) -> [[], [{ entity: { eid: 'ea' }, contains: null }], [{ entity: { eid: 'eb' }, contains: null }], [{ entity: { eid: 'eb' }, contains: null }, { entity: { eid: 'p' }, doc: { body: 'P\n\nBe brief.' } }]]
 /// ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, groups: [[{ part: 'a' }, { part: 'b' }]], probe: true }).bar -> { against: 'N-1@x.whole', drop: 0.1, rise: 0.2, probe: true }
 /// ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, groups: [[{ part: 'a' }, { part: 'b' }]] }).variants!.map((v) => [v.key, v.body]) -> [['N-1@x.whole', 'ab'], ['N-1@x.-a+b', '']]
 /// let words = (w: { contains: { doc: { body: string } }[] }) => w.contains.map((b) => b.doc.body).join('')
-/// let { key: _, ...swap } = ablated({ worn, say: words as never, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, groups: [[{ part: 'a', with: 'C' }]] }).variants![1]
-/// swap -> { title: 'N-1@x with a replaced', body: 'CB', from: 'N-1@x.whole', edits: [{ part: 'a', with: 'C' }], sets: [{ entity: { eid: 'a' }, doc: { body: 'C' } }] }
+/// let { key: _, ...swap } = ablated({ worn, say: words as never, id: (b) => b.entity.eid, edges, cites: 'cites', version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, groups: [[{ part: 'a', with: 'C' }]] }).variants![1]
+/// let { sets, ...rest } = swap
+/// rest -> { title: 'N-1@x with a replaced', body: 'CB', from: 'N-1@x.whole', edits: [{ part: 'a', with: 'C' }] }
+/// sets!.map(({ entity: _, ...row }) => row)[0] -> { contains: null }
+/// sets!.some((row) => row.entity.eid == 'a') -> false
 /// ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite: { ...suite, using: { provider: 'codex', model: 'g' } }, key: 'r', drop: 0.1, rise: 0.2, using: { provider: 'claude', model: 'h' } }).using -> { provider: 'claude', model: 'h' }
 /** The round file of one ablation: the whole persona, then one variant
  * for each group of edits, then the guided variant. */
@@ -116,10 +150,12 @@ export let ablated = (o: Ablation): RoundFile => {
   let whole = `${o.version}.whole`
   let served = [o.worn.persona, ...o.worn.contains]
   let off = (docs: Bundle[]): Bundle[] =>
-    docs.flatMap((b) => {
-      let edge = o.edges.get(b.entity.eid)
-      return edge ? [{ entity: { eid: edge }, contains: null }] : []
-    })
+    docs.flatMap((b) =>
+      (o.edges.get(b.entity.eid) ?? []).map((e) => ({
+        entity: { eid: e.entity.eid },
+        contains: null,
+      }))
+    )
   let own = String((o.worn.persona.doc as { body?: unknown })?.body ?? '')
   let guided = o.guided && {
     key: `${o.version}.guided`,
@@ -164,10 +200,20 @@ export let ablated = (o: Ablation): RoundFile => {
             made.map((m) => m.edit),
           ).variant,
           sets: made.flatMap(({ edit, b }): Bundle[] =>
-            edit.with == null && b != o.worn.persona ? off([b]) : [{
-              entity: { eid: b.entity.eid },
-              [bodyIn(b)]: { body: edit.with ?? '' },
-            }]
+            b == o.worn.persona || b.skill && edit.with != null
+              ? [{
+                entity: { eid: b.entity.eid },
+                [bodyIn(b)]: { body: edit.with ?? '' },
+              }]
+              : [
+                ...off([b]),
+                ...edit.with == null ? [] : instead(
+                  b,
+                  edit.with,
+                  o.edges.get(b.entity.eid) ?? [],
+                  o.cites,
+                ),
+              ]
           ),
         }
       },

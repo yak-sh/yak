@@ -4,11 +4,12 @@
 // variant's `sets` are written where the fleet reads them.
 
 import { equal, ok, test } from '@yaks/testing'
+import { link, relationIn } from '@yaks/edge'
 import { type Graph, mint } from '@yaks/graph'
 import { voice, wear } from '@yaks/persona'
-import { ablated } from './ablate.ts'
+import { ablated, instead } from './ablate.ts'
 import { adopting, adoptWin } from './adopt.ts'
-import { reverting } from './adoption.ts'
+import { restoring, reverting } from './adoption.ts'
 import { gather, load } from './round.ts'
 import type { RoundFile } from './skill.ts'
 import { open, vocab } from './testing.ts'
@@ -206,7 +207,11 @@ test('an ablation win edits the persona as worn, and its revert restores it', as
     worn: (await wear(g.storage, vocab)(p))!,
     say,
     id: (d) => String((d.doc as Any).title),
-    edges: new Map([[a, ea], [b, eb]]),
+    edges: new Map([
+      [a, [{ entity: { eid: ea }, edge: { from: p, to: a } }]],
+      [b, [{ entity: { eid: eb }, edge: { from: p, to: b } }]],
+    ]),
+    cites: relationIn(vocab, 'cites'),
     version: 'Tester@1',
     suite,
     key: 'ablate',
@@ -233,6 +238,39 @@ test('an ablation win edits the persona as worn, and its revert restores it', as
   equal(adoption.adoption.restores, [{ entity: { eid: ea }, contains: {} }])
   await g.apply(reverting(adoption))
   ok((await worn()).includes('Alpha.'))
+})
+
+test('a replaced document gives its place to a new one that cites it, and keeps its words', async () => {
+  let g = await open()
+  let [p, base, a] = [mint(), mint(), mint()]
+  await g.apply([
+    { entity: { eid: p }, persona: {}, doc: { title: 'Tester', body: 'Hi.' } },
+    { entity: { eid: base }, persona: {}, doc: { title: 'Base', body: 'Yo.' } },
+    { entity: { eid: a }, doc: { title: 'Alpha', body: 'Said at length.' } },
+    link(p, 'contains', base),
+    link(p, 'contains', a),
+    link(base, 'contains', a),
+  ])
+  let say = voice(vocab)
+  let worn = async () => say((await wear(g.storage, vocab)(p))!)
+  let rows = [p, base].map((from) => link(from, 'contains', a))
+  let sets = [
+    ...rows.map((e) => ({ entity: e.entity, contains: null })),
+    ...instead(
+      (await g.get([a]))[0],
+      'Short.',
+      rows,
+      relationIn(vocab, 'cites'),
+    ),
+  ]
+  let held = await g.get(sets.map((b) => b.entity.eid))
+  await g.apply(sets)
+  ok((await worn()).includes('Short.'))
+  ok(!(await worn()).includes('Said at length.'))
+  equal(((await g.get([a]))[0] as Any).doc.body, 'Said at length.')
+  await g.apply(restoring(sets, held.filter((b) => b)))
+  ok((await worn()).includes('Said at length.'))
+  ok(!(await worn()).includes('Short.'))
 })
 
 test('a model win sets the model where the role reads it, and its revert puts the old one back', async () => {

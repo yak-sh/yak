@@ -4,6 +4,7 @@ import { aliasDoc, aliases } from '@yaks/alias'
 import { docDoc } from '@yaks/doc'
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { type Graph, graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel/vocab'
 import { keyDoc, keyKeywords, keys } from '@yaks/key'
 import { modelDoc } from '@yaks/model/vocab'
 import { ram } from '@yaks/ram'
@@ -16,6 +17,7 @@ import { trialDoc } from './vocab.ts'
 // round develops is @yaks/persona's.
 /** The vocabulary {@link open}'s graph holds. */
 export let vocab: Vocab = loadVocab([
+  kernelDoc,
   keyDoc,
   aliasDoc,
   docDoc,
