@@ -7,7 +7,7 @@ import type { Comp } from '@yaks/graph'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { declared } from './directory-fixture.ts'
-import { operatorMemory, operatorModel } from './operator-testing.ts'
+import { operatorMemory, operatorModel } from '@yaks/operator/testing'
 import { operating } from './operator-lent.ts'
 import { handleChannels } from './channels-host.ts'
 

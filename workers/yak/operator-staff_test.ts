@@ -7,7 +7,7 @@ import { test } from '@yaks/testing'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { acceptOverview, spacesTool } from '@yaks/operator/operator-staff'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from '@yaks/operator/testing'
 
 let { env } = platform('operator-staff')
 let dir = directoryOf(env.STORE)

@@ -22,7 +22,7 @@ import { setupOf } from '@yaks/speech/choices'
 import { onHere } from '@yaks/serving/speech-account'
 import { handleChannels } from './channels-host.ts'
 import { drain } from '@yaks/operator/operator-drain'
-import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
+import { callable, operatorMemory, operatorModel } from '@yaks/operator/testing'
 import { operating } from './operator-lent.ts'
 
 let fixture = async () => {

@@ -11,7 +11,7 @@ import { toolEid } from '@yaks/tools'
 import { machineOf } from './machine-testing.ts'
 import { operatorContext, operatorRoster } from './operator-lent.ts'
 import { sourceReference } from '@yaks/operator/operator-source'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from '@yaks/operator/testing'
 
 let { box, env, dir, space, ada, bob, person, persona } = await machineOf(
   'operator-relay',

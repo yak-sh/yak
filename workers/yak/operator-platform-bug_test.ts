@@ -1,6 +1,6 @@
 // The Operator's platform_bug report about a break the tracker already has
 // joins that break's bug; only a failure no break records is a bug of its own.
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from '@yaks/operator/testing'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import type { Bundle } from '@yaks/graph'

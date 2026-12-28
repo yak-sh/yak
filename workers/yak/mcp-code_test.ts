@@ -7,7 +7,7 @@ import {
 } from './testing.ts'
 import { directoryOf, stamp } from './directory.ts'
 import { operatorContext } from './operator-lent.ts'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from '@yaks/operator/testing'
 import { compiler } from '../../packages/esbuild/testing.ts'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { coded } from './agent-code.ts'

@@ -13,7 +13,7 @@ import { toolsIn } from '@yaks/vocab/tools'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorContext, operatorRoster } from './operator-lent.ts'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from '@yaks/operator/testing'
 
 let { env } = platform('operator-own')
 let [ada, bea] = [mint(), mint()]

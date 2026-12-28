@@ -7,7 +7,7 @@ import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import type { Env } from './env.ts'
 import type { Ctx } from './tool.ts'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from '@yaks/operator/testing'
 import { resultStore } from './result-tools.ts'
 
 let stores = new Map<string, ReturnType<typeof operatorMemory>>()

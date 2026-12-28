@@ -8,7 +8,7 @@ import { mint } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
 import { connector, fresh, seed, unique } from './probe.ts'
 import { operatorContext, operatorRoster } from './operator-lent.ts'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from '@yaks/operator/testing'
 import { ai } from './testing.ts'
 import type { Env } from './env.ts'
 

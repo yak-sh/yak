@@ -8,7 +8,11 @@ import { evaluate } from '../../packages/code-mode/testing.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
 import { directoryOf } from './directory.ts'
-import { operatorMemory, operatorModel, overheard } from './operator-testing.ts'
+import {
+  operatorMemory,
+  operatorModel,
+  overheard,
+} from '@yaks/operator/testing'
 import { operating } from './operator-lent.ts'
 import { type Approval, digestOf } from '@yaks/operator/operator-approval-card'
 

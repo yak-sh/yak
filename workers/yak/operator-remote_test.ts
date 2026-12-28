@@ -15,7 +15,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { preparedPlatform as platform } from './testing.ts'
 import { handleChannels } from './channels-host.ts'
 import { memoryPlan } from './operator-store.ts'
-import { operatorMemory, operatorModel } from './operator-testing.ts'
+import { operatorMemory, operatorModel } from '@yaks/operator/testing'
 import { operating } from './operator-lent.ts'
 
 let kept = new Map(

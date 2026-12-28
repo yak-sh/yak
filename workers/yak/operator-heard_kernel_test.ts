@@ -19,7 +19,7 @@ import { KERNEL, metaOf } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { idOf } from '@yaks/platform/listing'
 import { operatorContext, operatorRoster } from './operator-lent.ts'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from '@yaks/operator/testing'
 
 let env!: Env
 let k = await fresh({}, (e) => {

@@ -10,7 +10,7 @@ import { whole } from '@yaks/query/core'
 import { toolEid } from '@yaks/tools'
 import { attachmentCore } from '@yaks/operator/operator-graph-tools'
 import { operatorVocab } from './operator-store.ts'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from '@yaks/operator/testing'
 import { GRAPH } from '@yaks/operator/operator-graph'
 import { connector, kernel, seed, signIn } from './probe.ts'
 

@@ -20,7 +20,7 @@ import {
 } from '@yaks/session'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
-import { operatorMemory, operatorModel } from './operator-testing.ts'
+import { operatorMemory, operatorModel } from '@yaks/operator/testing'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { handleChannels } from './channels-host.ts'
