@@ -44,6 +44,11 @@ export let operators: Env['BUILDER'] = {
           return Response.json([{ entity: { eid: sent!.id } }])
         })
       }
+      // Its store read whole by the kernel: it keeps no repair's task yet.
+      if (req.method == 'GET' && path == '/query') {
+        assertEquals(req.headers.get('x-yak-kernel'), '1')
+        return Promise.resolve(Response.json([]))
+      }
       // An Operator that has set nothing speaks as the platform's.
       if (req.method == 'POST' && path == '/operator/settings') {
         return Promise.resolve(Response.json({}))

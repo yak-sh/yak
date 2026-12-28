@@ -9,6 +9,7 @@ import type { Env } from './env.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { ADA, as, SECRET, seeded, visit } from './serving-data-probe.ts'
 import { platform } from './deploy-probe.ts'
+import { operators } from './operator-service-probe.ts'
 import { platform as hosted } from './directory-probe.ts'
 import { call } from './tools.ts'
 import { countedIn, foresee, noted, serve, trackedIn } from './unseen.ts'
@@ -70,8 +71,9 @@ test('only the person who met a failure sees its active repair', async () => {
   await using p = platform(SECRET, {
     BUILDER: {
       idFromName: (name) => name,
-      get: () => ({
+      get: (space) => ({
         fetch: async (r: Request) => {
+          if (r.method == 'GET') return operators.get(space).fetch(r)
           let body = await r.json()
           let sent = Array.isArray(body) ? sendAsked(body) : undefined
           if (sent) {
@@ -114,8 +116,9 @@ test("a draft preview's break is told as that draft's, never as the live app's",
   await using p = platform(SECRET, {
     BUILDER: {
       idFromName: (name) => name,
-      get: () => ({
+      get: (space) => ({
         fetch: async (r: Request) => {
+          if (r.method == 'GET') return operators.get(space).fetch(r)
           let body = await r.json()
           let sent = Array.isArray(body) ? sendAsked(body) : undefined
           if (sent) said.push(sent.say)
