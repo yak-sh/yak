@@ -142,6 +142,25 @@ test('a new invitation shuts out the old one, and a full room takes nobody', asy
   equal((await request('d', at + 'join', next)).status, 409)
 })
 
+test('a host who comes back gets a link that works beside the one they shared', async () => {
+  let room = await open()
+  let at = `rooms/${room.room}/`
+  let invite = async (sent: unknown) =>
+    await (await request('host', at + 'invite', sent)).json()
+  let join = async (who: string, from: { invite: string }) =>
+    (await request(who, at + 'join', { invite: from.invite })).status
+  let [second, third] = await Promise.all([
+    invite({ keep: true }),
+    invite({ keep: true }),
+  ])
+  equal(await join('a', room), 200)
+  equal(await join('b', second), 200)
+  let last = await invite({})
+  equal(await join('c', room), 403)
+  equal(await join('c', third), 403)
+  equal(await join('c', last), 200)
+})
+
 test('a ticketed draft opens a live room from an opaque origin, and its files pass through', async () => {
   let mount = '/game/~k3f9x2ab7q1z/'
   let preview = (path: string, method = 'GET') =>

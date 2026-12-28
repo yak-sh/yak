@@ -22,9 +22,10 @@ export type Door = {
  * address an invitation opens (`/room.html` when left out). */
 export type RoomEnv = { APP: Door; FILES: Door; ROOM_PAGE?: string }
 
-/** A room as its `game_room` row keeps it: the invitation's digest and the
- * seats in the order they were taken. */
-export type Room = { invite: string; seats: string[] }
+/** A room as its `game_room` row keeps it: the newest invitation's digest,
+ * those of the earlier ones that still work, and the seats in the order they
+ * were taken. */
+export type Room = { invite: string; also?: string[]; seats: string[] }
 
 /** What an app says about its rooms. */
 export type RoomRules<A> = {
@@ -183,8 +184,8 @@ let installFiles = new Set([
  * - `POST rooms` hosts a room, for the app's owner or an editor.
  * - `POST rooms/<room>/join` takes a seat with the invitation, or comes back
  *   to the browser's seat.
- * - `POST rooms/<room>/invite` gives the host a new invitation; the old one
- *   stops working.
+ * - `POST rooms/<room>/invite` gives the host a new invitation, and the
+ *   earlier ones stop working unless it is sent `{keep: true}`.
  * - `POST rooms/<room>/action` writes the batch `rules.act` answers.
  * - `GET rooms/<room>/query`, `vocab.json` and `ws` are the seat's page graph
  *   over the room's rows.
@@ -225,7 +226,7 @@ export let rooms = <A>(
       }
       if (
         typeof invitation !== 'string' || !roomId(invitation) ||
-        await digest(invitation) !== state.invite
+        ![state.invite, ...state.also ?? []].includes(await digest(invitation))
       ) return denied()
       if (state.seats.length >= most) return refuse(409, 'This room is full.')
       let seated = await store.guarded([{
@@ -238,15 +239,28 @@ export let rooms = <A>(
     return refuse(409, 'The room changed. Join again.')
   }
 
-  let rotate = async (store: Store, member: Seat) => {
+  // Only digests are kept, so a host who comes back cannot be told the
+  // invitation they shared: they get another, which works beside it (`keep`).
+  let renew = async (store: Store, member: Seat, keep: boolean) => {
     let invite = crypto.randomUUID()
-    return written(
-      store.apply([{
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let state = await roomAt(store, member.room)
+      if (!state) return denied()
+      let renewed = store.guarded([{
         entity: { eid: member.room },
-        game_room: { invite: await digest(invite) },
-      }]),
-      () => packet(member, { invite, host: true }),
-    )
+        game_room: {
+          invite: await digest(invite),
+          also: keep ? [...state.also ?? [], state.invite] : [],
+        },
+        $was: { game_room: { invite: token(state.invite) } },
+      }])
+      let answer = await written(
+        renewed,
+        () => packet(member, { invite, host: true }),
+      )
+      if (!answer.ok || await renewed) return answer
+    }
+    return refuse(409, 'The room changed. Try again.')
   }
 
   let action = async (
@@ -317,7 +331,7 @@ export let rooms = <A>(
     if (
       door === 'invite' && req.method === 'POST' &&
       state.seats[0] === member.seat
-    ) return rotate(store, member)
+    ) return renew(store, member, (await body(req))?.keep === true)
     return refuse(405, 'Choose a room action.')
   }
 }

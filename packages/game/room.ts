@@ -64,11 +64,13 @@ export let rememberRoom = (room: string): void => {
 
 /** The link that brings a friend into the host's room: the app's `room` page
  * with the room and its invitation, asking the worker for an invitation when
- * `member` holds none. The invitation rides in the fragment, which no server
- * sees. */
+ * `member` holds none. Links already shared keep working; to shut them out,
+ * post to the room's `invite` with nothing. The invitation rides in the
+ * fragment, which no server sees. */
 export let inviteLink = async (member: Joined): Promise<URL> => {
   member.invite ??=
-    (await postRoom<Joined>(roomPath(member.room) + 'invite')).invite
+    (await postRoom<Joined>(roomPath(member.room) + 'invite', { keep: true }))
+      .invite
   let url = new URL('room', document.baseURI)
   url.searchParams.set('room', member.room)
   url.hash = new URLSearchParams({ invite: member.invite! }).toString()

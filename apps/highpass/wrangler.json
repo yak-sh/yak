@@ -1,3 +1,4 @@
 {
+  "assets": { "public": ["style.css", "icon.svg"] },
   "vars": { "ROOM_PAGE": "/index.html" }
 }

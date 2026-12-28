@@ -1767,16 +1767,23 @@ export let appPreviews = <E extends PreviewEnv>(
         // The preview is walled (`privateResponse`), so the browser's own
         // storage throws in it; the page gets the platform's, as a sandboxed
         // app's does, kept in the preview's own store.
-        await host.storing(env, space, found.preview, who, mount),
-        { badge: null, draft: found.link },
+        //
+        // A page the draft's worker asked for (its `env.FILES`) is woven on
+        // its way out in the worker's answer, as a release's is, so it gets
+        // no tags, scripts, copy or module map here: a page that ran the
+        // hold on its first paint twice stayed hidden.
+        internal
+          ? ''
+          : await host.storing(env, space, found.preview, who, mount),
+        internal ? null : { badge: null, draft: found.link },
         baseOf(mount, res.headers.get('x-yak-file') ?? to.file.slice(1), false),
         req.url,
         // The draft's own copy, so a preview shows the copy as drafted.
-        await copyFor(env, space, app, req, mount),
+        internal ? null : await copyFor(env, space, app, req, mount),
         undefined,
         app.source,
         internal ? undefined : partialsFor(env, space, app),
-        'modules',
+        internal ? 'worker' : 'modules',
       )
       // The URL already grants this preview. Its opaque-origin document
       // reads the same HTML with no credentials when a draft write arrives.

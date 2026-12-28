@@ -11,7 +11,9 @@ A journey is a live room from `@yaks/game/rooms`, served by `worker.ts`. The app
 is private: its owner or an editor starts a journey, and anyone holding the
 invitation link takes a seat, signed in or not, and comes back to it from the
 same browser. The invitation opens `room`, which `wrangler.json` points at
-`index.html`, so the link opens the game itself.
+`index.html`, so the link opens the game itself. Its `assets.public` lists the
+stylesheet and icon that page loads, which a signed-out guest could not read
+otherwise.
 
 ## State
 

@@ -196,28 +196,52 @@ test('draft worker bindings upload bytes whose rows the live Store cannot read',
 // A worker that answers only its routes passes on the rest with a 404, and
 // the draft's files answer behind it, as they do on the released app.
 let passing = data(`export default {
-  fetch: (req) => new URL(req.url).pathname.endsWith('/ping')
-    ? new Response('pong')
-    : new Response('not found', { status: 404 })
+  fetch: (req, env) => {
+    let { pathname } = new URL(req.url)
+    if (pathname.endsWith('/ping')) return new Response('pong')
+    if (pathname.endsWith('/room')) return env.FILES.fetch('/index.html')
+    return new Response('not found', { status: 404 })
+  }
 }`)
 let { default: router } = await import(
   data(shim().replaceAll('"./worker.js"', JSON.stringify(passing)))
 )
 p.env.DISPATCH = {
-  get: () => ({ fetch: (req: Request) => router.fetch(req, {}, {}) }),
+  get: () => ({
+    fetch: (req: Request) =>
+      router.fetch(
+        req,
+        {},
+        {},
+        (inner: Request) => handler.fetch(inner, p.env),
+      ),
+  }),
 }
 let answered = async (path: string) => {
   let res = await request(path)
   return [res.status, await res.text()]
 }
-let [front, ping, missing] = [
+let [front, ping, missing, room] = [
   await answered(''),
   await answered('ping'),
   await answered('nowhere.png'),
+  await answered('room'),
 ]
 test("a preview worker's 404 passes to the draft's files", () => {
   equal(front[0], 200)
   equal(String(front[1]).includes('A private draft'), true)
   equal(ping, [200, 'pong'])
   equal(missing, [404, 'not found'])
+})
+
+// The hold on a page's first paint keeps it hidden when it runs twice.
+test("a page a draft's worker serves from its files wears the platform's scripts once", () => {
+  let worn = (html: unknown, mark: string) =>
+    String(html).split(mark).length - 1
+  equal(room[0], 200)
+  equal(String(room[1]).includes('A private draft'), true)
+  for (let mark of ["Symbol.for('yaks.hold')", 'id="yak-storage"']) {
+    equal([mark, worn(front[1], mark)], [mark, 1])
+    equal([mark, worn(room[1], mark)], [mark, 1])
+  }
 })

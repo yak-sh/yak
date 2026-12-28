@@ -17,7 +17,7 @@ values, and writes the result in its own batch.
 - `Controls` is the page-only [component](../graph/README.md#data-model) holding
   input state.
 
-The one component it stores is a room's `game_room{invite, seats}`.
+The one component it stores is a room's `game_room{invite, also, seats}`.
 
 ## Randomness, levels and motion
 
@@ -164,8 +164,10 @@ took it, reads only the rows `rules.line(room)` names through the room's own
 query and socket, and relays only what `rules.relay` passes on. An action writes
 the batch `rules.act` answers, or a refusal when it throws `RoomRefused`.
 `rules.open` and `rules.seat` give the rows a room and a seat start with. The
-room's invitation digest and seats live in `game_room`, which only the worker
-reads.
+room's invitation digests and seats live in `game_room`, which only the worker
+reads. A host who comes back gets another invitation from `inviteLink`, and the
+links already shared keep working; `postRoom(roomPath(room) + 'invite')` gives
+one that shuts the earlier ones out.
 
 `@yaks/game/room` is the page's side: `hostRoom`, `joinRoom`, `linkedRoom` (the
 `?room=` and `#invite=` an invitation opens), `rememberRoom`, `inviteLink` and

@@ -142,12 +142,20 @@
       "$id": "urn:uuid:ec7cee1d-643b-4fc9-8dc6-35bb42d9ba84",
       "component": true,
       "type": "object",
-      "description": "A live room (@yaks/game/rooms): the digest of its current invitation and its seats in the order they were taken. Only the app's worker reads it; a seat's query never names it.",
+      "description": "A live room (@yaks/game/rooms): the digests of its invitations and its seats in the order they were taken. Only the app's worker reads it; a seat's query never names it.",
       "properties": {
         "invite": {
           "$id": "urn:uuid:5167524e-bd8f-40b7-b595-e592c49e142c",
           "type": "string",
-          "description": "the SHA-256 digest of the invitation a guest joins with"
+          "description": "the SHA-256 digest of the newest invitation a guest joins with"
+        },
+        "also": {
+          "$id": "urn:uuid:cabb8d55-b6a9-4963-a216-0338e24a0f32",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the digests of earlier invitations that still work"
         },
         "seats": {
           "$id": "urn:uuid:c270ab20-2ab2-41d6-b7cf-107c87d159ce",

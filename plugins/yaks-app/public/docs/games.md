@@ -201,8 +201,17 @@ export default { fetch: rooms({ line, open, seat, act, relay }) }
 
 The worker answers `room`, the address an invitation opens, with `room.html`
 (set `ROOM_PAGE` in wrangler.json's `vars` for another page), and serves the
-manifest and icons to a signed-out guest. Only an owner of the app or an editor
-hosts. On the page, join the room the address names or host one, then watch it:
+manifest and icons to a signed-out guest. The app's other files stay private, so
+list each stylesheet, picture, sound and `copy.json` the room page loads in
+`assets.public`; its scripts load without being listed:
+
+```json
+{ "assets": { "public": ["theme.css", "copy.json", "art/"] } }
+```
+
+Anyone with a listed file's address can read it, so list only what a stranger
+may see. Only an owner of the app or an editor hosts. On the page, join the room
+the address names or host one, then watch it:
 
 ```ts ignore
 import {
@@ -228,7 +237,9 @@ to enable turn controls after the first rows arrive and `watch.refused` to show
 a refusal. Room reads on a timer or after each action are unnecessary. Send an
 action with `postRoom(roomPath(member.room) + 'action', action)`. The host's
 **Copy invite** copies `inviteLink(member)`; **Invite a friend** sends the same
-link with `friends` ([Inviting friends](#inviting-friends)).
+link with `friends` ([Inviting friends](#inviting-friends)). A host who comes
+back gets a new link, and the ones already shared keep working. To shut those
+out, `postRoom(roomPath(member.room) + 'invite')` answers a new `invite`.
 
 In a fight, show every player's and foe's health with `partyPanel`, and let a
 player move by tapping where to go, strike a foe beside them, and revive a
@@ -247,7 +258,9 @@ when you need the private host view. The browser is signed in as you and the
 actions use live data. For a signed-out guest, open the game invitation in a
 fresh Playwright context in the sandbox. For a direct sandbox check of a draft,
 use the link from `app_preview({app, screenshot: false})` as returned, including
-its `~` segment.
+its `~` segment. Every browser that opens a draft's link is the same player, the
+host, so try a second seat after releasing, with a signed-out context for each
+guest.
 
 With two players, disconnect the guest while the host takes a turn. The guest
 should see the new turn on the same seat when the socket reconnects. If a
