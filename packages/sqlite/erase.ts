@@ -484,15 +484,29 @@ let savedNaming = (
 /** Let go of the written-down addresses nothing names any longer, from the
  * blob table and from packs, whose next rewrite leaves them out
  * (@yaks/blob/packs `repack`). Everything is asked before the write lock is
- * taken; under it, only about what was written since. Answers how many it
- * read and how many texts went, or undefined when none were written down. */
+ * taken, what others wrote meanwhile included; under it, only about what was
+ * written since that last look. Answers how many it read and how many texts
+ * went, or undefined when none were written down. */
 export let sweep = async (
   driver: Driver,
   holders: Holder[],
-  { rows = 200_000, window = 100, also = [], signal }: {
+  {
+    rows = 200_000,
+    window = 100,
+    behind = 1000,
+    also = [],
+    rest = (ms) => Math.max(10, ms),
+    signal,
+  }: {
     rows?: number
     window?: number
+    /** how many rows the log of written entities may gain before every address
+     * left is asked about them, rather than each window's own. Well under what
+     * the log keeps, so a long sweep never falls off its end. */
+    behind?: number
     also?: Keeper[]
+    /** how long to rest after a transaction that took so many milliseconds */
+    rest?: (ms: number) => number
     signal?: AbortSignal
   } = {},
 ): Promise<{ read: number; freed: number } | undefined> => {
@@ -502,32 +516,50 @@ export let sweep = async (
   if (!logs(driver, columns)) {
     throw new Error('sweeping erased text needs the log of written entities')
   }
+  // Which of these something names, of everything or of what was written.
+  let asked = (shas: string[], since?: Set<number>): string[] => {
+    if (!shas.length || since?.size === 0) return []
+    let ids = since && [...since]
+    let list = ids && array(ids)
+    return [
+      ...named(driver, columns, shas, list && among(col('entity'), list)),
+      ...savedNaming(driver, shas, list && among(col('entity', 't'), list)),
+      ...also.flatMap((k) => k.naming(shas, ids)),
+    ]
+  }
+  let after = (at: number): Set<number> => {
+    let since = wrote(driver, at)
+    if (!since) {
+      throw new Error('the log no longer says what was written meanwhile')
+    }
+    return since
+  }
   let at = newest(driver)
-  let held = named(driver, columns, shas)
-  for (let sha of savedNaming(driver, shas)) held.add(sha)
-  for (let k of also) for (let sha of k.naming(shas)) held.add(sha)
+  let held = new Set(asked(shas))
+  let unheld = (shas: string[]) => shas.filter((sha) => !held.has(sha))
+  let hold = (shas: string[]) => {
+    for (let sha of shas) held.add(sha)
+  }
   let freed = 0
   for (let i = 0; i < shas.length && !signal?.aborted; i += window) {
-    if (i) await sleep(10)
     let mine = shas.slice(i, i + window)
+    // Where to look from is read first, so a write during a look is seen by
+    // the next one.
+    let now = newest(driver), since = after(at)
+    if (now - at > behind) {
+      hold(asked(unheld(shas.slice(i)), since))
+      at = now
+      now = newest(driver)
+      since = after(at)
+    }
+    hold(asked(unheld(mine), since))
+    let began = performance.now()
     freed += unit(driver, () => {
-      let since = wrote(driver, at)
-      if (!since) {
-        throw new Error('the log no longer says what was written meanwhile')
-      }
-      let free = mine.filter((sha) => !held.has(sha))
-      let again = named(driver, branches(columns), free, ofBranch())
-      if (since.size) {
-        let ids = array([...since])
-        let more = named(driver, columns, free, among(col('entity'), ids))
-        for (let sha of more) again.add(sha)
-        for (
-          let sha of savedNaming(driver, free, among(col('entity', 't'), ids))
-        ) again.add(sha)
-        for (let k of also) {
-          for (let sha of k.naming(free, [...since])) again.add(sha)
-        }
-      }
+      let free = unheld(mine)
+      let again = new Set([
+        ...named(driver, branches(columns), free, ofBranch()),
+        ...asked(free, after(now)),
+      ])
       let gone = free.filter((sha) => !again.has(sha))
       driver.query({
         t: 'delete',
@@ -538,6 +570,9 @@ export let sweep = async (
       settled(driver, mine)
       return gone.length
     })
+    if (i + window < shas.length) {
+      await sleep(rest(performance.now() - began), signal)
+    }
   }
   return { read: shas.length, freed }
 }

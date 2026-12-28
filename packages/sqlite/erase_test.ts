@@ -1,6 +1,6 @@
 import { type Comp, graph, type Storage } from '@yaks/graph'
 import { equal, ok, test } from '@yaks/testing'
-import { col, eq, scan, type Stmt } from '@yaks/sql'
+import { col, eq, scan, type Stmt, val } from '@yaks/sql'
 import { blobKeywords, blobs, blobSchema, memoryBlobs } from '@yaks/blob'
 import { blobRead, sqliteBlobs } from '@yaks/blob/sqlite'
 import { packedScalar, packedText, packSchema, repack } from '@yaks/blob/packs'
@@ -199,6 +199,69 @@ test('a text named again before the sweep stays', async () => {
   equal((await sweep(raced.driver, holders))?.freed, 0)
   let [late] = raced.db.get(['late'], ['said'])
   equal((late.said as Comp).body, own)
+})
+
+// A sweep that others write during. `during` runs at each look, told whether
+// the write lock is held; the looks it answers are what the sweep asked.
+let busy = async (
+  during: (write: (text: string) => void, look: number) => void,
+  eids = ['a'],
+  opts: Parameters<typeof sweep>[2] = {},
+) => {
+  let it = await make()
+  await it.expire(eids)
+  let { driver } = it, locked = false
+  let looks: { locked: boolean; ids?: number[] }[] = []
+  let query = driver.query.bind(driver)
+  driver.query = (s) => {
+    let rows = query(s)
+    // In memory a unit is a savepoint, where a file's takes the write lock.
+    if (s.t == 'savepoint') locked = true
+    if (s.t == 'release' || s.t == 'rollback') locked = false
+    return rows
+  }
+  let write = (text: string) =>
+    void query({
+      t: 'update',
+      table: 'said',
+      set: { body: val(address(text)) },
+    })
+  let keeper: Keeper = {
+    erase: () => [],
+    naming: (_, ids) => {
+      looks.push({ locked, ids })
+      during(write, looks.length)
+      return []
+    },
+  }
+  let did = await sweep(driver, holders, { ...opts, also: [keeper] })
+  return { did, looks, addresses: it.addresses() }
+}
+
+let early = await busy((write, look) => look == 1 && write(own))
+test('what others wrote during a sweep is asked about before the lock', () => {
+  equal(early.did?.freed, 0)
+  equal(early.addresses.includes(address(own)), true)
+  equal(early.looks.some((l) => l.locked), false)
+})
+
+let between = await busy((write, look) => {
+  if (look == 1) write(quoted)
+  if (look == 2) write(own)
+})
+test('a write between the last look and the lock is asked about under it', () => {
+  equal(between.did?.freed, 0)
+  equal(between.addresses.includes(address(own)), true)
+})
+
+let many = await busy(
+  (write, look) => look == 1 && write(quoted),
+  ['a', 'b', 'd'],
+  { window: 1, behind: 0 },
+)
+test('a write during a sweep is asked about once, not again each window', () => {
+  equal(many.did?.freed, 3)
+  equal(many.looks.length, 2)
 })
 
 let kept = await make()

@@ -154,7 +154,9 @@ export let expireOutput = async (
   let freed = 0
   let turn = o.turn ?? ((body) => body())
   while (!check && !signal?.aborted) {
-    let did = await turn(() => sweep(driver, o.holders, { also, signal }))
+    let did = await turn(() =>
+      sweep(driver, o.holders, { also, rest: resting, signal })
+    )
     if (!did) break
     freed += did.freed
   }
