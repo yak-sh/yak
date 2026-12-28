@@ -148,6 +148,29 @@ sessions opened for it. `@yaks/browser/machine` supplies sessions from an
 attached machine instead, through the relay in `@yaks/browser/machine-relay` and
 the packets in `@yaks/browser/machine-wire`.
 
+## Films
+
+`film` from `@yaks/browser/film` films a page over a DevTools session at an even
+frame rate, however slowly the browser draws. It takes over the page's clocks
+(film-page.ts): `performance.now`, `Date`, timers, animation frames and CSS
+animations move one frame at a time, and each frame is drawn and captured before
+the next. An `AudioContext` is rendered offline in the same steps, so its sound
+stays in time with the picture. `<audio>` and `<video>` elements and a worker's
+own clock are not stepped.
+
+A script is JSON. Times are seconds of the film's time, and keys are
+`KeyboardEvent.code`s.
+
+- `ready`: an expression awaited before the film's clock starts.
+- `enter`: steps that get into the page, unfilmed.
+- `entered`: an expression awaited after them, unfilmed.
+- `settle`: seconds that then pass unfilmed; 2 unless named.
+- `play`: the filmed steps, each `{"at": 1, "key": "KeyW", "for": 2}` or
+  `{"at": 1, "eval": "expression"}`.
+- `watch`: an expression `yak admin film --scout` prints beside each frame.
+
+`yak admin film` (@yaks/admin) runs one; apps/vale/film.json is an example.
+
 ## Attach a browser machine
 
 The space owner registers the machine with `machine_register`. Generate a

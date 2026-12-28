@@ -15,6 +15,48 @@ export let globals: CliFacet['globals'] = Object.fromEntries(
 
 export let commands: CliCommand[] = [{
   noun: 'admin',
+  verb: 'film',
+  title: 'Film a page at an even 60 frames a second, with its sound',
+  description:
+    "Film a page of yaks.app, signed in as a test account, to an MP4. The page's clock moves one frame at a time and each frame is drawn before the next, so the film is even however slowly the browser draws; the wait grows with the length and the size. The script is a JSON file saying how to get into the page and what to press (@yaks/browser README, Films). Scout first: it draws one frame a second into a directory.\n\n  yak admin film https://yourname.yaks.app/vale/ --script apps/vale/film.json --scout --to .scratch/scout\n  yak admin film https://yourname.yaks.app/vale/ --script apps/vale/film.json --size 1080x1920 --seconds 20 --to ~/shared/film/short.mp4",
+  positional: ['url'],
+  name: 'admin_film',
+  globals: ['as'],
+  inputSchema: {
+    type: 'object',
+    properties: {
+      url: { type: 'string', description: 'the page' },
+      size: {
+        type: 'string',
+        description: 'width x height; 1920x1080 unless named',
+      },
+      seconds: { type: 'number', description: 'the length; 20 unless named' },
+      script: { type: 'string', description: 'the JSON file of steps to play' },
+      to: {
+        type: 'string',
+        description: 'the MP4 to write, or the directory a scout writes to',
+      },
+      scout: {
+        type: 'boolean',
+        description: 'draw one frame a second, to check the steps',
+      },
+      machine: {
+        type: 'string',
+        description:
+          'the container with Chromium, as <ssh host>/<container id>; pve/117 unless named',
+      },
+      as: {
+        type: 'string',
+        description: 'the test account to play as; checks unless named',
+      },
+    },
+    required: ['url'],
+    additionalProperties: false,
+  },
+  run: async (args, host, context) =>
+    (await import('./film.ts')).filming()(args, host, context),
+}, {
+  noun: 'admin',
   verb: 'throwaway',
   title: 'Run one command as a throwaway test account',
   description:

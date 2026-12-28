@@ -1,0 +1,96 @@
+{
+  "ready": "globalThis.mossvale && document.querySelector('.Hero')",
+  "enter": [
+    {
+      "eval": "{ let g = mossvale.game, back = g.resume; g.resume = () => back({ level: 'mossvale', x: 163, z: 116 }); let w = mossvale.world, tick = w.tick; w.tick = (t, dt) => tick(168, dt) } [...document.querySelectorAll('.Hero')].find((e) => e.textContent.includes('Sorrel')).click()"
+    },
+    {
+      "key": "AltLeft"
+    }
+  ],
+  "entered": "!document.querySelector('.Gate') && mossvale.frame",
+  "settle": 6,
+  "watch": "(({ body: b, mobs }) => JSON.stringify({ x: +b.x.toFixed(1), z: +b.z.toFixed(1), day: +mossvale.world.day.toFixed(2), reach: +mossvale.cam.reach.toFixed(1), near: mobs.filter((m) => !m.down).map((m) => [m.beast.slice(0, 4), Math.round(m.body.x - b.x), Math.round(m.body.z - b.z)]).filter(([, x, z]) => Math.hypot(x, z) < 35) }))(mossvale.frame)",
+  "play": [
+    {
+      "at": 0,
+      "eval": "mossvale.cam.dist = 7"
+    },
+    {
+      "at": 0.5,
+      "eval": "{ let walking = false, walk = (on) => { if (on == walking) return; walking = on; document.querySelector('.Stage').dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: 'KeyW', key: 'w', bubbles: true })) }; let road = [[163, 114], [163, 70]], began = performance.now(); let turn = (x, z, k) => { let { cam, frame: { body: b } } = mossvale, off = Math.atan2(x - b.x, z - b.z) + Math.PI - cam.yaw; cam.yaw += Math.atan2(Math.sin(off), Math.cos(off)) * k }; let hunt = () => { requestAnimationFrame(hunt); let { cam, frame: f } = mossvale, b = f.body; if (performance.now() - began > 13500) { if (road.length > 1 && Math.hypot(road[0][0] - b.x, road[0][1] - b.z) < 1.5) road.shift(); walk(true); return turn(...road[0], 0.06) } let far = (m) => Math.hypot(m.body.x - b.x, m.body.z - b.z); let m = f.mobs.filter((m) => !m.down && far(m) < 25).sort((a, c) => far(a) - far(c))[0]; walk(!m || far(m) > 1.7); if (!m) return; turn(m.body.x, m.body.z, 0.07) }; hunt() }"
+    },
+    {
+      "at": 3.5,
+      "key": "KeyF"
+    },
+    {
+      "at": 4.2,
+      "key": "KeyF"
+    },
+    {
+      "at": 4.9,
+      "key": "KeyF"
+    },
+    {
+      "at": 5.6,
+      "key": "KeyF"
+    },
+    {
+      "at": 6.3,
+      "key": "KeyF"
+    },
+    {
+      "at": 7.0,
+      "key": "KeyF"
+    },
+    {
+      "at": 7.7,
+      "key": "KeyF"
+    },
+    {
+      "at": 8.4,
+      "key": "KeyF"
+    },
+    {
+      "at": 9.1,
+      "key": "KeyF"
+    },
+    {
+      "at": 9.8,
+      "key": "KeyF"
+    },
+    {
+      "at": 10.5,
+      "key": "KeyF"
+    },
+    {
+      "at": 11.2,
+      "key": "KeyF"
+    },
+    {
+      "at": 11.9,
+      "key": "KeyF"
+    },
+    {
+      "at": 12.6,
+      "key": "KeyF"
+    },
+    {
+      "at": 13.3,
+      "key": "KeyF"
+    },
+    {
+      "at": 6,
+      "key": "Digit1"
+    },
+    {
+      "at": 13,
+      "key": "Digit1"
+    },
+    {
+      "at": 17.5,
+      "key": "Space"
+    }
+  ]
+}

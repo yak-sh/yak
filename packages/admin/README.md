@@ -680,6 +680,21 @@ The keyboard step shrinks the window by the keyboard's height, which is what a
 phone does for a page that asks to be resized; a headless browser has no
 on-screen keyboard of its own.
 
+## Filming a page
+
+`film` films a page of yaks.app at 60 frames a second with its sound, signed in
+as a test account (@yaks/browser, Films). Chromium runs in a container on
+another host (`--machine <ssh host>/<container id>`) as a low-priority unit that
+ends with the command; `ffmpeg` encodes here. That container draws WebGL on the
+CPU, so a film takes far longer to make than to watch: 2 seconds of Mossvale at
+1080x1920 took 284 seconds. Run `--scout` first: it draws one frame a second
+into a directory, to check the steps.
+
+```sh
+yak admin film https://yourname.yaks.app/vale/ --script apps/vale/film.json --scout --to .scratch/scout
+yak admin film https://yourname.yaks.app/vale/ --script apps/vale/film.json --size 1080x1920 --seconds 20 --to ~/shared/film/short.mp4
+```
+
 ## OAuth clients
 
 `yak admin client` reads the supplied 1Password references in the terminal
