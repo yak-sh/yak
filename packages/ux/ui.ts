@@ -21,6 +21,7 @@ import { Submit, submitAt, type SubmitProps } from './Submit.ts'
 import { Fields, type FieldSpec } from './Fields.ts'
 import { put } from './field-values.ts'
 import { Text } from './Text.ts'
+import { Part } from './Part.ts'
 import { Save } from './Save.ts'
 import { Sort, sortAt } from './Sort.ts'
 import { Button, Form, Notice, Table, Transcript } from '@yaks/ui/parts'
@@ -240,6 +241,38 @@ let SubmitSample = (): JSX.Element => {
   return h(Submit<object>, props)
 }
 
+// A part drawn from a page graph that declares its own `Sample` component.
+let PartSample = (): JSX.Element => {
+  let vocab = loadVocab([uxDoc, domain])
+  let front = useMemo(
+    () => client(vocab, [], { vault: false, wireVault: false }),
+    [],
+  )
+  useEffect(() => () => front.close(), [])
+  let host = useMemo((): Host => ({
+    vocab,
+    front,
+    drafts: heldDrafts(),
+    write: () => {},
+    name: (eid) => eid,
+    id: (e) => e.entity.eid,
+    kind: () => 'sample',
+    when: (at) => at,
+    find: () => Promise.resolve([]),
+  }), [])
+  return h(
+    Ux,
+    { host, at: 'guide/Part' },
+    h(Part, {
+      part: {
+        view: 'Tile',
+        bundle: { Sample: { title: 'Draw the map' } },
+        name: 'sample',
+      },
+    }),
+  )
+}
+
 // Specimen drafts belong to the guide; an app supplies its persistent desk.
 let Sample = (
   { part }: { part: 'Edit' | 'Text' | 'Submit' },
@@ -303,6 +336,13 @@ export let kit: Kit = defineKit({
           }),
         ),
       ]],
+    },
+    Part: {
+      Component: Part,
+      description:
+        'A part of a reply, drawn in place: an entity, a query’s rows, or a bundle not yet stored.',
+      specimens: () => [['Part, a bundle not yet stored', h(PartSample, {})]],
+      state: [],
     },
     Disclosure: {
       Component: Disclosure,

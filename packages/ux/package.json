@@ -192,6 +192,7 @@
     "@yaks/fts": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/id": "0.2.43",
+    "@yaks/markdown": "0.2.43",
     "@yaks/model": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/render": "0.2.43",

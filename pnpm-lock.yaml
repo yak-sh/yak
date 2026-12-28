@@ -10134,6 +10134,9 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
+      '@yaks/markdown':
+        specifier: 0.2.43
+        version: link:../markdown
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model

@@ -54,6 +54,9 @@ export type Registration = {
   view: string
   namespace?: Namespace
   match: Query | true
+  /** What the view draws, for a model to choose it by, and what it takes. */
+  description?: string
+  schema?: unknown
   /** Additional entities this view reads, supplied by the host. */
   needs?: (bundle: Bundle) => string[]
 }

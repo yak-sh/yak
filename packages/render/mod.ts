@@ -326,3 +326,15 @@ export function actions<R extends Registration, A, E>(
 }
 
 export { type Prepared, prepared, rendering } from './prepare.ts'
+
+/** The renderers of a view that say what they draw: their description, and
+ * what they take, for a model to choose a view by. */
+export let described = (
+  registry: { renderers: readonly Registration[] },
+  view: string,
+): { description: string; schema?: unknown }[] =>
+  registry.renderers.flatMap((r) =>
+    r.view == view && r.description
+      ? [{ description: r.description, schema: r.schema }]
+      : []
+  )

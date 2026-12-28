@@ -364,11 +364,22 @@ let page = <Node>(b: Bundle, h: H<Node>, ctx: RenderContext<Node>): Node => {
   )
 }
 
+// A part of a reply is the tile every entity stands for, drawn the same.
+let part = <Node>(b: Bundle, h: H<Node>, ctx: RenderContext<Node>): Node =>
+  tile(b, h, ctx)
+
 /** The views any entity has. Register a package's own views ahead of these. */
 export let views: Registry = define([
   { view: 'Title', match: true, render: title },
   { view: 'Title', match: parse('.edge'), render: sentence },
   { view: 'Tile', match: true, render: tile },
+  {
+    view: 'Part',
+    match: true,
+    render: part,
+    description:
+      'An entity as a tile: its id, title and status, linked to its page.',
+  },
   { view: 'Inline', match: true, render: inline },
   { view: 'Facts', match: true, render: facts },
   { view: 'Comment', match: parse('.comment'), render: comment },
