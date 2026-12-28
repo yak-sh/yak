@@ -1,21 +1,10 @@
-/** A support thread drawn on a page of its own: the conversation, what the
+/** A support thread drawn on a page of its own: a card a message, what the
  * visitor saw, and the box that adds to it. It works with no script, so it
  * draws every message, and its box is a form the page's address takes.
  * @module */
-import { createElement as h, type ReactElement, type ReactNode } from 'react'
-import {
-  Button,
-  Composer,
-  ErrorNotice,
-  Form,
-  More,
-  Stack,
-  Time,
-  Transcript,
-} from '@yaks/ui/parts'
+import { createElement as h, type ReactNode } from 'react'
+import { Button, Card, Composer, ErrorNotice, Form, Time } from '@yaks/ui/parts'
 import { markdown } from '@yaks/ui/prose'
-import { Conversation } from '@yaks/ux/conversation'
-import { line } from './line.ts'
 import type { Page } from './page.ts'
 import { forApp } from './routing.ts'
 import { type Fix, type Message, named, team, type Thread } from './thread.ts'
@@ -24,64 +13,69 @@ import { type Fix, type Message, named, team, type Thread } from './thread.ts'
  * their last words were not taken. */
 export type Reading = { me: string; answers?: boolean; error?: string }
 
-// Who said a message, unless the reader did.
+// Who said a message, to the one reading it.
 let speaker = (
   t: Thread,
   m: Pick<Message, 'from' | 'person'>,
   me: string,
-): string | undefined =>
+): string =>
   m.from == 'platform'
     ? team(t)
     : m.person && m.person == me
-    ? undefined
+    ? 'You'
     : forApp(t)
     ? 'Visitor'
     : 'Someone in its space'
 
-// A commit links to its page, by its title. A fix with nothing to say of
-// itself is left out.
-let fixed = (fixes: Fix[]): ReactNode => {
-  let told = fixes.filter((f) => f.title || f.href || f.where)
-  return told.length
-    ? h(
-      Transcript.Meta,
-      null,
-      h(
-        'span',
-        null,
+// A commit links to its page, by its title, and says how far it has got. A
+// fix with nothing to say of itself is left out.
+let told = (fixes: Fix[]) => fixes.filter((f) => f.title || f.href || f.where)
+let fixed = (f: Fix): ReactNode => [
+  f.href ? h('a', { key: f.eid, href: f.href }, named(f)) : named(f),
+  f.where ? ` (${f.where})` : '',
+]
+
+// One message: who said it and when, its words, and the fix it links.
+let message = (
+  t: Thread,
+  m: Pick<Message, 'eid' | 'from' | 'person' | 'at' | 'words' | 'fixes'>,
+  me: string,
+) =>
+  h(
+    Card,
+    {
+      key: m.eid,
+      title: speaker(t, m, me),
+      subtitle: m.at ? h(Time, { at: m.at }) : null,
+    },
+    h('div', { className: 'Support_Words' }, markdown(m.words)),
+    told(m.fixes).length
+      ? h(
+        'p',
+        { className: 'Support_Fix' },
         'Fix: ',
-        ...told.flatMap((f, i) => [
-          i ? ', ' : '',
-          f.href ? h('a', { key: f.eid, href: f.href }, named(f)) : named(f),
-          f.where ? ` (${f.where})` : '',
-        ]),
-      ),
-    )
-    : null
-}
+        ...told(m.fixes).flatMap((f, i) => [i ? ', ' : '', fixed(f)]),
+      )
+      : null,
+  )
 
 let saw = (page: Page): ReactNode =>
   h(
-    More,
-    { 'data-private': '' },
-    h(More.Summary, null, 'What the visitor saw'),
-    h(
-      More.Body,
-      null,
-      page.screenshot
-        ? h(
-          'a',
-          { href: page.screenshot },
-          h('img', {
-            src: page.screenshot,
-            alt: 'Screenshot sent with the feedback',
-            loading: 'lazy',
-            style: { maxWidth: '100%' },
-          }),
-        )
-        : null,
-      page.trail.length ? h(More.Value, null, page.trail.join('\n')) : null,
-    ),
+    'details',
+    { className: 'Support_Page', 'data-private': '' },
+    h('summary', null, 'What the visitor saw'),
+    page.screenshot
+      ? h(
+        'a',
+        { href: page.screenshot },
+        h('img', {
+          src: page.screenshot,
+          alt: 'Screenshot sent with the feedback',
+          loading: 'lazy',
+        }),
+      )
+      : null,
+    h('ol', null, page.trail.map((step, i) => h('li', { key: i }, step))),
   )
 
 let box = (t: Thread, { me, answers }: Reading) =>
@@ -116,49 +110,32 @@ let box = (t: Thread, { me, answers }: Reading) =>
       : null,
   )
 
-/** The thread as its reader sees it. */
-export let threadView = (t: Thread, reading: Reading): ReactElement => {
-  let opening = { from: 'person' as const, person: t.person }
-  let lines = [
-    line(
-      t.eid,
-      markdown(t.words),
-      t.at,
-      speaker(t, opening, reading.me),
-      t.page && (t.page.screenshot || t.page.trail.length) ? saw(t.page) : null,
-    ),
-    ...t.messages.map((m) =>
-      line(
-        m.eid,
-        markdown(m.words),
-        m.at,
-        speaker(t, m, reading.me),
-        fixed(m.fixes),
+/** The thread as its reader sees it: what opened it, each message after it,
+ * how it ended, and the box that adds to it. */
+export let threadView = (t: Thread, reading: Reading): ReactNode =>
+  h(
+    'div',
+    { className: 'Support', 'data-replay-block': '' },
+    message(t, {
+      eid: t.eid,
+      from: 'person',
+      person: t.person,
+      at: t.at,
+      words: t.words,
+      fixes: [],
+    }, reading.me),
+    t.page && (t.page.screenshot || t.page.trail.length) ? saw(t.page) : null,
+    t.messages.map((m) => message(t, m, reading.me)),
+    t.completed
+      ? h(
+        'p',
+        { className: 'Support_Meta' },
+        'Marked done',
+        t.completed.at
+          ? [' · ', h(Time, { key: 'at', at: t.completed.at })]
+          : null,
       )
-    ),
-  ]
-  return h(
-    Stack,
-    { 'data-replay-block': '' },
-    h(Conversation, {
-      role: 'log',
-      'aria-label': t.title,
-      e: { entity: { eid: t.eid }, Conversation: { take: lines.length } },
-      onChange: () => {},
-      lines,
-      reserveActivity: false,
-      now: t.completed
-        ? h(
-          'span',
-          null,
-          'Marked done',
-          t.completed.at
-            ? [' · ', h(Time, { key: 'at', at: t.completed.at })]
-            : null,
-        )
-        : undefined,
-    }),
+      : null,
     reading.error ? h(ErrorNotice, null, reading.error) : null,
     box(t, reading),
   )
-}

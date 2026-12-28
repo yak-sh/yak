@@ -856,7 +856,7 @@ test('a commit fix is shown as branch-only, on main, and then live without editi
   }
   let path = `/support/${thread}`
   let page = (await opened(path, me.cookie)).document
-  let fixes = [...page.querySelectorAll('.Transcript_Meta')]
+  let fixes = [...page.querySelectorAll('.Support_Fix')]
     .filter((p) => p.textContent?.startsWith('Fix:')).map((p) => [
       p.textContent,
       p.querySelector('a')?.getAttribute('href') ?? null,

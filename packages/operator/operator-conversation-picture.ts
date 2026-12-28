@@ -21,7 +21,12 @@ import {
 import type { TalkRead } from './operator-conversation.ts'
 import { talk, talkRead } from './operator-view.ts'
 import { type OperatorAside } from './operator-aside.ts'
-import { activeWork, activitySteps, workNames } from './operator-tool-work.ts'
+import {
+  activeWork,
+  activitySteps,
+  OPERATOR,
+  workNames,
+} from './operator-tool-work.ts'
 import { CONVERSATION } from './talk-views.ts'
 
 /** Entries and related graph data for a conversation. Only the runtime
@@ -94,7 +99,9 @@ let pageOf = (
   ])
   let aside: OperatorAside = {
     active: work,
-    turn: self === undefined ? turnOf(working, workNames(names)) : null,
+    turn: self === undefined
+      ? turnOf(working, workNames(names), undefined, OPERATOR)
+      : null,
     helpers: ordered(
       [
         ...(seen.helpers ?? []).flatMap((h) => h.line ? [h.line] : []),
@@ -120,7 +127,7 @@ let pageOf = (
         read: talkRead(about, working, names, seen, { ...window, shown }),
       }
       : { html: talk(about, working, names, seen, window) },
-    now: now(working, workNames(names)),
+    now: now(working, workNames(names), true, undefined, OPERATOR),
     aside,
   }
 }

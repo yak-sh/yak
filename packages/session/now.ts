@@ -227,12 +227,14 @@ let atWork = (entries: Bundle[], marks?: Marks) =>
 
 /** What the session is doing now, in a line; nothing once it ended, however
  * it ended: its lines say how. Between calls `words` says the last step's
- * words ahead of thinking; without it, only that it thinks. */
+ * words ahead of thinking; without it, only that it thinks. `who` names who
+ * is answering, in a notice that a reply is held up. */
 export let now = (
   entries: Bundle[],
   names: Names,
   words = true,
   marks?: Marks,
+  who?: string,
 ): string => {
   if (!atWork(entries, marks)) return ''
   let latest = entries.findLast((b) => b.ask || theirs(b))
@@ -240,11 +242,12 @@ export let now = (
     let on = comp(latest, 'provisional')?.resume_on
     return progress({ state: 'retry', waiting: !!on }, {
       kept: 'Your message is saved.',
-      pending:
-        'The model didn’t finish the reply and will try again automatically.',
+      pending: who
+        ? `The model didn’t finish the reply. ${who} will try again automatically.`
+        : 'The model didn’t finish the reply and will try again automatically.',
       waiting: on == 'funds'
-        ? 'The reply will resume when the space has funds again.'
-        : 'The reply will resume when your machine reconnects.',
+        ? `${who ?? 'The reply'} will resume when the space has funds again.`
+        : `${who ?? 'The reply'} will resume when your machine reconnects.`,
       failed: 'The model stopped before finishing the reply.',
     }).message
   }
@@ -304,8 +307,9 @@ export let turnOf = (
   entries: Bundle[],
   names: Names,
   marks?: Marks,
+  who?: string,
 ): Turn | null => {
-  let what = now(entries, names, true, marks)
+  let what = now(entries, names, true, marks, who)
   if (!what) return null
   let open = unanswered(entries)
   return { what, since: at(open[0] ?? entries.at(-1)) }
@@ -371,13 +375,15 @@ export let helperLine = (
     fork?: boolean
     place?: Place
     marks?: Marks
+    /** who answers in it, for a notice that its reply is held up */
+    who?: string
     href?: string
     runs?: string
     model?: string
   },
   names: Names,
 ): HelperLine => {
-  let { entries, fork, place, marks, ...of } = helper
+  let { entries, fork, place, marks, who, ...of } = helper
   let stands = standingIn(entries, marks)
   let [standing, step]: [Standing, string] = stands == 'waiting'
     ? ['waiting', 'Waiting to start']
@@ -392,7 +398,7 @@ export let helperLine = (
     ? ['waiting', 'Waiting for a place to run']
     : place == 'waiting'
     ? ['waiting', 'Waiting on its helpers']
-    : ['running', now(entries, names, true, marks)]
+    : ['running', now(entries, names, true, marks, who)]
   let report = standing == 'done' ? reportOf(entries, !!fork) : ''
   let recap = recapOf(report)
   return {

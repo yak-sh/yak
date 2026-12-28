@@ -11,6 +11,7 @@ import {
   type ActiveWork,
   activeWork,
   activitySteps,
+  OPERATOR,
   workNames,
 } from './operator-tool-work.ts'
 import { Work } from '@yaks/session/ui'
@@ -333,9 +334,9 @@ let doingNow = (
 ): { now: string; doing: Doing; turn: Turn | null } => ({
   // The step line above already says the last step's words, so the status
   // says only that the turn goes on; its time is `turn.since`.
-  now: now(entries, workNames(names), false),
+  now: now(entries, workNames(names), false, undefined, OPERATOR),
   doing: doingOf(entries),
-  turn: turnOf(entries, workNames(names)),
+  turn: turnOf(entries, workNames(names), undefined, OPERATOR),
 })
 
 /** An app a step put out a new version of: the space its call named ('' for
@@ -461,7 +462,7 @@ export let talk = (
     from?: number
   } = {},
 ): string => {
-  let turn = turnOf(entries, workNames(names))
+  let turn = turnOf(entries, workNames(names), undefined, OPERATOR)
   let working = turn?.what ?? ''
   let eid = task.entity.eid
   return renderToString(h(
@@ -519,7 +520,7 @@ export let talkRead = (
     from?: number
   },
 ): TalkRead => {
-  let turn = turnOf(entries, workNames(names))
+  let turn = turnOf(entries, workNames(names), undefined, OPERATOR)
   let settled = drawn.filter((l) => l.tone != 'on')
   let earlier = Math.max(0, settled.length - take)
   let before = new Set(settled.slice(0, earlier))

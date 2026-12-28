@@ -11,7 +11,11 @@ import {
 } from './operator-draw.ts'
 import { onMachine } from '@yaks/model/machine'
 import { frame, helperFrame } from './operator-view.ts'
-import { type ActiveWork, activitySteps } from './operator-tool-work.ts'
+import {
+  type ActiveWork,
+  activitySteps,
+  OPERATOR,
+} from './operator-tool-work.ts'
 
 /** A helper's recorded work and execution location, before display labels. */
 export type HelperPicture = {
@@ -43,6 +47,7 @@ export let drawHelper = (
     : model && labelOf(model.row, missing, model.eid)
   return helperLine({
     ...work,
+    who: OPERATOR,
     ...runs ? { runs } : {},
     ...label ? { model: String(label) } : {},
   }, names)

@@ -1,6 +1,7 @@
 // A member sees what each of the Operator's steps did. Diagnostics stay in
 // its transcript. An app beside the chat learns what the Operator changed.
 import { now } from '@yaks/session/now'
+import { OPERATOR } from './operator-tool-work.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -588,25 +589,37 @@ test('an id in a reply is a link only where its reader can open it', () => {
 
 test('a deferred reply tells the person what the Operator is waiting on until the next turn', () => {
   let waiting = (resume_on?: string, later = false) =>
-    now([
-      entry('message', 1, { content: { body: 'Try this' } }),
-      entry('ask', 2, {
-        ask: {},
-        interrupted: { code: 'busy' },
-        provisional: { resume_on },
-      }),
-      entry('wait', 3, {
-        output: { source: 'ask' },
-        notice: {},
-        content: { body: 'private provider detail' },
-      }),
-      ...later
-        ? [entry('next', 4, { content: { body: 'Another request' } })]
-        : [],
-    ], () => ({ doing: '', done: '' }))
-  assertStringIncludes(waiting(), 'try again automatically')
-  assertStringIncludes(waiting('machine'), 'machine reconnects')
-  assertStringIncludes(waiting('funds'), 'space has funds')
+    now(
+      [
+        entry('message', 1, { content: { body: 'Try this' } }),
+        entry('ask', 2, {
+          ask: {},
+          interrupted: { code: 'busy' },
+          provisional: { resume_on },
+        }),
+        entry('wait', 3, {
+          output: { source: 'ask' },
+          notice: {},
+          content: { body: 'private provider detail' },
+        }),
+        ...later
+          ? [entry('next', 4, { content: { body: 'Another request' } })]
+          : [],
+      ],
+      () => ({ doing: '', done: '' }),
+      true,
+      undefined,
+      OPERATOR,
+    )
+  assertStringIncludes(waiting(), 'The Operator will try again automatically.')
+  assertStringIncludes(
+    waiting('machine'),
+    'The Operator will resume when your machine reconnects.',
+  )
+  assertStringIncludes(
+    waiting('funds'),
+    'The Operator will resume when the space has funds again.',
+  )
   assert(!waiting('funds', true).includes('funds'))
 })
 

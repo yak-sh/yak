@@ -35,12 +35,12 @@ let long = draw(thread, { me: 'ada' })
 let owner = draw(thread, { me: 'bo', answers: true, error: 'Too many.' })
 
 test('a long thread is drawn whole, since its page has no script to bring the rest', () => {
-  equal(long.querySelectorAll('.Transcript_Entry').length, 61)
+  equal(long.querySelectorAll('.Card').length, 61)
 })
 
-test('a reader’s own messages stand apart from the ones answering them', () => {
-  let names = [...long.querySelectorAll('.Transcript_Entry')].slice(0, 3)
-    .map((e) => e.querySelector('.Transcript_Meta')?.textContent)
+test('each message is a card titled by who said it', () => {
+  let names = [...long.querySelectorAll('.Card')].slice(0, 3)
+    .map((e) => e.querySelector('.Card_Title')?.textContent)
   equal(names, ['You', 'You', 'App support'])
 })
 
@@ -52,5 +52,5 @@ test('one who may answer as the app gets its buttons, and a refusal is said', ()
   equal(acts(long), [])
   equal(acts(owner), ['reply', 'complete'])
   equal(owner.querySelector('[role=alert]')?.textContent, 'Too many.')
-  equal(owner.querySelector('.Transcript_Meta')?.textContent, 'Visitor')
+  equal(owner.querySelector('.Card_Title')?.textContent, 'Visitor')
 })

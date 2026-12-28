@@ -117,6 +117,9 @@ export let activeWork = (steps: ActivityStep[]): ActiveWork => {
   return work
 }
 
+/** Who a notice says is answering, on an Operator's own page. */
+export let OPERATOR = 'The Operator'
+
 /** Keep delegation bookkeeping out of the turn status, not just its rows. */
 export let workNames = (names: Names): Names => (tool, args) =>
   launchIds.has(tool)
