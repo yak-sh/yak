@@ -173,6 +173,14 @@ test('helper_spawn requires a caller-owned private chat, a writing seat, and a n
     refused.map((r) => r.status == 'rejected' && r.reason instanceof CallError),
     [true, true, true, true, true],
   )
+  assertStringIncludes(
+    String((refused[0] as PromiseRejectedResult).reason),
+    'operator_chat',
+  )
+  assertStringIncludes(
+    String((refused[2] as PromiseRejectedResult).reason),
+    'That is your main conversation',
+  )
 })
 
 let work = crypto.randomUUID(), theirs = crypto.randomUUID()

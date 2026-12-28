@@ -24,6 +24,7 @@ import { defect } from '@yaks/workerd/defects'
 import { owns } from './operator-access.ts'
 import { helperFamily, usingFamily } from './operator-model.ts'
 import { appRecap } from './operator-replies.ts'
+import { rootAt } from './operator-root.ts'
 import type { OperatorStore } from './operator-store.ts'
 import type { Lent } from '@yaks/spawn/chat'
 import { refuse } from '@yaks/tools/arguments'
@@ -54,14 +55,22 @@ export type Helping = {
 }
 
 /** The caller's private chat that `open` names, by its task or its session:
- * refused where it is not theirs, or is no private chat. */
+ * refused where it is not theirs, is their main conversation, or is no private
+ * chat. */
 export let helperParent = async (
   store: OperatorStore,
   who: { person: string; space: string },
   open: string,
 ): Promise<string> => {
   if (!open || !await owns(store, open, who)) {
-    throw refuse('missing', 'That chat is missing.')
+    throw refuse(
+      'missing',
+      refusalWords(
+        'That chat is missing. Open one with ',
+        commandRef('operator_chat'),
+        ', and name the task or session it returns.',
+      ),
+    )
   }
   let row: Bundle | undefined = (await store.g.get([open]))[0]
   if (row?.task) {
@@ -78,6 +87,17 @@ export let helperParent = async (
   }
   let link = row?.spawned as Comp | undefined
   if (!row?.session || !link?.notice || link.quiet == null) {
+    if (row?.entity.eid == await rootAt(store, who.space, who.person)) {
+      throw refuse(
+        'arguments',
+        refusalWords(
+          'That is your main conversation, which no helper reports to. A ' +
+            'helper reports to a chat opened with ',
+          commandRef('operator_chat'),
+          ': name the task or session it returns.',
+        ),
+      )
+    }
     throw refuse(
       'arguments',
       refusalWords(
