@@ -146,12 +146,15 @@ let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
 let total = (rows: Bundle[], of: string, key: string) =>
   rows.reduce((n, b) => n + (Number(comp(b, of)[key]) || 0), 0)
 
+// What the model said. A request that failed leaves a notice in its reply's
+// place, which holds the error and is no reply.
+let spoken = (b: Bundle) => !!b.output && !!b.content && !b.notice
+let broken = (b: Bundle) =>
+  !!b.exception || !!b.refusal || !!b.output && !!b.notice
+
 /** A transcript's newest reply, or nothing where it made none. */
 export let reply = (entries: Bundle[]): string =>
-  String(
-    comp(entries.findLast((b) => b.output && b.content), 'content')
-      .body ?? '',
-  )
+  String(comp(entries.findLast(spoken), 'content').body ?? '')
 
 /** What a question's transcript says it answered and spent: its newest reply,
  * its tool calls, and the usage and cost its requests recorded. A failure after
@@ -163,10 +166,8 @@ export let answered = (
 ): Answered => {
   let paid = entries.filter((b) => b.usage || b.cost)
   let said = reply(entries)
-  let last = entries.findLast((b) =>
-    b.exception || b.refusal || (b.output && b.content)
-  )
-  let failed = last?.exception || last?.refusal ? last : undefined
+  let last = entries.findLast((b) => broken(b) || spoken(b))
+  let failed = last && broken(last) ? last : undefined
   return {
     question_id: item.question_id,
     question_type: item.question_type,

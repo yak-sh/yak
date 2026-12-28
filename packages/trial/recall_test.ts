@@ -50,6 +50,9 @@ let ran = (id: string, type: string, o: Partial<Answered> = {}): Answered => ({
   ...o,
 })
 
+let e = (o: Record<string, unknown>) =>
+  ({ entity: { eid: '' }, ...o }) as Bundle
+
 Deno.test('history sessions become transcripts said by the user and the assistant', () => {
   let written = rows(item())
   let sessions = written.filter((b) => b.session)
@@ -76,8 +79,6 @@ Deno.test('history sessions become transcripts said by the user and the assistan
 })
 
 Deno.test('a transcript answers with its newest reply, its calls and its spend', () => {
-  let e = (o: Record<string, unknown>) =>
-    ({ entity: { eid: '' }, ...o }) as Bundle
   let a = answered(item(), [
     e({ content: { body: 'q' } }),
     e({
@@ -109,6 +110,22 @@ Deno.test('a transcript answers with its newest reply, its calls and its spend',
   let last = e({ content: { body: 'three' }, output: {} })
   equal(answered(item(), [note, cut], 0).error, 'no room')
   equal(answered(item(), [note, cut, last], 0).error, undefined)
+})
+
+Deno.test('a request that failed is an error, never the answer', () => {
+  let cut = e({
+    notice: {},
+    output: {},
+    content: { body: 'Response interrupted: no room' },
+  })
+  let of = (...rows: Parameters<typeof answered>[1]) => {
+    let a = answered(item(), rows, 0)
+    return [a.hypothesis, a.error]
+  }
+  equal(of(cut), ['', 'Response interrupted: no room'])
+  let said = e({ content: { body: 'three' }, output: {} })
+  equal(of(said, cut), ['three', 'Response interrupted: no room'])
+  equal(of(cut, said), ['three', undefined])
 })
 
 Deno.test("the judge is asked the grader's prompt for the question's kind", () => {
