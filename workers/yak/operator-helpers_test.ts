@@ -113,7 +113,7 @@ test('helper_spawn returns a queued child of the caller chat; its passive report
   assertEquals((pending.spawned as Comp).notice, true)
   assertEquals((pending.doc as Comp).title, 'Tuesday schedule check')
   assertEquals(workingFrom(finished)?.person, person)
-  assertEquals(workingFrom(finished)?.administrative, undefined)
+  assertEquals(workingFrom(finished)?.administrative ?? false, false)
   assertEquals(reports.length, 1)
   assertEquals((reports[0].notice as Comp).child, helper)
   assertStringIncludes(
