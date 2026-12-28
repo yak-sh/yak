@@ -4,7 +4,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { CallError } from '@yaks/tools/errors'
 import { owned } from './directory-fixture.ts'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { call, type Ctx } from './tools.ts'
 

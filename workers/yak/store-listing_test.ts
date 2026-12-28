@@ -14,8 +14,9 @@ import { bells } from './config.ts'
 import { Store } from './graph.ts'
 import { KV, slotsOf } from '@yaks/store/store-schema'
 import { requires } from '@yaks/sqlite'
-import { state } from './testing.ts'
-import { rows as directoryRows } from './directory-rows-probe.ts'
+import { preparedPlatform, state } from './testing.ts'
+import { KERNEL } from '@yaks/store/meta'
+import { meta } from './speaks.ts'
 import { outbox } from '@yaks/directory/erasure-outbox'
 import { erasedUpload } from '@yaks/blob/upload-erase'
 import { memoryBucket } from '@yaks/blob/memory'
@@ -844,22 +845,20 @@ test('a store keeps the kind it was opened as, whatever its name', async () => {
 test("an app's erased upload is recorded in the directory by its app", async () => {
   let { ctx, open, request, app } = await cookbook()
   using _db = ctx.storage
-  let dir = directoryRows()
+  let { env } = preparedPlatform('upload listing')
+  let directory = meta(env)
   let space = mint(), photo = 'a'.repeat(64), note = mint()
-  await dir.graph.apply([
+  await directory.apply([
     { entity: { eid: space }, space: { slug: 'ada', store: 'ada' } },
     {
       entity: { eid: app },
       app: { space, slug: 'cookbook', store: name, access: 'public' },
     },
-  ], { trusted: true })
+  ], KERNEL)
   let store = open({
     ...testVersion('listing'),
     BACKUP_ERASURES: '1',
-    STORE: {
-      idFromName: (name: string) => name,
-      get: () => ({ fetch: dir.fetch }),
-    },
+    STORE: env.STORE,
     BLOBS: memoryBucket().bucket,
   } as unknown as ReturnType<typeof testVersion>)
   let kernel = { 'x-yak-kernel': '1' }
@@ -873,8 +872,8 @@ test("an app's erased upload is recorded in the directory by its app", async () 
   )
   equal(gone.status, 200, await gone.text())
   let box = outbox({
-    read: (q) => dir.graph.read(q),
-    apply: (rows) => dir.graph.apply(rows, { trusted: true }),
+    read: (q) => directory.query(q),
+    apply: (rows) => directory.apply(rows, KERNEL),
   })
   let event = (await box.next())!
   equal(event.addresses, [

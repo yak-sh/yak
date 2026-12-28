@@ -10,7 +10,7 @@ import { connectorTools } from './connector-tools.ts'
 import { ADA, ADA_OWNS, as, SECRET, seeded } from './serving-data-probe.ts'
 import { manage } from './manage.ts'
 import { parseHTML } from 'linkedom'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { operators } from './operator-service-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { digest } from '@yaks/graph/sha256'
@@ -172,6 +172,8 @@ test('preview recovers a failed WebSocket handshake and forwards its socket with
     bindings,
   )
   void answer.catch(() => {})
+  // The retry's pause starts once the first handshake has failed.
+  await until(() => tries == 1 && time.pending() > 0)
   await time.advance(100)
   let res = await answer
   equal(res.status, 101)

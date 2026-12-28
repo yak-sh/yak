@@ -3,7 +3,7 @@
 // space's model budget, and refused once the pilot has spent its share or the
 // space its budget.
 import { clock, equal, test, tick, until } from '@yaks/testing'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { stamp } from './directory.ts'
 import { endpoints } from './endpoints.ts'
 import { budget } from '@yaks/billing/meter'
@@ -15,7 +15,7 @@ import { unread } from '@yaks/serving/speech-account'
 import { sampled, speechHost } from './speech.ts'
 import { upgrading } from '@yaks/workerd/socket'
 import type { Asked } from './apps.ts'
-import { connect, grant, integrationEid, need } from '@yaks/connections'
+import { begin, connect, grant, integrationEid, need } from '@yaks/connections'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import { ctxOf } from './connections.ts'
@@ -180,18 +180,29 @@ let fixture = async (dollars = 1, vars: Record<string, unknown> = {}) => {
   })
   let space = async () => (await p.dir.at(eid))!
   let app = crypto.randomUUID()
-  // The app using a connection of the space's through `integration`
-  // (ElevenLabs unless named), its key `key`.
-  let connected = async (
-    key: string,
-    integration = 'elevenlabs',
-    host = 'api.elevenlabs.io',
-  ) => {
+  // The app using an ElevenLabs connection of the space's, its key `key`.
+  let connected = async (key: string) => {
     let c = ctxOf(p.env, { person, role: 'owner' })
     let made = await c.graph.apply(
-      await need(c.graph.read, { owner: eid, app, integration, hosts: [host] }),
+      await need(c.graph.read, { owner: eid, app, integration: 'elevenlabs' }),
     )
     await connect(c, made.find((b) => b.connection)!.entity.eid, { key })
+  }
+  // The same through an integration connected by signing in, `key` its grant.
+  let granted = async (key: string, integration: string) => {
+    let c = ctxOf(p.env, { person, role: 'owner' })
+    let made = await c.graph.apply(
+      await need(c.graph.read, { owner: eid, app, integration }),
+    )
+    let connection = made.find((b) => b.connection)!.entity.eid
+    c.fetch = () => Promise.resolve(Response.json({ key }))
+    let { attempt } = await begin(c, connection)
+    await connect(c, connection, {
+      attempt: attempt!,
+      callback: `https://yaks.app/connections/callback?code=probe&state=${
+        attempt!.state
+      }`,
+    })
   }
   // ElevenLabs' MCP server connected by the person in the space, holding
   // `key`: granted to the app, or else for everyone in the space.
@@ -255,7 +266,7 @@ let fixture = async (dollars = 1, vars: Record<string, unknown> = {}) => {
     } as unknown as Asked)
     return res!
   }
-  return { p, eid, app, space, ask, connected, signedIn }
+  return { p, eid, app, space, ask, connected, granted, signedIn }
 }
 
 test('a member’s text is spoken and a recording heard, each charged to the space', async () => {
@@ -533,10 +544,10 @@ test('unnamed speech uses the platform ElevenLabs key and the shared space budge
 })
 
 test('an app hears through the OpenRouter connection it uses, telling speakers apart, charged to that account', async () => {
-  let { space, ask, connected } = await fixture()
+  let { space, ask, granted } = await fixture()
   let hear = () => ask('/speech/hear?provider=openrouter', 'rec', 'audio/mpeg')
   equal(await error(await hear()), [400, 'bad_request'])
-  await connected('or-key', 'openrouter', 'openrouter.ai')
+  await granted('or-key', 'openrouter')
   equal(await (await hear()).json(), {
     text: 'Book Friday. Done. Bearer or-key',
     turns: [

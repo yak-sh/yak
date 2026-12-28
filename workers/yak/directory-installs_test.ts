@@ -3,13 +3,9 @@
 // trash, or a test space such as our own checks'.
 import { type Row } from '@yaks/platform/directory-row'
 import { equal, test } from '@yaks/testing'
-import { type Bundle, graph, type Storage } from '@yaks/graph'
+import { type Bundle, graph } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
-import { ram } from '@yaks/ram'
-import {
-  directoryComputed,
-  directoryDerived,
-} from '@yaks/directory/directory-derived'
+import { directoryDerived } from '@yaks/directory/directory-derived'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
 import { directoryRows, installOf } from './directory.ts'
@@ -20,14 +16,8 @@ let sqlite = () => {
   store.install()
   return store
 }
-// The directory's own store, and the in-memory one tests stand in its place
-// (directory-rows-probe.ts), answer alike.
-let stores: Record<string, () => Storage> = {
-  sqlite,
-  ram: () => ram(vocab, { computed: directoryComputed }),
-}
-let directory = async (store: Storage, rows: Bundle[]) => {
-  let g = graph({ storage: store, vocab })
+let directory = async (rows: Bundle[]) => {
+  let g = graph({ storage: sqlite(), vocab })
   for (let b of rows) await g.apply([b], { trusted: true })
   return directoryRows({
     query: async (q) =>
@@ -91,20 +81,18 @@ let rows = [
   installOf('skill', 'gone'),
 ] as Row[] as Bundle[]
 
-for (let [name, store] of Object.entries(stores)) {
-  let dir = await directory(store(), rows)
-  let installers = async (of: string) =>
-    [...(await dir.installers([{ of, maker: 'maker' }])).get(of) ?? []].sort()
+let dir = await directory(rows)
+let installers = async (of: string) =>
+  [...(await dir.installers([{ of, maker: 'maker' }])).get(of) ?? []].sort()
 
-  test(`an app's installers are the counting spaces holding a copy outside the trash (${name})`, async () => {
-    equal(await installers('shared'), ['ann', 'old', 'twice'])
-  })
+test(`an app's installers are the counting spaces holding a copy outside the trash`, async () => {
+  equal(await installers('shared'), ['ann', 'old', 'twice'])
+})
 
-  test(`a skill's installers are the counting spaces with an install row (${name})`, async () => {
-    equal(await installers('skill'), ['ann'])
-  })
+test(`a skill's installers are the counting spaces with an install row`, async () => {
+  equal(await installers('skill'), ['ann'])
+})
 
-  test(`the uptake counts each installer once (${name})`, async () => {
-    equal((await dir.uptake('shared', 'maker')).installs, 3)
-  })
-}
+test(`the uptake counts each installer once`, async () => {
+  equal((await dir.uptake('shared', 'maker')).installs, 3)
+})

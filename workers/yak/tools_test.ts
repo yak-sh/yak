@@ -22,13 +22,8 @@ import { parses, pinning, stored } from '@yaks/release/draft-files'
 import { patching } from '@yaks/release/app-patch'
 import { digest } from '@yaks/graph/sha256'
 import { owned } from './directory-fixture.ts'
-import { platform as rows } from './directory-probe.ts'
+import { preparedPlatform as rows } from './testing.ts'
 import { operators } from './operator-service-probe.ts'
-import { driver } from '@yaks/durable-object'
-import { durable } from '../../packages/durable-object/testing.ts'
-import { snapshot } from '../../packages/sqlite/testing.ts'
-import { storage } from '@yaks/sqlite'
-import { hop } from '@yaks/workerd/hops'
 import { appStore, directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { inApp } from './tool.ts'
@@ -37,7 +32,6 @@ import { narrowed } from '@yaks/identity/grants'
 import type { Address, Binding } from '@yaks/cloudflare-mail'
 import { invokePackage } from './package-tools.ts'
 import { type Graph, mint } from '@yaks/graph'
-import { cleanup } from '@yaks/testing'
 import { clock } from '@yaks/workerd/timing'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/store/meta'
@@ -60,21 +54,9 @@ let measured = async (ctx: Ctx, run: (ctx: Ctx) => Promise<unknown>) => {
   return stages(c.header())
 }
 
-// These fixtures count SQL and store doors, so the directory and app API keep
-// SQLite and its production driver while leaving Store deployment duties out.
-let platform = (secret: string, vars: Partial<Env> = {}) => {
-  let count = () => hop('stmts')
-  return rows(secret, { BUILDER: operators, ...vars }, {
-    copy: copyOf(vars),
-    storage: (vocab) => {
-      let db = durable(snapshot(vocab))
-      cleanup(() => db[Symbol.dispose]())
-      return storage(driver(db, undefined, count), vocab, {
-        schemaReady: () => true,
-      })
-    },
-  })
-}
+// An app's Operator is only told of things here.
+let platform = (secret: string, vars: Partial<Env> = {}) =>
+  rows(secret, { BUILDER: operators, ...vars })
 
 test('staging tool URLs and app mail use the same configured host', async () => {
   let delivered: { to: string | string[]; from: Address }[] = []

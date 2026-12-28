@@ -9,7 +9,7 @@ import { keepDeclaration } from './declaration.ts'
 import { inReach } from './declared.ts'
 import { call, type Ctx } from './tools.ts'
 import { as, SECRET, seeded, visit } from './serving-data-probe.ts'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 
 let ELI = 'e0000000-0000-4000-8000-000000000002'
 let words = {

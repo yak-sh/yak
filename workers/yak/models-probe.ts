@@ -5,11 +5,10 @@ import { bindSteps } from './steps/testing.ts'
 import { parseTools } from '@yaks/tools/declared'
 import { assertEquals } from '@std/assert'
 import { until } from '@yaks/testing'
-import { platform } from './directory-probe.ts'
+import { embeds, preparedPlatform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { monthOf } from '@yaks/billing/meter'
-import { embeds, preparedPlatform } from './testing.ts'
 import * as apps from './apps.ts'
 import { appVocab } from './vocab.ts'
 import { as as signedIn, visit } from './serving-probe.ts'
@@ -39,7 +38,6 @@ export let vale = async (
     catalogue = undefined as Binding['models'],
     env = {} as Partial<Env>,
     deploy = true,
-    dormancy = false,
     // told of each effect yak-steps has run, which it is bound for where given
     steps = undefined as
       | ((effect: string) => void | Promise<never>)
@@ -56,7 +54,7 @@ export let vale = async (
     ...(catalogue ? { models: catalogue } : {}),
     gateway: () => ({ getUrl: () => Promise.resolve('') }),
   })
-  let p = (dormancy ? preparedPlatform : platform)(
+  let p = preparedPlatform(
     'a probe secret',
     {
       AI,

@@ -9,7 +9,7 @@ import { rootOf } from '@yaks/operator/operator-root'
 import type { Item, Model, Request } from '@yaks/model'
 import { comp } from '../../packages/graph/testing.ts'
 import { stopAll } from '@yaks/session'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { chatted, operatorMemory, operatorModel } from './operator-testing.ts'
 import { appStore } from './directory.ts'
 import { operating } from './operator-lent.ts'
@@ -35,7 +35,7 @@ let fixture = async () => {
   let rpc = servingCopy()
   let p = platform('operator-test', {
     SERVING_COPY: { idFromName: (name) => name, get: () => rpc },
-  }, { copy: rpc })
+  })
   let { env, dir } = p
   await dir.apply({
     entities: [

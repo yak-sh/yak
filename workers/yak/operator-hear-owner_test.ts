@@ -3,7 +3,7 @@
 import { equal, test } from '@yaks/testing'
 import { seenBy } from '@yaks/operator/operator-access'
 import { itemBackfill } from '@yaks/operator/operator-item-move'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory } from './operator-testing.ts'

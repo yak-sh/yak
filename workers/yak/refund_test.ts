@@ -2,7 +2,7 @@
 // starter read as if the dollars refunded had not been spent, and the budget
 // stays the plan's.
 import { equal, test } from '@yaks/testing'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { budget } from './plan.ts'
 import { META } from './directory.ts'
 import {

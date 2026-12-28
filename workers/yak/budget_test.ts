@@ -2,9 +2,11 @@
 import { mint } from '@yaks/graph'
 import { budget } from '@yaks/billing/meter'
 import { PLATFORM_SPACE } from '@yaks/platform/names'
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
-import { rows } from './directory-rows-probe.ts'
+import { preparedPlatform } from './testing.ts'
+import { KERNEL } from '@yaks/store/meta'
+import { meta } from './speaks.ts'
 import { fresh, seed } from './probe.ts'
 
 test('the platform owner can read and change the monthly Free plan budget', async () => {
@@ -32,22 +34,23 @@ test('the platform owner can read and change the monthly Free plan budget', asyn
 })
 
 test('the Free plan changes at the UTC month boundary and retains building credit and space overrides', async () => {
-  let { graph, dir } = rows()
-  let meta = mint(),
+  let end = new Date('2026-11-30T23:59:59.999Z')
+  let next = new Date('2026-12-01T00:00:00Z')
+  let { env, dir } = preparedPlatform('free budget', { CLOCK: clock(+next) })
+  let store = meta(env)
+  let home = mint(),
     free = mint(),
     later = mint(),
     custom = mint(),
     paid = mint()
-  let end = new Date('2026-11-30T23:59:59.999Z')
-  let next = new Date('2026-12-01T00:00:00Z')
   let put = (eid: string, slug: string, extra = {}) => ({
     entity: { eid },
     space: { slug },
     ...extra,
   })
-  await graph.apply([
+  await store.apply([
     {
-      entity: { eid: meta },
+      entity: { eid: home },
       space: { slug: 'platform-home', store: PLATFORM_SPACE },
     },
     put(free, 'first', {
@@ -57,23 +60,23 @@ test('the Free plan changes at the UTC month boundary and retains building credi
     put(later, 'later', { starter: { dollars: 0 } }),
     put(custom, 'custom', { budget: { dollars: 3 }, starter: { dollars: 0 } }),
     put(paid, 'paid', { plan: { tier: 'plus' }, starter: { dollars: 0 } }),
-  ], { trusted: true })
+  ], KERNEL)
   let limit = async (eid: string, now: Date) =>
     budget(await dir.withBudget((await dir.at(eid))!), now).limit
   let set = (dollars: number) =>
-    graph.apply([{
-      entity: { eid: meta },
+    store.apply([{
+      entity: { eid: home },
       free_ai_budget: { dollars },
-    }], { trusted: true })
-  let hold = (eid: string, dollars: number, now: Date) =>
-    graph.apply([{
+    }], KERNEL)
+  let hold = (eid: string, dollars: number) =>
+    store.apply([{
       entity: { eid },
       spend: {
-        month: now.toISOString().slice(0, 7),
+        month: next.toISOString().slice(0, 7),
         models: dollars,
         held: true,
       },
-    }], { trusted: true, now: now.toISOString() })
+    }], KERNEL)
 
   equal(await limit(free, end), 50)
   equal(await limit(free, next), 35)
@@ -82,14 +85,14 @@ test('the Free plan changes at the UTC month boundary and retains building credi
   equal(await limit(free, next), 29)
   equal(await limit(custom, next), 3)
   equal(await limit(paid, next), 8)
-  await hold(later, 4, next)
+  await hold(later, 4)
   await assertRejects(
-    async () => await hold(later, 0.01, next),
+    async () => await hold(later, 0.01),
     Error,
     'budget',
   )
   await set(5)
-  await hold(later, 1, next)
+  await hold(later, 1)
 })
 
 test('the platform owner can set and read a space compute allowance without changing its AI budget', async () => {

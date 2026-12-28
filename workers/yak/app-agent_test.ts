@@ -4,7 +4,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { parseTools } from '@yaks/tools/declared'
 import { fetch } from './apps.ts'
 import { keepDeclaration } from './declaration.ts'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { releaseOf } from './directory.ts'
 import { ADA, SECRET, seeded, visit } from './serving-data-probe.ts'
 

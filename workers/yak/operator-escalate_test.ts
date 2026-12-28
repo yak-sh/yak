@@ -8,7 +8,7 @@ import type { Binding } from '@yaks/cloudflare-mail'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 let equal = assertEquals
 import type { Item, Request } from '@yaks/model'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import {
   callable,
@@ -56,7 +56,8 @@ import { intake } from '@yaks/session/intake'
 // proposes with the person's conversation. That one decides with the
 // person's permissions, writes back on the thread, and tells hers only what
 // it chooses to (T-151880).
-let { env } = platform('operator-escalate', { MAIL_VIA: 'binding' })
+let p = platform('operator-escalate', { MAIL_VIA: 'binding' })
+let { env } = p
 let dir = directoryOf(env.STORE)
 let person = crypto.randomUUID(), eid = crypto.randomUUID()
 // An editor beside Jeff, who may answer what a stranger raises too, and a
@@ -844,6 +845,8 @@ test('the safety route sends Jeff one letter and keeps a later signed-in retract
     )).reported
   let before = letters.length
   let eid = await report([original])
+  // The letter leaves by the effect its write owes.
+  await p.settled()
   let [letter] = letters.slice(before)
   equal(letter.to, 'jeff@yak.sh')
   equal(letter.subject, 'Operator safety report · jeff')
@@ -852,6 +855,7 @@ test('the safety route sends Jeff one letter and keeps a later signed-in retract
   assert(!letter.html?.includes('href="https://example.test/"'))
   equal(await report([original, later], retraction), eid)
   equal(await report([original]), eid)
+  await p.settled()
   equal(letters.length, before + 1)
   let [saved] = await platform.query(q`.entity.eid=${eid}&?doc&?conversation`)
   equal(saved.conversation, undefined)

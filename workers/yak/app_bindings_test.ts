@@ -16,7 +16,9 @@ import { configured } from '@yaks/store/app-worker-config'
 import { ANSWERS } from '@yaks/release/app-worker-run'
 import { WARMING } from '@yaks/release/app-worker-shim'
 import { stamp, storeName } from './directory.ts'
-import { platform } from './deploy-probe.ts'
+import type { Env } from './env.ts'
+import { preparedPlatform } from './testing.ts'
+import { operators } from './operator-service-probe.ts'
 import { erased } from './erase.ts'
 import { meta } from './speaks.ts'
 import { call, type Ctx } from './tools.ts'
@@ -26,6 +28,9 @@ import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import { ctxOf } from './connections.ts'
 import type { Config } from '@yaks/store/app-worker-config'
+
+let platform = (secret: string, vars: Partial<Env> = {}) =>
+  preparedPlatform(secret, { BUILDER: operators, ...vars })
 
 let PERSON = 'a0000000-0000-4000-8000-0000000000ad'
 let who = { 'x-yak-person': PERSON, 'x-yak-role': 'owner' }
@@ -57,9 +62,8 @@ let refusal = (result: { ready: boolean; lines: string[] }) => {
   return result.lines.join('\n')
 }
 
-// Resource lifecycle through the tools and RAM directory. The Store accepts
-// the empty app declaration; controlled Cloudflare API replies expose resource
-// requests and multipart uploads without starting an app Store.
+// Resource lifecycle through the tools. Controlled Cloudflare API replies
+// expose resource requests and multipart uploads.
 let fixture = async (vault = false) => {
   let scenario = platform('bindings-probe', {
     CF_ACCOUNT: 'acct',
@@ -246,6 +250,7 @@ let fixture = async (vault = false) => {
     },
   } as typeof env
   return {
+    settled: scenario.settled,
     env,
     worker: async (files: Record<string, string>) => {
       let read = (path: string) =>
@@ -527,6 +532,9 @@ test('a release is uploaded bound to its connections, and its script is never re
       }),
     )
     await connect(c, made.find((b) => b.connection)!.entity.eid, { key: 'k' })
+    // Connecting binds the running app by an effect of its own.
+    await k.settled()
+    k.calls.length = 0
     let { HUB } = await envOf(c, k.app.eid)
     let result = await k.worker(sources({ main: 'worker.js' }))
     assertEquals(result.ready, true, result.lines.join('\n'))
@@ -560,6 +568,9 @@ test('a release put back is bound to the connections the app has now', async () 
       }),
     )
     await connect(c, made.find((b) => b.connection)!.entity.eid, { key: 'k' })
+    // Connecting binds the running app by an effect of its own.
+    await k.settled()
+    k.calls.length = 0
     let { HUB } = await envOf(c, first.eid)
     await k.tool('app_rollback')
     let put = k.calls.filter((c) => c.path.endsWith('/secrets'))

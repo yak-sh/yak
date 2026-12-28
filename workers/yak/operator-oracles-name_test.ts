@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import { named } from '@yaks/topic'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { declared } from './directory-fixture.ts'
 import { operatorContext } from './operator-lent.ts'

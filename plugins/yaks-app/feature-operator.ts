@@ -15,14 +15,14 @@ import {
   type Sat,
 } from '../../packages/trial/feature-run.ts'
 let { handleChannels } = await import('../../workers/yak/channels-host.ts')
-let { platform } = await import('../../workers/yak/directory-rows-probe.ts')
+let { preparedPlatform } = await import('../../workers/yak/testing.ts')
 let { operating } = await import('../../workers/yak/operator-lent.ts')
 
 /** Run each ask as the owner of a fresh space. No hosted models or stores are used. */
 export let operator = (): OperatorDoor => ({
   kind: 'operator',
   run: async (o) => {
-    let { dir, env } = platform('feature-recall')
+    let { dir, env } = preparedPlatform('feature-recall')
     let person = crypto.randomUUID()
     let space = await dir.mint(person, 'recall', 'Recall', {
       'x-yak-person': person,

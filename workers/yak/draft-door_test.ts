@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import {
   ADA,
   ADA_OWNS,

@@ -4,7 +4,7 @@
 import { receive } from '@yaks/operator/operator-receive'
 import { equal, test } from '@yaks/testing'
 import type { Request } from '@yaks/model'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService, promptOf } from './operator-testing.ts'
 import { operatorStore } from './operator-store.ts'

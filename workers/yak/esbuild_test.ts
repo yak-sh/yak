@@ -63,7 +63,8 @@ import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
 import { r2Objects } from '@yaks/platform/bucket'
 import type { Env } from './env.ts'
 import { ADA, seeded, visit } from './serving-data-probe.ts'
-import { platform } from './deploy-probe.ts'
+import { preparedPlatform } from './testing.ts'
+import { operators } from './operator-service-probe.ts'
 import { call, type Ctx } from './tools.ts'
 import { handler } from './kernel.ts'
 import { KERNEL } from '@yaks/store/meta'
@@ -71,12 +72,38 @@ import { meta } from './speaks.ts'
 import { answering, ask, remade, type Remake } from './remake.ts'
 import { effects as releasing } from '@yaks/release/effects'
 import type { Ended } from '@yaks/workerd/ended'
-import { effectInvocation } from '@yaks/effects'
 import { drawn, fenced, unfenced } from '@yaks/release/release-record'
 import { addressed, SHA } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 import { SECONDS } from '@yaks/platform/plans'
 import { stamp } from './directory.ts'
+
+// A worker whose rings leave its runs owed.
+let unanswered = {
+  fetch: () => Promise.resolve(new Response(null, { status: 202 })),
+}
+
+// A platform whose kernel ships `catalog` to its compiler. The remakes its
+// directory owes are left to the tests, which make each one themselves.
+let platform = (secret: string, vars: Partial<Env>, catalog: Catalog) => {
+  let p = preparedPlatform(secret, {
+    BUILDER: operators,
+    BUILD: unanswered,
+    ...vars,
+  })
+  let assets = p.env.ASSETS
+  p.env.ASSETS = {
+    fetch: (req) => {
+      let path = new URL(req.url).pathname
+      return path == '/_compiler/packages.json'
+        ? Promise.resolve(Response.json(catalog))
+        : path == '/_compiler/toolkit.json'
+        ? Promise.resolve(Response.json(toolkits(catalog)))
+        : assets.fetch(req)
+    },
+  }
+  return p
+}
 
 let hashedModules = modulesBy(host)
 let packageEntries = entriesBy(host)
@@ -198,6 +225,7 @@ let scenario = async (
       return (await dir.app(space, 'cookbook'))!.source!.split('/').pop()!
     },
     seconds,
+    settled: p.settled,
     [Symbol.asyncDispose]: () => {
       globalThis.fetch = was
       return p[Symbol.asyncDispose]()
@@ -576,6 +604,24 @@ test('a lazy image from an open page loads after another toolkit remake', () => 
   assertEquals(remadeAssets.body, remadeAssets.image)
 })
 
+// The runs a remake's fired wake owes, and that wake as its worker leaves it
+// having ended them.
+let owedRuns = (env: Env) =>
+  meta(env).query(
+    '.effect.handler=remake_release&.effect.state=pending',
+  )
+let ranOut = async (
+  s: { env: Env; settled: () => Promise<void> },
+  entity: Bundle['entity'],
+) => {
+  await s.settled()
+  let runs = await owedRuns(s.env)
+  await meta(s.env).apply([
+    { entity, wake: { at: null } },
+    ...runs.map(({ entity }) => ({ entity, $delete: true })),
+  ] as Bundle[], KERNEL)
+}
+
 // One run of the remake a page asked for, as yak-build makes it: the kernel
 // answers over an RPC, and what it says to wait for is the run's to retry.
 let remakeRun = async (
@@ -694,7 +740,9 @@ let behindDirectory = await (async () => {
   let earlier = { ...s.env, ASSETS: before(s.env.ASSETS) }
   let graph = meta(s.env)
   let queued = () => graph.query('.release_remake&?wake')
-  let due = async () => ((await queued())[0]?.wake as { at?: string })?.at
+  let due = async () =>
+    !!((await queued())[0]?.wake as { at?: string })?.at ||
+    !!(await owedRuns(s.env)).length
   let back = later(s)
   try {
     await refreshed(s.env, space, app)
@@ -705,12 +753,12 @@ let behindDirectory = await (async () => {
       same: await s.release() == release,
     }
     // The old directory completed its alarm while the release stayed live.
-    await graph.apply([{ entity: row.entity, wake: { at: null } }], KERNEL)
+    await ranOut(s, row.entity)
     await refreshed(s.env, space, app)
     let coalesced = !await due()
     now += 60_000
     await refreshed(s.env, space, app)
-    let retried = !!await due()
+    let retried = await due()
     if (retried) await remade(s.env, job)
     return { kept, coalesced, retried, remade: await s.release() != release }
   } finally {
@@ -804,15 +852,13 @@ let asksAgain = await (async () => {
   } finally {
     catalog['@yaks/client'].version = was
   }
-  await graph.apply([{ entity: row.entity, wake: { at: null } }])
+  await ranOut(s, row.entity)
   let job = { app: app.eid, source: app.source! }
   await ask(s.env, job)
   let at = async () => ((await rows())[0].wake as { at?: string }).at
-  let woken = await at()
-  await graph.apply([
-    { entity: row.entity, wake: { at: null } },
-    effectInvocation('remake_release', row.entity.eid),
-  ], KERNEL)
+  // Its wake fires, and the run it owes is under way.
+  await s.settled()
+  let woken = (await owedRuns(s.env)).length == 1
   await ask(s.env, job)
   return { refused, asked: !!row, woken, running: await at() }
 })()
@@ -2112,6 +2158,8 @@ test("a private app's named module loads for a guest its worker gave the page, a
 test("a release's references, modules and index share one read of each file", async () => {
   await using s = await scenario(compiles, true, {
     HASHED_MODULES_SPACES: 'ada',
+    // yak-git reads them again to pack them, which is no part of the deploy.
+    GIT_RINGS: unanswered,
   })
   let libs = Array.from({ length: 8 }, (_, i) => `lib/m${i}.ts`)
   await s.write({

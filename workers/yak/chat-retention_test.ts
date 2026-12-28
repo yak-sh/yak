@@ -7,10 +7,15 @@ import { clock, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { arrived, PLATFORMS } from './chat.ts'
-import { platform as rows } from './directory-rows-probe.ts'
+import {
+  heldConnection,
+  platform,
+  preparedPlatform as rows,
+  vaulted,
+} from './testing.ts'
+import { runningBells } from './bells-probe.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
-import { heldConnection, platform, vaulted } from './testing.ts'
 
 let WEEK = 7 * 86_400_000
 let START = Date.parse('2026-11-24T14:23:00.000Z')
@@ -81,10 +86,12 @@ test('pending DMs expire from the directory without a recoverable copy', async (
 test('DM admission keeps the last available slot for one concurrent arrival', async () => {
   let time = clock(START)
   let heard: string[] = []
-  let p = rows('chat cap', { ...vaulted(), CLOCK: time }, {
-    handlers: () => ({
+  let p = rows('chat cap', {
+    ...vaulted(),
+    CLOCK: time,
+    ACCOUNT: runningBells(() => p.object(PLATFORM_OBJECT), () => ({
       chat_dm_arrived: ({ entity }) => void heard.push(entity.eid),
-    }),
+    })).ACCOUNT,
   })
   let at = meta(p.env)
   let until = new Date(START + WEEK).toISOString()
@@ -95,10 +102,12 @@ test('DM admission keeps the last available slot for one concurrent arrival', as
     ),
     KERNEL,
   )
+  await p.settled()
   heard.length = 0
   let fresh = ['first', 'second'].map((id) => message(id, 'fixture'))
   await Promise.all(fresh.map((said) => arrived(p.env, discord, said)))
   await arrived(p.env, discord, message('independent', 'another'))
+  await p.settled()
   let held = await at.query('.chat_dm.account=fixture&.chat_dm.said')
   assertEquals(held.length, DIRECT_CAP)
   assertEquals(
@@ -126,6 +135,7 @@ test('DM admission keeps the last available slot for one concurrent arrival', as
   ], KERNEL)
   let seated = message('seated', 'fixture')
   await arrived(p.env, discord, seated)
+  await p.settled()
   assertEquals(heard.at(-1), row(seated).entity.eid)
 })
 

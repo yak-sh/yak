@@ -22,7 +22,7 @@ import {
   seeded,
   visit,
 } from './serving-data-probe.ts'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import {
   allowed,
   authorizing,

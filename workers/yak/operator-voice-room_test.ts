@@ -7,7 +7,11 @@ import { inputOf } from '@yaks/session/intake'
 import { guestOf, linked } from './chat.ts'
 import { roomCall } from '@yaks/operator/operator-voice-rooms'
 import { owned } from './directory-fixture.ts'
-import { platform } from './directory-rows-probe.ts'
+import {
+  heldConnection,
+  preparedPlatform as platform,
+  vaulted,
+} from './testing.ts'
 import { opened } from '@yaks/platform/seal'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
@@ -19,7 +23,6 @@ import { onHere } from '@yaks/serving/speech-account'
 import { handleChannels } from './channels-host.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { callable, operatorMemory, operatorModel } from './operator-testing.ts'
-import { heldConnection, vaulted } from './testing.ts'
 import { operating } from './operator-lent.ts'
 
 let fixture = async () => {

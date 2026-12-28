@@ -113,7 +113,8 @@ import { identity } from '@yaks/vocab/runtime'
 import { builders } from './builder-probe.ts'
 import type { Load } from '@yaks/host'
 import { cleanup, type Clock as Virtual, tick } from '@yaks/testing'
-import type { Env } from './env.ts'
+import type { Env, Vars } from './env.ts'
+import { directoryOf } from './directory.ts'
 import { Store } from './graph.ts'
 import { RULES } from '@yaks/admin/store-rules'
 import { inProcess } from '@yaks/durable-object/door'
@@ -276,9 +277,10 @@ export let signedInAs = async (env: Env, person: string) => {
   return set.split(';')[0]
 }
 
-/** A private copy of the standard deployed directory. Use when the supplied
- * bindings change requests a test drives, without changing deployment. */
-export let preparedPlatform = (secret: string, vars: Partial<Env> = {}) => {
+/** A platform over a private copy of the standard deployed directory, restored
+ * rather than deployed again. Use when the supplied bindings change requests a
+ * test drives, without changing deployment. */
+export let preparedPlatform = (secret: string, vars: Vars = {}) => {
   let p = lasting(secret, vars, undefined, true)
   cleanup(p[Symbol.asyncDispose])
   return p
@@ -334,7 +336,7 @@ let seededDirectory = (version: string | undefined): Promise<Checkpoint> => {
  * alarm's work reports is heard. */
 export let lasting = (
   secret: string,
-  vars: Partial<Env> = {},
+  vars: Vars = {},
   load?: Load,
   prepared: boolean | ((env: Env) => boolean | Checkpoint) = false,
   enter: (env: Env, run: () => Promise<void>) => Promise<void> = (_env, run) =>
@@ -654,6 +656,8 @@ export let lasting = (
   }
   return {
     env,
+    /** the directory, through the door every caller reaches it by */
+    dir: directoryOf(env.STORE, env),
     files,
     opened,
     object,

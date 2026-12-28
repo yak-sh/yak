@@ -2,12 +2,17 @@
 // moved the space's branch first, puts each app it put live back on the
 // version it served before (git-push.ts, T-5730).
 import { equal, test } from '@yaks/testing'
-import { platform } from './deploy-probe.ts'
+import type { Env } from './env.ts'
+import { preparedPlatform } from './testing.ts'
+import { operators } from './operator-service-probe.ts'
 import { ADA, seeded } from './serving-data-probe.ts'
 import { takenBack } from '@yaks/release/app-rerelease'
 import { call, type Ctx } from './tools.ts'
 import { releaseHost } from './release-host.ts'
 import { reacquire } from './tool.ts'
+
+let platform = (secret: string, vars: Partial<Env> = {}) =>
+  preparedPlatform(secret, { BUILDER: operators, ...vars })
 
 let p = platform('taken back')
 let { dir } = await seeded(p.env, 'public', p.dir)

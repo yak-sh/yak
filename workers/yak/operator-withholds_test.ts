@@ -6,7 +6,7 @@ import { line } from '@yaks/query'
 import type { Item, Request } from '@yaks/model'
 import { withholdsOf } from '@yaks/connector/listings'
 import { agentEid } from '@yaks/platform/instrument'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import {
   callable,
   calls,

@@ -18,7 +18,7 @@ import {
   kindOf,
   textOf,
 } from '@yaks/session'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from '@yaks/operator/operator-drain'

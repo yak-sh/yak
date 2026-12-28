@@ -1,12 +1,14 @@
 import { equal, test } from '@yaks/testing'
 import { argsOf, mint, type Tool } from '@yaks/graph'
 import { listing } from '@yaks/mcp'
-import { platform } from './directory-probe.ts'
+import {
+  platform as runtimePlatform,
+  preparedPlatform as platform,
+} from './testing.ts'
 import { directoryOf, stamp } from './directory.ts'
 import { operatorContext } from './operator-lent.ts'
 import { operatorMemory } from './operator-testing.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
-import { platform as runtimePlatform } from './testing.ts'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { coded } from './agent-code.ts'
 import { reserveScript } from './script-spend.ts'

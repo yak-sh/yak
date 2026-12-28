@@ -12,7 +12,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import type { Item, Request } from '@yaks/model'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { operatorContext } from './operator-lent.ts'

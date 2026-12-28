@@ -1,5 +1,5 @@
 // The production store requires the directory revision on every app request.
-import { cleanup, equal, test } from '@yaks/testing'
+import { equal, test } from '@yaks/testing'
 import { appStore, directory, fetch as directoryFetch } from './directory.ts'
 import { copyOf, type ServingCopyDoor } from '@yaks/directory/directory-copy'
 import { handler } from './kernel.ts'
@@ -8,12 +8,8 @@ import {
   type ServingCopyState,
 } from '@yaks/durable-object/serving-copy'
 import { ADA, ADA_OWNS, SECRET, seeded } from './serving-data-probe.ts'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { operators } from './operator-service-probe.ts'
-import { durable } from '../../packages/durable-object/testing.ts'
-import { snapshot } from '../../packages/sqlite/testing.ts'
-import { driver } from '@yaks/durable-object'
-import { storage } from '@yaks/sqlite'
 import { type Ctx, TOOLS } from './tools.ts'
 
 let saved: ServingCopyState | undefined
@@ -38,14 +34,7 @@ let bindings = {
   BUILDER: operators,
   SERVING_COPY: { idFromName: (name: string) => name, get: () => rpc },
 }
-let p = platform(SECRET, bindings, {
-  copy: copyOf(bindings),
-  storage: (vocab) => {
-    let db = durable(snapshot(vocab))
-    cleanup(() => db[Symbol.dispose]())
-    return storage(driver(db), vocab, { schemaReady: () => true })
-  },
-})
+let p = platform(SECRET, bindings)
 let { space } = await seeded(p.env)
 let ctx: Ctx = {
   env: p.env,

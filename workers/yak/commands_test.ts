@@ -3,7 +3,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import { parseTools } from '@yaks/tools/declared'
 import type { VocabDoc } from '@yaks/vocab'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { declared } from './directory-fixture.ts'
 import { call, type Ctx } from './tools.ts'
 import { commandLine } from '@yaks/connector/command-tools'

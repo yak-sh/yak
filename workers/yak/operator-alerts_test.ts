@@ -6,7 +6,7 @@ import type { Binding } from '@yaks/cloudflare-mail'
 import type { Item } from '@yaks/model'
 import type { Bundle, Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf, stamp } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { operatorContext } from './operator-lent.ts'
@@ -21,7 +21,7 @@ import {
   updatesDismiss,
 } from './operator-alerts.ts'
 import { alertsRow, pushRow, routeFor } from '@yaks/notify/alerts'
-import { consentEid, sending, type Text } from '@yaks/phone'
+import { consentEid } from '@yaks/phone'
 import { rootAt } from '@yaks/operator/operator-root'
 import { chatPage, operatorAnswer, operatorBody } from './operator-page.ts'
 import { reachedApply } from './reached-writes.ts'
@@ -40,19 +40,8 @@ import { chatPath } from '@yaks/platform/routes'
 
 // A space's Operator tells its person something away from the page, the way
 // they chose to be alerted (T-145056).
-let lossTexts: Text[] = []
-let { env } = platform('operator-alerts', {}, {
-  handlers: () => ({
-    text_post: sending({
-      sender: {
-        send: (text) => {
-          lossTexts.push(text)
-          return Promise.resolve({ id: 'loss-text' })
-        },
-      },
-    }),
-  }),
-})
+let p = platform('operator-alerts')
+let { env } = p
 let dir = directoryOf(env.STORE)
 let person = crypto.randomUUID(), eid = crypto.randomUUID()
 let owner = { 'x-yak-person': person, 'x-yak-role': 'owner' }
@@ -497,6 +486,9 @@ await pushed(env, dir, [phoneOnlyBrowser.subscription], '{}', {
   person: phoneOnly,
   space,
 })
+// The loss is texted by the effect its write leaves.
+await p.settled()
+let lossTexts = take(texted)
 await pushService.stop()
 await applePush.stop()
 test('a person allows browser notifications on the Operator page, one subscription per browser', () => {

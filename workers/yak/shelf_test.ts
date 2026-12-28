@@ -1,10 +1,12 @@
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { rows } from './directory-rows-probe.ts'
+import { preparedPlatform } from './testing.ts'
+import { KERNEL } from '@yaks/store/meta'
+import { meta } from './speaks.ts'
 import { listable } from '@yaks/gallery/shelf'
 
-let { graph, dir } = rows()
-let seeded = await graph.apply([
+let { env, dir } = preparedPlatform('shelf')
+let seeded = await meta(env).apply([
   {
     entity: { eid: '$origin-space' },
     space: { slug: 'original', store: 'original' },
@@ -29,7 +31,7 @@ let seeded = await graph.apply([
     installed: { of: '$origin', version: 1 },
     published: { name: 'copy-box', version: 1, at: '2026-09-28', about: '' },
   },
-], { trusted: true })
+], KERNEL)
 let offers = await dir.offers()
 let origin = seeded.find((row) => row.$alias == '$origin')!.entity.eid
 let before = await dir.offered('original-box')

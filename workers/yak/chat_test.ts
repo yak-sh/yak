@@ -16,13 +16,13 @@ import type { Bundle } from '@yaks/graph'
 import { type Line, line } from '@yaks/query'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
-import { platform } from './directory-rows-probe.ts'
 import {
   ai,
   heldConnection,
   heldEid,
   modelPage,
   platform as hosted,
+  preparedPlatform as platform,
 } from './testing.ts'
 import { staff } from './staff-probe.ts'
 import { appStore, directory, over } from './directory.ts'

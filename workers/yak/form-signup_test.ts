@@ -13,7 +13,7 @@ import { signupHost } from './forms-host.ts'
 import { formRules } from '@yaks/forms/graph'
 import { plugins as people } from '@yaks/people/graph'
 import type { Stored } from './facets/store.ts'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 
 let { env, dir } = platform('form-signup')
 await dir.apply({

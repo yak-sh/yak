@@ -1,7 +1,7 @@
 // A person's own invite (referral.ts): the code it carries, the links its QR
 // codes open, over a directory in memory.
 import { equal, test } from '@yaks/testing'
-import { rows } from './directory-rows-probe.ts'
+import { preparedPlatform } from './testing.ts'
 import type { Env, Vars } from './env.ts'
 import {
   codeAhead,
@@ -13,7 +13,7 @@ import {
 import { invitation } from './referral.ts'
 import { apart, tallying } from '@yaks/workerd/hops'
 
-let { dir } = rows()
+let { dir } = preparedPlatform('referral')
 let person = async (name: string) => {
   let eid = crypto.randomUUID()
   await dir.stamp({

@@ -8,7 +8,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import type { Item, Request } from '@yaks/model'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf, META, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { operatorModel, operatorService, promptOf } from './operator-testing.ts'

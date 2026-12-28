@@ -78,13 +78,12 @@ let SEED = 'bytedance-seed/seed-audio-1-0'
 // with 12.5 cents left, a builder's `call` in its store, and the hosted
 // executor running each submission in this process: `dispatched` holds what
 // it was handed, `workflows` its runs.
-let hosted = async ({ dormancy = false, guests = false } = {}) => {
+let hosted = async ({ guests = false } = {}) => {
   let key = 'probe-openrouter-key'
   let vaultKey = btoa(String.fromCharCode(...new Uint8Array(32).fill(4)))
   let v = await vale(() => ({ response: 'workers-only' }), {
     env: { VAULT: d1() as unknown as D1Like, VAULT_KEY: vaultKey },
     models: MONTH - 0.125,
-    dormancy,
     ...guests ? { access: 'open', manifest: { models: 'open' } } : {},
   })
   let { dispatched, workflows, quiet } = executing(v.env, v.settled)
@@ -126,7 +125,7 @@ let hosted = async ({ dormancy = false, guests = false } = {}) => {
 
 // Built when the file loads, so the case times its asks and not a platform's
 // start; the case closes it, paying for what its asks leave running.
-let openRouter = await hosted({ dormancy: true })
+let openRouter = await hosted()
 
 test('an existing OpenRouter receipt delivers audio and settles once without generation', async () => {
   let { v, key, space, build, call, dispatched, workflows, quiet } = openRouter

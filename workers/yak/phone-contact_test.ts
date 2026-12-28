@@ -1,7 +1,7 @@
 import { line } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { endpoints } from './endpoints.ts'
 import { consentPhone, provePhone } from './phone-contact.ts'
 import { meta } from './speaks.ts'

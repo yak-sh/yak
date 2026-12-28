@@ -1,5 +1,4 @@
 // Trash retains an app's resources while its address belongs to the next app.
-// Address and dormancy decisions use independent rows and marks in memory.
 // Each case is a space of its own.
 import { mailedTo } from '@yaks/mail/mailboxes'
 import { test } from '@yaks/testing'
@@ -13,27 +12,14 @@ import { call, type Ctx } from './tools.ts'
 import { appStore, storeName } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
 import { declared } from './directory-fixture.ts'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform } from './testing.ts'
 import { operators } from './operator-service-probe.ts'
-import { platform as isolated } from './deploy-probe.ts'
 import { r2Objects } from '@yaks/platform/bucket'
 import { blobPrefix } from '@yaks/blob/blob-prefix'
 import { publicPrefix } from '@yaks/serving/public-files'
 import { holding } from '@yaks/billing/space-held'
-import { effects } from '@yaks/directory/effects'
-import { bare } from '@yaks/store/lent'
-import { directoryDelivery } from './directory-delivery.ts'
 
-let backed = platform('trash-address-backed', { BUILDER: operators }, {
-  handlers: (env) =>
-    effects(undefined, {
-      store: {
-        ...bare('yak/platform', {}),
-        directory: directoryDelivery(env),
-      },
-    }),
-})
-let addresses = isolated('trash-address')
+let addresses = preparedPlatform('trash-address', { BUILDER: operators })
 let NOTE = {
   $defs: {
     note: {
@@ -47,12 +33,12 @@ let NOTE = {
 // A space of its own holding `notes`, a released app, in the shape a legacy
 // directory holds: its mutable files, uploads and published bytes all under
 // its address prefix. Then trashed, and its address taken again on `reuse`.
-// Only a case that reads the app's rows back has its store woken to save one.
+// `saving` writes a row to the app's store, for a case that reads it back.
 let fixture = async (
   slug: string,
-  { reuse = false, saving = false, store = false } = {},
+  { reuse = false, saving = false } = {},
 ) => {
-  let { env, dir } = saving || store ? backed : addresses
+  let { env, dir } = addresses
   let blobs = r2Objects(env.BLOBS)
   let person = crypto.randomUUID()
   let by = { 'x-yak-person': person, 'x-yak-role': 'owner' }
@@ -127,7 +113,7 @@ let fixture = async (
     reused,
   }
 }
-let free = await fixture('free', { store: true })
+let free = await fixture('free')
 let restoring = await fixture('restoring', { saving: true })
 let reuse = await fixture('reuse', { reuse: true })
 let chosen = await fixture('chosen')

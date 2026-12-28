@@ -4,7 +4,8 @@
 import { callNow } from '@yaks/connector/tool-by-name'
 import { cleanup, equal, ok, test, until } from '@yaks/testing'
 import { assertRejects, assertStringIncludes } from '@std/assert'
-import { platform } from './directory-rows-probe.ts'
+import { meta as directoryMeta } from './speaks.ts'
+import { ai, preparedPlatform as platform } from './testing.ts'
 import { entitle } from './support-title.ts'
 import {
   answering,
@@ -33,7 +34,6 @@ import {
   unique,
 } from './probe.ts'
 import type { Env } from './env.ts'
-import { ai } from './testing.ts'
 import { carrying } from '@yaks/operator/support-reply'
 import { talkPath } from '@yaks/platform/routes'
 import { parseHTML } from 'linkedom'
@@ -482,7 +482,7 @@ test('a thread is titled by a summary of all its words', async () => {
 
 test('a thread opens before its title is written, and its letter goes when none can be', async () => {
   let { env } = platform('support-title')
-  let store = env.META!
+  let store = directoryMeta(env)
   let words = 'Printing cuts off the margin. It is a phone.'
   let eid = await open(
     store,

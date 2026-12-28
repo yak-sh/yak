@@ -3,7 +3,7 @@ import { clock, equal, ok, test } from '@yaks/testing'
 import { type Bundle, mint } from '@yaks/graph'
 import type { Reply } from '@yaks/model'
 import { statusOf } from '@yaks/session'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { calls, operatorModel, operatorService } from './operator-testing.ts'
 import { historyIn } from '@yaks/operator/operator-host'
 import { calledOf } from '@yaks/operator/operator-calling'
@@ -35,6 +35,9 @@ let fixture = async (name: string) => {
     }),
   })
   let at = (await p.dir.at(space))!
+  // The directory's own alarm stays armed on this clock.
+  await p.settled()
+  let idle = time.pending()
   let who = { person, role: 'owner' as const }
   let run = (say: string) =>
     entry(
@@ -52,7 +55,7 @@ let fixture = async (name: string) => {
       items: [{ kind: 'assistant', text: 'Finished the work.' }],
       cost: 0.001,
     })
-  return { time, errors, began, service, run, read, finish }
+  return { time, idle, errors, began, service, run, read, finish }
 }
 
 type Run = Record<'task' | 'session' | 'text' | 'status', string> & {
@@ -108,7 +111,7 @@ test('a quick connector run still returns its final reply and cancels its respon
   equal(result.text, 'Finished the work.')
   equal(result.status, 'settled')
   equal(result.cost, 0.001)
-  equal(quick.time.pending(), 0)
+  equal(quick.time.pending(), quick.idle)
   await quick.time.advance(60_000)
   equal(quick.errors, [])
 })

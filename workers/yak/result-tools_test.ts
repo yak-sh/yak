@@ -2,7 +2,9 @@ import { equal, ok, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
-import { rows } from './directory-rows-probe.ts'
+import { preparedPlatform } from './testing.ts'
+import { KERNEL } from '@yaks/store/meta'
+import { meta } from './speaks.ts'
 import type { Env } from './env.ts'
 import type { Ctx } from './tool.ts'
 import { operatorMemory } from './operator-testing.ts'
@@ -23,7 +25,9 @@ let env = {
     }),
   },
 } as unknown as Env
-let { graph, dir } = rows()
+let p = preparedPlatform('result-tools')
+let { dir } = p
+let directory = meta(p.env)
 let space = { eid: mint(), slug: 'checks' }
 let app = { eid: mint(), slug: 'sample' }
 let home = { eid: mint(), slug: 'home' }
@@ -32,7 +36,7 @@ let viewer = { ...anonymous, person: mint() }
 let unscoped = { ...anonymous, person: mint() }
 let outsider = { ...anonymous, person: mint() }
 let source = { entity: { eid: mint() } }
-await graph.apply([
+await directory.apply([
   ...[space, home].map(({ eid, slug }) => ({
     entity: { eid },
     space: { slug, store: slug },
@@ -62,11 +66,9 @@ await graph.apply([
       own: true,
     },
   },
-], { trusted: true })
+], KERNEL)
 let setAccess = (access: 'public' | 'private') =>
-  graph.apply([{ entity: { eid: app.eid }, app: { access } }], {
-    trusted: true,
-  })
+  directory.apply([{ entity: { eid: app.eid }, app: { access } }], KERNEL)
 let refusesPrivate = async (
   store: ReturnType<typeof resultStore>,
   id: string,

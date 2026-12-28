@@ -7,7 +7,7 @@ import { agentEid } from '@yaks/platform/instrument'
 import { readyTasks } from '@yaks/operator/operator-tasks'
 import { attachmentKey } from '@yaks/serving/space-file'
 import { addressOf } from '@yaks/blob'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { calls, operatorModel, operatorService } from './operator-testing.ts'
 
 let p = platform('operator-conversations')

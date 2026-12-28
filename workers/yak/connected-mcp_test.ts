@@ -28,7 +28,11 @@ import {
   SAID,
   TITLED,
 } from '@yaks/connections/mcp'
-import { platform } from './directory-probe.ts'
+import {
+  platform as runtime,
+  preparedPlatform as platform,
+  vaulted,
+} from './testing.ts'
 import { directoryOf, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import type { Ctx } from './tool.ts'
@@ -40,7 +44,6 @@ import { handleChannels } from './channels-host.ts'
 import type { Request as ModelRequest } from '@yaks/model'
 import { drain } from '@yaks/operator/operator-drain'
 import { compiler } from '../../packages/esbuild/testing.ts'
-import { platform as runtime, vaulted } from './testing.ts'
 import { staff } from './staff-probe.ts'
 import { d1 } from '../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'

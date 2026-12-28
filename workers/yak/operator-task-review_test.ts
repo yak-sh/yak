@@ -8,7 +8,7 @@ import {
   reviewTasks,
   tasksChanged,
 } from '@yaks/operator/operator-tasks'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { owned } from './directory-fixture.ts'
 import {

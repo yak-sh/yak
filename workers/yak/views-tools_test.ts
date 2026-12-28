@@ -1,14 +1,14 @@
 import { mint } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
-import { rows } from './directory-rows-probe.ts'
+import { preparedPlatform } from './testing.ts'
 import { endpoints } from './endpoints.ts'
 import type { Env } from './env.ts'
 import { connectorTools } from './connector-tools.ts'
 
 let stats = connectorTools.find(({ name }) => name == 'app_stats')!.run
 let person = mint(), space = mint(), quiet = mint(), busy = mint()
-let { dir } = rows()
+let { dir } = preparedPlatform('views-tools')
 await dir.stamp({
   entities: [
     { entity: { eid: person }, person: {} },

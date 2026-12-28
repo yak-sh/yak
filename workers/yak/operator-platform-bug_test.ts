@@ -6,7 +6,9 @@ import { assertEquals, assertRejects } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { bugEid, faultOf } from '@yaks/tracker/report'
 import { ADA, seeded } from './serving-data-probe.ts'
-import { platform } from './deploy-probe.ts'
+import type { Env } from './env.ts'
+import { preparedPlatform } from './testing.ts'
+import { operators } from './operator-service-probe.ts'
 import { call } from './tools.ts'
 import { noted } from './unseen.ts'
 import { ran } from './dispatch.ts'
@@ -18,6 +20,9 @@ import { subjects } from '@yaks/mail'
 import { line } from '@yaks/query'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
+
+let platform = (secret: string, vars: Partial<Env> = {}) =>
+  preparedPlatform(secret, { BUILDER: operators, ...vars })
 
 let tags = (row: Bundle) =>
   (row.error as { tags?: Record<string, string> } | undefined)?.tags ?? {}

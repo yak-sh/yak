@@ -8,9 +8,8 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { ADA, as, SECRET, seeded, visit } from './serving-data-probe.ts'
-import { platform } from './deploy-probe.ts'
+import { preparedPlatform } from './testing.ts'
 import { operators } from './operator-service-probe.ts'
-import { platform as hosted } from './directory-probe.ts'
 import { call } from './tools.ts'
 import { countedIn, foresee, noted, serve, trackedIn } from './unseen.ts'
 import { closing, folds, line } from '@yaks/tracker/unseen'
@@ -21,6 +20,9 @@ import type { Send } from '@yaks/tracker/space-tracker'
 import { FIXED, FIXING } from '@yaks/tracker/app-recovery'
 import { parked } from '@yaks/api/log'
 import { repairingAsked, repairingRow } from '@yaks/operator/operator-repairs'
+
+let platform = (secret: string, vars: Partial<Env> = {}) =>
+  preparedPlatform(secret, { BUILDER: operators, ...vars })
 
 test('app_errors lists a break whose stored stack is null', async () => {
   await using p = platform('unseen-secret')
@@ -347,7 +349,7 @@ test('app_errors says a break once, and its id archives every time', () => {
 })
 
 test('app_errors shows a session error from its content', async () => {
-  await using p = hosted('unseen-secret')
+  await using p = preparedPlatform('unseen-secret')
   let { env } = p
   let { dir, space, app } = await seeded(env)
   let store = metaOf(appStore(env.STORE, space, app))
@@ -375,7 +377,7 @@ test('app_errors shows a session error from its content', async () => {
 // for later (@yaks/api/log `parked`): the listing still answers, since the
 // stamp is bookkeeping the caller never asked for.
 test('app_errors lists while its store keeps the stamp it was told', async () => {
-  await using p = hosted('unseen-secret')
+  await using p = preparedPlatform('unseen-secret')
   let { env } = p
   let { dir, space, app } = await seeded(env)
   await metaOf(appStore(env.STORE, space, app)).apply([
@@ -409,7 +411,7 @@ test('app_errors lists while its store keeps the stamp it was told', async () =>
 // STORE_PATIENCE: the tracker's breaks answer alone, and the answer says the
 // store's own rows were left out (bug c8ff82c4).
 test("app_errors answers from the tracker while the app's store wakes", async () => {
-  await using p = hosted('unseen-secret')
+  await using p = preparedPlatform('unseen-secret')
   let { env } = p
   let { dir, space, app } = await seeded(env)
   await noted({

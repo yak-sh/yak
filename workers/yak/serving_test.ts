@@ -68,7 +68,7 @@ import {
   seeded,
   visit,
 } from './serving-data-probe.ts'
-import { platform as bindings } from './directory-probe.ts'
+import { preparedPlatform as bindings } from './testing.ts'
 import { operators } from './operator-service-probe.ts'
 import { appDoc } from './vocab.ts'
 import { addressed } from '@yaks/platform/versions'

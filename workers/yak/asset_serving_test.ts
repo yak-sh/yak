@@ -2,7 +2,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
 import { edged, fetch as serve } from './apps.ts'
 import { memoryBucket } from '@yaks/blob/memory'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { operators } from './operator-service-probe.ts'
 import { declared } from './directory-fixture.ts'
 import {

@@ -12,7 +12,7 @@ import { answering, TURN, turnWords } from '@yaks/model/step'
 import { CALLER } from '@yaks/tunnel'
 import { spawnChild, transcript } from '@yaks/session'
 import { agents } from './config.ts'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf, META, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import {

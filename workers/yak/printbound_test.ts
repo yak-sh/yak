@@ -10,7 +10,7 @@ let printboundPackage = Deno.readTextFileSync(
   new URL('../../apps/printbound/package.json', import.meta.url),
 )
 import { font } from '../../packages/print/font_fixture.ts'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import {
   ADA,
   ADA_OWNS,

@@ -1,65 +1,25 @@
-import { equal, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
 import type { Ask } from '@yaks/esbuild'
 import { strip } from '@yaks/esbuild/strip'
 import { ADA, seeded } from './serving-data-probe.ts'
-import { platform } from './deploy-probe.ts'
+import { preparedPlatform } from './testing.ts'
+import { operators } from './operator-service-probe.ts'
 import { BRANCH } from '@yaks/store/door'
-import { broadcast, drafted } from '@yaks/store/page-notice'
+import { drafted } from '@yaks/store/page-notice'
 import { handler } from './kernel.ts'
 import { connectorTools } from './connector-tools.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import type { Drafted } from '@yaks/release/written'
 import type { Env } from './env.ts'
 
+let platform = (secret: string, vars: Partial<Env> = {}) =>
+  preparedPlatform(secret, { BUILDER: operators, ...vars })
+
 let previews = connectorTools.filter(({ name }) => name == 'app_preview')
 
 let fixture = async () => {
   let asks: Ask[] = []
-  let sockets = new Map<string, { send(packet: string): void }[]>()
   let p = platform('a probe secret', {
-    STORE: {
-      idFromName: (name) => name,
-      get: (name) => ({
-        fetch: async (req: Request) => {
-          let path = new URL(req.url).pathname
-          // A draft's pages are on its branch of the app's store.
-          let on = req.headers.get(BRANCH)
-          let key = on == null ? String(name) : `${name}@${on}`
-          if (path == '/drafted') {
-            return drafted(req, (packet) => {
-              broadcast(sockets.get(key) ?? [], packet, (error) => {
-                throw error
-              })
-            })
-          }
-          if (req.method == 'GET' && ['/vocab', '/uses'].includes(path)) {
-            return Response.json({})
-          }
-          equal(req.method, 'POST')
-          equal(req.headers.get('x-yak-kernel'), '1')
-          let value = await req.json()
-          if (path == '/branches') {
-            if (!sockets.has(`${name}@1`)) sockets.set(`${name}@1`, [])
-            return Response.json({ branch: { id: 1, fork: 0 } }, {
-              status: 201,
-            })
-          }
-          if (path == '/vocab') {
-            equal(Object.keys(value.$defs ?? {}), [])
-            return Response.json({
-              comps: [],
-              dropped: [],
-              added: [],
-              kept: [],
-            })
-          }
-          if (['/uses', '/tools'].includes(path)) {
-            return Response.json({ [path.slice(1)]: Object.keys(value) })
-          }
-          throw new Error(`Unhandled preview fixture: ${req.method} ${path}`)
-        },
-      }),
-    },
     ESBUILD: {
       fetch: async (req: Request) => {
         let { ask } = await req.json() as { ask: Ask }
@@ -98,13 +58,21 @@ let fixture = async () => {
   // A write answers once it lands and its pages hear of it apart (T-5250),
   // so a write here resolves once the page has heard of it.
   let heard: (() => void)[] = []
-  let name = [...sockets.keys()].find((n) => n.endsWith('@1'))!
-  sockets.get(name)!.push({
-    send: (data: string) => {
-      sent.push(JSON.parse(data))
-      heard.shift()?.()
-    },
-  })
+  let stores = p.env.STORE
+  p.env.STORE = {
+    ...stores,
+    get: (id, options) => ({
+      fetch: (req: Request) =>
+        new URL(req.url).pathname == '/drafted'
+          ? drafted(req, (packet) => {
+            // A draft's pages are on its branch of the app's store.
+            ok(req.headers.get(BRANCH))
+            sent.push(JSON.parse(packet))
+            heard.shift()?.()
+          })
+          : stores.get(id, options).fetch(req),
+    }),
+  }
   let write = async (path: string, content: string) => {
     let told = new Promise<void>((resolve) => heard.push(resolve))
     await run('app_files', { app: 'entries', path, content })

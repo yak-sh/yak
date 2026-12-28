@@ -4,10 +4,8 @@
 // friend, and a space Stripe bills has its next charge moved a month later.
 import { clock, equal, test } from '@yaks/testing'
 import { stub } from '@std/testing/mock'
-import { rows } from './directory-rows-probe.ts'
+import { preparedPlatform } from './testing.ts'
 import type { Env } from './env.ts'
-import { effects } from './facets/directory-effects.ts'
-import type { Options } from './facets/store.ts'
 import { codeOf, credit } from '@yaks/member/referral'
 import { invitation } from './referral.ts'
 import { monthOn } from '@yaks/billing/referral-reward'
@@ -17,11 +15,8 @@ let NOW = Date.now()
 let now = new Date(NOW).toISOString()
 // The key config.ts `payments` reads from the environment by name.
 let env = { STRIPE_KEY: 'sk_test_fake', CLOCK: clock(NOW) } as Partial<Env>
-let { dir } = rows(
-  env,
-  (graph) =>
-    effects(undefined, { store: { meta: true, graph, env } } as Options),
-)
+let p = preparedPlatform('reward', env)
+let { dir } = p
 
 // Stripe, as one subscription paid through `PAID` and the writes it was asked.
 let PAID = Math.floor(NOW / 1000) + 10 * 86400
@@ -64,8 +59,9 @@ let someone = async (name: string, plan?: Record<string, string>) => {
   })
   return { person, space }
 }
-let build = (space: string, copy = false) =>
-  dir.stamp({
+// A friend's first app is rewarded by the effect its write leaves.
+let build = async (space: string, copy = false) => {
+  await dir.stamp({
     entities: [{
       entity: { eid: crypto.randomUUID() },
       app: {
@@ -76,6 +72,8 @@ let build = (space: string, copy = false) =>
       ...copy ? { installed: { of: crypto.randomUUID(), version: 1 } } : {},
     }],
   })
+  await p.settled()
+}
 let invited = async (by: { person: string }, name: string) => {
   let them = await someone(name)
   let code = await codeOf(dir, by.person)

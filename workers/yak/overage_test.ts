@@ -5,7 +5,7 @@
 // cents, to bill on the plan's next invoice. api.stripe.com is stood in for.
 import { equal, ok, test } from '@yaks/testing'
 import { stub } from '@std/testing/mock'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import {

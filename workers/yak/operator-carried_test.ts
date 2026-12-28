@@ -2,7 +2,7 @@
 // its webhook door's refusals.
 import { equal, test } from '@yaks/testing'
 import { OPENAI } from '@yaks/speech'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { stamp } from './directory.ts'
 import { endpoints } from './endpoints.ts'
 import type { Ticket } from '@yaks/operator/operator-call-words'

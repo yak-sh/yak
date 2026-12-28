@@ -4,7 +4,7 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { appStore, stamp, storeName } from './directory.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import {
   ADA,
   ADA_OWNS,

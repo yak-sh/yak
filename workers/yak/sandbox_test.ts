@@ -34,7 +34,8 @@ import type { Env } from './env.ts'
 import * as apps from './apps.ts'
 import { owned } from './directory-fixture.ts'
 import { type Ran, sandboxes } from '../../packages/sandbox/testing.ts'
-import { platform } from './deploy-probe.ts'
+import { preparedPlatform } from './testing.ts'
+import { operators } from './operator-service-probe.ts'
 import { held, ledger } from '@yaks/identity/grants'
 import { NO_BOX, seconds, spending } from '@yaks/sandbox/workbench'
 import { NAP } from '@yaks/sandbox/cloudflare'
@@ -58,6 +59,9 @@ import {
 } from './operator-testing.ts'
 import { CallError } from '@yaks/tools/errors'
 import { connector, fresh, seed } from './probe.ts'
+
+let platform = (secret: string, vars: Partial<Env> = {}) =>
+  preparedPlatform(secret, { BUILDER: operators, ...vars })
 
 let SECRET = 'a probe secret'
 let BUDGET = BUILD_SECONDS, HOST = url({})

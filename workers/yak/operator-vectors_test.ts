@@ -3,7 +3,7 @@
 // before anyone has talked with the Operator is embedded too, where a store
 // that knew its space only from a session asked no model and fell behind.
 import { equal, test, until } from '@yaks/testing'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { DIM } from './embedding.ts'
 import { spacedAt } from '@yaks/operator/operator-root'

@@ -1,7 +1,7 @@
 // Signed receipts travel through the public store door with kernel authority.
 import { equal, test } from '@yaks/testing'
 import { webhook } from '../../packages/resend/testing.ts'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { receipts } from './mail-receipts.ts'
 import { receipted } from '@yaks/mail'
 import { operatorMemory } from './operator-testing.ts'

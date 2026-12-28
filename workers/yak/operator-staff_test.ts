@@ -4,7 +4,7 @@
 import { acrossSpaces } from './build-door.ts'
 import { assertEquals, assertMatch, assertRejects } from '@std/assert'
 import { test } from '@yaks/testing'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { acceptOverview, spacesTool } from '@yaks/operator/operator-staff'
 import { operatorMemory } from './operator-testing.ts'

@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { ADA, SECRET } from './serving-data-probe.ts'
 
 test('candidate declarations and seed trials leave the serving graph alone until selected', async () => {

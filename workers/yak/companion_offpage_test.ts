@@ -14,7 +14,6 @@ import { granted } from '@yaks/release/app-worker-grant'
 import { Store } from './graph.ts'
 import { parseTools } from '@yaks/tools/declared'
 import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
-import { hosting } from './directory-rows-probe.ts'
 import type { Dispatch } from '@yaks/store/door'
 import { vouched } from '@yaks/platform/caller'
 import { BEAT } from '@yaks/directory/running'
@@ -27,7 +26,7 @@ test('a companion works off-page across pause, restart and retry', async () => {
   // The kernel's clock, which only this test moves: its Stores' wakes, writes
   // and effects keep it.
   let time = clock(Date.parse('2026-09-28T00:00:00.000Z'))
-  let p = hosting(platform({ CLOCK: time }))
+  let p = platform({ CLOCK: time })
   try {
     let k = await seeded(p.env, 'public', p.dir)
     let name = storeName(k.space, k.app)

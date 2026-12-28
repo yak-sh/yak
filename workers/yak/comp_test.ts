@@ -5,7 +5,10 @@ import type { Env } from './env.ts'
 import { PRO_GRANT, STARTER } from '@yaks/platform/plans'
 import { trialCompMove } from '@yaks/billing/plan-trial-graph'
 import { mint } from '@yaks/graph'
-import { rows } from './directory-rows-probe.ts'
+import { preparedPlatform } from './testing.ts'
+import { KERNEL } from '@yaks/store/meta'
+import { meta } from './speaks.ts'
+import { line } from '@yaks/query'
 
 let env!: Env
 let k = await fresh({}, (e) => env = e)
@@ -113,26 +116,26 @@ test('only the platform can grant a comp, and it records the reason and actor', 
 })
 
 test('Locust Grove’s migrated trial lasts until its Pro subscription is paid', async () => {
-  let { graph } = rows()
+  let store = meta(preparedPlatform('migrated trial').env)
   let entity = { eid: mint() }
   let grantor = { eid: mint() }
   let reason =
     'Trial until the church subscribes. Jeff, 2026-12-02: "can we put locustgrove on a trial so i can get things set up before they pay?"'
   let comp = { tier: 'pro', reason, by: grantor.eid }
-  let trusted = { trusted: true }
-  await graph.apply([
+  await store.apply([
     { entity: grantor, doc: { title: 'Platform' } },
     { entity, space: { slug: 'locustgrove' }, comp },
-  ], trusted)
-  let found = await graph.read(trialCompMove.find)
+  ], KERNEL)
+  let found = await store.query(trialCompMove.find)
   equal(found.map((r) => r.entity.eid), [entity.eid])
-  await graph.apply(found.flatMap(trialCompMove.move), trusted)
-  equal(await graph.read(trialCompMove.find), [])
-  let grant = async () => (await graph.get([entity.eid]))[0].comp
+  await store.apply(found.flatMap(trialCompMove.move), KERNEL)
+  equal(await store.query(trialCompMove.find), [])
+  let grant = async () =>
+    (await store.query(line`.entity.eid=${entity.eid}&?comp`))[0].comp
   let follow = (tier: string, status: string) =>
-    graph.apply(
+    store.apply(
       [{ entity, plan: { tier, status, subscription: 'sub_trial' } }],
-      trusted,
+      KERNEL,
     )
   equal(await grant(), { ...comp, trial: true })
   await follow('plus', 'active')

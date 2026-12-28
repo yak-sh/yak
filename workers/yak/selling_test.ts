@@ -39,7 +39,7 @@ import {
   seeded,
   visit,
 } from './serving-data-probe.ts'
-import { platform as bindings } from './directory-probe.ts'
+import { preparedPlatform as bindings } from './testing.ts'
 import { operators } from './operator-service-probe.ts'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'

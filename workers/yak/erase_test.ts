@@ -67,8 +67,8 @@ import { sandboxes } from '../../packages/sandbox/testing.ts'
 import { builders } from './builder-probe.ts'
 import { operatorStore } from './operator-store.ts'
 import { durable } from './store-state-probe.ts'
-import { platform as directoryPlatform } from './directory-rows-probe.ts'
-import { platform } from './deploy-probe.ts'
+import { preparedPlatform } from './testing.ts'
+import { operators } from './operator-service-probe.ts'
 import { spending } from '@yaks/sandbox/workbench'
 import { workbench } from './sandbox.ts'
 import { named } from '@yaks/sandbox/cloudflare'
@@ -76,6 +76,9 @@ import type { Who } from '@yaks/platform/caller'
 import { KERNEL } from '@yaks/store/meta'
 import { erasuresOf, meta } from './speaks.ts'
 import { call } from './tools.ts'
+
+let platform = (secret: string, vars: Partial<Env> = {}) =>
+  preparedPlatform(secret, { BUILDER: operators, ...vars })
 
 let space = (over: Partial<Space> = {}): Space => ({
   operator: 'Wren',
@@ -526,7 +529,7 @@ test('a deleted space takes its conversation and its workbench', async () => {
       getWebSockets: () => live,
     }
   })
-  let { env } = directoryPlatform('a probe secret', {
+  let { env } = preparedPlatform('a probe secret', {
     BUILDER: namespace,
     WORKBENCH: box.WORKBENCH as Env['WORKBENCH'],
   })

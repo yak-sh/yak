@@ -7,17 +7,18 @@ import { receive } from '@yaks/operator/operator-receive'
 import { line } from '@yaks/query'
 import { equal, ok, test } from '@yaks/testing'
 import type { Item, Request } from '@yaks/model'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { builderOf, SPACE } from './build-door.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { answer, open, say } from '@yaks/feedback/support'
 import { carry, heard } from './support-reply.ts'
+import { meta } from './speaks.ts'
 
 let { env } = platform('support-reply')
 // The platform store the thread is kept in.
-let kept = env.META!
+let kept = meta(env)
 let dir = directoryOf(env.STORE)
 let person = crypto.randomUUID(), space = crypto.randomUUID()
 let owner = { 'x-yak-person': person, 'x-yak-role': 'owner' }

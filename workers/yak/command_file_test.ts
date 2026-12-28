@@ -4,7 +4,7 @@
 import { equal, test } from '@yaks/testing'
 import { assertRejects, assertStringIncludes } from '@std/assert'
 import { parseTools } from '@yaks/tools/declared'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { declared } from './directory-fixture.ts'
 import { call, type Ctx } from './tools.ts'
 import { staged } from '@yaks/release/release-files'

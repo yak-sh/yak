@@ -9,7 +9,7 @@ import {
   handoffTask,
 } from '@yaks/operator/operator-handoff'
 import { line } from '@yaks/query'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { handleChannels } from './channels-host.ts'
 import {

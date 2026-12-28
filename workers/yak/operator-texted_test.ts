@@ -7,10 +7,9 @@
 import { receive } from '@yaks/operator/operator-receive'
 import { approvalPress, pressedOf } from '@yaks/operator/operator-press'
 import { operatorApi } from '@yaks/operator/operator-api'
-import { state } from './testing.ts'
+import { preparedPlatform as platform, state } from './testing.ts'
 import { equal, test } from '@yaks/testing'
 import type { Request as Ask } from '@yaks/model'
-import { platform } from './directory-rows-probe.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf } from './directory.ts'
 import {

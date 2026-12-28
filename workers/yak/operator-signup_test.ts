@@ -2,7 +2,7 @@ import { metaOf } from '@yaks/store/meta'
 import { equal, ok, test } from '@yaks/testing'
 import type { Item, Request as ModelRequest } from '@yaks/model'
 import type { Arrival } from '@yaks/phone'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { operating } from './operator-lent.ts'
 import { handleChannels } from './channels-host.ts'
 import {

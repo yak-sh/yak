@@ -7,7 +7,9 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { handler } from './kernel.ts'
 import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
-import { platform } from './deploy-probe.ts'
+import type { Env } from './env.ts'
+import { preparedPlatform } from './testing.ts'
+import { operators } from './operator-service-probe.ts'
 import { as, SECRET } from './serving-data-probe.ts'
 import { directory, fetch as directoryFetch } from './directory.ts'
 import { operatorContext } from './operator-lent.ts'
@@ -15,7 +17,10 @@ import { letIn as admit } from '@yaks/operator/operator-beyond'
 import { call, TOOLS } from './tools.ts'
 import { tallying } from '@yaks/workerd/hops'
 
-await using p = platform(SECRET)
+let platform = (secret: string, vars: Partial<Env> = {}) =>
+  preparedPlatform(secret, { BUILDER: operators, ...vars })
+
+let p = platform(SECRET)
 let { env } = p
 let dir = directory({ fetch: (req) => directoryFetch(req, env) })
 let books = 'books', shop = 'shop'

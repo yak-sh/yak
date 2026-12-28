@@ -23,7 +23,7 @@ import {
   seeded,
   visit,
 } from './serving-data-probe.ts'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { operators } from './operator-service-probe.ts'
 
 let ELI = 'e0000000-0000-4000-8000-000000000001'

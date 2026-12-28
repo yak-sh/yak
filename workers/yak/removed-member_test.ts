@@ -6,7 +6,7 @@ import { test } from '@yaks/testing'
 import { validateToolInput } from '@yaks/vocab/tools'
 import './html-rewriter.ts'
 import { fetch } from './apps.ts'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { ADA, ADA_OWNS, SECRET, seeded, visit } from './serving-data-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 

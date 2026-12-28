@@ -9,7 +9,7 @@ import {
 } from '@std/assert'
 import { test } from '@yaks/testing'
 import { stamp } from './directory.ts'
-import { platform } from './directory-rows-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { sellerOf } from './sell.ts'
 import { ADA, SECRET, seeded } from './serving-data-probe.ts'
 import { call, type Ctx } from './tools.ts'

@@ -5,7 +5,7 @@
 import { line } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { evaluate } from '../../packages/code-mode/testing.ts'
-import { platform } from './directory-probe.ts'
+import { preparedPlatform as platform } from './testing.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel, overheard } from './operator-testing.ts'

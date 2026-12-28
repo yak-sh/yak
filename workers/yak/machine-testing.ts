@@ -3,8 +3,7 @@
 // testing.ts); Bob is an editor there.
 import { mint } from '@yaks/graph'
 import { machine } from '../../packages/tunnel/testing.ts'
-import { platform } from './directory-probe.ts'
-import { vaulted } from './testing.ts'
+import { preparedPlatform as platform, vaulted } from './testing.ts'
 import { directoryOf, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 
