@@ -11,7 +11,11 @@ import { parseHTML } from 'linkedom'
 import { registration } from '@yaks/connections'
 import { authenticator } from '@yaks/passkey/testing'
 import { connector, fresh, signIn, unique } from './probe.ts'
-import { letter } from '../../packages/cloudflare-mail/testing.ts'
+import {
+  letter,
+  letters,
+  mailed,
+} from '../../packages/cloudflare-mail/testing.ts'
 import { vaulted } from './testing.ts'
 import { PROVIDERS } from '@yaks/identity/oidc'
 import type { Env } from './env.ts'
@@ -300,6 +304,53 @@ test("Google from the app's page on the space's address signs in there", async (
     await sent(b, `/${app}/_yaks/signin`, 'google'),
   )
   equal([back.status, back.location], [303, `https://${host}/${app}/?order=7`])
+  ok(back.set.some((c) => c.startsWith('yak_session=')))
+})
+
+test("a space's own page signs its owner in to its Dashboard there", async () => {
+  let host = `${owner.name}.${k.host}`, at = '/_yaks/signin'
+  let tiles = async (b: ReturnType<typeof browser>) =>
+    [...read((await b.ask('/')).text).querySelectorAll('.Dash_App')]
+      .map((a) => a.getAttribute('href'))
+  let b = browser(host)
+  equal(await tiles(b), [])
+  // A return off this origin is not followed.
+  let page = await b.ask(`${at}?return=https://elsewhere.example/`)
+  equal(
+    read(page.text).querySelector('input[name=return]')!.getAttribute('value'),
+    `https://${host}/`,
+  )
+  let received = letters(k, owner.email).length
+  await b.ask(at, { address: owner.email })
+  let code = await mailed(k, owner.email, received)
+  let inn = await b.ask(at, {
+    address: owner.email,
+    code,
+    return: 'https://elsewhere.example/',
+  })
+  equal([inn.status, inn.location], [303, `https://${host}/`])
+  equal(await tiles(b), [`/${app}/`])
+  ok(b.asked.every((to) => to.startsWith(host)))
+})
+
+test("the letter's link and Google from a space's own page come back to it", async () => {
+  let host = `${owner.name}.${k.host}`, at = '/_yaks/signin'
+  let b = browser(host), email = buyer()
+  await b.ask(at, { address: email })
+  let body = (await letter(k, email, 'code')).body
+  let link = new URL(/https:\/\/\S+\/_yaks\/signin\?t=\S+/.exec(body)![0])
+  equal(link.hostname, host)
+  let t = read((await b.ask(link.pathname + link.search)).text)
+    .querySelector('input[name=t]')!.getAttribute('value')!
+  let inn = await b.ask(at, { t })
+  equal([inn.status, inn.location], [303, `https://${host}/`])
+  equal((await browser(host).ask(at, { t })).status, 400)
+
+  let back = await google(
+    browser(k.host),
+    await sent(browser(host), at, 'google'),
+  )
+  equal([back.status, back.location], [303, `https://${host}/?order=7`])
   ok(back.set.some((c) => c.startsWith('yak_session=')))
 })
 
