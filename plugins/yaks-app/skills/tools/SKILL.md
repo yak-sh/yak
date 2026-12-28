@@ -760,7 +760,9 @@ one limitation of the fixed tool list: an MCP client that renders a widget from
 the tool it called finds no widget link in the answer, so the agent fetches the
 page and shows it, instead of the client rendering it automatically. Only a page
 that a command names can be read through the connector: the app's other files
-are served on the web only, and a request for one returns `no resource`.
+are served on the web only, and a request for one returns `no resource`. The
+Claude and ChatGPT directory addresses omit `command`, so they list and read no
+views; `https://yaks.app/mcp` does.
 
 **Relative URLs work.** The connector prepends a `<base href>` pointing at the
 app's own address — the same tag the app's pages are served with on the web —

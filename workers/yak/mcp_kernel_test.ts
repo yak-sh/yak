@@ -234,6 +234,24 @@ test("a signed-in client's event stream hears a release move views", async () =>
   await until(() => ear.said().includes('notifications/resources/list_changed'))
   await ear.stop()
   assertStringIncludes(await agent.tool('commands', at), 'log_walk')
+  // A directory's address has no `command` to draw in a view, so offers none.
+  let uri = `ui://${space}/notes/walk.html`
+  let offered = async (path: string) => {
+    let at = connector(k, them.cookie, undefined, path)
+    let { resources } = await at.call('resources/list')
+    let read = await at.call('resources/read', { uri }).then(
+      () => true,
+      () => false,
+    )
+    return [
+      resources.some((r: { uri: string }) => r.uri.endsWith('/docs.md')),
+      resources.some((r: { uri: string }) => r.uri.startsWith('ui:')),
+      read,
+    ]
+  }
+  assertEquals(await offered('/mcp'), [true, true, true])
+  assertEquals(await offered('/mcp/claude'), [true, false, false])
+  assertEquals(await offered('/mcp/chatgpt'), [true, false, false])
 })
 
 test('/repl is for the signed in, and no page may frame it', async () => {

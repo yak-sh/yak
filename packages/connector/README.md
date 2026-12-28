@@ -154,7 +154,8 @@ letter or digit.
 and one for each directory listing whose rules limit what its calls may do.
 `connectorPath(path)` says whether the connector answers there, and
 `withholdsOf(path)` which outputs calls to it may start no model for.
-`listingOf(path)` holds all its limits, the tools it `omits` among them:
+`listingOf(path)` holds all its limits, the tools it `omits` among them, and
+whether it is `viewless`, offering no page of an app's as a `ui://` resource:
 
 ```ts
 import { connectorPath, listingOf, withholdsOf } from '@yaks/connector/listings'
@@ -165,4 +166,5 @@ equal(connectorPath('/mcp/other'), false)
 equal(withholdsOf('/mcp'), undefined)
 equal(withholdsOf('/mcp/claude')?.outputs, ['image', 'video', 'audio'])
 equal(listingOf('/mcp/chatgpt').omits?.test('code_mode'), true)
+equal(listingOf('/mcp/claude').viewless, true)
 ```

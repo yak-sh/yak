@@ -27,6 +27,7 @@ import type { Who } from '@yaks/platform/caller'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { appUrl, type Host } from '@yaks/platform/host'
+import type { Listing } from '@yaks/platform/routes'
 import { keeping, type Outside } from './person-said.ts'
 import type { Doc } from './preauth.ts'
 import type { Asked } from './wire.ts'
@@ -132,6 +133,9 @@ export type ServingHost<C extends Served, E> = {
   said: (env: C['env'], person: string, said: Said) => Promise<void>
 }
 
+/** What an address's listing says of what is served beside the tools. */
+type Limits = Pick<Listing, 'viewless'>
+
 /** What a connector serves over those. */
 export type Serving<C extends Served, E> = {
   /** a call with its arguments under the names its tool takes now */
@@ -139,6 +143,7 @@ export type Serving<C extends Served, E> = {
   extend: (
     ctx: C,
     stood: Stood<E>,
+    limits?: Limits,
   ) => (server: Server, exchange?: Exchange) => Promise<void>
   /** begin the directory reads a call will need */
   ahead: (
@@ -165,8 +170,9 @@ export type Serving<C extends Served, E> = {
 //
 // The resources are the guide and its deep pages, which anybody may read, and
 // the pages an app declares (./app-views.ts), which only someone who can
-// reach that app is told about. The platform contributes none of its own. The
-// prompts are the ones a person picks by name (prompts.ts, T-32981).
+// reach that app is told about, and only at an address whose listing isn't
+// `viewless`. The platform contributes none of its own. The prompts are the
+// ones a person picks by name (prompts.ts, T-32981).
 //
 // What is read for them is read only for an exchange that reads it (@yaks/mcp
 // `Exchange`): an app's pages for a `resources/` request, its notes for a
@@ -243,7 +249,7 @@ export let servingOf = <C extends Served, E>(
       },
     }
 
-  let extend = (ctx: C, stood: Stood<E>) =>
+  let extend = (ctx: C, stood: Stood<E>, limits: Limits = {}) =>
   async (
     server: Server,
     exchange?: Exchange,
@@ -261,7 +267,8 @@ export let servingOf = <C extends Served, E>(
         }],
       }))
     }
-    for (let view of reads(exchange, 'resources') ? await listViews(ctx) : []) {
+    let viewed = !limits.viewless && reads(exchange, 'resources')
+    for (let view of viewed ? await listViews(ctx) : []) {
       server.resource(view.name, view.uri, {
         title: view.title,
         description: view.description,

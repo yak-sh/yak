@@ -479,7 +479,7 @@ export let connectorDoor = <E extends ConnectorEnv>(
       // reach.
       security: SIGNIN,
       extend: (server: Server, exchange?: Exchange) =>
-        c.time('extend', () => extend(ctx, stood)(server, exchange)),
+        c.time('extend', () => extend(ctx, stood, limits)(server, exchange)),
       // The skills each space the person writes in keeps (@yaks/operator/operator-skills),
       // listed beside the guide's pages.
       skills: async (server: Server, exchange?: Exchange) => {

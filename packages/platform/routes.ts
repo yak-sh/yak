@@ -1912,6 +1912,9 @@ export type Listing = {
   withholds?: Withholds
   /** the tools it neither lists nor runs */
   omits?: RegExp
+  /** no page of an app's is listed or read: the `command` tool that would draw
+   * in one is omitted, and a directory's review reads every page offered */
+  viewless?: true
   /** the sentences left out of its tools' descriptions */
   unsaid?: RegExp
   /** replacements for descriptions that mix allowed and omitted features */
@@ -1954,6 +1957,7 @@ let CLAUDE: string[] = `
 export let LISTINGS: Map<string, Listing> = new Map<string, Listing>([
   ['/mcp/claude', {
     omits: new RegExp(`^(?!(?:${CLAUDE.join('|')})$).+`),
+    viewless: true,
     note: 'This directory connector offers the tools for making, sharing and ' +
       'running apps. The text below may name others, such as commands, ' +
       'code_mode, the sandbox, domains, phone numbers and ' +
@@ -1971,6 +1975,7 @@ export let LISTINGS: Map<string, Listing> = new Map<string, Listing>([
   }],
   ['/mcp/chatgpt', {
     commerceRestricted: true,
+    viewless: true,
     omits: new RegExp(
       `^(?:${EXECUTORS}|(app_)?secret_set|platform_connection_import|grant|browser_(start|act)|face_.+|space_sell|domain_search|number_(find|buy|verify))$`,
     ),
