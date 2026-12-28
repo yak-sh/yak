@@ -3,6 +3,7 @@ import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { channel, during, measure, peek } from '@yaks/trace'
 import { equal, ok, test } from '@yaks/testing'
+import { held, TRACE_MAX_SPANS } from '@yaks/timing/cap'
 import { traces } from './traces.ts'
 import type { Bundle } from '@yaks/graph'
 
@@ -200,3 +201,39 @@ test('armed GET caller capture is delivered before completion and bounded', () =
 })
 openGet?.end()
 await startRecorder.close()
+
+let ranking = () => {
+  let target = {}
+  let sizes: number[] = []
+  let recorder = traces(target, {
+    process: mint(),
+    take: () => Promise.resolve({ requested: false, rate: 0 }),
+    hold: (spans) => {
+      sizes.push(spans.length)
+      return held(spans)
+    },
+  })
+  let c = channel(target)
+  let root = c.begin({ kind: 'request', name: 'root' })!
+  let begin = () => c.begin({ kind: 'query', name: 'q', parent: root.id })!
+  return { recorder, sizes, root, begin }
+}
+
+let crowded = ranking()
+test('a tree whose spans stay open is ranked again only once it doubles', async () => {
+  let { recorder, sizes, root, begin } = crowded
+  let open = Array.from({ length: 6 * TRACE_MAX_SPANS }, begin)
+  for (let span of open) span.end()
+  root.end()
+  await recorder.close()
+  equal(sizes.length, 1)
+})
+
+let lasting = ranking()
+test('a root that never ends holds a bounded tree', async () => {
+  let { recorder, sizes, begin } = lasting
+  for (let i = 0; i < 12 * TRACE_MAX_SPANS; i++) begin().end()
+  await recorder.close()
+  ok(sizes.length > 1)
+  ok(Math.max(...sizes) <= 4 * TRACE_MAX_SPANS + 1)
+})

@@ -1710,9 +1710,10 @@ Captures and samples bypass that automatic quota. Sampling defaults to zero.
 Unselected trees stay in memory only: no extra SQL, projection or delivery. A
 tree is held until its root ends, so one whose root outlives its work (an effect
 that watches for the life of the process) is cut back past `4 × TRACE_MAX_SPANS`
-spans to the ones `@yaks/timing`'s `held` names. There are no per-minute timing
-rows. Traces use `@yaks/timing`'s span entities and independent metric
-components, not JSON trees in the watched store.
+spans to the ones `@yaks/timing`'s `held` names. Open spans are never cut, so a
+tree still large after a cut is cut again only once it has doubled. There are no
+per-minute timing rows. Traces use `@yaks/timing`'s span entities and
+independent metric components, not JSON trees in the watched store.
 
 Arm the next operations without opening the database:
 

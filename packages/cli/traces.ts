@@ -20,7 +20,9 @@ import type { Sink } from '@yaks/tracker/report'
 export type Capture = { requested: boolean; rate: number }
 export type Traces = { close: () => Promise<void> }
 
-// The most spans one tree holds before it is cut back.
+// The most spans one tree holds before it is first cut back. Open spans are
+// never cut, so a tree can stay past this: it is cut again only once it has
+// doubled, or every event of a tree with many reads waiting ranks it whole.
 let HOLD = 4 * TRACE_MAX_SPANS
 
 export let traces = (
@@ -34,19 +36,23 @@ export let traces = (
     origin?: number
     now?: () => number
     random?: () => number
+    /** the spans worth keeping of a tree past its limit */
+    hold?: typeof held
   },
 ): Traces => {
   let origin = options.origin ?? performance.timeOrigin
   let now = options.now ?? Date.now
   let random = options.random ?? Math.random
+  let hold = options.hold ?? held
   let quota: RequestState = new Map()
   let roots = new Map<string, string>()
   let trees = new Map<string, {
     events: Map<string, Event>
+    limit: number
     capture: Promise<Capture | undefined>
   }>()
   let trim = (events: Map<string, Event>) => {
-    let keep = held([...events.values()])
+    let keep = hold([...events.values()])
     for (let id of events.keys()) {
       if (keep.has(id)) continue
       events.delete(id)
@@ -124,6 +130,7 @@ export let traces = (
       if (event.stage != 'start') return
       trees.set(root, {
         events: new Map(),
+        limit: HOLD,
         capture: select(),
       })
     }
@@ -132,7 +139,10 @@ export let traces = (
     if (!tree) return
     roots.set(event.id, root)
     tree.events.set(event.id, event)
-    if (tree.events.size > HOLD) trim(tree.events)
+    if (tree.events.size > tree.limit) {
+      trim(tree.events)
+      tree.limit = Math.max(HOLD, 2 * tree.events.size)
+    }
     if (event.id != root || event.stage == 'start') return
     trees.delete(root)
     for (let id of tree.events.keys()) roots.delete(id)
