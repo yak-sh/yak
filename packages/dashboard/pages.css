@@ -705,6 +705,8 @@
   }
   .Directory_Toggle {
     font-size: .9rem;
+    color: var(--link);
+    text-underline-offset: var(--link-offset);
   }
   .Directory_Tag {
     font-family: inherit;
