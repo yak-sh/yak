@@ -28,6 +28,7 @@ import { define, type Registry, resolve } from '@yaks/render'
 import type { ComponentRenderer } from '@yaks/react'
 import { parse } from '@yaks/query'
 import { Prop as Frame, Surround } from '@yaks/ui/parts'
+import { safeHref } from '@yaks/markdown/away'
 import { type Bundle, type Host, useHost } from './host.ts'
 import { emit, type OnChange } from './emit.ts'
 import { type Editing, useEdit } from './live.ts'
@@ -284,11 +285,12 @@ import { Time } from '@yaks/ui/parts'
 /** A timestamp's face: the host's words for it, the full stamp on hover. */
 export let TimeVal = ({ v }: { v: string }): JSX.Element => h(Time, { at: v })
 
-/** A url's face: a link out. Following it is the face's own click. */
+/** A url's face: a link out, or its words where it is no address a link may
+ * go to. Following it is the face's own click. */
 export let UrlVal = (v: unknown): JSX.Element | null =>
-  v
+  v && safeHref(v)
     ? h('a', { href: String(v), target: '_blank', rel: 'noopener' }, String(v))
-    : null
+    : plain(v)
 
 let TextControl = inline(TextEdit)
 let QueryLine = inline(QueryEdit)

@@ -28,3 +28,14 @@ test('an address field holds a file beside the page, which a url field refuses',
   equal(input.getAttribute('inputmode'), 'url')
   equal(input.value, 'tee-charcoal.svg')
 })
+
+test('a stored address that is a script is shown as words', async () => {
+  let { drawValue } = controls({ doc, client: {}, files: '', accepts: null })
+  let shown = (raw: string) =>
+    drawValue({ comp: 'signup', prop: 'site', control: 'url' }, 'site', raw)
+  let bad = await shown('javascript:alert(1)')
+  equal(bad.textContent, 'javascript:alert(1)')
+  equal(bad.querySelector('[href]'), null)
+  let good = await shown('https://example.com')
+  equal(good.querySelector('a').getAttribute('href'), 'https://example.com')
+})

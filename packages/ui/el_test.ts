@@ -2,7 +2,8 @@ import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { createElement as h, type ReactElement } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { block, el } from './el.ts'
+import { block, drawBlock, el } from './el.ts'
+import { drawButton } from './Button.ts'
 import { Field } from './Field.ts'
 import { Site } from '@yaks/markdown/site'
 import { parseHTML } from 'linkedom'
@@ -121,4 +122,45 @@ test('a composed field keeps its input kind and an explicit element', () => {
       )
     }
   }
+})
+
+test('a stored address that is a script is no link, and its part is words', () => {
+  let Button = el('button', 'Button')
+  let Frame = el('iframe', 'Frame')
+  for (
+    let href of [
+      'javascript:alert(1)',
+      ' JavaScript:alert(1)',
+      'java\nscript:alert(1)',
+      'data:text/html,x',
+      'vbscript:x',
+    ]
+  ) {
+    assertEquals(
+      html(h(Button, { href }, 'x')),
+      '<button class="Button">x</button>',
+    )
+    assertEquals(
+      html(h(Card, { as: Button, href }, 'x')).includes('href'),
+      false,
+    )
+  }
+  assertEquals(
+    html(h(Frame, { src: 'javascript:alert(1)' })),
+    '<iframe class="Frame"></iframe>',
+  )
+  for (let href of ['/a:b', '#x', 'mailto:a@b.co', 'tel:+1269', 'sms:+1269']) {
+    assertEquals(html(h(Dot, { href })), `<a href="${href}" class="Dot"></a>`)
+  }
+})
+
+test('drawn as nodes, a part drops a script address and a handler in words', () => {
+  let press = () => {}
+  let draw = (tag: string, props: Record<string, unknown>) => ({ tag, props })
+  let Rows = drawBlock('ul', 'Rows', { Open: 'span' })(draw)
+  assertEquals(
+    Rows.Open({ href: 'javascript:x', onclick: 'x()', onfocus: press }),
+    { tag: 'span', props: { onfocus: press, class: 'Rows_Open' } },
+  )
+  assertEquals(drawButton(draw, { href: 'javascript:x' }).tag, 'button')
 })

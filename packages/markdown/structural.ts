@@ -4,7 +4,8 @@
 import { Lexer, Marked, type Token, Tokenizer, type Tokens } from 'marked'
 import { HUMAN, short, WRITTEN } from '@yaks/id'
 import type { Child, H } from '@yaks/render'
-import { away, type Site } from './away.ts'
+import { away, safeHref, type Site } from './away.ts'
+export { safeHref }
 
 export { type Token } from 'marked'
 
@@ -632,17 +633,6 @@ export let headings = (
       return inner ? found(inner) : []
     })
   return found(tokens)
-}
-
-/** Only navigable links: no scripting, data, or control-byte URL schemes. */
-export let safeHref = (href: string): string | undefined => {
-  if ([...href].some((c) => c.charCodeAt(0) <= 32 || c.charCodeAt(0) == 127)) {
-    return undefined
-  }
-  if (/^[a-z][a-z\d+.-]*:/i.test(href) && !/^(https?:|mailto:)/i.test(href)) {
-    return undefined
-  }
-  return href
 }
 
 // A path on this origin to a blob by its address (@yaks/blob's routes).

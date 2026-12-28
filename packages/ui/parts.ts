@@ -11,7 +11,15 @@ export { Combobox, comboboxAttrs, type Suggestion } from './Combobox.ts'
  */
 
 // @ask Surround "Wrap the content in the same surrounding layout and appearance as the rest of the page."
-export { block, type El, el, type Part, type Props, Surround } from './el.ts'
+export {
+  block,
+  checked,
+  type El,
+  el,
+  type Part,
+  type Props,
+  Surround,
+} from './el.ts'
 export { beside, type Stylesheet } from './theme.ts'
 // @ask Surface "Use a themed background treatment around that block instead of setting a raw color."
 export { Surface, tagged } from './Surface.ts'

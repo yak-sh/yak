@@ -14,6 +14,7 @@ import type { Map as MapLibre } from 'maplibre-gl'
 import {
   AppShell,
   Button,
+  checked,
   Field,
   IconButton,
   Surface as Paint,
@@ -122,7 +123,7 @@ let Images = (
     image && h(
       'div',
       { className: 'MapExplorer_Links' },
-      h('a', { href: image.url }, 'Open map scan'),
+      h('a', checked({ href: image.url }), 'Open map scan'),
       source,
     ),
   )

@@ -10,7 +10,7 @@ import { desk, draftDoc, drafts } from '@yaks/draft'
 import { mint } from '@yaks/graph'
 import { Float } from '@yaks/ui'
 import { loadVocab } from '@yaks/vocab'
-import { at, type Bundle, Edit, type Host, place, Ux } from './mod.ts'
+import { at, type Bundle, Edit, type Host, place, UrlVal, Ux } from './mod.ts'
 import { docs } from './vocab.ts'
 
 let vocab = loadVocab([{
@@ -488,4 +488,10 @@ test('a value the vocabulary keeps from clients is never offered', async () => {
   assertEquals(p.root.querySelector('.Prop-live'), null)
   await press(p)
   assertEquals(p.root.querySelector('.Edit, .Overlay'), null)
+})
+
+test('a url value that is a script is drawn as its words', () => {
+  let drawn = (v: string) => (UrlVal(v) as { props: { href?: string } }).props
+  assertEquals(drawn('javascript:alert(1)').href, undefined)
+  assertEquals(drawn('https://example.com').href, 'https://example.com')
 })

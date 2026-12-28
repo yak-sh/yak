@@ -28,6 +28,11 @@
  * in a new tab (@yaks/markdown/away), by the page's `Site` where one is given,
  * unless the caller names its own target.
  *
+ * An address may be a value someone stored, so each is checked here, where
+ * every part is made: an `href` that is no address (`safeHref`) is no link,
+ * and the part is drawn as its words; a `src`, `action` or `formAction` that
+ * is none is left out, and so is a handler given as words ({@link checked}).
+ *
  * @module
  */
 
@@ -43,7 +48,7 @@ import {
   useMemo,
   useRef,
 } from 'react'
-import { away } from '@yaks/markdown/away'
+import { away, safeHref, safeSrc } from '@yaks/markdown/away'
 import { Site } from '@yaks/markdown/site'
 import {
   openOverlay,
@@ -79,8 +84,35 @@ export type Props = {
 /** A component `el()` made. */
 export type Part = FunctionComponent<Props>
 
+type Attrs = Record<string, unknown>
+
+let ADDRESSES: Record<string, (at: unknown) => string | undefined> = {
+  href: safeHref,
+  src: safeSrc,
+  action: safeHref,
+  formAction: safeHref,
+  formaction: safeHref,
+}
+
 /** The link around this point of the tree: what an `href` inside it means. */
 export let Surround: Context<{ href?: string }> = createContext({})
+
+// Whether a prop could run as a script: an address that is none, or a handler
+// given as words. A function is the page's own code.
+let runs = (name: string, v: unknown): boolean =>
+  v != null && typeof v != 'function' &&
+  (Object.hasOwn(ADDRESSES, name)
+    ? ADDRESSES[name](v) == null
+    : typeof v == 'string' && /^on/i.test(name))
+
+/** An element's props without any that could run as a script. */
+export let checked = <P extends object>(props: P): P => {
+  let bad = Object.entries(props).filter(([name, v]) => runs(name, v))
+  if (!bad.length) return props
+  let out = { ...props } as Attrs
+  for (let [name] of bad) delete out[name]
+  return out as P
+}
 
 let face = (
   props: Record<string, unknown>,
@@ -88,13 +120,12 @@ let face = (
   ref: unknown,
   children: ReactNode,
 ): Record<string, unknown> => ({
-  ...props,
+  ...checked(props),
   ref,
   className,
   ...(children !== undefined && { children }),
 })
 
-type Attrs = Record<string, unknown>
 type Cancel = (event: Event) => void
 
 // Layers dispatch cancel on their own element, including those using an
@@ -201,8 +232,10 @@ export let el = <P extends Props = Props>(
   base: string,
 ): FunctionComponent<P> =>
 (
-  { mod, className, class: named, elRef, children, href, as, ...props }: Props,
+  { mod, className, class: named, elRef, children, href: to, as, ...props }:
+    Props,
 ) => {
+  let href = to && safeHref(to)
   let extra = className && named ? `${className} ${named}` : className || named
   let names = classes(base, mod, extra)
   let outer = useContext(Surround).href
@@ -269,7 +302,9 @@ export let drawBlock = <Key extends string>(
   let part =
     (tag: string, name: string, look?: string): DrawPart<Node, Child> =>
     (attrs, ...children) => {
-      let { as = tag, mod, class: extra, className, ...props } = attrs ?? {}
+      let { as = tag, mod, class: extra, className, ...props } = checked(
+        attrs ?? {} as NonNullable<typeof attrs>,
+      )
       let names = classes(
         name,
         mod,

@@ -14,7 +14,7 @@ import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { Surface } from './Surface.ts'
 import { Icon } from './Icon.ts'
-import { classes, el, type Part, type Props } from './el.ts'
+import { checked, classes, el, type Part, type Props } from './el.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 // @ts-types="./lucide.d.ts"
 import plus from 'lucide/dist/esm/icons/plus.mjs'
@@ -29,10 +29,11 @@ export let drawButton = <Node, Child>(
     props: Record<string, unknown>,
     ...children: Child[]
   ) => Node,
-  { mod, className, class: named, ...props }: Props,
+  { mod, className, class: named, ...rest }: Props,
   ...children: Child[]
-): Node =>
-  draw(
+): Node => {
+  let props = checked(rest)
+  return draw(
     props.href ? 'a' : 'button',
     {
       ...props,
@@ -44,6 +45,7 @@ export let drawButton = <Node, Child>(
     },
     ...children,
   )
+}
 
 /** What it is, in a line. */
 export let description = 'A word or a glyph that does something when pressed.'

@@ -47,6 +47,45 @@ export let leaves = (href: unknown, site: Site = here()): boolean => {
     !site.some((host) => bare(host) == bare(to.hostname))
 }
 
+// A browser drops a line break or tab inside an address, so `java\nscript:`
+// would be a script.
+let control = (at: string) =>
+  [...at].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) == 127)
+let SCHEME = /^[a-z][a-z\d+.-]*:/i
+
+// `at` where it is a path or of one of the schemes `ok` names.
+let within = (ok: RegExp) => (at: unknown): string | undefined => {
+  if (at == null) return undefined
+  let said = String(at)
+  let bare = said.trim()
+  return control(said) || SCHEME.test(bare) && !ok.test(bare) ? undefined : said
+}
+
+/** An address a link may go to: a path, or http, https, mailto, tel or sms.
+ * Anything else, a script above all, is none, and its link is drawn as text.
+ *
+ * ```ts
+ * import { safeHref } from '@yaks/markdown/away'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(safeHref('https://example.com'), 'https://example.com')
+ * equal(safeHref('/manage/ada?tab=a:b'), '/manage/ada?tab=a:b')
+ * equal(safeHref('tel:+12695550142'), 'tel:+12695550142')
+ * equal(safeHref(' JavaScript:alert(1)'), undefined)
+ * equal(safeHref('java\nscript:alert(1)'), undefined)
+ * equal(safeHref('data:text/html,x'), undefined)
+ * ```
+ */
+export let safeHref: (href: unknown) => string | undefined = within(
+  /^(https?|mailto|tel|sms):/i,
+)
+
+/** An address a picture or a frame may load: as {@link safeHref}, or bytes the
+ * page itself holds (data:, blob:). */
+export let safeSrc: (src: unknown) => string | undefined = within(
+  /^(https?|data|blob|about):/i,
+)
+
 /** What a link that leaves carries. */
 export const AWAY = { target: '_blank', rel: 'noopener' } as const
 

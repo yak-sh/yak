@@ -9,7 +9,13 @@
  *
  * @module
  */
-import { drawField, drawFormParts, drawNativeInput, time } from '@yaks/ui/parts'
+import {
+  checked,
+  drawField,
+  drawFormParts,
+  drawNativeInput,
+  time,
+} from '@yaks/ui/parts'
 import { day } from '@yaks/ui/relative'
 
 /** The most rows a list or a picker reads. */
@@ -123,10 +129,10 @@ export let title = (row, name, fields = []) => {
 }
 
 /** `h` for a document: `h(tag, attrs, ...kids)` makes an element, listening
- * for each `on…` attribute. */
+ * for each `on…` attribute. A stored value that is no address links nowhere. */
 export let el = (doc) => (tag, attrs = {}, ...kids) => {
   let node = doc.createElement(tag)
-  for (let [k, v] of Object.entries(attrs)) {
+  for (let [k, v] of Object.entries(checked(attrs))) {
     if (v == null || v === false) continue
     if (k.startsWith('on')) node.addEventListener(k.slice(2), v)
     else if (k == 'value') node.value = v

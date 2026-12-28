@@ -358,6 +358,10 @@ export let client = (provider: Provider, o: Options): Client => {
       let { verifier, challenge } = await pkce()
       let pending = { ...attempt(now()), verifier }
       let url = new URL(provider.authorize)
+      // A page sends the person here, so a script would run as that page.
+      if (!/^https?:$/.test(url.protocol)) {
+        throw new OAuthError('authorize', 'the sign-in page is no web address')
+      }
       let fields = {
         ...provider.params,
         ...key ? { callback_url: stated(o.redirect, pending.state) } : {

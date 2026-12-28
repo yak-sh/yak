@@ -447,3 +447,13 @@ test('a provider that is down is asked once, is no refusal of the grant, and is 
     assertEquals(/R1|A1|shh|private/.test(JSON.stringify(heard)), false)
   }
 })
+
+test('a sign-in address that is a script begins nothing', async () => {
+  let { store } = memory()
+  let c = client({ ...PROVIDER, authorize: 'javascript:alert(1)//' }, {
+    store,
+    key: 'k',
+    redirect: REDIRECT,
+  })
+  await assertRejects(() => c.begin(), OAuthError, 'no web address')
+})
