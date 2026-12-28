@@ -30,6 +30,7 @@
     "./schema": "./schema.ts",
     "./registry": "./registry.ts",
     "./title": "./title.ts",
+    "./legible": "./legible.ts",
     "./readable": "./readable.ts",
     "./watch": "./watch.ts",
     "./arguments": "./arguments.ts",

@@ -87,8 +87,10 @@ unchanged. Larger results get a JSON summary with its id, byte size, shape,
 preview, revision and inspection instructions. The limit counts UTF-8 bytes.
 Plain text is cut sooner, past 12,000 bytes (`TEXT_LIMIT`), to about 4,000
 characters: its start, its end and the numbered lines between that report a
-failure, under a line naming the kept copy. A host that supplies `keep` words
-its own. User messages and admitted instructions are not shortened.
+failure, under a line naming the kept copy. An answer that has both words and
+rows (`result{value: {result: [...]}}`) is shown as its words, cut to the same
+length, and its kept copy is the rows. A host that supplies `keep` words its
+own. User messages and admitted instructions are not shortened.
 
 ```ts
 import { graph } from '@yaks/graph'

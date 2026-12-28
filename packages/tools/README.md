@@ -351,6 +351,15 @@ limits text to `WORDS` characters by default and counts the bundles left unsaid.
 `most` in runner options limits the answer's JSON size to `MOST` characters by
 default; larger answers are refused with `too_large`.
 
+`legible(vocab, { ids, wants })(answer)` from `@yaks/tools/legible` is the
+answer as a model reads it: each entity is YAML frontmatter, its `id` and a line
+per component, with its prose below. References read as the id `ids` gives, else
+as a short handle, and any tool takes either back. The entity's archetype,
+`authorship` and `$actor` are left out unless `wants` says the call named them.
+`refsIn(vocab, answer)` lists the entities whose ids to look up first. The
+harness's graph tools answer this way and keep the rows as `result{value}`,
+where `result_query` reads them.
+
 `readable(vocab, ids)(answer)` from `@yaks/tools/readable` is the answer as its
 reader reads it. Each `prose` property (@yaks/vocab) is drawn by
 [@yaks/markdown](../markdown/README.md)'s `drawn`. An eid in it reads as the id

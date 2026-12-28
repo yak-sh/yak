@@ -390,17 +390,19 @@ The harness supplies `result_query` for jq inspection and `graph_value_read` and
 results over 16,384 UTF-8 bytes are replaced in model requests by a summary with
 an id, size, shape and preview. Plain text, such as a command's output, is cut
 past 12,000 bytes to its start, its end and the lines between that report a
-failure, under a line naming its id. A tool marked `whole` (`skill_read`, the
-value readers) is never cut. The full result remains in the transcript and
-blob-backed storage. This applies equally to shell output, graph tools and
-third-party MCP tools. Programs and connector clients receive complete answers.
-User messages and instruction snapshots are unchanged. Set `outputLimit` on
-`agent()` or `local()` to change the threshold. `result_query` and the two value
-readers also take the id of the call that made a result (the one over it in the
-transcript), found in the caller's own transcript and those it was forked from,
-and read a result line by its own id, the way a session reads again a result it
-dropped (@yaks/session `drop`); `expand` reads back what one of its summaries
-stands in for (@yaks/session `summarize`).
+failure, under a line naming its id. A graph tool answers Markdown and keeps its
+rows beside it: a long one is cut the same way, and `result_query` reads the
+rows (`.result[0].doc.body`). A tool marked `whole` (`skill_read`, the value
+readers) is never cut. The full result remains in the transcript and blob-backed
+storage. This applies equally to shell output, graph tools and third-party MCP
+tools. Programs and connector clients receive complete answers. User messages
+and instruction snapshots are unchanged. Set `outputLimit` on `agent()` or
+`local()` to change the threshold. `result_query` and the two value readers also
+take the id of the call that made a result (the one over it in the transcript),
+found in the caller's own transcript and those it was forked from, and read a
+result line by its own id, the way a session reads again a result it dropped
+(@yaks/session `drop`); `expand` reads back what one of its summaries stands in
+for (@yaks/session `summarize`).
 
 Read accepts `entity`, `component`, `property`, `start`, `count`, and optional
 `revision`. Search accepts the same address with a literal `query` and bounded

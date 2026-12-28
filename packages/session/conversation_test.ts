@@ -128,6 +128,16 @@ test("a model's thought is a step among its calls, opening on what it thought", 
   equal(read(e('q', { output: {}, reasoning: {}, content: {} })), null)
 })
 
+test("a graph tool's rows keep their lines", () => {
+  let rows = '---\nid: T-1\ntask: {status: open}\n---\nFix it.'
+  let said = draw(kinds, e('c', { call: { to: 't', args: {} } }), {
+    names,
+    result: e('r', { result: { call: 'c' }, content: { body: rows } }),
+  })!
+  let html = renderToString(h(Fragment, null, said.node))
+  equal(html.includes(rows), true)
+})
+
 test('a call is one step: running, then settled by its result in place', () => {
   let call = e('c', { call: { to: 't', args: { path: 'a.txt' } } })
   let answer = (comps: object) => e('r', { result: { call: 'c' }, ...comps })

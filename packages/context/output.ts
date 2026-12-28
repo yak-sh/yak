@@ -86,6 +86,9 @@ export const outputView = async (
     return text
   }
   if (keep) return JSON.stringify(await keep(value, entry))
+  // Rows a graph tool answered are read as the words it drew them in, and
+  // their kept copy is the rows, for `result_query`.
+  let rows = !!text && Array.isArray((value as Comp | null)?.result)
   let body = outputBody(whole)
   let revision = (await snapshot(body, entry.entity.eid)).revision
   let handle = derivedEid('output:' + entry.entity.eid + ':' + revision)
@@ -104,6 +107,13 @@ export const outputView = async (
       `long to send whole. All of it is kept as ${handle}: read more with ` +
       `graph_value_read or graph_value_search (entity=${handle}, ` +
       `component=context_output, property=body), or result_query.]\n` +
+      shown.text
+  }
+  if (rows) {
+    let shown = trim(text, Math.min(limit, TEXT_SHOWN))
+    return `[${shown.lines} lines, ${size} bytes, too long to send whole. ` +
+      `Its rows are kept as ${handle}: read them with result_query, such as ` +
+      `.result[0].doc.body, or ask for fewer rows or fields.]\n` +
       shown.text
   }
   let summary = resultSummary(handle, value)

@@ -2,7 +2,9 @@ import { mint } from '@yaks/graph/identity'
 import { toolName } from '@yaks/graph/call'
 import type { Reply } from '@yaks/tools'
 import { shown } from '@yaks/tools/readable'
-import { toolEid, worded } from '@yaks/tools/result'
+import { structured, toolEid } from '@yaks/tools/result'
+import { batchIn, isData, legible, refsIn } from '@yaks/tools/legible'
+import { called } from '@yaks/id/graph'
 import { runner } from '@yaks/tools'
 import { artifactTools } from './artifact_tools.ts'
 import { skillRead } from './skills.ts'
@@ -114,7 +116,29 @@ export let graphTools = (
   // Prose is stored naming entities by eid (@yaks/graph `Prose`), and the
   // model reads each as the entity's id.
   let draw = opts.readable ?? shown(g)
-  let said = async (answer: Bundle[]) => worded(await draw(answer), Infinity)
+  // The model reads the answer as Markdown, and the rows it was made from are
+  // kept beside the words, where `result_query` and a script read them.
+  let said = async (
+    t: GraphTool,
+    answer: Bundle[],
+    args: unknown,
+    source: string,
+  ) => {
+    let rows = await draw(answer)
+    let ids = g.vocab.prop('entity', 'num')
+      ? await called(g, refsIn(g.vocab, rows), g.vocab)
+      : undefined
+    let asked = JSON.stringify(args) ?? ''
+    let text = legible(g.vocab, {
+      ids: (eid) => ids?.get(eid),
+      wants: (name) => asked.includes(name),
+    })(rows)
+    if (!rows.some(isData)) return text
+    // A batch's list of answers is kept under `result`, as rows are.
+    let batch = rows.map(batchIn).find(Boolean)
+    let kept = batch ? { result: batch } : structured(t, rows)
+    return { text, with: { output: { source, value: kept } } }
+  }
   return r.registry.list().map((t) => ({
     name: toolName(t),
     ...t.title ? { title: t.title } : {},
@@ -133,9 +157,11 @@ export let graphTools = (
         : opts.actor
         ? { by: opts.actor.eid }
         : null
+      let source = ctx?.call.entity.eid ?? mint()
       return await said(
+        t,
         await r.inside({
-          entity: { eid: ctx?.call.entity.eid ?? mint() },
+          entity: { eid: source },
           // The directory is this run's alone. The stored call keeps the
           // arguments its model wrote, which are sent back to it.
           call: {
@@ -146,6 +172,8 @@ export let graphTools = (
           },
           ...(actor ? { $actor: actor } : {}),
         }),
+        args,
+        source,
       )
     },
   }))

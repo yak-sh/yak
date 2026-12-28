@@ -413,6 +413,13 @@ let Who = (beside: Beside) => who(beside).replace(/^./, (c) => c.toUpperCase())
 let tried = (doing: string) =>
   'Tried ' + doing.replace(/…$/, '').replace(/^./, (c) => c.toLowerCase())
 
+// What a tool gave back. Rows a graph tool answered are Markdown under
+// frontmatter (@yaks/tools/legible), whose lines are kept as written.
+let returnedAs = (text: string): Node =>
+  /^(---\n|# Query \d+\n)/.test(text)
+    ? h(Body.Source, { mod: 'detail' }, cut(text, 4000))
+    : readable(text)
+
 // A tool call and, once it came back, its answer, which takes the call's
 // place: what it asked for, what came back, and what `under` adds between.
 let tool = (call: Bundle, beside: Beside): Said => {
@@ -447,7 +454,7 @@ let tool = (call: Bundle, beside: Beside): Said => {
     ]
     : came ??
       (ok && !beside.summary
-        ? part('What came back', [readable(body(result))])
+        ? part('What came back', [returnedAs(body(result))])
         : [])
   let returned = came ? [] : part('What came back', shown?.came)
   let inside = [...detail, ...under, ...returned, ...outcome]

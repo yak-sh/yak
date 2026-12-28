@@ -2,7 +2,7 @@ import { test, until } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { graphTools, harnessTools } from './tools.ts'
 import { core, inputSchemaOf } from '@yaks/mcp/tools'
-import { type Bundle, type Comp, mint } from '@yaks/graph'
+import { type Bundle, type Comp, type Graph, mint } from '@yaks/graph'
 import { wordsOf } from '@yaks/session'
 import { short, unnamed } from '@yaks/id'
 import { memory } from './memory.ts'
@@ -197,6 +197,12 @@ test('the merged wait preserves process output and child status alongside task w
   }
 })
 
+// The rows a result line keeps beside its words, as a program reads them.
+let keptRows = async (g: Graph, line: Bundle): Promise<Bundle[]> => {
+  let [row] = await g.get([line.entity.eid], ['result'])
+  return ((row.result as Comp).value as { result: Bundle[] }).result
+}
+
 // A session checking a write through graph_apply, run before the cases are
 // timed: the result its transcript records, read as the model reads it.
 let checked = await (async () => {
@@ -228,9 +234,9 @@ let checked = await (async () => {
   await until(async () =>
     (await a.transcript(s)).some((b) => body(b) == 'done')
   )
-  let said = String(body((await a.transcript(s)).find((b) => b.result)))
-  let cut = said.lastIndexOf('\n]') + 2
-  let [made] = JSON.parse(said.slice(0, cut))
+  let line = (await a.transcript(s)).find((b) => b.result)!
+  let said = String(body(line))
+  let [made] = await keptRows(h.g, line)
   let kept = (await h.g.read('.doc.title="a topic"')).length
   let rows = {
     calls: (await h.g.read('.call')).length,
@@ -242,7 +248,7 @@ let checked = await (async () => {
   return {
     alias: made.$alias,
     minted: made.entity.eid[0] != '$',
-    checked: said.slice(cut).match(/Checked: nothing was written/g)?.length,
+    checked: said.match(/Checked: nothing was written/g)?.length,
     kept,
     rows,
   }
@@ -340,12 +346,12 @@ let shown = await (async () => {
   )
   let result = (await a.transcript(s)).find((b) => b.result)!
   let said = String(body(result))
-  let cut = said.lastIndexOf('\n]') + 2
+  let rows = await keptRows(h.g, result)
   await a.close()
   return {
-    shown: JSON.parse(said.slice(0, cut)).map((b: Bundle) => b.entity.eid),
+    shown: rows.filter((b) => b.doc).map((b) => b.entity.eid),
     held: held.entity.eid,
-    words: said.slice(cut).trim(),
+    words: said.split('\n').at(-1),
     refused: !!result.refusal,
   }
 })()

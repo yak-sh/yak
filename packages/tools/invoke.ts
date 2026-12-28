@@ -154,13 +154,16 @@ export let carried = async (
       false,
     )
   } else if (!tool.readOnly && !tool.applied && args.check === true) {
-    let rehearsed = await g.apply(batch, { check: true })
     let reported = batch.length > 0 &&
       batch.every((b) =>
         b.entity.eid[0] == '$' && (b.output as Comp | undefined)?.source == id
       )
+    // Its own words keep the name it said them under, by which the runner
+    // finds the value beside them (./runner.ts `ridden`).
+    if (reported) return await land(made, 'done', false)
+    let rehearsed = await g.apply(batch, { check: true })
     return await land(
-      [...told, ...rehearsed, ...reported ? [] : [said(call, CHECKED)]],
+      [...told, ...rehearsed, said(call, CHECKED)],
       'done',
       false,
     )

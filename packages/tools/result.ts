@@ -114,7 +114,7 @@ let PROSE = 200
 // a JSON string: one that breaks lines or runs long, holding no control
 // character but its line breaks and tabs, since a result must not command a
 // terminal.
-let prose = (v: unknown): v is string =>
+export let prose = (v: unknown): v is string =>
   typeof v == 'string' && (v.includes('\n') || v.length > PROSE) &&
   // deno-lint-ignore no-control-regex -- control characters stay escaped
   !/[\x00-\x08\x0b-\x1f\x7f-\x9f]/.test(v)
@@ -237,7 +237,7 @@ let SPOKEN = new Set([
 // answered without words (./value.ts `valued`) is said as its JSON:
 // the value travels once, and a door that sends text writes it. Null for
 // data, said whole.
-let line = (b: Bundle): string | null => {
+export let line = (b: Bundle): string | null => {
   let body = (b.content as Comp | undefined)?.body
   let value = (b.output as Comp | undefined)?.value
   if (

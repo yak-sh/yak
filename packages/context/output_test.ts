@@ -88,3 +88,20 @@ test("a long command's output shows its start, its end and what failed, and is k
   let [kept] = await g.get([id], ['context_output'])
   assertEquals((kept.context_output as Comp).body, log)
 })
+
+test('rows too long to send whole are shown as their words, and kept as rows', async () => {
+  let rows = [{ entity: { eid: 'T-1' }, doc: { body } }]
+  let text = '---\nid: T-1\n---\n' + 'a line\n'.repeat(4000)
+  let sent = await outputView(g, {
+    entity: { eid: crypto.randomUUID() },
+    content: { body: text },
+    result: { value: { result: rows } },
+  })
+  assertEquals(sent.includes('\n---\nid: T-1\n'), true)
+  assertEquals(sent.length < 5000, true)
+  let id = sent.match(/kept as ([\da-f-]{36})/)![1]
+  let [kept] = await g.get([id], ['context_output'])
+  assertEquals(JSON.parse(String((kept.context_output as Comp).body)), {
+    result: rows,
+  })
+})
