@@ -2221,10 +2221,19 @@ test(
     })
     let response: Response | undefined
     let failed: unknown
+    // The timeout is reported behind the answer, in work the runtime retains.
+    let retained: Promise<void>[] = []
     // The one-second router deadline, on a clock this request alone keeps,
     // so nothing sleeps for it.
     let time = clock(Date.now())
-    void apps.fetch(visit('/garden/print'), { ...k.env, CLOCK: time }).then(
+    let env = { ...k.env, CLOCK: time }
+    void within(
+      env,
+      {},
+      () => apps.fetch(visit('/garden/print'), env),
+      undefined,
+      { retain: (work) => retained.push(work) },
+    ).then(
       (r) => response = r,
       (e) => failed = e,
     )
@@ -2234,6 +2243,7 @@ test(
     if (failed) throw failed
     assert(response)
     assertStringIncludes(await response.text(), 'garden')
+    await Promise.all(retained)
     let open = await openIn(k.env, k.space, k.app, OWNER, true)
     assertEquals(open.length, 1)
     assertStringIncludes(open[0].exception?.message ?? '', 'did not answer')
