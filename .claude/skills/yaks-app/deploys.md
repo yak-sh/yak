@@ -32,6 +32,10 @@ is quick:
   It puts the kernel, the Store and Builder hosts and
   Site back together, with immediate object updates; `--staging` rehearses it on
   yaks.fyi. The Workers that go live after the kernel stay as they are.
+- No Worker goes live until Cloudflare has accepted every upload of the build
+  (@yaks/cloudflare `stagedDeploy`), so a refused upload changes nothing. A new
+  Worker, a pending migration or a binding to something new in the same build is
+  only checked at its turn.
 - A deploy asks the app probe once its version is live, and fails with
   `production is failing on the version just put live` when it doesn't answer.
   The version stays live: roll back or fix forward. Cloudflare refuses an upload

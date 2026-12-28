@@ -430,21 +430,23 @@ already live, so a commit goes live only when it equals or descends from what
 serves. It reads live versions beside preparation, then again right before the
 step that puts a version live and before each retry, since another build can go
 live while this one prepares, uploads or waits. `wrangler deploy` uploads and
-goes live in one call, so the kernel deploys in three steps (`staged`):
+goes live in one call, so each Worker deploys in three steps (`staged`):
 `versions upload` makes a version that serves nothing, `versions deploy` puts it
-live once the guard has looked, and `triggers deploy` applies its crons and
-queue consumers. A pending Durable Object migration, which only
-`wrangler
-deploy` applies, deploys in one step. A push to main does not stop a
-completed build from deploying. A build behind a newer live version deploys
-nothing, leaves the newer one serving and says why in its log; nothing is put
-back after a deploy. The public gateway (`yak-front`) is promoted after the
-kernel, including a re-promotion when its bytes are unchanged, so its service
-bindings pick up that kernel. Its preparation overlaps the dependencies and
-kernel build. `admin_deploys` observes `/_yak/version` through the public
-gateway and names both responding Worker versions, beside the kernel promotion
-history. The stateless version response loads no router or Durable Object and is
-never cached; a promotion by itself is not evidence of what the gateway serves.
+live once the guard has looked, and `triggers deploy` applies its crons, routes
+and queue consumers. No Worker goes live until Cloudflare has accepted every
+upload of the build, so a refused one leaves the previous code serving. A
+pending Durable Object migration, which only `wrangler
+deploy` applies, deploys
+in one step. A push to main does not stop a completed build from deploying. A
+build behind a newer live version deploys nothing, leaves the newer one serving
+and says why in its log; nothing is put back after a deploy. The public gateway
+(`yak-front`) is promoted after the kernel, including a re-promotion when its
+bytes are unchanged, so its service bindings pick up that kernel. Its
+preparation overlaps the dependencies and kernel build. `admin_deploys` observes
+`/_yak/version` through the public gateway and names both responding Worker
+versions, beside the kernel promotion history. The stateless version response
+loads no router or Durable Object and is never cached; a promotion by itself is
+not evidence of what the gateway serves.
 
 Before a kernel upload, the deploy stores its content-named browser modules in
 R2, and the compiler's catalog by the digest of its `toolkit.json`. Two kernels

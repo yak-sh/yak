@@ -30,6 +30,23 @@ export let settled = async <T>(lanes: Promise<T>[]): Promise<T[]> => {
   return done.map((result) => (result as PromiseFulfilledResult<T>).value)
 }
 
+/** Lanes that go on only together. Each says whether its first part is `done`
+ * well, its first word standing; `all` answers once every lane has spoken,
+ * and only when each did well. */
+export let together = (names: string[]): {
+  done: (name: string, ok: boolean) => void
+  all: Promise<boolean>
+} => {
+  let lanes = new Map(
+    names.map((name) => [name, Promise.withResolvers<boolean>()]),
+  )
+  return {
+    done: (name, ok) => lanes.get(name)!.resolve(ok),
+    all: Promise.all([...lanes.values()].map((lane) => lane.promise))
+      .then((oks) => oks.every(Boolean)),
+  }
+}
+
 /** What a door's bundles and uploads read, being made. */
 export type Ready = {
   /** The installed packages, Wrangler among them. */

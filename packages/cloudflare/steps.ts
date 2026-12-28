@@ -2,6 +2,7 @@
 // becomes the steps that upload a version, put it live and apply its triggers.
 import { command as spawnCommand } from '@yaks/process/command'
 import { sleep } from '@yaks/fp'
+import { stripVTControlCharacters } from 'node:util'
 import { vars } from './deployed.ts'
 import type { Door, Probe } from './door.ts'
 import {
@@ -81,10 +82,19 @@ export let runStep = async (
   return code
 }
 
-// Wrangler's account of what its `versions upload` made, and what it says when
-// a migration stops one.
+// Wrangler's account of what its `versions upload` made.
 let UPLOADED = /Worker Version ID: ([0-9a-f]{8}-[0-9a-f-]{27})/
-let MIGRATING = /pending Durable Object migration/
+
+/// tooSoon('This Worker has a pending Durable Object migration') -> true
+/// tooSoon("Cannot create binding for class 'A' that is not exported by script 'b'. [code: 10061]") -> true
+/// tooSoon('Uncaught Error: Disallowed operation called within global scope. [code: 10021]') -> false
+/** Whether an upload was refused only for coming before its turn: it has a
+ * migration or is a new Worker, which only `wrangler deploy` makes live, or it
+ * binds a Worker (10143) or an object class (10061) that goes live before it
+ * in the same deploy. */
+export let tooSoon = (output: string): boolean =>
+  /pending Durable Object migration|a Worker that does not yet exist|\[code: (10143|10061)\]/
+    .test(stripVTControlCharacters(output))
 
 /// staged(['deploy', '--message', 'm', '-c', 'b.toml']).upload -> ['versions', 'upload', '--message', 'm', '-c', 'b.toml']
 /// staged(['--env', 's', 'deploy', '-c', 'b.toml', '--message', 'm']).promote('v1') -> ['versions', 'deploy', 'v1@100%', '--yes', '--env', 's', '-c', 'b.toml', '--message', 'm']
@@ -104,12 +114,15 @@ export let staged = (
 } => {
   let at = args.indexOf(command(args)!)
   return {
-    upload: without(UPDATE_MODE, [
-      ...args.slice(0, at),
-      'versions',
-      'upload',
-      ...args.slice(at + 1),
-    ]),
+    upload: without(
+      '--containers-rollout',
+      without(UPDATE_MODE, [
+        ...args.slice(0, at),
+        'versions',
+        'upload',
+        ...args.slice(at + 1),
+      ]),
+    ),
     promote: (version: string) => [
       'versions',
       'deploy',
@@ -128,39 +141,57 @@ export let staged = (
 /** Deploys a Worker through its {@link staged} steps. `upload` runs a
  * Wrangler step and answers its output; `run` runs one the guard looks at
  * first when it puts a version live; `declined` says whether the guard
- * refused, and then the triggers stay as the live version left them. A
- * pending Durable Object migration, which only `wrangler deploy` applies,
- * deploys in one step, its look before the upload. A serving version deployed
- * again (./siblings `mainStep`) uploads nothing, but still applies its
- * triggers: the build that made it may have failed at them after it went
- * live. */
+ * refused, and then the triggers stay as the live version left them.
+ *
+ * `ready` is asked between the upload and going live: it answers when this
+ * Worker's turn comes, or false when it must not go live, because another
+ * Worker of the same deploy was refused. A Worker with containers (`whole`) is
+ * uploaded only to learn whether Cloudflare takes it, then deploys in one step
+ * at its turn, since only `wrangler deploy` rolls out an image. So does one
+ * whose upload came too {@link tooSoon}. A serving version deployed again
+ * (./siblings `mainStep`) uploads nothing, but still applies its triggers: the
+ * build that made it may have failed at them after it went live. */
 export let stagedDeploy = async (
   args: string[],
   upload: (args: string[]) => Promise<StepResult>,
   run: (args: string[]) => Promise<number>,
-  declined: () => boolean,
-  note: (line: string) => void = console.log,
-  wentLive?: (version: string) => void,
+  {
+    declined,
+    ready = () => Promise.resolve(true),
+    whole = false,
+    note = console.log,
+    wentLive,
+  }: {
+    declined: () => boolean
+    ready?: () => Promise<boolean>
+    whole?: boolean
+    note?: (line: string) => void
+    wentLive?: (version: string) => void
+  },
 ): Promise<number> => {
   let steps = staged(args)
-  if (command(args) == 'versions') {
-    let again = await run(args)
-    return again || declined() ? again : await run(steps.triggers)
+  let again = command(args) == 'versions'
+  let version: string | undefined
+  if (!again) {
+    let { code, output } = await upload(steps.upload)
+    if (code && !tooSoon(output)) return code
+    if (code) {
+      note('this upload has to wait for its turn; deploying in one step then')
+      whole = true
+    } else version = UPLOADED.exec(output)?.[1]
+    if (!whole && !version) {
+      note('wrangler versions upload named no version; nothing went live')
+      return 1
+    }
   }
-  let { code, output } = await upload(steps.upload)
-  if (code && MIGRATING.test(output)) {
-    note('a Durable Object migration is pending; deploying in one step')
-    return await run(args)
+  if (!await ready()) {
+    note('not going live: another Worker of this deploy failed')
+    return 0
   }
-  if (code) return code
-  let version = UPLOADED.exec(output)?.[1]
-  if (!version) {
-    note('wrangler versions upload named no version; nothing went live')
-    return 1
-  }
-  let promoted = await run(steps.promote(version))
+  if (whole) return await run(args)
+  let promoted = await run(again ? args : steps.promote(version!))
   if (promoted || declined()) return promoted
-  wentLive?.(version)
+  if (version) wentLive?.(version)
   return await run(steps.triggers)
 }
 

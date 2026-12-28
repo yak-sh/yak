@@ -1,7 +1,14 @@
 // How a deploy step is retried, and the steps a deploy becomes.
 import { clock, test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import { runStep, stagedDeploy, stillFailing, updateMode } from './steps.ts'
+import { together } from './lanes.ts'
+import {
+  deploying,
+  runStep,
+  stagedDeploy,
+  stillFailing,
+  updateMode,
+} from './steps.ts'
 
 let apiFailure =
   'A request to the Cloudflare API (/accounts/a/workers/scripts/yak) failed.'
@@ -322,7 +329,11 @@ test('a step cancelled before it starts spawns no Wrangler process', async () =>
 
 test('a staged deploy uploads, puts its version live, then applies its triggers', async () => {
   let id = '0123abcd-0000-4000-8000-000000000000'
-  let deploy = async (output: string, code = 0, declined = false) => {
+  let deploy = async (
+    output: string,
+    code = 0,
+    { declined = false, ready = true, whole = false } = {},
+  ) => {
     let ran: string[] = []
     let result = await stagedDeploy(
       ['deploy', '--message', 'm', '-c', 'b.toml'],
@@ -331,10 +342,17 @@ test('a staged deploy uploads, puts its version live, then applies its triggers'
         ran.push(args.slice(0, 3).join(' '))
         return Promise.resolve(0)
       },
-      () => declined,
-      () => {},
-      (version) => {
-        ran.push(`live ${version}`)
+      {
+        declined: () => declined,
+        ready: () => {
+          ran.push('ready')
+          return Promise.resolve(ready)
+        },
+        whole,
+        note: () => {},
+        wentLive: (version) => {
+          ran.push(`live ${version}`)
+        },
       },
     )
     return [result, ...ran]
@@ -342,20 +360,76 @@ test('a staged deploy uploads, puts its version live, then applies its triggers'
   let uploaded = `Uploaded yak\nWorker Version ID: ${id}\n`
   assertEquals(await deploy(uploaded), [
     0,
+    'ready',
     `versions deploy ${id}@100%`,
     `live ${id}`,
     'triggers deploy -c',
   ])
-  assertEquals(await deploy(uploaded, 0, true), [
+  // Uploaded, but another Worker of the deploy was refused: nothing goes live.
+  assertEquals(await deploy(uploaded, 0, { ready: false }), [0, 'ready'])
+  assertEquals(await deploy(uploaded, 0, { ready: false, whole: true }), [
     0,
+    'ready',
+  ])
+  assertEquals(await deploy(uploaded, 0, { whole: true }), [
+    0,
+    'ready',
+    'deploy --message m',
+  ])
+  assertEquals(await deploy(uploaded, 0, { declined: true }), [
+    0,
+    'ready',
     `versions deploy ${id}@100%`,
   ])
   assertEquals(
     await deploy('This Worker has a pending Durable Object migration', 1),
-    [0, 'deploy --message m'],
+    [0, 'ready', 'deploy --message m'],
   )
   assertEquals(await deploy('Authentication error', 1), [1])
   assertEquals(await deploy('Uploaded yak'), [1])
+})
+
+test('an upload Cloudflare refuses leaves every Worker of its deploy serving what it did', async () => {
+  let live = async (refused?: string) => {
+    let names = ['store', 'kernel', 'query']
+    let accepted = together(names), went: string[] = []
+    let codes = await Promise.all(names.map((name) =>
+      stagedDeploy(
+        ['deploy', '-c', name],
+        () =>
+          Promise.resolve(
+            name == refused
+              ? { code: 1, output: 'Disallowed operation [code: 10021]' }
+              : {
+                code: 0,
+                output:
+                  'Worker Version ID: 0123abcd-0000-4000-8000-000000000000',
+              },
+          ),
+        (args) => {
+          if (deploying(args)) went.push(name)
+          return Promise.resolve(0)
+        },
+        {
+          declined: () => false,
+          ready: () => {
+            accepted.done(name, true)
+            return accepted.all
+          },
+          note: () => {},
+        },
+      ).then((code) => {
+        accepted.done(name, !code)
+        return code
+      })
+    ))
+    return { codes, went }
+  }
+  assertEquals(await live('query'), { codes: [0, 0, 1], went: [] })
+  assertEquals(await live(), {
+    codes: [0, 0, 0],
+    went: ['store', 'kernel', 'query'],
+  })
 })
 
 test('a serving version deployed again applies its triggers, unless refused', async () => {
@@ -368,8 +442,7 @@ test('a serving version deployed again applies its triggers, unless refused', as
         ran.push(args.join(' '))
         return Promise.resolve(code)
       },
-      () => declined,
-      () => {},
+      { declined: () => declined, note: () => {} },
     )
     return [result, ...ran]
   }

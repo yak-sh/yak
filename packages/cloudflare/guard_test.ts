@@ -139,7 +139,9 @@ let race = async (order: string) => {
         else notes.push(`${head[0]} ${args.slice(0, 2).join(' ')}`)
         return Promise.resolve({ code: 0, output: '' })
       }, { allowed: g.still })
-    let code = await stagedDeploy(['deploy'], upload, run, g.declined)
+    let code = await stagedDeploy(['deploy'], upload, run, {
+      declined: g.declined,
+    })
     turns[turn].resolve()
     return code
   }

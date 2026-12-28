@@ -32,7 +32,7 @@ import {
 } from './deployed.ts'
 import type { Door, Owners } from './door.ts'
 import { guard, seen } from './guard.ts'
-import { early, preflight, settled, timed } from './lanes.ts'
+import { early, preflight, settled, timed, together } from './lanes.ts'
 import { bucket } from './r2.ts'
 import {
   executor,
@@ -101,6 +101,17 @@ let servingObjects = async (
     owners: door.hosts.owners(name, await api.namespaces(), bindings),
     bound: objects.map((binding) => binding.name),
   }
+}
+
+/// contained('[[containers]]\nimage="a"') -> true
+/// contained('[[containers]]\nimage="a"\n[env.s]\nname="w"', 's') -> false
+/** Whether a config's Worker runs containers in an environment, whose images
+ * only `wrangler deploy` rolls out. As in Wrangler, an environment inherits
+ * none. */
+export let contained = (toml: string, env?: string): boolean => {
+  type Contained = { containers?: unknown[] }
+  let config = parse(toml) as Contained & { env?: Record<string, Contained> }
+  return !!(env ? config.env?.[env] : config)?.containers?.length
 }
 
 type Buckets = { r2_buckets?: { binding: string; bucket_name: string }[] }
@@ -465,37 +476,55 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
   // before it (`staged`), in the update mode the probe chose.
   let live: { version: string; warmed: Promise<boolean> } | undefined
   let warm = (version: string) => door.warm(at ?? 'production', version)
-  let promote = async (args: string[]) => {
-    if (!look || !deploying(args)) return run(args)
-    let update = await mode
-    if (update.length) args = [...without(UPDATE_MODE, args), ...update]
-    return stagedDeploy(
+  let stage = (
+    args: string[],
+    ready: () => Promise<boolean>,
+    { unpinned = false, whole, wentLive }: {
+      unpinned?: boolean
+      whole?: boolean
+      wentLive?: (version: string) => void
+    } = {},
+  ) =>
+    stagedDeploy(
       args,
       (args) =>
-        retried(args, () => sent(args), {
+        retried(args, () => sent(args, unpinned), {
           signal,
           attempts: DEPLOY_ATTEMPTS,
         }),
-      run,
-      look.declined,
-      console.log,
-      (version) => {
+      (args) => run(args, unpinned),
+      { declined: look!.declined, ready, whole, wentLive },
+    )
+  let promote = async (args: string[], ready: () => Promise<boolean>) => {
+    let update = await mode
+    if (update.length) args = [...without(UPDATE_MODE, args), ...update]
+    return stage(args, ready, {
+      wentLive: (version) => {
         live = { version, warmed: warm(version) }
       },
-    )
+    })
   }
   let inspected = early(
     Promise.resolve().then(() => look ? look.first() : true),
   )
   let kept: string[] = []
-  // Prepare every sibling now; only its turn in `runWrangler` releases its
-  // upload.
+  // Cloudflare refuses an upload that cannot start, so every Worker is uploaded
+  // before any goes live: on 2026-12-27 yak-query's upload was refused after
+  // the kernel had gone live with the same fault, and it answered 500 for
+  // minutes. `runWrangler` then gives each its turn to go live.
+  let beside = siblings(door, argv)
+  let accepted = together(['main', ...beside.map(configOf)])
   let uploads = new Map(
-    siblings(door, argv).map((args) => {
+    beside.map((args) => {
       let start = Promise.withResolvers<boolean>()
+      let config = configOf(args)
+      let ready = async () => {
+        accepted.done(config, true)
+        return await accepted.all && await start.promise
+      }
       let work = preflight(
         () => Promise.all([ready, made.sibling(configOf(args))]),
-        async () => await start.promise && await inspected,
+        () => inspected,
         async () =>
           prepareSibling(door, args, {
             wrangler,
@@ -503,18 +532,46 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
             owners: (await serving).owners,
           }),
         async (prepared) =>
-          uploadSibling(door, await prepared, run, {
-            wrangler,
-            keeps: (why) => kept.push(why),
-          }),
+          uploadSibling(
+            door,
+            await prepared,
+            look
+              ? (args, unpinned) =>
+                stage(args, ready, {
+                  unpinned,
+                  whole: contained(
+                    io.readTextFileSync(resolve(root, configOf(args))),
+                    at,
+                  ),
+                })
+              : run,
+            { wrangler, keeps: (why) => kept.push(why) },
+          ),
         () => made.all,
       )
-      return [configOf(args), { start: start.resolve, work }] as const
+      work.then(
+        (code) => accepted.done(config, !code),
+        () => accepted.done(config, false),
+      )
+      return [config, { start: start.resolve, work }] as const
     }),
   )
   // The hosts go live before the main Worker that hands them its objects; they
   // deploy together, while its step is chosen and its browser modules kept.
+  let turn = Promise.withResolvers<boolean>()
+  let going: Promise<number> | undefined
   let hosted = async (it: Built): Promise<string[]> => {
+    let own = together(['main', ...it.hosts.map(({ kind }) => kind)])
+    own.all.then((ok) => accepted.done('main', ok))
+    let ready = async (name: string) => {
+      own.done(name, true)
+      return await own.all && await accepted.all
+    }
+    let lane = <T extends string[] | number>(name: string, work: Promise<T>) =>
+      work.catch((error) => {
+        own.done(name, false)
+        throw error
+      })
     let step = async () => {
       let args = await mainStep(door, argv, it, read)
       if (
@@ -536,17 +593,37 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
           ),
         ])
       }
+      // Its upload starts now; it goes live at its turn, after the hosts.
+      if (look && deploying(args)) {
+        going = early(
+          promote(args, async () => await ready('main') && await turn.promise),
+        )
+        going.then(
+          (code) => own.done('main', !code),
+          () => own.done('main', false),
+        )
+      } else own.done('main', true)
       return args
     }
     let [args, ...codes] = await settled<string[] | number>([
-      step(),
-      ...it.hosts.map(async (host) =>
-        uploadHost(door, host, argv, it, {
-          read,
-          headers,
-          run,
-          update: await mode,
-        })
+      lane('main', step()),
+      ...it.hosts.map((host) =>
+        lane(
+          host.kind,
+          mode.then(async (update) => {
+            let code = await uploadHost(door, host, argv, it, {
+              read,
+              headers,
+              run: look
+                ? (args, unpinned) =>
+                  stage(args, () => ready(host.kind), { unpinned })
+                : run,
+              update,
+            })
+            own.done(host.kind, !code)
+            return code
+          }),
+        )
       ),
     ])
     it.hosts.forEach(({ kind }, i) => {
@@ -560,17 +637,38 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
     () => Promise.all([ready, made.main]),
     () => inspected,
     async () => built(door, argv, await serving, read),
-    (bundle) =>
-      runWrangler(door, argv, (args, unpinned) => {
-        if (!unpinned) return promote(args)
-        let upload = uploads.get(configOf(args))!
-        upload.start(true)
-        return upload.work
-      }, async () => hosted(await bundle)),
+    async (bundle) => {
+      try {
+        return await runWrangler(door, argv, (args, unpinned) => {
+          if (!unpinned) {
+            turn.resolve(true)
+            return going ?? run(args)
+          }
+          let upload = uploads.get(configOf(args))!
+          upload.start(true)
+          return upload.work
+        }, async () => {
+          try {
+            return await hosted(await bundle)
+          } catch (error) {
+            accepted.done('main', false)
+            throw error
+          }
+        })
+      } finally {
+        // The bundle stays until its upload has ended.
+        turn.resolve(false)
+        await going?.catch(() => {})
+      }
+    },
     () => made.all,
   )
-  // A refusal or failure can leave uploads unstarted. Drain their preparations
-  // too before leaving the door.
+  main.then(
+    (code) => accepted.done('main', !code),
+    () => accepted.done('main', false),
+  )
+  // A refusal or failure can leave uploads waiting for a turn. Release them,
+  // and drain them before leaving the door.
   let finished = main.finally(() => {
     for (let upload of uploads.values()) upload.start(false)
   })

@@ -610,9 +610,14 @@ workers/yak/wrangler.ts is one.
 - A sibling whose image cannot be made keeps the version it serves while
   everything else goes live. The deploy then fails, naming it, so it is
   reported.
-- The main Worker's version is uploaded serving nothing, put live, then given
-  its triggers. When the door's probe gets no answer or a 5xx, Durable Objects
-  take the new code at once rather than on their deferred schedule.
+- Every Worker is uploaded serving nothing, and none goes live until Cloudflare
+  has accepted them all, so a refused upload leaves everything as it was. Each
+  is then put live in order and given its triggers (`./steps` `stagedDeploy`). A
+  Worker with containers is uploaded as a check, then deployed whole at its
+  turn. A new Worker, a pending Durable Object migration, or a binding to
+  something new in the same deploy can't be checked ahead, and also deploys
+  whole at its turn. When the door's probe gets no answer or a 5xx, Durable
+  Objects take the new code at once rather than on their deferred schedule.
 - Wrangler attaches the queue consumers a config names and never detaches one it
   stopped naming, and Cloudflare refuses an upload with no `queue` handler while
   one is attached. A deploy refused for that detaches the Worker from the queues
