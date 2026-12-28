@@ -18,6 +18,7 @@ import {
 } from '../../packages/cloudflare-mail/testing.ts'
 import { vaulted } from './testing.ts'
 import { PROVIDERS } from '@yaks/identity/oidc'
+import { verify } from '@yaks/identity/token'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { seal } from '@yaks/platform/seal'
@@ -156,6 +157,13 @@ test("a stranger signs in on the app's page at its own domain", async () => {
   ok(session && !/domain=/i.test(session))
   let after = await me(b, '/api/me')
   ok(after.person)
+  let claims = await verify(
+    session.split(';')[0].slice('yak_session='.length),
+    k.secret,
+  )
+  equal(claims?.person, after.person)
+  equal(claims?.space, (await k.dir.serves(shop))?.space.eid)
+  ok(claims?.space)
   equal(after.signIn, null)
   ok(b.asked.every((at) => at.startsWith(shop)))
   // A buyer is no yaks.app customer: they hold no space.
