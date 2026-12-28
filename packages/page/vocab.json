@@ -39,6 +39,40 @@
       "created": ["web"],
       "option": "archive",
       "description": "archive a page recorded by its address, and store its bytes"
+    },
+    "feed_read": {
+      "tool": true,
+      "readOnly": true,
+      "openWorld": true,
+      "whole": true,
+      "title": "Read what sources published",
+      "step": {
+        "doing": "Reading the sources…",
+        "done": "Read the sources",
+        "icon": "search"
+      },
+      "asks": [
+        "What have the changelogs and blogs we follow published since Friday?"
+      ],
+      "description": "Read many news sources at once: RSS and Atom feeds, and changelogs in Markdown or HTML. Give the entity whose body lists their addresses (of), or the addresses (urls). Answers every source: its entries since a time, each with date, title, address and opening words, or that it published nothing, or why it could not be read. An entry its source gives no date is marked undated and may be old.",
+      "input": {
+        "of": {
+          "type": "string",
+          "ref": "entity",
+          "description": "the entity whose doc body lists the sources; every web address in it that opens a list item is read"
+        },
+        "urls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "addresses to read, instead of an entity's"
+        },
+        "since": {
+          "type": "string",
+          "description": "an ISO date or time; two days ago by default"
+        }
+      }
     }
   },
   "kinds": {

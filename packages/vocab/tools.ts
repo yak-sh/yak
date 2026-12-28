@@ -453,6 +453,9 @@ export type ToolDefinition = {
   readOnly?: boolean
   /** It may wait on remote work; its completion time is not short-command latency. */
   longRunning?: boolean
+  /** its answer reaches a model whole, never cut for its length: instructions
+   * to follow, or a list whose missing part would go unnoticed */
+  whole?: boolean
   /** the tool wrote its own changes and answers rows the graph already holds,
    * so the runner records the call and does not write the answer */
   applied?: boolean
@@ -652,6 +655,7 @@ export const toolDefinitionSchema: Record<string, unknown> = {
     asks: { ...NAMES, items: { type: 'string', minLength: 1 } },
     readOnly: { type: 'boolean' },
     longRunning: { type: 'boolean' },
+    whole: { type: 'boolean' },
     applied: { type: 'boolean' },
     destructive: { type: 'boolean' },
     idempotent: { type: 'boolean' },
@@ -824,6 +828,7 @@ let HINTS = [
   'asks',
   'readOnly',
   'longRunning',
+  'whole',
   'applied',
   'destructive',
   'idempotent',

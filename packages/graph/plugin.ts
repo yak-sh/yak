@@ -254,7 +254,8 @@ export type Tool<R = Bundle[]> = {
   /** It may wait on remote work; its completion time is not short-command latency. */
   longRunning?: boolean
   /** its answer reaches a model whole, never cut for its length: it is
-   * instructions to follow, such as a skill's */
+   * instructions to follow, such as a skill's, or a list whose missing part
+   * would go unnoticed */
   whole?: boolean
   /** A host boundary returns bundles already applied by the tool or its host.
    * The runner records the call and result, but neither signs nor applies its

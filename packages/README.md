@@ -740,7 +740,7 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/page](./page)** — Capture web pages with source URL, archive
   timestamp and document content. Fetching, asset capture, rewriting and
   scrubbing helpers are optional operations; the graph stores the resulting
-  metadata.
+  metadata. Its `feed_read` tool reads news feeds and changelogs.
 
 - **[@yaks/extension](./extension)** — the yaks.app browser extension:
   yaks.app's Operator chat framed in Chrome's side panel on the person's own

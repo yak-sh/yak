@@ -6192,6 +6192,7 @@
             "npm:@yaks/outside@0.2.43",
             "npm:@yaks/process@0.2.43",
             "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/tools@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:linkedom@~0.18.12"
           ]

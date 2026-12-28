@@ -585,6 +585,10 @@
         "readOnly": {
           "type": "boolean"
         },
+        "whole": {
+          "type": "boolean",
+          "description": "true = the tool's answer reaches a model whole, never cut for its length"
+        },
         "longRunning": {
           "description": "This tool may wait on remote work, so its completion time is not short-command latency.",
           "type": "boolean"

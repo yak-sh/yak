@@ -7,7 +7,9 @@
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
     "./effects": "./effects.ts",
-    "./routes": "./routes.ts"
+    "./routes": "./routes.ts",
+    "./feed": "./feed.ts",
+    "./tools": "./tools.ts"
   },
   "runs": {
     "./vocab": [
@@ -29,6 +31,7 @@
     "@yaks/graph": "0.2.43",
     "@yaks/outside": "0.2.43",
     "@yaks/process": "0.2.43",
+    "@yaks/tools": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "linkedom": "^0.18.12"
   },

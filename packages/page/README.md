@@ -164,6 +164,31 @@ Both paths use the same HTML processing and blob storage. No archiver is
 configured by default, so URL-only records remain unarchived until an
 application supplies HTML or arranges a capture.
 
+## Reading news sources
+
+The `feed_read` tool reads many sources in one call and answers what each
+published since a time: RSS and Atom feeds, and changelogs in Markdown or HTML
+whose headings are dates. Name the entity whose body lists the addresses (`of`)
+or give them (`urls`). `since` is two days ago by default.
+
+Every source asked for is in the answer, with its entries, a line saying it
+published nothing, or `FAILED` and the reason. A failure is also reported
+through the host's `report`. A page in which no date is found fails, because
+nothing in it can be called new. Nothing is stored.
+
+`@yaks/page/feed` exports the reader alone, `read(body, url, since)`, which
+takes a document already fetched:
+
+```ts
+import { read } from '@yaks/page/feed'
+import { equal } from '@yaks/testing'
+
+let log = '## December 22, 2026\nFaster\n## December 1, 2026\nOlder'
+let since = Date.UTC(2026, 11, 20)
+let { entries } = read(log, 'https://example.com/log', since)
+equal(entries.map((e) => e.text), ['Faster'])
+```
+
 ## What each entry point exports
 
 The root import `@yaks/page` provides `pageDoc`, `WEB`, `pages()`, `canon()`,
@@ -182,6 +207,7 @@ The server loader uses these separate sub-module exports:
 | `@yaks/page/graph`   | `plugins()`, returning the graph plugin and its normalization hook.                     |
 | `@yaks/page/effects` | `effects(host, options)`, returning an archive handler when configured; also `Options`. |
 | `@yaks/page/routes`  | `routes(host, options)` and `PREFIX` for `GET /page/<eid>`.                             |
+| `@yaks/page/tools`   | `runs(host)`, the implementation of `feed_read`.                                        |
 
 A plugin entry in a `yak serve` configuration can be:
 

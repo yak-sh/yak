@@ -130,6 +130,7 @@ test('a vocabulary carries tool declarations beside its components', () => {
         positional: ['scope'],
         readOnly: true,
         longRunning: true,
+        whole: true,
         surfaces: ['cli'],
       },
     },
@@ -139,6 +140,7 @@ test('a vocabulary carries tool declarations beside its components', () => {
   assertEquals(t.name, 'session_list')
   assertEquals(t.readOnly, true)
   assertEquals(t.longRunning, true)
+  assertEquals(t.whole, true)
   assertEquals(t.surfaces, ['cli'])
   assertEquals(
     toolDefinition({ description: 'Code calls it.', surfaces: [] }).surfaces,
