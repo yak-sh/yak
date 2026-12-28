@@ -12,6 +12,7 @@
 
 import type { Bundle, Graph, NamedTool } from '@yaks/graph'
 import type { Reply, Runner } from '@yaks/tools'
+import { reading } from '@yaks/tools/legible'
 import { generic } from '@yaks/graph/tools'
 import { graphDoc } from '@yaks/graph/vocab'
 import { SESSION } from '@yaks/session'
@@ -82,6 +83,7 @@ let mounted = async (host: Hosting): Promise<Handler> => {
     awaitNotice: !!host.notice,
     text: host.text,
     readable: host.readable,
+    legible: reading(host.graph),
     name: host.config.name ?? 'yak',
     skills: (built, exchange) =>
       attachSkills(built, { graph: host.graph, cwd: host.cwd?.() }, exchange),

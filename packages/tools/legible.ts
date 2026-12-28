@@ -3,9 +3,10 @@
 // Programs read the same answer as data (./result.ts `structured`), so this
 // text leaves out what only they use.
 
-import type { Bundle, Comp, Eid } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { PROVENANCE } from '@yaks/graph/provenance'
 import { short } from '@yaks/id'
+import { called } from '@yaks/id/graph'
 import type { Vocab } from '@yaks/vocab'
 import { line, prose } from './result.ts'
 
@@ -199,3 +200,18 @@ export let legible = (
     }).join('\n') || 'No rows.'
   return read
 }
+
+/** {@link legible} for a door over a graph: the ids its references read as are
+ * looked up there, and bookkeeping is said where the call's arguments name it. */
+export let reading =
+  (g: Pick<Graph, 'vocab' | 'read'>) =>
+  async (answer: Bundle[], args?: unknown): Promise<string> => {
+    let ids = g.vocab.prop('entity', 'prefix')
+      ? await called(g, refsIn(g.vocab, answer), g.vocab)
+      : undefined
+    let asked = JSON.stringify(args) ?? ''
+    return legible(g.vocab, {
+      ids: (eid) => ids?.get(eid),
+      wants: (name) => asked.includes(name),
+    })(answer)
+  }

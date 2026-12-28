@@ -3,8 +3,7 @@ import { toolName } from '@yaks/graph/call'
 import type { Reply } from '@yaks/tools'
 import { shown } from '@yaks/tools/readable'
 import { structured, toolEid } from '@yaks/tools/result'
-import { batchIn, isData, legible, refsIn } from '@yaks/tools/legible'
-import { called } from '@yaks/id/graph'
+import { batchIn, isData, reading } from '@yaks/tools/legible'
 import { runner } from '@yaks/tools'
 import { artifactTools } from './artifact_tools.ts'
 import { skillRead } from './skills.ts'
@@ -116,6 +115,7 @@ export let graphTools = (
   // Prose is stored naming entities by eid (@yaks/graph `Prose`), and the
   // model reads each as the entity's id.
   let draw = opts.readable ?? shown(g)
+  let read = reading(g)
   // The model reads the answer as Markdown, and the rows it was made from are
   // kept beside the words, where `result_query` and a script read them.
   let said = async (
@@ -125,14 +125,7 @@ export let graphTools = (
     source: string,
   ) => {
     let rows = await draw(answer)
-    let ids = g.vocab.prop('entity', 'num')
-      ? await called(g, refsIn(g.vocab, rows), g.vocab)
-      : undefined
-    let asked = JSON.stringify(args) ?? ''
-    let text = legible(g.vocab, {
-      ids: (eid) => ids?.get(eid),
-      wants: (name) => asked.includes(name),
-    })(rows)
+    let text = await read(rows, args)
     if (!rows.some(isData)) return text
     // A batch's list of answers is kept under `result`, as rows are.
     let batch = rows.map(batchIn).find(Boolean)

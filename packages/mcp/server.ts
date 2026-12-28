@@ -59,6 +59,7 @@ import {
   refusalWords,
 } from '@yaks/tools/errors'
 import { imagesIn } from '@yaks/tools/value'
+import { isData } from '@yaks/tools/legible'
 import {
   core,
   type CoreOpts,
@@ -284,6 +285,11 @@ export type Options = {
     tool: string,
     refusal?: Refusal,
   ) => string | undefined | Promise<string | undefined>
+  /** draws an answer of rows as the text a model reads (@yaks/tools/legible
+   * `reading`), for a client that gives its model the structured answer alone:
+   * the text is sent there, as `said`, in place of the rows. A client keeps
+   * the schema it listed a tool with, so the answer still fits it. */
+  legible?: (answer: Bundle[], args: unknown) => string | Promise<string>
   /** where this request's time has gone so far, as `Server-Timing` entries:
    * the host's own stopwatch. A caller reads it from the response's header
    * (`yak --timing` prints it). No tool is listed taking `timing`; a call from
@@ -839,6 +845,25 @@ export let server = (
         | undefined
       out = said(shown, answer, isError, mark?.commands)
       if (isError) out = { ...out, isError: true }
+      else if (opts.legible && !shown.outputSchema && answer.some(isData)) {
+        // The tool has answered, and may have written: a text that cannot be
+        // drawn is reported, and the rows are sent as they are.
+        try {
+          let text = await opts.legible(answer, input)
+          out = {
+            content: [
+              { type: 'text', text },
+              ...out.content.filter((c) => c.type == 'image'),
+            ],
+            structuredContent: {
+              said: text,
+              result: [{ entity: { eid: '$said' } }],
+            },
+          }
+        } catch (err) {
+          await report(err, asked, t.name)
+        }
+      }
       if (opts.text && !isError) {
         out = {
           ...out,

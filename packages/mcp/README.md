@@ -616,6 +616,12 @@ with base64 image bytes. MCP sends each as an image content block beside the
 text. Images leave `output.value` and its declared schema unchanged, so the
 structured answer can describe the image without repeating its bytes.
 
+Claude Code and Codex, known by their user agent, are sent an answer of rows as
+the Markdown their model reads (`@yaks/tools/legible`): it is the text block and
+`structuredContent.said`, and `result` holds one placeholder row, so the answer
+still fits the schema they listed. Every other client is sent the rows. A host
+passes `legible` to turn this on; the `/mcp` route does.
+
 Claude Code and Codex give the model a reply's `structuredContent` alone
 whenever it has one, so the structured answer also says, as `said`, whatever the
 text says that the data does not hold: the words beside a tool's own value (such

@@ -15,6 +15,8 @@ import { sessionDoc, sessionEid } from '@yaks/session'
 import { authenticate as sessionAuth } from '@yaks/session/graph'
 import { PATH as HOOK, routes as sessionRoutes } from '@yaks/session/routes'
 import { kindsIndex, loadVocab } from '@yaks/vocab'
+import { answerSchema, saying } from '@yaks/tools/schema'
+import { toolCheck } from '@yaks/vocab/tools'
 import { mcp } from './mount.ts'
 import { routes } from './routes.ts'
 import { comp, pinned, shop, shopGraph } from './testing.ts'
@@ -737,6 +739,67 @@ test('what the host owes a direct call rides after the answer, which is unchange
   let [data, words] = said.result.content.map((c: { text: string }) => c.text)
   assertEquals(JSON.parse(data).map((b: Bundle) => b.entity.eid), ['b1'])
   assert(words.includes('near b1: b0 · book'))
+})
+
+// The same read, asked by clients that say who they are.
+let askedBy = await (async () => {
+  let g = shopGraph()
+  await g.apply([{ entity: { eid: 'b1' }, book: { price: 12 } }])
+  let door = routes({ config: {}, graph: g, who: () => ada, tools: [] })[0]
+    .handle
+  return async (agent: string, name = 'graph_query', args: object = {
+    q: '.book',
+  }) => {
+    let request = call(name, args as Record<string, unknown>)
+    request.headers.set('user-agent', agent)
+    return (await (await door(request)).json()).result
+  }
+})()
+
+for (
+  let agent of ['claude-code/2.1.357 (sdk-cli)', 'codex-mcp-client/0.177.1']
+) {
+  test(`${agent} is sent rows as the text its model reads`, async () => {
+    let { structuredContent: data, content } = await askedBy(agent)
+    assert(data.said.startsWith('---\nid: B-1\n'), data.said)
+    assert(data.said.includes('book: {price: 12}'), data.said)
+    assertEquals(content[0].text, data.said)
+    assertEquals(toolCheck(saying(answerSchema))(data), [])
+  })
+}
+
+test('a write whose text cannot be drawn is answered with its rows, and reported', async () => {
+  let reports: unknown[] = []
+  let broken = new Error('cannot draw')
+  let g = shopGraph()
+  let request = call('graph_apply', {
+    bundles: [{ entity: { eid: 'b1' }, book: { price: 12 } }],
+  })
+  request.headers.set('user-agent', 'claude-code/2.1.357')
+  let door = mcp({
+    graph: g,
+    legible: () => Promise.reject(broken),
+    report: (error) => void reports.push(error),
+  })
+  let { result } = await (await door(request)).json()
+  assertEquals(result.isError, undefined)
+  assertEquals(result.structuredContent.result[0].book, { price: 12 })
+  assertEquals(reports, [broken])
+})
+
+test('any other client is sent the rows as data', async () => {
+  let { structuredContent: data } = await askedBy('yak')
+  assertEquals(data.result[0].book, { price: 12 })
+  assertEquals(data.said, undefined)
+})
+
+test('a refusal reads the same to every client', async () => {
+  let refused = (agent: string) => askedBy(agent, 'graph_show', { id: 'gone' })
+  let [one, other] = [
+    await refused('claude-code/2.1.357'),
+    await refused('yak'),
+  ]
+  assertEquals([one.isError, one.content], [true, other.content])
 })
 
 test('a call is answered while a subscriber is still reading what it wrote', async () => {

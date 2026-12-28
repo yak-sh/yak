@@ -637,6 +637,14 @@ let listening = (open: Set<() => void>) =>
   })
 }
 
+// A client that gives its model a reply's structured content alone, by the
+// user agent it sends with every request: Claude Code
+// (anthropics/claude-code#79944) and Codex (codex-rs/protocol/src/models.rs).
+let dataOnly = (request: Request) =>
+  /^(claude-code|codex-mcp-client)\//.test(
+    request.headers.get('user-agent') ?? '',
+  )
+
 /** The HTTP handler accepts a parsed message from an outer MCP door. */
 export type Mount = Handler & {
   /** Serve a request whose body an outer MCP door already parsed. */
@@ -706,6 +714,7 @@ export let mcp = (opts: MountOptions): Mount => {
         under: request.headers.get(UNDER),
         runner: running(),
         text: drawing(request),
+        legible: dataOnly(request) ? opts.legible : undefined,
         reading: () => reads(request),
         cut: cutOf(request),
       }),
