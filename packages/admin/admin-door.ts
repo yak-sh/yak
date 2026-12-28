@@ -53,7 +53,6 @@ import {
   countsOf,
   type Figures,
   gather,
-  indexed,
   shownAt,
   uses,
 } from './census.ts'
@@ -145,7 +144,6 @@ export let adminDoor = <E extends AdminEnv>(
     census: Figures,
     tests: boolean,
     counts: Counts = { people: 0, spaces: 0, apps: 0, invites: 0, builds: 0 },
-    ready = false,
   ): Reading => {
     let freeMonthly = freeBudgetOf(
       census.spaces.find((r) => platformSpace(r.space)),
@@ -164,7 +162,6 @@ export let adminDoor = <E extends AdminEnv>(
       ),
       apps: new Map(census.apps.map((r) => [r.entity.eid, r])),
       tests,
-      ready,
     }
   }
 
@@ -351,20 +348,19 @@ export let adminDoor = <E extends AdminEnv>(
         lost(env)
     }
     let tests = asked.searchParams.has('tests')
-    let ready = await indexed(dir)
     let [counts, at, panes] = await c.time('directory_read', () =>
       Promise.all([
-        countsOf(dir, tests, ready),
-        shownAt(dir, rest, tests, ready),
+        countsOf(dir, tests),
+        shownAt(dir, rest, tests),
         dir.panes(who),
       ]))
     let census = await c.time(
       'directory_gather',
-      () => gather(dir, at.shown, ready),
+      () => gather(dir, at.shown),
     )
     let d = c.measure(
       'directory_summary',
-      () => read(env, census, tests, counts, ready),
+      () => read(env, census, tests, counts),
     )
     d.skin = panes.skin
     if (rest == 'invites') {
@@ -476,7 +472,6 @@ export let adminDoor = <E extends AdminEnv>(
         rest,
         await spendingPage({
           dir,
-          ready,
           creditKey: () => host.creditKey(env),
         }),
       )

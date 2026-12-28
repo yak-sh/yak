@@ -54,7 +54,6 @@ export type Reading = {
   spaces: Map<string, Space>
   apps: Map<string, Row>
   tests: boolean
-  ready: boolean
 }
 
 /** A space's slug, by its eid. */

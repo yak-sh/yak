@@ -6,7 +6,6 @@ import { seed, stepping } from '@yaks/sqlite/testing'
 import { equal, ok, test } from '@yaks/testing'
 import { loadVocab, pick } from '@yaks/vocab'
 import { directoryIndex } from './directory-index.ts'
-import { directoryHoldsMove } from './directory-index-move.ts'
 import { directoryDoc, referralDoc } from './directory-vocab.ts'
 import { platformDoc } from '@yaks/platform/vocab'
 import { pageLine } from './directory-route.ts'
@@ -111,21 +110,6 @@ test('a space keeps how many apps it has outside the trash', async () => {
   equal(await apps(), [{ apps: 1 }, { apps: 1 }])
   await write({ entity: { eid: more }, $delete: true })
   equal(await apps(), [{ apps: 1 }, { apps: 0 }])
-})
-
-test('the mover counts a space the index kept before it kept holds', async () => {
-  let old = fixture()
-  let [lab, notes, cart] = Array.from({ length: 3 }, mint)
-  seed(old.store, [
-    { entity: { eid: lab }, space: { slug: 'lab' } },
-    { entity: { eid: notes }, app: { space: lab, slug: 'notes' } },
-    { entity: { eid: cart }, app: { space: lab, slug: 'cart' }, trashed: {} },
-  ])
-  let found = await old.g.read(directoryHoldsMove.find)
-  equal(found.map((r) => r.entity.eid), [lab])
-  await old.g.apply(found.flatMap(directoryHoldsMove.move), { trusted: true })
-  equal((await old.g.get([lab], ['holds']))[0].holds, { apps: 1 })
-  equal(await old.g.read(directoryHoldsMove.find), [])
 })
 
 test("a use marks a space's apps and owners in the pass that marks the space", async () => {

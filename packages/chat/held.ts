@@ -40,18 +40,6 @@ export let admitDirect = (
   )
 }
 
-/** Existing undelivered rows expire a week after they were first queued. */
-export let dateDirect = (row: Bundle): Bundle[] => {
-  let at = Date.parse(String((row.created as Comp | undefined)?.at))
-  let said = (row.chat_dm as Comp | undefined)?.said
-  if (!said || !Number.isFinite(at)) return []
-  return [{
-    entity: { eid: row.entity.eid },
-    chat_dm: { until: directUntil(at) },
-    $was: { chat_dm: { until: null, said: token(said) } },
-  }]
-}
-
 type Queue = Pick<Graph, 'read' | 'book'>
 
 export let nextDirect = async (g: Queue): Promise<number | null> => {

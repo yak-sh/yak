@@ -20,7 +20,6 @@ export type { Control }
 export { carryDirect, type DirectMessage } from './direct.ts'
 export {
   admitDirect,
-  dateDirect,
   DIRECT_CAP,
   directDeadline,
   directUntil,

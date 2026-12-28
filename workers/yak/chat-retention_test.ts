@@ -1,11 +1,8 @@
-import { KIND } from '@yaks/durable-object/kind'
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { assertEquals } from '@std/assert'
-import { rehearsal } from '@yaks/admin/mover'
 import { DIRECT_CAP, messageEid, type Said } from '@yaks/chat'
 import { clock, test } from '@yaks/testing'
 import { line } from '@yaks/query'
-import { PLATFORM_STORE } from '@yaks/platform/names'
 import { arrived, PLATFORMS } from './chat.ts'
 import {
   heldConnection,
@@ -19,7 +16,6 @@ import { meta } from './speaks.ts'
 
 let WEEK = 7 * 86_400_000
 let START = Date.parse('2026-11-24T14:23:00.000Z')
-let MARK = 'yak/store/chat-dm-expiry/1'
 let discord = PLATFORMS.get('discord')!
 let message = (id: string, account: string, at = START): Said => ({
   id,
@@ -137,45 +133,4 @@ test('DM admission keeps the last available slot for one concurrent arrival', as
   await arrived(p.env, discord, seated)
   await p.settled()
   assertEquals(heard.at(-1), row(seated).entity.eid)
-})
-
-test('a copied directory rehearses dating only its legacy held DMs', async () => {
-  let time = clock(START)
-  let source = platform('chat migration source', {
-    CLOCK: time,
-    WIRE: undefined,
-  })
-  let at = meta(source.env)
-  let old = [
-    message('legacy-old', 'fixture'),
-    message('legacy-new', 'fixture'),
-  ]
-  let kept = row(
-    message('dated', 'fixture'),
-    new Date(START + WEEK).toISOString(),
-  )
-  await at.apply([...old.map((said) => row(said)), kept], KERNEL)
-  let open = source.states.get(PLATFORM_OBJECT)!.storage.checkpoint()
-  let copy = platform('chat migration copy', { CLOCK: time, WIRE: undefined })
-  let store = copy.object(PLATFORM_OBJECT, open)
-  let headers = { ...KERNEL, 'x-store': PLATFORM_STORE, [KIND]: 'directory' }
-  let request = (path: string) =>
-    store.fetch(
-      new Request(`http://store${path}`, { method: 'POST', headers }),
-    )
-  let response = await rehearsal(request)
-  assertEquals(response.status, 200)
-  let { rules } = await response.json()
-  let { rows, moved, failed } = rules.find((r: { mark: string }) =>
-    r.mark == MARK
-  )
-  assertEquals({ rows, moved, failed }, {
-    rows: 2,
-    moved: 2,
-    failed: undefined,
-  })
-  assertEquals(
-    (await meta(copy.env).query('.chat_dm.said&!chat_dm.until')).length,
-    2,
-  )
 })

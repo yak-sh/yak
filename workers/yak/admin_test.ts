@@ -311,7 +311,6 @@ test("a row's figures carry their days, and a person's are their own work's, in 
         trend: {
           spend: { '2026-10-14': 0.5 },
           requests: { '2026-10-13': 7 },
-          people: { ann: { '2026-10-14': 0.125 } },
         },
       },
       {
@@ -319,7 +318,6 @@ test("a row's figures carry their days, and a person's are their own work's, in 
         space: { slug: 'two' },
         trend: {
           spend: { '2026-10-14': 0.25 },
-          people: { ann: { '2026-10-14': 0.25 } },
         },
       },
       {
@@ -327,7 +325,6 @@ test("a row's figures carry their days, and a person's are their own work's, in 
         space: { slug: 'bob' },
         trend: {
           spend: { '2026-10-14': 1 },
-          people: { ann: { '2026-10-14': 0.5 } },
         },
       },
     ],
@@ -341,7 +338,15 @@ test("a row's figures carry their days, and a person's are their own work's, in 
       member: { person: 'ann', space, role: 'owner' },
     })),
   } as unknown as Census
-  let all = uses(c, NOW)
+  let work = Object.entries({ s: 0.125, t: 0.25, u: 0.5 }).map(
+    ([space, amount]) => ({
+      space,
+      person: 'ann',
+      days: { '2026-10-14': amount },
+      last: '2026-10-14',
+    }),
+  )
+  let all = uses({ ...c, work }, NOW)
   // Her work in the spaces she owns and in one she doesn't; what nobody's
   // work spent in her own is not hers.
   assertEquals(all.get('ann')?.spending?.values.at(-1), 0.875)

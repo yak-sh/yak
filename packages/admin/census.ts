@@ -201,25 +201,9 @@ export let spendingSince = (now: number = Date.now()): string => {
   let month = new Date(now).toISOString().slice(0, 7) + '-01'
   return oldest < month ? oldest : month
 }
-/** Whether the mover has indexed the whole directory. */
-export let indexed = (dir: Pick<Reads, 'read'>): Promise<boolean> =>
-  dir.read(line`.directory_indexed&.limit=1`).then((rows) => !!rows.length)
-
-/** The work a space's own `trend` keeps by person: during the directory
- * mover those rows and the new index are disjoint. */
-export let legacyWork = (rows: Row[], only?: Set<string>): WorkSpend[] =>
-  rows.flatMap((r) =>
-    Object.entries(r.trend?.people ?? {}).flatMap(([person, days]) =>
-      !only || only.has(person)
-        ? [{ space: r.entity.eid, person, days, last: '' }]
-        : []
-    )
-  )
-
 export let gather = async (
   dir: Reads,
   shown: Shown,
-  ready = true,
 ): Promise<Figures> => {
   let homes = unique([
     ...eids(shown.spaces),
@@ -227,7 +211,7 @@ export let gather = async (
   ])
   let month = monthOf(new Date())
   let read = (q: Built) => dir.read(q)
-  let [mine, seated, meta, worked, legacy, held, theirs] = await Promise.all([
+  let [mine, seated, meta, worked, held, theirs] = await Promise.all([
     keyed<Row>(
       dir,
       eids(shown.people),
@@ -246,9 +230,6 @@ export let gather = async (
       (some) =>
         line`.work_spend.person=${some}&.work_spend.last>=${spendingSince()}&.fields=work_spend`,
     ),
-    !ready && shown.people?.length
-      ? dir.read(line`.space&.trend.people&.fields=trend.people`)
-      : [],
     unmeasured(
       read,
       month,
@@ -257,10 +238,7 @@ export let gather = async (
     ),
     unmeasured(read, month, 'person', eids(shown.people)),
   ])
-  let work = [
-    ...workOf(worked),
-    ...legacyWork(legacy as Row[], new Set(eids(shown.people))),
-  ]
+  let work = workOf(worked)
   let spaces = byEid(shown.spaces ?? [], meta as Row[])
   let people = byEid(shown.people ?? [])
   let sat = unique([...homes, ...mine.map(seatSpace)])
@@ -319,30 +297,23 @@ let KIND: Record<List, Built> = {
   spaces: line`.space`,
   apps: line`.app`,
 }
-let REAL: Record<List, Built> = {
-  people: line`.person.test=false`,
-  spaces: line`.space.test=false`,
-  apps: line`.app.space.space.test=false`,
-}
 let anded = (...parts: (Built | null | false)[]) =>
   joined(parts.filter((p): p is Built => !!p), '&')
-let where = (key: List, tests: boolean, ready = false) =>
+let where = (key: List, tests: boolean) =>
   anded(
     KIND[key],
-    !tests && (ready ? line`!test` : REAL[key]),
+    !tests && line`!test`,
   )
 // Who invited whom, and the spaces the box opened newcomers, the test
 // accounts' left out.
-let INVITED = (tests: boolean, ready = false) =>
+let INVITED = (tests: boolean) =>
   tests
     ? line`.referral&!badge_referral`
-    : ready
-    ? line`.referral&!badge_referral&!test`
-    : line`.referral&!badge_referral&.referral.invitee.person.test=false&.referral.inviter.person.test=false`
-let BUILT = (tests: boolean, ready = false) =>
+    : line`.referral&!badge_referral&!test`
+let BUILT = (tests: boolean) =>
   anded(
     line`.space&.visitor_build`,
-    !tests && (ready ? line`!test` : line`.space.test=false`),
+    !tests && line`!test`,
   )
 
 /** How many each link down the side says: each list, the invites and the
@@ -351,15 +322,14 @@ export type Counts = Record<List | 'invites' | 'builds', number>
 export let countsOf = async (
   dir: Reads,
   tests: boolean,
-  ready: boolean,
 ): Promise<Counts> => {
   let [people, spaces, apps, invites, builds] = await Promise.all(
     [
-      where('people', tests, ready),
-      where('spaces', tests, ready),
-      where('apps', tests, ready),
-      INVITED(tests, ready),
-      BUILT(tests, ready),
+      where('people', tests),
+      where('spaces', tests),
+      where('apps', tests),
+      INVITED(tests),
+      BUILT(tests),
     ].map((q) => dir.count(q)),
   )
   return { people, spaces, apps, invites, builds }
@@ -430,7 +400,7 @@ export let uses = (c: Figures, now: Date = new Date()): Map<string, Uses> => {
     return seats.length > 0 && seats.every((s) => tests.has(seatPerson(s)))
   }
   let names = new Map(c.people.map((r) => [r.entity.eid, personName(r)]))
-  let { people } = byPerson(c.work ?? legacyWork(c.spaces))
+  let { people } = byPerson(c.work ?? [])
   let out = new Map<string, Uses>()
   for (let r of c.spaces) {
     let s = spaces.get(r.entity.eid)!
@@ -493,15 +463,14 @@ export let shownAt = async (
   dir: Reads,
   rest: string,
   tests: boolean,
-  ready: boolean,
 ): Promise<At> => {
   let read = (q: Built) => dir.read(q) as Promise<Row[]>
   if (rest == 'invites') {
     let [referrals, people] = await Promise.all([
-      read(line`${sub(INVITED(tests, ready))}&.fields=${TILES.referrals}`),
+      read(line`${sub(INVITED(tests))}&.fields=${TILES.referrals}`),
       read(anded(
         line`.person&.started`,
-        !tests && (ready ? line`!test` : line`.person.test=false`),
+        !tests && line`!test`,
         line`.fields=${TILES.people}`,
       )),
     ])
@@ -511,7 +480,7 @@ export let shownAt = async (
     return {
       shown: {
         spaces: await read(
-          anded(BUILT(tests, ready), line`.fields=${TILES.spaces}`),
+          anded(BUILT(tests), line`.fields=${TILES.spaces}`),
         ),
       },
     }

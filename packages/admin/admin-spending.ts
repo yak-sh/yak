@@ -13,7 +13,7 @@ import { call, CallFailed } from '@yaks/outside'
 import { caught, observer } from '@yaks/workerd/defects'
 import { type AdminView, adminView } from '@yaks/dashboard/admin-nav'
 import { split, unmeasured } from '@yaks/billing/budget'
-import { fieldsOf, legacyWork, spendingSince, TILES, workOf } from './census.ts'
+import { fieldsOf, spendingSince, TILES, workOf } from './census.ts'
 import { keyed, type Reads } from '@yaks/platform/directory-types'
 import type { Row } from '@yaks/platform/directory-row'
 import { spaceOf } from '@yaks/platform/directory-space'
@@ -31,8 +31,6 @@ import { personName } from '@yaks/dashboard/stamps'
 /** What the page is read with. */
 export type SpendingHost = {
   dir: Reads
-  /** whether the directory has indexed its spending (./census.ts `indexed`) */
-  ready: boolean
   /** the ElevenLabs key the platform serves with, whose credit is read */
   creditKey: () => Promise<string | undefined>
 }
@@ -83,7 +81,7 @@ let providerCredits = async (key?: string) => {
  * directory.
  * Every space counts, a test one too: its dollars were spent all the same. */
 export let spendingPage = async (
-  { dir, ready, creditKey }: SpendingHost,
+  { dir, creditKey }: SpendingHost,
 ): Promise<AdminView> => {
   let now = Date.now()
   let [read, work, pools, unsure] = await Promise.all([
@@ -95,7 +93,7 @@ export let spendingPage = async (
     unmeasured((q) => dir.read(q), monthOf(new Date(now))),
   ])
   let attributed = byPerson(
-    [...workOf(work), ...ready ? [] : legacyWork(read)],
+    workOf(work),
     read.map((r) => r.trend?.spend),
   )
   let spaces: Payer[] = read.map((r) => ({

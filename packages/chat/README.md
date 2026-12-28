@@ -435,8 +435,7 @@ waiting message in a component it declares,
   already has `DIRECT_CAP` (20) waiting and `seated` says they have no space to
   take them.
 - `expireDirect(g, now)` deletes the rows that are due and answers when the next
-  one is (`nextDirect`), which the host sets its timer by. `dateDirect(row)`
-  dates a row that has no `until`.
+  one is (`nextDirect`), which the host sets its timer by.
 
 ```ts
 import { admitDirect, expireDirect, nextDirect } from '@yaks/chat'

@@ -2,13 +2,7 @@
 import { line as ql } from '@yaks/query'
 import type { Rule } from '@yaks/store/mover'
 import { metadataBackfill } from '@yaks/documents/metadata-effect'
-import { operatorNameRule } from '@yaks/directory/operator-name-move'
 import { trialCompMove } from '@yaks/billing/plan-trial-graph'
-import { dateDirect } from '@yaks/chat'
-import {
-  directoryHoldsMove,
-  directoryIndexMove,
-} from '@yaks/directory/directory-index-move'
 import { erasedMoves } from '@yaks/directory/erased-move'
 import { journalRule } from '@yaks/directory/journal-move'
 import { returnedRule } from '@yaks/tools/returned'
@@ -17,29 +11,8 @@ import { returnedRule } from '@yaks/tools/returned'
  * reports every store done with it, with the old words it moved out of. */
 export let RULES: Rule[] = [
   metadataBackfill,
-  operatorNameRule,
   returnedRule,
   journalRule,
-  {
-    ...directoryIndexMove,
-    stores: 'directory',
-    live: 'all',
-  },
-  {
-    ...directoryHoldsMove,
-    stores: 'directory',
-    core: ['holds'],
-    live: 'all',
-  },
-  {
-    mark: 'yak/store/chat-dm-expiry/1',
-    stores: 'directory',
-    core: ['chat_dm'],
-    live: 'all',
-    find:
-      ql`.chat_dm.said&!chat_dm.until&.created.at&.fields=created.at,chat_dm.said`,
-    move: dateDirect,
-  },
   trialCompMove,
   // These delete leftovers and change no shape, so a rollback may cross them:
   // their marks stay out of `BOUNDARIES` in @yaks/admin.
