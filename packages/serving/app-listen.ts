@@ -98,7 +98,7 @@ let minutes = (
       space,
       (left) => minute <= left ? { dollars: minute } : null,
       mint(),
-      { what: 'models', source: 'voice' },
+      { what: 'models', source: DEEPGRAM.name },
     ).then((h) => void holds.push(h)).finally(() => asking = undefined)
   // What was heard in hold `k`; the last also what was heard past it.
   let used = (seconds: number, k: number) =>

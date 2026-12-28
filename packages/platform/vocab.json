@@ -580,7 +580,7 @@
         "sources": {
           "$id": "urn:uuid:e50a7d3f-964e-450c-82cf-de1bd39e0c77",
           "type": "object",
-          "description": "The same dollars by what sold them, each a day map like `spend`: a model provider (`anthropic`, `openai`, `workers-ai`, `openrouter`), `voice`, `texts`, `browser`, or `models` for a model call that named no provider."
+          "description": "The same dollars by what sold them, each a day map like `spend`: a model provider (`anthropic`, `openai`, `workers-ai`, `openrouter`), a speech provider (`elevenlabs`, `deepgram`), `voice` for calls, `texts`, `browser`, or `models` for a model call that named no provider."
         },
         "paid": {
           "$id": "urn:uuid:50aee64b-c678-4ddb-a582-8b67b74832de",

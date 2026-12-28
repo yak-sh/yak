@@ -16,6 +16,10 @@ export type CreditPool = {
   left?: number
   readOn?: string
   note?: string
+  /** the spend sources it can cover (@yaks/billing/meter `SOURCES`) */
+  sources?: string[]
+  /** a new grant of the same amount starts each month, on the day it ends */
+  renews?: true
   subscription?: SubscriptionCredits
 }
 
@@ -36,6 +40,7 @@ export let creditPools = (
     amount: 33_039_940,
     issuedOn: '2026-11-30',
     ends: '2027-11-30',
+    sources: ['elevenlabs'],
     subscription,
     note: unread && `The balance could not be read. ${unread}`,
   },
@@ -43,6 +48,7 @@ export let creditPools = (
     name: 'OpenAI',
     unit: 'dollars',
     amount: 30_000,
+    sources: ['openai'],
     issuedOn: '2026-11-05',
     ends: '2027-11-05',
     left: 29_898.83,
@@ -52,6 +58,8 @@ export let creditPools = (
     name: 'Anthropic API credit (Ultra)',
     unit: 'dollars',
     amount: 200,
+    sources: ['anthropic'],
+    renews: true,
     issuedOn: '2026-11-25',
     ends: '2026-12-25 at 12:53 AM EST',
     left: 199.22,
@@ -64,6 +72,7 @@ export let creditPools = (
     unit: 'dollars',
     amount: 5_000,
     issuedOn: '2026-11-04',
+    sources: ['anthropic'],
     ends: '2027-10-29 at 8:00 PM EDT',
     left: 4_953.15,
     readOn: '2026-11-30',
@@ -92,11 +101,17 @@ export let creditPools = (
     readOn: '2026-11-30',
     note: 'Applies to eligible Stripe fees charged to yaks.app.',
   },
-  { name: 'Cloudflare', unit: 'dollars', amount: 350_000 },
+  {
+    name: 'Cloudflare',
+    unit: 'dollars',
+    amount: 350_000,
+    sources: ['workers-ai', 'browser', 'scripts', 'storage', 'files'],
+  },
   {
     name: 'Google Cloud',
     unit: 'dollars',
     amount: 25_000,
+    sources: ['vertex-ai', 'google'],
     issuedOn: '2026-11-17',
     ends: '2028-11-17',
     left: 24_868.92,
@@ -143,6 +158,102 @@ export let subscriptionCredits = (value: unknown): SubscriptionCredits => {
   return { tier, used, limit, left: Math.max(0, limit - used) }
 }
 
+/** The cycle of a monthly grant that `today` falls in. A cycle after the one
+ * its balance was read in has no balance until it is read again.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { currentCycle } from '@yaks/billing/provider-credits'
+ * let pool = {
+ *   name: 'Monthly',
+ *   unit: 'dollars' as const,
+ *   amount: 200,
+ *   ends: '2026-12-25 at 12:53 AM EST',
+ *   left: 199,
+ *   readOn: '2026-11-30',
+ *   renews: true as const,
+ * }
+ * equal(currentCycle(pool, '2026-12-24'), pool)
+ * let next = currentCycle(pool, '2026-12-28')
+ * equal([next.issuedOn, next.ends, next.left], [
+ *   '2026-12-25',
+ *   '2027-01-25',
+ *   undefined,
+ * ])
+ * ```
+ */
+export let currentCycle = (pool: CreditPool, today: string): CreditPool => {
+  let ends = pool.ends?.slice(0, 10)
+  if (!pool.renews || !ends || ends > today) return pool
+  let next = new Date(ends)
+  next.setUTCMonth(next.getUTCMonth() + 1)
+  return currentCycle({
+    ...pool,
+    issuedOn: ends,
+    ends: next.toISOString().slice(0, 10),
+    left: undefined,
+    readOn: undefined,
+  }, today)
+}
+
+type Days = Record<string, number>
+
+/** What spaces spent, by day (`trend`). */
+export type SpendDays = {
+  spend?: Days
+  sources?: Record<string, Days>
+  paid?: Days
+}
+
+/** Dollars recorded from some sources, and how many of them the platform
+ * gave: the free plan, starters, comps and other promotions. */
+export type RecordedSpend = { dollars: number; given: number }
+
+/** What `trends` recorded from `sources` since a day. A space's day is split
+ * as that whole day was, between what its paid plan covered and what the
+ * platform gave.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { recordedSpend } from '@yaks/billing/provider-credits'
+ * let day = '2026-12-20'
+ * equal(
+ *   recordedSpend(
+ *     [
+ *       { spend: { [day]: 4 }, sources: { openai: { [day]: 3 } } },
+ *       {
+ *         spend: { [day]: 2 },
+ *         sources: { openai: { [day]: 2, '2026-11-01': 9 } },
+ *         paid: { [day]: 2 },
+ *       },
+ *     ],
+ *     ['openai'],
+ *     '2026-12-01',
+ *   ),
+ *   { dollars: 5, given: 3 },
+ * )
+ * ```
+ */
+export let recordedSpend = (
+  trends: (SpendDays | null | undefined)[],
+  sources: string[],
+  since: string,
+): RecordedSpend => {
+  let sum = { dollars: 0, given: 0 }
+  for (let t of trends) {
+    for (let source of sources) {
+      for (let [day, n] of Object.entries(t?.sources?.[source] ?? {})) {
+        if (day < since) continue
+        let spent = t?.spend?.[day] ?? 0
+        let covered = spent ? Math.min(1, (t?.paid?.[day] ?? 0) / spent) : 0
+        sum.dollars += n
+        sum.given += n * (1 - covered)
+      }
+    }
+  }
+  return sum
+}
+
 /** Average burn per day from grant issuance to the balance reading. */
 export let creditRate = (
   pool: CreditPool,
@@ -162,6 +273,7 @@ export let creditRate = (
 export let creditFacts = (
   pool: CreditPool,
   today: string,
+  recorded?: RecordedSpend,
 ): [string, string][] => {
   let { unit, amount, ends, left, readOn, subscription } = pool
   let money = (n?: number) =>
@@ -200,5 +312,11 @@ export let creditFacts = (
     ],
     ['Ends', ends ?? 'Unknown'],
     ...balance,
+    ...recorded
+      ? [
+        ['Recorded spend, 30 days', money(recorded.dollars)],
+        ['Of it, given by the platform', money(recorded.given)],
+      ] as [string, string][]
+      : [],
   ]
 }

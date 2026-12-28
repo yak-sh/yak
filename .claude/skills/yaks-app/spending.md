@@ -3,7 +3,7 @@
 - **Spending**: one model and voice budget per space (D-398), spent against
   @yaks/platform's `plans`, `meter` and `standing`, where new spending code
   goes; `models.ts` and `meter.ts` are the Worker's older half (T-163670). A
-  spend names its source (a provider, `voice`, `texts`, `browser`;
+  spend names its source (a provider, speech's included, `voice` for calls, `texts`, `browser`;
   @yaks/platform/meter `SOURCES`), which the space's `trend` keeps by the day
   beside what a paying plan covered; /admin/spending (@yaks/spend/ui) reads
   those. Each Operator's store tallies its own requests (@yaks/spend/effects),

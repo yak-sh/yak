@@ -491,7 +491,7 @@ export let speechAccount = <E extends SpeechEnv>(
     env: E,
     space: Space,
     most: number,
-    provider: Provider | undefined,
+    provider: Provider,
     work: () => Promise<T>,
     person?: string,
   ) => {
@@ -507,7 +507,7 @@ export let speechAccount = <E extends SpeechEnv>(
         spent(done.dollars)
         return done
       },
-      { source: 'voice', person },
+      { source: provider.name, person },
     )
   }
 

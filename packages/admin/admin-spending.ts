@@ -22,6 +22,8 @@ import { NAMES as PLANS, paid, planTier } from '@yaks/platform/plans'
 import {
   creditFacts,
   creditPools,
+  currentCycle,
+  recordedSpend,
   subscriptionCredits,
   subscriptionRefusal,
 } from '@yaks/billing/provider-credits'
@@ -92,6 +94,9 @@ export let spendingPage = async (
     creditKey().then(providerCredits),
     unmeasured((q) => dir.read(q), monthOf(new Date(now))),
   ])
+  let today = new Date(now).toISOString().slice(0, 10)
+  let since = new Date(now - 29 * 86_400_000).toISOString().slice(0, 10)
+  let trends = read.map((r) => r.trend)
   let attributed = byPerson(
     workOf(work),
     read.map((r) => r.trend?.spend),
@@ -126,9 +131,13 @@ export let spendingPage = async (
       names: new Map(named.map((r) => [r.entity.eid, personName(r)])),
       attributed,
       sellers: SOURCES,
-      grants: pools.map((pool) => ({
+      grants: pools.map((pool) => currentCycle(pool, today)).map((pool) => ({
         name: pool.name,
-        facts: creditFacts(pool, new Date(now).toISOString().slice(0, 10)),
+        facts: creditFacts(
+          pool,
+          today,
+          pool.sources && recordedSpend(trends, pool.sources, since),
+        ),
         note: pool.note,
       })),
     }),

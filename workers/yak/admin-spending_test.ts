@@ -149,6 +149,10 @@ test('provider grants show dated balances and their daily spend rates', () => {
     '$4.05',
     'Balance read on',
     '2026-11-30',
+    'Recorded spend, 30 days',
+    '$0.00',
+    'Of it, given by the platform',
+    '$0.00',
   ])
 })
 
