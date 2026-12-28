@@ -375,5 +375,5 @@ test('a call to a tool the Operator was not offered is refused to the model, and
     'That tool is not mine; done another way.',
     '[]',
   ])
-  assertStringIncludes(refused, 'no such tool: nope')
+  assertStringIncludes(refused, 'There is no tool called nope')
 })

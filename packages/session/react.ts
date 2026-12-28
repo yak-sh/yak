@@ -4,7 +4,13 @@ import { compactAsk, summarizing } from './compact_ask.ts'
 import { answeredBy } from './cost.ts'
 import { archive, drop, leaving } from './dropping.ts'
 import { catalog, LOAD, loading, schemas } from './deferred.ts'
-import { BY_NAME, byName, calling, told as toolsTold } from './tool-context.ts'
+import {
+  BY_NAME,
+  byName,
+  calling,
+  missing,
+  told as toolsTold,
+} from './tool-context.ts'
 import {
   checkpointOf,
   elide,
@@ -2396,7 +2402,7 @@ export let react = async (
           'tool',
           had.some((t) => t.name == c?.name)
             ? `${c?.name} is no longer one of your tools, so it did not run. Work with the tools you have.`
-            : 'no such tool: ' + (c?.name ?? c?.to),
+            : missing(String(c?.name ?? c?.to), tools),
         )
       },
     }

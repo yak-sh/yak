@@ -69,7 +69,8 @@ export let named = (name: string, known: Set<string>): string | undefined => {
  * The refusal of names a turn cannot load: a withheld tool with why it is
  * withheld, and a name no tool has with the tools whose name, title or
  * description say what its words do (@yaks/tools/registry `found`), so the
- * next call names one that is there.
+ * next call names one that is there. A turn with no `tool_load` (`loads` false)
+ * is told its tools are all there are.
  *
  * ```ts
  * let tool = (name: string, description: string) => ({ name, description })
@@ -87,6 +88,7 @@ export let unknown = (
   missing: string[],
   tools: Pick<Tool, 'name' | 'title' | 'description'>[],
   withheld: Map<string, string> = new Map(),
+  loads = true,
 ): string => {
   let said = (t: (typeof tools)[number]) =>
     `${t.name} ${t.title ?? ''} ${t.description}`
@@ -96,7 +98,10 @@ export let unknown = (
     let near = found(n.split('__').at(-1)!, tools, said).slice(0, 5)
     return `There is no tool called ${n}` +
       (near.length ? `; nearest: ${near.map((t) => t.name).join(', ')}` : '')
-  }).join('. ') + `. Load one by a name ${LOAD} lists.`
+  }).join('. ') +
+    (loads
+      ? `. Load one by a name ${LOAD} lists.`
+      : '. The tools you were given are all this session has.')
 }
 
 // What `tool_load` takes: the names of the tools to load.

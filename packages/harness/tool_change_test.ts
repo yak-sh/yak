@@ -119,6 +119,19 @@ test('a call made by name is sent again as the model wrote it, and the change is
   equal(words(last).split('Your tools changed.').length, 2)
 })
 
+let guessed = await changed(
+  [tool('look')],
+  [tool('look')],
+  calls('tool_call', { name: 'tool_load', args: { names: ['mail'] } }),
+)
+
+test('a session with no tool_load is told its tools are all it has', () => {
+  let said = answers(guessed[2])
+  ok(said.includes('There is no tool called tool_load'))
+  ok(said.includes('The tools you were given are all this session has.'))
+  ok(!said.includes('Load one by a name'))
+})
+
 let reworded = await changed([tool('look')], [tool('look', 'Look around.')])
 
 test('a reworded tool is told as it now reads', () => {

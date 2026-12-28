@@ -2563,7 +2563,10 @@ test('a call for a tool this session does not serve is refused, not left open', 
   ])
   let refused = entries.find((b) => kindOf(b) == 'result')!
   assertEquals(refused.refusal, { code: 'tool' })
-  assertEquals((refused.content as Comp).body, 'no such tool: echo')
+  assertEquals(
+    (refused.content as Comp).body,
+    'There is no tool called echo. The tools you were given are all this session has.',
+  )
   // And the model is told of its call by the name it wrote.
   assertEquals(
     asked[1].items.find((item) => item.kind == 'call'),

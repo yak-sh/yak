@@ -67,6 +67,10 @@ export let byName = (item: ToolCall): ToolCall | undefined => {
 let shown = ({ name, description, parameters }: Declared) =>
   JSON.stringify({ name, description, parameters })
 
+/** The refusal of a call to a tool the turn's `tools` do not include. */
+export let missing = (name: string, tools: Tool[]): string =>
+  unknown([name], tools, undefined, tools.some((t) => t.name == LOAD))
+
 /** The tools a turn holds, with `tool_call` beside them where there are any. */
 export let calling = (tools: Tool[]): Tool[] =>
   !tools.length || tools.some((t) => t.name == BY_NAME) ? tools : [...tools, {
@@ -74,7 +78,7 @@ export let calling = (tools: Tool[]): Tool[] =>
     readOnly: true,
     run: ({ name }) => {
       let tool = tools.find((t) => t.name == name)
-      if (!tool) throw new CallError('tool', unknown([String(name)], tools))
+      if (!tool) throw new CallError('tool', missing(String(name), tools))
       return shown(tool) +
         `\nTo call it, give ${BY_NAME} its arguments as args.`
     },
