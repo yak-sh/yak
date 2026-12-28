@@ -44,6 +44,7 @@ import type { Chatter, Sender, Texter } from './senders.ts'
 import type { Children } from './children.ts'
 import type { About, Workers } from './workers.ts'
 import type { Keeper } from './keepers.ts'
+import type { Remote } from './remotes.ts'
 export type {
   Chat,
   Chatter,
@@ -183,6 +184,9 @@ export interface Host {
   /** Named keepers this host lends: where a key goes besides the vault, as
    * @yaks/connections' `connection.keep` names them (./keepers.ts). */
   keepers?: Readonly<Record<string, Keeper>>
+  /** Named graphs rows can be sent to, by the host that keeps them
+   * (./remotes.ts). */
+  remotes?: Readonly<Record<string, Remote>>
   /** The child stacks of this host's config, by the machine that runs them
    * (./children.ts): @yaks/process lends `process`. */
   children?: Readonly<Record<string, Children>>

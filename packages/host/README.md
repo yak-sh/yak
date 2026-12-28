@@ -43,6 +43,7 @@ equal(stopped(), true)
 | `@yaks/host/roles`                            | Role and facet selection data without loading the assembly runtime                                                                                                                                         |
 | `@yaks/host/senders`                          | `Message`, `Receipt`, `Sender`, `Built`, `afresh`, `Unsent`, `Unsure`, `Undeliverable`, `Notice`, `Notices`, `Unsigned`, `Arrival`, `Incoming`, `MailDomains`, `MailDomain`, `MailPending`, `DomainRecord` |
 | `@yaks/host/lending`                          | `lending`, `Lends`: what plugins lend a host by name                                                                                                                                                       |
+| `@yaks/host/remotes`                          | `Remote`, `Place`: another graph rows can be sent to                                                                                                                                                       |
 | `@yaks/host/sandboxes`                        | `SandboxProvider`, `SandboxSource`, `Configuration` and the types they name: what a config says about sandboxes and what an adapter (@yaks/sandbox) answers                                                |
 | `@yaks/host/payments`                         | `Payments`, `Plans`, `Shops`, `Door`, `Heard`, `Subscription`, `Checkout`, `Sale`, `Paid`, …: a payment provider's contract; `packed` and `unpacked`, a cart as it rides an order's `items`                |
 | `@yaks/host/words`                            | Vocabulary assembly, `wordsOf`, `taking`, `Words`, `Declared`, `Taken`                                                                                                                                     |
@@ -434,8 +435,8 @@ equal(await host.sandboxes!.request('s1'), 's1')
 
 `lending(graphs, host, kind, lent?)` (`@yaks/host/lending`) gathers what the
 plugins' graph facets lend of one kind: `senders`, `texters`, `chatters`,
-`embedders`, `keepers`, `notices`, `arrivals`, `mailDomains`, `payments` or
-`children`. One name has one lender: a second fails composition.
+`embedders`, `keepers`, `remotes`, `notices`, `arrivals`, `mailDomains`,
+`payments` or `children`. One name has one lender: a second fails composition.
 
 ```ts
 import { lending } from '@yaks/host/lending'

@@ -534,6 +534,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/reach':
+        specifier: 0.2.43
+        version: link:../reach
       '@yaks/render':
         specifier: 0.2.43
         version: link:../render
@@ -4572,6 +4575,9 @@ importers:
       '@yaks/outside':
         specifier: 0.2.43
         version: link:../outside
+      '@yaks/reach':
+        specifier: 0.2.43
+        version: link:../reach
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
@@ -9156,6 +9162,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/reach':
+        specifier: 0.2.43
+        version: link:../reach
       '@yaks/render':
         specifier: 0.2.43
         version: link:../render

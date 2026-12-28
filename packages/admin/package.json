@@ -67,6 +67,7 @@
     "@yaks/platform": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/reach": "0.2.43",
     "@yaks/render": "0.2.43",
     "@yaks/replay": "0.2.0",
     "@yaks/secrets": "0.2.43",

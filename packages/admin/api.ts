@@ -927,6 +927,7 @@ export let operatorGraph = (
   space: string,
   asked:
     | { q: string }
+    | { words: true }
     | { bundles: Bundle[]; check?: boolean; carried?: boolean },
 ): Promise<Bundle[]> => {
   if (space.includes('/')) {
@@ -942,7 +943,7 @@ export let operatorGraph = (
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(asked),
-      rereads: 'q' in asked,
+      rereads: !('bundles' in asked),
     },
   ))
 }

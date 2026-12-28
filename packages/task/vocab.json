@@ -848,6 +848,50 @@
         "tasks..."
       ]
     },
+    "task_move": {
+      "tool": true,
+      "asks": [
+        "Send the recipe app's open tasks over to where the app lives."
+      ],
+      "noun": "task",
+      "verb": "move",
+      "example": "T-12 T-13 --to jeff/recipes --check",
+      "title": "Move tasks to a space",
+      "step": {
+        "doing": "Moving tasks…",
+        "done": "Moved tasks",
+        "icon": "edit"
+      },
+      "description": "Send tasks, with their comments and the links among them, to the store of the space or app they are about, under the same ids. Once they read back there, each stays here as `moved`, saying where it went, and the rest of it goes to the trash. A claimed or wip task is refused; running again changes nothing. check answers what would move and writes nothing. To undo: graph_restore that deletion, set each task's moved to null, and delete the rows in the space (admin_apply, operator true).",
+      "destructive": true,
+      "idempotent": true,
+      "longRunning": true,
+      "input": {
+        "tasks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "Tasks: each its id (T-12), #… handle or eid; or one query (.filed.domain=recipes&.task.status=open)."
+        },
+        "to": {
+          "type": "string",
+          "description": "Where they go: <space>/<app>, or a space."
+        },
+        "check": {
+          "type": "boolean",
+          "description": "Say what would move and write nothing."
+        }
+      },
+      "required": [
+        "tasks",
+        "to"
+      ],
+      "positional": [
+        "tasks..."
+      ]
+    },
     "proposal_started": {
       "rule": true,
       "match": ".task .proposed .started, +!decided, +decided.verdict=approved",

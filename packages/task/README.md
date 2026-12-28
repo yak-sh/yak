@@ -298,6 +298,7 @@ yak task update T-42 done
 | `task_list`       | Reads the tasks a query matches.                               |
 | `task_update`     | Updates one task or several, including body edits and filing.  |
 | `task_decide`     | Accepts or declines proposed tasks, several at once.           |
+| `task_move`       | Sends tasks to the space or app they are about.                |
 | `task_burn`       | Charts tasks filed, done, cancelled and open, day by day.      |
 | `decision_new`    | Asks a decision.                                               |
 | `decision_answer` | Answers a decision.                                            |
@@ -536,6 +537,23 @@ Showing a complete entity uses the generic `graph_show` tool. Ranked search uses
 plans; [`graph_apply`](../graph/README.md#field-and-relationship-edits) edits
 arbitrary components and adds or removes relationships. This package supplies no
 separate show, search or tree tool.
+
+## Moving tasks to another graph
+
+`task_move {tasks, to, check}` sends tasks to the graph of the space or app they
+are about, through a remote the host lends (`@yaks/host/remotes`). `moving`
+(./move.ts) plans it:
+
+- There, each task and comment keeps its eid, text, marks and `created` stamps,
+  and is filed on the space's project with the app as its `domain`, with the
+  `requires`, `contains` and `cites` links among the tasks moved.
+- Here, once those read back, each task keeps its eid and number and wears
+  `moved{host, space, app, num}` (@yaks/reach). Its other components and its
+  comments go to the trash.
+
+A task here that requires a moved one keeps waiting on it. To undo,
+`graph_restore` that deletion, set `moved` to null, and delete the rows there
+with `admin_apply` and `operator: true`.
 
 ## Decisions
 

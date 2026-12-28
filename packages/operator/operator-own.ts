@@ -73,8 +73,9 @@ let apart = new Set([
 ])
 
 // Tools of a package a turn otherwise holds that need the host's own disk or
-// its saved accounts: `board_read` asks other graphs as the box's person.
-let DISK = new Set(['persona_sync', 'board_read'])
+// its saved accounts: `board_read` asks other graphs as the box's person, and
+// `task_move` writes to another graph through a remote only the box lends.
+let DISK = new Set(['persona_sync', 'board_read', 'task_move'])
 
 // A turn is no command line: a tool that keeps its process is not offered.
 let served = offered('mcp')

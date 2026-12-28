@@ -77,6 +77,21 @@ let graphed = async (
   let asked = await request.json() as Graphed
   let { store: { g } } = await open()
   try {
+    // The components and properties it declares, for rows bound for it.
+    if (asked.words) {
+      let { vocab } = g
+      return Response.json({
+        $defs: Object.fromEntries(vocab.comps.map((c) => [c, {
+          component: true,
+          properties: Object.fromEntries(
+            vocab.props(c).map((p) => [
+              p,
+              vocab.prop(c, p)?.computed ? { computed: true } : {},
+            ]),
+          ),
+        }])),
+      })
+    }
     if (asked.bundles && asked.carried) {
       // Rows copied from another graph keep their own created, updated and
       // mark stamps (@yaks/graph README, "Trusted server code may correct

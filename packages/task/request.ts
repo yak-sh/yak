@@ -28,7 +28,7 @@ export type Requesting = {
 }
 
 /** What the task tools read of their host. */
-export type Lending = Partial<Pick<Host, 'hear'>> & {
+export type Lending = Partial<Pick<Host, 'hear' | 'remotes'>> & {
   config?: { person?: string }
 }
 

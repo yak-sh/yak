@@ -21,6 +21,7 @@ import type { Children } from './children.ts'
 import type { Workers } from './workers.ts'
 import type { Payments } from './payments.ts'
 import type { Keeper } from './keepers.ts'
+import type { Remote } from './remotes.ts'
 import type { Taken } from './words.ts'
 
 /** What each kind of loan is. */
@@ -34,6 +35,7 @@ export type Lends = {
   mailDomains: MailDomains
   payments: Payments
   keepers: Keeper
+  remotes: Remote
   children: Children
   workers: Workers
 }

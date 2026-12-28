@@ -349,6 +349,14 @@ let refused = await worker.keep('yak', 'value').catch((e) => e.message)
 equal(refused, 'a Worker secret is <script>/<NAME>, not yak')
 ```
 
+## Sending rows to a space
+
+`@yaks/admin/graph` also lends its host the `yaks.app` remote
+(`@yaks/host/remotes`), which `task_move` sends tasks through. It takes
+`<space>/<app>` or a space, checks it against the platform directory, and reads
+and writes that space's Operator store as the platform admin. Writes keep the
+stamps the rows carry. A store running code older than this refuses the move.
+
 ## Keeping the platform admin private
 
 On the shared box, `@yaks/admin` config names `forward` as

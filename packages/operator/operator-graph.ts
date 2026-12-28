@@ -8,11 +8,12 @@ import type { Bundle } from '@yaks/graph'
 /** The path the Operator's object answers it on, for the kernel alone. */
 export let GRAPH = '/graph'
 
-/** What is asked: a query line, or bundles applied by `by`, rehearsed when
+/** What is asked: the store's `words`, a query line, or bundles applied by `by`, rehearsed when
  * `check`. When `carried`, the bundles keep the stamps they hold (rows copied
  * from another graph), and `by` is not stamped. */
 export type Graphed = {
   q?: string
+  words?: boolean
   bundles?: Bundle[]
   by?: string
   check?: boolean

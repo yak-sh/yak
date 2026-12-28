@@ -24,6 +24,8 @@ import { answer, check, type Choice, shows } from './decision.ts'
 import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
 import { Arguments } from '@yaks/graph/errors'
 import { ACCEPTED, accepted, decide } from './proposal.ts'
+import type { Member } from '@yaks/reach'
+import { moving, unlanded } from './move.ts'
 import {
   conjoin,
   type Line,
@@ -538,6 +540,151 @@ let burned =
     }]
   }
 
+// How many rows one read of the destination names.
+let ASKED = 200
+
+// The rows of `eids` as `member` holds them, by eid.
+let heldBy = async (
+  member: Member,
+  eids: string[],
+): Promise<Map<string, Bundle>> => {
+  let found = new Map<string, Bundle>()
+  for (let i = 0; i < eids.length; i += ASKED) {
+    let asked = eids.slice(i, i + ASKED)
+    let rows = await member.read(line`.entity.eid=${asked}&*`)
+    for (let b of rows as Bundle[]) found.set(b.entity.eid, b)
+  }
+  return found
+}
+
+// Text as this graph stores prose, so an id typed in it names here what it
+// will name there.
+let bound = async (graph: Graph, rows: Bundle[]): Promise<Bundle[]> => {
+  let spots = rows.flatMap((b) =>
+    Object.entries((b.doc ?? {}) as Comp)
+      .filter(([p]) => graph.vocab.prop('doc', p)?.prose)
+      .map(([p, text]) => ({ doc: b.doc as Comp, p, text: String(text) }))
+  )
+  let texts = await graph.prose(spots.map((s) => s.text))
+  spots.forEach((s, i) => s.doc[s.p] = texts[i])
+  return rows
+}
+
+// Tasks sent to another graph: written there, read back, and only then marked
+// `moved` here (./move.ts says which rows).
+let sent = async (
+  call: Bundle,
+  graph: Graph,
+  remotes: Lending['remotes'],
+): Promise<Bundle[]> => {
+  let { tasks: said, to, check } = argsOf(call)
+  let [lent, ...others] = Object.entries(remotes ?? {})
+  if (!lent || others.length) {
+    throw new Arguments(
+      'Moving tasks needs exactly one remote lent to this graph ' +
+        `(@yaks/host remotes); it has ${Object.keys(remotes ?? {}).length}`,
+    )
+  }
+  let [host, open] = lent
+  let names = (said as unknown[]).map(String)
+  let eids: string[]
+  if (names.length == 1 && names[0].startsWith('.')) {
+    eids = (await graph.read(listing(names[0]))).map((b) => b.entity.eid)
+  } else {
+    let at = await graph.address(names)
+    eids = [...new Set(names.map((id) => at.get(id) ?? id))]
+  }
+  let tasks = (await graph.get(eids)).filter((b) => b && !b.tombstone)
+  if (tasks.length != eids.length) {
+    let have = new Set(tasks.map((b) => b.entity.eid))
+    throw new Arguments(`No task ${eids.filter((e) => !have.has(e))}`)
+  }
+  let { member, ...place } = await open(String(to))
+  let assigned = tasks.flatMap((b) => {
+    let who = (b.filed as Comp | undefined)?.assignee
+    return who ? [String(who)] : []
+  })
+  let [words, comments, out, into, assignees] = await Promise.all([
+    member.vocab(),
+    eids.length && graph.vocab.comp('comment')
+      ? graph.read(line`.comment.target=${eids}&*`)
+      : [],
+    eids.length ? graph.read(line`.edge.from=${eids}&*`) : [],
+    eids.length ? graph.read(line`.edge.to=${eids}&*`) : [],
+    assigned.length ? graph.get(assigned) : [],
+  ])
+  let edges = [...out, ...into]
+  let near = new Set(eids)
+  let beyond = [
+    ...new Set(edges.flatMap((b) => {
+      let { from, to } = b.edge as Comp
+      return [String(from), String(to)].filter((e) => !near.has(e))
+    })),
+  ]
+  let ends = beyond.length ? await graph.get(beyond) : []
+  let people = assigned.length
+    ? await member.read('.person&?email') as Bundle[]
+    : []
+  let id = human(graph.vocab)
+  let plan = moving({
+    tasks,
+    comments,
+    edges,
+    ends: ends.filter((b) => b && !b.tombstone),
+    assignees,
+    people,
+    words,
+    to: { host, ...place },
+    name: id,
+  })
+  let there = await bound(graph, plan.there)
+  let wanted = there.map((b) => b.entity.eid)
+  let had = await heldBy(member, wanted)
+  let fresh = there.filter((b) => unlanded(b, had.get(b.entity.eid)).length)
+
+  let count = (comp: string, word: string) => {
+    let n = there.filter((b) => b[comp]).length
+    return `${n} ${word}${n == 1 ? '' : 's'}`
+  }
+  let told = (verb: string): Bundle => ({
+    entity: { eid: TOLD },
+    content: {
+      body: [
+        `${verb} ${count('task', 'task')}, ${
+          count('comment', 'comment')
+        } and ` +
+        `${count('edge', 'edge')} to ${to} on ${host}.`,
+        ...plan.skipped,
+      ].join('\n'),
+    },
+    output: { source: call.entity.eid },
+  })
+  if (check) {
+    if (fresh.length) await member.apply(fresh, true)
+    return [told('Would move')]
+  }
+  if (fresh.length) await member.apply(fresh, false)
+  let got = await heldBy(member, wanted)
+  let off = there.flatMap((b) =>
+    unlanded(b, got.get(b.entity.eid)).map((p) => `${b.entity.eid} ${p}`)
+  )
+  if (off.length) {
+    throw new Error(
+      `${host} does not read back what was sent, so nothing is marked here: ` +
+        off.slice(0, 10).join(', '),
+    )
+  }
+  return [
+    ...plan.here.map((b): Bundle => {
+      let num = got.get(b.entity.eid)?.entity.num
+      return b.moved && num != null
+        ? { ...b, moved: { ...b.moved as Comp, num } }
+        : b
+    }),
+    told('Moved'),
+  ]
+}
+
 /** The implementations behind ./vocab.json. Scalar changes are data; partial
  * text changes read through the graph and keep the shared compiler's guard.
  * `lent` says whose words a `request` is (./request.ts). */
@@ -569,6 +716,8 @@ export let runs = (
     citing(call, graph, host, lent, (call) => plans(argsOf(call))),
 
   task_list: listed,
+
+  task_move: (call, graph) => sent(call, graph, host.remotes),
 
   task_decide: (call): Bundle[] => {
     let { tasks, verdict = 'approved', by } = argsOf(call)

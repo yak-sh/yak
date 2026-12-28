@@ -245,6 +245,8 @@ id like `T-123` still resolve to it. List `@yaks/reach` in a stack to use it:
   and a terminal.
 - `movedTo` (`@yaks/reach/moved`) reads the label and the link off a bundle.
 
+`task_move` (@yaks/task) is what marks a task `moved`.
+
 ## Skipping members by eid
 
 `@yaks/reach/filter` lets a member say which ids it may hold, so a read by eid

@@ -10,6 +10,8 @@
 // place is the client's name, as an integration's `client` names it, so an ask
 // naming `{via: "oauth-client", at: "x-ads"}` has a pasted client ID sign
 // every space in. One with a secret is kept with `yak admin client`.
+//
+// And it lends `yaks.app` as a remote (./remote.ts), which tasks are moved to.
 import type { Host } from '@yaks/host'
 import type { Keeper } from '@yaks/host/keepers'
 import { reveal } from '@yaks/secrets'
@@ -18,6 +20,8 @@ import { account } from './account.ts'
 import { keepClient } from './api.ts'
 import { ADMIN } from '@yaks/platform/bots'
 import type { Options } from './service.ts'
+
+export { remotes } from './remote.ts'
 
 let TOKEN = 'CLOUDFLARE_ADMIN_TOKEN'
 
