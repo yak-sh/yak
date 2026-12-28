@@ -25,7 +25,7 @@ type Logs = {
 // looks like: a timeout, a full disk.
 
 /** The step a build's log shows failing, and the error that names why. */
-export type Failure = { step: string; reason: string }
+export type Failure = { step: string; reason: string; live?: string[] }
 
 /** Replace what could be a credential in one printed line. */
 export let scrub = (line: string): string =>
@@ -175,25 +175,39 @@ let statement = (lines: string[], i: number) => {
   return said.length > 300 ? said.slice(0, 299) + '…' : said
 }
 
+// Wrangler names each Worker it puts live: `versions deploy` on its success
+// line, `deploy` and `triggers deploy` on the line about its triggers.
+let LIVE =
+  /SUCCESS\s+Deployed (\S+) version|^\s*Deployed (\S+) triggers|^\s*No targets deployed for (\S+)/
+let liveIn = (line: string) => line.match(LIVE)?.slice(1).find(Boolean)
+
 /** The failing step and its error, from a build's whole log. The step is the
  * last one the log entered, or the failed command when its opening was lost;
  * the error is its first compiler diagnostic, named error or marked line,
- * in that order, else a label for what the step's lines look like. */
+ * in that order, else a label for what the step's lines look like. `live`
+ * names the Workers that step had put live by then, if any. */
 export let failure = (lines: string[]): Failure => {
   let step = 'Workers Builds setup'
   let label = 'see build log'
   let at = -1
   let best = 0
+  let live = new Set<string>()
   lines.forEach((line, i) => {
     let s = stepOf(line)
-    if (s) [step, at, best] = [s, -1, 0]
+    if (s) [step, at, best] = [s, -1, 0], live.clear()
+    let went = liveIn(line)
+    if (went) live.add(went)
     let ran = ranOf(line)
     if (ran && order(step) < order(`${ran} command`)) step = `${ran} command`
     label = labelOf(line) ?? label
     let r = rank(line)
     if (r > best) [at, best] = [i, r]
   })
-  return { step, reason: at < 0 ? label : statement(lines, at) }
+  return {
+    step,
+    reason: at < 0 ? label : statement(lines, at),
+    ...live.size ? { live: [...live] } : {},
+  }
 }
 
 /** What a deploy says of a Worker whose new image could not be made, once
@@ -207,7 +221,7 @@ export let DOWN = 'is failing on the version just put live'
 /** What a failure left deployed: staging deploys after production, so its
  * failure leaves production's deploy standing, and the kernel's triggers are
  * applied after its version went live. */
-export let deployed = ({ step, reason }: Failure): string =>
+export let deployed = ({ step, reason, live }: Failure): string =>
   reason.includes(DOWN)
     ? 'the new version serves and fails: roll back or fix forward'
     : step == 'deploy staging'
@@ -216,6 +230,10 @@ export let deployed = ({ step, reason }: Failure): string =>
     ? 'the kernel went live without all its triggers; nothing after it deployed'
     : reason.includes(KEPT)
     ? 'production deployed all but that; staging did not'
+    : live?.length
+    ? `${live.join(', ')} went live before the failure and still ${
+      live.length > 1 ? 'serve' : 'serves'
+    }; the rest of production did not deploy`
     : 'production did not deploy'
 
 /// deployed({ step: 'deploy staging', reason: '' }) -> 'production deployed; staging did not'

@@ -50,14 +50,14 @@ export let buildRead = async (
   }
   let log = await buildLog(reader, uuid, { fetch: o.fetch })
   if (typeof log == 'string') throw new Error(`build ${uuid}: ${log}`)
-  let { step, reason } = failure(log)
+  let failed = failure(log)
   let last = Math.max(0, o.lines ?? LAST)
   return [
     `build     ${uuid}`,
     `commit    ${commitOf(log) ?? 'unnamed'}`,
-    `last step ${step}`,
-    `error     ${reason}`,
-    `if failed ${deployed({ step, reason })}`,
+    `last step ${failed.step}`,
+    `error     ${failed.reason}`,
+    `if failed ${deployed(failed)}`,
     `lines     ${log.length}, the last ${Math.min(last, log.length)} below`,
     ...last ? ['', ...log.slice(-last).map(scrub)] : [],
   ]

@@ -652,6 +652,28 @@ test('builds: a failed post-deploy probe names the environment and says the vers
   }
 })
 
+test('builds: a Worker that fails after others went live names those', () => {
+  let refused = [
+    '✘ [ERROR] A request to the Cloudflare API (/accounts/a/workers/scripts/yak-query/versions) failed.',
+    '  Uncaught Error: Disallowed operation called within global scope. [code: 10021]',
+    'Failed: error occurred while running deploy command',
+  ]
+  let after = (...lines: string[]) =>
+    deployed(failure(['--- deploy yak', ...lines, ...refused]))
+  assertEquals(
+    after(
+      'No targets deployed for yak-out (0.65 sec)',
+      '╰  SUCCESS  Deployed yak version v1 at 100% (0.72 sec)',
+      'Deployed yak triggers (2.66 sec)',
+    ),
+    'yak-out, yak went live before the failure and still serve; the rest of production did not deploy',
+  )
+  assertEquals(
+    after('Uploaded yak (10.83 sec)', 'Worker Version ID: v1'),
+    'production did not deploy',
+  )
+})
+
 test('builds: a container left on its last version does not deny the deploy', () => {
   assertEquals(
     deployed(failure([
