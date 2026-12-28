@@ -168,14 +168,14 @@ export let moving = (from: Moving): Move => {
     )
     if (waited.length) {
       skipped.push(
-        `${waited.length} left here still wait on ${name(task)}, which will ` +
-          'not finish here',
+        `${name(task)} will not finish here, where ` +
+          `${waited.length} left behind still wait on it`,
       )
     }
     if (waits.length) {
       skipped.push(
-        `${name(task)} waits on ${waits.length} left here, which it will not ` +
-          'there',
+        `${name(task)} waits here on ${waits.length} left behind, ` +
+          'and will not there',
       )
     }
   }

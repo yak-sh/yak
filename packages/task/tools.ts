@@ -646,8 +646,10 @@ let sent = async (
     let n = there.filter((b) => b[comp]).length
     return `${n} ${word}${n == 1 ? '' : 's'}`
   }
+  // A row about this call, so a check is not told by the runner that the real
+  // move would make other eids: it keeps them.
   let told = (verb: string): Bundle => ({
-    entity: { eid: TOLD },
+    entity: { eid: '$said' },
     content: {
       body: [
         `${verb} ${count('task', 'task')}, ${

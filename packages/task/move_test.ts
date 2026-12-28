@@ -1,6 +1,5 @@
 import { equal, test, throws } from '@yaks/testing'
 import { type Bundle, type Graph, graph, mint } from '@yaks/graph'
-import { TOLD } from '@yaks/graph/call'
 import { readTrash, restoreTrash } from '@yaks/graph/trash'
 import { loadVocab, pick } from '@yaks/vocab'
 import { whole } from '@yaks/query'
@@ -139,10 +138,10 @@ let world = async () => {
       },
       box,
     ) as Bundle[]
-    let rows = made.filter((b) => b.entity.eid != TOLD)
+    let rows = made.filter((b) => b.entity.eid != '$said')
     if (mark && rows.length) await box.apply(rows)
     return String(
-      (made.find((b) => b.entity.eid == TOLD)!.content as { body: string })
+      (made.find((b) => b.entity.eid == '$said')!.content as { body: string })
         .body,
     )
   }
