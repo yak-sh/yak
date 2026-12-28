@@ -207,7 +207,7 @@ test('links from a served app carry its referral to the platform', async () => {
   assertStringIncludes(html, 'href="./contact"')
 })
 
-test('the space’s address carries its referral when a visitor follows either platform link', async () => {
+test('the space’s address carries its referral to yaks.app and signs a visitor in on its own page', async () => {
   await using scenario = platform()
   let { env, dir } = scenario
   let { space } = await seeded(env, 'public', dir)
@@ -217,7 +217,7 @@ test('the space’s address carries its referral when a visitor follows either p
   assertStringIncludes(html, `href="https://yaks.app/?from_space=${space.eid}"`)
   assertStringIncludes(
     html,
-    `href="https://yaks.app/login?return=https%3A%2F%2Fada.yaks.app%2F&amp;from_space=${space.eid}"`,
+    'href="https://ada.yaks.app/_yaks/signin?return=https%3A%2F%2Fada.yaks.app%2F"',
   )
 })
 

@@ -40,8 +40,13 @@ let cookieIn = (r: Response, name: string) =>
     ';',
   )[0] ??
     ''
-let post = (path: string, fields: Record<string, string>, cookie = '') =>
-  k.at(k.host, path, {
+let post = (
+  path: string,
+  fields: Record<string, string>,
+  cookie = '',
+  host = k.host,
+) =>
+  k.at(host, path, {
     method: 'POST',
     redirect: 'manual',
     headers: {
@@ -273,15 +278,28 @@ test('a published app badge credits its own space when the referred account buil
 
   let index =
     parseHTML(await (await k.at(`${space}.${k.host}`, '/')).text()).document
+  // The space's own sign-in page credits the space for whoever signs up there.
   let signInLink = new URL(
-    index.querySelector('a[href*="/login?"]')!.getAttribute('href')!,
+    index.querySelector('a[href*="/_yaks/signin?"]')!.getAttribute('href')!,
   )
-  equal(signInLink.searchParams.get('from_space'), source.eid)
+  equal(signInLink.hostname, `${space}.${k.host}`)
   let spaceArrival = 'space-link-newcomer@example.com'
-  await signUp(
-    spaceArrival,
-    await browse(signInLink.pathname + signInLink.search),
+  let asked = await post(
+    signInLink.pathname,
+    { address: spaceArrival },
+    '',
+    signInLink.hostname,
   )
+  await asked.body?.cancel()
+  let inn = await post(
+    signInLink.pathname,
+    { address: spaceArrival, code: await mailed(k, spaceArrival) },
+    cookieIn(asked, COOKIE),
+    signInLink.hostname,
+  )
+  await inn.body?.cancel()
+  equal(inn.status, 303)
+  await k.settled()
   equal((await referralOf(spaceArrival))?.inviter, owner.person)
 
   let sql = analytics(() => [])

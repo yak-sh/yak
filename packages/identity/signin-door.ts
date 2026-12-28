@@ -1340,19 +1340,24 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
   let guessed = async (
     env: E,
     req: Request,
-    { address, code, q, back, app }: {
+    { address, code, q, back, app, from }: {
       address: string
       code: string
       q: string
       back: string
       app: boolean
+      /** the space whose own page it was typed on */
+      from?: string
     },
     c: Clock,
   ): Promise<Landing | Response> => {
     let newcomer = await c.time('credentials', () => arrivingOn(env, req))
     let session = await sessionStart(req, env)
     let came = arrival(req)
-    let origin = !newcomer && !q && !app && !referred(req)
+    // An arrival kept with the code reads as somebody met before, so one a
+    // referral or a space's own page is credited for is kept after the credit
+    // (`landed`).
+    let origin = !newcomer && !q && !app && !from && !referred(req)
       ? arrivedOf(came, 'login', { req })
       : undefined
     let arrived = await c.time('check', async () =>
@@ -1767,6 +1772,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
               q: '',
               back: to,
               app: !!app,
+              from: app ? undefined : space.eid,
             }, c)
             return arrived instanceof Response
               ? null
