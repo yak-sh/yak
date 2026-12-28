@@ -136,7 +136,8 @@ type DeclaredHandler = Handler & {
 
 /** Where a `fifo` effect's pending runs stand in its queue: a number for each
  * run, read whenever the queue's head is chosen. The lowest goes first; runs
- * ranked alike, or not at all, go oldest first. */
+ * ranked alike, or not at all, go oldest first. Every pass waits for it, so
+ * its reads seek an index and are bounded (@yaks/graph `ReadOpts.keyed`). */
 export type Rank = (
   runs: Bundle[],
   tx: ReadTx,

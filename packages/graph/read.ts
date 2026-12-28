@@ -259,8 +259,13 @@ export let reader = (opts: {
       }
       let held = answered.ids
       // The call's own cancellation, turn and trace parent change no answer.
-      let { signal: _signal, first: _first, parent: _parent, ...asking } =
-        readOpts ?? {}
+      let {
+        signal: _signal,
+        first: _first,
+        keyed: _keyed,
+        parent: _parent,
+        ...asking
+      } = readOpts ?? {}
       let as = JSON.stringify([kind ?? null, asking, strict]) + '\n'
       let fresh = [...new Set(ids.filter((id) => !held.has(as + id)))]
       return continuing(

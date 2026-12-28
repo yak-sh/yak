@@ -138,7 +138,8 @@ let shut = (said: string, call: Call, by = asker()): string =>
 
 /** Independent reads share at most two workers, started when needed or by
  * `ready`, and kept for the reader's life. A third takes only keyed reads
- * (`get`, `revision`, `newest`), so one of a millisecond never waits for the
+ * (`get`, `revision`, `newest`, and a query asked `keyed`, as the effects
+ * pool asks for its runs), so one of a millisecond never waits for the
  * long queries holding the other two: a finished tool call once waited 9 s to
  * read its own answer (T-10218). Each worker owns one read at a time. A read
  * cancelled while it runs is rejected at once and its answer dropped when it
@@ -160,9 +161,7 @@ let shut = (said: string, call: Call, by = asker()): string =>
  * wait only once it is at least the read's own time. One the worker cuts off past its budget (@yaks/sqlite/budget) is a
  * refusal its caller hears, not a failure. A read that still runs
  * `longest` ms after its worker began it, whatever held it, is refused to its
- * caller and stopped: two that never ended once held both lanes, and the
- * effects pool, whose passes read here, stopped until the watchdog ended the
- * process.
+ * caller and stopped, so two that never end cannot hold both lanes for good.
  *
  * Long reads share one lane. When reads wait while both shared lanes hold
  * reads that have run `share` ms, the newer is stopped, and asked again from
@@ -241,6 +240,8 @@ export let readThread = (
     yielding?: boolean
     /** it gave way once: it runs beside no other long read, and to its end */
     yielded?: boolean
+    /** it may take the lane kept for keyed reads */
+    keyed: boolean
     /** when its worker began it (`now`): given it, once started, and what
      * the worker's thread had spent then */
     sent?: number
@@ -573,13 +574,13 @@ export let readThread = (
   }
   // The lane a read may take now. A keyed read leaves the shared lanes to the
   // queries where it can.
-  let laneFor = (call: Call): Lane | undefined => {
+  let laneFor = (job: Job): Lane | undefined => {
     let free = (own: boolean) =>
       [...lanes].find((l) => !l.job && l.keyed == own)
     let shared = () =>
       free(false) ??
         ([...lanes].filter((l) => !l.keyed).length < 2 ? start() : undefined)
-    if (!keyed(call)) return shared()
+    if (!job.keyed) return shared()
     return free(true) ?? shared() ??
       ([...lanes].some((l) => l.keyed) ? undefined : start(true))
   }
@@ -598,10 +599,10 @@ export let readThread = (
     for (
       let job of [
         waiting.find((j) => !held(j)),
-        waiting.find((j) => keyed(j.call)),
+        waiting.find((j) => j.keyed),
       ]
     ) {
-      let lane = job && laneFor(job.call)
+      let lane = job && laneFor(job)
       if (job && lane) return { lane, job }
     }
   }
@@ -617,7 +618,7 @@ export let readThread = (
     if (closed) {
       return Promise.reject(new Error(shut('the reader is closed', call)))
     }
-    let { signal, first = ahead, ...opts }: ReadOpts =
+    let { signal, first = ahead, keyed: seeks, ...opts }: ReadOpts =
       ('opts' in call ? call.opts : undefined) ?? {}
     let by = asker()
     let signals = [signal, by?.signal].filter((s) => s != undefined)
@@ -642,6 +643,7 @@ export let readThread = (
         off: () =>
           signals.forEach((s) => s.removeEventListener('abort', cancel)),
         first,
+        keyed: seeks || keyed(call),
       }
       signals.forEach((s) =>
         s.addEventListener('abort', cancel, { once: true })

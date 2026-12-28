@@ -72,10 +72,16 @@ export let answered = async (response: Response): Promise<unknown> => {
 }
 
 /** What of a read's options the store must be told, beside the eids and the
- * moment every read may name; none where nothing is. An abort and an activity
- * parent are this process's own. */
+ * moment every read may name; none where nothing is. An abort, an activity
+ * parent and how a read is queued are this process's own. */
 export let scope = (opts: ReadOpts = {}): ReadOpts | undefined => {
-  let { signal: _, parent: __, ...said } = opts
+  let {
+    signal: _signal,
+    parent: _parent,
+    first: _first,
+    keyed: _keyed,
+    ...said
+  } = opts
   if (said.branch != null) {
     throw new Error("a store's door reads no branch: ask the branch's own")
   }

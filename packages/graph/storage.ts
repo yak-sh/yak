@@ -58,6 +58,10 @@ export type ReadOpts = {
    * executor that queues reads takes this one ahead of those waiting that did
    * not ask it. It changes no answer. */
   first?: boolean
+  /** This read seeks an index for a bounded page, so it is short whatever the
+   * store holds: a read executor that queues reads may answer it beside the
+   * long ones rather than behind them. It changes no answer. */
+  keyed?: boolean
   /** Restrict root candidates to canonical eids, before shaping the answer.
    * Referenced entities and query operands keep their ordinary semantics. */
   eids?: readonly Eid[]

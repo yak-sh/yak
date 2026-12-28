@@ -903,6 +903,33 @@ test('a keyed read never waits behind long queries', async () => {
   }
 })
 
+// The effects pool stopped for minutes behind a queue of long queries, until
+// the watchdog ended its process (T-11920).
+test('a query asked keyed never waits behind long queries', async () => {
+  let { workers, restore } = fakes()
+  let reader = readThread('unused.json')
+  try {
+    let long = ['.a', '.b', '.c', '.d'].map((q) => reader.read(q as '.a'))
+    let asked = [
+      reader.read('.e', { keyed: true }),
+      reader.rows('.f', { keyed: true }),
+      reader.storage.read('.g', { keyed: true }),
+    ]
+    for (let answer of asked) {
+      // How it is queued is the reader's: the worker's read never sees it.
+      assertEquals('keyed' in (workers[2].jobs.at(-1)?.opts ?? {}), false)
+      workers[2].answer()
+      assertEquals(await answer, [])
+    }
+    assertEquals(workers[2].jobs.map((j) => j.query), ['.e', '.f', '.g'])
+    for (let i of [0, 1, 0, 1]) workers[i].answer()
+    await Promise.all(long)
+  } finally {
+    await reader.close()
+    restore()
+  }
+})
+
 // The journal feed's statements must keep up with what the feed keeps: one
 // asked first takes the next free lane ahead of reads already waiting.
 test('a statement asked first goes ahead of the reads waiting', async () => {

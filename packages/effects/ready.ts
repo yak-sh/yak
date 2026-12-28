@@ -1,6 +1,6 @@
 // Work discovery asks for eligibility before taking a bounded page. Relative
 // time stays in the query; each pass supplies its clock at the read boundary.
-import type { Access, Bundle, Comp, ReadTx } from '@yaks/graph'
+import type { Access, Bundle, Comp, ReadTx, Taken } from '@yaks/graph'
 import type { Rank } from './registry.ts'
 import {
   absent,
@@ -37,14 +37,19 @@ export let foremost = async (
       order('effect.at'),
       limit(QUEUE),
     ),
-    { unordered: true },
+    { unordered: true, keyed: true },
   )
   let held = runs.find((b) =>
     running?.has(b.entity.eid) ||
     Date.parse(String((b.effect as Comp).lease_expiry)) > now
   )
   if (held || runs.length < 2) return held ?? runs[0]
-  let ranks = await rank(runs, tx)
+  // A pass waits for these reads too, so they are asked as its own are.
+  let ranks = await rank(runs, {
+    ...tx,
+    read: (query, opts, comps) =>
+      tx.read(query as Taken, { ...opts, keyed: true }, comps),
+  })
   let at = (i: number) => ranks[i] ?? Infinity
   return runs[runs.reduce((best, _, i) => at(i) < at(best) ? i : best, 0)]
 }
@@ -61,7 +66,7 @@ export let firstPending = async (
       order('effect.at'),
       limit(1),
     ),
-    { unordered: true },
+    { unordered: true, keyed: true },
   ))[0]
 
 /** The most pending runs one look reads. */
@@ -83,7 +88,7 @@ export let owing = async (
       limit(LOOK),
       fields('effect.handler', 'effect.next', 'effect.lease_expiry'),
     ),
-    { unordered: true },
+    { unordered: true, keyed: true },
   )
   if (page.length == LOOK) return { page, names }
   let owed = new Set(page.map((row) => String(row['effect.handler'])))

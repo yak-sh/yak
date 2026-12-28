@@ -32,7 +32,7 @@ export let capacity = async (
         room.below = { query, count: slots }
         let claims = await g.rows(
           and(...query.clauses, limit(slots), fields('effect.lease_expiry')),
-          { unordered: true },
+          { unordered: true, keyed: true },
         )
         room.left -= claims.length
         for (let claim of claims) {

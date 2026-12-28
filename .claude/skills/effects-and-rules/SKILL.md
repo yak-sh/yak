@@ -227,13 +227,19 @@ it while the machine has room (packages/process/README.md,
 A process that stays up (`yak serve`, `yak work`) answers its graph's committed
 reads in a read thread beside it: `readThread` in packages/cli/read_thread.ts,
 lent to the graph as @yaks/graph `Lent` (`lend` in packages/cli/local.ts). Its
-two read-only workers each hold a WAL connection of their own. A slow read,
-whether a tool call, a sweep or a duty sent it, holds one worker's lane, so the
-main thread keeps running every duty, lease, timer and socket. A read past 10 s
-is reported as `SlowRead`, with its masked query. When reads wait behind two
-that have each run 2 s, the newer is interrupted and asked again once the other
-ends, so long reads share one lane. A read its caller left, or one past 120 s,
-is interrupted too.
+read-only workers, two of them shared by every query, each hold a WAL connection
+of their own. A slow read, whether a tool call, a sweep or a duty sent it, holds
+one worker's lane, so the main thread keeps running every duty, lease, timer and
+socket. A read past 10 s is reported as `SlowRead`, with its masked query. When
+reads wait behind two that have each run 2 s, the newer is interrupted and asked
+again once the other ends, so long reads share one lane. A read its caller left,
+or one past 120 s, is interrupted too.
+
+A third worker takes only short reads: those by key, and a query asked `keyed`
+(@yaks/graph `ReadOpts`), which says it seeks an index for a bounded page. An
+effects pass asks for its runs that way, and a handler's `rank` reads the same
+way, because a pool queued behind long queries stops until the watchdog ends its
+process (T-11920).
 
 A write, and the reads it makes inside its own transaction (rules, `$was`),
 still run on the main thread's connection, in order. A write commits before

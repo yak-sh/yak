@@ -122,7 +122,7 @@ export let times = (o: {
         limit(100),
         fields('entity.eid'),
       ),
-      { unordered: true },
+      { unordered: true, keyed: true },
     )
     await g.book([
       ...rows,

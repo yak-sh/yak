@@ -945,7 +945,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         window(1),
         fields('entity.eid'),
       ),
-      { unordered: true },
+      { unordered: true, keyed: true },
     )
     if (other || !key) quiet.delete(g)
     else quiet.set(g, key)
@@ -1006,7 +1006,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       signature = key
     }
     let found = other.length
-      ? await g.read(pending, { unordered: true, now })
+      ? await g.read(pending, { unordered: true, keyed: true, now })
       : []
     let first = new Map(
       await Promise.all(
@@ -1171,7 +1171,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
               ),
               [...visited],
             ),
-            { unordered: true, now },
+            { unordered: true, keyed: true, now },
           )
           heads.set(name, cached = { rows, full: rows.length == n })
         }
@@ -1625,7 +1625,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           ),
           live,
         ),
-        { unordered: true, now },
+        { unordered: true, keyed: true, now },
       )
       if (due) return now
       let parked = other.flatMap((name) => {
@@ -1645,7 +1645,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             window(1),
             fields('entity.eid'),
           ),
-          { unordered: true, now },
+          { unordered: true, keyed: true, now },
         )
         if (blocked) at = now + RECHECK
       }
@@ -1664,7 +1664,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             window(1),
             fields(`${EFFECT}.handler`),
           ),
-          { unordered: true, now },
+          { unordered: true, keyed: true, now },
         )
         if (!scheduled) break
         name = String(scheduled[`${EFFECT}.handler`])
@@ -1678,7 +1678,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           window(1),
           fields(`${EFFECT}.next`),
         ),
-        { unordered: true, now },
+        { unordered: true, keyed: true, now },
       )
       let next = Date.parse(String(run?.[`${EFFECT}.next`]))
       if (next < at) at = next
@@ -1749,7 +1749,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       after(
         tx.read(
           and(eq(`${EFFECT}.target`, list(...gone))),
-          { unordered: true },
+          { unordered: true, keyed: true },
           [EFFECT],
         ),
         (runs) => {
