@@ -81,7 +81,8 @@ import { during, peek } from '@yaks/trace'
 import { dutyRoles, rolesOf, workerRoles } from './roles.ts'
 import { declarations } from './declarations.ts'
 import { lifetime } from './lifetime.ts'
-import { bound, GRACE } from './drain.ts'
+import { bound, GRACE, parting } from './drain.ts'
+import { holder } from './lock_holder.ts'
 import { remoteKnocks } from './knocks.ts'
 export { rolesOf } from './roles.ts'
 
@@ -139,6 +140,32 @@ export let passing = (
     ? { readOnly: readOnly && dbOf(config) != ':memory:' }
     : null
 
+// A web that has answered every request leaves within its unit's stop timeout,
+// whoever holds the graph's write lock, and says who does.
+let leaving = (config: Config) =>
+  parting(() => {
+    void holder(dbOf(config)).then((who) =>
+      console.error(
+        'web closing — its requests are answered; leaving without its closing ' +
+          `records, which could not be written. Write lock: ${
+            who ?? 'unknown'
+          }`,
+      )
+    ).finally(() => system.exit(0))
+  })
+
+let parted = (host: Served, leave: ReturnType<typeof parting>) => {
+  let close = host.close
+  host.close = async (code) => {
+    try {
+      await close(code)
+    } finally {
+      leave.closed()
+    }
+  }
+  return host
+}
+
 // The graph a command opens: composed for its own roles, with its duty roles
 // external for web, otherwise planned in a thread beside it. Only a host
 // explicitly serving duties starts that thread. Every commit still records the effects it owes for a worker to
@@ -174,25 +201,32 @@ let open = async (
     : undefined
   let quiet = passing(config, { readOnly, duties, web })
   if (quiet) {
-    return host = await compose({ ...config, duties: false }, roles, facet, {
+    let leave = web ? leaving(config) : undefined
+    host = await compose({ ...config, duties: false }, roles, facet, {
       ...lent,
       path,
       reader,
       warm,
+      served: leave?.served,
       ...quiet,
     })
+    return leave ? parted(host, leave) : host
   }
   if (web) {
     // A child stack is one process, which its parent stops whole: it works its
     // own duties beside its web, and has no worker to start or outlive it.
     let alone = !!childIn(path) && duties
     let mine = alone ? [...roles, ...await dutiesIn(config, roles)] : roles
+    // One working its own duties also drains them, for as long as they take.
+    let leave = alone ? undefined : leaving(config)
     let served = host = await compose(config, mine, facet, {
       ...lent,
       path,
       reader,
       warm,
+      served: leave?.served,
     })
+    if (leave) parted(served, leave)
     cover = alone
       ? () => {
         // What an earlier run of this child left claimed is ended.

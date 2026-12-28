@@ -1198,8 +1198,11 @@ An interrupt winds a command down (`@yaks/process/wind`, wired in
 The first stops every graph the command opened, so `yak serve` stops taking
 requests, answers the ones in flight and returns, and the command closes the way
 it always does once its effects have finished. Nothing here puts a deadline on
-that for interactive commands. A second interrupt ends their duty thread where
-it stands, closes with the interrupt's code (143, 130, 129) and exits.
+that for interactive commands. A web that has answered every request it admitted
+waits five seconds more to write its own closing records, then exits without
+them, naming whoever holds the graph's write lock; the next process to bury the
+dead writes its ending. A second interrupt ends their duty thread where it
+stands, closes with the interrupt's code (143, 130, 129) and exits.
 
 `yak work` gives in-flight session steps five minutes to finish after shutdown
 starts, while its replacement takes new work: a step cut off is asked again from

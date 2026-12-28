@@ -84,6 +84,8 @@ export type Serving = {
    * (`share`) warms before it listens, any other once it listens, and every
    * server before it says it is ready; one that fails ends the server */
   warm?: () => Promise<void>
+  /** told once a stopping server's every admitted request has ended */
+  served?: () => void
 }
 
 let seconds = (ms: number): string => `${Math.round(ms / 1000)}s`
@@ -330,6 +332,7 @@ export let runs = (
         clearTimeout(waiting)
       }
       await unready?.()
+      host.served?.()
     }
     return [{
       entity: { eid: '$served' },

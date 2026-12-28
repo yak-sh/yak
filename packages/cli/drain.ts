@@ -124,3 +124,32 @@ export let bound = (
     handoff()
   }
 }
+
+/** How long a web whose requests have all ended waits to write its own
+ * closing records (ms). With a server's grace before it, this stays inside the
+ * web unit's 30 second stop timeout. */
+export let PARTING = 5_000
+
+/** Bound a web's close once it owes no caller anything. What is left to write
+ * is about the process itself (its `serve` call's result, its exit), and each
+ * write waits a minute or more for a writer holding the graph's lock, past the
+ * unit's stop timeout. `exit` leaves them unwritten: whoever next buries this
+ * process writes the same ending (host.ts `bury`). `served` starts the wait
+ * and `closed` ends it. */
+export let parting = (
+  exit: () => void,
+  clock: Clock = system,
+  ms = PARTING,
+): { served: () => void; closed: () => void } => {
+  let cancel: (() => void) | undefined
+  let closed = false
+  return {
+    served: () => {
+      if (!closed) cancel ??= clock.after(ms, exit)
+    },
+    closed: () => {
+      closed = true
+      cancel?.()
+    },
+  }
+}

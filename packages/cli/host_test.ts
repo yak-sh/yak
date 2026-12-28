@@ -974,6 +974,38 @@ test('a plugin attaches reply bundles through the host runner', async () => {
   }
 })
 
+test('a call is claimed by the process running it, so whoever buries that process ends it', async () => {
+  let claimed: unknown
+  let host = await compose(
+    { db: ':memory:', plugins: ['shop'] },
+    only({
+      shop: {
+        ...shop,
+        tools: {
+          runs: (host, options) => ({
+            ...shop.tools!.runs!(host, options),
+            book_list: async (call) => {
+              let [row] = await host.graph.get([call.entity.eid])
+              claimed = (row.execution as Comp).by
+              return []
+            },
+          }),
+        },
+      },
+    }),
+  )
+  try {
+    await host.runner.ensure(['book_list'])
+    await host.runner.call({
+      entity: { eid: mint() },
+      call: { to: toolEid('book_list'), args: {} },
+    })
+    assertEquals(claimed, host.me)
+  } finally {
+    await host.close()
+  }
+})
+
 test('a call written through the door is run by the effect', async () => {
   let host = await compose(
     { db: ':memory:', plugins: ['shop', ...HTTP] },

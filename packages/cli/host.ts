@@ -336,6 +336,8 @@ export type ComposeOpts = {
   grace?: number
   /** what the host carries as {@link Host.warm} */
   warm?: () => Promise<void>
+  /** what the host carries as {@link Host.served} */
+  served?: () => void
   /** a reader beside a host records no process of its own */
   process?: boolean
   /** Open the graph as of a transaction, or on a branch, where its store
@@ -906,6 +908,7 @@ let composed = async (
         reader: opts.reader,
         warm,
         early,
+        served: opts.served,
         me: selfEid(),
         stopping: stopping.signal,
         grace: opts.grace,

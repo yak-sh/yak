@@ -957,8 +957,10 @@ export let assemble = (
           // This host owns the calls it claims, so the start-up pass re-runs its
           // own interrupted calls and leaves alone another runner's, or those an
           // imported transcript recorded as already run.
+          // The owner is this process's own row, which whoever closes for it
+          // after it dies looks its claims up by ({@link Host.end}).
           ...(own.owner ?? self
-            ? { owner: (own.owner ?? self!.by) as Eid }
+            ? { owner: (own.owner ?? self!.by ?? host.me) as Eid }
             : {}),
           // A claim whose holder ended without answering is free again, so no
           // call is left `running` by a process or an object that died.

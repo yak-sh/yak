@@ -1,7 +1,7 @@
 // A shutdown reports its in-memory blockers without waiting on graph reads.
 import { assert, assertEquals } from '@std/assert'
 import { clock, until } from '@yaks/testing'
-import { bound, drain, GRACE } from './drain.ts'
+import { bound, drain, GRACE, PARTING, parting } from './drain.ts'
 
 Deno.test('a worker hands claims back and exits within its shutdown budget', async () => {
   let time = clock(), stop = new AbortController()
@@ -107,4 +107,24 @@ Deno.test('a finished pool closes without another asynchronous diagnostic depend
     },
   }, (line) => lines.push(line))
   assertEquals(lines.length, 0)
+})
+
+Deno.test('a web whose requests ended leaves though its closing records cannot be written', async () => {
+  let time = clock(), exits: number[] = []
+  let leave = parting(() => exits.push(time.now()), time)
+  await time.advance(PARTING * 4)
+  assertEquals(exits, [], 'an unfinished request is waited for')
+  leave.served()
+  await time.advance(PARTING)
+  assertEquals(exits, [PARTING * 5])
+})
+
+Deno.test('a web that closed in time is not made to leave', async () => {
+  let time = clock(), exits: number[] = []
+  let leave = parting(() => exits.push(time.now()), time)
+  leave.served()
+  leave.closed()
+  leave.served()
+  await time.advance(PARTING * 2)
+  assertEquals(exits, [])
 })

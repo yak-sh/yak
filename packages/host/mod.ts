@@ -294,6 +294,9 @@ export interface Host {
    * before the server listens. The rest of warming waits until each has
    * settled, so the first page a person opens competes with none of it. */
   early?: (make: () => Promise<unknown>) => void
+  /** Told by a stopping server once every request it admitted has ended, so
+   * nothing this host still writes is owed to a caller (@yaks/api `serve`). */
+  served?: () => void
   /** the post-commit registry: what a commit owes, written down by every
    * process (@yaks/effects), and the observers a plugin registers while one of
    * its tools runs */
