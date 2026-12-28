@@ -12,7 +12,7 @@ import { keyed } from './platform-keys.ts'
 import { vale } from './models-probe.ts'
 import { imageNew } from './operator-images.ts'
 import { drain } from '@yaks/operator/operator-drain'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
 import { operating } from './operator-lent.ts'
 
 const FLASH = 'gemini-3.5-flash-lite'

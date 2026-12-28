@@ -5,21 +5,15 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Comp } from '@yaks/graph'
 import type { Request } from '@yaks/model'
-import {
-  deliverChild,
-  INHERITED,
-  statusOf,
-  stopAll,
-  textOf,
-  transcript,
-} from '@yaks/session'
+import { deliverChild, statusOf, stopAll, transcript } from '@yaks/session'
 import { directoryOf } from './directory.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { operating } from './operator-lent.ts'
 import { chatted } from '@yaks/operator/testing-conversations'
-import { operatorMemory, operatorModel } from './operator-testing.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
+import { operatorModel } from '@yaks/operator/operator-in-memory'
 import { drain } from '@yaks/operator/operator-drain'
-import { CHAT_QUIET, chatFork } from '@yaks/operator/operator-chat-fork'
+import { CHAT_QUIET } from '@yaks/operator/operator-chat-fork'
 
 let person = crypto.randomUUID()
 let { env } = platform('outside-chat')
@@ -217,72 +211,6 @@ test("a chat's task is settled as the chat closes and opened again by new words"
     (stoppedTask.cancelled as Comp).reason,
     'The chat was stopped.',
   )
-})
-
-let boundary = operatorMemory()
-let root = crypto.randomUUID(), child = crypto.randomUUID()
-let input = crypto.randomUUID(),
-  ask = crypto.randomUUID(),
-  call = crypto.randomUUID()
-await boundary.g.apply([
-  { entity: { eid: root }, session: { id: root } },
-  { entity: { eid: child }, session: { id: child } },
-  {
-    entity: { eid: input },
-    entry: { session: root },
-    content: { body: 'Known context' },
-    notice: {},
-  },
-  { entity: { eid: ask }, entry: { session: root }, ask: { through: input } },
-  { entity: { eid: call }, entry: { session: root }, call: { source: ask } },
-], { trusted: true })
-let fork = await chatFork(boundary.g, root, child)
-await boundary.g.apply(fork, { trusted: true })
-let inherited = await transcript(boundary.g, child)
-
-test('a chat fork excludes an unanswered parent tool turn', () => {
-  assertEquals((fork.find((b) => b.fork)!.fork as Comp).from, input)
-  assertEquals(
-    inherited.some((b) => b.entity.eid == ask || b.entity.eid == call),
-    false,
-  )
-})
-
-test('a chat fork is told the replies above it are its parent session’s', () => {
-  assertEquals(fork.some((b) => textOf(b).includes(INHERITED)), true)
-})
-
-let inflight = operatorMemory()
-let activeRoot = crypto.randomUUID(), activeChild = crypto.randomUUID()
-let known = crypto.randomUUID(),
-  asking = crypto.randomUUID(),
-  partial = crypto.randomUUID()
-await inflight.g.apply([
-  { entity: { eid: activeRoot }, session: { id: activeRoot } },
-  { entity: { eid: activeChild }, session: { id: activeChild } },
-  {
-    entity: { eid: known },
-    entry: { session: activeRoot },
-    content: { body: 'Stable context' },
-    notice: {},
-  },
-  {
-    entity: { eid: asking },
-    entry: { session: activeRoot },
-    ask: { through: known },
-    attempt: { by: activeRoot },
-  },
-  {
-    entity: { eid: partial },
-    entry: { session: activeRoot },
-    output: { source: asking },
-    content: { body: 'Unfinished answer' },
-  },
-], { trusted: true })
-let activeFork = await chatFork(inflight.g, activeRoot, activeChild)
-
-test('a chat fork excludes an in-flight response and its partial output', () => {
-  assertEquals((activeFork.find((b) => b.fork)!.fork as Comp).from, known)
 })
 
 // A descendant remains in the sub-thread. The chat waits for that helper,

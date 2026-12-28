@@ -6,7 +6,7 @@ import type { Bundle } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
 import { talking, wakeCall } from '@yaks/operator/testing-conversations'
 import { sentRows } from '@yaks/operator/operator-view'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
 import {
   conversationOf,
   conversationRead,

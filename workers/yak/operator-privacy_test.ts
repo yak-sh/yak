@@ -13,7 +13,7 @@ import { attachmentRows } from '@yaks/blob/attachment'
 import type { Held } from './build-door.ts'
 import type { Operator } from './operator-lent.ts'
 import { asking, talking } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
 import { storeDoor } from '@yaks/operator/operator-api'
 import { managePath } from '@yaks/platform/routes'
 import { attachmentAt } from '@yaks/operator/operator-attachments'
@@ -362,7 +362,7 @@ test('live transcript and typing frames go only to the conversation’s owner', 
 })
 
 let { env } = platform('operator-privacy')
-let door = storeDoor(store, {})
+let api = storeDoor(store, {})
 env.BUILDER = {
   idFromName: (name) => name,
   get: () => ({
@@ -370,7 +370,7 @@ env.BUILDER = {
       let held = who(req.headers.get('x-yak-person')!)
       let path = new URL(req.url).pathname
       if (path.startsWith('/api/')) {
-        return await door.answer(req, {
+        return await api.answer(req, {
           person: held.person,
           space,
           conversation: ({ page, space: _, ...asked }) =>

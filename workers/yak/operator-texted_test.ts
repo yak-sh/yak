@@ -13,12 +13,12 @@ import type { Request as Ask } from '@yaks/model'
 import { owned } from './directory-fixture.ts'
 import { directoryOf } from './directory.ts'
 import { sentRows } from '@yaks/operator/operator-view'
+import { operatorMemory } from './operator-memory-fixture.ts'
 import {
   callable,
-  operatorMemory,
   operatorModel,
   overheard,
-} from './operator-testing.ts'
+} from '@yaks/operator/operator-in-memory'
 import { frameOf } from '@yaks/operator/operator-host'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'

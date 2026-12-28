@@ -4,6 +4,7 @@
       "**/*_test.ts",
       "testing.ts",
       "testing-load.ts",
+      "testing-conversations.ts",
       "fixtures"
     ]
   }

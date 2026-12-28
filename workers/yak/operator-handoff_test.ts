@@ -18,7 +18,8 @@ import {
 } from '@yaks/operator/operator-handoff-door'
 import { rootAt } from '@yaks/operator/operator-root'
 import { drain } from '@yaks/operator/operator-drain'
-import { operatorMemory, operatorModel } from './operator-testing.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
+import { operatorModel } from '@yaks/operator/operator-in-memory'
 import { operating } from './operator-lent.ts'
 
 let { env } = platform('operator-handoff')

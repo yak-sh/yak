@@ -9,12 +9,12 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { Request } from '@yaks/model'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
 import {
   callable,
-  operatorMemory,
   operatorModel,
   promptOf,
-} from './operator-testing.ts'
+} from '@yaks/operator/operator-in-memory'
 import { drain } from '@yaks/operator/operator-drain'
 import { operating } from './operator-lent.ts'
 import { BASE } from '@yaks/model/app-models'

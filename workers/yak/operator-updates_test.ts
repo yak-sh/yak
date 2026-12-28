@@ -26,9 +26,9 @@ import { asking } from '@yaks/operator/testing-conversations'
 import {
   callable,
   operatorModel,
-  operatorService,
   overheard,
-} from './operator-testing.ts'
+} from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-testing.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { line } from '@yaks/query'
 import { entryAt, notification } from '@yaks/operator/operator-updates'

@@ -32,14 +32,13 @@ import { embeds, preparedPlatform as platform } from './testing.ts'
 import { appDoc } from './vocab.ts'
 import { talking } from '@yaks/operator/testing-conversations'
 import { sentRows } from '@yaks/operator/operator-view'
+import { operatorMemory } from './operator-memory-fixture.ts'
 import {
   callable,
-  operatorMemory,
   operatorModel,
-  operatorOn,
-  operatorService,
   promptOf,
-} from './operator-testing.ts'
+} from '@yaks/operator/operator-in-memory'
+import { operatorOn, operatorService } from './operator-testing.ts'
 import {
   attachmentTools,
   chatHeard,

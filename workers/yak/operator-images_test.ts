@@ -14,7 +14,7 @@ import { filesOf, keptOf } from '@yaks/operator/operator-files'
 import { imageNew } from './operator-images.ts'
 import { attachmentsOf } from '@yaks/operator/operator-attachments'
 import { asking } from '@yaks/operator/testing-conversations'
-import { operatorMemory } from './operator-testing.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
 import { rows } from '@yaks/operator/operator-view'
 import { platform } from './testing.ts'
 

@@ -35,11 +35,9 @@ import { ram } from '@yaks/ram'
 import type { Env } from './env.ts'
 import { directoryOf } from './directory.ts'
 import { chatted } from '@yaks/operator/testing-conversations'
-import {
-  operatorMemory,
-  operatorModel,
-  operatorService,
-} from './operator-testing.ts'
+import { operatorMemory } from './operator-memory-fixture.ts'
+import { operatorModel } from '@yaks/operator/operator-in-memory'
+import { operatorService } from './operator-testing.ts'
 import { operating } from './operator-lent.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import { attachmentBytes } from './build-door.ts'
