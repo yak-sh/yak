@@ -169,7 +169,8 @@ A script is JSON. Times are seconds of the film's time, and keys are
   `{"at": 1, "eval": "expression"}`.
 - `watch`: an expression `yak admin film --scout` prints beside each frame.
 
-`yak admin film` (@yaks/admin) runs one; apps/vale/film.json is an example.
+`yak admin film` (@yaks/admin) runs one; packages/admin/films/mossvale.json is
+an example.
 
 ## Attach a browser machine
 

@@ -2,6 +2,9 @@
   "ready": "globalThis.mossvale && document.querySelector('.Hero')",
   "enter": [
     {
+      "eval": "document.head.append(Object.assign(document.createElement('style'), { textContent: '.Release { display: none !important }' }))"
+    },
+    {
       "eval": "{ let g = mossvale.game, back = g.resume; g.resume = () => back({ level: 'mossvale', x: 163, z: 116 }); let w = mossvale.world, tick = w.tick; w.tick = (t, dt) => tick(168, dt) } [...document.querySelectorAll('.Hero')].find((e) => e.textContent.includes('Sorrel')).click()"
     },
     {

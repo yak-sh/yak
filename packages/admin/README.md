@@ -688,8 +688,8 @@ CPU, so a film takes far longer to make than to watch: 2 seconds of Mossvale at
 into a directory, to check the steps.
 
 ```sh
-yak admin film https://yourname.yaks.app/vale/ --script apps/vale/film.json --scout --to .scratch/scout
-yak admin film https://yourname.yaks.app/vale/ --script apps/vale/film.json --size 1080x1920 --seconds 20 --to ~/shared/film/short.mp4
+yak admin film https://yourname.yaks.app/vale/ --script packages/admin/films/mossvale.json --scout --to .scratch/scout
+yak admin film https://yourname.yaks.app/vale/ --script packages/admin/films/mossvale.json --size 1080x1920 --seconds 20 --to ~/shared/film/short.mp4
 ```
 
 ## OAuth clients
