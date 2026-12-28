@@ -238,7 +238,8 @@ number, wearing `moved{host, space, app, num}`: the host that holds it now, the
 space and app it is filed under there, and its number there. Links, edges and an
 id like `T-123` still resolve to it. List `@yaks/reach` in a stack to use it:
 
-- `@yaks/reach/vocab` declares `moved`.
+- `@yaks/reach/vocab` declares `moved`, and `carried{}` for the copy in the
+  store that took it: work somebody already has in hand.
 - `@yaks/reach/graph` adds a line to `graph_show` saying where the entity went,
   as `T-45@yaks.app (jeff/recipes)`.
 - `@yaks/reach/views` draws it as a link to the space's Tasks page, in a browser

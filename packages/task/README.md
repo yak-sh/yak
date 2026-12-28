@@ -551,6 +551,9 @@ are about, through a remote the host lends (`@yaks/host/remotes`). `moving`
   `moved{host, space, app, num}` (@yaks/reach). Its other components and its
   comments go to the trash.
 
+There, each task also wears `carried{}` (@yaks/reach): the space's Operator
+takes it up only when asked, both on arrival and once what it waits for is done.
+
 A task here that requires a moved one keeps waiting on it. To undo,
 `graph_restore` that deletion, set `moved` to null, and delete the rows there
 with `admin_apply` and `operator: true`.

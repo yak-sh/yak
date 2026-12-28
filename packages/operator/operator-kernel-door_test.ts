@@ -7,7 +7,7 @@ import { operatorMemory } from './testing.ts'
 import { type KernelDoor, kernelDoor } from './operator-kernel-door.ts'
 import { spacedAt } from './operator-root.ts'
 import { SUMMARIES } from './operator-summary-move.ts'
-import { reviewTasks } from './operator-tasks.ts'
+import { readyTasks, reviewTasks, tasksChanged } from './operator-tasks.ts'
 
 let applied: unknown[] = []
 let lent = {
@@ -65,7 +65,10 @@ test('rows copied from another graph keep the stamps they carry', async () => {
   }
   await ask({ carried: true, bundles: [row] })
   let [rows, opts] = applied.at(-1) as [unknown[], Record<string, unknown>]
-  equal([rows, opts.trusted, opts.stamp], [[row], true, false])
+  equal(
+    [rows, opts.trusted, opts.stamp],
+    [[{ ...row, carried: {} }], true, false],
+  )
 })
 
 test('a carried task assigned to someone is told with its assignment', async () => {
@@ -124,8 +127,8 @@ test('a carried task reads back from a real store with its stamps unchanged', as
 test('a carried task and comment are not news to the space', async () => {
   let { g } = operatorMemory()
   let store = { g, marks: new Map([[SUMMARIES, 'done']]) }
-  let [space, person, carried, filed, said] = Array.from(
-    { length: 5 },
+  let [space, person, carried, waits, filed, said, link] = Array.from(
+    { length: 7 },
     () => crypto.randomUUID(),
   )
   spacedAt(store, space)
@@ -138,6 +141,12 @@ test('a carried task and comment are not news to the space', async () => {
         carried: true,
         bundles: [
           { entity: { eid: carried }, task: {}, created: { at, by: person } },
+          { entity: { eid: waits }, task: {}, created: { at, by: person } },
+          {
+            entity: { eid: link },
+            edge: { from: waits, to: carried },
+            requires: {},
+          },
           {
             entity: { eid: said },
             comment: { target: carried },
@@ -154,14 +163,25 @@ test('a carried task and comment are not news to the space', async () => {
   )
   await g.apply([{ entity: { eid: filed }, task: {} }])
   let asked: string[] = []
-  await reviewTasks(
-    store,
-    () => Promise.resolve(person),
-    (_, words) => Promise.resolve(!!asked.push(words)),
-    1,
-  )
+  let review = () =>
+    reviewTasks(
+      store,
+      () => Promise.resolve(person),
+      (_, words) => Promise.resolve(!!asked.push(words)),
+      Date.now() + 60_000,
+    )
+  await review()
+  // The one that waited is ready only now, and is still not the Operator's.
+  await g.apply([{ entity: { eid: carried }, completed: {} }])
+  tasksChanged(store, [{ entity: { eid: carried }, completed: {} }])
+  await review()
   let words = asked.join()
-  equal([words.includes(filed), words.includes(carried)], [true, false])
+  equal(
+    [filed, carried, waits].map((id) => words.includes(id)),
+    [true, false, false],
+  )
+  let ready = await readyTasks(g, g)
+  equal(ready.map((b) => b.entity.eid), [filed])
   let [comment] = await g.get([said])
   equal(comment.notified, { at })
 })

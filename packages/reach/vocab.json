@@ -5,6 +5,13 @@
   },
   "title": "reach",
   "$defs": {
+    "carried": {
+      "$id": "urn:uuid:37f8856e-4d64-4d97-b376-a33116497aec",
+      "component": true,
+      "type": "object",
+      "description": "Copied here from another store, as work somebody already has in hand: the Operator of the space takes up a task that wears this only when asked to.",
+      "properties": {}
+    },
     "moved": {
       "$id": "urn:uuid:29716856-cd90-4a68-a0e6-92bd426cc718",
       "component": true,

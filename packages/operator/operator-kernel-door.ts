@@ -76,8 +76,7 @@ let graphed = async (
 ) => {
   let headers = version ? { [WORKER_VERSION]: version } : undefined
   let asked = await request.json() as Graphed
-  let { store } = await open()
-  let { g } = store
+  let { store: { g } } = await open()
   try {
     // The components and properties it declares, for rows bound for it.
     if (asked.words) {
@@ -98,7 +97,8 @@ let graphed = async (
       // Rows copied from another graph keep their own created, updated and
       // mark stamps (@yaks/graph README, "Trusted server code may correct
       // metadata"). Nor are they news here: a comment counts as told, so no
-      // agent is started for it, and a task as looked at.
+      // agent is started for it, and a task wears `carried`, so the Operator
+      // does not take it up unasked, now or once it is ready.
       // A task assigned to someone is told at the moment its assignment was
       // written here, so the assignee is not knocked about a move. A later
       // reassignment bumps `updated`, which no longer matches, and is news.
@@ -106,17 +106,17 @@ let graphed = async (
         if (b.comment) {
           return { ...b, notified: { at: (b.created as Comp | undefined)?.at } }
         }
-        if (b.task && (b.filed as Comp | undefined)?.assignee) {
-          let upd = b.updated as Comp | undefined
-          let wrote = upd?.by ? upd : b.created as Comp | undefined
-          return { ...b, notified: { at: wrote?.at } }
+        if (!b.task) return b
+        let upd = b.updated as Comp | undefined
+        let wrote = upd?.by ? upd : b.created as Comp | undefined
+        return {
+          ...b,
+          carried: {},
+          ...(b.filed as Comp | undefined)?.assignee
+            ? { notified: { at: wrote?.at } }
+            : {},
         }
-        return b
       })
-      if (!asked.check) {
-        let { passOver } = await import('./operator-tasks.ts')
-        passOver(store, rows)
-      }
       return Response.json(
         await g.apply(rows, {
           trusted: true,

@@ -34,8 +34,10 @@ import { receive } from './operator-receive.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { askedOf } from './operator-arrival.ts'
 
+// What the Operator may take up unasked, in queue order. A task copied here
+// from another graph is worked by whoever is asked to work it.
 let QUEUED = parse(
-  '.order=queue&.fields=doc.title,task.status',
+  '!carried&.order=queue&.fields=doc.title,task.status',
 )
 
 export let conversationTasks = (links: Bundle[]): Set<string> =>
@@ -210,14 +212,6 @@ export let tasksChanged = (
   let due = now + 2_000
   marks.set(NEXT, String(due))
   return due
-}
-
-/** Tasks copied here from another graph are not newly actionable work: the
- * background review passes over them. */
-export let passOver = ({ marks }: Store, rows: Bundle[]): void => {
-  if (!marks) return
-  let ids = rows.filter((b) => b.task).map((b) => b.entity.eid)
-  marks.set(SEEN, JSON.stringify([...new Set([...seen(marks), ...ids])]))
 }
 
 let instruction =
