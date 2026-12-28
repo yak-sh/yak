@@ -36,6 +36,11 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
     // that serves them, with their tools, which the Operator holds over the
     // store as its person reads it (@yaks/operator/operator-own).
     '@yaks/task',
+    {
+      use: '@yaks/design',
+      facets: ['vocab'],
+      words: ['design', 'review', 'architecture'],
+    },
     // What a task copied in from another graph wears (./operator-kernel-door.ts).
     { use: '@yaks/reach', facets: ['vocab'], words: ['carried'] },
     '@yaks/goal',

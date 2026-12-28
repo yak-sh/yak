@@ -3,7 +3,7 @@
 
 import type { Bundle, Comp } from '@yaks/graph'
 import { Arguments } from '@yaks/graph/errors'
-import { same } from '@yaks/fp'
+import { groupBy, same } from '@yaks/fp'
 import type { VocabDoc } from '@yaks/vocab'
 
 /** Where tasks are sent: the host and space that keep them, the app they are
@@ -45,6 +45,8 @@ let TASK = [
   'doc',
   'task',
   'decision',
+  'design',
+  'public_work',
   'decided',
   'blocked',
   'accept',
@@ -77,12 +79,12 @@ export let moving = (from: Moving): Move => {
   let { tasks, comments, edges, ends, assignees, people, words, to, name } =
     from
   let left = tasks.filter((b) => b.moved && !b.task)
-  let going = tasks.filter((b) => !left.includes(b))
-  let odd = going.filter((b) => !b.task)
+  let candidates = tasks.filter((b) => !left.includes(b))
+  let odd = candidates.filter((b) => !b.task)
   if (odd.length) {
     throw new Arguments(`Not a task: ${odd.map(name).join(', ')}`)
   }
-  let busy = going.filter(worked)
+  let busy = candidates.filter(worked)
   if (busy.length) {
     throw new Arguments(
       `Somebody is on ${busy.map(name).join(', ')}: a claimed or wip task ` +
@@ -90,15 +92,23 @@ export let moving = (from: Moving): Move => {
     )
   }
   let skipped = left.map((b) => `${name(b)} already moved`)
-  for (let b of going) {
-    let lost = Object.keys(b).filter((c) =>
+  let missing = (b: Bundle, names: string[]) =>
+    Object.keys(b).filter((c) =>
       !c.startsWith('$') && !QUIET.includes(c) &&
-      !(TASK.includes(c) && words.$defs?.[c])
+      !(names.includes(c) && words.$defs?.[c]?.component)
     )
-    if (lost.length) {
-      skipped.push(`${name(b)}'s ${lost.join(', ')} is not sent`)
-    }
-  }
+  let commentsByTask = groupBy(comments, (b) => (b.comment as Comp).target)
+  let going = candidates.filter((b) => {
+    let lost = missing(b, TASK)
+    let replies = (commentsByTask.get(b.entity.eid) ?? []).flatMap((c) => {
+      let parts = missing(c, COMMENT)
+      return parts.length ? [`${name(c)} (${parts.join(', ')})`] : []
+    })
+    let parts = [...lost, ...replies]
+    if (!parts.length) return true
+    skipped.push(`${name(b)} stays here: cannot send ${parts.join(', ')}`)
+    return false
+  })
 
   // The properties of `names` a row holds that the destination declares. `via`
   // is a session of this graph, and computed values are the other's to derive.

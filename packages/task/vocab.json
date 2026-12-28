@@ -862,7 +862,7 @@
         "done": "Moved tasks",
         "icon": "edit"
       },
-      "description": "Send tasks, with their comments and the links among them, to the store of the space or app they are about, under the same ids. Once they read back there, each stays here as `moved`, saying where it went, with its filing, and the rest of it goes to the trash. A claimed or wip task is refused; running again changes nothing. check answers what would move and writes nothing. To undo: graph_restore that deletion, set each task's moved to null, and delete the rows in the space (admin_apply, operator true).",
+      "description": "Send tasks, with their comments and the links among them, to the store of the space or app they are about, under the same ids. Once they read back there, each stays here as `moved`, saying where it went, with its filing, and the rest of it goes to the trash. A claimed or wip task is refused. If a task or its comments have a component that cannot be sent, they stay here and the answer names the component. Running again changes nothing. check answers what would move and writes nothing. To undo: graph_restore that deletion, set each task's moved to null, and delete the rows in the space (admin_apply, operator true).",
       "destructive": true,
       "idempotent": true,
       "longRunning": true,

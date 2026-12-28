@@ -553,6 +553,10 @@ are about, through a remote the host lends (`@yaks/host/remotes`). `moving`
   `moved{host, space, app, num}` (@yaks/reach). Its other components and its
   comments go to the trash.
 
+If a component on a task or one of its comments cannot be sent, the task and its
+comments stay in the source store. The result names the task and component.
+Other eligible tasks in the batch still move.
+
 Rows are sent, and rehearsed by `check`, 200 to a write, and the remote waits
 between writes where its store asks it to, so a whole project does not stop the
 store it moves to. A move cut off is finished by running it again; a check

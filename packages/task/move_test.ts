@@ -17,7 +17,7 @@ import { unlanded } from './move.ts'
 import { tasks } from './plugin.ts'
 import { runs } from './tools.ts'
 
-let vocab = loadVocab([
+let words = [
   docDoc,
   edgeDoc,
   pick(kernelDoc, [
@@ -43,9 +43,22 @@ let vocab = loadVocab([
       },
     },
   },
-], [edgeKeywords])
+]
+let local = {
+  $defs: {
+    extra: { component: true, type: 'object', properties: {} },
+    design: { component: true, type: 'object', properties: {} },
+    public_work: {
+      component: true,
+      type: 'object',
+      properties: { operator: { type: 'string' }, title: { type: 'string' } },
+    },
+  },
+} as const
+let vocab = loadVocab(words, [edgeKeywords])
+let withLocal = loadVocab([...words, local], [edgeKeywords])
 
-let fresh = (): Graph => {
+let fresh = (vocab: Graph['vocab']): Graph => {
   let g = graph({
     storage: ram(vocab, { number: true }),
     vocab,
@@ -65,8 +78,8 @@ let fresh = (): Graph => {
 // A box holding three tasks in a chain (`c` waits on `b` waits on `a`), their
 // comments, and `d`, which stays and waits on `c`; and a space's store with
 // its project and Jeff under an eid of its own.
-let world = async () => {
-  let box = fresh(), space = fresh()
+let world = async (extras = false) => {
+  let box = fresh(withLocal), space = fresh(extras ? withLocal : vocab)
   // Minted, as real people are: the space does not hold them, and keeps them
   // as written.
   let jeff = mint(), sam = mint(), there = mint()
@@ -117,7 +130,7 @@ let world = async () => {
     },
     vocab: () =>
       Promise.resolve({
-        $defs: Object.assign({}, ...vocab.docs.map((d) => d.$defs)),
+        $defs: Object.assign({}, ...space.vocab.docs.map((d) => d.$defs)),
       }),
   }
   let tools = runs({
@@ -162,7 +175,7 @@ let world = async () => {
 let ABC = { tasks: ['a', 'b', 'c'] }
 let [moves, again, checks, undoes, held, cut, large, burns, silent] =
   await Promise.all(
-    Array.from({ length: 9 }, world),
+    Array.from({ length: 9 }, () => world()),
   )
 
 test('tasks go with their stamps, comments and links, and stay here as moved', async () => {
@@ -205,6 +218,44 @@ test('tasks go with their stamps, comments and links, and stay here as moved', a
   equal([here.has('said-a'), here.has('said-b')], [false, false])
   equal((await box.read('.edge&.requires&*')).length, 3)
   equal(here.get('d'), before.get('d'))
+})
+
+let skipped = await world()
+await skipped.box.apply([
+  { entity: { eid: 'a' }, design: {} },
+  { entity: { eid: 'said-b' }, extra: {} },
+])
+
+test('a task and its comments stay whole when the destination lacks a component', async () => {
+  let { box, space, move, all } = skipped
+  let before = await all(box)
+  let check = await move({ ...ABC, check: true })
+  let said = await move(ABC)
+  equal(check.slice('Would move'.length), said.slice('Moved'.length))
+  equal(said.includes('cannot send design'), true)
+  equal(said.includes('(extra)'), true)
+  let [here, there] = [await all(box), await all(space)]
+  for (let eid of ['a', 'b', 'said-a', 'said-b']) {
+    equal(here.get(eid), before.get(eid))
+    equal(there.has(eid), false)
+  }
+  equal(!!there.get('c')?.task, true)
+  equal(!!here.get('c')?.moved, true)
+})
+
+let marked = await world(true)
+let publicWork = { operator: 'printbound', title: 'Review a cover' }
+await marked.box.apply([
+  { entity: { eid: 'a' }, design: {}, public_work: publicWork },
+])
+
+test('the task carries its design mark and reviewed title when the destination holds them', async () => {
+  let { box, space, move } = marked
+  await move({ tasks: ['a'] })
+  let [there] = await space.get(['a'])
+  let [here] = await box.get(['a'])
+  equal([there.design, there.public_work], [{}, publicWork])
+  equal(!!here.moved, true)
 })
 
 test('a second run changes nothing', async () => {

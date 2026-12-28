@@ -358,6 +358,7 @@
     "@yaks/context": "0.2.43",
     "@yaks/copy": "0.2.43",
     "@yaks/dashboard": "0.2.43",
+    "@yaks/design": "0.2.43",
     "@yaks/directory": "0.2.43",
     "@yaks/doc": "0.2.43",
     "@yaks/documents": "0.2.43",

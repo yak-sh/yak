@@ -6163,6 +6163,9 @@ importers:
       '@yaks/dashboard':
         specifier: 0.2.43
         version: link:../dashboard
+      '@yaks/design':
+        specifier: 0.2.43
+        version: link:../design
       '@yaks/directory':
         specifier: 0.2.43
         version: link:../directory

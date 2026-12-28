@@ -74,13 +74,13 @@ export let gitConfig: Config = {
 
 /** The Operator's store (@yaks/operator/operator-config), lent what the
  * platform's admin reads of the platform: any space's budget and fee. Only an
- * admin's turn is offered them (@yaks/operator/operator-own
+ * admin's turn is offered those tools (@yaks/operator/operator-own
  * `administering`). */
 export let operatorConfig: Config = operatorStack([
   {
     use: '@yaks/admin',
     facets: ['vocab', 'tools'],
-    words: ['admin_budget', 'admin_fee'],
+    words: ['admin_budget', 'admin_fee', 'public_work'],
   },
 ])
 
