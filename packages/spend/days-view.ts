@@ -90,7 +90,7 @@ export let byWho = (
       )
       : null,
     note(
-      `Each dollar is the work of the person in the conversation, the one who built, or the app's caller, in whichever space it was spent. ${NOBODY} is what no person started (an app's own automation, a sweep), and what was spent before spends named a person.`,
+      `Each dollar is the work of the person in the Operator conversation, the one who built, or the app's caller, in whichever space it was spent. ${NOBODY} is what no person started (an app's own automation, a sweep), and what was spent before spends named a person.`,
     ),
   )
 }
@@ -178,7 +178,7 @@ export let daily = (
     Object.keys(models).length
       ? table(
         cols,
-        ['Conversations’ model calls', ...heads.slice(1)],
+        ['The Operator’s model calls', ...heads.slice(1)],
         bySeller(models, names, now),
       )
       : null,

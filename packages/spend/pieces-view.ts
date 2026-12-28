@@ -141,7 +141,7 @@ export let carried = (asked: Asked[], now: number) => {
   if (!split) {
     return section(
       'What each request carries',
-      note('No conversation has recorded where its tokens went yet.'),
+      note('No Operator has recorded where its tokens went yet.'),
     )
   }
   // The days the split covers, and what a month is of them.

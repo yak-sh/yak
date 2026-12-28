@@ -186,6 +186,6 @@ export let sessions = (runs: Placed[], base: string) => {
     : h(
       Empty,
       null,
-      h(Empty.Title, null, 'No conversation has spent anything yet'),
+      h(Empty.Title, null, 'No Operator has spent anything yet'),
     )
 }
