@@ -821,7 +821,7 @@
       "noun": "tracker",
       "verb": "turn",
       "title": "Read an Operator turn’s timings",
-      "description": "Read Operator turn timings from the yaks.app platform tracker. With a turn eid (a Slow turn occurrence’s error.tags.turn) its parts come in order; with a session or a phase instead, the newest parts of every turn come first, so `--phase context` shows the latest turns' context timings whether or not any was slow. The rows include the tool timings, stages, and the space and session eids when recorded. For more parts use the returned next eid as --after; no space lookup is needed.",
+      "description": "Read Operator turn timings from the yaks.app platform tracker. With a turn eid (a Slow turn occurrence’s error.tags.turn) its parts come in order. A step is filed under the turns whose words it answers, so once newer words arrive the session’s next steps are filed under theirs: a gap in one turn’s parts is not a stall until its session’s parts show the same gap. With a session or a phase instead, the newest parts of every turn come first, so `--phase context` shows the latest turns' context timings whether or not any was slow. The rows include the tool timings, stages, and the space and session eids when recorded. For more parts use the returned next eid as --after; no space lookup is needed.",
       "input": {
         "turn": {
           "type": "string",
