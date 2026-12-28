@@ -932,9 +932,10 @@ test('a spawn runs natively on any provider but an outside agent’s command lin
       entity: { eid: cli },
       provider: { name: 'codex-cli', transport: 'process', api: 'codex' },
     },
+    { ...link(web, 'serves', M), serves: { name: 'fake-1' } },
   ])
-  let native = async (provider: string) => {
-    await through(g, 'session_spawn', { task: 'the-task', provider })
+  let native = async (provider: string, model?: string) => {
+    await through(g, 'session_spawn', { task: 'the-task', provider, model })
     let [held] = await g.get(['the-task'], ['claim'])
     let session = String(comp(held, 'claim')?.session)
     let [row] = await g.get([session])
@@ -944,11 +945,32 @@ test('a spawn runs natively on any provider but an outside agent’s command lin
     ])
     return !!row.native
   }
-  assertEquals([await native(web), await native(P), await native(cli)], [
+  assertEquals([await native(web, M), await native(P), await native(cli)], [
     true,
     true,
     false,
   ])
+})
+
+let modelless = host()
+let WEB = identityEid('provider', ['web'])
+await modelless.g.apply([
+  ...shelf,
+  { entity: { eid: WEB }, provider: { name: 'web', transport: 'http' } },
+])
+
+test('a spawn whose HTTP provider has no model to run is refused, claiming nothing', async () => {
+  await assertRejects(
+    () =>
+      through(modelless.g, 'session_spawn', {
+        task: 'the-task',
+        provider: WEB,
+      }),
+    Error,
+    'web has no strong model here: name the model',
+  )
+  let [held] = await modelless.g.get(['the-task'], ['claim'])
+  assertEquals(comp(held, 'claim'), undefined)
 })
 
 // A managed run asked to work `y`, which requires the decision `x`: over and

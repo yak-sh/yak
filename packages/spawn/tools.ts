@@ -376,6 +376,14 @@ export let runs = (
         // a provider that grades none of its models runs its own default.
         if (!model && provider) {
           model = (await graded(graph, provider, grade, work))?.model ?? ''
+          // A provider asked over HTTP has no default model of its own, so a
+          // run naming none could never take a turn.
+          if (!model && served?.transport == 'http') {
+            throw new CallError(
+              'model',
+              `${str(served.name)} has no ${grade} model here: name the model`,
+            )
+          }
         }
         return {
           using: {

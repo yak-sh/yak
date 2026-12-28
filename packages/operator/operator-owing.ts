@@ -18,9 +18,10 @@ import { operatorDoc } from './vocab.ts'
  */
 export let owing = (fx: Effects, made: () => Promise<unknown>): void => {
   // A trial round's run is the Operator's too (./operator-trials.ts), and so is
-  // what a wake set for a person asks (./operator-schedules.ts), and taking up a
-  // comment or telling of a task (@yaks/session `handling`), which reach a store
-  // asleep.
+  // what a wake set for a person asks (./operator-schedules.ts), taking up a
+  // comment or telling of a task (@yaks/session `handling`), and a transcript's
+  // new words and its next step (`running`), which a spawn owes: each reaches a
+  // store asleep.
   let own = [
     ...[operatorDoc, trialDoc].flatMap((doc) =>
       Object.entries(doc.$defs ?? {})
@@ -28,6 +29,10 @@ export let owing = (fx: Effects, made: () => Promise<unknown>): void => {
         .map(([id]) => id)
     ),
     'wake_run',
+    'session_input',
+    'session_run',
+    'session_resume',
+    'session_result',
     'session_start',
     'session_comment',
     'session_watch',
