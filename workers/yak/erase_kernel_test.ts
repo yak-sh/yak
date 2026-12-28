@@ -15,17 +15,15 @@ import { ticket } from '@yaks/directory/erase'
 import type { Space } from '@yaks/platform/directory-types'
 import {
   apexPost,
-  attach,
-  attached,
   client,
   connector,
   kernel,
-  letter,
   meta,
   seed,
   tagged,
   WEBHOOK_SECRET,
 } from './probe.ts'
+import { letter } from '../../packages/cloudflare-mail/testing.ts'
 import { delivered, fakeSub } from '@yaks/stripe/testing'
 
 let space = (over: Partial<Space> = {}): Space => ({
@@ -169,7 +167,7 @@ test('an erased space gives its domain back', async () => {
     // Cloudflare, and a row naming it. A delete that buried the row and kept
     // the hostname would leave a billable one nobody remembers (T-33038).
     let host = 'herbusiness105.com'
-    await attach(k, host)
+    await k.cloudflare.attach(host)
     await dir.apply([{
       hostname: {
         name: host,
@@ -199,7 +197,7 @@ test('an erased space gives its domain back', async () => {
     })
     assertEquals(out.status, 200)
     await out.body?.cancel()
-    assertEquals(await attached(k, host), false)
+    assertEquals(k.cloudflare.attached(host), false)
     assertEquals(
       (await dir.query('.hostname')).filter((r) =>
         (r.hostname as { name: string }).name == host

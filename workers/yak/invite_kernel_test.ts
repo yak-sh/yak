@@ -11,12 +11,11 @@ import {
   connector,
   type Kernel,
   kernel,
-  letter,
-  letters,
   meta,
   pressPeople,
   signIn,
 } from './probe.ts'
+import { letter, letters } from '../../packages/cloudflare-mail/testing.ts'
 import type { PeopleAct } from '@yaks/member/people-rows'
 import { HELLO } from './mcp-probe.ts'
 import { managePath } from '@yaks/platform/routes'

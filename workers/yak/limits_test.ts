@@ -6,7 +6,8 @@
 // holds that the doors ask them.
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test, until } from '@yaks/testing'
-import { connector, kernel, letter, meta, onPlus, signIn } from './probe.ts'
+import { connector, kernel, meta, onPlus, signIn } from './probe.ts'
+import { letter } from '../../packages/cloudflare-mail/testing.ts'
 
 test('one free space a person, and each space answers to its own allowances', async () => {
   let k = await kernel()

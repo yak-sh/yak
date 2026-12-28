@@ -24,18 +24,8 @@ import { blockersSteps } from '@yaks/connections/blockers-view'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { domainsOf, spaceDomains } from '@yaks/dashboard/space-pages'
 import {
-  attach,
-  attached,
   client,
   connector,
-  dnsCname,
-  dnsDown,
-  dnsMx,
-  dnsNs,
-  dnsNsDown,
-  dnsTxt,
-  domainDropped,
-  domainState,
   kernel,
   meta,
   onPlus,
@@ -493,7 +483,7 @@ test(
       // A dangling CNAME lets Cloudflare answer active immediately. That
       // proves where traffic goes, not who attached the name here.
       await pending(ourbookclub104)
-      let spaceRecord = (await domainState(k, ourbookclub104))
+      let spaceRecord = k.cloudflare.hostname(ourbookclub104)
         .ownership_verification!
       assertStringIncludes(space, 'TXT')
       assertStringIncludes(space, spaceRecord.name)
@@ -515,7 +505,7 @@ test(
       )
 
       await pending(herbusiness104)
-      let appRecord = (await domainState(k, herbusiness104))
+      let appRecord = k.cloudflare.hostname(herbusiness104)
         .ownership_verification!
       assertStringIncludes(app, appRecord.name)
       assertStringIncludes(app, appRecord.value)
@@ -534,10 +524,10 @@ test(
       assertStringIncludes(how, appRecord.name)
       assertStringIncludes(how, appRecord.value)
       await pending(herbusiness104)
-      await dnsTxt(k, appRecord.name, `stale-${appRecord.value}`)
+      k.dns.txt(appRecord.name, `stale-${appRecord.value}`)
       await agent.tool('domain_status', { space: jeff12 })
       await pending(herbusiness104)
-      await dnsTxt(k, appRecord.name, appRecord.value)
+      k.dns.txt(appRecord.name, appRecord.value)
       assertEquals((await k.at(herbusiness104, '/')).status, 200)
       assertStringIncludes(
         await (await k.at(herbusiness104, '/')).text(),
@@ -545,14 +535,14 @@ test(
       )
       // Ownership is a receipt: a verified attachment whose TXT record is gone
       // needs no fresh proof once its provider serves it again.
-      await dnsTxt(k, appRecord.name)
-      await domainState(k, herbusiness104, { status: 'pending' })
+      k.dns.txt(appRecord.name)
+      k.cloudflare.hostname(herbusiness104, { status: 'pending' })
       await agent.tool('domain_status', { space: jeff12 })
       assertEquals((await k.at(herbusiness104, '/')).status, 503)
-      await domainState(k, herbusiness104, { status: 'active' })
+      k.cloudflare.hostname(herbusiness104, { status: 'active' })
       assertEquals((await k.at(herbusiness104, '/')).status, 200)
       let legacy = unique('legacy') + '.com'
-      await attach(k, legacy)
+      await k.cloudflare.attach(legacy)
       await dir.apply([{
         hostname: {
           name: legacy,
@@ -561,9 +551,9 @@ test(
         },
       }])
       assertEquals((await k.at(legacy, '/')).status, 200)
-      await domainState(k, legacy, { status: 'pending' })
+      k.cloudflare.hostname(legacy, { status: 'pending' })
       await agent.tool('domain_status', { space: jeff12, hostname: legacy })
-      await domainState(k, legacy, { status: 'active' })
+      k.cloudflare.hostname(legacy, { status: 'active' })
       assertEquals((await k.at(legacy, '/')).status, 200)
 
       // Attached again with `to`, a domain sends its visitors to the other,
@@ -613,11 +603,11 @@ test(
       assertStringIncludes(left, `${ourbookclub104} — in the trash`)
       assertStringIncludes(left, `${herbusiness104} → ${jeff12}/recipes`)
       // The shared name and certificate remain reserved for restoration.
-      assert(await attached(k, ourbookclub104))
+      assert(k.cloudflare.attached(ourbookclub104))
       assertEquals((await k.at(ourbookclub104, '/')).status, 410)
-      assert(await attached(k, herbusiness104))
+      assert(k.cloudflare.attached(herbusiness104))
       // Restoring retains the same certificate and ownership claim.
-      await dnsTxt(k, appRecord.name, appRecord.value)
+      k.dns.txt(appRecord.name, appRecord.value)
       await agent.tool('domain_detach', {
         space: jeff12,
         hostname: herbusiness104,
@@ -629,7 +619,7 @@ test(
         app: 'recipes',
         hostname: herbusiness104,
       })
-      let fresh = (await domainState(k, herbusiness104)).ownership_verification!
+      let fresh = k.cloudflare.hostname(herbusiness104).ownership_verification!
       assertEquals(fresh.value, appRecord.value)
       assertStringIncludes(again, 'is attached')
       await agent.tool('domain_status', { space: jeff12 })
@@ -681,7 +671,7 @@ test('an attached domain is an owner’s setup step until it is live', async () 
     let owner = await seed(k, [{ slug: jeff13, apps: ['site'] }])
     let space = owner.eids[jeff13]
     await onPlus(k, space)
-    await dnsNs(k, zone, 'ns51.domaincontrol.com.', 'ns52.domaincontrol.com.')
+    k.dns.ns(zone, 'ns51.domaincontrol.com.', 'ns52.domaincontrol.com.')
     await connector(k, owner.cookie).tool('domain_attach', {
       space: jeff13,
       app: 'site',
@@ -697,7 +687,7 @@ test('an attached domain is an owner’s setup step until it is live', async () 
         space,
       )
     let [step] = await steps()
-    let { name, value } = (await domainState(k, host)).ownership_verification!
+    let { name, value } = k.cloudflare.hostname(host).ownership_verification!
     assertObjectMatch(step, {
       of: 'domain',
       title: `Connect ${host}`,
@@ -717,7 +707,7 @@ test('an attached domain is an owner’s setup step until it is live', async () 
       hostname: host,
     })
     assertEquals((await steps()).length, 1)
-    await dnsTxt(k, name, value)
+    k.dns.txt(name, value)
     assertObjectMatch((await steps())[0], { state: 'done' })
   } finally {
     await k.stop()
@@ -737,7 +727,7 @@ test('a domain’s records tick on Domains as they arrive, and the step is done 
     let owner = await seed(k, [{ slug: jeff13, apps: ['site'] }])
     let space = owner.eids[jeff13]
     await onPlus(k, space)
-    await dnsNs(k, zone, 'ns51.domaincontrol.com.', 'ns52.domaincontrol.com.')
+    k.dns.ns(zone, 'ns51.domaincontrol.com.', 'ns52.domaincontrol.com.')
     await connector(k, owner.cookie).tool('domain_attach', {
       space: jeff13,
       app: 'site',
@@ -750,9 +740,9 @@ test('a domain’s records tick on Domains as they arrive, and the step is done 
       domainsOf(await rows(spaceDomains(space)))
         .find((d) => d.name == host)!.records!
         .filter((r) => !r.mail).map((r) => [r.type, !!r.arrived])
-    let { name, value } = (await domainState(k, host)).ownership_verification!
+    let { name, value } = k.cloudflare.hostname(host).ownership_verification!
     // Cloudflare has not seen the name resolve here: neither record has arrived.
-    await domainState(k, host, { status: 'pending' })
+    k.cloudflare.hostname(host, { status: 'pending' })
     assertEquals(await ticks(), [['CNAME', false], ['TXT', false]])
     assertEquals(
       domainsOf(await rows(spaceDomains(space)))
@@ -764,10 +754,10 @@ test('a domain’s records tick on Domains as they arrive, and the step is done 
       ],
     )
     // The name resolves here: the CNAME has arrived, the TXT has not.
-    await domainState(k, host, { status: 'active' })
+    k.cloudflare.hostname(host, { status: 'active' })
     assertEquals(await ticks(), [['CNAME', true], ['TXT', false]])
     // The TXT record arrives: ownership stands and the domain serves, so done.
-    await dnsTxt(k, name, value)
+    k.dns.txt(name, value)
     assertObjectMatch(
       blockersHeld(await rows(blockers(space)), space)[0],
       { state: 'done' },
@@ -811,7 +801,7 @@ let watched = async (html?: string) => {
     space,
     kept: async () =>
       (await k.dir.hosts({ eid: space })).find((h) => h.name == host)!,
-    held: async () => (await domainState(k, host)).ownership_verification!,
+    held: () => k.cloudflare.hostname(host).ownership_verification!,
     look: {
       visitor: async () => await (await k.at(host, '/')).text(),
       step: async () =>
@@ -869,22 +859,22 @@ test('a name showing a site elsewhere keeps its record until its certificate is 
   let web = async () =>
     (await look.page()).records!.filter((r) => !r.mail)
       .map((r) => [r.type, r.name, !!r.arrived])
-  await dnsCname(k, host, `${old}.`)
+  k.dns.cname(host, `${old}.`)
   // Asked for over HTTP, its certificate is asked for again by TXT.
-  await domainState(k, host, {
+  k.cloudflare.hostname(host, {
     status: 'pending',
     ssl: { status: 'pending_validation', method: 'http' },
   })
   await look.page()
-  assertEquals((await domainState(k, host)).ssl?.method, 'txt')
+  assertEquals(k.cloudflare.hostname(host).ssl?.method, 'txt')
   let pending = {
     method: 'txt',
     validation_records: [{ txt_name: acme.name, txt_value: acme.value }],
   }
-  await domainState(k, host, {
+  k.cloudflare.hostname(host, {
     ssl: { ...pending, status: 'pending_validation' },
   })
-  let proof = await held()
+  let proof = held()
   assertEquals(await web(), [['TXT', proof.name, false], [
     'TXT',
     acme.name,
@@ -895,23 +885,23 @@ test('a name showing a site elsewhere keeps its record until its certificate is 
   assert(!said.includes('origin.saas'), said)
   assertStringIncludes(said, 'Leave the record')
   // Accepted on its TXT alone, it still waits for the certificate.
-  await dnsTxt(k, proof.name, proof.value)
-  await dnsTxt(k, acme.name, acme.value)
-  await domainState(k, host, { status: 'active' })
+  k.dns.txt(proof.name, proof.value)
+  k.dns.txt(acme.name, acme.value)
+  k.cloudflare.hostname(host, { status: 'active' })
   assertEquals(await web(), [['TXT', proof.name, true], [
     'TXT',
     acme.name,
     true,
   ]])
   // Ready, it asks for the change, and is not live before the name moves.
-  await domainState(k, host, { ssl: { ...pending, status: 'active' } })
+  k.cloudflare.hostname(host, { ssl: { ...pending, status: 'active' } })
   let page = await look.page()
   assertEquals([page.stage, page.hint], ['pending', undefined])
   assertEquals(
     page.records!.find((r) => r.type == 'CNAME')!.purpose,
     `Change the record for ${host} from ${old} to origin.saas.yaks.app.`,
   )
-  await dnsCname(k, host, 'origin.saas.yaks.app.')
+  k.dns.cname(host, 'origin.saas.yaks.app.')
   assertObjectMatch(await look.step(), { state: 'done' })
 })
 
@@ -919,21 +909,21 @@ let timedOut = await watched('<!doctype html><h1>Our church</h1>')
 
 test('a domain whose HTTP certificate validation timed out retries and serves after issuance', async () => {
   let { k, host, held } = timedOut
-  await dnsCname(k, host, 'origin.saas.yaks.app.')
-  await domainState(k, host, {
+  k.dns.cname(host, 'origin.saas.yaks.app.')
+  k.cloudflare.hostname(host, {
     status: 'active',
     ssl: { status: 'validation_timed_out', method: 'http' },
   })
 
   assertEquals((await k.at(host, '/')).status, 503)
-  assertObjectMatch((await domainState(k, host)).ssl!, {
+  assertObjectMatch(k.cloudflare.hostname(host).ssl!, {
     status: 'initializing',
     method: 'http',
   })
 
-  let { name, value } = await held()
-  await dnsTxt(k, name, value)
-  await domainState(k, host, {
+  let { name, value } = held()
+  k.dns.txt(name, value)
+  k.cloudflare.hostname(host, {
     status: 'active',
     ssl: { status: 'active', method: 'http' },
   })
@@ -947,24 +937,24 @@ let atCloudflare = await watched()
 test('a name in use whose DNS is at Cloudflare is changed once its certificate is issued, and live once accepted', async () => {
   let { k, host, held, look } = atCloudflare
   let old = host.slice('www.'.length)
-  await dnsNs(k, old, 'ada.ns.cloudflare.com.', 'bob.ns.cloudflare.com.')
-  await dnsCname(k, host, `${old}.`)
-  let { name, value } = await held()
-  await dnsTxt(k, name, value)
+  k.dns.ns(old, 'ada.ns.cloudflare.com.', 'bob.ns.cloudflare.com.')
+  k.dns.cname(host, `${old}.`)
+  let { name, value } = held()
+  k.dns.txt(name, value)
   let cname = async () =>
     (await look.page()).records?.find((r) => r.type == 'CNAME')?.purpose
   // Its TXT does not get the hostname accepted there, so it stays pending.
-  await domainState(k, host, {
+  k.cloudflare.hostname(host, {
     status: 'pending',
     ssl: { status: 'pending_validation', method: 'txt' },
   })
   assertEquals(await cname(), undefined)
-  await domainState(k, host, { ssl: { status: 'active', method: 'txt' } })
+  k.cloudflare.hostname(host, { ssl: { status: 'active', method: 'txt' } })
   assertEquals(
     await cname(),
     `Change the record for ${host} from ${old} to origin.saas.yaks.app.`,
   )
-  await domainState(k, host, { status: 'active' })
+  k.cloudflare.hostname(host, { status: 'active' })
   assertObjectMatch(await look.step(), { state: 'done' })
 })
 
@@ -977,8 +967,8 @@ let dropped = await watched()
 test('a domain its provider dropped is set up again by the next look, once for each drop', async () => {
   let { k, host, kept, held, look } = dropped
   let challenge = async () => (await kept()).verification?.value
-  let gone = () => domainDropped(k, host)
-  let says = (status: string) => () => domainState(k, host, { status })
+  let gone = () => k.cloudflare.drop(host)
+  let says = (status: string) => () => k.cloudflare.hostname(host, { status })
   for (
     let [drop, see] of [
       [gone, look.visitor],
@@ -994,13 +984,13 @@ test('a domain its provider dropped is set up again by the next look, once for e
     assert(now && now != was)
     // Seen again, it waits on the same challenge.
     await see()
-    assertEquals([await challenge(), (await held()).value], [now, now])
+    assertEquals([await challenge(), held().value], [now, now])
   }
   // Its people are shown the new one, and it goes live on it.
-  let { name, value } = await held()
+  let { name, value } = held()
   let { records } = await look.page()
   assertEquals(records!.find((r) => r.type == 'TXT')!.value, value)
-  await dnsTxt(k, name, value)
+  k.dns.txt(name, value)
   assertObjectMatch(await look.step(), { state: 'done' })
 })
 
@@ -1010,18 +1000,18 @@ test('two who look at once are each shown the records the domain waits on', asyn
   let { k, host, kept, held, look } = twice
   // Both read the domain before either kept what it found.
   let row = await kept()
-  let found = await domainState(k, host, { status: 'moved' })
+  let found = k.cloudflare.hostname(host, { status: 'moved' })
   for (let who of ['the first', 'the second']) {
     let { records } = await refresh(k.env, row, found)
     assertEquals(
       records.find((r) => r.type == 'TXT')?.value,
-      (await held()).value,
+      held().value,
       who,
     )
   }
   // The next look keeps the one its provider holds it to.
   await look.page()
-  assertEquals((await kept()).verification?.value, (await held()).value)
+  assertEquals((await kept()).verification?.value, held().value)
 })
 
 let unwilling = await watched()
@@ -1029,7 +1019,7 @@ let unwilling = await watched()
 test('a domain that cannot be set up again reads as waiting, and the tracker hears why', async () => {
   let { k, host, kept, look } = unwilling
   let refusal = unique('this name is held elsewhere')
-  await domainDropped(k, host, refusal)
+  k.cloudflare.drop(host, refusal)
   let page = await look.page()
   let step = await look.step()
   assertEquals([page.stage, step.state], ['pending', 'unpointed'])
@@ -1040,7 +1030,7 @@ test('a domain that cannot be set up again reads as waiting, and the tracker hea
   })
   // Once the provider takes it again, the next look sets it up.
   let was = (await kept()).verification?.value
-  await domainDropped(k, host)
+  k.cloudflare.drop(host)
   await look.page()
   assert((await kept()).verification?.value != was)
 })
@@ -1050,7 +1040,7 @@ let blocked = await watched()
 test('a domain stuck at its provider reads as waiting, and the tracker hears its words once', async () => {
   let { k, host, look } = blocked
   let why = unique('held by another account')
-  await domainState(k, host, { status: 'blocked', verification_errors: [why] })
+  k.cloudflare.hostname(host, { status: 'blocked', verification_errors: [why] })
   let page = await look.page()
   let step = await look.step()
   assertEquals([page.stage, step.state], ['pending', 'unpointed'])
@@ -1066,8 +1056,8 @@ test('a domain stuck at its provider reads as waiting, and the tracker hears its
 // A watched domain whose records arrived, seen live by a look.
 let watchedLive = async () => {
   let domain = await watched()
-  let { name, value } = await domain.held()
-  await dnsTxt(domain.k, name, value)
+  let { name, value } = domain.held()
+  domain.k.dns.txt(name, value)
   await domain.look.page()
   return domain
 }
@@ -1082,7 +1072,7 @@ test('a live domain keeps serving while its certificate is replaced, and the tra
   assert(was != 503, String(was))
   let why = unique('refused by the authority')
   for (let validation_errors of [[], [{ message: why }]]) {
-    await domainState(k, host, {
+    k.cloudflare.hostname(host, {
       ssl: { status: 'pending_validation', validation_errors },
     })
     assertEquals((await look.page()).stage, 'active')
@@ -1105,10 +1095,10 @@ test('a name showing a site elsewhere is asked for by TXT from the start', async
   let { k, slug, agent } = undomained
   let old = `${unique('ourchurch')}.org`
   let host = `www.${old}`
-  await dnsCname(k, host, `${old}.`)
+  k.dns.cname(host, `${old}.`)
   await agent.tool('domain_attach', { space: slug, hostname: host })
   // The stand-in starts a changed hostname over, so an active one was not.
-  assertObjectMatch(await domainState(k, host), {
+  assertObjectMatch(k.cloudflare.hostname(host), {
     status: 'active',
     ssl: { status: 'active', method: 'txt' },
   })
@@ -1118,7 +1108,7 @@ test('a domain its provider refuses is not attached, and only the tracker hears 
   let { k, slug, agent } = undomained
   let host = `www.${unique('ourchurch')}.org`
   let refusal = unique('this name is held elsewhere')
-  await domainDropped(k, host, refusal)
+  k.cloudflare.drop(host, refusal)
   let why = await assertRejects(() =>
     agent.tool('domain_attach', { space: slug, hostname: host })
   ) as Error
@@ -1142,7 +1132,7 @@ test('a domain still being attached is left to its attach, and one cut off is fi
       },
     }])
     await (await k.at(name, '/')).body?.cancel()
-    return await attached(k, name)
+    return k.cloudflare.attached(name)
   }
   assertEquals(await asked(0), false)
   assertEquals(await asked(3_600_000), true)
@@ -1153,13 +1143,8 @@ test('a domain still being attached is left to its attach, and one cut off is fi
 let lovedfirst = await (async () => {
   let { k, slug, space, agent } = undomained
   let bare = unique('lovedfirst') + '.org'
-  await dnsNs(
-    k,
-    bare,
-    'dns1.namecheaphosting.com.',
-    'dns2.namecheaphosting.com.',
-  )
-  await dnsMx(k, bare, '5 mx1-hosting.jellyfish.systems.')
+  k.dns.ns(bare, 'dns1.namecheaphosting.com.', 'dns2.namecheaphosting.com.')
+  k.dns.mx(bare, '5 mx1-hosting.jellyfish.systems.')
   let www = `www.${bare}`
   await agent.tool('domain_attach', { space: slug, hostname: www })
   let attach = () =>
@@ -1185,7 +1170,7 @@ test('a bare name that needs a nameserver switch is restored without provisionin
   assertEquals((await kept()).mail, null)
   assertEquals((await kept()).eid, first.eid)
   assert(!(await kept()).trashed)
-  assertEquals(await attached(k, bare), false)
+  assertEquals(k.cloudflare.attached(bare), false)
   for (let said of [restored, status]) {
     assertStringIncludes(said, `domain_connect(hostname: '${bare}')`)
     assert(!said.includes(`CNAME  ${bare}`), said)
@@ -1200,7 +1185,7 @@ let paired = async (ns = ['ada.ns.cloudflare.com']) => {
   let domain = await watched()
   let { k, host, slug, agent } = domain
   let bare = host.slice('www.'.length)
-  let answers = () => dnsNs(k, bare, ...ns)
+  let answers = () => k.dns.ns(bare, ...ns)
   let attach = () =>
     agent.tool('domain_attach', {
       space: slug,
@@ -1223,9 +1208,9 @@ test('a bare domain whose nameserver lookup fails keeps its step open', async ()
   assertEquals(await drawn(look, bare), [line, line])
   // The www name's record has arrived, so the next look finds it live, on the
   // same read that cannot learn who keeps the bare name's DNS.
-  let { name, value } = await held()
-  await dnsTxt(k, name, value)
-  await dnsNsDown(k, bare)
+  let { name, value } = held()
+  k.dns.txt(name, value)
+  k.dns.nsDown(bare)
   assertEquals(await look.step(), before)
   await answers()
   assertEquals(await look.step(), before)
@@ -1233,13 +1218,13 @@ test('a bare domain whose nameserver lookup fails keeps its step open', async ()
 
 test('attaching again while the nameserver lookup fails keeps the record the person was given', async () => {
   let { k, bare, answers, attach, held, look } = reattached
-  let given = (await domainState(k, bare)).ownership_verification!
-  await dnsNsDown(k, bare)
+  let given = k.cloudflare.hostname(bare).ownership_verification!
+  k.dns.nsDown(bare)
   await attach()
   await answers()
   // The records both names asked for arrive.
-  for (let { name, value } of [given, await held()]) {
-    await dnsTxt(k, name, value)
+  for (let { name, value } of [given, held()]) {
+    k.dns.txt(name, value)
   }
   assertEquals((await look.step()).state, 'done')
 })
@@ -1263,8 +1248,8 @@ test('a bare name that takes no record keeps its domain waiting until it answers
   // names, and the next holds only the bare one.
   let unsent = pendingRecords(www)
   assertEquals(await drawn(look, bare), [unsent, unsent])
-  let { name, value } = await held()
-  await dnsTxt(k, name, value)
+  let { name, value } = held()
+  k.dns.txt(name, value)
   let switching = ['unpointed', pendingRecords(www)]
   assertEquals(await step(), switching)
   assertEquals(await step(), switching)
@@ -1279,10 +1264,10 @@ test('a bare name that takes no record keeps its domain waiting until it answers
   assertStringIncludes(say, bare)
   assertStringIncludes(say, 'records to add at my current DNS provider')
   // Its nameservers change, it is given its record, and that arrives.
-  await dnsNs(k, bare, 'ada.ns.cloudflare.com')
+  k.dns.ns(bare, 'ada.ns.cloudflare.com')
   await attach()
-  let given = (await domainState(k, bare)).ownership_verification!
-  await dnsTxt(k, given.name, given.value)
+  let given = k.cloudflare.hostname(bare).ownership_verification!
+  k.dns.txt(given.name, given.value)
   assertEquals((await step())[0], 'done')
   assertEquals(await offered(), undefined)
 })
@@ -1299,8 +1284,8 @@ test('a domain whose bare name goes live first keeps its step until www is live 
   assertEquals([before.title, before.state], [`Connect ${bare}`, 'unpointed'])
   // The bare name's record arrives alone. The read that finds it live holds
   // both names, and the next has only www waiting.
-  let given = (await domainState(k, bare)).ownership_verification!
-  await dnsTxt(k, given.name, given.value)
+  let given = k.cloudflare.hostname(bare).ownership_verification!
+  k.dns.txt(given.name, given.value)
   assertEquals(await step(), before)
   assertEquals(await step(), before)
   // The step and the bare name's row say what is still to open is www, not the
@@ -1312,8 +1297,8 @@ test('a domain whose bare name goes live first keeps its step until www is live 
     [bare]: 'active',
     [www]: 'pending',
   })
-  let { name, value } = await held()
-  await dnsTxt(k, name, value)
+  let { name, value } = held()
+  k.dns.txt(name, value)
   assertEquals(await step(), { ...before, state: 'done' })
   let row = await look.row(bare)
   assertEquals(
@@ -1327,15 +1312,15 @@ let apart = await watched()
 test('names of one domain that open two places are a step each', async () => {
   let { k, host: www, slug, agent, look } = apart
   let bare = www.slice('www.'.length)
-  await dnsNs(k, bare, 'ada.ns.cloudflare.com')
+  k.dns.ns(bare, 'ada.ns.cloudflare.com')
   // The bare name opens the space, and www the app.
   await agent.tool('domain_attach', { space: slug, hostname: bare })
   let steps = async () =>
     Object.fromEntries(
       (await look.steps()).map((b) => [b.title, [b.unblocks, b.state]]),
     )
-  let { name, value } = (await domainState(k, bare)).ownership_verification!
-  await dnsTxt(k, name, value)
+  let { name, value } = k.cloudflare.hostname(bare).ownership_verification!
+  k.dns.txt(name, value)
   let waits = [['site'], 'unpointed']
   assertEquals(await steps(), {
     [`Connect ${bare}`]: [[], 'done'],
@@ -1351,7 +1336,7 @@ let adrift = await watched()
 test('a domain whose own nameservers answer SERVFAIL waits, and no bug is filed', async () => {
   let { k, host, slug, agent, look } = silent
   let bare = host.slice('www.'.length)
-  await dnsDown(k, bare)
+  k.dns.down(bare)
   // Attaching asks where its mail goes too.
   await agent.tool('domain_attach', {
     space: slug,
@@ -1383,7 +1368,7 @@ test('a lookup our DNS server fails leaves the domain waiting and is counted as 
         'dns did not answer lookup'
     ).length
   let before = counted()
-  await dnsDown(k, host, 'resolver')
+  k.dns.down(host, 'resolver')
   assertEquals((await look.step()).state, 'unpointed')
   await k.flushReports()
   assert(counted() > before)
@@ -1394,9 +1379,9 @@ test('our own origin name failing to answer is filed', async () => {
   let { k, host, look } = adrift
   let origin = 'origin.saas.yaks.app'
   // A name showing a site elsewhere is compared with what the origin answers.
-  await dnsCname(k, host, 'old.example.net')
-  await dnsDown(k, origin)
-  cleanup(() => dnsDown(k, origin, null))
+  k.dns.cname(host, 'old.example.net')
+  k.dns.down(origin)
+  cleanup(() => k.dns.down(origin, null))
   await look.step()
   await k.flushReports()
   assert(heard(k, origin).length)
@@ -1436,7 +1421,7 @@ test('looking at an old bare reservation cannot provision it', async () => {
   assertStringIncludes(page, `domain_connect(hostname: '${bare}')`)
   await (await k.at(bare, '/')).body?.cancel()
   await ring(k, 'domains')
-  assertEquals(await attached(k, bare), false)
+  assertEquals(k.cloudflare.attached(bare), false)
   assertEquals((await kept()).eid, eid)
 })
 
@@ -1446,17 +1431,17 @@ let binned = await watched()
 
 test('with nobody looking, the daily sweep turns a domain live once its records arrive, and sets a dropped one up again', async () => {
   let { k } = arriving
-  let { name, value } = await arriving.held()
-  await dnsTxt(k, name, value)
+  let { name, value } = arriving.held()
+  k.dns.txt(name, value)
   let was = (await forgotten.kept()).verification?.value
-  await domainDropped(k, forgotten.host)
+  k.cloudflare.drop(forgotten.host)
   // One whose space is in the trash serves nothing, so it is left dropped.
   await meta(k).apply([{ entity: { eid: binned.space }, trashed: {} }])
-  await domainDropped(k, binned.host)
+  k.cloudflare.drop(binned.host)
   await ring(k, 'domains')
-  assertEquals(await attached(k, binned.host), false)
+  assertEquals(k.cloudflare.attached(binned.host), false)
   assertEquals((await arriving.kept()).stage, 'active')
-  assert(await attached(k, forgotten.host))
+  assert(k.cloudflare.attached(forgotten.host))
   assert((await forgotten.kept()).verification?.value != was)
 })
 
@@ -1464,11 +1449,11 @@ let lapsed = await watchedLive()
 
 test('a live domain its provider dropped is set up again by the weekly sweep, not the daily one', async () => {
   let { k, host } = lapsed
-  await domainDropped(k, host)
+  k.cloudflare.drop(host)
   await ring(k, 'domains')
-  assertEquals(await attached(k, host), false)
+  assertEquals(k.cloudflare.attached(host), false)
   await ring(k, 'live_domains')
-  assert(await attached(k, host))
+  assert(k.cloudflare.attached(host))
 })
 
 // Each record the records view of a domain's row lists: what it says under

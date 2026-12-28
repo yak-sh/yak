@@ -20,13 +20,13 @@ import { next } from '@yaks/wake'
 import {
   connector,
   fresh,
-  letters,
   seed,
   signedIn,
   signIn as browserSignIn,
   spaceAct,
   unique,
 } from './probe.ts'
+import { letters } from '../../packages/cloudflare-mail/testing.ts'
 import { endpoints } from './endpoints.ts'
 import { doomed, ticket as spaceTicket } from '@yaks/directory/erase'
 import { closed, erase, untrashSpace } from './erase.ts'

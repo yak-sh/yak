@@ -27,12 +27,12 @@ import {
   fresh,
   type Kernel,
   kernel,
-  letters,
   meta,
   seed,
   signIn,
   unique,
 } from './probe.ts'
+import { letters } from '../../packages/cloudflare-mail/testing.ts'
 import type { Env } from './env.ts'
 import { carrying } from '@yaks/operator/support-reply'
 import { talkPath } from '@yaks/platform/routes'

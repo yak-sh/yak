@@ -1,15 +1,12 @@
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { test } from '@yaks/testing'
+import { kernel, meta, signIn, unique } from './probe.ts'
 import {
-  kernel,
   letter,
   letters,
   mailed,
-  meta,
-  signIn,
-  unique,
-} from './probe.ts'
+} from '../../packages/cloudflare-mail/testing.ts'
 import { browserOf } from '@yaks/identity/browser-cookie'
 import {
   mac,

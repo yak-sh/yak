@@ -2,7 +2,8 @@
 // hourly wake sends Shep what it has not yet counted.
 import { mint } from '@yaks/graph'
 import { equal, ok, test } from '@yaks/testing'
-import { connector, fresh, letter, meta, seed, unique } from './probe.ts'
+import { connector, fresh, meta, seed, unique } from './probe.ts'
+import { letter } from '../../packages/cloudflare-mail/testing.ts'
 import { INTERNAL } from '@yaks/mail/platform-letter'
 import { countedIn, KEPT } from '@yaks/tracker/refusals'
 import { Wire } from './stream.ts'

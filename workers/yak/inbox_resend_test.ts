@@ -15,15 +15,8 @@ import {
 } from '@yaks/resend/box-wire'
 import { retrieved } from '@yaks/resend/receive'
 import { webhook } from '../../packages/resend/testing.ts'
-import {
-  client,
-  connector,
-  fresh,
-  letters,
-  meta,
-  seed,
-  unique,
-} from './probe.ts'
+import { client, connector, fresh, meta, seed, unique } from './probe.ts'
+import { letters } from '../../packages/cloudflare-mail/testing.ts'
 import { boxMail } from './mail-receipts.ts'
 
 let secret = 'whsec_' + btoa('the inbox webhook key')

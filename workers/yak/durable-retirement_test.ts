@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { cleanup, test } from '@yaks/testing'
-import { fresh, letters, seed } from './probe.ts'
+import { fresh, seed } from './probe.ts'
+import { letters } from '../../packages/cloudflare-mail/testing.ts'
 import type { Env } from './env.ts'
 import { deployWorker } from './deploy_worker.ts'
 import { configured } from '@yaks/store/app-worker-config'

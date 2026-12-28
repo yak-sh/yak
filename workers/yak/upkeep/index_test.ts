@@ -6,14 +6,9 @@ import { SEATED } from '../build-door.ts'
 import { appStore, stamp } from '../directory.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import type { Env } from '../env.ts'
-import {
-  cloudflare,
-  fresh,
-  letters,
-  recording,
-  seed,
-  signIn,
-} from '../probe.ts'
+import { endpoint, fresh, recording, seed, signIn } from '../probe.ts'
+import { letters } from '../../../packages/cloudflare-mail/testing.ts'
+import { sfu } from '../../../packages/rtc/testing.ts'
 import { relayDoor } from '../relay-door.ts'
 import { graphOver } from '@yaks/store/store-graph'
 import { meta } from '../speaks.ts'
@@ -218,7 +213,7 @@ test("yak-upkeep does what an app's store owes outside itself", async () => {
 })
 
 test("yak-upkeep registers a visitor's writes and closes a lapsed call", async () => {
-  let cf = cloudflare()
+  let cf = endpoint(sfu().fetch)
   cleanup(() => cf.stop())
   Object.assign(env, {
     REALTIME_APP: 'app',

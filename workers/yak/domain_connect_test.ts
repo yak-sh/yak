@@ -7,19 +7,13 @@ import { equal, ok, test } from '@yaks/testing'
 import { blockers, blockersHeld } from '@yaks/connections/blockers'
 import { domainsOf, spaceDomains } from '@yaks/dashboard/space-pages'
 import {
-  attached,
   connector,
-  dnsMx,
-  dnsNs,
-  domainState,
   meta,
   onPlus,
   reach,
   seed,
   spaceAct,
   unique,
-  zoneRecords,
-  zoneState,
 } from './probe.ts'
 import { stamp } from './directory.ts'
 import { excluding } from './speaks.ts'
@@ -55,8 +49,8 @@ let pages = async () => ({
 await onPlus(k, eids[slug])
 // The space holds a preview rebuilt from the domain's present site.
 await previewed(env, (await k.dir.space(slug))!, `https://www.${domain}/`)
-await dnsNs(k, domain, 'dns1.namecheaphosting.com.')
-await dnsMx(k, domain, '10 mx.fastmail.com.')
+k.dns.ns(domain, 'dns1.namecheaphosting.com.')
+k.dns.mx(domain, '10 mx.fastmail.com.')
 let agent = connector(k, cookie)
 await agent.tool('domain_attach', { space: slug, hostname: domain })
 let reserved = (await k.dir.hosts({ eid: eids[slug] })).find((h) =>
@@ -70,21 +64,21 @@ let waiting = await agent.tool('domain_status', {
   space: slug,
   hostname: domain,
 })
-let copied = (await zoneRecords(k)).filter((r) => r.includes(domain))
+let copied = k.cloudflare.records().filter((r) => r.includes(domain))
 let before = await pages()
 let unasked = await k.dir.hosts({ eid: eids[slug] })
-await zoneState(k, domain, { status: 'active' })
-await dnsNs(k, domain, 'ada.ns.cloudflare.com.')
+k.cloudflare.zone(domain, { status: 'active' })
+k.dns.ns(domain, 'ada.ns.cloudflare.com.')
 let live = await agent.tool('domain_status', { space: slug, hostname: domain })
-let written = (await zoneRecords(k)).filter((r) => r.includes(domain))
+let written = k.cloudflare.records().filter((r) => r.includes(domain))
 let preview = (await k.dir.space(slug))!.preview
 let after = await pages()
 
 // A second domain nobody switches, found by the sweep past its 25 days.
 let idle = `${unique('idle')}.com`
-await dnsNs(k, idle, 'dns1.registrar-servers.com.')
+k.dns.ns(idle, 'dns1.registrar-servers.com.')
 await agent.tool('domain_connect', { space: slug, hostname: idle })
-await zoneState(k, idle, {
+k.cloudflare.zone(idle, {
   created_on: new Date(Date.now() - 26 * 86_400_000).toISOString(),
 })
 await stamp(env, {
@@ -96,7 +90,7 @@ await stamp(env, {
 })
 await k.settled()
 let putAway = {
-  zone: await zoneState(k, idle),
+  zone: k.cloudflare.zone(idle),
   hosts: (await k.dir.hosts({ eid: eids[slug] }))
     .filter((h) => h.name.endsWith(idle)),
 }
@@ -107,7 +101,7 @@ let again = (await k.dir.hosts({ eid: eids[slug] }))
 
 // A domain whose old host sends www to the bare name.
 let naked = `${unique('naked')}.com`
-await dnsNs(k, naked, 'dns1.registrar-servers.com.')
+k.dns.ns(naked, 'dns1.registrar-servers.com.')
 let fetched = env.SITE_FETCH
 env.SITE_FETCH = ((url: string) =>
   Promise.resolve(
@@ -123,14 +117,14 @@ let sent = (await k.dir.hosts({ eid: eids[slug] }))
 
 // A connected domain whose bare name serves while www, which it sends to, waits.
 let half = `${unique('half')}.com`
-await dnsNs(k, half, 'dns1.registrar-servers.com.')
+k.dns.ns(half, 'dns1.registrar-servers.com.')
 await agent.tool('domain_connect', { space: slug, hostname: half })
-await zoneState(k, half, { status: 'active' })
-await dnsNs(k, half, 'ada.ns.cloudflare.com.')
+k.cloudflare.zone(half, { status: 'active' })
+k.dns.ns(half, 'ada.ns.cloudflare.com.')
 await agent.tool('domain_status', { space: slug, hostname: half })
 let www = (await k.dir.hosts({ eid: eids[slug] }))
   .find((h) => h.name == `www.${half}`)!
-await domainState(k, www.name, { status: 'pending' })
+k.cloudflare.hostname(www.name, { status: 'pending' })
 await stamp(env, {
   entities: [{ entity: { eid: www.eid }, hostname: { stage: 'pending' } }],
 })
@@ -248,7 +242,7 @@ test('detaching leaves the zone, and the domain is no longer connected', async (
   await agent.tool('domain_detach', { space: slug, hostname: domain })
   let left = await meta(k).query(`.domain_zone.name=${domain}&?trashed`)
   equal(left.map((r) => !!r.trashed), [true])
-  ok(await zoneState(k, domain))
+  ok(k.cloudflare.zone(domain))
 })
 
 // Two spaces of one person, `mine` and `second`, and a neighbor's. On the
@@ -268,10 +262,12 @@ let them = await seed(k, [{ slug: neighbor, apps: [] }])
 await onPlus(k, us.eids[mine])
 let ours = connector(k, us.cookie)
 let zoned = async (name: string) => {
-  let made = await fetch(`${k.cloudflare}/zones`, {
-    method: 'POST',
-    body: JSON.stringify({ name }),
-  })
+  let made = await k.cloudflare.fetch(
+    new Request('https://cloudflare.test/zones', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  )
   await made.body?.cancel()
   return name
 }
@@ -291,7 +287,7 @@ await stamp(env, {
     },
   ],
 })
-await dnsMx(k, bought, '10 mx.fastmail.com.')
+k.dns.mx(bought, '10 mx.fastmail.com.')
 let claims = (name: string, space: string) =>
   meta(k).query(`.domain_zone.name=${name}&.domain_zone.space=${space}`)
 // `mine`'s owner confirms the release of a hostname in its trash.
@@ -327,13 +323,13 @@ let released = async (name: string) => {
 }
 
 test('domain_connect leaves a zone another space bought as it was', async () => {
-  let before = await zoneRecords(k)
+  let before = k.cloudflare.records()
   await assertRejects(
     () => ours.tool('domain_connect', { space: mine, hostname: bought }),
     Error,
     'already connected in another space',
   )
-  equal(await zoneRecords(k), before)
+  equal(k.cloudflare.records(), before)
   equal(await meta(k).query(`.domain_zone.name=${bought}`), [])
 })
 
@@ -383,7 +379,7 @@ test('a domain exclusion is committed on release and finished after retained tra
 
 test('a confirmed purge leaves a zone another space connected', async () => {
   await released(taken)
-  ok(await zoneState(k, taken))
+  ok(k.cloudflare.zone(taken))
   equal((await claims(taken, them.eids[neighbor])).length, 1)
 })
 
@@ -394,19 +390,19 @@ test('a zone no row names is neither connected nor removed by a purge', async ()
     'not set up for this space',
   )
   await released(unnamed)
-  ok(await zoneState(k, unnamed))
+  ok(k.cloudflare.zone(unnamed))
 })
 
 test('a tenant-enabled customer connects only in its own managed account', async () => {
-  let first = await zoneState(k, domain)
-  let second = await zoneState(k, idle)
+  let first = k.cloudflare.zone(domain)
+  let second = k.cloudflare.zone(idle)
   if (!first || !second) throw new Error('Expected both customer zones')
   ok(first.account != env.CF_ACCOUNT)
   ok(first.account != second.account)
   let [claim] = await claims(domain, eids[slug])
   equal((claim.domain_zone as { account: string }).account, first.account)
   await agent.tool('domain_connect', { space: slug, hostname: domain })
-  equal((await zoneState(k, domain))?.id, first.id)
+  equal(k.cloudflare.zone(domain)?.id, first.id)
 })
 
 test('without tenant access a new customer domain cannot use the platform account', async () => {
@@ -419,7 +415,7 @@ test('without tenant access a new customer domain cannot use the platform accoun
       Error,
       'nameservers is not available',
     )
-    equal(await zoneState(k, name), null)
+    equal(k.cloudflare.zone(name), null)
     equal(await claims(name, us.eids[mine]), [])
     await ours.tool('domain_attach', { space: mine, hostname: `www.${name}` })
     ok(await k.dir.hostname(`www.${name}`))
@@ -435,7 +431,7 @@ test('a connected domain takes its zone along as it moves space', async () => {
     app: 'menu',
     hostname: name,
   })
-  let original = await zoneState(k, name)
+  let original = k.cloudflare.zone(name)
   if (!original) throw new Error('Expected the original zone')
   ok(original.account != env.CF_ACCOUNT)
   await ours.tool('app_transfer', { space: mine, app: 'menu', to: second })
@@ -457,26 +453,26 @@ test('a connected domain takes its zone along as it moves space', async () => {
   await accepted.body?.cancel()
   let [moved] = await claims(name, them.eids[neighbor])
   equal((moved.domain_zone as { account: string }).account, original.account)
-  equal(await zoneState(k, name), original)
+  equal(k.cloudflare.zone(name), original)
 })
 
 test('a purge of the bare name leaves www and mail answering, and the last name takes the zone', async () => {
   let name = `${unique('own')}.com`
   let www = `www.${name}`
-  await dnsMx(k, name, '10 mx.fastmail.com.')
+  k.dns.mx(name, '10 mx.fastmail.com.')
   await ours.tool('domain_connect', { space: mine, hostname: name })
-  await zoneState(k, name, { status: 'active' })
+  k.cloudflare.zone(name, { status: 'active' })
   await ours.tool('domain_status', { space: mine, hostname: name })
-  let held = async () => (await zoneRecords(k)).filter((r) => r.includes(name))
-  ok((await held()).includes(`CNAME ${name} origin.saas.yaks.app`))
+  let held = () => k.cloudflare.records().filter((r) => r.includes(name))
+  ok(held().includes(`CNAME ${name} origin.saas.yaks.app`))
 
   await ours.tool('domain_detach', { space: mine, hostname: name })
   let first = await purged(name)
   ok(!first.page.includes('every DNS record'), first.page)
   ok(first.page.includes('stays until the last name'), first.page)
   ok(first.done.includes('stays here'), first.done)
-  ok(await zoneState(k, name))
-  let left = await held()
+  ok(k.cloudflare.zone(name))
+  let left = held()
   ok(left.includes(`CNAME ${www} origin.saas.yaks.app`), left.join('\n'))
   ok(left.includes(`MX ${name} mx.fastmail.com`), left.join('\n'))
   ok(!left.includes(`CNAME ${name} origin.saas.yaks.app`), left.join('\n'))
@@ -484,7 +480,7 @@ test('a purge of the bare name leaves www and mail answering, and the last name 
   await ours.tool('domain_detach', { space: mine, hostname: www })
   let last = await purged(www)
   ok(last.page.includes(`every DNS record we hold for ${name}`), last.page)
-  equal(await zoneState(k, name), null)
+  equal(k.cloudflare.zone(name), null)
   equal(await claims(name, us.eids[mine]), [])
   // The name is free to connect again.
   await ours.tool('domain_connect', { space: mine, hostname: name })
@@ -508,8 +504,8 @@ test('the hourly sweep writes a zone only the site of the space it was made for'
     space: neighbor,
     hostname: freed,
   })
-  await zoneState(k, own, { status: 'active' })
-  await zoneState(k, freed, { status: 'active' })
+  k.cloudflare.zone(own, { status: 'active' })
+  k.cloudflare.zone(freed, { status: 'active' })
   await stamp(env, {
     entities: [{
       entity: { eid: derivedEid('domain zone sweep') },
@@ -518,7 +514,7 @@ test('the hourly sweep writes a zone only the site of the space it was made for'
     }],
   })
   await k.settled()
-  let written = (await zoneRecords(k)).filter((r) => r.startsWith('CNAME '))
+  let written = k.cloudflare.records().filter((r) => r.startsWith('CNAME '))
   ok(written.includes(`CNAME ${own} origin.saas.yaks.app`), written.join('\n'))
   ok(!written.some((r) => r.startsWith(`CNAME ${freed} `)), written.join('\n'))
 })
@@ -560,7 +556,7 @@ test('erasing an app leaves its domains with the space', async () => {
     [us.eids[mine], null],
     [us.eids[mine], null],
   ])
-  ok(await zoneState(k, name))
+  ok(k.cloudflare.zone(name))
   let status = await ours.tool('domain_status', {
     space: mine,
     hostname: name,
@@ -572,7 +568,7 @@ test('erasing an app leaves its domains with the space', async () => {
   let kept = (await k.dir.hosts({ eid: us.eids[mine] }))
     .find((h) => h.name == attachedName)
   equal([kept?.space, kept?.serves], [us.eids[mine], null])
-  ok(await attached(k, attachedName))
+  ok(k.cloudflare.attached(attachedName))
   await ours.tool('domain_attach', {
     space: mine,
     hostname: attachedName,
@@ -584,7 +580,7 @@ test('erasing an app leaves its domains with the space', async () => {
   )
   await ours.tool('domain_detach', { space: mine, hostname: attachedName })
   await purged(attachedName)
-  equal(await attached(k, attachedName), false)
+  equal(k.cloudflare.attached(attachedName), false)
 })
 
 test('erasing a space names its connected domains, then frees them', async () => {
@@ -615,7 +611,7 @@ test('erasing a space names its connected domains, then frees them', async () =>
     said.includes(`every DNS record we hold for ${name}`),
     said.slice(said.indexOf('<main')),
   )
-  ok(await zoneState(k, name))
+  ok(k.cloudflare.zone(name))
   let pressed = await k.at('yaks.app', `/space/${closing}/delete`, {
     method: 'POST',
     headers: {
@@ -627,7 +623,7 @@ test('erasing a space names its connected domains, then frees them', async () =>
   })
   await pressed.body?.cancel()
   equal(pressed.status, 200)
-  equal(await zoneState(k, name), null)
+  equal(k.cloudflare.zone(name), null)
   await onPlus(k, them.eids[neighbor])
   await connector(k, them.cookie).tool('domain_connect', {
     space: neighbor,

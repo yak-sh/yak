@@ -1,7 +1,8 @@
 // A public app's consent and notice delivery, through the kernel with captured mail.
 import { equal, ok, test } from '@yaks/testing'
 import { derivedEid } from '@yaks/graph/identity'
-import { connector, kernel, letters, meta, signIn } from './probe.ts'
+import { connector, kernel, meta, signIn } from './probe.ts'
+import { letters } from '../../packages/cloudflare-mail/testing.ts'
 
 let k = await kernel()
 let owner = await signIn(k)

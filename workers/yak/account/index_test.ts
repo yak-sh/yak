@@ -12,7 +12,6 @@ import {
   apexPost,
   fresh,
   onPlus,
-  registered,
   seed,
   tagged,
   WEBHOOK_SECRET,
@@ -101,7 +100,7 @@ test('yak-account registers and attaches a paid domain, and keeps connections', 
       line`.domain_order.name=${name}&.domain_registered`,
     )).length > 0, { timeout: 5_000 })
   await k.settled()
-  equal(Object.keys(await registered(k)), [name])
+  equal(Object.keys(k.cloudflare.registered()), [name])
   equal(asked.filter((effect) => effect == 'register_domain').length, 1)
   let [host] = await meta(env).query(line`.hostname.name=${name}&?verified`)
   equal(!!host?.verified, true)

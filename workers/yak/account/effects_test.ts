@@ -16,16 +16,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { appStore } from '../directory.ts'
 import type { Env } from '../env.ts'
 import { events, graphed } from '../operator-event-probe.ts'
-import {
-  attached,
-  connector,
-  dnsTxt,
-  domainDropped,
-  domainState,
-  onPlus,
-  seed,
-  unique,
-} from '../probe.ts'
+import { connector, onPlus, seed, unique } from '../probe.ts'
 import { meta } from '../speaks.ts'
 import { staffed } from '../staff-probe.ts'
 import { ai, heldConnection, vaulted } from '../testing.ts'
@@ -161,7 +152,7 @@ test('yak-account gives a running app a connection as it is linked, and again as
   let { store } = (await k.dir.app(home, 'club'))!
   let script = store!.replaceAll(/[^a-zA-Z0-9-]/g, '_')
   let made = await fetch(
-    `${k.cloudflare}/accounts/account/workers/dispatch/namespaces/yak-apps/scripts/${script}`,
+    `${k.env.WORKERS_API}/accounts/account/workers/dispatch/namespaces/yak-apps/scripts/${script}`,
     { method: 'PUT', body: '' },
   )
   equal(made.status, 200)
@@ -215,16 +206,16 @@ test('yak-account turns a waiting domain live, and sets a live one its provider 
   let kept = async () =>
     (await k.dir.hosts({ eid: space })).find((h) => h.name == host)!
   ok((await kept()).stage != 'active')
-  let { name, value } = (await domainState(k, host)).ownership_verification!
-  await dnsTxt(k, name, value)
+  let { name, value } = k.cloudflare.hostname(host).ownership_verification!
+  k.dns.txt(name, value)
   await ring('domains')
   ok(heard.includes('sweep_waiting_domains'))
   equal((await kept()).stage, 'active')
-  await domainDropped(k, host)
-  equal(await attached(k, host), false)
+  k.cloudflare.drop(host)
+  equal(k.cloudflare.attached(host), false)
   await ring('live_domains')
   ok(heard.includes('sweep_live_domains'))
-  equal(await attached(k, host), true)
+  equal(k.cloudflare.attached(host), true)
 })
 
 test("yak-account names a guest's rows as theirs once they sign in", async () => {

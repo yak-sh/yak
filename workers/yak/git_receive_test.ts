@@ -24,13 +24,13 @@ import {
   client,
   connector,
   kernel,
-  letters,
   meta,
   seed,
   txt,
   unique,
   vocabFile,
 } from './probe.ts'
+import { letters } from '../../packages/cloudflare-mail/testing.ts'
 import type { Comp } from '@yaks/graph'
 
 let k = await kernel()

@@ -10,15 +10,8 @@ import { events } from './operator-event-probe.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { cameSays, type Funnel } from '@yaks/visits/funnel'
-import {
-  accepted,
-  authorizing,
-  connector,
-  fresh,
-  letter,
-  mailed,
-  signIn,
-} from './probe.ts'
+import { accepted, authorizing, connector, fresh, signIn } from './probe.ts'
+import { letter, mailed } from '../../packages/cloudflare-mail/testing.ts'
 import type { Env } from './env.ts'
 import { arrivals, forgotten } from '@yaks/visits/arrivals'
 import { KERNEL } from '@yaks/store/meta'

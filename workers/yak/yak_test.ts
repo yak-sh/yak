@@ -23,7 +23,6 @@ import {
   client,
   connector,
   kernel,
-  letter,
   meta,
   owned,
   seed,
@@ -31,6 +30,7 @@ import {
   signIn,
   unique,
 } from './probe.ts'
+import { letter } from '../../packages/cloudflare-mail/testing.ts'
 
 // What the apex says about itself, read from the page the apex serves rather
 // than pinned a second time here (T-34319). A copy of the copy goes red the

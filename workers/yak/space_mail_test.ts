@@ -1,9 +1,9 @@
 // A Plus plan space has mail at its subdomain from the first time it uses
 // mail (D-415): its first letter sets the mail domain up at the provider
 // (probe.ts `mailDomains`) and writes its records and the space's own AAAA
-// record in the zone (probe.ts `zoneRecords`). A free space keeps
-// `<space>@yaks.app`. Where a letter there lands, and the address a reply
-// leaves from, are inbox_test.ts's.
+// record in the zone (`records` of @yaks/cloudflare's stand-in). A free space
+// keeps `<space>@yaks.app`. Where a letter there lands, and the address a
+// reply leaves from, are inbox_test.ts's.
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { test, until } from '@yaks/testing'
 import { MailPending } from '@yaks/host/senders'
@@ -13,18 +13,17 @@ import { memoryBucket } from '../../packages/blob/testing.ts'
 import { domainsApi } from '../../packages/resend/testing.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import {
-  arrives,
   client,
-  cloudflare,
   connector,
+  endpoint,
   fresh,
   meta,
   onPlus,
-  rfc822,
   seed,
   unique,
-  zoneRecords,
 } from './probe.ts'
+import { cloudflare } from '../../packages/cloudflare/testing.ts'
+import { arrives, rfc822 } from '../../packages/cloudflare-mail/testing.ts'
 import type { Env } from './env.ts'
 import { mailDomains, spaceMail } from './mail-domains.ts'
 
@@ -73,7 +72,7 @@ test("a Plus plan space's first letter sets its subdomain up for mail, and a fre
     let name = `${plus}.yaks.app`
     assertEquals(held(), [name])
     assertEquals(
-      (await zoneRecords(k)).filter((r) => r.includes(name)),
+      k.cloudflare.records().filter((r) => r.includes(name)),
       recordsOf(name),
     )
     assertEquals(await mailOf(eids[plus]), { name, via: 'resend' })
@@ -120,7 +119,7 @@ test("a Plus plan space's first letter sets its subdomain up for mail, and a fre
 })
 
 test("erasing a space removes its subdomains' mail, but not one another space has taken", async () => {
-  let cf = cloudflare()
+  let account = cloudflare(), cf = endpoint(account.fetch)
   let api = domainsApi('a-token')
   let env = {
     CF_ZONE: 'zone',
@@ -129,7 +128,6 @@ test("erasing a space removes its subdomains' mail, but not one another space ha
     RESEND_FIXTURE_TOKEN: 'a-token',
     MAIL_FETCH: api.fetch,
   }
-  let k = { cloudflare: cf.url }
   let space = (slug: string, slugs: string[] = []) =>
     ({ eid: slug, slug, slugs, tier: 'plus', mail: null }) as unknown as Space
   // Each subdomain set up as a space's first letter sets it up.
@@ -153,11 +151,12 @@ test("erasing a space removes its subdomains' mail, but not one another space ha
   }
   await spaceMail(env, dir).remove(ada)
   assertEquals([...api.held.values()].map((d) => d.name), ['taken.yaks.app'])
-  assertEquals(await zoneRecords(k), recordsOf('taken.yaks.app'))
+  assertEquals(account.records(), recordsOf('taken.yaks.app'))
 })
 
 test('erasing a space leaves its mail removals with the box, a former name without mail included', async () => {
-  let cf = cloudflare(), { bucket } = memoryBucket()
+  let account = cloudflare(), cf = endpoint(account.fetch)
+  let { bucket } = memoryBucket()
   let env = {
     CF_ZONE: 'zone',
     CF_DNS_TOKEN: 'a-token',
@@ -188,5 +187,5 @@ test('erasing a space leaves its mail removals with the box, a former name witho
     'remove/before.yaks.app',
     `remove/${name}`,
   ])
-  assertEquals(await zoneRecords({ cloudflare: cf.url }), [])
+  assertEquals(account.records(), [])
 })

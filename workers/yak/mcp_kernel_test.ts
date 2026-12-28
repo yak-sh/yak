@@ -31,7 +31,6 @@ import {
   client,
   connector,
   kernel,
-  letters,
   meta,
   reach,
   seed,
@@ -41,6 +40,7 @@ import {
   vocabFile,
   wrote,
 } from './probe.ts'
+import { letters } from '../../packages/cloudflare-mail/testing.ts'
 import { hearing, HELLO, minted } from './mcp-probe.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { storeName } from './directory.ts'

@@ -117,17 +117,14 @@ import { stamp } from '@yaks/workerd/worker-version'
 import { SEAT, seated, seatOf } from './build-door.ts'
 import { blockers } from '@yaks/connections/blockers'
 import {
-  attach,
-  cloudflare,
   connector,
-  dnsTxt,
-  domainState,
   endpoint,
   kernel,
   meta,
   onPlus,
   pressPeople,
   seed,
+  services,
   signIn,
   unique,
 } from './probe.ts'
@@ -488,7 +485,7 @@ test('a tab attaches a domain its person already owns, lists the records to add,
     `${host} is attached. Its DNS records are under Set it up myself, on its row in Your domains.`,
   )
   let [listed] = domainsOf(done.body)
-  let challenge = (await domainState(k, host)).ownership_verification!
+  let challenge = k.cloudflare.hostname(host).ownership_verification!
   equal([listed.name, listed.destination, listed.stage], [
     host,
     recipes,
@@ -505,7 +502,7 @@ test('a tab attaches a domain its person already owns, lists the records to add,
   )
   // Its TXT record arrives. The check a tab drawn earlier still sends on a
   // timer looks at nothing; loading the page looks.
-  await dnsTxt(k, challenge.name, challenge.value)
+  k.dns.txt(challenge.name, challenge.value)
   let checked = await act('checkDomain', {})
   equal([checked.status, checked.body], [200, []])
   let kept = (await k.dir.hosts({ eid: space })).find((h) => h.name == host)!
@@ -1380,7 +1377,7 @@ test('a page socket pushes presence to confirmed friends through hibernation and
 })
 
 test('a page left open on a waiting domain asks Cloudflare and DNS nothing, whatever is written', async () => {
-  let cf = cloudflare()
+  let cf = services()
   let outside: string[] = []
   // The stand-in behind a door that writes down what reaches it.
   let counted = endpoint((req) => {
@@ -1397,12 +1394,12 @@ test('a page left open on a waiting domain asks Cloudflare and DNS nothing, what
   let { env } = runtime
   let { dir, space, app } = await seeded(env)
   let name = 'www.oak.test'
-  await attach({ cloudflare: cf.url }, name)
+  await cf.cloudflare.attach(name)
   let eid = crypto.randomUUID()
   let host = (hostname: Record<string, unknown>) =>
     dir.stamp({ entities: [{ entity: { eid }, hostname }] })
   // The row holds its ownership challenge, as domain_attach keeps it.
-  let verification = (await domainState({ cloudflare: cf.url }, name))
+  let verification = cf.cloudflare.hostname(name)
     .ownership_verification
   await host({ name, serves: app.eid, stage: 'pending', verification })
   let undo = wired(runtime)
@@ -1440,7 +1437,7 @@ test('a page left open on a waiting domain asks Cloudflare and DNS nothing, what
     // The ownership record arrives, so any look from here would turn the
     // domain live.
     let txt = domain().records!.find((r) => r.type == 'TXT')!
-    await dnsTxt({ cloudflare: cf.url }, txt.name, txt.value)
+    cf.dns.txt(txt.name, txt.value)
     // A write elsewhere, then one that moves the domain: the page is drawn
     // again from the rows, and again after the directory has slept.
     await dir.stamp({

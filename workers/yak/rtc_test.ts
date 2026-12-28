@@ -1,5 +1,5 @@
 // Voice through an app's own door (@yaks/serving/app-rtc, D-40615), with Cloudflare Realtime
-// stood in for (probe.ts `cloudflare`): whom the door lets call, that a
+// stood in for (@yaks/rtc's `sfu`): whom the door lets call, that a
 // renewal counts what a call hears on the space's meter, that a spent
 // allowance refuses a new call, and that a lease nobody renewed closes its
 // call at Realtime.
@@ -7,7 +7,8 @@ import { assert, assertEquals } from '@std/assert'
 import { test, until } from '@yaks/testing'
 import { monthlyBudget, STARTER } from '@yaks/platform/plans'
 import { monthOf } from '@yaks/billing/meter'
-import { cloudflare, type Track } from './probe.ts'
+import { endpoint } from './probe.ts'
+import { sfu, type Track } from '../../packages/rtc/testing.ts'
 import { fetch as appFetch } from './apps.ts'
 import { appStore } from './directory.ts'
 import { KERNEL } from '@yaks/store/meta'
@@ -16,7 +17,7 @@ import { platform, preparedPlatform as directory } from './testing.ts'
 import { meta as platformMeta } from './speaks.ts'
 
 test("an app's voice door calls for its members, and for visitors where it opens voice", async () => {
-  let cf = cloudflare()
+  let cf = endpoint(sfu().fetch)
   try {
     await using p = directory(SECRET, {
       REALTIME_APP: 'app',
@@ -115,7 +116,7 @@ test("an app's voice door calls for its members, and for visitors where it opens
 })
 
 test('a lease nobody renewed closes its call at Realtime and drops its row', async () => {
-  let cf = cloudflare()
+  let cf = endpoint(sfu().fetch)
   let p = platform('a probe secret', {
     REALTIME_APP: 'app',
     REALTIME_TOKEN: 'a-token',

@@ -8,13 +8,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import {
-  attached,
   connector,
-  dnsMx,
-  dnsNs,
-  dnsTxt,
-  domainDropped,
-  domainState,
   fresh,
   type Kernel,
   kernel,
@@ -51,7 +45,7 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
       agent.tool('domain_status', { space: ada, hostname })
 
     for (let name of [bare, taken]) {
-      await dnsNs(k, name, 'ada.ns.cloudflare.com')
+      k.dns.ns(name, 'ada.ns.cloudflare.com')
     }
     // No MX: mail is at the domain, and its records follow the web's.
     let said = await attach(bare)
@@ -66,12 +60,12 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
       await status(bare),
       `… mail: 0 of 5 records at ${bare} have arrived.`,
     )
-    let proof = (await domainState(k, bare)).ownership_verification!
-    await dnsTxt(k, proof.name, proof.value)
+    let proof = k.cloudflare.hostname(bare).ownership_verification!
+    k.dns.txt(proof.name, proof.value)
     // Once live, keep checking its mail even if DNS no longer identifies the
     // provider as one that can set up a new bare name by hand.
     await status(bare)
-    await dnsNs(k, bare, 'dns1.namecheaphosting.com.')
+    k.dns.ns(bare, 'dns1.namecheaphosting.com.')
     api.arrive(bare)
     assertStringIncludes(
       await status(bare),
@@ -79,7 +73,7 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     )
 
     // An MX already there: mail.<domain>, and their mailboxes keep working.
-    await dnsMx(k, taken, '10 mx.elsewhere.example.')
+    k.dns.mx(taken, '10 mx.elsewhere.example.')
     let beside = await attach(taken, 'recipes')
     assertStringIncludes(beside, `Mail is at mail.${taken}`)
     assertStringIncludes(beside, `Every address at mail.${taken} reaches`)
@@ -118,10 +112,10 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     // name is never released.
     let space = (await k.dir.space(ada))!
     let original = (await k.dir.hosts(space)).find((h) => h.name == bare)!
-    await domainDropped(k, bare)
-    assert(!await attached(k, bare))
+    k.cloudflare.drop(bare)
+    assert(!k.cloudflare.attached(bare))
     let repaired = await status(bare)
-    assert(await attached(k, bare))
+    assert(k.cloudflare.attached(bare))
     assert(!repaired.includes('→  origin'), repaired)
     assertStringIncludes(
       repaired,

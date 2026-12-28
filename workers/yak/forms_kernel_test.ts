@@ -2,7 +2,8 @@ import type { Comp } from '@yaks/graph'
 import { consentEid } from '@yaks/phone'
 import { equal, ok, test } from '@yaks/testing'
 import { addressOf, START } from '@yaks/blob'
-import { connector, kernel, letters, meta, signIn } from './probe.ts'
+import { connector, kernel, meta, signIn } from './probe.ts'
+import { letters } from '../../packages/cloudflare-mail/testing.ts'
 
 let k = await kernel(), owner = await signIn(k)
 let agent = connector(k, owner.cookie)

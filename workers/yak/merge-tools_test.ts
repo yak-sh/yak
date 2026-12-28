@@ -2,15 +2,8 @@
 // uploads into another app of the space, first as a plan and then for real.
 import { cleanup, equal, ok, test, throws, until } from '@yaks/testing'
 import { shaOf } from '@yaks/blob/upload-address'
-import {
-  accepted,
-  connector,
-  fresh,
-  letters,
-  seed,
-  signIn,
-  unique,
-} from './probe.ts'
+import { accepted, connector, fresh, seed, signIn, unique } from './probe.ts'
+import { letters } from '../../packages/cloudflare-mail/testing.ts'
 
 let k = await fresh()
 cleanup(() => k.stop())

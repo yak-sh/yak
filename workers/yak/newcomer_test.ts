@@ -15,15 +15,8 @@ import {
 import { parseHTML } from 'linkedom'
 import { cleanup, test } from '@yaks/testing'
 import type { Tool } from '@yaks/graph'
-import {
-  authorizing,
-  client,
-  connector,
-  fresh,
-  letters,
-  mailed,
-  pressPeople,
-} from './probe.ts'
+import { authorizing, client, connector, fresh, pressPeople } from './probe.ts'
+import { letters, mailed } from '../../packages/cloudflare-mail/testing.ts'
 import type { Env } from './env.ts'
 import { dollars } from '@yaks/text/money'
 import { atCeiling, unaffordable, UNKEPT } from '@yaks/billing/standing'

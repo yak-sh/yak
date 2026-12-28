@@ -10,17 +10,15 @@ import { parseHTML } from 'linkedom'
 import {
   apexPost,
   connector,
-  letter,
   meta,
   onPlus,
   reach,
-  registered,
   seed,
   spaceAct,
   tagged,
   WEBHOOK_SECRET,
-  zoneRecords,
 } from './probe.ts'
+import { letter } from '../../packages/cloudflare-mail/testing.ts'
 import { stamp } from './directory.ts'
 import { domainOffers, offersOf } from '@yaks/dashboard/space-pages'
 import type { DomainOffer } from '@yaks/domains/pages'
@@ -91,8 +89,8 @@ test('a paid domain registers once, attaches to its app with its DNS written, an
   let host = (await k.dir.hosts((await k.dir.at(space))!))
     .find((h) => h.name == name)!
   equal([host.serves, !!host.verified], [app.eid, true])
-  equal(await registered(k), { [name]: { auto_renew: true } })
-  let written = (await zoneRecords(k)).filter((r) => r.includes(name))
+  equal(k.cloudflare.registered(), { [name]: { auto_renew: true } })
+  let written = k.cloudflare.records().filter((r) => r.includes(name))
   ok(written.includes(`CNAME ${name} origin.saas.yaks.app`), written.join('\n'))
   ok(written.some((r) => r.startsWith(`TXT _cf-custom-hostname.${name}`)))
 
@@ -106,7 +104,7 @@ test('a paid domain registers once, attaches to its app with its DNS written, an
   ) {
     await plan(tier, per)
     await k.settled()
-    equal(await registered(k), { [name]: { auto_renew } })
+    equal(k.cloudflare.registered(), { [name]: { auto_renew } })
   }
 })
 
@@ -153,7 +151,7 @@ test('a sandbox payment and a second checkout for a taken name are refunded once
     `cafe bought ${name}`,
   )
   await k.settled()
-  equal(await registered(k), {})
+  equal(k.cloudflare.registered(), {})
   // A live order for the name, refused and refunded before the next is paid.
   let at = new Date(0).toISOString()
   await stamp(env, {
@@ -182,7 +180,7 @@ test('a sandbox payment and a second checkout for a taken name are refunded once
     `diner bought ${name}`,
   )
   await k.settled()
-  equal(await registered(k), { [name]: { auto_renew: false } })
+  equal(k.cloudflare.registered(), { [name]: { auto_renew: false } })
   equal(refunds, ['pi_cs_sandbox 1044', 'pi_cs_diner 1044'])
   let host = (await k.dir.hosts((await k.dir.at(eids.cafe))!))
     .find((h) => h.name == name)!
@@ -223,7 +221,7 @@ test('erasing a space keeps a domain it bought for the next space its owner make
   await k.settled()
   let held = await k.dir.hostname(name)
   equal([held?.space, held?.serves], [undefined, null])
-  equal(await registered(k), { [name]: { auto_renew: false } })
+  equal(k.cloudflare.registered(), { [name]: { auto_renew: false } })
 
   await agent.tool('space_new', { slug: 'forge-two', title: 'Forge' })
   await k.settled()
@@ -332,7 +330,7 @@ test('Domains quotes checkout, changes the destination, and transfers ownership 
   equal(sent.get('metadata[serves]'), null)
   equal(sent.get('metadata[renews]'), '1044')
   equal(new URL(sent.get('success_url')!).pathname, path)
-  equal(await registered(k), {})
+  equal(k.cloudflare.registered(), {})
 
   await delivered(
     apexPost(k),
@@ -371,7 +369,7 @@ test('Domains quotes checkout, changes the destination, and transfers ownership 
   equal((await k.dir.serves(name))?.app?.eid, two.eid)
   equal((await point('')).status, 200)
   equal(await k.dir.serves(name), null)
-  equal(await registered(k), { [name]: { auto_renew: false } })
+  equal(k.cloudflare.registered(), { [name]: { auto_renew: false } })
 
   let bill = await read('/manage/studio/billing')
   ok(bill.includes('Domain renewals'), bill)
@@ -415,7 +413,7 @@ test('Domains quotes checkout, changes the destination, and transfers ownership 
     }],
   })
   await k.settled()
-  equal(await registered(k), { [name]: { auto_renew: true } })
+  equal(k.cloudflare.registered(), { [name]: { auto_renew: true } })
   ok((await accept(cookie)).status != 303)
   equal((await k.dir.serves(name))?.space.eid, space.eid)
   equal((await accept(recipient.cookie)).status, 303)
@@ -425,7 +423,7 @@ test('Domains quotes checkout, changes the destination, and transfers ownership 
   equal((await k.dir.hostname(name))?.space, target.eid)
   equal((await k.dir.domainOrders(space)).length, 0)
   equal((await k.dir.domainOrders(target))[0]?.order.bought_by, space.eid)
-  equal(await registered(k), { [name]: { auto_renew: false } })
+  equal(k.cloudflare.registered(), { [name]: { auto_renew: false } })
   ok(!(await read('/manage/studio/billing')).includes(name))
   let receiving = await (await k.at('yaks.app', '/manage/receiving/billing', {
     headers: { cookie: recipient.cookie },
@@ -532,7 +530,7 @@ for (
       domains.getElementById(first)!.textContent!.includes('Included domain'),
       domains.getElementById(first)!.textContent!,
     )
-    equal(await registered(k), {
+    equal(k.cloudflare.registered(), {
       [first]: { auto_renew: true },
       [second]: { auto_renew: false },
     })
@@ -593,7 +591,7 @@ for (
     ok(other.textContent!.includes('$10.44 to renew at the registrar'))
     await plan('free')
     await k.settled()
-    equal(await registered(k), {
+    equal(k.cloudflare.registered(), {
       [first]: { auto_renew: false },
       [second]: { auto_renew: true },
     })

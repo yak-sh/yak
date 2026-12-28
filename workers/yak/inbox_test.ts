@@ -20,17 +20,12 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test, until } from '@yaks/testing'
 import { monthOf } from '@yaks/billing/meter'
+import { client, connector, kernel, meta, seed, unique } from './probe.ts'
 import {
   arrives,
-  client,
-  connector,
-  kernel,
   letters,
-  meta,
   rfc822,
-  seed,
-  unique,
-} from './probe.ts'
+} from '../../packages/cloudflare-mail/testing.ts'
 
 type Row = {
   kind: string

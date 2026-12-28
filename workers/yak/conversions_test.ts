@@ -2,7 +2,8 @@
 // through the kernel's own doors: a page of the site, then a sign-up.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { kernel, mailed, toldMeta, unique } from './probe.ts'
+import { kernel, unique } from './probe.ts'
+import { mailed } from '../../packages/cloudflare-mail/testing.ts'
 import { COOKIE } from '@yaks/visits/platform-arrival'
 
 let BROWSER =
@@ -16,10 +17,13 @@ type Event = {
 
 test('a visit an ad brought is told as a page seen, and its sign-up as a registration', async () => {
   let k = await kernel()
-  let before = toldMeta(k).length
+  let before = k.conversions.told().length
   let told = async () => {
     await k.settled()
-    return toldMeta(k).slice(before) as { token: string; event: Event }[]
+    return k.conversions.told().slice(before) as {
+      token: string
+      event: Event
+    }[]
   }
   let ip = '203.0.113.9'
   let page = await k.at(k.host, '/?fbclid=Ab1&utm_source=meta', {
@@ -84,7 +88,7 @@ test('a visit an ad brought is told as a page seen, and its sign-up as a registr
 test('every apex page an ad lands on keeps its arrival and is told as a page seen', async () => {
   let k = await kernel()
   for (let path of ['/login', '/docs', '/pricing', '/manage']) {
-    let before = toldMeta(k).length
+    let before = k.conversions.told().length
     let page = await k.at(k.host, `${path}?fbclid=Ab1&utm_source=meta`, {
       redirect: 'manual',
       headers: { 'user-agent': BROWSER },
@@ -96,7 +100,7 @@ test('every apex page an ad lands on keeps its arrival and is told as a page see
       path,
     )
     await k.settled()
-    let views = toldMeta(k).slice(before)
+    let views = k.conversions.told().slice(before)
       .map(({ event }) => [event.event_name, event.event_source_url])
     assertEquals(
       views,

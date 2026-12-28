@@ -11,7 +11,6 @@ import { afterAll, cleanup, clock } from '@yaks/testing'
 import { COOKIE } from '@yaks/platform/cookie'
 import { sign, verify } from '@yaks/identity/token'
 import { unsealed } from '@yaks/member/invite'
-import type { Custom } from '@yaks/cloudflare/hostnames'
 import type { Command } from './declared.ts'
 import type { Bundle } from '@yaks/graph'
 import { DIRECTORY_STALL } from '@yaks/workerd/defects-runtime'
@@ -32,16 +31,20 @@ import { valueIn } from '@yaks/tools/value'
 import { endpoints } from './endpoints.ts'
 import { delivered, fakeSub } from '@yaks/stripe/testing'
 import { domainsApi } from '../../packages/resend/testing.ts'
+import { cloudflare } from '../../packages/cloudflare/testing.ts'
+import {
+  letter,
+  letters,
+  type Mailbox,
+  mailed,
+  sending,
+} from '../../packages/cloudflare-mail/testing.ts'
+import { resolver } from '../../packages/domains/testing.ts'
+import { sfu } from '../../packages/rtc/testing.ts'
+import { conversions } from '../../packages/visits/testing.ts'
 import { Ajv } from 'ajv'
 import { run as jq } from '@gabrielbryk/jq-ts'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
-
-type Log = {
-  mail: Map<string, Letter[]>
-  delivered: EventTarget
-  conversions: { data: Record<string, unknown>[]; access_token: string }[]
-}
-let logs = new Map<string, Log>()
 
 // Compile each schema when a reply uses it. Most tests call only a few of the
 // listed tools, and connectors for other callers can share these validators.
@@ -74,15 +77,19 @@ let somewhere = () => ({ 'cf-connecting-ip': `198.18.${byte()}.${byte()}` })
 export let driven = (
   base: string,
   secret: string,
-  log: string,
   host: string,
-  cloudflare: string,
+  { cloudflare, dns, mail, conversions }: Omit<
+    ReturnType<typeof services>,
+    'url' | 'stop'
+  >,
 ) => ({
   base,
   secret,
-  log,
   host,
   cloudflare,
+  dns,
+  mail,
+  conversions,
   at: (at: string, path: string, init: RequestInit = {}) => {
     // A body of bytes says its length on the wire; a Request made here
     // doesn't.
@@ -257,8 +264,6 @@ export type Kernel = Door & {
   ceiling: (store: string) => Ceiling
 }
 
-type Mailbox = Pick<Kernel, 'log'> & Partial<Pick<Kernel, 'deliveries'>>
-
 let afterReply = new WeakMap<Response, ReadonlySet<Promise<void>>>()
 let noDeliveries: ReadonlySet<Promise<void>> = new Set()
 let retainIn = (pending: Set<Promise<void>>, work: Promise<void>) => {
@@ -307,10 +312,10 @@ let account =
 /**
  * The test kernel's settings, its own and never the deploy's `[vars]`: a test
  * sees what is written here and what it asks for, so changing production's
- * wrangler.toml can't reach one. Each service is a stand-in in this file, and
+ * wrangler.toml can't reach one. Each service is a stand-in (`services`), and
  * each name is one no deploy holds.
  */
-export let vars = (secret: string, cloudflare: string) => ({
+export let vars = (secret: string, outside: string) => ({
   LOCAL_DEV: '1',
   ENVIRONMENT: 'test',
   SESSION_SECRET: secret,
@@ -319,25 +324,25 @@ export let vars = (secret: string, cloudflare: string) => ({
   DISPATCH_NAMESPACE: 'yak-apps',
   VIEWS_DATASET: 'yak_views',
   MAIL_TOKEN: 'a-token',
-  MAIL_API: cloudflare,
+  MAIL_API: outside,
   CF_ZONE: 'zone',
   CF_HOSTNAMES_TOKEN: 'a-token',
   CF_DNS_TOKEN: 'a-token',
-  HOSTNAMES_API: cloudflare,
+  HOSTNAMES_API: outside,
   RESEND_FIXTURE_TOKEN: 'a-token',
-  DNS_API: `${cloudflare}/dns-query`,
+  DNS_API: `${outside}/dns-query`,
   STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
   STRIPE_CONNECT_WEBHOOK_SECRET: WEBHOOK_SECRET,
   OPENAI_APPS_CHALLENGE: CHALLENGE,
   REALTIME_APP: 'app',
   REALTIME_TOKEN: 'a-token',
-  REALTIME_API: cloudflare,
+  REALTIME_API: outside,
   CF_WORKERS_TOKEN: 'a-token',
-  WORKERS_API: cloudflare,
-  SOURCE_REPO: `${cloudflare}/source`,
+  WORKERS_API: outside,
+  SOURCE_REPO: `${outside}/source`,
   META_DATASET: 'dataset',
   META_CONVERSIONS_TOKEN: 'a-token',
-  META_API: `${cloudflare}/meta`,
+  META_API: `${outside}/meta`,
 })
 
 // The kernel's handler and graph bindings share the caller's process.
@@ -376,8 +381,7 @@ let boot = async (
     'yak/kernel': { ...facets['yak/kernel'], entry: undefined },
   }).default
   let secret = signed?.secret ?? crypto.randomUUID()
-  let log = crypto.randomUUID()
-  let cf = cloudflare(log, bindings.REGISTRAR_EXPIRY as string | undefined)
+  let outside = services(bindings.REGISTRAR_EXPIRY as string | undefined)
   let domains = domainsApi('a-token')
   let views = dataset()
   let model = ai([]) as Env['AI']
@@ -391,11 +395,11 @@ let boot = async (
   let p = lasting(
     secret,
     {
-      ...vars(secret, cf.url),
+      ...vars(secret, outside.url),
       // What the runtime binds beside the config: this deploy's id, and the
       // `send_email` binding an app's letters leave through.
       CF_VERSION_METADATA: { id: PROBE_DEPLOY },
-      MAIL: cf.binding,
+      MAIL: outside.mail.binding,
       // Resend's Domains API, stood in for; every other call a mail provider
       // makes goes where it always went.
       MAIL_FETCH: (url: string, init: RequestInit) =>
@@ -483,10 +487,10 @@ let boot = async (
         await service.stop()
         await p[Symbol.asyncDispose]()
       } finally {
-        await cf.stop()
+        await outside.stop()
       }
     })()
-  let door = driven(service.url, secret, log, apex(), cf.url)
+  let door = driven(service.url, secret, apex(), outside)
   let deliveries = () => drained(held)
   try {
     // Opened now, before a test changes the bindings it was prepared under.
@@ -846,103 +850,6 @@ export let connector = (
   return { call, tool, send, answer, narrow }
 }
 
-// Every letter the kernel has sent to an address, oldest first. A letter
-// addressed to several readers appears in each reader's mailbox.
-export type Letter = {
-  from?: string
-  name?: string
-  to: string | string[]
-  subject: string
-  body: string
-  replyTo?: string
-}
-
-export let letters = (k: Pick<Kernel, 'log'>, to: string): Letter[] =>
-  (logs.get(k.log)?.mail.get(to) ?? []).map((l) => structuredClone(l))
-
-/** Every event Meta's Conversions API was sent (@yaks/visits/meta-ads), with the token
- * it came with. */
-export let toldMeta = (k: Pick<Kernel, 'log'>) =>
-  structuredClone(logs.get(k.log)?.conversions ?? [])
-    .flatMap(({ data, access_token }) =>
-      data.map((event) => ({
-        token: access_token,
-        event,
-      }))
-    )
-
-// Wait for this delivery, not for every unrelated alarm in the shared kernel.
-// A mover or an in-flight request elsewhere can remain active after this
-// letter was delivered; its lifetime cannot gate reading the receipt.
-let posted = async <T>(
-  k: Mailbox,
-  to: string,
-  find: () => T,
-  label: string,
-): Promise<NonNullable<T>> => {
-  let existing = find()
-  if (existing) return existing
-  let log = logs.get(k.log)
-  if (!log) throw new Error(`No mail log for ${label}`)
-  let { promise, resolve, reject } = Promise.withResolvers<NonNullable<T>>()
-  let found = () => {
-    let value = find()
-    if (value) resolve(value)
-  }
-  log.delivered.addEventListener(to, found)
-  let deadline = setTimeout(() => reject(new Error(`No ${label}`)), 20_000)
-  try {
-    // The observer can start delivery. The letter can arrive while it is
-    // still waiting on other requests.
-    if (k.deliveries) void Promise.resolve().then(k.deliveries).catch(reject)
-    return await promise
-  } finally {
-    clearTimeout(deadline)
-    log.delivered.removeEventListener(to, found)
-  }
-}
-
-// The latest letter to an address that says a thing, past the letters it had
-// already received, waited for. The pool sends a letter after the write that
-// asked for it commits, so a request that answered may not have sent its letter
-// yet: when an earlier letter says the same thing, `after` (the count of
-// `letters` taken before the request) is what makes this the request's own.
-export let letter = (
-  k: Mailbox,
-  to: string,
-  saying: string,
-  after = 0,
-) =>
-  posted(
-    k,
-    to,
-    () =>
-      letters(k, to).slice(after).findLast((l) =>
-        `${l.subject}\n${l.body}`.includes(saying)
-      ),
-    `a letter for ${to} saying ${saying}`,
-  )
-
-let DIGITS = /\b(\d{6})\b/
-
-// The code in the latest letter to an address that carries one, past the
-// letters already received before requesting another sign-in. Another letter
-// to the address (an invitation the pool sends after its write commits) can
-// land after the code's, so the newest letter is not always the code's.
-export let mailed = (
-  k: Mailbox,
-  to: string,
-  after = 0,
-) =>
-  posted(
-    k,
-    to,
-    () =>
-      letters(k, to).slice(after).map((l) => DIGITS.exec(l.subject)?.[1])
-        .findLast(Boolean) ?? '',
-    `a code letter for ${to}`,
-  )
-
 // An invitation's one click, the way its person makes it (invite.ts): the link
 // out of the latest invitation letter to that address, past `after` letters
 // (see `letter`), opened with `cookie` (or none). Answers the door's response,
@@ -987,31 +894,6 @@ export let accepted = async (
       `sealed ${JSON.stringify(sealed)}`,
   )
 }
-
-// Deliver an RFC 5322 letter directly through the kernel's email adapter.
-export let arrives = (
-  k: Kernel,
-  m: { from: string; to: string; raw: string },
-) =>
-  k.at(
-    k.host,
-    `/cdn-cgi/handler/email?from=${encodeURIComponent(m.from)}` +
-      `&to=${encodeURIComponent(m.to)}`,
-    { method: 'POST', body: m.raw },
-  )
-
-/**
- * One letter as it travels: headers, a blank line, the words. `Message-ID` and
- * `From` are defaulted because the runtime's local door refuses a message
- * missing either — it parses both to build the message it hands the handler —
- * and a letter in life always carries them.
- */
-export let rfc822 = (head: Record<string, string>, body: string) =>
-  Object.entries({
-    'Message-ID': `<${crypto.randomUUID()}@probe.example>`,
-    From: 'Someone <someone@probe.example>',
-    ...head,
-  }).map(([k, v]) => `${k}: ${v}`).join('\r\n') + `\r\n\r\n${body}`
 
 // A fixture name stays separate across invocations on the shared kernel.
 export let unique = (name: string) =>
@@ -1220,622 +1102,22 @@ export let seed = async (
   return { ...them, eids: Object.fromEntries(entries.flat()) }
 }
 
-// ---- Cloudflare's account API, stood in for (mail, domains, rtc, workers) --
-//
-// The conversations a kernel has with Cloudflare, over the API's
-// `{success, errors, result}` envelope. A letter sent through Email Sending,
-// by its API or its binding, is recorded in `log` for `letters`. And the three calls a domain makes — list by name,
-// create, delete — go to custom hostnames kept in memory. A hostname is
-// answered active, which is the state a domain reaches once the person's
-// record resolves; the words each step is read by are held against recorded
-// bytes in domains_test.ts, so what this is for is the other half: that the
-// tools attach, report and detach a domain end to end.
-//
-// Realtime's SFU (`/apps/…`) is its own API, not the envelope: sessions and
-// the tracks each holds, answered with a mid and an empty description, since
-// nothing here carries media. `GET` a session reads its tracks back, which is
-// how a test sees what the door opened and closed.
-// A worker upload keeps its script and secret names for later API calls.
-// Email Sending refuses every letter to an address at `refused.invalid`, for
-// a test of a letter that never leaves.
-let REFUSED = 'the destination address is not allowed'
-let refused = (to: string | string[]) =>
-  [to].flat().some((t) => t.endsWith('@refused.invalid'))
-
-export let cloudflare = (
-  log = crypto.randomUUID(),
-  registrarExpiry = new Date(Date.now() + 365 * 86_400_000).toISOString(),
-) => {
-  let logbook: Log = {
-    mail: new Map(),
-    delivered: new EventTarget(),
-    conversions: [],
-  }
-  logs.set(log, logbook)
-  let held = new Map<string, Custom>()
-  // Hostnames refused when asked for, and what is said of each.
-  let refusals = new Map<string, string>()
-  let dns = new Map<string, string[] | null>()
-  // How every lookup of a name and of those under it fails (`dnsDown`).
-  let down = new Map<string, 'servfail' | 'resolver'>()
-  // The records written in the platform's own zone (@yaks/cloudflare/subdomains), by their id.
-  let zone = new Map<string, Record<string, unknown> & { id: string }>()
-  let records = async (req: Request, url: URL, at: string, id?: string) => {
-    if (req.method == 'POST') {
-      let made = { ...await req.json(), id: crypto.randomUUID(), zone: at }
-      zone.set(made.id, made)
-      return ok(made)
-    }
-    if (req.method == 'DELETE' && id) {
-      zone.delete(id)
-      return ok({ id })
-    }
-    let { type, name } = Object.fromEntries(url.searchParams)
-    // Asked for by type and name, or every record of the one zone.
-    return ok(
-      [...zone.values()].filter((r) =>
-        type ? r.type == type && r.name == name : r.zone == at
-      ),
-    )
-  }
-  let ok = (result: unknown) => Response.json({ success: true, result })
-  // Cloudflare Registrar and the account's zones (@yaks/cloudflare/registrar):
-  // a name beginning `taken` is someone else's, every other one costs $10.44
-  // a year and registers at once; and each zone made is kept by its name.
-  let names = new Map<string, { auto_renew: boolean }>()
-  let accounts = new Map<
-    string,
-    { id: string; name: string; parent_organization_id: string }
-  >()
-  // A zone is pending until a test says its nameservers changed
-  // (`/probe/zone-status`).
-  let zones = new Map<string, Record<string, unknown> & { id: string }>()
-  let priced = (name: string) =>
-    name.startsWith('taken')
-      ? { name, registrable: false, reason: 'domain_unavailable' }
-      : {
-        name,
-        registrable: true,
-        tier: 'standard',
-        pricing: {
-          currency: 'USD',
-          registration_cost: '10.44',
-          renewal_cost: name.endsWith('.store')
-            ? '42.20'
-            : name.endsWith('.dev')
-            ? '12.20'
-            : '10.44',
-        },
-      }
-  let workflow = (name: string) => ({
-    domain_name: name,
-    state: 'succeeded',
-    completed: true,
-    context: {
-      registration: {
-        expires_at: registrarExpiry,
-        auto_renew: names.get(name)?.auto_renew,
-      },
-    },
+/** The outside services a kernel calls, each its package's own stand-in, behind
+ * one origin. A name registered expires at `expires`. */
+export let services = (expires?: string) => {
+  let api = cloudflare(expires), dns = resolver(), mail = sending()
+  let calls = sfu(), meta = conversions()
+  let { url, stop } = endpoint((req) => {
+    let { pathname } = new URL(req.url)
+    if (pathname == '/dns-query') return dns.fetch(req)
+    if (pathname.startsWith('/meta/')) return meta.fetch(req)
+    if (pathname.startsWith('/apps/')) return calls.fetch(req)
+    if (pathname.endsWith('/email/sending/send')) return mail.fetch(req)
+    // The source repository has no branches.
+    if (pathname == '/source.git/git-upload-pack') return new Response('0000')
+    return api.fetch(req)
   })
-  let missing = () =>
-    Response.json({ success: false, errors: [{ message: 'not found' }] }, {
-      status: 404,
-    })
-  let registrar = async (req: Request, url: URL) => {
-    let path = url.pathname
-    if (path == '/accounts' && req.method == 'POST') {
-      let { name, unit } = await req.json()
-      let key = req.headers.get('idempotency-key')
-      if (
-        !key || unit?.id != 'unit' ||
-        req.headers.get('authorization') != 'Bearer tenant-token'
-      ) return missing()
-      let account = accounts.get(key) ?? {
-        id: crypto.randomUUID(),
-        name,
-        parent_organization_id: unit.id,
-      }
-      accounts.set(key, account)
-      return ok(account)
-    }
-    if (path == '/zones' && req.method == 'GET') {
-      let { name, status, 'account.id': account } = Object.fromEntries(
-        url.searchParams,
-      )
-      let rows = [...zones.values()].filter((z) =>
-        (!name || z.name == name) && (!status || z.status == status) &&
-        (!account || z.account == account)
-      )
-      return Response.json({
-        success: true,
-        result: rows,
-        result_info: { total_count: rows.length, total_pages: 1 },
-      })
-    }
-    if (path == '/zones' && req.method == 'POST') {
-      let { name, account } = await req.json()
-      let id = account?.id ?? 'account'
-      if (
-        id != 'account' &&
-        (!Array.from(accounts.values()).some((a) => a.id == id) ||
-          req.headers.get('authorization') != 'Bearer tenant-token')
-      ) return missing()
-      let held = zones.get(name)
-      if (held && held.account != id) return missing()
-      let made = held ?? {
-        account: id,
-        id: crypto.randomUUID(),
-        name,
-        status: 'pending',
-        name_servers: ['ada.ns.cloudflare.com', 'bob.ns.cloudflare.com'],
-        original_registrar: 'namecheap, inc.',
-        created_on: new Date().toISOString(),
-      }
-      zones.set(name, made)
-      return ok(made)
-    }
-    let [, zid, scan] = /^\/zones\/([^/]+)(\/dns_records\/scan\/.*)?$/
-      .exec(path) ?? []
-    if (zid && scan) return ok(req.method == 'GET' ? [] : null)
-    if (zid && req.method == 'DELETE') {
-      for (let [name, z] of zones) if (z.id == zid) zones.delete(name)
-      return ok({ id: zid })
-    }
-    let at = /^\/accounts\/[^/]+\/registrar\/(.*)$/.exec(path)?.[1]
-    if (at == null) return null
-    if (at == 'domain-check') {
-      let { domains } = await req.json()
-      return ok({ domains: (domains as string[]).map(priced) })
-    }
-    if (at == 'domain-search') {
-      let q = url.searchParams.get('q') ?? ''
-      return ok({ domains: [`${q}.com`, `${q}.net`].map(priced) })
-    }
-    if (at == 'registrations' && req.method == 'POST') {
-      let { domain_name, auto_renew } = await req.json()
-      names.set(domain_name, { auto_renew: !!auto_renew })
-      return Response.json({ success: true, result: workflow(domain_name) }, {
-        status: 201,
-      })
-    }
-    let [, name, rest] = /^registrations\/([^/]+)\/?(.*)$/.exec(at) ?? []
-    let held = name && names.get(decodeURIComponent(name))
-    if (!held) return missing()
-    if (rest == 'registration-status') return ok(workflow(name))
-    if (!rest && req.method == 'GET') {
-      return ok({
-        expires_at: registrarExpiry,
-        auto_renew: held.auto_renew,
-      })
-    }
-    if (!rest && req.method == 'PATCH') {
-      held.auto_renew = !!(await req.json()).auto_renew
-      return ok(workflow(name))
-    }
-    return missing()
-  }
-  let calls = new Map<string, Track[]>()
-  let workers = new Map<string, { version: string; secrets: Set<string> }>()
-  let sfu = async (req: Request, path: string) => {
-    let [, id = '', rest = ''] =
-      /^\/apps\/[^/]+\/sessions\/([^/]+)\/?(.*)$/.exec(path) ?? []
-    if (id == 'new') {
-      let made = crypto.randomUUID()
-      calls.set(made, [])
-      return Response.json({ sessionId: made }, { status: 201 })
-    }
-    let tracks = calls.get(id)
-    if (!tracks) {
-      return Response.json({ errorCode: 'no session' }, { status: 404 })
-    }
-    if (req.method == 'GET') return Response.json({ tracks })
-    let asked = (await req.json()).tracks as Track[] ?? []
-    if (rest == 'tracks/new') {
-      let made = asked.map((t, i) => ({
-        ...t,
-        mid: String(tracks.length + i),
-        status: 'active',
-      }))
-      tracks.push(...made)
-      return Response.json({
-        tracks: made.map(({ mid, trackName }) => ({ mid, trackName })),
-        sessionDescription: { type: 'answer', sdp: '' },
-      })
-    }
-    if (rest == 'tracks/close') {
-      for (let t of tracks) {
-        if (asked.some((c) => c.mid == t.mid)) t.status = 'inactive'
-      }
-    }
-    return Response.json({})
-  }
-  let wrote = (
-    to: string | string[],
-    subject: string,
-    body = '',
-    replyTo?: string,
-    from?: { address: string; name: string },
-  ) => {
-    let letter = {
-      to,
-      subject,
-      body,
-      replyTo,
-      from: from?.address,
-      name: from?.name,
-    }
-    for (let reader of new Set([to].flat())) {
-      let inbox = logbook.mail.get(reader)
-      if (!inbox) logbook.mail.set(reader, inbox = [])
-      inbox.push(letter)
-      logbook.delivered.dispatchEvent(new Event(reader))
-    }
-  }
-  let service = endpoint(async (req) => {
-    let url = new URL(req.url)
-    let written = /^\/zones\/([^/]+)\/dns_records(?:\/([^/]+))?$/
-      .exec(url.pathname)
-    if (written && written[2] != 'scan') {
-      return await records(req, url, written[1], written[2])
-    }
-    if (url.pathname == '/probe/zone-status') {
-      let { name, ...over } = await req.json()
-      let held = zones.get(name)
-      if (held) Object.assign(held, over)
-      return ok(held ?? null)
-    }
-    let sold = await registrar(req, url)
-    if (sold) return sold
-    if (url.pathname == '/probe/zone') return ok([...zone.values()])
-    if (url.pathname == '/probe/registrar') {
-      return ok(Object.fromEntries(names))
-    }
-    if (url.pathname.startsWith('/meta/')) {
-      logbook.conversions.push(await req.json())
-      return Response.json({ events_received: 1 })
-    }
-    let probed = /^\/probe\/(txt|mx|ns|cname)$/.exec(url.pathname)
-    if (probed) {
-      let { name, values } = await req.json()
-      let type = probed[1].toUpperCase()
-      dns.set(`${type} ${name}`, values)
-      return ok(null)
-    }
-    if (url.pathname == '/probe/hostname') {
-      let { hostname, over } = await req.json()
-      let custom = held.get(hostname)
-      if (custom) Object.assign(custom, over)
-      return ok(custom ?? null)
-    }
-    if (url.pathname == '/probe/down') {
-      let { name, how } = await req.json()
-      if (how) down.set(name, how)
-      else down.delete(name)
-      return ok(null)
-    }
-    if (url.pathname == '/probe/dropped') {
-      let { hostname, refusal } = await req.json()
-      held.delete(hostname)
-      refusals.delete(hostname)
-      if (refusal) refusals.set(hostname, refusal)
-      return ok(null)
-    }
-    if (url.pathname == '/dns-query') {
-      let name = url.searchParams.get('name') ?? ''
-      let type = url.searchParams.get('type') ?? 'TXT'
-      let [, how] = [...down].find(([at]) =>
-        name == at || name.endsWith(`.${at}`)
-      ) ?? []
-      if (how == 'resolver') return new Response(null, { status: 502 })
-      let values = how ? null : dns.get(`${type} ${name}`)
-      return Response.json({
-        // A name set to null (`dnsNsDown`), or under one that is down
-        // (`dnsDown`), is one DNS fails to answer.
-        Status: values === null ? 2 : 0,
-        Answer: (values ?? []).map((value) => ({
-          name,
-          type: { MX: 15, NS: 2, CNAME: 5 }[type] ?? 16,
-          data: type == 'TXT' ? JSON.stringify(value) : value,
-        })),
-      })
-    }
-    if (url.pathname == '/tracker-probe' && req.method == 'POST') {
-      await req.text()
-      return new Response(null, { status: 200 })
-    }
-    if (url.pathname.startsWith('/apps/')) return await sfu(req, url.pathname)
-    // The source repository has no branches, and no deployment names a commit.
-    if (url.pathname == '/source.git/git-upload-pack') {
-      return new Response('0000')
-    }
-    if (/\/workers\/scripts\/yak\/deployments$/.test(url.pathname)) {
-      return ok({ deployments: [] })
-    }
-    let script =
-      /^\/accounts\/[^/]+\/workers\/dispatch\/namespaces\/[^/]+\/scripts\/([^/]+)(?:\/(.*))?$/
-        .exec(url.pathname)
-    if (script) {
-      let [, name, tail] = script
-      let held = workers.get(name)
-      if (!tail && req.method == 'PUT') {
-        let version = crypto.randomUUID()
-        workers.set(name, { version, secrets: held?.secrets ?? new Set() })
-        return ok({ version_id: version })
-      }
-      if (!held) return new Response(null, { status: 404 })
-      if (tail == 'secrets' && req.method == 'PUT') {
-        held.secrets.add((await req.json()).name)
-        return ok({})
-      }
-      if (tail == 'secrets' && req.method == 'GET') {
-        return ok([...held.secrets].map((name) => ({ name })))
-      }
-      if (tail?.startsWith('secrets/') && req.method == 'DELETE') {
-        held.secrets.delete(decodeURIComponent(tail.slice('secrets/'.length)))
-        return ok({})
-      }
-      if (!tail && req.method == 'DELETE') workers.delete(name)
-      else if (tail || !['GET', 'DELETE'].includes(req.method)) {
-        return new Response(null, { status: 404 })
-      }
-      return ok({ script: { id: name }, version_id: held.version })
-    }
-    if (url.pathname.endsWith('/email/sending/send')) {
-      let { to, subject, text, reply_to, from } = await req.json()
-      if (refused(to)) {
-        return Response.json({
-          success: false,
-          errors: [{ code: 10001, message: REFUSED }],
-        }, { status: 400 })
-      }
-      wrote(to, subject, text, reply_to, from)
-      return ok({})
-    }
-    if (req.method == 'POST') {
-      let made = async () => {
-        let { hostname, ssl } = await req.json() as {
-          hostname: string
-          ssl?: { method?: string }
-        }
-        let message = refusals.get(hostname)
-        if (message) {
-          return Response.json(
-            { success: false, errors: [{ message }] },
-            { status: 403 },
-          )
-        }
-        let custom: Custom = {
-          id: crypto.randomUUID(),
-          hostname,
-          status: 'active',
-          ssl: { status: 'active', method: ssl?.method },
-          ownership_verification: {
-            type: 'txt',
-            name: `_cf-custom-hostname.${hostname}`,
-            value: crypto.randomUUID(),
-          },
-        }
-        held.set(hostname, custom)
-        return ok(custom)
-      }
-      return made()
-    }
-    // Editing a hostname starts its validation over. Cloudflare does not
-    // document whether the challenge stays; a new one here holds the platform
-    // to whatever the answer says.
-    if (req.method == 'PATCH' && url.pathname.includes('/custom_hostnames/')) {
-      let id = url.pathname.split('/').pop()
-      let custom = [...held.values()].find((c) => c.id == id)
-      if (!custom) return new Response(null, { status: 404 })
-      let { method } = (await req.json()).ssl
-      return ok(Object.assign(custom, {
-        status: 'pending',
-        ssl: { status: 'initializing', method },
-        ownership_verification: {
-          ...custom.ownership_verification,
-          value: crypto.randomUUID(),
-        },
-      }))
-    }
-    if (req.method == 'DELETE') {
-      let id = url.pathname.split('/').pop()
-      for (let [name, c] of held) if (c.id == id) held.delete(name)
-      return ok({ id })
-    }
-    let want = url.searchParams.get('hostname') ?? ''
-    let found = held.get(want)
-    // Cloudflare can omit the ownership challenge once active. The platform
-    // must retain the POST's challenge rather than trust that omission.
-    let { ownership_verification: _record, ...active } = found ?? {}
-    return ok(found ? [found.status == 'active' ? active : found] : [])
-  })
-  return {
-    url: service.url,
-    // The same product as a Worker binding (@yaks/cloudflare-mail `Binding`), which is how
-    // an app's own letters leave.
-    binding: {
-      send: (l: {
-        to: string | string[]
-        subject: string
-        text?: string
-        from?: string | { email: string; name: string }
-      }) => {
-        if (refused(l.to)) return Promise.reject(new Error(REFUSED))
-        let from = typeof l.from == 'string'
-          ? { address: l.from, name: '' }
-          : l.from && { address: l.from.email, name: l.from.name }
-        wrote(l.to, l.subject, l.text, undefined, from)
-        return Promise.resolve({ messageId: crypto.randomUUID() })
-      },
-    },
-    stop: async () => {
-      await service.stop()
-      logs.delete(log)
-    },
-  }
-}
-
-/** A track at the stand-in for Realtime's SFU (`cloudflare`). */
-export type Track = {
-  mid: string
-  trackName?: string
-  location?: string
-  sessionId?: string
-  status?: string
-}
-
-/** Attaches `hostname` at the kernel's stand-in for Cloudflare, as a Plus plan
- * space's domain_attach would have. */
-export let attach = async (k: Pick<Kernel, 'cloudflare'>, hostname: string) => {
-  let made = await fetch(k.cloudflare, {
-    method: 'POST',
-    body: JSON.stringify({ hostname }),
-  })
-  await made.body?.cancel()
-}
-
-/** The TXT records served by the kernel's DNS stand-in. */
-export let dnsTxt = async (
-  k: Pick<Kernel, 'cloudflare'>,
-  name: string,
-  ...values: string[]
-) => {
-  let response = await fetch(`${k.cloudflare}/probe/txt`, {
-    method: 'POST',
-    body: JSON.stringify({ name, values }),
-  })
-  await response.body?.cancel()
-}
-
-/** The nameservers the kernel's DNS stand-in answers for the zone `name`. */
-export let dnsNs = async (
-  k: Pick<Kernel, 'cloudflare'>,
-  name: string,
-  ...values: string[]
-) => {
-  let response = await fetch(`${k.cloudflare}/probe/ns`, {
-    method: 'POST',
-    body: JSON.stringify({ name, values }),
-  })
-  await response.body?.cancel()
-}
-
-/** The kernel's DNS stand-in fails the nameserver lookup for `name`, until
- * `dnsNs` answers it again. */
-export let dnsNsDown = async (
-  k: Pick<Kernel, 'cloudflare'>,
-  name: string,
-) => {
-  let response = await fetch(`${k.cloudflare}/probe/ns`, {
-    method: 'POST',
-    body: JSON.stringify({ name, values: null }),
-  })
-  await response.body?.cancel()
-}
-
-/** Every lookup of `name`, and of a name under it, fails at the kernel's DNS
- * stand-in: with SERVFAIL, as from nameservers that do not answer, or as the
- * DNS server's own error (`resolver`). `null` mends it. */
-export let dnsDown = async (
-  k: Pick<Kernel, 'cloudflare'>,
-  name: string,
-  how: 'servfail' | 'resolver' | null = 'servfail',
-) => {
-  let response = await fetch(`${k.cloudflare}/probe/down`, {
-    method: 'POST',
-    body: JSON.stringify({ name, how }),
-  })
-  await response.body?.cancel()
-}
-
-/** The zone the kernel's Cloudflare stand-in holds for the domain `name`,
- * changed by `over` (`{ status: 'active' }` once its nameservers changed), or
- * null where it holds none. */
-export let zoneState = async (
-  k: Pick<Kernel, 'cloudflare'>,
-  name: string,
-  over: Record<string, unknown> = {},
-): Promise<
-  { id: string; account: string; status: string; created_on: string } | null
-> => {
-  let response = await fetch(`${k.cloudflare}/probe/zone-status`, {
-    method: 'POST',
-    body: JSON.stringify({ name, ...over }),
-  })
-  return (await response.json()).result
-}
-
-/** The CNAME the kernel's DNS stand-in answers for `name`. */
-export let dnsCname = async (
-  k: Pick<Kernel, 'cloudflare'>,
-  name: string,
-  ...values: string[]
-) => {
-  let response = await fetch(`${k.cloudflare}/probe/cname`, {
-    method: 'POST',
-    body: JSON.stringify({ name, values }),
-  })
-  await response.body?.cancel()
-}
-
-/** The records the platform wrote in its own zone, each `TYPE name content`,
- * sorted. */
-export let zoneRecords = async (k: Pick<Kernel, 'cloudflare'>) => {
-  let { result } = await (await fetch(`${k.cloudflare}/probe/zone`)).json()
-  return (result as { type: string; name: string; content: string }[])
-    .map((r) => `${r.type} ${r.name} ${r.content}`).sort()
-}
-
-/** The MX records served by the kernel's DNS stand-in, each written as DNS
- * answers one: `10 mx.example.com.`. */
-export let dnsMx = async (
-  k: Pick<Kernel, 'cloudflare'>,
-  name: string,
-  ...values: string[]
-) => {
-  let response = await fetch(`${k.cloudflare}/probe/mx`, {
-    method: 'POST',
-    body: JSON.stringify({ name, values }),
-  })
-  await response.body?.cancel()
-}
-
-/** Read or change one hostname at the kernel's Cloudflare stand-in. */
-export let domainState = async (
-  k: Pick<Kernel, 'cloudflare'>,
-  hostname: string,
-  over: Partial<Custom> = {},
-): Promise<Custom> => {
-  let response = await fetch(`${k.cloudflare}/probe/hostname`, {
-    method: 'POST',
-    body: JSON.stringify({ hostname, over }),
-  })
-  return (await response.json()).result
-}
-
-/** Drops `hostname` at the kernel's Cloudflare stand-in, as Cloudflare does
- * once it has not pointed here for a while: it is listed no more. Asked for
- * again, it is refused with `refusal` where one is given. */
-export let domainDropped = async (
-  k: Pick<Kernel, 'cloudflare'>,
-  hostname: string,
-  refusal?: string,
-) => {
-  let response = await fetch(`${k.cloudflare}/probe/dropped`, {
-    method: 'POST',
-    body: JSON.stringify({ hostname, refusal }),
-  })
-  await response.body?.cancel()
-}
-
-/** Whether the kernel's stand-in for Cloudflare holds `hostname` attached. */
-export let attached = async (
-  k: Pick<Kernel, 'cloudflare'>,
-  hostname: string,
-) => {
-  let at = `${k.cloudflare}/?hostname=${hostname}`
-  return ((await (await fetch(at)).json()).result as unknown[]).length > 0
+  return { url, stop, cloudflare: api, dns, mail, conversions: meta }
 }
 
 /** What the kernel's apex answers a request posted to `path`, the way a
@@ -1972,12 +1254,6 @@ export let bearerFor = async (
   if (!got.access_token) throw new Error(`token: ${JSON.stringify(got)}`)
   return got.access_token
 }
-
-/** The names registered at the kernel's Registrar stand-in, each with
- * whether it renews. */
-export let registered = async (k: Pick<Kernel, 'cloudflare'>) =>
-  (await (await fetch(`${k.cloudflare}/probe/registrar`)).json())
-    .result as Record<string, { auto_renew: boolean }>
 
 /** A report less any directory stall the kernel timed by the wall clock, and
  * the request rows such a stall cites: in process, that time is the test

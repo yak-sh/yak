@@ -5,8 +5,9 @@
 // registers itself to a bearer token that resolves to the same person.
 //
 // The stand-in mail provider writes each letter the directory's pool sends on
-// the Worker's log (probe.ts `letters`), which is where the test reads its own
-// code. Nothing here knows the code before the kernel mails it. The
+// the Worker's log (@yaks/cloudflare-mail's `letters`), which is where the
+// test reads its own code. Nothing here knows the code before the kernel mails
+// it. The
 // directory itself is read back through the MCP graph tier as the owner of
 // `yak` — the one door into the meta store (probe.ts `meta`, T-32585).
 import {
@@ -26,9 +27,6 @@ import {
   fresh,
   type Kernel,
   kernel,
-  letter,
-  letters,
-  mailed,
   meta,
   owned,
   saveAccount,
@@ -36,6 +34,11 @@ import {
   spaceAct,
   unique,
 } from './probe.ts'
+import {
+  letter,
+  letters,
+  mailed,
+} from '../../packages/cloudflare-mail/testing.ts'
 import { COOKIE, cookieValue } from '@yaks/platform/cookie'
 import { verify } from '@yaks/identity/token'
 import { SENDS } from '@yaks/identity/signin'

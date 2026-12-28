@@ -5,7 +5,8 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { test } from '@yaks/testing'
-import { connector, fresh, letter, owned, signIn, vocabFile } from './probe.ts'
+import { connector, fresh, owned, signIn, vocabFile } from './probe.ts'
+import { letter } from '../../packages/cloudflare-mail/testing.ts'
 import { ServingCopy } from '@yaks/durable-object/serving-copy'
 import type { ServingCopyDoor } from '@yaks/directory/directory-copy'
 import { directoryOf } from './directory.ts'

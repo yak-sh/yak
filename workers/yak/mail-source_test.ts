@@ -44,7 +44,10 @@ test('a source storage failure rejects intake instead of acknowledging lost data
   await throws(() => keepMail(r2RawObjects(BLOBS), mail), 'unavailable')
 })
 
-let { arrives, fresh, rfc822 } = await import('./probe.ts')
+let { fresh } = await import('./probe.ts')
+let { arrives, rfc822 } = await import(
+  '../../packages/cloudflare-mail/testing.ts'
+)
 let sources = memoryBucket()
 let k = await fresh({}, (env) => {
   env.BLOBS = sources.bucket as Env['BLOBS']

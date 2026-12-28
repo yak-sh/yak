@@ -28,11 +28,11 @@ import {
   authorizing,
   bearerFor,
   kernel,
-  letter,
   seed,
   signIn,
   unique,
 } from './probe.ts'
+import { letter } from '../../packages/cloudflare-mail/testing.ts'
 import { HELLO } from './mcp-probe.ts'
 
 let ELI = 'e0000000-0000-4000-8000-000000000002'
