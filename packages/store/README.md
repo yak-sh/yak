@@ -362,7 +362,9 @@ equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
 - `store-rewinds`: puts a store back to a moment, and settles what it carried
   before it answers again.
 - `store-deployment`: installs what a release ships, once a release, and leaves
-  the alarm the planner statistics and rows it still owes.
+  the alarm the planner statistics and rows it still owes. A platform store
+  installs again a minute after it first hears from a newer kernel, whose code
+  does its start-up work.
 - `store-refusal`: keeps why a store would not start, answers its doors with it,
   and starts it again where the runtime failed the start.
 - `store-resuming`: owes a started store a run for each call, text and lexicon

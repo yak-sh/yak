@@ -55,6 +55,9 @@ export type StoreMark =
   | 'descriptions'
   // That a deployment pass (`#deployment`) has run here.
   | 'deployed'
+  // The newest kernel heard here, and when a pass for its data is due
+  // (@yaks/store/store-deployment).
+  | 'kernel'
   | 'wakes'
   | 'effect-migrated'
   // The store this object was copied from (relocate.ts `copy`), until the

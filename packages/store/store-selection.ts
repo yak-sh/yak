@@ -40,7 +40,8 @@ export type StoreSelectionHost = {
     /** whether a deployment pass has run here */
     once: () => boolean
     pass: () => Awaitable<unknown>
-    arm: () => Awaitable<unknown>
+    /** hears whose request it is, and arms for the pass that owes */
+    arm: (request: Request) => Awaitable<unknown>
   }
   /** the declaration to serve once the store lets go of what `next` drops */
   prepared: (next: string) => string
@@ -132,7 +133,7 @@ export let storeSelection = (host: StoreSelectionHost): StoreSelection => {
       // and shipped rows are installed by deployment POSTs, never by an
       // eviction.
       if (selected.deploymentMoved) await host.deployment.pass()
-      await host.deployment.arm()
+      await host.deployment.arm(request)
       for (let run of selected.effects) await run()
       return null
     },

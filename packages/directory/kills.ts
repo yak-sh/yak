@@ -17,7 +17,7 @@
 import { type Analytics, ask, said } from '@yaks/cloudflare/analytics'
 import { alarmKills } from '@yaks/cloudflare/alarm-logs'
 import { filter, telemetry } from '@yaks/cloudflare/observability'
-import { objectHosts, objectScript } from './object-hosts.ts'
+import { kernelOf, objectHosts, objectScript } from './object-hosts.ts'
 import { normalize } from '@yaks/tracker/report'
 import { defect, masked } from '@yaks/workerd/defects'
 import { sleep } from '@yaks/fp'
@@ -173,8 +173,6 @@ type Death = {
 let MEMORY = 'exceeded its memory limit'
 // The runtime's words, which key the bug as a kill met live does.
 let RESET = "Durable Object's isolate exceeded its memory limit and was reset."
-
-let kernelOf = (script: string) => script.replace(/-(store|builder)/, '')
 
 // The kernel and the Workers its objects run in, from any one's name.
 let scriptsOf = (script: string): string[] => {

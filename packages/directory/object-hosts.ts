@@ -71,6 +71,10 @@ export type ObjectOwners = Partial<Record<ObjectHost, string>>
 export let objectScript = (kernel: string, kind: ObjectHost) =>
   `yak-${kind.toLowerCase()}${kernel.slice('yak'.length)}`
 
+/** The kernel's script, from its own name or an object host's. */
+export let kernelOf = (script: string): string =>
+  script.replace(/-(store|builder)/, '')
+
 /** Resolve the particular namespaces the kernel binds. Existing bindings
  * follow a transfer, but a new upload must name the current owner. */
 export let objectOwners = (

@@ -99,12 +99,15 @@ export let stamp = (
   if (version.worker) headers.set(WORKER_NAME, version.worker)
 }
 
-/** The caller's version, as a request to a store says it. */
-export let caller = (headers: Headers): Version | null =>
-  versionOf({
+/** The caller's version and Worker, as a request to a store says them. */
+export let caller = (headers: Headers): Version | null => {
+  let version = versionOf({
     id: headers.get(WORKER_VERSION) ?? undefined,
     timestamp: headers.get(WORKER_VERSION_AT) ?? undefined,
   })
+  let worker = headers.get(WORKER_NAME)
+  return version && worker ? { ...version, worker } : version
+}
 
 /**
  * Whether `theirs` is a later deploy than `mine`. A rollback deploys an older
@@ -278,7 +281,7 @@ export let skewed = async (
   if (answer.status != 400 && answer.status != 404) return null
   // An independent Store can stay on the same version across later kernel
   // releases. Only its own upload timestamps describe its code updates.
-  if (owner && headers.get(WORKER_NAME) != owner) return null
+  if (owner && theirs?.worker != owner) return null
   if (!theirs || !here || !newer(theirs, here)) return null
   let said = await refusalOf(answer)
   if (!refuses(answer.status, said)) return null

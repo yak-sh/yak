@@ -35,10 +35,12 @@ use of those apps, and adds no activity hop to those reads.
   shipped rows, command identities and embedding queue triggers. The platform's
   own two stores have no deploy POST: every commit on main is their release, and
   the first request under a new Worker version arms their alarm for the pass
-  (`#deploying`) and is served at an ordinary wake's cost
-  (@yaks/durable-object's wake logic). An app store's schema pages are derived
-  from its vocabulary when read (@yaks/code/graph), so a deploy writes
-  none. `schemaReady` trusts the physical `schema` stamp a completed
+  (@yaks/store/store-deployment) and is served at an ordinary wake's cost
+  (@yaks/durable-object's wake logic). The kernel goes live after the store and
+  runs much of its start-up work, so a newer kernel's first request owes the
+  pass again a minute later, once the kernel before has stopped answering. An
+  app store's schema pages are derived from its vocabulary when read
+  (@yaks/code/graph), so a deploy writes none. `schemaReady` trusts the physical `schema` stamp a completed
   installation leaves, epoch and archetypes included, and a cold
   ordinary request inspects no SQL schema signatures when it matches. The first
   request after a deploy that changed a store's words still inspects its

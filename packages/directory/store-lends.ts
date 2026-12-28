@@ -56,6 +56,8 @@ export type StoreBindings = Host & Vaulting & Steps & {
   /** draws icons and splashes */
   RASTER?: object
   CLOCK?: Clock
+  /** the script this store runs in */
+  WORKER_NAME?: string
   /** `1` records what an erase for good drops */
   BACKUP_ERASURES?: string
   CF_ALARM_LOGS_TOKEN?: string

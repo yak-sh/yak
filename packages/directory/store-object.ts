@@ -303,6 +303,7 @@ import type { StoreKind } from '@yaks/store/store-words'
 import { childrenOf, lentStore } from '@yaks/platform/hosted-children'
 import { KIND, settled } from '@yaks/durable-object/kind'
 import { borrows } from '@yaks/reach'
+import { kernelOf } from './object-hosts.ts'
 import { BEAT, versionOf } from './running.ts'
 import { type Relocating, relocation } from '@yaks/durable-object/relocate'
 import { KERNEL, type Meta, metaOf } from '@yaks/store/meta'
@@ -1487,7 +1488,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
     deployment: {
       once: () => this.#deployment.once(),
       pass: () => this.#deployment.pass(),
-      arm: () => this.#deployment.arm(),
+      arm: (request) => this.#deployment.arm(request.headers),
     },
     prepared: (next) => this.#declaring.prepared(next),
     bind: () => this.#build(),
@@ -2009,6 +2010,8 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
   #deployment = storeDeployment({
     app: () => this.kind == 'app',
     version: () => this.#version(),
+    kernel: () => kernelOf(this.#bind.WORKER_NAME ?? 'yak'),
+    now: () => this.#now(),
     read: (key) => this.#get(key),
     write: (key, value) => this.#put(key, value),
     maintenance: (run) => this.#usage.maintenance(run),
