@@ -1,7 +1,7 @@
 // The home page's conversation, through the whole kernel: a stranger's words
 // sent by the page's script are answered with where their conversation is,
 // and the frame it names opens that conversation on their browser's sign-in.
-import { equal, ok, test } from '@yaks/testing'
+import { equal, ok, test, until } from '@yaks/testing'
 import { COOKIE } from '@yaks/platform/cookie'
 import { homePanel, START } from '@yaks/platform/routes'
 import { PANEL } from '@yaks/operator/operator-panel'
@@ -59,10 +59,15 @@ test('the frame opens their conversation, with the words they sent, and no one e
   let to = new URL(launched.headers.get('location')!)
   equal(to.pathname, PANEL)
   ok(to.searchParams.get('ticket'))
-  let page = await frame(to.pathname + to.search, '')
-  equal(page.status, 200)
-  let html = await page.text()
-  ok(html.includes('A sign-up sheet'), 'the words are in the conversation')
+  // The words reach the conversation's drawing once its store has taken
+  // them, which the answer to the box does not wait for.
+  let html = ''
+  await until(async () => {
+    let page = await frame(to.pathname + to.search, '')
+    equal(page.status, 200)
+    html = await page.text()
+    return html.includes('A sign-up sheet')
+  })
   ok(!html.includes('Open full chat'), 'no side-car head')
   // A browser that is not theirs gets no ticket.
   let other = await frame(at.pathname + at.search, '')
