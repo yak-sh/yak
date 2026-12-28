@@ -67,7 +67,8 @@ its estimate does not count against the budget. A recovered result uses the same
 receipt as the original call.
 
 `@yaks/billing/script-spend` holds the most a script may cost while it runs, at
-most four per space at once, and charges what its run took.
+most four per space at once, and charges what its run took. A run a restart cut
+off ends its hold as an estimate, so its place is free for the next.
 `@yaks/billing/browser-spend` holds and settles a managed browser's cost a
 stretch at a time. `@yaks/billing/space-post` picks the mailbox a space's letter
 leaves from and counts it against that space. `@yaks/billing/withheld` tells an

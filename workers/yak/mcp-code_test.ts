@@ -129,11 +129,11 @@ test('a billed script reads its reach again only after a routing write', async (
   env.ESBUILD = compiler()
   env.CODE_MODE = async (modules, bridge, signal, { bill } = {}) => {
     if (!bill) throw new Error('Expected a billed script')
-    let release = await reserveScript(env, bill)
+    let hold = await reserveScript(env, bill)
     try {
       return await evaluate(modules, bridge, signal)
     } finally {
-      await release()
+      await hold.release()
     }
   }
   let person = mint(), dir = directoryOf(env.STORE)

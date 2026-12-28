@@ -1,6 +1,8 @@
 // A fresh script reserves its maximum CPU cost in the same ledger as an
 // app preview or a model call. The Dynamic Worker's tail settles the receipt,
 // so a script's open hold is the script running: a space runs at most `RUNS`.
+// A run a restart cut off ends its hold as an estimate, which a tail that
+// still arrives replaces with what the run cost.
 // A script that launches a browser holds its most browser time too, and is
 // charged the time its run took, as app_preview is (preview.ts `rendering`).
 import { HOSTED_LIMITS } from '@yaks/code-mode'
@@ -10,6 +12,7 @@ import { browserDollars, scriptDollars } from './meter.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type {
   ScriptBill as Bill,
+  ScriptHold,
   ScriptTrace,
 } from '@yaks/code-mode/worker-loader'
 import { type Ledger, onHold, reserved, settled } from './model-spend.ts'
@@ -36,9 +39,10 @@ export let reserveScript = async (
   ledger: Ledger,
   bill: ScriptBill,
   clock: () => number = Date.now,
-): Promise<() => Promise<boolean>> => {
+): Promise<ScriptHold> => {
   let now = new Date(clock())
   let dollars = scriptDollars(HOSTED_LIMITS.cpuMs)
+  let likely = scriptDollars(0)
   if (await running(ledger, bill.space, now) >= RUNS) {
     throw refuse('limit', tooManyRuns(bill.space.slug))
   }
@@ -52,11 +56,11 @@ export let reserveScript = async (
         source: 'scripts',
         person: bill.person,
         now,
-        likely: scriptDollars(0),
+        likely,
         until: new Date(now.getTime() + 5 * 60_000),
       },
     )
-    return hold.release
+    return { release: hold.release, estimate: () => hold.estimate(likely) }
   } catch (error) {
     if (
       error instanceof ModelError && ['limit', 'submitted'].includes(error.code)

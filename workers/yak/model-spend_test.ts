@@ -102,6 +102,23 @@ test('a space runs four scripts at once, and a fifth waits for one to settle', a
   await reserveScript(p.env, bill())
 })
 
+test('a script a restart cut off frees its place, and a late tail still charges it', async () => {
+  let { space, used } = await fixture()
+  let bill = () => ({ space, person: mint(), call: mint() })
+  let bills = Array.from({ length: RUNS }, bill)
+  let holds = []
+  for (let b of bills) holds.push(await reserveScript(p.env, b))
+  for (let hold of holds) await hold.estimate()
+  assertAlmostEquals(await used(), 0, 1e-10)
+  let next = await reserveScript(p.env, bill())
+  await next.release()
+  await settleScript(p.env, bills[0].call, [{ cpuTime: 500 }])
+  assertAlmostEquals(await used(), 0.0020103, 1e-10)
+  // A tail that settled first keeps its charge.
+  await holds[0].estimate()
+  assertAlmostEquals(await used(), 0.0020103, 1e-10)
+})
+
 test('a script that browses is charged its browser time, and refused past the budget', async () => {
   let { space, used } = await fixture()
   let bill = { space, person: mint(), call: mint() }

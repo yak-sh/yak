@@ -12,6 +12,14 @@ import {
 import { CallError } from '@yaks/tools/errors'
 
 export type ScriptBill = { call: string }
+/** A billed run's hold on its space's budget. Its tail settles it. */
+export type ScriptHold = {
+  /** give it back: the run was never sent */
+  release(): Promise<boolean>
+  /** end it unmeasured: the run was cut off, and one still queued in its REPL
+   * has no tail to settle it. A tail that does arrive is still charged. */
+  estimate(): Promise<boolean>
+}
 export type ScriptTrace = { readonly cpuTime: number }
 export type ScriptAttempt = { object: string; id: string }
 
@@ -92,9 +100,8 @@ type Lent = Omit<Bridge, 'prepare'>
 
 export type Hosting<Bill extends ScriptBill = ScriptBill> = {
   lend?: Lend
-  /** hold a billed run's most CPU on its space's budget, returning the
-   * release for a run never sent */
-  permit?: (bill: Bill) => Promise<() => Promise<boolean>>
+  /** hold a billed run's most CPU on its space's budget */
+  permit?: (bill: Bill) => Promise<ScriptHold>
   /** hold and charge a billed run's browser time, when it may launch one */
   browse?: <T>(bill: Bill, work: () => Promise<T>) => Promise<T>
   repls?: Repls<Bill>
@@ -126,8 +133,8 @@ export let evaluator = <Bill extends ScriptBill>(
 ): CodeEvaluate<Bill> =>
 async (modules, bridge, signal, running = {}) => {
   let { bill, repl } = running
-  let release: (() => Promise<boolean>) | undefined
-  let sent = false
+  let hold: ScriptHold | undefined
+  let sent = false, cut = false
   try {
     signal.throwIfAborted()
     let browses = 'puppeteer.js' in modules
@@ -139,9 +146,7 @@ async (modules, bridge, signal, running = {}) => {
     }
     // The hold is the host's work, so it is timed as `script_prepare` and not
     // as the script's own command (bug bdf40021).
-    release = bill && permit
-      ? await bridge.prepare(() => permit(bill))
-      : undefined
+    hold = bill && permit ? await bridge.prepare(() => permit(bill)) : undefined
     signal.throwIfAborted()
     let started = () => {
       let { repl: _, ...rest } = running
@@ -167,9 +172,10 @@ async (modules, bridge, signal, running = {}) => {
     let send = () => retried(run, true, untouched, pause)
     return browses && bill && browse ? await browse(bill, send) : await send()
   } catch (error) {
+    cut = moved(error)
     if (signal.aborted) throw new CallError('expired', ENDED)
     if (error instanceof CallError) throw error
-    if (moved(error)) {
+    if (cut) {
       throw new CallError('unavailable', CUT + (repl ? KEPT : ''))
     }
     let message = error instanceof Error ? error.message : String(error)
@@ -180,8 +186,8 @@ async (modules, bridge, signal, running = {}) => {
     report?.(error, { where: 'code mode evaluator' })
     throw error
   } finally {
-    if (release && !sent) {
-      await release().catch((error) =>
+    if (hold && (!sent || cut)) {
+      await (sent ? hold.estimate() : hold.release()).catch((error) =>
         report?.(error, { where: 'release script reservation' })
       )
     }

@@ -5,6 +5,7 @@ import {
   type Loader,
   type Outbound,
   type Repls,
+  type ScriptHold,
 } from './worker-loader.ts'
 import type { Evaluate } from './mod.ts'
 
@@ -13,6 +14,10 @@ let bridge: Bridge = {
   call: () => Promise.resolve({ content: [] }),
   read: (id) => Promise.resolve({ id }),
   prepare: (work) => work(),
+}
+let kept: ScriptHold = {
+  release: () => Promise.resolve(true),
+  estimate: () => Promise.resolve(true),
 }
 let fixture = (run: (bridge: Bridge) => Promise<string>) => {
   let disposed = 0
@@ -91,6 +96,39 @@ test('evaluator tells the caller a run a reset cut off may have changed state, a
   equal(runs, 1)
 })
 
+test('evaluator ends the hold of a run a reset cut off, and leaves one that ran to its tail', async () => {
+  let ended: string[] = []
+  let running = (run: () => Promise<string>) =>
+    evaluator(
+      { load: () => ({}) as never },
+      (b) => b,
+      {
+        repls: () => ({
+          run: () => Object.assign(run(), { [Symbol.dispose]: () => {} }),
+        }),
+        permit: () =>
+          Promise.resolve({
+            release: () => (ended.push('release'), Promise.resolve(true)),
+            estimate: () => (ended.push('estimate'), Promise.resolve(true)),
+          }),
+      },
+    )({}, bridge, new AbortController().signal, {
+      bill: { call: 'a call' },
+      repl: 'r',
+    })
+  equal(await running(() => Promise.resolve('done')), 'done')
+  await throws(
+    () => running(() => Promise.reject(new Error('memory limit'))),
+    'memory limit',
+  )
+  equal(ended, [])
+  await throws(
+    () => running(() => Promise.reject(reset({ remote: true }))),
+    CUT,
+  )
+  equal(ended, ['estimate'])
+})
+
 test("evaluator holds a run's budget as the host's work, before the script runs", async () => {
   let order: string[] = []
   let loader: Loader = {
@@ -109,7 +147,7 @@ test("evaluator holds a run's budget as the host's work, before the script runs"
   let evaluate = evaluator(loader, (bridge) => bridge, {
     permit: () => {
       order.push('hold')
-      return Promise.resolve(() => Promise.resolve(true))
+      return Promise.resolve(kept)
     },
   })
   let timed: Bridge = {
@@ -197,7 +235,7 @@ test('evaluator lends the browser only to a script that brings puppeteer, holdin
   let bill = { space: {} as never, person: 'a person', call: 'a call' }
   let run = evaluator(loader, (b) => b, {
     lend: { browser: () => session },
-    permit: () => Promise.resolve(() => Promise.resolve(true)),
+    permit: () => Promise.resolve(kept),
     browse: (bill, work) => (held.push(bill.call), work()),
   })
   let signal = new AbortController().signal
@@ -248,7 +286,8 @@ test('evaluator releases an unsent reservation and reports both unexpected failu
     },
     (b) => b,
     {
-      permit: () => Promise.resolve(() => Promise.reject(release)),
+      permit: () =>
+        Promise.resolve({ ...kept, release: () => Promise.reject(release) }),
       report: (error, { where }) => errors.push([error, where]),
     },
   )
