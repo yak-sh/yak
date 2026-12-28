@@ -251,7 +251,11 @@ let said = (content: unknown): string =>
 
 // A use of a tool the CLI runs itself.
 let hosted = (p: Frame) => p.type == 'tool_use' && WEB.includes(p.name)
-let searched = (p: Frame) => p.type == 'tool_use' && p.name == SEARCH
+// Claude sometimes asks for its search by a harness tool's name. The CLI
+// answers that with an error, and the turn goes on to search by the right one.
+let searched = (p: Frame) =>
+  p.type == 'tool_use' &&
+  (p.name == SEARCH || p.name == `mcp__harness__${SEARCH}`)
 
 // What a tool search came to, as later steps read it. Each step is a process
 // of its own, so what a search loads is gone with the step, and one written
@@ -492,7 +496,7 @@ export let read = async (
         more = true
         let asked = p.input?.url ?? p.input?.query ?? JSON.stringify(p.input)
         web.set(p.id, {
-          tool: p.name,
+          tool: searched(p) ? SEARCH : p.name,
           asked: String(asked),
           ...searched(p) ? { got: UNRUN, own: true as const } : {},
         })

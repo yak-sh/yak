@@ -797,6 +797,39 @@ test('a tool search is no harness call, and the reply says what it loaded', asyn
   assertEquals(search.got!.startsWith('Loaded graph_query for that turn'), true)
 })
 
+test("a tool search asked for as a harness tool is the CLI's to answer, and the turn goes on", async () => {
+  let of = (id: string, name: string) => ({
+    type: 'assistant',
+    message: { id, content: [{ type: 'tool_use', name, id, input: {} }] },
+  })
+  let { reply } = await read(req, [
+    of('search', 'mcp__harness__ToolSearch'),
+    event({ type: 'message_delta', delta: { stop_reason: 'tool_use' } }),
+    {
+      type: 'user',
+      message: {
+        content: [{
+          type: 'tool_result',
+          tool_use_id: 'search',
+          is_error: true,
+          content: 'No such tool available',
+        }],
+      },
+    },
+    of('call', 'mcp__harness__graph_query'),
+    event({ type: 'message_delta', delta: { stop_reason: 'tool_use' } }),
+  ])
+  assertEquals(
+    reply!.items.map((i) => i.kind == 'call' && i.name),
+    ['graph_query'],
+  )
+  let [search] = reply!.web!
+  assertEquals([search.tool, search.got], [
+    'ToolSearch',
+    'No such tool available',
+  ])
+})
+
 test('a tool search written after a harness call is kept as not run', async () => {
   let { reply } = await read(req, [
     said(
