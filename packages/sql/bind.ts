@@ -4003,45 +4003,171 @@ let batched = (ctx: Ctx, c: Joining): Cond => {
   // 772 s of one read lane (bug 22f2aaed). Where one bundle of a group has
   // every held name the group reads, the rest are sought from its rows the
   // same way; a group no bundle covers is joined whole.
+  //
+  // A crowded bundle (`crowdedRef`) is asked of each entity it points at,
+  // through its reference's index, once that entity is in hand: beside the row
+  // itself, or beside the bundle that is the entity (`keyed`). Read as a set,
+  // a few forked sessions' asks and texts were every ask and text of the
+  // graph, 3.2 million rows and 47 s (bug c2e729e7). Asked of the entity and
+  // never of another row that names it, each is looked up once.
   let n = 0
-  let left = (held: Map<string, Cond>, bundles: typeof parts): Cond[] =>
-    apiece(bundles, held).map((group) => {
-      let uses = (p: typeof parts[number], name: string) =>
-        p.slots.some((s) => s.name == name)
-      let names = [...held.keys()].filter((h) => group.some((p) => uses(p, h)))
-      let cover = group.find((p) => names.every((h) => uses(p, h)))
-      let first = new Map<string, Cond>(), on: Cond[] = []
-      let picked = cover ? [cover] : group
-      let tables = picked.map((p) => {
-        let as_ = `__b${n++}`
-        let cols = p.slots.map((s, k) => {
-          let here = col(`s${k}`, as_), at = first.get(s.name)
-          if (at) on.push(eq(at, here))
-          else first.set(s.name, here)
-          return as(read(s), `s${k}`)
-        })
-        // Only which values a bundle holds matters when several are joined: a
-        // session's asks and its contents would be paired row by row (T-11746).
-        let distinct = picked.length > 1 && !p.slots.some((s) => itself(s.path))
-        return from(
-          select({ ...p.select, cols, order: [], ...distinct && { distinct } }),
-          as_,
-        )
-      })
-      if (cover) on.push(...left(first, group.filter((p) => p != cover)))
-      let sought = names.map((h) => held.get(h)!)
-      return among(
-        sought.length == 1
-          ? sought[0]
-          : raw(`(${sought.map((e) => inline(e, ctx.v)).join(', ')})`),
-        select({
-          cols: names.map((h) => first.get(h)!),
-          from: tables,
-          where: and(...on),
-        }),
+  let pointing = new Map(
+    parts.flatMap((p) => {
+      let ref = crowdedRef(ctx, p.query, p.slots)
+      return ref && byId(ref.name) ? [[p, ref] as const] : []
+    }),
+  )
+  let keys = (slots: Joined['slots']) =>
+    new Set(slots.filter((s) => itself(s.path)).map((s) => s.name))
+  let left = (
+    held: Map<string, Cond>,
+    bundles: typeof parts,
+    keyed: Set<string>,
+  ): Cond[] => {
+    let asked = bundles.filter((p) => keyed.has(pointing.get(p)?.name ?? ''))
+    let others = bundles.filter((p) => !asked.includes(p))
+    let waits = others.filter((p) =>
+      others.some((o) => o != p && keys(o.slots).has(pointing.get(p)?.name!))
+    )
+    let groups = apiece(others.filter((p) => !waits.includes(p)), held)
+      .map((group) => ({ group, waits: [] as typeof parts }))
+    for (let p of waits) {
+      let { name } = pointing.get(p)!
+      let home = groups.find(({ group }) =>
+        group.some((o) => keys(o.slots).has(name))
+      )
+      if (home) home.waits.push(p)
+      else groups.push({ group: [p], waits: [] })
+    }
+    let pointers = asked.map((p) => {
+      let { name, comp, prop } = pointing.get(p)!
+      return reverse(
+        { ...ctx, correlated: true, archetypes: undefined },
+        comp,
+        { comp, prop } as Assoc,
+        { kind: 'pred', path: [comp], op: '!', value: null, where: p.query },
+        render(held.get(name)!, ctx.v).sql,
       )
     })
-  return and(...same, ...left(own, parts))
+    return [
+      ...pointers,
+      ...groups.flatMap(({ group, waits }) => {
+        let uses = (p: typeof parts[number], name: string) =>
+          p.slots.some((s) => s.name == name)
+        let names = [...held.keys()].filter((h) =>
+          group.some((p) => uses(p, h))
+        )
+        let cover = group.find((p) => names.every((h) => uses(p, h)))
+        // Only a covered group is sought from one bundle's rows.
+        let apart = cover ? [] : waits.flatMap((p) => left(held, [p], keyed))
+        let first = new Map<string, Cond>(), on: Cond[] = []
+        let picked = cover ? [cover] : group
+        let tables = picked.map((p) => {
+          let as_ = `__b${n++}`
+          let cols = p.slots.map((s, k) => {
+            let here = col(`s${k}`, as_), at = first.get(s.name)
+            if (at) on.push(eq(at, here))
+            else first.set(s.name, here)
+            return as(read(s), `s${k}`)
+          })
+          // Only which values a bundle holds matters when several are joined: a
+          // session's asks and its contents would be paired row by row (T-11746).
+          let distinct = picked.length > 1 &&
+            !p.slots.some((s) => itself(s.path))
+          return from(
+            select({
+              ...p.select,
+              cols,
+              order: [],
+              ...distinct && { distinct },
+            }),
+            as_,
+          )
+        })
+        if (cover) {
+          let rest = [...group.filter((p) => p != cover), ...waits]
+          on.push(...left(first, rest, keys(cover.slots)))
+        }
+        let sought = names.map((h) => held.get(h)!)
+        return [
+          ...apart,
+          among(
+            sought.length == 1
+              ? sought[0]
+              : raw(`(${sought.map((e) => inline(e, ctx.v)).join(', ')})`),
+            select({
+              cols: names.map((h) => first.get(h)!),
+              from: tables,
+              where: and(...on),
+            }),
+          ),
+        ]
+      }),
+    ]
+  }
+  return and(...same, ...left(own, parts, keys(c.slots)))
+}
+
+// The rows a batch's join leaves this bundle, read through the index of the
+// stored reference it names them by: the entries of a few sessions, where the
+// bundle read alone is every ask of the graph (bug c2e729e7).
+let joinSeek = (ctx: Ctx, c: Joining): Root | undefined => {
+  if (
+    !c.with.length || ctx.correlated || ctx.owner || ctx.bounded || ctx.row ||
+    ctx.walk || ctx.few
+  ) return
+  let test: Cond[] | undefined
+  for (let { path: [comp, prop, ...far] } of c.slots) {
+    if (
+      !prop || far.length || comp == 'entity' || !isRef(ctx.v, comp, prop) ||
+      ctx.v.prop(comp, prop)?.computed || computed(ctx.v, comp) ||
+      ctx.derived[`${comp}.${prop}`] ||
+      !ctx.d.scoped && !readsStored(ctx.d, ctx.v, comp)
+    ) continue
+    let index = leading(ctx, comp, prop)
+    let src = index && ctx.d.indexed?.(comp, index)
+    if (!src) continue
+    test ??= conjunctsOf(batched({ ...ctx, tables: new Set() }, c))
+    let key = refKey(ctx, comp, prop)
+    let sets = test.filter((t) => t.t == 'in' && render(t.e, ctx.v).sql == key)
+    if (!sets.length) continue
+    return {
+      comp,
+      index,
+      seek: () =>
+        select({
+          cols: [as(raw(ctx.d.ownerKey(comp)), 'id')],
+          from: raw(src),
+          where: and(...sets),
+        }),
+    }
+  }
+}
+
+// The reference a bundle points through, where the bundle asks only which
+// components its rows wear, every one of them worn by more than a few (`WORN`):
+// nothing narrows such a bundle but the entity it points at.
+let crowdedRef = (ctx: Ctx, query: And, slots: Joined['slots']) => {
+  if (ctx.visibility || slots.length != 1) return
+  let [{ name, path: [comp, prop, ...far] }] = slots
+  if (
+    !prop || far.length || comp == 'entity' || !isRef(ctx.v, comp, prop) ||
+    ctx.v.prop(comp, prop)?.computed || ctx.derived[`${comp}.${prop}`] ||
+    lands(ctx.v, comp, prop) || !leading(ctx, comp, prop) ||
+    !readsStored(ctx.d, ctx.v, comp)
+  ) return
+  let only = query.clauses.every((c) =>
+    facetOf(ctx, c)?.present ||
+    c.kind == 'pred' && !c.not && !c.where && opOf(c) == EXISTS &&
+      c.path.join('.') == `${comp}.${prop}`
+  )
+  let worn = new Set([
+    comp,
+    ...query.clauses.flatMap((c) => needOf(ctx, c) ?? []),
+  ])
+  return only && [...worn].every((c) => ctx.crowded?.(c, WORN))
+    ? { name, comp, prop }
+    : undefined
 }
 
 // Bundles in groups that share, directly or through one another, a name
@@ -4084,10 +4210,18 @@ let joinedPart = (ctx: Ctx, { query, slots }: Joined) => {
     ctx.d,
     slots.map((s) => s.path.join('.')),
     undefined,
-    undefined,
+    // What the store counts of itself chooses a bundle's plan as it does the
+    // row's own.
+    {
+      archetypes: ctx.archetypes,
+      extend: ctx.ext.map(({ begin: _, ...rest }) => rest),
+      crowded: ctx.crowded,
+      rarest: ctx.rarest,
+    },
     fields,
   ).lower()
   return {
+    query,
     select,
     slots: slots.map((s) => {
       let path = s.path.join('.'), field = fields.get(path)!
@@ -4779,8 +4913,9 @@ type Root = {
   index?: string
   pred?: Pred
   n?: number
-  /** the seekable path that drives, read from its far end (`sought`) */
-  seek?: { hops: Hop[]; pred: Pred }
+  /** the owners a seekable path (`sought`) or a batch's join (`joinSeek`)
+   * reaches, which drive */
+  seek?: () => Query
   /** read from an index of only the rows holding its property (`holdersIndex`) */
   holders?: boolean
 }
@@ -5068,7 +5203,7 @@ let indexedRelation = (
         holders: opOf(c) == EXISTS && !hops,
         pred: hops ? undefined : c,
         n: choice?.n,
-        seek: hops && { hops, pred: c },
+        seek: hops && (() => reaching(ctx, hops, c).owners),
       }
       // Of seeks that consume as much, a reference's equality reads the few
       // rows that point at one entity: `.effect.handler=error_group
@@ -5120,6 +5255,24 @@ let indexedRelation = (
         ...render(intersection(selected.map((s) => s.q)), ctx.v),
         test: and(...selected.map((s) => s.test)),
       }
+    }
+  }
+  // The rows a batch's join leaves are read through the reference they name
+  // it by, where nothing narrower drives: an equality, a range and an owner
+  // selection each keep the read, the first measured against the join
+  // (`rival`).
+  if (
+    (!root || root.holders || !seeker) && !ctx.spine && ctx.d.indexed &&
+    !claims(ctx, 'pred') && (!ctx.candidates || ctx.shapeCandidates)
+  ) {
+    let joined = flattened(clauses).flatMap((c) =>
+      c.kind == 'join' ? joinSeek(ctx, c) ?? [] : []
+    )[0]
+    if (joined && (!root || root.holders)) {
+      root = joined
+    }
+    if (joined) {
+      seeker ??= joined
     }
   }
   // Entity identity paging can walk the entity's ordered EID index, probing
@@ -5568,7 +5721,7 @@ let indexedRelation = (
       dense = not(exists({ ...range, limit: lit(1), offset: sub(population) }))
     }
     if (seek) {
-      let reached = render(reaching(ctx, seek.hops, seek.pred).owners, ctx.v)
+      let reached = render(seek(), ctx.v)
       dense = not(exists(select({
         cols: [lit(1)],
         from: raw(`(${reached.sql}) as "__reached"`, reached.params),
@@ -5612,10 +5765,7 @@ let indexedRelation = (
         ),
       ),
     })
-    let reached = render(
-      reaching(ctx, seeker!.seek!.hops, seeker!.seek!.pred).owners,
-      ctx.v,
-    )
+    let reached = render(seeker!.seek!(), ctx.v)
     let reach = select({
       cols: [lit(1)],
       from: raw(`(${reached.sql}) as "__reached"`, reached.params),
@@ -6583,6 +6733,13 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
   // or a page the few owners make first, reads less than a few thousand
   // reached rows (bug d6f349d5).
   let sought = flattened(filters).flatMap((c) => {
+    // Owners few enough to sort whole are read ahead of a join's, whose
+    // own page then seeks it (`indexedRelation`).
+    if (c.kind == 'join') {
+      return driven && ctx.sorts?.(driven, limit.n)
+        ? []
+        : joinSeek(ctx, c)?.seek?.() ?? []
+    }
     let hops = c.kind == 'pred' ? pathSeek(ctx, c) : undefined
     return hops ? [reaching(ctx, hops, c as Pred).owners] : []
   })[0]
