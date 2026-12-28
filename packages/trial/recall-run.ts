@@ -15,7 +15,7 @@
 // model, run, output{passed, total, by_type}}` with the `usage` and `cost` of
 // all its questions, where the round's tally and verdict read it.
 import { subpaths, used } from '@yaks/cli/config'
-import { compose, type Host, type Served } from '@yaks/cli/host'
+import { compose, type Host } from '@yaks/cli/host'
 import * as fs from '@yaks/file/io'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
@@ -241,9 +241,7 @@ export let recall = async (
   let judging = o.judging ?? 'claude'
   let judgedBy = identityEid(MODEL, [judge])
   let { lent } = await here(hosted(host), { providers: o.providers })
-  // The judge's sessions are written in a graph that lives as long as the run.
   let providers = await answering(host)
-  let judges = await fresh(providers)
   try {
     let judged = await lentOn(host, lent, judging, judge, o.account)
     if (!judged) throw new Error(`no provider ${judging} is configured`)
@@ -295,7 +293,7 @@ export let recall = async (
             : {},
         },
         judging: {
-          host: judges,
+          providers,
           model: judged,
           provider: judging,
           name: judge,
@@ -320,7 +318,6 @@ export let recall = async (
     return scored
   } finally {
     await lent.release?.()
-    await judges.close()
   }
 }
 
@@ -333,7 +330,12 @@ let scoring = async (g: Host['graph'], o: {
   log: (line: string) => void
   jobs: number
   asking: Parameters<typeof answer>[1]
-  judging: { host: Served; model: Model; provider: string; name: string }
+  judging: {
+    providers: readonly string[]
+    model: Model
+    provider: string
+    name: string
+  }
   judgedBy: Eid
 }) => {
   let { picked, setup, log } = o
@@ -387,16 +389,21 @@ let scoring = async (g: Host['graph'], o: {
     answers.filter((x) => !verdicts.has(x.b.entity.eid)),
     o.jobs,
     async ({ b, a }) => {
-      let said = reply(
-        await questioned(agent, {
-          ...o.judging,
-          h: hosted(o.judging.host),
-          instructions: '',
-          prompt: judging(a),
-          tools: [],
-        }).catch(() => []),
-      )
-      if (!said) return log(`${a.question_id}: the judge did not answer`)
+      // A graph of its own: a session's harness stops its graph's effects when
+      // it closes, which would end every other judge at work there.
+      let host = await fresh(o.judging.providers)
+      let why = ''
+      let said = await questioned(agent, {
+        ...o.judging,
+        h: hosted(host),
+        instructions: '',
+        prompt: judging(a),
+        tools: [],
+      }).then(reply, (error) => {
+        why = `: ${error}`
+        return ''
+      }).finally(() => host.close())
+      if (!said) return log(`${a.question_id}: the judge did not answer${why}`)
       await g.apply([grade(b.entity.eid, o.judgedBy, said)])
     },
   )
