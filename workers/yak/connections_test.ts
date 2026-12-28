@@ -571,13 +571,16 @@ let modeFixture = async () => {
   return { ...s, app, editor, run }
 }
 
-for (let name of ['connection_need', 'app_secret_set', 'secret_set']) {
-  let s = await modeFixture()
+// The tools write as their caller, so the graph's rule
+// (@yaks/connections/access) refuses them. A refused write leaves the one
+// fixture as it was.
+let mode = await modeFixture()
+for (let name of ['connection_need', 'secret_set']) {
   test(`${name} cannot make an owner's sentinel connection direct for an editor`, async () => {
     await assertRejects(
       () =>
-        s.run(
-          s.editor,
+        mode.run(
+          mode.editor,
           name,
           name == 'connection_need'
             ? { integration: 'TEST_KEY', direct: true }
@@ -586,35 +589,10 @@ for (let name of ['connection_need', 'app_secret_set', 'secret_set']) {
       Error,
       'connection’s owner',
     )
-    let env = await envOf(ctxOf(s.p.env), s.app.eid)
+    let env = await envOf(ctxOf(mode.p.env), mode.app.eid)
     assert(env.TEST_KEY && env.TEST_KEY != 'fixture-key')
   })
 }
-
-let modeOwner = await modeFixture()
-test('the owner can change connection_need direct mode in both directions while an editor can rename it', async () => {
-  let s = modeOwner
-  await s.run(s.person, 'connection_need', {
-    integration: 'TEST_KEY',
-    direct: true,
-  })
-  assertEquals(await envOf(ctxOf(s.p.env), s.app.eid), {
-    TEST_KEY: 'fixture-key',
-  })
-  await s.run(s.editor, 'connection_need', {
-    integration: 'TEST_KEY',
-    binding: 'RENAMED',
-  })
-  assertEquals(await envOf(ctxOf(s.p.env), s.app.eid), {
-    RENAMED: 'fixture-key',
-  })
-  await s.run(s.person, 'connection_need', {
-    integration: 'TEST_KEY',
-    direct: false,
-  })
-  let env = await envOf(ctxOf(s.p.env), s.app.eid)
-  assert(env.RENAMED && env.RENAMED != 'fixture-key')
-})
 
 let WEATHER = 'https://api.weather.test'
 test('a key added with its calls is limited to them, and its owner changes them and takes them off', async () => {

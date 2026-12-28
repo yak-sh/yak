@@ -200,6 +200,16 @@ export let filesOf = async (
   return out
 }
 
+/** The request a child conversation reads files from: the one a fork was
+ * taken for, or else the line it was cut from, or the one a helper was started
+ * for. */
+export let requestOf = (row?: Bundle): string | undefined => {
+  let fork = comp(row, 'fork')
+  return (fork?.request ?? fork?.from ?? comp(row, 'spawned')?.request) as
+    | string
+    | undefined
+}
+
 /** The files indexed by an attachment copy call. A fork uses the request
  * it took from its parent, even if a later request was in the same prefix.
  * A message with no files can refer to the preceding file-bearing message. */

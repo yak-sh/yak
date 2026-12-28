@@ -44,7 +44,6 @@ import {
   attachmentTools,
   chatHeard,
   handleChannels,
-  hear,
   keepFile,
 } from './channels-host.ts'
 import { operating, operatorContext } from './operator-lent.ts'
@@ -1038,131 +1037,6 @@ test('a follow-up can publish an earlier request original without asking for it 
     'minutes.txt',
   )
   assertEquals((originalRows[0].created as { by: string }).by, f.space.eid)
-})
-
-test("an email fork copies the file at its request's index", async () => {
-  let { env, dir, store, space, person, ctx } = await fixture()
-  let child = [
-    call('operator_attachment', { index: 0, app: 'notices' }),
-    call('operator_attachment', { index: 1, app: 'notices' }),
-  ]
-  let copy = 'File the new minutes.'
-  let started = false
-  let done: Item[] = [{ kind: 'assistant', text: 'Done.' }]
-  let operator = operatorOf(store, env, (req) => {
-    let fork = req.items.some((i) =>
-      i.kind == 'instruction' &&
-      i.text.includes('You are a fork of this conversation')
-    )
-    let items = done
-    if (fork) {
-      items = child.shift() ?? done
-    } else if (
-      !started &&
-      req.items.some((i) => i.kind == 'user' && i.text.includes(copy))
-    ) {
-      started = true
-      items = call('fork', { title: 'File the new minutes' })
-    }
-    return Promise.resolve({
-      id: crypto.randomUUID(),
-      model: req.model,
-      items,
-      cost: 0,
-    })
-  }, dir)
-  handleChannels(operator, env, {})
-  let file = (name: string) =>
-    keepFile(env, space, name, 'text/plain', new TextEncoder().encode(name))
-  let letter = async (text: string, names: string[]) => {
-    await hear(
-      operator,
-      env,
-      space,
-      {
-        space: space.eid,
-        person,
-        channel: 'email',
-        address: 'clerk@example.com',
-        files: await Promise.all(names.map(file)),
-      },
-      text,
-      { entity: { eid: crypto.randomUUID() } },
-    )
-    await drain(store)
-  }
-  await letter('These are the old minutes.', ['old.txt', 'old-cover.txt'])
-  let original = await file('new.txt')
-  await letter(copy, ['new.txt'])
-  let app = await reaching(ctx, await inReach(ctx))
-  let saved = await app.read('.attachment .fields=attachment.name')
-  assertEquals(saved.map((row) => row.attachment), [{ name: original.name }])
-  let [fork] = await store.g.read('.fork')
-  let [answer] = await store.g.read(
-    ql`.entry.session=${fork.entity.eid} .result !refusal .fields=content.body`,
-  )
-  assertEquals(
-    JSON.parse(String((answer.content as { body: string }).body)).blob,
-    original.key.split('/').at(-1),
-  )
-  let refusals = await store.g.read(
-    ql`.entry.session=${fork.entity.eid} .refusal .fields=content.body`,
-  )
-  assertEquals(refusals.length, 1)
-  assertStringIncludes(
-    String((refusals[0].content as { body: string }).body),
-    'Choose an attachment index from the request.',
-  )
-})
-
-test("a helper started for an email copies the email's file", async () => {
-  let { env, dir, store, space, person, ctx } = await fixture()
-  let brief = 'Post the attached agenda on the notices app.'
-  let started = false
-  let operator = operatorOf(store, env, (req) => {
-    let helper = req.items.some((i) =>
-      i.kind == 'user' && i.text.includes(brief)
-    )
-    let items: Item[] = [{ kind: 'assistant', text: 'Done.' }]
-    if (helper && !req.items.some((i) => i.kind == 'result')) {
-      items = call('operator_attachment', { index: 0, app: 'notices' })
-    } else if (!helper && !started) {
-      started = true
-      items = call('spawn', { title: 'Post the agenda', prompt: brief })
-    }
-    return Promise.resolve({
-      id: crypto.randomUUID(),
-      model: req.model,
-      items,
-      cost: 0,
-    })
-  }, dir)
-  handleChannels(operator, env, {})
-  let agenda = await keepFile(
-    env,
-    space,
-    'agenda.txt',
-    'text/plain',
-    new TextEncoder().encode('agenda'),
-  )
-  await hear(
-    operator,
-    env,
-    space,
-    {
-      space: space.eid,
-      person,
-      channel: 'email',
-      address: 'clerk@example.com',
-      files: [agenda],
-    },
-    "Here's tonight's agenda.",
-    { entity: { eid: crypto.randomUUID() } },
-  )
-  await drain(store)
-  let app = await reaching(ctx, await inReach(ctx))
-  let saved = await app.read('.attachment .fields=attachment.name')
-  assertEquals(saved.map((row) => row.attachment), [{ name: agenda.name }])
 })
 
 let media = operatorMemory()

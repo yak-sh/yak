@@ -166,7 +166,12 @@ import {
 import { type Image, imagesIn } from '@yaks/tools/value'
 import { fromBase64 } from '@yaks/fp'
 import { HANDOFF } from './operator-handoff.ts'
-import { filesForCall, type FileSource, keptOf } from './operator-files.ts'
+import {
+  filesForCall,
+  type FileSource,
+  keptOf,
+  requestOf,
+} from './operator-files.ts'
 import { itemAt } from '@yaks/session/intake'
 import { answeringAt, escalate, escalationAnswer } from './operator-escalate.ts'
 import { investigatorOf, oddReport } from './operator-odd.ts'
@@ -2354,9 +2359,7 @@ export let runtime = <
           notificationSend(ctx, space, store, 'chat'),
         ]
       }
-      let fork = comp(row, 'fork')
-      let request = (fork?.request ?? fork?.from ??
-        comp(row, 'spawned')?.request) as string | undefined
+      let request = requestOf(row)
       let filesAt = async (call: ToolContext) =>
         (await filesForCall(store, call, request)).map((f) => keptOf(space, f))
       reached('working', space)
