@@ -10,7 +10,8 @@
 import { type Working, workingRow } from './operator-working.ts'
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
-import { derivedEid } from '@yaks/graph/identity'
+import { derivedEid, identityEid } from '@yaks/graph/identity'
+import { MACHINE, MACHINE_ONLY } from '@yaks/model/machine'
 import {
   assign,
   atRest,
@@ -160,6 +161,24 @@ export let machineOf = async (
 ): Promise<Comp | undefined> =>
   (session ? await g.get([session], ['operator_machine']) : [])[0]
     ?.operator_machine as Comp | undefined
+
+/** Whether a session is answered on its person's own machine: a helper there,
+ * or a run whose newest input asks their machine's models. The input says it,
+ * since an ask can be given to a hosted model for one turn. Only that person
+ * gives it words. */
+export let onOwnMachine = async (
+  g: Pick<OperatorStore['g'], 'get' | 'read'>,
+  session: string,
+): Promise<boolean> => {
+  if (await machineOf(g, session)) return true
+  let [said] = await g.read(
+    line`.entry.session=${session}&.using&!ask&.order=-entry.seq&.limit=1&.fields=using.provider`,
+  )
+  let provider = (said?.using as Comp | undefined)?.provider
+  return [MACHINE, MACHINE_ONLY].some((name) =>
+    provider == identityEid('provider', [name])
+  )
+}
 
 // The machine a helper runs on, as `reach` finds it for that helper, for what
 // is asked of its run there (`to`).

@@ -4,14 +4,14 @@
 // in is @yaks/session's (`take`); the host lends its directory and personas,
 // its embedder, and what it reads of the person elsewhere.
 import type { Bundle, Comp } from '@yaks/graph'
-import { derivedEid, identityEid } from '@yaks/graph/identity'
+import { derivedEid } from '@yaks/graph/identity'
 import { type Embedder, sharingText } from '@yaks/embedding'
 import type { Clock } from '@yaks/fp'
 import { begin } from '@yaks/session/begin'
 import type { Conversing } from '@yaks/session/conversations'
 import { writes } from '@yaks/member'
 import { withheld } from '@yaks/model'
-import { MACHINE, MACHINE_ONLY, onMachine } from '@yaks/model/machine'
+import { onMachine } from '@yaks/model/machine'
 import type { Reads } from '@yaks/persona'
 import { type Built, line } from '@yaks/query'
 import {
@@ -46,7 +46,7 @@ import { chatFork } from './operator-chat-fork.ts'
 import { attachedOf, type File } from './operator-files.ts'
 import { HANDOFF, handoffNote } from './operator-handoff.ts'
 import type { machinesOf } from './operator-machine.ts'
-import { machineOf } from './operator-machine-helper.ts'
+import { machineOf, onOwnMachine } from './operator-machine-helper.ts'
 import { personaFor } from './operator-model.ts'
 import type { Models } from './operator-models.ts'
 import {
@@ -122,7 +122,7 @@ export type Asking = {
   model?: string
   provider?: string
   // Whether the words are someone else's than the person their session works
-  // for: never taken in by a run on that person's own machine (`personal`).
+  // for: never taken in by a run on that person's own machine (`onOwnMachine`).
   other?: boolean
   // How much that model reasons before it answers (@yaks/model
   // `Request.effort`); its provider's default where absent.
@@ -356,19 +356,6 @@ export let listeningOf = ({
 }: Lent): Listens => {
   let { g } = store
   let { current, chosen, unknown, listed } = models
-  // Whether a session is answered on its person's own machine: a helper there,
-  // or a run whose newest input asks their machine's models. The input says
-  // it, since an ask can be given to a hosted model for one turn.
-  let personal = async (session: string): Promise<boolean> => {
-    if (await machineOf(g, session)) return true
-    let [said] = await g.read(
-      line`.entry.session=${session}&.using&!ask&.order=-entry.seq&.limit=1&.fields=using.provider`,
-    )
-    let provider = comp(said, 'using')?.provider
-    return [MACHINE, MACHINE_ONLY].some((name) =>
-      provider == identityEid('provider', [name])
-    )
-  }
   // Whether words are someone else's than `held`'s: another member's thread, an
   // app page's code, or a writer who is neither them nor their own agent. A
   // handoff is their own ask, carried by the space they made it in.
@@ -392,7 +379,8 @@ export let listeningOf = ({
     // is where a run spending a person's own plan takes words from them alone.
     let other = o.other || !!was && was.person != held.person
     if (
-      o.other && onMachine(o.provider) || other && await personal(session)
+      o.other && onMachine(o.provider) ||
+      other && await onOwnMachine(g, session)
     ) {
       throw refuse(
         'access',
@@ -1224,7 +1212,7 @@ export let listeningOf = ({
         comment.knock && !writes(await dir().role(from.space, o.person))
       ) return
       // Words `carrying` would refuse stay on the task, unsaid.
-      if (!own && await personal(session)) return
+      if (!own && await onOwnMachine(g, session)) return
       // What moved on a task is the platform's word, whoever moved it.
       let news = !comment.comment
       // An agent's comment is work for whoever holds the task, and news to

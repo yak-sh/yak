@@ -3,6 +3,9 @@
 import { equal, test, throws } from '@yaks/testing'
 import { line } from '@yaks/query'
 import { short } from '@yaks/id'
+import type { Comp } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
+import { seed } from '@yaks/session/seed'
 import { rootOf, spacedAt } from './operator-root.ts'
 import { investigatorOf, ODD_REPORTS, oddReport } from './operator-odd.ts'
 import { tellingOf } from './operator-telling.ts'
@@ -27,6 +30,13 @@ let entries = (session: string) =>
   store.g.read(line`.entry.session=${session}&*`)
 let said = async (session: string) => JSON.stringify(await entries(session))
 
+// The model the host gives a child of a conversation on `machine`.
+let HOSTED = {
+  provider: identityEid('provider', ['openai']),
+  model: identityEid('model', ['hosted']),
+}
+let using = (u: Comp): Comp =>
+  u.provider == identityEid('provider', ['machine']) ? HOSTED : u
 let { prepareChild } = tellingOf({ store } as never)
 let report = (
   say: string,
@@ -45,7 +55,7 @@ let report = (
         },
       },
       space,
-      { prepareChild },
+      { prepareChild, using },
       () => Promise.reject(new Error('the safety route')),
       () => 'editor',
     ).run({ say, tool: 'mail_send' }, {
@@ -118,4 +128,28 @@ test("a decider's own odd request goes to someone else who may decide it, else s
     { person: bo, role: 'viewer' },
   ])
   equal(await parent(at), mine)
+})
+
+test("an odd request is never looked into on its decider's own machine, and its report starts no turn there", async () => {
+  await store.g.apply([
+    ...seed({ provider: 'openai', model: 'hosted' }),
+    ...seed({ provider: 'machine-only', model: 'sol' }),
+    {
+      entity: { eid: crypto.randomUUID() },
+      entry: { session: mine },
+      content: { body: 'Work on my machine.' },
+      using: {
+        provider: identityEid('provider', ['machine-only']),
+        model: identityEid('model', ['sol']),
+      },
+    },
+  ], { trusted: true })
+  let at = await report('A caller asks.', rootOf(eid, bo), [
+    { person: jeff, role: 'owner' },
+  ])
+  let [row] = await store.g.get([at])
+  equal(row.spawned && (row.spawned as Comp).parent, mine)
+  equal((row.spawned as Comp).report, 'record')
+  let asks = (await entries(at)).filter((b) => b.using).map((b) => b.using)
+  equal(asks, [HOSTED])
 })
