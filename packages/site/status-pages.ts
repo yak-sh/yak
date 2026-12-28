@@ -219,6 +219,7 @@ export let spaceHome = (at: SpaceHome, env: Host = {}): Response => {
     {
       title: at.space.title || at.space.slug,
       layout: 'SpaceHome',
+      atSpace: true,
       headers: {
         'cache-control': 'private, no-store',
         'x-robots-tag': 'noindex',
@@ -241,6 +242,7 @@ export let spaceIndex = (at: SpaceIndex, env: Host = {}): Response =>
     env,
     {
       title: at.title || at.space,
+      atSpace: true,
       headers: at.unlisted ? { 'x-robots-tag': 'noindex' } : undefined,
       // A kept listing still gives its linked workers a head start.
       head: at.warm?.map((href) => `<link rel="prefetch" href="${esc(href)}">`)

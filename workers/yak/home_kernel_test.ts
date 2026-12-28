@@ -106,6 +106,9 @@ test('a space with no front page lists what you may open', async () => {
   let cold = await out.text()
   assertStringIncludes(cold, 'href="/recipes/"')
   assert(!cold.includes('garden'), cold)
+  // yaks.app's feedback and site search answer only there.
+  let apexOnly = /data-yak-sidecar|_jump\./
+  assert(!apexOnly.test(cold), cold)
   assert(!cold.includes('Ask a space owner for access'), cold)
   assertStringIncludes(cold, `https://${jeff21}.yaks.app/_yaks/signin`)
   let signin = await k.at(`${jeff21}.yaks.app`, '/_yaks/signin')
@@ -123,7 +126,9 @@ test('a space with no front page lists what you may open', async () => {
   let mine = await at(them.cookie)
   assertEquals(mine.status, 200)
   assertEquals(mine.headers.get('cache-control'), 'private, no-store')
-  let page = parseHTML(await mine.text()).document
+  let drawn = await mine.text()
+  assert(!apexOnly.test(drawn), drawn)
+  let page = parseHTML(drawn).document
   let tiles = [...page.querySelectorAll('.Dash_App')].map((a) =>
     a.getAttribute('href')
   )

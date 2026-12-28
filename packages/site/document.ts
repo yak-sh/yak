@@ -58,9 +58,9 @@ let documented = (
   layout = '',
   head = '',
   later?: Staging,
-  { assets, preview, dates = true, skin }: Pick<
+  { assets, preview, dates = true, skin, atSpace }: Pick<
     Said,
-    'assets' | 'preview' | 'dates' | 'skin'
+    'assets' | 'preview' | 'dates' | 'skin' | 'atSpace'
   > = {},
 ) => {
   let sheet = pageSheet(skin)
@@ -101,7 +101,8 @@ ${
         )
         : undefined,
       base: assets,
-      sidecar: main.includes('data-friends-dock='),
+      sidecar: atSpace || main.includes('data-friends-dock='),
+      search: !atSpace,
       favicon: !head.includes('rel="icon"'),
     })
   }${

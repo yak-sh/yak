@@ -67,6 +67,9 @@ export type Said = {
   head?: string
   /** Same-origin mount for the sheet and its SVG filters, fonts and scripts. */
   assets?: string
+  /** Served at a space's own address, where yaks.app's site search and
+   * feedback doors do not answer: the page is drawn without them. */
+  atSpace?: boolean
   /** Whether the page uses the date and tooltip enhancer. */
   dates?: boolean
   /** what the page says once it knows: drawn after its parts when it

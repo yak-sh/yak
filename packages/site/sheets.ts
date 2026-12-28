@@ -146,6 +146,7 @@ export let links = (
     base,
     reported = false,
     sidecar = reported,
+    search = !base,
     favicon = true,
     beforeSheet = '',
     skins,
@@ -154,6 +155,8 @@ export let links = (
     base?: string
     reported?: boolean
     sidecar?: boolean
+    /** Whether the page has yaks.app's site search. */
+    search?: boolean
     favicon?: boolean
     beforeSheet?: string
     skins?: Record<string, string>
@@ -192,11 +195,11 @@ export let links = (
   }${interaction(env, names, base)}${base ? '' : replay(env, names)}
 ${sidecar ? '' : feedbackTag(at('edit.js'), base?.split('_web/assets/')[0])}
 ${
-    base
-      ? ''
-      : `<script type="module" src="${
+    search
+      ? `<script type="module" src="${
         at('_jump.js')
       }" fetchpriority="low"></script>`
+      : ''
   }
 ${icon}
 <link rel="preload" href="${at(FONT)}" as="font" type="font/woff2" crossorigin>
