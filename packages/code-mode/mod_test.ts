@@ -1,6 +1,6 @@
 // `code_mode`'s own answer is heard when a call its script made answered words
 // nobody here wrote.
-import { equal, test } from '@yaks/testing'
+import { equal, match, test } from '@yaks/testing'
 import { type Bundle, graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
@@ -49,4 +49,21 @@ test('a nested answer marked heard marks the script’s own, an error too', asyn
     [await heard('page'), await heard('failed'), await heard('own')],
     [{}, {}, undefined],
   )
+})
+
+test('a call over the argument limit says the size it was', async () => {
+  let [out] = await code.run!(
+    {
+      entity: { eid: mint() },
+      call: {
+        to: toolEid('code_mode'),
+        args: {
+          script: `return await tools.yaks.page({a: 'é'.repeat(40_000)})
+            .catch((e) => e.message)`,
+        },
+      },
+    },
+    g as never,
+  ) as Bundle[]
+  match(JSON.stringify(out.output), /are 80008 bytes, over the 64 KiB/)
 })

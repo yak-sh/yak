@@ -25,7 +25,9 @@ export let ENDED = 'execution has ended: this call reached its tool after ' +
 export let TOO = {
   script: 'script exceeds 64 KiB; read large data with a tool inside the ' +
     'script, or split the work across code_mode calls',
-  args: 'tool arguments exceed 64 KiB; split the rows across several calls',
+  args: (bytes: number | string) =>
+    `tool arguments are ${bytes} bytes, over the 64 KiB (65536 bytes) limit ` +
+    'of one call; split the rows across several calls',
   calls: (n: number) =>
     `execution allows ${n} tool calls, and this would be call ${n + 1}; ` +
     `the ${n} before it ran, so don't repeat them. Batch instead of calling ` +
@@ -118,9 +120,10 @@ ${
         tools[set] ??= Object.create(null);
         tools[set][name] = (args) => {
           let text = JSON.stringify(args);
-          if (new TextEncoder().encode(text).length > 65536) throw new Error(${
-    JSON.stringify(TOO.args)
-  });
+          let size = new TextEncoder().encode(text).length;
+          if (size > 65536) throw new Error(${
+    JSON.stringify(TOO.args('{size}'))
+  }.replace('{size}', size));
           return bridge.call(set, name, text);
         };
       }
