@@ -113,6 +113,9 @@ test('what moved after the copy reaches the new object in the hold', async () =>
   equal(slot(p.states.get(PLATFORM_OBJECT)!, 'name'), PLATFORM_STORE)
   equal(await p.states.get('yak/ord')!.storage.getAlarm(), null)
 
+  // Any request that reaches the restarted object resumes the hold, so the
+  // effects that write owed end first and this call is the one that reports it.
+  await p.settled()
   let r = await asked(p.env, 'to=yak/ord')
   let said = await r.json()
   equal(r.status, 200, JSON.stringify(said))

@@ -9,6 +9,7 @@
     "exclude": [
       "**/*_test.ts",
       "testing.ts",
+      "host_testing.ts",
       "conform.ts",
       "workers.json"
     ]

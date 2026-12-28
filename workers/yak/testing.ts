@@ -1,6 +1,5 @@
 import { KIND } from '@yaks/durable-object/kind'
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { keyed } from '@yaks/sqlite/beside'
 import { secretEid } from '@yaks/secrets'
 import type { D1Like } from '@yaks/d1'
@@ -104,15 +103,15 @@ import { objects } from '@yaks/sqlite'
 import {
   type Checkpoint,
   durable as raw,
-  type Pitr,
   state as objectState,
 } from '../../packages/durable-object/testing.ts'
 import { dropDdl } from '@yaks/journal'
 import { docDoc } from '@yaks/doc'
 import { identity } from '@yaks/vocab/runtime'
-import { builders } from './builder-probe.ts'
+import { host } from '../../packages/durable-object/host_testing.ts'
+import { Builder } from './build.ts'
 import type { Load } from '@yaks/host'
-import { cleanup, type Clock as Virtual, tick } from '@yaks/testing'
+import { cleanup, tick } from '@yaks/testing'
 import type { Env, Vars } from './env.ts'
 import { directoryOf } from './directory.ts'
 import { Store } from './graph.ts'
@@ -342,131 +341,54 @@ export let lasting = (
   enter: (env: Env, run: () => Promise<void>) => Promise<void> = (_env, run) =>
     run(),
 ) => {
-  let stores: ReturnType<typeof state>[] = []
-  let retained = new Set<Promise<unknown>>()
-  let ownState = (ctx: ReturnType<typeof state>) => {
-    if (stores.includes(ctx)) return ctx
-    stores.push(ctx)
-    let wait = ctx.waitUntil
-    ctx.waitUntil = (work) => {
-      wait(work)
-      retained.add(work)
-      let done = () => retained.delete(work)
-      void work.then(done, done)
-    }
-    for (let work of ctx.pending) ctx.waitUntil(work)
-    return ctx
-  }
-  let ownedState = (name?: string, open?: Checkpoint) =>
-    ownState(state(name ?? '', open ?? (name !== undefined)))
-  let objects = new Map<string, Store>()
-  let initialized: Promise<void> | undefined
-  let sockets = new Map<string, Wire[]>()
-  // What the runtime did to each object, beside what the object did: the
-  // restore it was told to wake at and the restart it was asked for, which
-  // are the runtime's half of a recovery and not the Store's (recover.ts).
-  let recovery = new Map<string, Pitr>()
-  // Each object's own state, by name: its sockets, its recovery, and the one
-  // alarm it arms for the wakes it holds (graph.ts, D-37562). A test reads the
-  // instant back off it, which is what the runtime would deliver.
-  let states = new Map<string, ReturnType<typeof state>>()
-  // The runtime indexes armed alarms. Idle objects need no storage read on
-  // every clock tick, even when a shared kernel has opened many of them.
-  let armed = new Map<string, number>()
-  // Each armed object's own alarm, by the name its state is kept under.
-  let alarms = new Map<string, () => Promise<void>>()
-  // The clock the objects read (env.CLOCK, which a test may set as it
-  // prepares the platform), read when asked: the runtime delivers an alarm by
-  // the time the object that armed it keeps.
   let clock = (): Clock => env.CLOCK ?? system
-  let time: Clock = {
-    now: () => clock().now(),
-    after: (ms, callback) => clock().after(ms, callback),
-  }
-  let event = AsyncLocalStorage.snapshot()
-  let timers = new Map<string, () => void>()
-  let failed: unknown[] = []
-  let cancel = (name: string) => {
-    timers.get(name)?.()
-    timers.delete(name)
-  }
-  let schedule = (name: string, at: number) => {
-    cancel(name)
-    if (disposed || closing) return
-    timers.set(
-      name,
-      time.after(Math.max(0, at - time.now()), () => {
-        timers.delete(name)
-        if (disposed || closing || ringing.has(name)) return
-        let work = event(() => deliver(name))
-        states.get(name)!.waitUntil(work)
-        void work.catch((error) => {
-          failed.push(error)
-        })
-      }),
+  // Every object, its alarm, its restarts and its closing are the runtime's
+  // (@yaks/durable-object). This names what each binding's objects are.
+  let objects = host({
+    clock,
+    enter: (run) => enter(env, run),
+    fresh: (name) => state(name),
+  })
+  let { states, hold, ring, settled } = objects
+  let stored = (name: string) => (ctx: ReturnType<typeof state>) => {
+    // It refuses past its windows on the platform's clock, as the runtime's
+    // objects do (defects-runtime.ts `instrument`). A new instance counts
+    // afresh from what the last one kept.
+    bounded(ctx.storage, { refuse: true, now: () => clock().now() })
+    return new Store(
+      Object.assign(ctx, { id: { toString: () => name } }),
+      env,
+      undefined,
+      undefined,
+      load,
     )
   }
-  // An object's state whose alarm the runtime delivers: arming it indexes
-  // the object, and `alarm` is what a delivery calls.
-  let alarmed = (
-    name: string,
-    ctx: ReturnType<typeof state>,
-    alarm: () => Promise<void>,
-  ) => {
-    let setAlarm = ctx.storage.setAlarm.bind(ctx.storage)
-    let deleteAlarm = ctx.storage.deleteAlarm.bind(ctx.storage)
-    ctx.storage.setAlarm = async (...args) => {
-      await setAlarm(...args)
-      armed.set(name, +args[0])
-      schedule(name, +args[0])
-    }
-    ctx.storage.deleteAlarm = async () => {
-      await deleteAlarm()
-      armed.delete(name)
-      cancel(name)
-    }
-    states.set(name, ctx)
-    alarms.set(name, alarm)
-  }
-  // Custom stores share this runtime's alarm delivery and lifetime, including
-  // the injected clock their constructor receives through env.CLOCK.
+  let object = (name: string, open?: Checkpoint): Store =>
+    objects.place(name, stored(name), open && state(name, open))
+  let evict = (name: string) => objects.evict(name) as Store
+  // A store a test makes itself, on this runtime's alarms and lifetime.
   let register = (
     name: string,
     ctx: ReturnType<typeof state>,
     make: () => Store,
-  ) => {
-    ownState(ctx)
-    alarmed(name, ctx, () => objects.get(name)!.alarm())
-    let store = make()
-    sockets.set(name, ctx.live)
-    recovery.set(name, ctx.pitr)
-    objects.set(name, store)
-    return store
-  }
-  let object = (name: string, open?: Checkpoint) => {
-    let held = objects.get(name)
-    if (!held) {
-      let ctx = Object.assign(ownedState(name, open), {
-        id: { toString: () => name },
-      })
-      // It refuses past its windows on the platform's clock, as the
-      // runtime's objects do (defects-runtime.ts `instrument`).
-      bounded(ctx.storage, { refuse: true, now: () => time.now() })
-      held = register(
-        name,
-        ctx,
-        () => new Store(ctx, env, undefined, undefined, load),
-      )
-    }
-    return held
-  }
+  ) => objects.place(name, make, ctx)
+  let built = (ctx: ReturnType<typeof state>, name: string) =>
+    new Builder(Object.assign(ctx, { id: { name } }), env)
+  let builder = (name: string): Builder =>
+    objects.place(
+      `builder ${name}`,
+      (ctx) => built(ctx, name),
+      states.get(`builder ${name}`) ?? state('', false),
+    )
+
+  let initialized: Promise<void> | undefined
   let initialize = async () => {
     let version = env.CF_VERSION_METADATA?.id
     let ready = typeof prepared == 'function' ? prepared(env) : prepared
     if (
       !ready ||
       (version != null && version != PROBE_DEPLOY) ||
-      objects.has(PLATFORM_OBJECT)
+      states.has(PLATFORM_OBJECT)
     ) {
       await deployDirectory(object(PLATFORM_OBJECT))
       return
@@ -474,7 +396,7 @@ export let lasting = (
     let open = typeof ready == 'function'
       ? ready
       : await seededDirectory(version)
-    if (objects.has(PLATFORM_OBJECT)) {
+    if (states.has(PLATFORM_OBJECT)) {
       await deployDirectory(object(PLATFORM_OBJECT))
       return
     }
@@ -484,176 +406,32 @@ export let lasting = (
     if (alarm != null) await ctx.storage.setAlarm(alarm)
   }
   let opened = () => initialized ??= initialize()
-  // The object evicted, as the runtime may at any moment: its storage and its
-  // hibernated sockets stay, and what reaches it next reaches a new instance.
-  let evict = (name: string) => {
-    let ctx = states.get(name)!
-    // A new instance counts afresh from what the last one kept.
-    bounded(ctx.storage, { refuse: true, now: () => time.now() })
-    let store = new Store(ctx, env, undefined, undefined, load)
-    objects.set(name, store)
-    return store
-  }
-  // The builder's object, one per space (build.ts). Made on demand like a
-  // store, and kept, so a second connection reaches the conversation the first
-  // one started. Its alarm runs the Operator's effects, delivered like a
-  // store's.
-  let build = builders(() => env, (name) => {
-    let ctx = ownedState()
-    alarmed(`builder ${name}`, ctx, () => build.builder(name).alarm())
-    sockets.set(`builder ${name}`, ctx.live)
-    return ctx
-  })
+
   let runtime = bindings(secret, {
-    STORE: {
-      idFromName: (n: string) => n,
-      get: (n: unknown) => ({
-        fetch: async (r: Request) => {
-          // The deployed directory carries the platform's shipped integrations
-          // and wakes. The fixture supplies that deployment once, before reads.
-          if (String(n) == PLATFORM_OBJECT) {
-            await opened()
-          }
-          return inProcess(await object(String(n)).fetch(r))
-        },
-      }),
-    },
-    BUILDER: build.namespace,
+    STORE: objects.namespace((ctx, name) => stored(name)(ctx), {
+      // The deployed directory carries the platform's shipped integrations
+      // and wakes. The fixture supplies that deployment once, before reads.
+      ready: (name) => name == PLATFORM_OBJECT ? opened() : undefined,
+      crossing: inProcess,
+    }),
+    BUILDER: objects.namespace(built, {
+      prefix: 'builder ',
+      ready: (name) => void builder(name),
+      // The answer crosses to its caller a turn after the object gives it.
+      crossing: async (answer) => {
+        await tick()
+        return answer
+      },
+    }),
     // A ring's work is a Worker of its own's, never the ringing request's.
-    ...bellsOf(() => env, (work) => hold(event(() => work))),
+    ...bellsOf(() => env, hold),
     ...vars,
   })
   let { env, files } = runtime
-  // Every alarm that is due, delivered the way the runtime delivers one: the
-  // instant cleared, then the object's `alarm()`, which may arm the next.
-  // Each object's delivery is its own, as in the runtime: an object is never
-  // delivered to twice at once, and one whose alarm is still running holds
-  // back no other object's. The injected clock delivers them automatically;
-  // ring() also lets a fixture explicitly settle the currently due events.
-  let ringing = new Map<string, Promise<void>>()
-  let deliver = (name: string) => {
-    let held = ringing.get(name)
-    if (held) return held
-    let ctx = states.get(name)!
-    let delivery = (async () => {
-      let at = await ctx.storage.getAlarm()
-      if (at == null || at > time.now()) return
-      await ctx.storage.deleteAlarm()
-      await enter(env, alarms.get(name)!)
-    })().finally(async () => {
-      ringing.delete(name)
-      if (disposed) return
-      let at = await ctx.storage.getAlarm()
-      if (at != null) schedule(name, at)
-    })
-    ringing.set(name, delivery)
-    return delivery
-  }
-  // A socket's event a test delivers itself (an object's webSocketMessage or
-  // webSocketClose), held as the runtime holds a handler's work: the platform
-  // closes its storage only once the handler settles, and a handler that
-  // throws fails the test as an alarm delivery that throws does.
-  let hold = (handled: void | Promise<unknown>) => {
-    if (!handled) return
-    let work = handled.catch((error) => void failed.push(error))
-    retained.add(work)
-    void work.finally(() => retained.delete(work))
-  }
-  let disposed = false
-  let ring = async (): Promise<void> => {
-    if (disposed || closing) return
-    if (failed.length) throw failed.shift()
-    let now = time.now()
-    let due: Promise<void>[] = []
-    for (let [name, at] of armed) {
-      if (at <= now && !ringing.has(name)) due.push(event(() => deliver(name)))
-    }
-    await Promise.all(due)
-  }
-  // Every store's waitUntil work, and the alarm deliveries under way: what a
-  // write leaves running after it answers, such as the effects it owed.
-  let pending = () => [
-    ...ringing.values(),
-    ...retained,
-  ]
-  // Whether an alarm is due that is not being delivered.
-  let owed = () => {
-    let now = time.now()
-    return [...armed].some(([name, at]) => at <= now && !ringing.has(name))
-  }
-  // Until nothing is left running, including work that work started.
-  let settled = async () => {
-    for (;;) {
-      await ring()
-      let work = pending()
-      if (!work.length) {
-        let now = time.now()
-        if (![...armed.values()].some((at) => at <= now)) return
-      }
-      // Work can wait for its own object's alarm (@yaks/durable-object
-      // `turn`), so one that comes due while it runs is delivered beside it.
-      let done = false
-      let joined = Promise.allSettled(work).then(() => done = true)
-      while (!done && !owed()) await Promise.race([joined, tick()])
-    }
-  }
-  let closing: Promise<void> | null = null
-  // Until what is running has settled, including work that work started. A
-  // closing platform delivers no alarm: what an object still owes is left
-  // undone, as the runtime leaves it for an object it evicts.
-  let drained = async () => {
-    for (let work = pending(); work.length; work = pending()) {
-      await Promise.allSettled(work)
-    }
-    if (failed.length) throw failed.shift()
-  }
-  // A test's clock moves only when the test moves it (@yaks/testing `clock`),
-  // so a platform on one waits, as it closes, for what settles without it:
-  // work left waiting on that clock (a line kept a beat after its answer)
-  // is left. Work may reach its first timer after more than one turn.
-  let moving = async (queued: () => number) => {
-    for (let work = pending(); work.length; work = pending()) {
-      let done = false
-      let joined = Promise.allSettled(work).then(() => done = true)
-      while (!done) {
-        await Promise.race([joined, tick()])
-        if (!done && queued()) return
-      }
-    }
-    if (failed.length) throw failed.shift()
-  }
-  let close = () => {
-    if (closing) return closing
-    for (let name of timers.keys()) cancel(name)
-    // A closed platform holds none of its objects: a test module that keeps
-    // its kernel keeps only that, beside every file the runtime loads after.
-    let release = () => {
-      disposed = true
-      for (let ctx of stores) ctx.storage[Symbol.dispose]()
-      stores.length = 0
-      retained.clear()
-      for (let held of [objects, sockets, recovery, states, armed, alarms]) {
-        held.clear()
-      }
-      build[Symbol.dispose]()
-      runtime[Symbol.dispose]()
-    }
-    // A Durable Object's runtime retains its storage for waitUntil work.
-    // An alarm delivery can start such work or call another store before it
-    // settles, so closing waits through the active delivery as well.
-    if (!pending().length && !failed.length) {
-      release()
-      return closing = Promise.resolve()
-    }
-    return closing = (async () => {
-      try {
-        let queued = (clock() as Partial<Virtual>).pending
-        await (queued ? moving(queued) : drained())
-      } finally {
-        release()
-      }
-    })()
-  }
+  let closing: Promise<void> | undefined
+  let close = () =>
+    closing ??= objects[Symbol.asyncDispose]()
+      .finally(() => runtime[Symbol.dispose]())
   return {
     env,
     /** the directory, through the door every caller reaches it by */
@@ -664,10 +442,12 @@ export let lasting = (
     evict,
     register,
     states,
-    sockets,
-    builder: build.builder,
+    /** the sockets an object accepted, by the name its state is kept under */
+    sockets: {
+      get: (name: string): Wire[] | undefined => states.get(name)?.live,
+    },
+    builder,
     hold,
-    recovery,
     ring,
     settled,
     [Symbol.asyncDispose]: close,
