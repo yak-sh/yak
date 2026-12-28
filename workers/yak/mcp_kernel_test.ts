@@ -1510,6 +1510,7 @@ test('the kernel has the code of each effect the workers relay', async () => {
       'clear_sample',
       'clear_face_templates',
       'sweep_install',
+      'remind_gallery',
       'member_letter_prove',
       'member_letter_send',
       'outreach_write',

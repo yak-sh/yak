@@ -51,6 +51,8 @@ A host lends the site's header (@yaks/site/shell `Drawn`) and who is signed in.
 - `home-examples`: the demo space's apps, spliced into the home page's file.
 - `review-letters`, `review-ticket`, `review-page`: the letters a review is
   asked for with, the signed links they carry, and the page those links open.
+- `review-reminders`: the letter a request still waiting is owed each week, to
+  whoever reviews it.
 - `reputation-view`: how a reputation and a standing are drawn.
 - `gallery-demo`: the demo space's copy of a listed app.
 

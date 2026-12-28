@@ -267,6 +267,7 @@
             "backup",
             "domains",
             "domain_zones",
+            "gallery",
             "git_collect",
             "git_rehearse",
             "live_domains",

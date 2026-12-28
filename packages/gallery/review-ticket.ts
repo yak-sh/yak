@@ -1,6 +1,7 @@
 // The signed links a review letter carries: which submission of which app or
 // skill, at which version, and which answer.
 import type { Shared } from '@yaks/directory/directory'
+import { derivedEid } from '@yaks/graph/identity'
 import { INTERNAL } from '@yaks/mail/platform-letter'
 import { type Host, url as siteUrl } from '@yaks/platform/host'
 import { opened, seal } from '@yaks/platform/seal'
@@ -19,6 +20,15 @@ export let REVIEW: string = `${PATH}/review`
 // that project's board (@yaks/mail `mail_task`), which an agent picks up. It
 // never reaches the platform's owner; his letter follows the review.
 export let CODE_REVIEW: string = INTERNAL
+
+/** The line a review letter names its matter with: one submission at one stage,
+ * an agent's reading (`code`) or the owner's decision (`owner`). A later letter
+ * about the same matter joins the task the first one filed (@yaks/mail
+ * `subjects`), and the owner's never joins the agent's. */
+export let matter = (
+  at: Pick<Submission, 'eid' | 'asked'>,
+  stage: 'code' | 'owner',
+): string => `About: ${derivedEid(`gallery ${stage}|${at.eid}|${at.asked}`)}`
 
 // What the letter's links carry: which submission of which app, the revision
 // it was asked about, and which answer. The answer rides in the ticket rather

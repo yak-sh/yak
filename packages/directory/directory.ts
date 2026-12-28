@@ -585,6 +585,14 @@ let galleryOf = (r: Row): Gallery | null =>
       ...(r.code_review?.version != null
         ? { version: r.code_review.version }
         : {}),
+      ...(r.code_review?.findings
+        ? {
+          code: {
+            verdict: r.code_review.verdict == 'approve' ? 'approve' : 'reject',
+            findings: r.code_review.findings,
+          },
+        }
+        : {}),
       ...(r.gallery.decision ? { decision: r.gallery.decision } : {}),
       ...(r.gallery.by ? { by: idOf(r.gallery.by) } : {}),
       ...(r.gallery.via ? { via: idOf(r.gallery.via) } : {}),

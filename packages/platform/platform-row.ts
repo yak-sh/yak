@@ -174,7 +174,11 @@ export type Row = MeteredRow & {
     via?: Id | null
     reason?: string
   }
-  code_review?: { version?: number | null; verdict?: string | null }
+  code_review?: {
+    version?: number | null
+    verdict?: string | null
+    findings?: string | null
+  }
   featured?: { at?: string | null }
   bcc?: { address?: string | null }
   screenshot?: { blob?: string | null }

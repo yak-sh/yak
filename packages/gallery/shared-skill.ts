@@ -47,9 +47,10 @@ import {
   pending,
   review,
   type Stamp,
+  submission,
   type Verdict,
 } from './gallery-review.ts'
-import { door, ticket } from './review-ticket.ts'
+import { door, matter, ticket } from './review-ticket.ts'
 import { SLUG } from '@yaks/platform/names'
 import { reputation, reputed } from './gallery-reputation.ts'
 import { standing } from './gallery-review.ts'
@@ -366,6 +367,12 @@ let full = (
 
 let indented = (s: string) => s.split('\n').map((l) => `    ${l}`).join('\n')
 
+// The line naming the request a letter is about, where one waits.
+let about = (skill: SkillOffer, stage: 'code' | 'owner') => {
+  let at = submission(skill)
+  return at ? `\n\n${matter(at, stage)}` : ''
+}
+
 /** The letter to yaks.app's owner: the skill in full and his two answers. */
 let skillLetter = (at: {
   space: Space
@@ -396,7 +403,7 @@ ${at.yes}
 No, thank you:
 ${at.no}
 
-These links work until the request is answered.`,
+These links work until the request is answered.${about(at.skill, 'owner')}`,
 })
 
 /** The letter asking an agent to review a stranger's skill first. */
@@ -428,7 +435,7 @@ findings. He decides either way.
   yak command gallery_code_review --skill ${at.skill.published.name} --verdict approve --findings @findings.md --as admin@bot.yak.sh
 
 --verdict reject when it should not be listed. Then close the task this letter
-filed.`,
+filed.${about(at.skill, 'code')}`,
 })
 
 /** The owner's letter for `offer`, with both signed answers. */
@@ -446,6 +453,17 @@ let ownerLetter = async (
     ...(code ? { code } : {}),
   }, env)
 }
+
+/** The letter a waiting skill's review is asked for with: the agents' while
+ * it is `unread`, else the owner's. */
+export let skillLetterFor = async (
+  env: Host & { SESSION_SECRET?: string },
+  at: { space: Space; skill: SkillOffer; owner: string },
+  unread: boolean,
+): Promise<Letter> =>
+  unread
+    ? skillReviewLetter(at)
+    : await ownerLetter(env, at, at.skill.gallery?.code)
 
 // ---- the tools' words for a skill -----------------------------------------
 
@@ -476,7 +494,7 @@ let askReview = async (ctx: SkillWork, space: Space, skill: SkillOffer) => {
   let now = new Date()
   let letter = await ours(ctx.directory, space)
     ? await ownerLetter(ctx.site, { space, skill: pending(skill, now), owner })
-    : skillReviewLetter({ space, skill, owner })
+    : skillReviewLetter({ space, skill: pending(skill, now), owner })
   await ctx.mail(letter)
   await ask(ctx.stamp, skill, now)
 }

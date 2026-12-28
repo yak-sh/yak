@@ -66,6 +66,15 @@ export let owned = (at: Options['store']): Handlers => {
     plans: () => plans(env),
     receipted: async (ticket) =>
       (await import('../operator-alerts.ts')).receipted(env, dir(), ticket),
+    remindGallery: async (directory) =>
+      (await import('@yaks/gallery/review-reminders')).remind({
+        env,
+        directory,
+        written: async (eids) =>
+          new Set((await at.graph.get(eids)).map((row) => row.entity.eid)),
+        apply: async (rows) => await at.graph.apply(rows, { trusted: true }),
+        now: env.CLOCK?.now() ?? Date.now(),
+      }),
     entitle: async (...asked) =>
       (await import('../support-title.ts')).entitle(env, ...asked),
   })

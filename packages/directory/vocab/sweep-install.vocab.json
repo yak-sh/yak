@@ -5,6 +5,13 @@
     "sweep_install": {
       "effect": true,
       "start": true
+    },
+    "remind_gallery": {
+      "effect": true,
+      "created": ["fired"],
+      "changed": ["fired"],
+      "target": ".sweep.kind=gallery",
+      "description": "send each gallery request still waiting back to whoever reviews it, once for each week it has waited"
     }
   }
 }

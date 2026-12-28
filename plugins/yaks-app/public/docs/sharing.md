@@ -759,7 +759,9 @@ works as it says, and anything that should not be shown under yaks.app's name.
 Then the request sends a letter to yaks.app's owner with the app's title, its
 address, the line its owner wrote about it, who made it, the code review's
 verdict and findings, and two links for the answer. He reviews every request,
-and nothing is listed until he approves it.
+and nothing is listed until he approves it. A request stands until it is
+answered or withdrawn: its links do not expire, and each week it waits it is
+sent again to whoever reviews it.
 
 The review covers the submitted published release, not an open draft or a newer
 deployment that has not been published. Publishing a newer release of a

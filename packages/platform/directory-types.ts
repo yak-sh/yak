@@ -356,6 +356,8 @@ export type Gallery = {
   reviewedAt?: string
   /** the published version an agent's code review read (`code_review`) */
   version?: number
+  /** what that review said */
+  code?: { verdict: 'approve' | 'reject'; findings: string }
   decision?: 'approved' | 'declined'
   by?: string
   via?: string

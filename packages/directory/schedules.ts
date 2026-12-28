@@ -49,6 +49,13 @@ export let schedules: Wake[] = [{
   wake: { every: GIT, note: 'Commit yaks.app deploys nothing has committed' },
   sweep: { kind: 'git' },
 }, {
+  entity: { eid: derivedEid('gallery request reminders') },
+  wake: {
+    every: '@daily',
+    note: 'Send gallery requests still waiting back to their reviewer',
+  },
+  sweep: { kind: 'gallery' },
+}, {
   entity: { eid: 'yak-kills' },
   wake: { every: KILLS, note: 'Report what the runtime killed for its limits' },
   sweep: { kind: 'kills' },

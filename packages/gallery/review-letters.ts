@@ -4,8 +4,8 @@ import { url } from '@yaks/directory/directory'
 import type { Letter } from '@yaks/mail/directory-letter'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { type Host, replyTo } from '@yaks/platform/host'
-import type { Submission, Verdict } from './gallery-review.ts'
-import { CODE_REVIEW, door, ticket } from './review-ticket.ts'
+import { type Submission, submission, type Verdict } from './gallery-review.ts'
+import { CODE_REVIEW, door, matter, ticket } from './review-ticket.ts'
 
 // The letter to the platform's own mailbox (host.ts `replyTo`), which reaches
 // its owner. Everything a decision needs is in it — what the app is called,
@@ -20,6 +20,8 @@ export let letter = (at: {
   yes: string
   no: string
   code?: Verdict
+  /** the line naming the request ({@link matter}) */
+  matter?: string
 }, env: Host = {}): Letter => ({
   to: replyTo(env),
   subject: `Gallery: ${at.title}?`,
@@ -44,7 +46,9 @@ ${at.yes}
 No, thank you:
 ${at.no}
 
-These links work until the request is answered.`,
+These links work until the request is answered.${
+    at.matter ? `\n\n${at.matter}` : ''
+  }`,
 })
 
 // What an agent says of an app's code (gallery_code_review): approve or
@@ -93,8 +97,28 @@ From the box, the equivalent commands are:
       JSON.stringify(at.submission)
     }' --as admin@bot.yak.sh
 
+${matter(at.submission, 'code')}
+
 Gallery submission: ${at.app} ${at.submission.eid} ${at.submission.asked} v${at.submission.version}`,
 })
+
+/** The code review letter for `app` as it waits now. */
+export let appReviewLetter = (
+  env: Host,
+  space: Space,
+  app: App,
+  owner: string,
+): Letter =>
+  codeReviewLetter({
+    title: app.title,
+    about: app.published!.about,
+    url: url(space, app, env),
+    owner,
+    app: `${space.slug}/${app.slug}`,
+    name: app.published!.name,
+    version: app.published!.version,
+    submission: submission(app)!,
+  })
 
 // The platform owner's review letter (`letter`), with its two
 // signed answers, and the code review that preceded it when there was one.
@@ -107,6 +131,7 @@ export let ownerLetter = async (
 ): Promise<Letter> => {
   let secret = env.SESSION_SECRET
   if (!secret) throw new Error('the platform cannot sign a gallery link here')
+  let at = submission(app)
   return letter({
     title: app.title,
     about: app.published?.about ?? '',
@@ -115,5 +140,6 @@ export let ownerLetter = async (
     yes: door(await ticket(app, true, secret), env),
     no: door(await ticket(app, false, secret), env),
     ...(code ? { code } : {}),
+    ...(at ? { matter: matter(at, 'owner') } : {}),
   }, env)
 }

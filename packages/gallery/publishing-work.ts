@@ -22,7 +22,6 @@ import type { Letter } from '@yaks/mail/directory-letter'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { asCaller, type Who } from '@yaks/platform/caller'
 import type { App, Ledger, Meta, Space } from '@yaks/platform/directory-types'
-import { appUrl } from '@yaks/platform/host'
 import type { AppPreviews } from '@yaks/release/app-preview'
 import type { Proposing } from '@yaks/release/app-proposal-tool'
 import {
@@ -46,8 +45,8 @@ import { type Bindings, within } from '@yaks/workerd/defects'
 import type { Clock } from '@yaks/workerd/timing'
 import { pictureOf } from './app-picture.ts'
 import { demonstrate, type Run } from './gallery-demo.ts'
-import { type Stamp, submission } from './gallery-review.ts'
-import { codeReviewLetter, ownerLetter } from './review-letters.ts'
+import type { Stamp } from './gallery-review.ts'
+import { appReviewLetter, ownerLetter } from './review-letters.ts'
 import { sharedSkills } from './shared-skill.ts'
 import { showcase } from './showcase.ts'
 import type { Publishing } from './tools.ts'
@@ -329,16 +328,7 @@ export let publishingWork = <
       stamp: host().stamping(env),
       letter: async (...asked) => rows(await ownerLetter(env, ...asked)),
       codeLetter: (space, app, owner) =>
-        rows(codeReviewLetter({
-          title: app.title,
-          about: app.published!.about,
-          url: appUrl(space, app, env),
-          owner,
-          app: `${space.slug}/${app.slug}`,
-          name: app.published!.name,
-          version: app.published!.version,
-          submission: submission(app)!,
-        })),
+        rows(appReviewLetter(env, space, app, owner)),
       picture: (space, app) => pictureOf(env, space, app),
       demonstrate: (space, app) => demonstrate(ctx, space, app, host().call),
       skills: sharedSkills({

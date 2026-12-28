@@ -20,6 +20,7 @@ export let working = (
     ]
     : [],
   'sweep_install',
+  'remind_gallery',
   'push_receipts',
   ...lent.carries
     ? [

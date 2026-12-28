@@ -33,6 +33,7 @@ let RELAYED: Record<string, string[]> = {
     'clear_sample',
     'clear_face_templates',
     'sweep_install',
+    'remind_gallery',
     'app_icon_draw',
     'app_splash_draw',
   ],

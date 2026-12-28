@@ -21,6 +21,7 @@
     "./integrations-page": "./integrations-page.ts",
     "./publisher-page": "./publisher-page.ts",
     "./reputation-view": "./reputation-view.ts",
+    "./review-reminders": "./review-reminders.ts",
     "./review-letters": "./review-letters.ts",
     "./review-page": "./review-page.ts",
     "./review-ticket": "./review-ticket.ts",

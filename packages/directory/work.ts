@@ -88,6 +88,8 @@ export type WorkHost = {
   plans: Parameters<typeof rewarding>[1]
   /** how long until a phone message's receipt can be read, 0 once it was */
   receipted: (ticket: PushTicket) => Promise<number | null | undefined | void>
+  /** sends gallery requests still waiting back to their reviewer */
+  remindGallery: (dir: Directory) => Promise<unknown>
   /** titles a support thread */
   entitle: (
     threads: Threads,
@@ -228,6 +230,9 @@ export let directoryWork = (host: WorkHost): Handlers => {
       await seeded(host.graph, schedules, now)
       let [wrap] = await host.graph.read(line`.entity.eid=${ROW} ?wake`)
       await host.graph.apply([...forward(wrap, now), toolkit(now)])
+    },
+    remind_gallery: async () => {
+      await host.remindGallery(dir())
     },
     // A phone message Expo took, until its receipt is read (@yaks/push/delivery
     // `receipted`): waited for, then let go.
