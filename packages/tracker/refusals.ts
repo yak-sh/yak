@@ -32,6 +32,16 @@ let NAMES = 10
 // What a value in a refusal's words looks like, each said as what it is: an
 // address, a link, an id or key, a number, or something quoted at length.
 let VALUES: [RegExp, string][] = [
+  // Take out the whole trashed-space slug before redacting tokens or numbers.
+  // If the advice repeats the slug, both mentions must name the same space.
+  [
+    /^([a-z0-9][a-z0-9-]{0,62})( is in the trash — (?:ask an owner to call )?space_restore\(space: (['"]))\1\3\)/,
+    '<space>$2<space>$3)',
+  ],
+  [
+    /^[a-z0-9][a-z0-9-]{0,62}( is in the trash — ask an owner of the space to restore it)\b/,
+    '<space>$1',
+  ],
   // An app a space does not hold reads as the refusal does, its names said
   // as what they are, so every such refusal counts as one cause.
   [
@@ -132,6 +142,9 @@ let text = (c: Comp | undefined, k: string) =>
  * `yak` of a `yak admin` command stays, even where the space is `yak`. */
 let causeOf = (row: Row) => {
   let body = text(row.content, 'body')
+  // This summary already has its slug removed. A slug like `trash` or
+  // `owner` must not replace a word in the fixed guidance.
+  if (body.startsWith('<space> is in the trash — ')) return body
   let slug = text(row.tool_refusal, 'slug')
   if (!slug) return body
   // Escaped, so a slug's own punctuation matches only itself.

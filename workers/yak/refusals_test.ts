@@ -228,6 +228,56 @@ test('a cause counts once whichever space named it, and the group names them', a
 let rows = (...b: ReturnType<typeof heard>[]) =>
   b as Parameters<typeof letter>[1]
 
+test('trashed spaces group together regardless of the shape of their slugs', () => {
+  let slugs = [
+    'crayon-look',
+    'operator131905-test',
+    'probe-272437',
+    'gt-prod-1',
+    'trash',
+    'space',
+    'owner',
+  ]
+  let refusal = (slug: string, owner = false) =>
+    heard(
+      'app_files',
+      'conflict',
+      `${slug} is in the trash — ${owner ? '' : 'ask an owner to call '}` +
+        `space_restore(space: '${slug}')${owner ? ' brings it back' : ''}`,
+      { space: mint(), slug },
+    )
+  let { title, body } = letter(
+    'r',
+    rows(...slugs.map((slug) => refusal(slug)), refusal(slugs[0], true)),
+  )
+  equal(title, 'yaks.app tool refusals: 8 in 2 groups')
+  ok(body.includes(
+    '7 × app_files · conflict\n<space> is in the trash — ask an owner to call ' +
+      "space_restore(space: '<space>')\n",
+  ))
+  ok(body.includes(`named ${slugs.join(', ')}`))
+  ok(body.includes("space_restore(space: '<space>') brings it back\n"))
+})
+
+test('trashed-space normalization preserves the kind of restore advice', () => {
+  for (
+    let [said, expected] of [
+      [
+        'probe-272437 is in the trash — space_restore(space: "probe-272437") brings it back whole',
+        '<space> is in the trash — space_restore(space: "<space>") brings it back whole',
+      ],
+      [
+        'probe-272437 is in the trash — ask an owner of the space to restore it',
+        '<space> is in the trash — ask an owner of the space to restore it',
+      ],
+      [
+        "first-space is in the trash — space_restore(space: 'other-space') brings it back",
+        "first-space is in the trash — space_restore(space: 'other-space') brings it back",
+      ],
+    ]
+  ) equal(cause(said), expected)
+})
+
 test('the space yak does not take the name of the yak command', () => {
   let { body } = letter(
     'r',
