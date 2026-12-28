@@ -8267,6 +8267,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/react':
+        specifier: 0.2.43
+        version: link:../react
       '@yaks/render':
         specifier: 0.2.43
         version: link:../render
