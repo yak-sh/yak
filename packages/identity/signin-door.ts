@@ -279,7 +279,6 @@ export type SignInEnv =
     SESSION_SECRET?: string
     SIGNIN_RATE?: Limiter
     CLOCK?: Time
-    ENVIRONMENT?: string
   }
 
 type Pressed = { confirm: string; token: string }
@@ -1808,7 +1807,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
             void caught(e, { request: 'sign-in preview', app: app?.eid })
           ),
         note: CODE_NOTE,
-        apexCodes: env.ENVIRONMENT != 'production' || space.slug == 'checks',
+        apexCodes: true,
         ask: (typed, back) => {
           let c = clock()
           let on = errandTo(back)

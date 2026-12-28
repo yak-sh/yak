@@ -790,12 +790,13 @@ sign-in page at `/_yaks/signin` under the app's address, at
 `https://<space>.yaks.app/<app>/_yaks/signin` or, on the app's own domain,
 `https://<domain>/_yaks/signin`. Send customers, members or not, to
 `me().signIn` (or `e.signIn` from a refusal), which names that page. They type
-their email address or a US mobile number there, receive a six-digit code by
-email or text, and enter it at the hostname named in the message. A code entered
-on the app’s own hostname signs them in only to that space. The email also has a
-link that opens on yaks.app and brings them back to the app. The page reads who
-they are from `me().person`, and a worker from the `x-yak-person` header, which
-no client can forge (<https://yaks.app/docs/code.md>).
+their email address or US mobile number and receive a six-digit code by email or
+text. In a browser tab, they enter the code on a branded yaks.app page and
+return to the app. A Home Screen installation can take the code on the app’s own
+hostname, where the code signs them in only to that space. The email also has a
+link that opens on yaks.app and returns them to the app. The page reads who they
+are from `me().person`, and a worker from the `x-yak-person` header, which no
+client can forge (<https://yaks.app/docs/code.md>).
 
 The same page offers **Sign in with a passkey**, for a person who has added one
 on their yaks.app profile, and **Continue with Google** and **Continue with
