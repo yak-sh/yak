@@ -208,6 +208,8 @@ export type Job = {
   event?: Event
   /** the registration itself, where there is one */
   slot?: Slot
+  /** identifiers and state useful to the reporter, never handler inputs */
+  tags?: Record<string, string>
 }
 
 /** Where a failing handler goes. A report is telemetry: it is called instead

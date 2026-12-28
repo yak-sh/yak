@@ -1068,6 +1068,17 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           handler: String(row.handler),
           event: { kind: 'created', entity: { eid }, name: EFFECT },
           slot: s,
+          // Settling clears the claim, and the effect's writes aren't
+          // journaled. Keep the facts that led this pass to give up.
+          tags: {
+            effect_target: String(row.target),
+            effect_attempts: String(row.attempts ?? 0),
+            effect_owner: String(row.lease_owner ?? 'none'),
+            effect_expiry: String(row.lease_expiry ?? 'none'),
+            effect_next: String(row.next ?? 'none'),
+            effect_version: String(row.version ?? 'none'),
+            worker_version: opts.version ?? 'none',
+          },
         })
         let write = ctx.writer(Number(row.generation ?? 0))
         await abandoned(s, eid, row, g.outside, write, ctx.report)

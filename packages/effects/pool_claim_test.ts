@@ -15,7 +15,7 @@ import { equal, test, throws } from '@yaks/testing'
 import { loadVocab, pick } from '@yaks/vocab'
 import { memory } from '../graph/testing.ts'
 import { effectDoc, pool, type PoolOpts } from './pool.ts'
-import { effects } from './registry.ts'
+import { effects, type Job } from './registry.ts'
 
 let vocab = loadVocab([pick(effectDoc, ['effect']), {
   $defs: {
@@ -84,12 +84,15 @@ let worker = (
         })
       ),
   }
-  let fx = effects(words), errors: unknown[] = []
+  let fx = effects(words), errors: unknown[] = [], reports: Job[] = []
   let p = pool({
     slots: fx.slots,
     theirs: () => false,
     writer: () => (bs) => g.apply(bs),
-    report: (e) => void errors.push(e),
+    report: (e, job) => {
+      errors.push(e)
+      reports.push(job)
+    },
   }, { startup: 'manual', max: 2, ...opts })
   let seed = (ids: string[]) =>
     tx((t) =>
@@ -106,8 +109,50 @@ let worker = (
       })))
     )
   seed(ids)
-  return { g, p, fx, tx, errors }
+  return { g, p, fx, tx, errors, reports }
 }
+
+test('a run given up on reports the claim that was cleared', async () => {
+  let w = worker(['a1'], { tries: 3, version: 'v1' })
+  let expiry = '2000-01-01T00:00:00.000Z'
+  await w.tx((t) =>
+    t.patch([{
+      entity: { eid: 'a1' },
+      effect: {
+        attempts: 3,
+        target: 'post1',
+        lease_owner: 'previous-worker',
+        lease_token: 'token',
+        lease_expiry: expiry,
+        version: 'v1',
+      },
+    }])
+  )
+  w.fx.handle({
+    alpha: () => {
+      throw Error('should not run')
+    },
+  })
+  await w.p.work(w.g, undefined, 1)
+  let [row] = await w.g.get(['a1'])
+  equal((row.effect as Comp).state, 'failed')
+  equal((row.effect as Comp).lease_owner ?? null, null)
+  equal(w.errors.map((error) => (error as Error).message), [
+    'alpha: its process ended under it in attempt 3',
+  ])
+  equal(w.reports.map(({ event, tags }) => [event?.entity.eid, tags]), [[
+    'a1',
+    {
+      effect_target: 'post1',
+      effect_attempts: '3',
+      effect_owner: 'previous-worker',
+      effect_expiry: expiry,
+      effect_next: 'none',
+      effect_version: 'v1',
+      worker_version: 'v1',
+    },
+  ]])
+})
 
 let window = async (w: ReturnType<typeof worker>) => {
   let seen: string[] = [],

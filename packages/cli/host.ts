@@ -1103,7 +1103,7 @@ let composed = async (
                 ...job.event ? { entity: job.event.entity.eid } : {},
                 process: built.me,
               },
-              tags: { handler: job.handler },
+              tags: { ...job.tags, handler: job.handler },
             }),
         })
       },
