@@ -145,6 +145,8 @@ export type Driver = {
    * driver that leaves it out is a connection of its own.
    */
   connection?: object
+  /** The physical driver whose revision this view reads, without sharing its row cache. */
+  revisionSource?: Driver
 }
 
 /** A statement run for its effect. Query executes commands too; asking for

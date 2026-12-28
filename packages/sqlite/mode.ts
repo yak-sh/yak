@@ -170,6 +170,7 @@ let through = (driver: Driver, on: () => Dialed): Driver => {
   let run = driver.run?.bind(driver)
   return {
     ...rest,
+    revisionSource: driver,
     views: true,
     query: (s) => query(dressed(s, on().all())),
     ...run ? { run: (s: Stmt) => run(dressed(s, on().all())) } : {},

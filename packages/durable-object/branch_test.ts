@@ -9,7 +9,7 @@ import { as, col, fn, type History, NOW, select, table } from '@yaks/sql'
 import { moded } from '@yaks/sqlite'
 import { loadVocab } from '@yaks/vocab'
 import { durable } from './testing.ts'
-import { driver } from './sql.ts'
+import { branchDriver, driver } from './sql.ts'
 import { storage } from './store.ts'
 
 let vocab = loadVocab([{
@@ -72,3 +72,30 @@ test('a branch’s changes are read in the object it was written in', async () =
     (await store.branches!.changes(b.id)).map((c) => [c.eid, c.comp]).sort(),
     [['p1', 'page'], ['p2', 'page']],
   ))
+
+test('an open branch sees a table another branch raises before it writes', async () => {
+  using db = durable()
+  driver(db).query({
+    t: 'create table',
+    name: 'clock',
+    cols: [{ name: 'id', type: 'integer', pk: true }, {
+      name: 'at',
+      type: 'text',
+    }],
+  })
+  let store = storage(db, vocab, { history })
+  store.install()
+  let fork = async () => {
+    let { id: branch, fork } = await store.branches!.make()
+    return graph({
+      storage: moded(branchDriver(db), vocab, { history }, { branch, fork }),
+      vocab,
+    })
+  }
+  let one = await fork(), two = await fork()
+  equal(await titles(one), [])
+  await two.apply([{ entity: { eid: 'p2' }, page: { title: 'other branch' } }])
+  await one.apply([{ entity: { eid: 'p1' }, page: { title: 'my branch' } }])
+  equal(await titles(one), ['my branch'])
+  equal(await titles(two), ['other branch'])
+})

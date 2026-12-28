@@ -277,6 +277,9 @@ export function revision(
   scope: Scope,
   named?: string,
 ): number {
+  if (driver.revisionSource) {
+    return revision(driver.revisionSource, scope, named)
+  }
   let state = stateOf(tracked(driver))
   if (driver.file) {
     let inside = state.scopes.length > 0
