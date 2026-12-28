@@ -431,7 +431,7 @@ export type Merging = {
   /** those pages as a share of the largest segment's, below which it is too */
   share: number
 }
-export let MERGING: Merging = { step: 100, least: 1000, share: 0.25 }
+export let MERGING: Merging = { step: 25, least: 1000, share: 0.25 }
 
 // An index's segments, from the one row FTS5 keeps its structure in: how many
 // segments a merge begun is still reading, and the pages of each segment. The

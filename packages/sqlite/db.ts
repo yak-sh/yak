@@ -31,7 +31,7 @@ export type Opened = Driver & {
 
 // The WAL a file's connection keeps, and lets grow before a checkpoint, in
 // bytes: 16384 pages of 4 KiB.
-let WAL = 64 * 1024 * 1024
+export let WAL = 64 * 1024 * 1024
 
 // The most a file's connection keeps of its pages in memory, in bytes.
 let CACHE = 64 * 1024 * 1024

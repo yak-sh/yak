@@ -882,6 +882,12 @@ let sleep = (ms: number, signal: AbortSignal) =>
  * `daily` is the host's upkeep beside the statistics, and `chores` the work
  * its rows owe. A failed window is `report`ed and waits its hour, or, refused
  * the write lock, until the next look.
+ *
+ * `full` says the WAL holds more than it is kept to. Windows one after another
+ * can write faster than checkpoints move the WAL into the file, and it then
+ * grows for as long as they go on: a merge of the box's substring index took
+ * it past 3 GB (T-11628). So a window waits for the WAL to be cut back, but no
+ * longer than `idle`, since a long read elsewhere can hold it.
  */
 export let tend = async (
   driver: Driver,
@@ -891,11 +897,25 @@ export let tend = async (
     idle?: number
     daily?: Daily[]
     chores?: Chore[]
+    full?: () => boolean
   },
 ): Promise<void> => {
   let idle = opts.idle ?? 60_000
   let daily = [statistics, ...opts.daily ?? []]
+  // A commit on a full WAL asks for a checkpoint (./db.ts `due`), and one that
+  // wrote nothing asks too, without the write lock.
+  let drained = async () => {
+    let until = performance.now() + idle
+    while (
+      opts.full?.() && !opts.signal.aborted && performance.now() < until
+    ) {
+      unit(driver, () => {}, 'read')
+      await sleep(Math.min(250, idle / 4), opts.signal)
+    }
+  }
   while (!opts.signal.aborted) {
+    await drained()
+    if (opts.signal.aborted) return
     let at = performance.now()
     let did = work(driver, Date.now(), daily, SIZES, opts.chores)
     if (did && 'error' in did) opts.report?.(did.error, did.name)
