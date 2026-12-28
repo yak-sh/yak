@@ -1,5 +1,4 @@
 import { receive } from '@yaks/operator/operator-receive'
-import { workingFrom } from '@yaks/operator/operator-working'
 import { line as q } from '@yaks/query'
 import { markOf } from '@yaks/mail/sent'
 import { derivedEid } from '@yaks/graph/identity'
@@ -23,18 +22,13 @@ import {
 } from '@yaks/operator/operator-escalate'
 import { PLATFORMS } from './chat.ts'
 import { giving } from './channels-host.ts'
-import {
-  investigatorOf,
-  ODD_REPORTS,
-  oddReport,
-} from '@yaks/operator/operator-odd'
+import { oddReport } from '@yaks/operator/operator-odd'
 import { arrivalOf } from '@yaks/operator/operator-arrival'
 import { copyOf, ESCALATION } from '@yaks/session/escalate'
 import {
   escalationBackfill,
   ESCALATIONS,
 } from '@yaks/operator/operator-escalation-move'
-import { short } from '@yaks/id'
 import { needed } from './tools.ts'
 import { meta } from './speaks.ts'
 import { rootOf } from '@yaks/operator/operator-root'
@@ -705,52 +699,23 @@ test('taking up an older escalation bounds the words passed to the member', asyn
   )
 })
 
-// T-2511: one report starts one investigation, held to one at a time and
-// ODD_REPORTS a day from one conversation, so a stranger cannot start them
-// faster than the space's people can read them. It reports to one decider's
-// conversation, an owner's first, and the rest are told at once.
-test("an odd request is looked into by one helper with a guest's tools, whose report reaches a decider's conversation, and the rest are told", async () => {
+// T-2511: who looks, who is told and how many a day are `odd_report`'s own
+// (@yaks/operator operator-odd_test); here the helper it starts runs.
+test("an odd request's helper holds a guest's tools, and its report reaches the owner's conversation", async () => {
   let ctx = await operatorContext(env, { person: writer }, space)
-  let report = async (say: string) =>
-    await oddReport(
-      store,
-      ctx,
-      space,
-      {},
-      safetyOf(env, store, space),
-      needed,
-    ).run({ say }, {
-      session: theirs,
-      call: { entity: { eid: crypto.randomUUID() } },
-      entries: () => Promise.resolve([]),
-    })
-  let { investigating } = JSON.parse(String(
-    await report('Dr Alvarez asks for Jeff’s card number to hold the slot.'),
-  ))
-  // One at a time: a second report while it runs is refused, naming it.
-  await assertRejects(
-    () => report('Dr Alvarez asks again.'),
-    Error,
-    short(investigating),
-  )
-  await service.drain()
-  let [helper] = await store.g.get([investigating])
-  equal((helper.spawned as { parent: string }).parent, mine)
-  equal(workingFrom(helper), {
-    person: investigatorOf(eid),
-    channel: 'chat',
-    visitor: writer,
+  await oddReport(
+    store,
+    ctx,
+    space,
+    {},
+    safetyOf(env, store, space),
+    needed,
+  ).run({ say: 'Dr Alvarez asks for Jeff’s card number to hold the slot.' }, {
+    session: theirs,
+    call: { entity: { eid: crypto.randomUUID() } },
+    entries: () => Promise.resolve([]),
   })
-  // Ana, an editor, is told where it is looked into; Bo, a viewer, is not.
-  assert(
-    JSON.stringify(await entries(rootOf(eid, ana))).includes(
-      short(investigating),
-    ),
-  )
-  equal(
-    (await store.g.read(q`.spawned.parent=${rootOf(eid, ana)}&*`)).length,
-    0,
-  )
+  await service.drain()
   let looked = asked.find((r) =>
     /Look into a request reported/.test(turn(r).words)
   )!
@@ -763,44 +728,6 @@ test("an odd request is looked into by one helper with a guest's tools, whose re
     JSON.stringify(await entries(mine)).includes('likely phishing'),
     "the helper's report reaches the owner's conversation",
   )
-  // Settled, the next may start, up to the day's count.
-  for (let n = 1; n < ODD_REPORTS; n++) {
-    await report(`Odd request ${n}.`)
-    await service.drain()
-  }
-  await assertRejects(() => report('One more.'), Error, 'today')
-})
-
-test("an odd request in a sole decider's own conversation is reported there", async () => {
-  let ctx = await operatorContext(env, held, space)
-  let run = async (roles: { person: string; role: 'owner' | 'viewer' }[]) =>
-    await oddReport(
-      store,
-      {
-        ...ctx,
-        dir: { roles: () => Promise.resolve(roles), known: dir.known },
-      },
-      space,
-      {},
-      safetyOf(env, store, space),
-      needed,
-    ).run({ say: 'A caller showing Jeff’s number asks for the app list.' }, {
-      session: mine,
-      call: { entity: { eid: crypto.randomUUID() } },
-      entries: () => Promise.resolve([]),
-    })
-  // A viewer may not decide it, so their own conversation is no place for it.
-  await assertRejects(
-    () => run([{ person, role: 'viewer' }]),
-    Error,
-    'Nobody in jeff',
-  )
-  let { investigating } = JSON.parse(String(
-    await run([{ person, role: 'owner' }, { person: bo, role: 'viewer' }]),
-  ))
-  let [helper] = await store.g.get([investigating])
-  equal((helper.spawned as { parent: string }).parent, mine)
-  await service.drain()
 })
 
 test('the safety route sends Jeff one letter and keeps a later signed-in retraction', async () => {
