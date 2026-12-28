@@ -146,3 +146,23 @@ export let usingFor = async (g: Graph, work: string): Promise<Comp> => {
   )
   return using ?? await defaultUsing(g)
 }
+
+/** What a native session's turn asks where the `using` in force names no
+ * provider, model or tier (an effort alone, or nothing), as a workflow step's
+ * first entry may: what the project the session is filed in runs its work on
+ * ({@link usingFor}), keeping what the entry did say. Any other `using` is
+ * answered as it is, and so is that of a transcript run elsewhere. */
+export let filledUsing = async (
+  g: Graph,
+  using: Comp | undefined,
+  session?: Eid,
+): Promise<Comp | undefined> => {
+  if (!session || !using || using.provider || using.model || using.grade) {
+    return using
+  }
+  let [row] = await g.get([session], ['native'])
+  if (!row?.native) return using
+  // Why a router chose stays off what an ask records (./state.ts `usingBefore`).
+  let { why: _, ...routed } = await usingFor(g, session)
+  return { ...routed, ...using }
+}

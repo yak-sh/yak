@@ -1319,6 +1319,12 @@ Design defaults to frontier, and code defaults to strong. With neither a tier
 nor a kind, the request uses the project's configuration or the
 `using{grade, work}` on `package{name: "@yaks/harness"}`.
 
+A native session written straight to the graph, as a workflow step writes one,
+is routed the same way: where the `using` on its entry names no provider, model
+or tier (`using{effort: "low"}`, or an empty `using{}`), the runner asks what
+the project in the session's `filed{project}` configures, else the harness's
+default, and the ask records what was chosen.
+
 The runner picks a model in that tier from the Claude and Codex subscriptions
 using their recent plan readings. Automatic requests require verified room under
 weekly pace. Claude also requires verified disabled overage. Codex uses its

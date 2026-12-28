@@ -157,3 +157,84 @@ test('the default is the routed offering whose plan has the most usage left', as
     await a.close()
   }
 })
+
+test('an entry whose using names no model asks what its session’s project routes', async () => {
+  let h = memory()
+  let asked: string[] = []
+  let fake = (provider: string): Model => (request) => {
+    asked.push(`${provider} ${request.model} ${request.effort}`)
+    return Promise.resolve({
+      id: 'r' + asked.length,
+      model: request.model,
+      items: [{ kind: 'assistant', text: 'ok' }],
+    })
+  }
+  let a = await local({
+    h,
+    providers: {
+      openai: fake('openai'),
+      claude: fake('claude'),
+      codex: fake('codex'),
+    },
+  })
+  // Written as a workflow step writes a session: rows, through no tool.
+  let write = async (s: string, using: Comp, project?: string) => {
+    await h.g.apply([
+      {
+        entity: { eid: s },
+        session: {},
+        native: {},
+        ...project ? { filed: { project } } : {},
+      },
+      {
+        entity: { eid: s + '-1' },
+        entry: { session: s, seq: 1 },
+        content: { body: 'hello' },
+        using,
+      },
+    ], { trusted: true })
+    await until(async () =>
+      (await h.g.read(line`.entry.session=${s}&.output`)).length > 0
+    )
+    let [ask] = await h.g.read(line`.entry.session=${s}&.ask&*`)
+    return ask.using
+  }
+  try {
+    await h.g.apply([
+      ...seed({ provider: 'openai', model: 'sol' }),
+      ...seed({ provider: 'openai', model: 'astra' }),
+      { entity: { eid: 'p' }, project: {}, doc: { title: 'Project' } },
+      // A route is weighed by what its plan has left, so it needs a reading.
+      {
+        entity: { eid: 'openai-week' },
+        rate_limit: {
+          provider: P('openai'),
+          window: 10080,
+          used: 10,
+          resets: '2999-01-01T00:00:00.000Z',
+        },
+      },
+      link(
+        'p',
+        'routes',
+        link(P('openai'), 'serves', M('astra')).entity.eid,
+      ),
+      {
+        entity: { eid: HARNESS },
+        using: { provider: P('openai'), model: M('sol') },
+      },
+    ], { trusted: true })
+    equal(await write('filed', { effort: 'low' }, 'p'), {
+      provider: P('openai'),
+      model: M('astra'),
+      effort: 'low',
+    })
+    equal(await write('unfiled', {}), {
+      provider: P('openai'),
+      model: M('sol'),
+    })
+    equal(asked, ['openai astra low', 'openai sol undefined'])
+  } finally {
+    await a.close()
+  }
+})

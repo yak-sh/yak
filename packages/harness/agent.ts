@@ -80,7 +80,7 @@ import {
 import { sessionViews } from '@yaks/session/lines'
 import { outputView, promptEntry } from '@yaks/context'
 import { render } from '@yaks/text'
-import { defaultUsing, movedOn } from '@yaks/session/default'
+import { defaultUsing, filledUsing, movedOn } from '@yaks/session/default'
 import { begin, type Beginning, through } from '@yaks/session/begin'
 import { seed } from '@yaks/session/seed'
 import { selectedUsing } from '@yaks/session/using'
@@ -580,6 +580,7 @@ export let lend = <H extends Host>(
     ),
   )
   let resolveSubscription = providerResolver(h.g, subscriptions)
+  let reaches = answers(h.g, implementations, opts.model)
   // Every system prompt composed here opens with `opens`. What a transcript
   // inherited is sent as it was: it opened with it already.
   let opened = (text?: string) =>
@@ -632,7 +633,9 @@ export let lend = <H extends Host>(
     },
     elideCold: opts.elideCold,
     background: opts.background,
-    answers: answers(h.g, implementations, opts.model),
+    answers: async (using, session) =>
+      await reaches(await filledUsing(h.g, using, session), session),
+    selectUsing: (using, { session }) => filledUsing(h.g, using, session),
     tools,
     named: opts.named,
     toolSnapshot: async (phase, session, boundary, open) => {
