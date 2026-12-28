@@ -35,7 +35,7 @@
   "asks": [
     "Transcribe short recorded interviews and also read our written instructions aloud using our selected voice vendor."
   ],
-  "description": "Speech to text, text to speech and speech to speech, each provider given as data: Deepgram, OpenAI, ElevenLabs, OpenRouter and Google, their endpoints, models, voices and prices.",
+  "description": "Speech to text, text to speech and speech to speech, each provider given as data: Deepgram, OpenAI, ElevenLabs, OpenRouter, Google and Gemini, their endpoints, models, voices and prices.",
   "type": "module",
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

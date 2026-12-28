@@ -307,8 +307,8 @@ one.
   from their entries, manages claims, and runs a transcript wherever its effects
   are worked.
 - **@yaks/speech**: Speech to text, text to speech and speech to speech, each
-  provider given as data: Deepgram, OpenAI, ElevenLabs, OpenRouter and Google,
-  their endpoints, models, voices and prices.
+  provider given as data: Deepgram, OpenAI, ElevenLabs, OpenRouter, Google and
+  Gemini, their endpoints, models, voices and prices.
 - **@yaks/spend**: Where model tokens go: each day's requests tallied by part of
   the context, session, task, model and large entry, at the price paid, beside
   each plan limit's pace, and a page that reads the tallies so looking costs
