@@ -182,6 +182,31 @@ test('a browser resource failure follows its asset across releases', () => {
   ok(failed('https://tasks.yak.sh/web/app.js') != friends)
 })
 
+test('a refused script is its own bug, across releases and pages', () => {
+  let refused = (status: number, path: string, page = '/admin/_web/people') => {
+    let [entry] = broken(JSON.stringify({
+      message: `${status} ${path}: `,
+      mechanism: 'wrapper',
+      url: `https://yaks.app${page}`,
+      status,
+      answer: '',
+      refused: false,
+    }))
+    let [error, context] = thrown(entry)
+    return bugOf(capture(error, { ...context, sink: () => {} })[0])
+  }
+  let friends = refused(500, '/_yak/_friends.2cbf9b4156.js')
+  equal(refused(500, '/_yak/_friends.7464bbbc41.js', '/jeff'), friends)
+  ok(refused(404, '/web/app.js') != friends)
+  ok(refused(500, '/_yak/_home.2cbf9b4156.js') != friends)
+  let inspector = (eid: string) =>
+    refused(404, `/admin/${eid}/_web/web/inspector.js`)
+  equal(
+    inspector('550e8400-e29b-41d4-a716-446655440000'),
+    inspector('850e8400-e29b-41d4-a716-446655440111'),
+  )
+})
+
 test('a failure Cloudflare names by reference is one bug wherever it was caught', () => {
   let reset = (ref: string) =>
     'Internal error in Durable Object storage caused object to be reset; ' +

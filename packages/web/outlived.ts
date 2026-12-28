@@ -6,14 +6,32 @@
 // code now served, rather than its refusals reported as bugs: a refusal on a
 // page still running what is served is a bug, and is reported.
 
-/** Where the page's bundle is served. */
-export let BUNDLE = '/web/app.js'
-
-/** Where its tag is asked: the bundle's route, at another address. Chrome
- * drops the page's cached bundle when the page fetches the bundle's own
- * address, in any method or cache mode, so every reload would download and
- * compile it again (T-132047). */
-export let TAG = `${BUNDLE}?tag`
+/**
+ * Where the tag of the bundle at `url` is asked: the bundle's route, at
+ * another address. Chrome drops the page's cached bundle when the page fetches
+ * the bundle's own address, in any method or cache mode, so every reload would
+ * download and compile it again (T-132047). Null where no server gave the
+ * code: a module run from disk.
+ *
+ * ```ts
+ * import { tagAt } from '@yaks/web/outlived'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(tagAt('https://a.test/web/app.js'), 'https://a.test/web/app.js?tag')
+ * equal(
+ *   tagAt('https://a.test/admin/_web/web/inspector.js?v=1'),
+ *   'https://a.test/admin/_web/web/inspector.js?tag',
+ * )
+ * equal(tagAt('file:///web/outlived.ts'), null)
+ * ```
+ */
+export let tagAt = (url: string | undefined): string | null => {
+  let at = url ? URL.parse(url) : null
+  if (!at || !/^https?:$/.test(at.protocol)) return null
+  at.search = '?tag'
+  at.hash = ''
+  return at.href
+}
 
 /**
  * A tag as the server made it. A proxy that compresses the bundle on its way
@@ -31,16 +49,25 @@ export let TAG = `${BUNDLE}?tag`
  */
 export let strong = (tag: string): string => tag.replace(/^W\//, '')
 
-/** The tag the server gives its bundle now, or null where it gives none. */
+/** The tag the server gives the bundle at `url` now, or null where it gives
+ * none. This module is inside the bundle, so its own address is the bundle's,
+ * whichever script a host serves and wherever it mounts the page. */
 export let tagged = (
   get: typeof fetch = fetch,
-): () => Promise<string | null> =>
-() =>
-  get(TAG, { method: 'HEAD', cache: 'no-store' })
-    .then((r) => {
+  url: string | undefined = import.meta.url,
+): () => Promise<string | null> => {
+  let at = tagAt(url)
+  return async () => {
+    if (!at) return null
+    try {
+      let r = await get(at, { method: 'HEAD', cache: 'no-store' })
       let tag = r.ok ? r.headers.get('etag') : null
       return tag && strong(tag)
-    }, () => null)
+    } catch {
+      return null
+    }
+  }
+}
 
 /**
  * Whether the bundle served now differs from the one served when this was

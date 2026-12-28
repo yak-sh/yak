@@ -73,6 +73,23 @@ let head = (stack?: string | null): string => {
   return normalize(lines.find((l) => l.startsWith('at ')) ?? lines[0] ?? '')
 }
 
+// An asset's path without the release hash in its name.
+let assetPath = (path: string): string =>
+  stablePlace(path).replace(/(\/_yak\/[^/]+)\.[0-9a-f]{10}(\.\w+)$/, '$1$2')
+
+// A script or stylesheet a page fetched and was refused, as the page reporter
+// says it (`404 /web/app.js: <answer>`). Its stack is only the page's address,
+// so without the file every such refusal would be one bug. Ids in the path are
+// whose page it was, never which file.
+let refusedFile = (message: string): string | undefined => {
+  let match = /^(?:Error: )?(\d{3}) (\/[^\s?#]+\.(?:[cm]?js|css)): /.exec(
+    message + ' ',
+  )
+  if (!match) return
+  let path = assetPath(match[2]).split('/').map(normalize).join('/')
+  return `${match[1]} ${path}`
+}
+
 // Resource errors raised before a module runs have no JavaScript frame.
 // Keep the entry's host and path, omitting the release hash of named assets.
 let resource = (message: string): string | undefined => {
@@ -82,11 +99,7 @@ let resource = (message: string): string | undefined => {
   if (!match) return
   let url = URL.parse(match[2])
   if (!url) return
-  let path = stablePlace(url.pathname).replace(
-    /(\/_yak\/[^/]+)\.[0-9a-f]{10}(\.\w+)$/,
-    '$1$2',
-  )
-  return `${match[1]} ${url.host}${path}`
+  return `${match[1]} ${url.host}${assetPath(url.pathname)}`
 }
 
 /**
@@ -95,7 +108,8 @@ let resource = (message: string): string | undefined => {
  * Cloudflare names by its reference is the platform's, wherever our code
  * met it, so it keys without a frame: one storage reset caught by several
  * calls is one bug. Browser resource reports key on the resource address
- * without query parameters, fragments or the release hash of a named asset.
+ * without query parameters, fragments or the release hash of a named asset,
+ * and a script or stylesheet a fetch was refused keys on its status and path.
  *
  * ```ts
  * import { faultKey } from '@yaks/tracker'
@@ -109,7 +123,7 @@ export let faultKey = (
   message: string,
   stack?: string | null,
 ): string => {
-  let file = resource(message)
+  let file = resource(message) ?? refusedFile(message)
   if (file) return `${kind}:${file}`
   let top = message.search(REFERENCE) < 0 ? head(stack) : ''
   return `${kind}:${normalize(message)}${top ? `@${top}` : ''}`
