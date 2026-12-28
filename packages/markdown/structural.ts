@@ -648,7 +648,7 @@ export let safeHref = (href: string): string | undefined => {
 // A path on this origin to a blob by its address (@yaks/blob's routes).
 let KEPT = /^\.?(\/[\w-]+)*\/blob\/[0-9a-f]{64}(\/[\w-]+)?$/
 
-let parts: Record<string, string> = {
+let bodyParts: Record<string, string> = {
   p: 'Paragraph',
   h1: 'Heading',
   h2: 'Heading',
@@ -678,8 +678,70 @@ let parts: Record<string, string> = {
 }
 
 let bodyClass = (tag: string) =>
-  `Body_${parts[tag]}` +
+  `Body_${bodyParts[tag]}` +
   (/^h[1-6]$/.test(tag) ? ` Body_Heading-${tag.slice(1)}` : '')
+
+/** Something a reply shows in place, written as a fenced block whose
+ * language is `show`: a stored entity by its id, the rows of a query (in an
+ * app's store where `app` names one), or a bundle that is not stored, under
+ * the `name` other parts read it by. `view` is the word after `show`, where
+ * the writer asked for one. Its body is data, never code. */
+export type Part =
+  & { view?: string }
+  & (
+    | { id: string }
+    | { query: string; app?: string }
+    | { bundle: Record<string, unknown>; name?: string }
+  )
+
+let SHOW = 'show'
+let APP = /^([a-z0-9][a-z0-9-]*):\s*(\S[\s\S]*)$/
+
+/** The part a fenced block is, by its body and the words after its fence
+ * (`info`); nothing for a block that is not a `show` block or whose body is
+ * none of the three. */
+export let partOf = (text: string, info?: string): Part | undefined => {
+  let [lang, word] = (info ?? '').trim().split(/\s+/)
+  if (lang != SHOW) return undefined
+  let view = word ? { view: word } : {}
+  let body = text.trim()
+  if (!body) return undefined
+  if (body[0] == '{') {
+    let said: unknown
+    try {
+      said = JSON.parse(body)
+    } catch {
+      return undefined
+    }
+    if (!said || typeof said != 'object' || Array.isArray(said)) {
+      return undefined
+    }
+    let bundle = said as Record<string, unknown>
+    let [key, ...more] = Object.keys(bundle)
+    let held = bundle[key]
+    return key?.[0] == '$' && !more.length && held && typeof held == 'object' &&
+        !Array.isArray(held)
+      ? { ...view, bundle: held as Record<string, unknown>, name: key.slice(1) }
+      : { ...view, bundle }
+  }
+  if (named(body)) return { ...view, id: body }
+  if (body[0] == '.' || body[0] == '#') return { ...view, query: body }
+  let [, app, query] = APP.exec(body) ?? []
+  return app ? { ...view, app, query: query.trim() } : undefined
+}
+
+/** The parts a text holds, in reading order, so a host can read what they
+ * name before drawing. */
+export let parts = (source: string): Part[] => {
+  if (!source.includes(SHOW)) return []
+  let out: Part[] = []
+  lexer.walkTokens(parse(source), (t) => {
+    let found = t.type == 'code' &&
+      partOf((t as Tokens.Code).text, (t as Tokens.Code).lang)
+    if (found) out.push(found)
+  })
+  return out
+}
 
 /** What a host gives the renderer: where an entity id leads (`Refs`), what an
  * eid is called (`Ids`), how a fenced block's code is coloured, as runs of
@@ -690,6 +752,10 @@ export type Options = {
   ids?: Ids
   code?: (text: string, language?: string) => Run[]
   site?: Site
+  /** What a `show` block is drawn as ({@link Part}). Without it, and for a
+   * block whose body is none of the three, the block is drawn as code. */
+  // deno-lint-ignore no-explicit-any
+  part?: (part: Part) => any
   /** Links, images and ids drawn as their words, for a line that is itself
    * the thing pressed, such as a title. */
   flat?: boolean
@@ -706,7 +772,7 @@ export type Run = { text: string; classes: string[] }
 export let blocks = <Node>(
   tokens: Token[],
   host: H<Node>,
-  { refs, ids, code, flat, site }: Options = {},
+  { refs, ids, code, flat, site, part }: Options = {},
 ): Child<Node>[] => {
   let name = slugs()
   // An id the host can open is an anchor carrying the id, so a host can give
@@ -771,6 +837,8 @@ export let blocks = <Node>(
       case 'code': {
         let v = t as Tokens.Code
         let lang = v.lang?.split(/\s/)[0] || undefined
+        let shows = part && partOf(v.text, v.lang)
+        if (shows) return [part!(shows)]
         let runs = code?.(v.text, lang)
         return [
           element(

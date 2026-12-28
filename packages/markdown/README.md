@@ -91,6 +91,49 @@ and value records.
 `code(text, language)`, an option of `render` and `blocks`, colors a fenced
 block: it returns runs of `{ text, classes }`. Without it code is plain.
 
+## Parts
+
+A **part** is something a text shows in place: a fenced block whose language is
+`show`. Its body is a ref (a stored entity), a
+[query](../query/README.md#query-model) (its rows, in an app's store when
+written `<app>: <query>`), or a JSON bundle that is not stored, which
+`{"$name": {…}}` names for other parts to read. The word after `show` asks for a
+view. `partOf(text, info)` reads one block, and `parts(source)` lists a text's
+parts so a host can read what they name before drawing.
+
+A host draws parts by passing `{ part }` to `render` or `blocks`. Without it,
+and for a body that is none of the three, the block is drawn as code.
+
+````ts
+import { blocks, parse, parts } from '@yaks/markdown/structural'
+import { h, plain } from '@yaks/text'
+import { equal } from '@yaks/testing'
+
+let text = [
+  'Here it is:',
+  '```show',
+  'T-12',
+  '```',
+  '```show Tile',
+  'recipes: .recipe .limit=5',
+  '```',
+  '```show',
+  '{"$rate": {"Slider": {"value": 5}}}',
+  '```',
+].join('\n')
+equal(parts(text), [
+  { id: 'T-12' },
+  { view: 'Tile', app: 'recipes', query: '.recipe .limit=5' },
+  { bundle: { Slider: { value: 5 } }, name: 'rate' },
+])
+let part = (p: { id?: string }) => h('p', null, p.id ? `[${p.id}]` : '[part]')
+equal(
+  plain(blocks(parse(text), h, { part })),
+  'Here it is:\n\n[T-12]\n\n[part]\n\n[part]',
+)
+equal(parts('```show\nnot one of them\n```'), [])
+````
+
 ## Refs and eids
 
 The host of a page says where each ref leads with `Refs`,
