@@ -85,10 +85,14 @@ export let stubbed = (
   }))
 }
 
+let late = (error: unknown): boolean =>
+  error instanceof DOMException && error.name == 'TimeoutError'
+
 /** A model held to a case's request limit, priced where its replies are not,
  * with what that came to in `held`. A failure that may pass (a spent plan
  * window, a provider short of capacity) is no result of the case: `passing`
- * keeps it, so the attempt is asked again later. A case that sets its own
+ * keeps it, so the attempt is asked again later. A request that ran out of
+ * time is asked once more first. A case that sets its own
  * limit is `measured` over that many responses: reaching it ends the attempt,
  * where the default's limit leaves it `incomplete`. */
 export let limited = (
@@ -104,16 +108,31 @@ export let limited = (
       throw new ModelError('behavior_limit', held.incomplete)
     }
     held.requests++
-    try {
-      let reply = await o.model({
+    let send = () =>
+      o.model({
         ...req,
         tokens: out,
-        // A longer reply is given longer to arrive, at 15 ms a token.
+        // One request can hold the provider's own web searches, so none is cut
+        // off before two minutes; a longer reply is given 15 ms a token.
         signal: AbortSignal.any([
-          AbortSignal.timeout(Math.max(30_000, out * 15)),
+          AbortSignal.timeout(Math.max(120_000, out * 15)),
           ...req.signal ? [req.signal] : [],
           ...o.signal ? [o.signal] : [],
         ]),
+      })
+    try {
+      let reply = await send().catch((error) => {
+        if (!late(error)) throw error
+        return send()
+      }).catch((error) => {
+        if (!late(error)) throw error
+        throw new ModelError(
+          'transport',
+          'the model did not answer in time',
+          { after: 0 },
+          undefined,
+          { cause: error },
+        )
       })
       return reply.cost == null && o.price && reply.usage
         ? { ...reply, cost: weigh(o.price, reply.usage), costReported: false }

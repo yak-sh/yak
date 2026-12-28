@@ -138,6 +138,28 @@ test('a failure that may pass is no result: the attempt is asked again', async (
   equal(thrown, spent)
 })
 
+test('a request out of time is asked once more, then left owed', async () => {
+  let held = async (late: number) => {
+    let sent = 0
+    let l = limited({
+      model: (r) =>
+        sent++ < late
+          ? Promise.reject(new DOMException('too slow', 'TimeoutError'))
+          : answers(r),
+      spec,
+    })
+    await l.model(req).catch(() => {})
+    return [sent, l.held.requests, l.held.incomplete, l.held.passing?.code]
+  }
+  equal(await held(1), [2, 1, undefined, undefined])
+  equal(await held(2), [
+    2,
+    1,
+    'the model did not answer in time',
+    'transport',
+  ])
+})
+
 // A writer that edits the persona with `old`, and cases that pass where the
 // persona they wear no longer says only to answer.
 let rewrite = async (old: string) => {
