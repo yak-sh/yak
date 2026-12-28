@@ -254,7 +254,7 @@ elif mode == 'restore':
         elif entry.isdir() and os.path.lexists(target) and not os.path.isdir(target):
             os.unlink(target)
         source.extract(entry, root, filter='fully_trusted')
-    download = None
+    download = arriving = None
     try:
         download = subprocess.Popen(['curl', '--fail', '--silent',
                                      '--show-error', '--noproxy', '*',
@@ -275,11 +275,18 @@ elif mode == 'restore':
             raise RuntimeError('workbench snapshot download failed')
         if arriving.size != int(sys.argv[4]):
             raise RuntimeError('workbench snapshot is incomplete')
-        before = read_json(baseline)
-        if before is not None:
-            write_saved(saved, held_by(before, scan()))
+    except Exception:
+        if arriving is not None:
+            print('workbench restore progress: %d %s %d %s'
+                  % (arriving.size, sys.argv[4],
+                  round(1000 * (time.monotonic() - started)), download.poll()),
+                  file=sys.stderr)
+        raise
     finally:
         if download and download.poll() is None:
             download.kill()
+    before = read_json(baseline)
+    if before is not None:
+        write_saved(saved, held_by(before, scan()))
     print(json.dumps({'restoreMs': round(1000 * (time.monotonic() - started))}))
 `

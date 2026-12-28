@@ -1,5 +1,5 @@
 import type { Clock } from '@yaks/fp'
-import { clock, equal, test, throws } from '@yaks/testing'
+import { clock, equal, match, test, throws } from '@yaks/testing'
 import { SAVING } from './cloudflare.ts'
 import {
   filesystem,
@@ -631,6 +631,62 @@ test('a container reads and writes only its own archives', async () => {
   ])
 })
 
+test('snapshot logs distinguish a storage read failure from proxy cancellation', async () => {
+  let warnings: unknown[][] = []
+  let warn = console.warn
+  console.warn = (...args: unknown[]) => void warnings.push(args)
+  try {
+    for (let stage of ['read', 'short', 'cancel']) {
+      let cancelled: unknown
+      let second = Promise.withResolvers<void>()
+      let sent = false
+      let body = new ReadableStream<Uint8Array>({
+        async pull(out) {
+          if (!sent) {
+            sent = true
+            out.enqueue(Uint8Array.of(7))
+            return
+          }
+          await second.promise
+          if (stage == 'read') throw new Error('storage stream failed')
+          if (stage == 'short') out.close()
+        },
+        cancel(reason) {
+          cancelled = reason
+          second.resolve()
+        },
+      })
+      let response = await snapshot(
+        {
+          get: () => Promise.resolve({ body, size: 5 }),
+          resumeMultipartUpload: () => {
+            throw new Error('unexpected upload')
+          },
+        },
+        'mine',
+        new Request(`http://${RECOVERY_HOST}/${crypto.randomUUID()}.tar.gz`),
+      )
+      let reader = response.body!.getReader()
+      equal((await reader.read()).value, Uint8Array.of(7))
+      if (stage == 'cancel') {
+        await reader.cancel('client disconnected')
+        equal(cancelled, 'client disconnected')
+      } else {
+        second.resolve()
+        if (stage == 'read') {
+          await throws(() => reader.read(), 'storage stream failed')
+        } else equal((await reader.read()).done, true)
+      }
+      equal(warnings.length, 1)
+      let [label, details] = warnings.pop()!
+      equal(label, 'workbench snapshot stream interrupted')
+      match(details, { id: 'mine', stage, bytes: 1, expected: 5 })
+    }
+  } finally {
+    console.warn = warn
+  }
+})
+
 // The recovery script, run over a directory standing in for the container's /.
 let sh = async (command: string) => {
   let out = await new Deno.Command('sh', { args: ['-c', command] }).output()
@@ -754,7 +810,22 @@ test('a woken sandbox gets back its changed files and deletions, without caches'
       'workspace/notes',
     ])
     equal(await Deno.readTextFile(`${woken}/etc/conf`), 'edited')
-    await throws(() => fs.restore(name, size + 1))
+    let warnings: unknown[][] = []
+    let warn = console.warn
+    console.warn = (...args: unknown[]) => void warnings.push(args)
+    try {
+      let failure = await throws(
+        () => fs.restore(name, size + 1),
+        'workbench snapshot is incomplete',
+      ) as Error
+      equal(failure.message.includes('workbench restore progress'), false)
+      match(warnings, [[
+        'workbench snapshot restore interrupted',
+        { bytes: size, expected: size + 1, curlExit: 0 },
+      ]])
+    } finally {
+      console.warn = warn
+    }
 
     await Deno.remove(`${woken}/.yak-recovery/baseline.json`)
     await Deno.writeTextFile(

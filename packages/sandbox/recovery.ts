@@ -1,4 +1,4 @@
-import { bucketCode, BucketUnavailable, patient } from '@yaks/blob'
+import { bucketCode, BucketUnavailable, fixed, patient } from '@yaks/blob'
 import { type Clock, resolvers, sleep, within } from '@yaks/fp'
 import { SAVING } from './cloudflare.ts'
 import { script } from './recovery-script.ts'
@@ -67,6 +67,8 @@ export let RECOVERY_HOST = 'workbench-recovery.internal'
 export let workbenchPrefix = (id: string): string => `workbench/${id}/`
 let prefix = workbenchPrefix
 let archiveName = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tar\.gz$/
+let restoreProgress =
+  /^workbench restore progress: (\d+) (\d+) (\d+) (None|-?\d+)\r?\n/m
 
 type Exchange = {
   get(key: string): Promise<
@@ -122,12 +124,50 @@ export let snapshot = async (
       return new Response(String(error), { status: 503 })
     }
   }
+  let started = Date.now()
   let found = await bucket.get(key)
-  return found
-    ? new Response(found.body, {
-      headers: { 'Content-Length': String(found.size) },
+  if (!found) return new Response(null, { status: 404 })
+  let { body, size } = found
+  let reader = body.getReader()
+  let read = 0, stopped = false
+  let interrupted = (stage: 'read' | 'short' | 'cancel', error?: unknown) => {
+    console.warn('workbench snapshot stream interrupted', {
+      id,
+      stage,
+      bytes: read,
+      expected: size,
+      ms: Date.now() - started,
+      ...(error == null ? {} : { error: String(error) }),
     })
-    : new Response(null, { status: 404 })
+  }
+  let watched = new ReadableStream<Uint8Array>({
+    async pull(out) {
+      try {
+        let chunk = await reader.read()
+        if (stopped) return
+        if (chunk.done) {
+          if (read != size) interrupted('short')
+          out.close()
+        } else {
+          read += chunk.value.byteLength
+          out.enqueue(chunk.value)
+        }
+      } catch (error) {
+        if (stopped) return
+        interrupted('read', error)
+        throw error
+      }
+    },
+    cancel(reason) {
+      stopped = true
+      interrupted('cancel')
+      return reader.cancel(reason)
+    },
+  })
+  // After wrapping the R2 body, keep its native wire length in Workers.
+  return new Response(fixed(watched, size).body, {
+    headers: { 'Content-Length': String(size) },
+  })
 }
 
 let NO_UPLOAD = 10024
@@ -148,7 +188,22 @@ export let filesystem = (
         [mode, root, ...args].map(quote).join(' ')
       }`,
     )
-    if (result.exitCode) throw new Error(`workbench snapshot: ${result.stderr}`)
+    if (result.exitCode) {
+      let stderr = result.stderr
+      let progress = mode == 'restore' && restoreProgress.exec(stderr)
+      if (progress) {
+        let [line, read, expected, ms, curl] = progress
+        console.warn('workbench snapshot restore interrupted', {
+          bytes: Number(read),
+          expected: Number(expected),
+          ms: Number(ms),
+          curlExit: curl == 'None' ? null : Number(curl),
+        })
+        // Keep progress out of the tracked error so the same failure groups.
+        stderr = stderr.replace(line, '')
+      }
+      throw new Error(`workbench snapshot: ${stderr}`)
+    }
     return result.stdout.trim()
   }
   return {
