@@ -835,7 +835,6 @@ binding = "ERRORS"
 queue = "yak-errors"
 
 [env.staging.vars]
-RESTORE = "on"
 APEX = "yaks.fyi"
 CF_ACCOUNT = "0f9613dfd3f0451df0bd0f12a1372ea3"
 CF_BILLING_DAY = "5"
