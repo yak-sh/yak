@@ -2,16 +2,16 @@
 // an Operator's store holding a conversation, its work and Updates.
 import { equal, test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools/result'
-import { operatorMemory } from './operator-testing.ts'
-import { rootOf } from '@yaks/operator/operator-root'
-import { notification } from '@yaks/operator/operator-updates'
+import { operatorMemory } from './testing.ts'
+import { rootOf } from './operator-root.ts'
+import { notification } from './operator-updates.ts'
 import {
   type Glance,
   looks,
   recentOf,
   recentText,
   updatesList,
-} from '@yaks/operator/operator-glance'
+} from './operator-glance.ts'
 
 let space = crypto.randomUUID(), person = crypto.randomUUID()
 let root = rootOf(space, person)

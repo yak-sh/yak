@@ -4,16 +4,16 @@
 import { equal, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import type { Bundle, Graph } from '@yaks/graph'
-import { seenBy } from '@yaks/operator/operator-access'
+import { seenBy } from './operator-access.ts'
 import {
   SUMMARIES,
   summaryBackfill,
   worksFor,
-} from '@yaks/operator/operator-summary-move'
-import { compactAsk, summarizing } from '../../packages/session/compact_ask.ts'
-import { durable } from '../../packages/durable-object/testing.ts'
-import { operatorMemory } from './operator-testing.ts'
-import { operatorStore } from './operator-store.ts'
+} from './operator-summary-move.ts'
+import { compactAsk, summarizing } from '../session/compact_ask.ts'
+import { durable } from '../durable-object/testing.ts'
+import { operatorMemory } from './testing.ts'
+import { operatorStore } from './fixtures/durable.ts'
 
 let id = () => crypto.randomUUID()
 let [space, ada, bea] = [id(), id(), id()]

@@ -4,7 +4,7 @@
 // themselves admit, and a person's whole `.session` read answers under
 // workerd's SQLite.
 import { short } from '@yaks/id'
-import { SUMMARIES } from '@yaks/operator/operator-summary-move'
+import { SUMMARIES } from './operator-summary-move.ts'
 import { line, sub } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { type Bundle, graph, signed, type Tool } from '@yaks/graph'
@@ -12,27 +12,24 @@ import { runner, toolEid } from '@yaks/tools'
 import { Interrupted } from '@yaks/tools/errors'
 import { labelStored } from '@yaks/vocab'
 import { storage } from '@yaks/durable-object/store'
-import { operatorMemory } from './operator-testing.ts'
-import { operatorStore, operatorVocab } from './operator-store.ts'
-import { durable } from '../../packages/durable-object/testing.ts'
+import { operatorMemory } from './testing.ts'
+import { operatorStore, operatorVocab } from './fixtures/durable.ts'
+import { durable } from '../durable-object/testing.ts'
 import { driver } from '@yaks/durable-object/sql'
 import { col, select, table } from '@yaks/sql'
 import { reclassify } from '@yaks/sqlite'
 import { unit } from '@yaks/sqlite/unit'
-import { snapshot } from '../../packages/sqlite/testing.ts'
-import { seenBy } from '@yaks/operator/operator-access'
-import { HUNG_OWNERS, OWNERS } from '@yaks/operator/operator-owner'
-import {
-  MEMORY_OWNERS,
-  memoryOwnerBackfill,
-} from '@yaks/operator/operator-memory'
-import { ownerBackfill } from '@yaks/operator/operator-owner-move'
+import { snapshot } from '../sqlite/testing.ts'
+import { seenBy } from './operator-access.ts'
+import { HUNG_OWNERS, OWNERS } from './operator-owner.ts'
+import { MEMORY_OWNERS, memoryOwnerBackfill } from './operator-memory.ts'
+import { ownerBackfill } from './operator-owner-move.ts'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { link } from '@yaks/edge'
-import { ORACLES } from '@yaks/operator/oracle-move'
+import { ORACLES } from './oracle-move.ts'
 import { inputOf } from '@yaks/session/intake'
-import { standingBrief } from '@yaks/operator/operator-brief'
-import { activitySource, missing } from '@yaks/operator/operator-activity'
+import { standingBrief } from './operator-brief.ts'
+import { activitySource, missing } from './operator-activity.ts'
 
 let [space, ada, bea] = Array.from({ length: 3 }, () => crypto.randomUUID())
 let id = () => crypto.randomUUID()

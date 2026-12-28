@@ -6,17 +6,13 @@
 import { spaceUpdates } from '@yaks/dashboard/offer-rows'
 import { clock, equal, test, until } from '@yaks/testing'
 import { updateCards } from '@yaks/dashboard/update-rows'
-import { operatorDrafts } from '@yaks/operator/operator-drafts'
+import { operatorDrafts } from './operator-drafts.ts'
 import { appRepairs } from '@yaks/dashboard/space-apps'
-import { operatorSettings } from '@yaks/operator/operator-settings'
-import { operatorTalk, stand, type Told } from '@yaks/operator/operator-talk'
+import { operatorSettings } from './operator-settings.ts'
+import { operatorTalk, stand, type Told } from './operator-talk.ts'
 import { toolEid } from '@yaks/tools/result'
-import { personaFor } from '@yaks/operator/operator-model'
-import {
-  matchesOf,
-  matchesPage,
-  type Tapping,
-} from '@yaks/operator/operator-matches'
+import { personaFor } from './operator-model.ts'
+import { matchesOf, matchesPage, type Tapping } from './operator-matches.ts'
 import { matched } from '@yaks/trial/match'
 import { pick as picked } from '@yaks/trial/pick'
 import type { Level } from '@yaks/member'
@@ -24,13 +20,13 @@ import { type Bundle, transient } from '@yaks/graph'
 import { draftEid } from '@yaks/draft'
 import { inputOf } from '@yaks/session/intake'
 import type { Wire } from '@yaks/durable-object'
-import { settingsIn } from '@yaks/operator/operator-persona'
-import { operatorMemory } from './operator-testing.ts'
+import { settingsIn } from './operator-persona.ts'
+import { operatorMemory } from './testing.ts'
 import { FRESH, LAPSE } from '@yaks/durable-object/seats'
-import { type Asker, operatorApi } from '@yaks/operator/operator-api'
-import { operatorFrames } from '@yaks/operator/operator-host'
-import type { Lines } from '@yaks/operator/operator-draw'
-import { state } from './testing.ts'
+import { type Asker, operatorApi } from './operator-api.ts'
+import { operatorFrames } from './operator-host.ts'
+import type { Lines } from './operator-draw.ts'
+import { state } from '../durable-object/testing.ts'
 
 let id = () => crypto.randomUUID()
 let space = id()
