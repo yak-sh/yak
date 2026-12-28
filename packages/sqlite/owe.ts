@@ -100,10 +100,10 @@ export let COUNT = 500
 /** The free pages a file keeps for its next writes to reuse; past these,
  * {@link reclaim} gives the rest back. 64 MiB of the box's 4 KiB pages. */
 export let SLACK = 16_384
-/** The pages one window gives back: on a 660 MB file of 4 KiB pages with a
- * third of its rows deleted in runs, 1,000 pages took 28 ms a window, and up
- * to 176 ms with the checkpoint that followed. */
-export let RECLAIM = 1_000
+/** The pages one window gives back. On a 27 GB copy of the box's graph, beside
+ * its live load, 1,000 pages held the write lock for up to 1,437 ms over 487
+ * windows, and 250 for up to 212 ms over 66 (T-11628). */
+export let RECLAIM = 250
 /** The sizes above as one value, which what chooses by them takes, so a
  * test can shrink them instead of building the rows. */
 export type Sizes = {
