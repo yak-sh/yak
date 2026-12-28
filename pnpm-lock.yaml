@@ -2768,6 +2768,9 @@ importers:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
         version: '@jsr/std__assert@1.0.19'
+      '@std/testing':
+        specifier: npm:@jsr/std__testing@^1.0.0
+        version: '@jsr/std__testing@1.0.21'
       '@yaks/archetype':
         specifier: 0.2.43
         version: link:../archetype

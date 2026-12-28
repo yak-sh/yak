@@ -1,10 +1,12 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
+import { FakeTime } from '@std/testing/time'
+import { doorOf, resending } from '@yaks/durable-object/door'
 import { eidFilter, FORM, mayHold } from '@yaks/reach/filter'
 import { type Bundle, mint, sha256 } from '@yaks/graph'
 import { aliasEid } from '@yaks/alias'
 import { toBase64 } from '@yaks/fp'
-import { holding, type Published } from './eid-filter.ts'
+import { holding, type Published, tell } from './eid-filter.ts'
 import { keeper, type Kept, REMAKE } from './eid-keeper.ts'
 import {
   FILL,
@@ -427,4 +429,34 @@ test('a call the directory refused is reported and said again', async () => {
   await s.k.after(true)
   await s.k.moved()
   assertEquals([s.told.length, s.reported.length], [3, 1])
+})
+
+// The store gave a call up at 10 s while its door was still sending it, so a
+// newer filter could be said first and the older land last (bug 67ebe7f3).
+test('a filter said while the directory restarts lands before the next one', async () => {
+  using time = new FakeTime()
+  let landed: unknown[] = [], back = 30_000
+  let start = Date.now()
+  let door = resending(
+    doorOf(async (req) => {
+      if (Date.now() - start < back) {
+        await new Promise((r) => setTimeout(r, 15_000))
+        throw new Error('Network connection lost.')
+      }
+      landed.push((await req.json()).filter)
+      return new Response(null, { status: 204 })
+    }),
+    { wait: () => Promise.resolve() },
+  )
+  let last: Promise<unknown> = Promise.resolve()
+  let say = (filter: Published | null) =>
+    last = last.catch(() => {}).then(() => tell(door, 'a', 'demo/app', filter))
+  let first = say({ filter: 'older' }).then(() => 'taken', () => 'given up')
+  let second = say(null)
+  await time.tickAsync(12_000)
+  assertEquals(landed, [])
+  await time.tickAsync(30_000)
+  assertEquals(await first, 'taken')
+  await second
+  assertEquals(landed, ['older', null])
 })

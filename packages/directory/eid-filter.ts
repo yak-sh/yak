@@ -3,7 +3,7 @@
 // directory its key (its `/eids` door), with bytes for small filters. A
 // read across a reach asks the directory which filters the stores name as it
 // begins (`namedFilters`), so an invalidated filter costs a read, never an eid.
-import { type Clock, within } from '@yaks/fp'
+import type { Clock } from '@yaks/fp'
 import { mayHold, type Probe, probe } from '@yaks/reach/filter'
 import { minted } from '@yaks/graph'
 import { aliasEid, namedEid } from '@yaks/alias'
@@ -28,21 +28,23 @@ export type { Published } from './directory-eid-filter.ts'
  * behind it. */
 export let EIDS_WAIT: number = 3_000
 
-/** How long the directory has to take a store's eid filter (`tell`) before the
- * call is a failure. A directory still starting took one in 3.2 s and in 5 s
- * (bug 67ebe7f3). */
-export let EIDS_LOST: number = 10_000
-
 /** The directory, at its store's `door`, told which filter app `app`'s store `store` holds, or null
  * for none (its `/eids`). A store the app's row no longer names is not
- * the app's to speak for, and is told nothing. */
-export let tell = async (
+ * the app's to speak for, and is told nothing.
+ *
+ * This settles only when the door does, and has no shorter limit of its own.
+ * The door sends the call again while the directory restarts, and answers and
+ * files one that is never taken (@yaks/store/door). A caller that stopped
+ * before it did would say the next filter while this one could still be sent,
+ * and the older could land last (bug 67ebe7f3, whose calls were given up at
+ * 10 s while the directory took none for some 17 s). */
+export let tell = (
   door: Door,
   app: string,
   store: string,
   filter: Published | null,
-): Promise<boolean> => {
-  let call = door.consume(
+): Promise<boolean> =>
+  door.consume(
     '/eids',
     async (res) => {
       if (!res.ok && res.status != 404) throw await answered(res)
@@ -61,15 +63,6 @@ export let tell = async (
     },
     KERNEL,
   )
-  let told = await within(call, EIDS_LOST)
-  if (told == null) {
-    throw new DOMException(
-      `The directory did not take the eid filter in ${EIDS_LOST} ms`,
-      'TimeoutError',
-    )
-  }
-  return told
-}
 
 /** The filter each of these apps' stores names now, by app: what the
  * directory holds as this is asked, so a read across a reach trusts what
