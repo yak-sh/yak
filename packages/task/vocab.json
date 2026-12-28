@@ -1216,6 +1216,10 @@
           "type": "string",
           "ref": "project",
           "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); on yaks.app also an app, as <space>/<app>."
+        },
+        "domain": {
+          "type": "string",
+          "description": "Area of work."
         }
       },
       "required": [

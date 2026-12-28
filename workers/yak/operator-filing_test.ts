@@ -1,7 +1,8 @@
 // The Operator names an app it files work on as every other tool does, by its
-// address, and the task is kept on the space's project under the app.
+// address, and the work is kept on the space's project under the app.
 import { receive } from '@yaks/operator/operator-receive'
 import { drain } from '@yaks/operator/operator-drain'
+import { line } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import type { Comp } from '@yaks/graph'
 import { preparedPlatform as platform } from './testing.ts'
@@ -11,7 +12,7 @@ import { operatorMemory, operatorModel } from '@yaks/operator/testing'
 import { operating } from './operator-lent.ts'
 import { handleChannels } from './channels-host.ts'
 
-test('the Operator files a task on an app by its address', async () => {
+test('the Operator files a task and a decision it made on an app by its address', async () => {
   let owner = crypto.randomUUID()
   let { env } = platform('operator-filing')
   let dir = directoryOf(env.STORE)
@@ -43,6 +44,20 @@ test('the Operator files a task on an app by its address', async () => {
               title: 'Print recipes',
               project: 'home/recipes',
             }),
+          }, {
+            kind: 'call',
+            id: crypto.randomUUID(),
+            name: 'decision_record',
+            args: JSON.stringify({
+              question: 'How do recipes print?',
+              choices: [
+                { label: 'Cards', description: 'One recipe to a card' },
+                { label: 'Pages', description: 'One recipe to a page' },
+              ],
+              chose: 'Cards',
+              why: 'A card fits the recipe box',
+              project: 'home/recipes',
+            }),
           }],
         cost: 0.001,
       })
@@ -55,12 +70,14 @@ test('the Operator files a task on an app by its address', async () => {
     'Remind yourself to print the recipes',
   )
   await drain(store)
-  let tasks = await store.g.read('.task&.doc.title="Print recipes"&*')
-  equal(
-    tasks.map((b) => {
-      let { project, domain } = b.filed as Comp
-      return { project, domain }
-    }),
-    [{ project: space, domain: 'recipes' }],
-  )
+  for (let title of ['Print recipes', 'How do recipes print?']) {
+    let rows = await store.g.read(line`.task&.doc.title=${title}&*`)
+    equal(
+      rows.map((b) => {
+        let { project, domain } = b.filed as Comp
+        return { project, domain }
+      }),
+      [{ project: space, domain: 'recipes' }],
+    )
+  }
 })
