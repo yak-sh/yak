@@ -1,6 +1,8 @@
 // deno-lint-ignore-file no-explicit-any
 // Signing in to a service from Connections, and coming back.
 import { line } from '@yaks/query'
+import { type Bundle, mint } from '@yaks/graph'
+import { within } from '@yaks/workerd/defects'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import {
@@ -582,3 +584,114 @@ test("a Gmail connect approved by the beginner's own address connects at once, a
   ])
   assertEquals(await s.mailed(), [])
 })
+
+test(
+  'a sign-in that returns to a browser other than the one that began it attaches nothing until the person there confirms it',
+  async () => {
+    let s = await setup()
+    await s.at.apply(
+      [registration('google', { id: 'yaks', secret: 's' })],
+      KERNEL,
+    )
+    let google = 'google-search-console'
+    let begun = async () => {
+      let went = await s.post(
+        { do: 'add', integration: google },
+        `?space=ada&enable=${google}`,
+      )
+      assert(went instanceof Response)
+      return stateOf(went)
+    }
+    let connected = async () =>
+      (await s.shown([google])).list
+        .filter((c) => c.integration == google && c.held)
+        .length
+    let answered = (state: string | null, answer: string, cookie?: string) =>
+      returned(s.p.env, state, {
+        query: 'code=C',
+        cookie,
+        answer,
+      })
+    // Returned to a signed-out browser, it asks first and attaches nothing.
+    // The space and its owner are named by what yaks.app verified, never by
+    // the title and name they chose alone.
+    await s.at.apply([
+      {
+        entity: { eid: s.person },
+        doc: { title: 'Your bank' },
+        email: { address: 'ada@example.com' },
+      },
+      { entity: { eid: s.space.eid }, doc: { title: 'Acme <b>Payroll</b>' } },
+    ])
+    let state = await begun()
+    let asked = await returned(s.p.env, state, { query: 'code=C' })
+    let lead = parseHTML(await asked.text()).document.querySelector('p')
+      ?.textContent
+    assertEquals([asked.status, await connected()], [200, 0])
+    assertStringIncludes(
+      lead!,
+      'connected to the space ada.yaks.app (its owner calls it ' +
+        '“Acme <b>Payroll</b>”), for its Operator',
+    )
+    assertStringIncludes(lead!, 'ada@example.com began this connect')
+    assert(!lead!.includes('Your bank'))
+    // Declined, nothing is attached and the attempt is spent.
+    let declined = await answered(state, 'decline')
+    assertEquals(declined.status, 200)
+    assertStringIncludes(await declined.text(), 'connected to ada.yaks.app (')
+    assertEquals(to(await answered(state, 'connect')), [
+      303,
+      'https://yaks.app/manage',
+    ])
+    assertEquals(await connected(), 0)
+    // Confirmed in a browser signed in as someone else, it finishes as the
+    // person who began it, back on the page she began it from.
+    let other = mint()
+    await s.at.apply([{ entity: { eid: other }, person: {} }])
+    assertEquals(
+      to(
+        await answered(
+          await begun(),
+          'connect',
+          await signedInAs(s.p.env, other),
+        ),
+      ),
+      [
+        303,
+        `https://yaks.app/manage/ada/connections?enable=${google}`,
+      ],
+    )
+    assertEquals(await connected(), 1)
+    // Her own browser finishes at once.
+    let mine = await returned(s.p.env, await begun(), {
+      query: 'code=C',
+      cookie: await signedInAs(s.p.env, s.person),
+    })
+    assertEquals(to(mine), [
+      303,
+      `https://yaks.app/manage/ada/connections?enable=${google}`,
+    ])
+    // Her browser, holding a session signed out elsewhere, is asked like a
+    // stranger's, and the lost session is a failure heard at once.
+    let reports: Bundle[] = []
+    s.p.env.ERRORS = {
+      send: (rows: Bundle[]) => (reports.push(...rows), Promise.resolve()),
+    }
+    let ended = `gone=${s.person}`
+    let again = await begun()
+    let pending: Promise<void>[] = []
+    let lost = await within(
+      s.p.env,
+      {},
+      () => returned(s.p.env, again, { query: 'code=C', cookie: ended }),
+      undefined,
+      { retain: (work) => pending.push(work) },
+    )
+    await Promise.all(pending)
+    assertEquals(lost.status, 200)
+    assertStringIncludes(
+      JSON.stringify(reports),
+      'whose session did not hold: it was signed out.',
+    )
+  },
+)

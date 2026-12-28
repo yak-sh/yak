@@ -2,9 +2,26 @@
 // A directory in memory with a space, `ada`, and its owner, and the connections
 // acts, sign-ins and doors bound to it: what a host lends, and nothing of one.
 import { docDoc } from '@yaks/doc'
+import { mcpDoc } from '../mcp-client/vocab.ts'
+import appPermissions from '../member/app-permissions.vocab.json' with {
+  type: 'json',
+}
+import { identityPages } from '@yaks/identity/identity-ui'
+import { domainsDoc } from '../domains/vocab.ts'
+import tunnelWords from '../tunnel/vocab.json' with { type: 'json' }
 import { effectDoc } from '@yaks/effects'
 import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
-import { type Bundle, graph, mint } from '@yaks/graph'
+import { type Bundle, type Comp, graph, mint } from '@yaks/graph'
+import { purgeEntities, restoreTrash } from '@yaks/graph/trash'
+import { memoryBucket } from '@yaks/blob/memory'
+import { toolsDoc } from '@yaks/tools/vocab'
+import exceptionWords from '../tracker/exception.vocab.json' with {
+  type: 'json',
+}
+import { linkRuns } from './link-tools.ts'
+import { runs as listedRuns } from './listed-tools.ts'
+import { runs as storeRuns } from './tools.ts'
+import type { Reach } from './reach.ts'
 import { kernelDoc } from '@yaks/kernel'
 import { memberDoc } from '@yaks/member/vocab'
 import { platformLetters } from '../mail/platform-letter.ts'
@@ -29,6 +46,7 @@ import { attempts } from './attempts.ts'
 import { connectionActs } from './connection-acts.ts'
 import { connectionApps } from './connection-apps.ts'
 import { connectionDoors } from './connection-doors.ts'
+import { need } from './connections.ts'
 import { connectionReads, type Directory } from './connection-reads.ts'
 import { connectionSettling } from './connection-settling.ts'
 import { connectionSignIn } from './connection-signin.ts'
@@ -69,6 +87,12 @@ let vocab = loadVocab(
     secretsDoc,
     effectDoc,
     connectionsDoc,
+    toolsDoc,
+    mcpDoc,
+    appPermissions as VocabDoc,
+    domainsDoc,
+    tunnelWords as VocabDoc,
+    exceptionWords as VocabDoc,
     people,
   ].map(once),
   [edgeKeywords],
@@ -141,17 +165,29 @@ export let { connecting } = connectionActs<any>({
   unlining: () => Promise.resolve(undefined),
   quieting: () => Promise.resolve(undefined),
 })
+let { askConnect } = identityPages(page, {
+  sky: () => null,
+  yak: () => null,
+})
 export let { own, hook } = connectionDoors<any>({
   ...reads,
   ...settles,
   ...signs,
   usedBy: apps.usedBy,
   directory,
-  appStore: () => {
-    throw Error('no app store')
-  },
-  lost: () => Promise.resolve(null),
-  askConnect: () => Promise.reject(Error('no ask page')),
+  // An app's store, as far as a webhook writes one: it keeps what it is sent.
+  appStore: (env: any, _space: any, app: any) => ({
+    consume: (
+      _path: string,
+      read: (r: Response) => unknown,
+      init: { body: string },
+    ) => {
+      ;(env.stored[app.eid] ??= []).push(...JSON.parse(init.body))
+      return Promise.resolve(read(Response.json([])))
+    },
+  }),
+  lost: () => Promise.resolve(new Response(null, { status: 404 })),
+  askConnect,
 } as any)
 
 /** A space `ada` with its owner; `vault` false leaves nothing to keep a key. */
@@ -184,7 +220,20 @@ export let setup = async (vault = true) => {
     SESSION_SECRET: 'a probe secret',
     ...vault ? { vault: kept } : {},
     at,
+    BLOBS: memoryBucket().bucket,
+    stored: {} as Record<string, Bundle[]>,
     rows: {
+      trash: async (eids?: string[], page?: any) =>
+        await g.storage.trash(eids, page),
+      restoreTrash: async (id: string, eids: string[]) =>
+        await restoreTrash(
+          g,
+          (await g.storage.trash(eids)).find((t: any) => t.id == id),
+          { trusted: true },
+        ),
+      purgeTrash: async (id: string) => await g.storage.purgeTrash(id),
+      purgeTrashEntities: async (eids: string[]) =>
+        await purgeEntities(g, eids),
       query: async (q: Line) =>
         (await g.read(q)).map((r: any) => ({ ...r, policy: { revision: 0 } })),
       apply: at.apply,
@@ -220,5 +269,130 @@ export let setup = async (vault = true) => {
   }
   let shown = (enable?: string[]) =>
     connectionsOf(env, space, person, { enable })
-  return { p: { env }, at, dir, space, person, post, shown }
+  // Every row the directory holds, as text.
+  let dump = async () => JSON.stringify(await g.read('.entity&*'))
+  return { p: { env }, at, dir, space, person, post, shown, dump }
 }
+
+export type Desk = Awaited<ReturnType<typeof setup>>
+
+// What a host lends `person`'s tools: an app of the space they call, and a
+// store's own tools run as them.
+let reachOf = (s: Desk, person: string): Reach => {
+  let { env } = s.p
+  let space = { eid: s.space.eid, slug: s.space.slug }
+  let as = async () => ({
+    person,
+    role: await s.dir.role(s.space, person),
+  })
+  return {
+    app: async (args: Comp) => {
+      let app = await s.dir.app(s.space, String(args.app))
+      let who = await as()
+      return { space, app, who, acting: ctxOf(env, who) }
+    },
+    call: async (name: string, args: Comp) => {
+      let { graph } = ctxOf(env, await as())
+      // The host's connector names the app by the slug, the store by its eid.
+      let app = await s.dir.app(s.space, String(args.app))
+      let made = await (storeRuns() as any)[name](
+        { entity: { eid: mint() }, call: { args: { ...args, app: app!.eid } } },
+        graph,
+      )
+      await graph.apply(made)
+      return made
+    },
+    connections: {
+      ctx: ctxOf(env),
+      keeps: true,
+      page: () => 'https://yaks.app/manage/ada/connections',
+      each: () => 'https://ada.yaks.app/notes/api/connections',
+    },
+    integrations: { instructions: () => Promise.resolve('') },
+  } as unknown as Reach
+}
+
+/** Run one of the connection tools as `person`, and answer its words. */
+export let run = async (
+  s: Desk,
+  person: string,
+  name: string,
+  args: Comp,
+): Promise<string> => {
+  let reach = reachOf(s, person)
+  let tools = { ...linkRuns(reach), ...listedRuns(null, { reach }) }
+  let call = {
+    entity: { eid: mint() },
+    call: { args: { space: s.space.slug, ...args } },
+  }
+  let [said] = await (tools as any)[name](call, ctxOf(s.p.env).graph)
+  return String(said.content.body)
+}
+
+/** The space's app `notes`. */
+export let liveApp = async (s: Desk, more: Comp = {}) => {
+  await s.at.apply([{
+    entity: { eid: '$app' },
+    doc: { title: 'Notes' },
+    app: {
+      slug: 'notes',
+      space: s.space.eid,
+      version: 0,
+      access: 'public',
+      store: 'ada/notes.a1',
+      ...more,
+    },
+  }])
+  return (await s.dir.app(s.space, 'notes'))!
+}
+
+// A space whose Notes app asks each person to connect their own account
+// through an integration; bob, who is nobody there; the door he connects at;
+// and the connections his own page lists as his.
+export let asks = async (s: Desk, integration: string, hosts?: string[]) => {
+  let app = await liveApp(s)
+  let c = ctxOf(s.p.env, { person: s.person, role: 'owner' })
+  await c.graph.apply(
+    await need(c.graph.read, {
+      owner: s.space.eid,
+      app: app.eid,
+      integration,
+      hosts,
+      each: true,
+      binding: 'SKY',
+    }),
+  )
+  let bob = mint()
+  await s.at.apply([{ entity: { eid: bob }, person: {} }])
+  // What one request at the app's address is, to a door of the platform's.
+  let asked = (
+    who: any,
+    init?: RequestInit,
+    path = `/connections/${integration}`,
+    host = 'ada.yaks.app',
+  ) => ({
+    env: s.p.env,
+    req: new Request(`https://${host}/notes/api${path}`, init),
+    path: path.split('?')[0],
+    space: s.space,
+    app,
+    who,
+    refuse: () => Promise.resolve(new Response(null, { status: 403 })),
+    json: (status: unknown) => new Response(null, { status: status as number }),
+  })
+  let door = async (...of: Parameters<typeof asked>) =>
+    (await own(asked(...of) as any))!
+  let his = async () =>
+    (await connectionsOf(s.p.env, s.space, bob, { own: true })).list
+      .filter((c) => c.own)
+  return { app, bob, asked, door, his }
+}
+
+/** A form posted to a door. */
+export let posted = (fields: Record<string, string> = {}) => {
+  let body = new FormData()
+  for (let [k, v] of Object.entries(fields)) body.set(k, v)
+  return { method: 'POST', body }
+}
+
+export let to = (r: Response) => [r.status, r.headers.get('location')]
