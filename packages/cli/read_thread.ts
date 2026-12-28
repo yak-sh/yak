@@ -21,6 +21,7 @@ import type {
 import type { Search } from '@yaks/graph/tools'
 import { type Asker, asker } from '@yaks/graph/asker'
 import { Interrupted } from '@yaks/tools/errors'
+import { Refused } from '@yaks/graph/errors'
 import type { Meaning, MeaningHit } from '@yaks/host'
 import { type Context, context, type Event, forward } from '@yaks/trace'
 import { how, millis, off, own, since, type Spent, spent } from './stall.ts'
@@ -154,7 +155,10 @@ let shut = (said: string, call: Call, by = asker()): string =>
  * less the time it was blocked on a disk others kept busy, so a busy box makes
  * no read slow: each is told once per box incident (./starvation.ts), a CPU
  * wait only once it is at least the read's own time. One the worker cuts off past its budget (@yaks/sqlite/budget) is a
- * refusal its caller hears, not a failure. A read asked `first` (a statement of
+ * refusal its caller hears, not a failure. A read told as slow that still runs
+ * `longest` ms after its worker began it is refused to its caller and gives up
+ * its worker: two that never ended once held both lanes, and the effects pool,
+ * whose passes read here, stopped until the watchdog ended the process. A read asked `first` (a statement of
  * the journal feed's, which must keep up with what the store keeps, or a
  * prompt's recall, which has 700 ms) takes the next free lane, ahead of every
  * waiting read that was not. */
@@ -164,6 +168,7 @@ export let readThread = (
     grace = 10_000,
     brief = 1_000,
     slow = 10_000,
+    longest = 120_000,
     draw = 5_000,
     timer = later,
     now = Date.now,
@@ -176,6 +181,8 @@ export let readThread = (
     /** `grace` once the host is stopping */
     brief?: number
     slow?: number
+    /** ms a read may hold its lane, once it was told as slow */
+    longest?: number
     /** ms an answer waits to have its prose drawn before it is given undrawn */
     draw?: number
     /** schedule `fn` after `ms` and return its cancellation */
@@ -423,6 +430,23 @@ export let readThread = (
       'warning',
     )
     lane.unwatch?.()
+    lane.long = timer(() => refuse(lane, job), Math.max(0, longest - ran))
+  }
+  // A read nobody cancelled that never ends. Its worker is let go, since one
+  // held in a synchronous statement hears nothing. That frees the lane, not
+  // the CPU: SQLite runs the statement on until it returns.
+  let refuse = (lane: Lane, job: Job) => {
+    if (lane.job !== job || lane.activity.completed(job.id)) return
+    stop(lane)
+    job.off()
+    job.reject(
+      new Refused(
+        `this read ran ${longest / 1000} s without an answer and was ` +
+          `stopped: ${asked(job.call)}. Narrow it, or split it into ` +
+          'smaller reads',
+      ),
+    )
+    drain()
   }
   // A read its caller left that still runs `grace` ms on ends its worker.
   let overdue = (lane: Lane, job: Job) => {

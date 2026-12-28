@@ -4007,7 +4007,14 @@ let batched = (ctx: Ctx, c: Joining): Cond => {
       else first.set(s.name, here)
       return as(read(s), `s${k}`)
     })
-    return from(select({ ...p.select, cols, order: [] }), as_)
+    // Only which values a bundle holds matters here. Two bundles of many rows
+    // to a value, such as a session's asks and its contents, would otherwise
+    // be paired row by row. One holding its own entity repeats none.
+    let distinct = parts.length > 1 && !p.slots.some((s) => itself(s.path))
+    return from(
+      select({ ...p.select, cols, order: [], ...distinct && { distinct } }),
+      as_,
+    )
   })
   let names = [...own.keys()].filter((n) => first.has(n))
   let set = select({

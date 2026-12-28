@@ -7,6 +7,7 @@ import type { Spent } from './stall.ts'
 import { readActivity } from './read_activity.ts'
 import { type Asker, asking } from '@yaks/graph/asker'
 import { Interrupted } from '@yaks/tools/errors'
+import { Refused } from '@yaks/graph/errors'
 
 // A worker stuck in synchronous SQL cannot service the close message. No
 // writes live in this worker, so closing must terminate it without a reply.
@@ -239,6 +240,51 @@ test('a cancelled read past its grace gives up its worker', async () => {
     workers[1].answer()
     workers[2].answer()
     assertEquals(await Promise.all([busy, queued]), [[], []])
+  } finally {
+    await reader.close()
+    restore()
+  }
+})
+
+// Two reads that never end held both lanes, and every read behind them.
+test('a read past its longest is refused and frees its lane', async () => {
+  let { workers, restore } = fakes()
+  let clock = 0
+  let due: { at: number; fn: () => void }[] = []
+  let reader = readThread('unused.json', {
+    now: () => clock,
+    measure: () => undefined,
+    observe: () => () => {},
+    timer: (fn, ms) => {
+      let timer = { at: clock + ms, fn }
+      due.push(timer)
+      return () => due = due.filter((t) => t !== timer)
+    },
+  })
+  let to = (ms: number) => {
+    clock = ms
+    for (let timer of due.filter((t) => t.at <= clock)) {
+      due = due.filter((t) => t !== timer)
+      timer.fn()
+    }
+  }
+  try {
+    let stuck = ['.one', '.two'].map((q) =>
+      assertRejects(
+        () => Promise.resolve(reader.read(whole(q))),
+        Refused,
+        `this read ran 120 s without an answer and was stopped: ${q}`,
+      )
+    )
+    let queued = reader.read('.queued')
+    for (let ms of [10_000, 11_000, 119_000]) to(ms)
+    assertEquals(workers.map((w) => w.ended), [false, false])
+    to(120_000)
+    await Promise.all(stuck)
+    assertEquals(workers.map((w) => w.ended), [true, true, false])
+    assertEquals(workers[2].jobs.at(-1)?.query, '.queued')
+    workers[2].answer()
+    assertEquals(await queued, [])
   } finally {
     await reader.close()
     restore()
