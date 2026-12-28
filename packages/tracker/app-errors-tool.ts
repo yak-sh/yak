@@ -53,7 +53,7 @@ export let errors = async <At extends { space: S }, S>(
   ])
   let said = [
     ...gone ? [`archived ${gone}`] : [],
-    ...seen.length ? [WHOSE, ...folds(seen).map(line)] : [],
+    ...folds(seen).map(line),
   ]
   let warnings = [
     ...words,
@@ -63,6 +63,7 @@ export let errors = async <At extends { space: S }, S>(
   return {
     text: [
       said.join('\n') || 'no open errors',
+      ...seen.length ? [WHOSE] : [],
       ...warnings.map((one) => `warning: ${one}`),
     ].join('\n'),
     space: at.space,
