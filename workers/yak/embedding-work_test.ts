@@ -85,3 +85,34 @@ test("the kernel embeds the directory's owed texts once", async () => {
   equal((await run()).error, undefined)
   equal(asked.length, before)
 })
+
+test('a directory that times out before an app effect starts leaves it to be asked again', async () => {
+  let p = platform()
+  cleanup(() => p[Symbol.asyncDispose]())
+  let { space, app } = await seeded(p.env, 'private')
+  let env = {
+    ...p.env,
+    STORE: {
+      ...p.env.STORE,
+      get: () => ({
+        fetch: () =>
+          Promise.resolve(
+            Response.json({ error: 'StoreTimeout', message: 'slow' }, {
+              status: 504,
+            }),
+          ),
+      }),
+    },
+  } as unknown as Env
+  let { error } = await relayDoor(env).effectFor(
+    {
+      app: app.eid,
+      store: storeName(space, app),
+      space: space.eid,
+    } as Parameters<ReturnType<typeof relayDoor>['effectFor']>[0],
+    'call_woken',
+    event(),
+    false,
+  )
+  equal([error?.name, error?.message], ['Unsent', 'slow'])
+})

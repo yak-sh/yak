@@ -3,7 +3,8 @@
 import type { Attempt, Event, Handler } from '@yaks/effects'
 import type { Bundle, ReadTx } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
-import { relayed, relaying } from './relay.ts'
+import { waits } from './maintenance.ts'
+import { readied, relayed, relayFor, relaying } from './relay.ts'
 
 let event: Event = {
   kind: 'created',
@@ -128,4 +129,24 @@ test("a relayed handler writes under the worker's claim", async () => {
     progressed: () => Promise.resolve(),
   })
   equal(landed, [[claim, [row]], [claim, [row]]])
+})
+
+test('a store that times out before the handler is had leaves the run waiting, and any other failure is thrown', async () => {
+  let failing = async (name: string) => {
+    let error = Object.assign(new Error('no answer'), { name })
+    let relay = relayFor(
+      readied<null>(waits, { effectFor: () => Promise.reject(error) }),
+      null,
+    )
+    try {
+      await relayed(relay, ['work']).work(event, {} as ReadTx, () => [])
+    } catch (e) {
+      return [(e as Error).name, (e as { retry?: unknown }).retry]
+    }
+  }
+  equal(await failing('StoreTimeout'), [
+    'Unsent',
+    { defer: true, after: 60_000 },
+  ])
+  equal(await failing('TypeError'), ['TypeError', undefined])
 })

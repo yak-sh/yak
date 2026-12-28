@@ -108,6 +108,24 @@ export type Host = {
   clock?: Clock
 }
 
+/** {@link Relays} whose host reads what a handler needs before it runs one. A
+ * service that `waits` says did not answer those reads is answered as a wait,
+ * as one that did not answer the handler is. Any other failure is thrown as it
+ * came. */
+export let readied = <Of>(
+  waits: (error: unknown) => boolean,
+  at: Relays<Of>,
+): Relays<Of> => ({
+  effectFor: async (...said) => {
+    try {
+      return await at.effectFor(...said)
+    } catch (error) {
+      if (!waits(error)) throw error
+      return await ended<never>(() => Promise.reject(error), waits)
+    }
+  },
+})
+
 /** The host's half, over its own handlers. */
 export let relaying = (host: Host): Relay => ({
   effect: async (effect, event, last, claim) => {

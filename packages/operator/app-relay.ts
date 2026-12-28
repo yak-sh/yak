@@ -23,7 +23,7 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import { effects as builders } from '@yaks/builders/effects'
 import { STAND } from '@yaks/tools/stand'
 import type { Relays } from '@yaks/directory/relay'
-import { relaying } from '@yaks/directory/relay'
+import { readied, relaying } from '@yaks/directory/relay'
 import { effects as documents } from '@yaks/documents/effects'
 import type { Claim, Handlers } from '@yaks/effects'
 import type { Graph, ReadTx } from '@yaks/graph'
@@ -154,9 +154,7 @@ let operating = async <E extends OperationsEnv>(
   )
 }
 
-/** An app store's relayed effects, done by this host. A store that holds no
- * app owes nobody. */
-export let appRelay = <E extends OperationsEnv>(host: RelayHost<E>) =>
+let relays = <E extends OperationsEnv>(host: RelayHost<E>) =>
 (
   env: E,
 ): Relays<AppAbout> => ({
@@ -295,3 +293,9 @@ export let appRelay = <E extends OperationsEnv>(host: RelayHost<E>) =>
     }).effect(effect, event, last, claim)
   },
 })
+
+/** An app store's relayed effects, done by this host. A store that holds no
+ * app owes nobody. */
+export let appRelay =
+  <E extends OperationsEnv>(host: RelayHost<E>) => (env: E): Relays<AppAbout> =>
+    readied(waits, relays(host)(env))

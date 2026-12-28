@@ -2,7 +2,7 @@
 // (@yaks/directory/relay `Relays`): each run is given the Operator's store over
 // its object's door, and an Operator of its own.
 import { waits } from '@yaks/directory/maintenance'
-import { relaying, type Relays } from '@yaks/directory/relay'
+import { readied, relaying, type Relays } from '@yaks/directory/relay'
 import { claimed } from '@yaks/effects'
 import { remote } from '@yaks/effects/work'
 import { liveOver } from '@yaks/operator/operator-live-door'
@@ -18,9 +18,7 @@ import { keyed, keysOn } from './platform-keys.ts'
 /** The space whose Operator rang. */
 export type SpaceAbout = { space: string }
 
-/** Every space's Operator's effects, done by this Worker. `given` stands over
- * what each Operator is made with. */
-export let spaceRelay = (
+let relays = (
   bare: Env,
   given: Parameters<typeof operating>[2] = {},
 ): Relays<SpaceAbout> => ({
@@ -107,3 +105,9 @@ export let spaceRelay = (
     return await within(env, { space }, working, undefined, { retain: keep })
   },
 })
+
+/** Every space's Operator's effects, done by this Worker. `given` stands over
+ * what each Operator is made with. */
+export let spaceRelay = (
+  ...said: Parameters<typeof relays>
+): Relays<SpaceAbout> => readied(waits, relays(...said))
