@@ -10,44 +10,18 @@ import { REVIEW as GALLERY_REVIEW } from '@yaks/gallery/review-ticket'
 import { galleryReview, skillPage } from './listing-pages.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf, META } from './directory.ts'
-import { operatorMemory, storeApi, unwatched } from './operator-testing.ts'
-import { repoSkills } from '@yaks/persona/skills'
+import { SKILL_ROWS, skillsIn } from '@yaks/persona/skills'
 import { skillText } from '@yaks/operator/operator-skills'
-import { workerAsked, workerDoor } from '@yaks/operator/operator-worker-door'
 import { addresses as publishedAddresses } from '@yaks/gallery/publisher-page'
 import { publisherAt, skillPageAt, SKILLS } from '@yaks/platform/routes'
-import { KEPT, SPACE } from './build-door.ts'
+import { spaceGraph } from './build-door.ts'
 import { replyTo } from '@yaks/platform/host'
 import { INTERNAL } from '@yaks/mail/platform-letter'
 import type { Letter } from '@yaks/mail/directory-letter'
 import { call, type Ctx } from './tools.ts'
 
-// Each space's Operator store, answered at its routes as the Builder does.
-let stores = new Map<string, ReturnType<typeof operatorMemory>>()
-let storeOf = (space: string) => {
-  if (!stores.has(space)) stores.set(space, operatorMemory())
-  return stores.get(space)!
-}
-let { env, settled } = platform('shared-skill', {
-  MAIL_DEV: '1',
-  BUILDER: {
-    idFromName: (name: string) => name,
-    get: (id: string) => ({
-      fetch: async (request: Request) => {
-        let signalled = unwatched(request)
-        if (signalled) return signalled
-        let space = request.headers.get(SPACE) ?? String(id)
-        let store = storeOf(space)
-        if (workerAsked(request)) return (await workerDoor(store, request))!
-        return storeApi(store).answer(request, {
-          person: request.headers.get('x-yak-person')!,
-          space,
-          kept: request.headers.get(KEPT) == '1',
-        })
-      },
-    }),
-  },
-} as never)
+let { env, settled } = platform('shared-skill', { MAIL_DEV: '1' })
+let storeOf = (space: string) => spaceGraph(env, space)
 
 // The letters the directory's pool sent, as `MAIL_DEV` prints them.
 let sent: Letter[] = []
@@ -81,7 +55,7 @@ await dir.apply({
 }, { 'x-yak-person': admin.person, 'x-yak-kernel': '1' })
 
 let skillIn = (space: string, title: string, body: string) =>
-  storeOf(space).g.apply([{
+  storeOf(space).apply([{
     entity: { eid: crypto.randomUUID() },
     skill: {},
     doc: { title, body: 'Write a pitch for a product page' },
@@ -124,7 +98,7 @@ let installedSkill = async (name: string) => {
   await run(taker, 'app_install', { space: 'shop', name })
 }
 let copy = async (title: string) =>
-  skillText(await repoSkills(storeOf(shop).g), title)
+  skillText(skillsIn(await storeOf(shop).read(SKILL_ROWS)), title)
 let page = async (name: string) => {
   let path = `${SKILLS}${name}`
   let answer = await skillPage(
@@ -193,23 +167,23 @@ test("a listed skill's page shows its text, and what a person picked in the plat
   assertStringIncludes(before.html, 'No trial results yet.')
 
   // A round of the skill the platform ran, a row it did not, and a pick.
-  let g = storeOf(kitchen).g
+  let g = storeOf(kitchen)
   let [mine] = await g.read(line`.skill&.doc.title=page-copy`)
   let [round, none, lead, office, plain, led, forged] = Array.from(
     { length: 7 },
     () => crypto.randomUUID(),
   )
-  let ran = { $actor: { by: kitchen } }
+  let platformWrites = spaceGraph(env, kitchen, kitchen)
+  let personWrites = spaceGraph(env, kitchen, maker.person)
   let wrote = (eid: string, variant: string, headline: string) => ({
     entity: { eid },
     writing: { round, case: office, variant, output: { headline } },
   })
-  await g.apply([
+  await platformWrites.apply([
     {
       entity: { eid: round },
       round: { skill: mine.entity.eid, parts: ['headline'] },
       doc: { title: 'Round one' },
-      ...ran,
     },
     {
       entity: { eid: none },
@@ -226,16 +200,15 @@ test("a listed skill's page shows its text, and what a person picked in the plat
       case: { body: 'A desk for small offices' },
       doc: { title: 'The office' },
     },
-    { ...wrote(plain, none, 'A desk.'), ...ran },
-    { ...wrote(led, lead, 'Your office, sorted.'), ...ran },
-    { ...wrote(forged, lead, 'Forged headline'), $actor: { by: maker.person } },
-  ], { trusted: true })
+    wrote(plain, none, 'A desk.'),
+    wrote(led, lead, 'Your office, sorted.'),
+  ])
+  await personWrites.apply([wrote(forged, lead, 'Forged headline')])
   let tap = (second: string) => ({
     entity: { eid: crypto.randomUUID() },
     preference: { first: plain, second, chose: second },
-    $actor: { by: maker.person },
   })
-  await g.apply([tap(led), tap(forged)], { trusted: true })
+  await personWrites.apply([tap(led), tap(forged)])
   let after = (await page('page-copy')).html
   assertStringIncludes(after, '1 pick by 1 person')
   assertStringIncludes(after, 'Lead with the reader')
@@ -246,11 +219,10 @@ test("a listed skill's page shows its text, and what a person picked in the plat
   assertStringIncludes(after, 'writing without tools')
   // A winner is a version once it became the skill's text.
   assertEquals(after.includes('Versions'), false)
-  await g.apply([{
+  await platformWrites.apply([{
     entity: { eid: lead },
     adopted: { skill: mine.entity.eid },
-    ...ran,
-  }], { trusted: true })
+  }])
   assertStringIncludes(
     (await page('page-copy')).html,
     'Lead with the reader</strong>, which won Round one',
@@ -379,10 +351,10 @@ test('a rating counts the latest from each space that installed it', async () =>
 
 test('a new version waits for review, and an update names what changed', async () => {
   await installedSkill('version-copy')
-  let [mine] = await storeOf(kitchen).g.read(
+  let [mine] = await storeOf(kitchen).read(
     line`.skill&.doc.title=version-copy`,
   )
-  await storeOf(kitchen).g.apply([{
+  await storeOf(kitchen).apply([{
     entity: { eid: mine.entity.eid },
     content: { body: 'Lead with what the reader gets.\nEnd on one ask.\n' },
   }])
@@ -438,8 +410,8 @@ test("a skill's review link decides only the version it was sent for", async () 
   await skillIn(kitchen, 'menu-copy', 'Name the dish first.\n')
   await run(maker, 'app_publish', { space: 'kitchen', skill: 'menu-copy' })
   let first = await asked()
-  let [mine] = await storeOf(kitchen).g.read(line`.skill&.doc.title=menu-copy`)
-  await storeOf(kitchen).g.apply([{
+  let [mine] = await storeOf(kitchen).read(line`.skill&.doc.title=menu-copy`)
+  await storeOf(kitchen).apply([{
     entity: { eid: mine.entity.eid },
     content: { body: 'Name the dish first.\nThen the price.\n' },
   }])
@@ -474,8 +446,8 @@ test('a published name is one thing on the whole platform', async () => {
 // Someone else's skill, kept in kitchen as it was found (T-161785).
 let found = async (title: string, upstream: Record<string, string>) => {
   await skillIn(kitchen, title, `The ${title} way.\n`)
-  let [b] = await storeOf(kitchen).g.read(line`.skill&.doc.title=${title}`)
-  await storeOf(kitchen).g.apply([{ entity: b.entity, upstream }])
+  let [b] = await storeOf(kitchen).read(line`.skill&.doc.title=${title}`)
+  await storeOf(kitchen).apply([{ entity: b.entity, upstream }])
 }
 let at = { source: 'https://github.com/ann/skills', commit: 'abc123' }
 

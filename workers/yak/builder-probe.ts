@@ -7,6 +7,13 @@
 import { Builder, type State } from './build.ts'
 import type { Env } from './env.ts'
 
+import type { Who } from '@yaks/platform/caller'
+import type { Space } from '@yaks/platform/directory-types'
+import { type Calling, operatorCalling } from '@yaks/operator/operator-calling'
+import { KEPT } from '@yaks/operator/operator-kernel-marks'
+import { SEATED, seated } from '@yaks/operator/operator-seat'
+import { HEARD } from '@yaks/store/door'
+
 type Incarnation = { builder: Builder; ended?: string }
 
 export let builders = (env: () => Env, state: (name: string) => State) => {
@@ -57,3 +64,37 @@ export let builders = (env: () => Env, state: (name: string) => State) => {
     },
   }
 }
+
+/** A kernel signal answered as a Builder whose Operator watches nothing
+ * answers it (build.ts): a commit heard is 410, a seat moving 204. None for
+ * any other request. */
+export let unwatched = (req: Request): Response | undefined => {
+  let path = new URL(req.url).pathname
+  if (req.headers.get('x-yak-kernel') != '1') return
+  if (path == HEARD) return new Response(null, { status: 410 })
+  if (path == SEATED) return new Response(null, { status: 204 })
+}
+
+/** The tool `to` called in the Operator behind `binding`, as the kernel calls
+ * it for `who` (build-door.ts `storeCall`): the whole response. */
+export let calls = async (
+  binding: Env['BUILDER'],
+  space: Space,
+  who: Who,
+  to: string,
+  args: Record<string, unknown>,
+  files?: Calling['files'],
+): Promise<Response> =>
+  await binding.get(space.eid).fetch(
+    new Request('https://builder/api/apply', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...seated(space, who),
+        [KEPT]: '1',
+      },
+      body: JSON.stringify(
+        operatorCalling({ id: crypto.randomUUID(), to, args, files }),
+      ),
+    }),
+  )

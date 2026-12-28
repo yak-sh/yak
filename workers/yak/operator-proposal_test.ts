@@ -1,6 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import { accepted, connector, fresh, signIn, unique } from './probe.ts'
-import { operatorOn } from './operator-testing.ts'
+import { operatorOn } from './directory-fixture.ts'
 import { ai, type Turn } from './testing.ts'
 import type { Env } from './env.ts'
 import type { Proposal } from '@yaks/release/app-proposal'

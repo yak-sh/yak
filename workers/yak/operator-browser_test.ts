@@ -21,7 +21,7 @@ import { connector, fresh, seed, unique } from './probe.ts'
 import { ai, modelPage, platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
-import { operatorOn } from './operator-testing.ts'
+import { operatorOn } from './directory-fixture.ts'
 
 let b64url = (s: string) =>
   btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')

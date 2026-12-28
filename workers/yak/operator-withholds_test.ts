@@ -7,12 +7,8 @@ import type { Item, Request } from '@yaks/model'
 import { withholdsOf } from '@yaks/connector/listings'
 import { agentEid } from '@yaks/platform/instrument'
 import { preparedPlatform as platform } from './testing.ts'
-import {
-  callable,
-  calls,
-  operatorModel,
-  operatorService,
-} from './operator-testing.ts'
+import { callable, operatorModel, operatorService } from './operator-testing.ts'
+import { calls } from './builder-probe.ts'
 
 let p = platform('operator-withholds')
 let person = mint()

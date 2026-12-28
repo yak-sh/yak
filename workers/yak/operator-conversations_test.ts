@@ -8,7 +8,8 @@ import { readyTasks } from '@yaks/operator/operator-tasks'
 import { attachmentKey } from '@yaks/serving/space-file'
 import { addressOf } from '@yaks/blob'
 import { preparedPlatform as platform } from './testing.ts'
-import { calls, operatorModel, operatorService } from './operator-testing.ts'
+import { operatorModel, operatorService } from './operator-testing.ts'
+import { calls } from './builder-probe.ts'
 
 let p = platform('operator-conversations')
 let person = mint()

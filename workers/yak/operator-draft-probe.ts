@@ -27,9 +27,9 @@ import { pageModule } from './page-module-probe.ts'
 import { sourceModules } from './page-source-probe.ts'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from '@yaks/operator/page-words'
-import { released } from './operator-testing.ts'
 import { LEAVE, sources, swap } from '@yaks/ui/navigate'
 import { TOOLS } from './tools.ts'
+import { released } from './directory-fixture.ts'
 
 /** Opens the Operator's chat page on a kernel of its own, named `name`, for
  * the tests of one file. */

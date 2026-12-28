@@ -5,12 +5,9 @@ import type { Arrival } from '@yaks/phone'
 import { preparedPlatform as platform } from './testing.ts'
 import { operating } from './operator-lent.ts'
 import { handleChannels } from './channels-host.ts'
-import {
-  callable,
-  operatorMemory,
-  operatorModel,
-  unwatched,
-} from './operator-testing.ts'
+import { callable, operatorModel } from '@yaks/operator/operator-in-memory'
+import { operatorMemory } from './operator-memory-fixture.ts'
+import { unwatched } from './builder-probe.ts'
 import { operatorDoors } from './operator-host.ts'
 import { textControl, textStopped } from '@yaks/phone/opt-out'
 import { textRoute } from '@yaks/operator/operator-signup'
