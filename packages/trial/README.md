@@ -620,23 +620,26 @@ the connector, `--tool_loading deferred` discovers schemas on demand;
 `--tool_loading upfront` supplies all tool schemas and full instructions.
 Discovery alone is not a hit on either door.
 
-Each JSON line contains the sitting's calls, pages read, reply and scores.
-`shown` names the exact instructions and tools sent to its agent, saved in
-`<out>.<shown>.json`. A miss in any sitting counts as a miss for the ask;
-`--runs` sets how many times to repeat an ask that hits. Coverage measures
-whether a request exists, not whether an agent passed it.
+With `--out`, each JSON line contains the sitting's calls, pages read, reply,
+scores and the eid of its attempt. A miss in any sitting counts as a miss for
+the ask; `--runs` sets how many times to repeat an ask that hits. Coverage
+measures whether a request exists, not whether an agent passed it.
 
-Every sitting is also kept in the graph as it returns:
-`sitting{say, door, model, shown, hash, needs, missed, pages, actions, reply, requests, at}`
-with its `usage`, so a miss shows what the agent called and read. `hash` covers
-the request, what the agent is shown of each feature it needs (a tool's
-description and arguments, a package's line), the guide pages it read or the
-request is written beside and, for a connected agent, the server's instructions.
-`--due <n>` sits only the requests never sat at that door on that model, or
-whose hash differs from their last sitting's, then the `n` sat longest ago, so
-every feature is seen again within a known number of runs. `--file <project>`
-files one task per missed feature and door,
-`recall_miss{feature, door, sitting}`, where none is open.
+Each sitting is saved as a `writing` attempt in the door's round. The request is
+its `case{body, behavior}`; `behavior` records the door and needed feature keys.
+The exact offer is stored as JSON in `variant.body`: instructions, tool
+definitions and the loading mode for a connected agent. The attempt records its
+calls, guide pages in first-read order, request count, reply and `usage`. Its
+`output` records pass or fail and the missed feature keys. The Trials page
+counts these attempts alongside other trials.
+
+`--due <n>` selects requests never run at that door on that model, or whose hash
+differs from their last attempt's, followed by the `n` least recently run
+unchanged requests. The hash covers the request, what the agent is shown of each
+needed feature, the guide pages it read or the request is written beside, and
+the connected agent's instructions. `--file <project>` files one task per missed
+feature and door if none is open. The task's `recall_miss.sitting` points to the
+attempt.
 
 ```sh
 yak trial features plugins/yaks-app/asks.json --provider claude \

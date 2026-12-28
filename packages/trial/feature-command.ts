@@ -2,8 +2,8 @@
 import { dirname, join } from 'node:path'
 import type { CliCommand } from '@yaks/cli/host'
 import { isNotFound, readTextFile, writeTextFile } from '@yaks/file/io'
-import { mint } from '@yaks/graph'
-import { identityEid } from '@yaks/graph/identity'
+import { eidOf, identityEid } from '@yaks/graph/identity'
+import { modelDoc } from '@yaks/model/vocab'
 import { line } from '@yaks/query'
 import { here, hosted } from '@yaks/harness/local'
 import {
@@ -22,16 +22,13 @@ import {
 import {
   type Ask,
   type Catalogue,
-  due,
   type Feature,
   featureOf,
   inventory,
-  lastOf,
-  missTask,
   recall,
   shownOf,
-  sittingRow,
 } from './feature.ts'
+import { dueAsks, fileMisses, keepWriting } from './feature-writing.ts'
 
 type Run = CliCommand['run']
 type Args = Parameters<Run>[0]
@@ -85,8 +82,13 @@ let measure = async (
   out: (text: string) => void,
   hooks: {
     pick?: (kind: string, asks: Ask[]) => Promise<Ask[]>
-    save?: (kind: string, s: Sat) => Promise<string>
-  } = {},
+    save: (
+      kind: string,
+      s: Sat,
+      opening: Offer | Presentation,
+      run: number,
+    ) => Promise<string>
+  },
 ) => {
   let kind = door.kind ?? 'connected'
   let keep = new Map<string, Presentation | Offer>()
@@ -104,8 +106,8 @@ let measure = async (
         let s = await ask(door, a, (key, opening) => keep.set(key, opening))
         sat.push(s)
         // Kept as it returns, so a run stopped part way loses nothing.
-        let row = await hooks.save?.(kind, s)
-        if (row) rows.set(s, row)
+        let row = await hooks.save(kind, s, keep.get(s.shown)!, n + 1)
+        rows.set(s, row)
         out(
           `${kind} ${s.missed.length ? 'miss' : 'hit'} ${a.say.slice(0, 70)}${
             s.missed.length ? `: ${s.missed.join(', ')}` : ''
@@ -157,11 +159,6 @@ let measure = async (
   )
   for (let m of r.missed) {
     out(`${kind} missed: ${m.keys.join(', ')}: ${m.say}`)
-  }
-  if (args.out) {
-    for (let [key, opening] of keep) {
-      await writeTextFile(`${args.out}.${key}.json`, JSON.stringify(opening))
-    }
   }
   return sat.map((s) => ({
     ...s,
@@ -252,6 +249,10 @@ export let featureCommand: Run = async (args, host, context) => {
         { toolSearch: subscription.model.toolSearch },
       )
     }
+    let [knownModel] = await host.graph.read(
+      line`.model.name=${name} .limit=1 .fields=entity.eid`,
+    )
+    let modelId = knownModel?.entity.eid ?? eidOf(modelDoc, 'model')(name)
     let results: unknown[] = []
     let asked = new Map(corpus.asks.map((a) => [a.say, a]))
     // What every sitting at the open door is shown before its request: the
@@ -266,61 +267,36 @@ export let featureCommand: Run = async (args, host, context) => {
       ) ?? String(args.file)
     // One open task per feature missed at a door, filed as its sitting
     // returns: a run a plan limit stops has still told of what it saw.
-    let file = async (door: string, s: Sat, sitting: string) => {
-      if (!project) return
-      for (let feature of s.missed) {
-        let [open] = await host.graph.read(
-          line`.recall_miss.feature=${feature}&.recall_miss.door=${door}&!completed`,
-        )
-        if (open) continue
-        await host.graph.apply([{
-          entity: { eid: mint() },
-          ...missTask({
-            feature,
-            door,
-            say: s.say,
-            model: name,
-            sitting,
-            project,
-          }),
-        }])
-        context.out(`${door} filed: ${feature}`)
-      }
-    }
     let filing = Promise.resolve()
     let hooks: Parameters<typeof measure>[5] = {
       // Asks whose features read differently than at their last sitting at
       // this door on this model, then the ones sat longest ago.
-      pick: async (kind, asks) => {
-        if (args.due == null) return asks
-        let kept = await host.graph.read(
-          line`.sitting.door=${kind}&.sitting.model=${name}`,
-        )
-        let last = lastOf(
-          kept.map((b) => b.sitting as Parameters<typeof lastOf>[0][number]),
-        )
-        let hashes = Object.fromEntries(
-          await Promise.all(
-            asks.map(async (a) =>
-              [a.say, await hashOf(a, last[a.say]?.pages ?? [])] as const
-            ),
-          ),
-        )
-        return due(asks, last, hashes, Number(args.due))
-      },
-      save: async (kind, s) => {
-        let eid = mint()
-        await host.graph.apply([{
-          entity: { eid },
-          ...sittingRow(s, {
-            door: kind,
-            model: name,
-            hash: await hashOf(asked.get(s.say) ?? s, s.pagesRead),
-            at: new Date().toISOString(),
-          }),
-        }])
+      pick: (kind, asks) =>
+        args.due == null
+          ? Promise.resolve(asks)
+          : dueAsks(host.graph, kind, modelId, asks, hashOf, Number(args.due)),
+      save: async (door, s, offer, run) => {
+        let eid = await keepWriting(host.graph, s, offer, {
+          door,
+          model: modelId,
+          ...knownModel ? {} : { modelName: name },
+          run,
+          hash: await hashOf(asked.get(s.say) ?? s, s.pagesRead),
+          at: new Date().toISOString(),
+        })
         // One at a time, so two misses of one feature file one task.
-        await (filing = filing.then(() => file(kind, s, eid)))
+        if (project) {
+          await (filing = filing.then(async () => {
+            for (
+              let feature of await fileMisses(host.graph, s, {
+                door,
+                model: name,
+                sitting: eid,
+                project,
+              })
+            ) context.out(`${door} filed: ${feature}`)
+          }))
+        }
         return eid
       },
     }

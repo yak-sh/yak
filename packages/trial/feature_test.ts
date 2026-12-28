@@ -122,46 +122,6 @@ test('an ability or app role needs the chosen value, not just its tool', () => {
   equal(hits('component:wake', call('graph_query', { q: '.wake' })), false)
 })
 
-test('a kept sitting is read back as the last run of its ask, and a changed hash makes it due', async () => {
-  let { open } = await import('./testing.ts')
-  let { due, lastOf, sittingRow } = await import('./feature.ts')
-  let g = await open()
-  let ask = { say: 'Email me each order', needs: ['guide:mail'] }
-  let other = { say: 'Show stops on a map', needs: ['package:@yaks/maps'] }
-  await g.apply([{
-    entity: { eid: crypto.randomUUID() },
-    ...sittingRow({
-      ...ask,
-      shown: 's',
-      missed: ['guide:mail'],
-      pagesRead: [],
-      actions: [{ name: 'app_new', args: {}, ok: true }],
-      reply: 'Made it.',
-      requests: 2,
-      usage: { input_tokens: 10, output_tokens: 2 },
-    }, {
-      door: 'connected',
-      model: 'm',
-      hash: 'h1',
-      at: '2026-12-26T00:00:00.000Z',
-    }),
-  }])
-  let kept = await g.read('.sitting.door=connected&.sitting.model=m')
-  let last = lastOf(kept.map((b) => b.sitting as never))
-  equal(last, {
-    [ask.say]: { hash: 'h1', at: '2026-12-26T00:00:00.000Z', pages: [] },
-  })
-  let said = (asks: { say: string }[]) => asks.map((a) => a.say)
-  equal(
-    said(due([ask, other], last, { [ask.say]: 'h1', [other.say]: 'x' }, 0)),
-    [other.say],
-  )
-  equal(
-    said(due([ask, other], last, { [ask.say]: 'h2', [other.say]: 'x' }, 0)),
-    [ask.say, other.say],
-  )
-})
-
 test('a sitting rests on the tool it needed and the pages it read, not on others', () => {
   let ask = {
     say: 'Email me each order',

@@ -317,50 +317,6 @@ export let featureOf = (key: string): Feature => {
   }
 }
 
-/// lastOf([{ say: 'a', hash: '1', at: '2026-01-01' }, { say: 'a', hash: '2', at: '2026-01-03' }]) -> { a: { hash: '2', at: '2026-01-03', pages: [] } }
-/** Each ask's newest kept sitting, by its words: what {@link due} reads. */
-export let lastOf = (
-  rows: readonly { say: string; hash: string; at: string; pages?: string[] }[],
-): Record<string, { hash: string; at: string; pages: string[] }> => {
-  let last: ReturnType<typeof lastOf> = {}
-  for (let { say, hash, at, pages = [] } of rows) {
-    if (!last[say] || last[say].at < at) last[say] = { hash, at, pages }
-  }
-  return last
-}
-
-/** A sitting as the row kept of it: `sitting{…}` and the `usage` it spent. */
-export let sittingRow = (
-  s: {
-    say: string
-    shown: string
-    needs: readonly string[]
-    missed: readonly string[]
-    pagesRead: readonly string[]
-    actions: readonly Action[]
-    reply: string
-    requests: number
-    usage: Record<string, number>
-  },
-  o: { door: string; model: string; hash: string; at: string },
-): Record<string, Record<string, unknown>> => ({
-  sitting: {
-    say: s.say,
-    door: o.door,
-    model: o.model,
-    shown: s.shown,
-    hash: o.hash,
-    needs: [...s.needs],
-    missed: [...s.missed],
-    pages: [...s.pagesRead],
-    actions: [...s.actions],
-    reply: s.reply,
-    requests: s.requests,
-    at: o.at,
-  },
-  ...Object.keys(s.usage).length ? { usage: s.usage } : {},
-})
-
 /** The task a missed feature becomes, for whatever hid it. */
 export let missTask = (
   o: {

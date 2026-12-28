@@ -1176,7 +1176,7 @@ export let commands: CliCommand[] = [{
   verb: 'features',
   title: 'Measure feature recall with real agents',
   description:
-    "Measure which features a fresh agent reaches for on each request: the live connector, the Operator in an in-memory space, or both. Reads run and writes are recorded without being sent. Reports recall and tokens per door. `out` keeps the calls, replies and opening instructions and tool offer. The Operator uses a subscription provider, not a space's hosted budget.",
+    "Measure which features a fresh agent reaches for on each request: the live connector, the Operator in an in-memory space, or both. Reads run and writes are recorded without being sent. Reports recall and tokens per door. `out` exports the calls and replies as JSON lines; the graph keeps the offer with each attempt. The Operator uses a subscription provider, not a space's hosted budget.",
   inputSchema: {
     type: 'object',
     additionalProperties: false,

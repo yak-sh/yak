@@ -54,7 +54,7 @@
       "component": true,
       "type": "object",
       "embed": false,
-      "description": "one round of a skill trial: attempts at cases under variants, the pairs a person compares and the judges' scores, read back to plan the next round. Its title is its `doc`. What its writers are told is its `writers`, and the model they and its judges are asked is its `using` (@yaks/session)",
+      "description": "one round of a trial: attempts at cases under variants, the pairs a person compares and the judges' scores, read back to plan the next round. Its title is its `doc`. What its writers are told is its `writers`, and the model they and its judges are asked is its `using` (@yaks/session)",
       "properties": {
         "behavior": {
           "$id": "urn:uuid:4340ea98-458f-4de2-bdb5-ef5d2aea3b68",
@@ -588,7 +588,7 @@
         "behavior": {
           "$id": "urn:uuid:0e2c0f04-3a99-4337-aca7-88f72a70e383",
           "type": "object",
-          "description": "tool declarations and fixture replies, the person's next message given while the turn is at work (`then`), with required and forbidden actions used only to score the trace; a prompt-writing case's persona and the keys of the cases its edit is scored on (`rewrite{persona, cases}`)"
+          "description": "tool declarations and fixture replies, the person's next message given while the turn is at work (`then`), with required and forbidden actions used only to score the trace; a prompt-writing case's persona and the keys of the cases its edit is scored on (`rewrite{persona, cases}`); a feature recall case names its `door` and the feature keys it `needs`"
         },
         "body": {
           "$id": "urn:uuid:7516e00c-25f9-4540-a5c7-ebf2a303e4c8",
@@ -703,12 +703,12 @@
       "component": true,
       "type": "object",
       "embed": false,
-      "description": "what one writer returned for one case in a skill trial. A model's attempt names its variant, persona, run and model, and wears `usage` and `cost`; a person's own attempt names only its round and case, and its writer is its `created.by`",
+      "description": "what one writer returned for one case in a trial. A model's attempt names its variant, persona, run and model, and wears `usage` and `cost`; a person's own attempt names only its round and case, and its writer is its `created.by`",
       "properties": {
         "trace": {
           "$id": "urn:uuid:ae8b5867-3a22-4269-9efc-4255aaf834d6",
           "type": "object",
-          "description": "actions the isolated native session called, the request count and any cutoff or execution failure"
+          "description": "actions in call order, the request count and any cutoff or execution failure; for feature recall, guide pages in first-read order and the hash used to select due requests"
         },
         "round": {
           "$id": "urn:uuid:8a8d27bd-d0c7-465e-836b-ba74f2461f85",
@@ -769,7 +769,7 @@
         "output": {
           "$id": "urn:uuid:8e7d1dfb-9aeb-4c95-8ab2-b45d030e1fdc",
           "type": "object",
-          "description": "the work itself, by the round's `parts`: `{headline, brief, description}`"
+          "description": "the work itself, by the round's `parts`: `{headline, brief, description}`; feature recall records `{behavior, missed}`"
         },
         "session": {
           "$id": "urn:uuid:acb644ee-da66-4438-80bc-7982b0cd6b29",
@@ -1655,89 +1655,6 @@
       "description": "edge tag: this document says that one in fewer words and stands in for it where a persona carried it. An agent that still reads the original says the summary left a void (@yaks/trial/voids)",
       "embed": false
     },
-    "sitting": {
-      "$id": "urn:uuid:db6fc06d-912c-491b-ae63-e3ddec7c297c",
-      "component": true,
-      "type": "object",
-      "embed": false,
-      "description": "one agent's run at one feature recall request (./feature.ts): what it was asked, at which door and on which model, what it called and said, and which needed features it never reached for. It wears `usage` for the tokens it spent.",
-      "properties": {
-        "say": {
-          "$id": "urn:uuid:14c4dd90-e6ac-48f3-bbd9-2c432136e1ae",
-          "type": "string",
-          "description": "the request, in the person's words"
-        },
-        "door": {
-          "$id": "urn:uuid:93769832-3679-4e4d-a41d-2ba74b41d745",
-          "type": "string",
-          "enum": [
-            "connected",
-            "operator"
-          ],
-          "description": "whose agent sat: a person's connected agent, or a space's Operator"
-        },
-        "model": {
-          "$id": "urn:uuid:c5866529-b1ab-445e-a482-50b00bf66ace",
-          "type": "string",
-          "description": "the model asked, by name"
-        },
-        "shown": {
-          "$id": "urn:uuid:ac036882-6ede-48f5-9ef7-cd0dc5e76082",
-          "type": "string",
-          "description": "a hash of the exact instructions and tools the agent was given"
-        },
-        "hash": {
-          "$id": "urn:uuid:d8668f0f-4a8b-4f37-8107-2bbf204642f6",
-          "type": "string",
-          "description": "a hash of the request, what the agent is shown of each feature it needs, the guide pages it read or the request is written beside, and a connected agent's instructions; a request whose hash differs from its last sitting's is due again"
-        },
-        "needs": {
-          "$id": "urn:uuid:263e2acd-5f79-42bc-a0b0-592fab1cc1d4",
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "the keys of the features the request needs"
-        },
-        "missed": {
-          "$id": "urn:uuid:90591df4-7e91-480a-a666-d4ed3a755039",
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "the keys of the needed features the agent never reached for; empty on a hit"
-        },
-        "pages": {
-          "$id": "urn:uuid:0373e8d4-0a54-4259-ae59-8b5fd3dbbbaf",
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "the guide pages it read"
-        },
-        "actions": {
-          "$id": "urn:uuid:eab5407e-8f4a-4dd7-85d5-10bbe3f7463c",
-          "type": "array",
-          "description": "the calls it made, in order, each `{name, args, ok}`"
-        },
-        "reply": {
-          "$id": "urn:uuid:962e82a9-e426-46ea-9a92-2e2f7e75f28c",
-          "type": "string",
-          "description": "what it said"
-        },
-        "requests": {
-          "$id": "urn:uuid:d2ebdf9d-5bff-42f8-b1a3-5364987d92e0",
-          "type": "integer",
-          "description": "the model requests it made"
-        },
-        "at": {
-          "$id": "urn:uuid:a6c151c8-f3e0-42e7-8afd-470432c1be32",
-          "type": "string",
-          "format": "date-time",
-          "description": "when it sat"
-        }
-      }
-    },
     "recall_miss": {
       "$id": "urn:uuid:989d0b3c-8517-4f40-9b7c-a91a267ffdbd",
       "component": true,
@@ -1761,9 +1678,9 @@
         "sitting": {
           "$id": "urn:uuid:9983ab31-276c-4f19-9919-220fe35c50a4",
           "type": "string",
-          "ref": "sitting",
+          "ref": "writing",
           "death": "keep",
-          "description": "the sitting that missed it"
+          "description": "the recall attempt that missed it"
         }
       }
     }
