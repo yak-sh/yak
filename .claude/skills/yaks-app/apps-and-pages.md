@@ -21,8 +21,10 @@ To start a run on a task a space already holds, no chat is needed:
 yak --host yaks.app --as <tunnel-owner> session spawn <task> --space <space>
 ```
 
-It runs on the tunnel owner's machine, on its subscription, with any `--model`
-that machine serves, and its report goes on the task. `session_spawn` here with
+It runs on the tunnel owner's machine, on the subscription its router picks for
+`--tier` (or any `--model` that machine serves), and waits for weekly pace as a
+local spawn does. Each request's `using{account}` says which account answered.
+Its report goes on the task. `session_spawn` here with
 the old id of a task that moved is refused with this command filled in.
 
 - **Serving an app**: `apps.ts` serves its files and `./api/*`; `door.ts` hands

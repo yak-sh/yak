@@ -2,10 +2,18 @@
 // dispatch ask the same question before spending a checkout.
 
 import { system as systemClock } from '@yaks/fp'
-import type { Bundle, Comp, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { absolute } from '@yaks/file/local'
-import { accountEid, ACCOUNTS, exhausted } from '@yaks/model'
+import {
+  accountEid,
+  ACCOUNTS,
+  exhausted,
+  type Limit,
+  limitRows,
+  metering,
+  rateReadings,
+} from '@yaks/model'
 import {
   type Account as Ranked,
   freed,
@@ -217,6 +225,29 @@ export let assigning = <T>(g: Graph, choose: () => Promise<T>): Promise<T> => {
   let turn = (turns.get(g) ?? Promise.resolve()).then(choose)
   turns.set(g, turn.catch(() => {}))
   return turn
+}
+
+/** The plan limits a provider answered with, as the rows that keep each
+ * window's latest reading, read now, where this graph keeps them: a limit on
+ * one model is on `model`. A provider's row is written only where it is
+ * missing. */
+export let limitReadings = async (
+  g: Graph,
+  limits?: Limit[],
+  model?: Eid,
+): Promise<Bundle[]> => {
+  if (!limits?.length || !g.vocab.comp('rate_limit')) return []
+  let rows = limitRows(metering(limits, model), new Date().toISOString())
+  let there = new Set(
+    (await g.get(
+      rows.filter((b) => b.provider).map((b) => b.entity.eid),
+      ['provider'],
+    )).filter((b) => b?.provider).map((b) => b!.entity.eid),
+  )
+  return [
+    ...rows.filter((b) => b.rate_limit || !there.has(b.entity.eid)),
+    ...rateReadings(rows),
+  ]
 }
 
 // The plan readings of these account rows: their `rate_limit` rows, and

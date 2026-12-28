@@ -19,10 +19,26 @@
 import type { Route } from '@yaks/api'
 import { signins } from '@yaks/connections'
 import type { Host } from '@yaks/host'
+import type { Comp } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
-import { type Model, ModelError, serving } from '@yaks/model'
-import { answering, PATH, TURN } from '@yaks/model/step'
+import {
+  accountEid,
+  type Limit,
+  type Model,
+  ModelError,
+  serving,
+} from '@yaks/model'
+import {
+  ACCOUNT,
+  type AccountAsked,
+  type AccountGiven,
+  accounting,
+  answering,
+  PATH,
+  TURN,
+} from '@yaks/model/step'
 import * as systemProcess from '@yaks/process/system'
+import { limitReadings } from '@yaks/session/accounts'
 import { pooledHttp } from './http.ts'
 import type { Opts } from './local.ts'
 import { accounts, configured, lending } from './providers.ts'
@@ -55,33 +71,88 @@ let named = (
   return Object.fromEntries(names.map((name) => [name, all[name]]))
 }
 
-// Each provider, asked nothing while the plan it spends has no room, as a step
-// this machine takes itself is not (@yaks/session/accounts `accountUsing`):
-// past a plan's limit a request spends paid credits.
+// Each provider, asked only on an account its plan's limit leaves room on:
+// past it a request spends paid credits. A step names the account
+// `POST /model/account` gave it, where weekly pace was weighed, and is signed
+// with that account or refused, so what its asker recorded stays true; the
+// directory it names is never read unless it is an account offered here.
 let within = (
   h: Parameters<typeof accounts>[0],
   env: Parameters<typeof accounts>[1],
   all: Record<string, Model>,
 ): Record<string, Model> => {
   let { account } = accounts(h, env, all)
-  if (!account) return all
   return Object.fromEntries(
     Object.entries(all).map(([name, model]) => {
       let provider = identityEid('provider', [name])
       let ask: Model = async (req) => {
-        let { spent } = await account({ provider }, { continuing: true })
+        let named = req.account ? accountEid(req.account) : undefined
+        let { using, home, spent } = await account?.({
+          provider,
+          realtime: true,
+          ...named ? { account: named } : {},
+        }, { continuing: true }) ?? {}
         if (spent) throw new ModelError('limit', spent)
-        return await model(req)
+        if (named && (!home || using?.account != named)) {
+          throw new ModelError(
+            'limit',
+            'The account this step was given has no room left',
+          )
+        }
+        let signed = home && model.subscription?.model || model
+        return await signed({ ...req, account: home })
       }
       return [name, Object.assign(ask, model)]
     }),
   )
 }
 
+// The account another host's step is to be asked on: what this machine's own
+// steps are given (./providers.ts `accounts`), by the same pace, tiers and
+// reserved account.
+let choosing = (
+  h: Parameters<typeof accounts>[0],
+  env: Parameters<typeof accounts>[1],
+  all: Record<string, Model>,
+) => {
+  let { account } = accounts(h, env, all)
+  return async (
+    { using: said, continuing }: AccountAsked,
+  ): Promise<AccountGiven> => {
+    let asked = Object.fromEntries(
+      ['grade', 'work', 'model', 'account', 'realtime']
+        .flatMap((k) => said[k] == null ? [] : [[k, said[k]]]),
+    )
+    if (!account) return { using: asked }
+    let given = await account(asked, { continuing: continuing === true })
+    if (given.spent) return { using: asked, spent: given.spent }
+    let ids = [given.using?.provider, given.using?.model].map(String)
+    let [from, to] = await Promise.all(
+      ids.map(async (id) => (await h.g.get([id], ['provider', 'model']))[0]),
+    )
+    let provider = from?.provider as Comp | undefined
+    let model = to?.model as Comp | undefined
+    if (!provider || !model) {
+      return { using: asked, spent: 'No provider lent here serves that model.' }
+    }
+    let context = Number(model.context ?? provider.context)
+    return {
+      ...given,
+      provider: String(provider.name),
+      model: {
+        name: String(model.name),
+        ...model.grade ? { grade: String(model.grade) } : {},
+        ...context ? { context } : {},
+      },
+    }
+  }
+}
+
 /** `POST /model/step`: one model step, answered from the providers `serve`
- * names and streamed as it arrives. `providers` are ones the caller already
- * holds, beside the config's. `POST /operator/turn`: a whole turn, answered
- * as `operator` says. */
+ * names and streamed as it arrives. `POST /model/account`: which account such
+ * a step is to be asked on, or why it waits. `providers` are ones the caller
+ * already holds, beside the config's. `POST /operator/turn`: a whole turn,
+ * answered as `operator` says. */
 export let routes = (
   host: Host,
   options: Options & Pick<Opts, 'env' | 'http' | 'providers'> = {},
@@ -137,14 +208,44 @@ let steps = (
           options.env ?? systemProcess.env.get,
         ),
       )
-      let env = options.env ?? systemProcess.env.get
-      return within(h, env, named({ ...all, ...options.providers }, names))
+      return named({ ...all, ...options.providers }, names)
     })()
-  let serve: Model = async (request) =>
-    await serving(host.graph, await providers())(request)
+  let env = options.env ?? systemProcess.env.get
+  // What a step says of its plan is kept here too: the space that asked keeps
+  // its own copy, and pace is weighed from this graph's.
+  let kept = async (model: string, limits?: Limit[]) => {
+    try {
+      let rows = await limitReadings(
+        h.g,
+        limits,
+        identityEid('model', [model]),
+      )
+      if (rows.length) await h.g.apply(rows, { trusted: true })
+    } catch (error) {
+      reporting(host, PATH)(error)
+    }
+  }
+  let serve: Model = async (request) => {
+    let lent = within(h, env, await providers())
+    try {
+      let reply = await serving(host.graph, lent)(request)
+      await kept(request.model, reply.limits)
+      return reply
+    } catch (error) {
+      if (error instanceof ModelError) await kept(request.model, error.limits)
+      throw error
+    }
+  }
   return [{
     method: 'POST',
     path: PATH,
     handle: answering(serve, reporting(host, PATH)),
+  }, {
+    method: 'POST',
+    path: ACCOUNT,
+    handle: accounting(
+      async (asked) => choosing(h, env, await providers())(asked),
+      reporting(host, ACCOUNT),
+    ),
   }]
 }

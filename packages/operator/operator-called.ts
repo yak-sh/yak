@@ -68,7 +68,10 @@ let reading = async ({ store }: Host, held: Held, to: string, args: Args) => {
 // Operator settles its own: by any name it knows, whether or not this store
 // has a row for it, and written here so the run's request can point at them.
 // Naming no provider asks the caller's own machine where one serves them, so
-// their subscription answers and the space pays nothing. A provider a
+// their subscription answers and the space pays nothing: with no model named
+// either, on the tier the run asks. A run a person starts themselves is held
+// only to the plan's limit; an agent's waits for weekly pace, as one it starts
+// on that machine does. A provider a
 // registered machine lends (@yaks/spawn/machines) is left as named.
 let settled = async (
   { store: { g }, work }: Host,
@@ -95,11 +98,25 @@ let settled = async (
     ? await choose(from.name)
     : await own() ?? (model.name ? await choose() : undefined)
   if (!chosen) return args
-  let rows = seed(chosen)
+  let mine = chosen.provider == MACHINE_ONLY
+  let rows = seed(mine && !model.name ? { provider: chosen.provider } : chosen)
+  if (mine) {
+    rows[0].provider = { ...rows[0].provider as Comp, transport: 'machine' }
+  }
   let kept = (await g.get(rows.map((b) => b.entity.eid))).filter(Boolean)
-  if (kept.length < rows.length) await g.apply(rows, { trusted: true })
+  if (
+    kept.length < rows.length ||
+    mine && (kept[0].provider as Comp | undefined)?.transport != 'machine'
+  ) await g.apply(rows, { trusted: true })
   let [provider, asked] = rows.map((b) => b.entity.eid)
-  return { ...args, provider, model: asked }
+  let { force, ...rest } = args
+  let waited = mine ? !held.actor || force === true && !held.run : force
+  return {
+    ...rest,
+    provider,
+    ...asked ? { model: asked } : {},
+    ...waited == null ? {} : { force: waited },
+  }
 }
 
 let working = async (

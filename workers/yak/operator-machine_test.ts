@@ -7,8 +7,14 @@ import { line as q } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { type Comp, identityEid, mint } from '@yaks/graph'
-import { type Model, ModelError, type Request } from '@yaks/model'
-import { answering, TURN, turnWords } from '@yaks/model/step'
+import { accountEid, type Model, ModelError, type Request } from '@yaks/model'
+import {
+  ACCOUNT,
+  accounting,
+  answering,
+  TURN,
+  turnWords,
+} from '@yaks/model/step'
 import { CALLER } from '@yaks/tunnel'
 import { spawnChild, transcript } from '@yaks/session'
 import { agents } from './config.ts'
@@ -70,6 +76,26 @@ let serve: Model = (req) => {
 let answer = answering(serve, (e) => {
   throw e
 })
+// The account its router gives a step, none for work nobody waits on while
+// every one is over pace (`overPace`).
+let overPace = false
+const HOME = '/box/.codex'
+let routed = accounting(({ using }) => {
+  if (overPace && using.realtime !== true) {
+    return Promise.resolve({ using, spent: 'Every account is over pace' })
+  }
+  let name = [lent.model, 'gpt-6.1-terra'].find((n) =>
+    using.model == identityEid('model', [n])
+  ) ?? lent.model
+  return Promise.resolve({
+    using,
+    home: HOME,
+    provider: 'codex',
+    model: { name, grade: 'strong' },
+  })
+}, (e) => {
+  throw e
+})
 // Whole turns, where the machine carries on its person's conversation itself
 // (`turning`): what each was sent, and whether its allowance is spent.
 let turning = false, turnSpent = false
@@ -102,6 +128,7 @@ let DISPATCH = {
     if (!up) throw new Error('the machine is off')
     return {
       fetch: async (r: globalThis.Request) => {
+        if (new URL(r.url).pathname == ACCOUNT) return routed(r)
         callers.push(r.headers.get(CALLER))
         let sent = await r.clone().json()
         forwarded.push({
@@ -513,7 +540,11 @@ test('a machine-only turn whose machine has no allowance cannot spend on a hoste
 
 // A run started on a task of the family space with no chat, its caller's words
 // alone saying what answers it.
-let spawned = async (person: string, args: Record<string, unknown> = {}) => {
+let ran = async (
+  person: string,
+  args: Record<string, unknown> = {},
+  actor?: string,
+) => {
   let task = mint()
   await familyStore.g.apply([
     {
@@ -529,12 +560,19 @@ let spawned = async (person: string, args: Record<string, unknown> = {}) => {
       work: () => Promise.resolve(familyOperator),
       chat: () => Promise.reject(new Error('no chat opens')),
     },
-    { person, role: 'owner', space: family.eid },
+    {
+      person,
+      role: 'owner',
+      space: family.eid,
+      ...actor ? { actor } : {},
+    },
     family,
     { id: mint(), to: 'session_spawn', args: { task, ...args } },
   )
   await drain(familyStore)
-  let [row] = await familyStore.g.read(q`.session.task=${task}`)
+  let [row] = await familyStore.g.read(
+    q`.session.task=${task}&?room_wait`,
+  )
   let entries = await transcript(familyStore.g, row.entity.eid)
   return {
     // The model answers without closing its task, so it is asked once more to:
@@ -542,21 +580,52 @@ let spawned = async (person: string, args: Record<string, unknown> = {}) => {
     box: [...new Set(box)],
     hosted: [...new Set(hosted.map((r) => r.model))],
     using: entries.find((b) => b.using && !b.ask)?.using,
+    asked: entries.find((b) => b.ask)?.using as Comp | undefined,
+    waits: (row.room_wait as Comp | undefined)?.reason,
   }
 }
+let spawned = async (person: string, args: Record<string, unknown> = {}) => {
+  let { box, hosted, using } = await ran(person, args)
+  return { box, hosted, using }
+}
+let local = identityEid('provider', ['machine-only'])
 
 test('a run started with no chat is answered by its caller’s machine, on any model named, and the space pays nothing', async () => {
   assertEquals(await spawned(jeff), {
     box: [lent.model],
     hosted: [],
-    using: on('machine-only', lent.model),
+    using: { provider: local, grade: 'strong', work: 'code', realtime: true },
   })
   // A model this store has no row for.
   assertEquals(await spawned(jeff, { model: 'gpt-6.1-terra' }), {
     box: ['gpt-6.1-terra'],
     hosted: [],
-    using: on('machine-only', 'gpt-6.1-terra'),
+    using: { ...on('machine-only', 'gpt-6.1-terra'), realtime: true },
   })
+})
+
+test('a run on its caller’s machine records the account that answered it, on the tier it asked', async () => {
+  let { box, using, asked } = await ran(jeff, { tier: 'frontier' }, mint())
+  assertEquals([box, (using as Comp).grade], [[lent.model], 'frontier'])
+  assertEquals([asked?.account, asked?.model], [
+    accountEid(HOME),
+    identityEid('model', [lent.model]),
+  ])
+  let [row] = await familyStore.g.get([accountEid(HOME)], ['account'])
+  assertEquals((row.account as Comp).home, HOME)
+})
+
+test('over pace, a run an agent starts waits its turn and one a person starts goes', async () => {
+  overPace = true
+  try {
+    for (let args of [{}, { model: 'gpt-6.1-terra' }]) {
+      let { box, waits } = await ran(jeff, args, mint())
+      assertEquals([box, waits], [[], 'Every account is over pace'])
+    }
+    assertEquals((await ran(jeff)).box, [lent.model])
+  } finally {
+    overPace = false
+  }
 })
 
 test('a run started with no chat takes a hosted provider and model by name', async () => {

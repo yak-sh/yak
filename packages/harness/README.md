@@ -2361,6 +2361,17 @@ refused: past a plan's limit, a request spends paid credits. The route does not
 say who may ask: the machine opens the path to the other host as it opens any
 other, for example in [@yaks/tunnel](../tunnel/README.md)'s `routes`.
 
+`POST /model/account` says which account a step is to be asked on. It takes
+`{using, continuing}`, where `using` names a tier or a model, and answers with
+the account this machine's own steps would be given: the one furthest under its
+weekly pace, the operator's own taken last. Where none has room it answers
+`spent` with the reason, and the other host waits. `using{realtime}`, for work a
+person waits on, is held only to the plan's limit. A step then sends the
+account's directory as `account` and is signed with that account or refused. A
+tier reaches only the subscriptions `serve` names, so list `codex` as well as
+`openai` for it to reach the Codex plan. A machine that opens `/model/step`
+opens this path beside it.
+
 The other host sends a step with
 [@yaks/model/step](../model/README.md#a-provider-served-by-a-machine)'s
 `forwarding`:

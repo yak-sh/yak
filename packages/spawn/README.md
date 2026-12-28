@@ -194,6 +194,14 @@ With no `provider`, the run asks the caller's own machine where a tunnel of
 theirs serves them (`machine-only`), so their subscription answers and the space
 pays nothing. For anyone else, name a `model` or a `provider`.
 
+That machine's own router gives each step its account
+([@yaks/harness](../harness/README.md#answering-another-hosts-model-steps)), so
+`tier` and `work` mean what they do there. A run an agent starts waits in the
+space's queue (`room_wait`) while every account is over its weekly pace. One a
+person starts themselves goes at once, up to the plan's limit, as does one they
+start from their own terminal with `--force`. The account that answered is on
+each request, `using{account}`.
+
 A task takes one run at a time. A spawn on a task that a run is parked on
 ([below](#carrying-a-session-on)), whose run a wake has asked for or started, or
 whose earlier session is still at work after losing its claim, starts nothing:

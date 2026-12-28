@@ -93,7 +93,12 @@ import {
 } from '@yaks/model'
 import { overloaded } from '@yaks/durable-object/resets'
 import { MACHINE } from '@yaks/model/machine'
-import { machineFor, machinesOf, machineSteps } from './operator-machine.ts'
+import {
+  machineAccount,
+  machineFor,
+  machinesOf,
+  machineSteps,
+} from './operator-machine.ts'
 import { activitySource, missing } from './operator-activity.ts'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { decisionRelay, relayTools, waitingOn } from './operator-relay.ts'
@@ -2858,6 +2863,7 @@ export let runtime = <
       // Every step's files share one allowance while they are out.
       providers: showing(models),
       provider,
+      account: machineAccount({ g, at: machines.at }),
       compactShare,
       compactWithCurrent,
       ...contextManagement({
@@ -3057,7 +3063,9 @@ export let runtime = <
                 (await catalogued(name))?.price,
                 env.CLOCK?.now() ?? Date.now(),
               )
-              return runner.resolveModel!(using, row)
+              // The machine has turned a tier into the row's model
+              // (`machineAccount`), and no subscription is held here.
+              return runner.resolveModel!({ ...using, grade: undefined }, row)
             }
             return {
               ...await runner.resolveModel!({

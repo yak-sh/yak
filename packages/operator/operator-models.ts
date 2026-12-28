@@ -24,7 +24,7 @@ import {
 } from '@yaks/model/machine'
 import type { Reads } from '@yaks/persona'
 import { line } from '@yaks/query'
-import { type Deps, type Titles, usingOf } from '@yaks/session'
+import { type Deps, personWaits, type Titles, usingOf } from '@yaks/session'
 import { caught } from '@yaks/workerd/defects'
 import { reached, recall as recallHop } from '@yaks/workerd/hops'
 import type { Role, Space } from '@yaks/platform/directory-types'
@@ -530,7 +530,7 @@ export let modelsOf = <Directory>({
     let [source] = ask ? await g.get([String(ask)], ['using']) : []
     return comp(source, 'using')?.model == DESIGN_MODEL
   }
-  let selectUsing: NonNullable<Deps['selectUsing']> = async (
+  let designed: NonNullable<Deps['selectUsing']> = async (
     using,
     { session, entries, input, prior },
   ) => {
@@ -547,8 +547,23 @@ export let modelsOf = <Directory>({
         input.entity.eid,
         await workWords(g, input, entries),
       )
-      ? usingForDesign(g, using)
+      ? usingForDesign(g, hosted(using))
       : using
+  }
+  // What only a machine's routing of a step says, left off a hosted one.
+  let hosted = (using?: Comp): Comp => {
+    let { grade: _, work: __, account: ___, only: ____, ...rest } = using ?? {}
+    return rest
+  }
+  // Work nobody waits on that names a model of a machine's waits in the queue
+  // while its plan has no room, as work that names a tier does.
+  let selectUsing: NonNullable<Deps['selectUsing']> = async (using, work) => {
+    let chosen = await designed(using, work)
+    if (chosen?.provider != local || chosen.grade) return chosen
+    let { only: _, ...rest } = chosen
+    return rest.realtime === true || await personWaits(g, work.session)
+      ? rest
+      : { ...rest, only: true }
   }
   let { fell, returned } = hostedLine(g)
   let charged = Object.fromEntries(

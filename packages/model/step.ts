@@ -57,6 +57,91 @@ import { began, submitted } from './submission.ts'
 /** Where a serving host answers a step. */
 export const PATH = '/model/step'
 
+/** Where a serving host says which of its accounts a step is to be asked on
+ * ({@link accounting}), or why none has room. */
+export const ACCOUNT = '/model/account'
+
+/** What a host asks before a step: the `using` it would ask with (a model by
+ * eid, or a `grade` and `work`), and whether the step goes on with a turn. */
+export type AccountAsked = { using: Comp; continuing?: boolean }
+
+/** What the serving host answers: the `using` to ask and record, the
+ * account's directory, sent back as the step's `account`, and the names the
+ * asking host's rows take. `spent` where no account has room. */
+export type AccountGiven = {
+  using?: Comp
+  home?: string
+  spent?: string
+  over?: { account: string; points: number }
+  provider?: string
+  model?: { name: string; grade?: string; context?: number }
+}
+
+/** The serving host's end of {@link ACCOUNT}: a web handler that answers with
+ * what `choose` does. A `ModelError` is told as why there is no account;
+ * anything else is this host's bug, handed to `report`. */
+export let accounting = (
+  choose: (asked: AccountAsked) => Promise<AccountGiven>,
+  report: (error: unknown) => void,
+): (request: Request) => Promise<Response> =>
+async (request) => {
+  let asked = await request.json().catch(() => null) as AccountAsked | null
+  if (!asked?.using || typeof asked.using != 'object') {
+    return Response.json({ error: 'name what to ask, as using' }, {
+      status: 400,
+    })
+  }
+  try {
+    return Response.json(await choose(asked))
+  } catch (error) {
+    if (error instanceof ModelError) {
+      return Response.json({ spent: error.message })
+    }
+    report(error)
+    return Response.json({ error: 'the serving host failed' }, { status: 500 })
+  }
+}
+
+/**
+ * The calling host's end of {@link ACCOUNT}: asks the host `fetch` reaches. One
+ * that does not answer fails as `unreachable`.
+ *
+ * ```ts
+ * import { accounting, accountFrom } from '@yaks/model/step'
+ * import { equal } from '@yaks/testing'
+ *
+ * let answer = accounting(
+ *   ({ using }) => Promise.resolve({ using: { ...using, account: 'a' } }),
+ *   console.error,
+ * )
+ * let given = await accountFrom(
+ *   (at, init) => answer(new Request(at, init)),
+ *   { using: { grade: 'strong' } },
+ * )
+ * equal(given, { using: { grade: 'strong', account: 'a' } })
+ * ```
+ */
+export let accountFrom = async (
+  fetch: Lent['fetch'],
+  asked: AccountAsked,
+): Promise<AccountGiven> => {
+  let failed = (why: string) => new ModelError('unreachable', why, {})
+  let response: Response
+  try {
+    response = await fetch('http://machine' + ACCOUNT, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(asked),
+      signal: AbortSignal.timeout(30_000),
+    })
+    if (response.ok) return await response.json()
+  } catch (error) {
+    throw failed((error as Error)?.message ?? String(error))
+  }
+  await response.body?.cancel()
+  throw failed(`the serving host answered ${response.status}`)
+}
+
 /** Where a serving host answers a step with a whole turn of a conversation
  * it carries on itself (@yaks/harness/turns): what was said before and the
  * step's newest words go in ({@link turnWords}), and its own agent's reply
@@ -103,8 +188,11 @@ export let turnWords = (items: Item[]): { earlier: Item[]; words: Item[] } => {
 /** Milliseconds between the comments a quiet step sends. */
 export const BEAT = 15_000
 
-// What crosses: the request without its callbacks, and its two timings.
-type Asked = FrozenModelRequest & Pick<Step, 'cacheRetention' | 'stallTimeout'>
+// What crosses: the request without its callbacks, the account the serving
+// host gave it ({@link ACCOUNT}), and its two timings.
+type Asked =
+  & FrozenModelRequest
+  & Pick<Step, 'account' | 'cacheRetention' | 'stallTimeout'>
 
 // One event of an answer's stream.
 type Told =
@@ -246,8 +334,13 @@ async (req) => {
     )
   }
   req.signal?.throwIfAborted()
-  let { cacheRetention, stallTimeout } = req
-  let sent: Asked = { ...frozenRequest(req), cacheRetention, stallTimeout }
+  let { account, cacheRetention, stallTimeout } = req
+  let sent: Asked = {
+    ...frozenRequest(req),
+    account,
+    cacheRetention,
+    stallTimeout,
+  }
   let ask = watched(lent.fetch, stallMs(req), options.clock)
   await submitted(req)
   // Whether an answer was cut, and whether this step may still be asked again.

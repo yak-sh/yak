@@ -1,3 +1,4 @@
+import { limitReadings } from './accounts.ts'
 import { planPrice } from '@yaks/model/plan-price'
 import { Lapsed } from '@yaks/effects/remote-graph'
 import { awaitedSince, taskContext } from './task-session.ts'
@@ -85,11 +86,9 @@ import {
   type Executor,
   type Item,
   type Limit,
-  limitRows,
   type Listed,
   listPrice,
   message,
-  metering,
   modalitiesOf,
   type Modality,
   MODEL,
@@ -103,7 +102,6 @@ import {
   PROVIDER,
   QUESTIONS,
   type Questions,
-  rateReadings,
   type Reply,
   type Request,
   RESPONSE,
@@ -498,7 +496,7 @@ export type Deps = {
    * the turn's meter line says so. */
   account?: (
     using: Comp | undefined,
-    step?: { continuing: boolean },
+    step?: { continuing: boolean; session?: Eid },
   ) => Promise<{ using?: Comp; home?: string; spent?: string; over?: Over }>
   /** Where a conversation goes on once the plan of the model it asked
    * (`using`) is spent (@yaks/model `spent`): the `using{provider, model,
@@ -1046,31 +1044,11 @@ let failing = (
   ...e.response && g.vocab.comp(RESPONSE) ? { [RESPONSE]: e.response } : {},
 })
 
-// The plan limits a provider answered `ask` with, as the rows that keep each
-// window's latest reading, read now, where this graph keeps them: a limit on
-// one model is on the model that answered, else the one asked. A provider's row is written
-// only where it is missing.
-let readings = async (
-  g: Graph,
-  ask: Bundle,
-  limits?: Limit[],
-): Promise<Bundle[]> => {
-  if (!limits?.length || !g.vocab.comp('rate_limit')) return []
+// The plan limits a provider answered `ask` with, as rows: a limit on one
+// model is on the model that answered, else the one asked.
+let readings = (g: Graph, ask: Bundle, limits?: Limit[]): Promise<Bundle[]> => {
   let to = comp(ask, ASK)?.served ?? comp(ask, ASK)?.to
-  let rows = limitRows(
-    metering(limits, to ? String(to) : undefined),
-    new Date().toISOString(),
-  )
-  let there = new Set(
-    (await g.get(
-      rows.filter((b) => b.provider).map((b) => b.entity.eid),
-      ['provider'],
-    )).filter((b) => b?.provider).map((b) => b!.entity.eid),
-  )
-  return [
-    ...rows.filter((b) => b.rate_limit || !there.has(b.entity.eid)),
-    ...rateReadings(rows),
-  ]
+  return limitReadings(g, limits, to ? String(to) : undefined)
 }
 
 // Exhausted transport/stall failures are operational incidents even when their
@@ -1390,7 +1368,7 @@ let summarizeWith = async (
         model: identityEid(MODEL, [name]),
         ...account ? { account } : {},
       },
-      { continuing: true },
+      { continuing: true, session: parent },
     )
     : undefined
   if (signed?.spent) throw new ModelError('limit', signed.spent)
@@ -2631,6 +2609,7 @@ export let react = async (
   // new words it was given: a move writes the whole of it again.
   let routed = {
     continuing: step.continuing || warmPrefix(entries, session, now()),
+    session,
   }
   let signed = subscription ? await deps.account?.(using, routed) : undefined
   // Pool work waits for an account with room, as the same step: a session
@@ -2967,7 +2946,7 @@ export let react = async (
   // in it: it changes every request, and the conversation stays cached.
   let gauge: Item
   let sentMeter: string
-  let summarizer = subscription
+  let summarizer = subscription && !deps.compactWithCurrent?.(using)
     ? undefined
     : using?.only
     ? { ...resolved, only: true }

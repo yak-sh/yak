@@ -258,6 +258,9 @@ export let runs = (
         ? comp(await one(graph, provider), 'provider')
         : undefined
       let outside = cliOf(served)
+      // Another machine's providers: its own router turns the tier into a
+      // model and an account as each step is asked.
+      let far = served?.transport == 'machine'
       let effort = str(args.effort)
       let work = (str(args.work) || 'code') as Work
       let grade = (str(args.tier) || str(args.grade) || WORK[work]) as Grade
@@ -374,7 +377,7 @@ export let runs = (
         }
         // Work names a grade, and the provider runs its newest model of it;
         // a provider that grades none of its models runs its own default.
-        if (!model && provider) {
+        if (!model && provider && !far) {
           model = (await graded(graph, provider, grade, work))?.model ?? ''
           // A provider asked over HTTP has no default model of its own, so a
           // run naming none could never take a turn.
@@ -390,7 +393,7 @@ export let runs = (
             ...provider ? { provider } : {},
             ...trial
               ? { only: true }
-              : routed
+              : routed || far && !model
               ? { grade, work, ...why ? { why } : {} }
               : {},
             ...(model ? { model } : {}),

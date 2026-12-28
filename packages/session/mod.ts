@@ -120,6 +120,7 @@ export {
 export { admitNext } from './admission.ts'
 export {
   asking,
+  personWaits,
   queued,
   roomWait,
   subscriptionLane,

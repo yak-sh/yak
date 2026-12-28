@@ -267,7 +267,7 @@ one kind of caller gets goes under `callers`, by the platform's word for it:
     "routes": ["/mail/inbound"],
     "callers": {
       "operator": {
-        "routes": ["/mcp", "/model/step"],
+        "routes": ["/mcp", "/model/step", "/model/account"],
         "tools": ["task_list", "task_update", "graph_query"],
         "persona": "Desk"
       }
@@ -374,9 +374,10 @@ own:
 A hosted space runs model steps on the machine's own providers by opening
 `/model/step` (@yaks/model/step) to the caller that may spend them, which
 [@yaks/harness](../harness/README.md#answering-another-hosts-model-steps)
-answers from the providers its `serve` option names. The gateway hands back the
-machine's answer as it arrives, so the reply streams to the platform piece by
-piece.
+answers from the providers its `serve` option names. Open `/model/account` with
+it, where the machine says which of its accounts a step is asked on. The gateway
+hands back the machine's answer as it arrives, so the reply streams to the
+platform piece by piece.
 
 With a token, the service runs `cloudflared` and starts it again whenever it
 exits, after a pause that grows to a minute while it keeps failing. The machine

@@ -169,6 +169,10 @@ export let urgencies = async (
       .map(([s, w]) => [s, w.urgency]),
   )
 
+/** Whether a person waits on the words this session owes an answer to. */
+export let personWaits = async (g: Graph, session: Eid): Promise<boolean> =>
+  (await urgencies(g, g.vocab, [session])).get(session)! <= PERSON
+
 let marked = (g: Graph) => g.read(line`.${WAITS}&.fields=${WAITS}`)
 
 /** What waits for capacity now, first to start first. */

@@ -9,7 +9,13 @@
 // hosted model, and the accounting each leg is asked through.
 import { workingAt } from './operator-working.ts'
 import { type Comp, type Graph, identityEid, mint } from '@yaks/graph'
-import { type Model, ModelError, type Request, windows } from '@yaks/model'
+import {
+  accountEid,
+  type Model,
+  ModelError,
+  type Request,
+  windows,
+} from '@yaks/model'
 import {
   falling,
   type Leg,
@@ -20,9 +26,9 @@ import {
   namesFor,
   turnOf,
 } from '@yaks/model/machine'
-import { forwarding } from '@yaks/model/step'
+import { accountFrom, forwarding } from '@yaks/model/step'
 import { line } from '@yaks/query'
-import { topOf } from '@yaks/session'
+import { type Deps, personWaits, topOf } from '@yaks/session'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { reached } from '@yaks/workerd/hops'
 import type { Seat } from '@yaks/platform/directory-decisions'
@@ -229,6 +235,75 @@ export let unasked = async (g: Graph, session?: string): Promise<boolean> => {
   return !!work?.occurrence || UNASKED.has(String(channel ?? ''))
 }
 
+let local = identityEid('provider', [MACHINE_ONLY])
+
+/** The account a `machine-only` step is asked on, which the machine's own
+ * router gives (@yaks/harness/routes `/model/account`): work a person waits on
+ * runs up to the plan's limit, and the rest waits for weekly pace in this
+ * store's queue. The account's row, and that of the model a tier was given,
+ * are written here for the step's `using` to point at. Any other provider
+ * keeps no account. */
+export let machineAccount = (
+  { g, at }: { g: Graph; at: At },
+): NonNullable<Deps['account']> =>
+async (using, step) => {
+  let session = step?.session
+  if (using?.provider != local || !session) return { using }
+  // Work that queues waits for a machine that is away; any other step meets
+  // the same silence as it is asked, and says so.
+  let away = (why: string) =>
+    using.grade || using.only ? { using, spent: why } : { using }
+  let fetch = await at(session, true)
+  if (!fetch) return away('No machine serves the person this work is for.')
+  let realtime = using.realtime === true || await personWaits(g, session)
+  let given
+  try {
+    given = await accountFrom(fetch, {
+      using: { ...using, realtime },
+      continuing: step?.continuing,
+    })
+  } catch (error) {
+    if (!(error instanceof ModelError)) throw error
+    return away(`The machine did not answer: ${error.message}.`)
+  }
+  if (given.spent) return { using, spent: given.spent }
+  let { home, over, model, provider } = given
+  let asked = {
+    ...using,
+    ...model ? { model: identityEid('model', [model.name]) } : {},
+    ...home ? { account: accountEid(home) } : {},
+  }
+  let from = provider && identityEid('provider', [provider])
+  let rows = [
+    ...from ? [{ entity: { eid: from }, provider: { name: provider } }] : [],
+    ...model ? [{ entity: { eid: String(asked.model) }, model }] : [],
+    ...home
+      ? [{
+        entity: { eid: accountEid(home) },
+        account: { home, ...from ? { provider: from } : {} },
+      }]
+      : [],
+  ]
+  let held = new Set(
+    (await g.get(rows.map((b) => b.entity.eid), [
+      'provider',
+      'model',
+      'account',
+    ])).filter((b) => b?.provider || b?.model || b?.account)
+      .map((b) => b.entity.eid),
+  )
+  let fresh = rows.filter((b) => !held.has(b.entity.eid))
+  if (fresh.length) await g.apply(fresh, { trusted: true })
+  if (model) {
+    await windows(g, [{ name: model.name, context: model.context }])
+  }
+  return {
+    using: asked,
+    ...home ? { home } : {},
+    ...over ? { over } : {},
+  }
+}
+
 /** The providers `machine` and `machine-only`: one model step forwarded to
  * the machine `at` finds, which nothing here charges for. */
 export let machineSteps = (
@@ -310,7 +385,16 @@ export let machineLegs = (
       { result, reads },
     ),
     [MACHINE_ONLY]: Object.assign(
-      falling((req) => each(locally, req.model), undefined, { wait: false }),
+      // A step given an account is asked of the model it was given for, and
+      // of no other.
+      falling(
+        (req) =>
+          req.account
+            ? [{ model: locally, name: req.model }]
+            : each(locally, req.model),
+        undefined,
+        { wait: false },
+      ),
       { reads },
     ),
   }
