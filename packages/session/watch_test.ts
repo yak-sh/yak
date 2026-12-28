@@ -847,11 +847,55 @@ test('a task moved in with its assignment already told makes no notice or knock'
       filed: { project: 'p', assignee: 'jeff' },
       notified: { at: (t.created as Comp).at },
     }],
-    JEFF,
+    { by: 'taskmaster', via: 'operator' },
     { stamp: false },
   )
   equal((await o.g.read('.notification')).length, 0)
   equal(await knocks(), before)
+})
+
+test('a task moved in without its assignment told does notify its assignee', async () => {
+  let o = await office()
+  await o.write(
+    [{ entity: { eid: 't' }, filed: { project: 'p', assignee: 'jeff' } }],
+    { by: 'taskmaster', via: 'operator' },
+    { stamp: false },
+  )
+  equal((await o.g.read('.notification')).length, 1)
+})
+
+test('reassigning a moved task still notifies its new assignee', async () => {
+  let o = await office('worker', [
+    { entity: { eid: 'ana' }, person: {}, doc: { title: 'Ana' } },
+  ])
+  let [t] = await o.g.get(['t'])
+  let shep = { by: 'taskmaster', via: 'operator' }
+  await o.write(
+    [{
+      entity: { eid: 't' },
+      filed: { project: 'p', assignee: 'jeff' },
+      notified: { at: (t.created as Comp).at },
+    }],
+    shep,
+    { stamp: false },
+  )
+  equal((await o.g.read('.notification')).length, 0)
+  // A later write by Shep, stamped after the move: the clock in this test
+  // does not advance, so the stamp is given.
+  await o.write(
+    [{
+      entity: { eid: 't' },
+      filed: { project: 'p', assignee: 'ana' },
+      updated: {
+        at: '2030-01-01T00:00:00.000Z',
+        by: 'taskmaster',
+        via: 'operator',
+      },
+    }],
+    shep,
+    { stamp: false },
+  )
+  equal((await o.g.read('.notification')).length, 1)
 })
 
 test('a task assigned to Jeff notifies him once for each assignment, never of his own', async () => {
