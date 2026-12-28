@@ -93,6 +93,7 @@ import {
   safeNext,
   spender,
 } from './handoff.ts'
+import { strangerName } from './space-name.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import {
   type Asked,
@@ -509,7 +510,9 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     if (on && reads(mode(on.access), null)) {
       return { name: on.title || on.slug, app: on.eid }
     }
-    return on || served ? { name: space.title || space.slug } : undefined
+    return on || served
+      ? { name: await strangerName(dir, space) ?? url.host }
+      : undefined
   }
 
   // The app a sign-in is for, where it is for one rather than for yaks.app: the
@@ -1694,8 +1697,8 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
   /** An app's own sign-in page (@yaks/identity/signin-page, D-523), wired to
    * this sign-in: the same asks, limits, guesses and landing as yaks.app's
    * card, on the app's host. `mount` is the root the app answers at. With no
-   * app it is the space's own, for its Dashboard at its root, named by its
-   * address unless its title is public. */
+   * app it is the space's own, for its Dashboard at its root. A space whose
+   * title strangers aren't shown is named by its address. */
   let appSignInPage = async (
     req: Request,
     env: E,
@@ -1703,9 +1706,8 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
   ): Promise<Response> => {
     let root = shownRoot(req, mount)
     let page = new URL(SIGNIN_PAGE.slice(1), root)
-    let name = app
-      ? shownName(space, app, req.headers.has(MOUNT))
-      : space.publicName && space.title || root.host
+    let called = await strangerName(dirOf(env), space) ?? root.host
+    let name = app ? shownName(called, app, req.headers.has(MOUNT)) : called
     // The app's line is read beside its name, and a stranger kept from the
     // name is kept from the line too.
     let lead = app && name == (app.title || app.slug)

@@ -59,8 +59,9 @@ Each name is `@yaks/identity/<name>`.
 - Signing in: `signin-door` (every way in and where it lands, `signInOf` over
   the directory, mail, phones and pages a host lends), `signin`, `signin-rules`,
   `signin-preview` (what a shared sign-in link says of where it leads),
-  `signin-page` (an app's own sign-in page), `signin-copy`, `signin-provider`,
-  `oidc` (Continue with Google or Apple), `identity-routes`, `identity-ui`,
+  `space-name` (what a stranger may be told a space is called), `signin-page`
+  (an app's own sign-in page), `signin-copy`, `signin-provider`, `oidc`
+  (Continue with Google or Apple), `identity-routes`, `identity-ui`,
   `identity-consent`, `link`, `handoff`, `passkeys` and `passkey-browser`.
 - Callers and credentials: `asking` (who a request is from, by cookie, OAuth
   token or grant), `session` (the session cookie's life), `token`, `grants`

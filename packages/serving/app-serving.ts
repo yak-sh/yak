@@ -1,6 +1,7 @@
 // An app served at its address: its published files, its worker, its own files
 // and the doors under `/api/`, in the order @yaks/serving/ladder gives them.
 import type { SpaceHome } from '@yaks/dashboard/space-home'
+import { listsAny } from '@yaks/identity/space-name'
 import { spaceIcon, spaceManifest } from './space-manifest.ts'
 import * as fileRules from '@yaks/platform/file-rules'
 import * as files from './file-reads.ts'
@@ -529,7 +530,7 @@ export let appServing = <E extends ServingEnv>(
       who = { ...who, friend: await dir?.friendOfOwner(space.eid, who.person) }
     }
     let { mine } = shelf(apps, who)
-    let unlisted = !shelf(apps, nobody).mine.length
+    let unlisted = !listsAny(apps)
     let warming = warmable(mine).filter((app) => app.worker !== '')
     if (req.method == 'GET') {
       for (let app of warming) {

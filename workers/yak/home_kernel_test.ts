@@ -113,7 +113,9 @@ test('a space with no front page lists what you may open', async () => {
   assertStringIncludes(cold, `https://${jeff21}.yaks.app/_yaks/signin`)
   let signin = await k.at(`${jeff21}.yaks.app`, '/_yaks/signin')
   assertEquals(signin.status, 200)
-  assertStringIncludes(await signin.text(), `Sign in to ${jeff21}.yaks.app`)
+  // It names the space as its landing page does.
+  let called = parseHTML(cold).document.querySelector('h1')!.textContent
+  assertStringIncludes(await signin.text(), `Sign in to ${called}`)
   assertStringIncludes(cold, 'What is yaks.app?')
   // Nothing about choosing a front page: the choice is not a stranger's.
   // The words move (7b586b44 reworded them); what has to hold is that only

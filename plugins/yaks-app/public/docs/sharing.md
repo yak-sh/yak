@@ -194,7 +194,8 @@ landing page returns `X-Robots-Tag: noindex` and the space does not advertise or
 serve a sitemap at the space address. The landing page hides the space name by
 default in this case. A space owner can show just the space name in **Settings**
 or with `space_set(public_name: true)`. This does not list private apps or
-change indexing.
+change indexing. Sign-in pages and link previews follow the same rule: while the
+landing page hides the name, they show the space's address or no name.
 
 Private app artwork, including generated install icons and splash images, uses
 the app's read access. A page's own link to an icon file in the release follows

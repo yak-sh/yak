@@ -176,6 +176,7 @@ await meta(k).apply([
   {
     entity: { eid: place },
     space: { slug, store: slug },
+    space_name_public: {},
     doc: { title: 'The Press' },
   },
   {

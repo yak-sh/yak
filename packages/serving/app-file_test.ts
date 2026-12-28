@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { appFile, moduleServed } from './app-file.ts'
+import { appFile, moduleServed, reporting } from './app-file.ts'
 import { assetRedirect } from './release-asset.ts'
 
 let name = 'a'.repeat(64)
@@ -63,4 +63,24 @@ test('a shared file is readable from a walled page', async () => {
   equal(await answer(true, false), '*')
   equal(await answer(false, false), null)
   equal(await answer(true, true), null)
+})
+
+test("an app's service worker is allowed no scope past its mount", () => {
+  let allowed = (scope: string, at: string) =>
+    reporting(
+      new Response('', { headers: { 'service-worker-allowed': scope } }),
+      new Request(`https://ada.yaks.app${at}sw.js`),
+      at,
+      null,
+    ).headers.get('service-worker-allowed')
+  equal(
+    [
+      allowed('/', '/box/'),
+      allowed('../', '/box/'),
+      allowed('https://bob.yaks.app/box/', '/box/'),
+      allowed('/box/', '/box/'),
+      allowed('/', '/'),
+    ],
+    [null, null, null, '/box/', '/'],
+  )
 })

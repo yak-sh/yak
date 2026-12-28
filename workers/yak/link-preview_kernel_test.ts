@@ -80,6 +80,17 @@ test('a link to a private page of a space names the space and the kind of page, 
     path: 'index.html',
     content: plainPage('Secret ledger'),
   })
+  // Its landing page keeps the name from strangers until its owner shows it.
+  for (let path of ['/_yaks/signin', '/ledger/_yaks/signin']) {
+    let page = await (await k.at('grove.yaks.app', path)).text()
+    assert(!/Grove Church|Secret/.test(page), path)
+  }
+  let card = await k.at(
+    'yaks.app',
+    '/login?return=https://grove.yaks.app/ledger/',
+  )
+  assert(!/Grove Church|Secret/.test(await card.text()))
+  await agent.tool('space_set', { space: 'grove', public_name: true })
   for (
     let [host, path, title] of [
       ['yaks.app', '/grove?blocker=need-taxes', 'A to-do for Grove Church'],

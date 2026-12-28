@@ -374,6 +374,16 @@ export let reporting = (
   if (app?.access == 'friends') {
     headers.set('cache-control', 'private, no-store')
   }
+  // A service worker reads every page in its scope. An app's may not reach
+  // past its mount, where the space's sign-in page and Dashboard are.
+  let scope = headers.get('service-worker-allowed')
+  if (scope != null) {
+    let page = new URL(req.headers.get(ADDRESS) ?? req.url)
+    let to = URL.parse(scope, page)
+    if (to?.origin != page.origin || !to.pathname.startsWith(at)) {
+      headers.delete('service-worker-allowed')
+    }
+  }
   headers.set(
     'reporting-endpoints',
     `yak="${

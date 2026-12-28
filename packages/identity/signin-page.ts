@@ -108,27 +108,25 @@ export type Look = {
 type Drawn = Look & { head?: string }
 
 /** The name a stranger is shown: the app's where they may open it or the
- * address is the app's own (`mounted`, its own domain), else the space's, so
- * a guessed address never says a private app's title.
+ * address is the app's own (`mounted`, its own domain), else `space`, what a
+ * stranger may call the space (./space-name.ts), so a guessed address never
+ * says a private app's title.
  *
  * ```ts
  * import { shownName } from '@yaks/identity/signin-page'
  * import { assertEquals } from '@std/assert'
- * let space = { slug: 'ada', title: 'Ada' }
  * let app = { slug: 'books', title: 'Books', access: 'private' }
- * assertEquals(shownName(space, app, false), 'Ada')
- * assertEquals(shownName(space, app, true), 'Books')
- * assertEquals(shownName(space, { ...app, access: 'public' }, false), 'Books')
+ * assertEquals(shownName('Ada', app, false), 'Ada')
+ * assertEquals(shownName('Ada', app, true), 'Books')
+ * assertEquals(shownName('Ada', { ...app, access: 'public' }, false), 'Books')
  * ```
  */
 export let shownName = (
-  space: { slug: string; title?: string | null },
+  space: string,
   app: { slug: string; title?: string | null; access?: string | null },
   mounted: boolean,
 ): string =>
-  mounted || reads(mode(app.access), null)
-    ? app.title || app.slug
-    : space.title || space.slug
+  mounted || reads(mode(app.access), null) ? app.title || app.slug : space
 
 // A `#rgb` or `#rrggbb` colour's relative luminance (WCAG), else null.
 let luminance = (color: string): number | null => {

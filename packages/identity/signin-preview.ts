@@ -1,6 +1,6 @@
 // A sign-in card's preview, refined by what a stranger may already read: a
-// route's public publication, the public name of the space it is in (its
-// front page shows it to anybody) and an app's title and picture where
+// route's public publication, the name of the space it is in where its landing
+// page shows it to anybody (./space-name.ts) and an app's title and picture where
 // strangers may open the app. Never a private app's title, a to-do or a
 // conversation.
 import { mode, reads } from '@yaks/member'
@@ -14,6 +14,7 @@ import {
   type Preview,
 } from '@yaks/platform/link-preview'
 import { isBack } from '@yaks/platform/routes'
+import { strangerName } from './space-name.ts'
 
 /** The app a stranger is signing in to get a copy of: its title, its card's
  * picture where a stranger may see it, whether a copy costs nothing, and
@@ -40,12 +41,15 @@ let named = async (
 ): Promise<Preview> => {
   let space = await dir.space(of.space)
   if (!space || space.trashed) return naming(of)
-  let { app, home } = await dir.routing(space, of.app || null)
+  let [{ app, home }, name] = await Promise.all([
+    dir.routing(space, of.app || null),
+    strangerName(dir, space),
+  ])
   let it = of.app === undefined ? null : of.app ? app : home
   let face = open(it) ? it : open(home) ? home : null
   let image = face ? await picture(space, face) : ''
   return {
-    ...naming(of, space.title || space.slug, open(it) ? it.title : undefined),
+    ...naming(of, name ?? undefined, open(it) ? it.title : undefined),
     ...image ? { image } : {},
   }
 }

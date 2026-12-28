@@ -9,15 +9,26 @@ import { installAt } from '@yaks/platform/routes'
 
 // A directory holding the space `grove`, its front page `home` and its app
 // `ledger`, and the picture each app's card shows.
-let grove = (over: { home?: Partial<App>; ledger?: Partial<App> } = {}) => {
-  let at = space({ slug: 'grove', title: 'Grove Church' })
+let grove = (
+  over: {
+    home?: Partial<App>
+    ledger?: Partial<App>
+    publicName?: boolean
+  } = {},
+) => {
+  let at = space({
+    slug: 'grove',
+    title: 'Grove Church',
+    publicName: over.publicName,
+  })
   let home = app({ slug: 'home', home: true, title: 'Welcome', ...over.home })
   let ledger = app({ slug: 'ledger', title: 'Secret ledger', ...over.ledger })
   let dir = {
     space: (slug: string) => Promise.resolve(slug == 'grove' ? at : null),
     routing: (_: Space, slug?: string | null) =>
       Promise.resolve({ app: slug == 'ledger' ? ledger : null, home }),
-  } as Directory
+    live: () => Promise.resolve([home, ledger]),
+  } as unknown as Directory
   return (path: string) =>
     linked(
       {},
@@ -28,8 +39,25 @@ let grove = (over: { home?: Partial<App>; ledger?: Partial<App> } = {}) => {
     )
 }
 
+test('a space whose landing page hides its name is not named by a link to it', async () => {
+  let hidden = { access: 'private' } as const
+  let preview = grove({ home: hidden, ledger: hidden })
+  for (
+    let path of [
+      '/grove',
+      '/grove?blocker=need-taxes',
+      'https://grove.yaks.app/',
+      'https://grove.yaks.app/ledger/',
+    ]
+  ) {
+    let of = await preview(path)
+    assertEquals(/Grove/.test(`${of?.title} ${of?.description}`), false, path)
+  }
+})
+
 test('a private page names its space and the kind of page, never what is in it', async () => {
   let preview = grove({
+    publicName: true,
     home: { access: 'private' },
     ledger: { access: 'private' },
   })

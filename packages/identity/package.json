@@ -34,6 +34,7 @@
     "./signin-rules": "./signin-rules.ts",
     "./signin": "./signin.ts",
     "./site-data": "./site-data.ts",
+    "./space-name": "./space-name.ts",
     "./skin-assets": "./skin-assets.ts",
     "./skins": "./skins.ts",
     "./socket-bearer": "./socket-bearer.ts",
