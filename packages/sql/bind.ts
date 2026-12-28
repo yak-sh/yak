@@ -3997,39 +3997,70 @@ let batched = (ctx: Ctx, c: Joining): Cond => {
     else own.set(s.name, read(s))
   }
   if (!parts.length) return and(...same)
-  // The same across the others, each a derived table under an alias.
-  let first = new Map<string, Cond>(), on: Cond[] = []
-  let tables = parts.map((p, i) => {
-    let as_ = `__b${i}`
-    let cols = p.slots.map((s, k) => {
-      let here = col(`s${k}`, as_), at = first.get(s.name)
-      if (at) on.push(eq(at, here))
-      else first.set(s.name, here)
-      return as(read(s), `s${k}`)
+  // What the others leave of the values `held` gives its names. Bundles that
+  // share only held names say nothing of each other, so each group is sought
+  // on its own: joined, a session's asks were paired with each of its texts,
+  // 772 s of one read lane (bug 22f2aaed). Where one bundle of a group has
+  // every held name the group reads, the rest are sought from its rows the
+  // same way; a group no bundle covers is joined whole.
+  let n = 0
+  let left = (held: Map<string, Cond>, bundles: typeof parts): Cond[] =>
+    apiece(bundles, held).map((group) => {
+      let uses = (p: typeof parts[number], name: string) =>
+        p.slots.some((s) => s.name == name)
+      let names = [...held.keys()].filter((h) => group.some((p) => uses(p, h)))
+      let cover = group.find((p) => names.every((h) => uses(p, h)))
+      let first = new Map<string, Cond>(), on: Cond[] = []
+      let picked = cover ? [cover] : group
+      let tables = picked.map((p) => {
+        let as_ = `__b${n++}`
+        let cols = p.slots.map((s, k) => {
+          let here = col(`s${k}`, as_), at = first.get(s.name)
+          if (at) on.push(eq(at, here))
+          else first.set(s.name, here)
+          return as(read(s), `s${k}`)
+        })
+        // Only which values a bundle holds matters when several are joined: a
+        // session's asks and its contents would be paired row by row (T-11746).
+        let distinct = picked.length > 1 && !p.slots.some((s) => itself(s.path))
+        return from(
+          select({ ...p.select, cols, order: [], ...distinct && { distinct } }),
+          as_,
+        )
+      })
+      if (cover) on.push(...left(first, group.filter((p) => p != cover)))
+      let sought = names.map((h) => held.get(h)!)
+      return among(
+        sought.length == 1
+          ? sought[0]
+          : raw(`(${sought.map((e) => inline(e, ctx.v)).join(', ')})`),
+        select({
+          cols: names.map((h) => first.get(h)!),
+          from: tables,
+          where: and(...on),
+        }),
+      )
     })
-    // Only which values a bundle holds matters here. Two bundles of many rows
-    // to a value, such as a session's asks and its contents, would otherwise
-    // be paired row by row. One holding its own entity repeats none.
-    let distinct = parts.length > 1 && !p.slots.some((s) => itself(s.path))
-    return from(
-      select({ ...p.select, cols, order: [], ...distinct && { distinct } }),
-      as_,
+  return and(...same, ...left(own, parts))
+}
+
+// Bundles in groups that share, directly or through one another, a name
+// `held` does not give a value.
+let apiece = <P extends { slots: { name: string }[] }>(
+  parts: P[],
+  held: ReadonlyMap<string, unknown>,
+): P[][] => {
+  let groups: P[][] = []
+  for (let p of parts) {
+    let free = new Set(
+      p.slots.map((s) => s.name).filter((name) => !held.has(name)),
     )
-  })
-  let names = [...own.keys()].filter((n) => first.has(n))
-  let set = select({
-    cols: names.map((n) => first.get(n)!),
-    from: tables,
-    where: and(...on),
-  })
-  let sought = names.map((n) => own.get(n)!)
-  let test = among(
-    sought.length == 1
-      ? sought[0]
-      : raw(`(${sought.map((e) => inline(e, ctx.v)).join(', ')})`),
-    set,
-  )
-  return and(...same, test)
+    let near = groups.filter((g) =>
+      g.some((o) => o.slots.some((s) => free.has(s.name)))
+    )
+    groups = [...groups.filter((g) => !near.includes(g)), [...near.flat(), p]]
+  }
+  return groups
 }
 
 // One other bundle: its statement, and each of its slots as it reads there.
