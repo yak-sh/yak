@@ -17,6 +17,7 @@
 // schema of its own, a server that is not a graph — is printed as the text it
 // came as.
 
+import { Usage } from './args.ts'
 import { uploads } from './files.ts'
 import type { Bundle } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
@@ -33,7 +34,7 @@ import {
   versionIn,
 } from './roster.ts'
 import { cached, forget, remember, type Roster } from './store.ts'
-import { declaredPairs, type Listed, spelling } from './tool.ts'
+import { declaredPairs, type Listed, type Schema, spelling } from './tool.ts'
 
 /** The tool list for a host: the cached one, or an `initialize` handshake
  * followed by `tools/list` — always the latter when `fresh`. The protocol
@@ -229,11 +230,50 @@ let toolOf = (
   },
 })
 
+// The uploader stays a listed app tool. Only the CLI adds a local path as
+// input, and it calls the existing binary-upload tool with the file's facts.
+let localUpload = (tool: Command, schema: Schema): Command => ({
+  ...tool,
+  description:
+    'Upload a local file and print its URL. Use --path for a public link, or --file for a ChatGPT attachment.',
+  positional: ['local'],
+  inputSchema: {
+    ...schema,
+    type: 'object',
+    required: (schema.required ?? []).filter((p) => p != 'file'),
+    properties: {
+      ...schema.properties,
+      local: { type: 'string', description: 'the local filename' },
+      path: {
+        type: 'string',
+        description: 'the app-relative path for a public link',
+      },
+    },
+  },
+  run: async (args, c) => {
+    if (args.local != null) {
+      return (await import('./app-upload.ts')).appUpload(args, c)
+    }
+    if (args.path != null || args.file == null) {
+      throw new Usage(
+        'Give a local file: yak app upload <file> --app <app> [--path <public-path>]',
+      )
+    }
+    return tool.run(args, c)
+  },
+})
+
 /** A held roster as commands. Drawing preparation is a separate boundary
  * so a tool error or plain reply can be answered even if its views fail. */
 export let commands = (roster: Roster, load: Prepare = prepare): Command[] => {
   let taken = declaredPairs(roster.tools)
-  return roster.tools.map((t) => toolOf(roster, t, load, taken))
+  let binary = roster.tools.some((t) => t.name == 'app_upload_link')
+  return roster.tools.map((t) => {
+    let tool = toolOf(roster, t, load, taken)
+    return binary && t.name == 'app_upload'
+      ? localUpload(tool, t.inputSchema ?? {})
+      : tool
+  })
 }
 
 /** Every tool this server lists, as a subcommand. This is the list that costs

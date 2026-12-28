@@ -908,6 +908,16 @@ Only the app's owners and editors can publish. If a file is already published at
 that path, the tool or the `PUT` refuses and names the existing URL. Omit `path`
 for an upload that uses the app's normal read permissions instead.
 
+### Uploading a local file with `yak`
+
+`yak app upload` reads a local file, computes its SHA-256 and byte count, and
+prints the URL. Omit `--path` for a normal upload. To publish a picture at an
+app-relative path, use:
+
+```sh
+yak app upload cover.png --app "$APP" --path pictures/cover.png
+```
+
 ### Linking an upload to an existing document
 
 Use `graph_schema` in the destination app to inspect the document's file
