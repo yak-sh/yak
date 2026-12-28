@@ -28,10 +28,34 @@ Deno.test('AudioSocket keeps message boundaries across TCP reads', async () => {
   ])
 })
 
-Deno.test('AudioSocket reports a truncated message', async () => {
-  await assertRejects(
-    () => Array.fromAsync(packets(parts(new Uint8Array([PCM, 0, 2, 1])))),
+Deno.test('AudioSocket reports an incomplete frame without reporting its contents', async () => {
+  let error = await assertRejects(
+    () =>
+      Array.fromAsync(packets(parts(
+        packet(TALK_ID, new Uint8Array(16).fill(1)),
+        new Uint8Array([PCM, 0, 2, 1]),
+      ))),
     Error,
-    'partial message',
+    'AudioSocket closed with a partial message.',
   )
+  assertEquals({ ...error }, {
+    lastCompleteType: TALK_ID,
+    partialType: PCM,
+    receivedFrameBytes: 4,
+    expectedFrameBytes: 5,
+  })
+})
+
+Deno.test('AudioSocket distinguishes an incomplete first header from an incomplete body', async () => {
+  let error = await assertRejects(
+    () => Array.fromAsync(packets(parts(new Uint8Array([TALK_ID, 0])))),
+    Error,
+    'AudioSocket closed with a partial message.',
+  )
+  assertEquals({ ...error }, {
+    lastCompleteType: null,
+    partialType: TALK_ID,
+    receivedFrameBytes: 2,
+    expectedFrameBytes: null,
+  })
 })

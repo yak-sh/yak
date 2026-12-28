@@ -38,6 +38,7 @@ export let packet = (type: number, audio: Uint8Array) => {
 /** Messages start and end independently of the TCP chunks carrying them. */
 export async function* packets(chunks: AsyncIterable<Uint8Array>) {
   let tail = new Uint8Array()
+  let lastType: number | undefined
   for await (let chunk of chunks) {
     let bytes = new Uint8Array(tail.length + chunk.length)
     bytes.set(tail)
@@ -47,10 +48,29 @@ export async function* packets(chunks: AsyncIterable<Uint8Array>) {
     while (start + 3 <= bytes.length) {
       let end = start + 3 + view.getUint16(start + 1)
       if (end > bytes.length) break
-      yield { type: bytes[start], body: bytes.subarray(start + 3, end) }
+      lastType = bytes[start]
+      yield { type: lastType, body: bytes.subarray(start + 3, end) }
       start = end
     }
     tail = bytes.subarray(start)
   }
-  if (tail.length) throw new Error('AudioSocket closed with a partial message.')
+  if (tail.length) {
+    // The tracker copies these fields. Keep only framing metadata, never
+    // audio bytes or the call identifier, and keep the fault message stable.
+    throw Object.assign(
+      new Error('AudioSocket closed with a partial message.'),
+      {
+        lastCompleteType: lastType ?? null,
+        partialType: tail[0],
+        receivedFrameBytes: tail.length,
+        expectedFrameBytes: tail.length >= 3
+          ? 3 + new DataView(
+            tail.buffer,
+            tail.byteOffset,
+            tail.byteLength,
+          ).getUint16(1)
+          : null,
+      },
+    )
+  }
 }
