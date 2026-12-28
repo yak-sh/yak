@@ -6,6 +6,7 @@ import { equal, ok, test, until } from '@yaks/testing'
 import { monthOf } from '@yaks/billing/meter'
 import { appStore, stamp } from './directory.ts'
 import { ADA_OWNS, platform, seeded } from './serving-probe.ts'
+import { bounded } from '@yaks/durable-object/ceiling'
 
 let p = platform()
 let { dir, space, app } = await seeded(p.env, 'private')
@@ -22,10 +23,11 @@ let write = async (title: string) => {
   return r.status
 }
 await write('first')
-let store = p.object(app.store!)
+// The ceiling of the store's current instance.
+let ceiling = () => bounded(p.states.get(app.store!)!.storage)
 // What a write past the platform's minute of 100,000 rows costs the store.
 let past = () =>
-  store.ceiling.count({
+  ceiling().count({
     shape: () => 'import',
     rowsRead: 0,
     rowsWritten: 200_000,
@@ -38,18 +40,18 @@ test("rows past a window are bought from the space's budget, and stop nothing", 
   past()
   await until(async () => await models() > before)
   ok(Math.abs(await models() - before - 0.1) < 1e-9)
-  equal([store.ceiling.stopped(true), await write('more')], [0, 200])
+  equal([ceiling().stopped(true), await write('more')], [0, 200])
 })
 
 test('a store restarted past its read rows buys them at its door', async () => {
-  store.ceiling.count({
+  ceiling().count({
     shape: () => 'scan',
     rowsRead: 60e6,
     rowsWritten: 0,
     returned: 0,
   })
   await Promise.resolve()
-  store = p.evict(app.store!)
+  p.evict(app.store!)
   let r = await graph('/query?q=' + encodeURIComponent('.doc'), {}, ADA_OWNS)
   await r.body?.cancel()
   equal(r.status, 200)
@@ -64,8 +66,8 @@ test('a space whose budget is spent stops its store, with why', async () => {
     }],
   })
   past()
-  await until(() => store.ceiling.stopped(true) > 0)
-  let stop = store.ceiling.refusal(true)!
+  await until(() => ceiling().stopped(true) > 0)
+  let stop = ceiling().refusal(true)!
   ok(stop.message.includes('budget'), stop.message)
   equal(await write('waits'), 202)
 })

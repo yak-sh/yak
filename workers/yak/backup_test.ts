@@ -28,6 +28,7 @@ import { within } from '@yaks/workerd/defects'
 import { durable } from '../../packages/durable-object/testing.ts'
 import type { Env } from './env.ts'
 import { handler } from './kernel.ts'
+import { Store } from './graph.ts'
 import { connector } from './probe.ts'
 import { stagedWords } from './restore-words.ts'
 import { ownedBy } from './directory-fixture.ts'
@@ -90,7 +91,7 @@ test('what was erased since the cut leaves the composed directory', async () => 
     }, { entity: { eid: file }, written: { app, path: 'index.html' } }],
   })
   await p.settled()
-  let { graph } = await p.object(PLATFORM_OBJECT).door
+  let { graph } = await new Store(p.states.get(PLATFORM_OBJECT)!, p.env).door
   let addresses = [
     { kind: 'space', id: gone.eid },
     { kind: 'app', id: app },

@@ -14,8 +14,6 @@ import { appReports } from '@yaks/tracker/intake'
 import { batch as trackerBatch } from '../../packages/tracker/hosted/queue.ts'
 import { scopeOf } from '../../packages/tracker/hosted/worker.ts'
 import type { Env, Vars } from './env.ts'
-import { Wire as Wired } from './stream.ts'
-import { durable as raw } from '../../packages/durable-object/testing.ts'
 import { assets, kv } from '../../packages/workerd/testing.ts'
 import { readAsset } from './site-assets-probe.ts'
 import { catalogue } from '../../packages/workers-ai/testing.ts'
@@ -30,29 +28,9 @@ export let cards = (html: string) =>
  * fakes a kernel's retries ask fail the same way however long they wait. */
 export let kernelTime: Clock = { ...system, pause: () => Promise.resolve() }
 
-/** Worker bindings independent of Store and Builder hosts. Namespaces are
+/** Worker bindings independent of the objects' host. Namespaces are
  * supplied by the scenario that owns their behavior. */
 export let bindings = (secret: string, vars: Vars = {}) => {
-  // A person's stream (stream.ts), one object per person, made on demand and
-  // kept like a store: what a session was told, and the roster it holds.
-  let wires = new Map<
-    string,
-    { wire: Wired; storage: ReturnType<typeof raw> }
-  >()
-  let wire = (name: string): Wired => {
-    let held = wires.get(name)
-    if (!held) {
-      let storage = raw()
-      let ctx = {
-        id: { name },
-        storage,
-        acceptWebSocket() {},
-        getWebSockets: () => [],
-      }
-      wires.set(name, held = { wire: new Wired(ctx, env), storage })
-    }
-    return held.wire
-  }
   let trackers = new Map<string, ReturnType<typeof trackerStore>>()
   let tracker = (scope: string) => {
     let held = trackers.get(scope)
@@ -119,12 +97,6 @@ export let bindings = (secret: string, vars: Vars = {}) => {
         return assetFiles.fetch(req)
       },
     },
-    WIRE: {
-      idFromName: (n: string) => n,
-      get: (n: unknown) => ({
-        fetch: (r: Request) => Promise.resolve(wire(String(n)).fetch(r)),
-      }),
-    },
     // The object holding a person's page graph sockets, as the runtime
     // answers it: a fetch of the object's own handler over this env.
     PAGE_GRAPH: {
@@ -143,11 +115,6 @@ export let bindings = (secret: string, vars: Vars = {}) => {
   // work remains for their holder to drain. Store hosts add their own drain.
   let settled = () => Promise.resolve()
   let close = () => {
-    for (let { wire, storage } of wires.values()) {
-      wire.log.close()
-      storage[Symbol.dispose]()
-    }
-    wires.clear()
     trackers.clear()
     oauth.held.clear()
     files.held.clear()

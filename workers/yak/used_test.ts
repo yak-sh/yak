@@ -53,7 +53,8 @@ test('an app visit records use in the directory while platform diagnostics do no
     body: JSON.stringify([{ entity: { eid: 'pulse' }, pulse: { n: 1 } }]),
   }, KERNEL)
   await written.body?.cancel()
-  let exposed = await p.object('used-proof/probe').door
+  let state = p.states.get('used-proof/probe')!
+  let exposed = await new Store(state, p.env).door
   await exposed.graph.apply([{
     entity: { eid: 'owed-platform-retry' },
     effect: {
@@ -71,7 +72,6 @@ test('an app visit records use in the directory while platform diagnostics do no
     find: line`.pulse.n=1`,
     move: (row) => [{ entity: row.entity, pulse: { n: 2 } }],
   }
-  let state = p.states.get('used-proof/probe')!
   let current = new Store(state, p.env, [rule])
   let reports: Bundle[] = []
   p.env.ERRORS = {

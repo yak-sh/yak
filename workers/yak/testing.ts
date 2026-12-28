@@ -83,7 +83,6 @@ export let vaulted = (): Partial<Env> => ({
 // the directory, the tools, the serving door — is the kernel's own code,
 // called directly.
 import { driver, type DurableStorage, type Wire } from '@yaks/durable-object'
-import { bounded } from '@yaks/durable-object/ceiling'
 import {
   among,
   by,
@@ -108,16 +107,40 @@ import {
 import { dropDdl } from '@yaks/journal'
 import { docDoc } from '@yaks/doc'
 import { identity } from '@yaks/vocab/runtime'
-import { host } from '../../packages/durable-object/host_testing.ts'
-import { Builder } from './build.ts'
-import type { Load } from '@yaks/host'
+import {
+  host,
+  type State,
+  type Stub,
+} from '../../packages/durable-object/host_testing.ts'
+import { compose } from '@yaks/workerd/compose'
+import type { objectHosts } from '@yaks/directory/object-hosts'
+import type { Builder } from './build.ts'
 import { cleanup, tick } from '@yaks/testing'
 import type { Env, Vars } from './env.ts'
 import { directoryOf } from './directory.ts'
-import { Store } from './graph.ts'
+import type { Store } from './graph.ts'
+import { config, facets } from './worker-facets.ts'
+// What the classes load on their first call, loaded with the file instead of
+// inside whichever test makes that call.
+import './graph.ts'
+import './build.ts'
+import './stream.ts'
+import './defects-runtime.ts'
 import { RULES } from '@yaks/admin/store-rules'
 import { inProcess } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+
+// The classes the runtime constructs by name, as the Worker's config composes
+// them (index.ts).
+let { classes } = compose(config, facets)
+
+/** An object of one of those classes, as the runtime calls it: the methods its
+ * class names, each answered later. */
+type Hosted<O, K extends keyof typeof objectHosts> = Stub<
+  Pick<O, Extract<typeof objectHosts[K]['methods'][number], keyof O>>
+>
+
+type Hosting = { fetch(request: Request): Promise<Response> }
 
 /** One Durable Object's state, as the Store constructor takes it: over an
  * installed store's storage, a checkpoint's, or an empty one's. */
@@ -256,9 +279,8 @@ export let unclassified = (held: Held, stamp: string) => {
 export let platform = (
   secret: string,
   vars: Partial<Env> = {},
-  load?: Load,
 ) => {
-  let p = lasting(secret, vars, load, !load && !Object.keys(vars).length)
+  let p = lasting(secret, vars, !Object.keys(vars).length)
   cleanup(p[Symbol.asyncDispose])
   return p
 }
@@ -280,7 +302,7 @@ export let signedInAs = async (env: Env, person: string) => {
  * rather than deployed again. Use when the supplied bindings change requests a
  * test drives, without changing deployment. */
 export let preparedPlatform = (secret: string, vars: Vars = {}) => {
-  let p = lasting(secret, vars, undefined, true)
+  let p = lasting(secret, vars, true)
   cleanup(p[Symbol.asyncDispose])
   return p
 }
@@ -290,7 +312,7 @@ export const PROBE_DEPLOY = '00000000-0000-4000-8000-000000000001'
 
 /** Deploy the directory again, as each commit on main does: its deployment
  * pass, with its start-up effects. */
-export let deployDirectory = (store: Store) =>
+export let deployDirectory = (store: Pick<Hosted<Store, 'Store'>, 'fetch'>) =>
   store.fetch(
     new Request('http://store/vocab', {
       method: 'POST',
@@ -336,7 +358,6 @@ let seededDirectory = (version: string | undefined): Promise<Checkpoint> => {
 export let lasting = (
   secret: string,
   vars: Vars = {},
-  load?: Load,
   prepared: boolean | ((env: Env) => boolean | Checkpoint) = false,
   enter: (env: Env, run: () => Promise<void>) => Promise<void> = (_env, run) =>
     run(),
@@ -347,39 +368,29 @@ export let lasting = (
   let objects = host({
     clock,
     enter: (run) => enter(env, run),
-    fresh: (name) => state(name),
+    // Only a store starts with an installed schema.
+    fresh: (name) => state(name, !/^(builder|wire) /.test(name)),
   })
   let { states, hold, ring, settled } = objects
-  let stored = (name: string) => (ctx: ReturnType<typeof state>) => {
-    // It refuses past its windows on the platform's clock, as the runtime's
-    // objects do (defects-runtime.ts `instrument`). A new instance counts
-    // afresh from what the last one kept.
-    bounded(ctx.storage, { refuse: true, now: () => clock().now() })
-    return new Store(
-      Object.assign(ctx, { id: { toString: () => name } }),
+  let made = <O extends object>(kind: string) => (ctx: State, name: string) =>
+    new classes[kind](
+      Object.assign(ctx, { id: { name, toString: () => name } }),
       env,
-      undefined,
-      undefined,
-      load,
-    )
-  }
-  let object = (name: string, open?: Checkpoint): Store =>
-    objects.place(name, stored(name), open && state(name, open))
-  let evict = (name: string) => objects.evict(name) as Store
-  // A store a test makes itself, on this runtime's alarms and lifetime.
-  let register = (
-    name: string,
-    ctx: ReturnType<typeof state>,
-    make: () => Store,
-  ) => objects.place(name, make, ctx)
-  let built = (ctx: ReturnType<typeof state>, name: string) =>
-    new Builder(Object.assign(ctx, { id: { name } }), env)
-  let builder = (name: string): Builder =>
+    ) as O
+  let stored = made<Hosted<Store, 'Store'>>('Store')
+  let object = (name: string, open?: Checkpoint) =>
     objects.place(
-      `builder ${name}`,
-      (ctx) => built(ctx, name),
-      states.get(`builder ${name}`) ?? state('', false),
+      name,
+      (ctx) => stored(ctx, name),
+      open && state(name, open),
     )
+  let evict = (name: string) => objects.evict(name) as ReturnType<typeof object>
+  // An object a test makes itself, on this runtime's alarms and lifetime.
+  let register = <O extends object>(name: string, ctx: State, make: () => O) =>
+    objects.place(name, make, ctx)
+  let built = made<Hosted<Builder, 'Builder'>>('Builder')
+  let builder = (name: string) =>
+    objects.place(`builder ${name}`, (ctx) => built(ctx, name))
 
   let initialized: Promise<void> | undefined
   let initialize = async () => {
@@ -408,7 +419,7 @@ export let lasting = (
   let opened = () => initialized ??= initialize()
 
   let runtime = bindings(secret, {
-    STORE: objects.namespace((ctx, name) => stored(name)(ctx), {
+    STORE: objects.namespace(stored, {
       // The deployed directory carries the platform's shipped integrations
       // and wakes. The fixture supplies that deployment once, before reads.
       ready: (name) => name == PLATFORM_OBJECT ? opened() : undefined,
@@ -416,13 +427,13 @@ export let lasting = (
     }),
     BUILDER: objects.namespace(built, {
       prefix: 'builder ',
-      ready: (name) => void builder(name),
       // The answer crosses to its caller a turn after the object gives it.
       crossing: async (answer) => {
         await tick()
         return answer
       },
     }),
+    WIRE: objects.namespace(made<Hosting>('Wire'), { prefix: 'wire ' }),
     // A ring's work is a Worker of its own's, never the ringing request's.
     ...bellsOf(() => env, hold),
     ...vars,

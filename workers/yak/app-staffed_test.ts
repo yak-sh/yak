@@ -8,7 +8,7 @@ import { within } from '@yaks/workerd/defects'
 import { bells } from './config.ts'
 import { appStore, storeName } from './directory.ts'
 import type { Env } from './env.ts'
-import type { Store } from './graph.ts'
+import { Store } from './graph.ts'
 import { ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import { appVocab } from './vocab.ts'
 
@@ -24,7 +24,8 @@ let handled = async (bound: Partial<Env>) => {
     ADA_OWNS,
   )
   equal(answer.status, 200, await answer.text())
-  let store = p.object(storeName(space, app)) as unknown as Store
+  let store = new Store(p.states.get(storeName(space, app))!, p.env)
+  await store.door
   return store.anatomy().effects.filter((e) => e.bound && e.handler)
     .map((e) => e.name).filter((name) => declared.has(name)).sort()
 }

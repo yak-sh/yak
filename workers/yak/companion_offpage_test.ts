@@ -11,7 +11,6 @@ import { keepDeclaration } from './declaration.ts'
 import { releaseOf } from './directory.ts'
 import { commandWorker } from './dispatch.ts'
 import { granted } from '@yaks/release/app-worker-grant'
-import { Store } from './graph.ts'
 import { parseTools } from '@yaks/tools/declared'
 import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import type { Dispatch } from '@yaks/store/door'
@@ -190,8 +189,7 @@ test('a companion works off-page across pause, restart and retry', async () => {
       }],
     })
     await time.advance(5_000)
-    let ctx = p.states.get(name)!
-    store = p.register(name, ctx, () => new Store(ctx, p.env))
+    store = p.evict(name)
     door = appStore(p.env.STORE, k.space, k.app)
     await fire()
     let [paused] = await read(door, `.entity.eid=${eid}&?companion`)

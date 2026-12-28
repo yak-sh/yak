@@ -23,10 +23,9 @@ import {
 import { REACH, TAB_PERSON } from '@yaks/dashboard/page-graph'
 import { AGENTS, agentsOf } from '@yaks/dashboard/agents'
 import type { PeopleAct } from '@yaks/member/people-rows'
-import type { Load } from '@yaks/host'
 import type { Env, Vars } from './env.ts'
 import type { Purgers } from '@yaks/workerd/purge'
-import type { Builder } from './build.ts'
+import type { lasting } from './testing.ts'
 import { bounded, type Ceiling } from '@yaks/durable-object/ceiling'
 import { type Directory, directoryOf, spaceHandle } from './directory.ts'
 import { valueIn } from '@yaks/tools/value'
@@ -252,7 +251,7 @@ export type Kernel = Door & {
   deliveries: () => Promise<void>
   // A space's Builder object, by the space's eid: a socket's frames are
   // delivered to it the way the runtime delivers them (`webSocketMessage`).
-  builder: (space: string) => Builder
+  builder: Platform['builder']
   // A store's ceiling, by the object's name (`app.store`): what its rows have
   // spent, and whether it is stopped (@yaks/durable-object `bounded`).
   ceiling: (store: string) => Ceiling
@@ -342,6 +341,7 @@ export let vars = (secret: string, cloudflare: string) => ({
 })
 
 // The kernel's handler and graph bindings share the caller's process.
+type Platform = ReturnType<typeof lasting>
 type SignedDirectory = {
   secret: string
   owner: Person
@@ -351,7 +351,6 @@ type SignedDirectory = {
 let boot = async (
   bindings: Vars = {},
   prepare?: (env: Env) => void,
-  load?: Load,
   signed?: SignedDirectory,
 ) => {
   let [
@@ -384,7 +383,7 @@ let boot = async (
   let model = ai([]) as Env['AI']
   // Whether the directory a standard deploy leaves is this kernel's too.
   let standard = (env: Env) =>
-    !load && env.CLOCK == kernelTime && env.AI == model &&
+    env.CLOCK == kernelTime && env.AI == model &&
     env.SESSION_SECRET == secret &&
     env.CF_VERSION_METADATA?.id == PROBE_DEPLOY
   let prepared = (env: Env) => standard(env) && (signed?.directory ?? true)
@@ -415,7 +414,6 @@ let boot = async (
       MODEL_FETCH: modelPrices,
       ...bindings,
     },
-    load,
     prepared,
     (env, run) =>
       within(env, { request: 'alarm' }, run, reportClock, {
@@ -565,7 +563,7 @@ let shared: ReturnType<typeof boot> | undefined
 export let kernel = async (): Promise<Kernel> => {
   if (!shared) {
     let mine = shared = signedDirectory().then((signed) =>
-      boot({}, undefined, undefined, signed)
+      boot({}, undefined, signed)
     )
     afterAll(async () => {
       if (shared == mine) shared = undefined
@@ -585,13 +583,11 @@ export let kernel = async (): Promise<Kernel> => {
 export let fresh = async (
   bindings: Vars = {},
   prepare?: (env: Env) => void,
-  load?: Load,
 ): Promise<Kernel> => {
   let { close, checkpoint: _checkpoint, ...k } = await boot(
     bindings,
     prepare,
-    load,
-    load ? undefined : await signedDirectory(),
+    await signedDirectory(),
   )
   cleanup(close)
   return owning(k, close)

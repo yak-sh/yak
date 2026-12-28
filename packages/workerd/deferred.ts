@@ -96,7 +96,10 @@ export let deferred = (
     return held
   }
   for (let method of methods) {
+    // Writable and configurable, as a class's own methods are.
     Object.defineProperty(Lazy.prototype, method, {
+      configurable: true,
+      writable: true,
       value(this: object, ...given: unknown[]) {
         let next = () =>
           object(this).then(

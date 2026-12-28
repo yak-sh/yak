@@ -1,4 +1,4 @@
-import { lasting, seededState } from './testing.ts'
+import { lasting, seededState, state } from './testing.ts'
 // The in-memory runtime keeps a store's native storage alive for background
 // work, just as a Durable Object retains its waitUntil context.
 import { assertEquals, assertThrows } from '@std/assert'
@@ -85,12 +85,8 @@ test('platform disposal drains active work without starting a scheduled alarm', 
   let time = clock()
   let p = lasting('probe', { CLOCK: { now: time.now, after: time.after } })
   let name = 'ada/closing'
-  let object = p.object(name)
   let delivered = false
-  object.alarm = () => {
-    delivered = true
-    return Promise.resolve()
-  }
+  p.register(name, state(), () => ({ alarm: () => void (delivered = true) }))
   let { storage, waitUntil } = p.states.get(name)!
   await storage.setAlarm(10)
   let active = Promise.withResolvers<void>()
@@ -171,34 +167,28 @@ test('the runtime bucket stores strings and the bytes selected by a view', async
 // Open stores before timing delivery: the runtime's task is choosing due
 // alarms, not rebuilding each object's schema on every tick.
 let alarms = lasting('alarm-index-probe')
-let dormant = alarms.object('alarm-index/dormant')
-let due = alarms.object('alarm-index/due')
-let later = alarms.object('alarm-index/later')
-let stuck = alarms.object('alarm-index/stuck')
+let delivered: string[] = []
+let ringing = (name: string, then?: () => Promise<void>) =>
+  alarms.register(`alarm-index/${name}`, state(), () => ({
+    alarm: () => {
+      delivered.push(name)
+      return then?.()
+    },
+  }))
+let unstick = Promise.withResolvers<void>()
+ringing('dormant')
+// Re-arming the same object is for the next delivery, even when due now.
+ringing(
+  'due',
+  () => alarms.states.get('alarm-index/due')!.storage.setAlarm(0),
+)
+ringing('later')
+ringing('stuck', () => unstick.promise)
 let idleReads = 0
 let idleAlarm = alarms.states.get('alarm-index/dormant')!.storage.getAlarm
 alarms.states.get('alarm-index/dormant')!.storage.getAlarm = () => {
   idleReads++
   return idleAlarm()
-}
-let delivered: string[] = []
-dormant.alarm = () => {
-  delivered.push('dormant')
-  return Promise.resolve()
-}
-due.alarm = async () => {
-  delivered.push('due')
-  // Re-arming the same object is for the next delivery, even when due now.
-  await alarms.states.get('alarm-index/due')!.storage.setAlarm(0)
-}
-later.alarm = () => {
-  delivered.push('later')
-  return Promise.resolve()
-}
-let unstick = Promise.withResolvers<void>()
-stuck.alarm = async () => {
-  delivered.push('stuck')
-  await unstick.promise
 }
 // Observe real deliveries once as the runtime fixture is built; timed checks
 // inspect the independent outcomes rather than schema shutdown scheduling.
@@ -240,12 +230,13 @@ test("an object's alarm still running holds back no other object's", () =>
 
 test('settling includes due alarm events rearmed by the preceding delivery', async () => {
   await using p = lasting('alarm-chain-probe', { CLOCK: clock() })
-  let object = p.object('alarm-chain/due')
-  let { storage } = p.states.get('alarm-chain/due')!
+  let ctx = state(), { storage } = ctx
   let delivered = 0
-  object.alarm = async () => {
-    if (++delivered < 3) await storage.setAlarm(0)
-  }
+  p.register('alarm-chain/due', ctx, () => ({
+    alarm: async () => {
+      if (++delivered < 3) await storage.setAlarm(0)
+    },
+  }))
   await storage.setAlarm(0)
   await p.settled()
   assertEquals(delivered, 3)
@@ -262,13 +253,11 @@ test('settling keeps a future alarm timer until its scheduled delivery', async (
       },
     },
   })
-  let object = p.object('alarm-future/later')
-  let { storage } = p.states.get('alarm-future/later')!
+  let ctx = state(), { storage } = ctx
   let delivered = 0
-  object.alarm = () => {
-    delivered++
-    return Promise.resolve()
-  }
+  p.register('alarm-future/later', ctx, () => ({
+    alarm: () => void delivered++,
+  }))
   await storage.setAlarm(1000)
   await Promise.all([p.settled(), p.settled()])
   assertEquals(delivered, 0)

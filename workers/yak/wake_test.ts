@@ -46,6 +46,13 @@ let directory = async (p: ReturnType<typeof platform>) => {
   await p.settled()
   return p.object(PLATFORM_OBJECT)
 }
+// The same, for a test that puts a hook in the store's own graph.
+let hooked = async (p: ReturnType<typeof platform>) => {
+  let ctx = state(PLATFORM_OBJECT)
+  let store = p.register(PLATFORM_OBJECT, ctx, () => new Store(ctx, p.env))
+  await directory(p)
+  return store
+}
 // The bell, as the runtime rings it: the alarm is cleared on delivery, and
 // what the object arms afterwards is the next instant it owes.
 let ring = async (p: ReturnType<typeof platform>, name = PLATFORM_OBJECT) => {
@@ -141,7 +148,7 @@ test(
 
 test('seeded wake rows survive a directory restart without rewinding or resuming', async () => {
   let p = platform('wake restart')
-  let store = await directory(p)
+  await directory(p)
   let planted = await meta(p.env).query('.wake')
   let ids = planted.map((row) => row.entity.eid).sort()
   assert(ids.includes('yak-meter'))
@@ -156,11 +163,7 @@ test('seeded wake rows survive a directory restart without rewinding or resuming
   }])
   // The object goes and comes back: the rows are the storage's, and the seed
   // pass finds them already there.
-  store = new Store(p.states.get(PLATFORM_OBJECT)!, p.env)
-  p.env.STORE = {
-    idFromName: (n) => n,
-    get: () => ({ fetch: (req: Request) => store.fetch(req) }),
-  } as typeof p.env.STORE
+  p.evict(PLATFORM_OBJECT)
   assertEquals((await wake(p.env, 'yak-trash')).wake?.at, undefined)
   assertEquals(
     (await wake(p.env, 'yak-trash')).wake?.note,
@@ -296,7 +299,7 @@ test('a refused wake stays due, says why in the break log, and is tried again', 
       },
     },
   })
-  let store = await directory(p)
+  let store = await hooked(p)
   await meta(p.env).apply([{
     entity: { eid: 'yak-meter' },
     wake: { at: iso('05:00'), every: '@hourly' },
@@ -346,7 +349,7 @@ test('a wake the runtime refuses is reported only once refused for OUTAGE', asyn
       send: (sample: Bundle[]) => (rows.push(...sample), Promise.resolve()),
     },
   })
-  let store = await directory(p)
+  let store = await hooked(p)
   await meta(p.env).apply([{
     entity: { eid: 'yak-meter' },
     wake: { at: iso('05:00'), every: '@hourly' },
