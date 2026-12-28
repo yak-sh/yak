@@ -114,7 +114,6 @@ export let compared = async (
       ),
     )
     return project(read, window, tools, {
-      session,
       results,
       media: await imageContext(g, window, read, blobs),
       inputText: inputText(read, names),

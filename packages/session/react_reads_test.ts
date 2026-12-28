@@ -322,11 +322,6 @@ for (let legacy of [false, true]) {
     assertEquals(requests[1].items, [
       { kind: 'user', text: 'From an unknown sender:\nbegin turn' },
       {
-        kind: 'instruction',
-        text:
-          'From the system:\nThe following tool calls were made by your parent session in the inherited conversation.',
-      },
-      {
         kind: 'call',
         id: 'c',
         name: 'echo',
@@ -338,7 +333,7 @@ for (let legacy of [false, true]) {
         output: 'From the echo tool (call c):\nexact result',
       },
       { kind: 'user', text: 'From an unknown sender:\ninput during tool' },
-      { kind: 'assistant', text: 'From your parent session:\nreply' },
+      { kind: 'assistant', text: 'reply' },
       { kind: 'user', text: 'From an unknown sender:\ntyped current request' },
     ])
   })

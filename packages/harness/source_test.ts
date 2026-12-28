@@ -133,7 +133,7 @@ test('closing a turn identifies the generated system message', () => {
   ok('text' in last && last.text.startsWith('From the system:\n'))
 })
 
-test('inherited assistant history names the parent and its calls while the receiver owns only its output', () => {
+test('inherited history is worded as the parent sent it, so a fork can read the prompt its parent cached', () => {
   let history = [
     line('parent-answer', {
       entry: { session: 'p' },
@@ -150,16 +150,9 @@ test('inherited assistant history names the parent and its calls while the recei
     }),
     line('own', { output: {}, content: { body: 'I finished it.' } }),
   ]
-  let items = project(history, history, tools, { session: 's' })
-  equal(items[0], {
-    kind: 'assistant',
-    text: 'From your parent session:\nI checked it.',
-  })
-  ok(
-    items.some((i) =>
-      'text' in i &&
-      i.text.includes('tool calls were made by your parent session')
-    ),
-  )
+  let items = project(history, history, tools)
+  let inherited = history.slice(0, 3)
+  equal(items.slice(0, 3), project(inherited, inherited, tools))
+  equal(items[0], { kind: 'assistant', text: 'I checked it.' })
   equal(items.at(-1), { kind: 'assistant', text: 'I finished it.' })
 })

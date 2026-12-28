@@ -144,7 +144,8 @@ test('once it has expired, both are sent as they read now', async () => {
   ])
 })
 
-// A parent's request, then two of its fork's: the tools each declared.
+// The last request of a parent that has spoken and called a tool, then two of
+// its fork's.
 let forked = async (expires?: string) => {
   let h = memory()
   let asked: Request[] = []
@@ -161,7 +162,12 @@ let forked = async (expires?: string) => {
       return Promise.resolve({
         id: crypto.randomUUID(),
         model: 'fake',
-        items: [{ kind: 'assistant', text: 'ok' }],
+        items: asked.length == 1
+          ? [
+            { kind: 'assistant', text: 'Looking.' },
+            { kind: 'call', id: 'c', name: 'look', args: '{}' },
+          ]
+          : [{ kind: 'assistant', text: 'ok' }],
         ...expires ? { cacheExpiresAt: expires } : {},
       })
     },
@@ -195,7 +201,7 @@ let forked = async (expires?: string) => {
     await a.idle(child)
   }
   await a.close()
-  return asked
+  return asked.slice(1)
 }
 
 test('a fork leads with the tools its parent sent while that prefix lasts', async () => {
@@ -204,6 +210,7 @@ test('a fork leads with the tools its parent sent while that prefix lasts', asyn
   equal(first.tools, parent.tools)
   equal(second.tools, parent.tools)
   equal(first.instructions, parent.instructions)
+  equal(parent.items.some((i) => i.kind == 'call'), true)
   equal(first.items.slice(0, parent.items.length), parent.items)
 })
 

@@ -1,6 +1,6 @@
 import { Lapsed } from '@yaks/effects/remote-graph'
 import { awaitedSince, taskContext } from './task-session.ts'
-import { compactAsk, summarizing } from './compact_ask.ts'
+import { compactAsk } from './compact_ask.ts'
 import { answeredBy } from './cost.ts'
 import { archive, drop, leaving } from './dropping.ts'
 import { catalog, LOAD, loading, schemas } from './deferred.ts'
@@ -1208,7 +1208,6 @@ let compaction = async (o: {
       results,
       media: o.media,
       history: true,
-      session: o.session,
       inputText: o.inputText,
       projected: (line, items) => {
         let id = line.entity.eid
@@ -1409,7 +1408,6 @@ let summarizeWith = async (
         project(entries, summaryLines(entries, chunk, tasks), tools, {
           results,
           history: true,
-          session: summarizing(parent),
           inputText: await deps.inputText?.(entries),
         }),
       ),
@@ -3060,7 +3058,6 @@ export let react = async (
     anchor: anchorId ? asked!.entity.eid : undefined,
     results,
     media,
-    session,
     inputText: inputs,
     resultUpdatesAsUser: !providerModel.lateResults,
     turnItems,
@@ -3308,7 +3305,6 @@ export let react = async (
         ? project(entries, window, toolEntities, {
           results,
           media,
-          session,
           inputText: inputs,
         })
         : turnItems

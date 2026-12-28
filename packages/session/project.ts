@@ -195,9 +195,6 @@ export let project = (
   tools: Map<Eid, Declared>,
   opts: {
     anchor?: Eid
-    /** The model receiving this history; inherited assistant messages name
-     * their original session rather than posing as this model's output. */
-    session?: Eid
     results?: Map<Eid, string>
     media?: Map<Eid, Item[]>
     history?: boolean
@@ -216,13 +213,6 @@ export let project = (
   } = {},
 ): Item[] => {
   let out: Item[] = []
-  let receiver = opts.session ?? comp(window.at(-1), 'entry')?.session
-  let inherited = (b: Bundle) => {
-    let author = comp(b, 'entry')?.session
-    return receiver && author && receiver != author
-      ? 'your parent session'
-      : undefined
-  }
   let byId = new Map(transcript.map((b) => [b.entity.eid, b]))
   let asks = ordered(transcript).filter((b) => b.ask)
   // A tool can finish (or a person steer) while the provider is answering.
@@ -363,19 +353,13 @@ export let project = (
       out.push(
         message(
           { kind: 'assistant', text: textOf(b) },
-          comp(b, 'entry')?.from as string | undefined ?? inherited(b),
+          comp(b, 'entry')?.from as string | undefined,
         ),
       )
     } else if (kind == 'call' && (!opts.anchor || c?.source != opts.anchor)) {
-      if (inherited(b) && replies.get(String(c?.source))?.[0] == b) {
-        out.push(
-          message({
-            kind: 'instruction',
-            text:
-              'The following tool calls were made by your parent session in the inherited conversation.',
-          }, 'the system'),
-        )
-      }
+      // A fork's inherited lines are worded as its parent sent them, or it
+      // could not read the prompt its parent cached. The words that open the
+      // fork say whose conversation it was.
       out.push({ kind: 'call', ...spelled(b) })
     } else if (kind == 'result') {
       let eid = String(answers(b))
