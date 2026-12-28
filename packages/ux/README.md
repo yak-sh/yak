@@ -39,6 +39,7 @@ never into the one screen that needs it first.
 | a list that says loading, empty or could not load from its query      | `Answer` over `useAnswered`; `useRows` for the rows alone                   |
 | an edit shown at once, put back with the refusal's words if refused   | `useStoreEdit`                                                              |
 | a fold that remembers being open                                      | `Disclosure`, `Fold`                                                        |
+| an entity, a query or an unstored bundle drawn in a reply             | `Part`                                                                      |
 | a row or card with a menu that can ask the Operator about the entity  | [Entity context menus](#entity-context-menus)                               |
 | rows put in order, or an entity moved between lists, by dragging      | `Order`, `drag`                                                             |
 | a table sorted by a column                                            | `Sort` (`@yaks/ux/sort`)                                                    |
@@ -390,6 +391,21 @@ equal(editorViews().every((entry) => entry.view == 'Edit'), true)
 | `drag`, `drags`, `dragged`         | an entity dragged from one list to another                                                                  |
 | `Order`, `orderAt`, `placing`      | a list put in order by dragging its rows; its page eid, and where a dropped row lands                       |
 | `canEdit`, `formatProp`, `reading` | what a value is, pure                                                                                       |
+
+## Part
+
+A **part** is what a reply's `show` block names (@yaks/markdown): an entity by
+its id, the rows of a query, or a bundle that is not stored. `Part` takes the
+part and `entry`, the eid of the entry whose words hold it, and draws each
+through the registry as `Conversation.Part`, or the view the part names.
+
+An unstored bundle holds CamelCase components. It is kept in the page's graph,
+marked `local{}` so it never leaves the page, on the eid `partEid` derives from
+the entry and the name, and what its renderer changes stays there. Its renderer
+registers as `Part` with a `description` and, as `schema`, the component's
+vocabulary entry. What the reader may not read is not drawn; a part nothing can
+draw is its words. A host gives `link` for where a tile goes and `app` for a
+part that reads an app's store.
 
 ## Disclosure
 

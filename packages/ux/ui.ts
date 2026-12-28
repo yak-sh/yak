@@ -11,6 +11,10 @@ import {
   useState,
 } from 'react'
 import { client } from '@yaks/client'
+import type { Part as Spec } from '@yaks/markdown'
+import { parse } from '@yaks/query/core'
+import { type HostRegistry, Registry } from '@yaks/react'
+import { views } from '@yaks/render/views'
 import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { Conversation, conversationAt } from './Conversation.ts'
@@ -241,13 +245,45 @@ let SubmitSample = (): JSX.Element => {
   return h(Submit<object>, props)
 }
 
-// A part drawn from a page graph that declares its own `Sample` component.
-let PartSample = (): JSX.Element => {
-  let vocab = loadVocab([uxDoc, domain])
-  let front = useMemo(
-    () => client(vocab, [], { vault: false, wireVault: false }),
-    [],
-  )
+// Parts drawn from a page graph of its own: a stored `Note`, and a `Sample`
+// that is not stored, whose renderer edits it in place.
+let partDomain = {
+  $defs: {
+    entity: { component: true, type: 'object', wire: false },
+    Note: { component: true, properties: { title: { type: 'string' } } },
+    Sample: {
+      component: true,
+      sync: 'none',
+      properties: { title: { type: 'string' } },
+    },
+  },
+}
+
+let partRegistry: HostRegistry = {
+  renderers: [{
+    view: 'Part',
+    match: parse('.Sample'),
+    description: 'A title to change in place.',
+    schema: partDomain.$defs.Sample,
+    Render: ({ e }: { e: Bundle }) =>
+      h(Edit, { e, comp: 'Sample', prop: 'title' }),
+  }, {
+    view: 'Title',
+    match: parse('.Note'),
+    render: (b, el) => el('span', null, (b.Note as { title: string }).title),
+  }, ...views.renderers],
+}
+
+let NOTE = '5f0c2b1a-7d3e-4c9a-8b21-6e4d9a1f3c70'
+
+let PartSample = ({ part }: { part: Spec }): JSX.Element => {
+  let vocab = useMemo(() => loadVocab([uxDoc, partDomain]), [])
+  // held before the first draw, so a page drawn on the server shows it
+  let front = useMemo(() => {
+    let front = client(vocab, [], { vault: false, wireVault: false })
+    front.mutate([{ entity: { eid: NOTE }, Note: { title: 'Draw the map' } }])
+    return front
+  }, [])
   useEffect(() => () => front.close(), [])
   let host = useMemo((): Host => ({
     vocab,
@@ -255,23 +291,29 @@ let PartSample = (): JSX.Element => {
     drafts: heldDrafts(),
     write: () => {},
     name: (eid) => eid,
-    id: (e) => e.entity.eid,
-    kind: () => 'sample',
+    id: () => 'N-1',
+    kind: () => 'note',
+    link: () => '#Part',
     when: (at) => at,
     find: () => Promise.resolve([]),
   }), [])
   return h(
-    Ux,
-    { host, at: 'guide/Part' },
-    h(Part, {
-      part: {
-        view: 'Tile',
-        bundle: { Sample: { title: 'Draw the map' } },
-        name: 'sample',
-      },
-    }),
+    Registry.Provider,
+    { value: partRegistry },
+    h(Ux, { host, at: 'guide/Part' }, h(Part, { part, entry: 'guide' })),
   )
 }
+
+let PARTS: [string, Spec][] = [
+  ['An entity, by its id', { id: NOTE }],
+  ['The rows of a query', { query: '.Note' }],
+  ['A query that answers nothing', { query: '.Note .Note.title=none' }],
+  ['A bundle not yet stored, changed on the page', {
+    bundle: { Sample: { title: 'Name the village' } },
+    name: 'village',
+  }],
+  ['A part the page cannot read, as its words', { app: 'garden', query: '.x' }],
+]
 
 // Specimen drafts belong to the guide; an app supplies its persistent desk.
 let Sample = (
@@ -341,7 +383,11 @@ export let kit: Kit = defineKit({
       Component: Part,
       description:
         'A part of a reply, drawn in place: an entity, a query’s rows, or a bundle not yet stored.',
-      specimens: () => [['Part, a bundle not yet stored', h(PartSample, {})]],
+      specimens: () =>
+        PARTS.map(([said, part]) => [
+          said,
+          h('div', {}, h(PartSample, { part })),
+        ]),
       state: [],
     },
     Disclosure: {

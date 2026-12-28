@@ -221,5 +221,5 @@ export {
   useConversation,
 } from './useConversation.ts'
 
-// @ask Part "Draw a part of a reply in place: a stored entity, a query's rows, or a bundle not yet stored."
+// @ask Part "Draw a part of a reply in place: a stored entity, a query's rows, or a bundle not stored."
 export { Part, partEid } from './Part.ts'

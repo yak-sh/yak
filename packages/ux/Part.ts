@@ -1,9 +1,16 @@
 /**
  * A part of a reply, drawn in place (@yaks/markdown's `show` block): a stored
- * entity by its id in its `Conversation.Part` view, the rows of a query, or a
- * bundle the page has not stored, kept in the page's graph under an eid derived
- * from its entry and name. What the reader may not read is not drawn; a query's
- * loading and empty states are shown.
+ * entity by its id, the rows of a query, or a bundle that is not stored. Each
+ * draws through the registry as `Conversation.Part`, unless the part names a
+ * view.
+ *
+ * An unstored bundle holds CamelCase components (./vocab.json). It is kept in
+ * the page's graph, marked `local{}` so it never leaves the page, on an eid
+ * derived from its entry and name, and what a person changes in it stays
+ * there.
+ *
+ * What the reader may not read is not drawn. A part nothing can draw (a query
+ * the page cannot read, a component with no renderer) is its words.
  *
  * @module
  */
@@ -15,23 +22,33 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useMemo,
+  useState,
 } from 'react'
+import { entire } from '@yaks/client/named'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
+import { parse } from '@yaks/id'
 import type { Part as Spec } from '@yaks/markdown'
 import { type HostRegistry, Registry, render } from '@yaks/react'
+import { resolve } from '@yaks/render'
 import { views } from '@yaks/render/views'
 import { Rows } from '@yaks/ui/Rows'
 import { Answer } from './Answer.ts'
-import { type Host, useHost } from './host.ts'
+import { type Front, type Host, useHost, Ux } from './host.ts'
 import { useAnswered } from './rows.ts'
 
 /** A part that is a bundle the page has not stored. */
 type Unstored = { bundle: Record<string, unknown>; name?: string }
 
-/** The eid an unstored part is kept under, derived from its entry and name. */
-export let partEid = (part: Unstored): string =>
-  derivedEid(['Part', part.name ?? '', JSON.stringify(part.bundle)].join('|'))
+/** The eid an unstored part is kept under, derived from the entry it is in and
+ * the name it was given, or from what it holds when it was given none. */
+export let partEid = (entry: string, part: Unstored): string =>
+  derivedEid(
+    ['Part', entry, part.name ?? JSON.stringify(part.bundle)].join('|'),
+  )
+
+let VIEW = 'Conversation.Part'
 
 // The registry the page draws with, else the views every entity has.
 let useRegistry = (): HostRegistry =>
@@ -48,20 +65,56 @@ let drawn = (
     id: host.id,
     kind: host.kind,
     name: host.name,
+    link: host.link,
     when: host.when,
     get: (eid: string) => host.front.ent(eid),
     show: (next: Bundle, v: string) => drawn(host, registry, next, v),
   })
 
-type FoundProps = { query: string; view: string; listed: boolean }
+let words = (said: string): ReactNode => h('code', null, said)
 
-// The rows a query answers, each drawn as the view says. A refused read draws
-// nothing: the reader may not read it.
-let Found = ({ query, view, listed }: FoundProps): JSX.Element => {
+// A query the page's graph cannot read throws where it is asked; answered so,
+// it is told apart from one the server refused.
+let UNREADABLE = 'unreadable'
+let asking = (front: Front): Pick<Front, 'watch'> => ({
+  watch: (query) => {
+    try {
+      return front.watch(query)
+    } catch {
+      return { value: [], refused: UNREADABLE, subscribe: () => () => {} }
+    }
+  },
+})
+
+// The query for one entity. A person's id (`T-9`) is asked as the number and
+// letter it stores, which a page's graph can match.
+let one = (id: string): string => {
+  let said = parse(id)
+  return said?.prefix
+    ? `.entity.num=${said.num}&.entity.prefix=${said.prefix}&*`
+    : `.entity.eid=${id}&*`
+}
+
+type FoundProps = {
+  front: Front
+  query: string
+  view: string
+  listed: boolean
+  said: string
+}
+
+// The rows a query answers, each drawn as the view says.
+let Found = (
+  { front, query, view, listed, said }: FoundProps,
+): ReactNode => {
   let host = useHost()
   let registry = useRegistry()
-  let answered = useAnswered(host.front, query)
-  if (answered.refused !== undefined) return h(Fragment, {})
+  let asked = useMemo(() => asking(front), [front])
+  let answered = useAnswered(asked, query)
+  if (answered.refused == UNREADABLE) return words(said)
+  // One the reader may not read is refused, or answers no rows.
+  if (answered.refused !== undefined) return null
+  if (!listed && answered.ready && !answered.rows.length) return null
   return h(Answer<Bundle>, {
     answered,
     empty: 'Nothing here.',
@@ -80,36 +133,80 @@ let Found = ({ query, view, listed }: FoundProps): JSX.Element => {
   })
 }
 
-// A bundle the page keeps under its derived eid, then reads back as a stored one.
-let Bundled = (
-  { part, view }: { part: Unstored; view: string },
-): JSX.Element => {
+type BundledProps = { part: Unstored; entry: string; view?: string }
+
+// An unstored bundle, drawn as the page holds it, and as it was written until
+// it does.
+let Bundled = ({ part, entry, view }: BundledProps): ReactNode => {
   let host = useHost()
-  let eid = partEid(part)
+  let registry = useRegistry()
+  let eid = partEid(entry, part)
   let { entity: _, ...components } = part.bundle
+  let names = Object.keys(components)
+  let said = part.name ?? (names.join(' ') || 'part')
+  let written = { ...components, local: {}, entity: { eid } } as Bundle
+  let [held] = useAnswered(host.front, `.entity.eid=${eid}&.local&*`).rows
+  let [refused, setRefused] = useState(false)
+  // a stored component would join the page's own rows of that kind
+  let ux = names.length > 0 && names.every((name) => /^[A-Z]/.test(name))
   useEffect(() => {
-    void host.front.mutate([{ ...components, entity: { eid } }] as Bundle[])
-  }, [eid])
-  return h(Found, { query: `.entity.eid=${eid}`, view, listed: false })
+    // what the page already holds has what the person changed
+    if (!ux || host.front.ent(eid)) return
+    void Promise.resolve()
+      .then(() => host.front.mutate([written]))
+      .catch(() => setRefused(true))
+  }, [eid, ux])
+  // what its own controls change stays on the page
+  let own = useMemo((): Host => ({
+    ...host,
+    write: (b) =>
+      b.entity.eid == eid && !b.Refused
+        ? host.front.mutate([{ ...b, local: {} }])
+        : host.write(b),
+  }), [host, eid])
+  let row = held ?? written
+  let as = view ?? VIEW
+  // the views every entity has would say nothing of a row nobody stored
+  if (
+    !ux || refused ||
+    (!view && resolve(registry, row, as, host.vocab)?.match === true)
+  ) return words(said)
+  return h(Ux, { host: own }, drawn(own, registry, row, as))
 }
 
-/** A reply's part, drawn in place: an entity by its id, the rows of a query,
- * or a bundle that is not stored, which takes the view named for its component. */
-export let Part = ({ part }: { part: Spec }): JSX.Element => {
+/** A reply's part, drawn in place. `entry` is the eid of the entry whose words
+ * hold it. */
+export let Part = (
+  props: { part: Spec; entry: string },
+): JSX.Element => h(Fragment, {}, h(Placed, props))
+
+let Placed = (
+  { part, entry }: { part: Spec; entry: string },
+): ReactNode => {
+  let host = useHost()
+  if ('bundle' in part) {
+    return h(Bundled, { part, entry, view: part.view })
+  }
+  let view = part.view ?? VIEW
   if ('id' in part) {
+    let query = one(part.id)
     return h(Found, {
-      query: `.entity.eid=${part.id}`,
-      view: part.view ?? 'Conversation.Part',
+      front: host.front,
+      query,
+      view,
       listed: false,
+      said: part.id,
     })
   }
-  if ('query' in part) {
-    return h(Found, {
-      query: part.query,
-      view: part.view ?? 'Conversation.Part',
+  let said = part.app ? `${part.app}: ${part.query}` : part.query
+  let front = part.app ? host.app?.(part.app) : host.front
+  return front
+    ? h(Found, {
+      front,
+      query: entire(part.query),
+      view,
       listed: true,
+      said,
     })
-  }
-  let name = Object.keys(part.bundle).find((k) => k != 'entity') ?? 'Part'
-  return h(Bundled, { part, view: part.view ?? name })
+    : words(said)
 }

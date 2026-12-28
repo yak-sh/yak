@@ -379,6 +379,10 @@ export let views: Registry = define([
     render: part,
     description:
       'An entity as a tile: its id, title and status, linked to its page.',
+    schema: {
+      type: 'string',
+      description: 'An entity’s id (T-123) or a query (.task .limit=5).',
+    },
   },
   { view: 'Inline', match: true, render: inline },
   { view: 'Facts', match: true, render: facts },

@@ -54,7 +54,9 @@ export type Registration = {
   view: string
   namespace?: Namespace
   match: Query | true
-  /** What the view draws, for a model to choose it by, and what it takes. */
+  /** What the view draws, for a model to choose it by, and the JSON Schema of
+   * what it takes. A renderer of an unstored component (@yaks/ux `Part`) takes
+   * that component's vocab.json entry. */
   description?: string
   schema?: unknown
   /** Additional entities this view reads, supplied by the host. */

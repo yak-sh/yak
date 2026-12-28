@@ -89,6 +89,13 @@ export type Host = {
   write: (b: Bundle) => unknown
   /** what to call the entity an eid names */
   name: (eid: string) => string
+  /** where a link to the entity an eid names goes; absent where nothing
+   * links */
+  link?: (eid: string) => string | undefined
+  /** an app's store, by the app's name, for a part that reads there
+   * (./Part.ts), the same one each time it is asked; without it such a part
+   * is drawn as its words */
+  app?: (name: string) => Front | undefined
   /** the id a person reads: `T-9` */
   id: (b: Bundle) => string
   /** the kind it displays as: `task` */

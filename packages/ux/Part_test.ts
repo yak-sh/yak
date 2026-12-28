@@ -1,16 +1,140 @@
-/** An unstored part is kept under the eid its entry and name derive. */
-import { equal, test } from '@yaks/testing'
-import { partEid } from './Part.ts'
+/** A reply's parts, drawn from the page's graph. */
+import { assert, assertEquals } from '@std/assert'
+import { parseHTML } from 'linkedom'
+import { createElement as h } from 'react'
+import { client } from '@yaks/client'
+import { docs as idDocs } from '@yaks/id/vocab'
+import { type HostRegistry, Registry } from '@yaks/react'
+import { render } from '@yaks/react/draw'
+import type { Part as Spec } from '@yaks/markdown'
+import { parse } from '@yaks/query/core'
+import { views } from '@yaks/render/views'
+import { test, tick, until } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import type { Bundle } from '@yaks/graph'
+import { frames } from '../preact/draw.ts'
+import { type Host, Part, partEid, useHost, Ux } from './mod.ts'
+import { heldDrafts } from './host.ts'
+import { docs } from './vocab.ts'
 
-test('an unstored part is kept under the eid its entry and name derive', () => {
-  let a = partEid({ bundle: { Task: { title: 'x' } }, name: 'draft' })
-  equal(a, partEid({ bundle: { Task: { title: 'x' } }, name: 'draft' }))
-  equal(
-    a == partEid({ bundle: { Task: { title: 'x' } }, name: 'other' }),
-    false,
-  )
-  equal(
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(a),
-    true,
-  )
+let vocab = loadVocab([...docs, ...idDocs, {
+  $defs: {
+    entity: { component: true, type: 'object', wire: false },
+    task: { component: true, properties: { title: { type: 'string' } } },
+    Dial: {
+      component: true,
+      sync: 'none',
+      properties: { value: { type: 'number' } },
+    },
+  },
+}])
+let T = '6f1d2c3a-0000-4000-8000-000000000001'
+let ENTRY = '6f1d2c3a-0000-4000-8000-000000000002'
+
+// A dial's own renderer: its value, and a press that turns it up.
+let registry: HostRegistry = {
+  renderers: [
+    { view: 'Part', match: parse('.Dial'), Render: (p) => h(Turn, p) },
+    ...views.renderers,
+  ],
+}
+let Turn = ({ e: b }: { e: Bundle }) => {
+  let { write } = useHost()
+  let at = (b.Dial as { value: number }).value
+  return h('button', {
+    onClick: () => write({ entity: b.entity, Dial: { value: at + 1 } }),
+  }, String(at))
+}
+
+let page = () => {
+  let { window, document } = parseHTML('<main></main>')
+  Object.assign(globalThis, { document, Event: window.Event })
+  frames((f) => setTimeout(f))
+  let front = client(vocab, [], { vault: false, wireVault: false })
+  front.mutate([{
+    entity: { eid: T, num: 9, prefix: 'T' },
+    task: { title: 'x' },
+  }])
+  let sent: unknown[] = []
+  let host: Host = {
+    vocab,
+    front,
+    drafts: heldDrafts(),
+    write: (b) => void sent.push(b),
+    name: (eid) => eid,
+    id: (b) => `T-${b.entity.num}`,
+    kind: () => 'task',
+    link: (eid) => `/e/${eid}`,
+    when: (at) => at,
+    find: () => Promise.resolve([]),
+  }
+  let root = document.querySelector('main')!
+  return {
+    front,
+    sent,
+    root,
+    draw: (part: Spec) =>
+      render(
+        h(
+          Registry.Provider,
+          { value: registry },
+          h(Ux, { host }, h(Part, { part, entry: ENTRY })),
+        ),
+        root,
+      ),
+    [Symbol.dispose]: () => {
+      render(null, root)
+      front.close()
+    },
+  }
+}
+
+test('an entity is drawn by the id a person reads, linked', async () => {
+  using p = page()
+  p.draw({ id: 'T-9' })
+  await until(() => p.root.querySelector('a'))
+  assertEquals(p.root.querySelector('a')!.getAttribute('href'), `/e/${T}`)
+})
+
+test('an entity that is not there draws nothing, an empty query says so', async () => {
+  using p = page()
+  p.draw({ id: 'D-9' })
+  await tick()
+  assertEquals(p.root.textContent, '')
+  p.draw({ query: '.task .task.title=none' })
+  await until(() => p.root.textContent == 'Nothing here.')
+  p.draw({ query: '.task' })
+  await until(() => p.root.querySelector('a'))
+})
+
+test('a part the page cannot read is its words', async () => {
+  using p = page()
+  for (
+    let part of [{ query: '.task.nosuch=1' }, { app: 'a', query: '.task' }]
+  ) {
+    p.draw(part)
+    await until(() => p.root.querySelector('code'))
+  }
+})
+
+test('an unstored part stays on the page, with what was changed', async () => {
+  using p = page()
+  let part = { bundle: { Dial: { value: 5 } }, name: 'rate' }
+  p.draw(part)
+  let eid = partEid(ENTRY, part)
+  await until(() => p.front.ent(eid))
+  assert(p.front.ent(eid)!.local)
+  p.root.querySelector('button')!.click()
+  await until(() => p.root.textContent == '6')
+  render(null, p.root)
+  p.draw(part)
+  await until(() => p.root.textContent == '6')
+  assertEquals(p.sent, [])
+})
+
+test('a stored component is not taken as an unstored part', async () => {
+  using p = page()
+  p.draw({ bundle: { task: { title: 'y' } } })
+  await until(() => p.root.querySelector('code'))
+  assertEquals(p.front.read('.task').length, 1)
 })
