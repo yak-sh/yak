@@ -182,7 +182,9 @@ A look of the app's own, skeuomorphic or plain, is its theme. Set the tokens in
 - colors by role: `--bg`, `--surface`, `--card`, `--text`, `--muted`,
   `--accent`, `--border`, `--border2`
 - type and shape: `--font`, `--size`, `--small`, `--radius`, `--shadow`, `--gap`
-- buttons: `--button-fill` and `--button-padding`
+- buttons: `--button-fill` and `--button-padding`; the primary button
+  (`mod="go"`) is filled with `--accent`, its words white or black, whichever
+  reads on it
 - control height: `--control-height`, which every button, field and select
   stands at, and `--control-small`; a row of smaller controls sets
   `--control-height: var(--control-small)`; on a touch screen both are 44px

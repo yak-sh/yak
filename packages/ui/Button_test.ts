@@ -55,6 +55,8 @@ let flat = (rules: CSSRuleList, parent?: string): Rule[] =>
   [...rules].flatMap((rule) => {
     if (rule.type == 4) return []
     if (!('selectorText' in rule)) {
+      // An @supports block: what is read here is what every browser takes.
+      if (!parent) return []
       return [{ selector: parent!, style: (rule as CSSStyleRule).style }]
     }
     let { selectorText: own, style, cssRules } = rule as CSSStyleRule
@@ -130,4 +132,21 @@ test('a coloured primary button carries its fill to the edge', async () => {
     worn('Button Button-go Button-danger', clover).border,
     'var(--negative)',
   )
+})
+
+test('a primary button’s words read at AA on a fill of any luminance', () => {
+  let ink =
+    kit.match(/--button-ink: color\(from var\(--button-fill\)[^;]+;/)![0]
+  let slopes = [...ink.matchAll(/\((\.\d+) - y\) \* ([\de]+), 1\)/g)]
+    .map(([, turn, gain]) => `${turn} ${gain}`)
+  assertEquals(slopes.length, 3)
+  assertEquals(new Set(slopes).size, 1)
+  let [turn, gain] = slopes[0].split(' ').map(Number)
+  let contrast = (y: number) => {
+    let words = Math.min(1, Math.max(0, (turn - y) * gain))
+    return (Math.max(y, words) + .05) / (Math.min(y, words) + .05)
+  }
+  let faint = Array.from({ length: 100_001 }, (_, i) => i / 100_000)
+    .filter((y) => contrast(y) < 4.5)
+  assertEquals(faint, [])
 })

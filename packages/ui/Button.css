@@ -98,6 +98,20 @@
   --button-fill: var(--accent);
   background: var(--button-fill);
 }
+/* Its words are white or black, whichever reads on its own fill, so at rest
+   they stay at AA when a theme moves the page's ground or the accent alone.
+   `y` is the fill's luminance, and at .179 white and black read equally well;
+   the steep slope there leaves no fill a grey between them. A browser that
+   cannot take a light-dark() pair apart, as the accent is, keeps the ground's
+   colour, above. */
+@supports (color: color(from light-dark(red, red) xyz-d65 x y z / 1)) {
+  .Button-go {
+    --button-ink: color(from var(--button-fill) xyz-d65
+      calc(.9505 * clamp(0, (.179 - y) * 1e9, 1))
+      clamp(0, (.179 - y) * 1e9, 1)
+      calc(1.089 * clamp(0, (.179 - y) * 1e9, 1)) / 1);
+  }
+}
 /* a glyph that waits for the pointer */
 .Button-quiet {
   --press-shadow: none;
