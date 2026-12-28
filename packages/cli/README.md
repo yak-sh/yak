@@ -1812,13 +1812,19 @@ a web given `--ready` leaves once a newer instance of its role is ready
 `Restart=on-failure`: restarted, it would supersede the unit it left to. The
 hook skips replacement when the user manager is shutting down.
 
+Install `yak-unit-worker.conf` as `worker.conf` in `yak-work@.service.d` and
+`yak-mail@.service.d`. Every `yak work` gives itself up to 350 seconds to stop
+and hand its claims back (./drain.ts), so systemd must wait longer than that
+before it kills one, whichever roles it serves.
+
 Install `yak-unit-failure.conf` as `tracker.conf` in each user unit template's
 drop-in directory (`yak-web@.service.d`, `yak-work@.service.d`,
-`yak-tracker@.service.d`, and `yak-tracker-web@.service.d`). The report runs
-after the template's own `ExecStopPost` lines, and systemd skips it when one of
-them fails, so each carries `-` (`ExecStopPost=-/usr/bin/rm -f …`). The config
-must name the spool consumed by tracker intake. Reload the user manager after
-installing the drop-ins; use `yak restart` for a ready-first handover.
+`yak-mail@.service.d`, `yak-tracker@.service.d`, and
+`yak-tracker-web@.service.d`). The report runs after the template's own
+`ExecStopPost` lines, and systemd skips it when one of them fails, so each
+carries `-` (`ExecStopPost=-/usr/bin/rm -f …`). The config must name the spool
+consumed by tracker intake. Reload the user manager after installing the
+drop-ins; use `yak restart` for a ready-first handover.
 
 The same drop-in sets `CollectMode=inactive-or-failed`. Each handover starts a
 new instance, so without it every failed one stays in

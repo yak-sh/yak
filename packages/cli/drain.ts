@@ -68,8 +68,9 @@ export let drain = async (
 /** How long a supervised worker's session steps may go on once it starts
  * leaving (ms). Its replacement is already up and taking new work, so the wait
  * holds nothing back. A step cut off is asked again from its start, and at
- * high effort one often thinks for minutes. The unit's `TimeoutStopSec` is
- * longer than this and {@link bound}'s minute together. */
+ * high effort one often thinks for minutes. The unit's `TimeoutStopSec`
+ * (./yak-unit-worker.conf) is longer than this and {@link bound}'s minute
+ * together. */
 export let GRACE = 300_000
 
 // The worker's whole shutdown budget is the steps' grace and 50 seconds for
