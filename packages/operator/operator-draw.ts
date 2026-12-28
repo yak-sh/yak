@@ -1846,9 +1846,14 @@ export let put = <
   let next = [...held]
   if (at >= 0) next[at] = line
   else {
-    at = (line.anchored || line.is == 'helper') && line.seq != null
-      ? next.findIndex((l) => l.seq != null && l.seq > line.seq!)
-      : -1
+    // Work kept at its launch point can come before the words said ahead of
+    // it, so either one new goes by its place in the transcript.
+    let placed = (l: T) => l.anchored || l.is == 'helper'
+    at = line.seq == null
+      ? -1
+      : next.findIndex((l) =>
+        l.seq != null && l.seq > line.seq! && (placed(line) || placed(l))
+      )
     if (at < 0) at = next.length
     next.splice(at, 0, line)
   }

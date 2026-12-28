@@ -617,6 +617,20 @@ test('work first seen after a reply is inserted at the launch point', () => {
   assertEquals(put(put(held, work), work).map((l) => l.id), ['launch', 'reply'])
 })
 
+test('words that land after the work they led to go before it', () => {
+  type Placed = { id: string; seq: number; anchored?: boolean }
+  let work: Placed = { id: 'launch', seq: 3, anchored: true }
+  let held = put<Placed>([{ id: 'ask', seq: 1 }], work)
+  let said = put(held, { id: 'words', seq: 2 })
+  assertEquals(said.map((l) => l.id), ['ask', 'words', 'launch'])
+  assertEquals(put(said, { id: 'reply', seq: 4 }).map((l) => l.id), [
+    'ask',
+    'words',
+    'launch',
+    'reply',
+  ])
+})
+
 test('a closed run of steps names the newest step and how many more', () => {
   let names = (t: string) =>
     t == toolEid('app_files')
