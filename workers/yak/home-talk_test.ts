@@ -6,6 +6,7 @@ import { COOKIE } from '@yaks/platform/cookie'
 import { homePanel, START } from '@yaks/platform/routes'
 import { PANEL } from '@yaks/operator/operator-panel'
 import { fresh } from './probe.ts'
+import { mailed } from '../../packages/cloudflare-mail/testing.ts'
 
 let k = await fresh({})
 let BROWSER =
@@ -20,10 +21,11 @@ let said = await k.at(k.host, START, {
   },
   body: new URLSearchParams({ say: 'A sign-up sheet' }).toString(),
 })
-let cookie =
-  said.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`))?.split(
+let sessionOf = (r: Response) =>
+  r.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`))?.split(
     ';',
   )[0] ?? ''
+let cookie = sessionOf(said)
 let answer = await said.json() as {
   chat: string
   panel: string
@@ -73,4 +75,33 @@ test('the frame opens their conversation, with the words they sent, and no one e
   let other = await frame(at.pathname + at.search, '')
   await other.body?.cancel()
   ok(!other.headers.get('location')?.includes('ticket='))
+})
+
+test('their email and its code keep the space, and the frame opens on the new sign-in', async () => {
+  let form = (path: string, fields: Record<string, string>, with_: string) =>
+    k.at(k.host, path, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        'user-agent': BROWSER,
+        cookie: with_,
+      },
+      body: new URLSearchParams(fields).toString(),
+    })
+  let address = 'kept@example.com'
+  let asked = await form('/login', { address, return: answer.chat }, cookie)
+  await asked.body?.cancel()
+  let held = sessionOf(asked) || cookie
+  let inn = await form('/login/code', {
+    address,
+    code: await mailed(k, address),
+    return: answer.chat,
+  }, held)
+  await inn.body?.cancel()
+  equal(inn.headers.get('location'), answer.chat)
+  let at = new URL(answer.panel)
+  let launched = await frame(at.pathname + at.search, sessionOf(inn) || held)
+  await launched.body?.cancel()
+  ok(launched.headers.get('location')?.includes('ticket='))
 })

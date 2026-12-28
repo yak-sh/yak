@@ -21,7 +21,31 @@ export let door = (html, at, doc = document) => {
   if (new URL(at).pathname.split('/')[1] != 'login') return null
   let words = new DOMParser().parseFromString(html, 'text/html')
     .querySelector('.Door_Words')
-  return words && doc.importNode(words, true)
+  if (!words) return null
+  let shown = doc.importNode(words, true)
+  // In a conversation it is a step, not a page: its title is a line, and
+  // nothing in it leads away.
+  for (let title of shown.querySelectorAll('h1')) {
+    let line = doc.createElement('p')
+    line.className = 'Home_TalkDoorTitle'
+    line.textContent = title.textContent
+    title.replaceWith(line)
+  }
+  for (let link of shown.querySelectorAll('a[href]')) {
+    if (new URL(link.getAttribute('href'), at).pathname == '/') {
+      ;(link.closest('p') ?? link).remove()
+    }
+  }
+  shown.querySelector('.Hello_Kicker')?.remove()
+  return shown
+}
+
+/** Where the app `app` of the space a panel's address names is live. */
+export let appAt = (panel, app, host = location.hostname) => {
+  let space = new URL(panel).searchParams.get('home')
+  return /^[a-z0-9-]+$/.test(app) && space
+    ? `https://${space}.${host}/${app}/`
+    : null
 }
 
 export let talk = (root) => {
@@ -30,11 +54,20 @@ export let talk = (root) => {
   let box = form?.querySelector('[name=say]')
   if (!form || !box) return
   let doc = root.ownerDocument
-  let says = at.querySelector('.Home_TalkSays')
+  let says = at.querySelector('.Home_TalkLine')
+  let starts = at.querySelector('.Home_TalkStarts')
+  for (let start of at.querySelectorAll('[data-talk-start]')) {
+    start.addEventListener('click', () => {
+      box.value = start.textContent
+      box.dispatchEvent(new Event('input', { bubbles: true }))
+      box.focus()
+    })
+  }
   let now = at.querySelector('[data-talk-now]')
   let keep = at.querySelector('[data-talk-keep]')
   let kept = at.querySelector('[data-talk-kept]')
   let refused = at.querySelector('[data-talk-refused]')
+  let made = at.querySelector('[data-talk-app]')
   let mine = doc.createElement('p')
   mine.className = 'Chat_Bubble Chat_Bubble-you Home_TalkMine'
 
@@ -45,7 +78,7 @@ export let talk = (root) => {
   let open = ({ chat, panel, newcomer }) => {
     let frame = doc.createElement('iframe')
     frame.className = 'Home_TalkFrame'
-    frame.title = says?.textContent ?? ''
+    frame.title = at.querySelector('.Home_TalkName')?.textContent ?? ''
     frame.referrerPolicy = 'no-referrer'
     frame.setAttribute(
       'sandbox',
@@ -65,7 +98,7 @@ export let talk = (root) => {
       if (!asked) return
       clearTimeout(late)
       if (asked.type == 'ready') {
-        for (let el of [says, mine, now, form]) shown(el, false)
+        for (let el of [says, starts, mine, now, form]) shown(el, false)
         shown(frame)
         at.dataset.talking = ''
         tell(viewing(null))
@@ -79,14 +112,28 @@ export let talk = (root) => {
       else if (['signin', 'problem', 'full'].includes(asked.type)) {
         location.assign(chat)
       } else if (asked.type == 'go') {
-        // The app it built opens beside the whole conversation.
-        let app = event.data.to?.app
-        if (event.data.chosen !== true || typeof app != 'string') return
-        let to = new URL(chat)
-        to.searchParams.set('app', app)
-        globalThis.open(to.href, '_blank', 'noopener')
+        // The app it built is shown here, under the conversation.
+        let to = event.data.to
+        let live = ['app', 'draft'].includes(to?.kind) &&
+          typeof to.app == 'string' && appAt(panel, to.app)
+        if (live) return show(live)
+        if (event.data.chosen === true) location.assign(chat)
       }
     })
+    let app = null
+    let show = (live) => {
+      if (!made) return void globalThis.open(live, '_blank', 'noopener')
+      if (app?.src == live) return app.scrollIntoView({ block: 'nearest' })
+      app?.remove()
+      app = doc.createElement('iframe')
+      app.className = 'Home_TalkFrame Home_TalkApp'
+      app.title = made.textContent.trim()
+      app.src = live
+      made.querySelector('a')?.setAttribute('href', live)
+      shown(made)
+      made.after(app)
+      app.scrollIntoView({ block: 'nearest' })
+    }
     // above the email row, so the conversation stays where the box was
     form.after(frame)
     reload()
@@ -147,6 +194,7 @@ export let talk = (root) => {
     mine.textContent = box.value.trim()
     form.before(mine)
     shown(form, false)
+    shown(starts, false)
     shown(refused, false)
     shown(now)
     let answer
@@ -169,6 +217,7 @@ export let talk = (root) => {
     mine.remove()
     shown(now, false)
     shown(form)
+    shown(starts)
     if (refused) {
       refused.textContent = said?.error?.message ?? refused.textContent
       shown(refused)

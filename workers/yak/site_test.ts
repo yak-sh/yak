@@ -825,9 +825,9 @@ test('every public page hands a stranger sign-in, never /connect', () => {
 test("a home page's box posts an idea to be built", () => {
   for (
     let [name, button, field, org] of [
-      ['index.html', 'Build my app', 'textarea'],
+      ['index.html', 'Send', 'textarea'],
       ['build.html', 'Build my app', 'textarea'],
-      ['clubs.html', 'Build my club site', 'textarea'],
+      ['clubs.html', 'Send', 'textarea'],
       ['churches.html', 'Build my site free', 'input', 'church'],
       ['organizations.html', 'Build a free preview', 'input', 'organization'],
     ]

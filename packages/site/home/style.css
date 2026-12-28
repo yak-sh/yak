@@ -127,53 +127,125 @@
   align-items: end;
 }
 
-/* The hero's box is a conversation: the assistant speaks first, in a bubble
-   of the phone's, and the box under it is the visitor's answer (talk.js). */
+/* The hero's box is a conversation in one panel: who speaks and the line
+   they open with, a few first messages to tap, and the message box with
+   Send. Once the words are sent the conversation itself stands here
+   (talk.js). */
 .Home_Talk {
   display: grid;
   gap: .7rem;
   max-width: 40rem;
+  padding: .9rem;
+  border: 1px solid light-dark(#34446325, #f1f1f822);
+  border-radius: 1.1rem;
+  background: light-dark(#fafbffd9, #222e40d9);
+  box-shadow: 0 2px 10px light-dark(#34446318, #0e152150);
 }
 
 .Home_Talk > [hidden] {
   display: none;
 }
 
+.Home_TalkLine {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .6rem;
+  align-items: start;
+}
+
+.Home_TalkWho {
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+}
+
+.Home_TalkName {
+  font-size: var(--small);
+}
+
+.Home_TalkSays {
+  margin: .1rem 0 0;
+  line-height: 1.4;
+}
+
+.Home_TalkStarts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.Home_TalkStart {
+  --radius: 1.5rem;
+  font-size: var(--small);
+}
+
+/* On a narrow page the first messages are one row that scrolls sideways, so
+   the message box stays on the first screen. */
+@media (max-width: 30rem) {
+  .Home_Talk {
+    gap: .5rem;
+    padding: .7rem;
+  }
+
+  .Home_TalkStarts {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -.7rem;
+    padding: 0 .7rem .35rem;
+  }
+
+  .Home_TalkStart {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
 .Home_Talk > .Chat_Bubble {
-  --theirs: light-dark(#e6eef8, #344257);
-  --mine: light-dark(#fde7ec, #57344a);
-  margin: 0 0 .25rem;
+  --mine: light-dark(#f6e2cc, #57344a);
+  margin: 0;
   padding: .6rem .9rem;
   border-radius: .95rem;
   color: var(--text);
-  font-weight: 700;
   line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.Home_Talk > .Chat_Bubble::after {
+  content: none;
 }
 
 .Home_TalkNow {
   margin: 0;
 }
 
-@media (max-width: 30rem) {
-  .Home_Talk {
-    gap: .5rem;
-  }
-
-  .Home_Talk > .Chat_Bubble {
-    margin: 0;
-    padding: .5rem .8rem;
-    font-size: var(--small);
-  }
-}
-
 .Home_TalkFrame {
   width: 100%;
   height: min(30rem, 70dvh);
+  border: 0;
+  border-radius: .7rem;
+  background: transparent;
+}
+
+.Home_TalkApp {
   border: 1px solid light-dark(#34446325, #f1f1f822);
-  border-radius: .95rem;
   background: var(--bg);
+}
+
+.Home_TalkDoorTitle {
+  margin: 0;
+  font-weight: 700;
+}
+
+.Home_TalkDoor {
+  display: grid;
+  gap: .5rem;
+}
+
+.Home_Story .Home_TalkNow a {
+  color: var(--sky-accent);
+  font-weight: 700;
 }
 
 .Home_Keep .Form_Field {
@@ -1271,16 +1343,6 @@
   .Home_Features,
   .Home_Details {
     min-width: 0;
-  }
-}
-
-@media (max-width: 30rem) {
-  .Home_Ask-hero .Home_Field {
-    grid-column: 1 / -1;
-  }
-
-  .Home_Ask-hero .Home_Build {
-    grid-column: 2;
   }
 }
 

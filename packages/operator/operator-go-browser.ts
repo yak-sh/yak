@@ -64,7 +64,15 @@ export let goNotice = (
   close.className = 'Button Button-plain'
   close.textContent = 'Dismiss'
   close.onclick = () => void leave(card).then(gone)
-  card.append('The Operator has a view ready. ', link, ' ', close)
+  // By the name the conversation shows, which a person who never met the
+  // word Operator knows it by.
+  let name = doc.documentElement.dataset.operatorName
+  card.append(
+    name ? `${name} has something ready for you. ` : 'It’s ready. ',
+    link,
+    ' ',
+    close,
+  )
   region.replaceChildren(card)
 }
 

@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react'
 import {
   Button,
   Card,
+  Composer,
   Copy as Copyable,
   Field,
   Form,
@@ -31,6 +32,11 @@ import { Phone, Picks, type Told } from './phone.tsx'
 import { FEATURES, RUN } from './parts.ts'
 import { Change, People, type Pictures, Scene, Services } from './scenes.tsx'
 import type { Copy } from './words.ts'
+import { Idle } from '../mascot.ts'
+import { url } from '@yaks/platform/host'
+
+// Where the site's own pictures are, wherever the page is served.
+let SITE: string = url({})
 
 export { FEATURES } from './parts.ts'
 
@@ -89,25 +95,50 @@ let Ask = (
   },
 ): ReactElement => {
   let main = id == 'say'
+  // The hero's box is a message box: the field and Send in one row.
+  if (main) {
+    return (
+      <Composer
+        as='form'
+        className='Home_Ask Home_Ask-hero'
+        method='post'
+        action={action}
+      >
+        <p className='Home_AskSays' />
+        <Composer.Field
+          className='Home_Field'
+          lines
+          id={id}
+          name='say'
+          required
+          maxLength={4000}
+          {...copy.attr('placeholder', 'home.hello.box')}
+        />
+        <Composer.Send
+          className='Home_Build'
+          type='submit'
+          data-cta={cta}
+          {...copy.text(go)}
+        />
+      </Composer>
+    )
+  }
   return (
     <Form
-      className={main ? 'Home_Ask Home_Ask-hero' : 'Home_Ask'}
+      className='Home_Ask'
       method='post'
       action={action}
     >
       <Form.Field>
-        {main && <p className='Home_AskSays' />}
         <Form.Line>
           <Field
             className='Home_Field'
-            lines={main}
-            {...main && { enterkeyhint: 'send' }}
             id={id}
             name='say'
             required
             maxLength={4000}
-            {...copy.attr('placeholder', main ? 'home.hello.hint' : hint)}
-            {...!main && copy.attr('aria-label', 'home.story.ask')}
+            {...copy.attr('placeholder', hint)}
+            {...copy.attr('aria-label', 'home.story.ask')}
           />
           <Button
             className='Home_Build'
@@ -190,12 +221,31 @@ let Talk = (
   },
 ): ReactElement => (
   <div className='Home_Talk' data-home-talk=''>
-    <p
-      className='Chat_Bubble Chat_Bubble-them Home_TalkSays'
-      {...copy.text('home.hello.says')}
-    />
+    <div className='Home_TalkLine'>
+      <Idle className='Home_TalkWho' base={SITE} size={40} />
+      <div className='Home_TalkWords'>
+        <b className='Home_TalkName' {...copy.text('home.hello.who')} />
+        <p className='Home_TalkSays' {...copy.text('home.hello.says')} />
+      </div>
+    </div>
+    <div className='Home_TalkStarts' role='group'>
+      {['a', 'b', 'c'].map((start) => (
+        <Button
+          type='button'
+          className='Home_TalkStart'
+          data-talk-start=''
+          {...copy.text(`home.hello.starts.${start}`)}
+        />
+      ))}
+    </div>
     {children}
-    <Ask copy={copy} action={action} id='say' cta='start' go={go} />
+    <Ask
+      copy={copy}
+      action={action}
+      id='say'
+      cta='start'
+      go={go ?? 'home.hello.send'}
+    />
     <p
       className='Note Note-small Home_TalkNow'
       data-talk-now=''
@@ -210,6 +260,9 @@ let Talk = (
       hidden
       {...copy.text('home.hello.refused')}
     />
+    <p className='Note Note-small Home_TalkNow' data-talk-app='' hidden>
+      <a href='#say' target='_blank' {...copy.text('home.hello.app')} />
+    </p>
     <Form
       className='Home_Keep'
       method='post'

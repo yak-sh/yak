@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <base href="https://yaks.app/">
-    <meta name="yak-drawing" content="8e6af18447">
+    <meta name="yak-drawing" content="cd7451f4f2">
     <meta charSet="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="preload" as="image"
@@ -787,22 +787,21 @@
               <p class="Note Note-lead Home_Lead"
                 data-copy="clubs.story.lead">Post game nights, let people sign up for a seat and keep the scores. Describe your club, and an AI assistant builds the site and puts it online.</p>
               <div class="Home_Talk" data-home-talk="">
-                <p class="Chat_Bubble Chat_Bubble-them Home_TalkSays"
-                  data-copy="home.hello.says">Hi! I’m your AI assistant. What should I build for you?</p>
-                <form class="Form Home_Ask Home_Ask-hero" action="/start"
-                  method="post">
-                  <div class="Form_Field">
-                    <p class="Home_AskSays"></p>
-                    <div
-                      class="Form_Line"><textarea enterkeyhint="send" id="say" name="say" required="" maxLength="4000" placeholder="Tell us about your club, like “Board games every Tuesday at 7, with six tables and a leaderboard”" data-copy-placeholder="clubs.hello.hint" class="Surface_Well Field Home_Field"></textarea><button type="submit" data-cta="start" data-copy="clubs.hello.go" class="Surface_Press Button Button-go Home_Build">Build my club site</button></div>
-                  </div>
-                </form>
+                <div
+                  class="Home_TalkLine"><img class="Home_TalkWho" src="https://yaks.app/mascot/idle-rest-128.webp" srcSet="https://yaks.app/mascot/idle-rest-128-1x.webp 1x, https://yaks.app/mascot/idle-rest-128.webp 2x, https://yaks.app/mascot/idle-rest-128-3x.webp 3x" width="40" height="40" alt="" data-idle="glance:3370 ears:2070 tail:2380 stretch:2250 lick:2070 doze:3550" data-kept-moves=""/><div class="Home_TalkWords"><b class="Home_TalkName" data-copy="home.hello.who">Your AI assistant</b><p class="Home_TalkSays" data-copy="clubs.hello.says">Hi! What should your club’s site have?</p></div></div>
+                <div class="Home_TalkStarts"
+                  role="group"><button type="button" data-talk-start="" data-copy="clubs.hello.starts.a" class="Surface_Press Button Home_TalkStart">A site for our board game club</button><button type="button" data-talk-start="" data-copy="clubs.hello.starts.b" class="Surface_Press Button Home_TalkStart">A calendar of our game nights</button><button type="button" data-talk-start="" data-copy="clubs.hello.starts.c" class="Surface_Press Button Home_TalkStart">A member list for our club</button></div>
+                <form class="Drop Drop-gather Composer Home_Ask Home_Ask-hero"
+                  action="/start"
+                  method="post"><p class="Home_AskSays"></p><textarea enterKeyHint="send" id="say" name="say" required="" maxLength="4000" placeholder="Describe your club’s site" data-copy-placeholder="clubs.hello.box" class="Surface_Well Field Composer_Field Home_Field"></textarea><button type="submit" data-cta="start" data-copy="home.hello.send" class="Surface_Press Button Button-go Composer_Send Home_Build">Send</button></form>
                 <p class="Note Note-small Home_TalkNow" data-talk-now=""
                   role="status" hidden=""
                   data-copy="home.hello.starting">Starting your build…</p>
                 <p class="Note Note-small Home_TalkNow" data-talk-refused=""
                   role="alert" hidden=""
                   data-copy="home.hello.refused">That could not be sent. Try again.</p>
+                <p class="Note Note-small Home_TalkNow" data-talk-app=""
+                  hidden=""><a href="#say" target="_blank" data-copy="home.hello.app">Open your app in a new tab</a></p>
                 <form data-talk-keep="" data-private="" hidden=""
                   class="Form Home_Keep" action="/login"
                   method="post"><div class="Form_Field"><label for="keep-email" data-copy="home.hello.keep.label" class="Form_Label">Add your email to keep this app and open it on any device.</label><div class="Form_Line"><input id="keep-email" type="email" required="" autocomplete="email" placeholder="you@example.com" data-copy-placeholder="home.hello.keep.hint" class="Surface_Well Field Home_Field" name="address"/><button type="submit" data-copy="home.hello.keep.go" class="Surface_Press Button Button-go">Send me a code</button></div></div><input type="hidden" name="return" value=""/></form>
@@ -832,7 +831,7 @@
                 <li data-pose="typing" data-ms="2600"
                   data-act="start"><span data-say="" data-copy="clubs.yak.typing">I’ll start building your club’s site.</span><span data-had="" data-copy="clubs.yak.typing-had">Ready to start building your club’s site.</span><span data-type="" data-copy="clubs.yak.typing-type">Make a site for our game club, with </span></li>
                 <li data-pose="flag" data-ms="3000"
-                  data-act="point"><span data-say="" data-copy="clubs.yak.flag">Finish describing your club, then choose Build my club site.</span></li>
+                  data-act="point"><span data-say="" data-copy="clubs.yak.flag">Finish describing your club, then send it.</span></li>
               </ol>
               <div class="Sky_End" aria-hidden="true"></div>
             </div>
