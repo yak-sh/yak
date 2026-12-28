@@ -35,7 +35,7 @@ import {
 import { letters } from '../../packages/cloudflare-mail/testing.ts'
 import type { Env } from './env.ts'
 import { carrying } from '@yaks/operator/support-reply'
-import { talkPath } from '@yaks/platform/routes'
+import { START, talkPath } from '@yaks/platform/routes'
 import { parseHTML } from 'linkedom'
 import { short } from '@yaks/id'
 import { type FeedbackInput, sendFeedback } from '@yaks/feedback/browser'
@@ -706,6 +706,63 @@ test("an answer rides the agent's next result once, and the thread's page shows 
   let text = shown.document.body.textContent ?? ''
   for (let words of ['The chart is blank.', reply, 'Marked done']) {
     assertStringIncludes(text, words)
+  }
+})
+
+test('a free-build visitor can read a support reply but cannot write through the tool', async () => {
+  let started = await k.at(k.host, START, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: {
+      'content-type': 'application/x-www-form-urlencoded',
+      'user-agent':
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+      'cf-connecting-ip': '203.0.113.13',
+    },
+    body: new URLSearchParams({ say: 'A game room' }),
+  })
+  equal(started.status, 303)
+  let cookie = started.headers.getSetCookie().map((set) => set.split(';')[0])
+    .join('; ')
+  let slug = new URL(started.headers.get('location')!, 'https://' + k.host)
+    .pathname.split('/')[1]
+  let [person] = await k.dir.owners((await k.dir.space(slug))!)
+  ok(await k.dir.newcomer(person))
+
+  let { thread } = await sendFeedback(
+    '',
+    { text: 'The game room is blank.' },
+    (url, init) =>
+      k.at(k.host, String(url), {
+        ...init,
+        headers: { ...init?.headers, cookie, origin: 'https://' + k.host },
+      }),
+  )
+  let reply = 'We can see your report.'
+  equal((await support({ thread, text: reply })).status, 200)
+  let visitor = connector(k, cookie)
+  equal(
+    (await feedback(visitor, { thread })).value.messages.at(-1)?.words,
+    reply,
+  )
+  await assertRejects(
+    () => connector(k, ana.cookie).answer('feedback', { thread }),
+    Error,
+    'that you can read',
+  )
+  for (
+    let args of [
+      { text: 'A new report' },
+      { thread, text: 'An addition' },
+      { thread, text: 'An answer', reply: true },
+      { thread, text: 'A completion', complete: true },
+    ]
+  ) {
+    await assertRejects(
+      () => visitor.answer('feedback', args),
+      Error,
+      'needs their email first',
+    )
   }
 })
 

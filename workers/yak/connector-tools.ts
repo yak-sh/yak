@@ -2,6 +2,7 @@ import { appEntry } from './standing.ts'
 import { lentStore } from '@yaks/platform/hosted-children'
 import { connectorOf } from '@yaks/connector/connector-roster'
 import { permit } from '@yaks/directory/newcomer'
+import { readsThread } from '@yaks/feedback/hosted'
 import type { Supporting } from '@yaks/connector/support-tools'
 import { NARROW, PAGES, uriOf, whole } from '../../plugins/yaks-app/guide.ts'
 import { publics, servedGuideText, what } from './preauth.ts'
@@ -365,5 +366,10 @@ export let { bound: connectorTools, tools: TOOLS, rows: connectorRows } =
         : {},
       reach: reachOf(ctx, reported),
     }),
-    permit: (ctx, name) => permit(ctx, name),
+    permit: async (ctx, name, args) => {
+      // Reading the reply we delivered does not require keeping the build.
+      // The feedback door still checks who can read that thread.
+      if (name == 'feedback' && readsThread(args)) return
+      await permit(ctx, name)
+    },
   })

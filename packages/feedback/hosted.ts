@@ -99,13 +99,21 @@ let reading = async <T extends Thread>(support: Support<T>, id: string) => {
   return thread
 }
 
+let respondingTo = (args: Record<string, unknown>) =>
+  args.reply === true || args.complete === true
+
+/** Whether a feedback call only reads a thread, without sending anything. */
+export let readsThread = (args: Record<string, unknown>): boolean =>
+  typeof args.thread == 'string' && !!args.thread && !respondingTo(args) &&
+  (args.text == null || (typeof args.text == 'string' && !args.text.trim()))
+
 /** Open, read, or add to a thread at the same feedback door. */
 export let submit = async <T extends Thread>(
   support: Support<T>,
   args: Record<string, unknown>,
 ): Promise<Reply> => {
   let words = args.text == null ? '' : text(args.text, 'text').trim()
-  let responding = args.reply === true || args.complete === true
+  let responding = respondingTo(args)
   if (responding && (!words || !args.thread)) {
     throw new CallError('arguments', 'Name the thread and give the reply text.')
   }

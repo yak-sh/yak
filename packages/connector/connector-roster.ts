@@ -80,7 +80,7 @@ export type ConnectorHost<C> = {
   /** what a plugin's code is lent for this caller, beside its own options */
   lent: (plugin: string, ctx: C, reported: Reported) => Record<string, unknown>
   /** refuse a caller this tool is not open to yet */
-  permit: (ctx: C, name: string) => Promise<void>
+  permit: (ctx: C, name: string, args: Comp) => Promise<void>
 }
 
 export type Connector<C> = {
@@ -254,7 +254,7 @@ export let connectorOf = <C extends Rostering>(
   let guarded = (tool: ConnectorTool<C>): ConnectorTool<C> => ({
     ...tool,
     run: async (ctx, args) => {
-      await host.permit(ctx, tool.name)
+      await host.permit(ctx, tool.name, args)
       return await scoped(tool, ctx, async () => {
         accounted(tool, ctx)
         return await tool.run(ctx, args)
