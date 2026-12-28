@@ -23,6 +23,7 @@ import { granted, granting } from '@yaks/release/app-worker-grant'
 import { GRANT, tokenOf } from '@yaks/identity/grants'
 import {
   browsing,
+  lapsed,
   minted,
   sessionAt,
   signedOut,
@@ -37,7 +38,7 @@ import { paging } from '@yaks/serving/page-token'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
-import { platform } from './testing.ts'
+import { platform, signedInAs } from './testing.ts'
 import { browsers, endAll } from './browser-sessions.ts'
 import { gateOf } from './gate.ts'
 import { gateway } from '@yaks/serving/gateway'
@@ -602,4 +603,14 @@ test('account erasure withdraws browser sessions with the other credentials', as
   let { unheld } = await import('./identity.ts')
   await unheld(ENV, erasing.person)
   assertEquals(await sessionAt(erasing.req, ENV), null)
+})
+
+test('a session signed out is lost, and says why', async () => {
+  let person = crypto.randomUUID()
+  await keepPeople(person)
+  let cookie = await signedInAs(ENV, person)
+  let req = () => new Request('https://yaks.app/', { headers: { cookie } })
+  assertEquals(await lapsed(req(), ENV), null)
+  await signedOut(req(), ENV, SECRET)
+  assertEquals(await lapsed(req(), ENV), { person, why: 'it was signed out' })
 })
