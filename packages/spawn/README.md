@@ -202,6 +202,11 @@ person starts themselves goes at once, up to the plan's limit, as does one they
 start from their own terminal with `--force`. The account that answered is on
 each request, `using{account}`.
 
+Only the person whose machine answers can give such a run words. Another
+member's comment stays on the task, where the run may read it, and a note, a
+knock, a letter or a text from anyone else is refused
+(@yaks/operator/operator-listening `carrying`).
+
 A task takes one run at a time. A spawn on a task that a run is parked on
 ([below](#carrying-a-session-on)), whose run a wake has asked for or started, or
 whose earlier session is still at work after losing its claim, starts nothing:

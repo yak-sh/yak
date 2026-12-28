@@ -4,13 +4,14 @@
 // in is @yaks/session's (`take`); the host lends its directory and personas,
 // its embedder, and what it reads of the person elsewhere.
 import type { Bundle, Comp } from '@yaks/graph'
-import { derivedEid } from '@yaks/graph/identity'
+import { derivedEid, identityEid } from '@yaks/graph/identity'
 import { type Embedder, sharingText } from '@yaks/embedding'
 import type { Clock } from '@yaks/fp'
 import { begin } from '@yaks/session/begin'
 import type { Conversing } from '@yaks/session/conversations'
 import { writes } from '@yaks/member'
 import { withheld } from '@yaks/model'
+import { MACHINE, MACHINE_ONLY, onMachine } from '@yaks/model/machine'
 import type { Reads } from '@yaks/persona'
 import { type Built, line } from '@yaks/query'
 import {
@@ -61,7 +62,13 @@ import { startingContext } from './operator-start.ts'
 import type { OperatorStore } from './operator-store.ts'
 import type { Turn } from './operator-timing.ts'
 import { CARRIED } from './operator-decisions.ts'
-import { COMMENT, strictness, THREAD, UNPROVEN } from './operator-trust.ts'
+import {
+  COMMENT,
+  PAGE,
+  strictness,
+  THREAD,
+  UNPROVEN,
+} from './operator-trust.ts'
 import { CALLED, channelOf, HEARD, NOTED } from './operator-view.ts'
 import { BROWSER_VOICE } from './operator-voice.ts'
 import { type Asker, workingRow } from './operator-working.ts'
@@ -114,6 +121,9 @@ export type Asking = {
   // answered by the Operator's own.
   model?: string
   provider?: string
+  // Whether the words are someone else's than the person their session works
+  // for: never taken in by a run on that person's own machine (`personal`).
+  other?: boolean
   // How much that model reasons before it answers (@yaks/model
   // `Request.effort`); its provider's default where absent.
   effort?: string
@@ -346,6 +356,28 @@ export let listeningOf = ({
 }: Lent): Listens => {
   let { g } = store
   let { current, chosen, unknown, listed } = models
+  // Whether a session is answered on its person's own machine: a helper there,
+  // or a run whose newest input asks their machine's models. The input says
+  // it, since an ask can be given to a hosted model for one turn.
+  let personal = async (session: string): Promise<boolean> => {
+    if (await machineOf(g, session)) return true
+    let [said] = await g.read(
+      line`.entry.session=${session}&.using&!ask&.order=-entry.seq&.limit=1&.fields=using.provider`,
+    )
+    let provider = comp(said, 'using')?.provider
+    return [MACHINE, MACHINE_ONLY].some((name) =>
+      provider == identityEid('provider', [name])
+    )
+  }
+  // Whether words are someone else's than `held`'s: another member's thread, an
+  // app page's code, or a writer who is neither them nor their own agent. A
+  // handoff is their own ask, carried by the space they made it in.
+  let others = (held: Asker, words: Intake): boolean => {
+    let channel = words.channel?.name
+    return channel == THREAD || channel == PAGE ||
+      !words.system && channel != HANDOFF && words.by != held.person &&
+        words.by != held.actor
+  }
   // Whoever carries a session on, the newest words' reach applies. A person's
   // one conversation says so.
   let carrying = async (
@@ -356,6 +388,19 @@ export let listeningOf = ({
     conversation = false,
   ) => {
     let was = await workingOf(store, session)
+    // Every way in carries the session on before its words are written, so this
+    // is where a run spending a person's own plan takes words from them alone.
+    let other = o.other || !!was && was.person != held.person
+    if (
+      o.other && onMachine(o.provider) || other && await personal(session)
+    ) {
+      throw refuse(
+        'access',
+        "That session runs on its person's own machine and plan, so only " +
+          'they can give it words. Comment on its task instead: it can read ' +
+          'the comment there.',
+      )
+    }
     spacedAt(store, space.eid)
     // A fixed bug's words carry on the stopped ones (operator-rerun.ts), so
     // the session keeps how those came and the number their taps go to.
@@ -623,6 +668,8 @@ export let listeningOf = ({
       using,
       give: async (words, { files = [], said = '', with: more, turn } = {}) => {
         let channel = words.channel?.name
+        let other = others(held, words)
+        let provider = other ? String((await using).provider) : undefined
         let theirs = words.by == held.person && !o.signup && !words.system &&
           !UNASKED.has(channel ?? '')
         let first = theirs && !words.with?.heard && !o.resume &&
@@ -688,6 +735,8 @@ export let listeningOf = ({
             {
               files,
               channel,
+              other,
+              provider,
               confirm: o.confirm,
               recordApp: o.recordApp,
               contentApp: o.contentApp,
@@ -787,6 +836,8 @@ export let listeningOf = ({
         let carried = await carrying(session, held, space, {
           files,
           channel: channel?.name,
+          other: others(held, words),
+          provider: String(selected.provider),
         })
         // The task, its link and its session's channel are one commit, so the
         // task review never reads a repair as open work. A repair's task is
@@ -1172,9 +1223,8 @@ export let listeningOf = ({
       if (
         comment.knock && !writes(await dir().role(from.space, o.person))
       ) return
-      // A run on its person's machine has their shell and asks no tap before
-      // an act, so nobody else's words go to it. They stay on the task.
-      if (!own && await machineOf(g, session)) return
+      // Words `carrying` would refuse stay on the task, unsaid.
+      if (!own && await personal(session)) return
       // What moved on a task is the platform's word, whoever moved it.
       let news = !comment.comment
       // An agent's comment is work for whoever holds the task, and news to
@@ -1216,7 +1266,7 @@ export let listeningOf = ({
               ...from.agent ? { withholds: from.withholds ?? o.withholds } : {},
             },
             from.space,
-            { channel },
+            { channel, other: !own },
           ),
         ],
       }
