@@ -610,6 +610,11 @@
           "$id": "urn:uuid:d8fb5326-ef16-4455-bb1a-1a0f312170a5",
           "type": "boolean",
           "description": "The task was made for the session, which had claimed none."
+        },
+        "released": {
+          "$id": "urn:uuid:cb14f61f-1772-485b-a6da-4f8d6b002359",
+          "type": "boolean",
+          "description": "The change was a release, which finishes a task made for the session. More work on the same target goes on in that task."
         }
       }
     },

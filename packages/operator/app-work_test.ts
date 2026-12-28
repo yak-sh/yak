@@ -184,3 +184,44 @@ test("a helper's own lock on its task takes no end from a change and outlives a 
   equal((await claim()).session, session)
   equal((await workingOn(o.g, o.app, NOW + LEASE + 1))[0].now, true)
 })
+
+test('a finished task is not taken up again by the next change', async () => {
+  let o = await opened()
+  let trash = (target: string, now = NOW) =>
+    changed(o.g, o.gpt, { target, did: 'app_delete' }, now)
+  let first = await trash(o.app)
+  await working(
+    o.store,
+    { person: o.ada, member: true },
+    'task_update',
+    { task: first.task, title: 'Trash the old site', status: 'done' },
+    { agent: 'ChatGPT', conversation: 'ChatGPT chat' },
+  )
+  let next = await trash(mint(), NOW + 60_000)
+  equal([next.task == first.task, next.title, next.asks[0]], [
+    false,
+    undefined,
+    'name',
+  ])
+  equal(await status(o, first.task), 'done')
+})
+
+test("a release's task goes on with that app, and not with another", async () => {
+  let o = await opened()
+  let release = { message: 'Add a map' }
+  let { task } = await changed(
+    o.g,
+    o.gpt,
+    { target: o.app, did: 'app_deploy', release },
+    NOW,
+  )
+  equal((await standing(o.g, o.app, o.gpt, NOW)).task, task)
+  let other = await changed(
+    o.g,
+    o.gpt,
+    { target: mint(), did: 'app_delete' },
+    NOW + 60_000,
+  )
+  equal(other.task == task, false)
+  equal(await status(o, task), 'done')
+})

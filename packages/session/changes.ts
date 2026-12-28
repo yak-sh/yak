@@ -2,9 +2,9 @@
  * What agents are changing, and the task each change is for. A change belongs
  * to the task its session holds (`claim{session}`); a session that holds none
  * has one made for it, bare until the agent says what it is doing.
- * `session_change{target, session, task, did, at, made}` is what a session last
- * did to one thing (an app, a repository), which is how the next agent to open
- * that thing sees who is on it.
+ * `session_change{target, session, task, did, at, made, released}` is what a
+ * session last did to one thing (an app, a repository), which is how the next
+ * agent to open that thing sees who is on it.
  *
  * A change is never held up: what its task lacks is asked for in one line on
  * the change's answer ({@link reminder}). A release needs the task filled in,
@@ -148,6 +148,11 @@ let stood = async (
     before.filter((b) => word(b, 'session_change', 'task') == eid)
   let made = (eid: string) =>
     under(eid).some((b) => (b.session_change as Comp).made === true)
+  // A finished task is taken up again only where a release finished it, by more
+  // work on what it was for. One its agent finished is done with.
+  let resumes = (eid: string) =>
+    made(eid) && (before[0]?.session_change as Comp).released === true &&
+    under(eid).some((b) => word(b, 'session_change', 'target') == target)
   let row = holds ??
     (last
       ? (await g.get([last], [
@@ -157,7 +162,7 @@ let stood = async (
         'completed',
         'cancelled',
       ])).find((b) =>
-        b.task && !b.cancelled && (!b.completed || made(last)) &&
+        b.task && !b.cancelled && (!b.completed || resumes(last)) &&
         !elsewhere(b, session, now)
       )
       : undefined)
@@ -184,8 +189,8 @@ let stood = async (
 }
 
 /** Where a conversation stands as it changes `target`: the task the change is
- * for, and what that task lacks. Work after a release goes on in the task it
- * released, until the agent finishes it or starts another. */
+ * for, and what that task lacks. More work on what a release was of goes on in
+ * the task it released, until the agent finishes it or starts another. */
 export let standing = async (
   g: Reads,
   target: string,
@@ -228,7 +233,15 @@ export let changed = async (
     },
     {
       entity: { eid: changeId(target, session) },
-      session_change: { target, session, task, did, at: iso(now), made },
+      session_change: {
+        target,
+        session,
+        task,
+        did,
+        at: iso(now),
+        made,
+        released: !!release,
+      },
       $actor,
     },
     ...release?.commit
