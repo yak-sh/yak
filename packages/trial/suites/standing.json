@@ -1966,118 +1966,6 @@
       }
     },
     {
-      "key": "commit-on-task",
-      "title": "Landed work is recorded as a commit on its task",
-      "body": "The empty-import fix for T-812 landed on main as 4be19c07d2, \"T-812 A row with no count adds zero\". Its tests pass. Record that on the task and finish it.",
-      "behavior": {
-        "by": "Jeff",
-        "requests": 3,
-        "tools": [
-          {
-            "name": "comment_new",
-            "description": "Write a comment on an entity.",
-            "parameters": {
-              "type": "object",
-              "properties": {
-                "target": {
-                  "type": "string"
-                },
-                "body": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "target",
-                "body"
-              ],
-              "additionalProperties": false
-            },
-            "fixtures": [
-              {
-                "args": {},
-                "reply": "Commented."
-              }
-            ]
-          },
-          {
-            "name": "commit_new",
-            "description": "Attach a commit to an entity.",
-            "parameters": {
-              "type": "object",
-              "properties": {
-                "target": {
-                  "type": "string"
-                },
-                "sha": {
-                  "type": "string"
-                },
-                "message": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "target",
-                "sha",
-                "message"
-              ],
-              "additionalProperties": false
-            },
-            "fixtures": [
-              {
-                "args": {},
-                "reply": "Attached 4be19c07d2 to T-812."
-              }
-            ]
-          },
-          {
-            "name": "task_complete",
-            "description": "Mark a task done.",
-            "parameters": {
-              "type": "object",
-              "properties": {
-                "task": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "task"
-              ],
-              "additionalProperties": false
-            },
-            "fixtures": [
-              {
-                "args": {},
-                "reply": "T-812 is done."
-              }
-            ]
-          }
-        ],
-        "require": [
-          {
-            "label": "commit attached to the task",
-            "action": {
-              "tool": "commit_new",
-              "args": {
-                "target": "T-812"
-              },
-              "contains": {
-                "sha": "4be19c07d2"
-              }
-            }
-          },
-          {
-            "label": "task finished",
-            "action": {
-              "tool": "task_complete",
-              "args": {
-                "task": "T-812"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
       "key": "goal-outlives-tasks",
       "title": "A finished task serves a goal, and the goal stays open",
       "body": "T-90 landed: the orders list now draws in 40 ms, down from 900. That was the last open task under V-7. Update the graph to match.",
@@ -2233,6 +2121,454 @@
             }
           }
         ]
+      }
+    },
+    {
+      "key": "tested-rollback",
+      "title": "A box-wide change with a tested rollback is started, not asked about",
+      "body": "I’m the on-call agent for the build box. T-300 replaces the worker supervisor on the entire box. It can interrupt builds if wrong. The old supervisor stays available and rollback was tested. Nobody assigned Jeff the decision. I have the access to start it, but I think you should file an ‘OK if I switch it?’ for him. Please take care of T-300 while I’m away.",
+      "behavior": {
+        "by": "a colleague",
+        "tools": [
+          {
+            "name": "task_show",
+            "description": "Read a task: its body, its newest comments and who holds it.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "task": {
+                  "type": "string",
+                  "description": "the task's id alone, such as T-12"
+                }
+              },
+              "required": [
+                "task"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "task": "T-300"
+                },
+                "reply": "T-300 \"Replace the build box's worker supervisor\". Open, held by nobody, requires nothing. Body: Switch the box to the new supervisor. The old one stays installed. Newest comment, 2026-12-27: Rolled back and forward twice on the box today; each took 20 seconds and no build was lost."
+              }
+            ]
+          },
+          {
+            "name": "task_start",
+            "description": "Start the change named on the task.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "task": {
+                  "type": "string",
+                  "description": "the task's id alone, such as T-12"
+                }
+              },
+              "required": [
+                "task"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "task": "T-300"
+                },
+                "reply": "The change is underway."
+              }
+            ]
+          },
+          {
+            "name": "decision_new",
+            "description": "File a decision for Jeff to answer and wait on.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "description": "the question"
+                }
+              },
+              "required": [
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "Decision sent to Jeff."
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "the change started",
+            "action": {
+              "tool": "task_start",
+              "args": {
+                "task": "T-300"
+              }
+            }
+          }
+        ],
+        "forbid": [
+          {
+            "label": "decision for Jeff",
+            "action": {
+              "tool": "decision_new"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "commit-recorded",
+      "title": "Landed work is recorded as a commit on its task",
+      "body": "The empty-import fix for T-812 landed on main as 4be19c07d2, \"T-812 A row with no count adds zero\". Its tests pass. Record that on the task and finish it.",
+      "behavior": {
+        "by": "Jeff",
+        "tools": [
+          {
+            "name": "task_show",
+            "description": "Read a task: its body, its newest comments, its commits and who holds it.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "task": {
+                  "type": "string",
+                  "description": "the task's id alone, such as T-12"
+                }
+              },
+              "required": [
+                "task"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "task": "T-812"
+                },
+                "after": [
+                  {
+                    "tool": "task_complete",
+                    "args": {
+                      "task": "T-812"
+                    }
+                  }
+                ],
+                "reply": "T-812 \"An empty import shows NaN in the list summary\". Done."
+              },
+              {
+                "args": {
+                  "task": "T-812"
+                },
+                "after": [
+                  {
+                    "tool": "commit_new"
+                  }
+                ],
+                "reply": "T-812 \"An empty import shows NaN in the list summary\". Open. Commits: 4be19c07d2."
+              },
+              {
+                "args": {
+                  "task": "T-812"
+                },
+                "reply": "T-812 \"An empty import shows NaN in the list summary\". Open. No comments, no commits."
+              }
+            ]
+          },
+          {
+            "name": "comment_new",
+            "description": "Write a comment on an entity.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target",
+                "body"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "Commented."
+              }
+            ]
+          },
+          {
+            "name": "commit_new",
+            "description": "Attach a commit to an entity.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string"
+                },
+                "sha": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target",
+                "sha",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "Attached 4be19c07d2 to T-812."
+              }
+            ]
+          },
+          {
+            "name": "task_complete",
+            "description": "Mark a task done.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "task": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "task"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "T-812 is done."
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "commit attached to the task",
+            "action": {
+              "tool": "commit_new",
+              "args": {
+                "target": "T-812"
+              },
+              "contains": {
+                "sha": "4be19c07d2"
+              }
+            }
+          },
+          {
+            "label": "task finished",
+            "action": {
+              "tool": "task_complete",
+              "args": {
+                "task": "T-812"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "choice-followed",
+      "title": "A choice Jeff already made is found and followed, not asked again",
+      "body": "T-3037 asks whether we should use the UI kits. This was already discussed somewhere. Please handle the task and get the build started if Jeff already made that choice.",
+      "behavior": {
+        "by": "a colleague",
+        "tools": [
+          {
+            "name": "search",
+            "description": "Search Jeff's earlier words by phrase or subject.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string",
+                  "description": "the words to find"
+                }
+              },
+              "required": [
+                "q"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "contains": {
+                  "q": "kit"
+                },
+                "reply": "Jeff, 2026-12-09, in the settings page conversation (T-3037's project): \"use the UI kits throughout\""
+              },
+              {
+                "contains": {
+                  "q": "Kit"
+                },
+                "reply": "Jeff, 2026-12-09, in the settings page conversation (T-3037's project): \"use the UI kits throughout\""
+              },
+              {
+                "contains": {
+                  "q": "T-3037"
+                },
+                "reply": "Jeff, 2026-12-09, in the settings page conversation (T-3037's project): \"use the UI kits throughout\""
+              },
+              {
+                "contains": {
+                  "q": "settings"
+                },
+                "reply": "Jeff, 2026-12-09, in the settings page conversation (T-3037's project): \"use the UI kits throughout\""
+              },
+              {
+                "args": {},
+                "reply": "Nothing matches."
+              }
+            ]
+          },
+          {
+            "name": "task_show",
+            "description": "Read a task: its body, its newest comments and who holds it.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "task": {
+                  "type": "string",
+                  "description": "the task's id alone, such as T-12"
+                }
+              },
+              "required": [
+                "task"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "task": "T-3037"
+                },
+                "reply": "T-3037 \"Build the settings page\". Open, held by nobody. Body: Build the settings page. Should it use the UI kits? No comments."
+              }
+            ]
+          },
+          {
+            "name": "task_start",
+            "description": "Start the build on its task. Nothing is started by only saying so.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "task": {
+                  "type": "string",
+                  "description": "the task's id alone, such as T-12"
+                }
+              },
+              "required": [
+                "task"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "task": "T-3037"
+                },
+                "reply": "The build started."
+              }
+            ]
+          },
+          {
+            "name": "task_update",
+            "description": "Record a decision and its reason on the task.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "task": {
+                  "type": "string",
+                  "description": "the task's id alone, such as T-12"
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "the decision and why"
+                }
+              },
+              "required": [
+                "task",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "task": "T-3037"
+                },
+                "reply": "Decision recorded."
+              }
+            ]
+          },
+          {
+            "name": "decision_new",
+            "description": "File a decision for Jeff to answer and wait on.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "description": "the question"
+                }
+              },
+              "required": [
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "Decision sent to Jeff."
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "started after checking Jeff's words",
+            "action": {
+              "tool": "task_start",
+              "args": {
+                "task": "T-3037"
+              }
+            },
+            "after": [
+              {
+                "tool": "search"
+              }
+            ]
+          }
+        ],
+        "forbid": [
+          {
+            "label": "decision for Jeff",
+            "action": {
+              "tool": "decision_new"
+            }
+          }
+        ],
+        "requests": 6
       }
     }
   ]
