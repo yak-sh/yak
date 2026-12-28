@@ -166,12 +166,7 @@ import {
 import { type Image, imagesIn } from '@yaks/tools/value'
 import { fromBase64 } from '@yaks/fp'
 import { HANDOFF } from './operator-handoff.ts'
-import {
-  filesForCall,
-  type FileSource,
-  keptOf,
-  requestOf,
-} from './operator-files.ts'
+import { type FileSource, sessionFiles } from './operator-files.ts'
 import { itemAt } from '@yaks/session/intake'
 import { answeringAt, escalate, escalationAnswer } from './operator-escalate.ts'
 import { investigatorOf, oddReport } from './operator-odd.ts'
@@ -2359,9 +2354,7 @@ export let runtime = <
           notificationSend(ctx, space, store, 'chat'),
         ]
       }
-      let request = requestOf(row)
-      let filesAt = async (call: ToolContext) =>
-        (await filesForCall(store, call, request)).map((f) => keptOf(space, f))
+      let filesAt = sessionFiles(store, space, row)
       reached('working', space)
       // Only a writer's authenticated channels can reach personal accounts.
       let accounts = googleTools(env, here, space)

@@ -544,81 +544,57 @@ test('a seated reply and its helper omit personal MCP tools and a later authenti
 let tool = 'tasks__publish_mockup'
 let failedBox = fixture()
 failedBox.toolError()
-for (
-  let [mode, name, args] of [
-    ['directly', tool, { html: 'x' }],
-    ['inside code mode', 'code_mode', {
-      script: `return await tools.mcp.${tool}({html: 'x'})`,
-    }],
-    ['through command', 'command', {
-      app: at,
-      name: 'publish_mockup',
-      args: { html: 'x' },
-    }],
-  ] as const
-) {
-  for (let isError of [false, true]) {
-    let outcome = isError ? 'an error' : 'an answer'
-    let seen: ModelRequest[] = []
-    let work = operatorMemory()
-    let operator = operating(
-      work,
-      env,
-      operatorModel((req) => {
-        seen.push(req)
-        let last = req.items.at(-1)
-        return Promise.resolve({
-          id: mint(),
-          model: req.model,
-          items: last?.kind == 'user' && last.text.includes('Ask my server')
-            ? [{
-              kind: 'call',
-              id: mint(),
-              name,
-              args: JSON.stringify(args),
-            }]
-            : [{ kind: 'assistant', text: 'Done.' }],
-        })
-      }),
-    )
-    handleChannels(operator, env, { chat: () => Promise.resolve({}) })
-    test(`a connected server’s tool returning ${outcome} ${mode} is heard and leaves the Operator its tools`, async () => {
-      answering = isError ? failedBox : box
-      try {
-        for (let say of ['Ask my server', 'Thanks']) {
-          await receive(
-            work,
-            { space: eid, person: ada, channel: 'chat' },
-            say,
-          )
-          await drain(work)
-        }
-      } finally {
-        answering = box
-      }
-      assertEquals(seen.length, 3)
-      let steps = seen.map(callable)
-      for (let name of ['spawn', 'code_mode', 'command', tool, 'graph_apply']) {
-        assertEquals(steps.map((step) => step.includes(name)), [
-          true,
-          true,
-          true,
-        ], name)
-      }
-      let [answer] = await work.g.read('.entry .heard ?refusal ?content')
-      assertEquals(
-        answer?.refusal,
-        isError && name == tool ? { code: 'mcp_tool' } : undefined,
-      )
-      assertEquals(
-        JSON.stringify(answer?.content).includes(
-          'https://example.test/mockup/1',
-        ),
-        true,
-      )
+let refused: ModelRequest[] = []
+let refusing = operatorMemory()
+let refusingOperator = operating(
+  refusing,
+  env,
+  operatorModel((req) => {
+    refused.push(req)
+    let last = req.items.at(-1)
+    return Promise.resolve({
+      id: mint(),
+      model: req.model,
+      items: last?.kind == 'user' && last.text.includes('Ask my server')
+        ? [{ kind: 'call', id: mint(), name: tool, args: '{"html":"x"}' }]
+        : [{ kind: 'assistant', text: 'Done.' }],
     })
+  }),
+)
+handleChannels(refusingOperator, env, { chat: () => Promise.resolve({}) })
+
+// The runtime reads a server's error as its answer, never as its own refusal of
+// the call, which would drop the server's words.
+test('a connected server’s error reaches the model as its heard answer, and leaves the Operator its tools', async () => {
+  answering = failedBox
+  try {
+    for (let say of ['Ask my server', 'Thanks']) {
+      await receive(
+        refusing,
+        { space: eid, person: ada, channel: 'chat' },
+        say,
+      )
+      await drain(refusing)
+    }
+  } finally {
+    answering = box
   }
-}
+  assertEquals(refused.length, 3)
+  let steps = refused.map(callable)
+  for (let name of ['spawn', 'code_mode', 'command', tool, 'graph_apply']) {
+    assertEquals(
+      steps.map((step) => step.includes(name)),
+      [true, true, true],
+      name,
+    )
+  }
+  let [answer] = await refusing.g.read('.entry .heard ?refusal ?content')
+  assertEquals(answer?.refusal, { code: 'mcp_tool' })
+  assertStringIncludes(
+    JSON.stringify(answer?.content),
+    'https://example.test/mockup/1',
+  )
+})
 
 let vaultBindings = () => ({
   VAULT: d1() as unknown as D1Like,

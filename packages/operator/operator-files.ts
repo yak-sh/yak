@@ -200,16 +200,6 @@ export let filesOf = async (
   return out
 }
 
-/** The request a child conversation reads files from: the one a fork was
- * taken for, or else the line it was cut from, or the one a helper was started
- * for. */
-export let requestOf = (row?: Bundle): string | undefined => {
-  let fork = comp(row, 'fork')
-  return (fork?.request ?? fork?.from ?? comp(row, 'spawned')?.request) as
-    | string
-    | undefined
-}
-
 /** The files indexed by an attachment copy call. A fork uses the request
  * it took from its parent, even if a later request was in the same prefix.
  * A message with no files can refer to the preceding file-bearing message. */
@@ -256,4 +246,19 @@ export let filesForCall = async (
   let previous = await filesOf(store, earlier)
   let last = earlier.find((b) => previous.has(b.entity.eid))
   return last ? previous.get(last.entity.eid)!.files : []
+}
+
+/** The files `row`'s conversation can copy, kept in `space`: those of the
+ * request a fork was taken for, or of the line it was cut from, or of the one a
+ * helper was started for. */
+export let sessionFiles = (
+  store: { g: Graph },
+  space: Pick<Space, 'store'>,
+  row?: Bundle,
+): FileSource => {
+  let fork = comp(row, 'fork')
+  let request = (fork?.request ?? fork?.from ??
+    comp(row, 'spawned')?.request) as string | undefined
+  return async (call) =>
+    (await filesForCall(store, call, request)).map((f) => keptOf(space, f))
 }

@@ -1,17 +1,13 @@
-// `operator_attachment` in a fork or a helper: the files it can index are
-// those of the request it was started for, and it copies the one named.
+// `operator_attachment` in a fork or a helper: the files it can index
+// (`sessionFiles`, what the runtime hands the tool) are those of the request it
+// was started for, and it copies the one named.
 import { equal, ok, test } from '@yaks/testing'
 import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { docs, keywords } from '@yaks/blob/vocab'
-import {
-  attachedOf,
-  filesForCall,
-  keptOf,
-  requestOf,
-} from './operator-files.ts'
+import { attachedOf, sessionFiles } from './operator-files.ts'
 import { attachmentTools } from './operator-attachment-tool.ts'
 
 let vocab = loadVocab(docs, keywords)
@@ -45,9 +41,7 @@ let context = {
 }
 let space = { store: 'acme' }
 let files = async (row: Bundle) =>
-  (await filesForCall({ g }, context, requestOf(row))).map((f) =>
-    keptOf(space, f).name
-  )
+  (await sessionFiles({ g }, space, row)(context as never)).map((f) => f.name)
 
 // The first read through a new graph costs its start-up once, paid here.
 await files({ entity: { eid: session }, fork: { request: now } })
@@ -96,7 +90,13 @@ let [tool] = attachmentTools({
         return { bundles: [], sha: 'sha', use: 'use', url: '/u', mime }
       },
     } as never),
-})(null, () => Promise.resolve([file('new.txt')]))
+})(
+  null,
+  sessionFiles({ g }, space, {
+    entity: { eid: session },
+    spawned: { request: now },
+  }),
+)
 let run = (index: number) =>
   Promise.resolve(tool.run({ index, app: 'notices' }, context as never))
 
@@ -104,9 +104,9 @@ let run = (index: number) =>
 await run(0)
 taken.length = 0
 
-test('the copy files the indexed bytes and answers where they are', async () => {
+test("a helper's copy files its request's bytes and answers where they are", async () => {
   let answer = JSON.parse(String(await run(0)))
-  equal(taken, ['new.txt text/plain acme/new.txt'])
+  equal(taken, ['new.txt text/plain acme/.operator/new.txt'])
   equal([answer.blob, answer.name, answer.bytes], ['sha', 'new.txt', 7])
 })
 
