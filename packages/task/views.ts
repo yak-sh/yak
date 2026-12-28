@@ -54,6 +54,7 @@ export let places: Line[] = [
     href: '/tasks',
     label: 'Tasks',
     icon: ListChecks,
+    needs: ['task'],
     page: { view: 'Tasks.Page', search: 'Tasks.Search' },
   },
 ]

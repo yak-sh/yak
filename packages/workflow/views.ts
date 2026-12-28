@@ -19,6 +19,7 @@ export let places: Line[] = [
     href: '/workflows',
     label: 'Workflows',
     icon: Workflow,
+    needs: ['workflow'],
     page: { query: '.workflow * .order=-created.at' },
   },
 ]

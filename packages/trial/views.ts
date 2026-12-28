@@ -45,12 +45,14 @@ export let places: Line[] = [
     href: '/trials',
     label: 'Trials',
     icon: FlaskConical,
+    needs: ['writing'],
     page: { view: 'Trials.Page' },
   },
   {
     href: '/adopted',
     label: 'Adopted',
     icon: GitCompareArrows,
+    needs: ['adoption'],
     page: { view: 'Adopted.Page' },
   },
 ]

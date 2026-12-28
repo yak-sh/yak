@@ -20,6 +20,7 @@ import { TabFace } from './Card.tsx'
 import { Dashboard } from './views/Dashboard.tsx'
 import { applicable } from './registry.ts'
 import { contribute, type Facet } from './inspect.tsx'
+import { destinationOffers, offerPlaces } from './offers.ts'
 import '../domain-host.tsx'
 
 let OWNER = 'aaaaaaaa-0000-4000-8000-00000000000a'
@@ -210,5 +211,27 @@ test('without the offering package, nothing is offered on what it would draw', a
     )
   } finally {
     cockpit.free()
+  }
+})
+
+test('a place is offered only where the store declares what its page reads', () => {
+  let place = (href: string, needs?: string[]) => ({
+    href,
+    label: href,
+    icon: [],
+    needs,
+  })
+  let drop = offerPlaces({
+    places: [
+      place('/plain'),
+      place('/tasks', ['task']),
+      place('/unknown', ['zzqx']),
+      place('/half', ['task', 'zzqx']),
+    ],
+  })
+  try {
+    assertEquals(destinationOffers().map((p) => p.href), ['/plain', '/tasks'])
+  } finally {
+    drop()
   }
 })

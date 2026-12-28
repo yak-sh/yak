@@ -25,6 +25,7 @@ export let places: Line[] = [
     href: '/bugs',
     label: 'Bugs',
     icon: Bug,
+    needs: ['bug'],
     page: { query: openBugs },
   },
 ]

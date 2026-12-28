@@ -254,6 +254,7 @@ export let places: Line[] = [
     href: '/traces',
     label: 'Traces',
     icon: Activity,
+    needs: ['trace'],
     page: { query: '.trace * .order=-trace.at' },
   },
 ]

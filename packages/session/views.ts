@@ -37,6 +37,7 @@ export let places: Line[] = [
     href: '/queue',
     label: 'Queue',
     icon: Hourglass,
+    needs: ['room_wait'],
     page: { view: 'Queue.Page' },
   },
 ]
@@ -54,8 +55,11 @@ export let pinned = (io: Io): Line[] => {
         ? { [name]: `.entity.eid=${ids.join(',')}&.fields=${fields}` }
         : {},
     )[name]?.rows ?? []
-  let projects = io.ask({ operating: '.operating&?doc&?operating' }).operating
-    .rows
+  let projects = io.ask(
+    io.vocab.comp('operating')
+      ? { operating: '.operating&?doc&?operating' }
+      : {},
+  ).operating?.rows ?? []
   let sessions = read(
     'sessions',
     projects.map((p) => str(p, 'operating', 'session')).filter(Boolean),

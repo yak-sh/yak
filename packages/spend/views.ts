@@ -88,6 +88,7 @@ export let places: Line[] = [
     href: '/spend',
     label: 'Spend',
     icon: Coins,
+    needs: ['spend'],
     page: { query: '.spend * .order=-spend.day', view: 'Spend.Page' },
   },
 ]

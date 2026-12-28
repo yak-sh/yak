@@ -5,6 +5,7 @@
 // leaves `/` the host's own list and every entity on the app's own tabs.
 import { filled, used } from '@yaks/fp/fills'
 import { owner } from '../live.ts'
+import { vocab } from '../types.ts'
 import type { Bundle, Io } from '@yaks/inspect'
 import type { Item } from '@yaks/dashboard/places'
 import type { Update } from '@yaks/dashboard/update-rows'
@@ -103,8 +104,13 @@ export let pinnedOffers = (): Pinned[] => used(offered).pinned
 /** The tabs packages offer, ahead of the app's own. */
 export let tabOffers = (): Offer[] => used(offered).tabs
 
-/** The pages packages list in the sidebar. */
-export let destinationOffers = (): Item[] => used(offered).places
+/** The pages packages list in the sidebar, but for those that read a component
+ * this store does not declare: a config may take only some of a package's
+ * words, and its views come whole. */
+export let destinationOffers = (): Item[] =>
+  used(offered).places.filter((p) =>
+    (p.needs ?? []).every((n) => vocab.comp(n))
+  )
 
 /** How Updates are put away, where a package offers it. */
 export let asideOffer = (): Aside | undefined => used(offered).aside

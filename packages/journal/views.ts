@@ -83,6 +83,7 @@ export let places: Line[] = [
     href: '/history',
     label: 'History',
     icon: History,
+    needs: ['kept'],
     page: { query: '.kept * .order=-kept.day', view: 'History.Page' },
   },
 ]

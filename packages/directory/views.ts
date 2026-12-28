@@ -92,24 +92,28 @@ export let places: Line[] = [
     href: '/people',
     label: 'People',
     icon: Users,
+    needs: ['directory_order'],
     page: { query: listed('person') },
   },
   {
     href: '/spaces',
     label: 'Spaces',
     icon: Globe,
+    needs: ['directory_order'],
     page: { query: listed('space') },
   },
   {
     href: '/apps',
     label: 'Apps',
     icon: LayoutGrid,
+    needs: ['directory_order'],
     page: { query: listed('app') },
   },
   {
     href: '/tests',
     label: 'Test accounts',
     icon: FlaskConical,
+    needs: ['test', 'directory_order'],
     page: { query: '.test&.directory_order&.order=-directory_order.at&*' },
   },
 ]

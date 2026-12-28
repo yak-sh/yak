@@ -23,6 +23,7 @@ export let places: Line[] = [
     href: '/connections',
     label: 'Connections',
     icon: Plug,
+    needs: ['connection'],
     page: {
       view: 'Connections.Page',
       search: 'Connections.Search',

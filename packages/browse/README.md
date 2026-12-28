@@ -29,6 +29,11 @@ deleted, and its history; an id nothing ever carried is the not-found page.
 `pinned(io)` is a hook answering `{eid, name, icon}` lines, asked as the sidebar
 paints through the same `io` as the package's views.
 
+A **place** is a line of the sidebar and the page it opens
+(`{href, label, icon, page, needs}`). `needs` names the components that page
+cannot be read without: a store may declare only some of a package's words, and
+a place whose own are missing is left out there.
+
 A **tab** is `{view, icon}`: a view offered on every entity it draws, ahead of
 the app's own, so an entity it draws opens on it. A project's cockpit
 (`Dashboard`) draws a cell for each tab that applies to the project: the project

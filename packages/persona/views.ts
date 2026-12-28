@@ -22,6 +22,7 @@ export let places: Line[] = [
     href: '/context',
     label: 'Context',
     icon: NotebookPen,
+    needs: ['persona'],
     page: { view: 'Context.Page', search: 'Context.Search' },
   },
 ]

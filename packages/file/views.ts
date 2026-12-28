@@ -23,6 +23,7 @@ export let places: Line[] = [
     href: '/disks',
     label: 'Disks',
     icon: HardDrive,
+    needs: ['volume'],
     page: { view: 'Disks.Page' },
   },
 ]

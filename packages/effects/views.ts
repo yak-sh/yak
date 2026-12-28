@@ -16,6 +16,7 @@ export let places: Line[] = [
     href: '/effects',
     label: 'Effects',
     icon: Gauge,
+    needs: ['effect', 'worker'],
     page: { view: 'Effects.Page' },
   },
 ]

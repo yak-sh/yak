@@ -58,6 +58,10 @@ export type Line = {
    * `routed` says the page asks its own package's `./routes`, so a host that
    * composes the package without them offers no line to it. */
   page?: { query?: string; view?: string; search?: string; routed?: boolean }
+  /** The components that page cannot be read without. A host whose store
+   * declares only some of a package's words leaves out a line whose own are
+   * missing. */
+  needs?: string[]
 }
 
 /** A side navigation. The light behind a link can lift and fade while
