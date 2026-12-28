@@ -812,9 +812,11 @@ sign-in page at `/_yaks/signin` under the app's address, at
 `https://<domain>/_yaks/signin`. Send customers, members or not, to
 `me().signIn` (or `e.signIn` from a refusal), which names that page. They type
 their email address or a US mobile number there, receive a six-digit code by
-email or text, type it on the same page and come back signed in. The page reads
-who they are from `me().person`, and a worker from the `x-yak-person` header,
-which no client can forge (<https://yaks.app/docs/code.md>).
+email or text, type it on the same page and come back signed in. The email also
+has a link, which opens on yaks.app, signs them in there and brings them back to
+the app. The page reads who they are from `me().person`, and a worker from the
+`x-yak-person` header, which no client can forge
+(<https://yaks.app/docs/code.md>).
 
 The same page offers **Sign in with a passkey**, for a person who has added one
 on their yaks.app profile, and **Continue with Google** and **Continue with

@@ -53,7 +53,14 @@ export type Failed = { why: string; told: boolean }
  * and either why no code goes there or what becomes of its letter. */
 export type Asked =
   & { address: string }
-  & ({ why: string; status: number } | { letter: Promise<Failed | null> })
+  & (
+    | { why: string; status: number }
+    | {
+      letter: Promise<Failed | null>
+      /** the nonce this browser holds in `BEGAN`, for the letter's link */
+      nonce?: string
+    }
+  )
 
 /** A page sent in two parts: `later` replaces `marker` once it is known. */
 export type Stage = (
@@ -78,10 +85,9 @@ export type Doors = {
   /** spend a typed code: signed in here and sent to `back`, or null where
    * the code opened nothing */
   code(address: string, code: string, back: string): Promise<Response | null>
-  /** what a letter's link carries, spending nothing; null for no link */
-  linked(t: string): Promise<{ email: string; back?: string } | null>
-  /** spend a letter's link, as `code` spends a code */
-  link(t: string, back: string): Promise<Response | null>
+  /** send a letter's link that names this page on to yaks.app, where it is
+   * spent, or null for no link of this page's */
+  link(t: string): Promise<Response | null>
   /** the ways in beside a code that this deploy offers */
   ways(): Promise<Way[]>
   /** send them to yaks.app to sign in that way and be handed back to `back`
@@ -439,26 +445,10 @@ export let signInPage = async (
   if (req.method == 'GET' || req.method == 'HEAD') {
     let q = new URL(req.url).searchParams
     let to = back(q.get('return'))
-    // A letter's link: opening it spends nothing, so a preview fetch leaves
-    // it whole, and the button spends it.
+    // A letter's link from before they opened on yaks.app: sent there, and
+    // never spent here, where the app's own code can read the address.
     let t = q.get('t')
-    if (t) {
-      let pass = await doors.linked(t)
-      if (!pass) return expired()
-      return document(app, [
-        h(
-          'p',
-          null,
-          `This link signs you in as ${pass.email}, once, for ten minutes.`,
-        ),
-        h(
-          Form,
-          { method: 'post', action: page.pathname },
-          held('t', t),
-          send('Sign in'),
-        ),
-      ], doors)
-    }
+    if (t) return await doors.link(t) ?? expired()
     if (await doors.signedIn()) return go(to)
     let preview = await doors.preview(to) ?? {
       title: `Sign in to ${app.name}`,
@@ -477,10 +467,7 @@ export let signInPage = async (
   let form = await req.formData().catch(() => new FormData())
   let field = (name: string) => String(form.get(name) ?? '')
   let t = field('t')
-  if (t) {
-    let pass = await doors.linked(t)
-    return (pass && await doors.link(t, back(pass.back))) || expired()
-  }
+  if (t) return await doors.link(t) ?? expired()
   let to = back(field('return'))
   let way = field('with')
   if (way) {
@@ -493,9 +480,13 @@ export let signInPage = async (
       codeForm(app, at(to), doors, address, { said: MISTYPED, status: 400 })
   }
   let asked = await doors.ask(address, to)
-  return 'why' in asked
-    ? addressForm(app, at(to), doors, asked.why, asked.status)
-    : codeForm(app, at(to), doors, asked.address, { letter: asked.letter })
+  if ('why' in asked) {
+    return addressForm(app, at(to), doors, asked.why, asked.status)
+  }
+  let { letter, nonce } = asked
+  let card = await codeForm(app, at(to), doors, asked.address, { letter })
+  if (nonce) card.headers.append('set-cookie', began(nonce))
+  return card
 }
 
 /** What an app's page sends to yaks.app with a person signing in there: the
@@ -519,7 +510,8 @@ export let BEGAN = '__Host-yak_began'
 // own screens and an app's page both have to be got through in it.
 let BEGUN = 1200
 
-let began = (nonce: string, age = BEGUN) =>
+/** The cookie that says so, for `nonce`. */
+export let began = (nonce: string, age: number = BEGUN): string =>
   `${BEGAN}=${nonce}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`
 
 /** The cookie that forgets a sign-in once it has come back. */

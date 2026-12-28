@@ -2,7 +2,7 @@ import { ledgerOf } from './visit.ts'
 // A stranger signs in on an app's own page at the business's own domain
 // (@yaks/identity/signin-page, D-523): the address, the code from the letter,
 // then `me()` on that host, with nothing asked of yaks.app. The same page on
-// the space's address, and the letter's link spent on the host that asked.
+// the space's address, and the letter's link, spent on yaks.app.
 // Google and a passkey happen at yaks.app's own address and hand the browser
 // back to the app signed in, with no press to consent.
 import { line } from '@yaks/query'
@@ -20,6 +20,7 @@ import { vaulted } from './testing.ts'
 import { PROVIDERS } from '@yaks/identity/oidc'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/store/meta'
+import { seal } from '@yaks/platform/seal'
 import { meta } from './speaks.ts'
 import { arrivals } from '@yaks/visits/arrivals'
 import { FUNNEL } from '@yaks/visits/view-point'
@@ -202,21 +203,66 @@ test("an app's customer is a yaks.app sign-up only once they have a space", asyn
   equal([signups() - before, await told()], [1, 1])
 })
 
-test("the letter's link signs in on the host that asked for it", async () => {
-  let b = browser(shop), email = buyer()
-  await b.ask('/_yaks/signin', { address: email, return: '/?order=7' })
+// The link in the letter `email` was last sent, which is always yaks.app's.
+let linkTo = async (email: string) => {
   let body = (await letter(k, email, 'code')).body
-  let link = new URL(/https:\/\/\S+\/_yaks\/signin\?t=\S+/.exec(body)![0])
-  equal(link.hostname, shop)
+  let link = new URL(/one click: (https:\/\/\S+)/.exec(body)![1])
+  equal([link.host, link.pathname], [k.host, '/login/link'])
+  return link
+}
+
+test("the letter's link signs in on yaks.app and comes back to the app's domain", async () => {
+  let b = browser(shop), apex = browser(k.host), email = buyer()
+  await b.ask('/_yaks/signin', { address: email, return: '/?order=7' })
+  let link = await linkTo(email)
   // Opening it spends nothing: the button does.
-  let shown = await b.ask(link.pathname + link.search)
+  let shown = await apex.ask(link.pathname + link.search)
+  ok(shown.text.includes(email))
   let t = read(shown.text).querySelector('input[name=t]')!
     .getAttribute('value')!
-  let inn = await b.ask('/_yaks/signin', { t })
-  equal([inn.status, inn.location], [303, `https://${shop}/?order=7`])
+  let back = await apex.ask('/login/link', { t })
+  equal([back.status, new URL(back.location!).host], [303, shop])
+  let inn = await b.ask(path(back.location!))
+  equal([inn.status, inn.location], [303, '/?order=7'])
   ok((await me(b, '/api/me')).person)
-  let again = await browser(shop).ask('/_yaks/signin', { t })
-  equal(again.status, 400)
+  equal((await browser(k.host).ask('/login/link', { t })).status, 400)
+})
+
+test("a letter's link opened on another device asks before the app's domain", async () => {
+  let email = buyer(), apex = browser(k.host), other = browser(shop)
+  await browser(shop).ask('/_yaks/signin', { address: email })
+  let t = (await linkTo(email)).searchParams.get('t')!
+  let back = await apex.ask('/login/link', { t })
+  let inn = await other.ask(path(back.location!))
+  equal(new URL(inn.location!).host, k.host)
+  ok(!inn.set.some((c) => c.startsWith('yak_session=')))
+  // Signed in on yaks.app, they are one press from the app.
+  let asked = await apex.ask(path(inn.location!))
+  equal(asked.status, 200)
+  ok(asked.text.includes(shop))
+})
+
+test("a link sent to an app's address before is spent on yaks.app", async () => {
+  let b = browser(shop), email = buyer()
+  await b.ask('/_yaks/signin', { address: email })
+  let code = /\b\d{6}\b/.exec((await letter(k, email, 'code')).subject)![0]
+  let once = { email, code, back: `https://${shop}/?order=7` }
+  let t = await seal('link', { once }, k.secret)
+  for (
+    let sent of [
+      await b.ask(`/_yaks/signin?t=${encodeURIComponent(t)}`),
+      await b.ask('/_yaks/signin', { t }),
+    ]
+  ) {
+    equal([sent.status, new URL(sent.location!).host], [303, k.host])
+    ok(!sent.set.some((c) => c.startsWith('yak_session=')))
+    once = { ...once, back: sent.location! }
+  }
+  let on = new URL(once.back).searchParams.get('t')!
+  let back = await browser(k.host).ask('/login/link', { t: on })
+  let inn = await b.ask(path(back.location!))
+  equal([inn.status, inn.location], [303, '/?order=7'])
+  ok((await me(b, '/api/me')).person)
 })
 
 test("the app's page on the space's address signs in for the apex", async () => {
@@ -337,14 +383,11 @@ test("the letter's link and Google from a space's own page come back to it", asy
   let host = `${owner.name}.${k.host}`, at = '/_yaks/signin'
   let b = browser(host), email = buyer()
   await b.ask(at, { address: email })
-  let body = (await letter(k, email, 'code')).body
-  let link = new URL(/https:\/\/\S+\/_yaks\/signin\?t=\S+/.exec(body)![0])
-  equal(link.hostname, host)
-  let t = read((await b.ask(link.pathname + link.search)).text)
-    .querySelector('input[name=t]')!.getAttribute('value')!
-  let inn = await b.ask(at, { t })
+  let t = (await linkTo(email)).searchParams.get('t')!
+  let inn = await browser(k.host).ask('/login/link', { t })
   equal([inn.status, inn.location], [303, `https://${host}/`])
-  equal((await browser(host).ask(at, { t })).status, 400)
+  ok(inn.set.some((c) => c.startsWith('yak_session=')))
+  equal((await browser(k.host).ask('/login/link', { t })).status, 400)
 
   let back = await google(
     browser(k.host),
@@ -406,4 +449,18 @@ test("a passkey from the app's page is answered on yaks.app", async () => {
     [inn.status, inn.location],
     [303, `https://${host}/${app}/?order=7`],
   )
+})
+
+test("a home app's letter links to yaks.app, and comes back to the front page", async () => {
+  // A home app is mounted at `/`, so its code can read every address there.
+  await agent.tool('app_set', { app, home: true, access: 'public' })
+  let host = `${owner.name}.${k.host}`, at = '/_yaks/signin'
+  let page = await browser(host).ask(at)
+  equal(read(page.text).querySelector('h1')!.textContent, 'Bound Books')
+  let email = buyer()
+  await browser(host).ask(at, { address: email, return: '/?order=7' })
+  let t = (await linkTo(email)).searchParams.get('t')!
+  let inn = await browser(k.host).ask('/login/link', { t })
+  equal([inn.status, inn.location], [303, `https://${host}/?order=7`])
+  ok(inn.set.some((c) => c.startsWith('yak_session=')))
 })

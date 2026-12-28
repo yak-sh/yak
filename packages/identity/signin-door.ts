@@ -99,8 +99,10 @@ import {
   type Asked,
   awayPage,
   BEGAN,
+  began,
   type Errand,
   errandIn,
+  EXPIRED,
   type Failed,
   finished,
   LAPSED,
@@ -116,7 +118,6 @@ import {
   links,
   type Once,
   onceLink,
-  onceOn,
   opens,
   type Pass,
   passOf,
@@ -771,9 +772,9 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       from: string
       q: string | null
       back: string | null
-      /** asked on an app's own sign-in page: the letter's link lands there, and
-       * the code names the app */
-      on?: { page: string; shop: string }
+      /** asked on an app's own sign-in page: the letter's link hands them back
+       * there, and the code names the app */
+      on?: Errand
     },
   ) => {
     let { address, ask, on } = o
@@ -793,16 +794,15 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         code: ask.code,
         q: o.q || undefined,
         back: o.back || undefined,
+        errand: on,
       }
       let letters = text ? [] : await Promise.all([
-        on
-          ? onceOn(secret(env), once, on.page)
-          : onceLink(secret(env), once, apex(env)),
+        onceLink(secret(env), once, apex(env)),
         met(env, address).catch((e) => {
           defect(e, { request: 'POST /login (met)' })
           return false
         }),
-        on?.shop ?? appNamed(env, o.q, o.back),
+        on?.name ?? appNamed(env, o.q, o.back),
       ]).then(([link, greeted, shop]) =>
         letterRows(
           shop ? shopLetter(address, ask.code, link, shop) : codeLetter(
@@ -835,7 +835,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
           to: address,
           text: codeText(
             ask.code,
-            on?.shop ?? await appNamed(env, o.q, o.back),
+            on?.name ?? await appNamed(env, o.q, o.back),
           ),
         })
         return null
@@ -880,7 +880,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     o: {
       q: string | null
       back: string | null
-      on?: { page: string; shop: string }
+      on?: Errand
     },
     c: Clock,
   ): Promise<Asked> => {
@@ -1638,12 +1638,19 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
   // the link was going to finish.
   let followed = async (req: Request, env: E, pass: Pass | null) => {
     let once = pass?.once
+    let errand = once?.errand
     let arrived = once
-      ? await spent(env, req, once)
+      ? await spent(env, req, once, errand && !!errand.app)
       : pass?.standing
       ? await stood(env, pass.standing)
       : null
     if (!arrived) {
+      if (errand) {
+        return awayPage(env, errand, { stage: staged }, {
+          said: EXPIRED,
+          status: 400,
+        })
+      }
       return signCard(env, {
         q: once?.q,
         back: once?.back,
@@ -1652,6 +1659,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         status: 400,
       })
     }
+    if (errand) return returned(req, env, errand, arrived)
     return quiet(
       await landed(req, env, arrived, once?.q ?? '', once?.back ?? ''),
     )
@@ -1731,6 +1739,17 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     let icon = app
       ? `${page.pathname}?icon&v=${installVersion(app)}`
       : hostUrl(env, OPERATOR_ICON)
+    // What yaks.app is told of somebody sent there from this page.
+    let errandTo = (to: string): Errand => ({
+      name,
+      icon: new URL(icon, root).href,
+      theme: app?.theme,
+      page: page.href,
+      to,
+      space: space.eid,
+      app: app?.eid,
+      nonce: crypto.randomUUID(),
+    })
     return signInPage(
       req,
       {
@@ -1756,13 +1775,17 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         note: CODE_NOTE,
         ask: (typed, back) => {
           let c = clock()
-          return c.counting(() =>
-            askedFor(env, req, typed, {
-              q: null,
-              back,
-              on: { page: page.href, shop: name },
-            }, c)
-          )
+          let on = errandTo(back)
+          return c.counting(async () => {
+            let asked = await askedFor(
+              env,
+              req,
+              typed,
+              { q: null, back, on },
+              c,
+            )
+            return 'why' in asked ? asked : { ...asked, nonce: on.nonce }
+          })
         },
         code: (typed, code, to) => {
           let address = canon(typed)
@@ -1783,13 +1806,16 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         },
         // Only a letter this page's own app asked for: a yaks.app letter's
         // link stays yaks.app's.
-        linked: async (t) => {
+        link: async (t) => {
           let once = (await passOf(t, secret(env)))?.once
-          return once && returnOn(page, once.back) ? once : null
-        },
-        link: async (t, to) => {
-          let once = (await passOf(t, secret(env)))?.once
-          return once ? land(to, await spent(env, req, once, !!app)) : null
+          let to = once && returnOn(page, once.back)
+          if (!once || !to) return null
+          let errand = errandTo(to)
+          return quiet(redirect(
+            await onceLink(secret(env), { ...once, errand }, apex(env)),
+            began(errand.nonce),
+            303,
+          ))
         },
         ways: async () => [
           ...(await oidc.offered(env)).map(({ name, title, logo }) => ({
@@ -1806,16 +1832,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
             ? oidc.beginPath(way as oidc.Named)
             : null
           if (!path) return null
-          return await sendAway(env, secret(env), path, {
-            name,
-            icon: new URL(icon, root).href,
-            theme: app?.theme,
-            page: page.href,
-            to,
-            space: space.eid,
-            app: app?.eid,
-            nonce: crypto.randomUUID(),
-          })
+          return await sendAway(env, secret(env), path, errandTo(to))
         },
         stage: staged,
       },
@@ -2285,7 +2302,8 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
           return askLink(t, pass.once.back ?? null, env, pass.once.email, {
             once: true,
             keeps: await building(env, req),
-            shop: await appNamed(env, pass.once.q, pass.once.back),
+            shop: pass.once.errand?.name ??
+              await appNamed(env, pass.once.q, pass.once.back),
           })
         }
         let person = pass?.standing &&

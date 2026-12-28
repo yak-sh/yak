@@ -52,6 +52,7 @@ import { line } from '@yaks/query'
 import { onZone } from '@yaks/platform/routes'
 import { LINK, PLATFORM } from '@yaks/platform/names'
 import type { Host } from '@yaks/platform/host'
+import type { Errand } from './signin-page.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { secretKey } from '@yaks/secrets/signed'
 
@@ -70,6 +71,9 @@ export type Once = {
   q?: string
   /** Where they were headed when they were asked to sign in. */
   back?: string
+  /** The app's or space's own page it was asked on, which signing in on
+   * yaks.app hands them back to. */
+  errand?: Errand
 }
 
 /** A standing link: whose it is, which row it needs, when it dies. */
@@ -101,24 +105,14 @@ export let linkTo = (t: string, at = PLATFORM) =>
 let sealedOnce = (secret: string, once: Once) =>
   seal('link', { once } satisfies Pass, secret)
 
-/** The one-click link for a code just minted, for the letter to carry. */
+/** The one-click link for a code just minted, for the letter to carry. It is
+ * always on yaks.app: an app's code can read any address under its own mount,
+ * and the pass signs in a whole account. */
 export let onceLink = async (
   secret: string,
   once: Once,
   at = PLATFORM,
 ): Promise<string> => linkTo(await sealedOnce(secret, once), at)
-
-/** The same link for a code asked on an app's own sign-in page (`page`),
- * which spends it on that host (./signin-page). */
-export let onceOn = async (
-  secret: string,
-  once: Once,
-  page: string,
-): Promise<string> => {
-  let to = new URL(page)
-  to.searchParams.set('t', await sealedOnce(secret, once))
-  return to.href
-}
 
 // A link as it sits in prose: `https://` up to a space or a quote, less the
 // punctuation that ends the sentence around it.

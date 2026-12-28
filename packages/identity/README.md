@@ -12,7 +12,9 @@ provider's settings.
 - A **sign-in code** is six digits sent to an email address or mobile number,
   spent once (`./signin`, `./signin-rules`).
 - A **sign-in link** is one click in place of a code, once or standing
-  (`./link`).
+  (`./link`). It opens on the platform's own address, never an app's, whose code
+  could read it. One asked for on an app's page carries the errand that brings
+  the person back there (`./signin-page`).
 - A **sign-in email** is an address a person proved earlier and still signs in
   with after another took its place as their `email{address}`. It is a
   [@yaks/key](../key/README.md) row, `key{of, value}` with `signin_email{}`, and
