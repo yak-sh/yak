@@ -6928,6 +6928,7 @@
             "npm:@yaks/provenance@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
+            "npm:@yaks/react@0.2.43",
             "npm:@yaks/render@0.2.43",
             "npm:@yaks/sql@0.2.43",
             "npm:@yaks/sqlite@0.2.43",

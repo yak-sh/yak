@@ -3673,12 +3673,14 @@ kinds and hands them to @yaks/ux's `Conversation`, which follows its reader and
 brings earlier ones (`/talk` has the parts a page puts around it: `useEntries`,
 the same entries read once, and `saying`, the bundle sent words become);
 `pinned`, the browsing app's sidebar line for the session operating each project
-(`operating{session}`), named for its persona; and `inspectViews`, how the
-inspector (@yaks/inspect) draws an entry and a session: an entry as a turn of
-its conversation (`Inspect.Turn`), the turns either side of it
-(`Inspect.Conversation`, what a belief citing the entry shows), the entry's page
-inside its conversation, and a session's page with its status, brief and latest
-turns.
+(`operating{session}`), named for its persona; `componentViews`, loaded when
+asked for, a session as a reply's part (`Conversation.Part`: the work it is at,
+how it stands and what it is doing now, live, opening its conversation); and
+`inspectViews`, how the inspector (@yaks/inspect) draws an entry and a session:
+an entry as a turn of its conversation (`Inspect.Turn`), the turns either side
+of it (`Inspect.Conversation`, what a belief citing the entry shows), the
+entry's page inside its conversation, and a session's page with its status,
+brief and latest turns.
 
 `GET /session/page/<id>` serves any session's page: its conversation, how it
 stands, the helpers it set going and the way back to the session that started

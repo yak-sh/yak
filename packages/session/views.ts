@@ -5,8 +5,9 @@
 // (./conversation.ts, also `@yaks/session/conversation`);
 // `conversationViews`, a session drawn as its @yaks/ux Conversation
 // (./talk.ts); and `inspectViews`, the inspector's pages and parts for an
-// entry and a session (./inspect.ts). The three the kit draws load when asked
-// for, so a host that prints text loads no kit.
+// entry and a session (./inspect.ts); and `componentViews`, a session as a
+// reply's part (./part.ts). Those the kit draws load when asked for, so a host
+// that prints text loads no kit.
 import type { Line } from '@yaks/ui/SideNav'
 import type { Bundle, Io, View } from '@yaks/inspect'
 // @ts-types="@yaks/ui/lucide"
@@ -15,6 +16,7 @@ import MessageCircle from 'lucide/dist/esm/icons/message-circle.mjs'
 import Hourglass from 'lucide/dist/esm/icons/hourglass.mjs'
 import type { Kind } from './conversation.ts'
 import type { Registry } from '@yaks/render'
+import type { views as Parts } from './part.ts'
 
 export { sessionViews as views } from './lines.ts'
 export { type Joined, joined } from './joined.ts'
@@ -23,6 +25,8 @@ export let conversationKinds = (): Promise<Registry<Kind>> =>
   import('./conversation.ts').then((m) => m.kinds)
 export let conversationViews = (): Promise<View[]> =>
   import('./talk.ts').then((m) => m.conversationViews)
+export let componentViews = (): Promise<typeof Parts> =>
+  import('./part.ts').then((m) => m.views)
 export let inspectViews = async (): Promise<View[]> => {
   let [parts, queue] = await Promise.all([
     import('./inspect.ts'),
