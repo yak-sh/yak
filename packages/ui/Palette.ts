@@ -79,7 +79,7 @@ export let specimens = (): Specimen[] => [
           h(
             Palette.Page,
             {
-              href: '#results',
+              href: '#',
               'aria-label': 'Open as a page',
               'data-tip': 'Open as a page',
             },
