@@ -46,6 +46,11 @@ export const KEEP = 1 << 16
 // Rows are pruned once per this many, all at once.
 const PRUNE = 1 << 10
 
+/** The revision of how an install keeps the log's triggers: part of a file's
+ * print (./plan.ts), so a file whose table an older install rebuilt without
+ * them is installed again, and gets them back. */
+export const FOLLOWED = 'followed 1'
+
 let events = ['insert', 'update', 'delete'] as const
 
 // The trigger telling the log of each row `event` writes in `table`: the

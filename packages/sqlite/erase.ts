@@ -41,8 +41,8 @@ import {
   BLOBS,
   branches,
   type Holder,
-  logs,
   named,
+  needsLog,
   ofBranch,
   standing,
   texts,
@@ -553,9 +553,7 @@ export let sweep = async (
   let shas = loose(driver, rows)
   if (!shas.length) return
   let columns = standing(driver, holders)
-  if (!logs(driver, columns)) {
-    throw new Error('sweeping erased text needs the log of written entities')
-  }
+  needsLog(driver, columns, 'sweeping erased text')
   // Where a look began, and what was written since one.
   type Naming = (values: string[], ids?: number[]) => string[]
   type Look = { at: number; saved: Saved; also: Naming[] }

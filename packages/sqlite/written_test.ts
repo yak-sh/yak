@@ -9,6 +9,9 @@ import { open } from './db.ts'
 import { get } from './read.ts'
 import { memoized } from './memo.ts'
 import { mem } from './testing.ts'
+import { needsLog } from './archive.ts'
+import { follows } from './written.ts'
+import { meta, SCHEMA } from './meta.ts'
 
 let vocab = loadVocab([{
   $defs: {
@@ -247,4 +250,57 @@ test('a held lookup sees an open write, and forgets it on rollback', async () =>
     }), 'undone')
   equal(seen, [['hero', { active: true }, { x: 9 }]])
   equal(look(['hero']).found, [['hero', { active: true }, { x: 0 }]])
+})
+
+let modes = (...values: string[]) =>
+  loadVocab([{
+    $defs: {
+      player: {
+        component: true,
+        type: 'object',
+        properties: { mode: { type: 'string', enum: values } },
+      },
+    },
+  }])
+
+// A file whose `player` table an install rebuilt, its enum having grown.
+let widened = () => {
+  let driver = open(`${Deno.makeTempDirSync()}/graph.db`)
+  let was = storage(driver, modes('x'))
+  was.install()
+  was.tx((tx) => tx.patch([{ entity: { eid: 'hero' }, player: { mode: 'x' } }]))
+  let store = storage(driver, modes('x', 'y'))
+  store.install()
+  return { driver, store }
+}
+
+test('a table an install rebuilds is still followed by the log', () => {
+  let { driver, store } = widened()
+  equal(follows(driver, ['player']), true)
+  store.tx((tx) =>
+    tx.patch([{ entity: { eid: 'hero' }, player: { mode: 'y' } }])
+  )
+  driver.close?.()
+})
+
+test('work needing the log names each table it misses, as a property', () => {
+  let { driver } = widened()
+  driver.query({ t: 'drop', kind: 'trigger', name: 'written_player_update' })
+  let refused: unknown
+  try {
+    needsLog(driver, [{ comp: 'player', prop: 'mode' }], 'erasing files')
+  } catch (e) {
+    refused = { ...(e as Error) }
+  }
+  equal(refused, { unlogged: ['player'] })
+  driver.close?.()
+})
+
+test('a file an older install left unfollowed gets its triggers back', () => {
+  let { driver } = widened()
+  driver.query({ t: 'drop', kind: 'trigger', name: 'written_player_update' })
+  meta(driver).set(SCHEMA, 'an older print')
+  storage(driver, modes('x', 'y')).install()
+  equal(follows(driver, ['player']), true)
+  driver.close?.()
 })

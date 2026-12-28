@@ -24,7 +24,13 @@ import {
 import type { Vocab } from '@yaks/vocab'
 import { loose, PACKS } from '@yaks/blob/packs'
 import { sleep } from '@yaks/fp'
-import { branches, type Holder, logs, ofBranch, standing } from './archive.ts'
+import {
+  branches,
+  type Holder,
+  needsLog,
+  ofBranch,
+  standing,
+} from './archive.ts'
 import { erase, type Erasing, type Mark, wearing } from './erase.ts'
 import { stood, tables } from './physical.ts'
 import { KEPT, TRASH } from './trash.ts'
@@ -152,9 +158,7 @@ export let eraseFiles = async (
   if (!files.size) return 0
   let refs = columns(driver, references(o.vocab))
   let named = columns(driver, holders)
-  if (!logs(driver, [...refs, ...named])) {
-    throw new Error('erasing files needs the log of written entities')
-  }
+  needsLog(driver, [...refs, ...named], 'erasing files')
   let at = newest(driver)
   // Drop from `files` what is named; what is left is free.
   let keep = (shas: Iterable<string>) => {

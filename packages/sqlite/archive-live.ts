@@ -36,7 +36,7 @@ import {
   BLOBS,
   branches,
   type Holder,
-  logs,
+  needsLog,
   ofBranch,
   standing,
   texts,
@@ -177,9 +177,7 @@ export let age = async (o: Aging): Promise<Aged | undefined> => {
   } else last = new Date(Date.parse(last) + 1).toISOString()
 
   let columns = standing(driver, o.holders)
-  if (!logs(driver, columns)) {
-    throw new Error('archiving live text needs the log of written entities')
-  }
+  needsLog(driver, columns, 'archiving live text')
   let at = newest(driver)
   let shas = [
     ...new Set(

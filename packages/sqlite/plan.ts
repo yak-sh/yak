@@ -10,6 +10,7 @@ import type { Vocab } from '@yaks/vocab'
 import { digest, sha256 } from '@yaks/graph/sha256'
 import { FIT, indexed, tabled } from './ddl.ts'
 import { RAISED, rests } from './raise.ts'
+import { FOLLOWED } from './written.ts'
 
 // What `install()` runs, known once per vocabulary and read overrides: the
 // fingerprint of its statements, the statements that create an object where
@@ -85,11 +86,13 @@ let draft = (vocab: Vocab, derived: Derived, file: boolean) => {
     // The fitting's revision rides beside them (ddl.ts `FIT`): what fitting
     // changes is read off the file, so a fitting that learns something new
     // installs again over a file whose statements are as they were. So does
-    // when a component's objects are made (./raise.ts `RAISED`).
+    // when a component's objects are made (./raise.ts `RAISED`), and in a file
+    // whether its log's triggers outlive a rebuild (./written.ts `FOLLOWED`).
     text: [
       FIT,
       POPULATION_VERSION,
       RAISED,
+      ...file ? [FOLLOWED] : [],
       ...stmts.map((s) => render(s, undefined, undefined, vocab).sql),
     ].join(';\n'),
     raised,

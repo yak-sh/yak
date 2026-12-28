@@ -838,7 +838,8 @@ records the next survey.
 - `entity_series` and triggers: each series' human-number high-water mark, by
   its letter.
 - `entity_written` and triggers, in a file: which entity each write named, in
-  commit order, for the other connections' memory (under Read).
+  commit order, for the other connections' memory (under Read). An install that
+  rebuilds a table raises its triggers again.
 
 Required properties become NOT NULL, enums become CHECK constraints, and
 declared defaults fill omitted values. A `{ "now": true }` default uses the

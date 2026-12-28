@@ -89,12 +89,30 @@ let BESIDE = '$versions'
  * its component's own row, which the log follows. A branch's rows are not
  * followed, so they are asked for themselves ({@link branches}). */
 export let logs = (driver: Driver, columns: Holder[]): boolean =>
-  follows(
-    driver,
-    new Set(columns.map(({ comp }) =>
+  follows(driver, owners(columns))
+
+let owners = (columns: Holder[]) =>
+  new Set(
+    columns.map(({ comp }) =>
       comp.endsWith(BESIDE) ? comp.slice(0, -BESIDE.length) : comp
-    )),
+    ),
   )
+
+/** Refuse work that needs {@link logs}, naming each table the log misses. */
+export let needsLog = (
+  driver: Driver,
+  columns: Holder[],
+  work: string,
+): void => {
+  if (logs(driver, columns)) return
+  let missed = ['entity', 'tombstone', ...owners(columns)]
+    .filter((name) => !follows(driver, [name]))
+  // A property of its own, which a report from another thread keeps.
+  throw Object.assign(
+    new Error(`${work} needs the log of written entities`),
+    { unlogged: [...new Set(missed)] },
+  )
+}
 
 /** The columns whose rows a branch may write, and the test for its rows. An
  * index holds just those, so asking is cheap under the write lock. */

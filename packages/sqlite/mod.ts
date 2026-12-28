@@ -1642,6 +1642,8 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
             if (owes) kept.add(comp)
             return owes
           })
+          // A table rebuilt here was dropped, and its triggers with it.
+          erect(driver, tables.filter((s) => s.t == 'create trigger'))
           forgo(driver, kept)
           left = [
             ...unfit,
