@@ -683,6 +683,11 @@ let assigned = async (
   )
   if (!who?.person) return
   let wrote = comp(task, comp(task, 'updated').by ? 'updated' : 'created')
+  // Carried here with its assignment already told (operator-kernel-door): the
+  // stamp that wrote it is the one the carry recorded, so it is not news.
+  if (str(comp(task, 'notified').at) && comp(task, 'notified').at == wrote.at) {
+    return
+  }
   let done = `assigned to ${str(comp(who, 'doc').title) || human(g.vocab)(who)}`
   return {
     to,

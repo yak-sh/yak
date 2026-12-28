@@ -68,6 +68,19 @@ test('rows copied from another graph keep the stamps they carry', async () => {
   equal([rows, opts.trusted, opts.stamp], [[row], true, false])
 })
 
+test('a carried task assigned to someone is told with its assignment', async () => {
+  let at = '2025-11-03T09:00:00Z'
+  let row = {
+    entity: { eid: 'task-moved' },
+    task: {},
+    filed: { assignee: 'jeff' },
+    created: { by: 'taskmaster', at },
+  }
+  await ask({ carried: true, bundles: [row] })
+  let [rows] = applied.at(-1) as [Bundle[], unknown]
+  equal(rows[0].notified, { at })
+})
+
 test('without carried, the same bundle is stamped now as the admin', async () => {
   let row = {
     entity: { eid: 'task-copied' },

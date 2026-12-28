@@ -99,11 +99,20 @@ let graphed = async (
       // mark stamps (@yaks/graph README, "Trusted server code may correct
       // metadata"). Nor are they news here: a comment counts as told, so no
       // agent is started for it, and a task as looked at.
-      let rows = asked.bundles.map((b) =>
-        b.comment
-          ? { ...b, notified: { at: (b.created as Comp | undefined)?.at } }
-          : b
-      )
+      // A task assigned to someone is told at the moment its assignment was
+      // written here, so the assignee is not knocked about a move. A later
+      // reassignment bumps `updated`, which no longer matches, and is news.
+      let rows = asked.bundles.map((b) => {
+        if (b.comment) {
+          return { ...b, notified: { at: (b.created as Comp | undefined)?.at } }
+        }
+        if (b.task && (b.filed as Comp | undefined)?.assignee) {
+          let upd = b.updated as Comp | undefined
+          let wrote = upd?.by ? upd : b.created as Comp | undefined
+          return { ...b, notified: { at: wrote?.at } }
+        }
+        return b
+      })
       if (!asked.check) {
         let { passOver } = await import('./operator-tasks.ts')
         passOver(store, rows)

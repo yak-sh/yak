@@ -116,9 +116,14 @@ let office = async (filer = 'worker', more: Bundle[] = []) => {
     doc: { title: 'Give the Worker a token', body: 'steps' },
     $actor: { by: 'taskmaster', via: filer },
   }], { trusted: true })
-  let write = async (bundles: Bundle[], actor: Actor = JEFF) => {
+  let write = async (
+    bundles: Bundle[],
+    actor: Actor = JEFF,
+    opts: { stamp?: boolean } = {},
+  ) => {
     await g.apply(bundles.map((b) => ({ ...b, $actor: actor })), {
       trusted: true,
+      ...opts,
     })
     await fx.idle()
   }
@@ -829,6 +834,24 @@ test('a task assigned to Jeff knocks his conversation alone, once', async () => 
   await o.write(assign('taskmaster'), { by: 'taskmaster', via: 'operator' })
   equal(await o.heard('worker'), [])
   equal(await o.heard('operator'), [])
+})
+
+test('a task moved in with its assignment already told makes no notice or knock', async () => {
+  let o = await office()
+  let [t] = await o.g.get(['t'])
+  let knocks = async () => (await o.g.read('.knock')).length
+  let before = await knocks()
+  await o.write(
+    [{
+      entity: { eid: 't' },
+      filed: { project: 'p', assignee: 'jeff' },
+      notified: { at: (t.created as Comp).at },
+    }],
+    JEFF,
+    { stamp: false },
+  )
+  equal((await o.g.read('.notification')).length, 0)
+  equal(await knocks(), before)
 })
 
 test('a task assigned to Jeff notifies him once for each assignment, never of his own', async () => {
