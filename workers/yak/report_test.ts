@@ -14,8 +14,6 @@ import {
   assertMatch,
   assertStringIncludes,
 } from '@std/assert'
-import { fetch as fileFetch } from './files.ts'
-import { COPY } from '@yaks/serving/page-copy'
 import { test, until } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -572,12 +570,10 @@ let browser = (code: string, page: string, version = 1) => {
 // error messages is the narrow fix that leaked last time (unseen.ts
 // `shaped`). The line is structural instead: the app's code runs at exactly
 // one seam (dispatch.ts `ran`), which files its own breaks, so nothing that
-// escapes to the catch-all was ever the app's. The break staged here is one
-// file service call while serving a page — and it proves what an eviction would:
-// our code fell over on the app's address, with no app code near it. Only the
-// page's own: a copy.json that cannot be read is reported at its read and the
-// page served as written (apps.ts `copyFor`), and the catch-all's report of
-// the same fault would then wait out the reporter's window as its repeat.
+// escapes to the catch-all was ever the app's. The break staged here is the
+// bucket failing under a file nobody has read yet, since the file cache answers
+// one that has been: our code fell over on the app's address, with no app code
+// near it.
 let platformBreak = await (async () => {
   let captured: Bundle[] = [], failing = ''
   let k = await fresh({
@@ -588,16 +584,6 @@ let platformBreak = await (async () => {
       },
     },
   }, (env) => {
-    let files = env.FILES
-    env.FILES = {
-      fetch: (req) => {
-        let page = !new URL(req.url).pathname.endsWith(`/${COPY}`)
-        if (failing == 'files' && page) {
-          throw new Error('file service unavailable')
-        }
-        return files ? files.fetch(req) : fileFetch(req, env)
-      },
-    }
     let store = env.STORE.get.bind(env.STORE)
     env.STORE.get = (id) => {
       let stub = store(id)
@@ -614,7 +600,9 @@ let platformBreak = await (async () => {
     }
     let get = env.BLOBS.get.bind(env.BLOBS)
     env.BLOBS.get = (...args) => {
-      if (failing == 'bucket') throw new Error('bucket unavailable')
+      if (failing == 'file' || failing == 'bucket') {
+        throw new Error(`${failing} unavailable`)
+      }
       return get(...args)
     }
   })
@@ -637,6 +625,7 @@ let platformBreak = await (async () => {
           }),
         },
         { path: 'NOTES.md', content: 'A shop.' },
+        { path: 'unread.txt', content: 'Nobody has read this.' },
         {
           path: 'icon.svg',
           content:
@@ -651,7 +640,7 @@ let platformBreak = await (async () => {
       captured,
       cookie,
       app,
-      fail: (what: '' | 'query' | 'bucket' | 'files') => {
+      fail: (what: '' | 'query' | 'file' | 'bucket') => {
         failing = what
       },
     }
@@ -668,8 +657,8 @@ test("the platform's own break is ours, not the app's", async () => {
     let errors = async () =>
       (await agent.tool('app_errors', app)).split('\n')[0]
 
-    fail('files')
-    let broke = await k.at(`${acme64}.yaks.app`, '/shop/')
+    fail('file')
+    let broke = await k.at(`${acme64}.yaks.app`, '/shop/unread.txt')
     fail('')
     let requestId = broke.headers.get('x-request-id')
     assert(requestId)
@@ -684,18 +673,20 @@ test("the platform's own break is ours, not the app's", async () => {
       "the platform's own break was filed as the app's",
     )
 
-    // The platform catch delivers through the tracker queue, tagged with the
-    // door and request id, without attributing our failure to an app.
+    // The failed read is reported once through the tracker queue, during the
+    // visitor's request, without attributing our failure to an app.
     let ours = captured.filter((row) =>
-      String(
-        (row.error as Comp | undefined)?.tags &&
-          ((row.error as Comp).tags as Comp).request,
-      ).includes(`${acme64}.yaks.app`)
+      (row.exception as Comp | undefined)?.value == 'file unavailable'
     )
     assertEquals(ours.length, 1)
-    assertEquals(((ours[0].error as Comp).tags as Comp).request_id, requestId)
-    assertEquals(typeof (ours[0].during as Comp).request, 'string')
-    let recovered = await k.at(`${acme64}.yaks.app`, '/shop/')
+    let during = captured.find((row) =>
+      row.entity.eid == (ours[0].during as Comp).request
+    )
+    assertEquals(
+      (during?.request as Comp).url,
+      `https://${acme64}.yaks.app/shop/unread.txt`,
+    )
+    let recovered = await k.at(`${acme64}.yaks.app`, '/shop/unread.txt')
     assertEquals(recovered.status, 200)
     await recovered.body?.cancel()
     assertStringIncludes(await agent.tool('app_versions', app), 'v1 (live)')

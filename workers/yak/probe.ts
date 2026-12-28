@@ -355,19 +355,27 @@ let boot = async (
   signed?: SignedDirectory,
 ) => {
   let [
-    { handler, email },
+    { compose },
+    { config, facets },
     { ai, kernelTime, lasting, PROBE_DEPLOY },
     { within },
     { dataset },
     { emailed },
   ] = await Promise
     .all([
-      import('./kernel.ts'),
+      import('@yaks/workerd/compose'),
+      import('./worker-facets.ts'),
       import('./testing.ts'),
       import('@yaks/workerd/defects'),
       import('../../packages/cloudflare/testing.ts'),
       import('../../packages/cloudflare-mail/testing.ts'),
     ])
+  // The Worker its config names. Each call enters `within` below, which keeps
+  // this kernel's own report clock and work, in place of the runtime's entry.
+  let { fetch: answer, email } = compose(config, {
+    ...facets,
+    'yak/kernel': { ...facets['yak/kernel'], entry: undefined },
+  }).default
   let secret = signed?.secret ?? crypto.randomUUID()
   let log = crypto.randomUUID()
   let cf = cloudflare(log, bindings.REGISTRAR_EXPIRY as string | undefined)
@@ -431,6 +439,19 @@ let boot = async (
   // platform holds it the way the runtime's waitUntil does, so `settled` waits
   // for it and closing keeps every store open until it ends.
   let held = new Set<Promise<void>>()
+  // The Worker keeps what it builds from an env for as long as that object is,
+  // and the runtime hands changed bindings over as a new one. So does this,
+  // when a test has set a binding since the last request.
+  let bound = { ...p.env }
+  let bindingsNow = (): Env => {
+    let names = new Set([...Object.keys(bound), ...Object.keys(p.env)])
+    if (
+      [...names].some((n) => Reflect.get(bound, n) !== Reflect.get(p.env, n))
+    ) {
+      bound = { ...p.env }
+    }
+    return bound
+  }
   let service = endpoint(async (req) => {
     let pending: Set<Promise<void>> | undefined
     let response = await within(
@@ -438,8 +459,12 @@ let boot = async (
       {},
       () =>
         new URL(req.url).pathname == '/cdn-cgi/handler/email'
-          ? emailed(req, email, p.env)
-          : handler.fetch(req, p.env),
+          ? emailed(
+            req,
+            (letter, env) => email!(letter, env, { waitUntil: p.hold }),
+            bindingsNow(),
+          )
+          : answer(req, bindingsNow()),
       reportClock,
       {
         retain: (work) => {
