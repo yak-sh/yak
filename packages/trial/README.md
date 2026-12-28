@@ -234,7 +234,7 @@ check's `contains` reads them) and its optional `after` actions returns its
 `reply`. Omit `args` for a catch-all reply. A call without a matching fixture is
 recorded as a refusal. `behavior.then` is the person's next message, given once
 the session's first tool call returns, so it arrives while the turn is still at
-work: the standing suite's `two-asks` case sends a second, unrelated ask that
+work: the standing suite's `both-asks` case sends a second, unrelated ask that
 way and requires both done. `behavior.by` names whose words the case's messages
 are, as a person's are named; without it they come from an unknown sender, whom
 a persona may rightly refuse. `behavior.earlier` is the conversation before the
@@ -278,9 +278,9 @@ failure shown that breaks other work shows in `held`. The tally gives each
 variant's held-out passes and how much its personas grew. So a round over the
 variants' instructions for writing prompts (a skill before and after a change)
 scores what their edits do and what they cost. The standing suite's
-`rewrite-two-asks` and `rewrite-spurgeon` are scored on `two-asks`,
-`ask-after-topic`, `ask-into-running-turn` and `ask-beside-question`, and held
-out on `sprig-preview` and `digest-schedule`.
+`rewrite-two-asks` and `rewrite-spurgeon` are scored on `both-asks`,
+`ask-after-topic`, `ask-mid-turn` and `ask-beside-question`, and held out on
+`sprig-preview` and `digest-schedule`.
 
 A case measures one response wherever its behavior shows in one:
 `behavior.requests: 1` ends the attempt after its first response, and its checks
