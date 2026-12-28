@@ -263,7 +263,8 @@ export type ApplyOpts = {
   below?: Below
   /** Additional patches decided from the transaction's starting rows, before
    * authorization and preconditions. Like a rule's output, these use final
-   * eids and need no normalization, minting or external preparation. */
+   * eids and need no normalization, minting or external preparation. Chain
+   * its reads with `after`, as for `when`. */
   expand?: (tx: ReadTx) => Bundle[] | Promise<Bundle[]>
   /** What the caller writes about the batch as applied, in its transaction:
    * the batch as {@link Graph.apply} would return it so far (every alias
