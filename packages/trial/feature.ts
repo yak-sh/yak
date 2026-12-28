@@ -195,7 +195,11 @@ export let reached = (f: Feature, actions: readonly Action[]): boolean =>
     if (f.kind == 'file') {
       return written.some((w) => w.path?.split('/').at(-1) == name)
     }
-    if (f.kind == 'api') return written.some((w) => w.source.includes(name))
+    // A page may call its own app (`./api/form`) or a sibling (`../hub/api/form`).
+    if (f.kind == 'api') {
+      let route = name.replace(/^\./, '')
+      return written.some((w) => w.source.includes(route))
+    }
     if (f.kind == 'package') {
       return written.some((w) => word(name).test(w.source))
     }

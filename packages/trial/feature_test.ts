@@ -161,4 +161,7 @@ test('a need is met by any feature that does what was asked', () => {
     true,
   )
   equal(met('query:mail', [write('main.tsx', 'let to = row.mail.to')]), false)
+  let post = (to: string) => [write('index.html', `fetch('${to}')`)]
+  equal(met('api:./api/form', post('../hub/api/form/volunteer')), true)
+  equal(met('api:./api/form', post('./api/apply')), false)
 })
