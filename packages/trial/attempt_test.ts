@@ -160,6 +160,21 @@ test('a request out of time is asked once more, then left owed', async () => {
   ])
 })
 
+test('a cancelled request leaves its attempt owed, not graded as a miss', async () => {
+  let l = limited({
+    model: () => Promise.reject(new DOMException('cancelled', 'AbortError')),
+    spec,
+  })
+  await l.model(req).catch(() => {})
+  let thrown: unknown
+  try {
+    ended(spec, l.held, [])
+  } catch (error) {
+    thrown = error
+  }
+  equal((thrown as ModelError)?.retry, { after: 0 })
+})
+
 // A writer that edits the persona with `old`, and cases that pass where the
 // persona they wear no longer says only to answer.
 let rewrite = async (old: string) => {

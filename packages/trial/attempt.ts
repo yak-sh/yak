@@ -138,6 +138,17 @@ export let limited = (
         ? { ...reply, cost: weigh(o.price, reply.usage), costReported: false }
         : reply
     } catch (error) {
+      if (
+        o.signal?.aborted ||
+        error instanceof DOMException && error.name == 'AbortError'
+      ) {
+        let stopped = new ModelError('transport', 'the request was cancelled', {
+          after: 0,
+        })
+        held.passing = stopped
+        held.incomplete = stopped.message
+        throw stopped
+      }
       if (!(error instanceof ModelError)) {
         held.incomplete = String(error)
         throw error
