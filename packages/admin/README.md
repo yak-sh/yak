@@ -673,6 +673,20 @@ deadline has passed. A visit whose steps already acted is answered without being
 taken again. If the reply cannot be recovered, a read-only visit is sent again,
 and one with actions reports that the page may already show its steps.
 
+A visit's waits may add up to five minutes, enough to watch an Operator's turn
+to its end. An `until` step waits for an element or words to show and goes on at
+once, so the browser, billed while it is open, closes sooner than after a long
+`wait`. A step with `in` acts inside the frame that selector names. This one
+starts a real build as a stranger, which spends model time and counts against
+the day's builds by our own checks:
+
+```sh
+yak admin browse / --stranger --steps \
+  '[{"type":"A tip calculator","into":"[data-home-talk] [name=say]"},
+    {"tap":"[data-home-talk] [type=submit]"},
+    {"until":"text=Open it","in":".Home_TalkFrame","within":240000}]'
+```
+
 The keyboard step shrinks the window by the keyboard's height, which is what a
 phone does for a page that asks to be resized; a headless browser has no
 on-screen keyboard of its own.
