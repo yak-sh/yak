@@ -11,7 +11,8 @@ import { appUrl, type Host, url } from '@yaks/platform/host'
 import { HOME_APP, platformSpace } from '@yaks/platform/names'
 import { sandboxed } from '@yaks/platform/installs'
 import { door, type Room } from '@yaks/serving/public-files'
-import type { FileEnv } from '@yaks/serving/file-reads'
+import { blobBytes, type FileEnv } from '@yaks/serving/file-reads'
+import { blobPrefix } from '@yaks/blob/blob-prefix'
 import { refreshBlog } from './pages/blog.tsx'
 
 type At = Pick<Parameters<typeof door>[0], 'app' | 'space'> & {
@@ -21,6 +22,9 @@ type At = Pick<Parameters<typeof door>[0], 'app' | 'space'> & {
 
 // How long a card waits for a space with no budget left before it asks again.
 let FUNDS = 24 * 60 * 60_000
+
+// The largest lead picture held whole; the editor's are far smaller.
+let PICTURE = 10 * 1024 * 1024
 
 export let publishBlog = async (
   { env, app, space, go }: At,
@@ -55,6 +59,18 @@ export let publishBlog = async (
     ask,
     sheet: url(env, '/style.css'),
     ...!home ? { name: app.title ?? app.slug, home: false } : {},
+    picture: async (sha) => {
+      let bytes = await blobBytes(env, app, blobPrefix(space, app), sha)
+      if (!bytes.ok) {
+        await bytes.body?.cancel()
+        throw new Error(`The post's picture answered ${bytes.status}.`)
+      }
+      if (Number(bytes.headers.get('content-length')) > PICTURE) {
+        await bytes.body?.cancel()
+        throw new Error('A post picture is at most 10 MiB.')
+      }
+      return await bytes.blob()
+    },
     png: async (html, width, height) => {
       let visit: Visit = {
         url: new URL('blog', base).href,

@@ -30,6 +30,22 @@ export let slugOf = (title: string): string =>
   title.normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').slice(0, 120).replace(/^-+|-+$/g, '')
 
+/** A web address as a person types it, `https://` left off or not.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * equal(linkOf('example.com/guide'), 'https://example.com/guide')
+ * equal(linkOf('http://example.com'), 'http://example.com')
+ * ```
+ */
+export let linkOf = (typed: string): string =>
+  !typed || /^[a-z][a-z+-]*:(?!\d)/i.test(typed) ? typed : `https://${typed}`
+
+let isLink = (href: string) => {
+  let url = URL.parse(href)
+  return !!url && /^https?:$/.test(url.protocol) && url.hostname.includes('.')
+}
+
 /** The form's values for a stored post. */
 export let valuesOf = (p?: Post): Values => ({ ...p?.post, ...p?.doc })
 
@@ -44,7 +60,7 @@ export let rowOf = (eid: string, v: Values) => {
       kind: text('kind'),
       summary: text('summary'),
       action: text('action'),
-      href: text('href'),
+      href: linkOf(said(v.href)) || null,
       image: text('image'),
       alt: text('alt'),
     },
@@ -61,12 +77,17 @@ export let owed = (
 ): string | undefined => {
   if (!said(v.title)) return 'Add a title.'
   let { slug } = rowOf('', v).post
-  if (posts.some((p) => p.entity.eid != eid && p.post?.slug == slug)) {
+  if (slug && posts.some((p) => p.entity.eid != eid && p.post?.slug == slug)) {
     return `Another post is at “${slug}”. Choose a different address.`
   }
   if (!live) return
   if (!slug) return 'Add an address in letters or numbers.'
-  if (!said(v.kind)) return 'Choose a label.'
   if (!said(v.summary)) return 'Add a summary.'
   if (!said(v.body)) return 'Write the post.'
+  let href = linkOf(said(v.href))
+  if (said(v.action) && !href) return 'Add where the button goes.'
+  if (href && !said(v.action)) return 'Add the words on the button.'
+  if (href && !isLink(href)) {
+    return 'The button needs a web address, such as https://example.com/guide.'
+  }
 }

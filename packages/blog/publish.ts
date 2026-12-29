@@ -9,7 +9,7 @@ import {
   type Row,
 } from './mod.tsx'
 import { card } from './card.ts'
-import { type Blog, root } from './paths.ts'
+import { at, type Blog, root } from './paths.ts'
 import { slugged } from './posts.ts'
 
 /** The public file door and the host's card renderer. Cursors and retries
@@ -19,7 +19,13 @@ export type Files = {
   put: (path: string, file: Blob) => Promise<unknown>
   drop: (path: string) => Promise<unknown>
   png: (html: string, width: number, height: number) => Promise<Blob>
+  /** the bytes of an upload the app keeps, by its SHA-256 */
+  picture?: (sha: string) => Promise<Blob>
 }
+
+/** The upload a lead picture names, or undefined for a picture elsewhere. */
+let uploaded = (image?: string) =>
+  image?.match(/^(?:\.\/)?api\/blob\/([0-9a-f]{64})$/)?.[1]
 
 let html = (source: string) =>
   new Blob([source], { type: 'text/html; charset=utf-8' })
@@ -43,8 +49,9 @@ let drawn = async (files: Files, picture: string) => {
 
 /** Applications serialize calls per blog. An interrupted run can reconcile
  * again from the present rows; it never copies unpublished rows into output.
- * A card that cannot be drawn holds back no post: everything else is published,
- * then its failure is thrown, and the next run draws the card. */
+ * A post's uploaded picture is public only while the post is.
+ * A picture or card that cannot be drawn holds back no other post: everything else
+ * is published, then its failure is thrown, and the next run draws the card. */
 export let refresh = async (
   blog: Blog,
   rows: readonly Row[],
@@ -52,23 +59,48 @@ export let refresh = async (
   frame?: Frame,
   draw: (render: () => string) => string = (render) => render(),
 ): Promise<void> => {
+  let failed: { error: unknown } | undefined
   let posts = published(rows)
   let prefix = root(blog)
   let previous = await files.list()
   let hashes = new Map(previous.map(({ path, sha }) => [path, sha]))
   let wanted = new Set(
     posts.flatMap(
-      (post) => [`${prefix}/${post.slug}`, `${prefix}/${post.slug}.png`],
+      (post) => [
+        `${prefix}/${post.slug}`,
+        `${prefix}/${post.slug}.png`,
+        ...uploaded(post.image) ? [`${prefix}/${post.slug}.jpg`] : [],
+      ],
     ),
   )
   for (let { path } of previous) {
     if (!path.startsWith(`${prefix}/`) || wanted.has(path)) continue
-    if (slugged(path.slice(prefix.length + 1).replace(/\.png$/, ''))) {
+    if (slugged(path.slice(prefix.length + 1).replace(/\.(png|jpg)$/, ''))) {
       await files.drop(path)
     }
   }
-  let failed: { error: unknown } | undefined
+  let shown: typeof posts = []
   for (let post of posts) {
+    let sha = uploaded(post.image)
+    if (!sha) {
+      shown.push(post)
+      continue
+    }
+    let path = `${prefix}/${post.slug}.jpg`
+    try {
+      if (hashes.get(path) !== sha) {
+        if (!files.picture) throw new Error('This host reads no uploads.')
+        let bytes = await files.picture(sha)
+        await files.put(path, bytes.slice(0, bytes.size, 'image/jpeg'))
+      }
+      shown.push({ ...post, image: at(blog, path) })
+    } catch (error) {
+      failed ??= { error }
+      if (hashes.has(path)) await files.drop(path)
+      shown.push({ ...post, image: undefined })
+    }
+  }
+  for (let post of shown) {
     let path = `${prefix}/${post.slug}`
     let picture = card(blog, post)
     let source = draw(() => article(blog, post, frame))
@@ -92,7 +124,7 @@ export let refresh = async (
     }
     return
   }
-  let listing = draw(() => index(blog, posts, frame))
+  let listing = draw(() => index(blog, shown, frame))
   if (hashes.get(prefix) !== await digest(listing)) {
     await files.put(prefix, html(listing))
   }

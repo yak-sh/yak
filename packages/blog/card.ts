@@ -13,7 +13,7 @@ export let card = (blog: Blog, post: Post): string => {
   main{width:1200px;height:630px;padding:65px 80px;display:grid;grid-template-rows:auto 1fr auto;align-items:center;gap:22px}
   p,h1{margin:0;overflow-wrap:anywhere}.kind{font-size:30px;color:#4f6859}.by{display:flex;align-items:center;gap:20px;font-size:34px;font-weight:700}
   h1{font-size:${size}px;line-height:1.1}img{object-fit:contain}
-  </style></head><body><main><p class="kind">${esc(post.kind)}</p><h1>${
+  </style></head><body><main><p class="kind">${esc(post.kind ?? '')}</p><h1>${
     esc(post.title)
   }</h1>
   <p class="by">${

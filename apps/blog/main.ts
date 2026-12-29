@@ -18,15 +18,15 @@ import {
   Submit,
   useAnswered,
 } from '@yaks/ux'
+import { redrawn } from './picture.ts'
 import { owed, type Post, rowOf, type Values, valuesOf } from './post.ts'
 
 // client.js is served beside the page, so its address is resolved at runtime.
-let { default: app, apply, drafts, publish } = await import(
+let { default: app, apply, drafts, upload } = await import(
   new URL('api/client.js', document.baseURI).href
 )
 let desk = drafts()
 let POSTS = '.post&?doc&?posted'
-let KINDS = ["What's new", 'How-to', 'Breakdown', 'Engineering']
 let at = (slug = '') =>
   new URL(`blog${slug && `/${slug}`}`, document.baseURI).href
 
@@ -41,9 +41,9 @@ let fields: FieldSpec[] = [
   {
     path: ['kind'],
     label: 'Label',
-    kind: 'choice',
-    required: true,
-    options: KINDS,
+    placeholder: 'News',
+    kind: 'text',
+    hint: 'A word or two shown above the title, such as News or Recipes.',
   },
   {
     path: ['summary'],
@@ -68,7 +68,8 @@ let fields: FieldSpec[] = [
     placeholder: 'Write the post',
     kind: 'lines',
     required: true,
-    hint: 'Markdown: ## starts a heading, and [words](address) makes a link.',
+    hint:
+      'Markdown: ## starts a heading, and [words](address) makes a link. A picture goes in Picture, above.',
   },
   {
     path: ['action'],
@@ -117,8 +118,17 @@ let Editor = (
     e,
     onChange: setE,
     initial: () => valuesOf(post),
-    // The public page can show only a public file, so a picture is published.
-    upload: async (_at, _path, file) => ({ value: (await publish(file)).url }),
+    // Kept private here; the publisher makes it public with its post.
+    upload: async (_at, _path, file) => {
+      let picture
+      try {
+        picture = await redrawn(file)
+      } catch {
+        return `${file.name} could not be opened as a picture. Choose a JPEG or PNG.`
+      }
+      let { eid } = await upload(picture, { name: 'picture.jpg' })
+      return { value: `./api/blob/${eid}` }
+    },
     send: (_at, { posted, ...v }) =>
       write(v, posted as { at: string } | null | undefined),
     render: ({ state, change, send, file }) => {

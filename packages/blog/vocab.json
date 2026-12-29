@@ -9,11 +9,26 @@
       "effect": true,
       "description": "Reconcile public blog files when a published post changes. A blog with no published posts has no index or feed.",
       "target": ".post .posted",
-      "created": ["doc", "post", "posted"],
-      "changed": ["doc", "post", "posted"],
-      "removed": ["doc", "post", "posted"],
+      "created": [
+        "doc",
+        "post",
+        "posted"
+      ],
+      "changed": [
+        "doc",
+        "post",
+        "posted"
+      ],
+      "removed": [
+        "doc",
+        "post",
+        "posted"
+      ],
       "start": true,
-      "resource": { "key": "blog_publish", "slots": 1 }
+      "resource": {
+        "key": "blog_publish",
+        "slots": 1
+      }
     },
     "post": {
       "$id": "urn:uuid:36849c09-8e9e-4676-84fe-762a2bab256f",
@@ -31,13 +46,7 @@
         "kind": {
           "$id": "urn:uuid:0b1e8aa8-8825-4a40-b53a-1bdb95256758",
           "type": "string",
-          "enum": [
-            "What's new",
-            "How-to",
-            "Breakdown",
-            "Engineering"
-          ],
-          "description": "Editorial category shown to readers."
+          "description": "Optional label shown to readers, in the blog's own words."
         },
         "summary": {
           "$id": "urn:uuid:013f194e-aa52-49dd-bd37-143d2f36d400",
@@ -62,7 +71,7 @@
         "image": {
           "$id": "urn:uuid:52c40181-859e-4ab7-a0b7-2076bef53c55",
           "type": "string",
-          "description": "Lead image URL, or poster URL for a lead clip."
+          "description": "Lead picture: an upload of this app as ./api/blob/<eid>, published as a JPEG only while the post is, or a public URL. The poster for a lead clip."
         },
         "alt": {
           "$id": "urn:uuid:4afe83a3-211e-414c-828c-40a380c755c6",

@@ -1894,13 +1894,19 @@ updates the index and feed. Removing the last one unpublishes those too. The
 `blog/` paths are reserved for the publisher in apps that opt in. Preview writes
 do not publish to the live app.
 
+A post's `image` can name one of the app's own uploads, as `./api/blob/<eid>`.
+The publisher serves it as a JPEG at `blog/<slug>.jpg` while the post is
+published and removes it afterwards. It serves the upload's bytes unchanged, so
+draw a photo again as a JPEG before uploading it, which leaves out the location
+the camera recorded. `kind` is an optional label in the blog's own words.
+
 Drawing a link card uses a few seconds of browser time, charged to the space's
 AI budget. When the budget is spent, the article, index and feed are still
 published and the card is tried again each day.
 
-A row with `posted{at}` stays private until it has a valid slug, category,
-summary, title and body. When two posted rows share a slug, the one posted first
-keeps the address. The other posts publish either way.
+A row with `posted{at}` stays private until it has a valid slug, summary, title
+and body. When two posted rows share a slug, the one posted first keeps the
+address. The other posts publish either way.
 
 ## Limitations
 

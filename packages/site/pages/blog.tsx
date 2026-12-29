@@ -22,6 +22,7 @@ export let refreshBlog = async (config: {
   copy: Copy
   ask: Ask
   png: Files['png']
+  picture: Files['picture']
 }): Promise<void> => {
   let blog = {
     base: config.base,
@@ -40,7 +41,7 @@ export let refreshBlog = async (config: {
   await refresh(
     blog,
     await postedRows(config.ask),
-    publicFiles(config.ask, config.png),
+    publicFiles(config.ask, { png: config.png, picture: config.picture }),
     config.home === false ? undefined : blogPage,
     (draw) => worded(config.copy, draw),
   )

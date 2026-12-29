@@ -20,7 +20,10 @@ let read = async (ask: Ask, path: string, init?: RequestInit) => {
 let fileAt = (path: string) =>
   '/public/' + path.split('/').map(encodeURIComponent).join('/')
 
-export let publicFiles = (ask: Ask, png: Files['png']): Files => ({
+export let publicFiles = (
+  ask: Ask,
+  lent: Pick<Files, 'png' | 'picture'>,
+): Files => ({
   list: async () => await (await read(ask, '/public')).json(),
   put: async (path, body) => {
     let response = await read(ask, fileAt(path), {
@@ -37,7 +40,7 @@ export let publicFiles = (ask: Ask, png: Files['png']): Files => ({
       throw new Error(`Could not unpublish ${path} (${response.status}).`)
     }
   },
-  png,
+  ...lent,
 })
 
 /** Reads one bounded page beyond the supported blog size rather than silently

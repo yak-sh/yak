@@ -1,6 +1,6 @@
 // A static Atom feed. The feed has an author, inherited by its entries.
 import { esc } from '@yaks/html/escape'
-import { type Blog, feedAt, indexAt, postAt } from './paths.ts'
+import { type Blog, feedAt, indexAt, postAt, titleOf } from './paths.ts'
 import type { Post } from './posts.ts'
 
 let text = (value: string) =>
@@ -16,7 +16,7 @@ export let feed = (blog: Blog, posts: readonly Post[]): string => {
   )
   return `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
-<title>${text(blog.name)} Blog</title><author><name>${
+<title>${text(titleOf(blog))}</title><author><name>${
     text(blog.name)
   }</name></author>
 <id>${text(indexAt(blog))}</id><link href="${text(indexAt(blog))}"/>
@@ -30,7 +30,7 @@ ${
         text(post.title)
       }</title><id>${link}</id><link href="${link}"/>
 <published>${post.at}</published><updated>${post.updated}</updated>
-<category term="${text(post.kind)}"/><summary>${
+${post.kind ? `<category term="${text(post.kind)}"/>` : ''}<summary>${
         text(post.summary)
       }</summary></entry>`
     }).join('\n')

@@ -4,7 +4,7 @@ import { markup } from '@yaks/html'
 import { parse, reactNode, render, Site } from '@yaks/markdown'
 import { Body, Button, Chip } from '@yaks/ui/parts'
 import css from './blog.css' with { type: 'text' }
-import { at, type Blog, feedAt, indexAt, postAt, web } from './paths.ts'
+import { type Blog, feedAt, indexAt, postAt, titleOf, web } from './paths.ts'
 import type { Post } from './posts.ts'
 export { type Blog } from './paths.ts'
 export { type Post, POSTED, published, type Row } from './posts.ts'
@@ -21,7 +21,7 @@ export let reader: Frame = ({ head, blog, children }) => (
     <head>{head}</head>
     <body>
       <header className='Blog_Site'>
-        <Body.Link href={at(blog, '')}>{blog.name}</Body.Link>
+        <Body.Link href={indexAt(blog)}>{blog.name}</Body.Link>
       </header>
       <main>{children}</main>
     </body>
@@ -37,13 +37,17 @@ let head = (blog: Blog, post?: Post) => {
     <>
       <meta charSet='utf-8' />
       <meta name='viewport' content='width=device-width, initial-scale=1' />
-      <title>{`${title} · ${blog.name}`}</title>
+      <title>
+        {!post && titleOf(blog) == blog.name
+          ? blog.name
+          : `${title} · ${blog.name}`}
+      </title>
       <meta name='description' content={description} />
       <link rel='canonical' href={url} />
       <link
         rel='alternate'
         type='application/atom+xml'
-        title={`${blog.name} Blog`}
+        title={titleOf(blog)}
         href={feedAt(blog)}
       />
       <meta property='og:type' content={post ? 'article' : 'website'} />
@@ -93,7 +97,7 @@ let date = new Intl.DateTimeFormat('en-US', {
 })
 let Meta = ({ post }: { post: Post }) => (
   <div className='Blog_Meta'>
-    <Chip>{post.kind}</Chip>
+    {post.kind && <Chip>{post.kind}</Chip>}
     <time dateTime={post.at}>{date.format(new Date(post.at))}</time>
   </div>
 )

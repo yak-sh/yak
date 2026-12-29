@@ -1,15 +1,9 @@
 // Projects private app rows into the public post list. Drafts never cross it.
-export const KINDS = [
-  "What's new",
-  'How-to',
-  'Breakdown',
-  'Engineering',
-] as const
 export type Row = {
   doc?: { title?: string; body?: string }
   post?: {
     slug?: string
-    kind?: typeof KINDS[number]
+    kind?: string
     summary?: string
     action?: string
     href?: string
@@ -24,7 +18,7 @@ export type Row = {
 
 export type Post = {
   slug: string
-  kind: typeof KINDS[number]
+  kind?: string
   title: string
   body: string
   summary: string
@@ -57,13 +51,13 @@ export let published = (rows: readonly Row[]): Post[] => {
     let { slug, kind, summary, action, href, image, alt, clip } = post ?? {}
     let at = instant(posted?.at)
     if (
-      !slug || !slugged(slug) || !at || !kind || !KINDS.includes(kind) ||
+      !slug || !slugged(slug) || !at ||
       !doc?.title?.trim() || !doc.body?.trim() || !summary?.trim()
     ) return []
     let changed = instant(updated?.at) ?? at
     return [{
       slug,
-      kind,
+      kind: kind?.trim() || undefined,
       summary,
       action,
       href,

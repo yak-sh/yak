@@ -180,3 +180,36 @@ test('a posted row that is incomplete or at a taken address holds back no other 
   await refresh(blog, [second, post], files)
   ok(kept.has('blog/second') && kept.has('blog/second.png'))
 })
+
+test('an uploaded picture is public only while its post is', async () => {
+  let sha = 'a'.repeat(64)
+  let kept = new Map<string, { sha: string; text: string }>()
+  let files = {
+    list: () =>
+      Promise.resolve([...kept].map(([path, f]) => ({ path, sha: f.sha }))),
+    put: async (path: string, file: Blob) => {
+      kept.set(path, {
+        sha: path.endsWith('.jpg') ? sha : await digest(await file.text()),
+        text: await file.text(),
+      })
+    },
+    drop: (path: string) => Promise.resolve(kept.delete(path)),
+    png,
+    picture: () => Promise.resolve(new Blob(['redrawn'])),
+  }
+  let row = { ...post, post: { ...post.post, image: `./api/blob/${sha}` } }
+  await refresh(blog, [{ ...row, posted: undefined }], files)
+  equal([...kept.keys()], [])
+  await refresh(blog, [row], files)
+  equal(kept.get('blog/first.jpg')?.text, 'redrawn')
+  for (let page of ['blog', 'blog/first']) {
+    let { text } = kept.get(page)!
+    ok(text.includes('https://example.com/home/blog/first.jpg'))
+    ok(!text.includes('api/blob'))
+  }
+  await refresh(blog, [post], files)
+  ok(!kept.has('blog/first.jpg'))
+  await refresh(blog, [row], files)
+  await refresh(blog, [], files)
+  equal([...kept.keys()], [])
+})
