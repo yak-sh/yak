@@ -303,11 +303,13 @@ let uploadHost = async (
   { kind, output }: Host,
   argv: string[],
   { owners, bound, executor }: Built,
-  { read, headers, run, update }: {
+  { read, headers, run, update, mapping }: {
     read: Reads
     headers: Headers
     run: (args: string[], unpinned?: boolean) => Promise<number>
     update: string[]
+    /** Told of the source maps being kept, which its deploy does not await. */
+    mapping: (maps: Promise<unknown>) => void
   },
 ) => {
   let env = named(argv), text = toml(door)
@@ -332,14 +334,12 @@ let uploadHost = async (
         owners,
         bound,
       ).name
-    let maps = keepSourceMaps(door, argv, output, config.name, headers, first)
+    mapping(keepSourceMaps(door, argv, output, config.name, headers, first))
     let step = await hostStep(read, relative(door.root, file), {
       digest,
       commit: argv[argv.indexOf('--message') + 1]?.slice(0, 40),
     }, update)
-    let code = step ? await run(step, true) : 0
-    await maps
-    return code
+    return step ? await run(step, true) : 0
   } finally {
     io.removeSync(file)
   }
@@ -560,6 +560,8 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
   // deploy together, while its step is chosen and its browser modules kept.
   let turn = Promise.withResolvers<boolean>()
   let going: Promise<number> | undefined
+  // Nothing waits for source maps but the removal of the bundles they are in.
+  let mapped: Promise<unknown>[] = []
   let hosted = async (it: Built): Promise<string[]> => {
     let own = together(['main', ...it.hosts.map(({ kind }) => kind)])
     own.all.then((ok) => accepted.done('main', ok))
@@ -574,35 +576,40 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
       })
     let step = async () => {
       let args = await mainStep(door, argv, it, read)
-      if (
-        it.output && command(args) == 'deploy' && !args.includes('--dry-run')
-      ) {
-        let { name } = script(toml(door), at)
-        await Promise.all([
-          timed(
-            'Browser module archive',
-            () => archiveModules(door, args, headers),
-          ),
-          keepSourceMaps(
-            door,
-            argv,
-            it.output,
-            name!,
-            headers,
-            at && script(toml(door)).name,
-          ),
-        ])
-      }
-      // Its upload starts now; it goes live at its turn, after the hosts.
+      let archived: Promise<unknown> | undefined
+      // Its upload starts now, beside what is kept for it. It goes live at its
+      // turn, after the hosts, and only once its browser modules are kept.
       if (look && deploying(args)) {
         going = early(
-          promote(args, async () => await ready('main') && await turn.promise),
+          promote(args, async () => {
+            await archived
+            return await ready('main') && await turn.promise
+          }),
         )
         going.then(
           (code) => own.done('main', !code),
           () => own.done('main', false),
         )
-      } else own.done('main', true)
+      }
+      if (
+        it.output && command(args) == 'deploy' && !args.includes('--dry-run')
+      ) {
+        let { name } = script(toml(door), at)
+        archived = early(timed(
+          'Browser module archive',
+          () => archiveModules(door, args, headers),
+        ))
+        mapped.push(early(keepSourceMaps(
+          door,
+          argv,
+          it.output,
+          name!,
+          headers,
+          at && script(toml(door)).name,
+        )))
+      }
+      await archived
+      if (!going) own.done('main', true)
       return args
     }
     let [args, ...codes] = await settled<string[] | number>([
@@ -619,6 +626,7 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
                   stage(args, () => ready(host.kind), { unpinned })
                 : run,
               update,
+              mapping: (maps) => mapped.push(early(maps)),
             })
             own.done(host.kind, !code)
             return code
@@ -656,9 +664,10 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
           }
         })
       } finally {
-        // The bundle stays until its upload has ended.
+        // The bundles stay until the upload has ended and their maps are kept.
         turn.resolve(false)
         await going?.catch(() => {})
+        await Promise.allSettled(mapped)
       }
     },
     () => made.all,

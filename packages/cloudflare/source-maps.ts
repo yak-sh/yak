@@ -10,6 +10,8 @@
 
 import * as io from '@yaks/file/io'
 import { join, relative, resolve } from 'node:path'
+import { promisify } from 'node:util'
+import { gunzip, gzip } from 'node:zlib'
 import { type Account, accountUrl, answered, resent } from './api.ts'
 import { bucket } from './r2.ts'
 import { commitIn, messageOf } from './deployed.ts'
@@ -31,18 +33,12 @@ export type Maps = Record<string, SourceMap>
 export let mapsKey = (script: string, sha: string) =>
   `.source-maps/${script}/${sha}.json.gz`
 
-let squeezed = (
-  bytes: Uint8Array<ArrayBuffer>,
-  stream: CompressionStream | DecompressionStream,
-) => new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()
-
-/** Maps packed to keep: JSON, gzipped. */
+/** Maps packed to keep: JSON, gzipped off this thread, since a deploy packs
+ * several Workers' maps while it starts their uploads, and a compression
+ * stream held it for seconds. */
 export let packed = async (maps: Maps): Promise<Uint8Array<ArrayBuffer>> =>
   new Uint8Array(
-    await squeezed(
-      new TextEncoder().encode(JSON.stringify(maps)),
-      new CompressionStream('gzip'),
-    ),
+    await promisify(gzip)(new TextEncoder().encode(JSON.stringify(maps))),
   )
 
 /** Maps read back from what {@link packed} made. */
@@ -51,7 +47,7 @@ export let unpacked = async (
 ): Promise<Maps> =>
   JSON.parse(
     new TextDecoder().decode(
-      await squeezed(bytes, new DecompressionStream('gzip')),
+      await promisify(gunzip)(bytes),
     ),
   )
 
