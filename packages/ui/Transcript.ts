@@ -624,10 +624,10 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
-    'Transcript',
+    'Transcript, each entry’s menu in the page’s margin',
     h(
       Transcript,
-      {},
+      { style: { '--entry-gutter': '1rem', paddingInline: '1rem' } },
       h(
         Transcript.Lines,
         {},

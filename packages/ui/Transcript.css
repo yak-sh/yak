@@ -79,9 +79,14 @@
   min-width: 0;
 }
 /* Contain each row's layout and paint without skipping offscreen layout:
-   the transcript needs each row's actual height to hold its scroll position. */
+   the transcript needs each row's actual height to hold its scroll position.
+   What a row paints is clipped to its box, so the box reaches over the page's
+   own margin (`--entry-gutter`) and half the gap to the next row, where the
+   entry's menu shows. Its words stay where they were. */
 .Transcript_Lines > .Transcript_Row {
   contain: layout style paint;
+  margin: -.25rem calc(-1 * var(--entry-gutter, 0px));
+  padding: .25rem var(--entry-gutter, 0px);
 }
 .Transcript_Row[data-yak-highlight] {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -161,45 +166,59 @@
 .Transcript_Entry-hidden {
   opacity: .5;
 }
-/* The menu and its hover padding stay inside the row's side gutter. The
-   gutter takes its space before hover and never overlaps another row. */
+/* An entry's menu stands in the margin the page already has at the row's
+   end, so no width is held for it. The page says how wide that margin is
+   (`--entry-gutter`); without one the menu lies over the row's end. Its hit
+   area reaches in over the entry's edge, and stays inside the row, so no other
+   row covers it. */
 .Transcript_Entry-actions {
-  --entry-rail: 2.25rem;
   position: relative;
-  padding-inline-start: var(--entry-rail);
-}
-.Transcript_Entry-theirs.Transcript_Entry-actions {
-  padding-inline: 0 var(--entry-rail);
 }
 .Transcript_Actions {
+  --entry-reach: .75rem;
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inline-size: var(--entry-rail);
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  padding-block-start: .25rem;
+  inset-block: -.25rem;
+  /* No taller than the button, so an open fold's own entries keep theirs. */
+  max-block-size: 2.25rem;
+  inset-inline-end: calc(-1 * var(--entry-gutter, 0px));
+  inline-size: calc(var(--entry-gutter, 0px) + var(--entry-reach));
+  min-inline-size: 1.5rem;
   z-index: 1;
-}
-.Transcript_Entry-theirs > .Transcript_Actions {
-  inset-inline: auto 0;
+  @media (pointer: coarse) {
+    /* Within a card's own padding, so its buttons stay clear. */
+    --entry-reach: 1rem;
+    max-block-size: 2.75rem;
+  }
 }
 .Transcript_Actions > .Menu_More {
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  /* Centres the glyph in the margin, clear of the words. Its box is wider
+     than a narrow margin, and clipped so the page never scrolls sideways. */
+  justify-content: center;
+  overflow: clip;
+  padding-inline-start: min(var(--entry-reach), var(--entry-gutter, 0px) * 100);
+  background: none;
   rotate: none;
   scale: none;
+}
+.Transcript_Actions > .Menu_More:is(:hover, [aria-expanded='true']) {
+  color: var(--text);
 }
 .Transcript_Actions > .Menu_More > .Icon {
   transition: rotate var(--motion) var(--ease-spring),
     scale var(--motion) var(--ease-spring);
 }
+/* The dots stand upright to fit a narrow margin, and turn level when open. */
+.Transcript_Actions > button.Menu_More > .Icon {
+  rotate: 90deg;
+}
 .Transcript_Actions > .Menu_More:active > .Icon {
   scale: .88;
 }
-.Transcript_Actions > .Menu_More[aria-expanded='true'] > .Icon {
-  rotate: 90deg;
+.Transcript_Actions > button.Menu_More[aria-expanded='true'] > .Icon {
+  rotate: 0deg;
 }
 .Transcript_Divider {
   display: flex;
@@ -328,7 +347,7 @@
 }
 /* Keep the fold close to the first reply it reveals. */
 .Transcript_Lines > .Transcript_Row-thread {
-  margin-block-end: -.75rem;
+  margin-block-end: -1rem;
 }
 /* The elbow runs from the preview down to the side of the reply. */
 .Transcript_Quote {

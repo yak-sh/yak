@@ -190,7 +190,7 @@ export let readPage = async (
 
 // The page's own layout; everything in it is the kit's.
 let CSS = `
-.SessionPage { box-sizing: border-box; max-width: 72rem; margin: 0 auto; padding: 1rem; overflow-wrap: anywhere; }
+.SessionPage { --entry-gutter: 1rem; box-sizing: border-box; max-width: 72rem; margin: 0 auto; padding: 1rem; overflow-wrap: anywhere; }
 .SessionPage_Body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); margin-top: 1rem; }
 @media (min-width: 60rem) {
   .SessionPage_Body:has(> aside) { grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; }

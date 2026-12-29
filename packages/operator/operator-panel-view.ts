@@ -20,11 +20,12 @@ export let panelStyles: string = `
 body.OperatorPanel { --keyboard: fits; display: block; margin: 0; padding: 0; height: var(--viewport-height, 100dvh); }
 .OperatorPanel_Main { height: 100%; min-height: 0; max-width: none; padding: 0; text-align: start; }
 .OperatorPanel_Chat { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; timeline-scope: --under; }
-.OperatorPanel_Chat { --panel-gutter: 1rem; padding-bottom: env(safe-area-inset-bottom); }
+.OperatorPanel_Chat { --panel-gutter: .75rem; padding-bottom: env(safe-area-inset-bottom); }
 /* Keep the conversation clear of the yak that sits on the box. */
 .OperatorPanel_History {
   overscroll-behavior: contain;
   scroll-timeline: --under block;
+  --entry-gutter: var(--panel-gutter);
   padding: .75rem var(--panel-gutter) 2.75rem;
 }
 .OperatorPanel_Empty { margin: 0; }
@@ -40,11 +41,10 @@ body.OperatorPanel { --keyboard: fits; display: block; margin: 0; padding: 0; he
 .OperatorPanel_Link { margin-inline-start: auto; white-space: nowrap; }
 .OperatorPanel_Link.State-positive > :not(.Dot) { display: none; }
 /* In the home page's hero: the page's own face, on the page's own card, the
-   words from its edge. A line's menu still opens by a long press or a right
-   click, so no room is kept beside the words for its button. */
+   words from its edge. Its margin is too narrow for a line's menu button; the
+   menu still opens by a long press or a right click. */
 body.HomeTalk { background: transparent; }
 .HomeTalk .OperatorPanel_Chat { --font: inherit; --panel-gutter: .25rem; background: none; }
-.HomeTalk .Transcript_Entry-actions { --entry-rail: 0px; }
 .HomeTalk .Transcript_Actions { display: none; }
 .HomeTalk .Dock_Foot { padding-inline: .25rem; padding-block-end: .25rem; }
 .HomeTalk [data-making] { display: grid; gap: .5rem; color: var(--muted); }
