@@ -286,7 +286,10 @@ export let adminDoor = <E extends AdminEnv>(
           search: rowsSearch('Search visitor builds'),
         },
         'builds',
-        buildsView(d, await opened(dir)),
+        buildsView(
+          d,
+          ...await Promise.all([opened(dir), opened(dir, undefined, true)]),
+        ),
       )
     }
     if (rest == 'sessions') return await sessionsPage(host, d, dir, env, who)

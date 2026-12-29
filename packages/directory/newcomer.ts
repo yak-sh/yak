@@ -11,11 +11,13 @@
 // (its `budget`, with no starter), which @yaks/billing/meter `limitOf` and
 // model-spend.ts `reserved` hold it to like any space per day       DAILY
 // newcomers' spaces open a UTC day, across everybody, and PER_SOURCE from one
-// address, counted as each opens. Each newcomer space gets its build budget
-// once, including when a build takes place across two months.
+// address, counted as each opens. Our own checks and other scripts
+// (@yaks/platform/bots `testIs`) are counted apart, CHECKS a day. Each
+// newcomer space gets its build budget once, including when a build takes
+// place across two months.
 //
-// So a day spends at most DAILY × PER_BUILD dollars, on the Operator's own
-// models (@yaks/operator/operator-runtime `operatorChoice`). Until they give an address a
+// So a day spends at most (DAILY + CHECKS) × PER_BUILD dollars, on the
+// Operator's own models (@yaks/operator/operator-runtime `operatorChoice`). Until they give an address a
 // newcomer may only build: every tool outside BUILDING asks for one first
 // (agent.ts `platform`), since mail, texts, numbers, members, domains and
 // publishing reach people who never asked to hear from a stranger.
@@ -336,14 +338,17 @@ let handed = (a: NonNullable<Row['arrived']>) => ({
   ...a.inviter ? { inviter: idOf(a.inviter) } : {},
 })
 
-/** The newcomers' spaces opened today (UTC) across everybody, against
- * DAILY: what the platform admin's Visitor builds page says (@yaks/admin/admin-door). */
+/** The newcomers' spaces opened today (UTC) across every visitor, against
+ * DAILY, or by our own checks (`check`), against CHECKS: what the platform
+ * admin's Visitor builds page says (@yaks/admin/admin-door). */
 export let opened = async (
   dir: Pick<Directory, 'read'>,
   now: Date = new Date(),
+  check = false,
 ): Promise<number> => {
   let day = dayOf(now)
-  return buildsOn((await dir.read(line`.entity.eid=${tallyEid(day)}`))[0], day)
+  let eid = tallyEid(day, '', check)
+  return buildsOn((await dir.read(line`.entity.eid=${eid}`))[0], day)
 }
 
 /** Newcomers over what a host lends. */

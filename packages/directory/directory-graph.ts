@@ -64,6 +64,7 @@ import {
 import { directorySeed, SEED_DIRECTORY } from './directory-seed.ts'
 import { idOf } from '@yaks/platform/listing'
 import { inside } from '@yaks/platform/directory-decisions'
+import { testIs } from '@yaks/platform/bots'
 import { LAST_OWNER } from '@yaks/platform/directory-space'
 import type { Row } from '@yaks/platform/directory-row'
 import { reclaimFiles } from '@yaks/blob/retirement-graph'
@@ -481,9 +482,11 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [
       return each(bundles, [] as Bundle[], (out, b) => {
         if (!b[NEWCOMER_BUILD]) return [...out, b]
         let { source, opening } = b[NEWCOMER_BUILD] as NewcomerBuild
-        return after(countBuild(tx, dayOf(now), source, out), (rows) =>
+        let check = testIs({ newcomer: opening?.newcomer })
+        let counted = countBuild(tx, dayOf(now), { source, check }, out)
+        return after(counted, ({ admitted, rows }) =>
           after(
-            rows.length && opening
+            admitted && opening
               ? openingBuild(tx, b.entity.eid, opening, now.toISOString())
               : [],
             (opened) => [...out, ...rows, ...opened],

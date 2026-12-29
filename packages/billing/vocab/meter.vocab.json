@@ -207,7 +207,7 @@
       "component": true,
       "wire": false,
       "type": "object",
-      "description": "The newcomers' spaces opened on `day`: one row for everybody and one per address they came from, each counted against a daily limit.",
+      "description": "The newcomers' spaces opened on `day`: one row for every visitor and one per address they came from, each counted against a daily limit, and the same apart for our own checks.",
       "properties": {
         "day": {
           "$id": "urn:uuid:b79615c4-635c-4b70-aba5-831c4ae86930",
@@ -218,7 +218,7 @@
           "type": "number"
         }
       },
-      "$comment": "newcomer.ts `counted`, against newcomer.ts `DAILY` and `PER_SOURCE`."
+      "$comment": "newcomer-builds.ts `countBuild`, against its `DAILY`, `CHECKS` and `PER_SOURCE`."
     },
     "account_usage": {
       "$id": "urn:uuid:e47042d1-5336-4df0-8396-2aae11c6ede7",

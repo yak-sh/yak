@@ -19,6 +19,7 @@ import { authorizing, client, connector, fresh, pressPeople } from './probe.ts'
 import { letters, mailed } from '../../packages/cloudflare-mail/testing.ts'
 import type { Env } from './env.ts'
 import { dollars } from '@yaks/text/money'
+import { INTERNAL } from '@yaks/mail/platform-letter'
 import { atCeiling, unaffordable, UNKEPT } from '@yaks/billing/standing'
 import {
   added,
@@ -34,7 +35,12 @@ import {
   opened,
   unkeptTool,
 } from '@yaks/directory/newcomer'
-import { DAILY, PER_BUILD, PER_SOURCE } from '@yaks/billing/newcomer-builds'
+import {
+  CHECKS,
+  DAILY,
+  PER_BUILD,
+  PER_SOURCE,
+} from '@yaks/billing/newcomer-builds'
 import { keep as keepNewcomer, openBuild } from './newcomer.ts'
 import { START } from '@yaks/platform/routes'
 import { collected } from './erase-testing.ts'
@@ -296,8 +302,9 @@ await plantStore.applied([{ entity: { eid: '$fern' }, doc: { title: 'Fern' } }])
 await writePlant('<h1>Draft watering log</h1>')
 let day = 86_400_000
 
-// An agent checking the path keeps a fourth as a test account: the day counts
-// it, and the admin's page leaves it off unless asked for tests.
+// An agent checking the path keeps a fourth as a test account: it counts
+// against the checks' own tally, and the admin's page leaves it off unless
+// asked for tests.
 // It came by the check's link, so its steps away from any request count
 // under that campaign, as a test's.
 let checked = await build('A reading list', {
@@ -377,6 +384,7 @@ let buildsAt = async (path: string) =>
 let builds = await buildsAt('/admin/builds')
 let withTests = await buildsAt('/admin/builds?tests=1')
 let today = await opened(k.dir)
+let checks = await opened(k.dir, undefined, true)
 
 // Ben has an account and no space yet, as somebody invited has: the
 // newcomer's is the one he keeps, his own.
@@ -664,6 +672,11 @@ test('simultaneous guest openings admit people and sessions only within both bud
   )
   assertEquals(distinct.filter(Boolean).length, remaining)
   assertEquals(await opened(k.dir), DAILY)
+  await k.settled()
+  let told = letters(k, INTERNAL).filter((l) =>
+    l.subject.startsWith('Visitors are being turned away')
+  )
+  assertEquals(told.length, 1)
 })
 
 test('an empty box goes back to the home page', () => {
@@ -710,7 +723,7 @@ test('a newcomer builds, and is asked for an address before anything else', asyn
 })
 
 test("the admin's Visitor builds page says today's builds against the day's, and who kept each", () => {
-  assertEquals(today, 5)
+  assertEquals([today, checks], [3, 2])
   let said = (el: ParentNode) =>
     Object.fromEntries(
       [...el.querySelectorAll('dl > div')].map((d) => [
@@ -719,8 +732,13 @@ test("the admin's Visitor builds page says today's builds against the day's, and
       ]),
     )
   let facts = said(builds.querySelector('.Directory_Facts')!)
-  assertEquals([facts['Opened today'], facts.Kept], [
-    `5 of ${DAILY}`,
+  assertEquals([
+    facts['Opened today'],
+    facts['Our checks today'],
+    facts.Kept,
+  ], [
+    `3 of ${DAILY}`,
+    `2 of ${CHECKS}`,
     '2 of 3',
   ])
   let rows = [...builds.querySelectorAll('.Rows_Item')].map((row) => [

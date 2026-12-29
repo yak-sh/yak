@@ -33,7 +33,12 @@ import type { Ref, Uses } from '@yaks/directory/directory-view'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { idOf } from '@yaks/platform/listing'
 import { budget, starterOf } from '@yaks/billing/meter'
-import { DAILY, PER_BUILD, PER_SOURCE } from '@yaks/billing/newcomer-builds'
+import {
+  CHECKS,
+  DAILY,
+  PER_BUILD,
+  PER_SOURCE,
+} from '@yaks/billing/newcomer-builds'
 import { empty, facts, listCard } from '@yaks/dashboard/page-parts'
 import { ADMIN } from '@yaks/platform/routes'
 import { personName, type Writers } from '@yaks/dashboard/stamps'
@@ -202,8 +207,13 @@ export let rowsSearch = (label: string, groups?: string): ReactNode =>
   h(Search, { label, items: '.Rows_Item', groups })
 
 /** The visitors' builds: how many the home page's box opened today against the
- * day's cap, how many were kept and what they spent, then each of them. */
-export let buildsView = (d: Reading, today: number): ReactElement => {
+ * day's cap, how many our own checks opened against theirs, how many were kept
+ * and what they spent, then each of them. */
+export let buildsView = (
+  d: Reading,
+  today: number,
+  checks: number,
+): ReactElement => {
   let all = builds(d)
   let spent = sum(
     all.map((b) => d.uses.get(b.space?.eid ?? '')?.spend?.spent ?? 0),
@@ -213,6 +223,7 @@ export let buildsView = (d: Reading, today: number): ReactElement => {
     null,
     facts([
       ['Opened today', `${today} of ${DAILY}`],
+      ['Our checks today', `${checks} of ${CHECKS}`],
       ['Kept', `${all.filter((b) => b.keeper).length} of ${all.length}`],
       ['Spent this month', dollars(spent)],
       [
