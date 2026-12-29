@@ -663,7 +663,7 @@ export let definition = (
           ? "Use await browser.launch() for a puppeteer Browser on Cloudflare's headless Chrome; it closes when the run ends, and a DevTools command it leaves unanswered for " +
             `${
               commandMs((opts.limits ?? LIMITS).wallMs) / 1000
-            }s throws, naming the command. `
+            }s throws, naming the command. For a page that draws WebGL, such as a 3D game, use browser.launch({lab: true}), which draws it on the CPU. `
           : '')
       : 'Use this for bulk reads, imports, reconciles and writes: keep source data and whole tool results inside a short JS/TS function body with return and await. ') +
     pathsOf(providers) +

@@ -298,7 +298,12 @@ test('a script that names browser launches on the lent binding, and its browsers
   equal((await waits('')).value, 15_000)
   equal((await waits('{protocolTimeout: 600000}')).value, 15_000)
   equal((await waits('{protocolTimeout: 5000}')).value, 5_000)
-  equal(closed, 6)
+  // A page that draws WebGL needs Cloudflare's lab browser.
+  equal(
+    (await run('return (await browser.launch({lab: true})).options.lab')).value,
+    true,
+  )
+  equal(closed, 7)
   ok(codeMode(one.catalog, one.run, evaluate, strip, { files: {}, browser })
     .description!.includes('browser.launch()'))
   delete state.closedBrowsers

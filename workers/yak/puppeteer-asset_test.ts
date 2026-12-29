@@ -1,4 +1,4 @@
-import { match, test } from '@yaks/testing'
+import { equal, match, test } from '@yaks/testing'
 import puppeteer from '@cloudflare/puppeteer'
 
 // A browser binding whose DevTools socket never answers.
@@ -28,4 +28,18 @@ test("launch's protocolTimeout bounds each DevTools command", async () => {
     .then(() => 'connected', (error) => String(error))
   match(await Promise.race([failed, late]), /Browser\.getVersion timed out/)
   clearTimeout(timer)
+})
+
+test("launch's lab asks Cloudflare for the browser that draws WebGL", async () => {
+  let asked: (string | null)[] = []
+  let binding = {
+    fetch: (url: string) => {
+      asked.push(new URL(url).searchParams.get('lab'))
+      return Promise.resolve(new Response('none', { status: 400 }))
+    },
+  }
+  for (let options of [{ lab: true }, {}]) {
+    await puppeteer.launch(binding as never, options).catch(() => {})
+  }
+  equal(asked, ['true', null])
 })

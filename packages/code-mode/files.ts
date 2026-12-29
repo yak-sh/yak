@@ -22,7 +22,8 @@ declare const fs: {
 export let browserDeclarations = `
 /** A puppeteer Browser (@cloudflare/puppeteer) on Cloudflare's headless Chrome. */
 declare const browser: {
-  launch(options?: { keep_alive?: number; protocolTimeout?: number }): Promise<import('@cloudflare/puppeteer').Browser>
+  /** lab: true opens the browser that draws WebGL, on the CPU; the ordinary one answers null for a WebGL context. */
+  launch(options?: { keep_alive?: number; protocolTimeout?: number; lab?: boolean }): Promise<import('@cloudflare/puppeteer').Browser>
 }`
 
 export let fileModule = `import * as tmp from 'node:fs/promises';

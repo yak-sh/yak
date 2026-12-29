@@ -78,6 +78,11 @@ return { checked }
   [puppeteer](https://pptr.dev/api/puppeteer.browser) `Browser`, and every
   browser the script launched closes when the run ends. Browser time spends from
   the space budget, as `app_preview` does.
+- Use `await browser.launch({ lab: true })` for a page that draws WebGL, such as
+  a 3D game. The ordinary browser answers null for a WebGL context. The lab one
+  is experimental and draws on the CPU, so the page starts and draws more slowly
+  than on a device with a GPU: use it to check what a scene does, not to time
+  its graphics.
 - Use `tools.yaks.<tool>(args)` for other platform tools and `results.read(id)`
   for kept results. Call `code_mode` without `script` for declarations.
 - A run has up to 30 seconds of CPU, two minutes of elapsed time and 64 tool

@@ -72,9 +72,11 @@ Cloudflare that puppeteer drives (see
 Open the draft address from `app_preview({app, screenshot: false})`, or a test
 account's invitation to a fixture app in a fresh page.
 
-The sandbox's Playwright is for a check that needs software WebGL, such as a 3D
-scene. In Node, load the preinstalled package with `require('playwright')` from
-CommonJS or `import { chromium } from 'playwright'` from an ES module:
+For a page that draws WebGL, such as a 3D scene, launch it with
+`browser.launch({ lab: true })`, which draws on the CPU. The sandbox's
+Playwright can draw software WebGL too. In Node, load the preinstalled package
+with `require('playwright')` from CommonJS or
+`import { chromium } from 'playwright'` from an ES module:
 
 ```js ignore
 const { chromium } = require('playwright')
