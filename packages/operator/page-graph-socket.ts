@@ -46,7 +46,7 @@ import { matchesAsked } from './operator-matches.ts'
 import { seated } from './operator-seat.ts'
 import { settingsSpace } from './operator-settings.ts'
 import { talkAsked, warmTalk } from './operator-talk.ts'
-import { partsAsked } from './operator-part.ts'
+import { appPartAsked, partsAsked } from './operator-part.ts'
 import {
   type PageEnv,
   type PageHost,
@@ -92,6 +92,7 @@ export let pageSocket = <E extends PageEnv>(
   ): Response => {
     let url = new URL(req.url)
     let {
+      caller,
       reach,
       seatIn,
       visitsOf,
@@ -327,6 +328,30 @@ export let pageSocket = <E extends PageEnv>(
                 sink,
               )
             }, (error) => closed || sink({ refused: error }))
+            return () => {
+              closed = true
+              stop?.()
+            }
+          }
+          // An app's rows a reply's part shows (./operator-part.ts), watched
+          // in that app's store with the standing the person has there; one
+          // they may not read is refused as any read of it is.
+          let rows = appPartAsked(line)
+          if (rows) {
+            let closed = false
+            let stop: (() => void) | undefined
+            host.inAppRows(caller, { space: rows.space, app: rows.app }).then(
+              (at) => {
+                if (closed) return
+                stop = host.watch(
+                  env,
+                  [{ space: at.space, app: at.app, who: at.who }],
+                  rows.query,
+                  sink,
+                )
+              },
+              (error) => closed || sink({ refused: error }),
+            )
             return () => {
               closed = true
               stop?.()

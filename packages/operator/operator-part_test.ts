@@ -9,6 +9,7 @@ import { markup } from '@yaks/html'
 import { Markdown } from '@yaks/markdown'
 import { frames } from '../preact/draw.ts'
 import { lend, test, until } from '@yaks/testing'
+import type { Frame } from '@yaks/sync'
 import { loadVocab } from '@yaks/vocab'
 import { docs as uxDocs } from '@yaks/ux/vocab'
 import {
@@ -87,9 +88,9 @@ test('an app’s rows are read through the door as the viewer, and a refusal or 
       h(Markdown, { source: '```show\nrecipes: .recipe\n```\n' }),
     ),
   ))
-  let draw = async (answer: () => Response, seen: string) => {
+  let draw = async (first: Omit<Frame, 'id'>, seen: string) => {
     let { document } = parseHTML(`<main>${said}</main>`)
-    using lent = new DisposableStack()
+    let lent = new DisposableStack()
     lent.defer(lend('document', document))
     lent.defer(frames(queueMicrotask))
     let vocab = loadVocab([...docDocs, ...idDocs, ...uxDocs, {
@@ -98,46 +99,57 @@ test('an app’s rows are read through the door as the viewer, and a refusal or 
     let front = client(vocab, [], { vault: false, wireVault: false })
     lent.defer(() => front.close())
     let lines: string[] = []
-    let parts = liveParts(front, SPACE, '/e/{id}', (line) => {
+    let hear: (frame: Omit<Frame, 'id'>) => void = () => {}
+    let parts = liveParts(front, SPACE, '/e/{id}', (line, to) => {
       lines.push(line)
-      return Promise.resolve(answer())
+      hear = to
+      queueMicrotask(() => to(first))
+      return () => void lines.pop()
     })
     lent.defer(() => parts.close())
     let root = document.querySelector('main')!
     parts.fill(root)
+    let titles = () =>
+      [...root.querySelectorAll('.Tile_Title')].map((t) => t.textContent)
     await until(() => root.textContent?.includes(seen))
     return {
       text: root.textContent,
       lines,
-      titles: [...root.querySelectorAll('.Tile_Title')].map((t) =>
-        t.textContent
-      ),
+      titles,
+      root,
+      say: (frame: Omit<Frame, 'id'>) => hear(frame),
+      [Symbol.dispose]: () => lent.dispose(),
     }
   }
-  let shown = await draw(() =>
-    Response.json([{
-      entity: { eid: T },
-      recipe: { serves: 4 },
-      doc: { title: 'Dal' },
-    }]), 'Dal')
-  assertEquals(
-    shown.titles,
-    ['Dal'],
-  )
-  assertEquals(shown.lines, [
-    appPartLine(SPACE, 'recipes', '.recipe&.limit=20&*'),
-  ])
-  assertEquals(
-    (await draw(
-      () => new Response(null, { status: 403 }),
-      'access',
-    )).text,
-    'You do not have access to recipes.',
-  )
-  assertEquals(
-    (await draw(() => Response.json([]), 'Nothing')).text,
-    'Nothing here.',
-  )
+  let dal = { entity: { eid: T }, recipe: { serves: 4 }, doc: { title: 'Dal' } }
+  {
+    using shown = await draw({ bundles: [dal] }, 'Dal')
+    assertEquals(shown.titles(), ['Dal'])
+    assertEquals(shown.lines, [
+      appPartLine(SPACE, 'recipes', '.recipe&.limit=20&*'),
+    ])
+    // a row changed in the app, then one added, then one gone
+    shown.say({ bundles: [{ ...dal, doc: { title: 'Dal makhani' } }] })
+    await until(() => shown.root.textContent?.includes('makhani'))
+    shown.say({
+      bundles: [{ entity: { eid: D }, recipe: {}, doc: { title: 'Naan' } }],
+    })
+    await until(() => shown.titles().length == 2)
+    assertEquals(shown.titles(), ['Dal makhani', 'Naan'])
+    shown.say({ gone: [T] })
+    await until(() => shown.titles().length == 1)
+    assertEquals(shown.titles(), ['Naan'])
+  }
+  {
+    using none = await draw({
+      refused: { error: 'CallError', message: 'no', code: 'access' },
+    }, 'access')
+    assertEquals(none.text, 'You do not have access to recipes.')
+  }
+  {
+    using empty = await draw({ bundles: [] }, 'Nothing')
+    assertEquals(empty.text, 'Nothing here.')
+  }
 })
 
 test('a part the server read is drawn in its first HTML and stands until the page has its answer', async () => {
