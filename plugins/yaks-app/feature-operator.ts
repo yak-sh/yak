@@ -32,6 +32,8 @@ let written = (args: string): { content?: string } => {
 let scripts = (heard: Action[]) => {
   let evaluate = evaluator()
   return (...[modules, bridge, signal]: Parameters<typeof evaluate>) => {
+    // An app's test run is no script: its calls are the app's.
+    if (!('user.js' in modules)) return evaluate(modules, bridge, signal)
     let hear = async <T extends { isError?: boolean }>(
       name: string,
       args: string,

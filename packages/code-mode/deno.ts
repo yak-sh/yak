@@ -101,15 +101,41 @@ export let main = async (
 }
 
 // The child's own console would write among its lines of JSON.
+// An app's tests put their own `Deno` in place of the runtime's.
 let program =
   `for (let k of ['log', 'info', 'debug']) console[k] = console.error;
-await (${main})(Deno.stdin.readable, Deno.stdout.writable);`
+let { stdin, stdout } = Deno;
+Object.defineProperty(globalThis, 'Deno', { value: undefined, writable: true, configurable: true });
+await (${main})(stdin.readable, stdout.writable);`
 
 // Each permission is denied by name. Node's child_process in Deno, which
 // @yaks/process starts a child through, adds `-A` to a `deno` started with no
 // permission flag, so one left without any would be granted them all.
 let DENIED = ['read', 'write', 'net', 'env', 'run', 'sys', 'ffi', 'import']
   .map((name) => `--deny-${name}`)
+
+// The modules that import others: the rest hold a caller's own code, whose
+// text is left as it stands.
+let LINKING = ['script.js', 'worker.js', 'app.js']
+
+/** A module's source with each module it imports written in as a data URL. */
+let linked = (modules: Record<string, string>, name: string): string => {
+  let text = modules[name]
+  if (name == 'files.js') return text.replace(DISK, () => held)
+  if (!LINKING.includes(name)) return text
+  return text
+    .replace(
+      "import { WorkerEntrypoint } from 'cloudflare:workers';",
+      () => entrypoint('WorkerEntrypoint'),
+    )
+    .replace(
+      /(['"])\.\/([\w-]+\.js)\1/g,
+      (as, _, to) =>
+        to in modules && to != name
+          ? JSON.stringify(url(linked(modules, to)))
+          : as,
+    )
+}
 
 let launch = (): Child => {
   let child = command(execPath(), {
@@ -186,16 +212,7 @@ async (
   }
   try {
     await child.started
-    let code = modules['script.js']
-      .replace("'./user.js'", JSON.stringify(url(modules['user.js'])))
-      .replace(
-        "'./files.js'",
-        JSON.stringify(url((modules['files.js'] ?? '').replace(DISK, held))),
-      )
-      .replace(
-        "import { WorkerEntrypoint } from 'cloudflare:workers';",
-        entrypoint('WorkerEntrypoint'),
-      )
+    let code = linked(modules, 'script.js')
     await tell({ code: url(code) })
     for await (let line of lines(child.stdout)) {
       let said = JSON.parse(line)

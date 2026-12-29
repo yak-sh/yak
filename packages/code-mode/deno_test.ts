@@ -78,3 +78,25 @@ test('a child that ends without an answer fails the script', () => {
 test('a script in a child keeps /tmp files and writes app files', () => {
   equal(filed, { value: [['a'], 'hi'] })
 })
+
+test('a module in a child imports the others it was sent with', async () => {
+  let said = await evaluator(child)(
+    {
+      'script.js': `import { WorkerEntrypoint } from 'cloudflare:workers';
+export default class extends WorkerEntrypoint {
+  async run() {
+    let { name } = await import("./tests.js");
+    let { app } = await import("./worker.js");
+    return name + ' ' + app;
+  }
+}`,
+      'tests.js': "export let name = './app.js'",
+      'worker.js': "export { app } from './app.js'",
+      'app.js':
+        "import { name } from './tests.js'\nexport let app = name.length",
+    },
+    bridge,
+    new AbortController().signal,
+  )
+  equal(said, './app.js 8')
+})
