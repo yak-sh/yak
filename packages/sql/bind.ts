@@ -8318,7 +8318,8 @@ let ghostly = (
 ): Dialect | undefined => {
   let history = Object.values(backed).find((b) => b.held && b.about)
   if (!history) return undefined
-  let held = history.held!, about = history.about!
+  let held = history.held!
+  let tellers = [history.about!, ...history.told ? [history.told] : []]
   let rel = (comp: string): string => {
     if (comp == 'entity' || computed(vocab, comp)) {
       return d.source?.(comp) ?? q(comp)
@@ -8333,15 +8334,17 @@ let ghostly = (
   }
   let past = (c: string) => col(c, '__past')
   let told = (at: string) =>
-    exists(select({
-      cols: [lit(1)],
-      from: from(about, '__past'),
-      where: and(
-        eq(past('about'), raw(at)),
-        notNull(past('component')),
-        not(eq(past('component'), lit('entity'))),
-      ),
-    }))
+    or(...tellers.map((teller) =>
+      exists(select({
+        cols: [lit(1)],
+        from: from(teller, '__past'),
+        where: and(
+          eq(past('about'), raw(at)),
+          notNull(past('component')),
+          not(eq(past('component'), lit('entity'))),
+        ),
+      }))
+    ))
   return {
     ...d,
     indexed: undefined,

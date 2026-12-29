@@ -19,6 +19,7 @@ import {
   isNull,
   left,
   lit,
+  ne,
   oneOf,
   op,
   or,
@@ -155,6 +156,20 @@ export let lasting = (backed: Backings): Backings => {
       b.held
         ? {
           ...b,
+          // What a deleted entity lost is told here too, whatever
+          // attribution the history still keeps.
+          told: select({
+            cols: [
+              as(col('entity'), 'about'),
+              col('component'),
+            ],
+            from: table(SHAPES),
+            // A tombstone a restore lifted is nothing the entity held.
+            where: and(
+              eq(col(BRANCH), lit(0)),
+              ne(col('component'), lit(TOMBSTONE)),
+            ),
+          }),
           held: (comp, props) => {
             let v = (c: string) => col(c, '__v'),
               t = (c: string) => col(c, '__t')

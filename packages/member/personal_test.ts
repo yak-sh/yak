@@ -3,6 +3,8 @@ import { type Comp, graph, signed, type Tx } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { graph as readonly } from '@yaks/graph/read'
 import { backed, ddl, journal, log } from '@yaks/journal'
+import { history, plugins as journaling, schema } from '@yaks/journal/graph'
+import { routes } from '@yaks/journal/routes'
 import { journalDoc } from '@yaks/journal/vocab'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
@@ -154,6 +156,85 @@ let friend = (g: typeof read, person: string) =>
 let friends = [read, kept].map((g) => ['alice', 'bob'].map((p) => friend(g, p)))
 test('native answers name a deleted draft to its author alone, as its history says', () =>
   equal(friends, [[null, null], ['burned', null]]))
+// The inspector's past page over a store that keeps versions, once the journal's
+// own changes are gone: each reader is shown what the policy leaves them.
+let versioned = open(':memory:')
+let recording = { versions: true, feed: false }
+let versions = storage(versioned, logged, {
+  backed: backed(logged),
+  history: history(recording),
+})
+for (let s of schema({ vocab: logged })) versioned.query(s)
+versions.install()
+let source = fixture(graph({
+  vocab: logged,
+  storage: versions,
+  plugins: journaling({ storage: versions, vocab: logged }, recording),
+}))
+source.apply([
+  { entity: { eid: 'private' }, draft: { text: 'old draft' } },
+  { entity: { eid: 'sent' }, draft: { by: 'alice', text: 'old draft' } },
+  { entity: { eid: 'bob' }, person: { name: 'Robert', friend: 'private' } },
+], { trusted: true })
+let then = sync(source.read('._tx')).map((b) => b.entity.eid)
+source.apply([
+  { entity: { eid: 'private' }, draft: { text: 'new draft' } },
+  { entity: { eid: 'sent' }, draft: null, preference: { color: 'plain' } },
+  { entity: { eid: 'bob' }, person: { name: 'Rob', friend: null } },
+], { trusted: true })
+versioned.query({ t: 'delete', from: 'journal_change' })
+let pastOf = async (who: string | null, eid: string) => {
+  let [route] = routes({
+    graph: source,
+    storage: versions,
+    who: () => Promise.resolve(who ? { by: who } : null),
+  })
+  let out: unknown = null
+  for (let at of then) {
+    let got = await (await route.handle(
+      new Request(`http://box.test/web/past?id=${eid}&at=${at}`),
+    )).json()
+    let held = got.held?.draft ?? got.held?.person
+    if (held?.text == 'old draft' || held?.name == 'Robert') out = held
+    else if (got.state == 'fallback') out = got.state
+  }
+  return out
+}
+test('a past page shows a private draft to its author alone', async () =>
+  equal(
+    [
+      await pastOf('alice', 'private'),
+      await pastOf('bob', 'private'),
+      await pastOf(null, 'private'),
+    ],
+    [{ by: 'alice', text: 'old draft' }, null, null],
+  ))
+test('a past page keeps a draft since removed to its author alone', async () =>
+  equal(
+    [await pastOf('alice', 'sent'), await pastOf('bob', 'sent')],
+    [{ by: 'alice', text: 'old draft' }, null],
+  ))
+let lent = graph({ vocab, storage: ram(vocab) })
+lent.apply([
+  { entity: { eid: 'alice' }, person: { name: 'Alice' } },
+  { entity: { eid: 'bob' }, person: { name: 'Bob' } },
+  { entity: { eid: 'private' }, draft: { by: 'alice', text: 'unsent' } },
+  { entity: { eid: 'plain' }, preference: { color: 'plain' } },
+])
+lent.use(personal(vocab, { draft: 'by' }, { person: 'friend' }))
+test('an answer inheriting from a private source is its owner’s, whatever the row holds now', () => {
+  let shown = (person: string) =>
+    sync(lent.answer([{
+      entity: { eid: 'plain' },
+      person: { name: 'Past', friend: 'private' },
+    }], { person })).length
+  equal([shown('alice'), shown('bob')], [1, 0])
+})
+test('a past page names a private draft to its author alone', async () =>
+  equal(
+    [await pastOf('alice', 'bob'), await pastOf('bob', 'bob')],
+    [{ name: 'Robert', friend: 'private' }, { name: 'Robert', friend: null }],
+  ))
 test('native answers preserve references to public people', () =>
   equal(
     read.answer([{

@@ -229,6 +229,17 @@ export let personal = (
       return c && !(opts.person && c[by] == opts.person) &&
         !(c[by] == null && claims(opts).includes(viaOf(row)!))
     })
+  // A row with what an answer says of it in place.
+  let over = (row: Bundle, b: Bundle): Bundle => ({
+    ...row,
+    ...Object.fromEntries(
+      partsOf(b).flatMap(([name, value]) =>
+        value == null
+          ? []
+          : [[name, { ...row[name] as Comp | undefined, ...value }]]
+      ),
+    ),
+  })
   // The entities `who`, holding `browsers`, may see: each holds no private
   // component, or holds it as theirs, and holds none kept from them. A private
   // component bound to nobody is its instrument's: the browser it was made
@@ -546,12 +557,12 @@ export let personal = (
         let targets = [
           ...new Set(
             bundles.flatMap((b) =>
-              inherited.flatMap(([name, prop]) => {
-                let target = ((held.get(b.entity.eid) ?? b)[name] as
-                  | Comp
-                  | undefined)?.[prop]
-                return typeof target == 'string' ? [target] : []
-              })
+              inherited.flatMap(([name, prop]) =>
+                [held.get(b.entity.eid), b].flatMap((from) => {
+                  let target = (from?.[name] as Comp | undefined)?.[prop]
+                  return typeof target == 'string' ? [target] : []
+                })
+              )
             ),
           ),
         ]
@@ -563,14 +574,20 @@ export let personal = (
           let visible = bundles.flatMap((b) => {
             let row = held.get(b.entity.eid)
             if (foreign(row ?? b, opts)) return []
+            // A past version can hold a component since removed. A relayed
+            // patch is judged by the stored row alone.
+            let said = row ? opts.patch ? row : over(row, b) : b
+            if (row && foreign(said, opts)) return []
             if (
-              inherited.some(([name, prop]) => {
-                let comp = (row ?? b)[name] as Comp | undefined
-                if (!comp) return false
-                let source = byId.get(String(comp[prop]))
-                return !source || dead(source) ||
-                  foreign(source, opts)
-              })
+              [row ?? b, said].some((from) =>
+                inherited.some(([name, prop]) => {
+                  let comp = from[name] as Comp | undefined
+                  if (!comp) return false
+                  let source = byId.get(String(comp[prop]))
+                  return !source || dead(source) ||
+                    foreign(source, opts)
+                })
+              )
             ) return []
             return [conceal(b, opts, aside, row)]
           })

@@ -295,6 +295,22 @@ test('a scope naming a word nobody wrote still judges the deleted by what they h
   equal(seen('.note.text=secret|.page.title=Gone'), [1, 1])
 })
 
+test('what the journal keeps no history of is seen by no scope once deleted', () => {
+  let f = build()
+  let bare = { entity: { eid: 'r1' }, render: { state: 'owed' }, $actor: ada }
+  let gone = { entity: { eid: 'r1' }, $delete: true, $actor: ada }
+  f.apply(bare)
+  f.apply(gone)
+  f.apply(bare)
+  f.apply(gone)
+  let g = graph({
+    storage: f.store,
+    vocab: journaled,
+    plugins: [{ name: 'scope', scope: () => ({ entity: '!page' }) }],
+  })
+  equal(sync(g.get(['r1'])), [])
+})
+
 // The HTTP read and an in-memory SQLite store use the same routes as Browse.
 let past = (f: ReturnType<typeof build>, id: string, at?: string, g = f.g) => {
   let url = new URL('http://box.test/web/past')
@@ -373,14 +389,68 @@ test('a store without versions asks the page to read journal changes', async () 
   equal(await past(legacy, 'p'), { state: 'fallback' })
 })
 
-test('the snapshot route does not bypass a graph’s read scope', async () => {
-  let g = graph({
-    vocab: journaled,
-    storage: kept.store,
-    plugins: [{
-      name: 'private',
-      scope: () => ({ components: { page: '.entity.eid=other' } }),
-    }],
-  })
-  equal(await past(kept, 'p', firstAt, g), { state: 'fallback' })
+// A reader with a scope, whose journal rows are trimmed between two reads.
+let screened = build()
+screened.apply(
+  screened.page('open', { title: 'Open' }),
+  screened.page('secret', { title: 'Secret' }),
+)
+let mixed = historyEid(
+  screened,
+  screened.apply({
+    ...screened.page('open', { text: 'Old words', parent: 'secret' }),
+    note: { text: 'aside' },
+    pin: {},
+  }),
+)
+let hiddenAt = historyEid(
+  screened,
+  screened.apply(screened.page('secret', { text: 'Hidden words' })),
+)
+let unnoted = historyEid(
+  screened,
+  screened.apply({ entity: { eid: 'open' }, pin: null, $actor: ada }),
+)
+screened.apply(
+  { ...screened.page('open', { text: 'New words', parent: null }), note: null },
+  screened.page('gone', { title: 'Last words' }),
+)
+screened.apply({ entity: { eid: 'gone' }, $delete: true, $actor: ada })
+let reader = graph({
+  vocab: journaled,
+  storage: screened.store,
+  plugins: [{
+    name: 'private',
+    scope: () => ({
+      entity: '.entity.eid!=secret',
+      components: { note: '.entity.eid=other' },
+    }),
+  }],
+})
+let looks = () =>
+  Promise.all([
+    past(screened, 'open', mixed, reader),
+    past(screened, 'secret', hiddenAt, reader),
+    past(screened, 'open', hiddenAt, reader),
+    past(screened, 'open', unnoted, reader),
+    past(screened, 'gone', undefined, reader),
+  ])
+let untrimmed = await looks()
+screened.db.query({ t: 'delete', from: 'journal_change' })
+let trimmed = await looks()
+
+test('a scoped reader’s past page reads kept versions, trimmed or not', () => {
+  equal(trimmed, untrimmed)
+  let [open, , , unpinned, gone] = trimmed
+  equal(open.state, 'kept')
+  equal(historical(open), { title: 'Open', text: 'Old words', parent: null })
+  equal(historical(unpinned), historical(open))
+  equal(historical(gone), { title: 'Last words' })
+})
+
+test('a past version hides what the scope hides', () => {
+  let [open, secret, foreign] = trimmed
+  equal(open.state == 'kept' && 'note' in open.held, false)
+  equal(secret, { state: 'missing' })
+  equal(foreign, { state: 'missing' })
 })

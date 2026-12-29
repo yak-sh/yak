@@ -333,6 +333,10 @@ export type Backing = {
    * what it held last: it sees one its scope would have seen then
    * (./bind.ts `ghostly`). */
   held?: (comp: string, props: Held[]) => Select
+  /** With `held`, more entities it speaks for than `about` names, as `about`
+   * and `component` columns: a deleted entity neither names could have held
+   * anything, and no scope sees it. */
+  told?: Select
   /** By property, the rows whose value equals any of some literal values:
    * their ids as one column, exactly those rows. A column the backing reads
    * through an expression compares row by row, so a filter on it walks every

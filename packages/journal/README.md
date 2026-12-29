@@ -374,8 +374,10 @@ equal(page.page, { title: 'Final' })
 
 The `./routes` facet serves `GET /web/past?id=<entity>&at=<transaction-eid>`
 from kept component versions. Omit `at` to read just before deletion. The
-history list still reads journal changes. On stores without versions or with
-read scopes, the inspector uses its ordinary journal queries.
+history list still reads journal changes. A reader whose scope admits the entity
+now sees its past versions, without the components and references that scope
+hides. On stores without versions, the inspector uses its ordinary journal
+queries.
 
 ## Attribution and versions
 

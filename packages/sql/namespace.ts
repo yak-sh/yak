@@ -69,6 +69,7 @@ export let backingsIn = (
         ...backing,
         rows: read(backing.rows),
         ...backing.about ? { about: read(backing.about) } : {},
+        ...backing.told ? { told: read(backing.told) } : {},
         ...backing.held
           ? {
             held: (
