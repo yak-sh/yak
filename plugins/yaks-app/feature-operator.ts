@@ -17,7 +17,8 @@ import {
 } from '../../packages/trial/feature-run.ts'
 import { sittingSpace, within, without } from './feature-space.ts'
 let { handleChannels } = await import('../../workers/yak/channels-host.ts')
-let { operating } = await import('../../workers/yak/operator-lent.ts')
+let { hostedOperatorService } = await import('../../workers/yak/testing.ts')
+let serviced = await hostedOperatorService()
 
 // A script's `fs` sends a file's bytes; what it wrote is scored as text.
 let written = (args: string): { content?: string } => {
@@ -121,12 +122,16 @@ export let operator = (): OperatorDoor => ({
           throw error
         }
       }
-      let live = operating(store, env, {
+      // The kernel's own calls to the space's Operator, such as a script's
+      // task_update, reach this one.
+      let service = serviced(env, { person, role: 'owner', space }, {
         name: o.name,
         price: { input: 0, output: 0 },
         model: reply,
         machine: () => Promise.resolve(null),
-      })
+      }, store)
+      env.BUILDER = service.binding as typeof env.BUILDER
+      let live = service.operator
       handleChannels(live, env, { chat: () => Promise.resolve({}) })
       try {
         await receive(store, { space, person, channel: 'chat' }, o.say)
