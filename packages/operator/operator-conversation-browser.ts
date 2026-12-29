@@ -15,6 +15,8 @@ import { hydrate, render } from '@yaks/react/draw'
 import { Host } from '@yaks/markdown'
 import { searchConversation } from './operator-search-browser.ts'
 import { pageGraph } from '@yaks/dashboard/page-graph'
+import { operatorPartWords, parted } from './operator-part.ts'
+import { liveParts } from './operator-part-browser.ts'
 import type { Bundle } from '@yaks/graph'
 import { isPromise } from '@yaks/fp'
 import { replicate } from '@yaks/sync'
@@ -159,6 +161,7 @@ export let mountTalk = (
     clock = () => new Date().toISOString(),
     threaded,
     graph = pageGraph,
+    space,
   }: {
     box: HTMLElement
     words: VocabDoc[]
@@ -182,6 +185,9 @@ export let mountTalk = (
       enabled?: boolean
     }
     graph?: typeof pageGraph
+    /** the space's eid, whose Operator store a reply's parts are read from;
+     * without it they stay as the server drew them */
+    space?: string
   },
 ): {
   close: () => void
@@ -210,7 +216,11 @@ export let mountTalk = (
     threaded && task == threaded.root && (threaded.enabled !== false || app)
       ? threaded
       : undefined
-  let front = graph(pageWords(words), person)
+  let front = graph(
+    [...pageWords(words), ...space ? [operatorPartWords] : []],
+    person,
+  )
+  let parts = space ? liveParts(front, space, mentions) : undefined
   // What the store sent, and what the page holds of its own, put in the page
   // graph as @yaks/sync puts a server's rows there (its `replicate`), so none
   // of it is sent back as the page's write; and `then` once it
@@ -377,7 +387,11 @@ export let mountTalk = (
               ? talk.lines.filter((line) => line.chat?.app == app?.slug)
               : talk.lines,
             beside,
-          }),
+          }).map((line) =>
+            'node' in line
+              ? { ...line, node: parted(line.id, line.node, parts?.draw) }
+              : line
+          ),
           e: state(talk.task),
           ...threads(talk.task)
             ? {
@@ -400,6 +414,8 @@ export let mountTalk = (
   let draw = (fresh = false) => {
     if (!held) return
     if (fresh) render(null, box), box.replaceChildren(), mounted = false
+    // once it is drawn, the lines held as HTML have their parts' places
+    queueMicrotask(() => closing.signal.aborted || parts?.fill(box))
     if (mounted) return render(tree(sending(held)), box)
     mounted = true
     if (threads(held.task)) box.replaceChildren()
@@ -629,6 +645,7 @@ export let mountTalk = (
     close: () => {
       held = null
       closing.abort()
+      parts?.close()
       for (let reading of fetching.values()) reading.abort()
       fetching.clear()
       for (let body of folds) closeFold(body)

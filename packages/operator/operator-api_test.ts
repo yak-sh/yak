@@ -7,6 +7,7 @@ import { spaceUpdates } from '@yaks/dashboard/offer-rows'
 import { clock, equal, test, until } from '@yaks/testing'
 import { updateCards } from '@yaks/dashboard/update-rows'
 import { operatorDrafts } from './operator-drafts.ts'
+import { partLine } from './operator-part.ts'
 import { appRepairs } from '@yaks/dashboard/space-apps'
 import { operatorSettings } from './operator-settings.ts'
 import { operatorTalk, stand, type Told } from './operator-talk.ts'
@@ -720,4 +721,19 @@ test('the Matches page is read and picked in through the store’s /query and /a
     await (await post('apply', pick(space))).json() as Bundle[],
   ) as Tapping
   equal([after.left, after.picked, await picks()], [0, 1, 1])
+})
+
+test('a reply part’s line answers only what the person may read', async () => {
+  let line = partLine(space, `.entity.eid=${adas.root}&*`)
+  let [mine, theirs] = [await socket(ada, line), await socket(bea, line)]
+  let heard = (sent: Record<string, unknown>[]) =>
+    sent.flatMap((f) => (f.bundles ?? []) as Bundle[])
+      .map((b) => [b.entity.eid, b.operatorPart])
+  try {
+    equal(heard(mine), [[adas.root, { space }]])
+    equal(heard(theirs), [])
+  } finally {
+    await door.close(mine.ws)
+    await door.close(theirs.ws)
+  }
 })

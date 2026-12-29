@@ -65,6 +65,7 @@ import { operatorReading, readingOf } from './operator-reading.ts'
 import { seated } from './operator-seat.ts'
 import { operatorSend } from './operator-send.ts'
 import { talkAsked } from './operator-talk.ts'
+import { partsAsked } from './operator-part.ts'
 import { storeDesk } from './store-desk.ts'
 import { installing } from './talk-page.ts'
 import type { Beside } from './talk-side.ts'
@@ -96,7 +97,8 @@ let envOf = (url: URL): Env => ({
 
 /** The lines of a tab's page graph the Operator's store answers. */
 let ours = (line: string) =>
-  talkAsked(line)?.space ?? draftsSpace(line) ?? cardsSpace(line)
+  talkAsked(line)?.space ?? draftsSpace(line) ?? cardsSpace(line) ??
+    partsAsked(line)?.space
 
 export let pageDoor = (
   host: Machine,

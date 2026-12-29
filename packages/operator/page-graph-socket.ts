@@ -46,6 +46,7 @@ import { matchesAsked } from './operator-matches.ts'
 import { seated } from './operator-seat.ts'
 import { settingsSpace } from './operator-settings.ts'
 import { talkAsked, warmTalk } from './operator-talk.ts'
+import { partsAsked } from './operator-part.ts'
 import {
   type PageEnv,
   type PageHost,
@@ -336,6 +337,7 @@ export let pageSocket = <E extends PageEnv>(
           let talk = talkAsked(line)
           let operator = cardsSpace(line) ?? draftsSpace(line) ??
             settingsSpace(line) ?? matchesAsked(line)?.space ??
+            partsAsked(line)?.space ??
             fixesSpace(line) ?? talk?.space
           if (operator != undefined) {
             return operating(

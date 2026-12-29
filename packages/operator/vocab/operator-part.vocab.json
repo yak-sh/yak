@@ -1,0 +1,19 @@
+{
+  "$id": "urn:uuid:35619eb3-1b20-4130-bddc-40eed8b842f8",
+  "$defs": {
+    "operatorPart": {
+      "$id": "urn:uuid:e476199c-01dd-461e-84b2-a8a20b442977",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:744d7183-afeb-4488-a76d-e7eb08744853",
+          "type": "string"
+        }
+      },
+      "required": [
+        "space"
+      ]
+    }
+  }
+}

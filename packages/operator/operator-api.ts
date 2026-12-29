@@ -52,6 +52,7 @@ import type { Destination } from '@yaks/ux/jump'
 import { UPDATE_WAITING, waitingBundle } from '@yaks/dashboard/update-waiting'
 import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'
 import { draftRows, draftsSpace, operatorWrite } from './operator-drafts.ts'
+import { partRows, partsAsked } from './operator-part.ts'
 import {
   type ReadSettings,
   settingsRow,
@@ -105,7 +106,7 @@ import {
   updatesRow,
 } from '@yaks/dashboard/updates-read'
 import { trialDoc } from '@yaks/trial/vocab'
-import { line } from '@yaks/query'
+import { line, whole } from '@yaks/query'
 import type { Bundle, ReadOpts } from '@yaks/graph'
 import { about, mayWrite, owns } from './operator-access.ts'
 import { openAsked, openRow, settleAsked } from './operator-open.ts'
@@ -357,6 +358,21 @@ export let storeDoor = (
     },
     tags: { request: 'Operator drafts' },
   })
+  // What a reply's parts show (./operator-part.ts), read as the person who
+  // asks, so it answers only what is theirs to see. A conversation's own
+  // entries move nothing a part shows.
+  let shows = computed(store.g, {
+    affects: (bundles) => bundles.some((b) => !('entry' in b)),
+    hold,
+    clock,
+    read: async (line, read) => {
+      let asked = partsAsked(line), space = await spaceOf(store)
+      if (!read?.person || !asked || asked.space != space) return []
+      let rows = await store.g.read(whole(asked.query), read)
+      return Array.isArray(rows) ? partRows(space, rows) : []
+    },
+    tags: { request: 'Operator parts' },
+  })
   // The Operator's name and voice, off its persona, as its settings page
   // draws them (@yaks/operator/operator-settings): read again when a write
   // may have moved the persona, by the page or by the Operator itself.
@@ -457,7 +473,11 @@ export let storeDoor = (
     repairs,
     (asked) => repairsSpace(asked) != undefined,
   )
-  let shown = beside(active, fixes, (asked) => fixesSpace(asked) != undefined)
+  let shown = beside(
+    beside(active, fixes, (asked) => fixesSpace(asked) != undefined),
+    shows,
+    (asked) => partsAsked(asked) != undefined,
+  )
   // Its chat pages' conversations, each socket carrying where its tab is
   // (./operator-object.ts).
   let heard = talks

@@ -53,6 +53,7 @@ export let WORN: string[] = [
   'Chips',
   'Address',
   'Rows',
+  'Tile',
   'Card',
   'Plan',
   'Section',

@@ -145,6 +145,7 @@ export type PanelParts = {
     words: VocabDoc[]
     person: string
     graph: (words: VocabDoc[], person: string) => Client
+    space: string
     pane: () => HTMLElement
     /** the conversation's lines before the sequence `before` */
     older: (
@@ -378,6 +379,7 @@ export let mountPanel = (
   let readAgain = refreshing(read, { signal: signal.signal })
   let talk = mountTalk({
     box,
+    space,
     words,
     person,
     graph,

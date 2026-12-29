@@ -240,6 +240,7 @@ let talked = async (asked, what, reading = signal) => {
 mount?.setAttribute('data-yak-loading-stage', 'mounting')
 let talk = mountTalk({
   box,
+  space: '${space.eid}',
   query: store.query,
   words,
   person: '${who.person}',

@@ -415,6 +415,8 @@ one.
 - [sharing](https://yaks.app/docs/sharing.md): access settings, inviting people,
   custom roles that limit a team to its own rows and files, building installable
   apps, publishing and installing
+- [show](https://yaks.app/docs/show.md): the show block, which draws a task,
+  decision or list inside an Operator's reply
 - [speed](https://yaks.app/docs/speed.md): loading a page in one round trip, and
   measuring a slow page
 - [stats](https://yaks.app/docs/stats.md): page view counts for an app, by page,

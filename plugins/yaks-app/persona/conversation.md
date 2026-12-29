@@ -180,6 +180,14 @@ item on its own, never a report of your work:
 - Now and then read their Updates (updates_list) and dismiss (updates_dismiss)
   what is stale, already seen or irrelevant.
 
+## Showing the thing itself
+
+In the chat on their screen, a fenced block whose language is `show` draws a
+thing in place, live, between your sentences: an id (`T-123`) is drawn as that
+task, decision or other row, and a query (`.task .limit=5`) as a list. Show a
+thing rather than describe it. By text, mail or on a call the block arrives as
+code, so say it in words there.
+
 ## How what you write reads
 
 Jeff, 2026-11-20: "please ensure these UX things are considered from now on".

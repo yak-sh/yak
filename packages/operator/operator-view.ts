@@ -19,6 +19,7 @@ import type { Lines } from './operator-draw.ts'
 import type { ReactNode } from 'react'
 import { BROWSER_VOICE } from './operator-voice.ts'
 import { calledOn, scheduledNotice } from './operator-source.ts'
+import { parted } from './operator-part.ts'
 // What the Operator's chat app shows of its work (yaks.app's operator-page.ts
 // `chatPage`): each task as one conversation, its lines drawn by
 // operator-draw.ts in @yaks/ux's Conversation (operator-talk.ts `Talk`) under
@@ -214,7 +215,7 @@ let row = (
     h(
       Host.Provider,
       { value: opening(mentions) },
-      h(Folds, { line: id }, node),
+      h(Folds, { line: id }, parted(id, node)),
     ),
   ),
 })
@@ -480,7 +481,7 @@ export let talk = (
           { id, node, of, at, seq, live, tone, is, chat, running },
         ) => ({
           id,
-          node,
+          node: parted(id, node),
           chat,
           of,
           at,
@@ -533,7 +534,7 @@ export let talkRead = (
     renderToString(h(
       Host.Provider,
       { value: opening(seen.mentions) },
-      called(seen.ids, h(Folds, { line: id }, node)),
+      called(seen.ids, h(Folds, { line: id }, parted(id, node))),
     ))
   let { lines: _, entries: read, ...beside } = wire(
     rows.filter((l) => !closed.has(l)),
