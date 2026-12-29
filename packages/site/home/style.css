@@ -128,8 +128,7 @@
 }
 
 /* The hero's box is a conversation in one panel: who speaks and the line
-   they open with, a few first messages to tap, and the message box with
-   Send. Once the words are sent the conversation itself stands here
+   they open with, and the message box with Send. Once the words are sent the conversation itself stands here
    (talk.js). */
 .Home_Talk {
   display: grid;
@@ -168,36 +167,10 @@
   line-height: 1.4;
 }
 
-.Home_TalkStarts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .4rem;
-}
-
-.Home_TalkStart {
-  --radius: 1.5rem;
-  font-size: var(--small);
-}
-
-/* On a narrow page the first messages are one row that scrolls sideways, so
-   the message box stays on the first screen. */
 @media (max-width: 30rem) {
   .Home_Talk {
     gap: .5rem;
     padding: .7rem;
-  }
-
-  .Home_TalkStarts {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin-inline: -.7rem;
-    padding: 0 .7rem .35rem;
-  }
-
-  .Home_TalkStart {
-    flex: none;
-    white-space: nowrap;
   }
 }
 

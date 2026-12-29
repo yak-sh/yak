@@ -55,14 +55,6 @@ export let talk = (root) => {
   if (!form || !box) return
   let doc = root.ownerDocument
   let says = at.querySelector('.Home_TalkLine')
-  let starts = at.querySelector('.Home_TalkStarts')
-  for (let start of at.querySelectorAll('[data-talk-start]')) {
-    start.addEventListener('click', () => {
-      box.value = start.textContent
-      box.dispatchEvent(new Event('input', { bubbles: true }))
-      box.focus()
-    })
-  }
   let now = at.querySelector('[data-talk-now]')
   let keep = at.querySelector('[data-talk-keep]')
   let kept = at.querySelector('[data-talk-kept]')
@@ -98,7 +90,7 @@ export let talk = (root) => {
       if (!asked) return
       clearTimeout(late)
       if (asked.type == 'ready') {
-        for (let el of [says, starts, mine, now, form]) shown(el, false)
+        for (let el of [says, mine, now, form]) shown(el, false)
         shown(frame)
         at.dataset.talking = ''
         tell(viewing(null))
@@ -194,7 +186,6 @@ export let talk = (root) => {
     mine.textContent = box.value.trim()
     form.before(mine)
     shown(form, false)
-    shown(starts, false)
     shown(refused, false)
     shown(now)
     let answer
@@ -217,7 +208,6 @@ export let talk = (root) => {
     mine.remove()
     shown(now, false)
     shown(form)
-    shown(starts)
     if (refused) {
       refused.textContent = said?.error?.message ?? refused.textContent
       shown(refused)

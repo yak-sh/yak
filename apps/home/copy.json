@@ -38,11 +38,6 @@
       "who": "Your AI assistant",
       "says": "Hi! What should I build for you?",
       "box": "Say what you need",
-      "starts": {
-        "a": "A sign-up sheet for our potluck",
-        "b": "A menu for my bakery",
-        "c": "A chore chart for my kids"
-      },
       "send": "Send",
       "starting": "Starting your build…",
       "refused": "That could not be sent. Try again.",
@@ -848,12 +843,7 @@
       "hint": "Type your game, like “Make a 3D tower defense game for me and three friends”",
       "go": "Build my game",
       "says": "Hi! What game should I build for you?",
-      "box": "Describe your game",
-      "starts": {
-        "a": "A memory card game for three friends",
-        "b": "A trivia game for family night",
-        "c": "A 3D tower defense game for four"
-      }
+      "box": "Describe your game"
     },
     "yak": {
       "typing-type": "Make me a game where ",
@@ -924,12 +914,7 @@
       "hint": "Tell us about your club, like “Board games every Tuesday at 7, with six tables and a leaderboard”",
       "go": "Build my club site",
       "says": "Hi! What should your club’s site have?",
-      "box": "Describe your club’s site",
-      "starts": {
-        "a": "A site for our board game club",
-        "b": "A calendar of our game nights",
-        "c": "A member list for our club"
-      }
+      "box": "Describe your club’s site"
     },
     "yak": {
       "typing-type": "Make a site for our game club, with ",

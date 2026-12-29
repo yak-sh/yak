@@ -228,16 +228,6 @@ let Talk = (
         <p className='Home_TalkSays' {...copy.text('home.hello.says')} />
       </div>
     </div>
-    <div className='Home_TalkStarts' role='group'>
-      {['a', 'b', 'c'].map((start) => (
-        <Button
-          type='button'
-          className='Home_TalkStart'
-          data-talk-start=''
-          {...copy.text(`home.hello.starts.${start}`)}
-        />
-      ))}
-    </div>
     {children}
     <Ask
       copy={copy}
