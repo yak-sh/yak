@@ -32,6 +32,8 @@ import { UNTOLD } from './operator-trust.ts'
 export type Lent = {
   store: OperatorStore
   dir: () => Pick<Directory, 'at'>
+  /** the deployment's address, which a part said in words links into */
+  home?: string
   /** what replies are said as from, where a turn failed */
   naming: Parameters<typeof answerOf>[2]
   /** the channels whose own rows carry a reply */
@@ -85,6 +87,7 @@ let quoted = (words: string) => {
 export let answeringOf = ({
   store,
   dir,
+  home,
   naming,
   taking,
   replyRows,
@@ -264,11 +267,15 @@ export let answeringOf = ({
     let newest = new Map(heard.map((_, i) => [room(i), i]))
     // What goes out as words says each part the answer shows in words
     // (./operator-part-text.ts), read as the person it answers.
-    let worded = heard.length && text.includes('```show')
-      ? await (await import('./operator-part-text.ts')).partsSaid(
+    let saying = heard.length && text.includes('```show')
+      ? await import('./operator-part-text.ts')
+      : undefined
+    let worded = saying
+      ? await saying.partsSaid(
         g,
         text,
         person ? { person } : undefined,
+        from && home ? saying.linkIn(home, from.slug) : undefined,
       )
       : text
     let sent = (await Promise.all(

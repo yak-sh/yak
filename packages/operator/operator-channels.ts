@@ -24,6 +24,7 @@ import { tellWatch } from './operator-watches.ts'
 import { rootAt, spaceOf } from './operator-root.ts'
 import { cancel } from '@yaks/wake'
 import { passes } from '@yaks/session/turn'
+import { url as hostUrl } from '@yaks/platform/host'
 import { replyRows } from './operator-mail.ts'
 import { letterFor } from './operator-letters.ts'
 import { Unsent } from '@yaks/mail'
@@ -242,13 +243,15 @@ export let handleChannels = (
       // Every channel from here sends words: each part the answer shows is
       // said in words (./operator-part-text.ts), read as the person asking.
       if (answer.text.includes('```show')) {
-        let { partsSaid } = await import('./operator-part-text.ts')
+        let { partsSaid, linkIn } = await import('./operator-part-text.ts')
+        let at = await host.directory().at(request.space)
         answer = {
           ...answer,
           text: await partsSaid(
             g,
             answer.text,
             request.person ? { person: request.person } : undefined,
+            at ? linkIn(hostUrl(host.env), at.slug) : undefined,
           ),
         }
       }

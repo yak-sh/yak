@@ -6,6 +6,7 @@
 import type { Bundle, ReadOpts } from '@yaks/graph'
 import { human, parse } from '@yaks/id'
 import { type Part, partsAs } from '@yaks/markdown/structural'
+import { taskEntityPath } from '@yaks/platform/routes'
 import { whole } from '@yaks/query'
 import { parse as asked, windowOf } from '@yaks/query/core'
 import type { Registry } from '@yaks/render'
@@ -39,6 +40,11 @@ let lineOf = (part: Part): string | undefined => {
     ? part.query
     : `${part.query}&.limit=${MOST}`
 }
+
+/** Where an entity opens in the space at `slug`, on the deployment at `home`
+ * (@yaks/platform/host `url`): the link a part said in words carries. */
+export let linkIn = (home: string, slug: string) => (eid: string): string =>
+  new URL(taskEntityPath(slug, eid), home).href
 
 /** `text` with each part it shows said in words. Nothing is read without a
  * person to read as, and a part nothing answers is the words that name it. */

@@ -4,7 +4,7 @@ import { docs as docDocs } from '@yaks/doc/vocab'
 import { docs as idDocs } from '@yaks/id/vocab'
 import { test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
-import { partsSaid } from './operator-part-text.ts'
+import { linkIn, partsSaid } from './operator-part-text.ts'
 
 let vocab = loadVocab([...docDocs, ...idDocs, {
   $defs: { entity: { component: true, type: 'object', wire: false } },
@@ -46,4 +46,20 @@ test('with nobody to read as, a part is the words that name it', async () => {
     await partsSaid(g, 'A\n```show\n.doc\n```', undefined),
     'A\n`.doc`',
   )
+})
+
+test('a part links to its entity in the space', async () => {
+  let said = await partsSaid(
+    g,
+    'A\n```show\n' + rows[0].entity.eid + '\n```',
+    { person: 'p' },
+    linkIn('https://yaks.app', 'camp'),
+  )
+  assert(
+    said.includes(
+      `(https://yaks.app/camp/tasks?item=${rows[0].entity.eid})`,
+    ),
+    said,
+  )
+  assert(said.includes('Pack the tent'), said)
 })

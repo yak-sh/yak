@@ -2263,6 +2263,7 @@ export let runtime = <
     let answered = answeringOf({
       store,
       dir,
+      home: hostUrl(env),
       naming: NAMING,
       taking: TAKING,
       replyRows: async (space, channel, item, reply) => {
