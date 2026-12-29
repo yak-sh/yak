@@ -97,13 +97,15 @@ let site = async (files?: Record<string, string>, ASSETS = deploy()) => {
   }, { env, dir })
 }
 
+let manifestFile = await Deno.readTextFile(
+  new URL('../../apps/home/manifest.webmanifest', import.meta.url),
+)
+
 let home = await site({
   'wrangler.jsonc': await Deno.readTextFile(
     new URL('../../apps/home/wrangler.jsonc', import.meta.url),
   ),
-  'manifest.webmanifest': await Deno.readTextFile(
-    new URL('../../apps/home/manifest.webmanifest', import.meta.url),
-  ),
+  'manifest.webmanifest': manifestFile,
   'index.html': html('<h1>the app says hello</h1>'),
   'pricing.html': html('<h1>the app prices</h1>'),
 })
@@ -468,6 +470,16 @@ test("before the home app is there, every page is the Worker's own, kept", () =>
     assertStringIncludes(before[i].text, `the Worker's ${path}`)
     assertEquals(before[i].tags, 'site')
   }
+})
+
+test("before the home app is there, the Worker's own manifest answers too", async () => {
+  let page = await none('/manifest.webmanifest')
+  assertEquals(page.status, 200)
+  assertEquals(
+    page.headers.get('content-type')?.split(';')[0],
+    'application/manifest+json',
+  )
+  assertEquals(page.text, manifestFile)
 })
 
 // A deployed one: where no deploy is known, nothing is kept.

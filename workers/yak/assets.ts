@@ -90,6 +90,11 @@ export let ASSETS: Asset[] = [
   ...pageAssets,
   ...pageFiles,
   ...pageSheets,
+  // The apex links this even where the home app has not been released.
+  {
+    name: 'manifest.webmanifest',
+    file: here('../../apps/home/manifest.webmanifest'),
+  },
   ...chatAssets,
   ...[...MARKDOWN, `${AGENT.path}.md`].map((path) => ({
     name: path.slice(1),
