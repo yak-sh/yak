@@ -154,6 +154,7 @@ export let panelPages =
       ...asking.app ? { app: asking.app } : {},
       parentOrigin,
       ...lent ? { lent: true } : {},
+      ...home ? { home: true } : {},
       root: talked.root,
       person: who.person!,
       space: space.eid,

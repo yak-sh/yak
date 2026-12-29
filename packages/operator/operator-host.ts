@@ -14,7 +14,13 @@ import {
 import type { OperatorRead } from './operator-history.ts'
 import type { Inspected, Inspecting } from './operator-inspect.ts'
 import { workingFrom, WORKS } from './operator-working.ts'
-import { appWrites, draftOf, goSteps } from './operator-go-step.ts'
+import {
+  appWrites,
+  deployTool,
+  draftOf,
+  goSteps,
+  releasedOf,
+} from './operator-go-step.ts'
 import { CONVERSATION } from './talk-views.ts'
 import {
   conversationDrawing,
@@ -2176,31 +2182,39 @@ export type Opens = {
   slug?: string
 }
 
-/** `entries` as `goSteps` reads them: a session's lines are drawn without
- * their results' values (`SLIM`), so each answer to an app write is given
- * the draft its value names, read here, and the write offers that draft. */
+/** Read tool values omitted from the transcript (`SLIM`) only for app
+ * writes and deploys: the draft they wrote and whether a release committed. */
 export let withDrafts = async (
   store: Pick<Store, 'g'>,
   entries: Bundle[],
 ): Promise<Bundle[]> => {
-  let writes = new Set(
-    entries.filter((b) => appWrites.has(String(comp(b, 'call')?.to)))
-      .map((b) => b.entity.eid),
+  let writes = new Map<string, string>(
+    entries.flatMap((b) => {
+      let tool = String(comp(b, 'call')?.to)
+      return tool == deployTool || appWrites.has(tool)
+        ? [[b.entity.eid, tool]]
+        : []
+    }),
   )
   let answers = entries.filter((b) =>
     writes.has(String(comp(b, 'result')?.call))
   ).map((b) => b.entity.eid)
   if (!answers.length) return entries
-  let drafts = new Map(
+  let values = new Map(
     (await store.g.read(
       q`.entity.eid=${answers}&.fields=entity.eid,result.value`,
-    )).map((b) => [b.entity.eid, draftOf(comp(b, 'result')?.value)]),
+    )).map((b) => [b.entity.eid, comp(b, 'result')?.value]),
   )
   return entries.map((b) => {
-    let draft = drafts.get(b.entity.eid)
-    return draft
-      ? { ...b, result: { ...comp(b, 'result'), value: { draft } } }
-      : b
+    let raw = values.get(b.entity.eid)
+    let tool = writes.get(String(comp(b, 'result')?.call))
+    let draft = draftOf(raw)
+    let value = tool == deployTool && releasedOf(raw)
+      ? { deployed: true }
+      : draft
+      ? { draft }
+      : undefined
+    return value ? { ...b, result: { ...comp(b, 'result'), value } } : b
   })
 }
 

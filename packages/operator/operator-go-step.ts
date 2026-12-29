@@ -6,6 +6,7 @@ import { toolEid } from '@yaks/tools/result'
 let comp = (row: Bundle, name: string) => row[name] as Comp | undefined
 
 let GO = toolEid('go_to')
+export let deployTool: string = toolEid('app_deploy')
 let release = {
   app_new: 'slug',
   app_deploy: 'app',
@@ -29,6 +30,14 @@ export let appWrites: Map<string, string> = byTool({
 // The app_files operations that write nothing.
 let LOOKS = new Set(['read', 'list', 'history', 'discard'])
 
+let fieldsOf = (value: unknown, key: string): unknown[] => {
+  let answer = value as { result?: unknown } | null | undefined
+  let values = Array.isArray(answer?.result)
+    ? [value, ...answer.result.map((b) => comp(b ?? {}, 'output')?.value)]
+    : [value]
+  return values.map((v) => (v as Record<string, unknown> | null)?.[key])
+}
+
 /** The draft a write's stored result names: its value itself, from a tool
  * that answers a value, or the value an `output` of its answer holds
  * (@yaks/tools/result `structured`). */
@@ -36,19 +45,11 @@ let LOOKS = new Set(['read', 'list', 'history', 'discard'])
 /// draftOf({ result: [{ entity: { eid: 'r' } }, { output: { value: { draft: 'd' } } }] }) -> 'd'
 /// draftOf({ result: [] }) -> undefined
 /// draftOf(undefined) -> undefined
-export let draftOf = (value: unknown): string | undefined => {
-  let named = (v: unknown) => {
-    let draft = (v as { draft?: unknown } | null | undefined)?.draft
-    return typeof draft == 'string' && draft ? draft : undefined
-  }
-  let answer = (value as { result?: unknown } | null | undefined)?.result
-  return named(value) ??
-    (Array.isArray(answer)
-      ? answer.map((b) => named(comp(b as Bundle, 'output')?.value)).find(
-        Boolean,
-      )
-      : undefined)
-}
+export let draftOf = (value: unknown): string | undefined =>
+  fieldsOf(value, 'draft').find((v): v is string => typeof v == 'string' && !!v)
+
+export let releasedOf = (value: unknown): boolean =>
+  fieldsOf(value, 'deployed').includes(true)
 
 /** Keep the first navigation of each request, even when its tools land
  * in separate steps. A newcomer may also follow work on an existing app. */
@@ -61,6 +62,7 @@ export let goSteps = (
   let calls = new Map<string, { row: Bundle; turn: string }>()
   let turns = new Map<string, Go>()
   let worked = new Map<string, Go>()
+  let released: Go[] = []
   let through = new Map<string, string>()
   let asks = new Map<string, string>()
   let turn = fork ?? ''
@@ -110,6 +112,19 @@ export let goSteps = (
       )
     if (!to) continue
     let seq = Number(comp(row, 'entry')?.seq)
+    // Release is a separate signal: opening a blank app or its draft must
+    // not consume the offer for the version visitors can actually open.
+    if (
+      name == deployTool &&
+      releasedOf(comp(row, 'result')?.value)
+    ) {
+      released.push({
+        turn: call.turn,
+        at: stand(session, seq),
+        to,
+        following: 'released',
+      })
+    }
     let picks = following == 'worked' ? worked : turns
     let held = picks.get(call.turn)
     // The turn's first offer stands, except that its first write to a
@@ -123,7 +138,7 @@ export let goSteps = (
       })
     }
   }
-  return [...turns.values(), ...worked.values()].filter((go) =>
+  return [...turns.values(), ...worked.values(), ...released].filter((go) =>
     Number(go.at.slice(go.at.lastIndexOf(':') + 1)) > from
   )
 }

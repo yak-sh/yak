@@ -73,6 +73,7 @@ export type Panel = {
   /** its parent is a browser extension beside any web page, whose page it
    * carries, rather than an app on `parentOrigin` */
   lent?: true
+  home?: true
   root: string
   person: string
   space: string
@@ -567,6 +568,16 @@ export let mountPanel = (
   lightboxes(doc)
   let movePage = (moves?: Go[], recovered = false) => {
     let own = (moves ?? []).filter((move) => mine(move.app))
+    // Drawing a finished build beside the chat does not navigate or take
+    // focus the way the other panels' moves do.
+    if (panel.home) {
+      for (let move of own) {
+        if (move.following == 'released' && once(move.at)) {
+          post('go', { to: move.to })
+        }
+      }
+    }
+    own = own.filter((move) => move.following != 'released')
     let offer = nextOffer(
       recovered ? latestOffers(own) : own,
       once,
@@ -585,7 +596,9 @@ export let mountPanel = (
     }
     if (allowed && popup) openEntity(doc, address)
     else {
-      if (allowed) post('go', { to })
+      if (allowed && (!panel.home || to.kind != 'app' && to.kind != 'draft')) {
+        post('go', { to })
+      }
       goNotice(doc, address, false, take)
     }
   }

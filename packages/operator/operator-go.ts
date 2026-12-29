@@ -42,7 +42,7 @@ export type Go = {
   at: string
   to: Destination
   app?: string
-  following?: 'started' | 'worked'
+  following?: 'started' | 'worked' | 'released'
 }
 
 export let destination = (raw: unknown): Destination | undefined => {

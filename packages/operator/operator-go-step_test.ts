@@ -6,6 +6,7 @@ import { goSteps } from './operator-go-step.ts'
 import {
   alreadyShown,
   destination,
+  type Go,
   goPath,
   goUrl,
   nextOffer,
@@ -268,4 +269,51 @@ test("a turn that reads, then writes a draft, moves the app's page to the draft 
   taken.clear()
   page = { ...page, draft } as typeof page
   equal(step(), { to: 'draft', shown: true })
+})
+
+test('a finished release has its own offer, even after creation and draft work', () => {
+  let session = mint(), turn = mint(), draft = mint()
+  let rows: Bundle[] = [{
+    entity: { eid: turn },
+    entry: { session, seq: 1 },
+    intake: {},
+  }]
+  let called = (
+    tool: string,
+    args: object,
+    value?: object,
+    refused = false,
+  ) => {
+    let call = mint()
+    rows.push({
+      entity: { eid: call },
+      entry: { session, seq: rows.length + 1 },
+      call: { to: toolEid(tool), args },
+    }, {
+      entity: { eid: mint() },
+      entry: { session, seq: rows.length + 2 },
+      result: { call, value },
+      ...refused ? { refusal: {} } : {},
+    })
+  }
+  called('app_new', { slug: 'dice' })
+  called('app_files', { app: 'dice', path: 'index.html' }, { draft })
+  called('app_deploy', { app: 'dice' }, { deployed: false })
+  called('app_deploy', { app: 'dice' }, {}, true)
+  equal(goSteps(rows, 0, 'club').filter((m) => m.following == 'released'), [])
+  let before = rows.length
+  called('app_deploy', { app: 'club/dice' }, {
+    result: [{ output: { value: { deployed: true, version: 1, draft } } }],
+  })
+  let at = `${session}:${rows.length}`
+  let release: Go = {
+    turn,
+    at,
+    to: { kind: 'app', app: 'dice' },
+    following: 'released',
+  }
+  equal(goSteps(rows, before, 'club'), [release])
+  equal(goSteps(rows, 0, 'club').filter((m) => m.following == 'released'), [
+    release,
+  ])
 })

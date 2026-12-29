@@ -121,7 +121,8 @@ export let pageGo = (
     let app = selected()
     let eligible = moves.filter((move) =>
       !move.following || follows && !app &&
-        (move.following == 'started' || follows == 'worked')
+        (move.following == 'started' ||
+          move.following == 'worked' && follows == 'worked')
     )
     let here = win.location.href
     let phone = win.matchMedia?.('(max-width: 700px)').matches

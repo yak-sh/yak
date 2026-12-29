@@ -108,14 +108,16 @@ export let talk = (root) => {
         let to = event.data.to
         let live = ['app', 'draft'].includes(to?.kind) &&
           typeof to.app == 'string' && appAt(panel, to.app)
-        if (live) return show(live)
+        if (live) return show(live, event.data.chosen === true)
         if (event.data.chosen === true) location.assign(chat)
       }
     })
     let app = null
-    let show = (live) => {
+    let show = (live, chosen) => {
       if (!made) return void globalThis.open(live, '_blank', 'noopener')
-      if (app?.src == live) return app.scrollIntoView({ block: 'nearest' })
+      if (app?.src == live && chosen) {
+        return app.scrollIntoView({ block: 'nearest' })
+      }
       app?.remove()
       app = doc.createElement('iframe')
       app.className = 'Home_TalkFrame Home_TalkApp'
@@ -124,7 +126,7 @@ export let talk = (root) => {
       made.querySelector('a')?.setAttribute('href', live)
       shown(made)
       made.after(app)
-      app.scrollIntoView({ block: 'nearest' })
+      if (chosen) app.scrollIntoView({ block: 'nearest' })
     }
     // above the email row, so the conversation stays where the box was
     form.after(frame)
