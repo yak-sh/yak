@@ -135,19 +135,22 @@ let serving = (status: number, text: string) => {
 
 let codex = { token: 't', account: 'acct', base: 'https://x.test/codex' }
 
-test('a compaction request succeeds on the Codex endpoint', async () => {
+test('the Codex endpoint is sent no field it refuses', async () => {
   let asked: Record<string, unknown>[] = []
   let model = responses({
     credential: () => ({ ...codex, base: CODEX }),
     fetch: (_url, init) => {
       let body = JSON.parse(String(init?.body))
       asked.push(body)
+      let refused = [
+        'max_output_tokens',
+        'prompt_cache_options',
+        'prompt_cache_breakpoint',
+      ].find((key) => JSON.stringify(body).includes(`"${key}"`))
       return Promise.resolve(
-        'max_output_tokens' in body
+        refused
           ? new Response(
-            JSON.stringify({
-              detail: 'Unsupported parameter: max_output_tokens',
-            }),
+            JSON.stringify({ detail: `Unsupported parameter: ${refused}` }),
             { status: 400 },
           )
           : new Response(sse({
@@ -158,7 +161,9 @@ test('a compaction request succeeds on the Codex endpoint', async () => {
     },
   })
   let reply = await model({
-    model: 'm',
+    model: 'gpt-6.2-sol',
+    instructions: 'Be brief.',
+    cachePrefix: { key: 'operator', length: 9, retention: 43_200 },
     items: [{ kind: 'user', text: 'Summarize this transcript.' }],
     tools: [],
     tokens: 4096,

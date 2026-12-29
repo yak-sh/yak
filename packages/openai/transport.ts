@@ -319,6 +319,32 @@ let rejectedEffort = (param: unknown, reason: string | undefined) =>
     reason ===
       "Unsupported parameter: 'reasoning.effort' is not supported with this model."
 
+// The Codex endpoint refuses these; the public API accepts them.
+let forCodex = (
+  { max_output_tokens: _, prompt_cache_options: __, ...rest }: Record<
+    string,
+    unknown
+  >,
+): Record<string, unknown> => ({
+  ...rest,
+  ...Array.isArray(rest.input)
+    ? {
+      input: rest.input.map((item) =>
+        record(item) && Array.isArray(item.content)
+          ? {
+            ...item,
+            content: item.content.map((part) => {
+              if (!record(part)) return part
+              let { prompt_cache_breakpoint: _, ...kept } = part
+              return kept
+            }),
+          }
+          : item
+      ),
+    }
+    : {},
+})
+
 let withoutEffort = (
   request: Record<string, unknown>,
 ): Record<string, unknown> | undefined => {
@@ -701,12 +727,8 @@ export let transport = (options: ResponseOptions): {
     let shaped = options.shape?.(value) ?? request(value, options.store)
     let prepare = () => {
       let endpoint = endpointOf(auth)
-      // The Codex endpoint rejects max_output_tokens; the public API accepts it.
-      let sent = (endpoint == CODEX
-        ? Object.fromEntries(
-          Object.entries(shaped).filter(([key]) => key != 'max_output_tokens'),
-        )
-        : shaped) as ResponseRequest
+      let sent =
+        (endpoint == CODEX ? forCodex(shaped) : shaped) as ResponseRequest
       let payload: string | undefined
       let headers = headersOf(auth)
       headers.set('accept', 'text/event-stream')
