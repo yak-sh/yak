@@ -126,7 +126,12 @@ export let talk = (root) => {
       made.querySelector('a')?.setAttribute('href', live)
       shown(made)
       made.after(app)
-      if (chosen) app.scrollIntoView({ block: 'nearest' })
+      // The conversation makes room for what it made, which comes into view
+      // unless the person is typing something.
+      at.dataset.made = ''
+      if (chosen || !doc.activeElement?.matches('input, textarea, iframe')) {
+        app.scrollIntoView({ block: 'nearest' })
+      }
     }
     // above the email row, so the conversation stays where the box was
     form.after(frame)

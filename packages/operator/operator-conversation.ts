@@ -35,7 +35,10 @@ import {
   type Line,
   TAKE,
 } from '@yaks/ux/conversation'
-import { State, Time } from '@yaks/ui/parts'
+import { State, StepLabel, Time, Transcript } from '@yaks/ui/parts'
+import { HELD_UP } from '@yaks/session/now'
+import { reached, STAGES } from './build-stages.ts'
+import { OPERATOR } from './operator-tool-work.ts'
 import {
   drawLines,
   type Line as Drawn,
@@ -83,6 +86,8 @@ export type Held = {
   /** what it is doing now, in words, and whether it is still at it */
   now: string
   pending: boolean
+  /** the stages of a build its turn has reached (./build-stages.ts) */
+  stages?: string[]
   /** what the yak beside the box shows (mascot.ts `Doing`) */
   doing?: string
   /** when the turn under way began (`turnOf`), for its time */
@@ -163,6 +168,57 @@ export type TalkProps = {
   pane?: () => HTMLElement | null
   onReveal?: ConversationProps['onReveal']
   threaded?: { app?: AppView; onlyApp?: boolean }
+  /** the stages of a build the turn has reached (./build-stages.ts) */
+  stages?: string[]
+  /** a visitor's first build, whose stages are drawn in place of every step,
+   * notice and helper */
+  visitor?: boolean
+}
+
+// The stages reached, the last of them under way.
+let Making = ({ stages }: { stages: string[] }): ReactNode =>
+  h(
+    'div',
+    { role: 'status', 'data-making': '', 'data-arrive': '' },
+    stages.map((name, i) => {
+      let s = STAGES[name]
+      return i == stages.length - 1
+        ? h(
+          Transcript.Live,
+          { key: name },
+          h(StepLabel, { icon: s.icon }, s.doing),
+        )
+        : h(
+          Transcript.Done,
+          { key: name },
+          h(StepLabel, { icon: s.icon }, s.done),
+        )
+    }),
+  )
+
+// What a visitor reads: the words said, and while it works the stages, or
+// why it is held up.
+let made = (
+  { task, lines, now, pending, stages }: Pick<
+    TalkProps,
+    'task' | 'lines' | 'now' | 'pending' | 'stages'
+  >,
+): { lines: TalkLine[]; now: string } => {
+  let said = lines.filter((l) => !l.is || l.is == 'theirs')
+  let heldUp = now.startsWith(HELD_UP)
+  return pending && !heldUp
+    ? {
+      lines: [...said, {
+        id: derivedEid(['Build stages', task].join('|')),
+        node: h(Making, {
+          stages: stages?.length ? stages : ['read'],
+        }),
+        transient: true,
+        is: 'step',
+      }],
+      now: '',
+    }
+    : { lines: said, now: now.replace(OPERATOR, 'Your assistant') }
 }
 
 /** The page entity holding where `task`'s reader is. */
@@ -186,8 +242,8 @@ export let Talk = (
   {
     task,
     called,
-    lines,
-    now,
+    lines: held,
+    now: doingNow,
     pending,
     doing,
     since,
@@ -195,9 +251,14 @@ export let Talk = (
     earlier = 0,
     more,
     threaded,
+    stages,
+    visitor,
     ...rest
   }: TalkProps,
 ): ReactNode => {
+  let { lines, now } = visitor
+    ? made({ task, lines: held, now: doingNow, pending, stages })
+    : { lines: held, now: doingNow }
   let take = conversingOf(rest.e).take ?? TAKE
   let before = earlier +
     Math.max(0, lines.filter((l) => !l.transient).length - take)
@@ -250,6 +311,7 @@ export let Talk = (
     'data-pending': pending ? '' : undefined,
     'data-doing': pending ? doing : undefined,
     'data-turn-since': since,
+    'data-stages': pending ? stages?.join(' ') : undefined,
     'data-earlier': before || undefined,
     'data-more': more ? '' : undefined,
   })
@@ -405,6 +467,8 @@ export let reread = (
     held: {
       ...newest,
       lines,
+      // A long turn's read can start after the words it answers.
+      ...read.pending ? { stages: reached(was.stages, read.stages) } : {},
       earlier: start.earlier,
       ...start.more ? { more: true } : {},
       ...older && (was.back ?? was.from) != null
@@ -494,6 +558,7 @@ export type Stepped = {
   task: string
   lines?: Lines
   now?: string
+  stages?: string[]
   doing?: string
   turn?: { since: string } | null
 }
@@ -513,6 +578,7 @@ export let stepped = (was: Held, step: Stepped, typing = false): Held => {
     pending: !!step.now,
     ...step.doing ? { doing: step.doing } : {},
     since: step.turn?.since,
+    stages: reached(was.stages, step.stages),
   }
 }
 

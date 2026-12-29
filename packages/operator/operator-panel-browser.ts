@@ -161,6 +161,7 @@ export type PanelParts = {
       signal: AbortSignal,
     ) => Promise<unknown>
     threaded?: { root: string; app?: App }
+    visitor?: boolean
   }) => Talk
 }
 
@@ -394,6 +395,7 @@ export let mountPanel = (
         reading,
       )).read,
     threaded: { root, app },
+    visitor: !!panel.home,
   })
   // The message being sent: its form, and the page it carries once read.
   let submission:
@@ -568,14 +570,15 @@ export let mountPanel = (
   lightboxes(doc)
   let movePage = (moves?: Go[], recovered = false) => {
     let own = (moves ?? []).filter((move) => mine(move.app))
-    // Drawing a finished build beside the chat does not navigate or take
-    // focus the way the other panels' moves do.
+    // The home page draws a finished build under the chat by itself. Work
+    // still going is said by its stages, so nothing is offered before that.
     if (panel.home) {
       for (let move of own) {
         if (move.following == 'released' && once(move.at)) {
           post('go', { to: move.to })
         }
       }
+      return
     }
     own = own.filter((move) => move.following != 'released')
     let offer = nextOffer(
@@ -596,9 +599,7 @@ export let mountPanel = (
     }
     if (allowed && popup) openEntity(doc, address)
     else {
-      if (allowed && (!panel.home || to.kind != 'app' && to.kind != 'draft')) {
-        post('go', { to })
-      }
+      if (allowed) post('go', { to })
       goNotice(doc, address, false, take)
     }
   }

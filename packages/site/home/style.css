@@ -201,6 +201,10 @@
   background: transparent;
 }
 
+.Home_Talk[data-made] > .Home_TalkFrame:not(.Home_TalkApp) {
+  height: min(17rem, 40dvh);
+}
+
 .Home_TalkApp {
   border: 1px solid light-dark(#34446325, #f1f1f822);
   background: var(--bg);

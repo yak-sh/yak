@@ -11,6 +11,7 @@ import { parseHTML } from 'linkedom'
 import { stub } from '@std/testing/mock'
 import { markup } from '@yaks/html'
 import { panelView } from '@yaks/operator/operator-panel-view'
+import { toolEid } from '@yaks/tools/result'
 import { namer } from '@yaks/session/conversation-data'
 import { inputOf } from '@yaks/session/intake'
 import { TAKE } from '@yaks/ux/conversation'
@@ -222,6 +223,72 @@ test('mounted over what the server drew in the side panel, it changes nothing', 
     { html: still(box.innerHTML), reported },
     { html: still(drawn), reported: [] },
   )
+})
+
+test("a visitor's first build is said as its stages, with no step, context or name of ours", () => {
+  let tool = (eid: string, seq: number, name: string, args = {}) =>
+    entry(eid, seq, { call: { to: toolEid(name), args } })
+  let ask = entry('ask', 2, {
+    ask: {},
+    using: {},
+    sending: { instructions: 'You are an Operator.' },
+  })
+  let made = tool('made', 3, 'app_new', { slug: 'hello-from-fern' })
+  let ok = entry('ok', 4, { result: { call: 'made' } })
+  let look = tool('look', 5, 'app_preview', { app: 'hello-from-fern' })
+  let { document } = parseHTML(
+    `<html><body><div data-conversation>${
+      talk(task, [asked, ask, made, ok], names, { called: 'Thistle' })
+    }</div></body></html>`,
+  )
+  let box = document.querySelector('[data-conversation]') as HTMLElement
+  pageGraph([], 'ada').close()
+  let shown = mountTalk({
+    box,
+    words: docs,
+    person: 'ada',
+    clock: () => at,
+    threaded: { root: 'task-1' },
+    visitor: true,
+  })
+  let stages = () =>
+    [...box.querySelectorAll('[data-making] .Transcript_StepText')].map((s) =>
+      s.textContent
+    )
+  equal(stages(), ['Read what you asked for', 'Starting your app…'])
+  let all = [asked, ask, made, ok, look]
+  shown.heard(frame('task-1', all, names, 4).operator)
+  equal(stages(), [
+    'Read what you asked for',
+    'Started your app',
+    'Trying your app out…',
+  ])
+  // A read that starts partway through the turn keeps the stages before it.
+  shown.read(
+    talkRead(task, [look], names, {}, { drawn: lines([look], names) }),
+  )
+  equal(stages(), [
+    'Read what you asked for',
+    'Started your app',
+    'Trying your app out…',
+  ])
+  equal(/context|hello-from-fern/i.test(box.textContent!), false)
+  // Once it answers, its words stand alone.
+  let done = entry('done', 6, {
+    output: {},
+    content: { body: 'Your page is live.' },
+  })
+  shown.heard(
+    frame(
+      'task-1',
+      [...all, entry('seen', 5.5, { result: { call: 'look' } }), done],
+      names,
+      5,
+    ).operator,
+  )
+  equal(stages(), [])
+  equal(box.querySelectorAll('.Transcript_Row').length, 2)
+  shown.close()
 })
 
 test('the panel closes from a kit button, and only where nothing else closes it', () => {

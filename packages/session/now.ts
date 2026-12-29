@@ -222,6 +222,9 @@ let unanswered = (entries: Bundle[]) => {
   return entries.filter((b) => b.call && !answered.has(b.entity.eid))
 }
 
+/** How a notice that a reply is held up begins (`now`). */
+export let HELD_UP = 'Your message is saved.'
+
 let atWork = (entries: Bundle[], marks?: Marks) =>
   ['pending', 'running'].includes(statusOf(entries, marks))
 
@@ -241,7 +244,7 @@ export let now = (
   if (latest?.ask && latest.provisional) {
     let on = comp(latest, 'provisional')?.resume_on
     return progress({ state: 'retry', waiting: !!on }, {
-      kept: 'Your message is saved.',
+      kept: HELD_UP,
       pending: who
         ? `The model didn’t finish the reply. ${who} will try again automatically.`
         : 'The model didn’t finish the reply and will try again automatically.',

@@ -85,6 +85,7 @@ export let parsed = (at: ParentNode): Held | null => {
     pending: d.pending != null,
     ...d.doing ? { doing: d.doing } : {},
     ...d.turnSince ? { since: d.turnSince } : {},
+    ...d.stages ? { stages: d.stages.split(' ') } : {},
     earlier: Number(d.earlier ?? 0),
     ...d.more != null ? { more: true } : {},
     lines: rows.map((r) => ({
@@ -160,6 +161,7 @@ export let mountTalk = (
     onError = (e) => globalThis.reportError?.(e),
     clock = () => new Date().toISOString(),
     threaded,
+    visitor = false,
     graph = pageGraph,
     space,
     say,
@@ -185,6 +187,9 @@ export let mountTalk = (
       onlyApp?: boolean
       enabled?: boolean
     }
+    /** a visitor's first build: its stages stand for its steps
+     * (./build-stages.ts) */
+    visitor?: boolean
     graph?: typeof pageGraph
     /** the space's eid, whose Operator store a reply's parts are read from;
      * without it they stay as the server drew them */
@@ -374,7 +379,11 @@ export let mountTalk = (
     return {
       ...talk,
       lines: [...lines, ...going, ...hearing],
-      ...talk.now || !going.length ? {} : { now: 'Sending…', pending: true },
+      ...talk.now || !going.length ? {} : {
+        now: 'Sending…',
+        pending: true,
+        stages: ['read'],
+      },
     }
   }
   let tree = ({ beside, ...talk }: Held) =>
@@ -397,6 +406,7 @@ export let mountTalk = (
               ? { ...line, node: parted(line.id, line.node, parts?.draw) }
               : line
           ),
+          visitor,
           e: state(talk.task),
           ...threads(talk.task)
             ? {

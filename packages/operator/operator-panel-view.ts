@@ -39,6 +39,16 @@ body.OperatorPanel { --keyboard: fits; display: block; margin: 0; padding: 0; he
 .OperatorPanel_Head > :first-child { min-width: 0; }
 .OperatorPanel_Link { margin-inline-start: auto; white-space: nowrap; }
 .OperatorPanel_Link.State-positive > :not(.Dot) { display: none; }
+/* In the home page's hero: the page's own face, on the page's own card, the
+   words from its edge. A line's menu still opens by a long press or a right
+   click, so no room is kept beside the words for its button. */
+body.HomeTalk { background: transparent; }
+.HomeTalk .OperatorPanel_Chat { --font: inherit; --panel-gutter: .25rem; background: none; }
+.HomeTalk .Transcript_Entry-actions { --entry-rail: 0px; }
+.HomeTalk .Transcript_Actions { display: none; }
+.HomeTalk .Dock_Foot { padding-inline: .25rem; padding-block-end: .25rem; }
+.HomeTalk [data-making] { display: grid; gap: .5rem; color: var(--muted); }
+.HomeTalk .Transcript_Activity .Transcript_Status { white-space: normal; }
 `
 
 /** What the panel says in place of the chat, and the one press it offers:

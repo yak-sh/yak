@@ -137,6 +137,9 @@ export let panelPages =
       at: PANEL,
       inline: true,
       voice: !home && calls(who),
+      // On the home page the speaker is "Your AI assistant": nobody there has
+      // been told the Operator's name.
+      ...home ? { operator: 'your assistant' } : {},
       ...app
         ? {
           app: { slug: app.slug, title: app.title },
@@ -171,7 +174,7 @@ export let panelPages =
       200,
       html(panelView({
         empty: home
-          ? `Say what you’d like, and ${space.operator} builds it here.`
+          ? 'Your app is built here.'
           : `Ask ${space.operator} about the page you’re on.`,
         chat: here,
         composer: asking.voice
@@ -225,7 +228,7 @@ mountPanel(${
         }; form-action 'none'; base-uri 'none'`,
         'x-robots-tag': 'noindex',
       },
-      'OperatorPanel',
+      home ? 'OperatorPanel HomeTalk' : 'OperatorPanel',
       `<style>${panelStyles}</style>` + chatPreloads(env),
       { skin: who.skin },
     )
