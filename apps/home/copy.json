@@ -849,10 +849,7 @@
     },
     "play": {
       "go": "Play Mossvale",
-      "note": "No sign-up. Runs right here.",
-      "loading": "Loading Mossvale…",
-      "stop": "Stop playing",
-      "own": "Make your own game"
+      "note": "No sign-up. Plays in your browser."
     },
     "yak": {
       "typing-type": "Make me a game where ",

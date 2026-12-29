@@ -138,12 +138,13 @@ export const GAME_SCENES: Record<string, Scene> = {
   },
 }
 
-/** The game the page opens with, played in place: Mossvale, which a stranger
- * plays with no sign-in. Its picture is a frame of the game, kept with the
- * page (assets.ts `homeFigures`). */
+/** The game the page opens with: Mossvale, which a stranger plays with no
+ * sign-in. Its picture is a frame of the game, kept with the page (assets.ts
+ * `homeFigures`); its clip is in the home app's own files, sent up with
+ * `yak app upload mossvale.mp4 --space yak --app home --path
+ * games/mossvale.mp4`. */
 export const GAME_PLAY: Playable = {
-  name: 'Mossvale',
   at: `${DEMO_AT}vale/?play=1`,
-  ready: true,
+  clip: '/games/mossvale.mp4',
   poster: { src: '/home-play/mossvale.webp', width: 720, height: 1280 },
 }

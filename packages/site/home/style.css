@@ -1456,29 +1456,21 @@
   }
 }
 
-/* A game a landing page opens with (play.tsx): its picture, the button that
-   starts it in the middle, and, once started, the game's frame over the
-   picture with a bar under it. On a phone it spans the window, edge to edge,
-   and takes most of the first screen. */
+/* A game a landing page opens with (play.tsx): its picture, a clip of it over
+   the picture, and the button that opens it in the middle. On a phone it
+   spans the window, edge to edge, and takes most of the first screen. */
 .Home_Play {
-  display: grid;
+  position: relative;
+  height: clamp(16rem, 55dvh, 30rem);
   max-width: 48rem;
   overflow: hidden;
   border-radius: 1.1rem;
   background: #1d2a22;
 }
 
-.Home_PlayView {
-  position: relative;
-  height: clamp(16rem, 55dvh, 30rem);
-}
-
-.Home_Play:is([data-loading], [data-playing]) .Home_PlayView {
-  height: min(100dvh - 4.5rem, 44rem);
-}
-
 .Home_PlayPoster {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1495,10 +1487,6 @@
   background: #0003;
 }
 
-.Home_PlayStart > [hidden] {
-  display: none;
-}
-
 .Home_PlayGo.Button {
   --control-height: 3.4rem;
   --control-pad-inline: 1.6rem;
@@ -1509,29 +1497,6 @@
   color: #fff;
   font-weight: 700;
   text-shadow: 0 1px 3px #000;
-}
-
-.Home_PlayFrame {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  opacity: 0;
-  transition: opacity var(--motion, .2s) var(--ease-out, ease-out);
-}
-
-.Home_Play[data-playing] .Home_PlayFrame {
-  opacity: 1;
-}
-
-.Home_PlayBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .6rem;
-  padding: .5rem .75rem;
-  background: var(--bg);
 }
 
 @media (width < 40rem) {

@@ -1,73 +1,47 @@
 /** @jsxImportSource react */
-// A game a landing page opens with, played in place: its picture at once,
-// with the button that starts it, and under it, once it is started, the way
-// to stop and the way to the box that makes one. As drawn it is a picture and
-// a link to the game; game.js starts the game here instead.
+// A game a landing page opens with: its picture at once, a silent clip of it
+// played over that (game.js), and the button that opens the game as its own
+// page.
 import type { ReactElement } from 'react'
 import { Button } from '@yaks/ui'
 import type { Copy } from './words.ts'
 
-/** A game played in place: its name, where it is live, a picture of it, and
- * whether it says when its player can first move (game.js `READY`). Without
- * `ready` no wait is counted, since every one would read as given up. */
+/** A game to play: where it is live, a picture of it, and a clip of it with no
+ * sound. */
 export type Playable = {
-  name: string
   at: string
-  ready?: boolean
+  clip: string
   poster: { src: string; width: number; height: number }
 }
 
 export let Play = (
   { copy, play }: { copy: Copy; play: Playable },
 ): ReactElement => (
-  <div
-    className='Home_Play'
-    data-play={play.at}
-    data-play-name={play.name}
-    data-play-ready={play.ready ? '' : undefined}
-  >
-    <div className='Home_PlayView' data-play-view=''>
-      <img
-        className='Home_PlayPoster'
-        {...play.poster}
-        alt=''
-        fetchPriority='high'
-      />
-      <div className='Home_PlayStart' data-play-start=''>
-        <Button
-          className='Home_PlayGo'
-          mod='go'
-          href={play.at}
-          data-play-go=''
-          {...copy.text('home.play.go')}
-        />
-        <span
-          className='Home_PlayNote'
-          data-play-note=''
-          {...copy.text('home.play.note')}
-        />
-        <span
-          className='Home_PlayNote'
-          data-play-loading=''
-          role='status'
-          hidden
-          {...copy.text('home.play.loading')}
-        />
-      </div>
-    </div>
-    <div className='Home_PlayBar' data-play-bar='' hidden>
+  <div className='Home_Play' data-play=''>
+    <img
+      className='Home_PlayPoster'
+      {...play.poster}
+      alt=''
+      fetchPriority='high'
+    />
+    <video
+      className='Home_PlayPoster'
+      data-play-clip={play.clip}
+      aria-hidden='true'
+      preload='none'
+      playsInline
+      loop
+      tabIndex={-1}
+    />
+    <div className='Home_PlayStart'>
       <Button
-        type='button'
-        mod='quiet'
-        data-play-stop=''
-        {...copy.text('home.play.stop')}
-      />
-      <Button
+        className='Home_PlayGo'
         mod='go'
-        href='#say'
-        data-play-own=''
-        {...copy.text('home.play.own')}
+        href={play.at}
+        data-play-go=''
+        {...copy.text('home.play.go')}
       />
+      <span className='Home_PlayNote' {...copy.text('home.play.note')} />
     </div>
   </div>
 )
