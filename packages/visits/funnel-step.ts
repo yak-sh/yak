@@ -219,21 +219,8 @@ export let typed = async (
  * it ended (@yaks/game/loading). */
 export let PLAYED = '/api/played'
 
-// The seconds of play a page says, and the step each is.
-let PLAYS = new Map<string, Step>([
-  ['0', 'played'],
-  ['60', 'played_1m'],
-  ['180', 'played_3m'],
-])
-
-// What a page says of one start of the game, each with the seconds since the
-// tap: the tap itself, then the one way the wait for it ended. A page that died
-// is said by the next one opened in that browser.
-let WAITS = new Map<string, Step>([
-  ['tapped', 'play_tapped'],
+let ENDED = new Map<string, Step>([
   ['ready', 'play_ready'],
-  ['stopped', 'play_stopped'],
-  ['left', 'play_left'],
   ['died', 'play_died'],
 ])
 
@@ -245,17 +232,11 @@ let waited = (said = '') =>
   /^\d{1,9}(\.\d)?$/.test(said) ? Math.min(LONGEST, Number(said)) : undefined
 
 /**
- * Count a game started in place on a landing page, and how long it was
- * played: a browser's post, from a page of ours, of the page's own path and
- * the seconds played so far, sent as the game starts and once at each of a
- * minute and three minutes of the page showing it. The page also posts each
- * start (`/games tapped 0`), and the game, from its own space's host (./variant.ts
- * `plays`), how the wait ended (`/games ready 12.3`, `/games died 18`), kept as a step, a page, that number and
- * whether it was a phone (./view-point.ts `stepOf`). That post carries no
- * cookie and nobody is looked up for it, so somebody signed in counts with
- * strangers; one from an agent's check ends in `test` and counts apart. It says nothing of who
- * played or what they did. Apart when it is no stranger's; any other post is
- * answered alike and counts nothing.
+ * The landing page counts a Play tap (`/games 0` and `/games tapped 0`).
+ * The game's own host counts readiness and a previous failed load (`/games
+ * ready 12.3` and `/games died 18`). The elapsed counts keep the step, page,
+ * seconds and whether it was a phone. They carry no cookie and look up no
+ * account. A trailing `test` marks an agent check.
  */
 export let played = async (
   req: Request,
@@ -267,11 +248,13 @@ export let played = async (
   let [path = '', said = '', took, mark] = (await req.text()).slice(0, 96)
     .split(' ')
   let page = homeAt(path, mount), seconds = waited(took)
-  let name = seconds == null ? PLAYS.get(said) : WAITS.get(said)
-  // A game's page says only how its own wait ended.
-  let game = seconds != null && said != 'tapped' &&
-    fromGame(req, env, page?.plays)
-  if (page && name && (ours(req, env) || game)) {
+  let landing = (said == '0' || said == 'tapped') && ours(req, env)
+  let name = seconds == null
+    ? landing && said == '0' && !took && 'played'
+    : landing && said == 'tapped' && seconds == 0
+    ? 'play_tapped'
+    : fromGame(req, env, page?.plays) && ENDED.get(said)
+  if (page && name) {
     let test = mark == 'test'
     let phone = isPhone(req.headers.get('user-agent') ?? '')
     step(

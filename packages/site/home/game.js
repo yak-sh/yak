@@ -1,7 +1,6 @@
 // The game a landing page opens with (play.tsx). Its button is a link that
-// opens the game as its own page: a game and a page around it hold more than
-// a phone gives one page, and it closed both. This plays the clip over the
-// picture and counts the tap.
+// opens the game as its own page. This plays the silent clip over the picture
+// and counts the tap.
 //
 // A tap posts the page's path and that the game was started
 // (@yaks/visits/funnel-step `played`), and, with no cookie, that it was

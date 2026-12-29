@@ -132,6 +132,9 @@ let ONCE = as(
 let busiest = [desc(col('n'))]
 let said = (blob: string) => ne(col(blob), lit(''))
 
+// Historical embedded-player counts no longer appear in any funnel view.
+let RETIRED = ['play_stopped', 'play_left', 'played_1m', 'played_3m']
+
 let from = (funnel: string, people: Expr) =>
 (
   since: Date,
@@ -142,6 +145,7 @@ let from = (funnel: string, people: Expr) =>
   from: table(dataset),
   where: and(
     eq(col('index1'), lit(funnel)),
+    not(among(col(SLUG), RETIRED.map(lit))),
     who,
     ge(col('timestamp'), second(since)),
     ...more,
@@ -282,8 +286,6 @@ export let queries = (
   let WAITS = [
     'play_tapped',
     'play_ready',
-    'play_stopped',
-    'play_left',
     'play_died',
   ]
 

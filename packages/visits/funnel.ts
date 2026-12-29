@@ -450,41 +450,22 @@ export let STEPS = [
     say: "Strangers who typed in the home page's box",
     of: 'home_loaded',
   },
-  // A game a landing page opens with, started in place (./funnel-step.ts
-  // `played`), and the same page still playing it a minute and three minutes
-  // on, counted while the page shows.
   {
     name: 'played',
     say: 'Games started on a landing page',
     of: 'home_loaded',
   },
-  // Each start, a page's second as well as its first, and how the wait for the
-  // game ended (@yaks/game/loading). A page that died is counted when that
-  // browser next opens the page; a start with no ending is one still waiting,
-  // or one whose browser has not been back.
+  // The game reports readiness and any previous interrupted load. A failed
+  // load is reported only if the browser next opens the game.
   { name: 'play_tapped', say: 'Times Play was tapped' },
   {
     name: 'play_ready',
-    say: 'Waits for a game that ended with the player able to move',
-    of: 'play_tapped',
-  },
-  {
-    name: 'play_stopped',
-    say: 'Waits for a game stopped before the player could move',
-    of: 'play_tapped',
-  },
-  {
-    name: 'play_left',
-    say: 'Pages left before the player could move',
-    of: 'play_tapped',
+    say: 'Game loads that reached playable',
   },
   {
     name: 'play_died',
-    say: 'Pages the browser ended before the player could move',
-    of: 'play_tapped',
+    say: 'Previous game loads reported interrupted on return',
   },
-  { name: 'played_1m', say: 'Games played for a minute', of: 'played' },
-  { name: 'played_3m', say: 'Games played for three minutes', of: 'played' },
   {
     name: 'started',
     say: "Newcomers' builds begun in the home page's box",

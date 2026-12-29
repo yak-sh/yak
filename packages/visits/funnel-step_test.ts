@@ -573,7 +573,7 @@ test("visits from before the owner's network was told apart are never strangers'
   assertEquals(since.stages![1].share, 2 / 3)
 })
 
-test('a game started on a landing page and each mark of its play is counted under the page, with nothing of who played', async () => {
+test('Play taps and results from the game are counted separately', async () => {
   let views = dataset()
   let env = { VIEWS: views }
   let looked = 0
@@ -582,30 +582,22 @@ test('a game started on a landing page and each mark of its play is counted unde
       new Request(`https://yaks.app${steps.PLAYED}`, beacon(body, headers)),
       { env, taker: () => Promise.resolve(void looked++) },
     )
-  for (let body of ['/games 0', '/games 60', '/games 180']) await post(body)
+  let from = (space: string) => ({
+    'sec-fetch-site': 'same-site',
+    origin: `https://${space}.yaks.app`,
+  })
+  let vale = from('yourname')
+  await post('/games 0')
   assertEquals(
     views.points.splice(0).map((p) => [1, 5, 8].map((i) => p.blobs![i])),
-    [
-      ['played', 'browser', 'games'],
-      ['played_1m', 'browser', 'games'],
-      ['played_3m', 'browser', 'games'],
-    ],
+    [['played', 'browser', 'games']],
   )
-  assertEquals(looked, 3)
-  // One start's tap and how its wait ended: a step, the page, a number and
-  // whether it was a phone, with no country, site or campaign beside them, and
-  // nobody looked up.
-  for (
-    let said of ['tapped 0', 'ready 12.3', 'stopped 4', 'left 99999', 'died 18']
-  ) {
-    await post(`/games ${said}`)
-  }
+  await post('/games tapped 0')
+  await post('/games ready 12.3', vale)
+  await post('/games died 99999', vale)
   assertEquals(
     views.points.splice(0),
-    ([['tapped', 0], ['ready', 12.3], ['stopped', 4], ['left', 3600], [
-      'died',
-      18,
-    ]] as const)
+    ([['tapped', 0], ['ready', 12.3], ['died', 3600]] as const)
       .map(([how, seconds]) => ({
         indexes: [FUNNEL],
         blobs: ['', `play_${how}`, '', '', '', 'browser', '', 'other', 'games'],
@@ -613,34 +605,49 @@ test('a game started on a landing page and each mark of its play is counted unde
       })),
   )
   await post('/games ready 9', {
+    ...vale,
     'user-agent':
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1',
   })
   // An agent's check says so itself, whatever browser it drives.
-  await post('/games ready 9 test', { 'user-agent': 'HeadlessChrome/159' })
-  await post('/games ready 9', { 'user-agent': 'HeadlessChrome/159' })
+  await post('/games ready 9 test', {
+    ...vale,
+    'user-agent': 'HeadlessChrome/159',
+  })
+  await post('/games ready 9', { ...vale, 'user-agent': 'HeadlessChrome/159' })
   assertEquals(
     views.points.splice(0).map((p) => [p.blobs![5], p.blobs![7]]),
     [['browser', 'phone'], ['test', 'other']],
   )
-  assertEquals(looked, 3)
-  for (let said of ['ready', 'ready -1', 'ready 1.23', 'ready ada', 'ada 1']) {
+  assertEquals(looked, 1)
+  for (
+    let said of [
+      'ready',
+      'ready -1',
+      'ready 1.23',
+      'ready ada',
+      'ada 1',
+      'stopped 4',
+      'left 8',
+    ]
+  ) await post(`/games ${said}`, vale)
+  for (
+    let said of [
+      'ready 9',
+      'died 18',
+      'stopped 4',
+      'left 8',
+      '60',
+      '180',
+      'tapped 1',
+    ]
+  ) {
     await post(`/games ${said}`)
   }
-  // The game's own page, on its space's host, says how its wait ended and
-  // nothing else; no other space's page does.
-  let from = (space: string) => ({
-    'sec-fetch-site': 'same-site',
-    origin: `https://${space}.yaks.app`,
-  })
-  await post('/games died 18', from('yourname'))
-  assertEquals(views.points.splice(0).map((p) => p.blobs![1]), ['play_died'])
-  await post('/games tapped 0', from('yourname'))
-  await post('/games 60', from('yourname'))
-  await post('/churches died 18', from('yourname'))
+  await post('/games tapped 0', vale)
+  await post('/games 0', vale)
+  await post('/churches died 18', vale)
   await post('/games died 18', from('ada'))
-  // Another count of seconds, a page that is no home page, another site's.
-  await post('/games 61')
   await post('/pricing 0')
   await post('/games 0', { 'sec-fetch-site': 'cross-site' })
   assertEquals(views.points.length, 0)

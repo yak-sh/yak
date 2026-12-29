@@ -158,7 +158,7 @@ let placed = (step: string) => STEPS.findIndex((s) => s.name == step)
  * import { assertEquals } from '@std/assert'
  * import { waited } from '@yaks/visits/funnel-read'
  * let rows = [
- *   { step: 'play_left', device: 'other', seconds: 8, n: 1 },
+ *   { step: 'play_died', device: 'other', seconds: 8, n: 1 },
  *   { step: 'play_ready', device: 'phone', seconds: 30, n: 1 },
  *   { step: 'play_ready', device: 'phone', seconds: 2.5, n: '3' },
  *   { step: 'play_tapped', device: 'phone', seconds: 0, n: 5 },
@@ -166,7 +166,7 @@ let placed = (step: string) => STEPS.findIndex((s) => s.name == step)
  * assertEquals(waited(rows), [
  *   { step: 'play_tapped', phone: true, n: 5, half: 0, most: 0 },
  *   { step: 'play_ready', phone: true, n: 4, half: 2.5, most: 30 },
- *   { step: 'play_left', phone: false, n: 1, half: 8, most: 8 },
+ *   { step: 'play_died', phone: false, n: 1, half: 8, most: 8 },
  * ])
  * ```
  */

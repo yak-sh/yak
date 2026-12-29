@@ -64,8 +64,9 @@ equal(classed(new Request('https://yaks.app/')), 'bot')
   `funnelLines`, the lines a person reads it in, and `doorSays`, the way in
   apart from a home page opened earlier
 - `funnel-step`: `step` counts one step of it where it happens; `clicked`,
-  `loaded`, `typed` and `played` answer what a page's own script posts, given
-  whose the post is
+  `loaded` and `typed` count landing-page activity. `played` counts Play taps on
+  the landing page and elapsed readiness or a previous interrupted load from the
+  game page. The elapsed counts use no cookies or account lookup.
 - `own-network`: `takerOf` says whose a step is: somebody signed in, a
   signed-out browser on a network the platform's owner was signed in on within a
   day, or, with neither, a stranger's
