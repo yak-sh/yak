@@ -313,7 +313,7 @@ export let featureCommand: Run = async (args, host, context) => {
     let filing = Promise.resolve()
     let hooks: Parameters<typeof measure>[5] = {
       // Asks whose features read differently than at their last sitting at
-      // this door on this model, then the ones sat longest ago.
+      // this door on this model, then those never sat or sat longest ago.
       pick: (kind, asks) =>
         args.due == null
           ? Promise.resolve(asks)

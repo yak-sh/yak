@@ -132,8 +132,9 @@ test('scripted recall attempts count on the grid with behavior attempts', async 
         ? 'latest'
         : 'new',
     )
-  equal(await dueAsks(g, 'operator', model, asks, unchanged, 0), [asks[1]])
-  equal(await dueAsks(g, 'connected', model, asks, unchanged, 0), asks)
+  equal(await dueAsks(g, 'operator', model, asks, unchanged, 0), [])
+  equal(await dueAsks(g, 'operator', model, asks, unchanged, 1), [asks[1]])
+  equal(await dueAsks(g, 'connected', model, asks, unchanged, 1), [asks[0]])
   equal(
     await dueAsks(
       g,
@@ -143,7 +144,7 @@ test('scripted recall attempts count on the grid with behavior attempts', async 
       () => Promise.resolve('changed'),
       0,
     ),
-    asks,
+    [asks[0]],
   )
 
   let file = {

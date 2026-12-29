@@ -330,22 +330,24 @@ export let recall = (
   }
 }
 
-/// due([{ say: 'a', needs: [] }, { say: 'b', needs: [] }, { say: 'c', needs: [] }], { a: { hash: '1', at: '2026-01-02' }, b: { hash: '0', at: '2026-01-01' } }, { a: '1', b: '1', c: '1' }, 0).map((a) => a.say) -> ['b', 'c']
+/// due([{ say: 'a', needs: [] }, { say: 'b', needs: [] }, { say: 'c', needs: [] }], { a: { hash: '1', at: '2026-01-02' }, b: { hash: '0', at: '2026-01-01' } }, { a: '1', b: '1', c: '1' }, 0).map((a) => a.say) -> ['b']
+/// due([{ say: 'a', needs: [] }, { say: 'b', needs: [] }], { a: { hash: '1', at: '2026-01-02' } }, { a: '1', b: '1' }, 1).map((a) => a.say) -> ['b']
 /// due([{ say: 'a', needs: [] }, { say: 'b', needs: [] }], { a: { hash: '1', at: '2026-01-02' }, b: { hash: '1', at: '2026-01-01' } }, { a: '1', b: '1' }, 1).map((a) => a.say) -> ['b']
-/** The asks to run now: each never run, or whose features read differently
- * than at its last run (`hashes` against `last`), then the `rest` run longest
- * ago of the others, so every feature is seen again in a known number of
- * runs. */
+/** The asks to run now: each whose features read differently than at its last
+ * run (`hashes` against `last`), then `rest` of the others, those never run
+ * first and then those run longest ago, so every feature is seen in a known
+ * number of runs. */
 export let due = (
   asks: readonly Ask[],
   last: Record<string, { hash: string; at: string }>,
   hashes: Record<string, string>,
   rest: number,
 ): Ask[] => {
-  let changed = asks.filter((a) => last[a.say]?.hash != hashes[a.say])
-  let same = asks.filter((a) => last[a.say]?.hash == hashes[a.say])
-    .sort((a, b) => last[a.say].at.localeCompare(last[b.say].at))
-  return [...changed, ...same.slice(0, rest)]
+  let at = (a: Ask) => last[a.say]?.at ?? ''
+  let changed = (a: Ask) => !!last[a.say] && last[a.say].hash != hashes[a.say]
+  let others = asks.filter((a) => !changed(a))
+    .sort((a, b) => at(a).localeCompare(at(b)))
+  return [...asks.filter(changed), ...others.slice(0, rest)]
 }
 
 /// featureOf('part:@yaks/ui/Table') -> { key: 'part:@yaks/ui/Table', kind: 'part', name: '@yaks/ui/Table', asks: [] }

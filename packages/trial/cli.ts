@@ -1294,7 +1294,7 @@ export let commands: CliCommand[] = [{
         type: 'integer',
         minimum: 0,
         description:
-          'sit only requests never sat at this door on this model, or whose features read differently than at their last sitting, then this many of the rest, those sat longest ago',
+          'sit only requests whose features read differently than at their last sitting at this door on this model, then this many of the rest, those never sat first and then those sat longest ago',
       },
       file: {
         type: 'string',

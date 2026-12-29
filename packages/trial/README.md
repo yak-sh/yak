@@ -676,13 +676,13 @@ calls, guide pages in first-read order, request count, reply and `usage`. Its
 `output` records pass or fail and the missed feature keys. The Trials page
 counts these attempts alongside other trials.
 
-`--due <n>` selects requests never run at that door on that model, or whose hash
-differs from their last attempt's, followed by the `n` least recently run
-unchanged requests. The hash covers the request, what the agent is shown of each
-needed feature, the guide pages it read or the request is written beside, and
-the connected agent's instructions. `--file <project>` files one task per missed
-feature and door if none is open. The task's `recall_miss.sitting` points to the
-attempt.
+`--due <n>` selects requests whose hash differs from their last attempt's at
+that door on that model, followed by `n` of the rest: those never run there,
+then the least recently run. The hash covers the request, what the agent is
+shown of each needed feature, the guide pages it read or the request is written
+beside, and the connected agent's instructions. `--file <project>` files one
+task per missed feature and door if none is open. The task's
+`recall_miss.sitting` points to the attempt.
 
 ```sh
 yak trial features plugins/yaks-app/asks.json --provider claude \
