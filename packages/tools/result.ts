@@ -378,13 +378,37 @@ let bundleTexts = (answer: Bundle[], most: number): string[] => {
  * because its answer is not entities, the {@link valueIn} it answered in that
  * shape. A refusal carries no such value, and is its bundles like any other.
  * MCP sends this as `structuredContent`; `yak … --json` prints it.
+ *
+ * Words a tool said as `$said` keep that name here. The id they were written
+ * under is the call's bookkeeping, and a reader that took it for the id of
+ * what the tool wrote would find nothing there.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let output = { value: { aliases: { $note: 'n1' } } }
+ * assertEquals(
+ *   structured({}, [{ entity: { eid: 'r1' }, $alias: '$said', output }]),
+ *   { result: [{ entity: { eid: '$said' }, output }] },
+ * )
+ * ```
  */
 export let structured = (
   tool: { outputSchema?: Record<string, unknown> },
   answer: Bundle[],
 ): Record<string, unknown> =>
   (tool.outputSchema ? valueIn(answer) : undefined) ??
-    { result: answer, ...pendingResult(answer) }
+    { result: answer.map(unwritten), ...pendingResult(answer) }
+
+// A tool's own words under the name it said them by, not the id they were
+// written under. A row carrying more than words is data, and keeps its id.
+let unwritten = (b: Bundle): Bundle => {
+  if (
+    b.$alias != '$said' ||
+    !Object.keys(b).every((k) => k[0] == '$' || SPOKEN.has(k))
+  ) return b
+  let { $alias, ...said } = b
+  return { ...said, entity: { eid: $alias } }
+}
 
 // A bundle that says nothing once its value and images are taken out: the
 // spine, and the call it was aimed at.

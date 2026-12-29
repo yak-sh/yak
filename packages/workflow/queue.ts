@@ -5,7 +5,6 @@ import { token } from '@yaks/graph/sha256'
 import {
   Body,
   Card,
-  Empty,
   Field,
   Form,
   More,
@@ -14,7 +13,14 @@ import {
   State,
   Time,
 } from '@yaks/ui/parts'
-import { type Drafts, type FieldSpec, type Front, useRows } from '@yaks/ux'
+import {
+  Answer,
+  type Drafts,
+  type FieldSpec,
+  type Front,
+  useAnswered,
+  useRows,
+} from '@yaks/ux'
 import { createElement as h, type JSX, useEffect, useState } from 'react'
 import {
   type Apply,
@@ -332,8 +338,10 @@ let queueLine = ({ taskId, lookupDetails }: WorkQueueProps) =>
 
 /** Claim work and record the history that another collaborator can resume. */
 export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
-  let rows = useRows(props.app, queueLine(props)) as Task[]
-  let sources = useRows(props.app, sourcesQuery) as WorkSource[]
+  let tasks = useAnswered(props.app, queueLine(props))
+  let sourced = useAnswered(props.app, sourcesQuery)
+  let rows = tasks.rows as Task[]
+  let sources = sourced.rows as WorkSource[]
   let [selected, select] = useState<string | null | undefined>(
     props.openHistory ? props.taskId : undefined,
   )
@@ -631,7 +639,18 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
             )
           }),
         )
-        : h(Empty, {}, active ? 'No open lookups.' : 'No tasks yet.'),
+        : h(Answer, {
+          // A worklist is chosen by source, so it is known empty only once
+          // the sources have answered too.
+          answered: {
+            ...active && tasks.ready && !sourced.ready ? sourced : tasks,
+            rows: [],
+          },
+          loading: 'Loading tasks…',
+          failed: 'The tasks could not load.',
+          empty: active ? 'No open lookups.' : 'No tasks yet.',
+          children: () => null,
+        }),
     ),
   )
 }
