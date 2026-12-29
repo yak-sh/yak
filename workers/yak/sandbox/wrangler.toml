@@ -88,7 +88,7 @@ new_sqlite_classes = ["Coder"]
 # on first yak use; a package change builds no sandbox image.
 [[containers]]
 class_name = "Workbench"
-image = "registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/yak-sandbox:base-4075f2f58cabaa94"
+image = "registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/yak-sandbox:base-e24f9a306b915d5f"
 instance_type = "standard-2"
 max_instances = 10
 
@@ -147,7 +147,7 @@ new_sqlite_classes = ["Coder"]
 
 [[env.staging.containers]]
 class_name = "Workbench"
-image = "registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/yak-sandbox:base-4075f2f58cabaa94"
+image = "registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/yak-sandbox:base-e24f9a306b915d5f"
 instance_type = "standard-2"
 max_instances = 10
 

@@ -202,15 +202,18 @@ RUN apt-get update \
  && pandoc --version && pdftotext -v && libreoffice --headless --version
 
 # Playwright and its headless Chromium are installed once when building the
-# image. Only the headless browser is needed for app checks.
+# image. Only the headless browser is needed for app checks. Node ES module
+# resolution ignores NODE_PATH, so expose Playwright through an ancestor
+# node_modules without putting it in the user's workspace or its snapshots.
 ARG PLAYWRIGHT_VERSION=1.65.1
-ENV PLAYWRIGHT_BROWSERS_PATH=/opt/yak-browser/browsers \
-    NODE_PATH=/opt/yak-browser/lib/node_modules
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/yak-browser/browsers
 RUN npm install --global --prefix /opt/yak-browser "playwright@${PLAYWRIGHT_VERSION}" \
  && /opt/yak-browser/bin/playwright install --with-deps --only-shell chromium \
  && apt-get install -y --no-install-recommends libnss3-tools \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/* /root/.npm
+RUN mkdir -p /node_modules \
+ && ln -s /opt/yak-browser/lib/node_modules/playwright /node_modules/playwright
 
 # Cloudflare injects a fresh CA when a container starts with HTTPS interception.
 # Chromium on Linux takes local trust anchors from its NSS database.
