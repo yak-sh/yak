@@ -9,7 +9,7 @@ import {
 } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import { human } from '@yaks/id'
-import { type Part, parts, partWords } from '@yaks/markdown/structural'
+import { type Part, partWords } from '@yaks/markdown/structural'
 import { line, whole } from '@yaks/query'
 import { parse as asked, windowOf } from '@yaks/query/core'
 import type { Registry } from '@yaks/render'
@@ -19,10 +19,10 @@ import { views as taskViews } from '@yaks/task/views'
 import { drawPart, plain, render, tree } from '@yaks/text'
 import { CallError } from '@yaks/tools/errors'
 import { SESSION } from './comp.ts'
-import { sessionViews } from './lines.ts'
+import { sessionViews, shownIn } from './lines.ts'
 import { ENTRY, OUTPUT } from './native.ts'
 import { entryStatus } from './reach.ts'
-import { ordered, textOf } from './state.ts'
+import { ordered } from './state.ts'
 import { parkedLine } from './wake.ts'
 import { sessionFor } from './who.ts'
 
@@ -75,14 +75,14 @@ let named = async (graph: Graph, part: Part): Promise<Bundle[]> => {
   }
 }
 
-/** Each part `entries` show, drawn by @yaks/text through the registry a page
- * draws a part with: an entity as its id, title and status, a query as a
- * list of them. Answers what says a part in words, for `entryBody`'s
- * `ctx.part`. */
-export let partsDrawn = async (
+/** Each of `shown` in words, keyed by `partWords`: drawn by @yaks/text
+ * through the registry a page draws a part with, an entity as its id, title
+ * and status, a query as a list of them. A part that names nothing has no
+ * key. */
+export let partsSaid = async (
   graph: Graph,
-  entries: Bundle[],
-): Promise<(part: Part) => string | undefined> => {
+  shown: Part[],
+): Promise<Record<string, string>> => {
   let { vocab } = graph
   let ctx: Record<string, unknown> = {
     id: human(vocab),
@@ -92,19 +92,27 @@ export let partsDrawn = async (
     show: (b: Bundle, view: string) => tree(registry, b, view, vocab, ctx),
   }
   let said = new Map<string, string>()
-  await Promise.all(
-    entries.flatMap((b) => parts(textOf(b))).map(async (part) => {
-      let rows = 'bundle' in part ? [] : await named(graph, part)
-      if (!rows.length && !('bundle' in part)) return
-      said.set(
-        partWords(part),
-        plain(
-          drawPart(registry, { ...part, view: 'Part' }, () => rows, vocab, ctx),
-        ),
-      )
-    }),
-  )
-  return (part) => said.get(partWords(part))
+  await Promise.all(shown.map(async (part) => {
+    let rows = 'bundle' in part ? [] : await named(graph, part)
+    if (!rows.length && !('bundle' in part)) return
+    said.set(
+      partWords(part),
+      plain(
+        drawPart(registry, { ...part, view: 'Part' }, () => rows, vocab, ctx),
+      ),
+    )
+  }))
+  return Object.fromEntries(said)
+}
+
+/** What says a part `entries` show in words, for `entryBody`'s `ctx.part`. */
+export let partsDrawn = async (
+  graph: Graph,
+  entries: Bundle[],
+): Promise<(part: Part) => string | undefined> => {
+  let said = await partsSaid(graph, shownIn(entries))
+  return (part) =>
+    Object.hasOwn(said, partWords(part)) ? said[partWords(part)] : undefined
 }
 
 let knockTargets = (row: Bundle): string[] => {

@@ -308,6 +308,7 @@ export let local = async (opts: Opts): Promise<Local> => {
         image: (eid: string) => l.image(eid),
         names: a.names,
         anchor,
+        part: a.part,
       }),
   })
   watch = h.migrations && watchMigrations(

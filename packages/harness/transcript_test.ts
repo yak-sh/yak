@@ -441,3 +441,31 @@ test('input Markdown uses normal brightness and preserves emphasis', async () =>
     ui.free()
   }
 })
+
+test('a shown part reads as what the host drew of it, never the raw block', async () => {
+  let body = 'Here:\n```show\nT-9\n```\nand\n```show\nT-404\n```'
+  for (let kind of ['output', 'call']) {
+    let entry: Bundle = {
+      entity: { eid: 'shows' },
+      entry: { session: 's', seq: 1 },
+      content: { body },
+      [kind]: kind == 'output' ? { source: 'ask' } : {},
+    }
+    let ui = await mount(
+      () =>
+        render(transcriptViews, entry, 'Transcript', vocab, {
+          part: (part: { id?: string }) =>
+            part.id == 'T-9' ? 'T-9 Pack the tent · open' : undefined,
+        }),
+      70,
+      10,
+    )
+    try {
+      assert(ui.text().includes('T-9 Pack the tent · open'), ui.text())
+      assert(ui.text().includes('[shows T-404]'), ui.text())
+      assert(!ui.text().includes('```'), ui.text())
+    } finally {
+      ui.free()
+    }
+  }
+})

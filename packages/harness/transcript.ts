@@ -5,7 +5,7 @@ import { toolEid } from '@yaks/tools/result'
 import { parse } from '@yaks/query'
 import { showing } from '@yaks/tui'
 import { define, type Renderer, type Rendering } from '@yaks/render'
-import { entryBody } from '@yaks/session/lines'
+import { entryBody, partSaid } from '@yaks/session/lines'
 import { parse as markdown, render as renderMarkdown } from '@yaks/markdown'
 
 let row = (
@@ -35,7 +35,21 @@ let row = (
         ? h(
           'div',
           { class: dim ? 'Dim' : undefined },
-          renderMarkdown(markdown(String((b.content as Comp)?.body ?? '')), h),
+          renderMarkdown(
+            markdown(String((b.content as Comp)?.body ?? '')),
+            h,
+            {
+              // A `show` block is its part in words, a line each.
+              part: (part) =>
+                h(
+                  'div',
+                  null,
+                  ...partSaid(ctx, part).split('\n').map((text) =>
+                    h('div', { wrap: '1' }, text)
+                  ),
+                ),
+            },
+          ),
         )
         : h(
           'span',

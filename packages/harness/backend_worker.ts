@@ -197,6 +197,10 @@ let serve = (port: MessagePort) => {
         )
       case 'image':
         return await a.image(String(args[0]))
+      case 'parts':
+        return a.parts(
+          args[0] as import('@yaks/markdown/structural').Part[],
+        )
       case 'models':
         return a.models(args[0] == null ? undefined : String(args[0]))
       case 'personas':

@@ -17,7 +17,8 @@ import { type Clock, system } from '@yaks/fp'
 import type { Bundle, Comp } from '@yaks/graph'
 import { render as tree } from '@yaks/react'
 import { render } from '@yaks/text'
-import { sessionViews } from '@yaks/session/lines'
+import { sessionViews, shownIn } from '@yaks/session/lines'
+import { type Part, partWords } from '@yaks/markdown/structural'
 import { type Config, words } from '@yaks/cli/host'
 import { transcriptViews } from './transcript.ts'
 import type { UIAgent } from './panels.ts'
@@ -339,6 +340,16 @@ export let remote = async (
     serial = result
     return result
   }
+  // What the backend drew of each part the entries here show, by its words.
+  let said = new Map<string, string>()
+  let part = (shown: Part) => said.get(partWords(shown))
+  let learned = async <T extends Bundle[]>(entries: T): Promise<T> => {
+    let shown = shownIn(entries)
+    if (!shown.length) return entries
+    let drawn = await request('parts', [shown]) as Record<string, string>
+    for (let [words, text] of Object.entries(drawn)) said.set(words, text)
+    return entries
+  }
   let agent: UIAgent = {
     start: async (text, options) =>
       await request('start', [text, options]) as string,
@@ -370,13 +381,18 @@ export let remote = async (
     children: async (id) => await request('children', [id]) as Bundle[],
     entrySource: async (session, eid, options) =>
       await request('entrySource', [session, eid, options]) as EntrySource,
-    transcript: (id) => select(id),
-    transcriptWindow: windowed,
+    transcript: async (id) => learned(await select(id)),
+    transcriptWindow: async (session, options) => {
+      let page = await windowed(session, options)
+      await learned(page.entries)
+      return page
+    },
     entry: (b) =>
       tree(transcriptViews, b, 'Transcript', vocab, {
         names: init.names,
         inlineImages: env('HARNESS_GRAPHICS') == 'kitty',
         image: (eid: string) => request('image', [eid]),
+        part,
       }),
     line: (b, view = 'Line', ctx = {}) =>
       render(
@@ -384,7 +400,7 @@ export let remote = async (
         b,
         view,
         vocab,
-        { names: init.names, ...ctx },
+        { names: init.names, part, ...ctx },
         'plain',
       ),
   }

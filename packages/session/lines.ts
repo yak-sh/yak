@@ -6,7 +6,7 @@
 // from.
 
 import type { Comp } from '@yaks/graph'
-import { type Part, partsAs, partWords } from '@yaks/markdown/structural'
+import { type Part, parts, partsAs, partWords } from '@yaks/markdown/structural'
 import { parse } from '@yaks/query/core'
 import {
   type Bundle,
@@ -54,17 +54,25 @@ let preview = (b: Bundle, body: string, ctx: Record<string, unknown>) => {
     : body
 }
 
+/** The parts `entries` show, for a host to read and draw (./peek.ts
+ * `partsSaid`) before it lends them to a view as `ctx.part`. */
+export let shownIn = (entries: Bundle[]): Part[] =>
+  entries.flatMap((b) => {
+    let text = textOf(b)
+    return text.includes('```show') ? parts(text) : []
+  })
+
+/** A `show` block's part in words: what the host drew of it (`ctx.part`, as
+ * ./peek.ts draws it: the title, status and id of what it names), or, from a
+ * host that read nothing, the words that name it. */
+export let partSaid = (ctx: Record<string, unknown>, part: Part): string =>
+  (ctx.part as ((part: Part) => string | undefined) | undefined)?.(part) ||
+  `[shows ${partWords(part)}]`
+
 /** Shared prose tree; renderers keep metadata structural rather than stripping
  * text. */
 export let entryBody: Rendering = (b, h, ctx) => {
-  // A `show` block is what the host drew of its part (`ctx.part`, as
-  // ./peek.ts lends it: the title, status and id of what it names); a host
-  // that read nothing says the words that name it.
-  let drawn = ctx.part as ((part: Part) => string | undefined) | undefined
-  let body = partsAs(
-    textOf(b),
-    (part) => drawn?.(part) || `[shows ${partWords(part)}]`,
-  )
+  let body = partsAs(textOf(b), (part) => partSaid(ctx, part))
   let first = ctx.full
     ? preview(b, body, ctx)
     : body.split('\n')[0].slice(0, 70)

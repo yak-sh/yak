@@ -77,7 +77,8 @@ import {
   transcriptWindow,
   usingOf,
 } from '@yaks/session'
-import { sessionViews } from '@yaks/session/lines'
+import { sessionViews, shownIn } from '@yaks/session/lines'
+import { type Part, partWords } from '@yaks/markdown/structural'
 import { outputView, promptEntry } from '@yaks/context'
 import { render } from '@yaks/text'
 import { defaultUsing, filledUsing, movedOn } from '@yaks/session/default'
@@ -450,6 +451,12 @@ export type Agent<H extends Host = Host> = {
   idle: (session: Eid) => Promise<void>
   /** one bundle as a line of text, through @yaks/render's session views */
   line: (b: Bundle, view?: string, ctx?: Record<string, unknown>) => string
+  /** each of `shown` in words, read from the graph and drawn through the
+   * registry (@yaks/session/peek `partsSaid`), and kept for `part` */
+  parts: (shown: Part[]) => Promise<Record<string, string>>
+  /** a `show` block's part as last drawn, for a view's `ctx.part`: the parts
+   * of every transcript read are drawn as it is read */
+  part: (part: Part) => string | undefined
   /** Explicit instruction admission; appends a snapshot, never a user turn. */
   instruct: (session: Eid, text: string, source?: string) => Promise<Eid>
   runtime: (session: Eid) => Promise<Bundle[]>
@@ -872,6 +879,22 @@ export let agent = <H extends Host>(opts: Opts<H>): Agent<H> => {
     return !await answering(h.g, session, r)
   }
 
+  // What each shown part reads as, by its words: drawn when a transcript is
+  // read, since a view is drawn without waiting on the graph.
+  let said = new Map<string, string>()
+  let parts = async (shown: Part[]) => {
+    if (!shown.length) return {}
+    let { partsSaid } = await import('@yaks/session/peek')
+    let drawn = await partsSaid(h.g, shown)
+    for (let [words, text] of Object.entries(drawn)) said.set(words, text)
+    return drawn
+  }
+  let part = (shown: Part) => said.get(partWords(shown))
+  let learned = async <T extends Bundle[]>(entries: T): Promise<T> => {
+    await parts(shownIn(entries))
+    return entries
+  }
+
   let a: Agent<H> = {
     h,
     tools,
@@ -999,10 +1022,15 @@ export let agent = <H extends Host>(opts: Opts<H>): Agent<H> => {
     ),
     entrySource: (session, eid, request) =>
       entrySource(h.g, session, eid, request),
-    transcript: admitted((session: Eid) => transcript(h.g, session)),
+    transcript: admitted(async (session: Eid) =>
+      learned(await transcript(h.g, session))
+    ),
     usage: (session) => transcriptUsage(h.g, session),
-    transcriptWindow: (session, request) =>
-      transcriptWindow(h.g, session, request),
+    transcriptWindow: async (session, request) => {
+      let page = await transcriptWindow(h.g, session, request)
+      await learned(page.entries)
+      return page
+    },
     resume: admitted(async () => {
       // A child stays active until its receipt lands. Waking that dispatch
       // retries an interrupted delivery without revisiting finished children.
@@ -1029,8 +1057,11 @@ export let agent = <H extends Host>(opts: Opts<H>): Agent<H> => {
       render(sessionViews, b, view, h.vocab, {
         names,
         anchor: r.model.anchor,
+        part,
         ...ctx,
       }, 'plain'),
+    parts,
+    part,
     instruct: admitted(
       async (session: Eid, text: string, source = 'explicit') => {
         let entry = promptEntry(session, undefined, text, source, 'local')
