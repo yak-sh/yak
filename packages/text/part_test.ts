@@ -47,3 +47,13 @@ test('a bundle in the text draws without a read', () => {
     'x',
   )
 })
+
+test('a bundle that is no entity is its name, or what it holds', () => {
+  let said = (part: Part) => plain(drawPart(registry, part, read, vocab))
+  assertEquals(said({ view: 'Title', bundle: { SignIn: {} } }), 'SignIn')
+  assertEquals(
+    said({ view: 'Title', bundle: { SignIn: {} }, name: 'door' }),
+    'door',
+  )
+  assertEquals(said({ view: 'Title', bundle: {} }), 'part')
+})

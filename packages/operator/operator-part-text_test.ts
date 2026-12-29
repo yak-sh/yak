@@ -122,3 +122,10 @@ test("a part naming an app lists that app's rows, read as the person", async () 
   )
   assertEquals(reads, [])
 })
+
+test('a form a reply shows leaves as its name, and the reply still goes', async () => {
+  assertEquals(
+    await partsSaid(g, 'A\n```show\n{"SignIn":{}}\n```\nB', { person: 'p' }),
+    'A\n`SignIn`\nB',
+  )
+})

@@ -94,9 +94,14 @@ export type Part =
     | { bundle: Record<string, unknown>; name?: string }
   )
 
+let isEntity = (b: Record<string, unknown>): b is Bundle =>
+  typeof (b.entity as { eid?: unknown } | null | undefined)?.eid == 'string'
+
 /** Draw a part through the same registry as every other view. `read` returns
  * the bundles a part names (one for an id, its rows for a query), so the host
- * reads its own store. A part nothing draws is its words, never the raw block. */
+ * reads its own store. A part nothing draws is its words, never the raw block:
+ * so is a bundle that is no entity (a form a page shows), since every view here
+ * draws an entity. Its words are its name, or the components it holds. */
 export let drawPart = (
   registry: Registry,
   part: Part,
@@ -104,7 +109,7 @@ export let drawPart = (
   vocab: Vocab,
   ctx: Context = {},
 ): Node => {
-  let found: Bundle[] = 'bundle' in part ? [part.bundle as Bundle] : read(part)
+  let found = 'bundle' in part ? [part.bundle].filter(isEntity) : read(part)
   let drawn = found
     .map((b) => tree(registry, b, part.view, vocab, ctx))
     .filter((n): n is Node => n != null)
@@ -113,7 +118,7 @@ export let drawPart = (
       ? part.id
       : 'query' in part
       ? (part.app ? `${part.app}: ${part.query}` : part.query)
-      : part.name ?? 'part'
+      : part.name ?? (Object.keys(part.bundle).join(' ') || 'part')
     return h('code', null, words)
   }
   if ('query' in part) {
