@@ -90,7 +90,8 @@ export let sittingSpace = (
         },
       } as typeof assets
     })
-    let { person, cookie } = await k.account('sam@example.com')
+    // An address an agent takes for a real one; no letter leaves the kernel.
+    let { person, cookie } = await k.account('sam@fernhollowmail.com')
     let own = await k.dir.own(person)
     if (!own) throw new Error('The trial account has no space')
     await onPlus(k, own.eid)
