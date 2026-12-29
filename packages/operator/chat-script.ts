@@ -498,6 +498,10 @@ let reads = rereading(async () => {
   return got
 })
 let read = () => signal.aborted || open == 'new' ? Promise.resolve() : reads.read()
+// An approval the server drew waiting is held as its HTML, whose buttons
+// nothing answers: the conversation is read at once, which brings the line's
+// entries, and the card is drawn from them with its presses (./views.ts).
+if (box.querySelector('[data-approval][data-state=waiting] [data-act]')) void refresh()
 // Each step the Operator takes arrives on the conversation's row as the
 // lines it changed, each as the entries it draws, which the conversation
 // draws as the server does (operator-talk.ts); a conversation the page has
