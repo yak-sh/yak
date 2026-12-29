@@ -370,3 +370,23 @@ test('trash rows that name no version do not count toward the window limit', asy
   equal((await trim(input, db)).trashFilled, 0)
   db.query({ t: 'delete', from: '_yaks_trash', where: at })
 })
+
+test('waits for a full log to be cut back, and stops where it is not', async () => {
+  let [b] = await now.store.branches!.list()
+  await now.store.branches!.drop(b.id)
+  let go = (full: () => boolean, drainMs?: number) =>
+    trim(input, db, {
+      write: true,
+      pause: 0,
+      poll: 0,
+      forks: [b.id],
+      full,
+      drainMs,
+    })
+  let asked = 0
+  let short = await go(() => ++asked < 4)
+  equal([short.logWaits, short.stopped], [1, false])
+  let stuck = await go(() => true, 0)
+  equal([stuck.windows, stuck.stopped], [1, true])
+  await now.store.branches!.restore(b.id)
+})

@@ -146,6 +146,9 @@ export let trim = async (
     clock = { ...system, now: () => performance.now() },
     kept,
     forks = [],
+    full,
+    poll = 250,
+    drainMs = 300_000,
   }: {
     write?: boolean
     window?: number
@@ -155,6 +158,10 @@ export let trim = async (
     kept?: ArchivedText
     /** trashed, empty branches whose view of this text may go */
     forks?: number[]
+    /** whether the log holds more than it is kept to */
+    full?: () => boolean
+    poll?: number
+    drainMs?: number
   } = {},
 ) => {
   if (
@@ -189,6 +196,8 @@ export let trim = async (
     p99Ms: 0,
     over100Ms: 0,
     maxMs: 0,
+    logWaits: 0,
+    logWaitMs: 0,
     stopped: false,
   }
   let step = (mine: number[], get: Storage['get']) => {
@@ -246,6 +255,22 @@ export let trim = async (
       if (write && Math.max(pause, held) > 0) {
         await sleep(Math.max(pause, held), undefined, clock)
       }
+      // A checkpoint cuts the log back only once it has moved every frame, which
+      // it never does while windows keep adding them. So let it catch up: the
+      // end of an empty read asks for another until the log is short again.
+      if (write && full?.()) {
+        let since = clock.now()
+        n.logWaits++
+        while (full() && clock.now() - since < drainMs) {
+          unit(db, () => {}, 'read')
+          await sleep(poll, undefined, clock)
+        }
+        n.logWaitMs += clock.now() - since
+        if (full()) {
+          n.stopped = true
+          return done()
+        }
+      }
     }
   }
   return done()
@@ -261,7 +286,7 @@ if (import.meta.main) {
   }
   let { compose } = await import('@yaks/cli/host')
   let { dbOf, read } = await import('../packages/cli/config.ts')
-  let { open } = await import('@yaks/sqlite/db')
+  let { filled, open, WAL } = await import('@yaks/sqlite/db')
   let config = read(path)
   let file = Deno.realPathSync(dbOf(config))
   if (
@@ -287,6 +312,7 @@ if (import.meta.main) {
       write,
       kept,
       forks: forks.map(Number),
+      full: write ? filled(db, WAL) : undefined,
       window: size == null ? undefined : Number(size),
     })
     console.log(JSON.stringify(result))
