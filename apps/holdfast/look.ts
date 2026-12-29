@@ -18,6 +18,7 @@ import {
   soft,
 } from '@yaks/voxel/three'
 import type { MapDesign, Row } from './model.ts'
+import { standing } from './rules.ts'
 
 export type View = { yaw: number; pitch: number; zoom: number }
 
@@ -439,9 +440,9 @@ export let draw = (
     }
     return item!
   }
-  for (let row of rows) {
-    let tower = row.tower
-    if (tower?.run != runId) continue
+  let towers = standing(rows, runId)
+  for (let row of towers) {
+    let tower = row.tower!
     let design = rows.find((r) => r.entity.eid == tower.design)?.tower_design
     let slot = map.slots[tower.slot]
     if (!design || !slot) continue
@@ -614,9 +615,7 @@ export let draw = (
   look.selection.visible = look.range.visible = !!slot
   if (slot) {
     look.selection.position.set(slot[0], 0.28, slot[1])
-    let tower = rows.find((r) =>
-      r.tower?.run == runId && r.tower.slot == selectedSlot
-    )?.tower
+    let tower = towers.find((r) => r.tower!.slot == selectedSlot)?.tower
     let range = rows.find((r) =>
       r.entity.eid == tower?.design
     )?.tower_design?.range ?? 3.5

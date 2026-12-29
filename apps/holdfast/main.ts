@@ -192,7 +192,7 @@ async function boot() {
     pulse: 0,
     paint: 0,
   })
-  if (who.writes) {
+  if (['owner', 'editor'].includes(who.role)) {
     // Initial authored values enter the same store as play; existing edits win.
     await mutate(
       seed.filter((r) => !rows().some((v) => v.entity.eid === r.entity.eid)),
@@ -323,7 +323,7 @@ async function boot() {
       try {
         await navigator.clipboard.writeText(location.href)
         message(
-          'Run link copied. Invite a friend as an editor through this app’s sharing, then send this link.',
+          'Run link copied. Send it to a friend to defend this fort together.',
         )
       } catch {
         message(`Share this run: ${location.href}`)

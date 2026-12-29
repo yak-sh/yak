@@ -78,6 +78,8 @@ export type Row = {
   wave_design?: WaveDesign
   run?: Run
   tower?: Tower
+  raised?: { run: string; tower: string; design: string }
+  sold?: { run: string; tower: string }
   spent?: { run: string; gold: number; tower: string }
   cleared?: { run: string; wave: number; leaked: number; bounty: number }
   conductor?: Conductor | null

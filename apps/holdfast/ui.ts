@@ -217,7 +217,7 @@ let game = (rows: Row[], page: Page, actions: Actions) => {
     ? rows.find((r) => r.entity.eid === design.upgrade)?.tower_design
     : undefined
   let dead = v.lives <= 0
-  let ended = !!v.run.completed || dead
+  let ended = v.ended
   let active = !!v.conductor?.conductor
   let disabled = !page.online || !page.canPlay || page.pending || ended
   let selected = page.slot >= 0

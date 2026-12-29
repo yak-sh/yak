@@ -35,7 +35,8 @@
         "lives": {
           "type": "number"
         }
-      }
+      },
+      "floor": "editor"
     },
     "wave_design": {
       "component": true,
@@ -57,7 +58,8 @@
             "type": "object"
           }
         }
-      }
+      },
+      "floor": "editor"
     },
     "enemy_design": {
       "component": true,
@@ -82,7 +84,8 @@
         "figure": {
           "type": "object"
         }
-      }
+      },
+      "floor": "editor"
     },
     "tower_design": {
       "component": true,
@@ -125,7 +128,8 @@
           "death": "keep",
           "index": true
         }
-      }
+      },
+      "floor": "editor"
     },
     "run": {
       "component": true,
@@ -146,7 +150,7 @@
     "tower": {
       "component": true,
       "type": "object",
-      "description": "A built tower on one numbered site. Upgrading changes its design; selling removes it.",
+      "description": "A tower built on one numbered site. raised and sold rows record what happens to it afterwards.",
       "properties": {
         "run": {
           "type": "string",
@@ -170,6 +174,50 @@
             "strongest",
             "nearest"
           ]
+        }
+      }
+    },
+    "raised": {
+      "component": true,
+      "type": "object",
+      "description": "One upgrade of a tower, to the design named. Any player can add it, whoever built the tower.",
+      "properties": {
+        "run": {
+          "type": "string",
+          "ref": "run",
+          "death": "cascade",
+          "index": true
+        },
+        "tower": {
+          "type": "string",
+          "ref": "tower",
+          "death": "cascade",
+          "index": true
+        },
+        "design": {
+          "type": "string",
+          "ref": "tower_design",
+          "death": "keep",
+          "index": true
+        }
+      }
+    },
+    "sold": {
+      "component": true,
+      "type": "object",
+      "description": "The sale of a tower, which frees its site.",
+      "properties": {
+        "run": {
+          "type": "string",
+          "ref": "run",
+          "death": "cascade",
+          "index": true
+        },
+        "tower": {
+          "type": "string",
+          "ref": "tower",
+          "death": "cascade",
+          "index": true
         }
       }
     },

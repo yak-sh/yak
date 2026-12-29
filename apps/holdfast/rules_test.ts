@@ -9,6 +9,7 @@ import words from './vocab.json' with { type: 'json' }
 import {
   build,
   conductorId,
+  firingId,
   pathLength,
   sell,
   startWave,
@@ -175,7 +176,7 @@ test('a leak is accounted in the ledger before defeat completes the run', () => 
   equal(view(after, runId).lives, 0)
   equal(view(after, runId).cleared[0].cleared!.leaked, 1)
   equal(view(after, runId).creeps.length, 0)
-  ok(view(after, runId).run!.completed)
+  ok(view(after, runId).ended)
 })
 
 test('a due hit is resolved before movement and the final clear completes victory', () => {
@@ -183,7 +184,7 @@ test('a due hit is resolved before movement and the final clear completes victor
   equal(view(after, runId).lives, 1)
   equal(view(after, runId).gold, 528)
   equal(view(after, runId).creeps.length, 0)
-  ok(view(after, runId).run!.completed)
+  ok(view(after, runId).ended)
 })
 
 test('authored maps have playable paths and tower upgrades have valid designs', () => {
@@ -301,13 +302,15 @@ const handoffRows: Row[] = patch(firingRows, [{
 }, {
   entity: { eid: towerId(runId, 0) },
   tower: firingRows.find((r) => r.tower)!.tower,
+}, {
+  entity: { eid: firingId(towerId(runId, 0)) },
   firing: { run: runId, at: 990 },
 }])
 test('the elected page refreshes a pending flight and firing clock without changing them', () => {
   let edits = step(handoffRows, runId, 1001, 0.01)
   equal(edits.find((r) => r.entity.eid === keptFlightId)?.shot, keptFlight)
   equal(edits.filter((r) => r.shot).length, 1)
-  equal(edits.find((r) => r.entity.eid === towerId(runId, 0))?.firing, {
+  equal(edits.find((r) => r.firing)?.firing, {
     run: runId,
     at: 990,
   })
@@ -348,4 +351,21 @@ test('competing purchases use one guarded ledger position across different sites
   equal(purse.get([towerId(runId, 1)]), [])
   let ledger = (purse.get([firstPurchase[1].entity.eid]) as Bundle[])[0]
   equal((ledger.spent as { gold: number }).gold, 55)
+})
+
+// A visitor to an open app may change only the rows they wrote, and any player
+// can run the wave or order on another's tower.
+test('orders and finished waves add stored rows and change none', () => {
+  let stored = (before: Row[], edits: Row[]) => {
+    let held = new Set(before.map((r) => r.entity.eid))
+    let relayed = ['creep', 'shot', 'firing', 'conductor']
+    return edits.filter((r) =>
+      held.has(r.entity.eid) && !relayed.some((name) => name in r)
+    )
+  }
+  equal(stored(rich, upgrade(rich, runId, 0)), [])
+  equal(stored(upgraded, sell(upgraded, runId, 0)), [])
+  equal(stored(sold, build(sold, runId, 0, ids.towers.arrow[0])), [])
+  equal(stored(dying, step(dying, runId, 1250, 0.25)), [])
+  equal(view(rebuilt, runId).towers.length, 1)
 })

@@ -7,8 +7,9 @@ it is not a published gallery offering.
 
 A **run** is one defense of one map. Its link carries the run's entity id in
 `?run=…`. Everyone opening that link reads the same towers, purchases, completed
-waves and live battle. App sharing controls who may play: an editor can build
-and send waves; a reader watches.
+waves and live battle. The app is `open`: anyone with the link can start a run,
+build and send waves, signed in or not. Only editors change the authored
+designs.
 
 ## Play together
 
@@ -20,20 +21,8 @@ and send waves; a reader watches.
 4. Press **Send wave** when the team is ready. The next wave waits for another
    press, leaving time to build together. A cleared wave adds its bounty to the
    shared purse. Each enemy reaching the gate costs one life.
-5. Press **Invite a friend** to copy the run link. Give the friend editor access
-   through the app's sharing, then send that link.
-
-An app-specific invitation uses the platform's `member_add` command, rather than
-opening the whole space:
-
-```text
-member_add(email: "friend@example.com", app: "holdfast",
-           role: "editor", space: "yourname")
-```
-
-The friend accepts the invitation and opens the run link. Copying a link alone
-does not grant permission. A public visitor can watch but cannot spend the
-team's gold. See [app sharing](../../plugins/yaks-app/public/docs/sharing.md).
+5. Press **Invite a friend** to copy the run link. Send it to a friend, who can
+   play without an account.
 
 The four tower families have three tiers each:
 
@@ -87,10 +76,12 @@ from the store rather than replaced during play:
 
 ### Stored play
 
-- `run{map, seed}` identifies a shared defense. The platform's `completed{}`
-  marks its end; the remaining lives distinguish victory from defeat.
-- `tower{run, design, slot, policy}` places a tower. An upgrade changes
-  `design`; a sale deletes the tower.
+- `run{map, seed}` identifies a shared defense. It ends when no lives remain or
+  its last wave is cleared.
+- `tower{run, design, slot, policy}` places a tower. The row is never edited,
+  since a visitor to an open app may change only rows they wrote.
+- `raised{run, tower, design}` records an upgrade, and `sold{run, tower}` a
+  sale, which frees the site.
 - `spent{run, gold, tower}` records a purchase or sale. Sale amounts are
   negative. Each purchase ordinal has one deterministic entity id and a
   compare-and-set precondition, so racing coordinators cannot both spend that
@@ -116,7 +107,8 @@ The lexically first recently awake defender is elected with `@yaks/game`'s
   distance along the route and combat values.
 - `shot{run, tower, creep, lands, damage, splash, slow, pierce}` records a hit
   decided at release and applied at its shared-clock landing time.
-- `firing{run, at}` records the tower's last shot time.
+- `firing{run, at}` records a tower's last shot time, on an entity derived from
+  the tower's.
 
 These simulation components use `sync: peers` and a five-second lifetime. The
 elected page refreshes them while advancing the wave, allowing another awake

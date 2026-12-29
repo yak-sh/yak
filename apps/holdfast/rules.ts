@@ -11,8 +11,13 @@ import type { Creep, Point, Row, TowerDesign } from './model.ts'
 
 export class OrderRefused extends Error {}
 
-export const towerId = (run: string, slot: number) =>
-  uuidOf(`${run}/slot/${slot}`)
+/** The nth tower built on a site; a sold tower's row stays, so the next one
+ * there is another entity. */
+export const towerId = (run: string, slot: number, nth = 0) =>
+  uuidOf(`${run}/slot/${slot}${nth ? `/${nth}` : ''}`)
+/** A tower's last shot is relayed on an entity of its own: the page running
+ * the wave may not write on a tower someone else built. */
+export const firingId = (tower: string) => uuidOf(`${tower}/firing`)
 export const conductorId = (run: string) => uuidOf(`${run}/conductor`)
 export const pathLength = (path: Point[]) =>
   path.slice(1).reduce(
@@ -20,6 +25,31 @@ export const pathLength = (path: Point[]) =>
       sum + Math.hypot(p[0] - path[i][0], p[1] - path[i][1], p[2] - path[i][2]),
     0,
   )
+/** The towers standing in a run, each at its latest design. Upgrades and sales
+ * are rows added beside a tower, never edits to it, because a visitor to an
+ * open app may change only the rows they wrote. */
+export const standing = (rows: Row[], runId: string): Row[] => {
+  let sold = new Set(
+    rows.flatMap((r) => r.sold?.run == runId ? [r.sold.tower] : []),
+  )
+  let raised = new Set(
+    rows.flatMap((r) =>
+      r.raised?.run == runId ? [`${r.raised.tower} ${r.raised.design}`] : []
+    ),
+  )
+  let top = (tower: string, design: string): string => {
+    let next = rows.find((r) => r.entity.eid == design)?.tower_design?.upgrade
+    return next && raised.has(`${tower} ${next}`) ? top(tower, next) : design
+  }
+  return rows.flatMap((r) =>
+    r.tower?.run == runId && !sold.has(r.entity.eid)
+      ? [{
+        ...r,
+        tower: { ...r.tower, design: top(r.entity.eid, r.tower.design) },
+      }]
+      : []
+  )
+}
 export const view = (rows: Row[], runId: string) => {
   let run = rows.find((r) => r.entity.eid == runId && r.run)
   let mapRow = rows.find((r) => r.entity.eid == run?.run?.map && r.map_design)
@@ -34,11 +64,18 @@ export const view = (rows: Row[], runId: string) => {
   ) => a.wave_design!.n - b.wave_design!.n)
   let wave = conductor?.conductor?.wave ??
     (1 + cleared.reduce((n, r) => Math.max(n, r.cleared!.wave), 0))
+  let lives = Math.max(
+    0,
+    (mapRow?.map_design?.lives ?? 0) -
+      cleared.reduce((n, r) => n + r.cleared!.leaked, 0) -
+      (conductor?.conductor?.leaked ?? 0),
+  )
+  let last = waves.at(-1)?.wave_design?.n
   return {
     run,
     mapRow,
     map: mapRow?.map_design,
-    towers: rows.filter((r) => r.tower?.run == runId),
+    towers: standing(rows, runId),
     creeps: rows.filter((r) => r.creep?.run == runId),
     shots: rows.filter((r) => r.shot?.run == runId),
     players: rows.filter((r) => r.defender?.run == runId),
@@ -50,18 +87,18 @@ export const view = (rows: Row[], runId: string) => {
     gold: (mapRow?.map_design?.gold ?? 0) +
       cleared.reduce((n, r) => n + r.cleared!.bounty, 0) -
       spent.reduce((n, r) => n + r.spent!.gold, 0),
-    lives: Math.max(
-      0,
-      (mapRow?.map_design?.lives ?? 0) -
-        cleared.reduce((n, r) => n + r.cleared!.leaked, 0) -
-        (conductor?.conductor?.leaked ?? 0),
+    lives,
+    // Runs from before the ledger decided this carry `completed`.
+    ended: !!run && !!mapRow && (
+      !!run.completed || lives <= 0 ||
+      cleared.some((r) => r.cleared!.wave == last)
     ),
   }
 }
 const active = (rows: Row[], runId: string) => {
   let v = view(rows, runId)
   if (!v.run || !v.map) throw new OrderRefused('This run is not ready yet.')
-  if (v.run.completed || v.lives <= 0) {
+  if (v.ended) {
     throw new OrderRefused('This defense has ended. Start a new run.')
   }
   return v
@@ -104,7 +141,11 @@ export const build = (
   if (v.gold < d.cost) {
     throw new OrderRefused(`You need ${d.cost - v.gold} more gold.`)
   }
-  let eid = towerId(runId, slot)
+  let eid = towerId(
+    runId,
+    slot,
+    rows.filter((r) => r.tower?.run == runId && r.tower.slot == slot).length,
+  )
   return [{
     entity: { eid },
     tower: { run: runId, slot, design: designId, policy: 'first' },
@@ -121,7 +162,10 @@ export const upgrade = (rows: Row[], runId: string, slot: number): Row[] => {
     throw new OrderRefused(`You need ${d.cost - v.gold} more gold.`)
   }
   return [
-    { entity: tower.entity, tower: { ...tower.tower!, design: next } },
+    {
+      entity: { eid: uuidOf(`${tower.entity.eid}/raised/${next}`) },
+      raised: { run: runId, tower: tower.entity.eid, design: next },
+    },
     ledger(rows, runId, tower.entity.eid, d.cost),
   ]
 }
@@ -141,7 +185,10 @@ export const sell = (rows: Row[], runId: string, slot: number): Row[] => {
   }
   let refund = Math.floor(Math.max(0, investment) * 0.7)
   return [
-    { entity: tower.entity, $delete: true },
+    {
+      entity: { eid: uuidOf(`${tower.entity.eid}/sold`) },
+      sold: { run: runId, tower: tower.entity.eid },
+    },
     ledger(rows, runId, tower.entity.eid, -refund),
   ]
 }
@@ -188,8 +235,9 @@ export const step = (
       shot: r.shot,
     })),
     ...v.towers.flatMap((r) => {
-      let firing = rows.find((v) => v.entity.eid === r.entity.eid)?.firing
-      return firing ? [{ entity: r.entity, firing }] : []
+      let eid = firingId(r.entity.eid)
+      let firing = rows.find((v) => v.entity.eid === eid)?.firing
+      return firing ? [{ entity: { eid }, firing }] : []
     }),
   ]
   let creeps = new Map(v.creeps.map((r) => [r.entity.eid, { ...r.creep! }]))
@@ -283,8 +331,8 @@ export const step = (
     let t = tower.tower!,
       d = rows.find((r) => r.entity.eid == t.design)?.tower_design
     if (!d || d.rate <= 0) continue
-    let last = rows.find((r) => r.entity.eid == tower.entity.eid)?.firing?.at ??
-      -Infinity
+    let pulse = firingId(tower.entity.eid)
+    let last = rows.find((r) => r.entity.eid == pulse)?.firing?.at ?? -Infinity
     if (now - last < 1000 / d.rate) continue
     let origin = v.map.slots[t.slot]
     if (!origin) continue
@@ -310,7 +358,7 @@ export const step = (
       0,
       () => 0,
     )
-    changes.push({ entity: tower.entity, firing: { run: runId, at: now } }, {
+    changes.push({ entity: { eid: pulse }, firing: { run: runId, at: now } }, {
       entity: { eid: uuidOf(`${tower.entity.eid}/shot/${now}`) },
       shot: {
         run: runId,
@@ -340,9 +388,6 @@ export const step = (
       changes.push({ entity: { eid }, creep: null })
     }
     for (let shot of v.shots) changes.push({ entity: shot.entity, shot: null })
-    if (defeated || conductor.wave == v.waves.at(-1)?.wave_design?.n) {
-      changes.push({ entity: v.run.entity, completed: {} })
-    }
     return changes.filter((r) => !r.shot)
   }
   for (let [eid, creep] of creeps) changes.push({ entity: { eid }, creep })
