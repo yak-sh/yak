@@ -12,6 +12,7 @@ import {
   eq,
   exists,
   type Expr,
+  fn,
   isNull,
   lit,
   not,
@@ -107,7 +108,11 @@ export let trashOf =
     let rows = db.query(select({
       cols: [col('rowid'), col('entity'), col('body')],
       from: table(TRASH, undefined, '_yaks_trash_entity'),
-      where: oneOf(col('entity'), ids),
+      // Only rows naming a version count: one entity can have hundreds that don't.
+      where: and(
+        oneOf(col('entity'), ids),
+        not(isNull(fn('json_extract', col('body'), val(`$.${VERSIONS}`)))),
+      ),
       limit: lit(501),
     }))
     if (rows.length > 500) {

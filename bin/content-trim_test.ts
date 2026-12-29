@@ -356,3 +356,17 @@ test('a named branch passes only in the trash and with no writes of its own', as
   await now.store.branches!.restore(b.id)
   await throws(go, 'existing branch')
 })
+
+test('trash rows that name no version do not count toward the window limit', async () => {
+  let at = eq(col('at'), val('many'))
+  for (let i = 0; i < 501; i++) {
+    db.query(insert('_yaks_trash', {
+      batch: `many ${i}`,
+      entity: id('line'),
+      at: 'many',
+      body: JSON.stringify({ entity: { eid: 'line' } }),
+    }))
+  }
+  equal((await trim(input, db)).trashFilled, 0)
+  db.query({ t: 'delete', from: '_yaks_trash', where: at })
+})
