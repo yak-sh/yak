@@ -1,7 +1,6 @@
 // A call's outcome comes from its interruption and explicitly named answers.
 // The bundle rule and SQL expression describe the same facts.
 
-import type { Bundle, Comp } from '@yaks/graph'
 import type { Computed } from '@yaks/match'
 import type { Vocab } from '@yaks/vocab'
 import {
@@ -18,28 +17,9 @@ import {
   table,
   when,
 } from '@yaks/sql/core'
+import { executionState } from './outcome.ts'
 
-let component = (b: Bundle, name: string): Comp | undefined =>
-  typeof b[name] == 'object' && b[name] != null ? b[name] as Comp : undefined
-
-export let executionState = (
-  call: Bundle,
-  answers: readonly Bundle[] = [],
-): 'interrupted' | 'failed' | 'done' | 'running' | null => {
-  if (!call.execution) return null
-  if (call.interrupted) return 'interrupted'
-  let own = answers.filter((b) =>
-    component(b, 'output')?.source == call.entity.eid ||
-    component(b, 'result')?.call == call.entity.eid
-  )
-  return own.some((b) => b.refusal || b.exception)
-    ? 'failed'
-    : own.some((b) => b.result)
-    ? 'done'
-    : component(call, 'execution')?.by != null
-    ? 'running'
-    : null
-}
+export { executionState }
 
 export let executionDerived = (vocab: Vocab): Derived => {
   let has = (name: string, owner: Expr, prop = 'entity') =>

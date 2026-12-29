@@ -221,3 +221,35 @@ test('a module imported by a path a compile finds it at is in the pack', async (
   })
   equal([got['main.ts'].n, got['main.ts'].m], [1, 2])
 })
+
+test('a pack may load anything only where the app computes what it imports', async () => {
+  let at = 'https://yaks.test/__m/fp.js'
+  let later = async (main: string, more: Record<string, string> = {}) => {
+    let { files, entries, later } = await packModules({
+      roots: ['main.ts'],
+      modules: { 'main.ts': `import { load } from 'fp'\n${main}`, ...more },
+      packages: { [at]: 'export let load = (at) => import(at)' },
+      imports: { fp: at },
+    })
+    assertEquals(/import\(\w+\)/.test(Object.values(files).join('')), true)
+    return later?.[entries['main.ts']] ?? []
+  }
+  let client = "import(new URL('api/client.js', document.baseURI).href)"
+  assertEquals(await later(`export let c = () => [load, ${client}]`), [])
+  assertEquals(
+    await later(`export let c = () => [load, ${client}, import('md')]`),
+    ['md'],
+  )
+  assertEquals(
+    await later(`export let c = () => [load, ${client}]`, {
+      'api/client.ts': 'export let own = 1',
+    }),
+    ['*'],
+  )
+  assertEquals(
+    await later(
+      'export let c = (n) => [load, import(new URL(n, document.baseURI).href)]',
+    ),
+    ['*'],
+  )
+})

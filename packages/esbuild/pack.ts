@@ -18,6 +18,7 @@
 // `import.meta` beyond its URL, is not packed: its page keeps its modules.
 import { parse } from 'es-module-lexer/js'
 import { bundle, Stopped } from './bundle.ts'
+import { loadsAnything } from './file.ts'
 import { found } from './graph.ts'
 import { metaURLAt, moved } from './module-url.ts'
 import { urlOf } from './platform.ts'
@@ -102,6 +103,7 @@ let reached = (
       ? modules[key]
       : null
   let seen = new Map<string, string>()
+  let anything = false
   let next = [...roots]
   while (next.length) {
     let path = next.pop()!
@@ -125,6 +127,8 @@ let reached = (
         if (!addresses.has(path) && !ADDRESSED.test(js.slice(s, e))) {
           throw new Unpackable(`${path} imports a module it computes`)
         }
+        anything ||= !addresses.has(path) &&
+          loadsAnything(js.slice(s, e), Object.keys(modules))
       } else if (RELATIVE.test(spec)) {
         let to = at(path, spec).path
         next.push(found(to, (p) => textOf(p) != null) ?? to)
@@ -138,7 +142,7 @@ let reached = (
       moved(js, () => urlOf(address ?? `./${encodeURI(path)}`)),
     )
   }
-  return { texts: seen, addresses }
+  return { texts: seen, addresses, anything }
 }
 
 // What each file imports statically: another of the pack's files, or a bare
@@ -160,16 +164,18 @@ let linksOf = (files: Record<string, string>) =>
 
 // What each file may load beside its static links, where it may load any:
 // another of the pack's files or a bare specifier by `import()`, an address
-// from the origin's root as written, and `*` for a computed specifier
-// (./file.ts `scriptLater`).
-let laterOf = (files: Record<string, string>) =>
+// from the origin's root as written, and `*` for a computed specifier where
+// one of the app's own modules may load `anything` (./file.ts `scriptLater`).
+// What a package computes adds nothing, packed or not (`packageLater`): its
+// loader (@yaks/fp/imports) is in most packs, and would name every package.
+let laterOf = (files: Record<string, string>, anything: boolean) =>
   Object.fromEntries(
     Object.entries(files).flatMap(([file, js]) => {
       let out = new Set<string>()
       for (let { n: spec, d } of parse(js)[0]) {
         if (d == -2) continue
         if (spec == null) {
-          if (d > -1) out.add('*')
+          if (d > -1 && anything) out.add('*')
         } else if (spec.startsWith('/') && !spec.startsWith('//')) {
           out.add(spec)
         } else if (d == -1 || spec.includes(':')) continue
@@ -211,7 +217,12 @@ export let packModules = async (
       throw new Unpackable(`${root} is no module of the app`)
     }
   }
-  let { texts, addresses } = reached(roots, modules, packages, imports)
+  let { texts, addresses, anything } = reached(
+    roots,
+    modules,
+    packages,
+    imports,
+  )
   let names = Object.fromEntries(roots.map((root, i) => [`pack-${i}`, root]))
   // What esbuild refuses of the app's code it refuses every time: the
   // modules are not packed, and esbuild's lines say why.
@@ -246,6 +257,6 @@ export let packModules = async (
     ),
     files: built.files,
     links: linksOf(built.files),
-    later: laterOf(built.files),
+    later: laterOf(built.files, anything),
   }
 }

@@ -27,7 +27,7 @@ export let FILE_COMPILER = 5
 /** What a pack of an app's own modules makes (./pack.ts), as a number: a
  * pack kept under another is made again. Raise it whenever the same modules
  * would pack to other bytes, or to another record. */
-export let PACKER = 10
+export let PACKER = 11
 
 /** How a file compiles beyond what its path says: the package an app's JSX
  * is automatic from (`preact`, `react`), or classic `React.createElement`
@@ -580,12 +580,38 @@ export let scriptLinks = (
   return [...out]
 }
 
+// `new URL('api/client.js', document.baseURI)`, the way a page loads the
+// platform's client whatever its mount: an address whose file is written out.
+let CLIENT =
+  /^\s*new\s+URL\s*\(\s*(["'`])(?:\.{0,2}\/)*(?:api\/)?client\.js\1\s*,/
+
+/** Whether an `import()` of `specifier`, an expression as written, may load
+ * anything. One that names the platform's client (`api/client.js`) loads that
+ * alone, which imports nothing by a bare name, unless the app has a script
+ * the address could be instead.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let client = "new URL('api/client.js', document.baseURI).href"
+ * assertEquals(loadsAnything(client, ['main.ts']), false)
+ * assertEquals(loadsAnything(client, ['lib/client.ts']), true)
+ * assertEquals(loadsAnything('new URL(name, document.baseURI).href', []), true)
+ * ```
+ */
+export let loadsAnything = (
+  specifier: string,
+  scripts: Iterable<string>,
+): boolean =>
+  !CLIENT.test(specifier) ||
+  [...scripts].some((path) => /(?:^|\/)client\.[^/]+$/.test(path))
+
 /** What a page may load through the script at `path` beside what it imports
  * statically (`scriptLinks`), read from its compiled module `js`: what it
  * imports by `import()`, another of the app's `scripts` as `./<path>` or a
  * bare specifier as written, and what it imports by an address from the
  * origin's root (`/lib/a.ts`), as written. An `import()` of a computed
- * specifier is `*`: it may load anything. A module that does not lex is `*`
+ * specifier is `*`: it may load anything, but for the platform's client by
+ * its address (`loadsAnything`). A module that does not lex is `*`
  * too. What a page's map names is read off these and the static links
  * (@yaks/serving/asset-url `assetMaps`).
  *
@@ -608,17 +634,17 @@ export let scriptLater = (
   js: string,
   scripts: ReadonlySet<string>,
 ): string[] => {
-  let lexed: readonly { n?: string; d: number }[]
+  let lexed: readonly { n?: string; d: number; s: number; e: number }[]
   try {
     lexed = parse(js)[0]
   } catch {
     return ['*']
   }
   let out = new Set<string>()
-  for (let { n: spec, d } of lexed) {
+  for (let { n: spec, d, s, e } of lexed) {
     if (d == -2) continue
     if (spec == null) {
-      if (d > -1) out.add('*')
+      if (d > -1 && loadsAnything(js.slice(s, e), scripts)) out.add('*')
       continue
     }
     if (spec.startsWith('/') && !spec.startsWith('//')) out.add(spec)
