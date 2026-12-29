@@ -38,6 +38,7 @@ export let Play = (
         className='Home_PlayGo'
         mod='go'
         href={play.at}
+        target='_self'
         data-play-go=''
         {...copy.text('home.play.go')}
       />

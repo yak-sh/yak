@@ -1490,6 +1490,7 @@
 .Home_PlayGo.Button {
   --control-height: 3.4rem;
   --control-pad-inline: 1.6rem;
+  justify-self: center;
   font-size: 1.25rem;
 }
 
