@@ -215,6 +215,41 @@ test('a blocked request may pass when asked again; an invalid one may not', asyn
   ])
 })
 
+test('a refusal of the country a request left from may pass when asked again; another 403 may not', async () => {
+  let asking = (code: string, onSubmit?: () => Promise<void>) => {
+    let calls = 0
+    let model = responses({
+      credential: credentials.get,
+      pause: () => Promise.resolve(),
+      fetch: () =>
+        Promise.resolve(
+          ++calls == 1
+            ? Response.json({ error: { code, message: 'refused' } }, {
+              status: 403,
+            })
+            : complete(),
+        ),
+    })
+    return model({ model: 'm', items: [], tools: [], onSubmit }).then(
+      () => ['answered', calls],
+      (e) => [e.code, e.retry, calls],
+    )
+  }
+  let country = 'unsupported_country_region_territory'
+  assertEquals(await asking(country), ['answered', 2])
+  // A caller that records its submission asks again itself, told that it may.
+  assertEquals(await asking(country, () => Promise.resolve()), [
+    country,
+    { after: 0 },
+    1,
+  ])
+  assertEquals(await asking('model_not_found'), [
+    'model_not_found',
+    undefined,
+    1,
+  ])
+})
+
 test('a failure says what the provider said, and keeps what it sent', async () => {
   let failed = {
     type: 'response.failed',

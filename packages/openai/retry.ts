@@ -22,6 +22,13 @@ let busy = new Set([
   'rate_limit_exceeded',
 ])
 
+// A refusal of the country a request seems to come from can pass: one
+// conversation was refused with this 403, then answered from the same Durable
+// Object 45 seconds later (2026-12-29). Probably OpenAI places the address the
+// request left from, which a hosted process does not choose. The status comes
+// in place of a generation, so asking again is safe.
+let misplaced = 'unsupported_country_region_territory'
+
 // A spent allowance also answers 429, but it is the provider's no: the Codex
 // backend's plan window, the API's billing quota and a project's spend limit
 // stay spent for hours, so asking again in seconds meets the same limit. A
@@ -69,6 +76,7 @@ export let transient = (error: Failure): boolean =>
     error.kind == 'error' ||
     error.kind == 'no_stream' || error.status == 429 ||
     (error.status != null && error.status >= 500 && error.status < 600) ||
+    error.code == misplaced ||
     (error.code != null && busy.has(error.code))
   )
 
