@@ -5,12 +5,13 @@
 // (./routine.ts) and `session_help` are.
 
 import { line } from '@yaks/query'
-import { type Bundle, graph } from '@yaks/graph'
+import { type Bundle, type Comp, graph, mint } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { signed } from '@yaks/graph/provenance'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
-import { effects } from '@yaks/effects'
+import { effectDoc, effects } from '@yaks/effects'
+import { work as mailWork } from '@yaks/mail/work'
 import { idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
@@ -24,7 +25,7 @@ import { personaDoc } from '@yaks/persona/vocab'
 import { projectDoc } from '@yaks/project/vocab'
 import { processDoc } from '@yaks/process/vocab'
 import { taskDoc } from '@yaks/task/vocab'
-import { edgeDoc, edgeKeywords } from '@yaks/edge'
+import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
 import { topicDoc } from '@yaks/topic/vocab'
 import { equal, test, throws } from '@yaks/testing'
 import { sessionDoc } from './comp.ts'
@@ -168,6 +169,147 @@ let office = async (helper: object | null = HELPER) => {
     later: (ms: number) => ahead += ms,
   }
 }
+
+// Four letters from the December 28 transcript and a fifth replay input use
+// the same About and thread footer. The mail effect files them, as in intake.
+let reports = [
+  'The private draft room stays hidden, and both browsers appear as host.',
+  'The released guest room serves HTML, but its styles and copy are private.',
+  'The released invite now renders, but both guest joins still return 403.',
+  'The host may have regenerated the invite on rejoin.',
+  'The workaround gave two signed-out browsers separate seats and live flips.',
+]
+
+let support = async () => {
+  let v = loadVocab([...vocab.docs, effectDoc, {
+    $defs: {
+      lands: { component: true, type: 'object', properties: {} },
+    },
+  }], [kernelKeywords, edgeKeywords])
+  let fx = effects(v, {
+    write: {
+      get graph() {
+        return g
+      },
+    },
+  })
+  let g = graph({
+    storage: ram(v, { computed: statusComputed }),
+    vocab: v,
+    plugins: [sessions(), fx],
+  })
+  let work = mailWork(v)
+  fx.handle({
+    mail_task: work.mail_task,
+    session_help: (e) => help(g, e.entity.eid),
+  })
+  let subject = mint()
+  await g.apply([
+    { entity: { eid: 'p' }, project: {}, helper: HELPER },
+    { entity: { eid: 'taskmaster' }, persona: { home: 'p' } },
+    { entity: { eid: CLAUDE }, provider: { name: 'claude' } },
+    { entity: { eid: SONNET }, model: { name: 'sonnet' } },
+    { entity: { eid: subject }, doc: { title: 'Room report' } },
+  ], { trusted: true })
+  let letter = (i: number): Bundle => ({
+    entity: { eid: `letter${i}` },
+    mail: {
+      from: 'hello@bot.yak.sh',
+      to: 'feedback@bot.yak.sh',
+      verified: true,
+      target: 'p',
+    },
+    doc: {
+      title:
+        'Draft game room stays hidden and cannot validate multiple player seats',
+      body: `${reports[i]}\n\nAbout: ${subject}\nthread #09525edc22`,
+    },
+  })
+  let write = async (...rows: Bundle[]) => {
+    await g.apply(rows, { trusted: true })
+  }
+  let drain = async () => {
+    await fx.work(g)
+  }
+  let helpers = () => g.read('.helping .fields=entity.eid')
+  let delivered = async () =>
+    (await g.read('.mail&.notified&.order=entity.eid'))
+      .map((b) => (b.notified as Comp).via)
+  let inputs = (s: string) =>
+    g.read(line`.entry.session=${s}&?content&.order=entry.seq`)
+  return { g, subject, letter, write, drain, helpers, delivered, inputs }
+}
+
+let replay = await support()
+test('five support letters filed on one task reach one live helper exactly once', async () => {
+  // Make the help errand look before filing, as two independent workers can.
+  await replay.write(replay.letter(0))
+  await help(replay.g, 'letter0')
+  equal((await replay.helpers()).length, 0)
+  await replay.drain()
+  let [helper] = await replay.helpers()
+  let s = helper.entity.eid
+  for (let i of [1, 2, 3, 4]) {
+    await replay.write(replay.letter(i))
+    await replay.drain()
+  }
+  await Promise.all([help(replay.g, 'letter3'), help(replay.g, 'letter4')])
+  equal((await replay.helpers()).map((b) => b.entity.eid), [s])
+  equal(await replay.delivered(), Array(5).fill(s))
+  let bodies = (await replay.inputs(s)).map((b) =>
+    String((b.content as Comp).body)
+  )
+  equal(bodies.map((body, i) => body.includes(reports[i])), Array(5).fill(true))
+})
+
+let handoff = await support()
+test('support follow-ups go to a lander even before its helper finishes', async () => {
+  await handoff.write(handoff.letter(0))
+  await handoff.drain()
+  let [helper] = await handoff.helpers()
+  let [task] = await handoff.g.read('.task .fields=entity.eid')
+  await handoff.write(
+    {
+      entity: { eid: 'lander' },
+      native: {},
+      lands: {},
+      session: { task: task.entity.eid },
+    },
+    {
+      entity: { eid: 'landing' },
+      entry: { session: 'lander' },
+      content: { body: 'Take over' },
+      using: { provider: CLAUDE },
+    },
+  )
+  await handoff.write(handoff.letter(1))
+  await handoff.drain()
+  equal(await handoff.delivered(), [helper.entity.eid, 'lander'])
+  equal((await handoff.inputs('lander')).length, 2)
+  equal((await handoff.helpers()).length, 1)
+})
+
+let replacement = await support()
+test('a helper that ended without a lander is replaced once for all waiting follow-ups', async () => {
+  await replacement.write(replacement.letter(0))
+  await replacement.drain()
+  let [helper] = await replacement.helpers()
+  let s = helper.entity.eid
+  let [task] = await replacement.g.read('.task .fields=entity.eid')
+  await replacement.write({ entity: { eid: s }, session: { ended: true } })
+  let letters = [1, 2, 3, 4].map(replacement.letter)
+  await replacement.write(
+    ...letters.flatMap((
+      b,
+    ) => [b, link(task.entity.eid, 'about', b.entity.eid)]),
+  )
+  await Promise.all(letters.map((b) => help(replacement.g, b.entity.eid)))
+  let helpers = (await replacement.helpers()).map((b) => b.entity.eid).filter((
+    id,
+  ) => id != s)
+  equal(helpers.length, 1)
+  equal(await replacement.delivered(), [s, ...Array(4).fill(helpers[0])])
+})
 
 test('a knock at a helped project starts its helper, not its operator', async () => {
   let o = await office()

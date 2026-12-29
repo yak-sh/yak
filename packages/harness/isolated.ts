@@ -40,7 +40,9 @@ import {
   currentStatus,
   handed,
   openOf,
+  quietSince,
   type Runner,
+  tailOf,
   type Tool,
 } from '@yaks/session'
 
@@ -187,6 +189,7 @@ let resting = async (
     ...runner,
     ended: async (s) => {
       await runner.ended?.(s)
+      let tail = await tailOf(g, s)
       let status = await currentStatus(g, s)
       if (status == 'failed') await failed(g, s)
       if (status != 'settled') return
@@ -202,6 +205,7 @@ let resting = async (
       await g.apply([{ entity: { eid: s }, session: { ended: true } }], {
         trusted: true,
         stamp: false,
+        below: quietSince(s, tail),
       })
     },
   }

@@ -13,10 +13,8 @@
 // batch. Knocks that come while one works wait for its `exit`, which asks
 // again, and the helper is over from then on, so nothing it was told of wakes
 // it again. A letter has somebody waiting on its answer, so it never waits
-// behind a helper at work: another starts on the letters alone, while fewer
-// than {@link MOST} are at work. Two workers racing to start one read the
-// same waiting knocks, and the guard on each knock's `notified` lets one
-// write through.
+// behind unrelated work if a helper slot is free. Letters about one task
+// follow the helper or lander already working on it.
 //
 // Only a hand-up reaches the operator: a knock written through a helper,
 // which ./routine.ts leaves unmarked. The helper writes its own with
@@ -47,12 +45,13 @@
 // it wrote under `.created.via=<session>` and the knocks it took under
 // `.notified.via=<session>`.
 
-import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
 import { mint } from '@yaks/graph'
+import { after } from '@yaks/fp'
+import { filing, mailTasks, said as markSaid, send } from './help-mail.ts'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { signed } from '@yaks/graph/provenance'
-import { token } from '@yaks/graph/sha256'
 import { human } from '@yaks/id'
 import { absent, and, eq, every, fields, line, present } from '@yaks/query'
 import { SESSION } from './comp.ts'
@@ -364,68 +363,90 @@ let brief = (g: G, home: Bundle, owed: Owed[]): string => {
   ].join('\n\n')
 }
 
-/** Start the project's helper on everything waiting for it, or on the letters
- * alone where one is at work already. A project whose helper has no model
- * selection gives what waits back to its operator. */
+let open = (
+  g: G,
+  home: Bundle,
+  { persona, using }: { persona: string; using: Comp },
+  owed: Owed[],
+): Bundle[] => {
+  let session = mint()
+  let by = persona ? { by: persona } : {}
+  return [
+    {
+      entity: { eid: session },
+      [SESSION]: { operator: false, ...persona ? { persona } : {} },
+      [HELPING]: { project: home.entity.eid },
+      ...g.vocab.comp('native') ? { native: {} } : {},
+      $actor: by,
+    },
+    {
+      entity: { eid: mint() },
+      entry: { session },
+      content: { body: brief(g, home, owed) },
+      using,
+      $actor: by,
+    },
+    ...owed.flatMap(({ item, same }) => [
+      markSaid(item, session, persona),
+      ...same.map((b) => markSaid(b, session, persona, false)),
+    ]),
+  ]
+}
+
+/** Route filed letters by task before starting a general helper. An existing
+ * recipient gets its follow-ups even when all helper slots are occupied. */
 export let take = async (g: G, project: Eid, o: Opts = {}): Promise<void> => {
-  // Read what waits before asking who is at work: two workers that both find
-  // nobody at work then hold a knock in common, and its guard lets one write.
   let knocks = await waiting(g, project)
   if (!knocks.length) return
   let [home] = await g.get([project])
   let { persona, grade, provider, model, effort } = comp(home, HELPER)
-  let selection = grade
+  let using = grade
     ? { grade, work: 'code' }
     : provider
     ? { provider, ...model ? { model } : {} }
     : undefined
-  if (!selection) {
+  if (!using) {
     await release(g, knocks)
     return
   }
+  let selection = {
+    persona: str(persona),
+    using: { ...using, ...effort ? { effort } : {} },
+  }
   let busy = await atWork(g, project, o)
-  if (busy) knocks = busy < MOST ? knocks.filter((b) => b.mail) : []
-  if (!knocks.length) return
-  let owed = await owing(g, knocks)
-  let session = mint()
-  let by = persona ? { by: str(persona) } : {}
-  let said = (b: Bundle, guarded: boolean): Bundle => ({
-    entity: { eid: b.entity.eid },
-    notified: {},
-    ...guarded ? { $was: { notified: { at: token(null) } } } : {},
-    $actor: { ...by, via: session },
+  let mail = knocks.filter((b) => b.mail).map((b) => b.entity.eid)
+  let pending = await filing(g, mail)
+  let tasks = g.vocab.comp('about') && g.vocab.comp('task')
+    ? await mailTasks(g, mail)
+    : new Map<Eid, Eid>()
+  let byTask = new Map<Eid, Bundle[]>()
+  let loose = knocks.filter((b) => {
+    let id = b.entity.eid, task = tasks.get(id)
+    if (!task) return !pending.has(id)
+    let items = byTask.get(task) ?? []
+    items.push(b)
+    byTask.set(task, items)
+    return false
   })
+  for (let [task, items] of byTask) {
+    if (
+      await send(
+        g,
+        project,
+        task,
+        await owing(g, items),
+        busy < MOST ? (due) => open(g, home, selection, due) : undefined,
+      )
+    ) busy++
+  }
+  let batch = busy ? (busy < MOST ? loose.filter((b) => b.mail) : []) : loose
+  if (!batch.length) return
   try {
-    await g.apply([
-      {
-        entity: { eid: session },
-        [SESSION]: { operator: false, ...persona ? { persona } : {} },
-        [HELPING]: { project },
-        // The native harness answers it, isolated as every session outside
-        // words start is (@yaks/harness/isolated), never an outside CLI
-        // holding the box's shell. No `spawned` link: its ending is this
-        // file's to tell, and would otherwise wake the operator.
-        ...g.vocab.comp('native') ? { native: {} } : {},
-        $actor: by,
-      },
-      {
-        entity: { eid: mint() },
-        entry: { session },
-        content: { body: brief(g, home, owed) },
-        using: {
-          ...selection,
-          ...effort ? { effort } : {},
-        },
-        $actor: by,
-      },
-      ...owed.flatMap(({ item, same }) => [
-        said(item, true),
-        ...same.map((b) => said(b, false)),
-      ]),
-    ], { trusted: true })
+    await g.apply(open(g, home, selection, await owing(g, batch)), {
+      trusted: true,
+    })
   } catch (error) {
-    // Another worker's helper took one of these first: its exit asks again
-    // for whatever it did not take.
+    // Another worker took one of these first; its exit asks for the rest.
     if (!(error instanceof Stale)) throw error
   }
 }
@@ -463,10 +484,19 @@ let ended = async (g: G, helper: Bundle): Promise<void> => {
 // every task it was told of or spoke of, and each change to one would knock it
 // awake to check work its operator hears of anyway (./watch.ts `targets`).
 // An observation, as ./ended.ts writes it, so `updated` stays as it was.
-let rest = (g: G, helper: Eid) =>
+let rest = (g: G, helper: Eid, exited: boolean) =>
   g.apply([{ entity: { eid: helper }, [SESSION]: { ended: true } }], {
     trusted: true,
     stamp: false,
+    ...exited ? {} : {
+      when: (tx: ReadTx) =>
+        after(
+          tx.read(
+            line`.entity.eid=${helper}&.session.status=settled,failed,stopped&.fields=entity.eid`,
+          ),
+          (rows) => !!rows.length,
+        ),
+    },
   })
 
 // Where a taken item's line goes: the session it knocked while that can still
@@ -564,8 +594,14 @@ export let help = async (g: G, eid: Eid, o: Opts = {}): Promise<void> => {
   let has = (name: string) => !!g.vocab.comp(name)
   let [row] = await g.get(
     [eid],
-    [ROUTINE, HELPING, 'project', 'exit', 'stop', 'native'].filter(has),
+    [ROUTINE, HELPING, 'project', 'exit', 'stop', 'native', 'about', 'edge']
+      .filter(has),
   )
+  if (row?.about) {
+    let letter = str(comp(row, 'edge').to)
+    if (letter) return help(g, letter, { ...o, later: undefined })
+    return
+  }
   if (!row) return
   // A native helper's status is computed from its transcript, which a get
   // does not read.
@@ -576,14 +612,14 @@ export let help = async (g: G, eid: Eid, o: Opts = {}): Promise<void> => {
   let finished = row.native &&
     ['settled', 'failed', 'stopped'].includes(str(comp(row, SESSION).status))
   if (row[HELPING] && (row.exit || finished)) {
-    await rest(g, eid)
-    await ended(g, row)
-    await verdicts(g, row)
+    if ((await rest(g, eid, !!row.exit)).length) {
+      await ended(g, row)
+      await verdicts(g, row)
+    }
   }
   let project = str(comp(row, ROUTINE).project) ||
     str(comp(row, HELPING).project) || (row.project ? eid : '')
   if (!project) return
-  if (row[ROUTINE]) await atWork(g, project, o)
   await take(g, project, o)
   if (row[ROUTINE] && o.later && await unhandled(g, eid)) {
     await o.later(o.quiet ?? QUIET, 'A helper has not finished with this')
