@@ -120,6 +120,8 @@ node_modules
 /workers/yak/public/_home.js
 /workers/yak/public/home-mascot/
 /workers/yak/public/home-brands/
+/workers/yak/public/home-play/
+/workers/yak/public/manifest.webmanifest
 /workers/yak/public/sky.js
 /workers/yak/public/away.js
 
