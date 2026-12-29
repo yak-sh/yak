@@ -31,6 +31,7 @@ export type {
   Front,
   Host,
   Io,
+  PastAnswer,
   Props,
   View,
 } from './host.ts'

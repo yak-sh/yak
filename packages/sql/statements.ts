@@ -75,6 +75,8 @@ export type Version = {
   value: Record<string, unknown>
   from: number | null
   to: number
+  /** A stored value names text the store could not read. */
+  incomplete?: true
 }
 
 /** Which versions are asked for: of these entities, of these components, that

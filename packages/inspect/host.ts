@@ -24,6 +24,16 @@ import type { Vocab } from '@yaks/vocab'
 
 export type { Bundle }
 
+/** One historical snapshot, kept separate from the host’s live bundles. */
+export type PastAnswer =
+  | { state: 'pending' | 'fallback' | 'missing' | 'incomplete' | 'failed' }
+  | {
+    state: 'kept'
+    tx: Bundle
+    held: Record<string, Record<string, unknown>>
+    incomplete: boolean
+  }
+
 /** One query's answer, as the host holds it. */
 export type Answer = {
   /** the rows it matched; none for an aggregate */

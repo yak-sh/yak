@@ -126,6 +126,7 @@ export let versions = (
           ),
           from: row[FROM] == null ? null : Number(row[FROM]),
           to: Number(row[TO]),
+          ...row.incomplete ? { incomplete: true as const } : {},
         }))
       })
     let lost = [...new Set(found.map((v) => v.id))].filter((i) => !names.has(i))

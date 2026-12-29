@@ -24,6 +24,8 @@ import { history, logFor, plugins, schema } from './graph.ts'
 import { actors, stopped, sync, wiki } from './testing.ts'
 import { undo } from './undo.ts'
 import { journalDoc, revise } from './vocab.ts'
+import { routes } from './routes.ts'
+import type { PastAnswer } from '@yaks/inspect'
 
 let docs = [...wiki.docs, journalDoc]
 let words = (without: string[] = [], withoutOn = {}) =>
@@ -33,12 +35,16 @@ let options = { versions: true, feed: false }
 let ada = { by: 'ada' }
 let bob = { by: 'bob', via: 'cli' }
 
-let build = (db = mem(), vocab = journaled) => {
+let build = (
+  db = mem(),
+  vocab = journaled,
+  keeping: Record<string, unknown> = options,
+) => {
   let derived = blobRead(vocab)
   let store = storage(db, vocab, {
     derived,
     backed: backed(vocab, derived),
-    history: history(options),
+    history: history(keeping),
   })
   for (let s of [...blobSchema(), ...schema({ vocab })]) db.query(s)
   store.install()
@@ -49,7 +55,7 @@ let build = (db = mem(), vocab = journaled) => {
     vocab,
     clock: stopped,
     plugins: [
-      ...plugins(host, options),
+      ...plugins(host, keeping),
       blobs(vocab, sqliteBlobs(store.statements)),
     ],
   })
@@ -287,4 +293,94 @@ test('a scope naming a word nobody wrote still judges the deleted by what they h
   equal(seen('!note'), [1, 1])
   equal(seen('.note'), [0, 0])
   equal(seen('.note.text=secret|.page.title=Gone'), [1, 1])
+})
+
+// The HTTP read and an in-memory SQLite store use the same routes as Browse.
+let past = (f: ReturnType<typeof build>, id: string, at?: string, g = f.g) => {
+  let url = new URL('http://box.test/web/past')
+  url.searchParams.set('id', id)
+  if (at != null) url.searchParams.set('at', at)
+  return Promise.resolve(
+    routes({ graph: g, storage: f.store })[0].handle(
+      new Request(url),
+    ),
+  ).then((r) => r.json() as Promise<PastAnswer>)
+}
+let historyEid = (f: ReturnType<typeof build>, seq: number) =>
+  sync(f.g.read(whole(`._tx.seq=${seq}`)))[0].entity.eid
+let historical = (answer: PastAnswer) =>
+  answer.state == 'kept' ? answer.held.page : answer
+
+let kept = build()
+let first = kept.apply(kept.page('p', { title: 'Plan', text: 'First words.' }))
+let later = kept.apply(kept.page('p', { title: 'Revised plan' }))
+let death = kept.apply({ entity: { eid: 'p' }, $delete: true, $actor: bob })
+let firstAt = historyEid(kept, first)
+let laterAt = historyEid(kept, later)
+let lastAt = historyEid(kept, death)
+let firstWords = { title: 'Plan', text: 'First words.' }
+let laterWords = { title: 'Revised plan', text: 'First words.' }
+let was = [await past(kept, 'p', firstAt), await past(kept, 'p', laterAt)]
+kept.db.query({
+  t: 'delete',
+  from: 'journal_change',
+  where: eq(col('tx'), val(first)),
+})
+
+test('the same past address reads the same snapshot after attribution is trimmed', async () => {
+  let now = [await past(kept, 'p', firstAt), await past(kept, 'p', laterAt)]
+  equal(now.map(historical), [firstWords, laterWords])
+  equal(now, was)
+})
+
+test('the deleted page reads the snapshot just before deletion', async () => {
+  let answer = await past(kept, 'p')
+  equal(historical(answer), laterWords)
+  if (answer.state == 'kept') equal(answer.tx.entity.eid, lastAt)
+  equal(await past(kept, 'p', lastAt), { state: 'missing' })
+})
+
+let actorsPast = build()
+actorsPast.apply(
+  actorsPast.page('p1', { title: 'One' }),
+  actorsPast.page('p2', { title: 'Two' }, bob),
+)
+let bobTx = historyEid(actorsPast, actorsPast.j.latest('p2'))
+actorsPast.apply(actorsPast.page('p2', { title: 'Three' }))
+
+test('a second writer’s address reads the same write clock', async () => {
+  equal(historical(await past(actorsPast, 'p2', bobTx)), { title: 'Two' })
+})
+
+let partial = build()
+let partialAt = historyEid(
+  partial,
+  partial.apply(partial.page('p', { title: 'Heading', text: 'Missing text' })),
+)
+let textTable = blobSchema().find((s) => s.t == 'create table')!
+if (textTable.t != 'create table') throw new Error('missing text table')
+partial.db.query({ t: 'delete', from: textTable.name })
+
+test('unavailable version text is marked incomplete', async () => {
+  let answer = await past(partial, 'p', partialAt)
+  equal(answer.state, 'kept')
+  if (answer.state == 'kept') equal(answer.incomplete, true)
+})
+
+let legacy = build(mem(), journaled, { feed: false })
+
+test('a store without versions asks the page to read journal changes', async () => {
+  equal(await past(legacy, 'p'), { state: 'fallback' })
+})
+
+test('the snapshot route does not bypass a graph’s read scope', async () => {
+  let g = graph({
+    vocab: journaled,
+    storage: kept.store,
+    plugins: [{
+      name: 'private',
+      scope: () => ({ components: { page: '.entity.eid=other' } }),
+    }],
+  })
+  equal(await past(kept, 'p', firstAt, g), { state: 'fallback' })
 })

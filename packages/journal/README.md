@@ -370,6 +370,13 @@ let [page] = await g.get(['p1'])
 equal(page.page, { title: 'Final' })
 ```
 
+## Inspector snapshots
+
+The `./routes` facet serves `GET /web/past?id=<entity>&at=<transaction-eid>`
+from kept component versions. Omit `at` to read just before deletion. The
+history list still reads journal changes. On stores without versions or with
+read scopes, the inspector uses its ordinary journal queries.
+
 ## Attribution and versions
 
 Naming an aspect in the plugin's options turns its history to those aspects,

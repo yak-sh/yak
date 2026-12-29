@@ -5035,6 +5035,9 @@ importers:
 
   packages/journal:
     dependencies:
+      '@yaks/api':
+        specifier: 0.2.43
+        version: link:../api
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file

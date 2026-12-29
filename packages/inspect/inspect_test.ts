@@ -768,3 +768,23 @@ test('a version reads what its entity held just after that transaction', () => {
 test('a version its history never held is lost', () => {
   assertEquals(never, { head: '', body: '', opens: [] })
 })
+
+test('the past page draws kept content without replay and marks partial snapshots', () => {
+  using t = host(() => undefined)
+  using p = mount(t.draw(h(Past, {
+    e: { entity: { eid: 'gone' }, content: { body: 'Live words.' } },
+    io: t.io,
+    id: 'M-9',
+    at: 'x1',
+    lost: h('p', {}, 'lost'),
+    answer: {
+      state: 'kept',
+      tx: { entity: { eid: 'x1' }, _tx: { at: 'at x1' } },
+      held: { content: { body: 'Kept words.' } },
+      incomplete: true,
+    },
+  })))
+  assertEquals(p.text('.Body'), 'Kept words.')
+  assert(p.text('[role=status]').includes('historical version'))
+  assertEquals(t.asked.some((q) => q.includes('.limit=500')), false)
+})

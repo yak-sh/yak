@@ -44,10 +44,11 @@ let jc = (c: string) => col(c, 'jc')
 let jt = (c: string) => col(c, 'jt')
 let clock = fn('coalesce', jt('clock'), jt('id'))
 
-// Whether a version stood just before a transaction, and just after it.
-let before = (at: number) => (v: Version) =>
+/** Whether a version stood just before the transaction. */
+export let before = (at: number): (v: Version) => boolean => (v) =>
   (v.from == null || v.from < at) && (v.to == 0 || v.to >= at)
-let after = (at: number) => (v: Version) =>
+/** Whether a version stood just after the transaction. */
+export let after = (at: number): (v: Version) => boolean => (v) =>
   (v.from == null || v.from <= at) && (v.to == 0 || v.to > at)
 
 /** The properties that moved between two values, each at what it became, null

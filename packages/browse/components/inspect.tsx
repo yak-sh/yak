@@ -10,6 +10,7 @@ import { useObserved } from '@yaks/ux'
 import { Notice } from '@yaks/ui'
 import { useDerived } from './read.ts'
 import { useCut } from './useQuery.ts'
+import { usePast } from '../past.ts'
 import { parse } from '@yaks/query'
 import { all, Past, schemaPages } from '@yaks/inspect'
 import { inspectViews as memoryViews } from '@yaks/memory/views'
@@ -266,8 +267,17 @@ export let PastPage = (
     at?: string
     lost: import('preact').JSX.Element
   },
-) =>
-  h(Past, { e: held(eid) ?? { entity: { eid } }, io: inspectIo, id, at, lost })
+) => {
+  let answer = usePast(eid, at)
+  return h(Past, {
+    e: held(eid) ?? { entity: { eid } },
+    io: inspectIo,
+    id,
+    at,
+    lost,
+    answer,
+  })
+}
 
 export let InspectPage = (
   { query, map, columns, choose, kept }: {

@@ -5573,6 +5573,7 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/api@0.2.43",
             "npm:@yaks/blob@0.2.43",
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/effects@0.2.43",

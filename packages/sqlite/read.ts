@@ -422,20 +422,19 @@ export let versionsIn = (
     }),
     lit(false),
   )]
-  // A version may name a text that has since gone to an archive (@yaks/sql
-  // `kept`), which SQL cannot read: its address comes along to ask there.
-  let archived = vocab.props(comp).flatMap((prop) => {
-    let { kept } = opts
-    return kept && opts.derived?.[`${comp}.${prop}`]?.text
-      ? [{ prop, kept }]
-      : []
+  // Read the stored address beside the resolved text to distinguish a
+  // missing value from text the store can no longer supply.
+  let addresses = vocab.props(comp).filter((prop) => {
+    let over = opts.derived?.[`${comp}.${prop}`]
+    return over?.text && (opts.kept ||
+      !vocab.prop(comp, prop)?.computed && storedOnly(over, vocab))
   })
   let rows = driver.query(select({
     with: tagging(p, opts.tags),
     cols: [
       as(col('entity', comp), '@id'),
       ...also.map((c) => as(col(c, comp), `@${c}`)),
-      ...archived.map(({ prop }) => as(col(field(prop), comp), `#${prop}`)),
+      ...addresses.map((prop) => as(col(field(prop), comp), `#${prop}`)),
       ...p.sel,
     ],
     from: table(name, comp),
@@ -452,10 +451,12 @@ export let versionsIn = (
       beside[c] = row[`@${c}`]
       delete row[`@${c}`]
     }
-    for (let { prop, kept } of archived) {
+    for (let prop of addresses) {
       let address = row[`#${prop}`]
       delete row[`#${prop}`]
-      if (address != null) row[prop] ??= kept(String(address)) ?? null
+      if (address == null || row[prop] != null) continue
+      row[prop] = opts.kept?.(String(address)) ?? null
+      if (row[prop] == null) beside.incomplete = true
     }
     return [
       Number(id),

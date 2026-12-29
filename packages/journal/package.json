@@ -6,6 +6,7 @@
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
+    "./routes": "./routes.ts",
     "./tools": "./tools.ts",
     "./service": "./service.ts",
     "./views": "./views.ts",
@@ -28,6 +29,7 @@
   ],
   "description": "Records every committed graph transaction, and who wrote it, inside that same transaction: entity history and undo, and a short-lived feed that carries every commit to the other processes on the store.",
   "dependencies": {
+    "@yaks/api": "0.2.43",
     "@yaks/file": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",

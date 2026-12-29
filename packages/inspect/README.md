@@ -56,10 +56,11 @@ which answers the renderer needs.
 ## Past versions
 
 `Past` reads an entity as it was: what it held just after one of its
-transactions, rebuilt from its history, or, for a deleted entity, what it held
-last, with when and by whom it was deleted. It is never edited, and its history
-opens each moment's version through the host's `past(eid, tx)` door, as an
-entity's own History does wherever the host has one.
+transactions, or what a deleted entity held just before deletion. The host can
+supply a snapshot from kept versions. Without versions, `Past` reconstructs the
+snapshot from journal changes. The page identifies incomplete snapshots. Its
+history list still shows journal changes and links to versions through the
+host's `past(eid, tx)` door.
 
 ```ts
 import { version, versions } from '@yaks/inspect'

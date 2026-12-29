@@ -1,10 +1,11 @@
 /** @jsxImportSource react */
-import { test, until } from '@yaks/testing'
+import { equal, test, until } from '@yaks/testing'
 import '../testing.ts'
 import { createElement as h } from 'react'
 import { type Bundle, Disclosure, disclosureAt } from '@yaks/ux'
 import { parse } from '@yaks/query'
-import { cache, clearResolved, type Comps, ent } from '../live.ts'
+import { mint } from '@yaks/graph'
+import { cache, clearResolved, type Comps, config, ent } from '../live.ts'
 import { host } from '../host_testing.ts'
 import { adaptViews, inspectIo } from './inspect.tsx'
 import { extend } from './registry.ts'
@@ -76,5 +77,50 @@ test('an entity an inspector view links to opens on its own page, not Debug', as
     })
   } finally {
     drop()
+  }
+})
+
+test('an inspector past link draws the fetched snapshot without replacing the live row', async () => {
+  let eid = mint()
+  let b = {
+    entity: { eid },
+    doc: { eid, title: 'Live note', body: 'Live words.' },
+  }
+  let tx = 'old'
+  let wire = host(() => ({ bundles: [b] }))
+  let oldHost = config.host
+  let go = globalThis.fetch
+  let asked: string[] = []
+  config.host = 'box.test'
+  globalThis.fetch = (input, init) => {
+    let url = new URL(input instanceof Request ? input.url : input)
+    if (url.pathname != '/web/past') return go(input, init)
+    asked.push(
+      url.searchParams.get('id') ?? '',
+      url.searchParams.get('at') ?? '',
+    )
+    return Promise.resolve(Response.json({
+      state: 'kept',
+      tx: { entity: { eid: tx }, _tx: { at: '2026-12-29T00:00:00Z' } },
+      held: { content: { body: 'Kept words.' } },
+      incomplete: true,
+    }))
+  }
+  cache.value = { [eid]: b }
+  clearResolved()
+  let mounted = mount(h(Page, { at: inspectIo.past!(eid, tx) }))
+  try {
+    await until(() =>
+      mounted.root.querySelector('.Body')?.textContent == 'Kept words.'
+    )
+    equal(asked, [eid, tx])
+    equal(ent(eid).doc?.body, 'Live words.')
+  } finally {
+    mounted.free()
+    globalThis.fetch = go
+    config.host = oldHost
+    wire.free()
+    clearResolved()
+    cache.value = {}
   }
 })

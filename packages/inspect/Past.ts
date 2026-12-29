@@ -1,25 +1,15 @@
 /**
- * An entity as it was: what it held just after one of its transactions,
- * rebuilt from its history (@yaks/journal's `_change`), and a deleted
- * entity's page, which reads what it held last. Both read the way a page is
- * read and are never edited: a head saying when, and by whom; what it said
- * (./Entity.ts `Body`); what else it stated (./Facts.ts); and under them its
- * history (./History.ts), each moment of which opens its own version.
- *
- * A change's value is what it wrote of one component, so a version is every
- * change up to its transaction merged, oldest first: an upsert into its
- * component, a removal taking the component away, and a deletion (a change of
- * `entity` with no value) all of it, for the rest of that transaction.
- *
- * The history is asked once, its newest `VERSIONS` changes, and a version is
- * rebuilt from those; an entity with more says the older ones are left out.
+ * An entity as it was just after a transaction, or just before it was
+ * deleted. The host can supply a snapshot from kept versions. A store that
+ * does not keep versions reconstructs the snapshot from its journal changes.
+ * The history list reads the journal in either case.
  *
  * @module
  */
 
 import { createElement as h, type JSX } from 'react'
 import * as ui from '@yaks/ui'
-import type { Bundle, Io } from './host.ts'
+import type { Bundle, Io, PastAnswer } from './host.ts'
 import { Body } from './Entity.ts'
 import { Facts } from './Facts.ts'
 import { History } from './History.ts'
@@ -121,25 +111,77 @@ export type PastProps = {
   at?: string
   /** what shows when its history holds no such version */
   lost: JSX.Element
+  /** the host’s snapshot answer, if the host supplies one */
+  answer?: PastAnswer
 }
 
+let partial = () =>
+  h(
+    ui.Notice,
+    { role: 'status' },
+    'The full historical version is unavailable.',
+  )
+
 /** An entity as it was after a transaction, or as it was last, deleted. */
-export let Past = ({ e, io, id, at, lost }: PastProps): JSX.Element => {
-  let eid = e.entity.eid
-  let { answer, list, cut } = useVersions(io, eid)
+export let Past = (props: PastProps): JSX.Element => {
+  let { answer, lost } = props
+  switch (answer?.state) {
+    case 'pending':
+      return h(ui.Loading, {})
+    case 'missing':
+      return lost
+    case 'incomplete':
+      return partial()
+    case 'failed':
+      return h(
+        ui.Notice,
+        { role: 'status' },
+        'The historical version could not load.',
+      )
+    case 'kept':
+      return h(Snapshot, { ...props, ...answer })
+    default:
+      return h(Rebuilt, props)
+  }
+}
+
+let Rebuilt = (props: PastProps): JSX.Element => {
+  let { e, io, at, lost } = props
+  let { answer, list, cut } = useVersions(io, e.entity.eid)
   let shown = version(list, at)
   let gone = at ? undefined : list.findLast((v) => v.deleted)
   let tx = at ?? gone?.tx
   io.ask(tx ? { tx: `._tx&.entity.eid=${tx}` } : {})
-  let w = comp(io.get(tx ?? ''), '_tx')
+  let stamp = io.get(tx ?? '')
+  let wait = waiting(answer)
+  if (wait) return wait
+  if (!shown || !at && !gone) return cut || gone ? partial() : lost
+  if (shown.deleted) return lost
+  return h(Snapshot, {
+    ...props,
+    held: shown.held,
+    tx: stamp,
+    incomplete: cut,
+  })
+}
+
+let Snapshot = ({ e, io, id, at, held, tx, incomplete }: PastProps & {
+  held: Record<string, Comp>
+  tx?: Bundle
+  incomplete: boolean
+}): JSX.Element => {
+  let eid = e.entity.eid
+  let w = comp(tx, '_tx')
   let by = typeof w.by == 'string' ? w.by : ''
   let via = typeof w.via == 'string' && w.via != by ? w.via : ''
   useNamed(io, [by, via])
-  let wait = waiting(answer)
-  if (wait) return wait
-  if (!shown || !at && !gone) return lost
-  let b: Bundle = { ...shown.held, entity: { ...e.entity } }
-  let still: Io = { ...io, edits: false }
+  let b: Bundle = { ...held, entity: { ...e.entity } }
+  // The live body renderer can edit or load the current text.
+  let still: Io = {
+    ...io,
+    edits: false,
+    can: (b, view) => view != 'Body' && io.can(b, view),
+  }
   return h(
     'div',
     { 'data-past': eid },
@@ -165,9 +207,9 @@ export let Past = ({ e, io, id, at, lost }: PastProps): JSX.Element => {
           via ? [' via ', mention(io, via)] : '',
         ),
         at ? h('a', { href: io.link(eid) }, 'as it is') : null,
-        cut ? `rebuilt from its newest ${VERSIONS} changes` : null,
       ),
     ),
+    incomplete ? partial() : null,
     h(Body, { e: b, io: still, ctx: {}, got: {} }),
     h(Facts, { e: b, io: still, ctx: { notes: new Map() }, got: {} }),
     h(History, { e, io, notes: new Map() }),
