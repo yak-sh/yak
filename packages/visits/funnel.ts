@@ -176,18 +176,23 @@ export let signupSourceFacts = (
   ['First apps', String(counts.apps)],
 ]
 
-/** How long the waits for a game that ended one way took, in seconds: half
- * took `half` or less, and nine in ten `most` or less. */
+/** The waits for a game that began (`play_tapped`), or that ended one way, on
+ * a phone or on anything else, and how long they took in seconds: half took
+ * `half` or less, and nine in ten `most` or less. */
 export type FunnelWait = {
   step: string
+  phone: boolean
   n: number
   half: number
   most: number
 }
 
-/// waitSays({ step: 'play_ready', n: 8, half: 4.2, most: 11 }) -> 'half within 4.2 s, nine in ten within 11 s (8 counted)'
-export let waitSays = ({ n, half, most }: FunnelWait): string =>
-  `half within ${half} s, nine in ten within ${most} s (${n} counted)`
+/// waitSays({ step: 'play_tapped', phone: true, n: 9, half: 0, most: 0 }) -> '9'
+/// waitSays({ step: 'play_ready', phone: true, n: 8, half: 4.2, most: 11 }) -> '8, half within 4.2 s, nine in ten within 11 s'
+export let waitSays = ({ step, n, half, most }: FunnelWait): string =>
+  step == 'play_tapped'
+    ? String(n)
+    : `${n}, half within ${half} s, nine in ten within ${most} s`
 
 export type Funnel = {
   /** Where the window starts, as an ISO time; it runs to now. */
@@ -355,7 +360,7 @@ export let funnelLines = (f: Funnel): string[] => {
     `People since ${f.since}:`,
     ...f.steps.map(count),
     ...group(
-      'Seconds from tapping Play:',
+      'From tapping Play, phones apart:',
       f.waits ?? [],
       (w) => `  ${waitOf(w)}: ${waitSays(w)}`,
     ),
@@ -531,9 +536,11 @@ export let STEPS = [
 
 export type Step = typeof STEPS[number]['name']
 
-/** What a wait's step is called. */
+/** What a wait's step is called, and what it was on. */
 export let waitOf = (w: FunnelWait): string =>
-  STEPS.find((s) => s.name == w.step)?.say ?? w.step
+  `${w.phone ? 'Phones' : 'Not phones'}, ${
+    STEPS.find((s) => s.name == w.step)?.say ?? w.step
+  }`
 
 /** A stranger's way, stage by stage, each one step, and the stage it is a
  * share of: a visit to the home page, then by either of two doors, a build

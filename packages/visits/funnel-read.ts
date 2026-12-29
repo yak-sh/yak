@@ -145,27 +145,34 @@ export let bySpace = async (
     .sort((a, b) => b.n - a.n || b.loaded - a.loaded)
 }
 
+// Where a step comes in the order a person meets them.
+let placed = (step: string) => STEPS.findIndex((s) => s.name == step)
+
 /**
- * How long waits took, by how each ended, from the count at each number of
- * seconds: the seconds half of them, and nine in ten, had ended by.
+ * The waits begun, and how long they took by how each ended, phones first,
+ * from the count at each number of seconds: the seconds half of them, and
+ * nine in ten, had ended by.
  *
  * @example
  * ```ts
  * import { assertEquals } from '@std/assert'
  * import { waited } from '@yaks/visits/funnel-read'
  * let rows = [
- *   { step: 'play_ready', seconds: 30, n: 1 },
- *   { step: 'play_ready', seconds: 2.5, n: '3' },
- *   { step: 'play_left', seconds: 8, n: 1 },
+ *   { step: 'play_left', device: 'other', seconds: 8, n: 1 },
+ *   { step: 'play_ready', device: 'phone', seconds: 30, n: 1 },
+ *   { step: 'play_ready', device: 'phone', seconds: 2.5, n: '3' },
+ *   { step: 'play_tapped', device: 'phone', seconds: 0, n: 5 },
  * ]
  * assertEquals(waited(rows), [
- *   { step: 'play_ready', n: 4, half: 2.5, most: 30 },
- *   { step: 'play_left', n: 1, half: 8, most: 8 },
+ *   { step: 'play_tapped', phone: true, n: 5, half: 0, most: 0 },
+ *   { step: 'play_ready', phone: true, n: 4, half: 2.5, most: 30 },
+ *   { step: 'play_left', phone: false, n: 1, half: 8, most: 8 },
  * ])
  * ```
  */
 export let waited = (rows: Record<string, unknown>[]): FunnelWait[] =>
-  [...Map.groupBy(rows, (r) => String(r.step))].map(([step, all]) => {
+  [...Map.groupBy(rows, (r) => `${r.step} ${r.device}`)].map(([key, all]) => {
+    let [step, device] = key.split(' ')
     let took = all.map((r) => ({
       s: Number(r.seconds) || 0,
       n: Number(r.n) || 0,
@@ -175,8 +182,16 @@ export let waited = (rows: Record<string, unknown>[]): FunnelWait[] =>
       let past = 0
       return took.find((t) => (past += t.n) >= n * share)?.s ?? 0
     }
-    return { step, n, half: by(0.5), most: by(0.9) }
-  })
+    return {
+      step,
+      phone: device == 'phone',
+      n,
+      half: by(0.5),
+      most: by(0.9),
+    }
+  }).sort((a, b) =>
+    Number(b.phone) - Number(a.phone) || placed(a.step) - placed(b.step)
+  )
 
 let split = <S extends string>(
   rows: Record<string, unknown>[],

@@ -103,7 +103,8 @@ export type Taker = 'signed_in' | 'owner_network' | 'untold'
  * (@yaks/platform/bots) says `test` where a view says who asked, so it is
  * counted apart from a person's. A step with `seconds`, how long a game was
  * waited for (./funnel-step.ts `played`), says only that number after the
- * status, its page and who asked in a word: no country, site or campaign.
+ * status, its page, who asked in a word and, where a click names its button,
+ * `phone` or `other`: no country, site or campaign.
  */
 export let stepOf = (
   step: string,

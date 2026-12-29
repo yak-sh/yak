@@ -117,7 +117,7 @@ let counts = (f: Funnel) =>
       ]),
     ),
     section(
-      'Seconds from tapping Play',
+      'From tapping Play, phones apart',
       f.waits?.map((w) => [waitOf(w), waitSays(w)]),
     ),
     section(

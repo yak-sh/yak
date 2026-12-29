@@ -20,7 +20,7 @@ import { arrival, cameFrom, checked } from './platform-arrival.ts'
 import { PAGE } from '@yaks/platform/routes'
 import { VARIANTS } from './variant.ts'
 import { stepOf, type Taker, type Visited } from './view-point.ts'
-import { isPerson } from './visitor.ts'
+import { isPerson, isPhone } from './visitor.ts'
 
 /** Where steps are written; unbound, none is. */
 export type Steps = { VIEWS?: Dataset }
@@ -244,8 +244,10 @@ let waited = (said = '') =>
  * the seconds played so far, sent as the game starts and once at each of a
  * minute and three minutes of the page showing it. A page whose game says when
  * its player can move also posts each start (`/games tapped 0`) and how its
- * wait ended (`/games ready 12.3`), kept as a step, a page and that number
- * (./view-point.ts `stepOf`). It says nothing of who
+ * wait ended (`/games ready 12.3`), kept as a step, a page, that number and
+ * whether it was a phone (./view-point.ts `stepOf`). That post carries no
+ * cookie and nobody is looked up for it, so somebody signed in counts with
+ * strangers; one from an agent's check ends in `test` and counts apart. It says nothing of who
  * played or what they did. Apart when it is no stranger's; any other post is
  * answered alike and counts nothing.
  */
@@ -256,11 +258,25 @@ export let played = async (
   if (req.method != 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 })
   }
-  let [path = '', said = '', took] = (await req.text()).slice(0, 96).split(' ')
+  let [path = '', said = '', took, mark] = (await req.text()).slice(0, 96)
+    .split(' ')
   let page = homeAt(path, mount), seconds = waited(took)
   let name = seconds == null ? PLAYS.get(said) : WAITS.get(said)
   if (page && name && ours(req, env)) {
-    step(env, name, req, { page: page.name, taker: await taker(req), seconds })
+    let test = mark == 'test'
+    let phone = isPhone(req.headers.get('user-agent') ?? '')
+    step(
+      env,
+      name,
+      req,
+      seconds == null ? { page: page.name, taker: await taker(req) } : {
+        page: page.name,
+        seconds,
+        button: phone ? 'phone' : 'other',
+        test,
+        kept: test,
+      },
+    )
   }
   return new Response(null, { status: 204 })
 }

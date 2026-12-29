@@ -576,10 +576,11 @@ test("visits from before the owner's network was told apart are never strangers'
 test('a game started on a landing page and each mark of its play is counted under the page, with nothing of who played', async () => {
   let views = dataset()
   let env = { VIEWS: views }
+  let looked = 0
   let post = (body: string, headers: Record<string, string> = {}) =>
     steps.played(
       new Request(`https://yaks.app${steps.PLAYED}`, beacon(body, headers)),
-      { env, taker: () => Promise.resolve(undefined) },
+      { env, taker: () => Promise.resolve(void looked++) },
     )
   for (let body of ['/games 0', '/games 60', '/games 180']) await post(body)
   assertEquals(
@@ -590,8 +591,10 @@ test('a game started on a landing page and each mark of its play is counted unde
       ['played_3m', 'browser', 'games'],
     ],
   )
-  // One start's tap and how its wait ended: a step, the page and a number,
-  // with no country, site or campaign beside them.
+  assertEquals(looked, 3)
+  // One start's tap and how its wait ended: a step, the page, a number and
+  // whether it was a phone, with no country, site or campaign beside them, and
+  // nobody looked up.
   for (let said of ['tapped 0', 'ready 12.3', 'stopped 4', 'left 99999']) {
     await post(`/games ${said}`)
   }
@@ -600,10 +603,22 @@ test('a game started on a landing page and each mark of its play is counted unde
     ([['tapped', 0], ['ready', 12.3], ['stopped', 4], ['left', 3600]] as const)
       .map(([how, seconds]) => ({
         indexes: [FUNNEL],
-        blobs: ['', `play_${how}`, '', '', '', 'browser', '', '', 'games'],
+        blobs: ['', `play_${how}`, '', '', '', 'browser', '', 'other', 'games'],
         doubles: [0, seconds],
       })),
   )
+  await post('/games ready 9', {
+    'user-agent':
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1',
+  })
+  // An agent's check says so itself, whatever browser it drives.
+  await post('/games ready 9 test', { 'user-agent': 'HeadlessChrome/159' })
+  await post('/games ready 9', { 'user-agent': 'HeadlessChrome/159' })
+  assertEquals(
+    views.points.splice(0).map((p) => [p.blobs![5], p.blobs![7]]),
+    [['browser', 'phone'], ['test', 'other']],
+  )
+  assertEquals(looked, 3)
   for (let said of ['ready', 'ready -1', 'ready 1.23', 'ready ada', 'ada 1']) {
     await post(`/games ${said}`)
   }

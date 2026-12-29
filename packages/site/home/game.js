@@ -13,7 +13,8 @@
 // those seconds, and nothing of the browser or the person.
 //
 // Where the game says when its player can first move (`data-play-ready`), the
-// page also counts each start and the one way its wait ended (`waiting`).
+// page also counts each start and the one way its wait ended (`waiting`),
+// posted with no cookie (`waitPost`).
 
 /** The seconds of play the page says. */
 export let MARKS = [0, 60, 180]
@@ -21,12 +22,32 @@ export let MARKS = [0, 60, 180]
 /** The marks passed going from `was` seconds played to `now`. */
 export let passed = (was, now) => MARKS.filter((m) => m > was && m <= now)
 
+/** The post that counts a wait: the page's path, how it stands and the
+ * seconds, and `test` from an agent's check, which the page's own address or
+ * an automated browser says. It carries no cookie, and of the page's address
+ * only its origin, so nothing in it says whose it is. */
+export let waitPost = (said, { pathname, search }, automated = false) => {
+  let test = automated ||
+    new URLSearchParams(search).get('utm_source') == 'agent-check'
+  return {
+    method: 'POST',
+    body: [pathname, ...said, ...test ? ['test'] : []].join(' '),
+    credentials: 'omit',
+    referrerPolicy: 'origin',
+    keepalive: true,
+  }
+}
+
 let sent = (root) => {
   let doc = root.ownerDocument
   let at = doc.querySelector('script[data-yak-at]')?.dataset.yakAt || '/'
   let to = new URL(`${at}api/played`, location.href).href
   return (...said) => {
-    let body = [location.pathname, ...said].join(' ')
+    if (said.length > 1) {
+      fetch(to, waitPost(said, location, navigator.webdriver)).catch(() => {})
+      return
+    }
+    let body = `${location.pathname} ${said[0]}`
     navigator.sendBeacon?.(to, body) ||
       fetch(to, { method: 'POST', body, keepalive: true }).catch(() => {})
   }

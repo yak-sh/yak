@@ -278,15 +278,21 @@ export let queries = (
       limit: lit(TOP * FOLLOWS.length),
     })
 
-  // How a wait for a game can end.
-  let ENDS = ['play_ready', 'play_stopped', 'play_left'] as const
+  // A wait for a game begun, and each way it can end.
+  let WAITS = ['play_tapped', 'play_ready', 'play_stopped', 'play_left']
 
-  /** How many waits for a game ended each way after each number of seconds. */
+  /** How many waits for a game began, and ended each way after each number of
+   * seconds, on a phone and on anything else. */
   let waits = (since: Date, dataset = DATASET) =>
     select({
-      cols: [as(STEP, 'step'), as(col(SECONDS), 'seconds'), N],
-      ...over(since, dataset, people, among(STEP, ENDS.map(lit))),
-      group: [col('step'), col('seconds')],
+      cols: [
+        as(STEP, 'step'),
+        as(col(BUTTON), 'device'),
+        as(col(SECONDS), 'seconds'),
+        N,
+      ],
+      ...over(since, dataset, people, among(STEP, WAITS.map(lit))),
+      group: [col('step'), col('device'), col('seconds')],
     })
 
   let between = (since: Date, until: Date, dataset = DATASET) =>

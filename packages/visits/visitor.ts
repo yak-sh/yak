@@ -129,6 +129,16 @@ let crawls = (cf: Visited['cf']) =>
   NETWORKS.asns.has(cf?.asn ?? 0) ||
   NETWORKS.orgs.test(cf?.asOrganization ?? '')
 
+/// isPhone('Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148') -> true
+/// isPhone('Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36') -> true
+/// isPhone('Mozilla/5.0 (Linux; Android 15; SM-X910) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36') -> false
+/// isPhone('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15') -> false
+/** Whether a user agent is a phone's, told as an app's opening is
+ * (@yaks/serving/open-script): a tablet is not one. */
+export let isPhone = (ua: string): boolean =>
+  !/iPad|Tablet|Android(?!.*Mobile)/i.test(ua) &&
+  /Mobile|iPhone|Android/i.test(ua)
+
 /**
  * What kind of client asked for a page: `verified`, `agent`, `bot` or
  * `browser` — the only thing kept of its user agent and its network. An

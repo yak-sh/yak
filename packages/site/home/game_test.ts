@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { passed, play, READY } from './game.js'
+import { passed, play, READY, waitPost } from './game.js'
 
 test('a mark of play is said once, as the seconds pass it', () => {
   assertEquals(passed(-1, 0), [0])
@@ -132,4 +132,21 @@ test('no wait is counted for a game that does not say when its player can move',
   p.win.dispatchEvent(new Event('pagehide'))
   p.stop()
   assertEquals(p.said, [[0]])
+})
+
+test("a wait is posted with no cookie or query, and an agent's check says so", () => {
+  let at = (search: string) => ({ pathname: '/games', search })
+  let post = waitPost(['ready', 12.3], at('?utm_source=x&fbclid=abc'))
+  assertEquals(
+    [post.body, post.credentials, post.referrerPolicy],
+    ['/games ready 12.3', 'omit', 'origin'],
+  )
+  assertEquals(
+    waitPost(['tapped', 0], at('?utm_source=agent-check')).body,
+    '/games tapped 0 test',
+  )
+  assertEquals(
+    waitPost(['tapped', 0], at(''), true).body,
+    '/games tapped 0 test',
+  )
 })
