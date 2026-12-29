@@ -1,7 +1,6 @@
 // Defaults may change without redirecting recorded calls or process handles.
 import { equal, ok, test, throws } from '@yaks/testing'
 import { graph, mint, Refused } from '@yaks/graph'
-import { derivedEid } from '@yaks/graph/identity'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel'
@@ -135,7 +134,7 @@ test('shell records its target and recovery wait and stop keep the original work
 })
 
 // A command still running when its worker leaves, then taken up by the next.
-let moved = async (launcher?: string) => {
+let moved = async () => {
   let f = await fixture()
   let by: (string | undefined)[] = []
   let leaving = new AbortController(), ended = false
@@ -158,12 +157,6 @@ let moved = async (launcher?: string) => {
       }),
   }).find((t) => t.name == 'shell')!
   let ctx = { session: f.session, call: { entity: { eid: f.call } } }
-  if (launcher) {
-    await f.g.apply([{
-      entity: { eid: launcher == 'second' ? second(f.call) : launcher },
-      call: { args: { command: 'pwd', workspace: f.a, cwd: '/a/sub' } },
-    }])
-  }
   let put = await throws(() =>
     Promise.resolve(shell.run({ command: 'pwd' }, {
       ...ctx,
@@ -175,16 +168,12 @@ let moved = async (launcher?: string) => {
   let said = await shell.run({ command: 'pwd' }, ctx)
   return { put: put.message, by, said, call: f.call, process: f.process }
 }
-let second = (call: string) => derivedEid('workspace effect|' + call)
-let handed = await moved(), inflight = await moved('second')
+let handed = await moved()
 
 test('a command whose worker leaves is put down, and the next worker reads it', () => {
   equal(handed.put, 'leaving')
   equal(handed.by, [handed.call, handed.call])
   equal(handed.said, `process ${handed.process} exited 0`)
-})
-test('a command launched by a second call is read by that call, not launched again', () => {
-  equal(inflight.by, [second(inflight.call), second(inflight.call)])
 })
 test('missing targets never fall back to local execution', async () => {
   await throws(() => targetFor(missing.g, undefined, {}))

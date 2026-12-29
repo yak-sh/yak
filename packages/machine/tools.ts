@@ -27,7 +27,6 @@ export type Tool = {
   defers?: (call: Bundle) => boolean | Promise<boolean>
 }
 import { type Comp, type Graph, Refused } from '@yaks/graph'
-import { derivedEid } from '@yaks/graph/identity'
 import {
   byWorkspace,
   processWorkspace,
@@ -479,27 +478,13 @@ export let shellReceipt = async (
 }
 
 // Where a call launched its command, read from the process that names it, so a
-// home changed since never redirects it. `call` is the id it was launched by.
+// home changed since never redirects it.
 let launched = async (g: Graph, call: string) => {
   let [row] = await g.read(
     line`.process.request=${call}&.limit=1&.fields=process`,
   )
   let at = row?.process as Comp | undefined
-  if (at) {
-    return { call, workspace: String(at.workspace), cwd: String(at.cwd) }
-  }
-  // For now: a command launched before calls ran their own tools was launched
-  // by a second call, whose arguments hold its target.
-  let second = derivedEid('workspace effect|' + call)
-  let args = ((await g.get([second], ['call']))[0]?.call as Comp | undefined)
-    ?.args as Comp | undefined
-  if (args?.workspace && args.cwd) {
-    return {
-      call: second,
-      workspace: String(args.workspace),
-      cwd: String(args.cwd),
-    }
-  }
+  if (at) return { workspace: String(at.workspace), cwd: String(at.cwd) }
 }
 
 /** Bind tools to graph targets. The call keeps the arguments its writer gave,
@@ -551,12 +536,7 @@ export let workspaceTools = (
         let answer = await machineOperations(
           await workspaces.connect(target.workspace),
           { ...o, cwd: () => target.cwd },
-        )[declaration.name](
-          args,
-          ctx && prior
-            ? { ...ctx, call: { ...ctx.call, entity: { eid: prior.call } } }
-            : ctx,
-        )
+        )[declaration.name](args, ctx)
         let waited = ['shell', 'wait'].includes(declaration.name) &&
           answer.value
         if (waited && !waited.exit) ctx?.signal?.throwIfAborted()
@@ -571,7 +551,7 @@ export let workspaceTools = (
             }
             return await shellReceipt(
               await workspaces.connect(at.workspace),
-              at.call,
+              ctx.call.entity.eid,
               o.lines,
             ) ??
               'Shell execution has no process receipt; inspect before retrying.'
