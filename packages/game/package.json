@@ -11,6 +11,7 @@
     "./vocab": "./vocab.ts",
     "./ui": "./ui.ts",
     "./page": "./page.ts",
+    "./loading": "./loading.ts",
     "./friends": "./friends.ts",
     "./room": "./room.ts",
     "./rooms": "./rooms.ts",
@@ -39,6 +40,9 @@
       "browser"
     ],
     "./page": [
+      "browser"
+    ],
+    "./loading": [
       "browser"
     ],
     "./friends": [

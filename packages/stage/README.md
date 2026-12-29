@@ -310,6 +310,11 @@ bank.make('wolf-1', { dur: 0.5, loud: 1, play: (out) => bark(out) })
 clip is unavailable. `/bus` is a volume control per kind of sound: the app
 supplies the setting and, through `save`, persists it.
 
+A clip is decoded whole, about 0.4 MB for each second of stereo, so keep clips
+short. `song(ctx, into)` from `/song` streams a long recording instead: `play`
+starts one in place of any other, and `wake`, called from a press's handler,
+starts one the browser held back.
+
 ```ts
 import { bus, duckLevel } from '@yaks/stage/bus'
 import { audible, blendLoop } from '@yaks/stage/samples'

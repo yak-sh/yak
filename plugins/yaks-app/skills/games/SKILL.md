@@ -638,6 +638,18 @@ For voxels, build each mesh from boxes the app authors:
 those meshes to the scene. The compiler shares the same Three.js module across
 the scene and these packages.
 
+### Memory on a phone
+
+A phone ends a page that holds too much memory, and the page gets no error to
+report. Stream music with `song(ctx, into)` from `@yaks/stage/song`: three
+minutes of stereo decoded whole is about 65 MB. In a streamed voxel world, give
+a phone one worker (`size: 1` on `pool`), a shorter sight and nearer `rings` on
+`streamer`, so fewer chunks are held at the finest detail.
+
+`loading({ say })` from `@yaks/game/loading` tells you about a page that died
+this way: call it first, call what it returns once the player can move, and the
+next open says `died` with the seconds the last one had loaded for.
+
 ## Recovering lost writes without charging twice
 
 There are two different failures to handle:

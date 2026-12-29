@@ -15,7 +15,7 @@ import { type Dataset, write } from '@yaks/cloudflare/analytics-engine'
 import { caught } from '@yaks/workerd/defects'
 import { isFleetAddress } from '@yaks/platform/bots'
 import { CTAS, type Step } from './funnel.ts'
-import { fromOurs, type Host } from '@yaks/platform/host'
+import { fromOurs, type Host, spaceHost } from '@yaks/platform/host'
 import { arrival, cameFrom, checked } from './platform-arrival.ts'
 import { PAGE } from '@yaks/platform/routes'
 import { VARIANTS } from './variant.ts'
@@ -102,6 +102,10 @@ export type StepDoor = {
 // post was sent to, which a browser with no `Sec-Fetch-Site` says by `Origin`.
 let ours = (req: Request, env: Host) =>
   fromOurs(req, env) || req.headers.get('origin') == new URL(req.url).origin
+
+// Whether the game a home page opens sent a post, from its space's own host.
+let fromGame = (req: Request, env: Host, space?: string) =>
+  !!space && req.headers.get('origin') == `https://${spaceHost(env, space)}`
 
 // A page's path as the apex has it, from its path under `mount`.
 let unmounted = (path: string, mount = '/') =>
@@ -211,8 +215,8 @@ export let typed = async (
 }
 
 /** Where a landing page's script (@yaks/site home/game.js) posts that the game
- * it opens with was started, how the wait for it ended, and that it is still
- * being played. */
+ * it opens was started, and where that game's own page posts how the wait for
+ * it ended (@yaks/game/loading). */
 export let PLAYED = '/api/played'
 
 // The seconds of play a page says, and the step each is.
@@ -223,12 +227,14 @@ let PLAYS = new Map<string, Step>([
 ])
 
 // What a page says of one start of the game, each with the seconds since the
-// tap: the tap itself, then the one way the wait for it ended.
+// tap: the tap itself, then the one way the wait for it ended. A page that died
+// is said by the next one opened in that browser.
 let WAITS = new Map<string, Step>([
   ['tapped', 'play_tapped'],
   ['ready', 'play_ready'],
   ['stopped', 'play_stopped'],
   ['left', 'play_left'],
+  ['died', 'play_died'],
 ])
 
 // The longest wait kept as it was: an hour, past which it says only that.
@@ -242,9 +248,9 @@ let waited = (said = '') =>
  * Count a game started in place on a landing page, and how long it was
  * played: a browser's post, from a page of ours, of the page's own path and
  * the seconds played so far, sent as the game starts and once at each of a
- * minute and three minutes of the page showing it. A page whose game says when
- * its player can move also posts each start (`/games tapped 0`) and how its
- * wait ended (`/games ready 12.3`), kept as a step, a page, that number and
+ * minute and three minutes of the page showing it. The page also posts each
+ * start (`/games tapped 0`), and the game, from its own space's host (./variant.ts
+ * `plays`), how the wait ended (`/games ready 12.3`, `/games died 18`), kept as a step, a page, that number and
  * whether it was a phone (./view-point.ts `stepOf`). That post carries no
  * cookie and nobody is looked up for it, so somebody signed in counts with
  * strangers; one from an agent's check ends in `test` and counts apart. It says nothing of who
@@ -262,7 +268,10 @@ export let played = async (
     .split(' ')
   let page = homeAt(path, mount), seconds = waited(took)
   let name = seconds == null ? PLAYS.get(said) : WAITS.get(said)
-  if (page && name && ours(req, env)) {
+  // A game's page says only how its own wait ended.
+  let game = seconds != null && said != 'tapped' &&
+    fromGame(req, env, page?.plays)
+  if (page && name && (ours(req, env) || game)) {
     let test = mark == 'test'
     let phone = isPhone(req.headers.get('user-agent') ?? '')
     step(

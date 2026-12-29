@@ -5,8 +5,9 @@
 // is kept with their arrival (arrival.ts), and the steps they take after count
 // under it. Nothing here imports anything, so yak-front (front/) holds it.
 
-/** One home page: its name in the funnel and where Site keeps it. */
-export type Variant = { name: string; path: string }
+/** One home page: its name in the funnel, where Site keeps it, and the space
+ * whose game it opens, if any. */
+export type Variant = { name: string; path: string; plays?: string }
 
 /** The page that pitches the Operator (site/operator.tsx). */
 export let OPERATOR = '/operator'
@@ -19,7 +20,7 @@ export let VARIANTS: Variant[] = [
   { name: 'church', path: '/churches' },
   { name: 'organization', path: '/organizations' },
   { name: 'township', path: '/townships' },
-  { name: 'games', path: '/games' },
+  { name: 'games', path: '/games', plays: 'yourname' },
   { name: 'club', path: '/clubs' },
   { name: 'superpowers', path: '/superpowers' },
 ]

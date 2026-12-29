@@ -595,12 +595,17 @@ test('a game started on a landing page and each mark of its play is counted unde
   // One start's tap and how its wait ended: a step, the page, a number and
   // whether it was a phone, with no country, site or campaign beside them, and
   // nobody looked up.
-  for (let said of ['tapped 0', 'ready 12.3', 'stopped 4', 'left 99999']) {
+  for (
+    let said of ['tapped 0', 'ready 12.3', 'stopped 4', 'left 99999', 'died 18']
+  ) {
     await post(`/games ${said}`)
   }
   assertEquals(
     views.points.splice(0),
-    ([['tapped', 0], ['ready', 12.3], ['stopped', 4], ['left', 3600]] as const)
+    ([['tapped', 0], ['ready', 12.3], ['stopped', 4], ['left', 3600], [
+      'died',
+      18,
+    ]] as const)
       .map(([how, seconds]) => ({
         indexes: [FUNNEL],
         blobs: ['', `play_${how}`, '', '', '', 'browser', '', 'other', 'games'],
@@ -622,6 +627,18 @@ test('a game started on a landing page and each mark of its play is counted unde
   for (let said of ['ready', 'ready -1', 'ready 1.23', 'ready ada', 'ada 1']) {
     await post(`/games ${said}`)
   }
+  // The game's own page, on its space's host, says how its wait ended and
+  // nothing else; no other space's page does.
+  let from = (space: string) => ({
+    'sec-fetch-site': 'same-site',
+    origin: `https://${space}.yaks.app`,
+  })
+  await post('/games died 18', from('yourname'))
+  assertEquals(views.points.splice(0).map((p) => p.blobs![1]), ['play_died'])
+  await post('/games tapped 0', from('yourname'))
+  await post('/games 60', from('yourname'))
+  await post('/churches died 18', from('yourname'))
+  await post('/games died 18', from('ada'))
   // Another count of seconds, a page that is no home page, another site's.
   await post('/games 61')
   await post('/pricing 0')

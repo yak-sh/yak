@@ -118,6 +118,16 @@ equal(sent, [[{ entity, trail: { x: 9 } }]])
 front.close()
 ```
 
+## Loading
+
+A phone ends a page that holds too much memory, and the page gets no error to
+report. `loading({ say })` from `@yaks/game/loading`, called before anything
+large is made, keeps the seconds loaded so far in the browser's storage and
+nothing else. Call what it returns once the player can move: it clears that mark
+and says `ready` with the seconds. An open that finds a mark says `died` with
+the seconds the last one had reached. Leaving or hiding the page clears it. The
+game decides where `say` sends them.
+
 ## Friends
 
 A player's yaks.app friends, and inviting one, are every app's:

@@ -32,13 +32,13 @@ let within = (c: number, per: number) => per == Infinity || (c >= 0 && c < per)
 
 // The detail a chunk this far off is drawn at, given the one it has: kept
 // while it is within SLACK of its own ring.
-let detail = (d: number, has?: number) => {
+let detail = (d: number, has?: number, rings = RINGS) => {
   if (has != null) {
-    let inner = RINGS[has - 1] ?? -Infinity, outer = RINGS[has] ?? Infinity
+    let inner = rings[has - 1] ?? -Infinity, outer = rings[has] ?? Infinity
     if (d >= inner - SLACK && d < outer + SLACK) return has
   }
-  let i = RINGS.findIndex((r) => d < r)
-  return i < 0 ? RINGS.length : i
+  let i = rings.findIndex((r) => d < r)
+  return i < 0 ? rings.length : i
 }
 
 /**
@@ -46,7 +46,7 @@ let detail = (d: number, has?: number) => {
  * metres, at its detail, and each drawn one still within `sight` and SLACK,
  * at the detail it has unless it strayed past its ring. `has` says what a
  * chunk is drawn at now; `per`, when the world has edges, keeps to chunks 0
- * to `per` − 1 each way.
+ * to `per` − 1 each way; `rings` draws its own distances in place of `RINGS`.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -69,6 +69,7 @@ export let wanted = (
   sight: number,
   has: (ci: number, ck: number) => number | undefined,
   per = Infinity,
+  rings: number[] = RINGS,
 ): Want[] => {
   let r = Math.ceil((sight + SLACK) / chunkSize)
   let fi = Math.floor(x / chunkSize), fk = Math.floor(z / chunkSize)
@@ -78,7 +79,7 @@ export let wanted = (
       if (!within(ci, per) || !within(ck, per)) continue
       let d = gap(chunkSize, x, z, ci, ck), now = has(ci, ck)
       if (d < sight || (now != null && d < sight + SLACK)) {
-        out.push({ ci, ck, lod: detail(d, now), d })
+        out.push({ ci, ck, lod: detail(d, now, rings), d })
       }
     }
   }
@@ -103,6 +104,9 @@ export type Streaming<C, D> = {
   first: number
   /** where the page looks from, and how far it sees */
   view: () => [x: number, z: number, sight: number]
+  /** how near each detail is drawn, `RINGS` unless given: nearer rings hold
+   * less, for a phone */
+  rings?: number[]
   /** make chunk (ci, ck) at a detail, off the page's thread */
   make: (ci: number, ck: number, lod: number) => Promise<C>
   prepare: (made: C, want: { ci: number; ck: number; lod: number }) => Next<D>
@@ -152,8 +156,17 @@ export type Streamer<D> = {
  * ```
  */
 export let streamer = <C, D>(
-  { size, capacity, first, view, make, prepare, drop, report = reportError }:
-    Streaming<C, D>,
+  {
+    size,
+    capacity,
+    first,
+    view,
+    rings,
+    make,
+    prepare,
+    drop,
+    report = reportError,
+  }: Streaming<C, D>,
 ): Streamer<D> => {
   type Held = { lod: number; rev: number; value: D }
   let drawn = new Map<string, Held>()
@@ -212,6 +225,8 @@ export let streamer = <C, D>(
       z,
       sight,
       (ci, ck) => drawn.get(key(ci, ck))?.lod,
+      undefined,
+      rings,
     )
     wants = new Map(list.map((c) => [key(c.ci, c.ck), c]))
     for (let k of drawn.keys()) if (!wants.has(k)) leave(k)

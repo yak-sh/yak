@@ -175,8 +175,9 @@ the root.
 `@yaks/voxel/stream`'s `wanted` lists the chunks to draw, nearest first. Give it
 the chunk's side in metres, the focus, the sight distance and each chunk's
 current detail. `RINGS` and `COARSER` describe the detail levels; a margin keeps
-chunks on a ring or sight boundary from flickering. An optional last argument
-bounds a world to chunks zero through that many minus one.
+chunks on a ring or sight boundary from flickering. An optional sixth argument
+bounds a world to chunks zero through that many minus one, and a seventh draws
+rings of its own in place of `RINGS`.
 
 ```ts
 import { wanted } from '@yaks/voxel/stream'
@@ -193,6 +194,10 @@ wanted, and hands what comes back to the game's `prepare`, whose `show` draws it
 in place of what was there. `drop` lets go of a chunk left behind. Call `tick`
 each frame; `near()` waits for the ground around the focus, and `refresh` makes
 stale chunks again while the old ones stay drawn.
+
+On a phone, pass `streamer` nearer `rings`, a shorter sight and a pool of `size`
+1: the finest chunks hold most of the memory, and each worker keeps a heap of
+its own.
 
 ## Charts
 

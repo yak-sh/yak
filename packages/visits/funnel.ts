@@ -459,8 +459,9 @@ export let STEPS = [
     of: 'home_loaded',
   },
   // Each start, a page's second as well as its first, and how the wait for the
-  // game ended (home/game.js `waiting`). A start with none of the three is one
-  // still waiting, or a page that ended before it could say.
+  // game ended (@yaks/game/loading). A page that died is counted when that
+  // browser next opens the page; a start with no ending is one still waiting,
+  // or one whose browser has not been back.
   { name: 'play_tapped', say: 'Times Play was tapped' },
   {
     name: 'play_ready',
@@ -475,6 +476,11 @@ export let STEPS = [
   {
     name: 'play_left',
     say: 'Pages left before the player could move',
+    of: 'play_tapped',
+  },
+  {
+    name: 'play_died',
+    say: 'Pages the browser ended before the player could move',
     of: 'play_tapped',
   },
   { name: 'played_1m', say: 'Games played for a minute', of: 'played' },

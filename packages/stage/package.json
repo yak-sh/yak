@@ -15,6 +15,7 @@
     "./bus": "./bus.ts",
     "./sound": "./sound.ts",
     "./samples": "./samples.ts",
+    "./song": "./song.ts",
     "./fx": "./fx.ts",
     "./air": "./air.ts",
     "./scene": "./scene.ts",
@@ -55,6 +56,9 @@
       "browser"
     ],
     "./samples": [
+      "browser"
+    ],
+    "./song": [
       "browser"
     ],
     "./fx": [

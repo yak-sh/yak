@@ -279,7 +279,13 @@ export let queries = (
     })
 
   // A wait for a game begun, and each way it can end.
-  let WAITS = ['play_tapped', 'play_ready', 'play_stopped', 'play_left']
+  let WAITS = [
+    'play_tapped',
+    'play_ready',
+    'play_stopped',
+    'play_left',
+    'play_died',
+  ]
 
   /** How many waits for a game began, and ended each way after each number of
    * seconds, on a phone and on anything else. */

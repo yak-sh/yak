@@ -54,3 +54,14 @@ test('a stale chunk stays drawn until its replacement is ready', async () => {
   s.dispose()
   assertEquals(dropped, [1, 2, 9])
 })
+
+test('nearer rings draw fewer chunks finely and cover the same ground', () => {
+  let of = (rings?: number[]) =>
+    wanted(16, 8, 8, 70, () => undefined, undefined, rings)
+  let usual = of(), near = of([16, 40])
+  let cells = (list: typeof usual) => list.map((c) => `${c.ci} ${c.ck}`).sort()
+  assertEquals(cells(near), cells(usual))
+  let fine = (list: typeof usual) => list.filter((c) => c.lod == 0)
+  assertEquals(fine(near).every((c) => c.d < 16), true)
+  assertEquals(fine(near).length < fine(usual).length, true)
+})
