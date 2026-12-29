@@ -84,13 +84,17 @@ export type Backup = {
 }
 
 // The receipts door writes `backup-receipts` and the monitor's pass writes the
-// other two keys, so neither overwrites what the other just wrote.
+// other two keys, so neither overwrites what the other just wrote. A named copy
+// keeps the same three of its own.
 type Nights = Record<string, Receipt>
 let RECEIPTS = 'backup-receipts'
 // Every night up to this one has been looked at.
 let CHECKED = 'backup-checked'
 // The day the root's expiry was last reported.
 let WARNED = 'backup-warned'
+// The named copies, each with its first night, which only the door writes.
+let COPIES = 'backup-copies'
+let keyed = (key: string, copy?: string) => copy ? `${key}|${copy}` : key
 // Roots expire within weeks: an older night says nothing to act on.
 let KEPT = 40
 let DAY = 86_400_000
@@ -136,10 +140,11 @@ export let received = async (
     'Tracker.backup',
   ),
 ) => {
-  let { night, status, missing, reason } = receipt
+  let { copy, night, status, missing, reason } = receipt
   // Told before it is kept: a night whose failure the tracker could not take
   // stays without a receipt, so it is still reported as missing.
-  if (status != 'complete' && epoch && night >= epoch) {
+  // A named copy's host has already reported what went wrong, in more detail.
+  if (!copy && status != 'complete' && epoch && night >= epoch) {
     await failing(tracker, context, now)(
       `tracker|backup|${status}`,
       `Backup of the night of ${night} ${status}` +
@@ -148,11 +153,15 @@ export let received = async (
       `tracker|backup-receipt|${night}|${status}|${missing}|${reason}`,
     )
   }
-  let nights = await storage.get<Nights>(RECEIPTS) ?? {}
+  let key = keyed(RECEIPTS, copy)
+  let nights = await storage.get<Nights>(key) ?? {}
   let held = nights[night]
   if (!held || RANK[status] >= RANK[held.status]) {
-    await storage.put(RECEIPTS, latest({ ...nights, [night]: receipt }))
+    await storage.put(key, latest({ ...nights, [night]: receipt }))
   }
+  if (!copy) return
+  let copies = await storage.get<Record<string, string>>(COPIES) ?? {}
+  if (!copies[copy]) await storage.put(COPIES, { ...copies, [copy]: night })
 }
 
 // What the receipts leave unsaid: a night past its deadline with none, and a
@@ -162,8 +171,11 @@ let overdue = async (
   failed: ReturnType<typeof failing>,
   { storage, epoch }: Backup,
   now: number,
+  copy?: string,
 ) => {
   if (!epoch) return
+  let bug = copy ? `tracker|backup|${copy}` : 'tracker|backup'
+  let named = copy ? ` ${copy}` : ''
   if (!dated(epoch)) {
     return await failed(
       'tracker|backup|epoch',
@@ -171,11 +183,11 @@ let overdue = async (
       `tracker|backup-epoch|${epoch}`,
     )
   }
-  let nights = await storage.get<Nights>(RECEIPTS) ?? {}
+  let nights = await storage.get<Nights>(keyed(RECEIPTS, copy)) ?? {}
   // A copy has a day from its cut, which falls somewhere in its night, so its
   // receipt is due once the day after that night has ended.
   let due = day(now - 2 * DAY)
-  let checked = await storage.get<string>(CHECKED)
+  let checked = await storage.get<string>(keyed(CHECKED, copy))
   let from = [
     epoch,
     checked ? next(checked) : epoch,
@@ -184,28 +196,28 @@ let overdue = async (
   for (let night = from; night <= due; night = next(night)) {
     if (nights[night]) continue
     await failed(
-      'tracker|backup|missing',
-      `No backup receipt for the night of ${night}`,
-      `tracker|backup-missing|${night}`,
+      `${bug}|missing`,
+      `No${named} backup receipt for the night of ${night}`,
+      `${keyed('tracker|backup-missing', copy)}|${night}`,
     )
   }
-  if (from <= due) await storage.put(CHECKED, due)
+  if (from <= due) await storage.put(keyed(CHECKED, copy), due)
   let until = Object.values(nights)
     .filter((r) => r.status != 'failed' && r.night >= epoch)
-    .map((r) => r.expiresAt!).sort().at(-1)
+    .flatMap((r) => r.expiresAt ?? []).sort().at(-1)
   let today = day(now)
   if (
     !until || Date.parse(until) - now >= NOTICE ||
-    await storage.get<string>(WARNED) == today
+    await storage.get<string>(keyed(WARNED, copy)) == today
   ) return
   await failed(
-    'tracker|backup|expiry',
+    `${bug}|expiry`,
     Date.parse(until) > now
-      ? `The newest restorable backup expires at ${until}`
-      : `The newest restorable backup expired at ${until}`,
-    `tracker|backup-expiry|${today}`,
+      ? `The newest restorable${named} backup expires at ${until}`
+      : `The newest restorable${named} backup expired at ${until}`,
+    `${keyed('tracker|backup-expiry', copy)}|${today}`,
   )
-  await storage.put(WARNED, today)
+  await storage.put(keyed(WARNED, copy), today)
 }
 export let monitor = async (
   tracker: Pick<TrackerStore, 'ingest'>,
@@ -228,5 +240,11 @@ export let monitor = async (
   if (last != null && now - last > 300_000) {
     await failed('tracker|box-heartbeat', 'Box heartbeat overdue')
   }
-  if (backup) await overdue(failed, backup, now)
+  if (!backup) return
+  await overdue(failed, backup, now)
+  let { storage } = backup
+  let copies = await storage.get<Record<string, string>>(COPIES) ?? {}
+  for (let [copy, epoch] of Object.entries(copies)) {
+    await overdue(failed, { storage, epoch }, now, copy)
+  }
 }

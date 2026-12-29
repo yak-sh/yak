@@ -1,9 +1,11 @@
 // The supervisor stays outside the backup's timeout and data directory. It
 // hands the child the R2 key pair from the box's vault, and reports a failed
 // exit through the same spool as other box processes, without opening either
-// graph. A restore is a person's: it runs unbounded, and its failure is theirs
+// graph. Every night's end posts a receipt, so one that never starts is
+// noticed. A restore is a person's: it runs unbounded, and its failure is theirs
 // to read, not a tracker bug.
 import { configPath, read } from '../packages/cli/config.ts'
+import { ran } from '../packages/cli/receipt.ts'
 import { reporter, revision } from '../packages/cli/report.ts'
 import { vaultOf } from '../packages/cli/vault.ts'
 import { reveal } from '@yaks/secrets'
@@ -52,6 +54,7 @@ let progressFrom = (chunk: string) => {
 let diagnostic = ''
 let code = 1
 let elapsed = 0
+let started = new Date()
 try {
   // The values pass through this process into the child's environment and
   // nowhere else. A name the vault lacks falls to an exported variable of the
@@ -115,23 +118,30 @@ try {
   diagnostic = String(error)
 }
 
-if (code != 0 && !restoring) {
+if (!restoring) {
   try {
     let path = configPath()
-    await reporter(path ? read(path) : {}, undefined, await revision(), {
+    let config = path ? read(path) : {}
+    let report = reporter(config, undefined, await revision(), {
       command: 'backup',
-    })(
-      new Error(`backup failed (exit ${code}): ${diagnostic.trim()}`),
-      {
-        during: { kind: 'backup' },
-        tags: {
-          job: 'backup',
-          exit_code: code,
-          elapsed_seconds: elapsed,
-          ...recent.length ? { backup_progress: recent.join('\n') } : {},
+    })
+    let during = { kind: 'backup' }
+    if (code != 0) {
+      await report(
+        new Error(`backup failed (exit ${code}): ${diagnostic.trim()}`),
+        {
+          during,
+          tags: {
+            job: 'backup',
+            exit_code: code,
+            elapsed_seconds: elapsed,
+            ...recent.length ? { backup_progress: recent.join('\n') } : {},
+          },
         },
-      },
-    )
+      )
+    }
+    await ran(config, 'graph', code == 0 ? 'complete' : 'failed', started)
+      .catch((error) => report(error, { during, tags: { job: 'backup' } }))
   } catch (error) {
     // Reporting must never turn a failed backup into a successful cron job.
     console.error('backup: reporting failed —', error)

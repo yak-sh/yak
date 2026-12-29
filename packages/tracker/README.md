@@ -1690,12 +1690,13 @@ path with a fresh reporter occurrence and read back its remote bug receipt.
 
 ## Backup receipts
 
-The platform's tracker watches the nightly backup by what the backup tells it.
+The platform's tracker watches each nightly backup by what the backup tells it.
 `@yaks/tracker/backup` posts one receipt per UTC night, over a binding to the
-tracker Worker and signed with its secret:
+tracker Worker or its public address, signed with its secret:
 
 ```ts
 import { receipts } from '@yaks/tracker/backup'
+import { bound } from '@yaks/tracker/remote'
 import { equal } from '@yaks/testing'
 
 let said: unknown[] = []
@@ -1705,7 +1706,7 @@ let tracker = {
     return Response.json({ ok: true })
   },
 }
-let post = receipts(tracker, 'the tracker secret')
+let post = receipts(bound(tracker, 'the tracker secret'))
 await post({
   night: '2027-01-05',
   status: 'incomplete',
@@ -1724,6 +1725,13 @@ are looked at when it is back. Nothing is reported until `BACKUP_EPOCH` names
 the first night expected. The monitor keeps its own clock, so a copy that never
 started is reported, but it runs on Cloudflare: losing the account takes it with
 the stores it watches, so it can witness nothing for a restore.
+
+A receipt with a `copy` name is another backup's, watched apart from the
+platform's and from every other name. `BACKUP_EPOCH` does not apply to it: its
+nights are expected from its first receipt on. Its host reports its failures
+itself, so its `failed` receipt files nothing and only says the night ran. The
+box posts two, `graph` (bin/backup) and `offsite` (bin/offsite.ts). A copy
+retired for good needs its name taken out of the tracker's `backup-copies`.
 
 ## Hosted in a Worker
 

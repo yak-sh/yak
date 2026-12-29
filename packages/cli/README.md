@@ -1688,11 +1688,13 @@ within the last day.
 
 The existing cron command invoking `bin/backup` needs no change. It reads the
 yak.sh config (`$YAK_CONFIG`, otherwise `$HOME/.yak/yak.json`) only for
-reporting, and the vault beside the data dir only for the R2 key pair; it opens
-no graph. To use another spool, set `YAK_CONFIG=/path/to/yak.json` on that cron
-command. Run under `systemd-cat -t yak-backup`, its output is read with
-`journalctl -t yak-backup`. `YAK_BACKUP_BOUND` is internal to the supervised
-child, not a cron setting.
+reporting, and the vault only for the R2 key pair and the tracker's secret; it
+opens no graph. Each run ends by posting a receipt to the tracker that config's
+`@yaks/tracker` names as `remote`, which reports a night with none
+([@yaks/tracker](../tracker/README.md#backup-receipts)). To use another spool,
+set `YAK_CONFIG=/path/to/yak.json` on that cron command. Run under
+`systemd-cat -t yak-backup`, its output is read with `journalctl -t yak-backup`.
+`YAK_BACKUP_BOUND` is internal to the supervised child, not a cron setting.
 
 `bin/offsite.ts <directory>` copies files the graph does not hold to storage at
 another company, encrypted first with restic. The directory lists the
@@ -1701,8 +1703,9 @@ fetches files from other machines. It reads `OFFSITE_KEY_ID`,
 `OFFSITE_APPLICATION_KEY` and `OFFSITE_PASSWORD` from the vault, or from the
 environment away from the box. It keeps 7 daily, 4 weekly and 12 monthly copies.
 A failed step doesn't stop the others; the run then exits 1 and reports to the
-tracker. `bin/offsite.ts <directory> restore latest --target <new dir>`
-restores, and any other restic command works the same way.
+tracker. Each night posts a receipt as `bin/backup` does.
+`bin/offsite.ts <directory> restore latest --target <new dir>` restores, and any
+other restic command works the same way.
 
 ### yak.sh request traces
 

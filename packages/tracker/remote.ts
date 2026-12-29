@@ -183,6 +183,7 @@ export let request = async (
     person: 'box-tracker',
     admin: true,
     ...path == 'errors' ? { ingest: true } : {},
+    ...path == 'backup/receipt' ? { backup: true } : {},
     ...[...marks, 'retry', 'drop', 'settle', 'scrub', 'resume'].includes(path)
       ? { mark: true }
       : {},

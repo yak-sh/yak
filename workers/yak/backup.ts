@@ -10,6 +10,7 @@ import { d1Vault, vaultKey } from '@yaks/d1'
 import type { BackupHost, Target } from '@yaks/directory/nightly-backup'
 import type { Line } from '@yaks/query'
 import { receipts } from '@yaks/tracker/backup'
+import { bound } from '@yaks/tracker/remote'
 import { caught } from '@yaks/workerd/defects'
 import { exported, recipientsOf } from './connections.ts'
 import { directoryAt } from './directory.ts'
@@ -112,6 +113,6 @@ export let backupHost = async (env: Env): Promise<BackupHost> => {
     ),
     commit: () => serving(env),
     state: bucketObjects(need(env.BACKUP_STATE, 'BACKUP_STATE')),
-    tell: receipts(need(env.TRACKER, 'TRACKER'), secret, env.CLOCK),
+    tell: receipts(bound(env.TRACKER, secret), env.CLOCK),
   }
 }

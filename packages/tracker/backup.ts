@@ -1,16 +1,21 @@
 // What a nightly backup tells the platform's tracker about itself: one receipt
-// per UTC night, which the tracker's monitor expects (hosted/monitor.ts). A
+// per UTC night, which the tracker's monitor expects (hosted/monitor.ts). Each
+// copy is watched apart from the others, by the name its receipts carry. A
 // receipt names no store, tenant or bucket: what was copied stays in the
 // backup's encrypted inventory.
 
 import { type Clock, system } from '@yaks/fp'
-import { platform } from './remote.ts'
-import { sign } from './ticket.ts'
+import { type Reached, refused, request } from './remote.ts'
 
 /** How one night's copy ended. `complete` and `incomplete` published a root
  * that can be restored until `expiresAt`; `incomplete` left some things out,
  * and `failed` published nothing. */
 export type Receipt = {
+  /** which copy this is, where it is not the platform's own: a word such as
+   * `offsite`. Its first receipt is what makes its nights expected. Its host
+   * reports its failures itself, so a `failed` one only says the night ran,
+   * and one whose nights never expire leaves out `expiresAt`. */
+  copy?: string
   /** the UTC date of the night, `YYYY-MM-DD` */
   night: string
   status: 'complete' | 'incomplete' | 'failed'
@@ -26,7 +31,7 @@ export let dated = (word: unknown): word is string =>
   Number.isFinite(Date.parse(word)) &&
   new Date(word).toISOString().startsWith(word)
 
-let FIELDS = ['night', 'status', 'expiresAt', 'missing', 'reason']
+let FIELDS = ['copy', 'night', 'status', 'expiresAt', 'missing', 'reason']
 // The longest reason the door takes; the client cuts a longer one, since a
 // refused receipt would leave its night unsaid.
 let REASON = 2000
@@ -41,7 +46,11 @@ export let receiptOf = (body: unknown, now: number): Receipt | string => {
   if (stray) {
     return `${stray} is not a field here; it takes ${FIELDS.join(', ')}`
   }
-  let { night, status, expiresAt, missing, reason } = body as Receipt
+  let { copy, night, status, expiresAt, missing, reason } = body as Receipt
+  if (
+    copy !== undefined &&
+    !(typeof copy == 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(copy))
+  ) return 'copy must be a lowercase word'
   if (!dated(night) || Date.parse(night) > now) {
     return 'night must be a UTC date, YYYY-MM-DD, that has begun'
   }
@@ -52,7 +61,7 @@ export let receiptOf = (body: unknown, now: number): Receipt | string => {
   if (expiresAt !== undefined && !Number.isFinite(until)) {
     return 'expiresAt must be an ISO time'
   }
-  if (status != 'failed' && expiresAt === undefined) {
+  if (!copy && status != 'failed' && expiresAt === undefined) {
     return `a ${status} night says when its root expiresAt`
   }
   if (
@@ -63,6 +72,7 @@ export let receiptOf = (body: unknown, now: number): Receipt | string => {
     !(typeof reason == 'string' && reason.length <= REASON)
   ) return `reason must be a string of at most ${REASON} characters`
   return {
+    ...copy === undefined ? {} : { copy },
     night,
     status,
     ...expiresAt === undefined
@@ -73,39 +83,34 @@ export let receiptOf = (body: unknown, now: number): Receipt | string => {
   }
 }
 
-/** Posts a night's receipt to the platform's tracker over `tracker`, a
- * service binding or anything that answers as one, signing a short ticket
- * that can post receipts and neither file errors nor mark bugs. It throws
- * unless the tracker took it; posting the same receipt again is harmless. */
+/** Posts a night's receipt to the platform's tracker, over a service binding
+ * (./remote.ts `bound`) or its public address, on a short ticket that can post
+ * receipts and neither file errors nor mark bugs. It throws unless the tracker
+ * took it; posting the same receipt again is harmless. */
 export let receipts = (
-  tracker: { fetch: (request: Request) => Promise<Response> },
-  secret: string,
+  { remote, fetch: go }: Reached,
   clock: Clock = system,
 ): (receipt: Receipt) => Promise<void> =>
 async (receipt) => {
-  let bearer = await sign({
-    scope: platform,
-    person: 'backup',
-    admin: true,
-    backup: true,
-    exp: Math.floor(clock.now() / 1000) + 60,
-  }, secret)
-  let response = await tracker.fetch(
-    new Request('https://tracker.internal/backup/receipt?scope=platform', {
+  let response = await request(
+    remote,
+    'backup/receipt',
+    new URLSearchParams({ scope: 'platform' }),
+    {
       method: 'POST',
-      headers: {
-        authorization: `Bearer ${bearer}`,
-        'content-type': 'application/json',
-      },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         ...receipt,
         reason: receipt.reason?.slice(0, REASON),
       }),
-    }),
+    },
+    go,
+    clock,
   )
   let said = await response.text()
   if (!response.ok) {
-    throw Error(
+    throw refused(
+      response,
       `tracker refused the backup receipt (${response.status}): ${said}`,
     )
   }

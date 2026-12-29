@@ -3,6 +3,7 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { equal, test, throws } from '@yaks/testing'
 import { type Receipt, receiptOf, receipts } from '../backup.ts'
+import { bound } from '../remote.ts'
 import { durable } from '../../durable-object/testing.ts'
 import { type Backup, monitor, PROBES, received } from './monitor.ts'
 import { platform } from './core.ts'
@@ -136,6 +137,23 @@ test('nothing is reported until the epoch is set, nor of nights before it', asyn
   equal(await later.pass('2027-01-07T00:00:00Z'), [])
 })
 
+test("each named copy's nights are expected from its first receipt, apart from the others", async () => {
+  let w = watch('2027-01-05')
+  await w.post({ copy: 'offsite', night: '2027-01-05', status: 'complete' })
+  await w.post({ copy: 'graph', night: '2027-01-06', status: 'failed' })
+  equal(w.told(), [])
+  let lost = (copy: string, night: string) =>
+    `tracker|backup|${copy}|missing: ` +
+    `No ${copy} backup receipt for the night of ${night}`
+  equal(await w.pass('2027-01-07T00:00:00Z'), [missing('2027-01-05')])
+  await w.post(complete('2027-01-06', '2027-01-30T00:00:00.000Z'))
+  equal(await w.pass('2027-01-08T00:00:00Z'), [lost('offsite', '2027-01-06')])
+  equal(await w.pass('2027-01-08T00:01:00Z'), [])
+  let off = watch()
+  await off.post({ copy: 'offsite', night: '2027-01-05', status: 'complete' })
+  equal(await off.pass('2027-01-08T00:00:00Z'), [lost('offsite', '2027-01-06')])
+})
+
 test('a receipt that says nothing usable is refused, naming why', () => {
   let now = at('2027-01-05T03:00:00Z')
   let said = (body: unknown) => receiptOf(body, now)
@@ -150,7 +168,7 @@ test('a receipt that says nothing usable is refused, naming why', () => {
       'night must be a UTC date, YYYY-MM-DD, that has begun',
       'night must be a UTC date, YYYY-MM-DD, that has begun',
       'a complete night says when its root expiresAt',
-      'store is not a field here; it takes night, status, expiresAt, ' +
+      'store is not a field here; it takes copy, night, status, expiresAt, ' +
       'missing, reason',
     ],
   )
@@ -169,11 +187,11 @@ let failure: Receipt = { night: '2026-01-05', status: 'failed' }
 await object.open()
 
 test('a posted failure is in the tracker before the client hears back', async () => {
-  await receipts(object, secret)(failure)
-  await receipts(object, secret)(failure)
+  await receipts(bound(object, secret))(failure)
+  await receipts(bound(object, secret))(failure)
   equal((await object.tracker!.graph.read('.error')).length, 1)
   await throws(
-    () => receipts(object, 'another secret')(failure),
+    () => receipts(bound(object, 'another secret'))(failure),
     'tracker refused the backup receipt (403)',
   )
 })

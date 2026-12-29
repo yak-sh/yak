@@ -18,6 +18,7 @@
 //
 // Away from the box, export the three names in KEYS to restore.
 import { configPath, read } from '../packages/cli/config.ts'
+import { ran } from '../packages/cli/receipt.ts'
 import { reporter, revision } from '../packages/cli/report.ts'
 import { vaultOf } from '../packages/cli/vault.ts'
 import { reveal } from '@yaks/secrets'
@@ -99,7 +100,7 @@ if (import.meta.main) {
     console.error('usage: bin/offsite.ts <directory> [restic command]...')
     Deno.exit(2)
   }
-  let failed: string[] = []
+  let failed: string[] = [], began = new Date()
   // One step's failure is told at the end and stops no other: a machine that
   // can't be reached must not cost this box its copy.
   let tried = async (step: string, act: () => Promise<unknown>) => {
@@ -130,19 +131,23 @@ if (import.meta.main) {
     }
     for (let step of steps(dir)) await tried(step[0], () => restic(step))
   })
-  if (failed.length) {
-    let why = `offsite copy failed: ${failed.join('; ')}`
-    console.error(why)
-    // A command a person typed is theirs to read, not a tracker bug.
-    if (!asked.length) {
+  let why = failed.length && `offsite copy failed: ${failed.join('; ')}`
+  if (why) console.error(why)
+  // A command a person typed is theirs to read: no tracker bug, no receipt.
+  if (!asked.length) {
+    try {
       let path = configPath()
-      await reporter(path ? read(path) : {}, undefined, await revision(), {
+      let config = path ? read(path) : {}
+      let report = reporter(config, undefined, await revision(), {
         command: 'offsite',
-      })(new Error(why), {
-        during: { kind: 'backup' },
-        tags: { job: 'offsite' },
-      }).catch((lost) => console.error('offsite: reporting failed —', lost))
+      })
+      let told = { during: { kind: 'backup' }, tags: { job: 'offsite' } }
+      if (why) await report(new Error(why), told)
+      await ran(config, 'offsite', why ? 'failed' : 'complete', began)
+        .catch((error) => report(error, told))
+    } catch (lost) {
+      console.error('offsite: reporting failed —', lost)
     }
-    Deno.exit(1)
   }
+  if (why) Deno.exit(1)
 }
