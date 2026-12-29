@@ -11,6 +11,7 @@ import { PUBLISHED } from '@yaks/connections/integrations'
 import type { Directory, Host, SkillOffer } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
+import { HOME_APP, platformSpace } from '@yaks/platform/names'
 import { pageAt, publisherAt, skillPageAt } from '@yaks/platform/routes'
 import { app, space } from '../../packages/directory/testing.ts'
 import { parseHTML } from 'linkedom'
@@ -55,7 +56,10 @@ let held = (at: {
   let spaces = at.spaces ?? [space()]
   let of = (eid: string) => spaces.find((s) => s.eid == eid)!
   let offers = () =>
-    (at.apps ?? []).map((a) => ({ space: of(a.space), app: a }))
+    (at.apps ?? []).filter((a) => a.published).map((a) => ({
+      space: of(a.space),
+      app: a,
+    }))
   let uptakes = (made: { of: string }[]) =>
     Promise.resolve(
       new Map(
@@ -65,6 +69,13 @@ let held = (at: {
       ),
     )
   return {
+    platform: () => Promise.resolve(spaces.find(platformSpace) ?? null),
+    app: (space: Space, slug: string) =>
+      Promise.resolve(
+        (at.apps ?? []).find((app) =>
+          app.space == space.eid && app.slug == slug
+        ) ?? null,
+      ),
     space: (slug: string) =>
       Promise.resolve(spaces.find((s) => s.slug == slug) ?? null),
     at: (eid: string) => Promise.resolve(of(eid) ?? null),
@@ -212,6 +223,26 @@ test('the sitemap lists each listed app, skill and publisher', async () => {
       publisherAt('acme'),
     ],
   )
+})
+
+test('the sitemap lists only published blog pages from Home', async () => {
+  let platform = space({ eid: 'platform-eid', slug: 'yak', store: 'yak' })
+  let home = app({
+    eid: 'home-eid',
+    space: platform.eid,
+    slug: HOME_APP,
+    published: null,
+    publishing: [
+      'blog',
+      'blog/first-post',
+      'blog/first-post.png',
+      'blog/feed.xml',
+    ],
+  })
+  assertEquals(await addresses(held({ spaces: [platform], apps: [home] })), [
+    'https://yaks.app/blog',
+    'https://yaks.app/blog/first-post',
+  ])
 })
 
 test('public search opens listed pages and omits private app URLs and unlisted offers', async () => {
