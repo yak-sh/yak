@@ -1129,6 +1129,10 @@
           "type": "number",
           "description": "The pool gives ready handlers with lower numbers the first slots. Default 0."
         },
+        "merge": {
+          "type": "boolean",
+          "description": "One commit owes one run for an entity, however many of the created, changed and removed triggers it meets there."
+        },
         "fifo": {
           "type": "boolean",
           "description": "For commit-triggered effects, work only the oldest pending run."

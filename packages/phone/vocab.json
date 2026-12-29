@@ -239,6 +239,7 @@
         "deliver"
       ],
       "target": ".text",
+      "merge": true,
       "tries": 6,
       "description": "Hand an outbound text to the sender and record its outcome. A send the sender knows never left is tried again."
     },

@@ -115,6 +115,10 @@ What any errand runner that can't lose work lives with:
   reference paths (`.comment.target.claim.session`), and is asked again
   whenever that entity is touched, so it includes what its own run writes
   (`!notified`) to stop matching.
+- **Each trigger met owes its own run.** One commit that creates two of an
+  effect's `created` components owes two runs, which race. Declare
+  `merge: true` to owe one per entity, where the handler reads the entity and
+  never `event.name`.
 - **A trigger is broad.** `created: ['completed']` fires for every entity that
   ever gains `completed`, whoever wrote it. `active: '<query>'` or a `match`
   narrows it to the cases meant. An effect row owes no run itself

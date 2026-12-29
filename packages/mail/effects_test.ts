@@ -222,8 +222,8 @@ await arrivals.apply([ana, {
   mail: { from: 'bea@out.example', to: 'hello@books.example' },
 }, letter('e-out')])
 await arrivals.fx.idle()
-test('a letter that arrived owes no delivery run', () => {
-  assertEquals([...new Set(handed)], ['e-out'])
+test('a letter going out owes one delivery run, and one that arrived none', () => {
+  assertEquals(handed, ['e-out'])
 })
 
 let missing = await rig(effects(unready, { sender: unarmed }))

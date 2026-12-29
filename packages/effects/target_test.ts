@@ -6,6 +6,34 @@ import { loadVocab } from '@yaks/vocab'
 import { effects } from './registry.ts'
 import { blog } from './testing.ts'
 
+for (let merge of [false, true]) {
+  test(
+    `two triggers met in one commit owe ${merge ? 'one run' : 'two runs'}${
+      merge ? ' when merged' : ''
+    }`,
+    async () => {
+      let vocab = loadVocab([...blog.docs, {
+        $defs: {
+          note: { effect: true, created: ['post', 'subscriber'], merge },
+        },
+      }])
+      let seen: string[] = []
+      let fx = effects(vocab)
+      fx.handle({ note: (e) => void seen.push(e.entity.eid) })
+      let g = graph({ storage: ram(vocab), vocab, plugins: [fx] })
+      await g.apply([
+        { entity: { eid: 'both' }, post: {}, subscriber: {} },
+        { entity: { eid: 'later' }, post: {} },
+      ])
+      await g.apply([{ entity: { eid: 'later' }, subscriber: {} }])
+      assertEquals(
+        seen,
+        merge ? ['both', 'later', 'later'] : ['both', 'both', 'later', 'later'],
+      )
+    },
+  )
+}
+
 let targets = [
   '.post.published=true',
   '.post.ready=true',

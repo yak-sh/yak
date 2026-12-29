@@ -247,6 +247,7 @@
         "deliver"
       ],
       "target": ".chat_message",
+      "merge": true,
       "tries": 6,
       "description": "Post an outbound chat message through the poster its host lends for its platform, and record its outcome. A post the platform never took is tried again."
     }

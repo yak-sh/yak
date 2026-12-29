@@ -951,6 +951,13 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       }),
       (hits) => {
         let kept: [Slot, Event][] = []
+        // A `merge` effect's other triggers on an entity owe nothing more.
+        let met = new Set<string>()
+        hits = hits.filter(([s, e]) => {
+          if (!s.effect?.merge || s.invocation) return true
+          let key = `${s.id}|${e.entity.eid}`
+          return !met.has(key) && !!met.add(key)
+        })
         return each(
           hits,
           kept,

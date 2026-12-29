@@ -64,6 +64,9 @@ export type EffectDecl = {
   tries?: number
   /** `false` where running it twice is not the same as running it once */
   idempotent?: boolean
+  /** One commit owes one run for an entity, however many of the triggers it
+   * meets there. Its handler reads the entity, never which trigger it was. */
+  merge?: boolean
   /** For commit-triggered effects, work only the oldest pending run, or the
    * one its handler's rank puts first (@yaks/effects `ranked`). */
   fifo?: boolean
@@ -140,6 +143,7 @@ export let effectsIn = (input: VocabDoc | VocabDoc[]): EffectDecl[] => {
         decl.resource = { key, slots }
       }
       if (entry.start === true) decl.start = true
+      if (entry.merge === true) decl.merge = true
       if (entry.fifo === true && !decl.start) decl.fifo = true
       if (
         typeof entry.priority == 'number' && Number.isFinite(entry.priority)

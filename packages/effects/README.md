@@ -767,6 +767,12 @@ claim. A worker that sees the dependency available can pick up the run when its
 delay expires. An alarm-driven store rechecks deferred dependencies once a
 minute while they are still waiting.
 
+Each trigger a commit meets owes a run of its own. An effect that declares
+`merge: true` owes one for an entity instead, however many of its triggers the
+commit meets there: a letter written with its `mail` and its `deliver` together
+is sent by one run. The event names the first trigger met, so its handler reads
+the entity rather than the event.
+
 A commit-triggered effect can declare `fifo: true` to run one request at a time
 in `effect.at` order. A running or deferred head keeps its place across workers.
 Other effect handlers continue to run while it waits. A handler made with
