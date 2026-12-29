@@ -210,7 +210,9 @@ let SCRIPT = `(o, pages, forgot) => {
     if (!whole() && (shown == 'loading' || blank())) draw('slow')
   }, ${SLOW})
   document.addEventListener('readystatechange', settle)
-  // Each stylesheet as it comes in, and the page's own load.
+  // Each stylesheet as it comes in, which the document hears and the window
+  // never does (a file's load stops at the document), and the page's own load.
+  document.addEventListener('load', settle, true)
   addEventListener('load', settle, true)
   // The site's own script or stylesheet that failed before the page loaded.
   let broke
@@ -350,6 +352,7 @@ let SCRIPT = `(o, pages, forgot) => {
   let judge = () => {
     document.removeEventListener('readystatechange', settle)
     removeEventListener('error', heard, true)
+    document.removeEventListener('load', settle, true)
     removeEventListener('load', settle, true)
     retry()
     if (!broke) {

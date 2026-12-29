@@ -150,6 +150,7 @@ let opening = (
   }
   return {
     window: w,
+    Event: window.Event,
     document,
     reports,
     resources,
@@ -246,7 +247,9 @@ test('a page held up 4 s says it is slow and offers Try again, then leaves the m
   equal(p.screen()?.state, 'slow')
   let sheet = p.document.querySelector('link[rel=stylesheet]')!
   Object.defineProperty(sheet, 'sheet', { value: {} })
-  p.fire('load', { target: sheet })
+  // A file's load reaches the document's capture, never the window. linkedom
+  // has no capture phase, so the event bubbles there instead.
+  sheet.dispatchEvent(new p.Event('load', { bubbles: true }))
   equal([p.screen(), p.reloaded(), p.reports], [null, 0, []])
 })
 
