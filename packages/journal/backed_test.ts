@@ -23,7 +23,8 @@ import { loadVocab, metaDoc, rowsOf } from '@yaks/vocab'
 import { type Backings, render } from '@yaks/sql'
 import { mem } from '../sqlite/testing.ts'
 import { storage } from '../sqlite/mod.ts'
-import { backed, ddl, journal, log } from './mod.ts'
+import { backed, ddl } from './mod.ts'
+import { history, plugins } from './graph.ts'
 import { journalDoc } from './vocab.ts'
 import { actors, NOW, stopped, sync, wiki } from './testing.ts'
 
@@ -40,16 +41,21 @@ let build = (
   registry: Backings = backed(vocab, derived),
 ) => {
   let db = mem()
-  let store = storage(db, vocab, { derived, backed: registry })
-  store.install()
+  let options = { versions: true, feed: false }
+  let store = storage(db, vocab, {
+    derived,
+    backed: registry,
+    history: history(options),
+  })
   for (let s of [...blobSchema(), ...ddl(vocab)]) db.query(s)
+  store.install()
   actors(graph({ storage: store, vocab }))
   let g = graph({
     storage: store,
     vocab,
     clock: stopped,
     plugins: [
-      journal(log({ rows: (s) => db.query(s), vocab }), vocab),
+      ...plugins({ storage: store, vocab, derived }, options),
       blobs(vocab, sqliteBlobs(statements(db))),
     ],
   })

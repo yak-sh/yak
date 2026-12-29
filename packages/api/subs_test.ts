@@ -12,7 +12,8 @@ import { col, count, eq, lit, select, sub, table } from '@yaks/sql'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { loadVocab } from '@yaks/vocab'
-import { backed, ddl, journal, log } from '@yaks/journal'
+import { backed, ddl } from '@yaks/journal'
+import { history, plugins } from '@yaks/journal/graph'
 import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
 import { journalDoc } from '@yaks/journal/vocab'
 import { comp, shop as shopVocab, shopGraph, unstamped } from './testing.ts'
@@ -864,11 +865,18 @@ test('a referenced computed dependency refreshes only its owner', () => {
 test('a subscription to an entity’s history hears each change', () => {
   let vocab = loadVocab([...shopVocab.docs, journalDoc])
   let sql = open(':memory:')
-  let store = storage(sql, vocab, { backed: backed(vocab) })
-  store.install()
+  let options = { versions: true, feed: false }
+  let store = storage(sql, vocab, {
+    backed: backed(vocab),
+    history: history(options),
+  })
   for (let s of ddl(vocab)) sql.query(s)
-  let j = journal(log({ rows: (s) => sql.query(s), vocab }), vocab)
-  let g = graph({ storage: store, vocab, plugins: [j] })
+  store.install()
+  let g = graph({
+    storage: store,
+    vocab,
+    plugins: plugins({ storage: store, vocab }, options),
+  })
   g.apply([{ entity: { eid: 'b1' }, book: { price: 12 } }])
   let subs = subscriptions(g)
   let { to, take } = ear()

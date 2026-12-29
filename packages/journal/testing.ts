@@ -29,7 +29,7 @@ import { statements, storage } from '@yaks/sqlite'
 import { lit, type Statements } from '@yaks/sql'
 import { ddl, journal, type Log, log } from './log.ts'
 import { type Feed, feedDdl, feeder, type Read } from './feed.ts'
-import { feedFor, logFor } from './graph.ts'
+import { feedFor, history, logFor, plugins as journalPlugins } from './graph.ts'
 
 let doc: VocabDoc = {
   $defs: {
@@ -155,7 +155,7 @@ export let bareLog = (): Log => {
  * and a log and a feed bound to it — what a graph and a test both read
  * through. The statement capability is returned beside them so the tools use
  * the same storage. */
-export let wikiLog = (): {
+export let wikiLog = (versioned = false): {
   g: (p?: Options['plugins']) => Graph
   j: Log
   f: Feed
@@ -169,10 +169,16 @@ export let wikiLog = (): {
   other: () => { g: Graph; j: Log; f: Feed }
 } => {
   let db = preparedDriver(empty)
-  let store = storage(db, wiki, base)
+  let options = { versions: true, feed: false }
+  let store = storage(
+    db,
+    wiki,
+    versioned ? { derived, history: history(options) } : base,
+  )
+  if (versioned) store.install()
   actors(graph({ storage: store, vocab: wiki }))
   let texts = blobs(wiki, sqliteBlobs(statements(db)))
-  let held = { statements: statements(db) }
+  let held = { statements: store.statements }
   let host = () => {
     let bound = { storage: held, vocab: wiki, derived }
     let j = logFor(bound)
@@ -183,7 +189,7 @@ export let wikiLog = (): {
         vocab: wiki,
         clock: stopped,
         plugins: [
-          journal(j, wiki),
+          ...versioned ? journalPlugins(bound, options) : [journal(j, wiki)],
           edges(wiki),
           texts,
           feeder(f),
@@ -208,8 +214,9 @@ export let wikiLog = (): {
  * brings — with the log it writes to beside it. */
 export let wikiGraph = (
   plugins: Options['plugins'] = [],
+  versioned = false,
 ): { g: Graph; j: Log; storage: { statements: Statements } } => {
-  let held = wikiLog()
+  let held = wikiLog(versioned)
   return { g: held.g(plugins), j: held.j, storage: held.storage }
 }
 

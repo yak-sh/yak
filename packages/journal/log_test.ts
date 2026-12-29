@@ -23,8 +23,8 @@ import { bareLog, NOW, sync, wiki, wikiGraph, wikiLog } from './testing.ts'
 let ada = { by: 'ada' }
 let bob = { by: 'bob', via: 'cli' }
 
-let fixture = () => {
-  let { g, j } = wikiGraph()
+let fixture = (versioned = true) => {
+  let { g, j } = wikiGraph([], versioned)
   return { g, j, apply: (bundles: Bundle[]) => sync(g.apply(bundles)) }
 }
 
@@ -62,8 +62,8 @@ test('history lists a create, two patches and a death, in order', () => {
   ])
 })
 
-test('a batch row carries the actor, the instrument and the moment', () => {
-  let f = fixture()
+test('a legacy journal can repair the actor, instrument and subject', () => {
+  let f = fixture(false)
   f.apply([{ entity: { eid: 'p1' }, page: { title: 'One' }, $actor: bob }])
   let [batch] = f.j.history('p1')
   assertEquals([batch.by, batch.via, batch.at, batch.seq], [
@@ -160,7 +160,8 @@ test('an entity holding only what is kept out is deleted without a trace', () =>
   ])
   f.apply([{ entity: { eid: 'r1' }, $delete: true }])
   f.apply([{ entity: { eid: 'p1' }, $delete: true }])
-  assertEquals(told(f), ['1 p1 page', '2 p1 entity'])
+  assertEquals(told(f), ['1 p1 page', '3 p1 entity'])
+  assertEquals(f.j.at(2), undefined)
   assertEquals(f.j.history('r1'), [])
 })
 
@@ -191,12 +192,10 @@ test('a component dropped is recorded whole, and a property cleared is not', () 
   f.apply([{ entity: { eid: 'p1' }, page: { title: 'One', text: 'body' } }])
   f.apply([{ entity: { eid: 'p1' }, page: { text: null } }])
   f.apply([{ entity: { eid: 'p1' }, page: null }])
-  // The cleared property is still a property the component held — the log
-  // records its after-image as null rather than forgetting it, so the state it
-  // hands back names it too.
+  // A clear is a delta; the component subsequently removed no longer holds it.
   assertEquals(lines(f, 'p1').slice(-3), [
     '2 null page.text "body"→null',
-    '3 null page {"title":"One","text":null}→null',
+    '3 null page {"title":"One"}→null',
     '3 null tombstone null→{}',
   ])
 })
@@ -334,8 +333,8 @@ test('every write of one property, anywhere, oldest first', () => {
   ])
 })
 
-test('a value can be sought and scrubbed in place', () => {
-  let f = fixture()
+test('a legacy journal value can be sought and scrubbed in place', () => {
+  let f = fixture(false)
   f.apply([{ entity: { eid: 'p1' }, page: { title: 'hunter2' } }])
   let [hit] = f.j.seek('hunter2')
   assertEquals([hit.target, hit.comp, hit.prop, hit.value], [

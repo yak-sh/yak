@@ -9,7 +9,8 @@ import { assert, assertEquals } from '@std/assert'
 import type { Bundle, Graph } from '@yaks/graph'
 import { isPromise } from '@yaks/fp'
 import { graph } from '@yaks/graph'
-import { ddl, journal, log } from '@yaks/journal'
+import { ddl } from '@yaks/journal'
+import { history, logFor, plugins } from '@yaks/journal/graph'
 import { mem } from '../sqlite/testing.ts'
 import { storage } from '../sqlite/mod.ts'
 import { loadVocab, type Vocab } from '@yaks/vocab'
@@ -136,7 +137,7 @@ test('the generation marker never reaches the caller, or a property', () => {
 let logged = (): {
   g: Graph
   fx: ReturnType<typeof effects>
-  j: ReturnType<typeof log>
+  j: ReturnType<typeof logFor>
 } => {
   let vocab: Vocab = loadVocab([
     {
@@ -164,12 +165,17 @@ let logged = (): {
   ])
   let fx = effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })
   let db = mem()
-  let store = storage(db, vocab)
-  store.install()
+  let options = { versions: true, feed: false }
+  let store = storage(db, vocab, { history: history(options) })
   for (let s of ddl(vocab)) db.query(s)
-  let j = log({ rows: (s) => db.query(s), vocab })
-  let g = graph({ storage: store, vocab, plugins: [journal(j, vocab), fx] })
-  return { g, fx, j }
+  store.install()
+  let host = { storage: store, vocab }
+  let g = graph({
+    storage: store,
+    vocab,
+    plugins: [...plugins(host, options), fx],
+  })
+  return { g, fx, j: logFor(host) }
 }
 
 test("the journal carries an effect's own write", () => {

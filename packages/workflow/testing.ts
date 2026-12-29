@@ -11,7 +11,8 @@ import { docDoc } from '@yaks/doc/vocab'
 import { edgeDoc, edgeKeywords, edges, link, traverse } from '@yaks/edge'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
-import { backed, ddl, journal, log } from '@yaks/journal'
+import { backed, ddl } from '@yaks/journal'
+import { history, plugins } from '@yaks/journal/graph'
 import { journalDoc } from '@yaks/journal/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { wakeDoc, wakes } from '@yaks/wake'
@@ -59,6 +60,14 @@ export let vocab = loadVocab(
 
 type Db = ReturnType<typeof open>
 
+let options = { versions: true, feed: false }
+let storeOf = (db: Db) =>
+  storage(db, vocab, {
+    backed: backed(vocab),
+    extend: [traverse(vocab)],
+    history: history(options),
+  })
+
 /** One process over the store in `db`: its graph, and `settle` to work the
  * effect pool. `defer` leaves the runs its own commits owe to whoever works
  * the pool next; a step that cannot run is told to `report`. */
@@ -70,15 +79,13 @@ export let process = (db: Db, defer = false, report?: Report) => {
     report: () => {},
     write: (b) => g.apply(b, { trusted: true }),
   })
+  let store = storeOf(db)
   let g = graph({
-    storage: storage(db, vocab, {
-      backed: backed(vocab),
-      extend: [traverse(vocab)],
-    }),
+    storage: store,
     vocab,
     actor: { by: 'ada' },
     plugins: [
-      journal(log({ rows: (s) => db.query(s), vocab }), vocab),
+      ...plugins({ storage: store, vocab }, options),
       edges(vocab),
       wakes(),
       workflows(report),
@@ -93,12 +100,9 @@ export let process = (db: Db, defer = false, report?: Report) => {
  * workflow holding some steps. */
 export let fixture = (report?: Report) => {
   let db = open(':memory:')
-  let store = storage(db, vocab, {
-    backed: backed(vocab),
-    extend: [traverse(vocab)],
-  })
-  store.install()
+  let store = storeOf(db)
   for (let s of ddl(vocab)) db.query(s)
+  store.install()
   // ada writes and bea is assigned work, people the store knows; and the
   // store describes the components the journal's changes name, as a host
   // does at start.

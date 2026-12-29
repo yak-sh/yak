@@ -8,24 +8,28 @@ import { assert, assertEquals } from '@std/assert'
 import { isPromise } from '@yaks/fp'
 import { type Bundle, graph } from '@yaks/graph'
 import { storage } from './mod.ts'
-import { mem, preparedStore, shop, snapshot, spy } from './testing.ts'
-import { ddl, journal, log } from '@yaks/journal'
+import { mem, shop, spy } from './testing.ts'
+import { ddl } from '@yaks/journal'
+import { history, logFor, plugins } from '@yaks/journal/graph'
 
 let sync = (out: Bundle[] | Promise<Bundle[]>): Bundle[] => {
   assert(!isPromise(out), 'apply() went async over an embedded database')
   return out
 }
 
-let journalSchema = snapshot(shop, {}, ddl(shop))
-let journalStore = preparedStore(shop, {}, journalSchema)
-let j = log({
-  rows: (stmt) => journalStore.statements.query(stmt),
-  vocab: shop,
+let journalDb = mem()
+let journalOptions = { versions: true, feed: false }
+let journalStore = storage(journalDb, shop, {
+  history: history(journalOptions),
 })
+for (let s of ddl(shop)) journalDb.query(s)
+journalStore.install()
+let journalHost = { storage: journalStore, vocab: shop }
+let j = logFor(journalHost)
 let missingGraph = graph({
   storage: journalStore,
   vocab: shop,
-  plugins: [journal(j, shop)],
+  plugins: plugins(journalHost, journalOptions),
 })
 for (let again of [false, true]) {
   test(`sqlite: deleting a never-existing eid${again ? ' again' : ''} writes and returns nothing`, () => {

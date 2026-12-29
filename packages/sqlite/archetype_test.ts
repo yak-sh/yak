@@ -6,7 +6,8 @@ import { type Bundle, detached, graph, type Plugin, token } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { parse } from '@yaks/query'
 import { record } from '@yaks/trace'
-import { ddl, journal, log } from '@yaks/journal'
+import { ddl } from '@yaks/journal'
+import { history, plugins } from '@yaks/journal/graph'
 import {
   among,
   by,
@@ -468,14 +469,14 @@ test('archetype: dry run and late rollback cannot poison cached sets', async () 
 let journaled = (() => {
   let v = loadVocab([archetypeDoc, domain])
   let d = mem()
-  let s = storage(d, v)
-  s.install()
+  let options = { versions: true, feed: false }
+  let s = storage(d, v, { history: history(options) })
   for (let s of ddl(v)) d.query(s)
-  let j = log({ rows: (s) => d.query(s), vocab: v })
+  s.install()
   let g = graph({
     storage: s,
     vocab: v,
-    plugins: [journal(j, v), archetypes()],
+    plugins: [...plugins({ storage: s, vocab: v }, options), archetypes()],
   })
   g.apply([{ entity: { eid: 'a' }, task: {} }])
   return d

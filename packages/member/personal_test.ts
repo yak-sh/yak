@@ -2,7 +2,7 @@ import { whole } from '@yaks/query'
 import { type Comp, graph, signed, type Tx } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { graph as readonly } from '@yaks/graph/read'
-import { backed, ddl, journal, log } from '@yaks/journal'
+import { backed, ddl } from '@yaks/journal'
 import { history, plugins as journaling, schema } from '@yaks/journal/graph'
 import { routes } from '@yaks/journal/routes'
 import { journalDoc } from '@yaks/journal/vocab'
@@ -140,13 +140,17 @@ test('native answers keep references to entities the answer carries', () =>
 // one else's do; where no history is kept, nobody's do.
 let logged = loadVocab([defs, journalDoc])
 let db = open(':memory:')
-let store = storage(db, logged, { backed: backed(logged) })
-store.install()
+let options = { versions: true, feed: false }
+let store = storage(db, logged, {
+  backed: backed(logged),
+  history: history(options),
+})
 for (let s of ddl(logged)) db.query(s)
+store.install()
 let kept = fixture(graph({
   vocab: logged,
   storage: store,
-  plugins: [journal(log({ rows: (s) => db.query(s), vocab: logged }), logged)],
+  plugins: journaling({ storage: store, vocab: logged }, options),
 }))
 let friend = (g: typeof read, person: string) =>
   (sync(g.answer([{
