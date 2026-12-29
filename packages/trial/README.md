@@ -654,14 +654,20 @@ supplies all tool schemas and full instructions. Discovery alone is not a hit on
 either door.
 
 The Operator, and without `--url` the connector, are this checkout's, served in
-memory. Each sitting gets an empty space on the Plus plan and its writes are
-really made there, so a later read shows them. Nothing it does reaches an
-outside service, apart from reading npm packages. It has no browser
-(`app_preview` says so), sandbox, phone provider or payments, and only the
-Operator has `code_mode`, whose nested calls count as its own. With
-`--url https://yaks.app/mcp`, reads go to the live server as the account `--as`
-names, and a write is recorded, answered `Done.` and not sent. An agent that
-looks for what it made there finds nothing, so read its misses with care.
+memory. Each sitting gets a space of its own on the Plus plan and its writes are
+really made there, so a later read shows them. The space holds the work the
+request speaks of: the apps it names with a few records, and states such as an
+open draft or an app in the trash (`plugins/yaks-app/feature-work.ts` and
+`feature-furnish.ts`). A request that names no app finds a shop, and one to make
+a new app finds an empty space. Photos, phone numbers, running builds, earlier
+conversations and sandbox commands are not made, so a request about one of those
+still finds nothing. Nothing it does reaches an outside service, apart from
+reading npm packages. It has no browser (`app_preview` says so), sandbox, phone
+provider or payments, and only the Operator has `code_mode`, whose nested calls
+count as its own. With `--url https://yaks.app/mcp`, reads go to the live server
+as the account `--as` names, and a write is recorded, answered `Done.` and not
+sent. An agent that looks for what it made there finds nothing, so read its
+misses with care.
 
 With `--out`, each JSON line contains the sitting's calls, pages read, reply,
 scores and the eid of its attempt. A miss in any sitting counts as a miss for

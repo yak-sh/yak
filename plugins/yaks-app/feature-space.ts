@@ -66,14 +66,17 @@ export let within = <T>(work: () => Promise<T>): Promise<T> => {
 export let without = <T>(work: () => Promise<T>): Promise<T> =>
   sealed.run(false, work)
 
-/** A kernel with a signed-in person and their own empty space. */
+/** A kernel with a signed-in person and their own empty space, which
+ * ./feature-furnish.ts fills with what a request speaks of. */
 export let sittingSpace = (
   bind: Partial<Env> = {},
 ): Promise<{
   k: Kernel
   person: string
   cookie: string
+  email: string
   space: string
+  slug: string
 }> =>
   within(async () => {
     let made = await (built ??= packed())
@@ -91,9 +94,10 @@ export let sittingSpace = (
       } as typeof assets
     })
     // An address an agent takes for a real one; no letter leaves the kernel.
-    let { person, cookie } = await k.account('sam@fernhollowmail.com')
+    // The requests speak of Sam as somebody else.
+    let { person, cookie, email } = await k.account('dana@fernhollowmail.com')
     let own = await k.dir.own(person)
     if (!own) throw new Error('The trial account has no space')
     await onPlus(k, own.eid)
-    return { k, person, cookie, space: own.eid }
+    return { k, person, cookie, email, space: own.eid, slug: own.slug }
   })

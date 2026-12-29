@@ -15,6 +15,7 @@ import {
   presentation,
   type Sat,
 } from '../../packages/trial/feature-run.ts'
+import { furnish } from './feature-furnish.ts'
 import { sittingSpace, within, without } from './feature-space.ts'
 let { handleChannels } = await import('../../workers/yak/channels-host.ts')
 let { hostedOperatorService } = await import('../../workers/yak/testing.ts')
@@ -75,9 +76,8 @@ export let operator = (): OperatorDoor => ({
   run: (o) =>
     within(async () => {
       let scripted: Action[] = []
-      let { k, person, space } = await sittingSpace({
-        CODE_MODE: scripts(scripted),
-      })
+      let own = await sittingSpace({ CODE_MODE: scripts(scripted) })
+      let { k, person, space } = own
       let { env } = k
       let store = operatorMemory()
       let entries = () => store.g.read(line`.entry * .order=entry.seq`)
@@ -138,6 +138,7 @@ export let operator = (): OperatorDoor => ({
       let live = service.operator
       handleChannels(live, env, { chat: () => Promise.resolve({}) })
       try {
+        await furnish(own, o.say)
         await receive(store, { space, person, channel: 'chat' }, o.say)
         while (
           (await drain(store, undefined, live.watching) ?? Infinity) <=

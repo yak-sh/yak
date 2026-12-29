@@ -32,8 +32,9 @@ export type ConnectedDoor = {
   tools: (Tool & { readOnly: boolean })[]
   call: (name: string, args: Record<string, unknown>) => Promise<string>
   close: () => Promise<void>
-  /** Opens a space for one sitting, whose writes are really made there. */
-  open?: () => Promise<Pick<ConnectedDoor, 'call' | 'close'>>
+  /** Opens a space for one sitting, holding what its request speaks of as
+   * already there. Its writes are really made. */
+  open?: (say: string) => Promise<Pick<ConnectedDoor, 'call' | 'close'>>
 }
 
 /** A short hash of a value's JSON. */
@@ -302,7 +303,7 @@ export let sit = async (o: {
       return !readOnly ? 'Done.' : await door.call(tool.name, args)
     },
   }))
-  let own = await door.open?.()
+  let own = await door.open?.(o.ask.say)
   let steps: Sat['steps'] = []
   let failed: { error: unknown } | undefined
   let ask: Model = async (req) => {
@@ -327,7 +328,7 @@ export let sit = async (o: {
       tools: [],
       require: [],
       // The ask is the account's person's own, not an unknown sender's.
-      by: o.by ?? 'Sam',
+      by: o.by ?? 'Dana',
       requests: o.requests ?? 6,
       // Room for the door's whole tool list, so the harness writes no
       // summary over a sitting of a few requests.

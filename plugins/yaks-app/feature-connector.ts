@@ -2,12 +2,15 @@
 // sitting's own kernel (./feature-space.ts).
 import { connect } from '@yaks/mcp-client'
 import { type ConnectedDoor, doorOf } from '../../packages/trial/feature-run.ts'
+import { furnish } from './feature-furnish.ts'
 import { sittingSpace, within } from './feature-space.ts'
 let { bearerFor } = await import('../../workers/yak/probe.ts')
 
-let space = (): Promise<ConnectedDoor> =>
+let space = (say?: string): Promise<ConnectedDoor> =>
   within(async () => {
-    let { k, cookie } = await sittingSpace()
+    let own = await sittingSpace()
+    let { k, cookie } = own
+    if (say) await furnish(own, say)
     let bearer = await bearerFor(k, cookie)
     let server = connect({ name: 'door', url: `https://${k.host}/mcp` }, {
       token: () => bearer,
@@ -34,7 +37,8 @@ let space = (): Promise<ConnectedDoor> =>
     }
   })
 
-/** This checkout's connector, with a fresh Plus space for each sitting. */
+/** This checkout's connector, with a Plus space for each sitting that
+ * holds what its request speaks of. */
 export let connector = async (): Promise<ConnectedDoor> => ({
   ...await space(),
   open: space,
