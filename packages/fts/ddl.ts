@@ -487,6 +487,24 @@ let automatic = (db: Driver, fts: string): boolean => {
   return !row || Number(row.v) != 0
 }
 
+// Every index of `fields` the file holds, a substring index's tail beside it.
+let raisedOf = (db: Driver, fields: Field[]): string[] =>
+  standing(db, fields)
+    .flatMap((ix) => [tableOf(ix), ...ix.trigram ? [tailOf(ix)] : []])
+    .filter((fts) => holds(db, fts))
+
+/**
+ * Turn FTS5's automatic merging off for every index that has it on, and answer
+ * whether any did. That merging runs inside whichever write comes next,
+ * hundreds of pages at a time, and goes on with a merge {@link merge} began.
+ * A host that calls this calls `merge` too, which does the work instead.
+ */
+export let manual = (db: Driver, fields: Field[]): boolean => {
+  let own = raisedOf(db, fields).filter((fts) => automatic(db, fts))
+  for (let fts of own) db.query(command(fts, 'automerge', 0))
+  return own.length > 0
+}
+
 // The segments on one level that FTS5's own `merge` takes up (its `usermerge`
 // default).
 let CROWD = 4
@@ -500,9 +518,7 @@ let CROWD = 4
  * bounds. Run it in a unit of its own, as @yaks/sqlite's owed work does
  * (`Chore`). False when no index needs it.
  *
- * The first window turns FTS5's automatic merging off for every index. That
- * merging runs inside whichever write comes next, hundreds of pages at a time,
- * and goes on with a merge begun here even while these windows are held. So
+ * The first window turns FTS5's automatic merging off ({@link manual}), so
  * these windows merge a crowded level too, which is the work it did.
  */
 export let merge = (
@@ -510,13 +526,8 @@ export let merge = (
   fields: Field[],
   { step, least, share }: Merging = MERGING,
 ): boolean => {
-  let all = standing(db, fields)
-    .flatMap((ix) => [tableOf(ix), ...ix.trigram ? [tailOf(ix)] : []])
-    .filter((fts) => holds(db, fts))
-  let own = all.filter((fts) => automatic(db, fts))
-  for (let fts of own) db.query(command(fts, 'automerge', 0))
-  if (own.length) return true
-  for (let fts of all) {
+  if (manual(db, fields)) return true
+  for (let fts of raisedOf(db, fields)) {
     let { merging, pages, most } = segments(db, fts)
     let largest = Math.max(0, ...pages)
     let rest = pages.reduce((sum, n) => sum + n, 0) - largest

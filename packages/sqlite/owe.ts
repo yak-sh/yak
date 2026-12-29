@@ -287,9 +287,14 @@ let DAILY = 'daily:'
  * is looked for: the box makes the pieces of its long texts' substring index
  * this way (@yaks/fts `pieces`). `run` is one window, in one unit, and
  * answers whether it found any to do. One that throws is put off an hour, as
- * `chore:<name>` in `server_meta`.
+ * `chore:<name>` in `server_meta`. One that `waits` stops while upkeep is held
+ * ({@link tend}); the others go on.
  */
-export type Chore = { name: string; run: (driver: Driver) => boolean }
+export type Chore = {
+  name: string
+  run: (driver: Driver) => boolean
+  waits?: boolean
+}
 
 let CHORE = 'chore:'
 
@@ -890,8 +895,8 @@ let sleep = (ms: number, signal: AbortSignal) =>
  * longer than `idle`, since a long read elsewhere can hold it.
  *
  * `held` is looked at before each window (./db.ts `held`). While it says so, no
- * chore runs and no free pages are given back, the work that can be put off for
- * as long as anyone likes; owed schema work and the dailies go on.
+ * chore that `waits` runs and no free pages are given back, the work that can
+ * be put off for as long as anyone likes; everything else goes on.
  */
 export let tend = async (
   driver: Driver,
@@ -907,6 +912,7 @@ export let tend = async (
 ): Promise<void> => {
   let idle = opts.idle ?? 60_000
   let daily = [statistics, ...opts.daily ?? []]
+  let going = opts.chores?.filter((c) => !c.waits)
   // Once a write here has left the WAL full, every commit asks for a checkpoint
   // until it is cut back (./db.ts `due`), so one that wrote nothing does, and
   // takes no write lock.
@@ -924,7 +930,7 @@ export let tend = async (
     if (opts.signal.aborted) return
     let at = performance.now()
     let did = opts.held?.()
-      ? work(driver, Date.now(), daily, { ...SIZES, slack: Infinity })
+      ? work(driver, Date.now(), daily, { ...SIZES, slack: Infinity }, going)
       : work(driver, Date.now(), daily, SIZES, opts.chores)
     if (did && 'error' in did) opts.report?.(did.error, did.name)
     let held = performance.now() - at

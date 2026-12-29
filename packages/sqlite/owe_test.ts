@@ -843,7 +843,7 @@ test('a WAL that stays full holds a window up no longer than the idle wait', asy
 // work, held once the chore has run twice, until a daily runs.
 let holding = async () => {
   let db = copy(files), stop = new AbortController()
-  let ran = 0, gave = 0, checked = 0
+  let ran = 0, kept = 0, gave = 0, checked = 0
   await tend({
     ...db,
     query: (s) => {
@@ -859,7 +859,10 @@ let holding = async () => {
     signal: stop.signal,
     idle: 5,
     held: () => ran >= 2,
-    chores: [{ name: 'merge', run: () => ++ran < 50 }],
+    chores: [
+      { name: 'merge', run: () => ++ran < 50, waits: true },
+      { name: 'pieces', run: () => kept < 3 && ++kept > 0 },
+    ],
     daily: [{
       name: 'check',
       run: () => {
@@ -868,9 +871,9 @@ let holding = async () => {
       },
     }],
   })
-  return { ran, gave, checked }
+  return { ran, kept, gave, checked }
 }
 
-test('a hold stops chores and giving pages back at the next window, and the dailies go on', async () => {
-  assertEquals(await holding(), { ran: 2, gave: 0, checked: 1 })
+test('a hold stops chores that wait and giving pages back at the next window, and the rest goes on', async () => {
+  assertEquals(await holding(), { ran: 2, kept: 3, gave: 0, checked: 1 })
 })
