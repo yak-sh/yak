@@ -9,7 +9,7 @@ import { render } from '@yaks/react/draw'
 import type { Part as Spec } from '@yaks/markdown'
 import { parse } from '@yaks/query/core'
 import { views } from '@yaks/render/views'
-import { test, tick, until } from '@yaks/testing'
+import { cleanup, lend, test, tick, until } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import type { Bundle } from '@yaks/graph'
 import { frames } from '../preact/draw.ts'
@@ -48,8 +48,11 @@ let Turn = ({ e: b }: { e: Bundle }) => {
 
 let page = () => {
   let { window, document } = parseHTML('<main></main>')
-  Object.assign(globalThis, { document, Event: window.Event })
-  frames((f) => setTimeout(f))
+  // Put back when the test ends: a MessagePort dispatches with the global
+  // Event, and React's scheduler posts through one in the files after this.
+  cleanup(lend('document', document))
+  cleanup(lend('Event', window.Event))
+  cleanup(frames((f) => setTimeout(f)))
   let front = client(vocab, [], { vault: false, wireVault: false })
   front.mutate([{
     entity: { eid: T, num: 9, prefix: 'T' },

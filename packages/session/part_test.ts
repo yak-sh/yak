@@ -14,7 +14,7 @@ import { type HostRegistry, Registry } from '@yaks/react'
 import { render } from '@yaks/react/draw'
 import { views as generic } from '@yaks/render/views'
 import { taskDoc } from '@yaks/task/vocab'
-import { test, until } from '@yaks/testing'
+import { cleanup, lend, test, until } from '@yaks/testing'
 import { toolEid } from '@yaks/tools/result'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { type Host, Part, Ux } from '@yaks/ux'
@@ -50,8 +50,11 @@ let line = (n: number, comps: object) => ({
 
 test('a session part says its work and what it is doing, live', async () => {
   let { window, document } = parseHTML('<main></main>')
-  Object.assign(globalThis, { document, Event: window.Event })
-  frames((f) => setTimeout(f))
+  // Put back when the test ends: a MessagePort dispatches with the global
+  // Event, and React's scheduler posts through one in the files after this.
+  cleanup(lend('document', document))
+  cleanup(lend('Event', window.Event))
+  cleanup(frames((f) => setTimeout(f)))
   let front = client(vocab, [], { vault: false, wireVault: false })
   front.mutate([
     { entity: { eid: LOOK }, tool: { name: 'look', title: 'Look around' } },
