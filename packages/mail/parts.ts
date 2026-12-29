@@ -52,9 +52,11 @@ let lineOf = (part: Part): string | undefined => {
       : `.entity.eid=${part.id}&*`
   }
   if (!('query' in part)) return undefined
+  // Whole rows (`*`), as the id's line asks: a bare `.task` answers only that
+  // component, and a row without its `doc` is drawn with no title.
   return windowOf(asked(part.query)).limit != null
-    ? part.query
-    : `${part.query}&.limit=${MOST}`
+    ? `${part.query}&*`
+    : `${part.query}&.limit=${MOST}&*`
 }
 
 // Each part as Markdown, in the order given.

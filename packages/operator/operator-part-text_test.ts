@@ -38,7 +38,7 @@ test('shown parts leave as their titles, never the raw block', async () => {
   assert(said.includes('Pack the tent') && said.includes('Buy fuel'), said)
   assert(said.startsWith('Here:\n- '), said)
   assert(said.endsWith('Done.'), said)
-  assertEquals(asked[0], '.doc&.limit=20')
+  assertEquals(asked[0], '.doc&.limit=20&*')
 })
 
 test('with nobody to read as, a part is the words that name it', async () => {
@@ -110,7 +110,7 @@ test("a part naming an app lists that app's rows, read as the person", async () 
   let said = await partsSaid(g, block('camp: .doc'), { person: 'p' }, link, app)
   assert(said.includes('Pack the tent') && said.includes('Buy fuel'), said)
   assert(!said.includes('https://yaks.app'), said)
-  assertEquals(reads, [['p', 'camp', '.doc&.limit=20']])
+  assertEquals(reads, [['p', 'camp', '.doc&.limit=20&*']])
   assertEquals(
     await partsSaid(g, block('away: .doc'), { person: 'p' }, link, app),
     'A\n`away: .doc`',
