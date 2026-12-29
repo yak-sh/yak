@@ -112,7 +112,7 @@ export let drawPart = (
     let words = 'id' in part
       ? part.id
       : 'query' in part
-      ? part.query
+      ? (part.app ? `${part.app}: ${part.query}` : part.query)
       : part.name ?? 'part'
     return h('code', null, words)
   }

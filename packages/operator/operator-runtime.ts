@@ -137,6 +137,7 @@ import { sharing } from '@yaks/workerd/shared'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import { readingReach } from './operator-beyond.ts'
 import { seenBy } from './operator-access.ts'
+import type { AppRows } from './operator-part-text.ts'
 import { writes } from '@yaks/member'
 import { connectedClients } from '@yaks/connections/mcp'
 import { refuse } from '@yaks/tools/arguments'
@@ -2030,6 +2031,27 @@ export let runtime = <
       }))
       return await (await reaching(ctx, reach)).read(wholeLine(query))
     }
+    // An app's rows a reply's part shows where the reply leaves as words
+    // (./operator-part-text.ts), read through the person's reach as their
+    // graph_query reads them; nothing where they do not reach the app.
+    let appRows: AppRows = async (person, app, query) => {
+      let eid = await spaceOf(store)
+      let space = eid ? await dir().at(eid) : null
+      if (!space || space.trashed) return undefined
+      let ctx = await operatorContext(
+        env,
+        { person },
+        space,
+        options.directory ?? operatorDirectory(env),
+      )
+      let reach = (await inReach(ctx)).filter((r) =>
+        r.space.eid == space.eid && (r.app.slug == app || r.app.eid == app)
+      )
+      if (!reach.length) return undefined
+      let there = await reaching(ctx, reach)
+      let rows = await there.read(wholeLine(query))
+      return { rows: Array.isArray(rows) ? rows : [], vocab: there.vocab }
+    }
     // What it answers with where the directory names nothing (`current`).
     let choice = operatorChoice(env)
     let name = options.name ?? choice.name
@@ -2262,6 +2284,7 @@ export let runtime = <
       store,
       dir,
       home: hostUrl(env),
+      appRows,
       naming: NAMING,
       taking: TAKING,
       replyRows: async (space, channel, item, reply) => {
@@ -3261,6 +3284,7 @@ export let runtime = <
         reachMachine(space, held.person, () => topOf(g, session)),
       named,
       watching,
+      appRows,
       scheduled,
       approve,
     }
@@ -3271,6 +3295,8 @@ export let runtime = <
 
 export type Operator = Listens & {
   store: Store
+  /** An app's rows as a person reads them (./operator-part-text.ts). */
+  appRows: AppRows
   /** Prepare the held context of a person's existing conversation. */
   warm: (person: string) => Promise<void>
   confirmContact: (

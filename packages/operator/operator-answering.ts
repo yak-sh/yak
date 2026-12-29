@@ -34,6 +34,8 @@ export type Lent = {
   dir: () => Pick<Directory, 'at'>
   /** the deployment's address, which a part said in words links into */
   home?: string
+  /** an app's rows as a person reads them, which a part naming it lists */
+  appRows?: import('./operator-part-text.ts').AppRows
   /** what replies are said as from, where a turn failed */
   naming: Parameters<typeof answerOf>[2]
   /** the channels whose own rows carry a reply */
@@ -88,6 +90,7 @@ export let answeringOf = ({
   store,
   dir,
   home,
+  appRows,
   naming,
   taking,
   replyRows,
@@ -277,6 +280,7 @@ export let answeringOf = ({
         text,
         saying.heardBy(person, came),
         from && home ? saying.linkIn(home, from.slug) : undefined,
+        appRows,
       )
       : text
     let sent = (await Promise.all(

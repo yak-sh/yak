@@ -98,3 +98,27 @@ test('an answer posted to a shared chat room reads its parts as nobody', async (
   assertEquals(heardBy('ada', [said('direct')]), { person: 'ada' })
   assertEquals(heardBy('ada', [{ entity: { eid: 'e' } }]), { person: 'ada' })
 })
+
+test("a part naming an app lists that app's rows, read as the person", async () => {
+  let reads: string[][] = []
+  let app = (person: string, slug: string, query: string) => {
+    reads.push([person, slug, query])
+    return Promise.resolve(slug == 'camp' ? { rows, vocab } : undefined)
+  }
+  let block = (said: string) => 'A\n```show\n' + said + '\n```'
+  let link = linkIn('https://yaks.app', 'camp')
+  let said = await partsSaid(g, block('camp: .doc'), { person: 'p' }, link, app)
+  assert(said.includes('Pack the tent') && said.includes('Buy fuel'), said)
+  assert(!said.includes('https://yaks.app'), said)
+  assertEquals(reads, [['p', 'camp', '.doc&.limit=20']])
+  assertEquals(
+    await partsSaid(g, block('away: .doc'), { person: 'p' }, link, app),
+    'A\n`away: .doc`',
+  )
+  reads.length = 0
+  assertEquals(
+    await partsSaid(g, block('camp: .doc'), undefined, link, app),
+    'A\n`camp: .doc`',
+  )
+  assertEquals(reads, [])
+})

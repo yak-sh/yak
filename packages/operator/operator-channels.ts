@@ -255,6 +255,7 @@ export let handleChannels = (
             answer.text,
             readerOf(request),
             at ? linkIn(hostUrl(host.env), at.slug) : undefined,
+            operator.appRows,
           ),
         }
       }
