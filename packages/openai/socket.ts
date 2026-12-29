@@ -87,7 +87,7 @@ export let IDLE = 5 * 60_000
 
 /** Take a socket for a request, or leave it to HTTP when the upgrade fails
  * or another generation holds it. No generation is sent by this function. */
-export let responsesSocket = (fetcher: typeof fetch, clock: Clock) => {
+export let responsesSocket = (clock: Clock) => {
   let held: Held | undefined
   let busy = false
   let idle: (() => void) | undefined
@@ -98,6 +98,7 @@ export let responsesSocket = (fetcher: typeof fetch, clock: Clock) => {
     socket?.close()
   }
   return async (
+    fetcher: typeof fetch,
     endpoint: string,
     headers: Headers,
     signal?: AbortSignal,

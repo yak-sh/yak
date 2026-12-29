@@ -1,5 +1,6 @@
 import { clock, equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
+import type { Observe } from '@yaks/model/asking'
 import { type ResponseEvent, transport } from './transport.ts'
 import { IDLE } from './socket.ts'
 
@@ -37,8 +38,13 @@ class Socket extends EventTarget {
   }
 }
 
-let client = (fetch: typeof globalThis.fetch, now = clock()) =>
+let client = (
+  fetch: typeof globalThis.fetch,
+  now = clock(),
+  observe?: Observe,
+) =>
   transport({
+    observe,
     credentials: { get: () => ({ token: 'test-bearer' }) },
     store: true,
     socket: ['gpt-6.2-sol'],
@@ -175,4 +181,62 @@ test('a disconnect after a socket send never submits the same generation over HT
   )
   equal(fetches, 1)
   equal(socket.sent.length, 1)
+})
+
+// Upgrades wait on `handshake`; a generation over HTTP is answered at once.
+let slow = (handshake: Promise<Response>) => {
+  let now = clock(), heard: string[] = []
+  let opened = Promise.withResolvers<void>()
+  let api = client(
+    (_url, init) => {
+      if (!new Headers(init?.headers).has('upgrade')) {
+        return Promise.resolve(
+          new Response(`data: ${JSON.stringify(completed)}\n\n`),
+        )
+      }
+      opened.resolve()
+      return handshake
+    },
+    now,
+    (event) => {
+      if (event.operation != 'responses socket') return
+      heard.push(
+        event.kind == 'answered' ? event.kind : `failed ${event.transient}`,
+      )
+    },
+  )
+  return { api, now, heard, opened: opened.promise }
+}
+
+test('a handshake a reply gives up on goes over HTTP and is no outage', async () => {
+  let { api, now, heard, opened } = slow(new Promise(() => {}))
+  let generation = api.run(ask, { conversation: 'chat' })
+  await opened
+  await now.advance(800)
+  equal((await generation).transport, undefined)
+  equal(heard, ['failed false'])
+})
+
+test('a slow warming handshake is still taken, and a reply does not wait for it', async () => {
+  let handshake = Promise.withResolvers<Response>()
+  let { api, now, heard, opened } = slow(handshake.promise)
+  let warm = api.warm(ask.model)
+  await opened
+  let generation = api.run(ask, { conversation: 'chat' })
+  await now.advance(800)
+  equal((await generation).transport, undefined)
+  handshake.resolve(upgrade(new Socket((s) => s.hear(completed))))
+  await warm
+  equal(heard, ['answered'])
+  let next = await api.run(ask, { conversation: 'chat' })
+  equal(next.transport, 'websocket')
+})
+
+test('a warming handshake that is never answered counts against the service', async () => {
+  let { api, now, heard, opened } = slow(new Promise(() => {}))
+  let warm = api.warm(ask.model)
+  await opened
+  await now.advance(10_000)
+  await warm
+  equal(heard, ['failed true'])
 })

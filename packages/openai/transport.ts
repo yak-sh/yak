@@ -598,6 +598,13 @@ let countable = (value: ResponseRequest) =>
     Object.entries(value).filter(([key]) => COUNTED.includes(key)),
   )
 
+// How long a reply waits for a socket before it goes over HTTP.
+let HANDSHAKE = 800
+// How long a connection opened ahead of any request may take. Nobody waits on
+// it, and a page's opening keeps its process busy enough to pass `HANDSHAKE`
+// before the answer is read.
+let WARMING = 10_000
+
 /** The provider-native transport. `run` reads through EOF; `reach` probes
  * connectivity, not authorization. Neither keeps conversation state. */
 export let transport = (options: ResponseOptions): {
@@ -630,14 +637,18 @@ export let transport = (options: ResponseOptions): {
       : endpoint == PUBLIC
       ? { service: 'openai' }
       : { service: 'openai', scope: URL.parse(endpoint)?.host ?? 'custom' }
-  // An upgrade is asked for once: a request it fails goes over HTTP.
-  let upgrade: typeof fetch = (input, init) =>
+  // An upgrade is asked for once: a request it fails goes over HTTP. One a
+  // reply waits on is given up after `HANDSHAKE`, which is our haste and says
+  // nothing of the service, so only a warming one counts its time running out.
+  let upgrade = (warming: boolean): typeof fetch => (input, init) =>
     asking(
       {
         service: 'openai',
         name: 'responses socket',
-        attemptTimeout: 800,
-        transient: () => true,
+        attemptTimeout: warming ? WARMING : HANDSHAKE,
+        transient: ({ error }) =>
+          warming ||
+          !(error instanceof DOMException && error.name == 'TimeoutError'),
       },
       async (signal) => {
         let reply = await fetcher(input, { ...init, signal })
@@ -647,7 +658,7 @@ export let transport = (options: ResponseOptions): {
       },
       { ...heard, signal: init?.signal ?? undefined },
     )
-  let connect = options.socket?.length && responsesSocket(upgrade, clock)
+  let connect = options.socket?.length && responsesSocket(clock)
   let pause = options.pause ?? ((ms: number) => sleep(ms, undefined, clock))
   let id = options.id ?? (() => crypto.randomUUID())
   // Refresh replaces the credential at the HTTP edge, but completed provider
@@ -676,8 +687,21 @@ export let transport = (options: ResponseOptions): {
     endpoint: string,
     headers: Headers,
     signal?: AbortSignal,
-  ) => connect ? await connect(endpoint, headers, signal) : undefined
+    warming = false,
+  ) =>
+    connect
+      ? await connect(upgrade(warming), endpoint, headers, signal)
+      : undefined
   let warming: Promise<boolean> | undefined
+  // Whether the connection being warmed opened, in the time a reply waits.
+  let warmed = (opening: Promise<boolean>) =>
+    new Promise<boolean>((done) => {
+      let cancel = clock.after(HANDSHAKE, () => done(false))
+      opening.catch(() => false).then((opened) => {
+        cancel()
+        done(opened)
+      })
+    })
   let warm = async (name: string) => {
     if (!connect || !options.store || !options.socket?.includes(name)) return
     let auth = await credentials(
@@ -695,10 +719,12 @@ export let transport = (options: ResponseOptions): {
       await warming
       return
     }
-    warming = openingSocket(endpoint, headersOf(auth)).then((socket) => {
-      socket?.release(true)
-      return !!socket
-    })
+    warming = openingSocket(endpoint, headersOf(auth), undefined, true).then(
+      (socket) => {
+        socket?.release(true)
+        return !!socket
+      },
+    )
     try {
       await warming
     } finally {
@@ -784,7 +810,7 @@ export let transport = (options: ResponseOptions): {
           !corrected && run.conversation && shaped.store !== false &&
           shaped.previous_response_id && !shaped.background
         ) {
-          if (!warming || await warming.catch(() => false)) {
+          if (!warming || await warmed(warming)) {
             socket = await openingSocket(endpoint, headers, signal)
           }
         }
