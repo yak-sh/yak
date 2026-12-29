@@ -456,8 +456,13 @@ have grown, and answers whether it found one. FTS5 writes a delete as a new
 entry and frees the old one only when the segments holding both merge, so an
 index gives nothing back until then. A merge starts when the pages outside an
 index's largest segment pass both `least` (1,000) and `share` (a quarter) of
-that segment; each window writes about `step` (100) pages. Call it until it
+that segment; each window writes about `step` (25) pages. Call it until it
 answers false, each time in a transaction of its own.
+
+Its first window turns FTS5's automatic merging off for every index, since that
+runs inside ordinary writes, hundreds of pages at a time. `merge` then does that
+work too, so a host that calls it once keeps calling it. A store it is never
+called on keeps FTS5's own merging.
 
 A schema installer can use `{ heal: false }` to skip the content census of
 retained indexes. Missing indexes and changed views or writers are still

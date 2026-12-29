@@ -55,11 +55,30 @@ for (let id of ids.filter((id) => id % 2)) {
   db.query({ t: 'delete', from: 'note', where: eq(col('entity'), val(id)) })
 }
 let grown = bytes(db)
+// Crowded levels are merged first; then nothing is left below the bounds.
+windows(db, { ...sizes, least: 1e6 })
 let few = windows(db, { ...sizes, least: 1e6 })
 // Once begun, a merge is finished even where what is left would not begin one.
 let begun = merge(db, fields, sizes)
-let took = windows(db, { ...sizes, least: 1e6 }), again = windows(db)
+// Enough small writes to set off FTS5's own merging, were it on.
+let started = bytes(db)
+for (let id = 61; id <= 160; id++) {
+  db.query(insert('entity', { id, eid: `n${id}` }))
+  db.query(insert('note', { entity: id, text: `wren${id}` }))
+}
+let written = bytes(db)
+let took = windows(db, { ...sizes, least: 1e6 })
+windows(db)
+let again = windows(db)
 let merged = bytes(db)
+// A few small writes crowd the lowest level, far below what begins a merge of
+// the whole index.
+for (let id = 161; id <= 168; id++) {
+  db.query(insert('entity', { id, eid: `n${id}` }))
+  db.query(insert('note', { entity: id, text: `wren${id}` }))
+}
+let crowded = windows(db, { ...sizes, least: 1e6 })
+let settled = windows(db, { ...sizes, least: 1e6 })
 
 test('merging gives back what deletes left in an index, over several windows', () => {
   ok(grown > full, `${grown} > ${full}`)
@@ -73,4 +92,13 @@ test('an index is left alone once merged, or while it has little to merge', () =
 
 test('a merged index passes its integrity check', () => {
   equal(heal(db, fields, { deep: true }), [])
+})
+
+test('ordinary writes do not carry on a merge begun', () => {
+  ok(written > started, `${written} > ${started}`)
+})
+
+test('a crowded level is merged without merging the whole index', () => {
+  ok(crowded > 0, `${crowded} windows`)
+  equal(settled, 0)
 })
