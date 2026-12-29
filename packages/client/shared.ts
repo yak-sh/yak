@@ -16,13 +16,18 @@ let held = (): Map<string, Client> => {
 }
 
 // The words a client does not declare yet, as documents: a word already
-// declared stays as it was, so the first script to declare it decides it.
+// declared stays as it was, so the first script to declare it decides it. A
+// word these documents bring comes whole, with what extends it (`extends`),
+// as `entity{num, prefix}` (@yaks/id) comes beside `entity`.
 let fresh = (page: Client, words: VocabDoc[]): VocabDoc[] => {
   let known = new Set(page.vocab.all)
+  let brought = new Set<string>()
   return words.flatMap((doc) => {
-    let defs = Object.entries(doc.$defs ?? {})
-      .filter(([name]) => !known.has(name))
-    for (let [name] of defs) known.add(name)
+    let defs = Object.entries(doc.$defs ?? {}).filter(([name, def]) =>
+      !known.has(name) &&
+      (!brought.has(name) || (def as { extends?: unknown }).extends)
+    )
+    for (let [name] of defs) brought.add(name)
     return defs.length ? [{ ...doc, $defs: Object.fromEntries(defs) }] : []
   })
 }
