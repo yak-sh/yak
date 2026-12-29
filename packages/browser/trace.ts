@@ -221,6 +221,27 @@ let WORDS: Record<string, string> = {
 
 let file = (url: string) => url.split('/').pop()!.split('?')[0] || url
 
+// The items of `sorted`, by time, that start from `from` up to `end`. A long
+// visit's trace holds many long tasks among far more events, and reading all
+// of them for each task held the thread too long for the visit's beat.
+let within = <T extends { ts: number }>(
+  sorted: T[],
+  from: number,
+  end: number,
+): T[] => {
+  let first = (ts: number) => {
+    let low = 0
+    let high = sorted.length
+    while (low < high) {
+      let mid = (low + high) >> 1
+      if (sorted[mid].ts < ts) low = mid + 1
+      else high = mid
+    }
+    return low
+  }
+  return sorted.slice(first(from), first(end))
+}
+
 /** The long tasks on the page's main thread in `events`, each placed on the
  * page's clock by the mark `zero` names: `ms` is where that mark stood. */
 export let tasks = (
@@ -246,18 +267,17 @@ export let tasks = (
   let invalidations = events.flatMap((e) => {
     let said = on(e) ? invalidation(e) : undefined
     return said ? [{ ts: e.ts, said }] : []
-  })
+  }).sort((a, b) => a.ts - b.ts)
   let why = (from: number, end: number) => {
     let by = new Map<string, number>()
-    for (let { ts, said } of invalidations) {
-      if (ts >= from && ts < end) by.set(said, (by.get(said) ?? 0) + 1)
+    for (let { said } of within(invalidations, from, end)) {
+      by.set(said, (by.get(said) ?? 0) + 1)
     }
     return [...by].sort((a, b) => b[1] - a[1]).slice(0, WHY)
   }
   let hot = (from: number, end: number) => {
     let by = new Map<string, number>()
-    for (let s of samples) {
-      if (s.ts < from || s.ts >= end) continue
+    for (let s of within(samples, from, end)) {
       if (IDLE.has(s.node.callFrame?.functionName ?? '')) continue
       let name = named(s.node)
       by.set(name, (by.get(name) ?? 0) + Math.min(s.us, end - s.ts))
@@ -271,8 +291,7 @@ export let tasks = (
   // From the outermost call, the one that held most of the task's sampled
   // time, and within it the next, while one call still held half of it.
   let under = (from: number, end: number) => {
-    let inside = samples.filter((s) =>
-      s.ts >= from && s.ts < end &&
+    let inside = within(samples, from, end).filter((s) =>
       !IDLE.has(s.node.callFrame?.functionName ?? '')
     )
     let whole = inside.reduce((n, s) => n + s.us, 0)
@@ -293,8 +312,9 @@ export let tasks = (
   for (let task of complete) {
     if (task.name != 'RunTask' || task.dur! < LONG * 1000) continue
     let end = task.ts + task.dur!
-    let inside = complete.filter((e) =>
-      e != task && e.ts >= task.ts && e.ts + e.dur! <= end
+    // An event of no length may stand at the task's very end.
+    let inside = within(complete, task.ts, end + 1).filter((e) =>
+      e != task && e.ts + e.dur! <= end
     )
     // Each event's own time: its length less its children's, walked as a
     // stack, so a parent's time is never counted twice.
@@ -352,6 +372,44 @@ export let tasks = (
   return out
 }
 
+// The events `tasks` reads whatever their phase.
+let READ = new Set([
+  'thread_name',
+  'Profile',
+  'ProfileChunk',
+  'ScheduleStyleInvalidationTracking',
+  'StyleRecalcInvalidationTracking',
+  'StyleInvalidatorInvalidationTracking',
+  'LayoutInvalidationTracking',
+])
+
+// What `tasks` reads of an event, or nothing of one it never reads. A long
+// visit's trace is hundreds of thousands of events, too much to hold whole in
+// a Worker's memory.
+let kept = (e: TraceEvent, mark: string): TraceEvent | undefined => {
+  let { name, ph, ts, dur, pid, tid, id, args } = e
+  if (name != mark && !READ.has(name) && (ph != 'X' || dur == null)) return
+  let out: TraceEvent = { name, ph, ts, dur, pid, tid, id }
+  if (READ.has(name)) {
+    let { stackTrace: _, ...data } = (args?.data ?? {}) as Record<
+      string,
+      unknown
+    >
+    out.args = { name: args?.name, data }
+  } else if (args?.data?.url || args?.elementCount != null || args?.beginData) {
+    let { data, elementCount, beginData } = args
+    out.args = {
+      data: data?.url ? { url: data.url } : undefined,
+      elementCount,
+      beginData: beginData && {
+        dirtyObjects: beginData.dirtyObjects,
+        elementCount: beginData.elementCount,
+      },
+    }
+  }
+  return out
+}
+
 /** What a trace held: how many events, whether the page's mark was among
  * them to find its thread by, and its long tasks. */
 export type Traced = { events: number; marked: boolean; tasks: Task[] }
@@ -362,8 +420,13 @@ export let tracing = async (
   cdp: Session,
 ): Promise<() => Promise<Traced>> => {
   let events: TraceEvent[] = []
+  let count = 0
   cdp.on('Tracing.dataCollected', ({ value }: { value: TraceEvent[] }) => {
-    events.push(...value)
+    count += value.length
+    for (let e of value) {
+      let read = kept(e, 'yak-trace')
+      if (read) events.push(read)
+    }
   })
   await cdp.send('Tracing.start', {
     categories: CATEGORIES.join(','),
@@ -380,7 +443,7 @@ export let tracing = async (
     await cdp.send('Tracing.end')
     await done
     return {
-      events: events.length,
+      events: count,
       marked: events.some((e) => e.name == 'yak-trace'),
       tasks: tasks(events, {
         name: 'yak-trace',

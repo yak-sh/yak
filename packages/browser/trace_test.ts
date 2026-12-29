@@ -1,6 +1,6 @@
-import { assertEquals } from '@std/assert'
+import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { tasks, type TraceEvent } from './trace.ts'
+import { tasks, type TraceEvent, tracing } from './trace.ts'
 
 // A main thread's events, each [name, start ms, length ms, url?].
 let thread = (...said: [string, number, number, string?][]): TraceEvent[] => [
@@ -213,4 +213,123 @@ test('a long task names the calls most of its time ran under', () => {
   ]
   let [task] = tasks(events, { name: 'yak-trace', ms: 0 })
   assertEquals(task.under, ['onmessage@a.js:1', 'draw@a.js:1', 'paint@a.js:1'])
+})
+
+test('back-to-back long tasks each keep their own events', () => {
+  let changed = (ms: number, reason: string) => ({
+    name: 'StyleRecalcInvalidationTracking',
+    ph: 'I',
+    ts: ms * 1000,
+    pid: 1,
+    tid: 1,
+    args: { data: { reason } },
+  })
+  let found = tasks(
+    [
+      ...thread(
+        ['RunTask', 50, 50],
+        ['Layout', 60, 20],
+        ['RunTask', 0, 50],
+        ['Paint', 10, 30],
+      ),
+      changed(50, 'second'),
+      changed(0, 'first'),
+    ],
+    { name: 'yak-trace', ms: 0 },
+  )
+  assertEquals(found.map(({ at, spent, why }) => ({ at, spent, why })), [
+    {
+      at: 0,
+      spent: [['paint', 30], ['task', 20]],
+      why: [['restyled first', 1]],
+    },
+    {
+      at: 50,
+      spent: [['task', 30], ['layout', 20]],
+      why: [['restyled second', 1]],
+    },
+  ])
+})
+
+test('a trace twice as long takes about twice the reading, not four times', () => {
+  let reads = (long: number) => {
+    let n = 0
+    let events = thread(
+      ...Array.from({ length: long }, (_, i): [string, number, number][] => [
+        ['RunTask', i * 50, 40],
+        ['Layout', i * 50 + 1, 10],
+        ['Paint', i * 50 + 20, 10],
+      ]).flat(),
+    ).map((e) =>
+      Object.defineProperty({ ...e }, 'ts', {
+        get: () => {
+          n++
+          return e.ts
+        },
+      })
+    )
+    assertEquals(tasks(events, { name: 'yak-trace', ms: 0 }).length, long)
+    return n
+  }
+  let [once, twice] = [reads(200), reads(400)]
+  assert(twice < once * 3, `${once} reads, then ${twice}`)
+})
+
+test('a trace read as it arrives counts every event and keeps its long tasks', async () => {
+  let hears = new Map<string, (said: unknown) => void>()
+  let said = [
+    thread(['RunTask', 10, 100], [
+      'FunctionCall',
+      11,
+      58,
+      'https://yaks.app/a.js',
+    ]),
+    [
+      { name: 'Unread', ph: 'I', ts: 12_000, pid: 1, tid: 1 },
+      {
+        name: 'LayoutInvalidationTracking',
+        ph: 'I',
+        ts: 13_000,
+        pid: 1,
+        tid: 1,
+        args: { data: { nodeName: 'DIV', reason: 'Added to layout' } },
+      },
+      {
+        name: 'UpdateLayoutTree',
+        ph: 'X',
+        ts: 80_000,
+        dur: 20_000,
+        pid: 1,
+        tid: 1,
+        args: { elementCount: 7 },
+      },
+    ],
+  ]
+  let stop = await tracing({
+    on: (event: string, hear: (said: unknown) => void) =>
+      hears.set(event, hear),
+    send: (method: string) => {
+      if (method == 'Tracing.end') {
+        for (let value of said) hears.get('Tracing.dataCollected')?.({ value })
+        hears.get('Tracing.tracingComplete')?.({})
+      }
+      return Promise.resolve({ result: { value: 1000 } })
+    },
+  })
+  let found = await stop()
+  assertEquals([found.events, found.marked], [7, true])
+  assertEquals(
+    found.tasks.map(({ at, spent, styled, why }) => ({
+      at,
+      spent,
+      styled,
+      why,
+    })),
+    [{
+      at: 1010,
+      spent: [['js a.js', 58], ['task', 22], ['style', 20]],
+      styled: 7,
+      why: [['relaid Added to layout DIV', 1]],
+    }],
+  )
 })
