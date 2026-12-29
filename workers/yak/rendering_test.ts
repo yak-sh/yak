@@ -1142,6 +1142,34 @@ test('navigation during eval leaves its diagnostic and still captures the destin
   ])
 })
 
+test('an eval whose value Chrome cannot copy says so, and the visit goes on', async () => {
+  let p = page({ main: (e) => e == 'document.title' ? 'Checks' : axe(e) })
+  let cdp = await p.p.createCDPSession()
+  let send = cdp.send
+  let refusals: Record<string, string> = {
+    window: 'Object reference chain is too long',
+    'document.all': "Object couldn't be returned by value",
+  }
+  cdp.send = (method, params) => {
+    let refusal = refusals[String(params?.expression)]
+    return refusal ? Promise.reject(protocol(refusal)) : send(method, params)
+  }
+  let result = await capture(p.browsing, {
+    url: 'https://checks.yaks.app/',
+    view,
+    steps: [
+      { eval: 'window' },
+      { eval: 'document.all' },
+      { eval: 'document.title' },
+    ],
+    audit: false,
+  })
+  let said =
+    'error: the value refers to itself or nests too deep to return as JSON; return the plain fields you need'
+  assertEquals(result.evaluated, [said, said, '"Checks"'])
+  assertEquals(result.image, 'png-bytes')
+})
+
 for (
   let [error, interrupted, explanation] of [
     [protocol('Target closed', ''), 'target', 'browser closed or detached'],

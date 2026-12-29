@@ -774,10 +774,21 @@ let message = (error: unknown) => {
     .slice(0, 2000)
 }
 
+// Chrome's replies when it cannot copy an expression's value out of the page:
+// one that refers to itself or nests too deep, such as an element or `window`.
+let UNCOPIED = [
+  'Object reference chain is too long',
+  "Object couldn't be returned by value",
+]
+let uncopied = (e: unknown) =>
+  e instanceof Error && 'originalMessage' in e &&
+  UNCOPIED.includes(String(e.originalMessage))
+
 // What `expression` came to in the page's own world, as JSON, or the error
 // it threw. The expression is the caller's: one that does not settle within
 // `ms` (a promise nothing resolves, a loop that holds the page's thread) is
-// stopped where it runs and says so on its line, and the visit goes on.
+// stopped where it runs, and one whose value has no JSON is refused by Chrome.
+// Each says so on its line, and the visit goes on.
 let evaluate = async (
   page: Page,
   expression: string,
@@ -799,7 +810,15 @@ let evaluate = async (
     userGesture: true,
   })
   sent.catch(() => {})
-  let answer = await Promise.race([sent, late]).finally(cancel)
+  let answer
+  try {
+    answer = await Promise.race([sent, late])
+  } catch (e) {
+    if (!uncopied(e)) throw e
+    return 'error: the value refers to itself or nests too deep to return as JSON; return the plain fields you need'
+  } finally {
+    cancel()
+  }
   if (!answer) return `error: did not settle within ${ms / 1000} seconds`
   let { result, exceptionDetails } = answer
   if (exceptionDetails) {
