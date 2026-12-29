@@ -714,7 +714,8 @@ export let partOf = (text: string, info?: string): Part | undefined => {
       ? { ...view, bundle: held as Record<string, unknown>, name: key.slice(1) }
       : { ...view, bundle }
   }
-  if (named(body)) return { ...view, id: body }
+  // A short handle copied without its `#` names its entity too.
+  if (named(body) || HEX.test(body)) return { ...view, id: body }
   if (body[0] == '.' || body[0] == '#') return { ...view, query: body }
   let [, app, query] = APP.exec(body) ?? []
   return app ? { ...view, app, query: query.trim() } : undefined

@@ -129,3 +129,8 @@ test('a form a reply shows leaves as its name, and the reply still goes', async 
     'A\n`SignIn`\nB',
   )
 })
+
+test('a short handle written without its # is a part, not a raw block', async () => {
+  let said = await partsSaid(g, 'A\n```show\n6f1d2c3a00\n```', { person: 'p' })
+  assert(!said.includes('```') && said.includes('Pack the tent'), said)
+})
