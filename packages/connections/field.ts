@@ -4,12 +4,14 @@
 
 /** One thing a person gives to connect a pasted-key integration: what an app
  * reads it by, what the page asks for it by, whether it is typed in the open,
- * as a username or a region is, and what it looks like. */
+ * as a username or a region is, what it looks like, and the request header it
+ * is sent in. */
 export type Field = {
   name: string
   label: string
   shown?: boolean
   example?: string
+  header?: string
 }
 
 /** The one field of an integration that declares none: its key. */
@@ -42,3 +44,61 @@ export let namesOf = (
   fields.length == 1 ? { [fields[0]]: binding } : Object.fromEntries(
     fields.map((f) => [f, `${binding}_${f.toUpperCase()}`]),
   )
+
+/** The values a credential is kept as, by field name: one field is kept as the
+ * value itself, several as a JSON object. None where it is kept otherwise,
+ * saying nothing of what it is. */
+export let valuesOf = (
+  fields: Field[],
+  raw: string | undefined,
+): Record<string, string> | undefined => {
+  if (!raw) return undefined
+  if (fields.length == 1) return { [fields[0].name]: raw }
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+}
+
+/** Whether a request can carry a credential of these fields: one goes as a
+ * bearer, and several only where they name their headers. */
+export let sendable = (fields: Field[]): boolean =>
+  fields.length == 1 || fields.some((f) => f.header)
+
+/**
+ * Where a credential goes on a request: each field that names a `header` in
+ * that header, as it is, else the one field there is as a bearer. None where a
+ * value is missing, or where several fields name no header.
+ *
+ * ```ts
+ * import { headersOf, KEY } from './field.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(headersOf([KEY], { key: 'k' }), { authorization: 'Bearer k' })
+ * let pair = [
+ *   { name: 'id', label: 'ID', header: 'x-id' },
+ *   { name: 'secret', label: 'Secret', header: 'x-secret' },
+ *   { name: 'region', label: 'Region' },
+ * ]
+ * equal(headersOf(pair, { id: 'a', secret: 'b', region: 'c' }), {
+ *   'x-id': 'a',
+ *   'x-secret': 'b',
+ * })
+ * equal(headersOf(pair, { id: 'a' }), undefined)
+ * ```
+ */
+export let headersOf = (
+  fields: Field[],
+  values: Record<string, string> = {},
+): Record<string, string> | undefined => {
+  if (!sendable(fields)) return undefined
+  let named = fields.filter((f) => f.header)
+  if (!named.length) {
+    let key = values[fields[0].name]
+    return key ? { authorization: `Bearer ${key}` } : undefined
+  }
+  return named.every((f) => values[f.name])
+    ? Object.fromEntries(named.map((f) => [f.header!, values[f.name]]))
+    : undefined
+}

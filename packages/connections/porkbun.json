@@ -1,0 +1,30 @@
+{
+  "name": "porkbun",
+  "visitors": "never",
+  "title": "Porkbun",
+  "tagline": "Your domains and their DNS: registrations, transfers, renewals and records.",
+  "site": "https://porkbun.com",
+  "hosts": [
+    "api.porkbun.com"
+  ],
+  "api": {
+    "base": "https://api.porkbun.com/api/json/v3",
+    "docs": "https://porkbun.com/api/json/v3/documentation"
+  },
+  "check": "GET https://api.porkbun.com/api/json/v3/account/balance",
+  "fields": [
+    {
+      "name": "api_key",
+      "label": "API key",
+      "example": "pk1_••••••••",
+      "header": "X-API-Key"
+    },
+    {
+      "name": "secret_key",
+      "label": "Secret key",
+      "example": "sk1_••••••••",
+      "header": "X-Secret-API-Key"
+    }
+  ],
+  "instructions": "1. Sign in at [porkbun.com](https://porkbun.com) and open [API access](https://porkbun.com/account/api).\n2. Create an API key, and limit its permissions and domains to what you want done with it.\n3. Set the monthly API spend limit on that page. It starts at $100, and covers registrations, renewals and transfers.\n4. Paste the API key and the secret key here. The secret key is shown only once.\n5. For a domain already at Porkbun, open it there and turn on **API Access**."
+}

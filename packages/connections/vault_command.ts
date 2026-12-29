@@ -10,7 +10,7 @@ import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { sealed, type Vault } from '@yaks/secrets'
 import { type Export, opened, restored } from '@yaks/secrets/export'
-import { holds, keyed } from './answers.ts'
+import { holds, keyed, refusesKey } from './answers.ts'
 import { owning } from './auth_command.ts'
 import { connect, need } from './connections.ts'
 import {
@@ -319,7 +319,7 @@ let tried = async (req: Request | undefined, go: typeof fetch) => {
     await res.body?.cancel()
     return res.ok
       ? 'works'
-      : res.status == 401 || res.status == 403
+      : refusesKey(res.status, true)
       ? `refused (${res.status})`
       : `its check answered ${res.status}`
   } catch {

@@ -284,7 +284,9 @@ scopes, status}` on an entity that also wears `secret{name, value}`, its name
 the several fields its integration names (`integration.fields`: S3's access
 key ID, secret key and region) kept as a JSON object, or of the OAuth tokens
 kept as a record. Each field has a sentinel of its own, which an app reads as
-`env.<BINDING>_<FIELD>`, and `credential(ctx, eid, field)` reads one. An
+`env.<BINDING>_<FIELD>`, and `credential(ctx, eid, field)` reads one. A
+field's `header` is where `call`, `probe` and `yak connection request` put it
+(Porkbun's `X-API-Key`); a single key that names none goes as a bearer. An
 **integration** is the service as data, and its `hosts` are the only hosts its
 credential may be sent to.
 

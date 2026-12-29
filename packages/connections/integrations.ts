@@ -54,6 +54,7 @@ import openrouter from './openrouter.json' with { type: 'json' }
 import openai from './openai.json' with { type: 'json' }
 import openaiApi from './openai-api.json' with { type: 'json' }
 import robinhood from './robinhood.json' with { type: 'json' }
+import porkbun from './porkbun.json' with { type: 'json' }
 import resend from './resend.json' with { type: 'json' }
 import voipms from './voipms.json' with { type: 'json' }
 import visitorDefaults from './visitor-defaults.json' with { type: 'json' }
@@ -231,6 +232,7 @@ let SEEDS: Integration[] = [
   { ...openai, refresh_encoding: 'json' as const },
   openaiApi,
   { ...openrouter, answers: 'key' as const },
+  porkbun,
   resend,
   { ...robinhood, connects: 'signin' as const },
   { ...slack, scope_separator: slack.scope_separator as ',' },

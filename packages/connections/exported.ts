@@ -6,6 +6,7 @@ import type { Bundle, Eid } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import type { Sealed } from '@yaks/secrets'
 import { probeOf } from './answers.ts'
+import { fieldsOf, headersOf, valuesOf } from './field.ts'
 import { CONNECTION, MINTED, MINTING } from './identity.ts'
 import type { Integration } from './integrations.ts'
 import { givenEid, limitsEid, type Reach } from './limits.ts'
@@ -121,7 +122,8 @@ export let signIn = (value = ''): boolean => {
 /** The request that tries a key from an export, by its integration's check:
  * only to a host the key was given for, and only a call it is limited to.
  * Undefined where there is none, and for a sign-in, whose token may have been
- * renewed since, and a key of several fields. `row` is its connection now. */
+ * renewed since, and a key of several fields that name no header. `row` is its
+ * connection now. */
 export let trying = (
   k: Key,
   i?: Integration,
@@ -129,7 +131,10 @@ export let trying = (
 ): Request | undefined => {
   let to = probeOf(i)
   if (!i || !to || !k.value || !k.given || k.given.integration != i.name) return
-  if (signIn(k.value) || (i.fields?.length ?? 0) > 1) return
+  if (signIn(k.value)) return
+  let fields = fieldsOf(i)
+  let headers = headersOf(fields, valuesOf(fields, k.value))
+  if (!headers) return
   let { host, protocol } = new URL(to.url)
   let may = row?.[MINTED] || row?.[MINTING]
     ? hostsOf(i, row).filter((h) => k.given!.hosts.includes(h))
@@ -137,7 +142,7 @@ export let trying = (
   if (protocol != 'https:' || !may.includes(host)) return
   let req = new Request(to.url, {
     method: to.method,
-    headers: { authorization: `Bearer ${k.value}` },
+    headers,
     redirect: 'manual',
   })
   return k.calls && !permitted(k.calls, req) ? undefined : req

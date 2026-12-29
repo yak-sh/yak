@@ -11,6 +11,7 @@ import { d1Api } from '../cloudflare/testing-d1.ts'
 import { d1 } from '../d1/testing.ts'
 import { commands } from './cli.ts'
 import { call, connect, need } from './connections.ts'
+import { trying } from './exported.ts'
 import { limitCalls } from './limits.ts'
 
 type Run = (typeof commands)[number]['run']
@@ -255,6 +256,30 @@ test('vault check names what the export lacks and tries each key', async () => {
     'https://api.cloudy.example/me Bearer sk-cloudy',
     'https://api.github.example/me Bearer sk-github',
   ])
+})
+
+test('a key of several fields is tried in the headers they name, and not at all where they name none', () => {
+  let key = {
+    eid: 'c',
+    name: 'pair',
+    secret: 'connection:c',
+    value: '{"id":"half-1","secret":"half-2"}',
+    connection: true,
+    given: { integration: 'pair', hosts: ['api.pair.example'], endpoints: [] },
+  }
+  let tried = (header?: string) =>
+    trying(key, {
+      name: 'pair',
+      hosts: ['api.pair.example'],
+      check: 'GET https://api.pair.example/me',
+      fields: ['id', 'secret'].map((name) => ({
+        name,
+        label: name,
+        ...header ? { header: header + name } : {},
+      })),
+    })
+  equal([...tried('x-')!.headers], [['x-id', 'half-1'], ['x-secret', 'half-2']])
+  equal(tried(), undefined)
 })
 
 test('vault check --space compares with the connections the space lists', async () => {

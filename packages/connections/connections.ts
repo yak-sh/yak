@@ -124,7 +124,7 @@ import { among, outside, permitted, waits, WITHHELD } from './mint.ts'
 import { callsOf, reachOf, recordGiven, renewsAt } from './limits.ts'
 import { pasted } from './paste.ts'
 import { type Why, whyOf } from './why.ts'
-import { loginFields, namesOf } from './field.ts'
+import { headersOf, loginFields, namesOf, sendable, valuesOf } from './field.ts'
 import { clientOf } from './clients.ts'
 import { type Broker, BrokerError, brokerOf, type Grant } from './brokers.ts'
 import { NotAccepted, type Observe } from '@yaks/outside'
@@ -396,12 +396,14 @@ let same = (a: string[], b: string[]) =>
 // What a custom integration's fields say, checked: each a name an app can
 // read, said once, with a label a person reads.
 let FIELD = /^[a-z][a-z0-9_]{0,31}$/
+let HEADER = /^[A-Za-z0-9-]+$/
 let fielded = (fields: Field[]): Field[] => {
   let out = fields.map((f) => ({
     name: String(f.name ?? ''),
     label: String(f.label ?? '').trim(),
     ...f.shown ? { shown: true } : {},
     ...f.example ? { example: f.example } : {},
+    ...f.header ? { header: f.header } : {},
   }))
   for (let f of out) {
     if (!FIELD.test(f.name)) {
@@ -412,6 +414,9 @@ let fielded = (fields: Field[]): Field[] => {
       )
     }
     if (!f.label) throw new CallError('fields', `${f.name} needs a label`)
+    if (f.header && !HEADER.test(f.header)) {
+      throw new CallError('fields', `${f.header} is not a header's name`)
+    }
   }
   if (new Set(out.map((f) => f.name)).size < out.length) {
     throw new CallError('fields', 'each field is named once')
@@ -1350,7 +1355,7 @@ let keyEntries = async (
   if (raw?.status == 'rejected') throw raw.reason
   let fields = fieldsOf(i)
   let named = namesOf(binding, fields.map((f) => f.name))
-  let values = keyValues(fields, raw?.value)
+  let values = valuesOf(fields, raw?.value)
   return Object.entries(named).flatMap(([field, name]) =>
     values?.[field] ? [[name, values[field]] as const] : []
   )
@@ -2432,16 +2437,7 @@ let keyOf = async (c: Ctx, b: Bundle, i: Integration, field?: string) => {
 }
 
 let keyFields = async (c: Ctx, b: Bundle, fields: Field[]) =>
-  keyValues(fields, await reveal(c.vault, nameOf(b)))
-
-// One field is kept as the value itself, several as a JSON object by name.
-let keyValues = (
-  fields: Field[],
-  raw: string | undefined,
-): Record<string, string> | undefined => {
-  if (!raw) return undefined
-  return fields.length == 1 ? { [fields[0].name]: raw } : JSON.parse(raw)
-}
+  valuesOf(fields, await reveal(c.vault, nameOf(b)))
 
 export let credential = async (
   c: Ctx,
@@ -2555,7 +2551,8 @@ export let refresh = async (
 }
 
 /** Send a request through a connection for the one who holds it, its
- * credential as the bearer: over https to a host its integration names and
+ * credential where its integration says it goes (./field.ts `headersOf`), a
+ * bearer by default: over https to a host its integration names and
  * named when the credential was given (./limits.ts), and to no other, following no redirect. A service that refuses the access token
  * (401) is asked once more with a refreshed one. What the service says of the
  * credential is marked on the connection (./answers.ts). A queued write can
@@ -2637,12 +2634,12 @@ export let probe = async (
   let req = new Request(check.url, { method: check.method })
   let calls = await callsOf(c.vault, b)
   if (calls && !permitted(calls, req)) return undefined
-  let res = await sent(c, b, i, req, !fresh)
+  let res = await sent(c, b, i, req, !fresh, undefined, true)
   await res.body?.cancel()
   return res
 }
 
-// A request sent with the connection's credential as the bearer, once more
+// A request sent with the connection's credential in its headers, once more
 // with a refreshed token where the service refused the one it holds (unless
 // `renew` is false), and its answer marked on the connection.
 let sent = async (
@@ -2652,20 +2649,37 @@ let sent = async (
   req: Request,
   renew = true,
   beforeSend?: (connection: Bundle) => void,
+  check = false,
 ): Promise<Response> => {
   let connection = b.entity.eid
-  let bearer = await credential(c, connection)
-  if (!bearer) {
+  let fields = fieldsOf(keyed(i) ? i : undefined)
+  if (!sendable(fields)) {
+    throw new CallError(
+      'access',
+      `${i.name} is kept as several fields, and none says which header it ` +
+        'goes in',
+    )
+  }
+  let token = keyed(i) ? undefined : await credential(c, connection)
+  let place = headersOf(
+    fields,
+    keyed(i)
+      ? await keyFields(c, b, fields)
+      : token
+      ? { [fields[0].name]: token }
+      : undefined,
+  )
+  if (!place) {
     throw new CallError('missing', `${i.name} holds no credential yet`)
   }
   let body = req.body ? await req.arrayBuffer() : undefined
   // What the caller asks for may be a write, so a service that fails is not
   // asked again.
   let ask = sentOnce('connection call', c.fetch, watched(c.observed, req.url))
-  let send = async (token: string) => {
+  let send = async (place: Record<string, string>) => {
     if (beforeSend) beforeSend(await held(c.graph.read, connection))
     let headers = new Headers(req.headers)
-    headers.set('authorization', `Bearer ${token}`)
+    for (let [name, value] of Object.entries(place)) headers.set(name, value)
     return ask(req.url, {
       method: req.method,
       headers,
@@ -2673,22 +2687,27 @@ let sent = async (
       redirect: 'manual',
     })
   }
-  let res = await send(bearer)
-  if (renew && res.status == 401 && !keyed(i)) {
-    let fresh = await refresh(c, connection, bearer)
-    if (fresh && fresh != bearer) {
+  let res = await send(place)
+  if (renew && res.status == 401 && token) {
+    let fresh = await refresh(c, connection, token)
+    if (fresh && fresh != token) {
       await res.body?.cancel()
-      res = await send(fresh)
+      res = await send(headersOf(fields, { [fields[0].name]: fresh })!)
     }
   }
-  await heard(c, b, res)
+  await heard(c, b, res, check)
   return res
 }
 
 /** Mark on a connection what its service said of its credential in `res`
  * (./answers.ts), after the answer where the host keeps work alive. */
-export let heard = async (c: Ctx, b: Bundle, res: Response): Promise<void> => {
-  let marks = await marksFor(b, res)
+export let heard = async (
+  c: Ctx,
+  b: Bundle,
+  res: Response,
+  check = false,
+): Promise<void> => {
+  let marks = await marksFor(b, res, check)
   if (!marks) return
   let write =
     (async () => await c.graph.apply([{ ...stillHeld(b), ...marks }]))()

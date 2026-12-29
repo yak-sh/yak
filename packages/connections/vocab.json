@@ -307,6 +307,11 @@
               "example": {
                 "type": "string",
                 "description": "what it looks like, shown in the box it is typed in: an access key ID's AKIA••••••••"
+              },
+              "header": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9-]+$",
+                "description": "the request header it is sent in as it is, when a request goes through the connection: Porkbun's X-API-Key. Where no field names one, a single key is sent as a bearer token"
               }
             }
           },
@@ -958,6 +963,11 @@
               "example": {
                 "type": "string",
                 "description": "what it looks like, shown in the box it is typed in: an access key ID's AKIA••••••••"
+              },
+              "header": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9-]+$",
+                "description": "the request header it is sent in as it is, when a request goes through the connection: Porkbun's X-API-Key. Where no field names one, a single key is sent as a bearer token"
               }
             }
           },

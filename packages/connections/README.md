@@ -161,38 +161,40 @@ them.
   `fields` are what a person gives to connect one that takes more than a key,
   each `{name, label, shown}`: S3's access key ID, secret key and region. The
   connections page asks for each by its label, masked unless `shown`. None is
-  one key, the field `key`; fields are said when the integration is made and
-  never change. `broker{name, integration}` says new connections through it are
-  made through a broker (see Brokers below) and what the broker calls it; none
-  is direct. `hosts` are the only API hosts its credential may be sent to, and
-  `signature` is the [@yaks/hook](../hook) scheme its webhooks are signed with.
-  `built` is server-owned: it marks one this package builds, or one the host
-  wrote from a broker's catalog (see The catalog below). `instructions` is
-  markdown saying how a person gets the credential (where to sign up, which page
-  issues the key, what to paste), written for them and for the agent helping
-  them; a host shows it wherever the integration is met. `owner` is the space or
-  person that made a custom integration, and the only one who may change its
-  `title`, `tagline`, `site` or `instructions`. Its `hosts` may wait until it is
-  used: a key kept with none is sent nowhere, and its owner names them once,
-  after which nobody changes them. A built integration has no owner, and one
-  whose owner is gone is nobody's to change. `account` is the field that names a
-  connection's account where it is not an email address, as a dotted path: of
-  the token endpoint's answer (Discord's `guild.id`, the server its bot was
-  added to), else of `userinfo`'s (a Discord user's `id`). `account_title` is
-  the field of the same answer that names that account for people (the server's
-  `guild.name`, a user's `global_name`). `links` names another integration whose
-  account the same sign-in names for the person who signed in, and connects it
-  as theirs: adding yaks.app's Discord bot with `identify` granted also links
-  the adder's Discord user (`discord-account`), read at its `userinfo` with the
-  same token. `chat` names the [@yaks/chat](../chat) platform its connections
-  talk through: connecting it is all it takes for a space's Operator and apps to
-  hear and answer there. `api{base, docs, reads}` is its API, for an agent
-  calling it as a connection: the address its paths are under (on one of
-  `hosts`), its reference, and the calls that only read though their method is
-  not GET, each `METHOD /path` with `*` for one segment (Calendar's
-  `POST /freeBusy`). One with none is reached at its first host. Each built
-  integration asks for the broadest `scopes` useful to an assistant: everything
-  it can read, and the writes that matter.
+  one key, the field `key`. A field's `header` is the request header `call`,
+  `probe` and `yak connection request` send it in, as Porkbun's `X-API-Key`; a
+  single key that names none is sent as a bearer token. Fields are said when the
+  integration is made and never change. `broker{name, integration}` says new
+  connections through it are made through a broker (see Brokers below) and what
+  the broker calls it; none is direct. `hosts` are the only API hosts its
+  credential may be sent to, and `signature` is the [@yaks/hook](../hook) scheme
+  its webhooks are signed with. `built` is server-owned: it marks one this
+  package builds, or one the host wrote from a broker's catalog (see The catalog
+  below). `instructions` is markdown saying how a person gets the credential
+  (where to sign up, which page issues the key, what to paste), written for them
+  and for the agent helping them; a host shows it wherever the integration is
+  met. `owner` is the space or person that made a custom integration, and the
+  only one who may change its `title`, `tagline`, `site` or `instructions`. Its
+  `hosts` may wait until it is used: a key kept with none is sent nowhere, and
+  its owner names them once, after which nobody changes them. A built
+  integration has no owner, and one whose owner is gone is nobody's to change.
+  `account` is the field that names a connection's account where it is not an
+  email address, as a dotted path: of the token endpoint's answer (Discord's
+  `guild.id`, the server its bot was added to), else of `userinfo`'s (a Discord
+  user's `id`). `account_title` is the field of the same answer that names that
+  account for people (the server's `guild.name`, a user's `global_name`).
+  `links` names another integration whose account the same sign-in names for the
+  person who signed in, and connects it as theirs: adding yaks.app's Discord bot
+  with `identify` granted also links the adder's Discord user
+  (`discord-account`), read at its `userinfo` with the same token. `chat` names
+  the [@yaks/chat](../chat) platform its connections talk through: connecting it
+  is all it takes for a space's Operator and apps to hear and answer there.
+  `api{base, docs, reads}` is its API, for an agent calling it as a connection:
+  the address its paths are under (on one of `hosts`), its reference, and the
+  calls that only read though their method is not GET, each `METHOD /path` with
+  `*` for one segment (Calendar's `POST /freeBusy`). One with none is reached at
+  its first host. Each built integration asks for the broadest `scopes` useful
+  to an assistant: everything it can read, and the writes that matter.
 - A custom integration its owner listed in the **integration directory**, which
   anyone may read and add to a space of their own apart from any app, wears
   @yaks/platform's `published{at}`, as anything shared on a platform does;
@@ -312,20 +314,23 @@ pasted API key, sent to `api.anthropic.com` alone, with no logo yet.
 `backblaze-b2` is built: a B2 key pair, `key_id` and `application_key`, sent to
 `api.backblazeb2.com` alone. It has no `check`, since B2 takes the pair as Basic
 and a check sends a bearer token; `authorize` in @yaks/backup/b2 tests one.
-`voipms` is built: a person's own phone number at voip.ms, its fields the
-account's sign-in email (`username`) and API password (`password`), sent to
-`voip.ms` alone. `elevenlabs` is built in-house: a pasted API key, sent to
-`api.elevenlabs.io` alone in its own `xi-api-key` header. It takes the place of
-Nango's listing of the same name, so a key kept through that listing is the same
-connection. Its `mcp` names ElevenLabs' own MCP server, which a connections page
-offers to sign in to instead: an integration's `mcp` is connected as any MCP
-server is (./mcp.ts), and `hostKey` finds the credential a server took for a
-host, which yaks.app's speech sends to `api.elevenlabs.io` as a bearer token.
-`robinhood` is built and is used only through its `mcp`: no key, no hosts, and
-no connection of its own, so `need` refuses it and a person signs in to its
-server. Its `mcp_tools` start the agentic card's purchases and balance on and
-every other tool off, the one returning the card number included. `lulu` is
-built: Lulu's print API, its fields the account's client `key` and `secret`,
+`porkbun` is built: an API key and a secret key (`api_key`, `secret_key`), sent
+to `api.porkbun.com` alone in its `X-API-Key` and `X-Secret-API-Key` headers.
+Its `check` reads the account's balance, which Porkbun refuses without a key,
+where its `/ping` answers anyone. `voipms` is built: a person's own phone number
+at voip.ms, its fields the account's sign-in email (`username`) and API password
+(`password`), sent to `voip.ms` alone. `elevenlabs` is built in-house: a pasted
+API key, sent to `api.elevenlabs.io` alone in its own `xi-api-key` header. It
+takes the place of Nango's listing of the same name, so a key kept through that
+listing is the same connection. Its `mcp` names ElevenLabs' own MCP server,
+which a connections page offers to sign in to instead: an integration's `mcp` is
+connected as any MCP server is (./mcp.ts), and `hostKey` finds the credential a
+server took for a host, which yaks.app's speech sends to `api.elevenlabs.io` as
+a bearer token. `robinhood` is built and is used only through its `mcp`: no key,
+no hosts, and no connection of its own, so `need` refuses it and a person signs
+in to its server. Its `mcp_tools` start the agentic card's purchases and balance
+on and every other tool off, the one returning the card number included. `lulu`
+is built: Lulu's print API, its fields the account's client `key` and `secret`,
 sent to `api.lulu.com` and `api.sandbox.lulu.com` alone. An app exchanges them
 for a token (Basic or form body, the egress swaps either) and every book it
 orders is charged to that Lulu account, and each app that prints books uses its
@@ -646,9 +651,9 @@ its vault, and the redirect):
   not.
 - `call(ctx, connection, request)` sends a request for the one who holds the
   connection, as their host's own code does for them (yaks.app's Operator), with
-  the credential as its bearer: over https to a host its integration names and
-  no other, following no redirect, and once more with a refreshed token when the
-  service answers 401.
+  the credential in the headers its fields name, or as a bearer: over https to a
+  host its integration names and no other, following no redirect, and once more
+  with a refreshed token when the service answers 401.
 
 A sign-in from the link to a call, the service standing in as a `fetch`:
 
@@ -1915,7 +1920,8 @@ yak vault restore vault.age --d1 <account id>/<database id>
   yak.sh's, or with `--space` the connections of a space on yaks.app. It then
   tries each key whose integration has a `check`, sending it only to a host the
   key was given for. It exits 1 when a key is missing from the export or fails
-  its check. Sign-ins and keys of several fields are not tried.
+  its check. Sign-ins, and keys of several fields that name no header, are not
+  tried.
 - `open` keeps the named keys in yak.sh's vault while yaks.app is down, each
   with the hosts it was given for and the calls it is limited to. It lists them
   afterwards: replace each at its service once yaks.app is back. A name is the

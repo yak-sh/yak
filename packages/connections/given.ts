@@ -20,7 +20,7 @@ import { line } from '@yaks/query'
 import { reveal, type Vault } from '@yaks/secrets'
 import { type Ctx, probe } from './connections.ts'
 import { keyed, known } from './integrations.ts'
-import { holds } from './answers.ts'
+import { holds, refusesKey } from './answers.ts'
 import { callsOf, VAULTED } from './limits.ts'
 import { givenFor } from './limits.ts'
 import { ANSWERED, ASKS, CONNECTION, REFUSED } from './identity.ts'
@@ -60,7 +60,7 @@ let works = async (host: Host, eid: Eid): Promise<boolean> => {
     true,
   )
   if (!res || res.ok) return true
-  if (res.status == 401 || res.status == 403) return false
+  if (refusesKey(res.status, true)) return false
   throw new Error(`the check of ${eid} answered ${res.status}`)
 }
 

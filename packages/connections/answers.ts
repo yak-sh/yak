@@ -174,6 +174,12 @@ export let reasonOf = async (res: Response): Promise<string> => {
   }
 }
 
+/** Whether an answer refuses the credential it was sent with. A `check` is the
+ * same call every time, so a 400 to it is the credential's too: Porkbun
+ * answers one to a key it does not know. */
+export let refusesKey = (status: number, check = false): boolean =>
+  status == 401 || status == 403 || check && status == 400
+
 /** The marks a connection takes for what its service just said: none where
  * it already wears that mark, or where the answer says nothing of the
  * credential (a 404, a 500). `res` is read from a clone, so the caller still
@@ -181,13 +187,14 @@ export let reasonOf = async (res: Response): Promise<string> => {
 export let marksFor = async (
   b: Bundle,
   res: Response,
+  check = false,
 ): Promise<Bundle | undefined> => {
   if (res.status < 400) {
     return b[ANSWERED] && !b[REFUSED]
       ? undefined
       : { entity: b.entity, [ANSWERED]: {}, [REFUSED]: null }
   }
-  if (res.status != 401 && res.status != 403) return undefined
+  if (!refusesKey(res.status, check)) return undefined
   let reason = await reasonOf(res.clone())
   return refusedFor(b, reason)
 }

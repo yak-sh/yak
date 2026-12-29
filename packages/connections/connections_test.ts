@@ -66,6 +66,7 @@ import {
   loginCredential,
   need,
   pick,
+  probe,
   recall,
   refresh,
   registration,
@@ -2043,6 +2044,84 @@ test('fields are said once, when a custom integration is made, and never for one
       need(g.read, { owner: 'space', app: 'app', ...a })
     )
   }
+})
+
+// A key of two halves, each sent in a header of its own, as Porkbun's is.
+let PAIR = [
+  { name: 'api_key', label: 'API key', header: 'X-API-Key' },
+  { name: 'secret_key', label: 'Secret key', header: 'X-Secret-API-Key' },
+]
+let paired = async () => {
+  let s = await setup()
+  let eid = await s.needs({
+    app: undefined,
+    integration: 'pair',
+    hosts: ['api.pair.example'],
+    fields: PAIR,
+    check: 'GET https://api.pair.example/balance',
+  })
+  await connect(s.c, eid, {
+    fields: { api_key: 'half-1', secret_key: 'half-2' },
+  })
+  return { ...s, eid }
+}
+let halves = await paired()
+let unknown = await paired()
+
+test('a key of several fields is sent in the headers its fields name, over what the caller put there', async () => {
+  let { c, eid } = halves
+  let sent: Headers[] = []
+  c.fetch = (_url, init) => {
+    sent.push(new Headers(init?.headers))
+    return Promise.resolve(new Response('{}'))
+  }
+  await call(
+    c,
+    eid,
+    new Request('https://api.pair.example/domains', {
+      headers: { 'x-api-key': 'theirs' },
+    }),
+  )
+  await probe(c, eid)
+  assertEquals(
+    sent.map((h) => [
+      h.get('x-api-key'),
+      h.get('x-secret-api-key'),
+      h.get('authorization'),
+    ]),
+    [['half-1', 'half-2', null], ['half-1', 'half-2', null]],
+  )
+  await assertRejects(() =>
+    call(c, eid, new Request('https://elsewhere.example/domains'))
+  )
+  assertEquals(sent.length, 2)
+})
+
+test('several fields that name no header are sent nowhere, and the refusal holds none of them', async () => {
+  let { c, eid } = fielded
+  let sent = 0
+  let error = await assertRejects(
+    () =>
+      call(
+        { ...c, fetch: () => (sent++, Promise.resolve(new Response())) },
+        eid,
+        new Request('https://s3.example/'),
+      ),
+    CallError,
+  )
+  assertEquals(sent, 0)
+  assert(!/AKIA1|shh/.test(error.message))
+})
+
+test('a 400 to its check refuses a key, and a 400 to another call says nothing of it', async () => {
+  let { c, eid, g } = unknown
+  c.fetch = () =>
+    Promise.resolve(Response.json({ message: 'No key.' }, { status: 400 }))
+  let reason = async () => of(await at(g, eid), 'refused').reason
+  await call(c, eid, new Request('https://api.pair.example/domains'))
+  assertEquals(await reason(), undefined)
+  await probe(c, eid)
+  assertEquals(await reason(), 'No key.')
 })
 
 // A brokered integration, and Nango as far as the broker asks it: each
