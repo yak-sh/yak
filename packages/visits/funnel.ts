@@ -200,10 +200,25 @@ export type Funnel = {
   badges?: FunnelFollowed[]
   badgeReferrals?: BadgeReferralCount[]
   signupSources?: SignupSourceCounts[]
+  /** Each step's count over the period before this one, as long as it, where
+   * the funnel had counted that far back (./funnel-read.ts `BEGAN`). */
+  before?: { since: string; steps: Record<string, number> }
+  /** Each step's count on each UTC day, from the day `from`, oldest first. It
+   * reaches back past `since`, to show the window against what came before. */
+  daily?: { from: string; steps: Record<string, number[]> }
+  /** Home page visits on each of the same days, by campaign. */
+  campaignDaily?: Record<string, number[]>
   /** Every trial of the Plus plan (@yaks/billing/trial `tally`), read from the
    * spaces' own rows. A Worker older than these has none. */
   trials?: Tally
 }
+
+/** What changed on a day, for the marks on the funnel's days: a page or a
+ * price that became something else. An ad's start is read from its network
+ * (./ad-report.ts). */
+export let CHANGES: { at: string; say: string }[] = [
+  { at: '2026-12-28T23:20:00Z', say: 'Hero became a conversation' },
+]
 
 /** A stage most go no further than, and the share of it that went on. */
 export type Stop = { after: FunnelCount; went: number }

@@ -204,6 +204,8 @@ export { bars } from './chart-marks.ts'
 export { Columns, Sparkline } from './Chart.ts'
 // @ask Metrics "Give the report a row of key figures with labels and values at a glance."
 export { Metrics } from './Metrics.ts'
+// @ask Funnel "Draw how many visitors reached each step from arriving to paying as a narrowing funnel."
+export { Funnel } from './Funnel.ts'
 // @ask Viewport "Keep the lower controls visible as the phone’s keyboard changes the visible height."
 export { installViewport, Viewport, type ViewportProps } from './viewport.ts'
 // @ask Loading "Show a quiet placeholder while the order history is coming in."

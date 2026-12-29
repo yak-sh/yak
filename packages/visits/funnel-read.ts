@@ -25,7 +25,18 @@ import { FUNNEL } from './view-point.ts'
  * written to. */
 export type Counted = Engine & { VIEWS_DATASET?: string }
 
-let { counts, sources, campaigns, buttons, variants, apart, badges } = queries(
+let {
+  counts,
+  sources,
+  campaigns,
+  buttons,
+  variants,
+  apart,
+  badges,
+  between,
+  daily,
+  campaignDaily,
+} = queries(
   FUNNEL,
   CHECK,
   SORTED,
@@ -203,6 +214,42 @@ export let shaped = (
   }
 }
 
+/**
+ * Counts by day as the SQL API answers them, a dense run of days for each
+ * `key` from the day `from` to the day of `now`; a quiet day is a zero.
+ *
+ * @example
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { byDay } from '@yaks/visits/funnel-read'
+ * let rows = [
+ *   { step: 'home', day: '2026-12-27 00:00:00', n: 2 },
+ *   { step: 'home', day: '2026-12-29 00:00:00', n: 5 },
+ * ]
+ * let now = Date.parse('2026-12-29T08:00:00Z')
+ * assertEquals(byDay(rows, 'step', '2026-12-27', now), { home: [2, 0, 5] })
+ * ```
+ */
+export let byDay = (
+  rows: Record<string, unknown>[],
+  key: string,
+  from: string,
+  now: number = Date.now(),
+): Record<string, number[]> => {
+  let first = Date.parse(from)
+  let length = Math.floor((now - first) / DAY) + 1
+  let out: Record<string, number[]> = {}
+  for (let r of rows) {
+    let at = Math.round(
+      (Date.parse(String(r.day).slice(0, 10)) - first) / DAY,
+    )
+    if (at < 0 || at >= length) continue
+    let days = out[String(r[key])] ??= Array(length).fill(0)
+    days[at] += Number(r.n) || 0
+  }
+  return out
+}
+
 /** The funnel over the last `days`, or from a moment to now (`start`), or
  * null where analytics are not switched on, with the badges followed by the
  * space each app is in (`spaceOf`). The admin's page and its tool
@@ -215,19 +262,57 @@ export let funnel = async (
   if (!env.CF_ANALYTICS_TOKEN || !env.CF_ACCOUNT) return null
   let since = start(window)
   let dataset = env.VIEWS_DATASET ?? DATASET
-  let [rows, from, by, pressed, shown, others, followed] = await Promise.all(
-    [counts, sources, campaigns, buttons, variants, apart, badges].map((q) =>
-      elapsed('analytics_wait', () => ran(env, q(since, dataset)))
-    ),
-  )
-  return shaped(
-    since,
+  let read = (q: Parameters<typeof ran>[1]) =>
+    elapsed('analytics_wait', () => ran(env, q))
+  // The period before, as long as this one, and the days of both; at least a
+  // week of days, so a day's window is drawn against something.
+  let now = Date.now()
+  let period = now - since.getTime()
+  let earlier = new Date(since.getTime() - period)
+  let counted = earlier.getTime() >= Date.parse(BEGAN)
+  let drawn = start(new Date(Math.min(earlier.getTime(), now - 7 * DAY)), now)
+  let [
     rows,
     from,
     by,
     pressed,
     shown,
     others,
-    await bySpace(followed, spaceOf),
-  )
+    followed,
+    days,
+    byCampaign,
+    was,
+  ] = await Promise.all([
+    ...[counts, sources, campaigns, buttons, variants, apart, badges].map((
+      q,
+    ) => read(q(since, dataset))),
+    read(daily(drawn, dataset)),
+    read(campaignDaily(drawn, dataset)),
+    counted ? read(between(earlier, since, dataset)) : undefined,
+  ])
+  let first = drawn.toISOString().slice(0, 10)
+  return {
+    ...shaped(
+      since,
+      rows!,
+      from,
+      by,
+      pressed,
+      shown,
+      others,
+      await bySpace(followed!, spaceOf),
+    ),
+    ...was
+      ? {
+        before: {
+          since: earlier.toISOString(),
+          steps: Object.fromEntries(
+            was.map((r) => [String(r.step), Number(r.n) || 0]),
+          ),
+        },
+      }
+      : {},
+    daily: { from: first, steps: byDay(days!, 'step', first, now) },
+    campaignDaily: byDay(byCampaign!, 'key', first, now),
+  }
 }

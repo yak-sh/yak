@@ -703,6 +703,24 @@
     gap: .75rem 1.5rem;
     margin: 0 0 1.5rem;
   }
+  /* The admin's Funnel: an ad's picture and words, and its ads side by side
+     where there is room. */
+  .Funnel_Ads {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--gap);
+  }
+  .Funnel_Picture {
+    display: block;
+    inline-size: 100%;
+    aspect-ratio: 1200 / 628;
+    object-fit: cover;
+    border-radius: var(--radius);
+  }
+  .Funnel_Words {
+    margin: 0;
+    white-space: pre-line;
+  }
   .Directory_Toggle {
     font-size: .9rem;
     color: var(--link);

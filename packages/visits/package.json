@@ -9,6 +9,8 @@
     "./admin-visits-view": "./admin-visits-view.ts",
     "./admin-visits": "./admin-visits.ts",
     "./ads": "./ads.ts",
+    "./ad-report": "./ad-report.ts",
+    "./x-ads": "./x-ads.ts",
     "./arrival": "./arrival.ts",
     "./arrivals": "./arrivals.ts",
     "./conversions": "./conversions.ts",

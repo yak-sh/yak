@@ -23,6 +23,7 @@ import type {
 import type { Mounting } from '@yaks/serving/web-page'
 import type { calls } from '@yaks/speech/choices'
 import type { bound as trackerAt } from '@yaks/tracker/remote'
+import type { AdReport } from '@yaks/visits/ad-report'
 import type { FunnelDoor, FunnelHost } from '@yaks/visits/admin-funnel'
 import type { ViewsEnv } from '@yaks/visits/page-views'
 import type { Write } from './action.ts'
@@ -72,6 +73,8 @@ export type AdminHost<E> =
     /** one of them, as the chat's page draws it */
     conversation: ConversationRead<E>
     ledger: (env: E) => FunnelDoor['ledger']
+    /** each ad network's report of the platform's own ads, for the Funnel */
+    ads: (env: E, dir: Directory) => Promise<AdReport[]>
     /** where page recordings are kept */
     replays: (env: E) => Parameters<typeof replayEvents>[0]
     /** the ElevenLabs key the platform serves with */

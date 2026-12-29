@@ -49,6 +49,8 @@ import { platformSpace } from '@yaks/platform/names'
 import { supportHours } from '@yaks/selling/support-contract-view'
 import { empty, linkedRow, listCard } from '@yaks/dashboard/page-parts'
 import { funnelSearch, funnelView } from '@yaks/visits/admin-funnel-view'
+import { arrivals } from '@yaks/visits/arrivals'
+import { recent, sessionsOf } from '@yaks/replay'
 import { freeBudgetOf } from '@yaks/billing/budget'
 import { opened } from '@yaks/directory/newcomer'
 import type { Who } from '@yaks/platform/caller'
@@ -413,14 +415,41 @@ export let adminDoor = <E extends AdminEnv>(
         caught(e, { request: 'admin funnel' })
         return e instanceof Error ? e : new Error(String(e))
       })
+      let counted = f && !(f instanceof Error) ? f : null
+      // What is drawn beside the counts; a part that cannot be read is
+      // reported and left out, and the counts are still drawn.
+      let beside = async <T>(part: string, read: () => Promise<T>) => {
+        try {
+          return await read()
+        } catch (e) {
+          caught(e, { request: `admin funnel ${part}` })
+          return undefined
+        }
+      }
+      let [ads, people, views] = counted
+        ? await Promise.all([
+          beside('ads', () => host.ads(env, dir)),
+          beside('people', () => arrivals(host.ledger(env), counted.since)),
+          beside(
+            'replays',
+            () => recent(host.replays(env).rows, new Date(counted.since), 400),
+          ),
+        ])
+        : []
       return desk(
         d,
-        {
-          title: 'Funnel',
-          search: f && !(f instanceof Error) && funnelSearch(),
-        },
+        { title: 'Funnel', search: counted && funnelSearch() },
         'funnel',
-        funnelView(f, days),
+        funnelView(f, days, {
+          ads,
+          people,
+          sessions: sessionsOf(views ?? []).slice(0, 12).map((s) => ({
+            session: s.session,
+            at: s.views[0].at,
+            paths: s.views.map((v) => v.path),
+            width: s.views[0].width,
+          })),
+        }),
       )
     }
     let [, part, open = ''] = rest.split('/')

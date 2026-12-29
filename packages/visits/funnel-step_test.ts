@@ -371,12 +371,21 @@ test('the funnel reads each step, a share of the one it follows, and where visit
           Date.parse(SORTED) / 1000
         }), 'home_loaded_untold', blob2)) AS step`,
     )
+    // The window's seven reads start at `since`, the period before ends at
+    // it, and the days drawn reach back past it.
     assertEquals(
-      sql.asked.every((q) =>
-        q.includes(`index1 = '${FUNNEL}'`) &&
-        q.includes(`toDateTime(${since.getTime() / 1000})`)
-      ),
+      sql.asked.every((q) => q.includes(`index1 = '${FUNNEL}'`)),
       true,
+    )
+    assertEquals(
+      sql.asked.filter((q) =>
+        q.includes(`timestamp >= toDateTime(${since.getTime() / 1000})`)
+      ).length,
+      7,
+    )
+    assertEquals(
+      sql.asked.filter((q) => q.includes('AS day')).length,
+      2,
     )
   } finally {
     sql.done()

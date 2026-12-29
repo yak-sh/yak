@@ -31,8 +31,14 @@ export type ByDay = Record<string, number>
 export type Days = { from: string; values: number[] }
 
 /** A chart's series and what its numbers count: a `noun` said one at a time
- * ("request"), or `money` for dollars. */
-export type Series = Days & { noun?: string; money?: boolean }
+ * ("request"), or `money` for dollars; and the days to mark. */
+export type Series = Days & {
+  noun?: string
+  money?: boolean
+  /** days something changed on, each its place in `values`: a column chart
+   * draws a line through each */
+  marks?: number[]
+}
 
 let DAY = 86_400_000
 let ymd = (t: number) => new Date(t).toISOString().slice(0, 10)
@@ -214,6 +220,15 @@ export let columns = <Node>(h: H<Node>, s: Series): Node => {
           y: (40 - v / top * 40).toFixed(2),
           width: 0.7,
           height: (v / top * 40).toFixed(2),
+        })
+      ),
+      (s.marks ?? []).filter((i) => i >= 0 && i < s.values.length).map((i) =>
+        h('line', {
+          class: 'Chart_Mark',
+          x1: i + 0.5,
+          x2: i + 0.5,
+          y1: 0,
+          y2: 40,
         })
       ),
     ),

@@ -42,6 +42,12 @@
 .Chart_Bar {
   fill: var(--accent);
 }
+.Chart_Mark {
+  stroke: var(--time);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+}
 .Chart_Tip {
   position: fixed;
   z-index: 200;

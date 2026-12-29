@@ -2,6 +2,7 @@
 import { COUNT } from './analytics-engine.ts'
 import { BUTTON, CAMPAIGN, CLIENT, FROM, SLUG, VARIANT } from './view-point.ts'
 import { DATASET, TOP } from './view-queries.ts'
+import { interval } from '@yaks/sql/analytics'
 import {
   among,
   and,
@@ -130,16 +131,29 @@ let from = (funnel: string, people: Expr) =>
 
 type Read = (since: Date, dataset?: string) => Select
 
-type Queries = Record<
-  | 'counts'
-  | 'apart'
-  | 'sources'
-  | 'campaigns'
-  | 'variants'
-  | 'buttons'
-  | 'badges',
-  Read
->
+type Queries =
+  & Record<
+    | 'counts'
+    | 'apart'
+    | 'sources'
+    | 'campaigns'
+    | 'variants'
+    | 'buttons'
+    | 'badges'
+    | 'daily'
+    | 'campaignDaily',
+    Read
+  >
+  & {
+    /** How many times people took each step from `since` until `until`. */
+    between: (since: Date, until: Date, dataset?: string) => Select
+  }
+
+// The UTC day a point was written on.
+let DAY = as(
+  fn('toStartOfInterval', col('timestamp'), interval(1, 'DAY')),
+  'day',
+)
 
 /** Count funnel steps under an index, separating checks from visitors, and
  * home page visits before `sorted` from those since. */
@@ -243,5 +257,41 @@ export let queries = (
       order: busiest,
       limit: lit(TOP * FOLLOWS.length),
     })
-  return { counts, apart, sources, campaigns, variants, buttons, badges }
+
+  let between = (since: Date, until: Date, dataset = DATASET) =>
+    select({
+      cols: [as(STEP, 'step'), N],
+      ...over(since, dataset, people, lt(col('timestamp'), second(until))),
+      group: [col('step')],
+    })
+
+  /** How many times people took each step on each UTC day from `since`. */
+  let daily = (since: Date, dataset = DATASET) =>
+    select({
+      cols: [DAY, as(STEP, 'step'), N],
+      ...over(since, dataset),
+      group: [col('day'), col('step')],
+      order: [col('day')],
+    })
+
+  /** Home page visits on each UTC day from `since`, by campaign. */
+  let campaignDaily = (since: Date, dataset = DATASET) =>
+    select({
+      cols: [as(col(CAMPAIGN), 'key'), DAY, N],
+      ...saying(since, dataset, 'home_loaded', CAMPAIGN),
+      group: [col('key'), col('day')],
+      order: [col('day')],
+    })
+  return {
+    counts,
+    apart,
+    sources,
+    campaigns,
+    variants,
+    buttons,
+    badges,
+    between,
+    daily,
+    campaignDaily,
+  }
 }

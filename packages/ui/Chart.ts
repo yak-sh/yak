@@ -41,6 +41,10 @@ export let specimens = (): Specimen[] => [
   ['Chart-line, Chart_Line, Chart_End', h(Sparkline, week) as ReactElement],
   ['Chart-bars, Chart_Bar', h(Columns, week) as ReactElement],
   [
+    'Chart_Mark, a day something changed',
+    h(Columns, { ...week, marks: [4] }) as ReactElement,
+  ],
+  [
     'Chart[data-on], Chart_Tip',
     h(
       'div',

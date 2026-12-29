@@ -63,6 +63,7 @@ import * as keycap from './Keycap.ts'
 import * as panel from './Panel.ts'
 import * as recording from './Recording.ts'
 import * as metrics from './Metrics.ts'
+import * as funnel from './Funnel.ts'
 import * as more from './More.ts'
 import * as loading from './Loading.ts'
 import * as match from './Match.ts'
@@ -227,6 +228,7 @@ let modules = {
     Shell: shell,
     Head: head,
     Metrics: metrics,
+    Funnel: funnel,
     Section: section,
     Stack: stack,
     More: more,

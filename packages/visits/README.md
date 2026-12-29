@@ -97,6 +97,8 @@ package draws them and answers for them:
 - `admin-visits`, `admin-visits-view` and `admin-visits-page`: every space's
   visits together, for the platform's admin
 - `admin-funnel-view`: the admin's Funnel page
+- `ad-report`: `AdReport`, what an ad network says of a site's ads, in one shape
+  for every network; `x-ads` reads X's through its MCP server
 - `vocab` and `tools`: the `app_stats` tool, who visited an app. A stack lists
   `@yaks/visits` to offer it, and lends it the caller's reach
   (`@yaks/platform/tool-reach`)

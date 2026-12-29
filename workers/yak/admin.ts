@@ -32,6 +32,8 @@ export let { answer, funnelDoor } = adminDoor<Env>({
   store: (env) => meta(env).door ?? directoryStore(env),
   builder: builderOf,
   ledger: ledgerOf,
+  ads: async (env, dir) =>
+    (await import('./ad-reports.ts')).adReports(env, dir),
   replays: keepingOf,
   creditKey: async (env) => (await keyed(env)).ELEVENLABS_API_KEY,
   speechKeyed: async (env) => (await import('./speech.ts')).speechKeyed(env),

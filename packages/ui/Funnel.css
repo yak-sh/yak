@@ -1,0 +1,49 @@
+/* A way drawn as a funnel: a row a step, its word, its bar and its number in
+   three columns every step shares. The bar sits in the middle of its column,
+   as wide as its share, so the steps narrow down the page; one nobody
+   reached keeps a sliver, so its row still reads as a step. A note sits
+   under the bar. */
+.Funnel {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: 0.6rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.Funnel_Step {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: 0.15rem;
+}
+.Funnel_Label {
+  color: var(--muted);
+  font-size: var(--small);
+}
+.Funnel_Bar {
+  justify-self: center;
+  inline-size: max(3px, calc(var(--share) * 100%));
+  block-size: 1.6rem;
+  border-radius: var(--radius);
+  background: var(--accent);
+  transition: inline-size var(--motion) var(--ease-out);
+}
+.Funnel_Value {
+  color: var(--text);
+  font-size: var(--h3);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: end;
+}
+a.Funnel_Value {
+  color: var(--link);
+  text-underline-offset: var(--link-offset);
+}
+.Funnel_Note {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: var(--small);
+  text-align: center;
+}

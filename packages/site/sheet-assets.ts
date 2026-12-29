@@ -82,6 +82,8 @@ export let WORN: string[] = [
   'Empty',
   'Report',
   'Chart',
+  'Metrics',
+  'Funnel',
   'Table',
   'Tabs',
   'Icon',
