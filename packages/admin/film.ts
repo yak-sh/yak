@@ -24,11 +24,11 @@ let CHROMIUM = [
   '--disable-component-update',
   '--disable-dev-shm-usage',
   '--hide-scrollbars',
-  '--use-angle=swiftshader',
-  '--enable-unsafe-swiftshader',
   '--ignore-gpu-blocklist',
-  'about:blank',
 ].join(' ')
+
+let gpu = '--enable-gpu --use-angle=vulkan --ozone-platform=headless'
+let cpu = '--use-angle=swiftshader --enable-unsafe-swiftshader'
 
 /** Split a stream on NUL, as the DevTools pipe ends each message. */
 let messages = async function* (source: ReadableStream<Uint8Array>) {
@@ -49,11 +49,16 @@ let browser = (machine: string) => {
   if (!/^[\w.-]+$/.test(host) || !/^\d+$/.test(container ?? '')) {
     throw new Refused('Name the machine as <ssh host>/<container id>')
   }
+  let hardware = host == 'pve' && container == '117'
+  let backend = hardware
+    ? `if [[ -r /dev/dri/renderD128 && -w /dev/dri/renderD128 ]]; then set -- ${gpu}; else set -- ${cpu}; fi; `
+    : `set -- ${cpu}; `
   let unit = `yak-film-${crypto.randomUUID().slice(0, 8)}`
   let run = 'systemd-run --quiet --pipe --wait --collect ' +
     `--unit=${unit} -p DynamicUser=yes -p PrivateTmp=yes -p Nice=15 ` +
     '-p MemoryMax=3G -p RuntimeMaxSec=6h -E HOME=/tmp ' +
-    `bash -c 'exec ${CHROMIUM} 3<&0 4>&1 1>/dev/null 2>/dev/null'`
+    (hardware ? '-p SupplementaryGroups=render ' : '') +
+    `bash -c '${backend}exec ${CHROMIUM} "$@" about:blank 3<&0 4>&1 1>/dev/null 2>/dev/null'`
   let ssh = (line: string) => ({
     args: ['-o', 'BatchMode=yes', host, `pct exec ${container} -- ${line}`],
   })
