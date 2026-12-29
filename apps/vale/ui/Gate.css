@@ -44,7 +44,7 @@
 
 .Gate_Busy {
   margin: 0.5rem 0 0;
-  color: var(--faint);
+  color: var(--ink, #344335);
 }
 
 .Gate_Note {

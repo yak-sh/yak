@@ -135,6 +135,10 @@ let drawing = () => {
 }
 // Without 3D there is no game to start: the card offers another try, and the
 // page waits there.
+let base = new URL('api/', document.baseURI)
+let words = vocabulary(base)
+let identity = fetch(new URL('me', base)).catch(() => null)
+void dressVale().catch(reportError)
 let renderer = drawing() ?? await new Promise<never>(() => {})
 // Its depth fits each level's fog as the level is shown (cam.ts `depth`).
 let camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight)
@@ -147,9 +151,7 @@ let fit = () => {
 fit()
 addEventListener('resize', fit)
 
-let base = new URL('api/', document.baseURI)
-await dressVale()
-let opening = connect(base, await vocabulary(base), {
+let opening = connect(base, await words, {
   // Keeps the page-only rows, a signed-out player's settings, in this browser.
   vault: globalThis.indexedDB ? idb({ name: 'mossvale' }) : false,
 })
@@ -159,8 +161,10 @@ keepIn(shelves(ground))
 useGraph(ground.graph)
 // The world, shops, crafting and item pictures read store designs. Start
 // asking who is here alongside the watches, then grow ground from them.
-let asking = opening.me()
+let asking = opening.me(identity)
+// Resolve returning heroes as soon as the identity and region designs allow.
 let prefs = preferences(opening.client)
+let preferencesReady = asking.then(prefs.open)
 let hadThemes = false
 let hadBuildings = false
 let redraw: (affects: Affects, kinds?: Set<string>) => void = () => {}
@@ -178,8 +182,9 @@ let itemReady = opening.designs(['item_design'], (rows) => {
   useItems(rows)
   refreshSprites()
 })
-await Promise.all([
-  asking.then(prefs.open),
+// Rules still have to be installed before a hero can take a step, but
+// neither these watches nor kit styling are prerequisites for growing land.
+let rulesReady = Promise.all([
   opening.designs(['ability_design'], useAbilities),
   opening.designs(['beast_design'], useBeasts, ['combat', 'loot', 'sounds']),
   opening.designs(['den'], useDens),
@@ -187,9 +192,15 @@ await Promise.all([
   opening.figures(),
   opening.spawnKinds(),
   itemReady,
-  themeReady,
-  buildingReady,
-])
+]).then(() => performance.mark('mossvale:rules'))
+let regionReady = Promise.all([themeReady, buildingReady])
+let visitor = Promise.all([asking, regionReady]).then(async ([me]) => {
+  let heroes = me.reads ? await opening.heroes(me) : []
+  performance.mark('mossvale:visitor')
+  return { me, heroes }
+})
+await Promise.all([preferencesReady, regionReady])
+performance.mark('mossvale:terrain-designs')
 // Terrain and its first chunk use the store's region and building designs.
 let net = opening.world()
 // The voxel edge the ground is grown at, in metres: the player's own choice, or
@@ -199,6 +210,20 @@ let VOX = [
   prefs.get('graphics').voxel ?? 0,
 ].find((n) => n >= 0.125 && n <= 2 && Number.isInteger(CHUNK / n)) ?? VOXEL
 let v = vale(VOX)
+// Kick off the actual spawn terrain before building the HUD and other panels.
+let hearth = (): Spot => hearthOf(HOME) ?? arriveOf(HOME)
+let w = world(v, {
+  capacity,
+  chunk: (ci, ck, lod) => meshed(VOX * COARSER[lod], ci, ck, lod == 0),
+  template,
+})
+redraw = (affects, kinds) => w.refresh(affects, kinds)
+depth(camera, w.fog)
+if (phone) w.sun.shadow.mapSize.set(1024, 1024)
+let [homeX, homeZ] = hearth()
+w.focus.set(homeX, 0, homeZ)
+let firstGround = w.near().then(() => performance.mark('mossvale:spawn-terrain'))
+
 let talk = conversations(net)
 let deal = deals(net, talk)
 let folk = village(net, deal, talk)
@@ -311,26 +336,6 @@ let chooseDeal = (a: Act, v: View) => {
 let dealt = dealbox(h.panels.deal, chooseDeal)
 let roster = partybox(h.panels.party, party, h.toast)
 
-// What is drawn of the world: its chunks grown and meshed in the workers at
-// the detail asked (stream.ts `COARSER`).
-let w = world(
-  v,
-  {
-    capacity,
-    chunk: (ci, ck, lod) => meshed(VOX * COARSER[lod], ci, ck, lod == 0),
-    template,
-  },
-)
-redraw = (affects, kinds) => w.refresh(affects, kinds)
-depth(camera, w.fog)
-// Where the hearth is by which the page first looks, and a new hero first
-// stands: home's fire.
-let hearth = (): Spot => hearthOf(HOME) ?? arriveOf(HOME)
-{
-  let [x, z] = hearth()
-  w.focus.set(x, groundAt(v, x, z), z)
-  await w.near()
-}
 let dust = bits(w.scene, true, 400)
 let glow = bits(w.scene, false, 300)
 let magic = spellFx(dust, glow)
@@ -338,7 +343,6 @@ let stage = cast(w.scene, v, marks, BUILD, glow)
 let helperView = companionView(w.scene, glass)
 let bounty = nodes(w.scene, v, marks, glow, phone)
 let pins = papers(w.scene, v, marks, phone)
-if (phone) w.sun.shadow.mapSize.set(1024, 1024)
 
 // The camera (cam.ts) follows the hero.
 let cam: Cam = {
@@ -458,7 +462,6 @@ let begin = async (
   eid: string,
   stored: Place | null = null,
   welcome = '',
-  made = false,
 ) => {
   if (starting) return
   starting = true
@@ -468,9 +471,6 @@ let begin = async (
     await net.settle()
     if (stored) g.resume(stored)
     stage.prepare(eid, lookOf(eid), g.sheet())
-    // The gate has drawn a hero just made here, so their shaders are ready.
-    // Another hero may wear gear it never drew.
-    if (!made) await renderer.compileAsync(w.scene, camera)
     if (preview) w.scene.remove(preview.root)
     preview = null
     playing = true
@@ -493,6 +493,11 @@ let begin = async (
   }
 }
 
+let enterNew = () => {
+  look.name ||= anyName()
+  return begin(net.create(look), null, `Welcome to Mossvale, ${look.name}.`)
+}
+
 // Make a hero, or go `back` to the heroes there are.
 let make = (who: Me, back: (() => void) | null) => {
   look.name ||= anyName()
@@ -503,7 +508,7 @@ let make = (who: Me, back: (() => void) | null) => {
       if (starting) return
       look.name ||= anyName()
       typing = false
-      begin(net.create(look), null, `Welcome to Mossvale, ${look.name}.`, true)
+      enterNew()
     },
     back,
   })
@@ -970,6 +975,8 @@ let talkToPeer = () => {
 
 let last: Frame | null = null
 let job: Job | null = null
+let firstFrame = false
+let firstPaint = false
 let paint = pace()
 let adapt = keepUp(quality(renderer, w.sun, w.scene, devicePixelRatio))
 let loop = frameLoop((t, dt, elapsed) => {
@@ -1048,6 +1055,10 @@ let loop = frameLoop((t, dt, elapsed) => {
     let f = g.frame(walking, i, moveLook(cam, i, yaw, dt), dt)
     last = f
     if (f) {
+      if (!firstFrame) {
+        firstFrame = true
+        performance.mark('mossvale:first-frame')
+      }
       let mine = net.who(net.hero) ?? look
       let dressed = lookOf(net.hero)
       let props = w.props()
@@ -1369,14 +1380,16 @@ let loop = frameLoop((t, dt, elapsed) => {
   dust.tick(dt)
   glow.tick(dt, camera)
   marks.tick()
-  if (paint(t, playing ? frameRate : 30)) renderer.render(w.scene, camera)
+  if (paint(t, playing ? frameRate : 30)) {
+    renderer.render(w.scene, camera)
+    if (playing && firstFrame && !firstPaint) {
+      firstPaint = true
+      performance.mark('mossvale:first-play-paint')
+    }
+  }
 }, performance.now())
-// The level's shaders compile off the page's thread where the browser can
-// (KHR_parallel_shader_compile), so the gate paints meanwhile, and the frame
-// runs once they are ready.
-renderer.compileAsync(w.scene, camera).catch(reportError).finally(() =>
-  requestAnimationFrame(loop)
-)
+// The renderer compiles what the first view actually draws, not everything
+// in the starting scene (or the hero's gear) as a separate gate to playing.
 // For whoever opens the console, and for a test driving the page.
 Object.assign(globalThis, {
   mossvale: {
@@ -1410,10 +1423,9 @@ Object.assign(globalThis, {
 
 let busy = gate.querySelector('.Gate_Busy')
 if (busy) busy.textContent = 'Finding the others…'
-// Saved hero positions resolve regions, so read them only after the store's
-// themes have arrived, just like the ground grown above.
-let me = await asking
-let heroes = me.reads ? await opening.heroes(me) : []
+let [{ me, heroes }] = await Promise.all([visitor, rulesReady, firstGround])
+performance.mark('mossvale:ready')
+requestAnimationFrame(loop)
 chat.me(me)
 talk.me(me)
 folk.me(me)
@@ -1440,5 +1452,8 @@ if (!me.reads) {
   else if (o) begin(o.eid, o.position)
   else if (heroes.length) choose(me, heroes)
   else if (played && !me.via && await net.known(played)) begin(played)
+  // Games launches straight into the same world with a new guest hero. A
+  // returning tab, a signed-in player, or an ordinary visit keeps its gate.
+  else if (!played && link.searchParams.get('play') == '1') await enterNew()
   else make(me, null)
 }

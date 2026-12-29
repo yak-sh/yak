@@ -106,7 +106,7 @@ let NEAR = 52
 // How near the focus, in metres, every chunk is drawn before the page shows
 // it: the ground a hero stands on and the next few steps round them. The rest
 // streams in while they look.
-let FIRST = 24
+let FIRST = 14
 // How near the focus a village's fire burns, in metres.
 let HEARTH = 90
 
