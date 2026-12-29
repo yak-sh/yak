@@ -6,6 +6,7 @@
 // collector, and why its style and layout were redone: Chrome's
 // invalidation tracking says, for each, what changed on which element.
 
+import { type Clock, sleep, system } from '@yaks/fp'
 import type { Session } from './visit.ts'
 
 /** A task worth a line: one that held the main thread this long, in ms. */
@@ -414,10 +415,21 @@ let kept = (e: TraceEvent, mark: string): TraceEvent | undefined => {
  * them to find its thread by, and its long tasks. */
 export type Traced = { events: number; marked: boolean; tasks: Task[] }
 
+export type TraceRead = (
+  phase: 'collecting' | 'collected' | 'summarized',
+  data: {
+    ms: number
+    events: number
+    retained: number
+  },
+) => void
+
 /** Start tracing the page `cdp` drives; the answer stops it and says what
  * it held. */
 export let tracing = async (
   cdp: Session,
+  time: Clock = system,
+  observe?: TraceRead,
 ): Promise<() => Promise<Traced>> => {
   let events: TraceEvent[] = []
   let count = 0
@@ -440,9 +452,19 @@ export let tracing = async (
     let done = new Promise((resolve) =>
       cdp.on('Tracing.tracingComplete', resolve)
     )
+    let start = time.now()
+    let heard = (phase: Parameters<TraceRead>[0], at: number) =>
+      observe?.(phase, {
+        ms: time.now() - at,
+        events: count,
+        retained: events.length,
+      })
+    heard('collecting', start)
     await cdp.send('Tracing.end')
     await done
-    return {
+    heard('collected', start)
+    let collected = time.now()
+    let trace = {
       events: count,
       marked: events.some((e) => e.name == 'yak-trace'),
       tasks: tasks(events, {
@@ -450,5 +472,12 @@ export let tracing = async (
         ms: Number(result.value) || 0,
       }),
     }
+    if (observe) {
+      // A Worker's clock only advances across I/O. Let the timer fire
+      // before reading it, so synchronous summarization isn't logged as 0.
+      await sleep(0, undefined, time)
+      heard('summarized', collected)
+    }
+    return trace
   }
 }

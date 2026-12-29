@@ -28,7 +28,7 @@ import {
   STEP,
   watches,
 } from '@yaks/browser/limits'
-import { tracing } from './trace.ts'
+import { type TraceRead, tracing } from './trace.ts'
 import { type Scroll, SCROLL_READ, SCROLL_SCRIPT, steady } from './scroll.ts'
 import { recording } from './record.ts'
 import {
@@ -1851,6 +1851,7 @@ let loaded = async (
   waited: (ms: number) => void,
   screens?: Screens,
   files?: MockupAssets,
+  traceRead?: TraceRead,
 ): Promise<Loaded> => {
   let stage = 'opening the page'
   let waitingFor = (next: string) => {
@@ -2042,7 +2043,7 @@ let loaded = async (
         }
       }
       let traced = view.trace
-        ? await tracing(await page.createCDPSession())
+        ? await tracing(await page.createCDPSession(), time, traceRead)
         : undefined
       let filming = view.record
         ? await recording(await page.createCDPSession(), view)
@@ -2339,7 +2340,12 @@ export let capture = async (
     report = () => {},
     screens,
     files,
-  }: Partial<SessionOptions> & { screens?: Screens; files?: MockupAssets } = {},
+    traceRead,
+  }: Partial<SessionOptions> & {
+    screens?: Screens
+    files?: MockupAssets
+    traceRead?: TraceRead
+  } = {},
 ): Promise<Rendered> => {
   let start = time.now()
   let preview = visit.audit !== false
@@ -2385,6 +2391,7 @@ export let capture = async (
           (ms) => browserTiming.waited += ms,
           screens,
           files,
+          traceRead,
         ).finally(() => browserTiming.page += time.now() - pageAt)
         let readingAt = time.now()
         screens?.progress("reading the page's text and timings")
@@ -2524,6 +2531,7 @@ let run = async (
   time: Clock,
   hold?: Hold,
   screens?: Screens,
+  traceRead?: TraceRead,
 ): Promise<Reply> => {
   let duration = 0
   let timing: BrowserTiming | undefined
@@ -2541,7 +2549,7 @@ let run = async (
         return Promise.resolve()
       },
       time,
-      { hold, report, screens, files },
+      { hold, report, screens, files, traceRead },
     )
   } catch (e) {
     result = e instanceof CallError
@@ -2576,7 +2584,23 @@ async (req: Request): Promise<Response> => {
       req.headers.get(PROGRESS) == '1',
       time,
       async (screens) => {
-        let said = await run(req, browsing, time, hold, screens)
+        let said = await run(
+          req,
+          browsing,
+          time,
+          hold,
+          screens,
+          id
+            ? (phase, data) => {
+              console.log({
+                message: 'Browse trace read',
+                browse_id: id,
+                phase,
+                ...data,
+              })
+            }
+            : undefined,
+        )
         if (id) {
           console.log({
             message: 'Browse service prepared the result',

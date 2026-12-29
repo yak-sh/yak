@@ -1,6 +1,6 @@
 import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { tasks, type TraceEvent, tracing } from './trace.ts'
+import { tasks, type TraceEvent, type TraceRead, tracing } from './trace.ts'
 
 // A main thread's events, each [name, start ms, length ms, url?].
 let thread = (...said: [string, number, number, string?][]): TraceEvent[] => [
@@ -305,18 +305,33 @@ test('a trace read as it arrives counts every event and keeps its long tasks', a
       },
     ],
   ]
+  let readings: Parameters<TraceRead>[] = []
+  let ms = 0
   let stop = await tracing({
     on: (event: string, hear: (said: unknown) => void) =>
       hears.set(event, hear),
     send: (method: string) => {
       if (method == 'Tracing.end') {
+        ms += 1200
         for (let value of said) hears.get('Tracing.dataCollected')?.({ value })
         hears.get('Tracing.tracingComplete')?.({})
       }
       return Promise.resolve({ result: { value: 1000 } })
     },
-  })
+  }, {
+    now: () => ms,
+    after: (_delay, tick) => {
+      ms += 42
+      tick()
+      return () => {}
+    },
+  }, (...reading) => readings.push(reading))
   let found = await stop()
+  assertEquals(readings, [
+    ['collecting', { ms: 0, events: 0, retained: 0 }],
+    ['collected', { ms: 1200, events: 7, retained: 6 }],
+    ['summarized', { ms: 42, events: 7, retained: 6 }],
+  ])
   assertEquals([found.events, found.marked], [7, true])
   assertEquals(
     found.tasks.map(({ at, spent, styled, why }) => ({
