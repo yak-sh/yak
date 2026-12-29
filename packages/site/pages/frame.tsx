@@ -123,6 +123,7 @@ let Head = (
 )
 
 let FOOT = [
+  'blog',
   'help',
   'docs',
   'pricing',

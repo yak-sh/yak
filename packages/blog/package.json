@@ -11,11 +11,15 @@
     "./vocab": "./vocab.ts"
   },
   "dependencies": {
+    "@yaks/graph": "0.2.43",
     "@yaks/html": "0.2.43",
     "@yaks/markdown": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/vocab": "0.2.43"
   },
   "peerDependencies": { "react": "^19.0.0" },
-  "devDependencies": { "@yaks/testing": "0.2.43", "react": "19.3.0" }
+  "devDependencies": {
+    "@yaks/testing": "0.2.43",
+    "react": "19.3.0"
+  }
 }

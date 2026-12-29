@@ -108,6 +108,7 @@ let facets: Record<string, () => Promise<unknown>> = {
   // The directory's words of it, and an app store's.
   '@yaks/platform/vocab': async () => ({
     docs: (await Promise.all([
+      import('@yaks/blog/vocab'),
       import('@yaks/mail/letters-vocab'),
       import('@yaks/mail/outreach-vocab'),
       import('@yaks/tracker/refusals-vocab'),

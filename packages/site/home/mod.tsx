@@ -624,10 +624,16 @@ let COLUMNS = [
     'operator',
     '/operator',
   ]]],
-  ['company', [['terms', '/terms'], ['privacy', '/privacy'], [
-    'acceptable-use',
-    '/acceptable-use',
-  ], ['cookies', '/cookies']]],
+  ['company', [
+    ['blog', '/blog'],
+    ['terms', '/terms'],
+    ['privacy', '/privacy'],
+    [
+      'acceptable-use',
+      '/acceptable-use',
+    ],
+    ['cookies', '/cookies'],
+  ]],
 ] as const
 
 // The footer's page answered per person, which a look ahead would ask to

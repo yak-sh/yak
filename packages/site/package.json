@@ -5,6 +5,7 @@
   "exports": {
     ".": "./pages/mod.ts",
     "./blog": "./pages/blog.tsx",
+    "./blog-publisher": "./blog-publisher.ts",
     "./copy": "./pages/copy.ts",
     "./examples": "./examples.ts",
     "./townships": "./pages/townships.tsx",
@@ -33,6 +34,7 @@
     "@yaks/blog": "0.2.43",
     "@yaks/billing": "0.2.43",
     "@yaks/blob": "0.2.43",
+    "@yaks/browser": "0.2.43",
     "@yaks/client": "0.2.43",
     "@yaks/connections": "0.2.43",
     "@yaks/connector": "0.2.43",

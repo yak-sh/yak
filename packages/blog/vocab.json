@@ -5,6 +5,16 @@
   },
   "title": "blog",
   "$defs": {
+    "blog_publish": {
+      "effect": true,
+      "description": "Reconcile public blog files when a published post changes.",
+      "target": ".post .posted",
+      "created": ["doc", "post", "posted"],
+      "changed": ["doc", "post", "posted"],
+      "removed": ["doc", "post", "posted"],
+      "start": true,
+      "resource": { "key": "blog_publish", "slots": 1 }
+    },
     "post": {
       "$id": "urn:uuid:36849c09-8e9e-4676-84fe-762a2bab256f",
       "component": true,

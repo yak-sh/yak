@@ -158,6 +158,7 @@
     "@yaks/backup": "0.2.43",
     "@yaks/billing": "0.2.43",
     "@yaks/blob": "0.2.43",
+    "@yaks/blog": "0.2.43",
     "@yaks/browser": "0.2.43",
     "@yaks/builders": "0.2.43",
     "@yaks/chat": "0.2.0",

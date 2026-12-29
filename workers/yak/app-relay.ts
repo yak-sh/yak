@@ -32,5 +32,19 @@ export let appRelay = relayOf<Env>({
   facing: async () => (await import('./faces.ts')).facing,
   calling: async () => (await import('./app-calls.ts')).calling,
   embedding: async () => (await import('./embedding-work.ts')).embedding,
+  blog: async (at, check) => {
+    let [{ publishBlog }, { COPY }, { fullFiles }] = await Promise.all([
+      import('@yaks/site/blog-publisher'),
+      import('./site/copy.ts'),
+      import('./usage.ts'),
+    ])
+    return publishBlog(
+      at,
+      directoryOf(at.env.STORE),
+      COPY,
+      check,
+      (space, writes) => fullFiles(at.env, space, writes),
+    )
+  },
   lexicon: ({ LEXICON }) => LEXICON ? () => lexiconOf(LEXICON) : null,
 })

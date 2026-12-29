@@ -1,3 +1,4 @@
+import { digest } from '@yaks/graph/sha256'
 import { equal, ok, test } from '@yaks/testing'
 import { refresh } from './publish.ts'
 import type { Row } from './posts.ts'
@@ -99,4 +100,31 @@ test('publishing replaces revisions and removes unposted pages, not other files'
     'blog/static/keep.png',
   ])
   ok(!(await kept.get('blog/feed.xml')!.text()).includes('<entry>'))
+})
+
+test('a replay does not redraw or republish unchanged files', async () => {
+  let kept = new Map<string, string>()
+  let drawn = 0
+  let written = 0
+  let files = {
+    list: () =>
+      Promise.resolve([...kept].map(([path, sha]) => ({ path, sha }))),
+    put: async (path: string, file: Blob) => {
+      written++
+      kept.set(
+        path,
+        path.endsWith('.png') ? 'png' : await digest(await file.text()),
+      )
+    },
+    drop: () => {
+      throw new Error('No files to drop')
+    },
+    png: () => {
+      drawn++
+      return png()
+    },
+  }
+  await refresh(blog, [post], files)
+  await refresh(blog, [post], files)
+  equal([drawn, written], [1, 4])
 })

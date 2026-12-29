@@ -1897,6 +1897,18 @@ The HTTP endpoints, under the app's own `/api/`:
     DELETE ./api/public/<path>
     GET    ./api/public          → [{path, url, sha, mime, size}]
 
+### Blog publication
+
+The yaks.app home app uses automatic blog publication. It is not a general app
+feature. The publisher reads the title and Markdown body from
+`doc{title, body}`, and the slug, category and summary in
+`post{slug, kind, summary}`. These rows are restricted to app editors. Add
+`posted{at}` with the publication time to publish the article, index, Atom feed
+and PNG link card under `blog/`. Editing a published row refreshes the files
+without a deploy. Removing `posted{at}` unpublishes the article and card and
+updates the index and feed. The `blog/` paths are reserved for the publisher in
+apps that opt in. Preview writes do not publish to the live app.
+
 ## Limitations
 
 - **Image sizes come in fixed widths.** `?width=` answers 240 to 2048 pixels

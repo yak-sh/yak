@@ -1,4 +1,5 @@
 // Reconcile the public files with one snapshot of explicitly posted rows.
+import { digest } from '@yaks/graph/sha256'
 import {
   article,
   feed,
@@ -44,6 +45,7 @@ export let refresh = async (
   let posts = published(rows)
   let prefix = root(blog)
   let previous = await files.list()
+  let hashes = new Map(previous.map(({ path, sha }) => [path, sha]))
   let wanted = new Set(
     posts.flatMap(
       (post) => [`${prefix}/${post.slug}`, `${prefix}/${post.slug}.png`],
@@ -57,18 +59,30 @@ export let refresh = async (
   }
   for (let post of posts) {
     let path = `${prefix}/${post.slug}`
-    let png = await files.png(card(blog, post), 1200, 630)
+    let picture = card(blog, post)
+    let source = draw(() => article(blog, post, frame))
+    // A different card design invalidates the article's saved hash too.
+    source += `\n<!-- ${await digest(picture)} -->`
+    let changed = hashes.get(path) !== await digest(source)
+    if (!changed && hashes.has(`${path}.png`)) continue
+    let png = await files.png(picture, 1200, 630)
     if (!await isPng(png)) {
       throw new Error('The link card renderer did not return a 1200 × 630 PNG.')
     }
     await files.put(`${path}.png`, png.slice(0, png.size, 'image/png'))
-    await files.put(path, html(draw(() => article(blog, post, frame))))
+    if (changed) await files.put(path, html(source))
   }
-  await files.put(prefix, html(draw(() => index(blog, posts, frame))))
-  await files.put(
-    `${prefix}/feed.xml`,
-    new Blob([feed(blog, posts)], {
-      type: 'application/atom+xml; charset=utf-8',
-    }),
-  )
+  let listing = draw(() => index(blog, posts, frame))
+  if (hashes.get(prefix) !== await digest(listing)) {
+    await files.put(prefix, html(listing))
+  }
+  let xml = feed(blog, posts)
+  if (hashes.get(`${prefix}/feed.xml`) !== await digest(xml)) {
+    await files.put(
+      `${prefix}/feed.xml`,
+      new Blob([xml], {
+        type: 'application/atom+xml; charset=utf-8',
+      }),
+    )
+  }
 }

@@ -32,6 +32,7 @@ export let relayed: string[] = [
   'document_extract',
   'metadata_extract',
   'tell_lexicon',
+  'blog_publish',
 ]
 
 /** The plugins whose effects it runs, as an app's store composes them. */

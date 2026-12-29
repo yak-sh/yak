@@ -89,6 +89,7 @@ export type RelayHost<E extends OperationsEnv> = {
   embedding: () => Promise<
     (env: E, at: { go: Go; space: Space; store: string }) => Handlers
   >
+  blog?: (at: RelayedAt<E>, check: () => Promise<unknown>) => Promise<void>
   /** the keeper of every store's lexicon, where this host runs one */
   lexicon: (env: E) => Parameters<typeof telling>[0]['keeper']
 }
@@ -161,6 +162,9 @@ let relays = <E extends OperationsEnv>(host: RelayHost<E>) =>
   effectFor: async (of, effect, event, last, claim) => {
     let found = of.app ? await host.directory(env).appAt(of.app) : null
     if (!found) return {}
+    if (
+      effect == 'blog_publish' && (of.preview || of.store != found.app.store)
+    ) return {}
     let { space } = found
     // The store that rang, which a preview's is not its app's.
     let app: App = { ...found.app, store: of.store }
@@ -217,7 +221,7 @@ let relays = <E extends OperationsEnv>(host: RelayHost<E>) =>
         { method: 'POST', body: JSON.stringify({ tool }) },
         KERNEL,
       )
-    let handlers = turn
+    let handlers: Handlers = turn
       ? await Promise.all([
         import('@yaks/session/model-effects'),
         host.turning(),
@@ -271,6 +275,18 @@ let relays = <E extends OperationsEnv>(host: RelayHost<E>) =>
         space,
         store: of.store,
       })
+      : effect == 'blog_publish' && host.blog && claim && graph.land
+      ? {
+        blog_publish: () =>
+          host.blog!({
+            env,
+            store: of.store,
+            space,
+            app,
+            go: reaching(door),
+            graph: at.graph,
+          }, () => graph.land!(claim, [])),
+      }
       : effect == 'tell_lexicon'
       ? telling({
         words: lexiconOver(reaching(door)),

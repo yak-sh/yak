@@ -16,6 +16,7 @@
       "label": "Site"
     },
     "foot": {
+      "blog": "Blog",
       "by": "yaks.app · Yak Shaving LLC",
       "help": "Help",
       "docs": "Documentation",
@@ -317,6 +318,7 @@
         "help": "Help",
         "company": "Company",
         "links": {
+          "blog": "Blog",
           "features": "Features",
           "integrations": "Integrations",
           "gallery": "Gallery",

@@ -13,26 +13,33 @@ export let blogPage = ({ head, children }: {
   children: ReactNode
 }): ReactElement => <StaticPage head={head}>{children}</StaticPage>
 
-/** Refreshes the home app's blog through its editor-authenticated app API. */
+/** Draws a hosted blog through a public file door lent by the caller. */
 export let refreshBlog = async (config: {
   base: string
+  name?: string
+  home?: boolean
+  sheet?: string
   copy: Copy
   ask: Ask
   png: Files['png']
 }): Promise<void> => {
   let blog = {
     base: config.base,
-    name: 'yaks.app',
+    name: config.name ?? 'yaks.app',
     description: 'News, how-to guides, app breakdowns and engineering stories.',
-    sheet: '/style.css',
-    image: '/og.png',
-    mark: '/mascot/idle-rest-128.webp',
+    sheet: config.sheet,
+    ...config.home !== false
+      ? {
+        image: '/og.png',
+        mark: '/mascot/idle-rest-128.webp',
+      }
+      : {},
   }
   await refresh(
     blog,
     await postedRows(config.ask),
     publicFiles(config.ask, config.png),
-    blogPage,
+    config.home === false ? undefined : blogPage,
     (draw) => worded(config.copy, draw),
   )
 }

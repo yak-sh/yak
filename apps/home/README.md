@@ -31,8 +31,9 @@ The home store's blog vocabulary is drawn from `@yaks/blog` by
 `deno task content`.
 `post{slug, kind, summary, action, href, x, image, alt, clip}` restricts the
 whole post row, including `doc{title, body}`, to app editors. `posted{at}`
-selects a row for the public files, not for anonymous store reads. The publisher
-renders a fresh snapshot using `@yaks/blog/publish` and the site's frame
-(`@yaks/site/blog`), then puts the files through the app's editor-only public
-file door. Dropping a publication mark requires reconciliation to remove the
-previously public files.
+selects a row for publication, not for anonymous store reads. The `blog_publish`
+effect reads the current posted rows and publishes the index, articles, Atom
+feed and PNG link cards through the public file door. Changes to a published row
+need no deploy. Remove `posted{at}` to take the article off the index and feed
+and unpublish the article and its card. Preview writes do not publish to the
+live app.

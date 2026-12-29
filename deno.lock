@@ -3921,6 +3921,7 @@
       "packages/blog": {
         "packageJson": {
           "dependencies": [
+            "npm:@yaks/graph@0.2.43",
             "npm:@yaks/html@0.2.43",
             "npm:@yaks/markdown@0.2.43",
             "npm:@yaks/testing@0.2.43",
@@ -4570,6 +4571,7 @@
             "npm:@yaks/backup@0.2.43",
             "npm:@yaks/billing@0.2.43",
             "npm:@yaks/blob@0.2.43",
+            "npm:@yaks/blog@0.2.43",
             "npm:@yaks/browser@0.2.43",
             "npm:@yaks/builders@0.2.43",
             "npm:@yaks/chat@0.2.0",
@@ -6969,6 +6971,7 @@
             "npm:@yaks/billing@0.2.43",
             "npm:@yaks/blob@0.2.43",
             "npm:@yaks/blog@0.2.43",
+            "npm:@yaks/browser@0.2.43",
             "npm:@yaks/client@0.2.43",
             "npm:@yaks/connections@0.2.43",
             "npm:@yaks/connector@0.2.43",

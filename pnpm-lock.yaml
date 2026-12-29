@@ -978,6 +978,9 @@ importers:
 
   packages/blog:
     dependencies:
+      '@yaks/graph':
+        specifier: 0.2.43
+        version: link:../graph
       '@yaks/html':
         specifier: 0.2.43
         version: link:../html
@@ -2564,6 +2567,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/blog':
+        specifier: 0.2.43
+        version: link:../blog
       '@yaks/browser':
         specifier: 0.2.43
         version: link:../browser
@@ -8392,6 +8398,9 @@ importers:
       '@yaks/blog':
         specifier: 0.2.43
         version: link:../blog
+      '@yaks/browser':
+        specifier: 0.2.43
+        version: link:../browser
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client
