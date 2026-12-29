@@ -69,7 +69,10 @@ import { derivedEid } from '@yaks/graph/identity'
 import { sha256 } from '@yaks/graph/sha256'
 import { held as wakesFor } from '@yaks/wake'
 import { type Level, writes } from '@yaks/member'
-import { eids } from '@yaks/markdown/structural'
+import { eids, parts } from '@yaks/markdown/structural'
+import { partAsks } from '@yaks/ux/part-line'
+import { partKey } from './operator-part.ts'
+import { whole as asLine } from '@yaks/query'
 import { chatOwner, inChat, owns, placed, seenBy } from './operator-access.ts'
 import { calledOn, scheduledText, SYSTEM_CHANNELS } from './operator-source.ts'
 import type { Request } from './operator-receive.ts'
@@ -1603,6 +1606,40 @@ export type Reading = {
   threaded?: boolean
   app?: string
   channels?: ChannelPictures
+  /** whom a reply's parts are read as; without one they are drawn as their
+   * places */
+  reader?: { person: string; member: boolean }
+}
+
+// The rows each part of these entries shows, read as `reader`, so the first
+// HTML draws what the page's graph would answer (@yaks/ux `Part`). A part
+// whose query cannot be read is left to the page, which says its words.
+let shownParts = async (
+  store: Store,
+  entries: Bundle[],
+  reader: Reading['reader'],
+): Promise<Record<string, Bundle[]> | undefined> => {
+  if (!reader) return undefined
+  let asked = entries.flatMap((b) =>
+    parts(String(comp(b, 'content')?.body ?? ''))
+  )
+  if (!asked.length) return undefined
+  let g = seenBy(store, reader)
+  let dated = !!store.g.vocab.comp('created')
+  let out: Record<string, Bundle[]> = {}
+  let lines = new Map<string, string>()
+  for (let part of asked) {
+    let key = partKey(part), line = partAsks(part, dated)
+    if (key && line) lines.set(key, line)
+  }
+  await Promise.all([...lines].map(async ([key, line]) => {
+    try {
+      out[key] = await g.read(asLine(line))
+    } catch {
+      // the page asks it again and says what it is told
+    }
+  }))
+  return out
 }
 
 type ConversationRead = {
@@ -1634,6 +1671,7 @@ let conversationPicture = async (
     threaded = false,
     app,
     channels = {},
+    reader,
   }: Reading = {},
 ): Promise<ConversationRead> => {
   let found = await openedOf(store, open, true)
@@ -1700,6 +1738,7 @@ let conversationPicture = async (
         naming.person ?? undefined,
       ),
       ...await channels.rooms?.(store, entries),
+      parts: await shownParts(store, shown, reader),
       called,
       opens,
       mentions,
@@ -1799,6 +1838,7 @@ let conversationPicture = async (
       naming.person ?? undefined,
     ),
     ...await channels.rooms?.(store, entries),
+    parts: await shownParts(store, entries, reader),
     called,
     opens,
     mentions,
@@ -2991,6 +3031,9 @@ export let conversationRead = async (
       named: operator.named,
       channels,
       everyone,
+      reader: person && !everyone
+        ? { person, member: writes(held.role ?? null) }
+        : undefined,
       called: held.called,
       opens: typeof args.opens == 'string' ? args.opens : undefined,
       from: sequence(args.from),

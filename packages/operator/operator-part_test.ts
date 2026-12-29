@@ -18,6 +18,7 @@ import {
   partRows,
 } from './operator-part.ts'
 import { liveParts } from './operator-part-browser.ts'
+import { drawnParts } from './operator-part-drawn.ts'
 
 let SPACE = '6f1d2c3a-0000-4000-8000-000000000001'
 let T = '6f1d2c3a-0000-4000-8000-000000000002'
@@ -137,4 +138,53 @@ test('an app’s rows are read through the door as the viewer, and a refusal or 
     (await draw(() => Response.json([]), 'Nothing')).text,
     'Nothing here.',
   )
+})
+
+test('a part the server read is drawn in its first HTML and stands until the page has its answer', async () => {
+  let row = {
+    entity: { eid: T, num: 9, prefix: 'T' },
+    task: { status: 'wip' },
+    doc: { title: 'Print the recipe cards' },
+  }
+  let source =
+    '```show\nT-9\n```\n\n```show\n.task\n```\n\n```show\nT-11\n```\n'
+  let said = markup(h(
+    'div',
+    {},
+    parted(
+      SPACE,
+      h(Markdown, { source }),
+      drawnParts({ 'id:T-9': [row], 'query:.task': [row] }),
+    ),
+  ))
+  let { document } = parseHTML(`<main>${said}</main>`)
+  let root = document.querySelector('main')!
+  let titles = () =>
+    [...root.querySelectorAll('.Tile_Title')].map((t) => t.textContent)
+  // the two it read are drawn; the third is its place
+  assertEquals(titles(), ['Print the recipe cards', 'Print the recipe cards'])
+  assertEquals(root.querySelectorAll('[data-drawn]').length, 2)
+  assertEquals(
+    root.querySelector('[data-part]:last-child code')?.textContent,
+    'T-11',
+  )
+  using lent = new DisposableStack()
+  lent.defer(lend('document', document))
+  lent.defer(frames(queueMicrotask))
+  let vocab = loadVocab([...docDocs, ...idDocs, ...uxDocs, operatorPartWords, {
+    $defs: {
+      entity: { component: true, type: 'object', wire: false },
+      task: { component: true, properties: { status: { type: 'string' } } },
+    },
+  }])
+  let front = client(vocab, [], { vault: false, wireVault: false })
+  lent.defer(() => front.close())
+  front.mutate(partRows(SPACE, [row]))
+  let parts = liveParts(front, SPACE, '/e/{id}')
+  lent.defer(() => parts.close())
+  parts.fill(root)
+  // what the server drew stands while the page asks
+  assertEquals(titles(), ['Print the recipe cards', 'Print the recipe cards'])
+  await until(() => !root.querySelector('[data-drawn]'))
+  assertEquals(titles(), ['Print the recipe cards', 'Print the recipe cards'])
 })

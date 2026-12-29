@@ -667,6 +667,9 @@ export type Seen = {
   /** where an id in the words opens for their reader, `{id}` where it goes
    * (`opening`) */
   mentions?: string
+  /** the rows each reply's part shows, read as the reader
+   * (./operator-part.ts `partKey`) */
+  parts?: Record<string, Bundle[]>
   /** each line's files, by its eid */
   files?: Record<string, Kept>
   /** each call, by the entry it began at (@yaks/operator/operator-docs

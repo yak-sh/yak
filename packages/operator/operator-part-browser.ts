@@ -131,9 +131,57 @@ export let liveParts = (
     when: (at) => at,
     find: () => Promise.resolve([]),
   }
-  let draw: Draw = (part, entry) =>
+  let drawWith = (host: Host): Draw => (part, entry) =>
     h(Drawn, null, h(Ux, { host, at: entry }, h(Part, { part, entry })))
+  let draw = drawWith(host)
   let filled = new Set<Element>()
+  // A part the server drew stands until the live one beside it has its first
+  // answer, so nothing flashes to a loading state: place -> its live twin.
+  let waiting = new Map<Element, Element>()
+  let answering = (then: () => void): Host => ({
+    ...host,
+    front: {
+      ...host.front,
+      watch: (query) => {
+        let w = host.front.watch(query)
+        let known = () => (w.ready ?? true) || w.refused !== undefined
+        let off = () => {}
+        let heard = () => {
+          if (!known()) return
+          off()
+          then()
+        }
+        if (known()) then()
+        else off = w.subscribe(heard)
+        return w
+      },
+    },
+  })
+  let twin = (at: Element) => {
+    let live = at.cloneNode(false) as Element
+    live.removeAttribute('data-drawn')
+    waiting.set(at, live)
+    let asked = false
+    let swap = () => {
+      if (asked) return
+      asked = true
+      // after the answer is drawn
+      setTimeout(() => {
+        if (waiting.get(at) != live) return
+        waiting.delete(at)
+        if (!at.isConnected) return render(null, live)
+        at.replaceWith(live)
+        filled.add(live)
+      })
+    }
+    render(
+      drawWith(answering(swap))(
+        JSON.parse(at.getAttribute('data-part')!),
+        at.getAttribute('data-entry')!,
+      ),
+      live,
+    )
+  }
   let drop = (at: Element) => {
     render(null, at)
     filled.delete(at)
@@ -142,8 +190,17 @@ export let liveParts = (
     draw,
     fill: (box) => {
       for (let at of filled) if (!box.contains(at)) drop(at)
+      for (let [at, live] of waiting) {
+        if (box.contains(at)) continue
+        waiting.delete(at)
+        render(null, live)
+      }
       for (let at of box.querySelectorAll('[data-part]')) {
-        if (filled.has(at)) continue
+        if (filled.has(at) || waiting.has(at)) continue
+        if (at.hasAttribute('data-drawn') && at.firstChild) {
+          twin(at)
+          continue
+        }
         filled.add(at)
         render(
           draw(
@@ -154,6 +211,10 @@ export let liveParts = (
         )
       }
     },
-    close: () => [...filled].forEach(drop),
+    close: () => {
+      ;[...filled].forEach(drop)
+      for (let live of waiting.values()) render(null, live)
+      waiting.clear()
+    },
   }
 }

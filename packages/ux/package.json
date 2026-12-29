@@ -13,6 +13,7 @@
     "./vocab": "./vocab.ts",
     "./ui": "./ui.ts",
     "./conversation": "./Conversation.ts",
+    "./part-line": "./part-line.ts",
     "./anchor": "./anchor.ts",
     "./anchored": "./anchored.ts",
     "./refresh": "./refresh.ts",
@@ -52,6 +53,9 @@
   },
   "runs": {
     "./conversation": [
+      "browser"
+    ],
+    "./part-line": [
       "browser"
     ],
     "./screen": [

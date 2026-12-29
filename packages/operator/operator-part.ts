@@ -1,6 +1,8 @@
 // A reply's `show` block (@yaks/markdown `Part`) on the Operator's pages. The
-// server draws its place, as the words that name it; the page draws the part
-// there, live (./operator-part-browser.ts). The page's graph asks for what a
+// server draws the part from the rows its reader may read
+// (./operator-part-drawn.ts), or its place as the words that name it where
+// it read none; the page draws the part there, live
+// (./operator-part-browser.ts). The page's graph asks for what a
 // part shows on a line naming the space, which the space's Operator store
 // answers as the person who asks (./operator-api.ts).
 import { createElement as h, type ReactNode, useContext } from 'react'
@@ -52,9 +54,18 @@ export type Draw = (
   refs?: (id: string) => string | undefined,
 ) => ReactNode
 
-// The place the server draws: what the part names, and the part itself for the
-// page to draw there.
-let place: Draw = (part, entry, refs) => {
+/** What a conversation's picture keeps a part's rows under: nothing for a
+ * part the server does not read (an app's rows, an unstored bundle). */
+export let partKey = (part: Part): string | undefined =>
+  'id' in part
+    ? `id:${part.id}`
+    : 'query' in part && !part.app
+    ? `query:${part.query}`
+    : undefined
+
+/** The place the server draws: what the part names, and the part itself for
+ * the page to draw there. */
+export let place: Draw = (part, entry, refs) => {
   let said = 'id' in part
     ? part.id
     : 'query' in part
