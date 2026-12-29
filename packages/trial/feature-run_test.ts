@@ -1,12 +1,6 @@
 import type { Request } from '@yaks/model'
 import { equal, test } from '@yaks/testing'
-import {
-  choices,
-  offeredNames,
-  offering,
-  rehearse,
-  sit,
-} from './feature-run.ts'
+import { choices, offeredNames, offering, sit } from './feature-run.ts'
 
 import { editsIn } from './edit.ts'
 let tool = {
@@ -89,22 +83,6 @@ test('the Operator must use the tool, not just load it from its catalogue', asyn
   equal(sat.usage, { input_tokens: 120, output_tokens: 12 })
   equal(kept.get(sat.shown), opening)
   equal(offeredNames(opening), ['tool_load', 'role_set'])
-})
-
-test('the rehearsal passes read arguments and context through without sending writes', () => {
-  let calls: unknown[] = []
-  let run = (args: { path: string }, context?: { session: string }) => {
-    calls.push([args, context])
-    return 'read result'
-  }
-  let args = { path: 'files' }
-  let context = { session: 'a' }
-  equal(
-    rehearse({ name: 'guide', readOnly: true, run })(args, context),
-    'read result',
-  )
-  equal(rehearse({ name: 'app_files', run })(args, context), 'Done.')
-  equal(calls, [[args, context]])
 })
 
 // One sitting at an edited offer, run as the file loads: it starts a harness.

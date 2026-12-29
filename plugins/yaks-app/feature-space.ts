@@ -1,0 +1,98 @@
+// The space a feature trial's sitting works in: a kernel of this checkout in
+// memory, one per sitting, on the Plus plan. Writes are really made there, so
+// what an agent reads next agrees with what it did, at either door.
+import '../../workers/yak/runtime-resolve.ts'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { serving } from '@yaks/esbuild/compile'
+import { compiler } from '../../packages/esbuild/testing.ts'
+import type { Env } from '../../workers/yak/env.ts'
+import type { Kernel } from '../../workers/yak/probe.ts'
+let { fresh, onPlus } = await import('../../workers/yak/probe.ts')
+
+// Work begun for a sitting's space reaches the kernel's stand-ins and nothing
+// else outside, but for reading npm packages an app names. The model's own
+// requests share this process and are made outside `sealed`.
+let sealed = new AsyncLocalStorage<boolean>()
+let outside = globalThis.fetch
+let guarded: typeof fetch = (input, init) => {
+  if (!sealed.getStore()) return outside(input, init)
+  let req = new Request(input, init)
+  let { origin } = new URL(req.url)
+  return origin == 'https://registry.npmjs.org' && req.method == 'GET'
+    ? outside(req)
+    : Promise.reject(new TypeError(`A trial space cannot reach ${origin}`))
+}
+
+// The platform packages an app's compile links, built from this checkout.
+let packed = async (): Promise<Record<string, string>> => {
+  let dir = await Deno.makeTempDir({ prefix: 'feature-connector-' })
+  try {
+    let { success, stderr } = await new Deno.Command(Deno.execPath(), {
+      args: [
+        'run',
+        '-A',
+        '--no-check',
+        new URL('../../bin/compiler-packages.ts', import.meta.url).pathname,
+        new URL('../../', import.meta.url).pathname,
+        `${dir}/packages.json`,
+      ],
+      stdout: 'null',
+      stderr: 'piped',
+    }).output()
+    if (!success) throw new Error(new TextDecoder().decode(stderr))
+    return Object.fromEntries(
+      await Promise.all(['packages.json', 'toolkit.json'].map(async (name) => [
+        `/_compiler/${name}`,
+        await Deno.readTextFile(`${dir}/${name}`),
+      ])),
+    )
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+}
+
+let built: Promise<Record<string, string>> | undefined
+
+/** Runs a sitting's work, which reaches nothing outside its kernel. */
+export let within = <T>(work: () => Promise<T>): Promise<T> => {
+  if (globalThis.fetch != guarded) {
+    outside = globalThis.fetch
+    globalThis.fetch = guarded
+  }
+  return sealed.run(true, work)
+}
+
+/** Runs the model's own request, made from inside a sitting's work. */
+export let without = <T>(work: () => Promise<T>): Promise<T> =>
+  sealed.run(false, work)
+
+/** A kernel with a signed-in person and their own empty space. */
+export let sittingSpace = (
+  bind: Partial<Env> = {},
+): Promise<{
+  k: Kernel
+  person: string
+  cookie: string
+  space: string
+}> =>
+  within(async () => {
+    let made = await (built ??= packed())
+    let k = await fresh({ ESBUILD: compiler(serving()), ...bind }, (env) => {
+      let assets = env.ASSETS
+      env.ASSETS = {
+        fetch: (req: Request) => {
+          let body = made[new URL(req.url).pathname]
+          return body == null ? assets.fetch(req) : Promise.resolve(
+            new Response(body, {
+              headers: { 'content-type': 'application/json' },
+            }),
+          )
+        },
+      } as typeof assets
+    })
+    let { person, cookie } = await k.account('sam@example.com')
+    let own = await k.dir.own(person)
+    if (!own) throw new Error('The trial account has no space')
+    await onPlus(k, own.eid)
+    return { k, person, cookie, space: own.eid }
+  })

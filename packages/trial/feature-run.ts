@@ -214,14 +214,6 @@ export let offeredNames = (offer: Presentation): string[] => [
   ]),
 ]
 
-/** A rehearsal reads tools normally, with writes answered by the recorder. */
-export let rehearse = <Args, Context, Answer>(tool: {
-  name: string
-  readOnly?: boolean
-  run: (args: Args, context?: Context) => Answer
-}): (args: Args, context?: Context) => Answer | string =>
-(args, context) => tool.readOnly ? tool.run(args, context) : 'Done.'
-
 /** What one sitting came to. */
 export type Sat = {
   say: string

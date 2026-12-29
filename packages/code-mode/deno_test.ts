@@ -26,6 +26,9 @@ let bridge: Bridge = {
       }),
   read: (id) => Promise.resolve({ kept: id }),
   prepare: (work) => work(),
+  file: (app, args) =>
+    Promise.resolve({ content: [], structuredContent: { app, args } }),
+  mount: (app, path) => Promise.resolve({ app, path }),
 }
 let entries = ['echo', 'broken'].map((name) => ({
   name,
@@ -34,7 +37,7 @@ let entries = ['echo', 'broken'].map((name) => ({
 let ran = async (script: string, start = child) =>
   JSON.parse(
     await evaluator(start)(
-      await source(script, entries, 1 << 20, (_, s) => s),
+      await source(script, entries, 1 << 20, (_, s) => s, { files: true }),
       bridge,
       new AbortController().signal,
     ),
@@ -45,6 +48,11 @@ let both = await ran(
    return said.map((s) => s.content[0].text)`,
 )
 let kept = await ran("return (await results.read('r1')).kept")
+let filed = await ran(
+  `await fs.writeFile('/tmp/a/b.txt', 'hi')
+   await fs.writeFile('/apps/shop/index.html', 'x')
+   return [await fs.readdir('/tmp'), await fs.readFile('/tmp/a/b.txt', 'utf8')]`,
+)
 let refused = await ran('await tools.yaks.broken({})')
 let ended = await ran('return 1', () => ({
   ...child(),
@@ -65,4 +73,8 @@ test('a script in a child hears what a call was refused for', () => {
 
 test('a child that ends without an answer fails the script', () => {
   equal(ended, 'script')
+})
+
+test('a script in a child keeps /tmp files and writes app files', () => {
+  equal(filed, { value: [['a'], 'hi'] })
 })

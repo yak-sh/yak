@@ -27,6 +27,29 @@ const scheduler = {wait: (ms, {signal}) => new Promise((resolve, reject) => {
 
 let url = (code: string) => `data:text/javascript,${encodeURIComponent(code)}`
 
+// A script's /tmp is its own memory, as a child may touch no disk.
+let DISK = "import * as tmp from 'node:fs/promises';"
+let held = `let kept = new Map();
+let found = (path) => {
+  if (!kept.has(path)) throw new Error('ENOENT: ' + path);
+  return kept.get(path);
+};
+const tmp = {
+  async readFile(path, options) {
+    let data = Buffer.from(found(path));
+    let encoding = typeof options === 'string' ? options : options?.encoding;
+    return encoding == null ? data : data.toString(encoding);
+  },
+  async writeFile(path, data) { kept.set(path, Buffer.from(data)); },
+  async readdir(path) {
+    let at = path.replace(/[/]*$/, '/');
+    return [...new Set([...kept.keys()].filter((p) => p.startsWith(at))
+      .map((p) => p.slice(at.length).split('/')[0]))].sort();
+  },
+  async unlink(path) { found(path); kept.delete(path); },
+  async mkdir() {},
+};`
+
 /** The child's whole program, sent as its source: it reads the script from the
  * first line, runs it, and writes each call it makes and then its answer. It
  * names nothing outside itself. */
@@ -49,7 +72,12 @@ export let main = async (
     })
   let begin = async (code: string) => {
     let { default: Entry } = await import(code)
-    let bridge = { call: ask('call'), read: ask('read') }
+    let bridge = {
+      call: ask('call'),
+      read: ask('read'),
+      file: ask('file'),
+      mount: ask('mount'),
+    }
     await say({ done: await new Entry().run(bridge) })
   }
   let text = new TextDecoder()
@@ -146,6 +174,10 @@ async (
     try {
       let value = op == 'read'
         ? await bridge.read(args[0])
+        : op == 'file'
+        ? await bridge.file!(args[0], args[1])
+        : op == 'mount'
+        ? await bridge.mount!(args[0], args[1])
         : await bridge.call(args[0], args[1], args[2])
       await tell({ id, value: value ?? null })
     } catch (e) {
@@ -156,6 +188,10 @@ async (
     await child.started
     let code = modules['script.js']
       .replace("'./user.js'", JSON.stringify(url(modules['user.js'])))
+      .replace(
+        "'./files.js'",
+        JSON.stringify(url((modules['files.js'] ?? '').replace(DISK, held))),
+      )
       .replace(
         "import { WorkerEntrypoint } from 'cloudflare:workers';",
         entrypoint('WorkerEntrypoint'),

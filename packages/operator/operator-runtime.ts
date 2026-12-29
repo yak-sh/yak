@@ -235,8 +235,6 @@ export type Options<Ctx> = {
     via?: Calling['via'],
   ) => Promise<typeof fetch | null>
   tools?: (ctx: Ctx, files?: FileSource) => Tool[]
-  /** Substitute tool handlers for a rehearsal without changing the offer. */
-  runTool?: (tool: Tool) => Tool['run']
   // Told each time a session moved (a step landed, words were given), so a
   // page watching it hears at once (the Builder object's socket).
   tell?: (session: string, caption?: string) => void
@@ -2947,14 +2945,7 @@ export let runtime = <
       promptText,
       instructionScope,
       instructions,
-      remote: options.runTool
-        ? async (session) =>
-          (await roster(session)).map((tool) => ({
-            ...tool,
-            run: options.runTool!(tool),
-            recover: undefined,
-          }))
-        : roster,
+      remote: roster,
       reuseContext: {
         scope: (session, part) =>
           recallHop(

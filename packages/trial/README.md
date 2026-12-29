@@ -647,17 +647,18 @@ yak trial features plugins/yaks-app/asks.json --provider claude \
 ```
 
 `--door both` (the default for yaks.app) runs the same requests separately
-against the connector and an in-memory Operator. The Operator uses a
-subscription provider (`codex` or `claude`), not a hosted space’s budget. For
-the connector, `--tool_loading deferred` discovers schemas on demand;
-`--tool_loading upfront` supplies all tool schemas and full instructions.
-Discovery alone is not a hit on either door.
+against the connector and an Operator. The Operator uses a subscription provider
+(`codex` or `claude`), not a hosted space’s budget. For the connector,
+`--tool_loading deferred` discovers schemas on demand; `--tool_loading upfront`
+supplies all tool schemas and full instructions. Discovery alone is not a hit on
+either door.
 
-Without `--url`, the connector is this checkout's, served in memory. Each
-sitting gets an empty space on the Plus plan and its writes are really made
-there, so a later read shows them. Nothing it does reaches an outside service,
-apart from reading npm packages. It has no browser (`app_preview` says so),
-sandbox, `code_mode`, phone provider or payments. With
+The Operator, and without `--url` the connector, are this checkout's, served in
+memory. Each sitting gets an empty space on the Plus plan and its writes are
+really made there, so a later read shows them. Nothing it does reaches an
+outside service, apart from reading npm packages. It has no browser
+(`app_preview` says so), sandbox, phone provider or payments, and only the
+Operator has `code_mode`, whose nested calls count as its own. With
 `--url https://yaks.app/mcp`, reads go to the live server as the account `--as`
 names, and a write is recorded, answered `Done.` and not sent. An agent that
 looks for what it made there finds nothing, so read its misses with care.
