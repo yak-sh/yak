@@ -154,3 +154,29 @@ test('a card that cannot be drawn holds back no post, and the next run draws it'
   equal(await failed(edited), null)
   ok(kept.has('blog/first.png'))
 })
+
+test('a posted row that is incomplete or at a taken address holds back no other post', async () => {
+  let kept = new Map<string, Blob>()
+  let files = {
+    list: () => Promise.resolve([...kept.keys()].map((path) => ({ path }))),
+    put: (path: string, file: Blob) => Promise.resolve(kept.set(path, file)),
+    drop: (path: string) => Promise.resolve(kept.delete(path)),
+    png,
+  }
+  let second: Row = {
+    ...post,
+    doc: { title: 'Second', body: 'Later.' },
+    post: { ...post.post, slug: 'second' },
+  }
+  let taken: Row = {
+    ...post,
+    doc: { title: 'TAKEN', body: 'Same address.' },
+    posted: { at: '2026-12-29T20:00:00Z' },
+  }
+  let pages = ['blog', 'blog/feed.xml', 'blog/first', 'blog/first.png']
+  await refresh(blog, [{ ...second, doc: undefined }, taken, post], files)
+  equal([...kept.keys()].sort(), pages)
+  ok(!(await kept.get('blog/first')!.text()).includes('TAKEN'))
+  await refresh(blog, [second, post], files)
+  ok(kept.has('blog/second') && kept.has('blog/second.png'))
+})

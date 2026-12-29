@@ -49,22 +49,17 @@ let instant = (value?: string) => {
 export let slugged = (value: string): boolean =>
   /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) && value.length <= 120
 
+/** The posts a blog shows, newest first. A posted row that still lacks something
+ * its page shows stays private until it is whole, and of two rows at one address
+ * the first posted keeps it: no row holds back the others. */
 export let published = (rows: readonly Row[]): Post[] => {
-  let seen = new Set<string>()
-  return rows.flatMap(({ doc, post, posted, updated }) => {
-    if (!posted) return []
+  let whole = rows.flatMap(({ doc, post, posted, updated }) => {
     let { slug, kind, summary, action, href, image, alt, clip } = post ?? {}
-    let at = instant(posted.at)
+    let at = instant(posted?.at)
     if (
       !slug || !slugged(slug) || !at || !kind || !KINDS.includes(kind) ||
       !doc?.title?.trim() || !doc.body?.trim() || !summary?.trim()
-    ) {
-      throw new Error(
-        'A posted row needs a valid URL slug, label, date, title, body and summary.',
-      )
-    }
-    if (seen.has(slug)) throw new Error(`More than one post uses ${slug}.`)
-    seen.add(slug)
+    ) return []
     let changed = instant(updated?.at) ?? at
     return [{
       slug,
@@ -80,5 +75,9 @@ export let published = (rows: readonly Row[]): Post[] => {
       title: doc.title,
       body: doc.body,
     }]
-  }).sort((a, b) => b.at.localeCompare(a.at) || a.slug.localeCompare(b.slug))
+  })
+  let seen = new Set<string>()
+  return whole.sort((a, b) => a.at.localeCompare(b.at))
+    .filter(({ slug }) => !seen.has(slug) && seen.add(slug))
+    .sort((a, b) => b.at.localeCompare(a.at) || a.slug.localeCompare(b.slug))
 }

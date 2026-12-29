@@ -1898,6 +1898,10 @@ Drawing a link card uses a few seconds of browser time, charged to the space's
 AI budget. When the budget is spent, the article, index and feed are still
 published and the card is tried again each day.
 
+A row with `posted{at}` stays private until it has a valid slug, category,
+summary, title and body. When two posted rows share a slug, the one posted first
+keeps the address. The other posts publish either way.
+
 ## Limitations
 
 - **Image sizes come in fixed widths.** `?width=` answers 240 to 2048 pixels

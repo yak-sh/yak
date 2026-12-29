@@ -31,3 +31,7 @@ renderer. The caller serializes refreshes and reads a fresh snapshot of the
 posted rows on retry. With no posted rows it publishes no index or feed, so a
 host can link to the blog while its index is published. The blog and its direct
 post paths belong to that publisher; place unrelated files elsewhere.
+
+A posted row without a valid slug, kind, date, title, body and summary is left
+out until it has them. When two posted rows share a slug, the one posted first
+keeps it. Neither stops the other posts from publishing.
