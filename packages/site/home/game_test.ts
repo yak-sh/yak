@@ -15,7 +15,7 @@ test('a tap on the game starts it in place and says so at once, and stopping bri
     `<div id=root><div data-play="https://yourname.yaks.app/vale/" data-play-name="Mossvale">
     <div data-play-view><a data-play-go href="https://yourname.yaks.app/vale/">Play</a>
     <span data-play-note></span><span data-play-loading hidden></span></div>
-    <div data-play-bar hidden><button data-play-stop></button><a href="#say"></a></div></div></div>`,
+    <div data-play-bar hidden><button data-play-stop></button><a data-play-own href="/games#say"></a></div></div></div>`,
   )
   let root = document.getElementById('root')!
   let stage = root.querySelector('[data-play]') as HTMLElement

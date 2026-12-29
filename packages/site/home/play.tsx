@@ -54,7 +54,12 @@ export let Play = (
         data-play-stop=''
         {...copy.text('home.play.stop')}
       />
-      <Button mod='go' href='#say' {...copy.text('home.play.own')} />
+      <Button
+        mod='go'
+        href='#say'
+        data-play-own=''
+        {...copy.text('home.play.own')}
+      />
     </div>
   </div>
 )

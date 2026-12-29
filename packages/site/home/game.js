@@ -85,7 +85,7 @@ export let play = (root, say) => {
     e.preventDefault()
     start()
   })
-  stage.querySelector('[data-play-stop]').addEventListener('click', stop)
+  stage.querySelector('[data-play-stop]')?.addEventListener('click', stop)
   // The box is the next thing: going to it ends the game.
-  bar.querySelector('a[href="#say"]').addEventListener('click', stop)
+  stage.querySelector('[data-play-own]')?.addEventListener('click', stop)
 }
