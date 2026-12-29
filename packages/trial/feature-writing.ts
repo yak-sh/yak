@@ -82,9 +82,13 @@ export let keepWriting = async (
           actions: s.actions,
           pages: s.pagesRead,
           requests: s.requests,
+          ...s.incomplete ? { incomplete: s.incomplete } : {},
         },
+        // A sitting cut off is neither a pass nor a miss.
         output: {
-          behavior: s.missed.length ? 'fail' : 'pass',
+          ...s.incomplete
+            ? {}
+            : { behavior: s.missed.length ? 'fail' : 'pass' },
           missed: s.missed,
         },
         reply: s.reply,
@@ -96,19 +100,22 @@ export let keepWriting = async (
   return eid
 }
 
-type Last = { hash: string; at: string; pages: string[] }
+type Last = { hash: string; at: string; pages: string[]; cuts: number }
 
 let lastOf = (kept: Bundle[], byCase: Map<string, string>) => {
   let last: Record<string, Last> = Object.create(null)
-  for (let b of kept) {
-    let { case: kase, at, trace } = b.writing as {
+  let sat = kept.map((b) =>
+    b.writing as {
       case: string
       at: string
-      trace?: Pick<Last, 'hash' | 'pages'>
+      trace?: Pick<Last, 'hash' | 'pages'> & { incomplete?: string }
     }
+  ).sort((a, b) => a.at.localeCompare(b.at))
+  for (let { case: kase, at, trace } of sat) {
     let say = byCase.get(kase)
-    if (say == null || !trace?.hash || last[say]?.at >= at) continue
-    last[say] = { at, hash: trace.hash, pages: trace.pages }
+    if (say == null || !trace?.hash) continue
+    let cuts = trace.incomplete ? (last[say]?.cuts ?? 0) + 1 : 0
+    last[say] = { at, hash: trace.hash, pages: trace.pages, cuts }
   }
   return last
 }
@@ -139,12 +146,14 @@ export let dueAsks = async (
   return due(asks, last, hashes, rest)
 }
 
-/** File one task per missed feature and door where none is open. */
+/** File one task per missed feature and door where none is open. A sitting cut
+ * off says nothing of the features it had yet to reach, and files none. */
 export let fileMisses = async (
   g: Pick<Graph, 'read' | 'apply'>,
-  s: Pick<Sat, 'say' | 'missed'>,
+  s: Pick<Sat, 'say' | 'missed' | 'incomplete'>,
   o: { door: string; model: string; sitting: string; project: string },
 ): Promise<string[]> => {
+  if (s.incomplete) return []
   let filed: string[] = []
   for (let feature of s.missed) {
     let [open] = await g.read(

@@ -251,6 +251,7 @@ export let ended = (
     // called nothing passed nothing.
     reply: entries.filter(said).slice(written).map(textOf).join('\n\n'),
     trace,
+    ...held.measured ? { cut: true } : {},
     usage: Object.fromEntries(
       ['input_tokens', 'output_tokens', 'cached_tokens'].flatMap((key) => {
         let value = sum(paid, 'usage', key)

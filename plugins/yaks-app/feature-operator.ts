@@ -159,6 +159,7 @@ export let operator = (): OperatorDoor => ({
           actions: [...said.trace?.actions ?? [], ...scripted],
           reply: said.reply,
           requests: held.requests,
+          cut: said.cut,
           usage: (said.usage ?? {}) as Record<string, number>,
         }
       } finally {

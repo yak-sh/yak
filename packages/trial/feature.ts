@@ -334,20 +334,24 @@ export let recall = (
 /// due([{ say: 'a', needs: [] }, { say: 'b', needs: [] }, { say: 'c', needs: [] }], { a: { hash: '1', at: '2026-01-02' }, b: { hash: '0', at: '2026-01-01' } }, { a: '1', b: '1', c: '1' }, 0).map((a) => a.say) -> ['b']
 /// due([{ say: 'a', needs: [] }, { say: 'b', needs: [] }], { a: { hash: '1', at: '2026-01-02' } }, { a: '1', b: '1' }, 1).map((a) => a.say) -> ['b']
 /// due([{ say: 'a', needs: [] }, { say: 'b', needs: [] }], { a: { hash: '1', at: '2026-01-02' }, b: { hash: '1', at: '2026-01-01' } }, { a: '1', b: '1' }, 1).map((a) => a.say) -> ['b']
+/// due([{ say: 'a', needs: [] }, { say: 'b', needs: [] }], { b: { hash: '1', at: '2026-01-02', cuts: 1 } }, { a: '1', b: '1' }, 1).map((a) => a.say) -> ['b']
+/// due([{ say: 'a', needs: [] }, { say: 'b', needs: [] }], { b: { hash: '1', at: '2026-01-02', cuts: 2 } }, { a: '1', b: '1' }, 1).map((a) => a.say) -> ['a']
 /** The asks to run now: each whose features read differently than at its last
- * run (`hashes` against `last`), then `rest` of the others, those never run
- * first and then those run longest ago, so every feature is seen in a known
- * number of runs. */
+ * run (`hashes` against `last`), then `rest` of the others: those whose last
+ * run was cut off, those never run, then those run longest ago. An ask cut off
+ * twice running (`cuts`) waits its turn, so a few long asks can't fill every
+ * run. */
 export let due = (
   asks: readonly Ask[],
-  last: Record<string, { hash: string; at: string }>,
+  last: Record<string, { hash: string; at: string; cuts?: number }>,
   hashes: Record<string, string>,
   rest: number,
 ): Ask[] => {
   let at = (a: Ask) => last[a.say]?.at ?? ''
+  let owed = (a: Ask) => last[a.say]?.cuts == 1 ? 0 : 1
   let changed = (a: Ask) => !!last[a.say] && last[a.say].hash != hashes[a.say]
   let others = asks.filter((a) => !changed(a))
-    .sort((a, b) => at(a).localeCompare(at(b)))
+    .sort((a, b) => owed(a) - owed(b) || at(a).localeCompare(at(b)))
   return [...asks.filter(changed), ...others.slice(0, rest)]
 }
 

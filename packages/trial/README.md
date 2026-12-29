@@ -668,6 +668,13 @@ scores and the eid of its attempt. A miss in any sitting counts as a miss for
 the ask; `--runs` sets how many times to repeat an ask that hits. Coverage
 measures whether a request exists, not whether an agent passed it.
 
+An Operator's sitting may make 48 model requests and a connected agent's 24;
+`--requests` sets another limit. A sitting stopped at its limit short of a
+feature is **cut off**. It says nothing of the features it had yet to reach, so
+it is left out of recall and files no task. Its attempt has `trace.incomplete`
+and no pass or fail. `--except <pattern>` leaves out the requests whose words
+match a regular expression.
+
 Each sitting is saved as a `writing` attempt in the door's round. The request is
 its `case{body, behavior}`; `behavior` records the door and needed feature keys.
 The exact offer is stored as JSON in `variant.body`: instructions, tool
@@ -677,16 +684,17 @@ calls, guide pages in first-read order, request count, reply and `usage`. Its
 counts these attempts alongside other trials.
 
 `--due <n>` selects requests whose hash differs from their last attempt's at
-that door on that model, followed by `n` of the rest: those never run there,
-then the least recently run. The hash covers the request, what the agent is
-shown of each needed feature, the guide pages it read or the request is written
-beside, and the connected agent's instructions. `--file <project>` files one
-task per missed feature and door if none is open. The task's
-`recall_miss.sitting` points to the attempt.
+that door on that model, followed by `n` of the rest: those cut off at their
+last attempt, those never run there, then the least recently run. A request cut
+off twice running waits its turn among the least recently run. The hash covers
+the request, what the agent is shown of each needed feature, the guide pages it
+read or the request is written beside, and the connected agent's instructions.
+`--file <project>` files one task per missed feature and door if none is open.
+The task's `recall_miss.sitting` points to the attempt.
 
 ```sh
 yak trial features plugins/yaks-app/asks.json --provider claude \
-  --model claude-sonnet-5-6 --due 40 --file P-12
+  --model claude-sonnet-5-6 --due 10 --file P-12
 ```
 
 `--due 0` sits only what changed. To run that after landings, give a wake

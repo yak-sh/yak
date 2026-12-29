@@ -111,11 +111,11 @@ let measure = async (
   let kind = door.kind ?? 'connected'
   let keep = new Map<string, Presentation | Offer>()
   let sat: Sat[] = []
+  let except = args.except ? new RegExp(String(args.except), 'i') : undefined
   let queue = corpus.asks.filter((a) =>
-    !args.only || a.say.includes(String(args.only))
+    (!args.only || a.say.includes(String(args.only))) && !except?.test(a.say)
   )
   if (hooks.pick) queue = await hooks.pick(kind, queue)
-  let count = queue.length
   let rows = new Map<Sat, string>()
   let stopped = false
   let work = async () => {
@@ -127,7 +127,9 @@ let measure = async (
         let row = await hooks.save(kind, s, keep.get(s.shown)!, n + 1)
         rows.set(s, row)
         out(
-          `${kind} ${s.missed.length ? 'miss' : 'hit'} ${a.say.slice(0, 70)}${
+          `${kind} ${
+            s.incomplete ? 'cut off' : s.missed.length ? 'miss' : 'hit'
+          } ${a.say.slice(0, 70)}${
             s.missed.length ? `: ${s.missed.join(', ')}` : ''
           } (${s.actions.map((a) => a.name).join(' ')})`,
         )
@@ -157,18 +159,24 @@ let measure = async (
     if (!known.has(`tool:${name}`)) out(`${kind} no request: tool:${name}`)
   }
   let tokens = (s: Sat, key: string) => s.usage[key] ?? 0
+  let spent = (key: string) => sat.reduce((n, s) => n + tokens(s, key), 0)
+  let scored = sat.filter((s) => !s.incomplete)
   let r = recall(
     corpus.features,
-    sat.map((s) => ({
+    scored.map((s) => ({
       ask: { say: s.say, needs: s.needs },
       actions: choices(s.actions, kind),
       tokens: tokens(s, 'input_tokens') + tokens(s, 'output_tokens'),
     })),
   )
   out(
-    `${kind} recall ${args.provider}/${args.model}: ${r.reached} of ${r.needed} features reached over ${count} requests, ${sat.length} sittings, ${r.tokens} tokens (${
-      sat.reduce((n, s) => n + tokens(s, 'cached_tokens'), 0)
-    } read from cache)`,
+    `${kind} recall ${args.provider}/${args.model}: ${r.reached} of ${r.needed} features reached over ${
+      new Set(scored.map((s) => s.say)).size
+    } requests, ${sat.length} sittings (${
+      sat.length - scored.length
+    } cut off, not scored), ${
+      spent('input_tokens') + spent('output_tokens')
+    } tokens (${spent('cached_tokens')} read from cache)`,
   )
   let runs = Number(args.runs ?? 2)
   out(
@@ -392,7 +400,9 @@ export let featureCommand: Run = async (args, host, context) => {
             provider,
             name,
             model,
-            requests: Number(args.requests ?? 24),
+            requests: Number(
+              args.requests ?? (door.kind == 'operator' ? 48 : 24),
+            ),
             effort: args.effort == null ? undefined : String(args.effort),
             signal: host.stopping,
           })

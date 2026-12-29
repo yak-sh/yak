@@ -165,6 +165,41 @@ test('scripted recall attempts count on the grid with behavior attempts', async 
   })
 })
 
+// One request cut off at its limit, in a graph of its own.
+let cut = await (async () => {
+  let g = graph({ storage: ram(vocab), vocab })
+  await g.install()
+  let sat = await sit({
+    door: {
+      kind: 'operator',
+      run: async () => ({ ...await door(false).run(), cut: true }),
+    },
+    ask,
+    model: () => Promise.reject('not called'),
+    provider: 'test',
+    name: 'fixture',
+  })
+  return { g, sat, eid: await keepWriting(g, sat, opening, options) }
+})()
+
+test('a sitting cut off is not graded, files no task and is sat again next', async () => {
+  let { g, sat, eid } = cut
+  let [group] = grid({ writings: await g.read('.writing ?usage') })
+  equal([group.overall[0].runs.length, group.overall[0].graded], [1, 0])
+  equal(
+    await fileMisses(g, sat, {
+      door: 'operator',
+      model: 'fixture',
+      sitting: eid,
+      project: mint(),
+    }),
+    [],
+  )
+  let asks = [{ say: 'Show stops on a map.', needs: [] }, ask]
+  let same = () => Promise.resolve('older')
+  equal(await dueAsks(g, 'operator', model, asks, same, 1), [ask])
+})
+
 test('an edited offer is kept as a variant from the unedited one', async () => {
   let g = graph({ storage: ram(vocab), vocab })
   await g.install()

@@ -598,6 +598,8 @@ export type Said = {
   reported?: boolean
   usage?: Row
   trace?: Trace
+  /** the attempt was stopped at the request limit its case set */
+  cut?: boolean
   /** what a behavior attempt came to, where its runner scored it itself (a
    * prompt-writing case's persona, on the cases it names) */
   output?: Row

@@ -778,7 +778,7 @@
         "output": {
           "$id": "urn:uuid:8e7d1dfb-9aeb-4c95-8ab2-b45d030e1fdc",
           "type": "object",
-          "description": "the work itself, by the round's `parts`: `{headline, brief, description}`; feature recall records `{behavior, missed}`"
+          "description": "the work itself, by the round's `parts`: `{headline, brief, description}`; feature recall records `{behavior, missed}`, or `{missed}` alone for a sitting cut off"
         },
         "session": {
           "$id": "urn:uuid:acb644ee-da66-4438-80bc-7982b0cd6b29",

@@ -177,6 +177,8 @@ export type OperatorDoor = {
     actions: Action[]
     reply: string
     requests: number
+    /** stopped at its request limit, still at work */
+    cut?: boolean
     usage: Record<string, number>
   }>
 }
@@ -226,6 +228,9 @@ export type Sat = {
   pagesRead: string[]
   reply: string
   requests: number
+  /** why the sitting ended before the agent did, short of a feature: such a
+   * sitting scores nothing */
+  incomplete?: string
   usage: Record<string, number>
   /** Each harness step, including any model-side search within that step. */
   steps: { inline: number; deferred: number; input?: number }[]
@@ -237,6 +242,9 @@ export let choices = (
   door: 'connected' | 'operator' = 'connected',
 ): Action[] =>
   actions.filter((a) => door == 'operator' || a.name != 'tool_load')
+
+let shortOf = (cut: boolean | undefined, missed: string[]) =>
+  cut && missed.length ? { incomplete: 'request limit reached' } : {}
 
 /** One agent's sitting at an ask. A failure that may pass (a spent plan
  * window) is thrown, never scored. */
@@ -258,7 +266,7 @@ export let sit = async (o: {
 }): Promise<Sat> => {
   let { needs } = o.ask
   if (o.door.kind == 'operator') {
-    let { opening, ...result } = await o.door.run({
+    let { opening, cut, ...result } = await o.door.run({
       ...o,
       say: o.ask.say,
       chosen: (actions) => needs.every((need) => met(need, actions)),
@@ -268,6 +276,7 @@ export let sit = async (o: {
     let shown = await fingerprint(opening)
     o.keep?.(shown, opening)
     let got = needs.filter((need) => met(need, result.actions))
+    let missed = needs.filter((key) => !got.includes(key))
     return {
       say: o.ask.say,
       shown,
@@ -275,7 +284,8 @@ export let sit = async (o: {
       ...result,
       pagesRead: pagesRead(result.actions),
       reached: got,
-      missed: o.ask.needs.filter((key) => !got.includes(key)),
+      missed,
+      ...shortOf(cut, missed),
     }
   }
   let door = o.door
@@ -343,13 +353,15 @@ export let sit = async (o: {
   // its schema does not take), which still show what the agent chose.
   let made = said.trace?.actions.length ? said.trace.actions : actions
   let got = needs.filter((need) => met(need, choices(made)))
+  let missed = needs.filter((key) => !got.includes(key))
   o.keep?.(offer.shown, offer)
   return {
     say: o.ask.say,
     shown: offer.shown,
     needs: o.ask.needs,
     reached: got,
-    missed: o.ask.needs.filter((key) => !got.includes(key)),
+    missed,
+    ...shortOf(said.cut, missed),
     actions: made,
     pagesRead: pagesRead(made),
     reply: said.reply,

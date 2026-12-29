@@ -135,6 +135,36 @@ let { asked, called } = await (async () => {
   return { asked, called }
 })()
 
+let limitedTo = async (requests: number) => {
+  let sent = 0
+  return await sit({
+    door: { ...door, call: () => Promise.resolve(''), close: async () => {} },
+    ask: { say: 'Who sees salaries?', needs: ['tool:role_set'] },
+    provider: 'test',
+    name: 'fixture',
+    requests,
+    model: () =>
+      Promise.resolve({
+        id: 'reply',
+        model: 'fixture',
+        items: sent++
+          ? [{ kind: 'assistant' as const, text: 'ok' }]
+          : [{ kind: 'call' as const, id: 'a', name: 'other', args: '{}' }],
+      }),
+  })
+}
+let [stopped, finished] = await Promise.all([limitedTo(1), limitedTo(2)])
+
+test('a sitting is cut off only where its agent was still at work at the limit', () => {
+  equal([stopped.missed, finished.missed], [['tool:role_set'], [
+    'tool:role_set',
+  ]])
+  equal([stopped.incomplete, finished.incomplete], [
+    'request limit reached',
+    undefined,
+  ])
+})
+
 test('a sitting with --leave and --replace shows the model the edited offer, and calls the door for the rest', () => {
   let shown = asked[0].tools
   equal(shown.some((t) => t.name == 'role_set'), false)

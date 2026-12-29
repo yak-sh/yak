@@ -1274,10 +1274,16 @@ export let commands: CliCommand[] = [{
         type: 'string',
         description: 'run only asks whose words hold this',
       },
+      except: {
+        type: 'string',
+        description:
+          'leave out asks whose words match this regular expression, in any case',
+      },
       requests: {
         type: 'integer',
         minimum: 1,
-        description: 'model requests a sitting may make (default 24)',
+        description:
+          'model requests a sitting may make (default 48 for an Operator, 24 for a connected agent); one stopped there short of a feature is cut off, and neither scored nor filed',
       },
       runs: {
         type: 'integer',
@@ -1294,7 +1300,7 @@ export let commands: CliCommand[] = [{
         type: 'integer',
         minimum: 0,
         description:
-          'sit only requests whose features read differently than at their last sitting at this door on this model, then this many of the rest, those never sat first and then those sat longest ago',
+          'sit only requests whose features read differently than at their last sitting at this door on this model, then this many of the rest: those cut off at their last sitting, those never sat, then those sat longest ago',
       },
       file: {
         type: 'string',
