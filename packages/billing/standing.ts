@@ -606,11 +606,11 @@ export let atCeiling = (
 
 // What stops a newcomer's build at its budget, spent or too little for the
 // next call: their space holds one build (@yaks/directory/newcomer `oneBuild`), and what
-// lifts it is giving their email in the card above their chat (page-parts.ts
-// `keepCard`, @yaks/directory/newcomer `keep`), not a plan they have no way to buy yet.
+// lifts it is giving their email, in the sign-in form their Operator shows or the
+// card above their chat (page-parts.ts `keepCard`, @yaks/directory/newcomer `keep`), not a plan they have no way to buy yet.
 export let UNKEPT: string =
   `You've used this guest build's credit. Your app and chat are still here. ` +
-  `Add your email above to keep building for free`
+  `Add your email to keep building for free`
 
 /** What refuses one more app in a space holding `apps`, or null when its
  * plan has room: an app in the trash is one its person is done with, so it

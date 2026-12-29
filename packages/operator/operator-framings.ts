@@ -103,9 +103,19 @@ let inChat = (rebuilding: string) => (request: Request) => {
       : '')
 }
 
+/** What the Operator reads before a chat message in a newcomer's space
+ * (@yaks/directory/newcomer): nobody else asks them to sign in, so it does. */
+export let UNKEPT: string =
+  'They have not signed in: this space is a free build that is theirs only in this browser. Once their app is live, show the sign-in form in your reply, a `show` block holding {"$signin": {"SignIn": {}}}, with a line saying it keeps the app and this conversation as theirs on any device. Show it once, and again only when they ask or a tool needs their email. '
+
 // The channels a person's own words come by from a yaks.app page, answered in
 // the chat, which alerts nobody.
-let IN_CHAT = new Set(['chat', CONTENT_CHAT, 'update', 'decision'])
+export let IN_CHAT: Set<string> = new Set([
+  'chat',
+  CONTENT_CHAT,
+  'update',
+  'decision',
+])
 
 let AWAY =
   'They are not looking at this conversation as this reaches you, and your reply here alerts nobody: when it holds something they would want to hear now, tell them with notification_send. '

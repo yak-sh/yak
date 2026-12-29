@@ -257,41 +257,6 @@ let Talk = (
     <p className='Note Note-small Home_TalkNow' data-talk-app='' hidden>
       <a href='#say' target='_blank' {...copy.text('home.hello.app')} />
     </p>
-    <Form
-      className='Home_Keep'
-      method='post'
-      action='/login'
-      data-talk-keep=''
-      data-private=''
-      hidden
-    >
-      <Form.Field>
-        <Form.Label
-          htmlFor='keep-email'
-          {...copy.text('home.hello.keep.label')}
-        />
-        <Form.Line>
-          <Field
-            className='Home_Field'
-            id='keep-email'
-            name='address'
-            type='email'
-            required
-            autocomplete='email'
-            {...copy.attr('placeholder', 'home.hello.keep.hint')}
-          />
-          <Button mod='go' type='submit' {...copy.text('home.hello.keep.go')} />
-        </Form.Line>
-      </Form.Field>
-      <Form.Hidden name='return' value='' />
-    </Form>
-    <p
-      className='Note Note-small Home_TalkNow'
-      data-talk-kept=''
-      role='status'
-      hidden
-      {...copy.text('home.hello.keep.done')}
-    />
   </div>
 )
 

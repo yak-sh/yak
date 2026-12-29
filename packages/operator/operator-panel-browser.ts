@@ -232,7 +232,10 @@ export let mountPanel = (
   // Signed in on a part of the conversation: the ticket was the visitor's.
   globalThis.addEventListener(
     'yak-signed-in',
-    renew,
+    () => {
+      post('signed')
+      renew()
+    },
     { signal: signal.signal },
   )
   let lent = lending((call) => post('call', { call }), undefined, screen)

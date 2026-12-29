@@ -43,12 +43,6 @@
       "starting": "Starting your build…",
       "refused": "That could not be sent. Try again.",
       "app": "Open your app in a new tab",
-      "keep": {
-        "label": "Add your email to keep this app and open it on any device.",
-        "hint": "you@example.com",
-        "go": "Send me a code",
-        "done": "Saved. This app and this chat are yours."
-      },
       "connect": "Or connect %{agent} and build from there.",
       "agent": "Claude, ChatGPT or another AI assistant",
       "first": "Or %{signup} first",

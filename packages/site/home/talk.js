@@ -3,8 +3,8 @@
 // the page: they are shown as the visitor's, sent, and the conversation with
 // the assistant that builds them opens in the same place, the one its person
 // has in their account (a frame of the platform's, which holds its own
-// sign-in). Under it somebody new is asked for their email, which keeps what
-// is built as theirs, and the sign-in's own forms are answered there too.
+// sign-in). Somebody new signs in on a form the assistant shows in the
+// conversation, which keeps what is built as theirs.
 //
 // Whatever fails here falls back to what the form does alone: the browser
 // posts the words and follows them to the chat.
@@ -14,31 +14,6 @@ let shown = (el, on = true) => el && (el.hidden = !on)
 
 /** A form's fields as a script sends them. */
 let fields = (form) => new URLSearchParams(new FormData(form))
-
-/** The sign-in's words in a page it answered, or null once it sent the
- * browser on: signed in. */
-export let door = (html, at, doc = document) => {
-  if (new URL(at).pathname.split('/')[1] != 'login') return null
-  let words = new DOMParser().parseFromString(html, 'text/html')
-    .querySelector('.Door_Words')
-  if (!words) return null
-  let shown = doc.importNode(words, true)
-  // In a conversation it is a step, not a page: its title is a line, and
-  // nothing in it leads away.
-  for (let title of shown.querySelectorAll('h1')) {
-    let line = doc.createElement('p')
-    line.className = 'Home_TalkDoorTitle'
-    line.textContent = title.textContent
-    title.replaceWith(line)
-  }
-  for (let link of shown.querySelectorAll('a[href]')) {
-    if (new URL(link.getAttribute('href'), at).pathname == '/') {
-      ;(link.closest('p') ?? link).remove()
-    }
-  }
-  shown.querySelector('.Hello_Kicker')?.remove()
-  return shown
-}
 
 /** Where the app `app` of the space a panel's address names is live. */
 export let appAt = (panel, app, host = location.hostname) => {
@@ -56,8 +31,6 @@ export let talk = (root) => {
   let doc = root.ownerDocument
   let says = at.querySelector('.Home_TalkLine')
   let now = at.querySelector('[data-talk-now]')
-  let keep = at.querySelector('[data-talk-keep]')
-  let kept = at.querySelector('[data-talk-kept]')
   let refused = at.querySelector('[data-talk-refused]')
   let made = at.querySelector('[data-talk-app]')
   let mine = doc.createElement('p')
@@ -67,7 +40,7 @@ export let talk = (root) => {
   let plain = () => HTMLFormElement.prototype.submit.call(form)
 
   // The conversation, framed where the box was.
-  let open = ({ chat, panel, newcomer }) => {
+  let open = ({ chat, panel }) => {
     let frame = doc.createElement('iframe')
     frame.className = 'Home_TalkFrame'
     frame.title = at.querySelector('.Home_TalkName')?.textContent ?? ''
@@ -94,12 +67,14 @@ export let talk = (root) => {
         shown(frame)
         at.dataset.talking = ''
         tell(viewing(null))
-        if (newcomer && kept?.hidden) shown(keep)
       } else if (asked.type == 'call' && asked.call) {
         tell(replied({
           id: asked.call.id,
           error: 'This page has no screen to read.',
         }))
+      } else if (asked.type == 'signed') {
+        // Signed in on the conversation's form: the page is a person's now.
+        doc.documentElement.dataset.signed = ''
       } else if (asked.type == 'renew' || asked.type == 'restore') reload()
       else if (['signin', 'problem', 'full'].includes(asked.type)) {
         location.assign(chat)
@@ -133,53 +108,8 @@ export let talk = (root) => {
         app.scrollIntoView({ block: 'nearest' })
       }
     }
-    // above the email row, so the conversation stays where the box was
     form.after(frame)
     reload()
-    if (keep) keeping(chat, reload)
-  }
-
-  // Their email, and then the sign-in's own forms, each sent from here and
-  // answered here, until the sign-in sends the browser on.
-  let keeping = (chat, reload) => {
-    keep.querySelector('[name=return]')?.setAttribute('value', chat)
-    let words = null
-    let send = async (asking) => {
-      let button = asking.querySelector('[type=submit]')
-      if (button) button.disabled = true
-      try {
-        let answer = await fetch(asking.action, {
-          method: 'POST',
-          body: fields(asking),
-          headers: { accept: 'text/html' },
-        })
-        let next = door(await answer.text(), answer.url, doc)
-        words?.remove()
-        words = next
-        shown(keep, false)
-        if (next) {
-          next.classList.add('Home_TalkDoor')
-          next.dataset.private = ''
-          kept.before(next)
-          next.querySelector('input:not([type=hidden])')?.focus()
-          return
-        }
-        if (!answer.ok) throw new Error(`Sign-in answered ${answer.status}`)
-        shown(kept)
-        doc.documentElement.dataset.signed = ''
-        // The frame's ticket was the newcomer's browser's: a new one.
-        reload()
-      } catch (error) {
-        globalThis.reportError?.(error)
-        HTMLFormElement.prototype.submit.call(asking)
-      }
-    }
-    at.addEventListener('submit', (e) => {
-      let asking = e.target
-      if (asking != keep && !words?.contains(asking)) return
-      e.preventDefault()
-      send(asking)
-    })
   }
 
   let sending = false

@@ -27,7 +27,13 @@ import { KERNEL } from '@yaks/store/meta'
 import { system } from '@yaks/fp'
 import type { Operator } from './operator-runtime.ts'
 import { resumed } from './operator-hearing.ts'
-import { awayFrom, framings, FROM } from './operator-framings.ts'
+import {
+  awayFrom,
+  framings,
+  FROM,
+  IN_CHAT,
+  UNKEPT,
+} from './operator-framings.ts'
 import type { Attempt } from '@yaks/effects'
 import { breakTask } from './task-rows.ts'
 import { HANDOFF, handoffTask } from './operator-handoff.ts'
@@ -282,6 +288,7 @@ export let takingIn = (
         fromWhom(
           speaker,
           replyContext(row) + away +
+            (space?.newcomer && IN_CHAT.has(request.channel) ? UNKEPT : '') +
             (by[request.channel]?.(request, row.entity.eid, subject) ?? ''),
         )
       let body = String(part<Comp>(row, 'doc')?.body ?? '')

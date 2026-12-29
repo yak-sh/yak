@@ -210,30 +210,9 @@
   background: var(--bg);
 }
 
-.Home_TalkDoorTitle {
-  margin: 0;
-  font-weight: 700;
-}
-
-.Home_TalkDoor {
-  display: grid;
-  gap: .5rem;
-}
-
 .Home_Story .Home_TalkNow a {
   color: var(--sky-accent);
   font-weight: 700;
-}
-
-.Home_Keep .Form_Field {
-  max-width: none;
-}
-
-.Home_Keep .Form_Line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: .65rem;
-  align-items: end;
 }
 
 .Home_Story .Home_Bring a {
