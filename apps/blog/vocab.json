@@ -1,4 +1,5 @@
 {
+  "local": true,
   "$defs": {
     "blog_publish": {
       "effect": true,

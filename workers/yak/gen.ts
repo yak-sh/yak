@@ -533,10 +533,21 @@ if (!system.args.includes('--modules')) {
       new URL('../../packages/blog/vocab.json', import.meta.url),
     ),
   )
-  let blogWords = await formatted(JSON.stringify({ $defs: blog.$defs }), 'json')
-  for (let app of [site.HOME, new URL('../../apps/blog/', import.meta.url)]) {
+  // The blog app is `local`: a copy installed beside another blog keeps its
+  // posts in its own store, where its publisher reads them.
+  for (
+    let [app, words] of [
+      [site.HOME, { $defs: blog.$defs }],
+      [new URL('../../apps/blog/', import.meta.url), {
+        local: true,
+        $defs: blog.$defs,
+      }],
+    ] as const
+  ) {
     let at = new URL('vocab.json', app)
-    if (await put(at, blogWords)) rewrote(at)
+    if (await put(at, await formatted(JSON.stringify(words), 'json'))) {
+      rewrote(at)
+    }
   }
 
   // ---- the reserved words -------------------------------------------------

@@ -1881,8 +1881,11 @@ The HTTP endpoints, under the app's own `/api/`:
 An app gets automatic blog publication by declaring `blog_publish`, `post` and
 `posted` in its `vocab.json`, copied from
 [@yaks/blog](https://github.com/yak-sh/yak/blob/main/packages/blog/vocab.json).
-A sandboxed app cannot publish. The publisher reads the title and Markdown body
-from `doc{title, body}`, and the slug, category and summary in
+Set `"local": true` beside `$defs`, so the app keeps its posts in its own store.
+Without it, an app in a space that already has a blog stores `post` and `posted`
+in the other app, and neither blog publishes them correctly. A sandboxed app
+cannot publish. The publisher reads the title and Markdown body from
+`doc{title, body}`, and the slug, category and summary in
 `post{slug, kind, summary}`. These rows are restricted to app editors. Add
 `posted{at}` with the publication time to publish the article, index, Atom feed
 and PNG link card under `blog/`. Editing a published row refreshes the files
