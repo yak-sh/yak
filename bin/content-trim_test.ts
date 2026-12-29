@@ -1,5 +1,5 @@
 // T-11335: only the history of marked rows goes, and trash keeps its text.
-import { equal, test } from '@yaks/testing'
+import { clock, equal, ok, test, throws } from '@yaks/testing'
 import {
   blobKeywords,
   blobRead,
@@ -14,7 +14,17 @@ import { history, logFor, plugins, schema } from '@yaks/journal/graph'
 import { journalDoc, revise } from '@yaks/journal/vocab'
 import { plugins as provenance } from '@yaks/provenance/graph'
 import { provenanceDoc } from '@yaks/provenance/vocab'
-import { col, eq, insert, select, table, tally, val } from '@yaks/sql'
+import {
+  and,
+  col,
+  eq,
+  insert,
+  scan,
+  select,
+  table,
+  tally,
+  val,
+} from '@yaks/sql'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { loadVocab } from '@yaks/vocab'
@@ -71,12 +81,17 @@ let put = (row: Bundle, by = 'ada') => old.g.apply([{ ...row, $actor: { by } }])
 for (
   let [eid, held] of [
     ['line', { entry: {}, note: { title: 'Kept' } }],
+    ['safe', { output: {}, note: { title: 'Kept' } }],
     ['note', { note: { title: 'Kept' } }],
     ['saved', { entry: {}, memory: {} }],
   ] as [string, Record<string, Comp>][]
 ) {
   await put({ entity: { eid }, ...held, content: { body: first } })
-  await put({ entity: { eid }, content: { body: `${first}${then}` } }, 'bob')
+  await put({
+    entity: { eid },
+    content: { body: `${first}${then}` },
+    ...(eid == 'safe' ? { note: { title: 'Kept by both' } } : {}),
+  }, 'bob')
 }
 // Text this short stays in trash as itself, and is long enough to name by
 // version once cleared.
@@ -101,9 +116,65 @@ db.query(insert('content$versions', {
   $to: 0,
 }))
 
+let branchTx = Number(
+  db.query({
+    ...insert('journal_tx', { ts: '2026-12-28', branch: 1 }),
+    returning: [col('id')],
+  })[0].id,
+)
+let branchChange = Number(
+  db.query({
+    ...insert('journal_change', {
+      tx: branchTx,
+      ordinal: 0,
+      entity: id('line'),
+      component: 'content',
+      operation: 'set',
+    }),
+    returning: [col('id')],
+  })[0].id,
+)
+db.query(
+  insert('journal_field', {
+    change: branchChange,
+    ordinal: 0,
+    field: 'body',
+    present: 1,
+    value: 'branch',
+  }),
+)
+db.query(insert('$archetype$versions', {
+  entity: id('line'),
+  component: 'content',
+  $branch: 1,
+  $to: 0,
+}))
+let branchRows = () => [
+  scan(db, 'journal_tx', eq(col('id'), val(branchTx))),
+  scan(db, 'journal_change', eq(col('tx'), val(branchTx))),
+  scan(db, 'journal_field', eq(col('change'), val(branchChange))),
+  scan(db, 'content$versions', eq(col('$branch'), val(1))),
+  scan(db, '$archetype$versions', eq(col('$branch'), val(1))),
+]
+let branchesBefore = branchRows()
+
+await put({ entity: { eid: 'late' }, result: {}, content: { body: answer } })
+await put({ entity: { eid: 'late' }, content: null })
+let mine = eq(col('entity'), val(id('late')))
+let [oldRow] = scan(db, '_yaks_trash', mine, [
+  'rowid',
+  'batch',
+  'entity',
+  'at',
+  'body',
+])
+db.query({ t: 'delete', from: '_yaks_trash', where: mine })
+// Temporarily keep this row out of the other tests' trim windows.
+db.query(insert('memory', { entity: id('late') }))
+
 let now = build({ content: ['entry', 'result', 'output'] })
 let state = async () => {
-  let rows = await now.g.get(['line', 'note', 'saved', 'said'])
+  let rows = await now.g.get(['line', 'note', 'saved', 'said', 'safe'])
   return Object.fromEntries(rows.map((row) => {
     let { eid } = row.entity
     let fields = (row.authorship as Comp | undefined)?.fields ?? {}
@@ -119,7 +190,28 @@ let state = async () => {
     }]
   }))
 }
+let input = { storage: now.store, vocab: now.vocab }
 let was = await state()
+let [beforeTrash] = now.store.trash(['said'])
+let rawBefore = scan(db, '_yaks_trash')
+let shape = () =>
+  scan(
+    db,
+    '$archetype$versions',
+    and(
+      eq(col('entity'), val(id('said'))),
+      eq(col('component'), val('content')),
+    ),
+  )
+let shapesBefore = shape()
+let slowTime = {
+  ...clock(),
+  now: (() => {
+    let n = 0
+    return () => n += 2100
+  })(),
+}
+
 let counted = await trim({ storage: now.store, vocab: now.vocab }, db)
 let untouched = await state()
 let ran = await trim({ storage: now.store, vocab: now.vocab }, db, {
@@ -133,41 +225,115 @@ let again = await trim({ storage: now.store, vocab: now.vocab }, db, {
   pause: 0,
 })
 let [trash] = now.store.trash(['said'])
-console.log(
-  db.query(
-    select({ cols: [col('batch'), col('body')], from: table('_yaks_trash') }),
-  ),
-)
+let rawAfter = scan(db, '_yaks_trash')
+let branchesAfter = branchRows()
+let shapesAfter = shape()
 
-test('a count writes nothing and names what a run would clear', () => {
+test('count changes nothing and predicts the writes', () => {
   equal(untouched, was)
-  equal(
-    [counted.versions, counted.changes, counted.trashNaming],
-    [ran.versions, ran.changes, 1],
-  )
+  for (
+    let prop of [
+      'versions',
+      'shapes',
+      'changes',
+      'trashFilled',
+      'spansCleared',
+      'attributionHeld',
+    ] as const
+  ) {
+    equal(counted[prop], ran[prop])
+  }
+  ok(ran.versions > 0 && ran.changes > 0 && ran.shapes > 0)
 })
 
-test('only the history of content on a marked row goes', () => {
+test('only main history of marked content goes; saved memories and other components stay', () => {
   let other = (comps: string[]) => comps.filter((c) => c != 'content')
-  // The branch's version is all `line` keeps.
-  equal(is.line, {
-    ...was.line,
-    versions: 1,
-    journal: other(was.line.journal),
-    spans: ['["note","title"]'],
-  })
+  equal(is.line, { ...was.line, versions: 1, journal: other(was.line.journal) })
   equal([is.note, is.saved], [was.note, was.saved])
   equal([is.said.versions, is.said.journal], [0, other(was.said.journal)])
+  ok(shapesBefore.length > 0)
+  equal(shapesAfter, [])
+  equal(branchesAfter, branchesBefore)
 })
 
-test('a saved row that named a version holds the text again', () => {
-  equal([ran.trashFilled, ran.trashStillNaming], [1, 0])
+test('keeps at-risk attribution and trims redundant content spans', () => {
+  equal(is.line.spans, was.line.spans)
+  equal(is.safe.spans, ['["note","title"]'])
+  ok(ran.attributionHeld > 0 && ran.writersAtRisk > 0)
+})
+
+test('trash reads the exact old text after its version goes, by blob address', () => {
+  equal(ran.trashFilled, 1)
+  ok(String(rawBefore[0].body).includes('$versions'))
+  ok(String(rawAfter[0].body).includes('$text'))
+  ok(!String(rawAfter[0].body).includes('$versions'))
+  equal(trash, beforeTrash)
   equal((trash.bundles[0].content as Comp).body, answer)
 })
 
-test('a second run finds nothing', () => {
-  equal(
-    [again.versions, again.changes, again.fields, again.spansCleared],
-    [0, 0, 0, 0],
+test('a second run removes nothing', () => {
+  equal([
+    again.versions,
+    again.shapes,
+    again.changes,
+    again.fields,
+    again.trashFilled,
+    again.spansCleared,
+  ], [0, 0, 0, 0, 0, 0])
+})
+
+test('sees a saved row inserted at a reused rowid after reading the marker page', async () => {
+  db.query({ t: 'delete', from: 'memory', where: mine })
+  ok(String(oldRow.body).includes('$versions'))
+  db.query(insert('_yaks_trash', {
+    ...oldRow as Record<string, string | number>,
+    body: JSON.stringify({
+      entity: { eid: 'late' },
+      content: { body: answer },
+    }),
+  }))
+  let earlier = clock()
+  let moved = false
+  let racing: typeof input = {
+    ...input,
+    storage: {
+      ...input.storage,
+      tx: (body, opts) => {
+        if (!moved) {
+          moved = true
+          db.query({ t: 'delete', from: '_yaks_trash', where: mine })
+          db.query(insert('_yaks_trash', {
+            ...oldRow as Record<string, string | number>,
+            batch: 'late replacement',
+          }))
+        }
+        return input.storage.tx(body, opts)
+      },
+    },
+  }
+  let result = await trim(racing, db, { write: true, clock: earlier, pause: 0 })
+  let [after] = now.store.trash(['late'])
+  equal(result.trashFilled, 1)
+  equal((after.bundles[0].content as Comp).body, answer)
+  equal(after.id, 'late replacement')
+  equal(versions('late'), 0)
+})
+
+test('counts lock time and stops after the first over-limit window', async () => {
+  let out = await trim(input, db, { write: true, window: 1, clock: slowTime })
+  equal([out.stopped, out.windows, out.maxMs], [true, 1, 2100])
+})
+
+test('refuses a store with an existing branch even when it is trashed', async () => {
+  let b = await now.store.branches!.make()
+  await now.store.branches!.drop(b.id)
+  await throws(
+    () => trim(input, db, { write: true }),
+    'existing branch',
+  )
+  await now.store.branches!.restore(b.id)
+  await throws(
+    () => trim(input, db, { write: true }),
+    'existing branch',
   )
 })

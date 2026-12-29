@@ -1,263 +1,238 @@
-// T-11335: clear the history the box no longer keeps of `content` on rows that
-// also carry a component its vocabulary names (`journal: {except: [...]}`):
-// main's versions of it, their journal rows and its writer spans. Live rows,
-// branches' versions, saved memories, transactions and unmarked rows stay. A
-// trash row naming one of those versions gets the value back first.
-//
-//   deno run -A bin/content-trim.ts <config>           counts, writes nothing
-//   deno run -A bin/content-trim.ts <config> --write
-//
-// A backup is what undoes it.
+// T-11335: count or trim main history for transcript and tool text. This
+// rehearsal command only writes to a working copy, never the shared baseline.
+//   deno run -A bin/content-trim.ts <scratch-config> [--write [window]]
 import { blobRead } from '@yaks/blob'
-import type { Bundle, Storage } from '@yaks/graph'
-import { authors, type Fields } from '@yaks/provenance/authorship'
+import { type Clock, sleep, system } from '@yaks/fp'
+import type { Storage } from '@yaks/graph'
 import {
-  among,
-  and,
-  array,
-  as,
+  catalogue,
   col,
   type Driver,
-  eq,
-  type Expr,
-  fn,
-  isNull,
+  gt,
   lit,
-  not,
-  op,
+  oneOf,
   select,
   table,
-  tally,
   val,
 } from '@yaks/sql'
-import { stood } from '@yaks/sqlite/physical'
-import { TRASH } from '@yaks/sqlite/trash'
+import type { ArchivedText } from '@yaks/sql'
+import { mainTables } from '@yaks/sqlite/physical'
+import { unit } from '../packages/sqlite/unit.ts'
 import type { Vocab } from '@yaks/vocab'
-import { filled } from '../packages/sqlite/trash-versions.ts'
+import { historyOf, trashOf, writersOf } from './content-trim-rows.ts'
+
+let markers = ['entry', 'result', 'output']
+
+let checked = (vocab: Vocab, db: Driver) => {
+  let without = vocab.comp('content')?.unjournaled ?? []
+  if (
+    without.length != markers.length ||
+    !markers.every((m) => without.includes(m))
+  ) {
+    throw new Error(
+      'expected content history to exclude entry, result and output',
+    )
+  }
+  let have = new Set(mainTables(db).map((t) => t.name))
+  for (
+    let name of [
+      'content$versions',
+      'journal_tx',
+      'journal_change',
+      'journal_word',
+      '_yaks_trash',
+    ]
+  ) {
+    if (!have.has(name)) throw new Error(`missing ${name}`)
+  }
+  if (
+    !catalogue(db).some((o) =>
+      o.type == 'index' && o.name == '_yaks_trash_entity'
+    )
+  ) {
+    throw new Error('missing the trash entity index')
+  }
+  return have
+}
+
+let noBranches = (db: Driver, have: Set<string>) => {
+  if (
+    have.has('$branch') && db.query(select({
+      cols: [lit(1)],
+      from: table('$branch'),
+      limit: lit(1),
+    })).length
+  ) {
+    throw new Error(
+      'an existing branch (including a trashed one) may read main at its fork',
+    )
+  }
+}
+
+let pageOf = (db: Driver, marker: string, after: number, window: number) =>
+  db.query(select({
+    cols: [col('entity')],
+    from: table(marker),
+    where: gt(col('entity'), val(after)),
+    order: [col('entity')],
+    limit: val(window),
+  })).map((r) => Number(r.entity))
+
+// The page is read without a write lock. Decide eligibility afresh inside
+// the transaction, including whether a transcript line became a memory.
+let eligible = (db: Driver, page: number[], marker: string, skip: string[]) => {
+  let ids = (name: string) =>
+    db.query(select({
+      cols: [col('entity')],
+      from: table(name),
+      where: oneOf(col('entity'), page),
+    })).map((r) => Number(r.entity))
+  let kept = new Set(skip.flatMap(ids))
+  return ids(marker).filter((id) => !kept.has(id))
+}
 
 export let trim = async (
   { storage, vocab }: { storage: Storage; vocab: Vocab },
   db: Driver,
-  { write = false, window = 200, pause = 20 } = {},
+  {
+    write = false,
+    window = 200,
+    pause = 20,
+    lockMs = 2000,
+    clock = { ...system, now: () => performance.now() },
+    kept,
+  }: {
+    write?: boolean
+    window?: number
+    pause?: number
+    lockMs?: number
+    clock?: Clock
+    kept?: ArchivedText
+  } = {},
 ) => {
-  let have = new Set(Object.keys(stood(db, () => true)))
-  let ids = (name: string, column: string, where: Expr) =>
-    db.query(select({ cols: [col(column)], from: table(name), where }))
-      .map((r) => Number(r[column]))
-  let markers = (vocab.comp('content')?.unjournaled ?? [])
-    .filter((m) => have.has(m))
-  // The journal names a component by its word, under each name it has had.
-  let words = [
-    'content',
-    ...db.query(select({
-      cols: [col('recorded')],
-      from: table('journal_word'),
-      where: eq(col('label'), val('content')),
-    })).map((r) => String(r.recorded)),
-  ]
-  // Trash has no index by entity, so the rows naming a version of `content` are
-  // found once outside any write lock, then each window reads only those saved
-  // since (a delete can save one while this runs).
-  let named = new Map<number, Set<number>>()
-  let seen = 0
-  let top = () =>
-    Number(
-      db.query(select({
-        cols: [as(fn('max', col('rowid')), 'n')],
-        from: table(TRASH),
-      }))[0]?.n ?? 0,
-    )
-  let naming = (after: number) =>
-    have.has(TRASH)
-      ? db.query(select({
-        cols: [col('rowid'), col('entity')],
-        from: table(TRASH),
-        where: and(
-          op('>', col('rowid'), val(after)),
-          not(isNull(
-            fn('json_extract', col('body'), val('$.$versions.content')),
-          )),
-        ),
-      }))
-      : []
-  let note = () => {
-    if (!have.has(TRASH)) return 0
-    let to = top()
-    let found = naming(seen)
-    for (let r of found) {
-      let id = Number(r.entity)
-      named.set(id, (named.get(id) ?? new Set()).add(Number(r.rowid)))
-    }
-    seen = to
-    return found.length
+  if (
+    !Number.isInteger(window) || window < 1 || window > 500 ||
+    !Number.isFinite(lockMs) ||
+    lockMs <= 0 || !Number.isFinite(pause) || pause < 0
+  ) {
+    throw new Error('invalid window or lock limit')
   }
-  let trashNaming = note()
-
-  // A branch reads main's versions as of its fork, so clearing one changes
-  // what it reads. There were none on 2026-12-25.
-  if (write && have.has('$branch') && tally(db, '$branch')) {
-    throw new Error('this store has branches')
-  }
-
+  let have = checked(vocab, db)
+  let present = markers.filter((m) => have.has(m))
+  let history = historyOf(db, have, write)
+  let trash = trashOf(db, vocab, { derived: blobRead(vocab), kept }, write)
+  let writers = writersOf(db, have)
   let n = {
     write,
-    markers,
     entities: 0,
     versions: 0,
+    shapes: 0,
     changes: 0,
     fields: 0,
+    trashFilled: 0,
     spansCleared: 0,
     authorshipRemoved: 0,
-    actorsUnnamed: 0,
-    trashNaming,
-    trashFilled: 0,
-    trashStillNaming: 0,
+    attributionHeld: 0,
+    writersAtRisk: 0,
     windows: 0,
     maxMs: 0,
+    stopped: false,
   }
-  let gone = (name: string, where: Expr) => {
-    let found = tally(db, name, where)
-    if (write && found) db.query({ t: 'delete', from: name, where })
-    return found
-  }
-
-  let refill = (rows: number[]) => {
-    let held = db.query(select({
-      cols: [col('rowid'), col('entity'), col('body')],
-      from: table(TRASH),
-      where: among(col('rowid'), array(rows)),
-    }))
-    let derived = blobRead(vocab)
-    for (let row of filled(db, vocab, { derived }, held)) {
-      db.query({
-        t: 'update',
-        table: TRASH,
-        set: { body: val(String(row.body)) },
-        where: eq(col('rowid'), val(Number(row.rowid))),
-      })
-    }
-  }
-
-  // The writer spans of `content` on these entities, as patches.
-  let unspanned = (mine: number[], get: Storage['get']): Bundle[] => {
-    if (!have.has('authorship')) return []
-    let eids = db.query(select({
-      cols: [col('eid')],
-      from: table('entity'),
-      where: among(
-        col('id'),
-        select({
-          cols: [col('entity')],
-          from: table('authorship'),
-          where: among(col('entity'), array(mine)),
-        }),
-      ),
-    })).map((r) => String(r.eid))
-    let rows = get(eids, ['authorship', 'created', 'updated']) as Bundle[]
-    return rows.flatMap((row): Bundle[] => {
-      let fields = (row.authorship as { fields?: Fields }).fields ?? {}
-      let all = Object.entries(fields)
-      let kept = all.filter(([key]) => JSON.parse(key)[0] != 'content')
-      if (kept.length == all.length) return []
-      let authorship = kept.some(([, spans]) => spans.length)
-        ? { fields: Object.fromEntries(kept) }
-        : null
-      n.spansCleared++
-      if (!authorship) n.authorshipRemoved++
-      let now = authors({ ...row, authorship: authorship ?? undefined })
-      if (authors(row).some((a) => a.by && !now.some((b) => b.by == a.by))) {
-        n.actorsUnnamed++
-      }
-      return [{ entity: { eid: row.entity.eid }, authorship } as Bundle]
-    })
-  }
-
-  let step = (
-    page: number[],
-    earlier: string[],
-    get: Storage['get'],
-  ): Bundle[] => {
-    // Saved memories stay whole; a row with two markers is counted once.
-    let skip = new Set(
-      ['memory', ...earlier].filter((c) => have.has(c)).flatMap((c) =>
-        ids(c, 'entity', among(col('entity'), array(page)))
-      ),
-    )
-    let mine = page.filter((id) => !skip.has(id))
+  let step = (mine: number[], get: Storage['get']) => {
+    if (!mine.length) return []
+    let attribution = writers(mine, get)
     n.entities += mine.length
-    note()
-    let rows = mine.flatMap((id) => [...named.get(id) ?? []])
-    if (write && rows.length) refill(rows)
-    n.trashFilled += rows.length
-    let of = among(col('entity'), array(mine))
-    n.versions += gone('content$versions', and(of, eq(col('$branch'), lit(0))))
-    let changes = and(of, among(col('component'), array(words)))
-    if (have.has('journal_field')) {
-      n.fields += gone(
-        'journal_field',
-        among(
-          col('change'),
-          select({
-            cols: [col('id')],
-            from: table('journal_change'),
-            where: changes,
-          }),
-        ),
-      )
-    }
-    n.changes += gone('journal_change', changes)
-    return unspanned(mine, get)
+    n.trashFilled += trash(mine)
+    let { versions, shapes, changes, fields } = history(mine)
+    n.versions += versions
+    n.shapes += shapes
+    n.changes += changes
+    n.fields += fields
+    n.spansCleared += attribution.patches.length
+    n.authorshipRemoved +=
+      attribution.patches.filter((p) => !p.authorship).length
+    n.attributionHeld += attribution.held
+    n.writersAtRisk += attribution.atRisk
+    return attribution.patches
   }
-
-  for (let [i, marker] of markers.entries()) {
-    let after = 0
-    while (true) {
-      let page = db.query(select({
-        cols: [col('entity')],
-        from: table(marker),
-        where: op('>', col('entity'), val(after)),
-        order: [col('entity')],
-        limit: val(window),
-      })).map((r) => Number(r.entity))
+  for (let [i, marker] of present.entries()) {
+    let skip = [...present.slice(0, i), ...have.has('memory') ? ['memory'] : []]
+    for (let after = 0;;) {
+      let page = pageOf(db, marker, after, window)
       if (!page.length) break
       after = page.at(-1)!
-      let began = performance.now()
+      let locked = 0
       if (write) {
         await storage.tx((tx) => {
-          let patches = step(page, markers.slice(0, i), tx.get)
-          if (patches.length) tx.book!(patches)
+          locked = clock.now()
+          noBranches(db, have)
+          let patches = step(eligible(db, page, marker, skip), tx.get)
+          if (patches.length && tx.book!(patches) instanceof Promise) {
+            throw new Error('expected a synchronous SQLite writer')
+          }
         })
-      } else step(page, markers.slice(0, i), storage.get)
-      let held = performance.now() - began
-      n.maxMs = Math.max(n.maxMs, Math.round(held))
-      if (++n.windows % 1000 == 0) console.error(JSON.stringify(n))
-      // Other writers get the lock for at least as long as this held it.
-      if (write) {
-        await new Promise((done) => setTimeout(done, Math.max(pause, held)))
+      } else {unit(db, () =>
+          step(eligible(db, page, marker, skip), storage.get), 'read')}
+      let held = write ? clock.now() - locked : 0
+      n.maxMs = Math.max(n.maxMs, held)
+      n.stopped = held > lockMs
+      if (++n.windows % 1000 == 0) {
+        console.error(JSON.stringify({ ...n, marker, after }))
+      }
+      if (n.stopped) return n
+      if (write && Math.max(pause, held) > 0) {
+        await sleep(Math.max(pause, held), undefined, clock)
       }
     }
   }
-  n.trashStillNaming = naming(0).length
   return n
 }
 
 if (import.meta.main) {
-  let [path, flag] = Deno.args
-  if (!path || flag && flag != '--write') {
-    throw new Error('usage: <config> [--write]')
+  let [path, flag, size] = Deno.args
+  if (!path || flag && flag != '--write' || Deno.args.length > 3) {
+    throw new Error('usage: <scratch-config> [--write [window]]')
+  }
+  if (Deno.env.get('YAK_AT') || Deno.env.get('YAK_BRANCH')) {
+    throw new Error('open the working copy on main')
   }
   let { compose } = await import('@yaks/cli/host')
   let { dbOf, read } = await import('../packages/cli/config.ts')
   let { open } = await import('@yaks/sqlite/db')
   let config = read(path)
-  let db = open(dbOf(config))
-  let host = await compose(config, ['graph'], undefined, { db })
-  try {
-    console.log(
-      JSON.stringify(await trim(host, db, { write: flag == '--write' })),
+  let file = Deno.realPathSync(dbOf(config))
+  if (
+    !file.startsWith('/mnt/yak-copies/') ||
+    file == '/mnt/yak-copies/baseline.db'
+  ) {
+    throw new Error(
+      'use a working copy from bin/copy-db, not the shared baseline',
     )
-  } finally {
-    await host.close()
-    db.close()
   }
+  let write = flag == '--write'
+  let db = open(file, { readOnly: !write })
+  let host: Awaited<ReturnType<typeof compose>> | undefined
+  let stopped = false
+  try {
+    host = await compose(config, ['graph'], undefined, {
+      db,
+      process: false,
+      readOnly: !write,
+    })
+    let kept = host.storage.statements?.kept
+    let result = await trim(host, db, {
+      write,
+      kept,
+      window: size == null ? undefined : Number(size),
+    })
+    console.log(JSON.stringify(result))
+    stopped = result.stopped
+  } finally {
+    try {
+      await host?.close()
+    } finally {
+      db.close()
+    }
+  }
+  if (stopped) Deno.exit(1)
 }
