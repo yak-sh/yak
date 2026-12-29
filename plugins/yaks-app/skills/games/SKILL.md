@@ -226,7 +226,8 @@ action with `postRoom(roomPath(member.room) + 'action', action)`. The host's
 **Copy invite** copies `inviteLink(member)`; **Invite a friend** sends the same
 link with `friends` ([Inviting friends](#inviting-friends)). A host who comes
 back gets a new link, and the ones already shared keep working. To shut those
-out, `postRoom(roomPath(member.room) + 'invite')` answers a new `invite`.
+out, `postRoom(roomPath(member.room) + 'invite')` answers a new `invite`; set
+`member.invite` to it, or `inviteLink` keeps copying the old link.
 
 In a fight, show every player's and foe's health with `partyPanel`, and let a
 player move by tapping where to go, strike a foe beside them, and revive a
