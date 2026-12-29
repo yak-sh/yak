@@ -342,6 +342,11 @@ export let spentOf = async (
   }
 }
 
+/** What one session has spent itself, reading and keeping none of its tree:
+ * all a host that words its own meter is told (./react.ts `metered`). */
+export let ownSpend = async (g: Graph, session: Eid): Promise<Spend> =>
+  spend(await measuredOf(g, session, [session]))
+
 /** Read the current session and its descendants, including settled children. */
 export let treeMeter = async (
   g: Graph,

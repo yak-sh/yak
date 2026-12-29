@@ -159,6 +159,15 @@ export let holding = (work: {
     .join('; ') || undefined
 }
 
+// What a kill's report says ran, with the statements that loaded the most of
+// it logged beside it: their SQL is longer than the tracker keeps of a tag.
+let killed = (): string | undefined => {
+  let work = running()
+  let loads = work.filter((w) => w.loads)
+  if (loads.length) console.warn('yak isolate loads', { work: loads })
+  return holding(work)
+}
+
 // An object's invocation can ask whether the runtime moved it off this
 // instance (@yaks/durable-object `replaced`).
 export let observed = (
@@ -190,7 +199,7 @@ export let observed = (
         replaced: own(state)
           ? () => restarting(state) || replaced(state.storage)
           : undefined,
-        running: own(state) ? () => holding() : undefined,
+        running: own(state) ? killed : undefined,
       },
     )
   if (!http) return invoke(run)

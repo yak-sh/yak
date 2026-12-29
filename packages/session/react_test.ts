@@ -595,6 +595,56 @@ test("a host words the meter line from the turn's figures, beside the transcript
   )
 })
 
+test("a host that words its meter is told the session's own spend, and its tree is not read", async () => {
+  let g = world()
+  await windowed(g, 200_000)
+  await g.apply([
+    {
+      entity: { eid: 'helper' },
+      session: {},
+      spawned: { parent: ids.s },
+    },
+    {
+      entity: { eid: 'helper-ask' },
+      entry: { session: 'helper', seq: 1 },
+      ask: {},
+      cost: { dollars: 4 },
+    },
+    {
+      entity: { eid: 'own-ask' },
+      entry: { session: ids.s },
+      ask: {},
+      cost: { dollars: 0.5 },
+    },
+    {
+      entity: { eid: 'next-words' },
+      entry: { session: ids.s },
+      content: { body: 'And then?' },
+    },
+  ], { trusted: true })
+  let read: string[] = []
+  let watched = {
+    ...g,
+    read: (q: never, o: never) => {
+      read.push(String(q))
+      return g.read(q, o)
+    },
+  } as typeof g
+  let { model } = scripted([says('r1', 'hello')])
+  let spent: unknown[] = []
+  await react(watched, ids.s, {
+    model,
+    tools: [echo],
+    mint,
+    meter: (_, f) => {
+      spent.push(f.spent)
+      return Promise.resolve('Meter: some is left.')
+    },
+  })
+  assertEquals(spent, [0.5])
+  assertEquals(read.filter((q) => q.includes('.spawned.parent=')), [])
+})
+
 test('current context reads while the tool offer is assembled', async () => {
   let g = world()
   let { model, asked } = scripted([says('r1', 'Done')])

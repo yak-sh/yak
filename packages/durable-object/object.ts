@@ -59,6 +59,8 @@ import {
   bounded,
   type Ceiling,
   type Kv,
+  type Load,
+  loaded,
   type Meter,
   meter,
   type Options as Limits,
@@ -219,16 +221,25 @@ type Doing = { object?: string; name: string; at: number; spent: Meter }
  * whatever a subclass names through `timed`, each by how long it has run and
  * the estimated `bytes` its statements have answered, those of the work inside
  * it too. The bytes are what it loaded, not what it still holds: the runtime
- * tells no isolate its memory. A frame the runtime kills never reaches its own
- * `finally`, so the report of the kill asks this instead (bug 8274f114). */
+ * tells no isolate its memory. `loads` are the statements that brought in the
+ * most of them, where any answered much at once (./ceiling.ts `LOAD`). A frame
+ * the runtime kills never reaches its own `finally`, so the report of the kill
+ * asks this instead (bug 8274f114). */
 export let running = (
   now: number = Date.now(),
-): { object?: string; name: string; ms: number; bytes: number }[] =>
+): {
+  object?: string
+  name: string
+  ms: number
+  bytes: number
+  loads?: ({ shape: string } & Load)[]
+}[] =>
   [...isolate].map(({ object, name, at, spent }) => ({
     ...object ? { object } : {},
     name,
     ms: now - at,
     bytes: spent.bytes,
+    ...spent.loads ? { loads: loaded(spent) } : {},
   }))
 
 // Where the deploy an object last ran is kept, in its synchronous kv.

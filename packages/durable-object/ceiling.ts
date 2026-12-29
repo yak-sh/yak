@@ -64,7 +64,39 @@ export type Rows = { read: number; written: number }
  * `bytes` its answers brought into the isolate (all of them, held still or
  * not), and, where it keeps `shapes`, the statements that spent them by
  * shape, so a heavy piece of work names what it read ({@link heaviest}). */
-export type Meter = Rows & { bytes: number; shapes?: Group }
+export type Meter = Rows & {
+  bytes: number
+  shapes?: Group
+  /** The statements that answered {@link LOAD} bytes or more, by shape. */
+  loads?: Map<string, Load>
+}
+
+/** What the statements of one shape brought into the isolate. */
+export type Load = { calls: number; rows: number; bytes: number }
+
+/** The bytes one statement answers before a meter names it: a kill for the
+ * isolate's memory said how much its work had loaded, never what (bug
+ * ad8684ae). Few statements answer as much, so few are shaped for it. */
+export let LOAD = 64 * 1024
+
+// How many shapes a meter keeps the loads of; past them the lightest goes.
+let LOADS = 8
+
+/** The `n` shapes that loaded the most under a meter, the heaviest first. */
+export let loaded = (m: Meter, n = 3): ({ shape: string } & Load)[] =>
+  [...m.loads ?? []].map(([shape, load]) => ({ shape, ...load }))
+    .sort((a, b) => b.bytes - a.bytes).slice(0, n)
+
+let load = (m: Meter, shape: string, rows: number, bytes: number) => {
+  let loads = m.loads ??= new Map()
+  let at = loads.get(shape) ?? { calls: 0, rows: 0, bytes: 0 }
+  loads.set(shape, {
+    calls: at.calls + 1,
+    rows: at.rows + rows,
+    bytes: at.bytes + bytes,
+  })
+  if (loads.size > LOADS) loads.delete(loaded(m, LOADS + 1).at(-1)!.shape)
+}
 
 /** An empty meter, keeping the shapes of its statements when `named`, each
  * long enough to show its condition: cut at 240, a heavy drain's line lost
@@ -640,7 +672,8 @@ export let ceiling = (
     // read 455k rows in small statements named none (bug 39d70e26). The
     // windows still name only those of NAMED rows or more.
     let big = rowsRead + rowsWritten >= NAMED
-    let shaped = big || !!heard && rowsWritten > 0 ||
+    let heavy = bytes >= LOAD && meters.length > 0
+    let shaped = big || heavy || !!heard && rowsWritten > 0 ||
         rowsRead + rowsWritten > 0 && meters.some((m) => m.shapes)
       ? shape()
       : ''
@@ -656,6 +689,7 @@ export let ceiling = (
       m.read += rowsRead
       m.written += rowsWritten
       m.bytes += bytes
+      if (heavy) load(m, shaped, returned, bytes)
       if (!m.shapes) continue
       if (shaped) {
         tally(m.shapes, { shape: shaped, rowsRead, rowsWritten }, METERED)

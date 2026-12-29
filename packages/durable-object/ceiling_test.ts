@@ -9,6 +9,8 @@ import {
   bounded,
   ceiling,
   heaviest,
+  LOAD,
+  loaded,
   meter,
   type Options,
   Stopped,
@@ -621,6 +623,31 @@ test('the counted rows never turn back to zero with a window', () => {
     ran(7)
   }, meter())
   equal(c.counted().read - before, 12)
+})
+
+test('a meter names the statements that loaded much at once, the heaviest first', () => {
+  let { c } = bound()
+  let m = meter()
+  let ran = (shape: string, bytes: number) =>
+    c.count({
+      shape: () => shape,
+      rowsRead: 1,
+      rowsWritten: 0,
+      returned: 1,
+      bytes,
+    })
+  c.metered(() => {
+    ran('small', LOAD - 1)
+    ran('big', LOAD)
+    ran('big', LOAD)
+    ran('bigger', 3 * LOAD)
+    for (let i = 0; i < 20; i++) ran(`other ${i}`, LOAD)
+  }, m)
+  equal(loaded(m, 2), [
+    { shape: 'bigger', calls: 1, rows: 1, bytes: 3 * LOAD },
+    { shape: 'big', calls: 2, rows: 2, bytes: 2 * LOAD },
+  ])
+  equal(loaded(m, 99).some((l) => l.shape == 'small'), false)
 })
 
 test('a named meter keeps the shapes of the statements that read its rows', async () => {

@@ -195,7 +195,7 @@ import {
   ratesLine,
   treeLine,
 } from './meter.ts'
-import { treeMeter } from './tree-meter.ts'
+import { ownSpend, treeMeter } from './tree-meter.ts'
 import { type Line as Long, NEAR, overs, payback } from './long.ts'
 import { chosen } from './prune.ts'
 
@@ -1116,15 +1116,19 @@ let metered = async (
     over?: Over
   },
 ): Promise<string> => {
-  let [window, tree] = await Promise.all([
+  let [window, tree, spent] = await Promise.all([
     windowOf(g, o.model, o.provider),
-    treeMeter(g, session, o.account, o.now),
+    // A host's own words tell nothing of the tree, and a step that read it
+    // kept every session's priced rows in the host's memory (bug ad8684ae).
+    o.word ? undefined : treeMeter(g, session, o.account, o.now),
+    o.word ? ownSpend(g, session) : undefined,
   ])
+  let own = tree?.own ?? spent!
   let figures: Figures = {
     context: contextOf(entries),
     window,
     ...o.point ? { summary: compactPoint(window, o.point) } : {},
-    ...tree.own.dollars == null ? {} : { spent: tree.own.dollars },
+    ...own.dollars == null ? {} : { spent: own.dollars },
     ...o.line ? { line: o.line } : {},
     ...o.over ? { over: o.over } : {},
   }
@@ -1132,7 +1136,7 @@ let metered = async (
   // never shown dollars, which the rates and the spawn tree are in.
   if (o.word) return await o.word(session, figures)
   let rates = ratesLine(o.price, o.output)
-  return [meterLine(figures), rates && `Model: ${rates}.`, treeLine(tree)]
+  return [meterLine(figures), rates && `Model: ${rates}.`, treeLine(tree!)]
     .filter(Boolean)
     .join('\n')
 }
