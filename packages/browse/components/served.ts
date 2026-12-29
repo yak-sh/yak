@@ -29,9 +29,15 @@ let BY_ID = /^\.entity\.eid=([^&]+)/
 let asked = (line: string) => {
   let ids = BY_ID.exec(line)?.[1].split(',')
   if (ids) {
+    // the components the line requires of those rows
+    let needs = line.split('&').flatMap((c) => /^\.(\w+)$/.exec(c)?.[1] ?? [])
     return {
       hold: { rows: ids },
-      read: () => ({ rows: rowsOf(ids), ready: true, refused: undefined }),
+      read: () => ({
+        rows: rowsOf(ids).filter((b) => needs.every((n) => b[n])),
+        ready: true,
+        refused: undefined,
+      }),
     }
   }
   let preds = resolveRefs(parseQuery(line), findEid)

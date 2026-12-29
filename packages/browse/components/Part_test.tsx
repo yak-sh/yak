@@ -57,3 +57,31 @@ test('a shown session says the work it is at, read from the graph', async () => 
   page.free()
   drop()
 })
+
+test('a shown session without a claim says the task it worked, else its opening words', async () => {
+  let drop = await contribute([{ componentViews }])
+  let session = (eid: string, num: number) => ({
+    entity: { eid, num, prefix: 'S' },
+    session: { eid, id: eid },
+  })
+  cache.value = {
+    two: task('two', 2, 'Ink the map'),
+    done: session('done', 8),
+    edge: {
+      entity: { eid: 'edge' },
+      edge: { eid: 'edge', from: 'done', to: 'two' },
+      worked: { eid: 'edge' },
+    },
+    new: session('new', 9),
+    said: {
+      entity: { eid: 'said' },
+      entry: { eid: 'said', session: 'new', seq: 1 },
+      content: { eid: 'said', body: 'Survey the river' },
+    },
+  }
+  let page = mount(<Markdown text={show('S-8') + '\n' + show('S-9')} />)
+  assertStringIncludes(page.root.textContent!, 'Ink the map')
+  assertStringIncludes(page.root.textContent!, 'Survey the river')
+  page.free()
+  drop()
+})
