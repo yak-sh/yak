@@ -24,7 +24,12 @@ import { BRANCH_TRASH, BRANCHES } from '../packages/sqlite/history.ts'
 import { mainTables } from '@yaks/sqlite/physical'
 import { unit } from '../packages/sqlite/unit.ts'
 import type { Vocab } from '@yaks/vocab'
-import { historyOf, trashOf, writersOf } from './content-trim-rows.ts'
+import {
+  historyOf,
+  journalOf,
+  trashOf,
+  writersOf,
+} from './content-trim-rows.ts'
 
 let markers = ['entry', 'result', 'output']
 
@@ -178,7 +183,8 @@ export let trim = async (
   let unread = branchesOf(db, have, forks)
   let times: number[] = []
   let present = markers.filter((m) => have.has(m))
-  let history = historyOf(db, have, write, journalOnly)
+  let history = historyOf(db, have, write)
+  let journal = journalOf(db, have, write)
   let trash = trashOf(db, vocab, { derived: blobRead(vocab), kept }, write)
   let writers = writersOf(db, have)
   let n = {
@@ -188,6 +194,11 @@ export let trim = async (
     versionsOpen: 0,
     shapes: 0,
     changes: 0,
+    /** left, since their transaction holds something else too */
+    changesMixed: 0,
+    ofExpired: 0,
+    ofTool: 0,
+    ofWords: 0,
     fields: 0,
     trashFilled: 0,
     spansCleared: 0,
@@ -205,11 +216,14 @@ export let trim = async (
   }
   let step = (mine: number[], get: Storage['get']) => {
     if (!mine.length) return []
-    let attribution = journalOnly
-      ? { patches: [], held: 0, atRisk: 0 }
-      : writers(mine, get)
     n.entities += mine.length
-    n.trashFilled += journalOnly ? 0 : trash(mine)
+    if (journalOnly) {
+      let went = journal(mine)
+      for (let k of Object.keys(went) as (keyof typeof went)[]) n[k] += went[k]
+      return []
+    }
+    let attribution = writers(mine, get)
+    n.trashFilled += trash(mine)
     let { versions, open, shapes, changes, fields } = history(mine)
     n.versions += versions
     n.versionsOpen += open

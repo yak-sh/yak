@@ -34,7 +34,6 @@ export let historyOf = (
   db: Driver,
   have: Set<string>,
   write: boolean,
-  journalOnly = false,
 ) => {
   let words = [
     'content',
@@ -91,15 +90,144 @@ export let historyOf = (
       let is = eq(col('$to'), lit(0))
       return gone('content$versions', main(and(of, open ? is : not(is))))
     }
-    let open = journalOnly ? 0 : held(true)
+    let open = held(true)
     return {
       open,
-      versions: journalOnly ? 0 : open + held(false),
-      shapes: !journalOnly && have.has(SHAPES)
+      versions: open + held(false),
+      shapes: have.has(SHAPES)
         ? gone(SHAPES, main(and(of, eq(col('component'), lit('content')))))
         : 0,
       changes: gone('journal_change', changes, 'journal_change_ent'),
       fields,
+    }
+  }
+}
+
+let MARKERS = ['entry', 'result', 'output']
+
+// Journal rows alone, a transaction at a time: undo replays whatever rows of a
+// transaction it finds, so one cut in part would be undone in part and say
+// nothing. A transaction goes whole, in one write, where every row it holds is
+// main's `content` on a marked, unsaved entity; any other keeps all its rows.
+export let journalOf = (db: Driver, have: Set<string>, write: boolean) => {
+  let words = [
+    'content',
+    ...db.query(select({
+      cols: [col('recorded')],
+      from: table('journal_word'),
+      where: eq(col('label'), val('content')),
+    })).map((r) => String(r.recorded)),
+  ]
+  let wears = (name: string) =>
+    exists(select({
+      cols: [lit(1)],
+      from: table(name, 'm'),
+      where: eq(col('entity', 'm'), col('entity', 'journal_change')),
+    }))
+  let ours = and(
+    oneOf(col('component'), words),
+    or(...MARKERS.filter((m) => have.has(m)).map(wears)),
+    ...have.has('memory') ? [not(wears('memory'))] : [],
+  )
+  let onBranch = exists(select({
+    cols: [lit(1)],
+    from: table('journal_tx', 'tx'),
+    where: and(
+      eq(col('id', 'tx'), col('tx', 'journal_change')),
+      not(or(isNull(col('branch', 'tx')), eq(col('branch', 'tx'), lit(0)))),
+    ),
+  }))
+  let few = <T>(rows: T[]): T[] => {
+    if (rows.length > 5000) {
+      throw new Error(
+        'too many journal rows in one window; use a smaller window',
+      )
+    }
+    return rows
+  }
+  let holding = (name: string, ids: number[], where?: Expr) =>
+    have.has(name)
+      ? db.query(select({
+        cols: [col('entity')],
+        from: table(name),
+        where: and(among(col('entity'), array(ids)), ...where ? [where] : []),
+      })).map((r) => Number(r.entity))
+      : []
+  return (ids: number[]) => {
+    let mine = few(db.query(select({
+      cols: [col('id'), col('tx'), col('entity')],
+      from: table('journal_change', undefined, 'journal_change_ent'),
+      where: and(oneOf(col('entity'), ids), oneOf(col('component'), words)),
+      limit: lit(5001),
+    })))
+    let txs = [...new Set(mine.map((r) => Number(r.tx)))]
+    let mixed = new Set(
+      txs.length
+        ? db.query(select({
+          distinct: true,
+          cols: [col('tx')],
+          from: table('journal_change', undefined, 'journal_change_tx'),
+          where: and(among(col('tx'), array(txs)), or(not(ours), onBranch)),
+        })).map((r) => Number(r.tx))
+        : [],
+    )
+    let whole = txs.filter((t) => !mixed.has(t))
+    // A transaction can reach past this page. A write takes all its rows; a
+    // count takes this page's, and the others on theirs.
+    let going = write && whole.length
+      ? few(db.query(select({
+        cols: [col('id'), col('entity')],
+        from: table('journal_change', undefined, 'journal_change_tx'),
+        where: among(col('tx'), array(whole)),
+        limit: lit(5001),
+      })))
+      : mine.filter((r) => !mixed.has(Number(r.tx)))
+    let changes = going.map((r) => Number(r.id))
+    let owners = [...new Set(going.map((r) => Number(r.entity)))]
+    let expired = new Set(holding('expired', owners))
+    let tool = new Set([
+      ...['result', 'context_output', 'tool_progress']
+        .flatMap((c) => holding(c, owners)),
+      ...have.has('call')
+        ? holding(
+          'output',
+          owners,
+          among(
+            col('source'),
+            select({ cols: [col('entity')], from: table('call') }),
+          ),
+        )
+        : [],
+    ])
+    let count = (is: (id: number) => boolean) =>
+      going.filter((r) => is(Number(r.entity))).length
+    let fields = 0
+    if (changes.length && have.has('journal_field')) {
+      let where = among(col('change'), array(changes))
+      fields = db.query(select({
+        cols: [col('id')],
+        from: table('journal_field', undefined, 'journal_field_change'),
+        where,
+      })).length
+      if (write && fields) {
+        db.query({ t: 'delete', from: 'journal_field', where })
+      }
+    }
+    if (write && changes.length) {
+      db.query({
+        t: 'delete',
+        from: 'journal_change',
+        where: among(col('id'), array(changes)),
+      })
+    }
+    return {
+      changes: changes.length,
+      fields,
+      changesMixed: mine.length -
+        mine.filter((r) => !mixed.has(Number(r.tx))).length,
+      ofExpired: count((id) => expired.has(id)),
+      ofTool: count((id) => !expired.has(id) && tool.has(id)),
+      ofWords: count((id) => !expired.has(id) && !tool.has(id)),
     }
   }
 }

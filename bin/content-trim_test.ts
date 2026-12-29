@@ -430,3 +430,41 @@ test('a journal-only trim leaves what past reads, trash and attribution use', as
   equal((await go()).changes, 0)
   await now.store.branches!.restore(b.id)
 })
+
+test('a journal-only trim takes a transaction whole or leaves it', async () => {
+  let [b] = await now.store.branches!.list()
+  await now.store.branches!.drop(b.id)
+  let write = async (rows: Bundle[]) => {
+    await now.g.apply(rows)
+    return now.log.tip()
+  }
+  let text = (eid: string, body: string, more = {}): Bundle => ({
+    entity: { eid },
+    content: { body },
+    ...more,
+  })
+  // Each recorded before its entity took a marker.
+  let mixed = await write([text('m1', first, { note: { title: 'A' } })])
+  let shared = await write([text('m1', then), text('m2', first)])
+  let beside = await write([text('m2', then), text('plain', first)])
+  await write([{ entity: { eid: 'm1' }, result: {} }])
+  await write([{ entity: { eid: 'm2' }, result: {} }])
+  let rows = (seq: number) =>
+    scan(db, 'journal_change', eq(col('tx'), val(seq))).length
+  let was = [rows(mixed), rows(beside)]
+  let go = (write: boolean) =>
+    trim(input, db, {
+      write,
+      window: 1,
+      pause: 0,
+      forks: [b.id],
+      journalOnly: true,
+    })
+  let count = await go(false)
+  let out = await go(true)
+  equal([rows(mixed), rows(beside), rows(shared)], [...was, 0])
+  equal([out.changes, out.changesMixed], [count.changes, count.changesMixed])
+  equal([out.changes, out.ofTool], [2, 2])
+  equal((await go(true)).changes, 0)
+  await now.store.branches!.restore(b.id)
+})
