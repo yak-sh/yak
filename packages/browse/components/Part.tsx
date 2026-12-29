@@ -8,7 +8,7 @@ import { createContext, type ReactNode, useContext, useMemo } from 'react'
 import { entire } from '@yaks/client/named'
 import type { Part as Spec } from '@yaks/markdown'
 import { Body, Notice, Rows } from '@yaks/ui'
-import { Answer } from '@yaks/ux'
+import { Answer, Ux } from '@yaks/ux'
 import {
   ent,
   entityRead,
@@ -25,6 +25,7 @@ import { Entity } from './Entity.tsx'
 import { showParts } from './Markdown.tsx'
 import { useDerived } from './read.ts'
 import { resolve } from './registry.ts'
+import { served } from './served.ts'
 
 let VIEW = 'Conversation.Part'
 
@@ -137,13 +138,15 @@ let Part = ({ part }: { part: Spec }) => {
   // spaced as the paragraphs around it are
   return (
     <Body.Paragraph as='div'>
-      <Inside.Provider value>
-        {inside || 'bundle' in part || 'app' in part && part.app
-          ? said
-          : 'id' in part
-          ? <Named key={part.id} id={part.id} view={view} said={said} />
-          : <Listed query={entire(part.query)} view={view} said={said} />}
-      </Inside.Provider>
+      <Ux host={served()}>
+        <Inside.Provider value>
+          {inside || 'bundle' in part || 'app' in part && part.app
+            ? said
+            : 'id' in part
+            ? <Named key={part.id} id={part.id} view={view} said={said} />
+            : <Listed query={entire(part.query)} view={view} said={said} />}
+        </Inside.Provider>
+      </Ux>
     </Body.Paragraph>
   )
 }

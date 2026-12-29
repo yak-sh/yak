@@ -3048,6 +3048,10 @@ let open = (h: Hold): () => void =>
     ? holdCommentCount(h.comments)
     : holdClientRows(h.client)
 
+/** A hold opened outside a component, closed by what it answers; a component
+ * takes {@link useHold}. */
+export let openHold = (h: Hold): () => void => open(h)
+
 // The one door to the server's live data (T-131877): a live query is owned by
 // the component that draws it. It opens when that component mounts and closes
 // when it unmounts, and reads (queryEids, querySubscription, aggRead, …) never

@@ -6,6 +6,8 @@ import { cache } from '../live.ts'
 import { Markdown } from './Markdown.tsx'
 import { mount } from './mount.ts'
 import './Entity.tsx'
+import { componentViews } from '@yaks/session/views'
+import { contribute } from './inspect.tsx'
 
 let task = (eid: string, num: number, title: string) => ({
   entity: { eid, num, prefix: 'T' },
@@ -35,4 +37,23 @@ test('a show block draws an entity and a query, else says its words', () => {
     ['recipes: .recipe', 'rate', 'T-2'],
   )
   page.free()
+})
+
+test('a shown session says the work it is at, read from the graph', async () => {
+  let drop = await contribute([{ componentViews }])
+  cache.value = {
+    one: {
+      ...task('one', 1, 'Draw the map'),
+      claim: { eid: 'one', session: 'helper' },
+    },
+    helper: {
+      entity: { eid: 'helper', num: 7, prefix: 'S' },
+      session: { eid: 'helper', id: 'helper' },
+    },
+  }
+  let page = mount(<Markdown text={show('S-7')} />)
+  assertStringIncludes(page.root.textContent!, 'Draw the map')
+  assertEquals(!!page.root.querySelector('a[href="/S-7"]'), true)
+  page.free()
+  drop()
 })
