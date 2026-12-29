@@ -2,7 +2,7 @@
 // (@yaks/ux `Part`), each read as the person from the space's Operator store
 // (./operator-part.ts). A line drawn here draws its parts itself; one held as
 // the server drew it has their places filled (`fill`).
-import { createElement as h } from 'react'
+import { createElement as h, type ReactNode, useEffect, useState } from 'react'
 import type { Client } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
 import { human } from '@yaks/id'
@@ -11,6 +11,7 @@ import { type HostRegistry, Registry } from '@yaks/react'
 import { render } from '@yaks/react/draw'
 import { views } from '@yaks/render/views'
 import { opening } from '@yaks/session/conversation-data'
+import { componentViews } from '@yaks/session/views'
 import { views as taskViews } from '@yaks/task/views'
 import { heldDrafts, type Host, Part, Ux } from '@yaks/ux'
 import { type Draw, partLine } from './operator-part.ts'
@@ -22,6 +23,29 @@ let registry = {
     ...views.renderers,
   ],
 } as unknown as HostRegistry
+
+// A session's part is drawn with the kit, which loads when first asked for
+// (@yaks/session/views); until it has, a session is a tile like any entity.
+let whole: HostRegistry | undefined
+let loading: Promise<HostRegistry> | undefined
+let load = (): Promise<HostRegistry> =>
+  loading ??= componentViews().then((session) =>
+    whole = {
+      renderers: [...session.renderers, ...registry.renderers],
+    } as unknown as HostRegistry
+  )
+
+let Drawn = ({ children }: { children?: ReactNode }) => {
+  let [value, set] = useState(whole ?? registry)
+  useEffect(() => {
+    let on = true
+    void load().then((all) => on && set(all))
+    return () => {
+      on = false
+    }
+  }, [])
+  return h(Registry.Provider, { value }, children)
+}
 
 export let liveParts = (
   front: Client,
@@ -52,11 +76,7 @@ export let liveParts = (
     find: () => Promise.resolve([]),
   }
   let draw: Draw = (part, entry) =>
-    h(
-      Registry.Provider,
-      { value: registry },
-      h(Ux, { host, at: entry }, h(Part, { part, entry })),
-    )
+    h(Drawn, null, h(Ux, { host, at: entry }, h(Part, { part, entry })))
   let filled = new Set<Element>()
   let drop = (at: Element) => {
     render(null, at)
