@@ -139,6 +139,20 @@ export let journalOf = (
     or(...MARKERS.filter((m) => have.has(m)).map(wears)),
     ...have.has('memory') ? [not(wears('memory'))] : [],
   )
+  // A scoped past read needs the last journal row or a record of what the
+  // tombstone held. Keep whole transactions touching older graves without it.
+  let lost = exists(select({
+    cols: [lit(1)],
+    from: table(SHAPES, 'lost'),
+    where: and(
+      eq(col('entity', 'lost'), col('entity', 'journal_change')),
+      eq(col('$branch', 'lost'), lit(0)),
+      not(eq(col('component', 'lost'), lit('tombstone'))),
+    ),
+  }))
+  let grave = have.has('tombstone')
+    ? and(wears('tombstone'), ...have.has(SHAPES) ? [not(lost)] : [])
+    : lit(0)
   let onBranch = exists(select({
     cols: [lit(1)],
     from: table('journal_tx', 'tx'),
@@ -181,7 +195,18 @@ export let journalOf = (
         })).map((r) => Number(r.tx))
         : [],
     )
-    let whole = txs.filter((t) => !mixed.has(t))
+    let unmixed = txs.filter((t) => !mixed.has(t))
+    let graves = new Set(
+      unmixed.length && have.has('tombstone')
+        ? db.query(select({
+          distinct: true,
+          cols: [col('tx')],
+          from: table('journal_change', undefined, 'journal_change_tx'),
+          where: and(among(col('tx'), array(unmixed)), grave),
+        })).map((r) => Number(r.tx))
+        : [],
+    )
+    let whole = txs.filter((t) => !mixed.has(t) && !graves.has(t))
     let all = whole.length
       ? few(db.query(select({
         cols: [col('id'), col('tx'), col('entity')],
@@ -246,6 +271,7 @@ export let journalOf = (
       fields,
       changesMixed: mine.length -
         mine.filter((r) => !mixed.has(Number(r.tx))).length,
+      changesGraves: mine.filter((r) => graves.has(Number(r.tx))).length,
       changesLater: mine.filter((r) => later.has(Number(r.tx))).length,
       ofExpired: count('expired'),
       ofTool: count('tool'),

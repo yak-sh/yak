@@ -1,5 +1,5 @@
 // T-11335: count or trim main history for transcript and tool text. This
-// rehearsal command only writes to a working copy, never the shared baseline.
+// command uses a working copy by default. The live journal-only run is explicit.
 //   deno run -A bin/content-trim.ts <scratch-config> [--journal[=expired,tool,words]] [--write [window [trashed-branch…]]]
 import { blobRead } from '@yaks/blob'
 import { type Clock, sleep, system } from '@yaks/fp'
@@ -202,6 +202,8 @@ export let trim = async (
     changes: 0,
     /** left, since their transaction holds something else too */
     changesMixed: 0,
+    /** left to preserve the scope evidence for an old deletion */
+    changesGraves: 0,
     /** left, since their transaction holds a kind not asked for */
     changesLater: 0,
     ofExpired: 0,
@@ -335,10 +337,13 @@ if (import.meta.main) {
     ? asked.slice('--journal='.length).split(',') as Kind[]
     : undefined
   if (kinds?.some((k) => !KINDS.includes(k))) throw new Error('unknown kind')
-  let [path, flag, size, ...forks] = Deno.args.filter((a) => a != asked)
+  let live = Deno.args.includes('--live')
+  let [path, flag, size, ...forks] = Deno.args.filter((a) =>
+    a != asked && a != '--live'
+  )
   if (!path || flag && flag != '--write') {
     throw new Error(
-      'usage: <scratch-config> [--journal[=expired,tool,words]] [--write [window [branch…]]]',
+      'usage: <scratch-config> [--journal[=expired,tool,words]] [--write [window [branch…]]] [--live]',
     )
   }
   if (Deno.env.get('YAK_AT') || Deno.env.get('YAK_BRANCH')) {
@@ -349,7 +354,18 @@ if (import.meta.main) {
   let { filled, open, WAL } = await import('@yaks/sqlite/db')
   let config = read(path)
   let file = Deno.realPathSync(dbOf(config))
-  if (
+  let write = flag == '--write'
+  if (live) {
+    let data = Deno.env.get('YAK_DATA') ?? `${Deno.env.get('HOME')}/.yak`
+    if (
+      file != Deno.realPathSync(`${data}/yak.db`) || asked != '--journal' ||
+      (write && size != '50')
+    ) {
+      throw new Error(
+        'live mode requires the box database, --journal, and --write 50 for writes',
+      )
+    }
+  } else if (
     !file.startsWith('/mnt/yak-copies/') ||
     file == '/mnt/yak-copies/baseline.db'
   ) {
@@ -357,7 +373,6 @@ if (import.meta.main) {
       'use a working copy from bin/copy-db, not the shared baseline',
     )
   }
-  let write = flag == '--write'
   let db = open(file, { readOnly: !write })
   let host: Awaited<ReturnType<typeof compose>> | undefined
   let stopped = false

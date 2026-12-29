@@ -510,3 +510,50 @@ test('a trim of one kind leaves a transaction holding another', async () => {
   equal([rows(), three.ofWords], [[0, 0, 0], 1])
   await now.store.branches!.restore(b.id)
 })
+
+test('journal trim keeps whole transactions touching old tombstones with no record of loss', async () => {
+  let [b] = await now.store.branches!.list()
+  await now.store.branches!.drop(b.id)
+  let text = (eid: string): Bundle => ({
+    entity: { eid },
+    content: { body: first },
+  })
+  await now.g.apply([text('old-grave'), text('with-grave')])
+  let tx = now.log.tip()
+  let grave = id('old-grave')
+  await now.g.apply([
+    { entity: { eid: 'old-grave' }, entry: {} },
+    { entity: { eid: 'with-grave' }, result: {} },
+  ])
+  // Model a legacy deletion with the marker still present, but without the
+  // main shape records that a current deletion would make.
+  db.query(
+    insert('tombstone', { entity: grave, deleted_at: '2026-12-01T00:00:00Z' }),
+  )
+  db.query({
+    t: 'delete',
+    from: '$archetype$versions',
+    where: eq(col('entity'), val(grave)),
+  })
+  let held = () => scan(db, 'journal_change', eq(col('tx'), val(tx))).length
+  let go = () =>
+    trim(input, db, {
+      write: true,
+      window: 1,
+      pause: 0,
+      forks: [b.id],
+      journalOnly: true,
+    })
+  equal(held(), 2)
+  let out = await go()
+  equal(held(), 2)
+  equal(out.changesGraves, 2)
+  db.query({
+    t: 'delete',
+    from: 'tombstone',
+    where: eq(col('entity'), val(grave)),
+  })
+  equal((await go()).changesGraves, 0)
+  equal(held(), 0)
+  await now.store.branches!.restore(b.id)
+})
