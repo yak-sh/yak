@@ -756,12 +756,19 @@ test('a letter to nobody of the store shows no part and reads nothing', async ()
   assertEquals(asked, [])
 })
 
-test("a part naming an app lists the store's rows its recipient may read", async () => {
+test('a part naming an app is said as its words, and nothing is read for it', async () => {
   let { text, asked } = await showing('p-ana', 'camp: .doc')
-  assert(text.includes('Pack the tent'), text)
-  assert(!text.includes('camp:'), text)
-  assertEquals(asked, [{ person: 'p-ana' }])
+  assert(text.includes('camp: .doc'), text)
+  assert(!text.includes('Pack the tent'), text)
+  assert(!text.includes('```'), text)
+  assertEquals(asked, [])
   let out = await showing('p-out', 'camp: .doc')
   assertEquals(out.text, 'Here:\n\nDone.')
   assertEquals(out.asked, [])
+})
+
+test('a plain query lists the rows its recipient may read', async () => {
+  let { text, asked } = await showing('p-ana', '.doc')
+  assert(text.includes('Pack the tent'), text)
+  assertEquals(asked, [{ person: 'p-ana' }])
 })
