@@ -257,7 +257,7 @@ export let SORTED: string = '2026-12-24T07:00:00Z'
 
 /** When typing in the home page's box began to be counted (T-12204): before it
  * a count of none says nothing. */
-export let TYPED_SINCE: string = '2026-12-29T12:15:00Z'
+export let TYPED_SINCE: string = '2026-12-29T11:54:00Z'
 
 /** The step a home page's visit from before SORTED is read as. */
 export let UNTOLD = 'home_loaded_untold' as const
