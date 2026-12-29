@@ -4,7 +4,7 @@ import { docs as docDocs } from '@yaks/doc/vocab'
 import { docs as idDocs } from '@yaks/id/vocab'
 import { test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
-import { linkIn, partsSaid } from './operator-part-text.ts'
+import { linkIn, partsSaid, readerOf } from './operator-part-text.ts'
 
 let vocab = loadVocab([...docDocs, ...idDocs, {
   $defs: { entity: { component: true, type: 'object', wire: false } },
@@ -62,4 +62,20 @@ test('a part links to its entity in the space', async () => {
     said,
   )
   assert(said.includes('Pack the tent'), said)
+})
+
+test("a group answer reads its parts as nobody, a person's own as them", async () => {
+  let group = { person: 'room', writer: 'p', group: ['+12695550143'] }
+  let room = { person: 'room', writer: 'p' }
+  asked.length = 0
+  assertEquals(
+    await partsSaid(g, 'A\n```show\n.doc\n```', readerOf(group)),
+    'A\n`.doc`',
+  )
+  assertEquals(
+    await partsSaid(g, 'A\n```show\n.doc\n```', readerOf(room)),
+    'A\n`.doc`',
+  )
+  assertEquals(asked, [])
+  assertEquals(readerOf({ person: 'p' }), { person: 'p' })
 })

@@ -15,6 +15,7 @@ import { views as docViews } from '@yaks/doc/views'
 import { views as taskViews } from '@yaks/task/views'
 import { drawPart, markdown, tree } from '@yaks/text'
 import type { OperatorStore } from './operator-store.ts'
+import type { Request } from './operator-receive.ts'
 
 let registry = {
   renderers: [
@@ -45,6 +46,17 @@ let lineOf = (part: Part): string | undefined => {
  * (@yaks/platform/host `url`): the link a part said in words carries. */
 export let linkIn = (home: string, slug: string) => (eid: string): string =>
   new URL(taskEntityPath(slug, eid), home).href
+
+/** Whom a reply's parts are read as. A reply that reaches more than its asker
+ * (a group text, a shared chat or voice room: `group` or `writer`) is read as
+ * nobody, so each part is the words that name it and nobody in the room gets
+ * rows the narrowest of them may not see. A person's own reply reads as them. */
+export let readerOf = (
+  request: Pick<Request, 'person' | 'group' | 'writer'>,
+): ReadOpts | undefined =>
+  request.group?.length || request.writer || !request.person
+    ? undefined
+    : { person: request.person }
 
 /** `text` with each part it shows said in words. Nothing is read without a
  * person to read as, and a part nothing answers is the words that name it. */

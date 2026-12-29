@@ -241,16 +241,19 @@ export let handleChannels = (
       }
       if (request.channel == HANDOFF) return
       // Every channel from here sends words: each part the answer shows is
-      // said in words (./operator-part-text.ts), read as the person asking.
+      // said in words (./operator-part-text.ts), read as the person asking, or
+      // as nobody where the answer reaches more than them (`readerOf`).
       if (answer.text.includes('```show')) {
-        let { partsSaid, linkIn } = await import('./operator-part-text.ts')
+        let { partsSaid, linkIn, readerOf } = await import(
+          './operator-part-text.ts'
+        )
         let at = await host.directory().at(request.space)
         answer = {
           ...answer,
           text: await partsSaid(
             g,
             answer.text,
-            request.person ? { person: request.person } : undefined,
+            readerOf(request),
             at ? linkIn(hostUrl(host.env), at.slug) : undefined,
           ),
         }
