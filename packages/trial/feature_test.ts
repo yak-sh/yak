@@ -169,3 +169,18 @@ test('a need is met by any feature that does what was asked', () => {
   equal(met('component:wake', code('wake: due ? { at: due } : null')), true)
   equal(met('component:wake', code('wake: null')), false)
 })
+
+test('a component set on a row in code counts, and reading or comparing one does not', () => {
+  let write = (content: string) =>
+    call('app_files', { files: [{ path: 'worker.js', content }] })
+  let wakes = (content: string) => hits('component:wake', write(content))
+  equal(
+    [
+      "data.wake={at:new Date(next).toISOString(),every:'15m'};",
+      'row.wake = due ? { at: due } : null',
+      'if (row.wake == due) { stop() }',
+      'let { at } = row.wake',
+    ].map(wakes),
+    [true, true, false, false],
+  )
+})
