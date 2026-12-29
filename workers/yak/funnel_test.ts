@@ -246,6 +246,32 @@ test("each of the home page's calls to action sends its name when clicked", asyn
   assertEquals(views.points.map((p) => p.blobs![7]), names)
 })
 
+test("a home page's script says once that a person typed in its box, and never that the yak did", async () => {
+  let hears = new Map<string, (e: unknown) => void>()
+  let sent: string[][] = []
+  new Function(
+    ...SCRIPT,
+    'removeEventListener',
+    await Deno.readTextFile(new URL('./public/cta.js', import.meta.url)),
+  )(
+    (on: string, fn: (e: unknown) => void) => hears.set(on, fn),
+    { sendBeacon: (to: string, body: string) => !!sent.push([to, body]) },
+    fetch,
+    { pathname: '/', href: 'https://yaks.app/' },
+    parseHTML('<html></html>').document,
+    (on: string) => hears.delete(on),
+  )
+  sent.length = 0
+  let type = (name: string, isTrusted: boolean) =>
+    hears.get('input')?.({ target: { name }, isTrusted })
+  type('say', false)
+  type('email', true)
+  assertEquals(sent, [])
+  type('say', true)
+  type('say', true)
+  assertEquals(sent, [['https://yaks.app/api/typed', '/']])
+})
+
 test("signing in through the doors in a browser counts a person's steps, and a test account's apart", async () => {
   let k = await kernel()
   let signs = async (address: string) => {

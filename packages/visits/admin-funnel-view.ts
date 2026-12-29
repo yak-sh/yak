@@ -42,6 +42,7 @@ import {
   splitSays,
   STEPS,
   stopped,
+  TYPED_SINCE,
   UNTOLD,
   untold,
 } from './funnel.ts'
@@ -161,6 +162,7 @@ let DAY = 86_400_000
 // A stranger's way as the page draws it, each a step the funnel counts.
 let WAY = [
   ['Came', 'home_loaded'],
+  ['Typed', 'typed'],
   ['Started', 'started'],
   ['Built an app', 'first_app'],
   ['Signed up', 'signup'],
@@ -181,8 +183,16 @@ let earlier = (days: number) =>
     : `the ${days} days before`
 
 // What a step was in the period before, or nothing where that is not known:
-// visits were not told from our own before SORTED.
+// visits were not told from our own before SORTED, and typing was not counted
+// before TYPED_SINCE, which a window reaching past it says.
 let was = (f: Funnel, step: string, days: number) => {
+  if (step == 'typed') {
+    let since = Date.parse(TYPED_SINCE)
+    if (Date.parse(f.since) < since) {
+      return h(Fragment, null, 'Counted since ', when(TYPED_SINCE))
+    }
+    if (f.before && Date.parse(f.before.since) < since) return
+  }
   if (!f.before || (step == 'home_loaded' && f.before.steps[UNTOLD])) return
   return `${count(f.before.steps[step] ?? 0)} ${earlier(days)}`
 }

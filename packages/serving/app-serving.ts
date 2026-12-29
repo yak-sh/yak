@@ -1412,13 +1412,17 @@ export let appServing = <E extends ServingEnv>(
       // The home app's pages at its own address count the funnel's steps as they
       // do at the apex (apex.ts).
       if (
-        (path == '/api/click' || path == '/api/loaded') &&
+        ['/api/click', '/api/loaded', '/api/typed'].includes(path) &&
         platformSpace(space) && app.slug == HOME_APP
       ) {
         if (edge) return passed()
         let funnel = await import('@yaks/visits/funnel-step')
         let { takerOf } = await import('@yaks/visits/own-network')
-        let count = path == funnel.CLICKED ? funnel.clicked : funnel.loaded
+        let count = path == funnel.CLICKED
+          ? funnel.clicked
+          : path == funnel.TYPED
+          ? funnel.typed
+          : funnel.loaded
         return count(req, {
           env,
           taker: (req) =>

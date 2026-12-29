@@ -20,6 +20,7 @@ let f: Funnel = {
   ],
   steps: [
     step('home_loaded', 40),
+    step('typed', 7),
     step('started', 4),
     step('first_app', 2),
     step('signup', 1),
@@ -74,12 +75,16 @@ test('the funnel is drawn a step a bar, coming back apart, with each ad as itsel
   let text = document.querySelector('main')!.textContent!
   assertEquals(
     [...document.querySelectorAll('.Funnel_Label')].map((e) => e.textContent),
-    ['Came', 'Started', 'Built an app', 'Signed up', 'Paid'],
+    ['Came', 'Typed', 'Started', 'Built an app', 'Signed up', 'Paid'],
   )
   assertEquals(
     [...document.querySelectorAll('.Funnel_Note')].map((e) => e.textContent),
     [
       '0 the week before',
+      `Counted since ${
+        document.querySelectorAll('.Funnel_Note')[1].querySelector('time')!
+          .textContent
+      }`,
       '0 the week before',
       '0 the week before',
       '0 the week before',

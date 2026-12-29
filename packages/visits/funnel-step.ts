@@ -182,3 +182,28 @@ export let loaded = async (
   }
   return new Response(null, { status: 204 })
 }
+
+/** Where a home page's script (public/cta.js) posts that somebody began to
+ * type in its box. */
+export let TYPED = '/api/typed'
+
+/**
+ * Count somebody typing in a home page's box, before they send anything: a
+ * browser's post, from a page of ours, of the home page's own path, sent once
+ * a page at the first letters a person puts there. It says nothing of the
+ * words. Apart when it is no stranger's; any other post is answered alike and
+ * counts nothing.
+ */
+export let typed = async (
+  req: Request,
+  { env, taker, mount }: StepDoor,
+): Promise<Response> => {
+  if (req.method != 'POST') {
+    return Response.json({ error: 'method_not_allowed' }, { status: 405 })
+  }
+  let page = homeAt((await req.text()).slice(0, 80), mount)
+  if (page && ours(req, env)) {
+    step(env, 'typed', req, { page: page.name, taker: await taker(req) })
+  }
+  return new Response(null, { status: 204 })
+}

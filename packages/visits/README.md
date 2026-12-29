@@ -63,8 +63,9 @@ equal(classed(new Request('https://yaks.app/')), 'bot')
 - `funnel`: `Funnel`, yaks.app's own funnel as its admin route answers it,
   `funnelLines`, the lines a person reads it in, and `doorSays`, the way in
   apart from a home page opened earlier
-- `funnel-step`: `step` counts one step of it where it happens; `clicked` and
-  `loaded` answer what a page's own script posts, given whose the post is
+- `funnel-step`: `step` counts one step of it where it happens; `clicked`,
+  `loaded` and `typed` answer what a page's own script posts, given whose the
+  post is
 - `own-network`: `takerOf` says whose a step is: somebody signed in, a
   signed-out browser on a network the platform's owner was signed in on within a
   day, or, with neither, a stranger's

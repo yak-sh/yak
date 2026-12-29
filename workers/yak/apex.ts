@@ -534,10 +534,11 @@ export let routes = (env: Env): Passing[] => {
     // What breaks in the platform's own pages (page-report.ts).
     ...on(REPORT_PATH, (req) => pageReport.answer(req, env)),
     ...on(INTERACTION_PATH, (req) => pageReport.interactions(req, env)),
-    // A click on a home-page call to action (@yaks/visits/funnel-step), and a
-    // home page's visit, counted by its script.
+    // A click on a home-page call to action (@yaks/visits/funnel-step), a home
+    // page's visit, and typing in its box, counted by its script.
     ...on(funnel.CLICKED, (req) => funnel.clicked(req, stepping(env))),
     ...on(funnel.LOADED, (req) => funnel.loaded(req, stepping(env))),
+    ...on(funnel.TYPED, (req) => funnel.typed(req, stepping(env))),
     // A page's recording for replay (replays.ts).
     ...on(REPLAY, async (req) => (await import('./replays.ts')).door(req, env)),
     // The funnel as data for the box's admin_funnel tool (admin.ts).

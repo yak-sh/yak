@@ -255,6 +255,10 @@ export let stopped = (stages: FunnelCount[] = []): Stop | undefined =>
  * apart from a stranger's (./own-network.ts). */
 export let SORTED: string = '2026-12-24T07:00:00Z'
 
+/** When typing in the home page's box began to be counted (T-12204): before it
+ * a count of none says nothing. */
+export let TYPED_SINCE: string = '2026-12-29T12:15:00Z'
+
 /** The step a home page's visit from before SORTED is read as. */
 export let UNTOLD = 'home_loaded_untold' as const
 
@@ -413,6 +417,13 @@ export let STEPS = [
       "Home page visits before 2026-12-24 07:00 UTC, strangers' and our own signed-out browsers' together: nothing kept tells them apart",
   },
   { name: 'click', say: 'Calls to action clicked', of: 'home_loaded' },
+  // The first letters a person puts in the box, sent or not
+  // (./funnel-step.ts `typed`), counted since TYPED_SINCE.
+  {
+    name: 'typed',
+    say: "Strangers who typed in the home page's box",
+    of: 'home_loaded',
+  },
   {
     name: 'started',
     say: "Newcomers' builds begun in the home page's box",

@@ -6,7 +6,7 @@ import { analytics, dataset } from '../cloudflare/testing.ts'
 import { CTAS, funnelLines, SORTED, stopped, UNTOLD } from './funnel.ts'
 import { funnel, shaped } from './funnel-read.ts'
 import * as steps from './funnel-step.ts'
-import { LOADED, step, type Steps, type Who } from './funnel-step.ts'
+import { LOADED, step, type Steps, TYPED, type Who } from './funnel-step.ts'
 import { FUNNEL, isHome, type Visited } from './view-point.ts'
 
 // The doors as a stranger's page posts to them.
@@ -473,6 +473,33 @@ test("a home page's visit is counted by its own script, by the page it names and
     (await loaded(new Request(`https://yaks.app${LOADED}`), env)).status,
     405,
   )
+})
+
+test("typing in a home page's box is counted under the page and its visitor's campaign, and apart when it is no stranger's", async () => {
+  let views = dataset()
+  let env = { VIEWS: views }
+  let post = (
+    body: string,
+    headers: Record<string, string> = {},
+    taker?: 'signed_in',
+  ) =>
+    steps.typed(
+      new Request(`https://yaks.app${TYPED}`, beacon(body, headers)),
+      { env, taker: () => Promise.resolve(taker) },
+    )
+  await post('/organizations')
+  await post('/', {}, 'signed_in')
+  assertEquals(
+    views.points.splice(0).map((p) => [1, 5, 6, 8].map((i) => p.blobs![i])),
+    [
+      ['typed', 'browser', 'meta//pilot', 'organization'],
+      ['typed', 'signed_in', 'meta//pilot', 'ask'],
+    ],
+  )
+  await post('/pricing')
+  await post('/', { 'sec-fetch-site': 'cross-site' })
+  await post('/', { 'user-agent': 'Googlebot/2.1' })
+  assertEquals(views.points.length, 0)
 })
 
 test("a badge's or a line's follow is counted by its landing's script, on a home page or an app's own page, naming the app its address does", async () => {
