@@ -6,6 +6,7 @@ import {
   assetUrl,
   pageRoots,
   sheetImports,
+  sheetJoined,
   withPack,
 } from './asset-url.ts'
 import { releaseId } from '@yaks/platform/versions'
@@ -278,6 +279,9 @@ export let mapPolicy = async (
 // The page's loads moved the same way: each element's file, and an icon's.
 // A streamed page stops rewriting links after a <base>. A worker's page
 // moves only what the release holds, since the worker also answers its own routes.
+// `whole` says every reader of the page may read all the release's files, so a
+// sheet can load with its imports in it: a private app's worker decides that
+// file by file.
 export let released = (
   page: Response,
   at: string,
@@ -287,6 +291,7 @@ export let released = (
   holds?: (path: string) => boolean,
   assets: Assets = {},
   streamed = false,
+  whole = false,
 ): Response => {
   let id = releaseId(source)
   if (!id) return page
@@ -296,6 +301,9 @@ export let released = (
     decodeHTMLAttribute,
     streamed,
     (ref) => sheetImports(ref, at, bare, platformPath, base, holds, assets),
+    whole
+      ? (ref) => sheetJoined(ref, at, bare, platformPath, base, holds, assets)
+      : undefined,
   ).transform(page)
 }
 
@@ -371,7 +379,19 @@ export let weavePage = async (
   )
   let html = new Response(based(base, tags ? intoHead(own, tags) : own))
   let page = copyPage(
-    move ? released(html, at, bare, app.source, base, holds, assets) : html,
+    move
+      ? released(
+        html,
+        at,
+        bare,
+        app.source,
+        base,
+        holds,
+        assets,
+        false,
+        assetMode == 'all',
+      )
+      : html,
     copy,
     address,
     app.version ?? undefined,

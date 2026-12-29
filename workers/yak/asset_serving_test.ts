@@ -159,3 +159,26 @@ test('a private app icon from an older release revalidates on both domains', asy
     assertEquals(await file.text(), svg)
   }
 })
+
+test('a released page loads its stylesheet and what it imports as one file', async () => {
+  let { env, release } = await serving()
+  await release({
+    'index.html': '<head><link rel="stylesheet" href="ui/all.css"></head>',
+    'ui/all.css': "@import './a.css';.B{top:0}",
+    'ui/a.css': '.A{background:url(dot.svg)}',
+    'ui/dot.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  })
+  let html = await (await serve(visit('/cookbook/'), env)).text()
+  let href = /<link rel="stylesheet" href="([^"]+all\.css)">/.exec(html)![1]
+  assertEquals(html.includes('as="style"'), false)
+  let sheet = await serve(visit(href), env)
+  assertEquals(sheet.status, 200)
+  assertStringIncludes(sheet.headers.get('cache-control')!, 'immutable')
+  let css = await sheet.text()
+  assertMatch(css, /\.A\{[^}]*\}\s*\.B\{top:0\}/)
+  let dot = /url\(["']?([^"')]+)/.exec(css)![1]
+  let at = new URL(dot, new URL(href, 'https://a.test')).pathname
+  let picture = await serve(visit(at), env)
+  assertEquals(picture.status, 200)
+  await picture.body?.cancel()
+})

@@ -19,6 +19,7 @@ import {
   fingerprints,
   IMPORTS,
 } from '@yaks/platform/fingerprint'
+import { JOINED, joinedSheets } from '@yaks/platform/joined-sheets'
 import { type Hashed, ownAddress } from '@yaks/esbuild/hashed'
 import { rootOf, script, type Serving } from '@yaks/platform/file-rules'
 import {
@@ -233,6 +234,14 @@ let withAssets = async (
     prior,
     hashed?.modules,
   )
+  // Each sheet joined with what it imports, a file no address but its bytes'
+  // serves; those of the release these files came from go first.
+  for (let path of Object.keys(files)) {
+    if (path.startsWith(BUILT + JOINED)) delete files[path]
+  }
+  let joined = await joinedSheets(assets, read, write, prior)
+  for (let [path, { sha }] of Object.entries(joined)) files[BUILT + path] = sha
+  Object.assign(assets, joined)
   // What the pages' maps name for bare specifiers, a file of the release's
   // own that no address serves.
   if (hashed) {
@@ -278,9 +287,9 @@ let withAssets = async (
     ) => [path, { key: addressed(sha), sha }]),
   )
   for (let [path, asset] of Object.entries(assets)) {
-    let key = path == IMPORTS ||
+    let key = path == IMPORTS ? path : Object.hasOwn(joined, path) ||
         path.startsWith('__packages/') && Object.hasOwn(files, BUILT + path)
-      ? path.startsWith('__packages/') ? BUILT + path : path
+      ? BUILT + path
       : `${folder}/${path}`.slice(1)
     // A module's bytes at its own address are what its index makes of it, so
     // they name it to a cache or a worker handing them on.

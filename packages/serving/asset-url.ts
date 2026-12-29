@@ -16,6 +16,7 @@ import { heldIn, moduleHref, queried } from '@yaks/esbuild/file'
 import { script } from '@yaks/platform/file-rules'
 import { parse as lex } from 'es-module-lexer/js'
 import { cssUrls } from '@yaks/platform/css-urls'
+import { JOINED } from '@yaks/platform/joined-sheets'
 import { reached } from '@yaks/esbuild/file'
 
 /** Where a release asset's reference to the app's API belongs. A release
@@ -183,6 +184,27 @@ export let sheetImports = (
   return [...seen].map((path) =>
     `${mount}api/assets/${assets[path].sha}/${spelled(path)}`
   )
+}
+
+/** Where the sheet at `ref` is kept joined with all it imports
+ * (@yaks/platform/joined-sheets), or null where its release has none. */
+export let sheetJoined = (
+  ref: string,
+  mount: string,
+  bare: string,
+  reserved: (path: string) => boolean = () => false,
+  base: string = mount,
+  holds: (path: string) => boolean = () => true,
+  assets: Assets = {},
+): string | null => {
+  let found = localAsset(ref, mount, bare, reserved, base)
+  let path = found && decoded(found.path)
+  let at = JOINED + path
+  return path && holds(path) && Object.hasOwn(assets, at)
+    ? `${mount}api/assets/${assets[at].sha}/${spelled(at)}${found!.url.search}${
+      found!.url.hash
+    }`
+    : null
 }
 
 let ADDRESS = /^(?:\/|\.\.?\/)/
@@ -712,14 +734,16 @@ export let linked = (rel: string, as: string): boolean => {
 
 /** Point the page's subresources at their release. Inline CSS needs the
  * page's address even when a custom property is used by a release stylesheet.
- * After each stylesheet link comes a preload of each sheet `imports` says it
- * imports, under the link's own media. */
+ * A stylesheet link names its `joined` file where it has one. After any other
+ * comes a preload of each sheet `imports` says it imports, under the link's
+ * own media. */
 export let assetLoads = (
   rewrite: LinkRewriter,
   move: (ref: string) => string,
   decode: (attribute: string) => string,
   streamed: boolean,
   imports: (ref: string) => string[] = () => [],
+  joined: (ref: string) => string | null = () => null,
 ): LinkRewriter => {
   let based = false
   let asked = new Set<string>()
@@ -745,6 +769,10 @@ export let assetLoads = (
         let rel = el.getAttribute('rel') ?? ''
         if (!linked(rel, el.getAttribute('as') ?? '')) return
         let rels = rel.toLowerCase().split(/\s+/)
+        let whole = !based && rels.includes('stylesheet')
+          ? joined(decode(el.getAttribute('href')!))
+          : null
+        if (whole) return el.setAttribute('href', esc(whole))
         if (
           !based && rels.includes('stylesheet') &&
           !rels.includes('alternate') &&

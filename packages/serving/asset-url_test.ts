@@ -4,6 +4,7 @@ import {
   assetMaps,
   assetUrl,
   sheetImports,
+  sheetJoined,
   unfoundSaid,
   withPack,
 } from './asset-url.ts'
@@ -352,4 +353,23 @@ test("a preload keeps its stylesheet's media, and none is made for a sheet not i
       '<link rel="stylesheet" href="ui/base.css">',
     ]
   ) ok(!(await loaded(link)).includes('preload'), link)
+})
+
+test('a stylesheet link names its joined file, and no preloads', async () => {
+  let assets = { ...styled, '__sheets/ui/all.css': css('j') }
+  let at = (ref: string) =>
+    sheetJoined(ref, '/box/', '/box/', () => false, '/box/', () => true, assets)
+  let html = await assetLoads(
+    new HTMLRewriter(),
+    (ref) => ref,
+    (s) => s,
+    false,
+    () => ['no'],
+    at,
+  ).transform(new Response('<link rel="stylesheet" href="ui/all.css">')).text()
+  equal(
+    html,
+    '<link rel="stylesheet" href="/box/api/assets/j/__sheets/ui/all.css">',
+  )
+  equal(at('ui/theme.css'), null)
 })

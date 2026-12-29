@@ -32,6 +32,7 @@
     "./plans": "./plans.ts",
     "./asset-bytes": "./asset-bytes.ts",
     "./fingerprint": "./fingerprint.ts",
+    "./joined-sheets": "./joined-sheets.ts",
     "./directory-types": "./directory-types.ts",
     "./directory-row": "./directory-row.ts",
     "./app-answer": "./app-answer.ts",

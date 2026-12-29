@@ -364,6 +364,7 @@ export let appPages = <E extends PageEnv>(host: PagesHost<E>): AppPages<E> => {
         holds,
         assets,
         true,
+        sharedFiles(app),
       )
     }
     let original = new TextDecoder().decode(held)
@@ -412,6 +413,8 @@ export let appPages = <E extends PageEnv>(host: PagesHost<E>): AppPages<E> => {
       base,
       holds,
       assets,
+      false,
+      sharedFiles(app),
     )
   }
 

@@ -118,12 +118,14 @@ fetches them all in parallel with the page:
     <link rel="modulepreload" href="./view.js">
 
 **Stylesheet import chains.** A stylesheet's `@import` is found only after that
-stylesheet arrives. In a released app, yaks.app adds a preload to the page for
-each of the app's own stylesheets that a linked one imports, at any depth, so
-they arrive together and apply in the order you wrote. It leaves out an import
-from another site, one inside a `<style>` element, and a page with its own
-`<base>`. Write a local import without a query (`@import './card.css'`): one
-with a query is fetched twice.
+stylesheet arrives, and the page paints only once every one has. When an app is
+deployed, yaks.app writes the app's own stylesheets that a linked one imports
+into it, so the page loads one file with the rules in the order you wrote. It
+preloads the imports instead where it can't join them exactly, and on pages a
+private app's Worker answers. It leaves alone an import from another site, one
+inside a `<style>` element, and a page with its own `<base>`. Write a local
+import without a query (`@import './card.css'`): a preloaded one with a query is
+fetched twice.
 
 **Images.** Give each `<img>` its `width` and `height`, which `upload` returns
 and the image's `image` row keeps ([Files and Uploads](./files.md)), so the
