@@ -89,7 +89,7 @@ import { storeDesk } from '@yaks/mail/store-desk'
 import { storeRewind } from './store-rewind.ts'
 import { refusedWatch } from '@yaks/tracker/refused-watch'
 import { runsAs } from '@yaks/connector/app-command'
-import { callerStanding } from '@yaks/store/caller-standing'
+import { callerStanding, sighted } from '@yaks/store/caller-standing'
 import { kernelWrites } from '@yaks/store/kernel-writes'
 import { queryAnswers } from './query-answers.ts'
 import { rowsBought } from '@yaks/billing/rows-bought'
@@ -226,7 +226,7 @@ import {
   timeOf,
   yielded,
 } from '@yaks/durable-object/object-state'
-import { doors, type Effects, readDoors } from '@yaks/effects'
+import { doors, type Effects, PATHS, readDoors } from '@yaks/effects'
 import { standDoor } from '@yaks/tools/stand'
 import { turnDoor, type Turns } from '@yaks/session/turn-door'
 import { fields, find, indexedText, worded } from '@yaks/fts'
@@ -1340,6 +1340,11 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
       trusted: main
         ? {
           ...doors(() => this.#effects, saying),
+          // A read as a person is judged by what that person holds here.
+          [PATHS.scoped]: sighted(
+            readDoors[PATHS.scoped],
+            (opts) => this.#callers.sight(opts),
+          ),
           ...standDoor(() => this.#host),
           ...turnDoor(() => this.#modelTurns),
           ...faceDoor(() => this.#faces.work),

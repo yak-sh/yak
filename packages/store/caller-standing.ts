@@ -9,6 +9,8 @@ import {
   type Level,
   PASS,
   passOpen,
+  policy,
+  reads,
   roleLevel,
   roleRows,
 } from '@yaks/member'
@@ -73,6 +75,11 @@ export type CallerStanding = {
   read: (request: Request) => ReadOpts
   /** who an actor is in the app this store holds */
   inApp: (app: string, actor: Actor | undefined) => Promise<AppCaller>
+  /** A read's options with the standing of the person it is read as, where
+   * they name a person and no standing of theirs: none where that person may
+   * not read the app this store holds. Any other options are answered as
+   * given. */
+  sight: (opts: ReadOpts) => Promise<ReadOpts | undefined>
 }
 
 /** The standing of one store's callers, made with it. */
@@ -95,7 +102,7 @@ export let callerStanding = (host: CallerStandingHost): CallerStanding => {
     return v.roles ? { ...v, level: level(v.roles) } : v
   }
 
-  return {
+  let self: CallerStanding = {
     onBranch: (branch, work) => branched.run(branch, work),
     level,
     passesOpen: (eids) => {
@@ -145,5 +152,50 @@ export let callerStanding = (host: CallerStandingHost): CallerStanding => {
         : null
       return { held, person, level }
     },
+    sight: async (opts) => {
+      let { person, level, roles, passes, administrative } = opts
+      let app = host.app(), g = host.graph()
+      if (
+        !person || administrative || level != null || roles ||
+        passes?.length || !app || !g
+      ) return opts
+      let dir = host.directory()
+      let held = await dir.appAt(app)
+      if (!held) return undefined
+      let mode = await policy(g.storage).modeOf(app)
+      let { role, roles: named } = await self.standing(
+        dir,
+        held.space,
+        held.app,
+        person,
+        (role) => reads(mode, role),
+      )
+      return reads(mode, role)
+        ? { ...opts, level: role, ...named && { roles: named } }
+        : undefined
+    },
   }
+  return self
+}
+
+/** A worker's read under options (@yaks/effects `/effects/scoped`) as `serve`
+ * answers it, judged by `sight` first: a worker names only whom it reads as,
+ * so the store says what that person holds, and answers no rows where they
+ * may not read its app. */
+export let sighted = <G>(
+  serve: (request: Request, graph: G) => Promise<Response>,
+  sight: CallerStanding['sight'],
+) =>
+async (request: Request, graph: G): Promise<Response> => {
+  let asked = await request.json() as { opts?: ReadOpts }
+  let opts = await sight(asked.opts ?? {})
+  if (!opts) return Response.json([])
+  return await serve(
+    new Request(request.url, {
+      method: 'POST',
+      headers: request.headers,
+      body: JSON.stringify({ ...asked, opts }),
+    }),
+    graph,
+  )
 }
