@@ -44,8 +44,7 @@ test('the verified recipient gets their delivered box letters in the Operator hi
 test('the box does not read history for an unsigned request', async () => {
   let response = await route.handle(
     new Request(`https://box.example${PATH}`, {
-      method: 'POST',
-      body: JSON.stringify({ to: address }),
+      method: 'GET',
     }),
   )
   equal(response.status, 401)

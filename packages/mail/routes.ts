@@ -127,7 +127,7 @@ export let routes = (
     },
     ...(options.sentBridge
       ? [{
-        method: 'POST' as const,
+        method: 'GET' as const,
         path: SENT_PATH,
         handle: boxHistory(host.graph, () => options.sentBridge?.secret),
       }]

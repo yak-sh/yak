@@ -5,7 +5,7 @@ import { line } from '@yaks/query'
 import { opened, signed } from '@yaks/secrets/signed'
 import { sentTo, type Source } from './sent.ts'
 
-export let PATH: string = '/mail/resend/sent'
+export let PATH: string = '/mail/resend'
 let label = 'mail/sent/recipient'
 let emails = (
   handles: string[],
@@ -24,7 +24,7 @@ export let boxHistory = (
   secret: () => string | undefined,
 ): (req: Request) => Promise<Response> =>
 async (req) => {
-  if (req.method !== 'POST') return new Response(null, { status: 405, headers })
+  if (req.method !== 'GET') return new Response(null, { status: 405, headers })
   let key = secret()
   let token = req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1]
   let grant = key && token && token.length <= 4096
@@ -74,7 +74,7 @@ export let boxSource = (
           secret,
         )
         let response = await go(new URL(PATH, url), {
-          method: 'POST',
+          method: 'GET',
           headers: { authorization: `Bearer ${ticket}` },
           redirect: 'error',
         })

@@ -911,7 +911,7 @@ The host can lend named `correspondence` readers. The tools resolve local
 recipient IDs to addresses, ask the readers for matching sources, and use one
 history window and `seen` mark across all sources.
 
-A host can enable `POST /mail/resend/sent` with `sentBridge.secret` in the mail
+A host can enable `GET /mail/resend` with `sentBridge.secret` in the mail
 plugin. `@yaks/mail/sent-box` signs a short-lived ticket for a recipient the
 caller has verified. The route returns only delivered letters to that address,
 not arbitrary queries, drafts, attachments, or sign-in code letters.

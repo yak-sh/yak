@@ -198,11 +198,8 @@ Before the Operator writes to a verified email address or phone number on the
 account it serves, its message history includes yaks.app's platform emails and
 texts to that account. Sign-in and contact-code emails are excluded. Texts that
 carry a code record that a code was sent, not the code itself. Action links in
-platform messages are not included in the history.
-
-For a verified member, the Operator’s reply context includes available platform
-correspondence and letters sent to the member from the platform’s operations
-mailbox. Sign-in codes are excluded.
+platform messages are not included in the history. The history also includes
+letters delivered to the verified account from the operations mailbox.
 
 For the Operator's own `text_send` and `phone_send`, the Operator can check
 `text_status(id)` with the saved text id or request withdrawal with

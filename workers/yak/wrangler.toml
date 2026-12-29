@@ -761,7 +761,7 @@ database_id = "88b2e161-99bf-4777-ab6d-b18fcf66ca95"
 # cookie (lib/token.ts) and keys the sign-in code digests (signin.ts);
 # RESEND_WEBHOOK_SECRET verifies Resend's receipts at /mail/resend.
 # RESEND_BOX_BRIDGE_SECRET signs /mail/resend-box requests and recipient-scoped
-# correspondence requests to the configured BOX_SENT_URL's /mail/resend/sent.
+# correspondence requests to GET /mail/resend on BOX_SENT_URL.
 # The Resend credential for provisioning and retrieval stays on the box.
 # MAIL_TOKEN is Cloudflare Email Sending's,
 # for a deployment without MAIL_VIA. config.ts `posts` names the provider
