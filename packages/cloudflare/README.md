@@ -546,9 +546,11 @@ equal(scrub('API_TOKEN=abc123'), 'API_TOKEN=[redacted]')
 while that outage lasts, if `replayable(args)` says the command leaves the same
 state however often it runs; any other command runs once.
 `versionMessage(commit, began)` and `beganIn(message)` write and read the
-`began:` line a deploy door leaves on a version; `noted(message, ...lines)` adds
-lines, cutting the subject so that every line fits the 1,000 characters
-(`MESSAGE`) Cloudflare keeps of a message.
+`began:` line a deploy door leaves on a version, and `markIn(name, message)` any
+such line, among them `prepared:` (its assets were ready) and `bundled:` (its
+bundles were, so uploads could start); `noted(message, ...lines)` adds lines,
+cutting the subject so that every line fits the 1,000 characters (`MESSAGE`)
+Cloudflare keeps of a message.
 
 ```ts
 import {

@@ -331,7 +331,15 @@ export let versionMessage = (commit: string, began: Date): string =>
 
 /** When the deploy door began the deploy that made a version (ms), as its
  * message's `began:` line says; a version deployed before the line, nothing. */
-export let beganIn = (message?: string): number | undefined => {
-  let at = Date.parse(message?.match(/^began:(\S+)$/m)?.[1] ?? '')
+export let beganIn = (message?: string): number | undefined =>
+  markIn('began', message)
+
+/// markIn('bundled', 'a subject\nbundled:1970-01-01T00:00:01.000Z\ninputs:1') -> 1000
+/// markIn('bundled', 'a subject') -> undefined
+/** When a deploy reached the step `name` (ms), as the line of that name in its
+ * version's message says. */
+export let markIn = (name: string, message?: string): number | undefined => {
+  let line = message?.split('\n').find((l) => l.startsWith(`${name}:`))
+  let at = Date.parse(line?.slice(name.length + 1) ?? '')
   return Number.isFinite(at) ? at : undefined
 }

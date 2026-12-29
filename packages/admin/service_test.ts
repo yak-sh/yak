@@ -30,7 +30,7 @@ import {
 } from './service.ts'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { PENDING } from '@yaks/cloudflare/hook'
-import { versionMessage } from '@yaks/cloudflare/wrangler'
+import { noted, versionMessage } from '@yaks/cloudflare/wrangler'
 
 test('deploy catch-up reads versions with its vault token, not Wrangler’s sign-in', async () => {
   let vault = ramVault()
@@ -453,6 +453,26 @@ test('each deploy a look shows is timed once, and the head asks yaks.app once', 
   let [row] = await f.g.get([HEAD], ['deployed'])
   equal(row.deployed, {
     began: '2026-10-13T12:42:23.000Z',
+    live: '2026-10-13T12:43:23.000Z',
+  })
+})
+
+test('a deploy keeps when its assets and bundles were ready', async () => {
+  let f = deploys([60])
+  let said = f.doors.said
+  f.doors.said = async (version) =>
+    noted(
+      (await said(version))!,
+      'prepared:2026-10-13T12:42:43.000Z',
+      'bundled:2026-10-13T12:43:03.000Z',
+      'inputs:x',
+    )
+  await f.look()
+  let [row] = await f.g.get([HEAD], ['deployed'])
+  equal(row.deployed, {
+    began: '2026-10-13T12:42:23.000Z',
+    prepared: '2026-10-13T12:42:43.000Z',
+    bundled: '2026-10-13T12:43:03.000Z',
     live: '2026-10-13T12:43:23.000Z',
   })
 })

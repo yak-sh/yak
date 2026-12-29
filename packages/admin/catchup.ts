@@ -44,8 +44,9 @@
 // A look that reads what is live also times the deploys it shows: each
 // commit's first deployment, from the moment the deploy door began it in
 // Workers Builds to the moment yaks.app served it, kept on the commit as
-// `deployed{began, live}`. That is the part of a deploy this repo makes fast
-// or slow (bundling, installing, uploading). Before it, Builds may hold the
+// `deployed{began, prepared, bundled, live}`. That is the part of a deploy
+// this repo makes fast or slow (bundling, installing, uploading), and a report
+// says which part took how long. Before it, Builds may hold the
 // build: on 2026-11-03 0057e019 and 367ab6c4 waited 498 and 564 s for a build
 // environment and 27 to 87 s more for Cloudflare's clone and cache, then went
 // live 63 and 47 s after the door began. A wait we cannot shorten is no bug of
@@ -283,8 +284,15 @@ export let hookStuck = (head: Head, live: Live) =>
   )
 
 /** A deploy of main as the catch-up timed it: its commit, when the deploy
- * door began it, and when yaks.app first served it (ms). */
-export type Deployed = { sha: string; began: number; live: number }
+ * door began it, when its assets (`prepared`) and then its bundles (`bundled`)
+ * were ready, where its version says, and when yaks.app first served it (ms). */
+export type Deployed = {
+  sha: string
+  began: number
+  prepared?: number
+  bundled?: number
+  live: number
+}
 
 /** How many of main's latest deploys are judged together. One deploy says
  * little: of 58 on 2026-11-04, the deploy command to live took 31 to 96 s
@@ -302,6 +310,21 @@ export class Slow extends Error {
 }
 
 let seconds = (ms: number) => `${Math.round(ms / 1000)} s`
+
+/// parts([{ sha: 'a', began: 0, live: 9000 }]) -> ''
+/// parts([{ sha: 'a', began: 0, prepared: 2000, bundled: 5000, live: 9000 }]) -> ' By part, at the median of 1: assets 2 s, bundles 3 s, uploads and going live 4 s.'
+/** Where the deploys that say so spent their time. */
+export let parts = (rows: Deployed[]): string => {
+  let split = rows.flatMap(({ began, prepared, bundled, live }) =>
+    prepared == null || bundled == null
+      ? []
+      : [[prepared - began, bundled - prepared, live - bundled]]
+  )
+  if (!split.length) return ''
+  let typical = (i: number) => seconds(median(split.map((took) => took[i])))
+  return ` By part, at the median of ${split.length}: assets ${typical(0)}, ` +
+    `bundles ${typical(1)}, uploads and going live ${typical(2)}.`
+}
 
 /// let at = (s: number, i: number) => ({ sha: `${i}abcdef0`, began: i * 600_000, live: i * 600_000 + s * 1000 })
 /// slow([60, 70, 80].map(at), 3) -> undefined
@@ -321,7 +344,7 @@ export let slow = (rows: Deployed[], window = WINDOW, bound = SLOW) => {
     }. ` +
       `Newest first: ${
         latest.map((d) => `${short(d.sha)} ${seconds(took(d))}`).join(', ')
-      }`,
+      }${parts(latest) && '.' + parts(latest)}`,
   )
 }
 

@@ -66,7 +66,7 @@ import { token } from '@yaks/graph/sha256'
 import { Interrupted } from '@yaks/tools/errors'
 import type { Host } from '@yaks/host'
 import { sleep } from '@yaks/fp'
-import { beganIn } from '@yaks/cloudflare/wrangler'
+import { beganIn, markIn } from '@yaks/cloudflare/wrangler'
 import { WATCHED } from './watched.ts'
 import {
   BOUND,
@@ -789,12 +789,25 @@ let measure = async (
   for (let { sha, at, version } of fresh) {
     let said = await doors.said(version)
     let began = shaIn(said) == sha ? beganIn(said) : undefined
-    if (began != null && began <= at) timed.push({ sha, began, live: at })
+    if (began != null && began <= at) {
+      timed.push({
+        sha,
+        began,
+        prepared: markIn('prepared', said),
+        bundled: markIn('bundled', said),
+        live: at,
+      })
+    }
   }
   if (timed.length) {
     await g.apply(timed.map((d) => ({
       entity: { eid: d.sha },
-      deployed: { began: iso(d.began), live: iso(d.live) },
+      deployed: {
+        began: iso(d.began),
+        ...d.prepared != null && { prepared: iso(d.prepared) },
+        ...d.bundled != null && { bundled: iso(d.bundled) },
+        live: iso(d.live),
+      },
     })))
   }
   return timed
@@ -805,9 +818,13 @@ let latest = async (g: Graph): Promise<Deployed[]> =>
   (await g.read(line`.deployed .order=-deployed.live .limit=${WINDOW}`))
     .map((row) => {
       let d = row.deployed as Comp
+      let at = (value: unknown) =>
+        value == null ? undefined : Date.parse(String(value))
       return {
         sha: row.entity.eid,
         began: Date.parse(String(d.began)),
+        prepared: at(d.prepared),
+        bundled: at(d.bundled),
         live: Date.parse(String(d.live)),
       }
     })

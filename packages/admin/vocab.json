@@ -69,6 +69,18 @@
           "format": "date-time",
           "description": "when the deploy door (workers/yak/wrangler.ts) began the deploy, as the `began:` line of the live version's message says"
         },
+        "prepared": {
+          "$id": "urn:uuid:c18268de-4430-49b8-9dce-46cbf84fde98",
+          "type": "string",
+          "format": "date-time",
+          "description": "when the assets its bundles read were ready, as the message's `prepared:` line says; absent on a version made before the line"
+        },
+        "bundled": {
+          "$id": "urn:uuid:12b81258-965d-44ed-9bb0-feef96f71c51",
+          "type": "string",
+          "format": "date-time",
+          "description": "when its bundles were ready and its uploads could start, as the message's `bundled:` line says; absent on a version made before the line"
+        },
         "live": {
           "$id": "urn:uuid:37ce790e-3b75-4d30-8895-460accb8be0a",
           "type": "string",

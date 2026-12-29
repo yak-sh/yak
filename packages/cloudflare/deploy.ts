@@ -64,6 +64,7 @@ import {
   command,
   DEPLOY_ATTEMPTS,
   logged,
+  noted,
   retried,
   type StepResult,
   versionMessage,
@@ -437,6 +438,8 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
   let { spawned, signal } = processes(root, wrangler)
   let made = door.prepare()
   let ready = early(made.dependencies)
+  let prepared: Date | undefined
+  early(made.main.then(() => prepared = new Date()))
   let look = deploy && !argv.includes('--dry-run')
     ? guard(() =>
       seen(root, ready.then(() => commits(read, 'wrangler.toml', envs(argv))))
@@ -563,6 +566,7 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
   // Nothing waits for source maps but the removal of the bundles they are in.
   let mapped: Promise<unknown>[] = []
   let hosted = async (it: Built): Promise<string[]> => {
+    let bundledAt = new Date()
     let own = together(['main', ...it.hosts.map(({ kind }) => kind)])
     own.all.then((ok) => accepted.done('main', ok))
     let ready = async (name: string) => {
@@ -575,7 +579,18 @@ export let wrangle = async (door: Door, args: string[]): Promise<number> => {
         throw error
       })
     let step = async () => {
-      let args = await mainStep(door, argv, it, read)
+      // The version says when its assets and bundles were ready, so a slow
+      // deploy names its slow part (@yaks/admin catchup.ts `slow`).
+      let marked = [...argv]
+      let said = marked.indexOf('--message') + 1
+      if (said && prepared) {
+        marked[said] = noted(
+          marked[said],
+          `prepared:${prepared.toISOString()}`,
+          `bundled:${bundledAt.toISOString()}`,
+        )
+      }
+      let args = await mainStep(door, marked, it, read)
       let archived: Promise<unknown> | undefined
       // Its upload starts now, beside what is kept for it. It goes live at its
       // turn, after the hosts, and only once its browser modules are kept.
