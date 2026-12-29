@@ -108,16 +108,21 @@ export let lasted = (ms: number): string => {
 
 // ICU formatters are lazy: loading the kit never loads locale data.
 let formats = new Map<string, Intl.DateTimeFormat>()
-let formatted = (iso: string, clock: boolean, timeZone?: string): string => {
+let formatted = (
+  iso: string,
+  clock: boolean,
+  timeZone?: string,
+  year = true,
+): string => {
   let at = new Date(iso)
   if (!Number.isFinite(+at)) return ''
-  let key = `${clock}:${timeZone ?? ''}`
+  let key = `${clock}:${year}:${timeZone ?? ''}`
   let format = formats.get(key)
   if (!format) {
     format = new Intl.DateTimeFormat('en-US', {
       month: 'short',
       day: 'numeric',
-      year: 'numeric',
+      ...(year ? { year: 'numeric' } as const : {}),
       timeZone,
       ...(clock
         ? { hour: 'numeric', minute: '2-digit', hour12: true } as const
@@ -148,27 +153,33 @@ export let day = (iso: string, timeZone?: string): string =>
 export let pretty = (iso?: string | null, timeZone?: string): string =>
   iso ? formatted(iso, true, timeZone) : ''
 
-/** How a time is said: read at when, as its day, how long since it, or its
- * age short, in which zone. */
+/** How a time is said: read at when, as its day, as its moment in full, how
+ * long since it, or its age short, in which zone. */
 export type Face = {
   now?: number
   written?: boolean
+  exact?: boolean
   lasting?: boolean
   short?: boolean
   timeZone?: string
 }
 
-/** What a time says at `now`: its age, its day when written, how long since
- * it when lasting, or its age in a letter when short (`3d ago`). */
+/** What a time says at `now`: its age, its day when written, its day and
+ * clock when exact (with no year when short too), how long since it when
+ * lasting, or its age in a letter when short (`3d ago`). */
 /// said('2026-11-06T15:42:00Z', { now: 1794238920000 }) -> '3 days ago'
 /// said('2026-11-06T15:42:00Z', { now: 1794238920000, lasting: true }) -> '3d 0h'
 /// said('2026-11-06T15:42:00Z', { now: 1794238920000, short: true }) -> '3d ago'
+/// said('2026-11-06T15:42:00Z', { exact: true, timeZone: 'UTC' }) -> 'Nov 6th, 2026, 3:42 PM'
+/// said('2026-11-06T15:42:00Z', { exact: true, short: true, timeZone: 'UTC' }) -> 'Nov 6th, 3:42 PM'
 export let said = (
   at: string,
-  { now = Date.now(), written, lasting, short, timeZone }: Face,
+  { now = Date.now(), written, exact, lasting, short, timeZone }: Face,
 ): string =>
   written
     ? day(at, timeZone)
+    : exact
+    ? formatted(at, true, timeZone, !short)
     : lasting
     ? lasted(now - Date.parse(at))
     : short

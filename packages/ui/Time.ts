@@ -1,4 +1,4 @@
-/** A date's shared face: its age, its day, or how long since it, with the
+/** A date's shared face: its age, its day, its moment, or how long since it, with the
  * full timestamp in a kit tooltip.
  * @module
  */
@@ -14,8 +14,9 @@ import type { Colors, Specimen } from './theme.ts'
 export { DrawnAt, useNow } from './clock.ts'
 
 /** The moment and, for a controlled rendering, the clock it is read against.
- * `written` says its day instead of its age, `lasting` how long it has
- * been since, and `short` its age in a letter (`2d ago`). */
+ * `written` says its day instead of its age, `exact` its day and clock on the
+ * reader's own clock, `lasting` how long it has been since, and `short` its age
+ * in a letter (`2d ago`), or an exact moment without its year. */
 export type TimeProps = Props & Face & {
   clock?: Clock
   at?: string | null
@@ -28,6 +29,7 @@ export let time = <N>(
     at,
     now,
     written,
+    exact,
     lasting,
     short,
     timeZone,
@@ -38,7 +40,7 @@ export let time = <N>(
     ...props
   }: TimeProps,
 ): N | null => {
-  let face = { now, written, lasting, short, timeZone }
+  let face = { now, written, exact, lasting, short, timeZone }
   let full = at ? tip(at, face) : ''
   return at && full
     ? h('time', {
@@ -49,7 +51,8 @@ export let time = <N>(
       'data-zone': timeZone,
       tabIndex: props.tabIndex ?? 0,
       'data-tip': full,
-      'data-relative': written || lasting ? undefined : '',
+      'data-relative': written || exact || lasting ? undefined : '',
+      'data-exact': exact && !written ? '' : undefined,
       'data-lasting': lasting ? '' : undefined,
       // A duration counts up by itself, every second.
       [MOVES]: lasting ? '' : undefined,
@@ -67,10 +70,10 @@ export let Time: FunctionComponent<TimeProps> = (props) => {
 
 /** What it is, in a line. */
 export let description =
-  'An ago date, a day or a duration, with its full timestamp in a tooltip.'
+  'An ago date, a day, an exact moment or a duration, with its full timestamp in a tooltip.'
 /** The surrounding line owns its size and colour. */
 export let sheet = (_c: Colors): Sheet => ({})
-/** An age, a written date, a duration and a short age. */
+/** An age, a written date, an exact moment, a duration and a short age. */
 export let specimens = (): Specimen[] => [
   [
     'Time',
@@ -87,6 +90,23 @@ export let specimens = (): Specimen[] => [
       now: 1794238920000,
       timeZone: 'UTC',
       written: true,
+    }),
+  ],
+  [
+    'Time, exact',
+    h(Time, {
+      at: '2026-11-06T15:42:00Z',
+      timeZone: 'UTC',
+      exact: true,
+    }),
+  ],
+  [
+    'Time, exact, short',
+    h(Time, {
+      at: '2026-11-06T15:42:00Z',
+      timeZone: 'UTC',
+      exact: true,
+      short: true,
     }),
   ],
   [

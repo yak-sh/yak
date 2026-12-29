@@ -1,7 +1,7 @@
 /**
- * The admin's Funnel page, drawn: how far strangers got as a funnel, each
- * step against the period before; the steps by day, with a mark where
- * something changed; each ad as itself beside what it cost and what its
+ * The admin's Funnel page, drawn: how many took each step of a stranger's
+ * way, against the period before; who came back, apart; the visits by day,
+ * with a mark where something changed; each ad as itself beside what it cost and what its
  * visitors did here; every source in one table; who signed up and the
  * sessions recorded; who was left out, in a line; and every count the
  * funnel keeps, folded under the last line.
@@ -19,6 +19,7 @@ import {
   More,
   Notice,
   Table,
+  Time,
 } from '@yaks/ui/parts'
 import { Report } from '@yaks/ui/Report'
 import { Rows } from '@yaks/ui/Rows'
@@ -100,7 +101,7 @@ let counts = (f: Funnel) =>
   h(
     Fragment,
     null,
-    section(`How far strangers got since ${day(f.since, 'UTC')}`, way(f)),
+    section('How far strangers got', way(f)),
     section(
       'Each step',
       f.steps.map((s) => [
@@ -156,8 +157,6 @@ export type FunnelMore = {
 }
 
 let DAY = 86_400_000
-// Under this many visits, a share says little.
-let FEW = 30
 
 // A stranger's way as the page draws it, each a step the funnel counts.
 let WAY = [
@@ -165,57 +164,50 @@ let WAY = [
   ['Started', 'started'],
   ['Built an app', 'first_app'],
   ['Signed up', 'signup'],
-  ['Came back', 'returned'],
   ['Paid', 'paid'],
 ] as const
 
 let n = (f: Funnel, step: string) => f.steps.find((s) => s.name == step)?.n ?? 0
 
-let when = (at: string) => `${day(at, 'UTC')} ${at.slice(11, 16)} UTC`
-// A moment short enough for a line of a list on a phone.
-let brief = (at: string) =>
-  `${
-    new Date(at).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      timeZone: 'UTC',
-    })
-  }, ${at.slice(11, 16)} UTC`
+// A moment on the reader's own clock, short enough for a line on a phone.
+let when = (at: string) => h(Time, { at, exact: true, short: true })
 
-// The funnel, drawn: each step's share of the widest as its bar, and under
-// it its share of the step before, never more than the whole of it, and
-// what it was in the period before.
-let drawn = (f: Funnel) => {
+// The period before the window, in words.
+let earlier = (days: number) =>
+  days == 1
+    ? 'the day before'
+    : days == 7
+    ? 'the week before'
+    : `the ${days} days before`
+
+// What a step was in the period before, or nothing where that is not known:
+// visits were not told from our own before SORTED.
+let was = (f: Funnel, step: string, days: number) => {
+  if (!f.before || (step == 'home_loaded' && f.before.steps[UNTOLD])) return
+  return `${count(f.before.steps[step] ?? 0)} ${earlier(days)}`
+}
+
+// The steps, a bar each as wide as its share of the widest. Nothing joins one
+// step to another, so no bar says a share of the one above it.
+let drawn = (f: Funnel, days: number) => {
   let top = Math.max(1, ...WAY.map(([, step]) => n(f, step)))
-  let came = n(f, 'home_loaded')
   return h(
     Report,
     {
       title: 'Strangers',
-      subtitle: `Since ${day(f.since, 'UTC')}`,
-      actions: h(
-        Report.Total,
-        null,
-        `${count(came)} `,
-        h(Report.Unit, null, came == 1 ? 'visit' : 'visits'),
-      ),
+      subtitle: h('span', null, 'Since ', when(f.since)),
     },
     h(
+      'p',
+      null,
+      'Each bar counts everyone who took that step in this period, so the bars are not one group of people. Paid counts each confirmed plan payment once, renewals included, and no trials, comps or tests.',
+    ),
+    h(
       Drawn,
-      { 'aria-label': 'How far strangers got' },
-      WAY.map(([say, step], i) => {
+      { 'aria-label': 'How many took each step' },
+      WAY.map(([say, step]) => {
         let here = n(f, step)
-        let prior = i ? n(f, WAY[i - 1][1]) : 0
-        // The period before had no visits told from our own before SORTED.
-        let was = !f.before || (step == 'home_loaded' && f.before.steps[UNTOLD])
-          ? undefined
-          : f.before.steps[step] ?? 0
-        let note = [
-          i && here && prior && here <= prior
-            ? `${pct(here / prior)} of ${WAY[i - 1][0].toLowerCase()}`
-            : null,
-          was == null || (!was && !here) ? null : `${count(was)} before`,
-        ].filter(Boolean).join(' · ')
+        let note = was(f, step, days)
         return h(
           Drawn.Step,
           { key: step, share: here / top },
@@ -232,15 +224,24 @@ let drawn = (f: Funnel) => {
         )
       }),
     ),
-    came < FEW
-      ? h(
-        Notice,
-        null,
-        `${count(came)} ${
-          came == 1 ? 'visit is' : 'visits are'
-        } too few for a share to mean anything.`,
-      )
-      : null,
+  )
+}
+
+// Who came back, apart from the steps: most of them first came before.
+let back = (f: Funnel, days: number) => {
+  let note = was(f, 'returned', days)
+  return h(
+    Report,
+    {
+      title: 'Came back',
+      subtitle: note,
+      actions: h(Report.Total, null, count(n(f, 'returned'))),
+    },
+    h(
+      'p',
+      null,
+      'Times somebody with an account came back a day or more after they were last here, whenever they signed up.',
+    ),
   )
 }
 
@@ -269,8 +270,8 @@ let changes = (f: Funnel, ads: AdReport[]) => {
     .sort((a, b) => a.at.localeCompare(b.at))
 }
 
-// The steps by day: visits a column a day with a line through each day
-// something changed, what changed under it, then each step's own line.
+// The visits by day: a column a day with a line through each day something
+// changed, and what changed under it.
 let days = (f: Funnel, ads: AdReport[]) => {
   let d = f.daily
   if (!d) return null
@@ -281,7 +282,7 @@ let days = (f: Funnel, ads: AdReport[]) => {
   let last = new Date(Date.parse(d.from) + (length - 1) * DAY).toISOString()
   return h(
     Report,
-    { title: 'By day', subtitle: `Since ${day(d.from, 'UTC')}` },
+    { title: 'Visits by day', subtitle: 'Each day is a UTC day' },
     h(
       Report.Plot,
       null,
@@ -314,28 +315,11 @@ let days = (f: Funnel, ads: AdReport[]) => {
             Report.Item,
             { key: c.say },
             h(Report.Label, null, c.say),
-            h(Report.Value, null, brief(c.at)),
+            h(Report.Value, null, when(c.at)),
           )
         ),
       )
       : null,
-    h(
-      Metrics,
-      { mod: 'plain' },
-      WAY.slice(1).map(([say, step]) =>
-        h(
-          Metrics.Item,
-          { key: step },
-          h(Metrics.Value, null, count(of(step).reduce((a, b) => a + b, 0))),
-          h(Metrics.Label, null, say),
-          h(
-            Metrics.Note,
-            null,
-            sparkline(h as never, { from: d.from, values: of(step) }) as never,
-          ),
-        )
-      ),
-    ),
   )
 }
 
@@ -425,7 +409,7 @@ let network = (f: Funnel, r: AdReport) => {
     }),
     r.at && !r.ads.length ? h(Notice, null, 'No ads yet.') : null,
     r.at
-      ? h(Notice, null, `${r.title}'s numbers, read ${when(r.at)}.`)
+      ? h(Notice, null, `${r.title}'s numbers, read `, when(r.at), '.')
       : !r.failed &&
         h(
           Notice,
@@ -600,7 +584,7 @@ let who = (more: FunnelMore) => {
           `${ADMIN}/people?q=${encodeURIComponent(p.who)}`,
           p.who,
           cameSays(p),
-          day(p.at, 'UTC'),
+          when(p.at),
         )
       ))
       : h(Notice, null, 'Nobody signed up.'),
@@ -609,7 +593,7 @@ let who = (more: FunnelMore) => {
         ...sessions.map((s) =>
           linkedRow(
             `${ADMIN}/replays/${s.session}`,
-            when(s.at),
+            h(Time, { at: s.at, exact: true, short: true, tabIndex: -1 }),
             s.paths.join(' → '),
             s.width < 768 ? 'Phone' : 'Desktop',
           )
@@ -645,11 +629,12 @@ let leftOut = (f: Funnel) => {
   )
 }
 
-let page = (f: Funnel, more: FunnelMore) =>
+let page = (f: Funnel, window: number, more: FunnelMore) =>
   h(
     Stack,
     null,
-    drawn(f),
+    drawn(f, window),
+    back(f, window),
     days(f, more.ads ?? []),
     (more.ads ?? []).map((r) => network(f, r)),
     sourceTable(f, more.ads ?? []),
@@ -702,6 +687,6 @@ export let funnelView = (
     f instanceof Error
       ? empty(`The counts could not be read: ${f.message}`)
       : f
-      ? page(f, more)
+      ? page(f, days, more)
       : empty(NOT_ON),
   )

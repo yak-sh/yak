@@ -41,6 +41,19 @@ test('the hosted page refreshes ages and durations and keeps written calendar da
   equal(lasting.textContent, '3m 16s')
 })
 
+test("an exact moment is said on the reader's clock", () => {
+  let { document } = parseHTML(
+    `<html><body>${
+      markup(h(Time, { at, exact: true, short: true, timeZone: 'UTC' }))
+    }</body></html>`,
+  )
+  let time = document.querySelector('time')!
+  equal(time.textContent, 'Nov 6th, 3:42 PM')
+  time.setAttribute('data-zone', 'America/Detroit')
+  dates(document as unknown as Document, now)
+  equal(time.textContent, 'Nov 6th, 10:42 AM')
+})
+
 test('a time the server draws again has its tip said again', () => {
   let [ago] = document.querySelectorAll('time')
   dates(document as unknown as Document, now)

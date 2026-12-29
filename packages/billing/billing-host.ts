@@ -35,6 +35,8 @@ export type BillingDirectory = {
   owners: (space: Space) => Promise<string[]>
   role: (space: Space, person: string) => Promise<Role | null>
   emailAt: (person: string) => Promise<string | null>
+  /** which of these people are test accounts */
+  bots: (people: string[]) => Promise<Set<string>>
   read: (query: Line) => Promise<Bundle[]>
   stamp: (
     patch: { entities: Bundle[] },
@@ -63,7 +65,10 @@ export type Billing = Host & Crediting & {
   step: (
     name: Step,
     req?: Request,
-    about?: { who?: string | null | readonly (string | null)[] },
+    about?: {
+      who?: string | null | readonly (string | null)[]
+      test?: boolean
+    },
   ) => void
   /** tell the platform's owners, after the request is answered */
   told: (

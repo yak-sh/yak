@@ -1686,6 +1686,23 @@
       },
       "wire": false
     },
+    "payment_counted": {
+      "$id": "urn:uuid:9f7f9afe-0343-4aea-931e-7ad49480b9ed",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "description": "the mark that one paid plan invoice is counted in the platform's funnel, so the payment provider telling of it again counts nothing. Its eid is derived from the invoice's id, and it says nothing of who paid.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:dc957b83-75db-4b00-b4b8-aca61e45c009",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the provider said the invoice was paid"
+        }
+      }
+    },
     "plan_payment": {
       "$id": "urn:uuid:2397abca-8435-411f-a2e0-2541df732310",
       "component": true,

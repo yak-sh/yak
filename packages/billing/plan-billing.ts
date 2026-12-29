@@ -96,6 +96,7 @@ import { type Metered, OVERAGE, unbilled } from './meter.ts'
 import { defect } from '@yaks/workerd/defects'
 import * as news from '@yaks/mail/owner-news'
 import { planPaid, planStopped } from './plan-news.ts'
+import { countInvoice, received } from './counted-payment.ts'
 
 // The space a subscription is about. The subscription's own tags are the
 // answer we put there at checkout, so they are the one that always works; the
@@ -577,6 +578,9 @@ export let apply = async (host: Billing, heard: Changed): Promise<string> => {
           sub.per,
           payment,
         ))
+      if (received(heard, payment)) {
+        await countInvoice(host, owners, payment.invoice, heard.at)
+      }
     }
   }
   return did
@@ -653,13 +657,6 @@ let follow = async (
       space.plan,
       next,
     ))
-  // Counted with no request, for the space's owners: the provider's delivery
-  // says nothing of the person who paid.
-  if (bought(space.plan, next)) {
-    host.step('paid', undefined, {
-      who: await Promise.all(owners.map((p) => dir.emailAt(p))),
-    })
-  }
   if (paid(next.tier)) {
     await granted(host, dir, space, {
       subscribed: bought(space.plan, next),

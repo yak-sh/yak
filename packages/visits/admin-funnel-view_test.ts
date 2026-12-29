@@ -67,24 +67,23 @@ let ads = [{
   }],
 }]
 
-test('the funnel is drawn a step a bar, never over the whole of a step, with each ad as itself and what it cost', () => {
+test('the funnel is drawn a step a bar, coming back apart, with each ad as itself and what it cost', () => {
   let { document } = parseHTML(
     `<main>${markup(funnelView(f, 7, { ads }))}</main>`,
   )
   let text = document.querySelector('main')!.textContent!
   assertEquals(
     [...document.querySelectorAll('.Funnel_Label')].map((e) => e.textContent),
-    ['Came', 'Started', 'Built an app', 'Signed up', 'Came back', 'Paid'],
+    ['Came', 'Started', 'Built an app', 'Signed up', 'Paid'],
   )
-  // Three came back and two built: no share is said of it.
   assertEquals(
     [...document.querySelectorAll('.Funnel_Note')].map((e) => e.textContent),
     [
-      '0 before',
-      '10% of came · 0 before',
-      '50% of started · 0 before',
-      '50% of built an app · 0 before',
-      '6 before',
+      '0 the week before',
+      '0 the week before',
+      '0 the week before',
+      '0 the week before',
+      '0 the week before',
     ],
   )
   // Nor in the counts folded under the last line.
@@ -97,8 +96,16 @@ test('the funnel is drawn a step a bar, never over the whole of a step, with eac
     document.querySelector('.Funnel_Picture')?.getAttribute('src'),
     'https://pbs.twimg.com/media/a.jpg',
   )
+  // Each moment is one the page's script says again on the reader's clock.
+  assertEquals(
+    document.querySelectorAll('time[data-exact]').length,
+    document.querySelectorAll('time').length,
+  )
+  assertEquals(text.includes(' UTC.'), false)
   for (
     let said of [
+      '6 the week before',
+      'Each bar counts everyone who took that step in this period',
       'Describe your game to Yaks.',
       '$2.00',
       '$0.25',

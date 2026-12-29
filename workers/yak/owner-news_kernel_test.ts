@@ -19,6 +19,7 @@ import {
   WEBHOOK_SECRET,
 } from './probe.ts'
 import { delivered, fakeSub } from '@yaks/stripe/testing'
+import { FUNNEL } from '@yaks/visits/view-point'
 import { events } from '../../packages/operator/testing-events.ts'
 
 let k = await kernel()
@@ -96,6 +97,7 @@ test('paid invoices and refunds reach the owner independently of plan state', as
     let sub = fakeSub(tags, { items: { data: [{ price: legacy }] } })
     let bill = (id: string, reason: string, cents: number, price: string) => ({
       id,
+      livemode: true,
       billing_reason: reason,
       amount_paid: cents,
       total: 1200,
@@ -205,6 +207,13 @@ test('paid invoices and refunds reach the owner independently of plan state', as
       await heard(k),
       `renewed the Pro plan for ${slug}: $0 charged (billed per year)`,
     )
+
+    // The funnel counts the three invoices money was paid on, once each: not
+    // the plan's changes, the invoice told twice again, nor the free one.
+    let counted = k.views.points.filter((p) =>
+      p.indexes?.[0] == FUNNEL && p.blobs![1] == 'paid'
+    )
+    assertEquals(counted.length, 3)
 
     let refund = {
       id: 're_partial',

@@ -294,7 +294,7 @@ let split = (s: FunnelSplit) => `  ${s.name}: ${splitSays(s)}`
  *   steps: [
  *     { name: 'home', say: 'Home page visits', n: 40 },
  *     { name: 'click', say: 'Calls to action clicked', n: 10, share: 0.25, of: 'home' },
- *     { name: 'paid', say: 'Plans bought', n: 0 },
+ *     { name: 'paid', say: 'Plan payments', n: 0 },
  *   ],
  *   apart: [{ client: 'test', step: 'signup', n: 2 }],
  *   from: [], buttons: [], campaigns: [], variants: [],
@@ -308,7 +308,7 @@ let split = (s: FunnelSplit) => `  ${s.name}: ${splitSays(s)}`
  *   'People since 2026-11-07T00:00:00.000Z:',
  *   '  Home page visits: 40',
  *   '  Calls to action clicked: 10 (25% of home)',
- *   '  Plans bought: 0',
+ *   '  Plan payments: 0',
  *   'Not strangers, counted apart:',
  *   '  test signup: 2',
  * ])
@@ -454,7 +454,9 @@ export let STEPS = [
   { name: 'first_app', say: "Spaces' first apps", of: 'signup' },
   { name: 'first_deploy', say: "Apps' first deploys", of: 'first_app' },
   { name: 'checkout', say: 'Checkouts started', of: 'signup' },
-  { name: 'paid', say: 'Plans bought', of: 'checkout' },
+  // Money received for a plan, once a payment, renewals included, so it is no
+  // share of the checkouts (@yaks/billing/counted-payment).
+  { name: 'paid', say: 'Plan payments' },
   // A trial's clock stopping while its owners were away, starting again when
   // they came back, ending, and its space subscribing (D-476, trial.ts and
   // plan-billing.ts `granted`). Where each trial stands now is admin_funnel's

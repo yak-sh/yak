@@ -11,6 +11,7 @@ import { paid, planTier } from '@yaks/platform/plans'
 import { Stale } from '@yaks/graph/errors'
 import { type OwnerDoors, refusal as json } from './owner-doors.ts'
 import { granted } from './plan-billing.ts'
+import { countPayment } from './counted-payment.ts'
 
 export let planDoor = async (
   req: Request,
@@ -73,6 +74,7 @@ export let planDoor = async (
           },
         ))
     }
+    await countPayment(host, owners)
     return shown()
   }
   let given = givenPlan(space, {

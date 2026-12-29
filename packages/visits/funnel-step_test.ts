@@ -272,10 +272,10 @@ test('the funnel reads each step, a share of the one it follows, and where visit
     assertEquals(of.signed_in.share, 0)
     // A share of a step nobody took is no share at all.
     assertEquals(of.signup, { name: 'signup', say: 'Sign-ups', n: 8 })
-    // A checkout is a share of the sign-ups, and a plan bought of the
-    // checkouts.
+    // A checkout is a share of the sign-ups; payments, renewals among them,
+    // are a share of nothing.
     assertEquals(of.checkout.share, 0.5)
-    assertEquals(of.paid.share, 0.25)
+    assertEquals([of.paid.n, of.paid.share], [1, undefined])
     assertEquals(f.from, [{ site: 'news.example.com', n: 3 }])
     // A button the page no longer has is no call to action.
     assertEquals(f.buttons, [

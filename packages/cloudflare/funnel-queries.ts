@@ -109,7 +109,18 @@ let whoOf = (check: string) =>
     col(CLIENT),
   )
 
+/** The second two deliveries of one plan payment were each written as `paid`,
+ * before a payment was counted by its invoice (T-12247). A point is never
+ * rewritten, so each is read as half. Once it is further back than a step is
+ * kept, it goes. */
+let TWICE = written('paid', '2026-12-18T15:35:04Z')
+
 let N = as(COUNT, 'n')
+// The count where payments are among the steps.
+let ONCE = as(
+  fn('sum', op('/', col('_sample_interval'), fn('if', TWICE, lit(2), lit(1)))),
+  'n',
+)
 let busiest = [desc(col('n'))]
 let said = (blob: string) => ne(col(blob), lit(''))
 
@@ -174,7 +185,7 @@ export let queries = (
   /** How many times people took each step from `since`. */
   let counts = (since: Date, dataset = DATASET) =>
     select({
-      cols: [as(STEP, 'step'), N],
+      cols: [as(STEP, 'step'), ONCE],
       ...over(since, dataset),
       group: [col('step')],
     })
@@ -260,7 +271,7 @@ export let queries = (
 
   let between = (since: Date, until: Date, dataset = DATASET) =>
     select({
-      cols: [as(STEP, 'step'), N],
+      cols: [as(STEP, 'step'), ONCE],
       ...over(since, dataset, people, lt(col('timestamp'), second(until))),
       group: [col('step')],
     })
@@ -268,7 +279,7 @@ export let queries = (
   /** How many times people took each step on each UTC day from `since`. */
   let daily = (since: Date, dataset = DATASET) =>
     select({
-      cols: [DAY, as(STEP, 'step'), N],
+      cols: [DAY, as(STEP, 'step'), ONCE],
       ...over(since, dataset),
       group: [col('day'), col('step')],
       order: [col('day')],

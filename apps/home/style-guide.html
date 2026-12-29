@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <base href="https://yaks.app/">
-    <meta name="yak-drawing" content="a1e7dda297">
+    <meta name="yak-drawing" content="70bdc3d728">
     <meta charSet="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="preload" as="image"
@@ -1127,7 +1127,7 @@ Check changes against the tests, and say which test catches each one.
             <section id="Time" data-skin="kit" class="Catalog_Entry">
               <h3 class="Catalog_Title">Time</h3>
               <p
-                class="Catalog_Sub">An ago date, a day or a duration, with its full timestamp in a tooltip.</p>
+                class="Catalog_Sub">An ago date, a day, an exact moment or a duration, with its full timestamp in a tooltip.</p>
               <p class="Catalog_Sub">kit rendering</p>
               <div data-yak-container="" class="Gallery">
                 <figure class="Gallery_Figure">
@@ -1139,6 +1139,17 @@ Check changes against the tests, and say which test catches each one.
                   <figcaption class="Gallery_Caption">Time, written</figcaption>
                   <div
                     class="Gallery_Stage"><time class="Time" dateTime="2026-11-06T15:42:00Z" data-zone="UTC" tabindex="0" data-tip="Nov 6th, 2026, 3:42 PM">Nov 6th, 2026</time></div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption class="Gallery_Caption">Time, exact</figcaption>
+                  <div
+                    class="Gallery_Stage"><time class="Time" dateTime="2026-11-06T15:42:00Z" data-zone="UTC" tabindex="0" data-tip="Nov 6th, 2026, 3:42 PM" data-exact="">Nov 6th, 2026, 3:42 PM</time></div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption
+                    class="Gallery_Caption">Time, exact, short</figcaption>
+                  <div
+                    class="Gallery_Stage"><time class="Time" dateTime="2026-11-06T15:42:00Z" data-zone="UTC" tabindex="0" data-tip="Nov 6th, 2026, 3:42 PM" data-exact="" data-short="">Nov 6th, 3:42 PM</time></div>
                 </figure>
                 <figure class="Gallery_Figure">
                   <figcaption class="Gallery_Caption">Time, lasting</figcaption>

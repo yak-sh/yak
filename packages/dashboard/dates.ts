@@ -7,8 +7,8 @@ import { said, tip } from '@yaks/ui/relative'
 // moment once.
 let zoned = new WeakMap<Element, string>()
 
-/** Say server-drawn times again in the reader's clock and timezone: ages and
- * durations in words, and every tooltip, which a time inside a menu's trigger
+/** Say server-drawn times again in the reader's clock and timezone: ages,
+ * durations and exact moments in words, and every tooltip, which a time inside a menu's trigger
  * lends the trigger. A written day stays the day it was drawn as. The words
  * of a time in a drawing that says the moment it was drawn about
  * (`data-drawn-at`, @yaks/ux Conversation) are its own: the page hydrates
@@ -19,12 +19,16 @@ export let dates = (doc: Document, now: number = Date.now()): void => {
     let at = time.getAttribute('datetime') ?? ''
     let face = {
       now,
+      exact: time.hasAttribute('data-exact'),
       lasting: time.hasAttribute('data-lasting'),
       short: time.hasAttribute('data-short'),
       timeZone: time.dataset.zone,
     }
     let own = !!time.closest('[data-drawn-at]')
-    if (!own && (face.lasting || time.hasAttribute('data-relative'))) {
+    if (
+      !own &&
+      (face.exact || face.lasting || time.hasAttribute('data-relative'))
+    ) {
       let words = said(at, face)
       if (time.textContent != words) time.textContent = words
     }
