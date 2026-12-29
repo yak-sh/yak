@@ -203,9 +203,11 @@ permits.
 A host that passes `browser`, puppeteer's module, gives a script that names
 `browser` a `browser.launch()`: puppeteer launches on the Worker's
 `env.BROWSER`, which the host lends, and every browser the script launched is
-closed when the run ends. A script that does not name it loads no puppeteer.
-Cloudflare's ordinary browser has no WebGL; `browser.launch({ lab: true })`
-opens its experimental one, which draws WebGL on the CPU.
+closed when the run ends. A script that does not name it loads no puppeteer. A
+run that ends on a browser command nobody answered says whether each page still
+answers and which requests it had open. Cloudflare's ordinary browser has no
+WebGL; `browser.launch({ lab: true })` opens its experimental one, which draws
+WebGL on the CPU.
 
 A host that passes `files` gives the script `fs`, and each `/apps/<app>`
 operation becomes an `app_files` call in the `yaks` tool set, with the draft the

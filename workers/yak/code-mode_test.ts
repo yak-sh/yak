@@ -320,7 +320,7 @@ test("a script's pages each open in a window of their own, so none is a backgrou
       target: () => ({ createCDPSession: async () => ({
         send: async (method, params) => (sent.push([method, params]), { targetId: 't' + sent.length }),
       }) }),
-      waitForTarget: async (match) => ({ page: async () => match({ _targetId: 't' + sent.length }) && sent }),
+      waitForTarget: async (match) => ({ page: async () => match({ _targetId: 't' + sent.length }) && Object.assign(sent, { on() {} }) }),
       close: async () => {},
     }
     return b
@@ -342,6 +342,52 @@ test("a script's pages each open in a window of their own, so none is a backgrou
       browserContextId: 'c1',
     }],
   ])
+})
+
+test('a run that ends on an unanswered browser command says whether the page answers and what it had open', async () => {
+  // A page with one request done and one hung, whose evaluate of anything but
+  // a constant goes unanswered, as puppeteer reports it.
+  let puppeteer = (answers: boolean) =>
+    `export default { launch: async () => {
+    let heard = {}
+    let request = (url) => ({ method: () => 'GET', url: () => url, response: () => null })
+    let page = {
+      on: (type, fn) => heard[type] = fn,
+      url: () => 'https://archive.example/viewer?key=k1',
+      isClosed: () => false,
+      evaluate: async (code) => {
+        if (code == '1' && ${answers}) return 1
+        let done = request('https://archive.example/style.css')
+        heard.request(done)
+        heard.requestfinished(done)
+        heard.request(request('https://archive.example/page/7?key=k1'))
+        throw new Error("Runtime.callFunctionOn timed out. Increase the 'protocolTimeout' setting")
+      },
+    }
+    return {
+      newPage() { return this._createPageInContext() },
+      target: () => ({ createCDPSession: async () => ({ send: async () => ({ targetId: 't' }) }) }),
+      waitForTarget: async () => ({ page: async () => page }),
+      close: async () => {},
+    }
+  } }`
+  let ended = async (answers: boolean) =>
+    (await execute(
+      'let b = await browser.launch(); let p = await b.newPage(); return await p.evaluate("read()")',
+      one.catalog,
+      one.run,
+      one.asked,
+      evaluating({ BROWSER: {} }),
+      strip,
+      { browser: () => Promise.resolve(puppeteer(answers)) },
+    )).error
+  equal(
+    await ended(true),
+    'Runtime.callFunctionOn timed out: the browser did not answer it within the limit for one command. ' +
+      'The page https://archive.example/viewer still answers other commands. ' +
+      'Its open requests: GET https://archive.example/page/7 (0 s, no response).',
+  )
+  match(await ended(false), /viewer answers no other command/)
 })
 
 test('a REPL carries top-level values, declarations and its storage from cell to cell', async () => {

@@ -87,7 +87,7 @@ export let source = async (
     cell ? 'DurableObject' : 'WorkerEntrypoint'
   } } from 'cloudflare:workers';
 ${files ? "import { filesystem } from './files.js';" : ''}
-${browser ? "import puppeteer from './puppeteer.js';" : ''}
+${browser ? `import puppeteer from './puppeteer.js';\n${explaining}` : ''}
 const wait = scheduler.wait.bind(scheduler);
 const race = Promise.race.bind(Promise);
 const stringify = JSON.stringify.bind(JSON);
@@ -105,7 +105,8 @@ ${
     let deadline = wait(${wallMs}, {signal:timer.signal}).then(() => ({error:${
     JSON.stringify(timedOut(wallMs))
   }}));
-    let launched = [];${
+    let launched = [];
+    let pages = [];${
     cell
       ? `
     let kv = this.ctx.storage.kv;
@@ -168,7 +169,9 @@ ${
           // made here, and each gets a window of its own.
           opened._createPageInContext = async (browserContextId) => {
             let {targetId} = await session.send('Target.createTarget', {url: 'about:blank', newWindow: true, browserContextId: browserContextId || undefined});
-            return (await opened.waitForTarget((t) => t._targetId === targetId)).page();
+            let page = await (await opened.waitForTarget((t) => t._targetId === targetId)).page();
+            pages.push(watch(page));
+            return page;
           };
           return opened;
         }}`
@@ -185,9 +188,11 @@ ${
   });
       return text;
     } catch (error) {
-      return stringify({error: String(error?.message ?? error).slice(0,1024)${
-    cell ? ', ...keep(kv, carried)' : ''
-  }});
+      return stringify({error: ${
+    browser
+      ? '(await explain(String(error?.message ?? error), pages, timer.signal))'
+      : 'String(error?.message ?? error)'
+  }.slice(0,1024)${cell ? ', ...keep(kv, carried)' : ''}});
     } finally {
       cancel();
       await Promise.allSettled(launched.map((opened) => opened.close()));
@@ -195,6 +200,40 @@ ${
   }
 }`,
 })
+
+// Puppeteer says only which DevTools command went unanswered, and to raise a
+// limit the run caps. A run that ends on one also hears, for each page it
+// opened, whether the page still answers and which requests it had open. An
+// address goes without its query, which may hold a key.
+let explaining = `let plain = (url) => url.split(/[?#]/)[0].slice(0, 120);
+function watch(page) {
+  let open = new Map();
+  page.on('request', (r) => open.set(r, Date.now()));
+  for (let ended of ['requestfinished', 'requestfailed']) {
+    page.on(ended, (r) => open.delete(r));
+  }
+  return {page, open};
+}
+async function explain(message, pages, signal) {
+  let [, method] = /^(\\S+) timed out\\. /.exec(message) ?? [];
+  if (!method) return message;
+  let now = Date.now();
+  let said = await Promise.all(pages.filter(({page}) => !page.isClosed()).map(async ({page, open}) => {
+    let asked = [...open].map(([r, at]) => {
+      let status = r.response()?.status();
+      return r.method() + ' ' + plain(r.url()) + ' (' + Math.round((now - at) / 1000) + ' s, ' +
+        (status ? 'status ' + status + ', body unfinished' : 'no response') + ')';
+    });
+    let answers = await race([page.evaluate('1').then(() => true, () => false), wait(2000, {signal}).then(() => false)]);
+    return ' The page ' + plain(page.url()) + (answers
+      ? ' still answers other commands'
+      : ' answers no other command: its own code may be busy, or a dialog open') +
+      (asked.length
+        ? '. Its open requests: ' + asked.slice(0, 3).join('; ') + (asked.length > 3 ? '; and ' + (asked.length - 3) + ' more' : '')
+        : ', and has no request open') + '.';
+  }));
+  return method + ' timed out: the browser did not answer it within the limit for one command.' + said.join('');
+}`
 
 // The body of the function `strip` read, between its signature's line and
 // its closing brace.
