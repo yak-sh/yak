@@ -396,9 +396,22 @@ Use `--to .scratch/browse/mockup` to keep its screenshots beside the port's.
 | `{"swipe": [x1, y1, x2, y2]}` | drags a finger                                    |
 | `{"keyboard": 336}`     | opens a phone's keyboard that many pixels tall; `0` closes it |
 | `{"wait": 2000}`        | waits, in milliseconds                                  |
+| `{"until": "text=Open it", "within": 240000}` | waits for it to show, then goes on at once (60 seconds at most unless `within` says) |
 | `{"shot": "typed"}`     | takes a screenshot named `typed`                        |
 
-A wait that expires ends the visit with a refusal naming what it waited for.
+A selector is CSS, or `text=Words`. Add `"in": "<iframe selector>"` to a tap,
+hover, type, clear or until step to look inside that frame: the home page's
+conversation is `.Home_TalkFrame`. To read a frame of the page's own origin, use
+an `eval` of `document.querySelector('iframe').contentDocument.body.innerText`.
+
+A visit's waits may add up to five minutes, so an Operator's turn can be
+watched to its end. Prefer `until` to a long `wait`: the browser is billed while
+it is open (`admin_browse`'s help says how much) and closes when the steps are
+done. An `until` that never comes ends the steps, and the visit still answers
+with `end.png` and the page's text.
+
+A tap or other step whose element does not show in five seconds ends the visit
+with a refusal naming what it waited for.
 Other step errors can end the steps and return a screenshot and page
 diagnostics. A headless browser turns every permission ask down, so a page
 that offers what one allows (the Operator's offer of alerts) shows nothing

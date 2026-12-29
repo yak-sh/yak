@@ -26,6 +26,7 @@ import {
   QUIET,
   RENDER,
   STEP,
+  watches,
 } from '@yaks/browser/limits'
 import { tracing } from './trace.ts'
 import { type Scroll, SCROLL_READ, SCROLL_SCRIPT, steady } from './scroll.ts'
@@ -137,6 +138,10 @@ export type Cookie = {
  *             window shrinks by them, as it does for a page that asks to be
  *             resized (`interactive-widget=resizes-content`); 0 closes it
  *   wait      wait this many milliseconds
+ *   until     wait for the first element a selector names to show, and go on
+ *             as soon as it does; `within` is the most it waits, in
+ *             milliseconds ({@link UNTIL} unless named). One that never shows
+ *             ends the steps, and the visit answers with the page as it stands
  *   shot      take a screenshot, kept under this name
  *   open      open this address, relative to the page, as a person opening
  *             it again does: a warm open, through what the first one cached
@@ -147,17 +152,21 @@ export type Cookie = {
  *   eval      run this expression in the page, as its own scripts run, and
  *             say what it came to (awaited, as JSON): a measure taken or a
  *             change tried in place
+ *
+ * `in` names a frame on the page, and the step's selector is then read inside
+ * that frame.
  */
 export type Step =
-  | { tap: string }
-  | { type: string; into?: string }
-  | { clear: string }
+  | { tap: string; in?: string }
+  | { type: string; into?: string; in?: string }
+  | { clear: string; in?: string }
   | { press: string }
   | { history: 'back' | 'forward' }
-  | { hover: string }
+  | { hover: string; in?: string }
   | { swipe: [number, number, number, number] }
   | { keyboard: number }
   | { wait: number }
+  | { until: string; within?: number; in?: string }
   | { shot: string }
   | { open: string }
   | { push: unknown }
@@ -430,10 +439,7 @@ export type Page = {
   }): Promise<string>
   mainFrame(): unknown
   bringToFront(): Promise<void>
-  waitForSelector(
-    selector: string,
-    options: { timeout: number; visible: true; signal?: AbortSignal },
-  ): Promise<Element | null>
+  waitForSelector: Frame['waitForSelector']
   keyboard: {
     sendCharacter(text: string): Promise<void>
     press(key: string): Promise<void>
@@ -450,11 +456,21 @@ export type Page = {
     touchEnd(): Promise<void>
   }
 }
-/** An element a step found on the page. */
+/** An element a step found on the page. `contentFrame` is the document an
+ * iframe holds, or null for any other element. */
 export type Element = {
   tap(): Promise<void>
   hover(): Promise<void>
   focus(): Promise<void>
+  contentFrame(): Promise<Frame | null>
+}
+/** A document steps can look in: a frame's. */
+export type Frame = {
+  waitForSelector(
+    selector: string,
+    options: { timeout: number; visible: true; signal?: AbortSignal },
+  ): Promise<Element | null>
+  evaluate(expression: string): Promise<unknown>
 }
 export type Session = {
   // deno-lint-ignore no-explicit-any
@@ -835,8 +851,16 @@ export let READ = 2_500
 // CPU-drawn WebGL can delay each DevTools read by a frame.
 export let DRAWN_READ = 10_000
 // The most a browse visit's work may take, its steps and the pages they open.
-// It stays within the browser session's ten-minute keep-alive.
 export let BROWSE_MOST = 5 * 60_000
+/** The most a browse visit's waits may add up to, beside its work. The two
+ * together stay within the twenty minutes Cloudflare keeps a browser alive. */
+export let BROWSE_WAIT = 5 * 60_000
+/** How long an `until` step waits unless it names its own time. */
+export let UNTIL = 60_000
+// Puppeteer holds one DevTools command open for as long as it waits for an
+// element, and gives up on any command after three minutes. A longer wait is
+// taken in turns of this length.
+let TURN = 60_000
 // Allow time for the service binding and serialization outside the visit.
 export let BROWSE_REPLY = OPEN + MOST + READ + RELEASE + 2_500
 
@@ -861,6 +885,25 @@ export let checkBrowseWaits = (
       throw new CallError('arguments', `steps[${i}] takes a browser step.`)
     }
     if ('wait' in step) check(`steps[${i}].wait`, step.wait)
+    if ('until' in step) {
+      if (typeof step.until != 'string' || !step.until) {
+        throw new CallError(
+          'arguments',
+          `steps[${i}].until takes a selector, or text=… for words.`,
+        )
+      }
+      if (step.within !== undefined) check(`steps[${i}].within`, step.within)
+    }
+    if (
+      'in' in step &&
+      (typeof step.in != 'string' || !step.in ||
+        !['tap', 'hover', 'type', 'clear', 'until'].some((k) => k in step))
+    ) {
+      throw new CallError(
+        'arguments',
+        `steps[${i}].in takes a frame's selector, on a tap, hover, type, clear or until step.`,
+      )
+    }
   }
 }
 
@@ -916,7 +959,12 @@ export let browsePermissions = (asked: unknown): string[] => {
   return allow
 }
 
-let stepWait = (step: Step) => 'wait' in step ? Math.max(0, step.wait) : 0
+let stepWait = (step: Step) =>
+  'wait' in step
+    ? Math.max(0, step.wait)
+    : 'until' in step
+    ? Math.max(0, step.within ?? UNTIL)
+    : 0
 
 export let waiting = (
   { view, steps = [] }: Pick<Visit, 'view' | 'steps'>,
@@ -946,13 +994,15 @@ export let allowed = (
 /** How long the kernel waits for yak-browser to answer a browse visit: the
  * browser's opening, the visit's work and waits, and the reply's way back. */
 export let browseReply = (visit: Pick<Visit, 'view' | 'steps'>): number =>
-  BROWSE_REPLY + waitRoom(visit) +
+  BROWSE_REPLY + waitRoom({ ...visit, audit: false }) +
   Math.max(0, allowed({ ...visit, audit: false }) - MOST)
 
 /** The time a visit's planned waits get of their own, after the page loads
  * and between its steps, beside the time {@link allowed} its work. */
-export let waitRoom = (visit: Pick<Visit, 'view' | 'steps'>): number =>
-  Math.min(MOST, waiting(visit))
+export let waitRoom = (
+  visit: Pick<Visit, 'view' | 'steps' | 'audit'>,
+): number =>
+  Math.min(visit.audit === false ? BROWSE_WAIT : MOST, waiting(visit))
 
 /** How long a visit may take in the browser: its work and its waits. */
 export let visitTime = (
@@ -1000,7 +1050,7 @@ let waitExpired = (summary: string, detail?: string) =>
 let skipped = (steps: Step[], at: number) =>
   steps.slice(at).map((step, i) =>
     `Step ${at + i + 1} (${
-      'type' in step ? 'type' : Object.keys(step)[0]
+      'type' in step ? 'type' : Object.keys(step).find((k) => k != 'in')
     }) was not run.`
   ).join('\n')
 
@@ -1102,7 +1152,12 @@ let taken = async (
   page: Page,
   view: View,
   step: Step,
-  find: (selector: string, action: string) => Promise<Element>,
+  find: (
+    selector: string,
+    action: string,
+    frame?: string,
+    most?: number,
+  ) => Promise<Element>,
   signal: AbortSignal,
   go: ReturnType<typeof navigating>['go'],
 ) => {
@@ -1110,19 +1165,23 @@ let taken = async (
   // tab, where Puppeteer's viewport observer and input need it visible.
   await page.bringToFront()
   signal.throwIfAborted()
+  if ('until' in step) {
+    await find(step.until, 'watching', step.in, step.within ?? UNTIL)
+    return
+  }
   if ('tap' in step) {
-    let el = await find(step.tap, view.touch ? 'tapping' : 'clicking')
+    let el = await find(step.tap, view.touch ? 'tapping' : 'clicking', step.in)
     signal.throwIfAborted()
     return view.touch ? el.tap() : click(page, el, signal)
   }
   if ('hover' in step) {
-    let el = await find(step.hover, 'hovering over')
+    let el = await find(step.hover, 'hovering over', step.in)
     signal.throwIfAborted()
     return el.hover()
   }
   if ('type' in step) {
     if (step.into) {
-      let el = await find(step.into, 'typing into')
+      let el = await find(step.into, 'typing into', step.in)
       signal.throwIfAborted()
       await el.focus()
       signal.throwIfAborted()
@@ -1132,7 +1191,7 @@ let taken = async (
     return
   }
   if ('clear' in step) {
-    let el = await find(step.clear, 'clearing')
+    let el = await find(step.clear, 'clearing', step.in)
     signal.throwIfAborted()
     await el.focus()
     signal.throwIfAborted()
@@ -1171,25 +1230,31 @@ let taken = async (
 
 // The first visible match is the one a person can interact with.
 let shown = async (
-  page: Page,
+  where: Pick<Frame, 'waitForSelector'>,
   selector: string,
+  most: number,
   signal: AbortSignal,
+  time: Clock,
 ) => {
-  try {
-    return await page.waitForSelector(selector, {
-      timeout: FIND,
-      visible: true,
-      signal,
-    })
-  } catch (e) {
-    // Puppeteer's WaitTask deadline, which waitForSelector wraps with context.
-    if (
-      e instanceof Error &&
-      e.message.includes(`Waiting failed: ${FIND}ms exceeded`)
-    ) {
-      return null
+  let end = time.now() + most
+  while (true) {
+    let left = end - time.now()
+    if (left <= 0) return null
+    let timeout = Math.min(TURN, left)
+    try {
+      return await where.waitForSelector(selector, {
+        timeout,
+        visible: true,
+        signal,
+      })
+    } catch (e) {
+      // Puppeteer's WaitTask deadline, which waitForSelector wraps with context.
+      if (
+        !(e instanceof Error &&
+          e.message.includes(`Waiting failed: ${timeout}ms exceeded`))
+      ) throw e
+      if (timeout == left) return null
     }
-    throw e
   }
 }
 
@@ -1297,8 +1362,12 @@ type Finding = {
   steps: Step[]
   at: number
   selector: string
+  /** The frame the selector is read in, once it was found. */
+  frame?: { name: string; page: Frame }
   path: string
   since: number
+  /** The most this wait may take, in ms. */
+  most: number
   problems: string[]
 }
 
@@ -1488,12 +1557,12 @@ let idHints = (selector: string, ids?: string[]): string[] => {
 }
 
 let missing = async (
-  { page, steps, at, selector, path, since, problems }: Finding,
+  { page, steps, at, selector, frame, path, since, most, problems }: Finding,
   ended: number,
   time: Clock,
   report: (error: unknown) => void,
 ) => {
-  let seconds = Math.min(FIND, ended - since) / 1000
+  let seconds = Math.min(most, ended - since) / 1000
   let seen =
     `Last requested path: ${path}\nThe rendered page snapshot was unavailable.`
   try {
@@ -1502,7 +1571,7 @@ let missing = async (
       READ,
       () => 'Reading the page after a wait',
       async (signal) => {
-        let world = await isolated(page, signal)
+        let world = frame?.page ?? await isolated(page, signal)
         signal.throwIfAborted()
         let snapshot = await world.evaluate(pageSummary(selector)) as
           | PageSnapshot
@@ -1531,7 +1600,7 @@ let missing = async (
   return waitExpired(
     `Step ${at} waited ${seconds} s for a visible element matching ${
       JSON.stringify(selector)
-    }.`,
+    }${frame ? ` in the frame ${JSON.stringify(frame.name)}` : ''}.`,
     `${later ? later + '\n' : ''}${seen}\n` +
       (problems.length
         ? `Browser errors before the wait ended\n${problems.join('\n')}\n`
@@ -1997,7 +2066,7 @@ let loaded = async (
       for (let [i, step] of (canAct ? steps : []).entries()) {
         signal.throwIfAborted()
         redraw()
-        acted ||= !('wait' in step || 'shot' in step)
+        acted ||= !watches(step)
         if (!('wait' in step)) await ready()
         let at = `Step ${i + 1}`
         waitingFor(`taking step ${i + 1}`)
@@ -2070,19 +2139,48 @@ let loaded = async (
             page,
             view,
             step,
-            async (selector, action) => {
+            async (css, action, name, most = FIND) => {
               waitingFor(`taking step ${i + 1} (waiting for a visible element)`)
-              finding = {
-                page,
-                steps,
-                at: i + 1,
-                selector,
-                path,
-                since: time.now(),
-                problems,
+              let since = time.now()
+              let look = async (
+                css: string,
+                frame?: Finding['frame'],
+              ) => {
+                css = selector(css)
+                finding = {
+                  page,
+                  steps,
+                  at: i + 1,
+                  selector: css,
+                  frame,
+                  path,
+                  since,
+                  most,
+                  problems,
+                }
+                let left = most - (time.now() - since)
+                let el = await shown(
+                  frame?.page ?? page,
+                  css,
+                  left,
+                  signal,
+                  time,
+                )
+                if (!el) throw new ElementWaitExpired()
+                return el
               }
-              let el = await shown(page, selector, signal)
-              if (!el) throw new ElementWaitExpired()
+              let frame: Finding['frame']
+              if (name) {
+                let inside = await (await look(name)).contentFrame()
+                if (!inside) {
+                  throw new CallError(
+                    'arguments',
+                    `steps[${i}].in: ${JSON.stringify(name)} is not a frame.`,
+                  )
+                }
+                frame = { name, page: inside }
+              }
+              let el = await look(css, frame)
               finding = undefined
               waitingFor(`taking step ${i + 1} (${action} the element)`)
               return el
@@ -2093,6 +2191,16 @@ let loaded = async (
         } catch (e) {
           // What a step waits for may be what a refused WebGL never drew.
           if (e instanceof ElementWaitExpired) redraw()
+          // What it watched for never came. The caller waited to see the page
+          // by now, so the visit ends with its picture rather than a refusal.
+          if (
+            e instanceof ElementWaitExpired && 'until' in step && finding
+          ) {
+            let late = await missing(finding, time.now(), time, report)
+            finding = undefined
+            errors.push(late.message)
+            break
+          }
           if (
             e instanceof CallError || e instanceof ElementWaitExpired ||
             closed(e)
@@ -2205,7 +2313,7 @@ let loaded = async (
       (e instanceof BrowserTimeout || e instanceof ElementWaitExpired)
     ) {
       let ended = Math.min(deadline, time.now())
-      waited(Math.min(FIND, ended - finding.since))
+      waited(Math.min(finding.most, ended - finding.since))
       throw await missing(finding, ended, time, report)
     }
     if (openingDocument && e instanceof BrowserTimeout) {
@@ -2312,7 +2420,7 @@ export let capture = async (
     }
     let retryable = (e: unknown) => {
       if (e instanceof BrowserClosed) {
-        return !visit.steps?.some((step) => !('wait' in step || 'shot' in step))
+        return visit.steps?.every(watches) ?? true
       }
       // A session that never opened ran none of the visit, so any visit may
       // try a fresh one: Cloudflare's browser is sometimes slow to allocate.

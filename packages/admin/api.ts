@@ -59,6 +59,7 @@ import {
   WIRE,
 } from '@yaks/browser/visit-wire'
 import type { Result, Step } from '@yaks/browser/visit'
+import { watches } from '@yaks/browser/limits'
 import type { MockupFile } from '@yaks/browser/mockup'
 export type { Step } from '@yaks/browser/visit'
 export { BROWSE } from '@yaks/platform/routes'
@@ -384,8 +385,7 @@ export type Browse = {
 export type Browsed = Exclude<Result, { failed: string }>
 export type BrowseFile = () => Pick<Frame<Browse>, 'size' | 'body'>
 
-export let replayBrowse = (asked: Browse) =>
-  asked.steps?.every((step) => 'wait' in step || 'shot' in step) ?? true
+export let replayBrowse = (asked: Browse) => asked.steps?.every(watches) ?? true
 
 // A page of ours opened in Cloudflare's browser with the account's session.
 export let browse = (

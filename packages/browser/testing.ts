@@ -1,7 +1,7 @@
 // A page's actions for a fake browser, each heard by `did` as the line it
 // would be in a log: what a test that drives no steps leaves untouched, and
 // what one that does reads back in order.
-import type { Page } from './visit.ts'
+import type { Element, Page } from './visit.ts'
 
 export type Actions = Pick<
   Page,
@@ -22,6 +22,19 @@ export type Actions = Pick<
 export let actions = (did: (line: string) => void = () => {}): Actions => {
   let done = (line: string) => (did(line), Promise.resolve())
   let frame = {}
+  let found = (s: string): Element => ({
+    tap: () => done(`tap ${s}`),
+    hover: () => done(`hover ${s}`),
+    focus: () => done(`focus ${s}`),
+    contentFrame: () =>
+      Promise.resolve({
+        waitForSelector: async (inner) => {
+          await done(`find ${inner} in ${s}`)
+          return found(`${inner} in ${s}`)
+        },
+        evaluate: () => Promise.resolve(),
+      }),
+  })
   return {
     bringToFront: () => Promise.resolve(),
     evaluateOnNewDocument: () => Promise.resolve(),
@@ -30,11 +43,7 @@ export let actions = (did: (line: string) => void = () => {}): Actions => {
     setRequestInterception: (on) => done(`intercept ${on}`),
     goBack: async () => (await done('back'), null),
     goForward: async () => (await done('forward'), null),
-    waitForSelector: async (s) => (await done(`find ${s}`), {
-      tap: () => done(`tap ${s}`),
-      hover: () => done(`hover ${s}`),
-      focus: () => done(`focus ${s}`),
-    }),
+    waitForSelector: async (s) => (await done(`find ${s}`), found(s)),
     keyboard: {
       sendCharacter: (text) => done(`type ${text}`),
       press: (key) => done(`press ${key}`),

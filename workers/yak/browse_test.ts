@@ -664,7 +664,10 @@ test('a step that opens a page off our zone is refused without opening a browser
 test('a visit whose requested waits exceed its deadline is refused without opening a browser', async () => {
   let seen = visits.length
   let r = await browse(
-    { url: manage.url, steps: [{ wait: 60_000 }] },
+    {
+      url: manage.url,
+      steps: [{ wait: 240_000 }, { until: '#built', within: 60_001 }],
+    },
     { cookie: checks.cookie },
   )
   equal(r.status, 400)

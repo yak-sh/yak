@@ -49,13 +49,14 @@ import {
   asCheck,
   bounded,
   BROWSE_MOST,
+  BROWSE_WAIT,
   browsePermissions,
   type BrowseVisit,
   checkBrowseWaits,
   type Cookie,
-  MOST,
   type Step,
   type View,
+  visitTime,
   waiting,
 } from '@yaks/browser/visit'
 import {
@@ -150,13 +151,17 @@ type AdminVisit = { person: string; until: number }
 // The private forwarder authenticates the request. The remote browser only
 // gets a short-lived cookie for reading admin pages, even if a step leaves
 // the directory or follows a link into an app.
-let adminCookie = async (env: BrowseEnv, person: string): Promise<Cookie> => ({
+let adminCookie = async (
+  env: BrowseEnv,
+  person: string,
+  visit: number,
+): Promise<Cookie> => ({
   name: ADMIN_COOKIE,
   value: await seal(
     'admin-browse',
     {
       person,
-      until: Date.now() + 60_000,
+      until: Date.now() + 60_000 + visit,
     } satisfies AdminVisit,
     env.SESSION_SECRET!,
   ),
@@ -245,16 +250,26 @@ let prepared = async (
   // no bug for what the visit's own answer lists, only a server failure, and
   // the funnel counts it apart from a person's. A mockup is no page of ours,
   // and is opened as named.
+  let view = { ...PHONE, ...asked.view }
   let opening = {
     url,
-    view: { ...PHONE, ...asked.view },
+    view,
     cookies: mockup != null || asked.signedOut === true
       ? []
       : look
       ? [lookCookie(look, env)]
       : token
       ? held(token, env)
-      : [await adminCookie(env, person)],
+      : [
+        await adminCookie(
+          env,
+          person,
+          Math.min(
+            visitTime({ view, steps, audit: false }),
+            BROWSE_MOST + BROWSE_WAIT,
+          ),
+        ),
+      ],
     steps,
     allow: browsePermissions(asked.allow),
     // axe-core belongs to app_preview. A browser visit reads the page and
@@ -273,13 +288,13 @@ let prepared = async (
       } minutes of browser time. Split the visit.`,
     )
   }
-  if (waiting(visit) >= MOST) {
+  if (waiting(visit) > BROWSE_WAIT) {
     return json(
       400,
       'browser_wait_too_long',
-      `The requested waits use up the visit's ${
-        MOST / 1000
-      }-second wait limit. Shorten the waits or split the visit.`,
+      `The visit's waits add up to more than its ${
+        BROWSE_WAIT / 60_000
+      } minutes. Shorten them or split the visit.`,
     )
   }
   return visit

@@ -36,6 +36,18 @@ export let MOST = RENDER + PREVIEW_STEPS * STEP
 // How long a step waits for the element it names to appear.
 export let FIND = 5_000
 
+/** Whether a step only watches the page, so a visit made of such steps can be
+ * taken again.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { watches } from '@yaks/browser/limits'
+ * assertEquals([{ until: 'text=Done' }, { tap: '#go' }].map(watches), [true, false])
+ * ```
+ */
+export let watches = (step: object): boolean =>
+  'wait' in step || 'until' in step || 'shot' in step
+
 /** How long a settling wait goes with nothing the page draws loading before
  * it ends: room for the script a response ran to ask for what comes next. */
 export let QUIET = 200
