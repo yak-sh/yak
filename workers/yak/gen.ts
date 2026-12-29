@@ -527,20 +527,16 @@ if (!system.args.includes('--modules')) {
     if (await put(at, await formatted(text, 'html'))) rewrote(at)
   }
 
-  // The home app and the reusable blog renderer share the same row declarations.
+  // The home app, the blog app and the renderer share the same row declarations.
   let blog = JSON.parse(
     io.readTextFileSync(
       new URL('../../packages/blog/vocab.json', import.meta.url),
     ),
   )
-  let blogWords = new URL('vocab.json', site.HOME)
-  if (
-    await put(
-      blogWords,
-      await formatted(JSON.stringify({ $defs: blog.$defs }), 'json'),
-    )
-  ) {
-    rewrote(blogWords)
+  let blogWords = await formatted(JSON.stringify({ $defs: blog.$defs }), 'json')
+  for (let app of [site.HOME, new URL('../../apps/blog/', import.meta.url)]) {
+    let at = new URL('vocab.json', app)
+    if (await put(at, blogWords)) rewrote(at)
   }
 
   // ---- the reserved words -------------------------------------------------

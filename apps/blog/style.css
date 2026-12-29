@@ -1,0 +1,15 @@
+@layer yak-app {
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: var(--size)/1.5 var(--font);
+  }
+  .Desk {
+    display: grid;
+    gap: var(--gap);
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: var(--gap);
+  }
+}
