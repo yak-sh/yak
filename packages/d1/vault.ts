@@ -307,6 +307,52 @@ export let vaultKey = (text: string): Promise<CryptoKey> => {
   return key
 }
 
+let openRow = async (
+  key: CryptoKey | Promise<CryptoKey>,
+  k: string,
+  v: string,
+): Promise<string> => {
+  let both = unbase64(v)
+  return new TextDecoder().decode(
+    await crypto.subtle.decrypt(
+      {
+        name: 'AES-GCM',
+        iv: both.slice(0, 12),
+        additionalData: utf8.encode(k),
+      },
+      await key,
+      both.slice(12),
+    ),
+  )
+}
+
+/** Check that a backup's stored rows are a whole vault and that every one
+ * opens under `key`. Answers how many credentials they hold. */
+export let vaultRowsOpen = async (
+  rows: StoredVaultRows,
+  key: CryptoKey | Promise<CryptoKey>,
+): Promise<number> => {
+  if (
+    !Array.isArray(rows) || rows.some((r) =>
+      !Array.isArray(r) ||
+      r.length !== 2 || typeof r[0] !== 'string' || !r[0] ||
+      typeof r[1] !== 'string' || !r[1]
+    ) ||
+    new Set(rows.map(([k]) => k)).size !== rows.length ||
+    !rows.some(([k]) => k == SALT)
+  ) {
+    throw new Error('invalid stored vault rows')
+  }
+  for (let [k, v] of rows) {
+    let text = await openRow(key, k, v)
+    if (k != SALT) JSON.parse(text)
+    else if (unbase64(text).length !== 32) {
+      throw new Error('invalid stored vault salt')
+    }
+  }
+  return rows.length - 1
+}
+
 /**
  * The vault in a D1 database, every value encrypted under `key` (AES-GCM),
  * which may still be on its way — a key imported from a Worker secret is. Its
@@ -384,20 +430,7 @@ export let d1Vault = <S extends Prepared<S>>(
     both.set(data, 12)
     return base64(both)
   }
-  let open = async (k: string, v: string) => {
-    let both = unbase64(v)
-    return new TextDecoder().decode(
-      await crypto.subtle.decrypt(
-        {
-          name: 'AES-GCM',
-          iv: both.slice(0, 12),
-          additionalData: utf8.encode(k),
-        },
-        await key,
-        both.slice(12),
-      ),
-    )
-  }
+  let open = (k: string, v: string) => openRow(key, k, v)
   let unseal = async (eid: string, v: string): Promise<Sealed> =>
     JSON.parse(await open(eid, v))
 
@@ -647,17 +680,8 @@ export let d1Vault = <S extends Prepared<S>>(
       return found.map((r) => [r.k, r.v] as [string, string])
     },
     restoreRows: async (rows) => {
-      if (
-        !Array.isArray(rows) || rows.some((r) =>
-          !Array.isArray(r) ||
-          r.length !== 2 || typeof r[0] !== 'string' || !r[0] ||
-          typeof r[1] !== 'string' || !r[1]
-        ) ||
-        new Set(rows.map(([k]) => k)).size !== rows.length ||
-        !rows.some(([k]) => k == SALT)
-      ) {
-        throw new Error('invalid stored vault rows')
-      }
+      // Checked against the original key before anything is sent to D1.
+      await vaultRowsOpen(rows, key)
       await setup()
       for (let tableName of [VAULT, TRASH, ERASED, WRITES, LOCK]) {
         if (
@@ -667,14 +691,6 @@ export let d1Vault = <S extends Prepared<S>>(
         ) {
           throw new Error('vault target is not empty')
         }
-      }
-      // Validate against the original key before sending anything to D1.
-      for (let [k, v] of rows) {
-        if (k == SALT) {
-          if (unbase64(await open(k, v)).length !== 32) {
-            throw new Error('invalid stored vault salt')
-          }
-        } else await unseal(k, v)
       }
       let plans: Stmt[] = []
       for (let at = 0; at < rows.length; at += 25) {

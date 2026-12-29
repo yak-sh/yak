@@ -22,6 +22,8 @@
     "./held-directory": "./held-directory.ts",
     "./recover-held": "./recover-held.ts",
     "./restore-local": "./restore-local.ts",
+    "./restore-disk": "./restore-disk.ts",
+    "./restore-check": "./restore-check.ts",
     "./restore-stores": "./restore-stores.ts",
     "./restore-platform": "./restore-platform.ts",
     "./restore-settle": "./restore-settle.ts",
@@ -145,6 +147,8 @@
   },
   "runs": {
     "./restore-local": ["node"],
+    "./restore-disk": ["node"],
+    "./restore-check": ["node"],
     "./restore-run": ["node"],
     "./views": [
       "browser"

@@ -129,6 +129,33 @@ try {
 }
 ```
 
+## A bucket on disk
+
+`fileBucket(files, index)` (`@yaks/file/bucket`) is an @yaks/blob `Bucket` over
+a directory. The bytes are files named by their SHA-256 in `files`, a
+`fileBlobs` store, and a SQLite database that `index` opens holds the key of
+each. A key never becomes a path. An object's `etag` is its SHA-256, `copy`
+gives an object a second key without copying its bytes, and a file is removed
+with the last key that names it. Only one bucket may use a directory.
+
+```ts
+import { fileBlobs } from '@yaks/file/blobs'
+import { fileBucket } from '@yaks/file/bucket'
+import { memory } from '@yaks/file/memory'
+import { open } from '@yaks/sqlite/db'
+import { equal } from '@yaks/testing'
+
+let bucket = fileBucket(fileBlobs(`${memory()}/files`), () => open(':memory:'))
+await bucket.put('ada/photo.png', 'a photo')
+await bucket.copy('ada/photo.png', 'ada/cover.png')
+await bucket.delete('ada/photo.png')
+let cover = await bucket.get('ada/cover.png')
+equal(await new Response(cover!.body).text(), 'a photo')
+```
+
+It takes no upload in parts, so a stream put through `bucketObjects` needs a
+known size to go to disk without being held in memory.
+
 ## What fills a disk
 
 A host that lists `@yaks/file` among its plugins runs its duty

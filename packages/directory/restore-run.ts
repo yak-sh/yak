@@ -1,16 +1,10 @@
-// One restore from an owner's trusted machine into a held, empty platform
-// (./object-backup.ts `restoreHold`): recover a verified night, show what it
-// still owed, settle that, then put the stores, vault and workbenches in.
-// It never lifts the hold: promotion is a deploy an owner makes afterwards.
+// One restore on an owner's trusted machine: recover a verified night, show
+// what it still owed, settle that, then put everything in the target it is
+// given. It starts nothing: serving from the target is an owner's next step.
 import type { Inventory, Recovery } from '@yaks/backup'
 import type { StoreAddress } from './restore.ts'
-import type { LocalWorkspace } from './restore-local.ts'
+import type { LocalWorkspace, Target } from './restore-local.ts'
 import { recoverPlatform, type StagedPlatform } from './restore-platform.ts'
-import {
-  type Remote,
-  type RemotePlatform,
-  remotePlatform,
-} from './restore-remote.ts'
 import { type Owed, owedAcross, settleAcross } from './restore-settle.ts'
 
 /** What an owner is shown before anything is settled or installed. */
@@ -26,14 +20,11 @@ export type Found = {
 export type RestoreRun = {
   options: Recovery
   identity: string
-  remote: Remote
-  vault: Parameters<typeof remotePlatform>[1]
-  origin: Parameters<typeof remotePlatform>[2]
-  /** where one night is staged on this machine (./restore-local.ts
-   * `localWorkspace`), over the empty account's resources */
-  workspace(resources: RemotePlatform['resources']): LocalWorkspace
-  /** each store's object name in that build */
-  name(address: StoreAddress): string
+  /** a target for one night's attempt */
+  target(): Target
+  /** where that night is staged on this machine (./restore-local.ts
+   * `localWorkspace`), over its target */
+  workspace(target: Target): LocalWorkspace
   /** the source commit this build's vocabularies come from */
   commit: string
   /** when the source is known to have stopped, in epoch milliseconds */
@@ -44,13 +35,14 @@ export type RestoreRun = {
 }
 
 /** Restore the first night that can be read whole, or nothing where the owner declines. A
- * run that ends early empties the buckets; one that fails after `agree` may
- * have filled some stores, so start again in another empty account. */
+ * run that ends early discards what it put in the target. One that fails after
+ * `agree` may leave stores in a held Worker's account, so start again in
+ * another; a directory is emptied. */
 export let restoreNight = async (
   run: RestoreRun,
 ): Promise<Found | undefined> => {
   let now = run.options.now ?? Date.now
-  let local: LocalWorkspace | undefined, far: RemotePlatform | undefined
+  let local: LocalWorkspace | undefined
   let { inventory, value } = await recoverPlatform(
     run.options,
     run.identity,
@@ -60,13 +52,12 @@ export let restoreNight = async (
           `this night was written by commit ${inventory.commit}, not ${run.commit}`,
         )
       }
-      far = remotePlatform(run.remote, run.vault, run.origin)
-      local = run.workspace(far.resources)
+      local = run.workspace(run.target())
       return Promise.resolve(local)
     },
     run.rejected,
   )
-  let workspace = local!, platform = far!
+  let workspace = local!
   let kept = false
   try {
     let graphs = workspace.graphs()
@@ -78,8 +69,7 @@ export let restoreNight = async (
     }
     if (!await run.agree(found)) return
     await settleAcross(graphs, found.owed, now())
-    await workspace.install(value, { ...platform.stores, name: run.name })
-    await platform.finish()
+    await workspace.install(value, found)
     kept = true
     return found
   } finally {

@@ -13,7 +13,8 @@ import type { Head } from '@yaks/sandbox/recovery'
 import { RESTORE_METHOD } from './object-hosts.ts'
 import { RESTORE_PATH } from './restore-door.ts'
 import type { Workspace } from './restore-platform.ts'
-import type { installStores } from './restore-stores.ts'
+import type { Target } from './restore-local.ts'
+import { installStores } from './restore-stores.ts'
 
 export type Remote = {
   /** where the held Worker answers */
@@ -128,23 +129,15 @@ let emptied = async (bucket: Bucket) => {
   }
 }
 
-export type RemotePlatform = {
-  /** what ./restore-local.ts `localWorkspace` is lent, one night's attempt */
-  resources: Omit<Workspace, 'store'>
-  /** where its stores are imported */
-  stores: Omit<Parameters<typeof installStores>[2], 'name'>
-  /** Write what was kept here: the vault's rows, then each workbench's head.
-   * After the stores are in. */
-  finish(): Promise<void>
-}
-
 /** A held platform's empty account, for one restore attempt. `vault` opens
- * its database under the original vault key. */
+ * its database under the original vault key, and `name` is each store's object
+ * name in that build. */
 export let remotePlatform = (
   remote: Remote,
   vault: (key: string) => Pick<D1Vault, 'restoreRows'>,
   origin: Workspace['origin'],
-): RemotePlatform => {
+  name: (address: StoreAddress) => string,
+): Target => {
   let ask = asking(remote)
   let blobs = bucketAt(ask, 'blobs'), models = bucketAt(ask, 'models')
   let rows: { key: string; rows: StoredVaultRows } | undefined
@@ -211,8 +204,12 @@ export let remotePlatform = (
       workbenches: { WORKBENCH: boxes('WORKBENCH'), CODER: boxes('CODER') },
       origin,
     },
-    stores: { STORE: stores('app'), BUILDER: stores('operator') },
-    async finish() {
+    async install(night, sql) {
+      await installStores(night, sql, {
+        STORE: stores('app'),
+        BUILDER: stores('operator'),
+        name,
+      })
       if (!rows) throw new Error('no vault rows were restored')
       await vault(rows.key).restoreRows(rows.rows)
       for (let { q, head } of heads) {

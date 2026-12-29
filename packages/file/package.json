@@ -11,7 +11,8 @@
     "./views": "./views.ts",
     "./io": "./io.ts",
     "./memory": "./memory.ts",
-    "./blobs": "./blobs.ts"
+    "./blobs": "./blobs.ts",
+    "./bucket": "./bucket.ts"
   },
   "imports": {
     "#platform": {
@@ -48,6 +49,9 @@
     ],
     "./blobs": [
       "node"
+    ],
+    "./bucket": [
+      "node"
     ]
   },
   "license": "Apache-2.0",
@@ -64,6 +68,7 @@
     "@yaks/node": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/sql": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/ux": "0.2.43",
     "@yaks/vocab": "0.2.43",
@@ -73,6 +78,7 @@
   "devDependencies": {
     "@yaks/machine": "0.2.43",
     "@yaks/ram": "0.2.43",
+    "@yaks/sqlite": "0.2.43",
     "@yaks/testing": "0.2.43",
     "react": "19.3.0"
   },

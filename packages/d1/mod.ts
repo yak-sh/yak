@@ -87,5 +87,6 @@ export {
   type Sealed,
   type StoredVaultRows,
   vaultKey,
+  vaultRowsOpen,
 } from './vault.ts'
 export type { Storage, Tx } from '@yaks/graph'

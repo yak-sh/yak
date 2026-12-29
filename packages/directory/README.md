@@ -316,10 +316,19 @@ private temporary directory on the owner's machine. It takes the matching
 build's vocabularies and SQLite options for the directory, Git and apps. It
 needs no Operator runtime or app code. Keep the temporary directory on a private
 encrypted volume. Close the workspace after installation or discard it on
-failure. The remaining storage capabilities are supplied by the caller: use
-private buckets, a blank D1 vault, and empty workbench namespaces with no
-running containers. The original vault key is taken from the encrypted yak
-export; the other Worker credentials are not installed by this API.
+failure. The remaining storage comes from the **target** (`Target`) it is given,
+the place the night is put. There are two:
+
+- `diskPlatform` (`./restore-disk`) is a new directory on this machine. It holds
+  each store as a SQLite file, each bucket as files named by digest
+  (`@yaks/file/bucket`), the workbenches' current archives, and the vault's rows
+  and the platform's keys, both still encrypted. Only its owner can read it.
+- `remotePlatform` (`./restore-remote`) is a held Worker's empty account: its
+  buckets, a blank D1 vault, and workbench namespaces with no running
+  containers.
+
+The original vault key is taken from the encrypted yak export; the other Worker
+credentials are not installed by this API.
 
 After `recoverPlatform` succeeds, `installStores` (`./restore-stores`) streams
 scrubbed stores to an empty destination namespace via private `restoreStorage`
@@ -333,15 +342,21 @@ alarm and object call. It takes store imports, and answers only the restore door
 (`./restore-door`), to the holder of its `RESTORE_KEY`. Removing `RESTORE` is
 the promotion: it starts serving and ends imports together.
 
-`restoreNight` (`./restore-run`) is the whole restore from an owner's machine,
-through that door (`./restore-remote`). Before it installs anything it lists
-what each store still owed at the cut (`owedAcross`, `./restore-settle`): effect
-runs, open calls, and wakes due before the source stopped. Any of them may have
-happened after the cut, so once the caller agrees, `settleAcross` marks the runs
-failed, ends the calls as interrupted and moves the wakes on. It also asks for
-each app's worker to be made again and clears the old account's resource ids.
-`bin/restore-yak.ts` runs it for yaks.app; the steps around it are in
-[the runbook](../../docs/yaks-disaster-restore.md).
+`restoreNight` (`./restore-run`) is the whole restore from an owner's machine
+into a target. Before it installs anything it lists what each store still owed
+at the cut (`owedAcross`, `./restore-settle`): effect runs, open calls, and
+wakes due before the source stopped. Any of them may have happened after the
+cut, so once the caller agrees, `settleAcross` marks the runs failed, ends the
+calls as interrupted and moves the wakes on. It also asks for each app's worker
+to be made again and clears the old account's resource ids.
+
+`checkRestored` (`./restore-check`) reads a restored directory back from the
+disk alone: it opens every store, compares every file with its digest, finds
+every workbench's archive and opens every credential. It answers how many of
+each it read and names what it could not. Nothing serves a restored directory.
+
+`bin/restore-yak.ts` restores a night of yaks.app to a directory and checks it;
+the steps around it are in [the runbook](../../docs/yaks-disaster-restore.md).
 
 ### Restoring the files
 

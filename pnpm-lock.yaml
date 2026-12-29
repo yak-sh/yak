@@ -3652,6 +3652,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/sql':
+        specifier: 0.2.43
+        version: link:../sql
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
@@ -3674,6 +3677,9 @@ importers:
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
+      '@yaks/sqlite':
+        specifier: 0.2.43
+        version: link:../sqlite
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
