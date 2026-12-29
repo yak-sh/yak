@@ -44,10 +44,9 @@ export let ringer = (
   { workers, ring, graph }: Hired,
   opts: { now: () => number; report: (err: unknown, worker: string) => void },
 ): Ringer => {
-  // Each worker's rings for runs still ready: how many, when the last was, and
-  // when another of its runs falls due. Lost with the process, which then
-  // rings at once.
-  let rung = new Map<string, { n: number; at: number; due: number }>()
+  // Each worker's rings for runs still ready: how many, and when the last was.
+  // Lost with the process, which then rings at once.
+  let rung = new Map<string, { n: number; at: number }>()
   let wait = (n: number) => Math.min(LONGEST, backoff(n))
   // Not awaited: a store waits on no worker.
   let tell = (worker: string) =>
@@ -59,9 +58,9 @@ export let ringer = (
       { unordered: true, now },
     )).length > 0
 
-  // When the first run held or put off comes free. A short page holds every
-  // pending run; past a full one, each handler's `next` and `lease_expiry`
-  // index says its own without a sort.
+  // When the first run held or put off past `now` comes free. A short page
+  // holds every pending run; past a full one, each handler's `next` and
+  // `lease_expiry` index says its own without a sort.
   let soonest = async ({ page, names }: Owing, now: number) => {
     let at = Infinity
     if (page.length < LOOK) {
@@ -112,7 +111,7 @@ export let ringer = (
       for (let [worker, all] of staff) {
         let { names } = await of(all)
         if (!names.length || !await waiting(names, now)) continue
-        rung.set(worker, { n: 1, due: Infinity, ...rung.get(worker), at: now })
+        rung.set(worker, { n: 1, ...rung.get(worker), at: now })
         tell(worker)
       }
     },
@@ -127,13 +126,17 @@ export let ringer = (
           continue
         }
         let was = rung.get(worker)
-        let at = was ? Math.min(was.at + wait(was.n), was.due) : now
+        // A run that came free since the last ring was never rung for: its
+        // worker came and put it off, or died holding it. Only runs left
+        // ready through a ring wait longer for the next.
+        let fresh = !was || await soonest(owed, was.at) <= now
+        let at = fresh ? now : was!.at + wait(was!.n)
         if (at <= now) {
-          let n = (was?.n ?? 0) + 1
-          rung.set(worker, { n, at: now, due })
+          let n = fresh ? 1 : was!.n + 1
+          rung.set(worker, { n, at: now })
           tell(worker)
           at = now + wait(n)
-        } else rung.set(worker, { ...was!, due: Math.min(was!.due, due) })
+        }
         soon = Math.min(soon, at)
       }
       return Number.isFinite(soon) ? soon : null

@@ -102,6 +102,19 @@ test('a run that failed tells its host, and is rung for once its wait is up', as
   equal(rung.length, 2)
 })
 
+test('a run put off again and again is rung for each time it falls due', async () => {
+  let { g, fx, time, rung, looked, claim } = store()
+  await g.apply([post])
+  await looked()
+  for (let n of [2, 3, 4, 5]) {
+    let { run, token } = await claim()
+    await fx.door(g).answer(run, token, { defer: { ms: 1000 } })
+    await time.advance(1000)
+    await fx.ring()
+    equal(rung.length, n)
+  }
+})
+
 test('nothing owed asks for no other look', async () => {
   let { g, fx, looked, claim } = store()
   await g.apply([post])
