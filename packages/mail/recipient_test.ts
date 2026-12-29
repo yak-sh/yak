@@ -47,7 +47,9 @@ test('an address a list of recipients names is marked, unless it is more than an
   let form: Bundle = { entity: { eid: 'f' }, form: { notify: ['a'] } }
   equal(await told([address('a'), address('b'), form]), ['a'])
   equal(await told([address('a')], [form]), ['a'])
+  equal(await told([form], [address('a'), address('b')]), ['a'])
   equal(await told([{ ...address('a'), individual: {} }, form]), [])
+  equal(await told([form], [{ ...address('a'), individual: {} }]), [])
 })
 
 test('an address no letter is for is not marked', async () => {

@@ -60,7 +60,7 @@
           "items": {
             "type": "string"
           },
-          "description": "who is emailed each sign-up: eids of rows with `email{address}`. Naming a row that is only an address, written before the form or with it, keeps it to the app's owners and editors, whatever the app's access"
+          "description": "who is emailed each sign-up: eids of rows with `email{address}`. Naming a row that is only an address, whichever is written first, keeps it to the app's owners and editors, whatever the app's access"
         },
         "shares": {
           "$id": "urn:uuid:81836924-ef31-4379-a833-c408b7f68499",

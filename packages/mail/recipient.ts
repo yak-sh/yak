@@ -14,7 +14,7 @@ import { comps } from '@yaks/graph/bundle'
 import { PROVENANCE } from '@yaks/graph/provenance'
 import type { Tx } from '@yaks/graph/storage'
 import { after, each } from '@yaks/fp'
-import { and, eq } from '@yaks/query'
+import { and, eq, parse } from '@yaks/query'
 import { wearer } from './arrive.ts'
 import { DELIVER, EMAIL, RECIPIENT } from './comp.ts'
 
@@ -45,11 +45,31 @@ export let bare = (row: Bundle, addresses: string[] = [EMAIL]): boolean => {
 let pointing = (tx: Tx, eid: Eid) =>
   tx.about ? tx.about([eid], [DELIVER]) : tx.read(and(eq(`${DELIVER}.to`, eid)))
 
+// Everyone the stored lists name. An app has a handful of forms, and only a
+// batch writing an unmarked address asks.
+let listing = (tx: Tx, lists: [comp: string, prop: string][]) =>
+  each(
+    lists,
+    new Set<unknown>(),
+    (all, [comp, prop]) =>
+      after(
+        tx.read(parse(`.${comp}.${prop}&.fields=${comp}.${prop}`)),
+        (rows) => {
+          for (let row of rows) {
+            let eids = (row[comp] as Record<string, unknown> | undefined)
+              ?.[prop]
+            if (Array.isArray(eids)) eids.forEach((eid) => all.add(eid))
+          }
+          return all
+        },
+      ),
+  )
+
 // The `recipient` mark owed to the addresses this batch writes or names, as
-// they will stand once it is written: an address a letter in the batch is for,
-// or one in the batch that a stored letter is for. A store that answers
-// without waiting is not made to wait: a batch that names no address is
-// passed through as it came.
+// they will stand once it is written: an address a letter or a list in the
+// batch names, or one in the batch that a stored letter or list names. A store
+// that answers without waiting is not made to wait: a batch that names no
+// address is passed through as it came.
 let marking =
   (addresses: string[], lists: [comp: string, prop: string][]) =>
   (bundles: Bundle[], tx: Tx): Bundle[] | Promise<Bundle[]> => {
@@ -66,6 +86,7 @@ let marking =
     }
     let eids = [...new Set([...named, ...written])]
     if (!eids.length) return bundles
+    let stored: ReturnType<typeof listing> | undefined
     return after(
       tx.get(eids),
       (held) =>
@@ -80,9 +101,14 @@ let marking =
               lettered
                 ? [...marks, { entity: { eid }, [RECIPIENT]: {} }]
                 : marks
-            return named.has(eid)
-              ? mark(true)
-              : after(pointing(tx, eid), (letters) => mark(letters.length > 0))
+            return named.has(eid) ? mark(true) : after(
+              pointing(tx, eid),
+              (letters) =>
+                letters.length ? mark(true) : after(
+                  stored ??= listing(tx, lists),
+                  (all) => mark(all.has(eid)),
+                ),
+            )
           }),
           (marks) => [...bundles, ...marks],
         ),
@@ -94,8 +120,8 @@ let marking =
  * an app's owners and editors read it and a stranger does not. `addresses` are
  * the words an address is written in: `email`, and `phone` where texts go.
  * `lists` are the properties, beside `deliver.to`, that list whom letters will
- * go to, such as a form's `notify`; an address is marked when one is written
- * naming it.
+ * go to, such as a form's `notify`; an address one names is marked whichever of
+ * the two is written first.
  *
  * ```ts
  * import { graph } from '@yaks/graph'
