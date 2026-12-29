@@ -422,6 +422,7 @@ let host = (name: 'workers' | 'browser') =>
               // Encoding creates a new ordinary buffer, as DOM's declaration does.
               'utf8.d.ts':
                 'interface TextEncoder { encode(input?: string): Uint8Array<ArrayBuffer> }',
+              'text.d.ts': TEXT,
               'wasm.d.ts': `declare module '*.wasm' {
   const module: WebAssembly.Module
   export default module

@@ -20,7 +20,7 @@ export let reader: Frame = ({ head, blog, children }) => (
   <html lang='en'>
     <head>{head}</head>
     <body>
-      <header className='Blog_Back'>
+      <header className='Blog_Site'>
         <Body.Link href={at(blog, '')}>{blog.name}</Body.Link>
       </header>
       <main>{children}</main>

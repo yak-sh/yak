@@ -26,7 +26,9 @@ export let refreshBlog = async (config: {
   let blog = {
     base: config.base,
     name: config.name ?? 'yaks.app',
-    description: 'News, how-to guides, app breakdowns and engineering stories.',
+    description: config.home === false
+      ? `Posts from ${config.name ?? 'this blog'}.`
+      : 'News, how-to guides, app breakdowns and engineering stories.',
     sheet: config.sheet,
     ...config.home !== false
       ? {
