@@ -320,13 +320,37 @@ let customHostnames = () => {
   }
 }
 
-// Workers for Platforms' scripts: an upload keeps its script and secret names
-// for later calls. No deployment of the host's own Worker names a commit.
+// The tags an upload's metadata gives its script.
+let tagsOf = async (req: Request): Promise<string[]> => {
+  let metadata = (await req.formData()).get('metadata')
+  let text = metadata instanceof File ? await metadata.text() : metadata
+  return JSON.parse(text ?? '{}').tags ?? []
+}
+
+// Workers for Platforms' scripts: an upload keeps its script, tags and secret
+// names for later calls. A namespace lists its scripts by tag (`a:yes,b:no`),
+// as the directory's daily wrap pass asks whenever a test runs across it. No
+// deployment of the host's own Worker names a commit.
 let scripts = () => {
-  let workers = new Map<string, { version: string; secrets: Set<string> }>()
+  let workers = new Map<
+    string,
+    { version: string; secrets: Set<string>; tags: string[] }
+  >()
   return async (req: Request, url: URL) => {
     if (/\/workers\/scripts\/yak\/deployments$/.test(url.pathname)) {
       return ok({ deployments: [] })
+    }
+    if (
+      req.method == 'GET' &&
+      /\/workers\/dispatch\/namespaces\/[^/]+\/scripts$/.test(url.pathname)
+    ) {
+      let asked = (url.searchParams.get('tags') ?? '').split(',')
+        .filter(Boolean).map((t) => t.split(':'))
+      return ok(
+        [...workers].filter(([, { tags }]) =>
+          asked.every(([tag, want]) => tags.includes(tag) == (want == 'yes'))
+        ).map(([id]) => ({ id })),
+      )
     }
     let script =
       /^\/accounts\/[^/]+\/workers\/dispatch\/namespaces\/[^/]+\/scripts\/([^/]+)(?:\/(.*))?$/
@@ -336,7 +360,11 @@ let scripts = () => {
       let held = workers.get(name)
       if (!tail && req.method == 'PUT') {
         let version = crypto.randomUUID()
-        workers.set(name, { version, secrets: held?.secrets ?? new Set() })
+        workers.set(name, {
+          version,
+          secrets: held?.secrets ?? new Set(),
+          tags: await tagsOf(req),
+        })
         return ok({ version_id: version })
       }
       if (!held) return new Response(null, { status: 404 })

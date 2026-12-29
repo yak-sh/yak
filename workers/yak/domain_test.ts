@@ -1107,7 +1107,8 @@ test('a name showing a site elsewhere is asked for by TXT from the start', async
 test('a domain its provider refuses is not attached, and only the tracker hears its words', async () => {
   let { k, slug, agent } = undomained
   let host = `www.${unique('ourchurch')}.org`
-  let refusal = unique('this name is held elsewhere')
+  // Words of its own: the tracker holds back a repeat of another test's.
+  let refusal = unique('this name may not be attached')
   k.cloudflare.drop(host, refusal)
   let why = await assertRejects(() =>
     agent.tool('domain_attach', { space: slug, hostname: host })
