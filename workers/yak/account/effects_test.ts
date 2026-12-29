@@ -3,6 +3,7 @@
 // entrypoint: connections, app bindings, domain sweeps, guests' work, feedback
 // and a raised cap.
 import { stub } from '@std/testing/mock'
+import { scriptName, uploadScript } from '@yaks/cloudflare/app-scripts'
 import { brokerKey, integrationEid } from '@yaks/connections'
 import { purgingCredential } from '@yaks/connections/effects'
 import { vaultOf } from '@yaks/connections/vault'
@@ -143,13 +144,20 @@ test('yak-account wipes what an erased owner had already disconnected', async ()
 test('yak-account gives a running app a connection as it is linked, and again as it is limited', async () => {
   let home = (await k.dir.at(space))!
   let { store } = (await k.dir.app(home, 'club'))!
-  let script = store!.replaceAll(/[^a-zA-Z0-9-]/g, '_')
-  let made = await fetch(
-    `${k.env.WORKERS_API}/accounts/account/workers/dispatch/namespaces/yak-apps/scripts/${script}`,
-    { method: 'PUT', body: '' },
+  let script = scriptName(store!)
+  let { worker } = await uploadScript(
+    k.env,
+    store!,
+    [],
+    'worker.js',
+    () =>
+      Promise.resolve({
+        metadata: { main_module: 'worker.js' },
+        entry: 'export default { fetch: () => new Response() }',
+        result: undefined,
+      }),
   )
-  equal(made.status, 200)
-  await made.body?.cancel()
+  ok(worker)
   let bound: { name: string; text: string }[] = []
   let real = globalThis.fetch
   using _ = stub(globalThis, 'fetch', async (input, init) => {
