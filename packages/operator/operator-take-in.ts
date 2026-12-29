@@ -6,7 +6,13 @@ import type { ChannelsHost } from './operator-channels-host.ts'
 import { heardFirst } from './operator-sent.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { CONTENT_CHAT } from './operator-panel.ts'
-import { ANSWERING, confirmOf, PAGE, unverifiedOf } from './operator-trust.ts'
+import {
+  ANSWERING,
+  confirmOf,
+  PAGE,
+  proven,
+  unverifiedOf,
+} from './operator-trust.ts'
 import { askedOf, PROPOSAL_REVIEW, TEXTED } from './operator-arrival.ts'
 import {
   chatPlatformOf,
@@ -264,9 +270,14 @@ export let takingIn = (
       request = marked
       let framing = (TEXTED.has(request.channel) ||
           LETTERED.has(request.channel)
-        ? await heardFirst(operator.store, [
-          request.address ?? '',
-        ])
+        ? await heardFirst(
+          operator.store,
+          [request.address ?? ''],
+          role && proven(request.channel) && !row.heard &&
+            !access.administrative
+            ? person
+            : undefined,
+        )
         : '') +
         fromWhom(
           speaker,

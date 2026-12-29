@@ -48,6 +48,8 @@ import { answerTextEid, wholeLine } from './operator-whole.ts'
 /** Who a tool works for, and the directory as they may read it. */
 export type LineCtx = {
   person: string
+  /** Unverified turns cannot read private correspondence. */
+  privateHistory?: boolean
   dir: Pick<Directory, 'known' | 'role'>
 }
 
@@ -197,7 +199,13 @@ export let operatorLines = <E extends NumbersEnv, C extends LineCtx>(
       if (await textStopped(store.g, { from: to, to: from })) {
         throw refuse('blocked', 'This person replied STOP.')
       }
-      let shown = await unread(store, [to], args.seen, `to ${to}\n\n${text}`)
+      let shown = await unread(
+        store,
+        [to],
+        args.seen,
+        `to ${to}\n\n${text}`,
+        ctx.privateHistory === false ? undefined : ctx.person,
+      )
       if (shown) return shown
       let me = await ctx.dir.known(ctx.person)
       let body = await introduced(store.g, to)

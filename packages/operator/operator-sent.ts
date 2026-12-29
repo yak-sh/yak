@@ -40,10 +40,16 @@ export let SEEN = {
 
 /** Everything the Operator's store holds that the person `handles` name was
  * sent, and their replies, oldest first (@yaks/mail/sent). */
-export let heardBy = (
+export let heardBy = async (
   store: OperatorStore,
   handles: string[],
-): Promise<History> => sentTo(store.g, handles)
+  person?: string,
+): Promise<History> => {
+  let extra = person ? await store.sentSources?.(person, handles) : undefined
+  return extra
+    ? sentTo([store.g, ...extra.sources], extra.handles)
+    : sentTo(store.g, handles)
+}
 
 /** Before a send tool sends: the person's history and the draft, unless the
  * call hands back that history's `seen` mark (or there is none). */
@@ -52,8 +58,9 @@ export let unread = async (
   handles: string[],
   said: unknown,
   draft: string,
+  person?: string,
 ): Promise<string | undefined> => {
-  let history = await heardBy(store, handles)
+  let history = await heardBy(store, handles, person)
   return seen(history, said) ? undefined : review(history, draft, id)
 }
 
@@ -62,8 +69,9 @@ export let unread = async (
 export let heardFirst = async (
   store: OperatorStore,
   handles: string[],
+  person?: string,
 ): Promise<string> => {
-  let history = await heardBy(store, handles)
+  let history = await heardBy(store, handles, person)
   return history.rows.length
     ? `Before you answer: everything this person was sent in the last week (or their last 10 messages), with their replies, oldest first. Do not repeat what they already have.\n\n${
       told(history, id)

@@ -100,6 +100,7 @@ export let codeLetter = (
   env: Host = {},
 ): Letter => ({
   to,
+  signIn: true,
   subject: `${code} is your yaks.app code`,
   name: 'yaks.app Operator',
   replyTo: signupAddress(env),
@@ -127,6 +128,7 @@ export let shopLetter = (
   host: string = apex(),
 ): Letter => ({
   to,
+  signIn: true,
   subject: `${code} is your ${shop} sign-in code`,
   name: shop,
   body: `Your code to sign in to ${shop} is ${code}. ${typeAt(host)}\n\n` +

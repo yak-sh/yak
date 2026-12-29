@@ -2408,6 +2408,10 @@ export let runtime = <
       let acts = member && !heard
       // A turn that holds no escalating tool asks for no tap.
       let asking = acts && !o.approved
+      let messaging = {
+        ...ctx,
+        privateHistory: !heard && !confirm && proven(channel),
+      }
       let [roster, google, platform, texter, rooms, wide] = await Promise.all([
         operatorRoster(ctx, store, {
           space: space.eid,
@@ -2521,7 +2525,7 @@ export let runtime = <
         ...!heard && (channel == 'chat' || channel == 'voice') ? [goTo] : [],
         platformBug(ctx, space, g),
         ...channel == 'error' ? [] : [
-          textSend(env, ctx, space, store),
+          textSend(env, messaging, space, store),
           textStatus(store.g, ctx.person),
         ],
         whereaboutsShow(env, ctx.person!, space.eid, dir),
@@ -2561,8 +2565,8 @@ export let runtime = <
           ),
           ...UNTOLD.has(channel) || row?.occurrence ? { deferred: false } : {},
         },
-        mailSend(env, ctx, space, store),
-        phoneSend(env, ctx, space, store),
+        mailSend(env, messaging, space, store),
+        phoneSend(env, messaging, space, store),
         phoneNumbers(env, ctx, space, store),
         imageNew(env, space, store, ctx.person),
         ...voiceTools(env, ctx, space, store),

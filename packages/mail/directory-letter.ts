@@ -11,6 +11,8 @@ export type Letter = {
   // whose Operator it is from (@yaks/mail/letters `envelope`). A reply
   // goes there unless `replyTo` says otherwise.
   from?: string
+  /** carries a sign-in or contact verification code */
+  signIn?: boolean
   /** the entity it concerns */
   about?: string
 }

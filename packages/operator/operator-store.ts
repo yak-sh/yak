@@ -6,6 +6,7 @@
  *
  * @module
  */
+import type { Source } from '@yaks/mail/sent'
 import type { Graph, Storage } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
 import type { Meta } from '@yaks/sqlite'
@@ -59,6 +60,11 @@ export type Graphed = {
  * once (channel-move.ts `channeled`), which a store in memory has nowhere
  * to keep. */
 export type OperatorStore = Graphed & {
+  /** Private history sources authorized for the person a turn serves. */
+  sentSources?: (
+    person: string,
+    handles: string[],
+  ) => Promise<{ handles: string[]; sources: Source[] } | undefined>
   marks?: Meta & { under?: (prefix: string) => [string, string][] }
   upkeep?: () => number | null
   /** Whether its spine holds a number in each series, not one across them

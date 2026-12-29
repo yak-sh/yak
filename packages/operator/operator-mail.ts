@@ -135,6 +135,7 @@ export type Owed = {
   subject: string
   body: string
   invite?: Invited
+  signIn?: boolean
 }
 
 /** What an invitation letter invites its reader to (`operator_invite`). */
@@ -158,6 +159,9 @@ export let owedRows = (
   })
   return [recipient, {
     ...letter,
+    ...owed.signIn
+      ? { mail: { ...part<Comp>(letter, 'mail'), sign_in: true } }
+      : {},
     operator_letter: { person: owed.person, platform: true },
     ...owed.invite ? { operator_invite: owed.invite } : {},
   }]
@@ -297,6 +301,7 @@ export let mailSend = (
       [to],
       args.seen,
       `to ${to} · ${subject}\n\n${text}`,
+      ctx.privateHistory === false ? undefined : ctx.person,
     )
     if (held) return held
     let letter = crypto.randomUUID()

@@ -39,6 +39,8 @@ import { wholeLine } from './operator-whole.ts'
 /** Who the tool works for, and the directory as they may read it. */
 export type TextCtx = {
   person: string
+  /** Unverified turns cannot read private correspondence. */
+  privateHistory?: boolean
   dir: Pick<Directory, 'known' | 'texting'>
 }
 
@@ -167,6 +169,7 @@ export let texting = <E extends NumbersEnv & Host, C extends TextCtx>(
         [texting.number, me?.email ?? ''],
         args.seen,
         `to ${texting.number}\n\n${text}`,
+        ctx.privateHistory === false ? undefined : ctx.person,
       )
       if (held) return held
       let body = ended(

@@ -102,6 +102,20 @@ let lending = (env: Env): SpaceHost => {
         ...acting,
         async () => (await import('./tools.ts')).needed,
       ),
+    sentSources: async (person, handles) => {
+      let [{ platformSent }, { meta }, { platformVocab }] = await Promise.all([
+        import('@yaks/identity/sent'),
+        import('./speaks.ts'),
+        import('./vocab.ts'),
+      ])
+      let directory = meta(env)
+      return platformSent(
+        (q) => directory.query(q, { live: true }),
+        platformVocab(),
+        person,
+        handles,
+      )
+    },
     // As the platform keeps them (@yaks/connections/connection-reads).
     logos: async (named) => {
       let { ctxOf, logosOf } = await import('./connections.ts')

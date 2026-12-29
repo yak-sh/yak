@@ -48,6 +48,7 @@ export type Words = {
   name?: string
   reply?: string
   from?: string
+  signIn?: boolean
   at?: string
 }
 
@@ -76,7 +77,7 @@ export type Words = {
 export let toPlatform = (
   address: string,
   eid: string,
-  { subject, body, about, name, reply, from = FROM, at }: Words,
+  { subject, body, about, name, reply, from = FROM, signIn, at }: Words,
 ): Bundle[] => {
   let to = addressRow(address)
   return [to, {
@@ -84,6 +85,7 @@ export let toPlatform = (
     doc: { title: subject, body },
     mail: {
       from,
+      ...signIn ? { sign_in: true } : {},
       ...name ? { name } : {},
       ...reply ? { reply_address: reply } : {},
       ...at ? { at } : {},
@@ -123,6 +125,7 @@ export let platformLetters = <E extends R, R = E>(
         subject: l.subject,
         body: l.body,
         about: l.about,
+        signIn: l.signIn,
         name: l.name ?? 'yaks.app',
         reply: l.replyTo ?? (l.from ? undefined : reply(env)),
         from: l.from ?? FROM,

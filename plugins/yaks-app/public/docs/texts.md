@@ -194,6 +194,12 @@ each outgoing text. Withdrawing a queued text keeps its recipient and words as a
 draft. In a group send, each recipient has a separate outcome. A delay for one
 person leaves the others free to receive their texts.
 
+Before the Operator writes to a verified email address or phone number on the
+account it serves, its message history includes yaks.app's platform emails and
+texts to that account. Sign-in and contact-code emails are excluded. Texts that
+carry a code record that a code was sent, not the code itself. Action links in
+platform messages are not included in the history.
+
 For the Operator's own `text_send` and `phone_send`, the Operator can check
 `text_status(id)` with the saved text id or request withdrawal with
 `text_status(id, unsend: true)`. The returned status says whether the text

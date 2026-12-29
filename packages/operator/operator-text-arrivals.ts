@@ -21,6 +21,7 @@ import {
   type Transport,
 } from '@yaks/phone'
 import { mobile } from '@yaks/phone/mobile'
+import { sendPlatformText } from '@yaks/identity/sent-text'
 import type { Phone } from '@yaks/phone/plugin'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -134,7 +135,7 @@ export let textArrivals = <E>(host: ArrivalsHost<E>): TextArrivals<E> => {
     try {
       let phone = await host.phoneOf(env, via ? { via } : undefined)
       if (phone.waiting?.()) return
-      await phone.send(text)
+      await sendPlatformText(host.meta(env), (text) => phone.send(text), text)
     } catch (error) {
       if (!(error instanceof Blocked)) caught(error, { request: why })
     }

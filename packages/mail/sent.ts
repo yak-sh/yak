@@ -89,8 +89,12 @@ export let reachOf = async (
   let given = uniq(handles.map(str))
   let ids = given.filter((h) => !h.includes('@') && !h.startsWith('+'))
   let rows = ids.length
-    ? (await Promise.all(stores.map((k) => k.read(line`.entity.eid=${ids}&*`))))
-      .flat()
+    ? (await Promise.all(stores.map((k) => {
+      let fields = declared(k, 'on').map((c) => `${c.on}.${c.prop}`)
+      return k.read(
+        line`.entity.eid=${ids}&.fields=${['entity.eid', ...fields]}`,
+      )
+    }))).flat()
     : []
   let at = new Map(CHANNELS.map((c) => [
     c,
@@ -114,6 +118,14 @@ export let reachOf = async (
     at,
   }
 }
+
+// Old envelopes carry no mark. Recognize the three subjects used before
+// mail.sign_in, without reading their bodies into the history window.
+let codeLetter = (b: Bundle) =>
+  !!comp(b, 'mail') && (comp(b, 'mail')?.sign_in === true ||
+    /^\d{6} is your (?:yaks\.app (?:contact )?code|.+ sign-in code)$/s.test(
+      str(comp(b, 'doc')?.title),
+    ))
 
 /** Whether the person wrote this message, rather than were sent it. */
 export let fromThem = (b: Bundle, reach: Reach): boolean =>
@@ -156,9 +168,9 @@ export let sentTo = async (
     ])
     let worn = some(channels.map((c) => line`.${sub(c.message as Built)}`))
     if (!q || !worn) return []
-    return await k.read(
+    return (await k.read(
       line`(${sub(q)})&(${sub(worn)})&.fields=${sub(fieldsOf(k, channels))}`,
-    )
+    )).filter((b) => !codeLetter(b))
   }
   let placed = (await Promise.all(all.map(async (k) => {
     let rows = await light(k)
@@ -179,7 +191,7 @@ export let sentTo = async (
     let eids = kept.filter((p) => p.k == k).map((p) => p.b.entity.eid)
     if (!eids.length) continue
     for (let b of await k.read(line`.entity.eid=${eids}&*`)) {
-      whole.set(b.entity.eid, b)
+      if (!codeLetter(b)) whole.set(b.entity.eid, b)
     }
   }
   return {
@@ -197,10 +209,12 @@ let fieldsOf = ({ vocab }: Source, channels: Channel[]): Built =>
   [
     'entity.eid',
     ...channels.flatMap((c) => [`${c.message}.at`, `${c.message}.from`]),
-    ...['delivered.at', 'created.at'].filter((f) => {
-      let [c, p] = f.split('.')
-      return !vocab || !!vocab.prop(c, p)
-    }),
+    ...['delivered.at', 'created.at', 'mail.sign_in', 'doc.title'].filter(
+      (f) => {
+        let [c, p] = f.split('.')
+        return !vocab || !!vocab.prop(c, p)
+      },
+    ),
   ].join(',') as Built
 
 // FNV-1a, as eight hex digits: enough to tell one history from the next.

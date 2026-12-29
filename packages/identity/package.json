@@ -3,6 +3,8 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./sent": "./sent.ts",
+    "./sent-text": "./sent-text.ts",
     "./phone-contact": "./phone-contact.ts",
     "./address-removal": "./address-removal.ts",
     "./addresses": "./addresses.ts",

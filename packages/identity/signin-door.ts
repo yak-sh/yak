@@ -214,7 +214,8 @@ import {
   referred,
 } from '@yaks/visits/platform-arrival'
 import { welcomed } from '@yaks/visits/arrivals'
-import { Blocked, consentEid, shown } from '@yaks/phone'
+import { Blocked, consentEid, type Receipt, shown } from '@yaks/phone'
+import { sendPlatformText } from './sent-text.ts'
 import { sendable, Undeliverable } from '@yaks/mail'
 import { codeIn, codeOf, credit, linkOf } from '@yaks/member/referral'
 import { qr } from '@yaks/dashboard/qr'
@@ -322,7 +323,7 @@ export type SignInHost<E> =
     /** whether a code can go by text */
     textable: (env: E) => Promise<boolean>
     phoneOf: (env: E) => Promise<{
-      send: (text: { to: string; text: string }) => Promise<unknown>
+      send: (text: { to: string; text: string }) => Promise<Receipt>
     }>
     plans: (env: E) => Promise<Parameters<typeof rewarding>[1]>
     /** keeps roughly where a browser signed in from */
@@ -855,14 +856,15 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       if (!kept) return null
       step(env, 'code_sent', req, { who: address })
       if (text) {
-        await (await phoneOf(env)).send({
+        let phone = await phoneOf(env)
+        await sendPlatformText(meta(env), (text) => phone.send(text), {
           to: address,
           text: codeText(
             ask.code,
             on?.name ?? await appNamed(env, o.q, o.back),
             codeHost,
           ),
-        })
+        }, 'sign-in code')
         return null
       }
       // The directory's pool sends it as the write commits; its bounce is read
@@ -1538,7 +1540,11 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
     text: async (to, text) => {
       try {
         if (!await textable(env)) return false
-        await (await phoneOf(env)).send({ to, text })
+        let phone = await phoneOf(env)
+        await sendPlatformText(meta(env), (text) => phone.send(text), {
+          to,
+          text,
+        }, 'address removal')
         return true
       } catch (e) {
         if (!(e instanceof Blocked)) {

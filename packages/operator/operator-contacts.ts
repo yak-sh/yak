@@ -18,6 +18,7 @@ import { kindOf, type Tool } from '@yaks/session'
 import { KERNEL, type Meta } from '@yaks/store/meta'
 import { refuse } from '@yaks/tools/arguments'
 import { owns } from './operator-access.ts'
+import type { Owed } from './operator-mail.ts'
 import type { Routed } from './operator-route.ts'
 import { inputSource } from './operator-source.ts'
 import type { OperatorStore } from './operator-store.ts'
@@ -44,7 +45,7 @@ export type ContactsHost = {
   /** the rows of a letter owed to a person, from the space's Operator */
   owedRows: (
     space: Space,
-    letter: { to: string; person: string; subject: string; body: string },
+    letter: Owed,
   ) => Bundle[] | Promise<Bundle[]>
   /** prove a number by the code texted to it */
   provePhone: (
@@ -141,6 +142,7 @@ let sendCode = async (
       to: address,
       person,
       ...contactCode(space, code),
+      signIn: true,
     }),
     { trusted: true },
   )

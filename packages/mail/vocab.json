@@ -13,6 +13,12 @@
       "description": "one letter's envelope, sent or received; in an app, read only by its owners and editors, whatever the app's access",
       "readers": "editor",
       "properties": {
+        "sign_in": {
+          "$id": "urn:uuid:9fbf7a07-5dae-4a6f-aaa4-4d243054c010",
+          "type": "boolean",
+          "stamped": true,
+          "description": "This letter carries a sign-in or contact verification code and is excluded from correspondence history."
+        },
         "from": {
           "$id": "urn:uuid:b695e16e-a49b-4879-911d-86b39e4412ce",
           "type": "string",

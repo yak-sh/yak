@@ -106,3 +106,31 @@ test('nothing sent is nothing to read; a history is read once its seal comes bac
     true,
   )
 })
+
+let credentials = await shelf([
+  to('notice', 1000),
+  {
+    ...to('marked', 2, { sign_in: true }),
+    doc: { title: 'New sign-in template', body: 'private link' },
+  },
+  {
+    ...to('legacy', 3),
+    doc: { title: '123456 is your yaks.app code', body: 'old private link' },
+  },
+  {
+    ...to('shop', 4),
+    doc: { title: '234567 is your Shop sign-in code', body: 'shop link' },
+  },
+  {
+    ...to('contact', 5),
+    doc: {
+      title: '345678 is your yaks.app contact code',
+      body: 'contact code',
+    },
+  },
+])
+
+test('marked and legacy code letters never enter the history or count toward its window', async () => {
+  let history = await sentTo(credentials, ['ana'], { now: NOW, last: 1 })
+  equal(eids(history), ['notice'])
+})

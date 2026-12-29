@@ -9,6 +9,8 @@ import { refuse, rejected } from '@yaks/tools/arguments'
 import { CONSENT } from './consent.ts'
 import { type Arrival, codeText, mayText, mint, spend } from './signin.ts'
 import { visitor } from '@yaks/workerd/rate'
+import { sendPlatformText, type TextCopy } from './sent-text.ts'
+import type { Receipt } from '@yaks/phone'
 
 let texts = agreeing(CONSENT)
 
@@ -25,8 +27,23 @@ export type ProofHost = {
     person: string,
     to: string,
     text: string,
-  ) => Promise<unknown>
+  ) => Promise<Receipt>
 }
+
+let tell = (
+  host: ProofHost,
+  space: Space,
+  person: string,
+  to: string,
+  text: string,
+  redact?: TextCopy,
+) =>
+  sendPlatformText(
+    host.meta,
+    (message) => host.send(space, person, message.to, message.text),
+    { to, text },
+    redact,
+  )
 
 let claim = async (
   store: Meta,
@@ -78,7 +95,7 @@ export let provePhone = async (
         'That code does not match, expired, or has no guesses left. Check it or request a new code.',
       )
     }
-    if (arrived.contact) await host.send(space, person, address, host.welcome)
+    if (arrived.contact) await tell(host, space, person, address, host.welcome)
     return null
   }
   let from = await visitor(secret, person)
@@ -98,7 +115,7 @@ export let provePhone = async (
       'That number has had three codes this hour. Use one already sent or try later.',
     )
   }
-  await host.send(space, person, address, codeText(digits))
+  await tell(host, space, person, address, codeText(digits), 'contact code')
   return {
     pending: true,
     number: address,
@@ -123,6 +140,6 @@ export let consentPhone = async (
   if (!arrived) {
     throw refuse('conflict', 'Your mobile number changed. Try again.')
   }
-  if (arrived.contact) await host.send(space, person, number, host.welcome)
+  if (arrived.contact) await tell(host, space, person, number, host.welcome)
   return host.directory.texting(person)
 }
