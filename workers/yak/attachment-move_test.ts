@@ -4,7 +4,11 @@ import { asking } from '@yaks/operator/testing-conversations'
 import { hostedOperatorMemory } from './testing.ts'
 import { operatorVocab } from './operator-store.ts'
 import { ram } from '@yaks/ram'
-import { attachmentBackfill, ATTACHMENTS } from '@yaks/operator/attachment-move'
+import {
+  attachmentBackfill,
+  ATTACHMENTS,
+  type Bucket,
+} from '@yaks/operator/attachment-move'
 import { attachmentsOf } from '@yaks/operator/operator-attachments'
 import { sourceReference } from '@yaks/operator/operator-source'
 
@@ -17,7 +21,23 @@ let spaceId = await p.dir.mint(person, 'attachment-check', 'Attachment check', {
   'x-yak-role': 'owner',
 })
 let space = (await p.dir.at(spaceId))!
-let lent = { objects: p.env.BLOBS, at: (eid: string) => p.dir.at(eid) }
+// The backfill's own view of the bucket, an object to a page: the platform's
+// scheduled work lists the shared one whenever the clock says it is due.
+let pages: number[] = []
+let objects: Bucket = {
+  head: (key) => p.env.BLOBS.head(key),
+  list: async (opts) => {
+    pages.push(opts.limit)
+    let page = await p.env.BLOBS.list({ prefix: opts.prefix })
+    let at = Number(opts.cursor ?? 0)
+    return {
+      objects: page.objects.slice(at, at + 1),
+      truncated: at + 1 < page.objects.length,
+      cursor: String(at + 1),
+    }
+  },
+}
+let lent = { objects, at: (eid: string) => p.dir.at(eid) }
 let transcriptReads = 0
 let store = operatorMemory(ram(operatorVocab, {
   computed: {
@@ -70,18 +90,6 @@ await store.g.apply([
     content: { body: 'legacy first' + sourceReference(textSha) },
   },
 ], { trusted: true })
-let pages: number[] = []
-let original = p.env.BLOBS.list.bind(p.env.BLOBS)
-p.env.BLOBS.list = async (opts) => {
-  pages.push(opts.limit ?? 0)
-  let page = await original({ prefix: opts.prefix })
-  let at = Number(opts.cursor ?? 0)
-  return {
-    objects: page.objects.slice(at, at + 1),
-    truncated: at + 1 < page.objects.length,
-    cursor: String(at + 1),
-  }
-}
 let before = transcriptReads
 let batches = 0
 while (await attachmentBackfill(marked, lent)) batches++
