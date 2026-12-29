@@ -120,10 +120,17 @@ export let fixesOf = (rows: Bundle[], space: string): Fix[] =>
  * assertEquals(summary('## Done\nThe map loads.'), 'Done')
  * assertEquals(summary('> - **Found** the slow map.'), '**Found** the slow map.')
  * assertEquals(summary('a '.repeat(100), 9), 'a a a a…')
+ * assertEquals(summary('```show\nT-9\n```\n\nHere it is.'), 'Here it is.')
+ * assertEquals(summary('```show\nT-9\n```'), '')
  * ```
  */
 export let summary = (text: string, most = 140): string => {
-  let first = text.trim().split(/\n\s*\n|\n/)[0]?.replace(
+  // a fenced block it opens with is code or a part, never a sentence
+  let prose = text.trim().replace(
+    /^(?:```[^\n]*\n[\s\S]*?(?:\n```[^\n]*(?:\n|$)|$)\s*)+/,
+    '',
+  )
+  let first = prose.split(/\n\s*\n|\n/)[0]?.replace(
     /^(?:(?:#+|>|[*-](?=\s))\s*)+/,
     '',
   ) ?? ''

@@ -107,6 +107,22 @@ test('an entity that is not there draws nothing, an empty query says so', async 
   await until(() => p.root.querySelector('a'))
 })
 
+test('a query that names no limit lists 20 and says it stopped', async () => {
+  using p = page()
+  p.front.mutate(
+    Array.from({ length: 24 }, (_, i) => ({
+      entity: { eid: `6f1d2c3a-0000-4000-8000-0000000002${10 + i}` },
+      task: { title: `t${i}` },
+    })),
+  )
+  p.draw({ query: '.task' })
+  await until(() => p.root.textContent?.includes('The list stops at 20.'))
+  assertEquals(p.root.querySelectorAll('a').length, 20)
+  p.draw({ query: '.task&.limit=3' })
+  await until(() => p.root.querySelectorAll('a').length == 3)
+  assertEquals(p.root.textContent?.includes('The list stops'), false)
+})
+
 test('a part the page cannot read is its words', async () => {
   using p = page()
   for (

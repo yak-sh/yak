@@ -34,6 +34,7 @@ import type { Part as Spec } from '@yaks/markdown'
 import { type HostRegistry, Registry, render } from '@yaks/react'
 import { resolve } from '@yaks/render'
 import { views } from '@yaks/render/views'
+import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
 import { Answer } from './Answer.ts'
 import { type Front, type Host, useHost, Ux } from './host.ts'
@@ -101,17 +102,23 @@ let MOST = 20
 
 // The line a query's part asks: its newest MOST rows where it says neither
 // how many nor in what order, so a broad query never lists all it matches.
-let bounded = (query: string, dated: boolean): string => {
+let bounded = (
+  query: string,
+  dated: boolean,
+): { query: string; most?: number } => {
   try {
     let q = asked(query)
-    if (windowOf(q).limit != null) return query
-    return [
-      query,
-      dated && !orderOf(q) && '.order=-created.at',
-      `.limit=${MOST}`,
-    ].filter(Boolean).join('&')
+    if (windowOf(q).limit != null) return { query }
+    return {
+      query: [
+        query,
+        dated && !orderOf(q) && '.order=-created.at',
+        `.limit=${MOST}`,
+      ].filter(Boolean).join('&'),
+      most: MOST,
+    }
   } catch {
-    return query
+    return { query }
   }
 }
 
@@ -121,11 +128,13 @@ type FoundProps = {
   view: string
   listed: boolean
   said: string
+  // where the list stops, when the part named no limit of its own
+  most?: number
 }
 
 // The rows a query answers, each drawn as the view says.
 let Found = (
-  { front, query, view, listed, said }: FoundProps,
+  { front, query, view, listed, said, most }: FoundProps,
 ): ReactNode => {
   let host = useHost()
   let registry = useRegistry()
@@ -141,11 +150,22 @@ let Found = (
     children: (rows: Bundle[]) =>
       listed
         ? h(
-          Rows,
+          Fragment,
           {},
-          rows.map((b) =>
-            h(Rows.Item, { key: b.entity.eid }, drawn(host, registry, b, view))
+          h(
+            Rows,
+            {},
+            rows.map((b) =>
+              h(
+                Rows.Item,
+                { key: b.entity.eid },
+                drawn(host, registry, b, view),
+              )
+            ),
           ),
+          most && rows.length >= most
+            ? h(Notice, {}, `The list stops at ${most}.`)
+            : null,
         )
         : rows.map((b) =>
           h(Fragment, { key: b.entity.eid }, drawn(host, registry, b, view))
@@ -220,12 +240,12 @@ let Placed = (
   }
   let said = part.app ? `${part.app}: ${part.query}` : part.query
   let front = part.app ? host.app?.(part.app) : host.front
+  let list = bounded(part.query, !part.app && !!host.vocab.comp('created'))
   return front
     ? h(Found, {
       front,
-      query: entire(
-        bounded(part.query, !part.app && !!host.vocab.comp('created')),
-      ),
+      query: entire(list.query),
+      most: list.most,
       view,
       listed: true,
       said,
