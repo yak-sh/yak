@@ -5,6 +5,7 @@ import type { Purchase, Registry } from '@yaks/domains'
 import type { Crediting, Renewing } from '@yaks/domains/renewing'
 import type { Bundle } from '@yaks/graph'
 import type { PayerName } from '@yaks/host/payments'
+import type { Stepper } from '@yaks/platform/directory-client'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import type { Line } from '@yaks/query'
 import type { Step } from '@yaks/visits/funnel'
@@ -35,6 +36,7 @@ export type BillingDirectory = {
   owners: (space: Space) => Promise<string[]>
   role: (space: Space, person: string) => Promise<Role | null>
   emailAt: (person: string) => Promise<string | null>
+  stepper: (person: string) => Promise<Stepper>
   read: (query: Line) => Promise<Bundle[]>
   stamp: (
     patch: { entities: Bundle[] },
@@ -61,9 +63,14 @@ export type Billing = Host & Crediting & {
   buyer: (req: Request) => Promise<string | null>
   /** count one step of the funnel */
   step: (
-    name: Step,
+    name: Step | 'plan_payment',
     req?: Request,
-    about?: { who?: string | null | readonly (string | null)[] },
+    about?: {
+      who?: string | null | readonly (string | null)[]
+      person?: string
+      test?: boolean
+      at?: string
+    },
   ) => void
   /** tell the platform's owners, after the request is answered */
   told: (

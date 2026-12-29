@@ -187,6 +187,8 @@ export type PayerName = { name: string; email?: string }
  * applicable. Amounts are in the invoice currency's smallest unit. */
 export type PlanPayment = {
   invoice: string
+  /** when the provider recorded payment for the invoice */
+  at?: string
   cents: number
   currency: string
   per?: Per
