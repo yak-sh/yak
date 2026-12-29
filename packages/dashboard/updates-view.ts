@@ -325,7 +325,7 @@ export type At = Cards & {
   space: Spot
   apex: string
   back?: string
-  scope?: 'all' | 'history'
+  scope?: 'all' | 'history' | 'part'
   /** Mints the ids a card's actions are sent under, fresh by default. A page
    * whose drawing is kept and compared gives its own. */
   mint?: () => string

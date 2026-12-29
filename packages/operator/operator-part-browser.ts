@@ -43,7 +43,11 @@ export type CardsAt = { person: string; spot: Spot; apex: string }
 let carding = ({ person, spot, apex }: CardsAt): Carding => ({
   person,
   at: (space) =>
-    space == spot.eid ? { ...cards, space: spot, apex } : undefined,
+    // A page can hold the same update in its Updates too, so a part's card
+    // has ids of its own.
+    space == spot.eid
+      ? { ...cards, space: spot, apex, scope: 'part' }
+      : undefined,
   bind: (root) => {
     let held = new AbortController()
     bindActions(root, pageGraph(actionWords, person), held.signal)
