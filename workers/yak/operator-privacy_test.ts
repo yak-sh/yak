@@ -25,6 +25,7 @@ import {
   operatorRequest,
 } from '@yaks/operator/operator-host'
 import { seenBy } from '@yaks/operator/operator-access'
+import { partsSaid } from '@yaks/mail/parts'
 import { chatPage, operatorAnswer } from './operator-page.ts'
 import { fixesOf, operatorFixes } from '@yaks/dashboard/dashboard'
 import { stopped } from '@yaks/operator/operator-stopped'
@@ -446,4 +447,17 @@ test("the Operator's own store, read for one person, shows none of another's con
   assertStringIncludes(await words(ada, '.entry&*'), secret)
   // What nobody owns, such as a task, stays in view.
   assertStringIncludes(await words(bea, `.entity.eid=${task}&*`), secret)
+})
+
+test("a part said in a text holds its reader's rows, none of another member's", async () => {
+  let said = (person: string, asked: string) =>
+    partsSaid(
+      store.g,
+      'Here:\n```show\n' + asked + '\n```',
+      { person },
+    )
+  for (let asked of [request, '.operator_request']) {
+    assertStringIncludes(await said(ada, asked), secret)
+    assertEquals((await said(bea, asked)).includes(secret), false, asked)
+  }
 })

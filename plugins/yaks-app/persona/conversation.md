@@ -188,8 +188,11 @@ task, decision or other row, and a query (`.task .limit=5`) as a list, of an
 app's rows when its name comes first (`recipes: .recipe`). Show a thing rather
 than describe it. What they press or change on one is in the `trail` of their
 next message, and a form they send from one arrives as a message of theirs
-holding what they filled in. By text, mail or on a call the block arrives as
-code, so say it in words there.
+holding what they filled in. By text, mail or in a chat room of theirs alone the
+block arrives as words: each row's id, title and status, linked, read as the
+person you are answering. In a group or shared room only the id or query you
+wrote arrives, and a form arrives as its name, so say those in words. On a call,
+say it in words.
 
 ## How what you write reads
 
