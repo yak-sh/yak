@@ -31,6 +31,7 @@ import {
   entryStatus,
   newestOf,
   openOf,
+  reach,
   saidOf,
   usingOf,
 } from './reach.ts'
@@ -702,7 +703,9 @@ export let spawnChild = async (
     await delegation(g, limits, false, undefined, true).run(args, {
       session,
       call: { entity: { eid: source } },
-      entries: () => transcript(g, session),
+      // What a model's own call is given, never the whole conversation: a
+      // long one is more than a Durable Object can hold.
+      entries: () => reach(g, session, { call: true, bodies: true }),
     }),
   )
 
