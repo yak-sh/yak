@@ -10,7 +10,7 @@ import {
 } from './music_catalog.ts'
 import type { Vec3 } from './play.ts'
 import { type Clock, system } from '@yaks/fp'
-import { song as streamSong, type Song } from '@yaks/stage/song'
+import { type Song, song as streamSong } from '@yaks/stage/song'
 
 let LOUD = 0.28
 let QUIET = 8
