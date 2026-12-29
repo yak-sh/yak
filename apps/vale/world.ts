@@ -168,12 +168,12 @@ void main() {
 
 /** Build the world's scene, its chunks meshed by `mesh` as the focus comes
  * near them; the ground they were grown from kept in `v`, the page's own. */
-export let world = (v: Vale, mesh: Mesher): World => {
+export let world = (v: Vale, mesh: Mesher, phone = false): World => {
   let scene = new THREE.Scene()
   // The look of the region the focus is in, blended with the next near a
   // border (`looks`): its haze, its water, the colour its sky leans to, and
   // what drifts in its air.
-  let sky = skyOf(scene)
+  let sky = skyOf(scene, phone ? { haze: [25, 70] } : {})
   let fog = sky.fog
 
   // Each chunk drawn is two meshes: the ground and what stands on it, which
@@ -381,6 +381,7 @@ export let world = (v: Vale, mesh: Mesher): World => {
     size: CHUNK,
     capacity: mesh.capacity,
     first: FIRST,
+    rings: phone ? [16, 40] : undefined,
     view: () => [focus.x, focus.z, fog.far],
     make: mesh.chunk,
     prepare,
@@ -443,7 +444,7 @@ export let world = (v: Vale, mesh: Mesher): World => {
     let b = blend(focus.x, focus.z)
     let la = levelOf(b.a)?.look ?? {}, lb = levelOf(b.b)?.look ?? la
     let haze = lerp(lb.haze ?? 1, la.haze ?? 1, b.t)
-    sky.haze(haze)
+    sky.haze(phone ? Math.max(1, haze) : haze)
     leans.set(lb.sky ?? 0xffffff).lerp(
       new THREE.Color(la.sky ?? 0xffffff),
       b.t,

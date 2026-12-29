@@ -10,6 +10,7 @@ import {
 } from './music_catalog.ts'
 import type { Vec3 } from './play.ts'
 import { type Clock, system } from '@yaks/fp'
+import { song as streamSong, type Song } from '@yaks/stage/song'
 
 let LOUD = 0.28
 let QUIET = 8
@@ -19,16 +20,16 @@ let muted = false
 
 type Land = {
   id: string
-  gain: GainNode
   next: string | null
   loading: boolean
-  source: AudioBufferSourceNode | null
+  source: string | null
   wait: (() => void) | null
   target: number
 }
 
 let ctx: AudioContext | null = null
-let out: AudioNode | null = null
+let gain: GainNode | null = null
+let player: Song | null = null
 let clock: Clock = system
 let current: Land | null = null
 let change: (() => void) | null = null
@@ -72,32 +73,19 @@ let song = async (land: Land) => {
   if (!selected?.sha) return
   let sha = selected.sha
   land.loading = true
+  land.source = sha
   try {
-    let response = await fetch(new URL(`api/blob/${sha}`, document.baseURI))
-    if (!response.ok) {
-      throw new Error(`Music: ${response.status} for ${land.id}`)
-    }
-    let buffer = await ctx!.decodeAudioData(await response.arrayBuffer())
-    // A removed or replaced output cannot start after an in-flight fetch.
-    if (
-      current != land ||
-      !tracks[land.id]?.some((song) =>
-        song.id == selected.id && song.sha == sha
-      )
-    ) return
-    let source = new AudioBufferSourceNode(ctx!, { buffer })
-    land.source = source
-    source.connect(land.gain)
-    source.onended = () => {
-      if (current != land || land.source != source) return
-      source.disconnect()
+    await player!.play(new URL(`api/blob/${sha}`, document.baseURI), () => {
+      if (current != land || land.source != sha) return
       land.source = null
       let index = songs.findIndex((song) => song.id == selected.id)
       land.next = songs[(index + 1) % songs.length].id
       land.wait = clock.after(QUIET * 1000, () => void song(land))
-    }
-    source.start()
+    })
   } catch (error) {
+    if (current != land) return
+    player!.stop()
+    land.source = null
     if (!unavailable.has(sha)) {
       unavailable.add(sha)
       reportError(error)
@@ -112,12 +100,8 @@ let song = async (land: Land) => {
 }
 
 let enter = (id: string) => {
-  let gain = ctx!.createGain()
-  gain.gain.value = 0
-  gain.connect(out!)
   let land: Land = {
     id,
-    gain,
     next: null,
     loading: false,
     source: null,
@@ -132,7 +116,7 @@ let enter = (id: string) => {
 let fade = (land: Land, to: number) => {
   if (Math.abs(to - land.target) < 0.002) return
   land.target = to
-  let p = land.gain.gain, t = ctx!.currentTime
+  let p = gain!.gain, t = ctx!.currentTime
   p.cancelScheduledValues(t)
   p.setValueAtTime(p.value, t)
   p.linearRampToValueAtTime(to, t + FADE)
@@ -141,12 +125,10 @@ let fade = (land: Land, to: number) => {
 let leave = (land: Land) => {
   if (current == land) current = null
   land.wait?.()
-  if (land.source) {
-    land.source.onended = null
-    land.source.stop()
-    land.source.disconnect()
-  }
-  land.gain.disconnect()
+  player!.stop()
+  let t = ctx!.currentTime
+  gain!.gain.cancelScheduledValues(t)
+  gain!.gain.setValueAtTime(0, t)
 }
 
 // The nearest region has to lead clearly before taking the song. The ground
@@ -209,10 +191,14 @@ export let music = {
   start: (c: AudioContext, into: AudioNode, time: Clock = system) => {
     if (ctx) return
     ctx = c
-    out = into
+    gain = c.createGain()
+    gain.gain.value = 0
+    gain.connect(into)
+    player = streamSong(c, gain)
     clock = time
     watch()
     if (at) update(at)
   },
+  wake: () => player?.wake(),
   at: update,
 }

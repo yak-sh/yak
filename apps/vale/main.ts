@@ -68,6 +68,7 @@ import { anyLook, anyName } from './make.ts'
 import { portrait } from './portrait.ts'
 import { listen } from './input.ts'
 import type { ControlsState } from '@yaks/game/controls'
+import { loading } from '@yaks/game/loading'
 import { idb } from '@yaks/client'
 import { preferences } from './settings.ts'
 import { nodes } from './nodes.ts'
@@ -113,6 +114,28 @@ import { village } from './village.ts'
 import { arriveOf } from './ways.ts'
 import { type Job, type Work, working } from './work.ts'
 
+let link = new URL(location.href)
+let directPlay = link.searchParams.get('play') == '1'
+let test = link.searchParams.get('utm_source') == 'agent-check' ||
+  navigator.webdriver
+let playable = false
+let postPlayed = (how: 'ready' | 'died', seconds: number) => {
+  void fetch('https://yaks.app/api/played', {
+    method: 'POST',
+    mode: 'no-cors',
+    credentials: 'omit',
+    referrerPolicy: 'origin',
+    keepalive: true,
+    body: `/games ${how} ${seconds}${test ? ' test' : ''}`,
+  }).catch(() => {})
+}
+let finishLoading = loading({
+  name: 'mossvale',
+  say: (how, seconds) => {
+    if (how == 'died') postPlayed(how, seconds)
+  },
+})
+
 let canvas = document.querySelector<HTMLCanvasElement>('.Stage')!
 let gate = document.querySelector<HTMLElement>('.Gate')!
 let card = gateCard(gate.querySelector<HTMLElement>('.Gate_Card')!)
@@ -131,6 +154,7 @@ let drawing = () => {
   } catch (error) {
     if (!String(error).includes('Error creating WebGL context')) throw error
     card.graphicsUnavailable()
+    finishLoading()
   }
 }
 // Without 3D there is no game to start: the card offers another try, and the
@@ -157,7 +181,7 @@ let opening = connect(base, await words, {
 })
 // Workers read generated scenery from a page graph with no store watches.
 let ground = scenery()
-keepIn(shelves(ground))
+keepIn(shelves(ground, phone ? { ground: 100, walls: 100, planted: 160 } : {}))
 useGraph(ground.graph)
 // The world, shops, crafting and item pictures read store designs. Start
 // asking who is here alongside the watches, then grow ground from them.
@@ -216,7 +240,7 @@ let w = world(v, {
   capacity,
   chunk: (ci, ck, lod) => meshed(VOX * COARSER[lod], ci, ck, lod == 0),
   template,
-})
+}, phone)
 redraw = (affects, kinds) => w.refresh(affects, kinds)
 depth(camera, w.fog)
 if (phone) w.sun.shadow.mapSize.set(1024, 1024)
@@ -233,7 +257,6 @@ let camp = fires(net)
 let explored = exploration(net)
 // A friend's invitation link names the inviting hero; the party keeps the
 // invitation, so the address drops it and a reload does not bring it back.
-let link = new URL(location.href)
 let party = parties(net, { link: link.searchParams.get(LINK) })
 if (link.searchParams.has(LINK)) {
   link.searchParams.delete(LINK)
@@ -515,13 +538,16 @@ let make = (who: Me, back: (() => void) | null) => {
     back,
   })
   dress()
+  idleGate = true
 }
 
 // Choose one of your heroes, or make another.
-let choose = (who: Me, heroes: Hero[]) =>
+let choose = (who: Me, heroes: Hero[]) => {
   card.choose(who, heroes, (o) => {
     begin(o.eid, o.position, `Welcome back, ${o.name}.`)
   }, () => make(who, () => choose(who, heroes)))
+  idleGate = true
+}
 
 let clockOf = (d: number): Clock =>
   d < 0.22 || d > 0.8 ? 'night' : d < 0.3 ? 'dawn' : d < 0.7 ? 'day' : 'dusk'
@@ -979,11 +1005,8 @@ let last: Frame | null = null
 let job: Job | null = null
 let firstFrame = false
 let firstPaint = false
-// Opened by Play on yaks.app, the page tells the page holding it, once, when
-// the hero can walk: drawn, with the controls read and the ground round them in.
-let tellReady = link.searchParams.get('play') == '1' &&
-  globalThis.parent != globalThis.self
 let grounded = false
+let idleGate = false
 let paint = pace()
 let adapt = keepUp(quality(renderer, w.sun, w.scene, devicePixelRatio))
 let loop = frameLoop((t, dt, elapsed) => {
@@ -1393,10 +1416,16 @@ let loop = frameLoop((t, dt, elapsed) => {
       firstPaint = true
       performance.mark('mossvale:first-play-paint')
       // The focus is on the hero by now, who may stand far from the fire.
-      if (tellReady) void w.near().then(() => grounded = true)
-    } else if (tellReady && grounded && playing) {
-      tellReady = false
-      globalThis.parent.postMessage({ type: 'game:ready' }, 'https://yaks.app')
+      void w.near().then(() => grounded = true)
+    } else if (grounded && playing && !playable) {
+      playable = true
+      finishLoading()
+      if (directPlay) {
+        postPlayed('ready', Math.round(performance.now() / 100) / 10)
+      }
+    } else if (idleGate && !starting && !playing) {
+      idleGate = false
+      finishLoading()
     }
   }
 }, performance.now())
@@ -1447,6 +1476,7 @@ explored.me(me)
 deal.me(me)
 if (!me.reads) {
   card.closed(me.signIn)
+  idleGate = true
 } else if (me.person) {
   // Signed in: your heroes, wherever you made them.
   look.name = me.name?.split(/\s/)[0] ?? ''
@@ -1466,6 +1496,6 @@ if (!me.reads) {
   else if (played && !me.via && await net.known(played)) begin(played)
   // Games launches straight into the same world with a new guest hero. A
   // returning tab, a signed-in player, or an ordinary visit keeps its gate.
-  else if (!played && link.searchParams.get('play') == '1') await enterNew()
+  else if (!played && directPlay) await enterNew()
   else make(me, null)
 }

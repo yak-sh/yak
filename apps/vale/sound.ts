@@ -76,6 +76,7 @@ let wake = () => {
     if (ctx.state != 'running' && !document.hidden) {
       ctx.resume().catch(reportError)
     }
+    music.wake()
     return
   }
   try {
@@ -106,6 +107,7 @@ let wake = () => {
     }
     void watch()
     music.start(ctx, levels.music.into(ctx, limit))
+    music.wake()
   } catch (error) {
     ctx = null
     reportError(error)

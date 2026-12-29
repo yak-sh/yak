@@ -29,7 +29,9 @@ import {
 } from './terrain.ts'
 
 // How many workers mesh at once.
-export let capacity = spare()
+export let capacity = globalThis.matchMedia?.('(pointer: coarse)').matches
+  ? 1
+  : spare()
 
 let graph: Access | null = null
 // The workers, started with the first ask, each given the page's graph.
