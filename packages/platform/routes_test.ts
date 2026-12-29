@@ -626,6 +626,19 @@ test('admitted: a page elsewhere is refused, or reads with its credentials off',
     Array(7).fill(refused),
   )
   assertEquals(await asked(`${app}/api/query`, away), [null, null, true])
+  // A game's page posts how it loaded to the apex, and only there, as nobody.
+  let played = 'https://yaks.app/api/played'
+  assertEquals(await asked(played, away, 'POST'), [null, null, true])
+  assertEquals(
+    await Promise.all([
+      asked(played, 'null', 'POST'),
+      asked(played, 'https://evil.example', 'POST'),
+      asked(played, 'https://evilyaks.app', 'POST'),
+      asked('https://yaks.app/api/click', away, 'POST'),
+      asked('https://ada.yaks.app/api/played', away, 'POST'),
+    ]),
+    Array(5).fill(refused),
+  )
   assertEquals(
     await Promise.all([
       asked(`${app}/api/apply`, 'https://ada.yaks.app', 'POST'),

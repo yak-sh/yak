@@ -2,6 +2,7 @@
 // counts read back as (./funnel-read.ts).
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
+import { admitted } from '@yaks/platform/routes'
 import { analytics, dataset } from '../cloudflare/testing.ts'
 import { CTAS, funnelLines, SORTED, stopped, UNTOLD } from './funnel.ts'
 import { funnel, shaped } from './funnel-read.ts'
@@ -577,11 +578,18 @@ test('Play taps and results from the game are counted separately', async () => {
   let views = dataset()
   let env = { VIEWS: views }
   let looked = 0
-  let post = (body: string, headers: Record<string, string> = {}) =>
-    steps.played(
+  // Each post passes the platform's origin check first, as a live one does.
+  let post = async (body: string, headers: Record<string, string> = {}) => {
+    let got = admitted(
       new Request(`https://yaks.app${steps.PLAYED}`, beacon(body, headers)),
-      { env, taker: () => Promise.resolve(void looked++) },
+      'yaks.app',
     )
+    if ('answer' in got) return got.answer
+    return await steps.played(got.req, {
+      env,
+      taker: () => Promise.resolve(void looked++),
+    })
+  }
   let from = (space: string) => ({
     'sec-fetch-site': 'same-site',
     origin: `https://${space}.yaks.app`,

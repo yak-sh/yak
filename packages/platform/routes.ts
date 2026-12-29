@@ -1510,6 +1510,29 @@ export let shared = (method: string, pathname: string): boolean =>
   (method == 'GET' || method == 'HEAD') &&
   /^(?:\/[^/]+)?\/api\/query$/.test(pathname)
 
+// The apex's count of how a game's loading went (@yaks/visits/funnel-step
+// `played`), posted by the game's own page on its space's host. It is served
+// with no credentials, so there is nothing to forge with: the count reads the
+// `Origin` and decides which space's game it takes. An opaque origin, as a
+// private preview's is, stays a stranger.
+let counted = (
+  method: string,
+  pathname: string,
+  host: string,
+  origin: string | null,
+  env: Host,
+): boolean => {
+  if (method != 'POST' || pathname != '/api/played' || host != apex(env)) {
+    return false
+  }
+  try {
+    let from = new URL(origin ?? '')
+    return from.protocol == 'https:' && from.hostname.endsWith(`.${apex(env)}`)
+  } catch {
+    return false
+  }
+}
+
 /** A read the query Worker can take on a space's hostname. The directory
  * still decides which app owns the address and what its caller may read. */
 export let queryRequest = (req: Request, env: Host = {}): boolean => {
@@ -1774,7 +1797,10 @@ export let admitted = (
   ) {
     return { req, anyone: false }
   }
-  if (!shared(req.method, asked) && !askable(req.method, asked, origin)) {
+  if (
+    !shared(req.method, asked) && !askable(req.method, asked, origin) &&
+    !counted(req.method, asked, host, origin, env)
+  ) {
     return { answer: stranger() }
   }
   return { req: without(req, ['cookie', 'authorization']), anyone: true }
