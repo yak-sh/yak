@@ -378,22 +378,32 @@ test('spawns skip spent windows, and an automatic spawn queues when all are exha
         },
       },
     ]),
-    ...[task, other].map((eid) => ({ entity: { eid }, task: {} })),
+    ...[task, other, 'named', 'by-model'].map((eid) => ({
+      entity: { eid },
+      task: {},
+    })),
   ])
   let spawn = (args: Record<string, unknown>) =>
     through(g, 'session_spawn', args)
-  for (
-    let args of [{ provider: claude }, {
-      provider: claude,
-      account: '.claude-jeff',
-    }]
-  ) {
-    await assertRejects(
-      () => spawn({ task, ...args }),
-      Error,
-      'No eligible account has plan capacity',
-    )
-  }
+  // One naming its provider and account waits for that one, claimed.
+  assertStringIncludes(
+    body(
+      await spawn({
+        task: 'named',
+        provider: claude,
+        account: '.claude-jeff',
+      }),
+    ),
+    'queued for capacity (#1',
+  )
+  let [held] = await g.get(['named'], ['claim'])
+  let [ask] = await g.read(
+    line`.entry.session=${String(comp(held, 'claim')?.session)} .using *`,
+  )
+  assertEquals(
+    [comp(ask, 'using')?.provider, comp(ask, 'using')?.only],
+    [claude, true],
+  )
   assertEquals((await g.get([task], ['claim']))[0].claim, undefined)
   await spawn({ task })
   let [claimed] = await g.get([task], ['claim'])
@@ -406,6 +416,10 @@ test('spawns skip spent windows, and an automatic spawn queues when all are exha
     'queued for capacity (#1',
   )
   assert((await g.get([other], ['claim']))[0].claim)
+  assertStringIncludes(
+    body(await spawn({ task: 'by-model', model })),
+    'queued for capacity',
+  )
 })
 
 let capacity = async () => {
@@ -557,19 +571,20 @@ test('a forced spawn starts over pace as realtime work, never past a limit', asy
       account: { provider: claude, home, offered: true },
     },
     week(90),
-    ...[task, other].map((eid) => ({ entity: { eid }, task: {} })),
+    ...[task, other, 'plain', 'child'].map((eid) => ({
+      entity: { eid },
+      task: {},
+    })),
   ])
   let spawn = (args: Record<string, unknown>) =>
     through(g, 'session_spawn', { provider: claude, ...args })
-  await assertRejects(() => spawn({ task }), Error, 'plan capacity')
+  assertStringIncludes(body(await spawn({ task: 'plain' })), 'queued')
   let parent = mint()
   await g.apply([{ entity: { eid: parent }, session: {} }])
-  let [call] = asked(g, { task, provider: claude, force: true })
-  await assertRejects(
-    async () =>
-      await tools.session_spawn!({ ...call, $actor: { via: parent } }, g),
-    Error,
-    'plan capacity',
+  let [call] = asked(g, { task: 'child', provider: claude, force: true })
+  assertStringIncludes(
+    body(await tools.session_spawn!({ ...call, $actor: { via: parent } }, g)),
+    'queued',
   )
   await spawn({ task, force: true })
   let session = String(

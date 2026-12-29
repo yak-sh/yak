@@ -373,6 +373,8 @@ test('an unattended dependency is claimed and given to the waiting run on its pr
   let input = await newest(UNATTENDED.g, 'm1')
   assertEquals(input.using, { provider: CLI })
   assert(textOf(input).includes('#x'))
+  // Marked as work, which waits for its account's pace.
+  assertEquals(input.woken, { task: 'y', work: true })
   let before = await count(UNATTENDED.g, 'm1')
   await rouse(UNATTENDED.g, 'm1')
   assertEquals(await count(UNATTENDED.g, 'm1'), before)

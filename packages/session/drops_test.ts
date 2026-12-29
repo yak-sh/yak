@@ -2,7 +2,7 @@
 // replied past: when its provider's cache is cold, and where a summary would
 // be written while warm. No model is asked, and every row stays readable.
 import { equal, test } from '@yaks/testing'
-import { type Bundle, graph, identityEid } from '@yaks/graph'
+import { type Bundle, type Graph, graph, identityEid } from '@yaks/graph'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
@@ -213,6 +213,7 @@ let second = async (
   deps: object = {},
   context?: number,
   warmAgain = false,
+  then?: (g: Graph, run: () => Promise<unknown>) => Promise<unknown>,
 ) => {
   let g = graph({
     storage: ram(vocab, {
@@ -297,6 +298,10 @@ let second = async (
     }])
     await run()
   }
+  if (then) {
+    await then(g, run)
+    await run()
+  }
   let entries = await transcript(g, 's')
   let others = await g.get(['theirs', 'answer'], ['archived'])
   return {
@@ -322,6 +327,76 @@ test('new words to a session whose prompt is still warm stay on its account, as 
   // The first request, its step after a tool call, then the new words.
   equal(await routed(WARM), [false, true, true])
   equal(await routed(COLD), [false, true, false])
+})
+
+// A session with a warm cache on an account over its pace, given `words`: how
+// many requests its model was sent, and how many times the step put itself off.
+let overPace = async (...words: object[]) => {
+  let over: object | undefined
+  let waits = 0
+  let g!: Graph
+  let run!: () => Promise<unknown>
+  let sent = 0
+  await second(
+    WARM,
+    {},
+    {
+      account: (using: object) => Promise.resolve({ using, over }),
+      attempt: {
+        defer: () => Promise.resolve(void waits++),
+        progressed: () => Promise.resolve(),
+      },
+    },
+    undefined,
+    false,
+    async (graph, again) => {
+      g = graph
+      run = again
+      over = { account: '.plan', points: 1.4 }
+      await g.apply([
+        { entity: { eid: 't' }, task: {} },
+        ...words.map((w, i) => ({
+          entity: { eid: `new${i}` },
+          entry: { session: 's' },
+          content: { body: 'words' },
+          ...w,
+        })),
+      ])
+    },
+  )
+  let asks = async () => {
+    let rows = await transcript(g, 's')
+    return rows.filter((b) => b.ask).length
+  }
+  sent = await asks()
+  return {
+    asks: sent,
+    waits,
+    marked: async () => !!(await g.get(['s'], ['room_wait']))[0]?.room_wait,
+    paced: async () => {
+      over = undefined
+      await run()
+      return await asks()
+    },
+  }
+}
+
+let WORK = { woken: { task: 't', work: true } }
+let handedWork = await overPace(WORK)
+test('work a wake hands a warm session over its pace waits once, and runs when the account is under pace', async () => {
+  equal([handedWork.asks, handedWork.waits], [3, 1])
+  equal(await handedWork.marked(), true)
+  equal(await handedWork.paced(), 4)
+  equal(await handedWork.marked(), false)
+})
+
+let news = [
+  await overPace({}),
+  await overPace({ woken: { task: 't' } }),
+  await overPace(WORK, {}),
+]
+test('a warm session over its pace still answers words and news, beside handed work too', () => {
+  equal(news.map((n) => [n.asks, n.waits]), [[4, 0], [4, 0], [4, 0]])
 })
 
 test('a request that starts after the cache has gone cold leaves out the earlier call and its result, and asks no model for it', async () => {

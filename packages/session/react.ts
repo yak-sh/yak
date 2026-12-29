@@ -2612,6 +2612,23 @@ export let react = async (
     session,
   }
   let signed = subscription ? await deps.account?.(using, routed) : undefined
+  // Work a wake hands the session is new work, though the cache is warm: over
+  // pace it waits for this account, its cache kept, and moves once that is
+  // cold. Run instead, the session could only decline it, and settling would
+  // have it handed the same work again (./wake.ts `rouse`).
+  let answeredTo = through ?? asked
+  let newWords = prior
+    ? []
+    : entries.filter((b) =>
+      given(b) && !b.prompt && (!answeredTo || seqOf(b) > seqOf(answeredTo))
+    )
+  let handed = newWords.length > 0 && using?.realtime !== true &&
+    newWords.every((b) => comp(b, 'woken')?.work === true)
+  let overPace = () =>
+    handed && signed?.over
+      ? `${signed.over.account} is ${signed.over.points} points over its ` +
+        'weekly pace'
+      : undefined
   // Pool work waits for an account with room, as the same step: a session
   // started while every plan is spent starts once one has room, never fails
   // for it, and never spends paid credits instead. The queue says who goes
@@ -2629,7 +2646,7 @@ export let react = async (
         await askQueue(g, session, {
           lane: subscriptionLane(using!),
           now: now(),
-          full: signed?.spent,
+          full: signed?.spent ?? overPace(),
           first: step.continuing,
         }),
       )
@@ -2654,12 +2671,14 @@ export let react = async (
   }
   // The account the step signs in with, kept on its ask for the steps after.
   if (!subscription) signed = await deps.account?.(using, routed)
-  if (!subscription && using?.only && deps.attempt?.defer) {
+  if (
+    !subscription && (using?.only || overPace()) && deps.attempt?.defer
+  ) {
     let waits = await queues(
       await askQueue(g, session, {
         lane: String(comp(modelEntity, MODEL)?.name),
         now: now(),
-        full: signed?.spent,
+        full: signed?.spent ?? overPace(),
         first: step.continuing,
       }),
     )

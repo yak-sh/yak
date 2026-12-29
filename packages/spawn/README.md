@@ -168,8 +168,11 @@ because no subscription serves the requested tier and work files nothing:
 yak session spawn --title "Fix the parser" --body @brief.md --project "Task Graph" --tier small
 ```
 
-An automatic subscription start with no room is recorded and reports its place
-in the same capacity queue as existing sessions. Work starts automatically by
+A native start with no room on its subscription, whether the router picks one or
+the call names a provider or model, is recorded and reports its place in the
+same capacity queue as existing sessions. One that named its provider or model
+waits for that (`using{only}`). An outside agent's command line, and a start
+forced with `--force`, are refused instead. Work starts automatically by
 priority when there is room. Asking again for the same task returns the existing
 place; stopping the session or cancelling the task removes it.
 

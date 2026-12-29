@@ -1365,6 +1365,11 @@
           "type": "string",
           "ref": "task",
           "death": "keep"
+        },
+        "work": {
+          "$id": "urn:uuid:e6ed7423-c0f1-4687-a272-0da66197486f",
+          "type": "boolean",
+          "description": "this input hands the transcript work nobody is on, rather than news: new work, so while its account is over weekly pace it waits in the queue for capacity (`room_wait`), once, instead of running"
         }
       }
     },

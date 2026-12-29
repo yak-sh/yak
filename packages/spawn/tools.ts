@@ -103,9 +103,12 @@ let automatic = async (
       'no local CLI account is available for this model; name a provider or offer an account',
     )
   }
-  if (choice.full) throw new CallError('account', spentPlan(choice))
   let row = accounts.find((b) => b.entity.eid == choice.eid)!
-  return { provider: str(comp(row, 'account')?.provider), account: choice.eid }
+  return {
+    provider: str(comp(row, 'account')?.provider),
+    account: choice.eid,
+    ...choice.full ? { spent: spentPlan(choice) } : {},
+  }
 }
 
 // The disk and the environment are a box's. A host with neither (yaks.app's
@@ -298,6 +301,8 @@ export let runs = (
         let now = clock.now()
         let why: unknown
         let waiting: Comp | undefined
+        // Why the provider or model this call names has no room.
+        let noRoom: string | undefined
         if (trial) {
           provider = str(trial.using.provider)
           model = str(trial.using.model)
@@ -351,6 +356,7 @@ export let runs = (
           )
           provider = choice.provider
           account = choice.account
+          noRoom = choice.spent
         } else if (
           !served?.machine && !served?.recorded && adapters[cli]?.account
         ) {
@@ -365,7 +371,7 @@ export let runs = (
             readUsage,
             realtime,
           )
-          if (choice?.full) throw new CallError('account', spentPlan(choice))
+          if (choice?.full) noRoom = spentPlan(choice)
           account = choice?.eid ?? account
           if (!account && adapters[cli]?.offeredOnly) {
             throw new CallError(
@@ -388,10 +394,27 @@ export let runs = (
             )
           }
         }
+        // A native run waits its turn on the provider it was asked for, as an
+        // automatic one does. An outside agent's process has no step to wait
+        // at, and a person who forced a start is told at once.
+        if (noRoom) {
+          if (outside || realtime || !model || !graph.vocab.comp(WAITS)) {
+            throw new CallError('account', noRoom)
+          }
+          let person = !!(actor?.by && graph.vocab.comp('person') &&
+            (await graph.get([actor.by], ['person']))[0]?.person)
+          waiting = roomWait({
+            now,
+            lane: str(comp(await one(graph, model), 'model')?.name),
+            urgency: urgency({ person, priority: comp(on, 'filed')?.priority }),
+            reason: noRoom,
+          })
+        }
         return {
           using: {
             ...provider ? { provider } : {},
-            ...trial
+            // It asks this model alone, so its step waits (@yaks/session).
+            ...trial || noRoom
               ? { only: true }
               : routed || far && !model
               ? { grade, work, ...why ? { why } : {} }

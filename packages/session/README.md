@@ -2772,6 +2772,11 @@ takes each opening. Work gives way only to work in its own `lane`, which could
 use the same room. Children waiting for a place under the concurrency bound go
 by the same urgency, and equals there in the order they queued.
 
+A wake that hands a session unattended dependencies (`woken{work}`) is new work,
+even while the session's prompt cache is warm. Over weekly pace, the step it
+asks for waits here for the account to come under pace, and a waiting session is
+handed nothing more. Any other words it is given are answered as usual.
+
 A run that waited does not start if its task was done, cancelled, superseded or
 taken by another session meanwhile. One that waits a day is stopped, its claim
 let go, and its project's operator knocked to decide again. A run a person is
