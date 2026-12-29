@@ -68,6 +68,13 @@ export let RELEASED: Release[] = [
     'vale',
     'village-tasks',
   ]),
+  // `blog` is a reserved address (@yaks/platform/names `RESERVED`).
+  {
+    dir: 'apps/blog',
+    app: 'posts',
+    space: 'yourname',
+    access: 'private',
+  },
   {
     dir: 'apps/recipes',
     app: 'recipes',

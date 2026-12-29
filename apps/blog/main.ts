@@ -31,12 +31,26 @@ let at = (slug = '') =>
   new URL(`blog${slug && `/${slug}`}`, document.baseURI).href
 
 let fields: FieldSpec[] = [
-  { path: ['title'], label: 'Title', kind: 'text', required: true },
-  { path: ['kind'], label: 'Label', kind: 'choice', options: KINDS },
+  {
+    path: ['title'],
+    label: 'Title',
+    placeholder: 'What the post is called',
+    kind: 'text',
+    required: true,
+  },
+  {
+    path: ['kind'],
+    label: 'Label',
+    kind: 'choice',
+    required: true,
+    options: KINDS,
+  },
   {
     path: ['summary'],
     label: 'Summary',
+    placeholder: 'One or two sentences about the post',
     kind: 'lines',
+    required: true,
     hint:
       'Shown in the list of posts, in search results and under a shared link.',
   },
@@ -44,20 +58,35 @@ let fields: FieldSpec[] = [
   {
     path: ['alt'],
     label: 'What the picture shows',
+    placeholder: 'A garden bed in spring',
     kind: 'text',
     hint: 'Read aloud to people who can’t see it.',
   },
   {
     path: ['body'],
     label: 'Post',
+    placeholder: 'Write the post',
     kind: 'lines',
+    required: true,
     hint: 'Markdown: ## starts a heading, and [words](address) makes a link.',
   },
-  { path: ['action'], label: 'Button at the end', kind: 'text' },
-  { path: ['href'], label: 'Where the button goes', kind: 'text', type: 'url' },
+  {
+    path: ['action'],
+    label: 'Button at the end',
+    placeholder: 'Read the guide',
+    kind: 'text',
+  },
+  {
+    path: ['href'],
+    label: 'Where the button goes',
+    placeholder: 'https://example.com/guide',
+    kind: 'text',
+    type: 'url',
+  },
   {
     path: ['slug'],
     label: 'Address',
+    placeholder: 'my-first-post',
     kind: 'text',
     hint:
       'The last part of the post’s web address. Left empty, it is made from the title.',
