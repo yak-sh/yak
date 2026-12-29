@@ -61,7 +61,9 @@ it, and keep the conversation and what it built.
 ```
 ````
 
-Parts draw in the chat on a screen. By text, mail or on a call the block arrives
-as it is written.
+Parts draw in the chat on a screen. By email, text message or in a chat room a
+part arrives as words: its id, title and status, linked to its page in the
+space, and a query as a list of them. It is read as the person the reply is for;
+in a group text or a shared room it is the id or query alone.
 
 The rest of the guide is at <https://yaks.app/docs.md>.
