@@ -4,7 +4,7 @@ import { docs as docDocs } from '@yaks/doc/vocab'
 import { docs as idDocs } from '@yaks/id/vocab'
 import { test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
-import { linkIn, partsSaid, readerOf } from './operator-part-text.ts'
+import { heardBy, linkIn, partsSaid, readerOf } from './operator-part-text.ts'
 
 let vocab = loadVocab([...docDocs, ...idDocs, {
   $defs: { entity: { component: true, type: 'object', wire: false } },
@@ -78,4 +78,23 @@ test("a group answer reads its parts as nobody, a person's own as them", async (
   )
   assertEquals(asked, [])
   assertEquals(readerOf({ person: 'p' }), { person: 'p' })
+})
+
+test('an answer posted to a shared chat room reads its parts as nobody', async () => {
+  let said = (addressed?: string) => ({
+    entity: { eid: 'm' },
+    chat_message: { via: 'discord', ...addressed ? { addressed } : {} },
+  })
+  asked.length = 0
+  for (
+    let items of [[said('mention')], [said()], [said('direct'), said('reply')]]
+  ) {
+    assertEquals(
+      await partsSaid(g, 'A\n```show\n.doc\n```', heardBy('ada', items)),
+      'A\n`.doc`',
+    )
+  }
+  assertEquals(asked, [])
+  assertEquals(heardBy('ada', [said('direct')]), { person: 'ada' })
+  assertEquals(heardBy('ada', [{ entity: { eid: 'e' } }]), { person: 'ada' })
 })

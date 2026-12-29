@@ -58,6 +58,30 @@ export let readerOf = (
     ? undefined
     : { person: request.person }
 
+/** Whom an answer to words a channel's door took in itself (`intake`) is read
+ * as: nobody where any of them was said in a chat room others share, which
+ * is every chat message not said to the bot alone (`addressed: 'direct'`),
+ * so the room is never shown rows only one of them may read; otherwise the
+ * conversation's person.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * let said = (addressed?: string) => ({ entity: { eid: 'm' }, chat_message: { addressed } })
+ * equal(heardBy('ada', [said('direct')]), { person: 'ada' })
+ * equal(heardBy('ada', [said('mention')]), undefined)
+ * ```
+ */
+export let heardBy = (
+  person: string | undefined,
+  items: (Bundle | undefined)[],
+): ReadOpts | undefined =>
+  !person || items.some((b) => {
+      let m = b?.chat_message as { addressed?: string } | undefined
+      return m && m.addressed != 'direct'
+    })
+    ? undefined
+    : { person }
+
 /** `text` with each part it shows said in words. Nothing is read without a
  * person to read as, and a part nothing answers is the words that name it. */
 export let partsSaid = async (

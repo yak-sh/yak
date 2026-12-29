@@ -266,7 +266,8 @@ export let answeringOf = ({
       `${heard[i].channel}|${comp(came[i], 'chat_message')?.room ?? i}`
     let newest = new Map(heard.map((_, i) => [room(i), i]))
     // What goes out as words says each part the answer shows in words
-    // (./operator-part-text.ts), read as the person it answers.
+    // (./operator-part-text.ts), read as the person it answers, or as nobody
+    // where it is posted to a room others share (`heardBy`).
     let saying = heard.length && text.includes('```show')
       ? await import('./operator-part-text.ts')
       : undefined
@@ -274,7 +275,7 @@ export let answeringOf = ({
       ? await saying.partsSaid(
         g,
         text,
-        person ? { person } : undefined,
+        saying.heardBy(person, came),
         from && home ? saying.linkIn(home, from.slug) : undefined,
       )
       : text
