@@ -88,6 +88,7 @@ let {
         space: comp(),
         cost: comp(),
         tool_refusal: comp(),
+        recovery: comp(),
       },
     }),
     '@yaks/git': words({ $defs: { commit: comp() } }),
@@ -762,3 +763,10 @@ for (
     assert(one.message.slice(first.start, first.end).startsWith(`${tool}(`))
   })
 }
+
+test('.recovery is refused with the Connections page, not app_list or connection_list', () => {
+  let advice = wordAdvice('recovery')!
+  match(advice.text, /yaks\.app\/manage\/<space>\/connections/)
+  equal(advice.text.includes('app_list'), false)
+  equal(advice.text.includes('connection_list'), false)
+})

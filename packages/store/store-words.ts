@@ -291,6 +291,13 @@ export let storesOf = ({ stacks, facets }: StoreHost): StoreWords => {
         ' if you need the app slug.',
       )
     }
+    if (word == 'recovery') {
+      return adviceWords(
+        `${where}, which holds a space’s recovery keys. Open the space’s ` +
+          'Connections page, at yaks.app/manage/<space>/connections, to see ' +
+          'them. No app’s store holds them, and no vocab.json may declare it.',
+      )
+    }
     return adviceWords(
       `${where}, where the platform ` +
         'keeps spaces, people, plans, spending and connections. No app’s store ' +
