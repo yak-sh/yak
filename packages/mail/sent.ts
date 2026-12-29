@@ -45,6 +45,8 @@ export let CHANNELS: Channel[] = [
 export type Source = {
   read: (q: Built) => Bundle[] | Promise<Bundle[]>
   vocab?: Vocab
+  /** A recipient-scoped source that already supplies the whole messages. */
+  messages?: () => Promise<Bundle[]>
 }
 
 /** How far back a history reaches: everything in the last `days`, or the
@@ -173,7 +175,9 @@ export let sentTo = async (
     )).filter((b) => !codeLetter(b))
   }
   let placed = (await Promise.all(all.map(async (k) => {
-    let rows = await light(k)
+    let rows = k.messages
+      ? (await k.messages()).filter((b) => !codeLetter(b))
+      : await light(k)
     return rows.map((b) => ({ k, b }))
   }))).flat()
   let byEid = new Map(placed.map((p) => [p.b.entity.eid, p]))
@@ -188,7 +192,12 @@ export let sentTo = async (
   let kept = found.filter((p) => when(p.b) >= from)
   let whole = new Map<Eid, Bundle>()
   for (let k of all) {
-    let eids = kept.filter((p) => p.k == k).map((p) => p.b.entity.eid)
+    let here = kept.filter((p) => p.k == k)
+    if (k.messages) {
+      for (let { b } of here) whole.set(b.entity.eid, b)
+      continue
+    }
+    let eids = here.map((p) => p.b.entity.eid)
     if (!eids.length) continue
     for (let b of await k.read(line`.entity.eid=${eids}&*`)) {
       if (!codeLetter(b)) whole.set(b.entity.eid, b)

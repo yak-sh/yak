@@ -22,6 +22,7 @@ import { ADMIN } from '@yaks/platform/bots'
 import type { Options } from './service.ts'
 
 export { remotes } from './remote.ts'
+export { correspondence } from './correspondence.ts'
 
 let TOKEN = 'CLOUDFLARE_ADMIN_TOKEN'
 

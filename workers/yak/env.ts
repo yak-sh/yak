@@ -212,6 +212,7 @@ export type Env = AdSettings & AiBindings & {
   RESEND_PLATFORM_TOKEN?: string
   RESEND_FIXTURE_TOKEN?: string
   RESEND_BOX_BRIDGE_SECRET?: string
+  BOX_SENT_URL?: string
   RESEND_API?: string
   MAIL_FETCH?: (url: string, init: RequestInit) => Promise<Response>
   MAIL_TOKEN?: string

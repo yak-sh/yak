@@ -1,3 +1,4 @@
+import type { Correspondence } from './senders.ts'
 // The portable contract a host lends every plugin. Concrete hosts own drivers,
 // directories and resource lifetime; plugins see the graph and capabilities.
 import type { AppRunner } from './app-runner.ts'
@@ -187,6 +188,8 @@ export interface Host {
   /** Named graphs rows can be sent to, by the host that keeps them
    * (./remotes.ts). */
   remotes?: Readonly<Record<string, Remote>>
+  /** Remote correspondence readers, by the host lending them. */
+  correspondence?: Readonly<Record<string, Correspondence>>
   /** The child stacks of this host's config, by the machine that runs them
    * (./children.ts): @yaks/process lends `process`. */
   children?: Readonly<Record<string, Children>>

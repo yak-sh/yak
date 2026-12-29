@@ -1,3 +1,4 @@
+import type { Correspondence } from './senders.ts'
 // What plugins lend a host by name, beside what the host lends itself: mail
 // senders, texters, chatters, embedders and keepers, which a graph host passes on
 // (Host.senders, Host.texters, Host.chatters, Host.embedders, Host.keepers), and a provider's notice and
@@ -36,6 +37,7 @@ export type Lends = {
   payments: Payments
   keepers: Keeper
   remotes: Remote
+  correspondence: Correspondence
   children: Children
   workers: Workers
 }

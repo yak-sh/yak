@@ -86,6 +86,7 @@ let shown = async (
     ? {
       name: await dir.nameAt(t.person),
       email: await dir.emailAt(t.person),
+      phone: await dir.phoneAt(t.person),
       test: await dir.tested(t.person),
     }
     : null,

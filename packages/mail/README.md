@@ -907,6 +907,15 @@ first call writes nothing and answers with the history and the draft. Call again
 with the history's `seen` mark (`seal`, read back by `markOf`) and the letter is
 sent. A person with no history is sent to at once.
 
+The host can lend named `correspondence` readers. The tools resolve local
+recipient IDs to addresses, ask the readers for matching sources, and use one
+history window and `seen` mark across all sources.
+
+A host can enable `POST /mail/resend/sent` with `sentBridge.secret` in the mail
+plugin. `@yaks/mail/sent-box` signs a short-lived ticket for a recipient the
+caller has verified. The route returns only delivered letters to that address,
+not arbitrary queries, drafts, attachments, or sign-in code letters.
+
 ```ts
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'

@@ -26,6 +26,8 @@
     "./handed": "./handed.ts",
     "./posted": "./posted.ts",
     "./sent": "./sent.ts",
+    "./sent-local": "./sent-local.ts",
+    "./sent-box": "./sent-box.ts",
     "./effects": "./effects.ts",
     "./routes": "./routes.ts",
     "./service": "./service.ts",

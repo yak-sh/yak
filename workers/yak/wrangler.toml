@@ -152,6 +152,7 @@ CF_ACCOUNT = "0f9613dfd3f0451df0bd0f12a1372ea3"
 # UTC day of the Cloudflare account's billing period, from its invoice.
 CF_BILLING_DAY = "5"
 APEX = "yaks.app"
+BOX_SENT_URL = "https://tasks.yak.sh"
 # Trial Fast, app kind prompts and Read warming in the checks test space.
 OPERATOR_LATENCY_TRIAL_SPACES = "268500ad-1fa7-4088-9520-cb61aa69cb9f"
 # Spaces whose Operator leaves its steps to yak-model, by eid. None: in the
@@ -759,7 +760,8 @@ database_id = "88b2e161-99bf-4777-ab6d-b18fcf66ca95"
 # Secrets never live in this file. SESSION_SECRET signs the platform session
 # cookie (lib/token.ts) and keys the sign-in code digests (signin.ts);
 # RESEND_WEBHOOK_SECRET verifies Resend's receipts at /mail/resend.
-# RESEND_BOX_BRIDGE_SECRET signs the box duty's requests to /mail/resend-box.
+# RESEND_BOX_BRIDGE_SECRET signs /mail/resend-box requests and recipient-scoped
+# correspondence requests to the configured BOX_SENT_URL's /mail/resend/sent.
 # The Resend credential for provisioning and retrieval stays on the box.
 # MAIL_TOKEN is Cloudflare Email Sending's,
 # for a deployment without MAIL_VIA. config.ts `posts` names the provider

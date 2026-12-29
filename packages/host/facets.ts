@@ -1,3 +1,4 @@
+import type { Correspondence } from './senders.ts'
 /** The subpaths a plugin contributes to a composed graph. */
 import type {
   Arrived,
@@ -100,6 +101,11 @@ export type GraphFacet = {
   /** The graphs this plugin lends rows to be sent to, by the host that keeps
    * them ({@link Host.remotes}). */
   remotes?: (host: Host, options: Options) => Record<string, Remote>
+  /** Recipient-scoped sources for correspondence history. */
+  correspondence?: (
+    host: Host,
+    options: Options,
+  ) => Record<string, Correspondence>
   /** The readers of a provider's signed notices about the letters it
    * carried, by name, for a host that routes them itself (./lending.ts). */
   notices?: (host: Host, options: Options) => Record<string, Notices>

@@ -646,6 +646,13 @@ export let assemble = (
       if (keepers) host.keepers = keepers
       let remotes = lending(graphs, host, 'remotes', lent.remotes)
       if (remotes) host.remotes = remotes
+      let correspondence = lending(
+        graphs,
+        host,
+        'correspondence',
+        lent.correspondence,
+      )
+      if (correspondence) host.correspondence = correspondence
       let children = lending(graphs, host, 'children', lent.children)
       if (children) host.children = children
       let bells = lending(graphs, host, 'workers', lent.workers)

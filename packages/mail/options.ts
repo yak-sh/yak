@@ -59,6 +59,8 @@ export type Options = {
   sender?: Transport
   /** where letters arrive, and who may post one to this graph */
   door?: Door
+  /** A recipient-scoped, read-only bridge for a trusted correspondence host. */
+  sentBridge?: { secret?: string }
   /** the edge this graph pulls arrivals from, where the edge cannot reach the
    * graph to post them; with none, nothing is pulled */
   pull?: Pull

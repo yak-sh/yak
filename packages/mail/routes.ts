@@ -30,6 +30,7 @@ import { arrived } from './arrive.ts'
 import type { Head } from './inbound.ts'
 import type { Options } from './options.ts'
 import { readings } from './readings.ts'
+import { boxHistory, PATH as SENT_PATH } from './sent-box.ts'
 
 /** The path a letter arrives on, unless the config sets another. */
 export let PATH = '/mail/inbound'
@@ -91,36 +92,45 @@ export let routes = (
   // Asked at the first letter, not at start-up: a host serving no letter
   // imports no other package's reading.
   let read: ReturnType<typeof readings> | undefined
-  return [{
-    method: 'POST',
-    path,
-    handle: async (request) => {
-      try {
-        if (!secret || !same(secret, bearer(request))) {
-          throw new Unauthorized('the arrival endpoint needs a bearer token')
+  return [
+    {
+      method: 'POST',
+      path,
+      handle: async (request) => {
+        try {
+          if (!secret || !same(secret, bearer(request))) {
+            throw new Unauthorized('the arrival endpoint needs a bearer token')
+          }
+          let { from, to, headers, text, verified, vouched } = said(
+            await request.json(),
+          )
+          let receive = arrived({
+            graph: host.graph,
+            domain: options.domain,
+            triage: options.triage,
+            publicAddresses: options.publicAddresses,
+            readings: await (read ??= readings(host)),
+          })
+          let bundles = await receive({ from, to, headers: head(headers) }, {
+            text,
+            ...(verified == null ? {} : { verified }),
+            vouched: vouched === true,
+          })
+          // No bundles: this Message-ID is already here. A caller that cannot
+          // tell "recorded" from "recorded earlier" would post it again.
+          let landed = bundles.length ? await host.graph.apply(bundles) : []
+          return json({ eid: landed[0]?.entity.eid ?? null })
+        } catch (err) {
+          return refuse(err, request)
         }
-        let { from, to, headers, text, verified, vouched } = said(
-          await request.json(),
-        )
-        let receive = arrived({
-          graph: host.graph,
-          domain: options.domain,
-          triage: options.triage,
-          publicAddresses: options.publicAddresses,
-          readings: await (read ??= readings(host)),
-        })
-        let bundles = await receive({ from, to, headers: head(headers) }, {
-          text,
-          ...(verified == null ? {} : { verified }),
-          vouched: vouched === true,
-        })
-        // No bundles: this Message-ID is already here. A caller that cannot
-        // tell "recorded" from "recorded earlier" would post it again.
-        let landed = bundles.length ? await host.graph.apply(bundles) : []
-        return json({ eid: landed[0]?.entity.eid ?? null })
-      } catch (err) {
-        return refuse(err, request)
-      }
+      },
     },
-  }]
+    ...(options.sentBridge
+      ? [{
+        method: 'POST' as const,
+        path: SENT_PATH,
+        handle: boxHistory(host.graph, () => options.sentBridge?.secret),
+      }]
+      : []),
+  ]
 }

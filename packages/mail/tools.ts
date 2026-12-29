@@ -40,7 +40,8 @@ import type { Runs } from '@yaks/graph/tools'
 import { type Attached, attachedTo } from '@yaks/blob/attachment'
 import { carries, carrying, filesIn, sized } from './files.ts'
 import { recipientOf } from './recipient.ts'
-import { review, seen, sentTo } from './sent.ts'
+import { correspondence } from './sent-local.ts'
+import { review, seen } from './sent.ts'
 import { post } from './effects.ts'
 import { DELIVER, EMAIL, MAIL } from './comp.ts'
 import type { Options } from './options.ts'
@@ -84,12 +85,17 @@ export let reSubject = (said: string): string =>
 // sends nothing; the call that hands back the history's mark sends. A
 // recipient made by this very call has no history.
 let unseen = async (
+  host: Pick<Host, 'correspondence'> | null | undefined,
   graph: Graph,
   call: Bundle,
   handles: string[],
   draft: string,
 ): Promise<Bundle[] | undefined> => {
-  let history = await sentTo(graph, handles.filter((h) => !h.startsWith('$')))
+  let history = await correspondence(
+    graph,
+    handles.filter((h) => !h.startsWith('$')),
+    host,
+  )
   return seen(history, argsOf(call).seen)
     ? undefined
     : [said(call, review(history, draft, human(graph.vocab)))]
@@ -291,7 +297,7 @@ let page = (
  * into the same form the canonicalizer stored it in (./plugin.ts). Everything
  * else a handler needs arrives on the call it is handed. */
 export let runs = (
-  host?: Pick<Host, 'senders'> | null,
+  host?: Pick<Host, 'senders' | 'correspondence'> | null,
   options: Options = {},
 ): Runs => ({
   // Reading is the mark, so this writes. The prose is the result; the `opened`
@@ -344,6 +350,7 @@ export let runs = (
     let title = reSubject(prop(comp(letter, DOC), TITLE))
     let files = await filesIn(graph, args.attachments)
     let held = await unseen(
+      host,
       graph,
       call,
       [far.to, answered],
@@ -411,6 +418,7 @@ export let runs = (
     }
     let files = await filesIn(graph, args.attachments)
     let held = await unseen(
+      host,
       graph,
       call,
       [far.to, str(args.to)],

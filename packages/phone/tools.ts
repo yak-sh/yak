@@ -11,7 +11,9 @@ import { loadTools, type Runs } from '@yaks/graph/tools'
 import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
 import { human } from '@yaks/id'
-import { review, seen, sentTo } from '@yaks/mail/sent'
+import type { Host } from '@yaks/host'
+import { correspondence } from '@yaks/mail/sent-local'
+import { review, seen } from '@yaks/mail/sent'
 import { said } from '@yaks/tools/result'
 import { consented } from './text.ts'
 import { mobile } from './mobile.ts'
@@ -48,7 +50,10 @@ let numbering = (lent: Lent): Runs =>
 
 /** The implementations of the tools ./vocab.ts declares: `text_send`, and with
  * a caller's `reach`, the number tools. */
-export let runs = (_host?: unknown, options: Partial<Lent> = {}): Runs => ({
+export let runs = (
+  host?: Pick<Host, 'correspondence'> | null,
+  options: Partial<Lent> = {},
+): Runs => ({
   ...options.reach ? numbering({ reach: options.reach }) : {},
   text_send: async (call, graph): Promise<Bundle[]> => {
     let args = argsOf(call)
@@ -67,7 +72,7 @@ export let runs = (_host?: unknown, options: Partial<Lent> = {}): Runs => ({
         `${to} has not agreed to texts: only someone with an sms_consent is texted`,
       )
     }
-    let history = await sentTo(graph, [person!])
+    let history = await correspondence(graph, [person!], host)
     if (!seen(history, args.seen)) {
       return [
         said(call, review(history, `to ${to}\n\n${body}`, human(graph.vocab))),

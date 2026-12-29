@@ -1,3 +1,4 @@
+import { supportHistory } from './support-history.ts'
 // Platform operations run as the selected yaks.app connection. Without --as,
 // connections computes the person's own account, else the oldest sign-in.
 
@@ -461,6 +462,7 @@ export let runs = (
     | 'fetch'
     | 'report'
     | 'observed'
+    | 'correspondence'
   >,
   options: Pick<Options, 'copy' | 'copyFrom'> & { files?: Files } = {},
 ): Runs => {
@@ -1131,6 +1133,26 @@ export let runs = (
         let t = await supportNow(at.bearer, thread)
         return [said(call, conversation(t))]
       }
+      let checked = !helper && host.correspondence && await (async () => {
+        let t = await supportNow(at.bearer, thread)
+        return supportHistory(
+          host,
+          graph,
+          [t.who?.email ?? '', t.who?.phone ?? ''],
+          [
+            text,
+            named && `Fix: ${named}`,
+            complete && 'Mark the thread completed.',
+          ].filter(Boolean).join('\n'),
+          seen,
+        )
+      })()
+      if (checked && checked.review) {
+        return [{
+          ...said(call, checked.review),
+          ...valued(call, { review: true }),
+        }]
+      }
       let t = await supportAnswer(at.bearer, thread, {
         text,
         reply_to,
@@ -1138,10 +1160,13 @@ export let runs = (
         fix_message: word((row?.commit ?? {}) as Comp, 'message'),
         fix_title: word((row?.doc ?? {}) as Comp, 'title'),
         complete,
-        seen,
+        seen: checked ? checked.threadMark : seen,
       })
       if ('review' in t) {
-        return [{ ...said(call, t.review), ...valued(call, { review: true }) }]
+        return [{
+          ...said(call, checked ? checked.carry(t.review) : t.review),
+          ...valued(call, { review: true }),
+        }]
       }
       // The owner's copy of what the person was told (./support-copy.ts).
       let copies = await copying(options, graph, t)

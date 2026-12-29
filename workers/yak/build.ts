@@ -109,12 +109,18 @@ let lending = (env: Env): SpaceHost => {
         import('./vocab.ts'),
       ])
       let directory = meta(env)
-      return platformSent(
+      let found = await platformSent(
         (q) => directory.query(q, { live: true }),
         platformVocab(),
         person,
         handles,
       )
+      let url = env.BOX_SENT_URL, secret = env.RESEND_BOX_BRIDGE_SECRET
+      if (found && url && secret) {
+        let { boxSource } = await import('@yaks/mail/sent-box')
+        found.sources.push(boxSource({ url, secret }, found.handles))
+      }
+      return found
     },
     // As the platform keeps them (@yaks/connections/connection-reads).
     logos: async (named) => {
