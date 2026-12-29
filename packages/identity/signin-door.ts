@@ -1325,6 +1325,8 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
       who: addressIn(known),
       test: testIs(row),
       taker: await near,
+      person,
+      browser: (await browserOf(req, env.SESSION_SECRET, env))?.via,
     })
     // A page that keeps the conversation where the words were typed asks for
     // where it is, in place of being sent there.

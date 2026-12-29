@@ -1427,6 +1427,7 @@ export let appServing = <E extends ServingEnv>(
               secret: env.SESSION_SECRET,
             }),
           mount: bare,
+          browser: () => Promise.resolve(who.via ?? undefined),
         })
       }
       if (apiPath == '/query') {

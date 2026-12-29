@@ -623,7 +623,8 @@ test("a signed-out browser on the network the platform's owner is signed in on c
       },
     })
     assertEquals(r.status, 204)
-    return k.views.points.slice(before).map((p) => p.blobs?.[5])
+    return k.views.points.slice(before).filter((p) => p.indexes?.[0] == FUNNEL)
+      .map((p) => p.blobs?.[5])
   }
   let builds = async (from: string) => {
     let before = k.views.points.length
@@ -651,4 +652,32 @@ test("a signed-out browser on the network the platform's owner is signed in on c
   assertEquals(await visits(customers, ada.cookie), ['signed_in'])
   assertEquals(await visits(customers), ['browser'])
   assertEquals((await k.dir.read(line`.owner_network`)).length, 1)
+})
+
+test('a new home visitor keeps the same browser through the build door', async () => {
+  let k = await kernel()
+  let before = k.views.points.length
+  let r = await k.at(k.host, LOADED, {
+    method: 'POST',
+    body: '/',
+    headers: { 'user-agent': BROWSER, 'sec-fetch-site': 'same-origin' },
+  })
+  let cookie = r.headers.getSetCookie().map((s) => s.split(';')[0]).join('; ')
+  let started = await k.at(k.host, '/start', {
+    method: 'POST',
+    redirect: 'manual',
+    headers: {
+      'user-agent': BROWSER,
+      'content-type': 'application/x-www-form-urlencoded',
+      cookie,
+    },
+    body: new URLSearchParams({ say: 'A reading list' }).toString(),
+  })
+  await started.body?.cancel()
+  let [visit, build] = k.views.points.slice(before)
+    .filter((p) => p.indexes?.[0] == 'yaks.app/cohort')
+    .map((p) => p.blobs!)
+  assertEquals(visit[0], 'home_loaded')
+  assertEquals(build[0], 'started')
+  assertEquals(!!visit[1] && visit[1] == build[1] && !!build[2], true)
 })

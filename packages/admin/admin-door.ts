@@ -50,6 +50,7 @@ import { supportHours } from '@yaks/selling/support-contract-view'
 import { empty, linkedRow, listCard } from '@yaks/dashboard/page-parts'
 import { funnelSearch, funnelView } from '@yaks/visits/admin-funnel-view'
 import { start } from '@yaks/visits/funnel-read'
+import { readCohorts } from '@yaks/visits/funnel-cohort-read'
 import { arrivals } from '@yaks/visits/arrivals'
 import { recent, sessionsOf } from '@yaks/replay'
 import { freeBudgetOf } from '@yaks/billing/budget'
@@ -412,7 +413,8 @@ export let adminDoor = <E extends AdminEnv>(
     }
     if (rest == 'funnel') {
       let days = Number(asked.searchParams.get('days')) || 7
-      let window = start(days)
+      let now = Date.now()
+      let window = start(days, now)
       let f = funnelOf(funnelAt(env, dir), window).catch((e) => {
         caught(e, { request: 'admin funnel' })
         return e instanceof Error ? e : new Error(String(e))
@@ -427,7 +429,7 @@ export let adminDoor = <E extends AdminEnv>(
           caught(e, { request: `admin funnel ${part}` })
         }
       }
-      let [counted, ads, people, views] = await Promise.all([
+      let [counted, ads, people, views, cohorts] = await Promise.all([
         f,
         beside('ads', () => host.ads(env, dir)),
         beside(
@@ -435,6 +437,7 @@ export let adminDoor = <E extends AdminEnv>(
           () => arrivals(host.ledger(env), window.toISOString()),
         ),
         beside('replays', () => recent(host.replays(env).rows, window, 400)),
+        beside('cohorts', () => readCohorts(env, dir, window, now)),
       ])
       return desk(
         d,
@@ -446,6 +449,7 @@ export let adminDoor = <E extends AdminEnv>(
         funnelView(counted, days, {
           ads,
           people,
+          cohorts,
           sessions: sessionsOf(views ?? []).slice(0, 12).map((s) => ({
             session: s.session,
             at: s.views[0].at,

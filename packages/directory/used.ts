@@ -26,6 +26,7 @@ import {
 import { tallying } from '@yaks/workerd/hops'
 import type { Stored } from '@yaks/workerd/cache'
 import { type Clock, system, within as inTime } from '@yaks/fp'
+import { type Account, testIs } from '@yaks/platform/bots'
 import type { Steps } from '@yaks/visits/funnel-step'
 
 /** What a host lends a sender: its child stacks, the directory's among them,
@@ -346,7 +347,11 @@ let takeUse = async (
   let mark: Mark | null = word === 'changed' || word === 'errored' ? word : null
   let [row] = await read(
     line`.entity.eid=${eid} ${
-      sub(mark ? line`?${mark}` : line`?used ?person ?email`)
+      sub(
+        mark
+          ? line`?${mark}`
+          : line`?used ?person ?email ?phone ?test ?newcomer`,
+      )
     }`,
   )
   if (!row) return refused(404, 'NotFound', 'no such entity')
@@ -358,7 +363,11 @@ let takeUse = async (
     if (steps && !mark && row.person && returned(previous, at)) {
       let who = (row.email as { address?: string } | undefined)?.address
       let funnel = await import('@yaks/visits/funnel-step')
-      funnel.step(steps, 'returned', undefined, { who: who ?? null })
+      funnel.step(steps, 'returned', undefined, {
+        who: who ?? null,
+        person: testIs(row as Account) ? undefined : eid,
+        at,
+      })
     }
   }
   return Response.json({ at: useUntil(clock.now()) })
