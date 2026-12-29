@@ -1,10 +1,11 @@
 /** Live Operator calls answered by the page that sent the message. @module */
 import { type Answer, type Call, screenId } from '@yaks/extension/wire'
-import { camera, report } from '@yaks/feedback/capture'
+import { camera, report, trailOf } from '@yaks/feedback/capture'
 import { redacted } from '@yaks/tracker/report'
 import { wire } from '@yaks/sync/socket'
 import { screenSummary } from '@yaks/ux/screen'
 import { answerScreen } from '@yaks/serving/screen-answer'
+import { OPERATOR_CONTEXT_LIMIT } from './operator-door.ts'
 import { lending } from './operator-lend-browser.ts'
 
 /** The same calls work in a chat page and in an app around a framed chat. */
@@ -50,9 +51,13 @@ let summaryOf = (doc: Document) => {
 }
 
 let attach = (doc: Document, id: string, form: FormData) => {
+  let trail = doc.defaultView ? trailOf(doc.defaultView).slice(-12) : []
+  let screen = { id, summary: summaryOf(doc) }
+  // what they pressed and changed here just before, a reply's parts included
+  let whole = JSON.stringify({ screen, ...trail.length ? { trail } : {} })
   form.set(
     'context',
-    JSON.stringify({ screen: { id, summary: summaryOf(doc) } }),
+    whole.length > OPERATOR_CONTEXT_LIMIT ? JSON.stringify({ screen }) : whole,
   )
 }
 

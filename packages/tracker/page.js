@@ -44,6 +44,10 @@
         .replace(/\b(?:\d[ -]?){13,19}\b/g, '[redacted]')
         .slice(0, 120),
     }))
+  // What the page's own code says the person did where no press says it: a
+  // value changed in place, a form sent. Names only, never a value.
+  globalThis[Symbol.for('yaks.report-crumb')] = (category, message) =>
+    crumb(String(category).slice(0, 20), String(message))
   crumb('navigation', location.pathname)
   addEventListener('popstate', () => crumb('navigation', location.pathname))
   addEventListener('hashchange', () => crumb('navigation', location.pathname))

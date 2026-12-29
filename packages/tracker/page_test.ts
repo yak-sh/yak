@@ -931,3 +931,13 @@ test('what the person pressed and was shown is the context the Operator reads', 
     'Connected.',
   ])
 })
+
+test('what the page says the person did joins the trail', () => {
+  let p = page({}, [], { Array }, undefined, '')
+  Reflect.get(p.win, Symbol.for('yaks.report-crumb'))(
+    'change',
+    'rate Dial.value',
+  )
+  let context = Reflect.get(p.win, Symbol.for('yaks.report-context'))
+  equal(context(), [{ category: 'change', message: 'rate Dial.value' }])
+})

@@ -41,9 +41,17 @@ let registry: HostRegistry = {
 let Turn = ({ e: b }: { e: Bundle }) => {
   let { write } = useHost()
   let at = (b.Dial as { value: number }).value
-  return h('button', {
-    onClick: () => write({ entity: b.entity, Dial: { value: at + 1 } }),
-  }, String(at))
+  return h(
+    'span',
+    null,
+    h('button', {
+      onClick: () => write({ entity: b.entity, Dial: { value: at + 1 } }),
+    }, String(at)),
+    h('button', {
+      'aria-label': 'Send',
+      onClick: () => write({ entity: b.entity, Submitted: {} }),
+    }),
+  )
 }
 
 let page = () => {
@@ -153,4 +161,31 @@ test('a stored component is not taken as an unstored part', async () => {
   p.draw({ bundle: { task: { title: 'y' } } })
   await until(() => p.root.querySelector('code'))
   assertEquals(p.front.read('.task').length, 1)
+})
+
+test('a change to an unstored part is named in the page trail, and sending it hands the host what it holds', async () => {
+  using p = page()
+  let trail: string[] = []
+  let key = Symbol.for('yaks.report-crumb')
+  Reflect.set(
+    globalThis,
+    key,
+    (c: string, m: string) => trail.push(`${c}: ${m}`),
+  )
+  try {
+    let part = { bundle: { Dial: { value: 5 } }, name: 'rate' }
+    p.draw(part)
+    let eid = partEid(ENTRY, part)
+    await until(() => p.front.ent(eid))
+    p.root.querySelector('button')!.click()
+    await until(() => p.root.textContent == '6')
+    p.root.querySelectorAll('button')[1].click()
+    assertEquals(trail, ['change: rate Dial.value', 'submit: rate'])
+    let [sent] = p.sent as Bundle[]
+    assertEquals(sent.Dial, { value: 6 })
+    assertEquals(sent.Submitted, { name: 'rate' })
+    assertEquals(sent.local, undefined)
+  } finally {
+    Reflect.deleteProperty(globalThis, key)
+  }
 })

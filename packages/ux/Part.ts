@@ -26,6 +26,7 @@ import {
   useMemo,
   useState,
 } from 'react'
+import { did } from '@yaks/client/caught'
 import { entire } from '@yaks/client/named'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -170,10 +171,26 @@ let Bundled = ({ part, entry, view }: BundledProps): ReactNode => {
   // what its own controls change stays on the page
   let own = useMemo((): Host => ({
     ...host,
-    write: (b) =>
-      b.entity.eid == eid && !b.Refused
-        ? host.front.mutate([{ ...b, local: {} }])
-        : host.write(b),
+    write: (b) => {
+      if (b.entity.eid != eid || b.Refused) return host.write(b)
+      // sent: its host hears what it holds, as the person filled it in
+      if (b.Submitted) {
+        let { local: _, entity: __, ...filled } = host.front.ent(eid) ?? written
+        did('submit', said)
+        return host.write({
+          entity: { eid },
+          ...filled,
+          Submitted: { name: said },
+        })
+      }
+      // the page's trail names what they changed, never the value
+      let { entity: _, ...changed } = b
+      let props = Object.entries(changed).flatMap(([comp, value]) =>
+        Object.keys(value ?? {}).map((prop) => `${comp}.${prop}`)
+      )
+      did('change', [said, ...props].join(' '))
+      return host.front.mutate([{ ...b, local: {} }])
+    },
   }), [host, eid])
   let row = held ?? written
   let as = view ?? VIEW

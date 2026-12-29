@@ -43,6 +43,29 @@ export let appPartAsked = (
   return space ? { space, app, query } : undefined
 }
 
+/** The words a form sent on a part reaches the Operator as, a message of the
+ * person's: the name it was given, and what they filled in.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { submittedWords } from './operator-part.ts'
+ * equal(
+ *   submittedWords({
+ *     entity: { eid: 'e1' },
+ *     Dial: { value: 6 },
+ *     Submitted: { name: 'rate' },
+ *   }),
+ *   'rate:\n\n' + '`'.repeat(3) + 'json\n{"Dial":{"value":6}}\n' + '`'.repeat(3),
+ * )
+ * ```
+ */
+export let submittedWords = (b: Bundle): string => {
+  let { entity: _, Submitted: sent, ...filled } = b
+  let name = (sent as { name?: string } | undefined)?.name || 'form'
+  let fence = '`'.repeat(3)
+  return `${name}:\n\n${fence}json\n${JSON.stringify(filled)}\n${fence}`
+}
+
 /** The rows a part's line answers, marked so the page's graph matches them. */
 export let partRows = (space: string, rows: Bundle[]): Bundle[] =>
   rows.map((r) => ({ ...r, operatorPart: { space } }))

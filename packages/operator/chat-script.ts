@@ -241,6 +241,7 @@ mount?.setAttribute('data-yak-loading-stage', 'mounting')
 let talk = mountTalk({
   box,
   space: '${space.eid}',
+  say: (words) => say(words),
   query: store.query,
   words,
   person: '${who.person}',
@@ -654,6 +655,32 @@ let send = async (b, replyTo) => {
     if (back) back(), boxed.hold(files)
     failure(failedSend)(error)
   } finally { if (!signal.aborted) boxed.set({ sending: false }) }
+}
+// A form sent on a reply's part is a message of theirs, sent beside whatever
+// the box holds: the box's draft and files stay as they are.
+let say = async (words) => {
+  let request = crypto.randomUUID()
+  turns.start(request)
+  let sent = new FormData(form)
+  sent.delete('file')
+  sent.set('request', request)
+  sent.set('say', words)
+  screen.send(sent)
+  let back = talk.sent(request, words, [], [])
+  try {
+    let response = await fetch('${at}', {
+      method: 'POST', body: sent,
+      headers: { '${BROWSER_ZONE}': Intl.DateTimeFormat().resolvedOptions().timeZone },
+    })
+    if (!response.ok) throw new Error('Sending a message failed (' + response.status + ')')
+    turns.received(request)
+    await response.body?.cancel()
+    if (!signal.aborted) void refresh()
+  } catch (error) {
+    turns.forget(request)
+    back()
+    failure(failedSend)(error)
+  }
 }
 signal.addEventListener('abort', () => {
   clearInterval(datesBeat)

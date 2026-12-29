@@ -162,6 +162,7 @@ export let mountTalk = (
     threaded,
     graph = pageGraph,
     space,
+    say,
   }: {
     box: HTMLElement
     words: VocabDoc[]
@@ -188,6 +189,8 @@ export let mountTalk = (
     /** the space's eid, whose Operator store a reply's parts are read from;
      * without it they stay as the server drew them */
     space?: string
+    /** sends words as the person's message: a form they sent on a part */
+    say?: (words: string) => void
   },
 ): {
   close: () => void
@@ -220,7 +223,9 @@ export let mountTalk = (
     [...pageWords(words), ...space ? [operatorPartWords] : []],
     person,
   )
-  let parts = space ? liveParts(front, space, mentions) : undefined
+  let parts = space
+    ? liveParts(front, space, mentions, undefined, say)
+    : undefined
   // What the store sent, and what the page holds of its own, put in the page
   // graph as @yaks/sync puts a server's rows there (its `replicate`), so none
   // of it is sent back as the page's write; and `then` once it

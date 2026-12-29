@@ -15,7 +15,12 @@ import { opening } from '@yaks/session/conversation-data'
 import { componentViews } from '@yaks/session/views'
 import { views as taskViews } from '@yaks/task/views'
 import { type Front, heldDrafts, type Host, Part, Ux } from '@yaks/ux'
-import { appPartLine, type Draw, partLine } from './operator-part.ts'
+import {
+  appPartLine,
+  type Draw,
+  partLine,
+  submittedWords,
+} from './operator-part.ts'
 
 /** How an app part's line is watched: `hear` is given each frame its answer
  * moves by, until what it returns is called. */
@@ -136,6 +141,8 @@ export let liveParts = (
   space: string,
   mentions?: string,
   held: Held = heldOn(front),
+  /** sends words as the person's next message: a form they sent on a part */
+  say?: (words: string) => void,
 ): {
   draw: Draw
   fill: (box: Element) => void
@@ -154,8 +161,11 @@ export let liveParts = (
       apps.get(name) ??
         apps.set(name, appFront(space, name, held)).get(name),
     drafts: heldDrafts(),
-    // a tile has no control that changes a stored row
-    write: () => {},
+    // a tile has no control that changes a stored row; a form that is not
+    // stored is sent as a message of theirs
+    write: (b) => {
+      if (b.Submitted) say?.(submittedWords(b))
+    },
     name: (eid) =>
       (front.ent(eid)?.doc as { title?: string } | undefined)?.title ?? eid,
     id: (b: Bundle) => human(front.vocab)(b),

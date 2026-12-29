@@ -403,9 +403,13 @@ An unstored bundle holds CamelCase components. It is kept in the page's graph,
 marked `local{}` so it never leaves the page, on the eid `partEid` derives from
 the entry and the name, and what its renderer changes stays there. Its renderer
 registers as `Part` with a `description` and, as `schema`, the component's
-vocabulary entry. What the reader may not read is not drawn; a part nothing can
-draw is its words. A host gives `link` for where a tile goes and `app` for a
-part that reads an app's store.
+vocabulary entry. Each change is named in the page's trail (@yaks/client/caught
+`did`: the part and the property, never the value), so whoever the person writes
+to next hears of it. A renderer that emits `Submitted{}` on the part sends it:
+the host's `write` gets what the part holds with `Submitted{name}`. What the
+reader may not read is not drawn; a part nothing can draw is its words. A host
+gives `link` for where a tile goes and `app` for a part that reads an app's
+store.
 
 ## Disclosure
 

@@ -125,6 +125,21 @@
         }
       }
     },
+    "Submitted": {
+      "$id": "urn:uuid:ea32e341-f0a8-453b-867d-5faad7ebecb6",
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "0s",
+      "description": "an event the renderer of a part that is not stored (@yaks/ux Part) emits on it: the person sent what they filled in. The part hands its host what it holds with this event, which the host sends as a message of theirs",
+      "properties": {
+        "name": {
+          "$id": "urn:uuid:095bacfe-8b67-44e7-8073-55164df89a77",
+          "type": "string",
+          "description": "the name the part was given"
+        }
+      }
+    },
     "Stop": {
       "$id": "urn:uuid:27327edf-fe0d-4bc9-a531-5c13aa574c24",
       "component": true,
