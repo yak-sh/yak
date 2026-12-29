@@ -143,6 +143,6 @@ export const GAME_SCENES: Record<string, Scene> = {
  * page (assets.ts `homeFigures`). */
 export const GAME_PLAY: Playable = {
   name: 'Mossvale',
-  at: `${DEMO_AT}vale/`,
+  at: `${DEMO_AT}vale/?play=1`,
   poster: { src: '/home-play/mossvale.webp', width: 720, height: 1280 },
 }
