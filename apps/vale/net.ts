@@ -507,7 +507,9 @@ export let connect = (
       })
     },
     /** who is looking */
-    me: async (request = fetch(new URL('me', base)).catch(() => null)): Promise<Me> => {
+    me: async (
+      request = fetch(new URL('me', base)).catch(() => null),
+    ): Promise<Me> => {
       let r = await request
       if (r?.status == 404) {
         return {

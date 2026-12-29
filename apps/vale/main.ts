@@ -222,7 +222,9 @@ depth(camera, w.fog)
 if (phone) w.sun.shadow.mapSize.set(1024, 1024)
 let [homeX, homeZ] = hearth()
 w.focus.set(homeX, 0, homeZ)
-let firstGround = w.near().then(() => performance.mark('mossvale:spawn-terrain'))
+let firstGround = w.near().then(() =>
+  performance.mark('mossvale:spawn-terrain')
+)
 
 let talk = conversations(net)
 let deal = deals(net, talk)
