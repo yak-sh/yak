@@ -3,7 +3,7 @@
 // kernel's and @yaks/doc's words; the rest are stand-ins, each only as much as
 // a case concerns. Each vocabulary is composed when the file loads, as a store
 // composes it once for its isolate, so a case times only what it reads of one.
-import { equal, test, throws } from '@yaks/testing'
+import { equal, match, test, throws } from '@yaks/testing'
 import {
   assert,
   assertEquals,
@@ -718,6 +718,17 @@ test('an emptied word a dependency lends is not said to be dropped', () => {
   equal(gone([lends, 'jot'], named), ['jot'])
   equal(gone([lends, 'jot'], appDoc({})), [lends, 'jot'])
 })
+
+for (let word of ['individual', 'household', 'relation']) {
+  test(`.${word} is refused with the package that declares it`, () => {
+    let message = `no component called ${word} (closest declared: .filed)`
+    let advice = wordAdvice(word)!
+    match(advice.text, /"@yaks\/people": "platform" in its package.json/)
+    let across = taught(message)
+    equal(across.text, `no component called ${word} — ${advice.text}`)
+    equal(taught(across.text), across)
+  })
+}
 
 for (
   let [word, tool] of [

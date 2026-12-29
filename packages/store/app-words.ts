@@ -22,6 +22,9 @@ let appErrors = words(
   ' lists the unarchived ones, each with its own id',
 )
 
+let people = '@yaks/people declares it: an app that keeps people names ' +
+  '"@yaks/people": "platform" in its package.json dependencies and deploys'
+
 // Words callers guess for something the platform keeps elsewhere. A refusal
 // reads them through `wordAdvice` (store-words.ts), whichever door it leaves by.
 export let ELSEWHERE: Record<string, string | RefusalText> = {
@@ -60,6 +63,9 @@ export let ELSEWHERE: Record<string, string | RefusalText> = {
     call('app_files', { app, op: 'read', path: '<path>' }),
     ' reads one',
   ),
+  individual: people,
+  household: people,
+  relation: people,
 }
 
 /** An app store's refusal of a word, said in the words the app speaks: a
