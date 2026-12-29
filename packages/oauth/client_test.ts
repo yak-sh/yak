@@ -64,7 +64,7 @@ let endpoint = (...replies: [number, unknown][]) => {
     }
     let answer = (): [number, unknown] => {
       seen.push({
-        headers: { ...init?.headers as Record<string, string> },
+        headers: Object.fromEntries(new Headers(init?.headers)),
         body: new URLSearchParams(String(init?.body)),
         text: String(init?.body),
       })

@@ -111,7 +111,8 @@ export let http = async (
  * throws as `send` threw it, marked `counted` where it was observed. A `send`
  * that refuses a request before it leaves throws {@link NotAccepted}, whose
  * `raw` is thrown on and counts for nothing. The timeout and the signal are
- * the request's own, so they cover its body.
+ * the request's own, so they cover its body. A request that names no
+ * `user-agent` goes as `yaks`, since some services (GitHub) refuse one without.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -136,6 +137,8 @@ export let sentOnce = (
   (async (input: RequestInfo | URL, init?: RequestInit) => {
     let request = input instanceof Request ? input : undefined
     let signal = init?.signal ?? request?.signal
+    let headers = new Headers(init?.headers ?? request?.headers)
+    if (!headers.has('user-agent')) headers.set('user-agent', 'yaks')
     let failed: Response | undefined
     try {
       return await call(
@@ -147,7 +150,7 @@ export let sentOnce = (
             signal.reason?.name == 'TimeoutError',
         },
         async () => {
-          let response = await send(input, init)
+          let response = await send(input, { ...init, headers })
           if (response.status < 500) return response
           failed = response
           throw new AttemptFailure({ response })

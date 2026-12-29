@@ -113,3 +113,16 @@ test('sentOnce throws on a refusal made before sending, unobserved', async () =>
   )('https://catalog.test/').catch((e) => e)
   equal([failed === no, heard.length], [true, 0])
 })
+
+test('sentOnce names a sender where the request names none', async () => {
+  let agents: (string | null)[] = []
+  let ask = sentOnce('lookup', (_, init) => {
+    agents.push(new Headers(init?.headers).get('user-agent'))
+    return Promise.resolve(new Response())
+  })
+  let url = 'https://catalog.test/item'
+  await ask(url)
+  await ask(url, { headers: { 'user-agent': 'mine' } })
+  await ask(new Request(url, { headers: { 'user-agent': 'its own' } }))
+  equal(agents, ['yaks', 'mine', 'its own'])
+})
