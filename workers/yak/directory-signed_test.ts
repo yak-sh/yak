@@ -891,13 +891,16 @@ for (let mode of ['Site', 'gateway', 'failed Site'] as const) {
     let { app } = await seeded(p.env)
     await p.settled()
     let paused = false, directoryReads = 0, appReads = 0
+    let stalled = Promise.withResolvers<void>()
     let env: Env = {
       ...p.env,
       CLOCK: time,
       DIRECTORY: {
         fetch: (req) => {
           directoryReads++
-          return paused ? new Promise(() => {}) : dirPart.fetch(req, p.env)
+          if (!paused) return dirPart.fetch(req, p.env)
+          stalled.resolve()
+          return new Promise(() => {})
         },
       },
       STORE: {
@@ -934,13 +937,12 @@ for (let mode of ['Site', 'gateway', 'failed Site'] as const) {
     // copy's rows from the first request survive.
     env.STORE = { ...env.STORE }
     let before = directoryReads, start = time.now()
-    let work = observing(ask())
-    while (work.pending() && time.now() - start < 10_000) {
-      await flush()
-      await time.advance(STALL)
-      await tick()
-    }
-    let answer = work.answer()
+    let work = ask()
+    // Start advancing only when the request reaches the stall. Request setup
+    // can include WebCrypto, which need not finish in a fixed number of turns.
+    await Promise.race([stalled.promise, work])
+    await time.advance(PAUSED + LOOK)
+    let answer = await work
     let same = await answer.json()
     let elapsed = time.now() - start
     return () => {

@@ -8,7 +8,7 @@ import { docs as idDocs } from '@yaks/id/vocab'
 import { markup } from '@yaks/html'
 import { Markdown } from '@yaks/markdown'
 import { frames } from '../preact/draw.ts'
-import { test, until } from '@yaks/testing'
+import { lend, test, until } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { docs as uxDocs } from '@yaks/ux/vocab'
 import { operatorPartWords, parted, partRows } from './operator-part.ts'
@@ -29,9 +29,10 @@ test('a shown task and decision are drawn live where the server left their place
       }),
     ),
   ))
-  let { window, document } = parseHTML(`<main>${said}</main>`)
-  Object.assign(globalThis, { document, Event: window.Event })
-  frames((f) => setTimeout(f))
+  let { document } = parseHTML(`<main>${said}</main>`)
+  using lent = new DisposableStack()
+  lent.defer(lend('document', document))
+  lent.defer(frames(queueMicrotask))
   let vocab = loadVocab([
     ...docDocs,
     ...idDocs,
@@ -49,6 +50,7 @@ test('a shown task and decision are drawn live where the server left their place
     },
   ])
   let front = client(vocab, [], { vault: false, wireVault: false })
+  lent.defer(() => front.close())
   front.mutate(partRows(SPACE, [{
     entity: { eid: T, num: 9, prefix: 'T' },
     task: { status: 'wip' },
@@ -60,6 +62,7 @@ test('a shown task and decision are drawn live where the server left their place
     doc: { title: 'Choose the paper for the printed cards' },
   }]))
   let parts = liveParts(front, SPACE, '/e/{id}')
+  lent.defer(() => parts.close())
   let root = document.querySelector('main')!
   parts.fill(root)
   await until(() => root.querySelectorAll('.Tile').length == 2)
@@ -67,6 +70,4 @@ test('a shown task and decision are drawn live where the server left their place
     [...root.querySelectorAll('.Tile_Title')].map((t) => t.textContent),
     ['Print the recipe cards', 'Choose the paper for the printed cards'],
   )
-  parts.close()
-  front.close()
 })
