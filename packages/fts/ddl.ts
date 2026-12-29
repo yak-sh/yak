@@ -433,8 +433,8 @@ export type Merging = {
 }
 export let MERGING: Merging = { step: 25, least: 1000, share: 0.25 }
 
-// An index's segments, from the one row FTS5 keeps its structure in: how many
-// segments a merge begun is still reading, the pages of each segment, and the
+// An index's segments, from the one row FTS5 keeps its structure in: those a
+// merge begun is still reading (`inputs`), the pages of each segment, and the
 // most segments on one level. The row is a 4-byte cookie, a 4-byte mark where
 // the index keeps secure deletes, then varints (SQLite's fts5_index.c,
 // "Structure record").
@@ -445,7 +445,7 @@ let segments = (db: Driver, fts: string) => {
     where: eq(col('id'), lit(10)),
   }))
   let block = row?.block as Uint8Array | undefined
-  if (!block) return { merging: 0, pages: [], most: 0 }
+  if (!block) return { inputs: [], pages: [], most: 0 }
   let marked = block[4] == 0xff && block[5] == 0 && block[6] == 0 &&
     block[7] == 1
   let at = marked ? 8 : 4
@@ -459,32 +459,40 @@ let segments = (db: Driver, fts: string) => {
     }
     return n
   }
-  let levels = next(), merging = 0, most = 0
+  let levels = next(), most = 0
   let pages: number[] = []
+  let inputs: { id: number; first: number; last: number }[] = []
   next() // segments in all
   next() // the write counter
   for (let l = 0; l < levels; l++) {
-    merging += next()
-    let count = next()
+    let merging = next(), count = next()
     most = Math.max(most, count)
-    for (let left = count; left > 0; left--) {
-      next() // the segment's id
-      let first = next(), last = next()
+    for (let s = 0; s < count; s++) {
+      let id = next(), first = next(), last = next()
+      if (s < merging) inputs.push({ id, first, last })
       pages.push(last ? last - first + 1 : 0)
       if (marked) { for (let i = 0; i < 5; i++) next() }
     }
   }
-  return { merging, pages, most }
+  return { inputs, pages, most }
 }
 
-// Whether FTS5 merges an index by itself, inside whatever write comes next.
+// FTS5's settings for merging inside whatever write comes next. `automerge`
+// can be off. `crisismerge` cannot: a level that reaches that many segments is
+// merged whole by the write that filled it, counting those a merge begun is
+// still reading, so at FTS5's 16 a long merge sets it off. At its most, 1999,
+// an index left unmerged runs out of segments and refuses writes. 64 is past
+// what one whole merge reads on the box (26 segments), and FTS5's `merge`
+// takes up a lower level once it holds more segments than that.
+let OWN: [string, number][] = [['automerge', 0], ['crisismerge', 64]]
 let automatic = (db: Driver, fts: string): boolean => {
-  let [row] = db.query(select({
-    cols: [col('v')],
-    from: table(`${fts}_config`),
-    where: eq(col('k'), lit('automerge')),
-  }))
-  return !row || Number(row.v) != 0
+  let set = new Map(
+    db.query(select({
+      cols: [col('k'), col('v')],
+      from: table(`${fts}_config`),
+    })).map((r) => [r.k, Number(r.v)]),
+  )
+  return OWN.some(([k, v]) => set.get(k) !== v)
 }
 
 // Every index of `fields` the file holds, a substring index's tail beside it.
@@ -494,20 +502,71 @@ let raisedOf = (db: Driver, fields: Field[]): string[] =>
     .filter((fts) => holds(db, fts))
 
 /**
- * Turn FTS5's automatic merging off for every index that has it on, and answer
- * whether any did. That merging runs inside whichever write comes next,
+ * Turn FTS5's automatic merging off for every index that has it on, put off
+ * the merging it forces on a crowded level, and answer whether any index
+ * needed it. That merging runs inside whichever write comes next,
  * hundreds of pages at a time, and goes on with a merge {@link merge} began.
  * A host that calls this calls `merge` too, which does the work instead.
  */
 export let manual = (db: Driver, fields: Field[]): boolean => {
   let own = raisedOf(db, fields).filter((fts) => automatic(db, fts))
-  for (let fts of own) db.query(command(fts, 'automerge', 0))
+  for (let fts of own) {
+    for (let [k, v] of OWN) db.query(command(fts, k, v))
+  }
   return own.length > 0
 }
 
 // The segments on one level that FTS5's own `merge` takes up (its `usermerge`
 // default).
 let CROWD = 4
+
+// The first index that needs merging, and whether as a whole.
+let crowded = (
+  db: Driver,
+  fields: Field[],
+  { least, share }: Merging,
+) => {
+  for (let fts of raisedOf(db, fields)) {
+    let { inputs, pages, most } = segments(db, fts)
+    let largest = Math.max(0, ...pages)
+    let rest = pages.reduce((sum, n) => sum + n, 0) - largest
+    let whole = !inputs.length && rest >= least && rest >= largest * share
+    if (inputs.length || whole || most >= CROWD) return { fts, whole, inputs }
+  }
+}
+
+// FTS5 keeps page `p` of segment `s` at rowid `s * SEGMENT + p`.
+let SEGMENT = 2 ** 37
+
+/**
+ * Read the pages the next window of {@link merge} will, so that it finds them
+ * in memory and holds the write lock for less time. Run it before the window's
+ * unit (`Chore.ready`). It takes each segment's share of the window by its
+ * size, and half as much again, since the shares are not exact.
+ */
+export let ahead = (
+  db: Driver,
+  fields: Field[],
+  bounds: Merging = MERGING,
+): void => {
+  let found = crowded(db, fields, bounds)
+  if (!found) return
+  let inputs = found.inputs.filter((s) => s.last)
+  let size = (s: { first: number; last: number }) => s.last - s.first + 1
+  let total = inputs.reduce((sum, s) => sum + size(s), 0)
+  for (let s of inputs) {
+    let n = Math.ceil(size(s) / total * bounds.step * 1.5) + 2
+    let from = s.id * SEGMENT + s.first
+    db.query(select({
+      cols: [as(fn('sum', fn('length', col('block'))), 'bytes')],
+      from: table(`${found.fts}_data`),
+      where: and(
+        op('>=', col('id'), val(from)),
+        op('<=', col('id'), val(Math.min(from + n, s.id * SEGMENT + s.last))),
+      ),
+    }))
+  }
+}
 
 /**
  * Do one window of merging the first index that needs it. FTS5 writes a
@@ -524,21 +583,16 @@ let CROWD = 4
 export let merge = (
   db: Driver,
   fields: Field[],
-  { step, least, share }: Merging = MERGING,
+  bounds: Merging = MERGING,
 ): boolean => {
   if (manual(db, fields)) return true
-  for (let fts of raisedOf(db, fields)) {
-    let { merging, pages, most } = segments(db, fts)
-    let largest = Math.max(0, ...pages)
-    let rest = pages.reduce((sum, n) => sum + n, 0) - largest
-    let whole = !merging && rest >= least && rest >= largest * share
-    if (!merging && !whole && most < CROWD) continue
-    // A negative count begins a merge of every segment; a positive one goes
-    // on with a merge begun, or merges a crowded level.
-    db.query(command(fts, 'merge', whole ? -step : step))
-    return true
-  }
-  return false
+  let found = crowded(db, fields, bounds)
+  if (!found) return false
+  // A negative count begins a merge of every segment; a positive one goes on
+  // with a merge begun, or merges a crowded level.
+  let { fts, whole } = found
+  db.query(command(fts, 'merge', whole ? -bounds.step : bounds.step))
+  return true
 }
 
 // How a substring index tokenizes: every three characters, case folded, and

@@ -5,7 +5,7 @@ import { loadVocab } from '@yaks/vocab'
 import { col, type Driver, eq, insert, select, table, val } from '@yaks/sql'
 import { open } from '@yaks/sqlite/db'
 import { storage } from '@yaks/sqlite'
-import { adopt, heal, indexed, merge } from './mod.ts'
+import { adopt, ahead, heal, indexed, merge } from './mod.ts'
 
 let vocab = loadVocab([{
   $defs: {
@@ -60,6 +60,20 @@ windows(db, { ...sizes, least: 1e6 })
 let few = windows(db, { ...sizes, least: 1e6 })
 // Once begun, a merge is finished even where what is left would not begin one.
 let begun = merge(db, fields, sizes)
+// What reading ahead of the next window reads.
+let found: unknown[] = []
+ahead(
+  {
+    ...db,
+    query: (s) => {
+      let rows = db.query(s)
+      found.push(...rows.filter((r) => 'bytes' in r).map((r) => r.bytes))
+      return rows
+    },
+  },
+  fields,
+  sizes,
+)
 // Enough small writes to set off FTS5's own merging, were it on.
 let started = bytes(db)
 for (let id = 61; id <= 160; id++) {
@@ -79,6 +93,18 @@ for (let id = 161; id <= 168; id++) {
 }
 let crowded = windows(db, { ...sizes, least: 1e6 })
 let settled = windows(db, { ...sizes, least: 1e6 })
+// More writes than FTS5's own limit of 16 segments on a level: how many of them
+// left the index with fewer pages, having merged a level.
+let count = () =>
+  db.query(select({ cols: [col('id')], from: table('note_trigram_data') }))
+    .length
+let shrank = 0
+for (let id = 169; id <= 208; id++) {
+  let before = count()
+  db.query(insert('entity', { id, eid: `n${id}` }))
+  db.query(insert('note', { entity: id, text: `wren${id}` }))
+  if (count() < before) shrank++
+}
 
 test('merging gives back what deletes left in an index, over several windows', () => {
   ok(grown > full, `${grown} > ${full}`)
@@ -101,4 +127,13 @@ test('ordinary writes do not carry on a merge begun', () => {
 test('a crowded level is merged without merging the whole index', () => {
   ok(crowded > 0, `${crowded} windows`)
   equal(settled, 0)
+})
+
+test('ordinary writes do not merge a level at sixteen segments', () => {
+  equal(shrank, 0)
+})
+
+test('reading ahead finds pages of the segments a merge is reading', () => {
+  ok(found.length > 1, `${found.length} segments`)
+  ok(found.every((n) => Number(n) > 0), `${found}`)
 })

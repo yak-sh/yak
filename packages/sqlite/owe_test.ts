@@ -431,6 +431,28 @@ test('a chore is worked a window at a time while it finds work, and one that fai
   ])
 })
 
+// A chore that reads ahead: the transactions begun, and when each part ran.
+let [, readied] = stage((db) => {
+  let seen: string[] = []
+  let watched: Driver = {
+    ...db,
+    query: (s) => {
+      if (s.t == 'begin' && s.mode == 'immediate') seen.push('lock')
+      return db.query(s)
+    },
+  }
+  work(watched, NOW, [], [{
+    name: 'merge',
+    ready: () => void seen.push('ready'),
+    run: () => seen.push('run') > 0,
+  }])
+  return seen
+}, files)
+
+test('a chore reads ahead before its window takes the write lock', () => {
+  assertEquals(readied, ['ready', 'lock', 'run'])
+})
+
 // Each kind of window refused the write lock by another connection, then asked
 // again a moment on: how often it asked for the lock, and what was done.
 let contended = (chores: Chore[], daily: Daily[], owing = false) =>

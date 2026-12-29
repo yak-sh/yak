@@ -287,12 +287,14 @@ let DAILY = 'daily:'
  * is looked for: the box makes the pieces of its long texts' substring index
  * this way (@yaks/fts `pieces`). `run` is one window, in one unit, and
  * answers whether it found any to do. One that throws is put off an hour, as
- * `chore:<name>` in `server_meta`. One that `waits` stops while upkeep is held
+ * `chore:<name>` in `server_meta`. `ready` runs before the unit takes the write
+ * lock, to read what the window will need. One that `waits` stops while upkeep is held
  * ({@link tend}); the others go on.
  */
 export type Chore = {
   name: string
   run: (driver: Driver) => boolean
+  ready?: (driver: Driver) => void
   waits?: boolean
 }
 
@@ -333,6 +335,7 @@ let chore = (
     let at = m.get(name)
     if (at && Date.parse(at) > now) continue
     try {
+      if (c.ready) unit(driver, () => c.ready!(driver), 'read')
       let did = unit(driver, () => {
         if (at) m.del(name)
         return c.run(driver)

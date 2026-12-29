@@ -86,6 +86,7 @@ import { type Found, lined, searching, wide } from './searching.ts'
 import { peopleSearch } from './people-search.ts'
 import {
   adopt,
+  ahead,
   find,
   heal,
   type Hit,
@@ -1324,7 +1325,12 @@ let composed = async (
           ? [
             { name: 'manual', run: (d) => manual(d, text) },
             { name: 'pieces', run: (d) => pieces(d, text, schemaDerived) },
-            { name: 'merge', run: (d) => merge(d, text), waits: true },
+            {
+              name: 'merge',
+              ready: (d) => ahead(d, text),
+              run: (d) => merge(d, text),
+              waits: true,
+            },
           ]
           : [],
         report,
