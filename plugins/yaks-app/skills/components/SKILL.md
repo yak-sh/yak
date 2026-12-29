@@ -924,9 +924,9 @@ one is refused entirely:
 The complete list of reserved names:
 
     _asked _change _pace _privacy _tx about access account_alert
-    account_usage acts_for admin_action agent_step alias answer answered
-    anthropic app app_ability app_draft app_friend app_friends app_icon
-    app_icon_draw app_permission app_proposal app_proposal_prepared
+    account_usage acts_for ad_report admin_action agent_step alias answer
+    answered anthropic app app_ability app_draft app_friend app_friends
+    app_icon app_icon_draw app_permission app_proposal app_proposal_prepared
     app_proposal_published app_proposal_referred app_proposal_returned
     app_role app_role_review app_splash app_splash_draw app_transfer
     app_transfer_answer approving archetype archived arrived artifact ask

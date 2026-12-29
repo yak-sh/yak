@@ -423,8 +423,15 @@ let network = (f: Funnel, r: AdReport) => {
         ),
       )
     }),
-    !r.failed && !r.ads.length ? h(Notice, null, 'No ads yet.') : null,
-    h(Notice, null, `${r.title}'s numbers, read ${when(r.at)}.`),
+    r.at && !r.ads.length ? h(Notice, null, 'No ads yet.') : null,
+    r.at
+      ? h(Notice, null, `${r.title}'s numbers, read ${when(r.at)}.`)
+      : !r.failed &&
+        h(
+          Notice,
+          null,
+          `${r.title}'s numbers are being read. Reload to see them.`,
+        ),
     h(
       More,
       null,

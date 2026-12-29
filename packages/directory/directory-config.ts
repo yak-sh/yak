@@ -234,6 +234,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
       ],
     },
     { use: '@yaks/directory', words: directoryWords },
+    { use: '@yaks/visits', facets: ['vocab'], words: ['ad_report'] },
     { use: '@yaks/billing', with: { paidStatus: 'active' } },
     release,
     // Page views of yaks.app's own pages recorded for replay, one row a

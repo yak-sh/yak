@@ -43,7 +43,7 @@ export type AdReport = {
   /** what a person calls it: `X` */
   title: string
   /** when the network answered these numbers */
-  at: string
+  at?: string
   ads: Ad[]
   /** why it could not be read, in a sentence, where it could not; `ads` are
    * then the last ones read, or none */

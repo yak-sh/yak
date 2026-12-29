@@ -49,6 +49,7 @@ import { platformSpace } from '@yaks/platform/names'
 import { supportHours } from '@yaks/selling/support-contract-view'
 import { empty, linkedRow, listCard } from '@yaks/dashboard/page-parts'
 import { funnelSearch, funnelView } from '@yaks/visits/admin-funnel-view'
+import { start } from '@yaks/visits/funnel-read'
 import { arrivals } from '@yaks/visits/arrivals'
 import { recent, sessionsOf } from '@yaks/replay'
 import { freeBudgetOf } from '@yaks/billing/budget'
@@ -411,36 +412,38 @@ export let adminDoor = <E extends AdminEnv>(
     }
     if (rest == 'funnel') {
       let days = Number(asked.searchParams.get('days')) || 7
-      let f = await funnelOf(funnelAt(env, dir), days).catch((e) => {
+      let window = start(days)
+      let f = funnelOf(funnelAt(env, dir), window).catch((e) => {
         caught(e, { request: 'admin funnel' })
         return e instanceof Error ? e : new Error(String(e))
       })
-      let counted = f && !(f instanceof Error) ? f : null
-      // What is drawn beside the counts; a part that cannot be read is
-      // reported and left out, and the counts are still drawn.
+      // These sections share the window, not the counts. A slow one must not
+      // hold up the start of another, and a failure leaves the counts intact.
       let beside = async <T>(part: string, read: () => Promise<T>) => {
+        if (!env.CF_ANALYTICS_TOKEN || !env.CF_ACCOUNT) return
         try {
           return await read()
         } catch (e) {
           caught(e, { request: `admin funnel ${part}` })
-          return undefined
         }
       }
-      let [ads, people, views] = counted
-        ? await Promise.all([
-          beside('ads', () => host.ads(env, dir)),
-          beside('people', () => arrivals(host.ledger(env), counted.since)),
-          beside(
-            'replays',
-            () => recent(host.replays(env).rows, new Date(counted.since), 400),
-          ),
-        ])
-        : []
+      let [counted, ads, people, views] = await Promise.all([
+        f,
+        beside('ads', () => host.ads(env, dir)),
+        beside(
+          'people',
+          () => arrivals(host.ledger(env), window.toISOString()),
+        ),
+        beside('replays', () => recent(host.replays(env).rows, window, 400)),
+      ])
       return desk(
         d,
-        { title: 'Funnel', search: counted && funnelSearch() },
+        {
+          title: 'Funnel',
+          search: counted && !(counted instanceof Error) && funnelSearch(),
+        },
         'funnel',
-        funnelView(f, days, {
+        funnelView(counted, days, {
           ads,
           people,
           sessions: sessionsOf(views ?? []).slice(0, 12).map((s) => ({

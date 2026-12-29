@@ -1,0 +1,40 @@
+{
+  "$id": "urn:uuid:d002e0e0-892b-4e84-a08c-c2770894c36f",
+  "$vocabulary": { "https://yak.sh/vocab/core": true },
+  "title": "Ad reports",
+  "$defs": {
+    "ad_report": {
+      "$id": "urn:uuid:562bf534-2599-4579-a9b5-66b6f57c9f49",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "description": "The last successful report from one ad network connection, and its most recent refresh attempt.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:ea0b0831-e8ba-46d0-9387-2d325c7f0936",
+          "type": "string",
+          "format": "date-time",
+          "description": "When the network answered these numbers."
+        },
+        "ads": {
+          "$id": "urn:uuid:75d7eeaa-d27d-4145-9f15-583a3515cab5",
+          "type": "array",
+          "items": { "type": "object" },
+          "description": "The ads and their daily counts, as the Funnel reads them."
+        },
+        "tried": {
+          "$id": "urn:uuid:f8a45237-ca1a-4f63-b94c-3a841d9ad068",
+          "type": "string",
+          "format": "date-time",
+          "description": "When a refresh last started."
+        },
+        "failed": {
+          "$id": "urn:uuid:d09f94ad-556c-417f-8182-264c69dcb033",
+          "type": "string",
+          "description": "What the Funnel says if the latest refresh failed."
+        }
+      }
+    }
+  }
+}

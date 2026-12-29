@@ -109,3 +109,13 @@ test('the funnel is drawn a step a bar, never over the whole of a step, with eac
   ) assertEquals(text.includes(said), true, said)
   assertEquals(document.querySelectorAll('.Chart_Mark').length, 1)
 })
+
+test('the funnel distinguishes a first ad refresh from a successful empty report', () => {
+  let reading = { network: 'x', title: 'X', ads: [] }
+  let first = markup(funnelView(f, 7, { ads: [reading] }))
+  let empty = markup(funnelView(f, 7, { ads: [{ ...reading, at: ads[0].at }] }))
+  assertEquals(first.includes('numbers are being read'), true)
+  assertEquals(first.includes('No ads yet.'), false)
+  assertEquals(empty.includes('No ads yet.'), true)
+  assertEquals(empty.includes('numbers are being read'), false)
+})
