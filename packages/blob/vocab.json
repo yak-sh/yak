@@ -13,7 +13,8 @@
       "properties": {
         "size": {
           "$id": "urn:uuid:b9e6c8cb-1677-48fe-a9c5-3b5a49f53d27",
-          "type": "number"
+          "type": "number",
+          "description": "Bytes: the number of bytes in the stored content."
         },
         "address": {
           "$id": "urn:uuid:535a5bce-2f4b-459f-9456-002fdd755b03",

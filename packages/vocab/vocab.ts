@@ -1168,7 +1168,8 @@ let STAMPS = new Map([
 
 /** A component's own properties a word it does not declare most likely meant:
  * those spelled like it, else those whose description opens with it (`the
- * role: owner or viewer`). One that only mentions it is something else.
+ * role: owner or viewer`). One that only mentions it, or opens with it as an
+ * owner (`the role's end date`), is something else.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -1180,6 +1181,7 @@ let STAMPS = new Map([
  *       properties: {
  *         person: { type: 'string', description: 'the person holding the role' },
  *         access: { type: 'string', description: 'the role: owner or viewer' },
+ *         until: { type: 'string', description: "the role's last day" },
  *       },
  *     },
  *   },
@@ -1197,9 +1199,11 @@ export let meantProps = (v: Vocab, comp: string, word: string): string[] => {
     return near
   }
   let one = (w?: string) => w?.toLowerCase().replace(/s$/, '')
-  let opening = (p: string) =>
-    gist(v.prop(comp, p)?.description)?.replace(/^(an?|the)\s+/i, '')
-      .split(/\W+/)[0]
+  let opening = (p: string) => {
+    let first = gist(v.prop(comp, p)?.description)
+      ?.replace(/^(an?|the)\s+/i, '').split(/\s+/)[0]
+    return /['’]s?$/.test(first ?? '') ? undefined : first?.split(/\W+/)[0]
+  }
   return own.filter((p) => one(opening(p)) == one(word)).slice(0, 3)
 }
 
