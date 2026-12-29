@@ -18,9 +18,11 @@ import { heldDrafts, type Host, Part, Ux } from '@yaks/ux'
 import { docs as uxDocs } from '@yaks/ux/vocab'
 import { loadVocab } from '@yaks/vocab'
 import { type Draw, partKey, place } from './operator-part.ts'
+import { views as ownViews } from './views.ts'
 
 let registry = {
   renderers: [
+    ...ownViews.renderers,
     ...taskViews.renderers,
     ...docViews.renderers,
     ...signInViews.renderers,

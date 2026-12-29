@@ -34,7 +34,7 @@ import {
   waiting,
 } from '@yaks/operator/operator-approval-ask'
 import { seenBy } from '@yaks/operator/operator-access'
-import { approvalCard } from '@yaks/operator/operator-approval-card'
+import { approvalCard } from '@yaks/operator/views'
 import { settle, waitingFor } from '@yaks/operator/operator-settle'
 import type { Member } from '@yaks/operator/operator-route'
 import { updatesOf } from '@yaks/operator/operator-updates'

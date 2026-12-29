@@ -1,12 +1,8 @@
-import type { ReactNode } from 'react'
 // An approval as a line of its person's conversation
 // (./operator-approval-answer.ts): what its row holds, the digest its link and
-// its card are bound to, and the card the web draws of it. Pure, so the
-// browser's conversation draws it too.
+// its card are bound to. Its card is ./views.ts.
 import type { Bundle } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
-import { Card, ErrorNotice } from '@yaks/ui/parts'
-import { createElement as h } from 'react'
 
 type Args = Record<string, unknown>
 
@@ -136,62 +132,3 @@ export let digestOf = (a: Approval): string =>
   sha256(
     sorted([a.person, a.session, a.tool, a.args, a.say, a.number, a.expires]),
   ).slice(0, 32)
-
-// How a card's approval stands, in a line under what it would do.
-let CARD = {
-  waiting:
-    'The request is on hold until you approve the request card in chat or Updates.',
-  approved: 'Approved.',
-  approving: 'Approved in your Updates. Carrying it out…',
-  declined: 'Declined. Nothing was done.',
-  withdrawn: WAS.withdrawn,
-  others: 'Waiting for someone whose role allows it to approve it.',
-}
-
-/** An approval as a line of its person's conversation: a card saying what
- * it would do, with Approve and Decline the page's script presses in place
- * (yaks.app's operator-page.ts), or, once answered here or anywhere else, how it
- * stands. It waits until it is answered. */
-export let approvalCard = (b: Bundle): ReactNode => {
-  let a = b.operator_approval as Approval
-  let choice = (b.decided as { choice?: string } | undefined)?.choice
-  let state: keyof typeof CARD = b.verified
-    ? 'approved'
-    : b.declined || (choice && choice != CHOICE.approve)
-    ? 'declined'
-    : choice
-    ? 'approving'
-    : b.cancelled
-    ? 'withdrawn'
-    : approversOf(a).includes(a.person)
-    ? 'waiting'
-    : 'others'
-  return h(
-    Card,
-    {
-      'data-approval': b.entity.eid,
-      'data-digest': digestOf(a),
-      'data-state': state,
-      title: `${a.say}?`,
-      subtitle: h(
-        'span',
-        { role: 'status', 'data-approval-status': '' },
-        (b.cancelled && settledWhy(b)) || CARD[state],
-      ),
-      empty: true,
-      actions: state == 'waiting' && [
-        h(Card.Action, {
-          key: 'approve',
-          type: 'button',
-          'data-act': 'approve',
-        }, 'Approve'),
-        h(Card.Action, {
-          key: 'decline',
-          type: 'button',
-          'data-act': 'decline',
-        }, 'Decline'),
-      ],
-    },
-    h(ErrorNotice.Slot, null, h(ErrorNotice, null)),
-  )
-}

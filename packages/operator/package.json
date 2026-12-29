@@ -154,6 +154,7 @@
     "./operator-decisions": "./operator-decisions.ts",
     "./operator-alerts": "./operator-alerts.ts",
     "./operator-approval-card": "./operator-approval-card.ts",
+    "./views": "./views.ts",
     "./operator-recall": "./operator-recall.ts",
     "./graph": "./graph.ts",
     "./operator-push": "./operator-push.tsx",

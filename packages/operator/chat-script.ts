@@ -9,7 +9,6 @@ import { CANVAS_CHANGED } from './app-canvas-view.ts'
 import { iconCount } from './talk-page.ts'
 import { chatPath } from '@yaks/platform/routes'
 import { BROWSER_ZONE } from '@yaks/dashboard/local-time'
-import { WAS } from './operator-approval-card.ts'
 import { buildPosition, buildWait } from '@yaks/directory/build-queue'
 import { MOVES } from '@yaks/site/mascot'
 
@@ -43,7 +42,7 @@ export let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { actedOf, afterPaint, approvalPress, browserDrafts, confirmedOf, contactConfirm, dates, entryPresses, heed, keepTurn, keptOffline, leaving, long, menus, mountAside, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, pageDrafts, pageGo, pageTalk, pressedOf, readConversation, readingOf, refreshing, rememberChat, rereading, showError, showing, takeEarlyDraft, takeTurn, turnClock, updateAct } from '${
+import { actedOf, afterPaint, browserDrafts, confirmedOf, contactConfirm, dates, entryPresses, heed, keepTurn, keptOffline, leaving, long, menus, mountAside, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, pageDrafts, pageGo, pageTalk, readConversation, readingOf, refreshing, rememberChat, rereading, showError, showing, takeEarlyDraft, takeTurn, turnClock, updateAct } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -242,6 +241,7 @@ let talk = mountTalk({
   box,
   space: '${space.eid}',
   say: (words) => say(words),
+  press: async (press) => (await store.apply([press], { wait: null })).bundles,
   query: store.query,
   words,
   person: '${who.person}',
@@ -297,46 +297,6 @@ let changing = (o) => {
   let app = canvas(), shown = app?.querySelector('[data-frame=live]')
   if (shown && ours(o.changed).includes(app.dataset.app)) shown.src = shown.getAttribute('src')
 }
-// Approve or Decline on an approval's card acts in place: the card says what
-// came of it at once, and is drawn again as its row now stands.
-let WAS = ${JSON.stringify(WAS)}
-let APPROVAL = {
-  done: 'Approved and done.',
-  declined: 'Declined. Nothing was done.',
-  failed: 'Approved, but it could not be done.',
-  used: 'This was answered already.',
-  gone: 'What this was for changed or is gone. Ask again.',
-  theirs: 'Only the person it is for can answer this.',
-}
-document.addEventListener('click', async (event) => {
-  let button = event.target.closest?.('[data-approval] [data-act]')
-  if (!button) return
-  let card = button.closest('[data-approval]')
-  let said = card.querySelector('[data-approval-status]')
-  let buttons = card.querySelectorAll('[data-act]')
-  showError(card)
-  for (let b of buttons) b.disabled = true
-  said.textContent = button.dataset.act == 'approve' ? 'Approving…' : 'Declining…'
-  try {
-    let press = approvalPress({ approval: card.dataset.approval, digest: card.dataset.digest, act: button.dataset.act })
-    let answer = pressedOf((await store.apply([press], { wait: null })).bundles)
-    if (signal.aborted) return
-    let refused = answer.state == 'failed' || answer.state == 'forbidden'
-    said.textContent = refused
-      ? ''
-      : (answer.state == 'used' && (answer.said || WAS[answer.was])) || APPROVAL[answer.state] || ''
-    if (refused) showError(card, answer.state == 'failed'
-      ? 'The approved action could not finish. Ask the Operator to try again.'
-      : 'Only the person assigned to the approval can answer.')
-    for (let b of buttons) b.hidden = true
-  } catch (error) {
-    if (signal.aborted) return
-    globalThis.reportError?.(error)
-    said.textContent = 'Waiting for your answer.'
-    showError(card, 'The approval response could not be saved. Try again.')
-    for (let b of buttons) b.disabled = false
-  }
-}, { signal })
 document.addEventListener('submit', async (event) => {
   let contact = event.target.closest?.('[data-contact-form]')
   if (!contact) return

@@ -23,6 +23,7 @@ import {
   SIGNED_IN,
   submittedWords,
 } from './operator-part.ts'
+import { Pressing, views as ownViews } from './views.ts'
 
 /** How an app part's line is watched: `hear` is given each frame its answer
  * moves by, until what it returns is called. */
@@ -109,6 +110,7 @@ let appFront = (space: string, app: string, held: Held): Front => ({
 
 let registry = {
   renderers: [
+    ...ownViews.renderers,
     ...taskViews.renderers,
     ...docViews.renderers,
     ...signInViews.renderers,
@@ -146,6 +148,8 @@ export let liveParts = (
   held: Held = heldOn(front),
   /** sends words as the person's next message: a form they sent on a part */
   say?: (words: string) => void,
+  /** writes a press of an approval's card (./views.ts `Pressing`) */
+  press?: (press: Bundle) => Promise<Bundle[]>,
 ): {
   draw: Draw
   fill: (box: Element) => void
@@ -179,7 +183,11 @@ export let liveParts = (
     find: () => Promise.resolve([]),
   }
   let drawWith = (host: Host): Draw => (part, entry) =>
-    h(Drawn, null, h(Ux, { host, at: entry }, h(Part, { part, entry })))
+    h(
+      Pressing.Provider,
+      { value: press },
+      h(Drawn, null, h(Ux, { host, at: entry }, h(Part, { part, entry }))),
+    )
   let draw = drawWith(host)
   let filled = new Set<Element>()
   // A part the server drew stands until the live one beside it has its first

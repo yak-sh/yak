@@ -17,6 +17,7 @@ import { searchConversation } from './operator-search-browser.ts'
 import { pageGraph } from '@yaks/dashboard/page-graph'
 import { operatorPartWords, parted } from './operator-part.ts'
 import { liveParts } from './operator-part-browser.ts'
+import { Pressing } from './views.ts'
 import type { Bundle } from '@yaks/graph'
 import { isPromise } from '@yaks/fp'
 import { replicate } from '@yaks/sync'
@@ -165,6 +166,7 @@ export let mountTalk = (
     graph = pageGraph,
     space,
     say,
+    press,
   }: {
     box: HTMLElement
     words: VocabDoc[]
@@ -196,6 +198,9 @@ export let mountTalk = (
     space?: string
     /** sends words as the person's message: a form they sent on a part */
     say?: (words: string) => void
+    /** writes a press of an approval's card, answered with its row
+     * (./views.ts `Pressing`) */
+    press?: (press: Bundle) => Promise<Bundle[]>
   },
 ): {
   close: () => void
@@ -229,7 +234,7 @@ export let mountTalk = (
     person,
   )
   let parts = space
-    ? liveParts(front, space, mentions, undefined, say)
+    ? liveParts(front, space, mentions, undefined, say, press)
     : undefined
   // What the store sent, and what the page holds of its own, put in the page
   // graph as @yaks/sync puts a server's rows there (its `replicate`), so none
@@ -386,7 +391,7 @@ export let mountTalk = (
       },
     }
   }
-  let tree = ({ beside, ...talk }: Held) =>
+  let lined = ({ beside, ...talk }: Held) =>
     h(
       DrawnAt.Provider,
       { value: drawn },
@@ -423,6 +428,7 @@ export let mountTalk = (
         }),
       ),
     )
+  let tree = (held: Held) => h(Pressing.Provider, { value: press }, lined(held))
   // Over what the server drew it hydrates; a conversation it did not draw
   // (a request just taken up) replaces what the box held.
   let mounted = false

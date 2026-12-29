@@ -102,7 +102,7 @@ import {
 export { cameBy } from './operator-source.ts'
 import { type Details, detailsOf, drawDetails } from './operator-step.ts'
 import { contactCard } from './operator-contact-card.ts'
-import { approvalCard } from './operator-approval-card.ts'
+import { approvalCard } from './views.ts'
 import { RECALL_SOURCE, remembered } from './operator-recall.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
