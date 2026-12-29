@@ -286,8 +286,7 @@ test('the connector icon is square, self-contained and on the ground', () => {
 let links = (html: string) =>
   [...html.matchAll(/<a\b[^>]*href="(\/[a-z-]+)"[^>]*>/g)].map((m) => m[1])
 
-// The seven places the footer names, on every page of this site and on every
-// page the worker draws (shell.ts `foot`).
+// The links in the footer of pages drawn by the worker (shell.ts `foot`).
 let FOOT = [
   '/help',
   '/docs',
@@ -571,7 +570,7 @@ test('the pricing page tabulates the limits the code holds a space to', () => {
   )
 })
 
-test('every footer link names a page that is there', () => {
+test('the home app footers include the blog alongside the other site links', () => {
   for (let page of branded) {
     let foot = parsed(page).querySelector('body > footer')
       ?.outerHTML ?? ''
@@ -598,12 +597,13 @@ test('every footer link names a page that is there', () => {
         '/docs',
         '/agent',
         '/operator',
+        '/blog',
         '/terms',
         '/privacy',
         '/acceptable-use',
         '/cookies',
       ])
-    } else assertEquals(links(foot), FOOT, page)
+    } else assertEquals(links(foot), ['/blog', ...FOOT], page)
   }
 })
 
