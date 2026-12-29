@@ -2,11 +2,23 @@
  * The cards of Updates only yaks.app has, registered over @yaks/dashboard's: a
  * friend request, a friend's unread messages, an app or domain offered and a
  * proposed app change. `cards` is what yaks.app draws every card with: these
- * kinds, the package's, and where a card leads.
+ * kinds, the package's, and where a card leads. `parts` draws the same card
+ * as a part of a reply (@yaks/ux `Part`), from the row that holds its update.
  *
  * @module
  */
-import { createElement as h, Fragment, type ReactNode } from 'react'
+import {
+  createContext,
+  createElement as h,
+  Fragment,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+} from 'react'
+import { parse } from '@yaks/query/core'
+import type { Bundle } from '@yaks/graph'
+import type { ComponentRenderer } from '@yaks/react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { More } from '@yaks/ui/More'
@@ -16,7 +28,9 @@ import type { Actions } from '@yaks/ux/context-menu'
 import {
   answer,
   answering,
+  type Apps,
   type At,
+  card,
   cardKind,
   type Cards,
   chatAt as chatOn,
@@ -245,3 +259,66 @@ export let draftAt = (space: Pick<Spot, 'slug'>, draft: string): string =>
 /** A search's match, at its card on yaks.app. */
 export let updateResultAt = (q: string, u: Placed): string =>
   resultAt(paths, q, u)
+
+/** What a page that draws replies' parts gives so an update's card is drawn
+ * among them: where the cards of the space `space` are drawn, the apps they
+ * can be about, the person they are scoped to, and what takes their actions
+ * (@yaks/dashboard/updates-browser), answering what lets go. */
+export type Carding = {
+  person: string
+  at: (space: string) => At | undefined
+  apps?: (space: string) => Apps
+  bind?: (root: HTMLElement) => (() => void) | void
+}
+
+/** What the page gives its parts' cards; a page that gives none draws an
+ * update as its words. */
+export let Carded: ReturnType<typeof createContext<Carding | undefined>> =
+  createContext<Carding | undefined>(undefined)
+
+type Held = { space: string; update: Update }
+
+// The row's update as the card Updates draws for it, its forms taken as they
+// are there.
+let UpdatePart = ({ e }: { e: Bundle }): ReactNode => {
+  let given = useContext(Carded)
+  let root = useRef<HTMLDivElement>(null)
+  let { space, update } = e.updatePart as Held
+  let at = given?.at(space)
+  useEffect(() => {
+    if (!at || !root.current) return
+    return given?.bind?.(root.current) || undefined
+  }, [!at, given?.bind])
+  if (!given || !at) {
+    return h('p', { className: 'Update_Words' }, update.subject || update.words)
+  }
+  return h(
+    'div',
+    {
+      ref: root,
+      'data-inbox-scope': given.person,
+      'data-inbox-home': at.space.slug,
+    },
+    card(at, update, given.apps?.(space) ?? []),
+  )
+}
+
+/** The word a row holds one of a person's Updates under to be drawn as a
+ * part: `updatePart{space, update}`, apart from `updateCard`, so a page whose
+ * graph also lists Updates never counts it among them. */
+export let updatePart = (space: string, update: Update): Held => ({
+  space,
+  update,
+})
+
+/** A row holding an update (`updatePart`) as a part of a reply: its card. */
+export let parts: { renderers: ComponentRenderer[] } = {
+  renderers: [{
+    view: 'Conversation.Part',
+    match: parse('.updatePart'),
+    description:
+      'One of a person’s Updates as its card: a decision with its choices, an app or domain offered, a friend request or a proposed app change, answered there as in Updates.',
+    schema: { type: 'string', description: 'An update’s id.' },
+    Render: UpdatePart,
+  }],
+}

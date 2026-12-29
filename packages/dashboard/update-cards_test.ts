@@ -3,7 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { card, updateActions } from './updates-view.ts'
 import type { Update } from './offer-rows.ts'
-import { cards } from './update-cards.ts'
+import { Carded, cards, parts, updatePart } from './update-cards.ts'
+import { createElement as h } from 'react'
+import { resolve } from '@yaks/render'
+import { loadVocab } from '@yaks/vocab'
+import { updateWords } from './vocab.ts'
 
 let at = {
   ...cards,
@@ -69,4 +73,35 @@ test('a card draws fresh action ids unless its host gives them', () => {
   }
   equal(idOf() != idOf(), true)
   equal(idOf(() => 'guide-notice'), 'guide-notice')
+})
+
+test('an update held as a part is drawn as the card Updates draws, and as its words on a page that gives no cards', () => {
+  let u = update({
+    subject: 'Which paper?',
+    words: 'Choose the paper.',
+    choices: [
+      { label: 'Matte', description: 'No shine.' },
+      { label: 'Gloss', description: 'Shiny.' },
+    ],
+  })
+  let row = { entity: { eid: u.eid }, updatePart: updatePart('space-home', u) }
+  let vocab = loadVocab([updateWords])
+  let Render = resolve(parts, row, 'Conversation.Part', vocab)!.Render
+  let given = {
+    person: 'p1',
+    at: (space: string) =>
+      space == 'space-home' ? { ...at, mint: () => 'c1' } : undefined,
+  }
+  let part = renderToStaticMarkup(
+    h(Carded.Provider, { value: given }, h(Render, { e: row })),
+  )
+  let listed = renderToStaticMarkup(card({ ...at, mint: () => 'c1' }, u, []))
+  equal(
+    part,
+    `<div data-inbox-scope="p1" data-inbox-home="home">${listed}</div>`,
+  )
+  equal(
+    renderToStaticMarkup(h(Render, { e: row })),
+    '<p class="Update_Words">Which paper?</p>',
+  )
 })

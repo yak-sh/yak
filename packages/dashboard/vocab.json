@@ -29,6 +29,25 @@
         "rank",
         "update"
       ]
+    },
+    "updatePart": {
+      "$id": "urn:uuid:cd758db6-1d5f-4e19-b084-c9d685ead54c",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:0c84e364-d83c-48e7-8f57-588c18d95972",
+          "type": "string"
+        },
+        "update": {
+          "$id": "urn:uuid:29e8351f-9f0f-426c-bddd-e75262a7d168",
+          "type": "object"
+        }
+      },
+      "required": [
+        "space",
+        "update"
+      ]
     }
   }
 }

@@ -53,6 +53,7 @@ import { UPDATE_WAITING, waitingBundle } from '@yaks/dashboard/update-waiting'
 import { cardsSpace, updateRows } from '@yaks/dashboard/update-rows'
 import { draftRows, draftsSpace, operatorWrite } from './operator-drafts.ts'
 import { partRows, partsAsked } from './operator-part.ts'
+import { updatePart } from '@yaks/dashboard/update-cards'
 import {
   type ReadSettings,
   settingsRow,
@@ -369,7 +370,21 @@ export let storeDoor = (
       let asked = partsAsked(line), space = await spaceOf(store)
       if (!read?.person || !asked || asked.space != space) return []
       let rows = await store.g.read(whole(asked.query), read)
-      return Array.isArray(rows) ? partRows(space, rows) : []
+      if (!Array.isArray(rows)) return []
+      // One of the person's Updates carries its card's row, so the page
+      // draws the card Updates does (@yaks/dashboard/update-cards `parts`).
+      let asks = rows.some((r) => r.decision || r.notification)
+      let updates = asks
+        ? (await updatesOf(store, read.person, space, 50)).updates
+        : []
+      let held = new Map(updates.map((u) => [u.eid, u]))
+      return partRows(
+        space,
+        rows.map((r) => {
+          let update = held.get(r.entity.eid)
+          return update ? { ...r, updatePart: updatePart(space, update) } : r
+        }),
+      )
     },
     tags: { request: 'Operator parts' },
   })

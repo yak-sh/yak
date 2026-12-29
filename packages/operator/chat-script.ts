@@ -240,6 +240,7 @@ mount?.setAttribute('data-yak-loading-stage', 'mounting')
 let talk = mountTalk({
   box,
   space: '${space.eid}',
+  carded: { slug: ${JSON.stringify(space.slug)}, apex: location.host },
   say: (words) => say(words),
   press: async (press) => (await store.apply([press], { wait: null })).bundles,
   query: store.query,

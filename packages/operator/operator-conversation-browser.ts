@@ -16,6 +16,7 @@ import { Host } from '@yaks/markdown'
 import { searchConversation } from './operator-search-browser.ts'
 import { pageGraph } from '@yaks/dashboard/page-graph'
 import { operatorPartWords, parted } from './operator-part.ts'
+import { updateWords } from '@yaks/dashboard/vocab'
 import { liveParts } from './operator-part-browser.ts'
 import { Pressing } from './views.ts'
 import type { Bundle } from '@yaks/graph'
@@ -167,6 +168,7 @@ export let mountTalk = (
     space,
     say,
     press,
+    carded,
   }: {
     box: HTMLElement
     words: VocabDoc[]
@@ -201,6 +203,9 @@ export let mountTalk = (
     /** writes a press of an approval's card, answered with its row
      * (./views.ts `Pressing`) */
     press?: (press: Bundle) => Promise<Bundle[]>
+    /** the space's address and zone, so a part that is one of the person's
+     * Updates is drawn as its card; without it, as its row */
+    carded?: { slug: string; apex: string; operator?: string }
   },
 ): {
   close: () => void
@@ -230,11 +235,23 @@ export let mountTalk = (
       ? threaded
       : undefined
   let front = graph(
-    [...pageWords(words), ...space ? [operatorPartWords] : []],
+    [...pageWords(words), ...space ? [operatorPartWords, updateWords] : []],
     person,
   )
   let parts = space
-    ? liveParts(front, space, mentions, undefined, say, press)
+    ? liveParts(
+      front,
+      space,
+      mentions,
+      undefined,
+      say,
+      press,
+      carded && {
+        person,
+        apex: carded.apex,
+        spot: { eid: space, slug: carded.slug, operator: carded.operator },
+      },
+    )
     : undefined
   // What the store sent, and what the page holds of its own, put in the page
   // graph as @yaks/sync puts a server's rows there (its `replicate`), so none

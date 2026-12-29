@@ -24,6 +24,32 @@ import {
   submittedWords,
 } from './operator-part.ts'
 import { Pressing, views as ownViews } from './views.ts'
+import { actionWords, bindActions } from '@yaks/inbox/actions-browser'
+import { pageGraph } from '@yaks/dashboard/page-graph'
+import {
+  Carded,
+  type Carding,
+  cards,
+  parts as cardParts,
+} from '@yaks/dashboard/update-cards'
+import type { Spot } from '@yaks/dashboard/updates-view'
+
+/** Whose Updates cards a conversation's parts draw, and where: the person,
+ * their space and the zone it answers under. */
+export type CardsAt = { person: string; spot: Spot; apex: string }
+
+// An update's card among a reply's parts, its actions taken in the person's
+// page graph as Updates takes them.
+let carding = ({ person, spot, apex }: CardsAt): Carding => ({
+  person,
+  at: (space) =>
+    space == spot.eid ? { ...cards, space: spot, apex } : undefined,
+  bind: (root) => {
+    let held = new AbortController()
+    bindActions(root, pageGraph(actionWords, person), held.signal)
+    return () => held.abort()
+  },
+})
 
 /** How an app part's line is watched: `hear` is given each frame its answer
  * moves by, until what it returns is called. */
@@ -110,6 +136,8 @@ let appFront = (space: string, app: string, held: Held): Front => ({
 
 let registry = {
   renderers: [
+    // an update is its card, ahead of what its row is otherwise drawn as
+    ...cardParts.renderers,
     ...ownViews.renderers,
     ...taskViews.renderers,
     ...docViews.renderers,
@@ -150,6 +178,8 @@ export let liveParts = (
   say?: (words: string) => void,
   /** writes a press of an approval's card (./views.ts `Pressing`) */
   press?: (press: Bundle) => Promise<Bundle[]>,
+  /** draws an update as its card (@yaks/dashboard/update-cards `parts`) */
+  carded?: CardsAt,
 ): {
   draw: Draw
   fill: (box: Element) => void
@@ -182,11 +212,16 @@ export let liveParts = (
     when: (at) => at,
     find: () => Promise.resolve([]),
   }
+  let given = carded && carding(carded)
   let drawWith = (host: Host): Draw => (part, entry) =>
     h(
-      Pressing.Provider,
-      { value: press },
-      h(Drawn, null, h(Ux, { host, at: entry }, h(Part, { part, entry }))),
+      Carded.Provider,
+      { value: given },
+      h(
+        Pressing.Provider,
+        { value: press },
+        h(Drawn, null, h(Ux, { host, at: entry }, h(Part, { part, entry }))),
+      ),
     )
   let draw = drawWith(host)
   let filled = new Set<Element>()
