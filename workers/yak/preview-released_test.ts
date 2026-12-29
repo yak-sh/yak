@@ -11,7 +11,6 @@ import { parseHTML } from 'linkedom'
 import {
   answer,
   type Browsing,
-  FIND,
   PREVIEW_STEPS,
   PREVIEW_WAIT,
   type Visit,
@@ -39,7 +38,7 @@ let browsing: Browsing = {
           ...input,
           waitForSelector: async (selector, options) => {
             if (selector == '#refersh') {
-              throw new Error(`Waiting failed: ${FIND}ms exceeded`)
+              throw new Error(`Waiting failed: ${options.timeout}ms exceeded`)
             }
             return await input.waitForSelector(selector, options)
           },
