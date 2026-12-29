@@ -390,3 +390,43 @@ test('waits for a full log to be cut back, and stops where it is not', async () 
   equal([stuck.windows, stuck.stopped], [1, true])
   await now.store.branches!.restore(b.id)
 })
+
+test('a journal-only trim leaves what past reads, trash and attribution use', async () => {
+  let [b] = await now.store.branches!.list()
+  await now.store.branches!.drop(b.id)
+  let write = (row: Comp) =>
+    now.g.apply([{
+      entity: { eid: 'told' },
+      ...row,
+      $actor: { by: 'ada' },
+    } as Bundle])
+  // Recorded before the entity took the marker that ends its history.
+  await write({ content: { body: first } })
+  await write({ content: { body: then } })
+  await write({ result: {} })
+  let mine = eq(col('entity'), val(id('told')))
+  let kept = () => [
+    scan(db, 'content$versions', mine),
+    scan(db, '$archetype$versions', mine),
+    scan(db, 'authorship', mine),
+    scan(db, '_yaks_trash'),
+  ]
+  let told = () =>
+    now.log.history('told').flatMap((h) => h.deltas.map((d) => d.comp))
+      .filter((c) => c == 'content').length
+  let before = kept()
+  ok(versions('told') > 1 && told() > 0)
+  let go = () =>
+    trim(input, db, {
+      write: true,
+      pause: 0,
+      forks: [b.id],
+      journalOnly: true,
+    })
+  let out = await go()
+  ok(out.changes > 0)
+  equal([out.versions, out.shapes, out.spansCleared], [0, 0, 0])
+  equal([kept(), told()], [before, 0])
+  equal((await go()).changes, 0)
+  await now.store.branches!.restore(b.id)
+})

@@ -1,6 +1,6 @@
 // T-11335: count or trim main history for transcript and tool text. This
 // rehearsal command only writes to a working copy, never the shared baseline.
-//   deno run -A bin/content-trim.ts <scratch-config> [--write [window [trashed-branch…]]]
+//   deno run -A bin/content-trim.ts <scratch-config> [--journal] [--write [window [trashed-branch…]]]
 import { blobRead } from '@yaks/blob'
 import { type Clock, sleep, system } from '@yaks/fp'
 import type { Storage } from '@yaks/graph'
@@ -146,6 +146,7 @@ export let trim = async (
     clock = { ...system, now: () => performance.now() },
     kept,
     forks = [],
+    journalOnly = false,
     full,
     poll = 250,
     drainMs = 300_000,
@@ -158,6 +159,8 @@ export let trim = async (
     kept?: ArchivedText
     /** trashed, empty branches whose view of this text may go */
     forks?: number[]
+    /** clear journal rows alone: versions, shapes, trash and spans stay */
+    journalOnly?: boolean
     /** whether the log holds more than it is kept to */
     full?: () => boolean
     poll?: number
@@ -175,7 +178,7 @@ export let trim = async (
   let unread = branchesOf(db, have, forks)
   let times: number[] = []
   let present = markers.filter((m) => have.has(m))
-  let history = historyOf(db, have, write)
+  let history = historyOf(db, have, write, journalOnly)
   let trash = trashOf(db, vocab, { derived: blobRead(vocab), kept }, write)
   let writers = writersOf(db, have)
   let n = {
@@ -202,9 +205,11 @@ export let trim = async (
   }
   let step = (mine: number[], get: Storage['get']) => {
     if (!mine.length) return []
-    let attribution = writers(mine, get)
+    let attribution = journalOnly
+      ? { patches: [], held: 0, atRisk: 0 }
+      : writers(mine, get)
     n.entities += mine.length
-    n.trashFilled += trash(mine)
+    n.trashFilled += journalOnly ? 0 : trash(mine)
     let { versions, open, shapes, changes, fields } = history(mine)
     n.versions += versions
     n.versionsOpen += open
@@ -277,9 +282,12 @@ export let trim = async (
 }
 
 if (import.meta.main) {
-  let [path, flag, size, ...forks] = Deno.args
+  let journalOnly = Deno.args.includes('--journal')
+  let [path, flag, size, ...forks] = Deno.args.filter((a) => a != '--journal')
   if (!path || flag && flag != '--write') {
-    throw new Error('usage: <scratch-config> [--write [window [branch…]]]')
+    throw new Error(
+      'usage: <scratch-config> [--journal] [--write [window [branch…]]]',
+    )
   }
   if (Deno.env.get('YAK_AT') || Deno.env.get('YAK_BRANCH')) {
     throw new Error('open the working copy on main')
@@ -312,6 +320,7 @@ if (import.meta.main) {
       write,
       kept,
       forks: forks.map(Number),
+      journalOnly,
       full: write ? filled(db, WAL) : undefined,
       window: size == null ? undefined : Number(size),
     })

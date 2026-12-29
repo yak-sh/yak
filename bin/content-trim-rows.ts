@@ -30,7 +30,12 @@ import { stringify } from '@yaks/vocab/wire'
 
 let main = (of: Expr) => and(of, eq(col('$branch'), lit(0)))
 
-export let historyOf = (db: Driver, have: Set<string>, write: boolean) => {
+export let historyOf = (
+  db: Driver,
+  have: Set<string>,
+  write: boolean,
+  journalOnly = false,
+) => {
   let words = [
     'content',
     ...db.query(select({
@@ -86,11 +91,11 @@ export let historyOf = (db: Driver, have: Set<string>, write: boolean) => {
       let is = eq(col('$to'), lit(0))
       return gone('content$versions', main(and(of, open ? is : not(is))))
     }
-    let open = held(true)
+    let open = journalOnly ? 0 : held(true)
     return {
       open,
-      versions: open + held(false),
-      shapes: have.has(SHAPES)
+      versions: journalOnly ? 0 : open + held(false),
+      shapes: !journalOnly && have.has(SHAPES)
         ? gone(SHAPES, main(and(of, eq(col('component'), lit('content')))))
         : 0,
       changes: gone('journal_change', changes, 'journal_change_ent'),
