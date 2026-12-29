@@ -78,6 +78,14 @@
   --white-space: normal;
   --weight: 600;
 }
+/* How it stands, after its title (a task's status): small, and never cut or
+   wrapped to make the title room. */
+.Tile > .Status {
+  flex: none;
+  font-size: var(--small);
+  color: var(--muted);
+  white-space: nowrap;
+}
 .Tile_Note {
   color: var(--muted);
   display: inline-flex;
