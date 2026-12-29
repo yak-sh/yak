@@ -1277,7 +1277,7 @@ export let commands: CliCommand[] = [{
       requests: {
         type: 'integer',
         minimum: 1,
-        description: 'model requests a sitting may make (default 4)',
+        description: 'model requests a sitting may make (default 24)',
       },
       runs: {
         type: 'integer',

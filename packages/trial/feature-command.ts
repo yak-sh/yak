@@ -392,7 +392,7 @@ export let featureCommand: Run = async (args, host, context) => {
             provider,
             name,
             model,
-            requests: Number(args.requests ?? 4),
+            requests: Number(args.requests ?? 24),
             effort: args.effort == null ? undefined : String(args.effort),
             signal: host.stopping,
           })
