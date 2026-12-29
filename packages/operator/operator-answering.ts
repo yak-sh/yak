@@ -262,6 +262,15 @@ export let answeringOf = ({
     let room = (i: number) =>
       `${heard[i].channel}|${comp(came[i], 'chat_message')?.room ?? i}`
     let newest = new Map(heard.map((_, i) => [room(i), i]))
+    // What goes out as words says each part the answer shows in words
+    // (./operator-part-text.ts), read as the person it answers.
+    let worded = heard.length && text.includes('```show')
+      ? await (await import('./operator-part-text.ts')).partsSaid(
+        g,
+        text,
+        person ? { person } : undefined,
+      )
+      : text
     let sent = (await Promise.all(
       heard.map(({ channel }, i) =>
         came[i] && !askedOf(came[i]) && from &&
@@ -270,7 +279,7 @@ export let answeringOf = ({
             eid: derivedEid(
               `operator-reply|${came[i].entity.eid}|${mark.entity.eid}`,
             ),
-            text,
+            text: worded,
           })
           : []
       ),

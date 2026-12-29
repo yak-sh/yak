@@ -1,0 +1,49 @@
+/** A reply's `show` blocks said in words, where the reply leaves as text. */
+import { assert, assertEquals } from '@std/assert'
+import { docs as docDocs } from '@yaks/doc/vocab'
+import { docs as idDocs } from '@yaks/id/vocab'
+import { test } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { partsSaid } from './operator-part-text.ts'
+
+let vocab = loadVocab([...docDocs, ...idDocs, {
+  $defs: { entity: { component: true, type: 'object', wire: false } },
+}])
+let rows = [
+  {
+    entity: { eid: '6f1d2c3a-0000-4000-8000-000000000002' },
+    doc: { title: 'Pack the tent' },
+  },
+  {
+    entity: { eid: '6f1d2c3a-0000-4000-8000-000000000003' },
+    doc: { title: 'Buy fuel' },
+  },
+]
+let asked: string[] = []
+let g = {
+  vocab,
+  read: (line: string) => {
+    asked.push(line)
+    return Promise.resolve(
+      line.includes('.entity.eid=') ? rows.slice(0, 1) : rows,
+    )
+  },
+} as unknown as Parameters<typeof partsSaid>[0]
+let text = 'Here:\n```show\n.doc\n```\nand\n```show\n' + rows[0].entity.eid +
+  '\n```\nDone.'
+
+test('shown parts leave as their titles, never the raw block', async () => {
+  let said = await partsSaid(g, text, { person: 'p' })
+  assert(!said.includes('```'), said)
+  assert(said.includes('Pack the tent') && said.includes('Buy fuel'), said)
+  assert(said.startsWith('Here:\n- '), said)
+  assert(said.endsWith('Done.'), said)
+  assertEquals(asked[0], '.doc&.limit=20')
+})
+
+test('with nobody to read as, a part is the words that name it', async () => {
+  assertEquals(
+    await partsSaid(g, 'A\n```show\n.doc\n```', undefined),
+    'A\n`.doc`',
+  )
+})

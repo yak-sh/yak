@@ -733,6 +733,49 @@ export let parts = (source: string): Part[] => {
   return out
 }
 
+/** The words that name a part where nothing draws it: its id, its query, or
+ * the name it was given. */
+export let partWords = (part: Part): string =>
+  'id' in part
+    ? part.id
+    : 'query' in part
+    ? (part.app ? `${part.app}: ${part.query}` : part.query)
+    : part.name ?? 'part'
+
+let FENCE = /^```show((?:[ \t][^\n]*)?)\n([\s\S]*?)\n```[ \t]*$/gm
+
+/** A text with each `show` block replaced by what `say` answers for its part,
+ * for a place that sends words and draws nothing (a text message, a chat
+ * room, a terminal). A block that is no part stays as written.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { partsAs, partWords } from './structural.ts'
+ * let fence = '`'.repeat(3)
+ * assertEquals(
+ *   partsAs(
+ *     `Here:\n${fence}show\nT-9\n${fence}\nDone.`,
+ *     (p) => `[${partWords(p)}]`,
+ *   ),
+ *   'Here:\n[T-9]\nDone.',
+ * )
+ * ```
+ */
+export let partsAs = (
+  source: string,
+  say: (part: Part, index: number) => string,
+): string => {
+  if (!source.includes('```' + SHOW)) return source
+  let index = 0
+  return source.replace(/\r\n?/g, '\n').replace(
+    FENCE,
+    (all, info: string, inner: string) => {
+      let part = partOf(inner, SHOW + info)
+      return part ? say(part, index++) : all
+    },
+  )
+}
+
 /** What a host gives the renderer: where an entity id leads (`Refs`), what an
  * eid is called (`Ids`), how a fenced block's code is coloured, as runs of
  * text each with its classes, and the page's own site, off which a link

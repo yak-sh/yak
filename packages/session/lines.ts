@@ -6,6 +6,7 @@
 // from.
 
 import type { Comp } from '@yaks/graph'
+import { partsAs, partWords } from '@yaks/markdown/structural'
 import { parse } from '@yaks/query/core'
 import {
   type Bundle,
@@ -56,7 +57,8 @@ let preview = (b: Bundle, body: string, ctx: Record<string, unknown>) => {
 /** Shared prose tree; renderers keep metadata structural rather than stripping
  * text. */
 export let entryBody: Rendering = (b, h, ctx) => {
-  let body = textOf(b)
+  // A `show` block draws nothing in a terminal: it is the words that name it.
+  let body = partsAs(textOf(b), (part) => `[shows ${partWords(part)}]`)
   let first = ctx.full
     ? preview(b, body, ctx)
     : body.split('\n')[0].slice(0, 70)

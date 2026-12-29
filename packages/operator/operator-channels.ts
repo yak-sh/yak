@@ -239,6 +239,19 @@ export let handleChannels = (
         request = { ...request, space }
       }
       if (request.channel == HANDOFF) return
+      // Every channel from here sends words: each part the answer shows is
+      // said in words (./operator-part-text.ts), read as the person asking.
+      if (answer.text.includes('```show')) {
+        let { partsSaid } = await import('./operator-part-text.ts')
+        answer = {
+          ...answer,
+          text: await partsSaid(
+            g,
+            answer.text,
+            request.person ? { person: request.person } : undefined,
+          ),
+        }
+      }
       // By email it is a letter in the thread it answers, carrying the
       // answer, which @yaks/mail sends; what became of the letter is what
       // became of the answer (operator-host.ts `answering`).
