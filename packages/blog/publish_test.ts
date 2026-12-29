@@ -94,12 +94,9 @@ test('publishing replaces revisions and removes unposted pages, not other files'
     ),
   )
   await refresh(blog, [draft], files)
-  equal([...kept.keys()].sort(), [
-    'blog',
-    'blog/feed.xml',
-    'blog/static/keep.png',
-  ])
-  ok(!(await kept.get('blog/feed.xml')!.text()).includes('<entry>'))
+  equal([...kept.keys()], ['blog/static/keep.png'])
+  await refresh(blog, [post], files)
+  ok(kept.has('blog') && kept.has('blog/feed.xml'))
 })
 
 test('a replay does not redraw or republish unchanged files', async () => {

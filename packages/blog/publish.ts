@@ -72,6 +72,14 @@ export let refresh = async (
     await files.put(`${path}.png`, png.slice(0, png.size, 'image/png'))
     if (changed) await files.put(path, html(source))
   }
+  // A blog with no posts has no address, so a host can link to it only while
+  // its index is published.
+  if (!posts.length) {
+    for (let path of [prefix, `${prefix}/feed.xml`]) {
+      if (hashes.has(path)) await files.drop(path)
+    }
+    return
+  }
   let listing = draw(() => index(blog, posts, frame))
   if (hashes.get(prefix) !== await digest(listing)) {
     await files.put(prefix, html(listing))

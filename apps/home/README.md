@@ -35,5 +35,6 @@ selects a row for publication, not for anonymous store reads. The `blog_publish`
 effect reads the current posted rows and publishes the index, articles, Atom
 feed and PNG link cards through the public file door. Changes to a published row
 need no deploy. Remove `posted{at}` to take the article off the index and feed
-and unpublish the article and its card. Preview writes do not publish to the
-live app.
+and unpublish the article and its card. While no row is posted there is no index
+or feed, and the site's footers and sitemap leave the blog out. Preview writes
+do not publish to the live app.

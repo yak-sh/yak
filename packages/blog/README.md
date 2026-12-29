@@ -28,5 +28,6 @@ ok(
 Atom XML. `@yaks/blog/vocab` declares the app's components. `@yaks/blog/publish`
 reconciles published files via the caller's file door and 1200 × 630 PNG
 renderer. The caller serializes refreshes and reads a fresh snapshot of the
-posted rows on retry. The blog and its direct post paths belong to that
-publisher; place unrelated files elsewhere.
+posted rows on retry. With no posted rows it publishes no index or feed, so a
+host can link to the blog while its index is published. The blog and its direct
+post paths belong to that publisher; place unrelated files elsewhere.

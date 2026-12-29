@@ -192,6 +192,34 @@ test("the home app's page wears the platform's reporter once, posting to the ape
   assertStringIncludes(openers![0], 'data-yak-open="/api/interaction?open=1"')
 })
 
+let linking = await site({
+  'wrangler.jsonc': '{}',
+  'index.html': html(
+    '<ul><li><a href="/blog">Blog</a></li><li><a href="/help">Help</a></li></ul>',
+  ),
+  'pricing.html': html('<ul><li><a href="/blog">Blog</a></li></ul>'),
+})
+
+test('site pages link to the blog only while the home app publishes one', async () => {
+  let read = () => Promise.all(['/', '/pricing'].map(linking))
+  for (let page of await read()) {
+    assertEquals(page.status, 200)
+    assert(!page.text.includes('href="/blog"'), page.text)
+  }
+  let { dir } = linking
+  let app = (await dir.app((await dir.space('yak'))!, 'home'))!
+  await dir.stamp({
+    entities: [{
+      entity: { eid: app.eid },
+      publishing: { paths: '["blog","blog/first"]' },
+    }],
+  }, OWNS)
+  for (let page of await read()) {
+    assertStringIncludes(page.text, 'href="/blog"')
+    assert(page.tags.includes(`app:${app.eid}`), page.tags)
+  }
+})
+
 test("a page the home app has none of is the Worker's own", () => {
   assertEquals(help.status, 200)
   assertStringIncludes(help.text, "the Worker's /help")

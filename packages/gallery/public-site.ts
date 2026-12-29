@@ -64,6 +64,7 @@ import { r2Objects } from '@yaks/platform/bucket'
 import { CARD, IMAGE, image, pictures } from './app-picture.ts'
 import { listed as listings } from './gallery-listings.ts'
 import { hostedPage, made } from './home-examples.ts'
+import { blogLinked } from './blog-link.ts'
 import { INTEGRATIONS } from '@yaks/site/listed-pages'
 import { rating } from './integrations-page.ts'
 import { apex, appUrl, type Host, url } from '@yaks/platform/host'
@@ -150,10 +151,36 @@ let homePublic = async (
   path: string,
 ): Promise<boolean> => {
   let asked = askedFor(path)
-  if (!asked) return false
+  return !!asked && (await homePublishing(dir)).includes(asked)
+}
+
+/** The paths the home app has published files at. */
+let homePublishing = async (dir: Directory): Promise<string[]> => {
   let target = await homeTarget(dir)
   let app = target && await dir.app(target.space, target.app.slug)
-  return !!app?.publishing?.includes(asked)
+  return app?.publishing ?? []
+}
+
+/** A site page with its blog link only while there is a blog to read. The
+ * page carries the home app's tag, so a change to what it publishes purges it. */
+let withBlog = async (page: Response, dir: Directory): Promise<Response> => {
+  if (!page.ok || !page.headers.get('content-type')?.includes('text/html')) {
+    return page
+  }
+  let failed = false
+  let publishing = await homePublishing(dir).catch((error) => {
+    failed = true
+    caught(error, { request: 'home blog link' })
+    return []
+  })
+  let headers = new Headers(page.headers)
+  headers.delete('content-length')
+  headers.delete('etag')
+  let answer = new Response(blogLinked(await page.text(), publishing), {
+    status: page.status,
+    headers,
+  })
+  return failed ? unshared(answer) : answer
 }
 
 /** The home app in the platform's own space, or null where there is none. */
@@ -363,8 +390,12 @@ export let publicSite = <E extends SiteEnv>(
         request: 'home page',
       })
     }
-    if (home.page) return compatibleDrawing(home.page, file)
-    return home.kept ? file : unshared(file)
+    let page = home.page
+      ? await compatibleDrawing(home.page, file)
+      : home.kept
+      ? file
+      : unshared(file)
+    return withBlog(page, dir)
   }
 
   let fetch = async (req: Request, env: E): Promise<Response> => {

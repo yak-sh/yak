@@ -1885,8 +1885,9 @@ feature. The publisher reads the title and Markdown body from
 `posted{at}` with the publication time to publish the article, index, Atom feed
 and PNG link card under `blog/`. Editing a published row refreshes the files
 without a deploy. Removing `posted{at}` unpublishes the article and card and
-updates the index and feed. The `blog/` paths are reserved for the publisher in
-apps that opt in. Preview writes do not publish to the live app.
+updates the index and feed. Removing the last one unpublishes those too. The
+`blog/` paths are reserved for the publisher in apps that opt in. Preview writes
+do not publish to the live app.
 
 ## Limitations
 
