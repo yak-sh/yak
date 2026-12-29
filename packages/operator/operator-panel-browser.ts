@@ -229,6 +229,12 @@ export let mountPanel = (
     } else post('renew')
     signal.abort()
   }
+  // Signed in on a part of the conversation: the ticket was the visitor's.
+  globalThis.addEventListener(
+    'yak-signed-in',
+    renew,
+    { signal: signal.signal },
+  )
   let lent = lending((call) => post('call', { call }), undefined, screen)
   let ticketing = ticketed(ticket, panel.until, renew)
   let sendTo = (url: string | Request, init: RequestInit = {}) =>

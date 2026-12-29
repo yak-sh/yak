@@ -42,6 +42,19 @@ looking at it, so it changes as the row does, and it draws nothing for someone
 who may not read the row. The block holds only the id or the query, never the
 row's words.
 
+## A sign-in form
+
+Somebody talking to an Operator before they have an account, as on yaks.app's
+home page, signs up without leaving the conversation when the reply shows the
+sign-in form. They give an email address or mobile number, then the code sent to
+it, and keep the conversation and what it built.
+
+````markdown
+```show
+{"$signin": {"SignIn": {}}}
+```
+````
+
 Parts draw in the chat on a screen. By text, mail or on a call the block arrives
 as it is written.
 

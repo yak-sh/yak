@@ -10,6 +10,7 @@ import { views as docViews } from '@yaks/doc/views'
 import { human } from '@yaks/id'
 import { docs as idDocs } from '@yaks/id/vocab'
 import { type HostRegistry, Registry } from '@yaks/react'
+import { views as signInViews } from '@yaks/identity/signin-part'
 import { views } from '@yaks/render/views'
 import { docs as taskDocs } from '@yaks/task/vocab'
 import { views as taskViews } from '@yaks/task/views'
@@ -22,6 +23,7 @@ let registry = {
   renderers: [
     ...taskViews.renderers,
     ...docViews.renderers,
+    ...signInViews.renderers,
     ...views.renderers,
   ],
 } as unknown as HostRegistry

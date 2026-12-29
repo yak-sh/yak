@@ -39,6 +39,7 @@ never into the one screen that needs it first.
 | a list that says loading, empty or could not load from its query      | `Answer` over `useAnswered`; `useRows` for the rows alone                   |
 | an edit shown at once, put back with the refusal's words if refused   | `useStoreEdit`                                                              |
 | a fold that remembers being open                                      | `Disclosure`, `Fold`                                                        |
+| a person signed in where they are, by a code                          | `SignIn`                                                                    |
 | an entity, a query or an unstored bundle drawn in a reply             | `Part`                                                                      |
 | a row or card with a menu that can ask the Operator about the entity  | [Entity context menus](#entity-context-menus)                               |
 | rows put in order, or an entity moved between lists, by dragging      | `Order`, `drag`                                                             |
@@ -410,6 +411,17 @@ the host's `write` gets what the part holds with `Submitted{name}`. What the
 reader may not read is not drawn; a part nothing can draw is its words. A host
 gives `link` for where a tile goes and `app` for a part that reads an app's
 store.
+
+## SignIn
+
+`SignIn` is a sign-in form of two steps: an email address or, with `texts`, a
+mobile number, then the six-digit code sent to it. It takes `e` and emits
+`SignIn{address, code, asked, sending, said, done}` through `onChange`. `door`
+is the sign-in it calls: `ask(address)` sends a code and `spend(address, code)`
+spends it, each answering why it refused, which the form says in place. `onDone`
+is called once the person is signed in. @yaks/identity/signin-part registers it
+as the `Part` of an unstored `SignIn`, calling the page's own sign-in door and
+emitting `SignedIn{}` to the host when done.
 
 ## Disclosure
 

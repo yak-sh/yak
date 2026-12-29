@@ -172,7 +172,7 @@ let Bundled = ({ part, entry, view }: BundledProps): ReactNode => {
   let own = useMemo((): Host => ({
     ...host,
     write: (b) => {
-      if (b.entity.eid != eid || b.Refused) return host.write(b)
+      if (b.entity.eid != eid || b.Refused || b.SignedIn) return host.write(b)
       // sent: its host hears what it holds, as the person filled it in
       if (b.Submitted) {
         let { local: _, entity: __, ...filled } = host.front.ent(eid) ?? written

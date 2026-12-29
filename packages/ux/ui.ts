@@ -27,6 +27,7 @@ import { put } from './field-values.ts'
 import { Text } from './Text.ts'
 import { Part } from './Part.ts'
 import { Save } from './Save.ts'
+import { SignIn, signInAt, type SignInState } from './SignIn.ts'
 import { Sort, sortAt } from './Sort.ts'
 import { Button, Form, Notice, Table, Transcript } from '@yaks/ui/parts'
 import { heldDrafts, type Host, Ux } from './host.ts'
@@ -345,6 +346,39 @@ let Sample = (
   return h(Ux, { host, at: `guide/${part}` }, node)
 }
 
+// A sign-in whose door answers at once: the guide sends no code.
+let SignInSample = ({ start }: { start: SignInState }): JSX.Element => {
+  let [row, setRow] = useState<Bundle>({
+    entity: { eid: signInAt('guide/' + JSON.stringify(start)) },
+    SignIn: start,
+  })
+  return h(SignIn, {
+    e: row,
+    onChange: setRow,
+    texts: true,
+    door: {
+      ask: () => Promise.resolve(undefined),
+      spend: () => Promise.resolve(undefined),
+    },
+  })
+}
+
+let SIGN_INS: [string, SignInState][] = [
+  ['An address to send a code to', {}],
+  ['The code, once sent', {
+    address: 'a.very.long.name.of.somebody@a-long-domain.example.com',
+    asked: true,
+  }],
+  ['A code refused', {
+    address: 'ada@example.com',
+    asked: true,
+    code: '000000',
+    said:
+      'The sign-in code expired or was mistyped. Re-enter the code or request a new one.',
+  }],
+  ['Signed in', { address: 'ada@example.com', asked: true, done: true }],
+]
+
 /** Edit and Text share Edit state; Refused is an event, never stored. */
 export let kit: Kit = defineKit({
   description: 'Controlled editing and navigation in the page graph',
@@ -389,6 +423,17 @@ export let kit: Kit = defineKit({
           h('div', {}, h(PartSample, { part })),
         ]),
       state: [],
+    },
+    SignIn: {
+      Component: SignIn,
+      description:
+        'Signing in where the person is: an address, then the code sent to it, calling a supplied door',
+      state: ['SignIn', 'SignedIn'],
+      specimens: () =>
+        SIGN_INS.map(([said, start]) => [
+          said,
+          h('div', {}, h(SignInSample, { start })),
+        ]),
     },
     Disclosure: {
       Component: Disclosure,

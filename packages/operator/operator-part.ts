@@ -66,6 +66,10 @@ export let submittedWords = (b: Bundle): string => {
   return `${name}:\n\n${fence}json\n${JSON.stringify(filled)}\n${fence}`
 }
 
+/** The page event a sign-in part's `SignedIn{}` is heard as: whatever holds
+ * the page as its visitor opens it again as the person. */
+export let SIGNED_IN = 'yak-signed-in'
+
 /** The rows a part's line answers, marked so the page's graph matches them. */
 export let partRows = (space: string, rows: Bundle[]): Bundle[] =>
   rows.map((r) => ({ ...r, operatorPart: { space } }))

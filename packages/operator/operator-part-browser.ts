@@ -10,6 +10,7 @@ import type { Frame } from '@yaks/sync'
 import { views as docViews } from '@yaks/doc/views'
 import { type HostRegistry, Registry } from '@yaks/react'
 import { render } from '@yaks/react/draw'
+import { views as signInViews } from '@yaks/identity/signin-part'
 import { views } from '@yaks/render/views'
 import { opening } from '@yaks/session/conversation-data'
 import { componentViews } from '@yaks/session/views'
@@ -19,6 +20,7 @@ import {
   appPartLine,
   type Draw,
   partLine,
+  SIGNED_IN,
   submittedWords,
 } from './operator-part.ts'
 
@@ -109,6 +111,7 @@ let registry = {
   renderers: [
     ...taskViews.renderers,
     ...docViews.renderers,
+    ...signInViews.renderers,
     ...views.renderers,
   ],
 } as unknown as HostRegistry
@@ -165,6 +168,7 @@ export let liveParts = (
     // stored is sent as a message of theirs
     write: (b) => {
       if (b.Submitted) say?.(submittedWords(b))
+      if (b.SignedIn) globalThis.dispatchEvent?.(new Event(SIGNED_IN))
     },
     name: (eid) =>
       (front.ent(eid)?.doc as { title?: string } | undefined)?.title ?? eid,

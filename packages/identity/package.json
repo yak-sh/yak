@@ -32,6 +32,7 @@
     "./signin-copy": "./signin-copy.ts",
     "./graph": "./graph.ts",
     "./signin-page": "./signin-page.ts",
+    "./signin-part": "./signin-part.ts",
     "./signin-provider": "./signin-provider.ts",
     "./signin-rules": "./signin-rules.ts",
     "./signin": "./signin.ts",

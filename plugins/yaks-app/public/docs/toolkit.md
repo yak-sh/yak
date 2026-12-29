@@ -67,9 +67,9 @@ one.
   Toolbar, Transcript, Turns, Value, Viewport, usePlaceAt.
 - **@yaks/ux**, what a screen does: Answer, Conversation, Disclosure,
   DisclosureMark, Edit, Fields, Fold, Folds, Loading, Order, Part, Refused,
-  Save, Sort, Submit, Text, TimeVal, UrlVal, Ux, useAnswered, useConversation,
-  useDraft, useDrafts, useEdit, useFold, useFollowed, useHits, useHost,
-  useObserved, useOwner, useRows, useStoreEdit, useWatch.
+  Save, SignIn, Sort, Submit, Text, TimeVal, UrlVal, Ux, useAnswered,
+  useConversation, useDraft, useDrafts, useEdit, useFold, useFollowed, useHits,
+  useHost, useObserved, useOwner, useRows, useStoreEdit, useWatch.
 
 ## Packages
 

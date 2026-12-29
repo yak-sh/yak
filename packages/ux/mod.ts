@@ -223,3 +223,13 @@ export {
 
 // @ask Part "Draw a part of a reply in place: a stored entity, a query's rows, or a bundle not stored."
 export { Part, partEid } from './Part.ts'
+
+// @ask SignIn "Sign a person in where they are: an address, then the code sent to it."
+export {
+  SignIn,
+  signInAt,
+  type SignInDoor,
+  signInOf,
+  type SignInProps,
+  type SignInState,
+} from './SignIn.ts'

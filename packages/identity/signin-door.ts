@@ -544,6 +544,17 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
   // A script's request, which reads its answer, not a form's navigation.
   let jsonAsked = (req: Request) =>
     req.headers.get('accept') == 'application/json'
+  // What a form drawn outside the card (./signin-part.ts) is told, with the
+  // cookies the card's answer would have set.
+  let jsonSaid = (said: object, status = 200, from?: Response) => {
+    let headers = new Headers({ 'cache-control': 'private, no-store' })
+    for (let cookie of from?.headers.getSetCookie() ?? []) {
+      headers.append('set-cookie', cookie)
+    }
+    return Response.json(said, { status, headers })
+  }
+  let jsonWhy = (message: string, status: number) =>
+    jsonSaid({ error: { message } }, status)
 
   let redirect = (to: string, set?: string, status = 302) =>
     new Response(null, {
@@ -2229,6 +2240,7 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
         return c.counting(async () => {
           let said = await askedFor(env, req, typed, { q, back }, c)
           if ('why' in said) {
+            if (jsonAsked(req)) return jsonWhy(said.why, said.status)
             return signCard(env, {
               q,
               back,
@@ -2237,6 +2249,12 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
             })
           }
           let { address, letter } = said
+          // A form waits for its letter: it has no card to say later that the
+          // code never left.
+          if (jsonAsked(req)) {
+            let left = await letter
+            return left ? jsonWhy(left.why, 502) : jsonSaid({ address })
+          }
           return timed(askCode({ address, q, back, letter }, env), c)
         })
       },
@@ -2271,8 +2289,24 @@ export let signInOf = <E extends SignInEnv>(host: SignInHost<E>): SignIn<E> => {
             back,
             app: !!await appNamed(env, q, back),
           }, c)
-          if (arrived instanceof Response) return timed(arrived, c)
-          return timed(await landed(req, env, arrived, q, back, c), c)
+          if (arrived instanceof Response) {
+            return timed(
+              jsonAsked(req)
+                ? jsonWhy(
+                  arrived.status == 400
+                    ? MISTYPED
+                    : 'Sign-in could not be completed. Try again.',
+                  arrived.status,
+                )
+                : arrived,
+              c,
+            )
+          }
+          let went = await landed(req, env, arrived, q, back, c)
+          return timed(
+            jsonAsked(req) ? jsonSaid({ signed: true }, 200, went) : went,
+            c,
+          )
         })
       },
       // A passkey (@yaks/identity/passkeys): the sign-in card's button and its

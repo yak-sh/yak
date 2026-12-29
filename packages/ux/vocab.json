@@ -272,7 +272,7 @@
       "type": "object",
       "sync": "none",
       "durable": "connection",
-      "description": "The photo and person being reviewed in one page\u2019s face tagger.",
+      "description": "The photo and person being reviewed in one page’s face tagger.",
       "properties": {
         "face": {
           "$id": "urn:uuid:4bbc45a7-2b27-4e18-b6c6-cb4b67e7bba8",
@@ -332,6 +332,55 @@
           "type": "boolean"
         }
       }
+    },
+    "SignIn": {
+      "$id": "urn:uuid:d36c45f4-1630-48f5-a512-8714a19f2be3",
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "A sign-in form on the page (@yaks/ux SignIn): the address typed, the code typed, and how far the sign-in has got. Never stored and never sent; the supplied door is given the address and code.",
+      "properties": {
+        "address": {
+          "$id": "urn:uuid:03d5b8c8-55a5-4a6b-ac32-0116de0aad9e",
+          "type": "string",
+          "description": "the email address or mobile number typed"
+        },
+        "code": {
+          "$id": "urn:uuid:8455e814-d989-4dd1-a296-3bba002ecc67",
+          "type": "string",
+          "description": "the six-digit code typed, emptied once spent"
+        },
+        "asked": {
+          "$id": "urn:uuid:ab279207-4a7e-4e50-a1f3-8e23ce4574d3",
+          "type": "boolean",
+          "description": "a code was sent to the address"
+        },
+        "sending": {
+          "$id": "urn:uuid:fa4d8b3e-fce8-4792-babf-1423861a9fc5",
+          "type": "boolean",
+          "description": "a step is on its way to the door"
+        },
+        "said": {
+          "$id": "urn:uuid:257370d2-a77c-4577-8284-5c8e4462d977",
+          "type": "string",
+          "description": "why the door refused the last step"
+        },
+        "done": {
+          "$id": "urn:uuid:388340e5-822b-4030-b8ca-83407d9e75e6",
+          "type": "boolean",
+          "description": "the person is signed in"
+        }
+      }
+    },
+    "SignedIn": {
+      "$id": "urn:uuid:718710df-7d91-404b-a3ba-cad8406154f9",
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "0s",
+      "description": "an event the renderer of a sign-in part emits on it: the person signed in on this page. The part hands it to its host, which opens what it holds again as that person",
+      "properties": {}
     }
   }
 }
