@@ -205,8 +205,10 @@ let made = (
   >,
 ): { lines: TalkLine[]; now: string } => {
   let said = lines.filter((l) => !l.is || l.is == 'theirs')
+  // The work may be a fork's, going on after this turn's own reply.
+  let working = pending || lines.some((l) => l.running)
   let heldUp = now.startsWith(HELD_UP)
-  return pending && !heldUp
+  return working && !heldUp
     ? {
       lines: [...said, {
         id: derivedEid(['Build stages', task].join('|')),
@@ -311,7 +313,9 @@ export let Talk = (
     'data-pending': pending ? '' : undefined,
     'data-doing': pending ? doing : undefined,
     'data-turn-since': since,
-    'data-stages': pending ? stages?.join(' ') : undefined,
+    'data-stages': pending || held.some((l) => l.running)
+      ? stages?.join(' ')
+      : undefined,
     'data-earlier': before || undefined,
     'data-more': more ? '' : undefined,
   })
@@ -468,7 +472,7 @@ export let reread = (
       ...newest,
       lines,
       // A long turn's read can start after the words it answers.
-      ...read.pending ? { stages: reached(was.stages, read.stages) } : {},
+      ...read.stages ? { stages: turnReached(was, read) } : {},
       earlier: start.earlier,
       ...start.more ? { more: true } : {},
       ...older && (was.back ?? was.from) != null
@@ -553,6 +557,19 @@ export let drawnFrom = (
     }
   })
 
+// The stages reached so far: what is heard of one turn adds up, and the
+// person's next words start again.
+let turnReached = (
+  was: Pick<Held, 'lines' | 'stages'>,
+  now: Pick<Held, 'lines' | 'stages'>,
+) => {
+  let asked = (h: Pick<Held, 'lines'>) => h.lines.findLast((l) => l.mine)?.id
+  let words = asked(now)
+  return !words || words == asked(was)
+    ? reached(was.stages, now.stages)
+    : now.stages
+}
+
 /** What a step's frame (./operator-view.ts `frame`) says of a conversation. */
 export type Stepped = {
   task: string
@@ -578,7 +595,7 @@ export let stepped = (was: Held, step: Stepped, typing = false): Held => {
     pending: !!step.now,
     ...step.doing ? { doing: step.doing } : {},
     since: step.turn?.since,
-    stages: reached(was.stages, step.stages),
+    stages: turnReached(was, { ...next, stages: step.stages }),
   }
 }
 

@@ -1,3 +1,4 @@
+import { reached, stagesOf } from './build-stages.ts'
 import { type HelperLine, helperLine, type Place } from '@yaks/session/now'
 import type { Bundle, Comp } from '@yaks/graph'
 import { labelOf, type Tool } from '@yaks/model'
@@ -109,6 +110,10 @@ let toolWork = (h: Helper, names: ReturnType<typeof namer>): Helper => {
     session: h.session,
     call: h.call,
     entries: [],
+    stages: (h.children ?? []).reduce(
+      (all, c) => reached(all, toolWork(c, names).stages),
+      h.stages ?? stagesOf(h.entries),
+    ),
     work: shown ? [...work, { ...between!, ...href ? { href } : {} }] : work,
   }
 }

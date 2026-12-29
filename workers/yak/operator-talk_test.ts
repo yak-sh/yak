@@ -18,6 +18,7 @@ import { TAKE } from '@yaks/ux/conversation'
 import {
   conversationSearch,
   frame,
+  helperFrame,
   talk,
   talkRead,
 } from '@yaks/operator/operator-view'
@@ -288,6 +289,73 @@ test("a visitor's first build is said as its stages, with no step, context or na
   )
   equal(stages(), [])
   equal(box.querySelectorAll('.Transcript_Row').length, 2)
+  shown.close()
+})
+
+test("a visitor's build handed to a fork shows the fork's stages until the fork ends", () => {
+  let fork = entry('fork', 2, { call: { to: toolEid('fork'), args: {} } })
+  let forked = entry('forked', 3, { result: { call: 'fork' } })
+  let quiet = entry('quiet', 4, {
+    output: {},
+    content: { body: '(listening)' },
+  })
+  let { document } = parseHTML(
+    `<html><body><div data-conversation>${
+      talk(task, [asked, fork], names)
+    }</div></body></html>`,
+  )
+  let box = document.querySelector('[data-conversation]') as HTMLElement
+  pageGraph([], 'ada').close()
+  let shown = mountTalk({
+    box,
+    words: docs,
+    person: 'ada',
+    clock: () => at,
+    threaded: { root: 'task-1' },
+    visitor: true,
+  })
+  let stages = () =>
+    [...box.querySelectorAll('[data-making] .Transcript_StepText')].map((s) =>
+      s.textContent
+    )
+  let turn = [asked, fork, forked, quiet]
+  // What the fork's step tells the conversation that started it.
+  let child = (tool: string, running: boolean) => {
+    let work = [{
+      id: 'work',
+      at,
+      label: 'Creating the app hello-from-fern…',
+      ...running ? { running: true as const } : {},
+    }]
+    let helper = { session: 'child', call: 'fork', entries: [], work }
+    let made = {
+      ...entry(`child-${tool}`, 1, { call: { to: toolEid(tool), args: {} } }),
+      entry: { session: 'child', seq: 1 },
+    }
+    shown.heard(
+      helperFrame(
+        'task-1',
+        { ...helper, entries: [made] },
+        [fork],
+        names,
+        0,
+        { helpers: [helper] },
+        turn,
+      ).operator,
+    )
+  }
+  child('app_new', true)
+  shown.heard(frame('task-1', turn, names, 2).operator)
+  child('app_files', true)
+  equal(stages(), [
+    'Read what you asked for',
+    'Worked out how to make it',
+    'Started your app',
+    'Building your app…',
+  ])
+  equal(/hello-from-fern/.test(box.textContent!), false)
+  child('app_files', false)
+  equal(stages(), [])
   shown.close()
 })
 

@@ -14,7 +14,7 @@ import {
   OPERATOR,
   workNames,
 } from './operator-tool-work.ts'
-import { stagesOf } from './build-stages.ts'
+import { stagesOf, turnStages } from './build-stages.ts'
 import { Work } from '@yaks/session/ui'
 import type { Lines } from './operator-draw.ts'
 import type { ReactNode } from 'react'
@@ -432,7 +432,7 @@ export let frame = (
       names,
     ),
     changed: changed(entries, from),
-    stages: stagesOf(entries),
+    stages: turnStages(entries, seen.helpers),
     ...doingNow(stands, names),
     active: {
       ...Object.fromEntries(entries.flatMap((b) => {
@@ -461,6 +461,7 @@ export let helperFrame = (
     task,
     lines: wire(lines(entries, names, seen), entries, seen, names),
     changed: changed(helper.entries, from),
+    stages: stagesOf(helper.entries),
     ...doingNow(stands, names),
     active,
   },
@@ -525,7 +526,9 @@ export let talk = (
         pending: !!working,
         doing: working ? doingOf(entries) : undefined,
         since: turn?.since,
-        stages: working ? stagesOf(entries) : undefined,
+        stages: working || drawn.some((l) => l.running)
+          ? turnStages(entries, seen.helpers)
+          : undefined,
         from,
         more,
         e: {
@@ -585,8 +588,10 @@ export let talkRead = (
       ? {
         doing: doingOf(entries),
         since: turn.since,
-        stages: stagesOf(entries),
       }
+      : {},
+    ...turn || rows.some((l) => l.running)
+      ? { stages: turnStages(entries, seen.helpers) }
       : {},
     earlier,
     ...more ? { more } : {},

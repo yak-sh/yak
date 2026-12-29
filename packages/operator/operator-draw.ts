@@ -644,6 +644,8 @@ export type Helper = {
   entries: Bundle[]
   line?: HelperLine
   work?: ActivityStep[]
+  /** the stages of a build its work has reached (./build-stages.ts) */
+  stages?: string[]
   /** what it is at between its calls (./operator-tool-work.ts) */
   between?: ActivityStep
   children?: Helper[]

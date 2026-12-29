@@ -112,18 +112,41 @@ export let stagesOf = (entries: Bundle[]): string[] => {
   return Object.keys(STAGES).filter((name) => names.has(name))
 }
 
-/** The stages once a step said `now`: a whole turn's stand alone, and part
- * of one adds to what it had reached.
+/** Both sets of stages, in their order. A step can cover part of a turn, and
+ * the work can be a fork's, so what is said of one turn adds up.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { reached } from './build-stages.ts'
- * equal(reached(['read', 'start'], ['try']), ['read', 'start', 'try'])
- * equal(reached(['read', 'last'], ['read']), ['read'])
+ * equal(reached(['read', 'try'], ['start']), ['read', 'start', 'try'])
  * equal(reached(['read'], undefined), ['read'])
  * ```
  */
 export let reached = (was: string[] = [], now: string[] = []): string[] =>
-  now.includes('read')
-    ? now
-    : Object.keys(STAGES).filter((s) => was.includes(s) || now.includes(s))
+  Object.keys(STAGES).filter((s) => was.includes(s) || now.includes(s))
+
+/** The stages a turn has reached with the helpers its calls started.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { turnStages } from './build-stages.ts'
+ * let turn = [
+ *   { entity: { eid: 'q' }, content: { body: 'A sign-up sheet' } },
+ *   { entity: { eid: 'f' }, call: { to: 'fork' } },
+ * ]
+ * equal(turnStages(turn, [{ call: 'f', stages: ['build'] }]), [
+ *   'read', 'plan', 'build',
+ * ])
+ * equal(turnStages(turn, [{ call: 'old', stages: ['last'] }]), ['read', 'plan'])
+ * ```
+ */
+export let turnStages = (
+  entries: Bundle[],
+  helpers: { call?: string; stages?: string[] }[] = [],
+): string[] => {
+  let calls = new Set(
+    entries.slice(entries.findLastIndex(theirs) + 1).map((b) => b.entity.eid),
+  )
+  return helpers.filter((h) => h.call && calls.has(h.call))
+    .reduce((all, h) => reached(all, h.stages), stagesOf(entries))
+}
