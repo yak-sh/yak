@@ -1288,3 +1288,8 @@ export let suggested = (
       .map(([, name, value]) => [name, JSON.parse(value)]),
   )
 }
+
+// The run's first boot imports the whole Worker and deploys the directory,
+// seconds of work that every kernel after it shares. It is done as this module
+// loads, so it is timed as loading and never as whichever test boots first.
+await signedDirectory()
