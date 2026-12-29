@@ -68,7 +68,7 @@ export let workbenchPrefix = (id: string): string => `workbench/${id}/`
 let prefix = workbenchPrefix
 let archiveName = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tar\.gz$/
 let restoreProgress =
-  /^workbench restore progress: (\d+) (\d+) (\d+) (None|-?\d+)\r?\n/m
+  /^workbench restore progress: (extract|drain|scan) (\d+) (\d+) (\d+) (None|-?\d+)\r?\n/gm
 
 type Exchange = {
   get(key: string, options?: { range: { offset: number } }): Promise<
@@ -165,17 +165,20 @@ export let filesystem = (
     )
     if (result.exitCode) {
       let stderr = result.stderr
-      let progress = mode == 'restore' && restoreProgress.exec(stderr)
+      let progress = mode == 'restore' &&
+        [...stderr.matchAll(restoreProgress)].at(-1)
       if (progress) {
-        let [line, read, expected, ms, curl] = progress
+        let [, phase, read, expected, ms, curl] = progress
         console.warn('workbench snapshot restore interrupted', {
+          phase,
           bytes: Number(read),
           expected: Number(expected),
           ms: Number(ms),
           curlExit: curl == 'None' ? null : Number(curl),
+          exitCode: result.exitCode,
         })
         // Keep progress out of the tracked error so the same failure groups.
-        stderr = stderr.replace(line, '')
+        stderr = stderr.replace(restoreProgress, '')
       }
       throw new Error(`workbench snapshot: ${stderr}`)
     }

@@ -224,12 +224,22 @@ elif mode == 'restore':
     # goes on from its last byte, since an archive never changes; three tries
     # in a row that bring nothing fail it.
     started = time.monotonic()
+    phase = 'extract'
     for stale in (saved, archive, archive + '.part'):
         drop(stale)
     class Download:
         def __init__(self, url):
             self.url, self.size, self.cuts, self.idle = url, 0, [], 0
             self.open()
+            self.progress()
+        def progress(self):
+            # An exec timeout can kill Python before it handles an error.
+            # Leave the last observed progress in stderr, not in the bug title.
+            self.noted = time.monotonic()
+            print('workbench restore progress: %s %d %s %d %s'
+                  % (phase, self.size, sys.argv[4],
+                     round(1000 * (self.noted - started)), self.curl.poll()),
+                  file=sys.stderr, flush=True)
         def open(self):
             # Asked to continue, curl fails unless the reply starts there.
             self.curl = subprocess.Popen(
@@ -242,12 +252,15 @@ elif mode == 'restore':
                 if chunk:
                     self.size += len(chunk)
                     self.idle = 0
+                    if time.monotonic() - self.noted >= 30:
+                        self.progress()
                     return chunk
                 code = self.curl.wait()
                 if not code or self.idle == 3:
                     return chunk
                 self.idle += 1
                 self.cuts.append([self.size, code])
+                self.progress()
                 time.sleep(self.idle)
                 self.curl.stdout.close()
                 self.open()
@@ -287,6 +300,8 @@ elif mode == 'restore':
                     remove(source, entry)
                 else:
                     extract(source, entry)
+        phase = 'drain'
+        arriving.progress()
         while arriving.read(1 << 20):
             pass
         if arriving.curl.wait():
@@ -294,13 +309,12 @@ elif mode == 'restore':
         if arriving.size != int(sys.argv[4]):
             raise RuntimeError('workbench snapshot is incomplete')
     except Exception:
-        print('workbench restore progress: %d %s %d %s'
-              % (arriving.size, sys.argv[4],
-                 round(1000 * (time.monotonic() - started)),
-                 arriving.curl.poll()), file=sys.stderr)
+        arriving.progress()
         raise
     finally:
         arriving.close()
+    phase = 'scan'
+    arriving.progress()
     before = read_json(baseline)
     if before is not None:
         write_saved(saved, held_by(before, scan()))

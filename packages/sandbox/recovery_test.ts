@@ -817,7 +817,7 @@ test('a woken sandbox gets back its changed files and deletions, without caches'
       equal(failure.message.includes('workbench restore progress'), false)
       match(warnings, [[
         'workbench snapshot restore interrupted',
-        { bytes: size, expected: size + 1, curlExit: 0 },
+        { phase: 'drain', bytes: size, expected: size + 1, curlExit: 0 },
       ]])
     } finally {
       console.warn = warn
@@ -999,6 +999,46 @@ test('a restore cut partway goes on from its last byte, and gives up when none c
       console.warn = warn
     }
   } finally {
+    await Deno.remove(made, { recursive: true })
+  }
+})
+
+test('a killed restore leaves its last download progress without changing the tracked error', async () => {
+  await using host = hosted()
+  let made = await Deno.makeTempDir()
+  let warnings: unknown[][] = []
+  let warn = console.warn
+  try {
+    let [was, woken] = [`${made}/was`, `${made}/woken`]
+    await Deno.mkdir(was)
+    await Deno.mkdir(woken)
+    await host.local(was).run('fresh')
+    await Deno.writeFile(
+      `${was}/big`,
+      crypto.getRandomValues(new Uint8Array(65536)),
+    )
+    let { name, size } = await host.local(was).save()
+    let fs = host.local(woken, async (command) => {
+      // Exit without running any Python exception handler, like an exec timeout.
+      let out = await sh(
+        command.replace('time.sleep(self.idle)', 'os._exit(124)'),
+      )
+      equal(out.exitCode, 124)
+      return { ...out, stderr: out.stderr + 'Command timed out after 600000ms' }
+    })
+    host.cut(30_000)
+    console.warn = (...args: unknown[]) => void warnings.push(args)
+    let failure = await throws(
+      () => fs.restore(name, size),
+      'Command timed out after 600000ms',
+    ) as Error
+    equal(failure.message.includes('workbench restore progress'), false)
+    match(warnings, [[
+      'workbench snapshot restore interrupted',
+      { phase: 'extract', bytes: 30_000, expected: size, exitCode: 124 },
+    ]])
+  } finally {
+    console.warn = warn
     await Deno.remove(made, { recursive: true })
   }
 })
