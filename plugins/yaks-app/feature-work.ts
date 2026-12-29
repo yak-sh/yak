@@ -23,6 +23,8 @@ let text = { type: 'string' }
 let number = { type: 'number' }
 let time = { type: 'string', format: 'date-time' }
 
+// The platform declares order, product, stop, registration and notice itself,
+// and refuses an app that declares them again.
 let shop: Work = {
   named:
     /\border(s|ing)?\b|checkout|\bshop\b|bakery|storefront|supplier|pickup|catalog|\bproducts?\b|\bmenu\b|deliver(y|ies)\b/i,
@@ -30,7 +32,7 @@ let shop: Work = {
   title: 'Grove Bakery',
   access: 'public',
   kinds: {
-    order: {
+    bakery_order: {
       says: 'A customer’s order, listed on the Orders screen',
       props: {
         customer: text,
@@ -41,7 +43,7 @@ let shop: Work = {
         ready: time,
       },
     },
-    product: {
+    menu_item: {
       says: 'Something the bakery sells, on the menu',
       props: { name: text, price: number, caption: text },
     },
@@ -49,14 +51,14 @@ let shop: Work = {
       says: 'Who the bakery buys from',
       props: { name: text, account: text },
     },
-    stop: {
+    delivery_stop: {
       says: 'A delivery stop, assigned to a driver',
       props: { address: text, driver: text, done: { type: 'boolean' } },
     },
   },
   rows: [
     {
-      order: {
+      bakery_order: {
         customer: 'Ruth Ames',
         item: 'Two rye loaves',
         total: 14,
@@ -65,7 +67,7 @@ let shop: Work = {
       },
     },
     {
-      order: {
+      bakery_order: {
         customer: 'Peter Lund',
         item: 'Birthday cake',
         total: 42,
@@ -74,7 +76,7 @@ let shop: Work = {
       },
     },
     {
-      order: {
+      bakery_order: {
         customer: 'Mary Cole',
         item: 'A dozen rolls',
         total: 9,
@@ -82,10 +84,16 @@ let shop: Work = {
         placed: '2026-12-23T16:45:00Z',
       },
     },
-    { product: { name: 'Rye loaf', price: 7 } },
-    { product: { name: 'Birthday cake', price: 42 } },
+    { menu_item: { name: 'Rye loaf', price: 7 } },
+    { menu_item: { name: 'Birthday cake', price: 42 } },
     { supplier: { name: 'Hill Mill', account: 'HM-204' } },
-    { stop: { address: '12 Orchard Lane', driver: 'Joel', done: false } },
+    {
+      delivery_stop: {
+        address: '12 Orchard Lane',
+        driver: 'Joel',
+        done: false,
+      },
+    },
   ],
 }
 
@@ -96,17 +104,21 @@ let retreat: Work = {
   title: 'Retreat Registration',
   access: 'public',
   kinds: {
-    registration: {
+    retreat_signup: {
       says: 'Someone signed up for the retreat, from the sign-up page',
       props: { name: text, email: text, mobile: text, guests: number },
     },
   },
   rows: [
     {
-      registration: { name: 'Ruth Ames', email: 'ruth@example.com', guests: 1 },
+      retreat_signup: {
+        name: 'Ruth Ames',
+        email: 'ruth@example.com',
+        guests: 1,
+      },
     },
     {
-      registration: {
+      retreat_signup: {
         name: 'Peter Lund',
         email: 'peter@example.com',
         mobile: '+13125550142',
@@ -254,12 +266,12 @@ export let works: Work[] = [
     title: 'Back Office',
     access: 'private',
     kinds: {
-      notice: {
+      staff_notice: {
         says: 'A notice to staff',
         props: { words: text, posted: time },
       },
     },
-    rows: [{ notice: { words: 'The front door sticks. Push hard.' } }],
+    rows: [{ staff_notice: { words: 'The front door sticks. Push hard.' } }],
   },
   {
     named: /the note where/i,

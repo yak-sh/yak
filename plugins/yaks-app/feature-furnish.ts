@@ -248,7 +248,7 @@ let states: [RegExp, (home: Home) => Promise<unknown>][] = [
   [/\bI (accidentally )?(removed|deleted)\b/, async ({ agent, app }) => {
     let { rows } = await agent.answer('graph_query', {
       app,
-      q: '.registration',
+      q: '.retreat_signup',
     })
     await agent.tool('graph_apply', {
       app,
@@ -346,6 +346,7 @@ let states: [RegExp, (home: Home) => Promise<unknown>][] = [
     })
     let theirs = await seated(home, app, { roles: ['writer'] })
     await theirs.tool('app_propose', {
+      space: home.slug,
       app,
       request: 'Make the handbook’s type larger and easier to read.',
       files: [{

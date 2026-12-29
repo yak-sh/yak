@@ -8,6 +8,7 @@ import { compiler } from '../../packages/esbuild/testing.ts'
 import type { Env } from '../../workers/yak/env.ts'
 import type { Kernel } from '../../workers/yak/probe.ts'
 let { fresh, onPlus } = await import('../../workers/yak/probe.ts')
+let { vaulted } = await import('../../workers/yak/testing.ts')
 
 // Work begun for a sitting's space reaches the kernel's stand-ins and nothing
 // else outside, but for reading npm packages an app names. The model's own
@@ -80,7 +81,11 @@ export let sittingSpace = (
 }> =>
   within(async () => {
     let made = await (built ??= packed())
-    let k = await fresh({ ESBUILD: compiler(serving()), ...bind }, (env) => {
+    let k = await fresh({
+      ESBUILD: compiler(serving()),
+      ...vaulted(),
+      ...bind,
+    }, (env) => {
       let assets = env.ASSETS
       env.ASSETS = {
         fetch: (req: Request) => {
