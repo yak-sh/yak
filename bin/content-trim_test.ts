@@ -42,6 +42,7 @@ let docs = [journalDoc, provenanceDoc, {
     result: mark,
     output: mark,
     memory: mark,
+    expired: mark,
   },
 }]
 let options = { versions: true, feed: false }
@@ -466,5 +467,46 @@ test('a journal-only trim takes a transaction whole or leaves it', async () => {
   equal([out.changes, out.changesMixed], [count.changes, count.changesMixed])
   equal([out.changes, out.ofTool], [2, 2])
   equal((await go(true)).changes, 0)
+  await now.store.branches!.restore(b.id)
+})
+
+test('a trim of one kind leaves a transaction holding another', async () => {
+  let [b] = await now.store.branches!.list()
+  await now.store.branches!.drop(b.id)
+  let text = (eid: string): Bundle => ({
+    entity: { eid },
+    content: { body: `${eid} ${first}` },
+  })
+  let write = async (rows: Bundle[]) => {
+    await now.g.apply(rows)
+    return now.log.tip()
+  }
+  let aged = await write([text('k1')])
+  let both = await write([text('k2'), text('k3')])
+  let said = await write([text('k4')])
+  await write([
+    { entity: { eid: 'k1' }, result: {}, expired: {} },
+    { entity: { eid: 'k2' }, result: {}, expired: {} },
+    { entity: { eid: 'k3' }, result: {} },
+    { entity: { eid: 'k4' }, entry: {} },
+  ])
+  let rows = () =>
+    [aged, both, said].map((seq) =>
+      scan(db, 'journal_change', eq(col('tx'), val(seq))).length
+    )
+  let go = (kinds: ('expired' | 'tool' | 'words')[]) =>
+    trim(input, db, {
+      write: true,
+      pause: 0,
+      forks: [b.id],
+      journalOnly: true,
+      kinds,
+    })
+  let one = await go(['expired'])
+  equal([rows(), one.ofExpired, one.changesLater > 0], [[0, 2, 1], 1, true])
+  let two = await go(['expired', 'tool'])
+  equal([rows(), two.ofExpired, two.ofTool], [[0, 0, 1], 1, 1])
+  let three = await go(['expired', 'tool', 'words'])
+  equal([rows(), three.ofWords], [[0, 0, 0], 1])
   await now.store.branches!.restore(b.id)
 })

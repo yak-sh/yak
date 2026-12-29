@@ -109,7 +109,17 @@ let MARKERS = ['entry', 'result', 'output']
 // transaction it finds, so one cut in part would be undone in part and say
 // nothing. A transaction goes whole, in one write, where every row it holds is
 // main's `content` on a marked, unsaved entity; any other keeps all its rows.
-export let journalOf = (db: Driver, have: Set<string>, write: boolean) => {
+/** What a marked row's text is: a tool's output already deleted for its age, a
+ * tool's output still held, or words somebody said. */
+export type Kind = 'expired' | 'tool' | 'words'
+export let KINDS: Kind[] = ['expired', 'tool', 'words']
+
+export let journalOf = (
+  db: Driver,
+  have: Set<string>,
+  write: boolean,
+  kinds: Kind[] = KINDS,
+) => {
   let words = [
     'content',
     ...db.query(select({
@@ -172,18 +182,15 @@ export let journalOf = (db: Driver, have: Set<string>, write: boolean) => {
         : [],
     )
     let whole = txs.filter((t) => !mixed.has(t))
-    // A transaction can reach past this page. A write takes all its rows; a
-    // count takes this page's, and the others on theirs.
-    let going = write && whole.length
+    let all = whole.length
       ? few(db.query(select({
-        cols: [col('id'), col('entity')],
+        cols: [col('id'), col('tx'), col('entity')],
         from: table('journal_change', undefined, 'journal_change_tx'),
         where: among(col('tx'), array(whole)),
         limit: lit(5001),
       })))
-      : mine.filter((r) => !mixed.has(Number(r.tx)))
-    let changes = going.map((r) => Number(r.id))
-    let owners = [...new Set(going.map((r) => Number(r.entity)))]
+      : []
+    let owners = [...new Set(all.map((r) => Number(r.entity)))]
     let expired = new Set(holding('expired', owners))
     let tool = new Set([
       ...['result', 'context_output', 'tool_progress']
@@ -199,8 +206,22 @@ export let journalOf = (db: Driver, have: Set<string>, write: boolean) => {
         )
         : [],
     ])
-    let count = (is: (id: number) => boolean) =>
-      going.filter((r) => is(Number(r.entity))).length
+    let kindOf = (id: number): Kind =>
+      expired.has(id) ? 'expired' : tool.has(id) ? 'tool' : 'words'
+    // One holding a kind not asked for stays whole too.
+    let later = new Set(
+      all.filter((r) => !kinds.includes(kindOf(Number(r.entity))))
+        .map((r) => Number(r.tx)),
+    )
+    // A transaction can reach past this page. A write takes all its rows; a
+    // count takes this page's, and the others on theirs.
+    let page = new Set(ids)
+    let going = all.filter((r) =>
+      !later.has(Number(r.tx)) && (write || page.has(Number(r.entity)))
+    )
+    let changes = going.map((r) => Number(r.id))
+    let count = (kind: Kind) =>
+      going.filter((r) => kindOf(Number(r.entity)) == kind).length
     let fields = 0
     if (changes.length && have.has('journal_field')) {
       let where = among(col('change'), array(changes))
@@ -225,9 +246,10 @@ export let journalOf = (db: Driver, have: Set<string>, write: boolean) => {
       fields,
       changesMixed: mine.length -
         mine.filter((r) => !mixed.has(Number(r.tx))).length,
-      ofExpired: count((id) => expired.has(id)),
-      ofTool: count((id) => !expired.has(id) && tool.has(id)),
-      ofWords: count((id) => !expired.has(id) && !tool.has(id)),
+      changesLater: mine.filter((r) => later.has(Number(r.tx))).length,
+      ofExpired: count('expired'),
+      ofTool: count('tool'),
+      ofWords: count('words'),
     }
   }
 }

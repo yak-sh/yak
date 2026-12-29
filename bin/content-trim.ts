@@ -1,6 +1,6 @@
 // T-11335: count or trim main history for transcript and tool text. This
 // rehearsal command only writes to a working copy, never the shared baseline.
-//   deno run -A bin/content-trim.ts <scratch-config> [--journal] [--write [window [trashed-branch…]]]
+//   deno run -A bin/content-trim.ts <scratch-config> [--journal[=expired,tool,words]] [--write [window [trashed-branch…]]]
 import { blobRead } from '@yaks/blob'
 import { type Clock, sleep, system } from '@yaks/fp'
 import type { Storage } from '@yaks/graph'
@@ -27,6 +27,8 @@ import type { Vocab } from '@yaks/vocab'
 import {
   historyOf,
   journalOf,
+  type Kind,
+  KINDS,
   trashOf,
   writersOf,
 } from './content-trim-rows.ts'
@@ -152,6 +154,7 @@ export let trim = async (
     kept,
     forks = [],
     journalOnly = false,
+    kinds,
     full,
     poll = 250,
     drainMs = 300_000,
@@ -166,6 +169,8 @@ export let trim = async (
     forks?: number[]
     /** clear journal rows alone: versions, shapes, trash and spans stay */
     journalOnly?: boolean
+    /** which kinds of text a journal-only trim takes; every kind by default */
+    kinds?: Kind[]
     /** whether the log holds more than it is kept to */
     full?: () => boolean
     poll?: number
@@ -184,7 +189,8 @@ export let trim = async (
   let times: number[] = []
   let present = markers.filter((m) => have.has(m))
   let history = historyOf(db, have, write)
-  let journal = journalOf(db, have, write)
+  let journal = journalOf(db, have, write, kinds)
+  let peek = journalOf(db, have, false, kinds)
   let trash = trashOf(db, vocab, { derived: blobRead(vocab), kept }, write)
   let writers = writersOf(db, have)
   let n = {
@@ -196,6 +202,8 @@ export let trim = async (
     changes: 0,
     /** left, since their transaction holds something else too */
     changesMixed: 0,
+    /** left, since their transaction holds a kind not asked for */
+    changesLater: 0,
     ofExpired: 0,
     ofTool: 0,
     ofWords: 0,
@@ -206,6 +214,8 @@ export let trim = async (
     attributionHeld: 0,
     writersAtRisk: 0,
     windows: 0,
+    /** pages with nothing to clear, which took no write lock */
+    idle: 0,
     p50Ms: 0,
     p99Ms: 0,
     over100Ms: 0,
@@ -251,6 +261,23 @@ export let trim = async (
       let page = pageOf(db, marker, after, window)
       if (!page.length) break
       after = page.at(-1)!
+      if (write && journalOnly) {
+        let idle = false
+        unit(db, () => {
+          let mine = eligible(db, page, marker, skip)
+          let went = peek(mine)
+          if (went.changes) return
+          idle = true
+          n.entities += mine.length
+          for (let k of Object.keys(went) as (keyof typeof went)[]) {
+            n[k] += went[k]
+          }
+        }, 'read')
+        if (idle) {
+          n.idle++
+          continue
+        }
+      }
       let locked = 0
       if (write) {
         await storage.tx((tx) => {
@@ -265,6 +292,12 @@ export let trim = async (
           step(eligible(db, page, marker, skip), storage.get), 'read')}
       let held = write ? clock.now() - locked : 0
       times.push(held)
+      if (held > 250) {
+        let at = new Date().toISOString()
+        console.error(
+          JSON.stringify({ slow: Math.round(held), at, marker, after }),
+        )
+      }
       n.maxMs = Math.max(n.maxMs, held)
       n.stopped = held > lockMs
       if (++n.windows % 1000 == 0) {
@@ -296,11 +329,16 @@ export let trim = async (
 }
 
 if (import.meta.main) {
-  let journalOnly = Deno.args.includes('--journal')
-  let [path, flag, size, ...forks] = Deno.args.filter((a) => a != '--journal')
+  let asked = Deno.args.find((a) => /^--journal(=|$)/.test(a))
+  let journalOnly = asked != null
+  let kinds = asked?.includes('=')
+    ? asked.slice('--journal='.length).split(',') as Kind[]
+    : undefined
+  if (kinds?.some((k) => !KINDS.includes(k))) throw new Error('unknown kind')
+  let [path, flag, size, ...forks] = Deno.args.filter((a) => a != asked)
   if (!path || flag && flag != '--write') {
     throw new Error(
-      'usage: <scratch-config> [--journal] [--write [window [branch…]]]',
+      'usage: <scratch-config> [--journal[=expired,tool,words]] [--write [window [branch…]]]',
     )
   }
   if (Deno.env.get('YAK_AT') || Deno.env.get('YAK_BRANCH')) {
@@ -335,6 +373,7 @@ if (import.meta.main) {
       kept,
       forks: forks.map(Number),
       journalOnly,
+      kinds,
       full: write ? filled(db, WAL) : undefined,
       window: size == null ? undefined : Number(size),
     })
