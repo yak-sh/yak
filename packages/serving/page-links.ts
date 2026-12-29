@@ -7,6 +7,7 @@ import { esc } from '@yaks/html/escape'
 type Element = {
   getAttribute(name: string): string | null
   setAttribute(name: string, value: string): void
+  after(content: string, options: { html: boolean }): void
 }
 export type LinkRewriter = {
   on(

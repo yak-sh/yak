@@ -148,6 +148,43 @@ let decoded = (path: string) => {
   }
 }
 
+// A path as a URL a stylesheet's `@import` resolves to spells it, so a preload
+// and the import it is for ask for one address.
+let spelled = (path: string) =>
+  encodeURI(path).replace(/[?#]/g, encodeURIComponent)
+
+/** Every stylesheet the one at `ref` imports from its release, at any depth,
+ * by the address its `@import` asks for. A browser finds an import only once
+ * the sheet naming it has arrived, a round trip for each level, so a page
+ * preloads them all beside the sheet. The sheets themselves are as written:
+ * their order, layers and conditions hold. The release's index already says
+ * what each links, so nothing is read; one from before it did names none.
+ * The index keeps no query, so an import written with one loads as it did,
+ * its preload unused; a sheet from another origin is never named. */
+export let sheetImports = (
+  ref: string,
+  mount: string,
+  bare: string,
+  reserved: (path: string) => boolean = () => false,
+  base: string = mount,
+  holds: (path: string) => boolean = () => true,
+  assets: Assets = {},
+): string[] => {
+  let found = localAsset(ref, mount, bare, reserved, base)
+  let root = found && decoded(found.path)
+  if (!root || !holds(root)) return []
+  let sheet = (path: string) =>
+    Object.hasOwn(assets, path) && assets[path].type.startsWith('text/css')
+  let seen = new Set([root].filter(sheet))
+  for (let path of seen) {
+    for (let to of assets[path].links ?? []) if (sheet(to)) seen.add(to)
+  }
+  seen.delete(root)
+  return [...seen].map((path) =>
+    `${mount}api/assets/${assets[path].sha}/${spelled(path)}`
+  )
+}
+
 let ADDRESS = /^(?:\/|\.\.?\/)/
 
 let mapUrl = (
@@ -674,14 +711,18 @@ export let linked = (rel: string, as: string): boolean => {
 }
 
 /** Point the page's subresources at their release. Inline CSS needs the
- * page's address even when a custom property is used by a release stylesheet. */
+ * page's address even when a custom property is used by a release stylesheet.
+ * After each stylesheet link comes a preload of each sheet `imports` says it
+ * imports, under the link's own media. */
 export let assetLoads = (
   rewrite: LinkRewriter,
   move: (ref: string) => string,
   decode: (attribute: string) => string,
   streamed: boolean,
+  imports: (ref: string) => string[] = () => [],
 ): LinkRewriter => {
   let based = false
+  let asked = new Set<string>()
   if (streamed) {
     rewrite.on('base[href]', { element: () => void (based = true) })
   }
@@ -701,9 +742,24 @@ export let assetLoads = (
   return rewrite
     .on('link[href]', {
       element: (el) => {
-        if (linked(el.getAttribute('rel') ?? '', el.getAttribute('as') ?? '')) {
-          href.element(el)
+        let rel = el.getAttribute('rel') ?? ''
+        if (!linked(rel, el.getAttribute('as') ?? '')) return
+        let rels = rel.toLowerCase().split(/\s+/)
+        if (
+          !based && rels.includes('stylesheet') &&
+          !rels.includes('alternate') &&
+          el.getAttribute('disabled') == null &&
+          el.getAttribute('crossorigin') == null
+        ) {
+          let media = el.getAttribute('media')
+          let when = media ? ` media="${esc(decode(media))}"` : ''
+          let tags = imports(decode(el.getAttribute('href')!)).flatMap((to) => {
+            let tag = `<link rel="preload" as="style" href="${esc(to)}"${when}>`
+            return asked.has(tag) ? [] : (asked.add(tag), [tag])
+          })
+          if (tags.length) el.after(tags.join(''), { html: true })
         }
+        href.element(el)
       },
     })
     .on(

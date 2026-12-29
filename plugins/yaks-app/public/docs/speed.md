@@ -132,6 +132,14 @@ fetches them all in parallel with the page:
     <link rel="modulepreload" href="./main.js">
     <link rel="modulepreload" href="./view.js">
 
+**Stylesheet import chains.** A stylesheet's `@import` is found only after that
+stylesheet arrives. In a released app, yaks.app adds a preload to the page for
+each of the app's own stylesheets that a linked one imports, at any depth, so
+they arrive together and apply in the order you wrote. It leaves out an import
+from another site, one inside a `<style>` element, and a page with its own
+`<base>`. Write a local import without a query (`@import './card.css'`): one
+with a query is fetched twice.
+
 **Images.** Give each `<img>` its `width` and `height`, which `upload` returns
 and the image's `image` row keeps ([Files and Uploads](./files.md)), so the
 layout does not shift as each image arrives. Add `loading="lazy"` to images

@@ -1,5 +1,13 @@
 import { equal, ok, test } from '@yaks/testing'
-import { assetMaps, assetUrl, unfoundSaid, withPack } from './asset-url.ts'
+import {
+  assetLoads,
+  assetMaps,
+  assetUrl,
+  sheetImports,
+  unfoundSaid,
+  withPack,
+} from './asset-url.ts'
+import type { LinkRewriter } from './page-links.ts'
 import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
 
 let P = 'https://yaks.app/__m/p.js'
@@ -281,4 +289,67 @@ test("a page links the sheets its scripts' toolkit modules link, ahead of its ow
       .includes(K),
     false,
   )
+})
+
+declare let HTMLRewriter: { new (): LinkRewriter }
+let css = (sha: string, links: string[] = []) => ({
+  ...a,
+  sha,
+  type: 'text/css; charset=utf-8',
+  links,
+})
+let styled: Assets = {
+  'ui/all.css': css('s0', ['ui/theme.css', 'ui/a b.css', 'gone.css']),
+  'ui/theme.css': css('s1', ['ui/base.css', 'ui/dot.png']),
+  'ui/a b.css': css('s2', ['ui/base.css', 'ui/all.css']),
+  'ui/base.css': css('s3'),
+  'ui/dot.png': { ...a, sha: 's4', type: 'image/png' },
+}
+let loaded = (html: string) => {
+  let move = (ref: string) =>
+    assetUrl(
+      ref,
+      '/box/',
+      '/box/',
+      'r',
+      () => false,
+      '/box/',
+      () => true,
+      styled,
+    )
+  let imports = (ref: string) =>
+    sheetImports(
+      ref,
+      '/box/',
+      '/box/',
+      () => false,
+      '/box/',
+      () => true,
+      styled,
+    )
+  return assetLoads(new HTMLRewriter(), move, (s) => s, false, imports)
+    .transform(new Response(html)).text()
+}
+let preload = (sha: string, path: string, more = '') =>
+  `<link rel="preload" as="style" href="/box/api/assets/${sha}/${path}"${more}>`
+
+test('a page preloads each sheet its stylesheet imports, at any depth, once', async () => {
+  let link = '<link rel="stylesheet" href="ui/all.css">'
+  let tags = preload('s1', 'ui/theme.css') + preload('s2', 'ui/a%20b.css') +
+    preload('s3', 'ui/base.css')
+  let sent = '<link rel="stylesheet" href="/box/api/assets/s0/ui/all.css">'
+  equal(await loaded(link + link), sent + tags + sent)
+})
+
+test("a preload keeps its stylesheet's media, and none is made for a sheet not in use", async () => {
+  ok((await loaded('<link rel=stylesheet media="print" href="ui/theme.css">'))
+    .endsWith(preload('s3', 'ui/base.css', ' media="print"')))
+  for (
+    let link of [
+      '<link rel="alternate stylesheet" href="ui/all.css">',
+      '<link rel="stylesheet" disabled href="ui/all.css">',
+      '<link rel="stylesheet" href="https://cdn.test/ui/all.css">',
+      '<link rel="stylesheet" href="ui/base.css">',
+    ]
+  ) ok(!(await loaded(link)).includes('preload'), link)
 })

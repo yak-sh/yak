@@ -5,6 +5,7 @@ import {
   assetMaps,
   assetUrl,
   pageRoots,
+  sheetImports,
   withPack,
 } from './asset-url.ts'
 import { releaseId } from '@yaks/platform/versions'
@@ -75,6 +76,7 @@ type Rewriter = {
         remove(): void
         prepend(s: string, o: Html): void
         before(s: string, o: Html): void
+        after(s: string, o: Html): void
         onEndTag(fn: (end: { before(s: string, o: Html): void }) => void): void
       }): void
     },
@@ -293,6 +295,7 @@ export let released = (
     (ref) => assetUrl(ref, at, bare, id, platformPath, base, holds, assets),
     decodeHTMLAttribute,
     streamed,
+    (ref) => sheetImports(ref, at, bare, platformPath, base, holds, assets),
   ).transform(page)
 }
 
