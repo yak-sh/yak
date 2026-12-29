@@ -18,7 +18,6 @@
     "./facebook": "./facebook.ts",
     "./facebook-tool": "./facebook-tool.ts",
     "./firsts": "./firsts.ts",
-    "./funnel-cohort-read": "./funnel-cohort-read.ts",
     "./funnel-read": "./funnel-read.ts",
     "./funnel-step": "./funnel-step.ts",
     "./funnel": "./funnel.ts",

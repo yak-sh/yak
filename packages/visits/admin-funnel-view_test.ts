@@ -42,25 +42,8 @@ let f: Funnel = {
     checkout: 0,
   }],
   variants: [],
+  before: { since: '2026-12-15T00:00:00.000Z', steps: { returned: 6 } },
   daily: { from: '2026-12-27', steps: { home_loaded: [10, 30] } },
-}
-let cohorts = {
-  current: {
-    home_loaded: 30,
-    started: 3,
-    first_app: 1,
-    signup: 1,
-    plan_payment: 0,
-  },
-  previous: {
-    home_loaded: 6,
-    started: 0,
-    first_app: 0,
-    signup: 0,
-    plan_payment: 0,
-  },
-  returning: 3,
-  partial: false,
 }
 let ads = [{
   network: 'x',
@@ -86,22 +69,22 @@ let ads = [{
 
 test('the funnel is drawn a step a bar, never over the whole of a step, with each ad as itself and what it cost', () => {
   let { document } = parseHTML(
-    `<main>${markup(funnelView(f, 7, { ads, cohorts }))}</main>`,
+    `<main>${markup(funnelView(f, 7, { ads }))}</main>`,
   )
   let text = document.querySelector('main')!.textContent!
   assertEquals(
     [...document.querySelectorAll('.Funnel_Label')].map((e) => e.textContent),
-    ['Came', 'Started', 'Built an app', 'Signed up', 'Paid'],
+    ['Came', 'Started', 'Built an app', 'Signed up', 'Came back', 'Paid'],
   )
-  // Activity totals above are not the counts in the cohort.
+  // Three came back and two built: no share is said of it.
   assertEquals(
     [...document.querySelectorAll('.Funnel_Note')].map((e) => e.textContent),
     [
-      '6 the week before',
-      '10% of the previous step · 0 the week before',
-      '33% of the previous step · 0 the week before',
-      '100% of the previous step · 0 the week before',
-      '0% of the previous step · 0 the week before',
+      '0 before',
+      '10% of came · 0 before',
+      '50% of started · 0 before',
+      '50% of built an app · 0 before',
+      '6 before',
     ],
   )
   // Nor in the counts folded under the last line.
@@ -120,7 +103,6 @@ test('the funnel is drawn a step a bar, never over the whole of a step, with eac
       '$2.00',
       '$0.25',
       'X ad Game makers started',
-      'Returning visitors',
       "X's numbers, read",
       'Left out: 2 by test accounts, 0 our own, 5 by bots and agents.',
     ]

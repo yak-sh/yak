@@ -152,8 +152,7 @@ export let directoryWork = (host: WorkHost): Handlers => {
       ])
       await signedUp(ledger, entity.eid, {
         url: url(env, '/'),
-        count: (seen) =>
-          step(env, 'signup', undefined, { ...seen, person: entity.eid }),
+        count: (seen) => step(env, 'signup', undefined, seen),
         tell: (ad) => told(env, ad),
         hear: news
           ? (person) =>

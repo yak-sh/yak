@@ -19,7 +19,6 @@ type Bill = {
   currency?: string
   billing_reason?: string | null
   paid_out_of_band?: boolean
-  status_transitions?: { paid_at?: number | null }
   lines?: { data?: Line[]; has_more?: boolean }
   subscription?: Ref
   subscription_details?: { metadata?: Tags } | null
@@ -85,12 +84,10 @@ export let planPayment = (
             .recurring?.interval,
         )
         : undefined)
-    let paidAt = bill.status_transitions?.paid_at
     return {
       invoice: id,
       cents,
       currency,
-      ...(paidAt == null ? {} : { at: new Date(paidAt * 1000).toISOString() }),
       per,
       tier,
       reason: reason(bill.billing_reason),

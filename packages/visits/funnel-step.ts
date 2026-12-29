@@ -4,8 +4,10 @@
  * happens and read back as a count a step (./funnel-read.ts). It rides on the
  * Visits dataset: a step is a data point under the index `FUNNEL`
  * (./view-point.ts), which no app's eid can be, with the step where a view
- * keeps its app's slug. These aggregate points hold no person or browser ID.
- * Separate cohort points link just the visit and milestone IDs for 90 days.
+ * keeps its app's slug. So it keeps what a view keeps (where the request came
+ * from, its country, browser or bot) and no more: no person, no cookie, no IP,
+ * and nothing that joins a step to whoever took it. Three months, as for a
+ * view.
  *
  * @module
  */
@@ -18,7 +20,6 @@ import { arrival, cameFrom, checked } from './platform-arrival.ts'
 import { PAGE } from '@yaks/platform/routes'
 import { VARIANTS } from './variant.ts'
 import { stepOf, type Taker, type Visited } from './view-point.ts'
-import { COHORT, cohortStep } from './funnel-cohort.ts'
 import { isPerson } from './visitor.ts'
 
 /** Where steps are written; unbound, none is. */
@@ -50,9 +51,9 @@ export type Who = string | null | readonly (string | null)[]
  */
 export let step = (
   env: Steps,
-  name: Step | 'plan_payment',
+  name: Step,
   req?: Request,
-  { button, who, campaign, test, page, kept, taker, browser, person, at }: {
+  { button, who, campaign, test, page, kept, taker }: {
     button?: string
     who?: Who
     campaign?: string
@@ -60,40 +61,19 @@ export let step = (
     page?: string
     kept?: boolean
     taker?: Taker
-    browser?: string
-    person?: string
-    at?: string
   } = {},
 ): void => {
   let check = !!req && checked(arrival(req))
   if (!env.VIEWS || (req && !kept && !check && !isPerson(req))) return
-  let apart = test || check || tested(who)
-  if (name != 'plan_payment') {
-    write(env.VIEWS, () =>
-      stepOf(name, req as Visited | undefined, {
-        button,
-        test: apart,
-        taker,
-        came: campaign,
-        page,
-      }), failed)
-  }
-  if (apart || taker || (!browser && !person) || !cohortStep(name, button)) {
-    return
-  }
-  if (
-    req && (req.headers.get('dnt') == '1' || req.headers.get('sec-gpc') == '1')
-  ) return
-  let time = at ? Date.parse(at) : Date.now()
-  if (!Number.isFinite(time)) return
-  write(env.VIEWS, () => ({
-    indexes: [COHORT],
-    blobs: [name, browser ?? '', person ?? ''],
-    doubles: [time],
-  }), failed)
+  write(env.VIEWS, () =>
+    stepOf(name, req as Visited | undefined, {
+      button,
+      test: test || check || tested(who),
+      taker,
+      came: campaign,
+      page,
+    }), (e) => caught(e, { request: 'funnel write' }))
 }
-
-let failed = (e: unknown) => caught(e, { request: 'funnel write' })
 
 // Whether a step is the fleet's: it is for somebody, and every address it is
 // for is one the fleet holds (./bots.ts `isFleetAddress`).
@@ -114,8 +94,6 @@ export type StepDoor = {
   env: Steps & Host
   taker: (req: Request) => Promise<Taker | undefined>
   mount?: string
-  browser?: (req: Request) => Promise<string | undefined>
-  remember?: (send: (req: Request) => Promise<Response>) => Promise<Response>
 }
 
 // Whether a page of ours sent a post: the apex's, or one at the address the
@@ -140,7 +118,7 @@ let homeAt = (path: string, mount?: string) => {
  */
 export let clicked = async (
   req: Request,
-  { env, taker, mount, browser }: StepDoor,
+  { env, taker, mount }: StepDoor,
 ): Promise<Response> => {
   if (req.method != 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 })
@@ -152,7 +130,6 @@ export let clicked = async (
       button: name,
       page: arrival(req)?.page ?? (on ? homeAt(on.pathname, mount)?.name : ''),
       taker: await taker(req),
-      browser: await browser?.(req),
     })
   }
   return new Response(null, { status: 204 })
@@ -188,33 +165,20 @@ let badgeOf = (req: Request, path: string) => {
  */
 export let loaded = async (
   req: Request,
-  { env, taker, mount, browser, remember }: StepDoor,
+  { env, taker, mount }: StepDoor,
 ): Promise<Response> => {
   if (req.method != 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 })
   }
-  let path = (await (remember ? req.clone() : req).text()).slice(0, 80)
+  let path = (await req.text()).slice(0, 80)
   let page = homeAt(path, mount)
   if ((page || listing(path)) && ours(req, env)) {
     let them = await taker(req)
-    let send = (r: Request, via?: string) => {
-      if (page) {
-        step(env, 'home_loaded', r, {
-          page: page.name,
-          taker: them,
-          browser: via,
-        })
-      }
-      let app = badgeOf(r, path)
-      if (app) step(env, 'badge_loaded', r, { button: app, taker: them })
-      return new Response(null, { status: 204 })
+    if (page) {
+      step(env, 'home_loaded', req, { page: page.name, taker: them })
     }
-    let link = page && !them && isPerson(req) && !checked(arrival(req)) &&
-      req.headers.get('dnt') != '1' && req.headers.get('sec-gpc') != '1'
-    let via = link ? await browser?.(req) : undefined
-    return link && remember && !via
-      ? remember(async (r) => send(r, await browser?.(r)))
-      : send(req, via)
+    let app = badgeOf(req, path)
+    if (app) step(env, 'badge_loaded', req, { button: app, taker: them })
   }
   return new Response(null, { status: 204 })
 }

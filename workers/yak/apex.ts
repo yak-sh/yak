@@ -43,8 +43,7 @@ import { copying } from '@yaks/dashboard/page-presentation'
 import { lost } from '@yaks/site/status-pages'
 import { page } from '@yaks/site/document'
 import { sessionPerson } from '@yaks/identity/session'
-import { browserOf } from '@yaks/identity/browser-cookie'
-import { browsing, sessionReading } from './session.ts'
+import { sessionReading } from './session.ts'
 import { callback } from './connections.ts'
 import { logoDoor } from '@yaks/connections/connection-catalog'
 import { answer as seo } from './seo.ts'
@@ -112,7 +111,6 @@ let homeDoor = async (req: Request, env: Env, api = false) => {
 // What a page's own script posts its funnel steps to.
 let stepping = (env: Env): funnel.StepDoor => ({
   env,
-  browser: async (req) => (await browserOf(req, env.SESSION_SECRET, env))?.via,
   taker: async (req) =>
     takerOf(req, await sessionPerson(req, env), {
       dir: dirPart.directoryAt(env),
@@ -539,11 +537,7 @@ export let routes = (env: Env): Passing[] => {
     // A click on a home-page call to action (@yaks/visits/funnel-step), and a
     // home page's visit, counted by its script.
     ...on(funnel.CLICKED, (req) => funnel.clicked(req, stepping(env))),
-    ...on(funnel.LOADED, (req) =>
-      funnel.loaded(req, {
-        ...stepping(env),
-        remember: (send) => browsing(req, env, send),
-      })),
+    ...on(funnel.LOADED, (req) => funnel.loaded(req, stepping(env))),
     // A page's recording for replay (replays.ts).
     ...on(REPLAY, async (req) => (await import('./replays.ts')).door(req, env)),
     // The funnel as data for the box's admin_funnel tool (admin.ts).

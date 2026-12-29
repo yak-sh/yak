@@ -11,7 +11,6 @@ import { paid, planTier } from '@yaks/platform/plans'
 import { Stale } from '@yaks/graph/errors'
 import { type OwnerDoors, refusal as json } from './owner-doors.ts'
 import { granted } from './plan-billing.ts'
-import { countedPayment } from './counted-payment.ts'
 
 export let planDoor = async (
   req: Request,
@@ -59,9 +58,6 @@ export let planDoor = async (
     let payment = record.bundle.plan_payment
     let tier = planTier(space.plan)
     let owners = await dir.owners(space)
-    if (paid(space.plan?.tier)) {
-      await countedPayment(host, dir, owners, payment.at)
-    }
     if (owners.length && paid(tier)) {
       host.told(owners, (rows) =>
         planPaid(

@@ -110,15 +110,3 @@ far something shared has spread.
 
 `facebook` (`syncPosts`) reconciles a Facebook Page's news feed into a graph.
 `facebook-tool` (`pageTools`) is the tool an app runs it with.
-
-The admin’s acquisition chart counts the first recorded home-page visit per
-browser, merging browsers when linked to the same account. Each subsequent bar
-requires the preceding milestones. Each comparison counts milestones reached by
-the end of its own window. Returns by older visitors are separate. Confirmed
-plan payments count once per visitor; tier changes are not payments.
-
-The linked events hold browser and account identifiers for up to 90 days, but no
-session token, address or IP. A browser sending Do Not Track or Global Privacy
-Control is not linked. Older aggregate events have no identifiers and cannot be
-reconstructed as cohorts. The aggregate counts in `yak admin funnel` are
-independent of these events.

@@ -545,33 +545,3 @@ test("visits from before the owner's network was told apart are never strangers'
   assertEquals(since.steps.some((s) => s.name == UNTOLD), false)
   assertEquals(since.stages![1].share, 2 / 3)
 })
-
-test('linked steps keep only identifiers and time, apart from the aggregate and opted-out traffic', () => {
-  let views = dataset(), env = { VIEWS: views }
-  step(env, 'home_loaded', visit(), { browser: 'browser' })
-  step(
-    env,
-    'home_loaded',
-    new Request(visit(), {
-      headers: { 'user-agent': BROWSER, 'sec-gpc': '1' },
-    }),
-    { browser: 'private' },
-  )
-  step(env, 'home_loaded', visit(), {
-    browser: 'staff',
-    taker: 'owner_network',
-  })
-  step(env, 'plan_payment', undefined, { person: 'test', test: true })
-  step(env, 'plan_payment', undefined, {
-    person: 'payer',
-    at: '2026-12-29T07:15:00Z',
-  })
-  let linked = views.points.filter((p) => p.indexes?.[0] == 'yaks.app/cohort')
-  assertEquals(linked.map((p) => p.blobs), [['home_loaded', 'browser', ''], [
-    'plan_payment',
-    '',
-    'payer',
-  ]])
-  assertEquals(linked[1].doubles, [Date.parse('2026-12-29T07:15:00Z')])
-  assertEquals(views.points.filter((p) => p.indexes?.[0] == FUNNEL).length, 3)
-})

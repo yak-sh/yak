@@ -96,7 +96,6 @@ import { type Metered, OVERAGE, unbilled } from './meter.ts'
 import { defect } from '@yaks/workerd/defects'
 import * as news from '@yaks/mail/owner-news'
 import { planPaid, planStopped } from './plan-news.ts'
-import { countedPayment, livePlanPayment } from './counted-payment.ts'
 
 // The space a subscription is about. The subscription's own tags are the
 // answer we put there at checkout, so they are the one that always works; the
@@ -569,15 +568,6 @@ export let apply = async (host: Billing, heard: Changed): Promise<string> => {
       ? sub.tier
       : next.tier
     let owners = await dir.owners(space)
-    if (livePlanPayment(heard, payment)) {
-      await countedPayment(
-        host,
-        dir,
-        owners,
-        payment.at ?? heard.at,
-        sub.tags.person,
-      )
-    }
     if (paid(tier)) {
       host.told(owners, (rows) =>
         planPaid(

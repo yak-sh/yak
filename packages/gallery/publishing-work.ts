@@ -352,10 +352,7 @@ export let publishingWork = <
 
   // The first time a person took `name`, in the funnel.
   let first = (ctx: C, name: Step) => async () =>
-    step(ctx.env, name, undefined, {
-      ...await ctx.dir.stepper(ctx.person),
-      person: ctx.person,
-    })
+    step(ctx.env, name, undefined, await ctx.dir.stepper(ctx.person))
 
   let git = ({ env }: C) => gitLoan(host().stores(env))
 
