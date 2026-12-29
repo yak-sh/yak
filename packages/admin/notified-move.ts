@@ -12,6 +12,7 @@ export let notifiedRule: Rule = {
   mark: 'yak/store/notified/1',
   stores: 'app',
   core: ['form', 'email', 'recipient'],
+  live: 'apps',
   find: ql`.form.notify&.fields=form.notify`,
   move: (row, read) => {
     if (!read) throw new Error('an address is read by its eid')
