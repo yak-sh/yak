@@ -9,6 +9,7 @@ import type { Bundle } from '@yaks/graph'
 import { begin } from '@yaks/session/begin'
 import { readOpen } from './worn.ts'
 
+let HANDLED = crypto.randomUUID()
 let h = memory()
 let bases = memory()
 let doc = (eid: string, title: string, body: string) => ({
@@ -19,7 +20,9 @@ await bases.g.apply([
   { entity: { eid: 'platform' }, persona: {}, doc: { title: 'Platform' } },
   doc('calls', 'Calls', 'Speak slowly on a call.'),
   doc('secret', 'Secret', 'Not a Read.'),
+  doc(HANDLED, 'Handled', 'Named by its handle.'),
   link('platform', 'reads', 'calls'),
+  link('platform', 'reads', HANDLED),
 ])
 await h.g.apply([
   {
@@ -51,4 +54,11 @@ test("a Read opens in full by its title or its id, its own or its base's", async
 
 test('what is not one of the Reads is refused, naming the Reads', async () => {
   await assertRejects(() => open('secret'), Error, 'your Reads are')
+})
+
+test('a Read opens by its short handle, with or without the #', async () => {
+  let handle = HANDLED.replaceAll('-', '').slice(0, 10)
+  for (let read of [handle, '#' + handle]) {
+    equal((await open(read)).endsWith('Named by its handle.'), true)
+  }
 })

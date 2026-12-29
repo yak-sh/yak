@@ -118,14 +118,14 @@ export let dropsFor = async (
 }
 
 // What a Read is called by: its id as the persona's text draws it, its short
-// handle, its eid, or its title.
+// handle, its eid, or its title, each without a leading `#`.
 let callsOf = (g: Graph, b: Bundle): string[] =>
   [
     human(g.vocab)(b),
     short(b.entity.eid),
     b.entity.eid,
     String((b.doc as Comp | undefined)?.title ?? ''),
-  ].map((s) => s.trim().toLowerCase()).filter(Boolean)
+  ].map((s) => s.trim().toLowerCase().replace(/^#/, '')).filter(Boolean)
 
 /** The Reads a transcript's persona names ({@link openedAs}): the documents
  * it, or a base under it, links by `reads`, each read where it is kept. */
@@ -144,7 +144,7 @@ export let readAt = (
   asked: string,
   loosely = true,
 ): Bundle | undefined => {
-  let said = asked.trim().toLowerCase()
+  let said = asked.trim().toLowerCase().replace(/^#/, '')
   let title = (b: Bundle) => callsOf(g, b).at(-1) ?? ''
   return names.find((b) => callsOf(g, b).includes(said)) ??
     (loosely
