@@ -167,7 +167,8 @@ the batch `rules.act` answers, or a refusal when it throws `RoomRefused`.
 room's invitation digests and seats live in `game_room`, which only the worker
 reads. A host who comes back gets another invitation from `inviteLink`, and the
 links already shared keep working; `postRoom(roomPath(room) + 'invite')` gives
-one that shuts the earlier ones out.
+one that shuts the earlier ones out. Set the host's `member.invite` to the
+`invite` it returns, or `inviteLink` keeps giving the old link.
 
 `@yaks/game/room` is the page's side: `hostRoom`, `joinRoom`, `linkedRoom` (the
 `?room=` and `#invite=` an invitation opens), `rememberRoom`, `inviteLink` and
