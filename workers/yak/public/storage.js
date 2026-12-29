@@ -1,6 +1,7 @@
-// localStorage and sessionStorage for a walled page: a sandboxed app
+// localStorage, sessionStorage and Worker for a walled page: a sandboxed app
 // (@yaks/platform/installs) or a draft's preview (preview.ts). Either runs in
-// an opaque origin of its own, where the browser's own storage throws. The
+// an opaque origin of its own, where the browser's own storage throws and a
+// worker's script, at the page's own host, is refused as another origin's. The
 // kernel weaves this script into the page's head, ahead of every script of the
 // page's own, with the person's saved keys in a JSON block beside it, so reads
 // are synchronous from the first line the page runs.
@@ -133,4 +134,36 @@
   }
   give('localStorage', area(said.keys, !!said.saves))
   give('sessionStorage', area({}, false))
+
+  // A worker starts from a script of the page's own origin only, and a walled
+  // page's own are the blobs it makes. So a script at the app's host starts
+  // from a blob that loads it: a static import, which the worker's messages
+  // wait for as they do for its own script, or `importScripts` for a classic
+  // one. The worker stays in the page's opaque origin, and its `location` is
+  // the blob's, so it finds its files by `import.meta.url`.
+  let Native = globalThis.Worker
+  if (globalThis.origin != 'null' || !Native) return
+  let host = new URL(src).origin
+  let blobs = new Map()
+  let started = (script, type) => {
+    let at
+    try {
+      at = new URL(script, document.baseURI)
+    } catch {
+      return script
+    }
+    if (at.origin != host || at.protocol == 'blob:') return script
+    let url = JSON.stringify(at.href)
+    let code = type == 'module' ? `import ${url}` : `importScripts(${url})`
+    if (!blobs.has(code)) {
+      let blob = new Blob([code], { type: 'text/javascript' })
+      blobs.set(code, URL.createObjectURL(blob))
+    }
+    return blobs.get(code)
+  }
+  globalThis.Worker = class Worker extends Native {
+    constructor(script, options) {
+      super(started(script, options?.type), options)
+    }
+  }
 })()

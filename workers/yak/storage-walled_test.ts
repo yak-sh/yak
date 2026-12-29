@@ -1,0 +1,67 @@
+import { equal, test } from '@yaks/testing'
+
+let code = await Deno.readTextFile(
+  new URL('./public/storage.js', import.meta.url),
+)
+let mount = 'https://ada.yaks.app/vale/~k3f9x2ab7q1z/'
+
+// The page's globals once the script has run in it, with a browser Worker that
+// only keeps what it was started from.
+let page = (origin: string) => {
+  class Native {
+    constructor(public script: string | URL, public options?: WorkerOptions) {}
+  }
+  let globals = {
+    origin,
+    Worker: Native,
+    localStorage: {},
+    sessionStorage: {},
+  }
+  new Function('globalThis', 'document', code)(globals, {
+    currentScript: { src: `${mount}api/storage.js` },
+    baseURI: mount,
+    getElementById: () => null,
+  })
+  return { Native, Worker: globals.Worker }
+}
+
+test("a walled page starts its app's workers from a blob that loads them", async () => {
+  let { Native, Worker } = page('null')
+  let source = async (script: string | URL, options?: WorkerOptions) => {
+    let worker = new Worker(script, options)
+    equal(worker instanceof Native, true)
+    equal(worker.options, options)
+    return await (await fetch(worker.script)).text()
+  }
+  equal(
+    await source(new URL('grow.ts?v=1', mount), { type: 'module' }),
+    `import "${mount}grow.ts?v=1"`,
+  )
+  equal(await source('./old.js'), `importScripts("${mount}old.js")`)
+  // One the app made itself, or another host's, is the browser's to answer.
+  for (
+    let own of ['blob:null/a', 'data:text/javascript,1', 'https://b.dev/w.js']
+  ) {
+    equal(new Worker(own).script, own)
+  }
+})
+
+test('a module worker started so runs its script before its messages', async () => {
+  let script = 'data:text/javascript,' + encodeURIComponent(
+    'await 0; onmessage = (e) => postMessage(e.data + 1)',
+  )
+  let at = URL.createObjectURL(
+    new Blob([`import ${JSON.stringify(script)}`], { type: 'text/javascript' }),
+  )
+  let worker = new Worker(at, { type: 'module' })
+  let answer = new Promise((done) => worker.onmessage = (e) => done(e.data))
+  worker.postMessage(1)
+  equal(await answer, 2)
+  worker.terminate()
+  URL.revokeObjectURL(at)
+})
+
+test('a page with an origin of its own keeps the browser’s Worker', () => {
+  let { Native, Worker } = page('https://ada.yaks.app')
+  equal(Worker, Native)
+})

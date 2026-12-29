@@ -942,6 +942,9 @@ the browser runs it in an origin of its own. What changes:
   signed-in person's keys in the app's store, up to a megabyte; `sessionStorage`
   lasts as long as the page. IndexedDB, `document.cookie` and service workers
   are refused, and so is the camera (and in Chrome, notifications).
+- **Web Workers start from a `blob:` address.** `new Worker(...)` runs the app's
+  own scripts, module or classic. Inside one, resolve files against
+  `import.meta.url`, not `location`.
 - **It has no access to the rest of the space.** Another app's address treats it
   as a stranger, its `/api/files/` endpoint refuses it, and from its next
   release (`app_deploy`) its vocabulary is installed in its own store only, and

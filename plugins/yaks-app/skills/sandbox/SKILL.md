@@ -64,7 +64,8 @@ release's data, and external services can receive requests from either version.
 Draft previews run in an opaque origin. The browser denies direct IndexedDB
 access, so `@yaks/client` keeps local rows and its query cache in memory for the
 life of the page. Use the app's preview store for data that must survive a
-reload.
+reload. Web Workers start as they do on the released app, except that a worker's
+`location` is a `blob:` address: resolve its files against `import.meta.url`.
 
 For a scripted check, use `code_mode`'s `browser`, a headless Chrome on
 Cloudflare that puppeteer drives (see
