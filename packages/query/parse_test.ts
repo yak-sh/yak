@@ -274,6 +274,10 @@ refused([
   [".'face", `Unexpected apostrophe "'" in .'face. Use .face. (character 2)`],
   ['.order=face.photo\\', 'Use face.photo. (character 18)'],
   ['.fields=face.photo\\,entity.eid', 'Try q: ".fields=face.photo,entity.eid"'],
+  [
+    '.plan .fields=?plan,?doc.title~ .limit=1',
+    'Try q: ".plan .fields=plan,doc.title~ .limit=1"',
+  ],
   ['.order=face.photo,entity', 'Unexpected comma "," after face.photo'],
   [
     '.order=face.photo，entity',

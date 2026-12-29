@@ -804,6 +804,19 @@ export let parseDot = (
       let wake = !seg.endsWith('~')
       let name = wake ? seg : seg.slice(0, -1)
       strayName(name, start)
+      // The list already projects fields without filtering, so the `?`
+      // used for a standalone clause does not belong on a list entry.
+      if (name.startsWith('?') && PATH.test(name.slice(1))) {
+        throw new SyntaxEdit(
+          '.fields already selects what to return without filtering. ' +
+            `Use ${seg.slice(1)} without the leading ?.`,
+          start,
+          start + 1,
+          '',
+          start,
+          'A .fields entry does not take a leading ?',
+        )
+      }
       start += seg.length + 1
       return { path: path(name.replace(/^\./, '')), wake }
     })
