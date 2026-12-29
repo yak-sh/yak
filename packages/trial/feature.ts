@@ -169,10 +169,18 @@ export let reached = (f: Feature, actions: readonly Action[]): boolean =>
       // Code may write one on a condition: `wake: due ? { at: due } : null`,
       // or set it on a row it holds: `row.wake = { at: due }`.
       let [comp, prop] = name.split('.')
+      let wears = (b: Record<string, unknown>) =>
+        b[comp] != null && (!prop || record(b[comp])[prop] != null)
+      // An edit sets a whole component or a dotted field: `form.notify`.
+      let sets = (set: Record<string, unknown>) =>
+        wears(set) ||
+        Object.entries(set).some(([field, value]) =>
+          value != null &&
+          (prop ? field == name : field.startsWith(`${comp}.`))
+        )
       return a.name == 'graph_apply' &&
-          rows(a.args.bundles).some((b) =>
-            b[comp] != null && (!prop || record(b[comp])[prop] != null)
-          ) ||
+          (rows(a.args.bundles).some(wears) ||
+            rows(a.args.edits).some((e) => sets(record(e.set)))) ||
         name == 'app_role' && a.name == 'role_set' ||
         files(a).some(({ source }) =>
           new RegExp(

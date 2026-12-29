@@ -547,7 +547,12 @@ test("a public app keeps its form's letters and the addresses they went to from 
   )
   for (let cookie of [undefined, stranger.cookie]) {
     for (
-      let q of ['.mail', '.form_mail', '.email.address=ruth@example.com']
+      let q of [
+        '.mail',
+        '.form_mail',
+        '.email.address=ruth@example.com',
+        '.email.address=team@example.com',
+      ]
     ) {
       equal(await asked(`${q} .count`, cookie), [200, '{"count":0}'], q)
     }

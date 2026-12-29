@@ -325,7 +325,8 @@ owners and editors yourself. Declare a component with `"readers": "editor"` in
       volunteer: { shift: 'Saturday' } }
 
 The emails a form sends for a sign-up, and the addresses they go to, are kept by
-the platform too (<https://yaks.app/docs/forms.md>).
+the platform too, and so is a row that is only an address once a form's `notify`
+names it (<https://yaks.app/docs/forms.md>).
 
 ## Delivery status: `delivered` and `bounced`
 

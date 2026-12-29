@@ -27,11 +27,17 @@ export let plugins = (
     )
     // A text's `deliver.to` is a `phone{number}` where @yaks/phone's words
     // are spoken beside these.
-    ? [recipients([
-      'email',
-      ...vocab.comp('phone')?.namespace?.label == '@yaks/phone'
-        ? ['phone']
+    ? [recipients(
+      [
+        'email',
+        ...vocab.comp('phone')?.namespace?.label == '@yaks/phone'
+          ? ['phone']
+          : [],
+      ],
+      vocab.comp('form')?.namespace?.label == '@yaks/forms'
+        // Whom a form tells of each sign-up.
+        ? [['form', 'notify']]
         : [],
-    ])]
+    )]
     : [],
 ]

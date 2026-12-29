@@ -7,7 +7,16 @@ import { recipients } from './recipient.ts'
 
 let vocab = loadVocab([
   mailDoc,
-  { $defs: { individual: { component: true, type: 'object' } } },
+  {
+    $defs: {
+      individual: { component: true, type: 'object' },
+      form: {
+        component: true,
+        type: 'object',
+        properties: { notify: { type: 'array', items: { type: 'string' } } },
+      },
+    },
+  },
 ])
 let marked = async (...batches: Bundle[][]) => {
   let g = graph({ storage: ram(vocab), vocab, plugins: [recipients()] })
@@ -23,6 +32,22 @@ let letter: Bundle = { entity: { eid: 'l' }, mail: {}, deliver: { to: 'a' } }
 test('an address written with its letter, or before it, is marked', async () => {
   equal(await marked([address('a'), letter]), ['a'])
   equal(await marked([address('a')], [letter]), ['a'])
+})
+
+test('an address a list of recipients names is marked, unless it is more than an address', async () => {
+  let told = async (...batches: Bundle[][]) => {
+    let g = graph({
+      storage: ram(vocab),
+      vocab,
+      plugins: [recipients(['email'], [['form', 'notify']])],
+    })
+    for (let batch of batches) await g.apply(batch)
+    return (await g.read('.recipient')).map((b) => b.entity.eid)
+  }
+  let form: Bundle = { entity: { eid: 'f' }, form: { notify: ['a'] } }
+  equal(await told([address('a'), address('b'), form]), ['a'])
+  equal(await told([address('a')], [form]), ['a'])
+  equal(await told([{ ...address('a'), individual: {} }, form]), [])
 })
 
 test('an address no letter is for is not marked', async () => {

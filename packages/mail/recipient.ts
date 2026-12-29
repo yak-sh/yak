@@ -6,7 +6,8 @@
 // app also gave something of its own (`individual`, a form's `form_mail`) is
 // left as the app wrote it. A text's `deliver.to` names a `phone{number}` row
 // (@yaks/phone) the same way, so the words a store's addresses are written in
-// are given, and a row of nothing but them is kept.
+// are given, and a row of nothing but them is kept. A form's `notify`
+// (@yaks/forms) names whom its letters will go to, so it marks them as well.
 
 import { type Bundle, type Eid, hook, merged, type Plugin } from '@yaks/graph'
 import { comps } from '@yaks/graph/bundle'
@@ -50,12 +51,17 @@ let pointing = (tx: Tx, eid: Eid) =>
 // without waiting is not made to wait: a batch that names no address is
 // passed through as it came.
 let marking =
-  (addresses: string[]) =>
+  (addresses: string[], lists: [comp: string, prop: string][]) =>
   (bundles: Bundle[], tx: Tx): Bundle[] | Promise<Bundle[]> => {
     let named = new Set<Eid>(), written = new Set<Eid>()
     for (let b of bundles) {
       let to = (b[DELIVER] as { to?: unknown } | null | undefined)?.to
       if (typeof to == 'string') named.add(to)
+      for (let [comp, prop] of lists) {
+        let eids = (b[comp] as Record<string, unknown> | null | undefined)
+          ?.[prop]
+        if (Array.isArray(eids)) eids.forEach((eid) => named.add(eid))
+      }
       if (addresses.some((a) => b[a])) written.add(b.entity.eid)
     }
     let eids = [...new Set([...named, ...written])]
@@ -87,6 +93,9 @@ let marking =
  * Marks the address a letter is for `recipient` when it is only an address, so
  * an app's owners and editors read it and a stranger does not. `addresses` are
  * the words an address is written in: `email`, and `phone` where texts go.
+ * `lists` are the properties, beside `deliver.to`, that list whom letters will
+ * go to, such as a form's `notify`; an address is marked when one is written
+ * naming it.
  *
  * ```ts
  * import { graph } from '@yaks/graph'
@@ -104,10 +113,18 @@ let marking =
  * equal((await g.read('.recipient')).map((b) => b.entity.eid), ['a'])
  * ```
  */
-export let recipients = (addresses: string[] = [EMAIL]): Plugin => ({
+export let recipients = (
+  addresses: string[] = [EMAIL],
+  lists: [comp: string, prop: string][] = [],
+): Plugin => ({
   name: '@yaks/mail/recipients',
   // It only adds a mark to the batch, so a check of a batch can run without it
   // writing.
   admission: () => true,
-  hooks: { rules: hook([...addresses, DELIVER], marking(addresses)) },
+  hooks: {
+    rules: hook(
+      [...addresses, DELIVER, ...lists.map(([comp]) => comp)],
+      marking(addresses, lists),
+    ),
+  },
 })

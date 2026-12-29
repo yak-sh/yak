@@ -5,6 +5,7 @@ import { metadataBackfill } from '@yaks/documents/metadata-effect'
 import { trialCompMove } from '@yaks/billing/plan-trial-graph'
 import { journalRule } from '@yaks/directory/journal-move'
 import { returnedRule } from '@yaks/tools/returned'
+import { notifiedRule } from './notified-move.ts'
 
 /** Every rule a release carries. A rule leaves in the release after the sweep
  * reports every store done with it, with the old words it moved out of. */
@@ -13,6 +14,7 @@ export let RULES: Rule[] = [
   returnedRule,
   journalRule,
   trialCompMove,
+  notifiedRule,
   // An app store's daily price wake, seeded for a day before the directory
   // alone refreshed prices (T-11874). It deletes a leftover and changes no
   // shape, so a rollback may cross it: its mark stays out of `BOUNDARIES` in

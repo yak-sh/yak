@@ -152,6 +152,16 @@ test('a need is met by any feature that does what was asked', () => {
   let email = 'component:deliver|component:form.notify'
   equal(met(email, [form({ notify: ['$me'] })]), true)
   equal(met(email, [form({ thanks: 'Thank you' })]), false)
+  let edit = (set: object) => call('graph_apply', { edits: [{ id: 'f', set }] })
+  equal(
+    [
+      { 'form.notify': ['me'] },
+      { form: { notify: ['me'] } },
+      { 'form.notify': null },
+      { 'form.thanks': 'Thank you' },
+    ].map((set) => met(email, [edit(set)])),
+    [true, true, false, false],
+  )
   let hidden = 'ability:read|vocab:readers'
   let rule = '{"$defs":{"salary":{"readers":"editor"}}}'
   equal(met(hidden, [write('vocab.json', rule)]), true)

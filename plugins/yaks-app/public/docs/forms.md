@@ -43,7 +43,6 @@ editor, with `graph_apply` or from a page:
 
     let saved = await apply({
       entity: { eid: '$office' },
-      doc: { title: 'Parks office' },
       email: { address: 'parks@example.org' },
     })
     await apply([
@@ -78,8 +77,12 @@ and every installed copy has the form.
 - `from` (an address): where the form's letters come from, such as
   `hello@example.org` at a domain of the app's that sends mail. Without it, or
   for an address that is not the app's, they come from the app's own address.
-- `notify` (a list of eids): who hears of each sign-up. Each is an entity with
-  `email{address}`.
+- `notify` (a list of eids): who is emailed each sign-up. Each is an entity with
+  `email{address}`. For "email me each sign-up", write a row with the person's
+  address, then name it here, in the same write or a later one. Naming a row
+  that is only an address keeps it to the app's owners and editors, even in a
+  `public` app, so it needs no component of your own to hide it. A row that also
+  wears something else, such as `doc`, is read by whoever can read the app.
 - `opens`, `closes` (date-times): the form takes sign-ups from `opens` up to,
   but not at, `closes`.
 - `capacity` (number): how many sign-ups it takes. Cancelled ones, and ones an

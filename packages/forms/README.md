@@ -80,9 +80,10 @@ street, city, region and postal code of the person's household. On a repeat,
 `relates` says what each entry is to the person it is listed under: `child`,
 `parent`, `spouse` or `sibling`, and absent when the entries are no relation.
 The core performs no directory writes: matching a registration to an app's
-people is @yaks/people's. `notify` lists recipient entity ids. `seen` is the app
-page that shows a registration (`signups?id={id}`), which the alert to those
-people links to.
+people is @yaks/people's. `notify` lists recipient entity ids; beside
+@yaks/mail, one that is only an address is marked `recipient`, which an app
+keeps to its owners and editors. `seen` is the app page that shows a
+registration (`signups?id={id}`), which the alert to those people links to.
 
 Registration state comes from marks. `registration.status` is `cancelled` when
 it carries `cancelled{at, by, via, reason}`, then `waitlisted` when it carries
