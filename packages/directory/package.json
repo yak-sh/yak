@@ -86,7 +86,6 @@
     "./eid-filter": "./eid-filter.ts",
     "./directory-graph": "./directory-graph.ts",
     "./directory-index": "./directory-index.ts",
-    "./erased-move": "./erased-move.ts",
     "./directory-pages": "./directory-pages.ts",
     "./directory-seed": "./directory-seed.ts",
     "./directory-view": "./directory-view.ts",

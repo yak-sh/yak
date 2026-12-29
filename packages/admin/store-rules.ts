@@ -3,7 +3,6 @@ import { line as ql } from '@yaks/query'
 import type { Rule } from '@yaks/store/mover'
 import { metadataBackfill } from '@yaks/documents/metadata-effect'
 import { trialCompMove } from '@yaks/billing/plan-trial-graph'
-import { erasedMoves } from '@yaks/directory/erased-move'
 import { journalRule } from '@yaks/directory/journal-move'
 import { returnedRule } from '@yaks/tools/returned'
 
@@ -14,15 +13,10 @@ export let RULES: Rule[] = [
   returnedRule,
   journalRule,
   trialCompMove,
-  // These delete leftovers and change no shape, so a rollback may cross them:
-  // their marks stay out of `BOUNDARIES` in @yaks/admin.
-  ...erasedMoves.map((rule): Rule => ({
-    ...rule,
-    stores: 'directory',
-    live: 'all',
-  })),
   // An app store's daily price wake, seeded for a day before the directory
-  // alone refreshed prices (T-11874). It deletes a leftover too.
+  // alone refreshed prices (T-11874). It deletes a leftover and changes no
+  // shape, so a rollback may cross it: its mark stays out of `BOUNDARIES` in
+  // @yaks/admin.
   {
     mark: 'yak/store/price-wake/1',
     stores: 'app',

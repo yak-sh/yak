@@ -1,10 +1,9 @@
-// What outlives an erased app, person or space: taken by the purge every erase
-// ends in, and by the rules for what earlier ones left.
+// What outlives an erased app, person or space is taken by the purge every
+// erase ends in.
 import { type Bundle, dead, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { trashDoor } from '@yaks/store/graph-trash'
 import { equal, test } from '@yaks/testing'
-import { erasedMoves } from './erased-move.ts'
 import { vocab } from './restore_fixture_test.ts'
 
 let row = (eid: string, comps: Record<string, unknown>) =>
@@ -59,21 +58,4 @@ let standing = await directory()
 await standing.purge('lists', 'ann')
 test('a purge takes nothing of what still stands', async () => {
   equal((await standing.live(mine)).length, mine.length)
-})
-
-let left = await directory('lists', 'ann')
-let found = (await Promise.all(
-  erasedMoves.map(async (m) => (await left.g.read(m.find)).flatMap(m.move)),
-)).flat()
-test('the rules find what an earlier erasure left, and let its commits go', () => {
-  equal(
-    found.filter(dead).map((b) => b.entity.eid).toSorted(),
-    mine.filter((eid) => eid != 'desk').toSorted(),
-  )
-  equal(
-    found.flatMap((b) =>
-      (b.git_retirement as { commits: string[] })?.commits ?? []
-    ),
-    ['c1'],
-  )
 })
