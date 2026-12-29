@@ -33,8 +33,18 @@ let isPng = async (blob: Blob) => {
   return data.getUint32(16) === 1200 && data.getUint32(20) === 630
 }
 
+let drawn = async (files: Files, picture: string) => {
+  let png = await files.png(picture, 1200, 630)
+  if (!await isPng(png)) {
+    throw new Error('The link card renderer did not return a 1200 × 630 PNG.')
+  }
+  return png.slice(0, png.size, 'image/png')
+}
+
 /** Applications serialize calls per blog. An interrupted run can reconcile
- * again from the present rows; it never copies unpublished rows into output. */
+ * again from the present rows; it never copies unpublished rows into output.
+ * A card that cannot be drawn holds back no post: everything else is published,
+ * then its failure is thrown, and the next run draws the card. */
 export let refresh = async (
   blog: Blog,
   rows: readonly Row[],
@@ -57,6 +67,7 @@ export let refresh = async (
       await files.drop(path)
     }
   }
+  let failed: { error: unknown } | undefined
   for (let post of posts) {
     let path = `${prefix}/${post.slug}`
     let picture = card(blog, post)
@@ -65,11 +76,12 @@ export let refresh = async (
     source += `\n<!-- ${await digest(picture)} -->`
     let changed = hashes.get(path) !== await digest(source)
     if (!changed && hashes.has(`${path}.png`)) continue
-    let png = await files.png(picture, 1200, 630)
-    if (!await isPng(png)) {
-      throw new Error('The link card renderer did not return a 1200 × 630 PNG.')
-    }
-    await files.put(`${path}.png`, png.slice(0, png.size, 'image/png'))
+    let png = await drawn(files, picture).catch((error) => {
+      failed ??= { error }
+    })
+    if (png) await files.put(`${path}.png`, png)
+    // An older card goes, so the next run sees this one is owed.
+    else if (hashes.has(`${path}.png`)) await files.drop(`${path}.png`)
     if (changed) await files.put(path, html(source))
   }
   // A blog with no posts has no address, so a host can link to it only while
@@ -93,4 +105,5 @@ export let refresh = async (
       }),
     )
   }
+  if (failed) throw failed.error
 }

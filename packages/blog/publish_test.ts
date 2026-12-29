@@ -125,3 +125,32 @@ test('a replay does not redraw or republish unchanged files', async () => {
   await refresh(blog, [post], files)
   equal([drawn, written], [1, 4])
 })
+
+test('a card that cannot be drawn holds back no post, and the next run draws it', async () => {
+  let kept = new Map<string, string>()
+  let broke = false
+  let files = {
+    list: () =>
+      Promise.resolve([...kept].map(([path, sha]) => ({ path, sha }))),
+    put: async (path: string, file: Blob) => {
+      kept.set(
+        path,
+        path.endsWith('.png') ? 'png' : await digest(await file.text()),
+      )
+    },
+    drop: (path: string) => Promise.resolve(kept.delete(path)),
+    png: () => broke ? Promise.reject(new Error('No budget')) : png(),
+  }
+  let failed = (row: Row) =>
+    refresh(blog, [row], files).then(() => null, (e) => e.message)
+  equal(await failed(post), null)
+  let before = kept.get('blog/first')
+  let edited = { ...post, doc: { ...post.doc, title: 'Edited' } }
+  broke = true
+  equal(await failed(edited), 'No budget')
+  ok(kept.get('blog/first') != before)
+  equal([...kept.keys()].sort(), ['blog', 'blog/feed.xml', 'blog/first'])
+  broke = false
+  equal(await failed(edited), null)
+  ok(kept.has('blog/first.png'))
+})

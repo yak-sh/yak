@@ -1878,9 +1878,11 @@ The HTTP endpoints, under the app's own `/api/`:
 
 ### Blog publication
 
-The yaks.app home app uses automatic blog publication. It is not a general app
-feature. The publisher reads the title and Markdown body from
-`doc{title, body}`, and the slug, category and summary in
+An app gets automatic blog publication by declaring `blog_publish`, `post` and
+`posted` in its `vocab.json`, copied from
+[@yaks/blog](https://github.com/yak-sh/yak/blob/main/packages/blog/vocab.json).
+A sandboxed app cannot publish. The publisher reads the title and Markdown body
+from `doc{title, body}`, and the slug, category and summary in
 `post{slug, kind, summary}`. These rows are restricted to app editors. Add
 `posted{at}` with the publication time to publish the article, index, Atom feed
 and PNG link card under `blog/`. Editing a published row refreshes the files
@@ -1888,6 +1890,10 @@ without a deploy. Removing `posted{at}` unpublishes the article and card and
 updates the index and feed. Removing the last one unpublishes those too. The
 `blog/` paths are reserved for the publisher in apps that opt in. Preview writes
 do not publish to the live app.
+
+Drawing a link card uses a few seconds of browser time, charged to the space's
+AI budget. When the budget is spent, the article, index and feed are still
+published and the card is tried again each day.
 
 ## Limitations
 

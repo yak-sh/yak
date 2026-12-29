@@ -1,6 +1,10 @@
 // Publish a live app's posted rows through the metered public file door.
 import type { Copy } from '@yaks/copy'
 import { seen } from '@yaks/browser/render'
+import { browserDollars } from '@yaks/browser/price'
+import { type Visit, visitTime } from '@yaks/browser/visit'
+import { type Ledger, onHold } from '@yaks/billing/model-spend'
+import { BudgetError } from '@yaks/billing/meter'
 import type { Ask } from '@yaks/blog/http'
 import type { Directory } from '@yaks/platform/directory-client'
 import { appUrl, type Host, url } from '@yaks/platform/host'
@@ -15,17 +19,20 @@ type At = Pick<Parameters<typeof door>[0], 'app' | 'space'> & {
   go: (path: string, init: RequestInit) => Promise<Response>
 }
 
+// How long a card waits for a space with no budget left before it asks again.
+let FUNDS = 24 * 60 * 60_000
+
 export let publishBlog = async (
   { env, app, space, go }: At,
   dir: Directory,
   copy: Copy,
   check: () => Promise<unknown>,
   room: Room,
+  ledger: Ledger,
 ): Promise<void> => {
   let home = platformSpace(space) && app.slug == HOME_APP
-  // The platform funds Home’s cards. General app support needs browser
-  // metering before an editor outside the platform can opt in.
-  if (sandboxed(app) || !home && space.slug != 'checks') return
+  // An app opts in by declaring the `blog_publish` effect in its vocab.json.
+  if (sandboxed(app)) return
   let base = home ? url(env, '/') : appUrl(space, app, env)
   let ask: Ask = async (path, init) => {
     if (path.startsWith('/query?')) {
@@ -49,12 +56,29 @@ export let publishBlog = async (
     sheet: url(env, '/style.css'),
     ...!home ? { name: app.title ?? app.slug, home: false } : {},
     png: async (html, width, height) => {
-      let { image } = await seen(env, {
+      let visit: Visit = {
         url: new URL('blog', base).href,
         html,
         audit: false,
         repeatable: true,
         view: { width, height, wait: 0, touch: false, dark: false },
+      }
+      // Each card's browser time is the space's own spend.
+      let { image } = await onHold(
+        ledger,
+        space,
+        browserDollars(visitTime(visit)),
+        'models',
+        (spent) =>
+          seen(env, visit, (ms) => {
+            spent(browserDollars(ms))
+            return Promise.resolve()
+          }),
+        { source: 'browser' },
+      ).catch((error) => {
+        throw error instanceof BudgetError
+          ? Object.assign(error, { retry: { defer: true, after: FUNDS } })
+          : error
       })
       if (!image || image.length > 4 * 1024 * 1024) {
         throw new Error('Expected a browser screenshot of at most 3 MiB.')
