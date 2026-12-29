@@ -982,7 +982,7 @@ let firstPaint = false
 // Opened by Play on yaks.app, the page tells the page holding it, once, when
 // the hero can walk: drawn, with the controls read and the ground round them in.
 let tellReady = link.searchParams.get('play') == '1' &&
-  window.parent != window
+  globalThis.parent != globalThis.self
 let grounded = false
 let paint = pace()
 let adapt = keepUp(quality(renderer, w.sun, w.scene, devicePixelRatio))
@@ -1396,7 +1396,7 @@ let loop = frameLoop((t, dt, elapsed) => {
       if (tellReady) void w.near().then(() => grounded = true)
     } else if (tellReady && grounded && playing) {
       tellReady = false
-      window.parent.postMessage({ type: 'game:ready' }, 'https://yaks.app')
+      globalThis.parent.postMessage({ type: 'game:ready' }, 'https://yaks.app')
     }
   }
 }, performance.now())
