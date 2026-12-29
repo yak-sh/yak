@@ -138,7 +138,7 @@ let Foot = (): ReactElement => (
     <p {...text('frame.foot.by')} />
     <ul className='Foot_Links'>
       {FOOT.map((name) => (
-        <li>
+        <li key={name}>
           <a
             className='Foot_Link'
             href={`/${name}`}
@@ -148,6 +148,25 @@ let Foot = (): ReactElement => (
       ))}
     </ul>
   </footer>
+)
+
+/** The site frame for a public file whose own renderer supplies its head. */
+export let StaticPage = ({ head, children }: {
+  head: ReactNode
+  children: ReactNode
+}): ReactElement => (
+  <html lang='en'>
+    <head>{head}</head>
+    <body>
+      <SiteHeader
+        mark={<SiteYak className='Yak Yak-small' />}
+        text={text}
+        attr={attr}
+      />
+      <main>{children}</main>
+      <Foot />
+    </body>
+  </html>
 )
 
 /** A page of the site: `copy` is the key its snippets are under in the copy

@@ -148,12 +148,22 @@ let publications = async (
   return { pages, integrations }
 }
 
+let homeBlogAddresses = async (dir: Directory, env: Host) => {
+  let space = await dir.platform()
+  let home = space && await dir.app(space, 'home')
+  return (home?.publishing ?? []).filter((path) =>
+    /^blog(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/.test(path)
+  ).sort().map((path) => siteUrl(env, `/${path}`))
+}
+
 /** Every public app, skill and publisher page for the sitemap. */
 export let addresses = async (
   dir: Directory,
   env: Host = {},
-): Promise<string[]> =>
-  (await publications(dir, env, listingIn(dir))).pages.map((p) => p.href)
+): Promise<string[]> => [
+  ...(await publications(dir, env, listingIn(dir))).pages.map((p) => p.href),
+  ...await homeBlogAddresses(dir, env),
+]
 
 /** The public directory's matches, including only integrations offered on its page. */
 export let listedPages = async (

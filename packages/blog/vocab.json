@@ -1,0 +1,88 @@
+{
+  "$id": "urn:uuid:26c4986f-67c5-4219-8bab-589f891d96af",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "blog",
+  "$defs": {
+    "post": {
+      "$id": "urn:uuid:36849c09-8e9e-4676-84fe-762a2bab256f",
+      "component": true,
+      "type": "object",
+      "description": "Editorial metadata for a blog post whose title and Markdown body are in doc.",
+      "properties": {
+        "slug": {
+          "$id": "urn:uuid:bf944d09-10b5-473a-999f-e8bd9e93a193",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "Last segment of the public post URL.",
+          "maxLength": 120
+        },
+        "kind": {
+          "$id": "urn:uuid:0b1e8aa8-8825-4a40-b53a-1bdb95256758",
+          "type": "string",
+          "enum": [
+            "What's new",
+            "How-to",
+            "Breakdown",
+            "Engineering"
+          ],
+          "description": "Editorial category shown to readers."
+        },
+        "summary": {
+          "$id": "urn:uuid:013f194e-aa52-49dd-bd37-143d2f36d400",
+          "type": "string",
+          "description": "The description shown on the index and link previews."
+        },
+        "action": {
+          "$id": "urn:uuid:3ef4fe64-6050-4c53-a590-dcd54064c281",
+          "type": "string",
+          "description": "Label of the link at the end of the article."
+        },
+        "href": {
+          "$id": "urn:uuid:e03f9aec-3f15-4498-ab16-43ee0260eb24",
+          "type": "string",
+          "description": "Destination of the link at the end of the article."
+        },
+        "x": {
+          "$id": "urn:uuid:5d1cdaf0-74e4-49d5-9971-37d33a6144dc",
+          "type": "string",
+          "description": "Private draft copy for sharing the post on X."
+        },
+        "image": {
+          "$id": "urn:uuid:52c40181-859e-4ab7-a0b7-2076bef53c55",
+          "type": "string",
+          "description": "Lead image URL, or poster URL for a lead clip."
+        },
+        "alt": {
+          "$id": "urn:uuid:4afe83a3-211e-414c-828c-40a380c755c6",
+          "type": "string",
+          "description": "Text alternative for the lead image."
+        },
+        "clip": {
+          "$id": "urn:uuid:69b12e32-c87f-4f44-88bc-c2edf9eae1c8",
+          "type": "string",
+          "description": "Optional lead video URL."
+        }
+      },
+      "readers": "editor",
+      "floor": "editor"
+    },
+    "posted": {
+      "$id": "urn:uuid:0858983e-bde5-4e18-8b15-cd593f8952bb",
+      "component": true,
+      "type": "object",
+      "description": "Publication mark; a post without this mark is a private draft.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:da1694b6-02f0-4284-8d14-f7692ba17810",
+          "type": "string",
+          "format": "date-time",
+          "description": "The publication time shown to readers."
+        }
+      },
+      "readers": "editor",
+      "floor": "editor"
+    }
+  }
+}

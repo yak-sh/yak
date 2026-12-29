@@ -976,6 +976,28 @@ importers:
         specifier: 0.8.3
         version: 0.8.3
 
+  packages/blog:
+    dependencies:
+      '@yaks/html':
+        specifier: 0.2.43
+        version: link:../html
+      '@yaks/markdown':
+        specifier: 0.2.43
+        version: link:../markdown
+      '@yaks/ui':
+        specifier: 0.2.43
+        version: link:../ui
+      '@yaks/vocab':
+        specifier: 0.2.43
+        version: link:../vocab
+    devDependencies:
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+
   packages/browse:
     dependencies:
       '@preact/signals-core':
@@ -8367,6 +8389,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
+      '@yaks/blog':
+        specifier: 0.2.43
+        version: link:../blog
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client

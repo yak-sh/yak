@@ -252,6 +252,8 @@ grouped approximately by function, **not** by dependency order.
   offer it their views, sidebar destinations, the owner's home page and entity
   tabs through their `./views` facets. Its browser entry is served by @yaks/web;
   @yaks/tui paints its terminal.
+- **[@yaks/blog](./blog)** — Draw static blog pages, Atom feeds and link cards
+  from published posts.
 - **[@yaks/markdown](./markdown)** — Parse GitHub Flavored Markdown into
   structural nodes, not an HTML string or terminal control sequence. Its link
   filter permits relative URLs and explicit `http`, `https` and `mailto`

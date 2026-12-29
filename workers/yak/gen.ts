@@ -527,6 +527,22 @@ if (!system.args.includes('--modules')) {
     if (await put(at, await formatted(text, 'html'))) rewrote(at)
   }
 
+  // The home app and the reusable blog renderer share the same row declarations.
+  let blog = JSON.parse(
+    io.readTextFileSync(
+      new URL('../../packages/blog/vocab.json', import.meta.url),
+    ),
+  )
+  let blogWords = new URL('vocab.json', site.HOME)
+  if (
+    await put(
+      blogWords,
+      await formatted(JSON.stringify({ $defs: blog.$defs }), 'json'),
+    )
+  ) {
+    rewrote(blogWords)
+  }
+
   // ---- the reserved words -------------------------------------------------
   //
   // The components page prints every word a manifest may not declare, under

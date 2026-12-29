@@ -1,0 +1,71 @@
+.Blog {
+  max-width: 44rem;
+}
+.Blog_Meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem;
+  color: var(--muted);
+  font-size: var(--small, .9rem);
+}
+.Blog_Back {
+  margin: 0 0 1rem;
+}
+.Blog_Posts {
+  list-style: none;
+  padding: 0;
+  margin: 2rem 0;
+  display: grid;
+  gap: 2.25rem;
+}
+.Blog_PostsTitle {
+  font-size: 1.35rem;
+  line-height: 1.25;
+  margin: 0;
+}
+.Blog_PostsItem {
+  display: grid;
+  gap: .55rem;
+}
+.Blog_Lead {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: .5rem;
+  background: var(--hover);
+}
+.Blog_Media {
+  margin: 1.25rem 0;
+}
+.Blog_Quote {
+  margin: 1rem 0;
+  padding: .75rem 1rem;
+  border-inline-start: .25rem solid var(--accent);
+  background: var(--hover);
+}
+.Blog_List {
+  padding-inline-start: 1.4rem;
+  display: grid;
+  gap: .5rem;
+  margin: 1rem 0;
+}
+.Blog_Bullets {
+  list-style: disc;
+}
+.Blog_Steps {
+  list-style: decimal;
+}
+.Blog_Item {
+  display: list-item;
+}
+.Blog_Code {
+  overflow-wrap: anywhere;
+}
+.Blog_Heading {
+  margin: 2.25rem 0 .5rem;
+}
+.Blog_Action {
+  margin: 2.5rem 0 1rem;
+}

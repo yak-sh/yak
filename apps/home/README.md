@@ -24,3 +24,15 @@ another drawing than the deploy's: each page names its drawing, a hash of its
 markup (workers/yak drawing.ts), and the Worker's scripts and sheet were made
 beside its own copy, so between a deploy and the release that follows it a
 visitor is served the markup those scripts read.
+
+## Blog rows
+
+The home store's blog vocabulary is drawn from `@yaks/blog` by
+`deno task content`.
+`post{slug, kind, summary, action, href, x, image, alt, clip}` restricts the
+whole post row, including `doc{title, body}`, to app editors. `posted{at}`
+selects a row for the public files, not for anonymous store reads. The publisher
+renders a fresh snapshot using `@yaks/blog/publish` and the site's frame
+(`@yaks/site/blog`), then puts the files through the app's editor-only public
+file door. Dropping a publication mark requires reconciliation to remove the
+previously public files.
