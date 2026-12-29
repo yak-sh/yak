@@ -207,3 +207,37 @@ export let typed = async (
   }
   return new Response(null, { status: 204 })
 }
+
+/** Where a landing page's script (@yaks/site home/game.js) posts that the game
+ * it opens with was started, and that it is still being played. */
+export let PLAYED = '/api/played'
+
+// The seconds of play a page says, and the step each is.
+let PLAYS: Record<string, Step> = {
+  '0': 'played',
+  '60': 'played_1m',
+  '180': 'played_3m',
+}
+
+/**
+ * Count a game started in place on a landing page, and how long it was
+ * played: a browser's post, from a page of ours, of the page's own path and
+ * the seconds played so far, sent as the game starts and once at each of a
+ * minute and three minutes of the page showing it. It says nothing of who
+ * played or what they did. Apart when it is no stranger's; any other post is
+ * answered alike and counts nothing.
+ */
+export let played = async (
+  req: Request,
+  { env, taker, mount }: StepDoor,
+): Promise<Response> => {
+  if (req.method != 'POST') {
+    return Response.json({ error: 'method_not_allowed' }, { status: 405 })
+  }
+  let [path = '', seconds = ''] = (await req.text()).slice(0, 96).split(' ')
+  let page = homeAt(path, mount), name = PLAYS[seconds]
+  if (page && name && ours(req, env)) {
+    step(env, name, req, { page: page.name, taker: await taker(req) })
+  }
+  return new Response(null, { status: 204 })
+}

@@ -424,6 +424,16 @@ export let STEPS = [
     say: "Strangers who typed in the home page's box",
     of: 'home_loaded',
   },
+  // A game a landing page opens with, started in place (./funnel-step.ts
+  // `played`), and the same page still playing it a minute and three minutes
+  // on, counted while the page shows.
+  {
+    name: 'played',
+    say: 'Games started on a landing page',
+    of: 'home_loaded',
+  },
+  { name: 'played_1m', say: 'Games played for a minute', of: 'played' },
+  { name: 'played_3m', say: 'Games played for three minutes', of: 'played' },
   {
     name: 'started',
     say: "Newcomers' builds begun in the home page's box",

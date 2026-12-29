@@ -1412,7 +1412,9 @@ export let appServing = <E extends ServingEnv>(
       // The home app's pages at its own address count the funnel's steps as they
       // do at the apex (apex.ts).
       if (
-        ['/api/click', '/api/loaded', '/api/typed'].includes(path) &&
+        ['/api/click', '/api/loaded', '/api/typed', '/api/played'].includes(
+          path,
+        ) &&
         platformSpace(space) && app.slug == HOME_APP
       ) {
         if (edge) return passed()
@@ -1422,6 +1424,8 @@ export let appServing = <E extends ServingEnv>(
           ? funnel.clicked
           : path == funnel.TYPED
           ? funnel.typed
+          : path == funnel.PLAYED
+          ? funnel.played
           : funnel.loaded
         return count(req, {
           env,

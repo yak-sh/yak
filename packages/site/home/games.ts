@@ -17,6 +17,7 @@ import {
   you,
 } from './demos.ts'
 import type { Feature } from './parts.ts'
+import type { Playable } from './play.tsx'
 
 /** What the games page tells, in order. */
 export const GAME_FEATURES: Feature[] = [
@@ -135,4 +136,13 @@ export const GAME_SCENES: Record<string, Scene> = {
       'Four jellies from the moss slimes in the meadow, and I’ll brew you a tonic.',
     ],
   },
+}
+
+/** The game the page opens with, played in place: Mossvale, which a stranger
+ * plays with no sign-in. Its picture is a frame of the game, kept with the
+ * page (assets.ts `homeFigures`). */
+export const GAME_PLAY: Playable = {
+  name: 'Mossvale',
+  at: `${DEMO_AT}vale/`,
+  poster: { src: '/home-play/mossvale.webp', width: 720, height: 1280 },
 }

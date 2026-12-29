@@ -26,7 +26,8 @@ import { GET_PLAN, managePath } from '@yaks/platform/routes'
 import { INVITE_CODE } from '@yaks/dashboard/site-nav'
 import { CLUB_DEMOS, CLUB_FEATURES, CLUB_SCENES } from './clubs.ts'
 import { DEMOS, SCENES, TURNS } from './demos.ts'
-import { GAME_DEMOS, GAME_FEATURES, GAME_SCENES } from './games.ts'
+import { GAME_DEMOS, GAME_FEATURES, GAME_PLAY, GAME_SCENES } from './games.ts'
+import { Play, type Playable } from './play.tsx'
 import { gift, ICONS, priceTag } from './icons.ts'
 import { Phone, Picks, type Told } from './phone.tsx'
 import { FEATURES, RUN } from './parts.ts'
@@ -47,12 +48,14 @@ export { FEATURES } from './parts.ts'
  * questions it answers, each by its name under `home.story.faq`. A page
  * with an `offer` says it under the hero's box, at `home.hello.offer`. The
  * words are the copy's the page is drawn with, so a page with words of its
- * own says them in the home page's parts.
+ * own says them in the home page's parts. A page with a game to `play` opens
+ * with it, played in place (play.tsx), over the heading and the box.
  */
 export type Landing = Told & {
   link?: { href: string; cta: string }
   questions: readonly string[]
   offer?: boolean
+  play?: Playable
 }
 
 /** The home page's story. */
@@ -68,6 +71,7 @@ export const GAMES: Landing = {
   features: GAME_FEATURES,
   demos: GAME_DEMOS,
   scenes: GAME_SCENES,
+  play: GAME_PLAY,
   questions: ['code', 'friends', 'devices', 'limits', 'leave'],
 }
 
@@ -289,6 +293,34 @@ let Talk = (
       {...copy.text('home.hello.keep.done')}
     />
   </div>
+)
+
+// A hero that opens with a game: the game, the heading that is the box's
+// label, and the box, with nothing between them.
+let PlayHero = (
+  { copy, action, yak, play }: {
+    copy: Copy
+    action: string
+    yak: ReactNode
+    play: Playable
+  },
+): ReactElement => (
+  <section
+    className='Hello Story_Hero Story_Hero-play'
+    aria-labelledby='hello'
+    data-story-step='0'
+  >
+    <div className='Hello_Copy Home_Words'>
+      <Play copy={copy} play={play} />
+      <h1 className='Title Title-hero' id='hello'>
+        <Form.Label htmlFor='say' {...copy.text('home.hello.title')} />
+      </h1>
+      <Talk copy={copy} action={action} />
+      {yak}
+      <YakRun copy={copy} />
+      <div className='Sky_End' aria-hidden='true' />
+    </div>
+  </section>
 )
 
 let Hero = (
@@ -575,14 +607,18 @@ export let Story = (
       <span className='Home_MoonSlot' data-moon-at='' />
     </div>
     <div className='Home_Desk'>
-      <Hero
-        copy={copy}
-        action={action}
-        yak={yak}
-        works={landing.features.includes('connect')}
-        offer={landing.offer}
-        link={landing.link}
-      />
+      {landing.play
+        ? <PlayHero copy={copy} action={action} yak={yak} play={landing.play} />
+        : (
+          <Hero
+            copy={copy}
+            action={action}
+            yak={yak}
+            works={landing.features.includes('connect')}
+            offer={landing.offer}
+            link={landing.link}
+          />
+        )}
       <FeatureNav copy={copy} landing={landing} />
       <aside className='Home_Demo' aria-label='Example' data-story-demo=''>
         <Phone told={landing} />

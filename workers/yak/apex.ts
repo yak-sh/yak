@@ -539,6 +539,7 @@ export let routes = (env: Env): Passing[] => {
     ...on(funnel.CLICKED, (req) => funnel.clicked(req, stepping(env))),
     ...on(funnel.LOADED, (req) => funnel.loaded(req, stepping(env))),
     ...on(funnel.TYPED, (req) => funnel.typed(req, stepping(env))),
+    ...on(funnel.PLAYED, (req) => funnel.played(req, stepping(env))),
     // A page's recording for replay (replays.ts).
     ...on(REPLAY, async (req) => (await import('./replays.ts')).door(req, env)),
     // The funnel as data for the box's admin_funnel tool (admin.ts).

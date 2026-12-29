@@ -13,6 +13,10 @@ export const homeFigures: { name: string; file: URL }[] = [
     name: `home-mascot/${name}.webp`,
     file: new URL(`./mascot/${name}.webp`, import.meta.url),
   })),
+  {
+    name: 'home-play/mossvale.webp',
+    file: new URL('./play/mossvale.webp', import.meta.url),
+  },
   ...BRANDS.map((name) => ({
     name: `home-brands/${name}.svg`,
     file: new URL(`./brands/${name}.svg`, import.meta.url),

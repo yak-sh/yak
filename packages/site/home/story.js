@@ -4,6 +4,7 @@ import { warmAhead } from '@yaks/ui/ahead'
 import { composing } from '@yaks/ux/composer'
 import { run } from './yak.js'
 import { talk } from './talk.js'
+import { play as game } from './game.js'
 
 // The reading line moves through the feature sections. The chosen example
 // answers at that same point, so changing examples leaves the reader in place.
@@ -402,6 +403,7 @@ let mount = (root) => {
   toBox(root)
   run(root)
   talk(root)
+  game(root)
   measure()
   draw(false)
   play(playing)

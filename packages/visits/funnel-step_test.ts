@@ -572,3 +572,27 @@ test("visits from before the owner's network was told apart are never strangers'
   assertEquals(since.steps.some((s) => s.name == UNTOLD), false)
   assertEquals(since.stages![1].share, 2 / 3)
 })
+
+test('a game started on a landing page and each mark of its play is counted under the page, with nothing of who played', async () => {
+  let views = dataset()
+  let env = { VIEWS: views }
+  let post = (body: string, headers: Record<string, string> = {}) =>
+    steps.played(
+      new Request(`https://yaks.app${steps.PLAYED}`, beacon(body, headers)),
+      { env, taker: () => Promise.resolve(undefined) },
+    )
+  for (let body of ['/games 0', '/games 60', '/games 180']) await post(body)
+  assertEquals(
+    views.points.splice(0).map((p) => [1, 5, 8].map((i) => p.blobs![i])),
+    [
+      ['played', 'browser', 'games'],
+      ['played_1m', 'browser', 'games'],
+      ['played_3m', 'browser', 'games'],
+    ],
+  )
+  // Another count of seconds, a page that is no home page, another site's.
+  await post('/games 61')
+  await post('/pricing 0')
+  await post('/games 0', { 'sec-fetch-site': 'cross-site' })
+  assertEquals(views.points.length, 0)
+})
