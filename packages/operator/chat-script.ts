@@ -42,7 +42,7 @@ export let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { actedOf, afterPaint, browserDrafts, confirmedOf, contactConfirm, dates, entryPresses, heed, keepTurn, keptOffline, leaving, long, menus, mountAside, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, pageDrafts, pageGo, pageTalk, readConversation, readingOf, refreshing, rememberChat, rereading, showError, showing, takeEarlyDraft, takeTurn, turnClock, updateAct } from '${
+import { actedOf, afterPaint, browserDrafts, dates, entryPresses, heed, keepTurn, keptOffline, leaving, long, menus, mountAside, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, pageDrafts, pageGo, pageTalk, readConversation, readingOf, refreshing, rememberChat, rereading, showing, takeEarlyDraft, takeTurn, turnClock, updateAct } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -297,33 +297,6 @@ let changing = (o) => {
   let app = canvas(), shown = app?.querySelector('[data-frame=live]')
   if (shown && ours(o.changed).includes(app.dataset.app)) shown.src = shown.getAttribute('src')
 }
-document.addEventListener('submit', async (event) => {
-  let contact = event.target.closest?.('[data-contact-form]')
-  if (!contact) return
-  event.preventDefault()
-  let said = contact.querySelector('[data-contact-status]')
-  showError(contact)
-  try {
-    let fields = new FormData(contact)
-    let write = contactConfirm({ contact: fields.get('contact'), number: fields.get('number'), agreed: fields.get('agreed') == 'yes', code: (fields.get('code') ?? '').trim() })
-    let answer = confirmedOf((await store.apply([write], { wait: null })).bundles)
-    if (signal.aborted) return
-    if (answer.refused) return void showError(contact, answer.refused)
-    if (answer.pending) {
-      contact.querySelector('[data-contact-code]').hidden = false
-      contact.querySelector('[name=code]').focus()
-      contact.querySelector('[type=submit]').textContent = 'Confirm number'
-      said.textContent = answer.message
-      return
-    }
-    said.textContent = 'Number confirmed. Your Operator can send texts to the confirmed number.'
-    contact.querySelector('[type=submit]').disabled = true
-  } catch (error) {
-    if (signal.aborted) return
-    globalThis.reportError?.(error)
-    showError(contact, 'The number could not be saved. Try again.')
-  }
-}, { signal })
 // A person may already be typing in search as the conversation opens.
 if (!document.activeElement?.matches('input[type=search]')) form?.elements.say.focus()
 // An ask another page typed for the person (public/edit.js: \`?say=\`) joins
@@ -498,10 +471,11 @@ let reads = rereading(async () => {
   return got
 })
 let read = () => signal.aborted || open == 'new' ? Promise.resolve() : reads.read()
-// An approval the server drew waiting is held as its HTML, whose buttons
-// nothing answers: the conversation is read at once, which brings the line's
-// entries, and the card is drawn from them with its presses (./views.ts).
-if (box.querySelector('[data-approval][data-state=waiting] [data-act]')) void refresh()
+// An approval the server drew waiting, or a contact's form, is held as its
+// HTML, which nothing answers: the conversation is read at once, which brings
+// the line's entries, and the card is drawn from them with its presses
+// (./views.ts).
+if (box.querySelector('[data-approval][data-state=waiting] [data-act], [data-contact-form]')) void refresh()
 // Each step the Operator takes arrives on the conversation's row as the
 // lines it changed, each as the entries it draws, which the conversation
 // draws as the server does (operator-talk.ts); a conversation the page has

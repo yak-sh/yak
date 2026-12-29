@@ -14,7 +14,7 @@ import { hostedOperatorMemory } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
 import { operating, operatorContext } from './operator-lent.ts'
 import { confirmTextContact, contactAdd } from './operator-contacts.ts'
-import { contactCard } from '@yaks/operator/operator-contact-card'
+import { contactCard } from '@yaks/operator/views'
 import { alert, notificationSend } from './operator-alerts.ts'
 import { notification } from '@yaks/operator/operator-updates'
 import { endpoints } from './endpoints.ts'
@@ -182,8 +182,11 @@ let before = {
   letters: sms.letters.length,
   phone: await sms.dir.phoneAt(sms.person),
 }
-let form =
-  parseHTML(renderToString(contactCard(JSON.stringify(proposal))!)).document
+let form = parseHTML(
+  renderToString(
+    contactCard((await sms.store.g.get([proposal.contact.id]))[0])!,
+  ),
+).document
 let mismatch = await assertRejects(() =>
   confirmTextContact(
     sms.env,

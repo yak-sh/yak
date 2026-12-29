@@ -6,7 +6,11 @@
  * or anywhere else. Approve and Decline are the registry's actions of the
  * row, each writing `approvalPress` (./operator-press.ts) through what the
  * page gives as `Pressing`; a page that gives none draws the card and
- * answers no click.
+ * answers no click. A contact proposed in a conversation (`operator_contact`)
+ * is one too: for a mobile number, a form whose box agrees to texts and then
+ * takes the code texted to it, each sending `contactConfirm`
+ * (./operator-consent.ts) through the same `Pressing`; otherwise a line
+ * saying where the contact stands.
  *
  * @module
  */
@@ -21,7 +25,16 @@ import type { Bundle } from '@yaks/graph'
 import { parse } from '@yaks/query/core'
 import type { ComponentRenderer } from '@yaks/react'
 import { actions } from '@yaks/render'
-import { Card, ErrorNotice } from '@yaks/ui/parts'
+import {
+  Button,
+  Card,
+  Check,
+  ErrorNotice,
+  Field,
+  Form,
+  Notice,
+} from '@yaks/ui/parts'
+import { CONSENT } from '@yaks/identity/consent'
 import {
   type Approval,
   approversOf,
@@ -33,9 +46,10 @@ import {
 } from './operator-approval-card.ts'
 import { approvalPress, type Pressing as Press } from './operator-press.ts'
 import { pressedOf } from './operator-press.ts'
+import { confirmedOf, contactConfirm } from './operator-consent.ts'
 
-/** Where a press of an approval is written: the Operator store's `/apply`,
- * answered with the row saying where the approval stands. */
+/** Where a press of an approval, or a contact's form, is written: the
+ * Operator store's `/apply`, answered with the row saying where it stands. */
 export let Pressing: ReturnType<
   typeof createContext<((press: Bundle) => Promise<Bundle[]>) | undefined>
 > = createContext<((press: Bundle) => Promise<Bundle[]>) | undefined>(
@@ -177,6 +191,142 @@ let ApprovalCard = ({ e: b }: { e: Bundle }): ReactNode => {
   )
 }
 
+// The address a tab opened before the form wrote to the store's `/apply`
+// posts it to, off the entry's words. W-524 deletes it.
+let oldAction = (b: Bundle): string | undefined => {
+  try {
+    let action = JSON.parse(
+      String((b.content as { body?: string } | undefined)?.body),
+    )?.contact?.action
+    return /^\/manage\/[^/?]+\/operator\?texts=1$/.test(action)
+      ? action
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+type Confirm = {
+  status?: string
+  error?: string
+  /** the code texted to the number is asked for */
+  code?: boolean
+  done?: boolean
+}
+
+// A proposed contact. A mobile number stays a proposal until the person
+// submits the same optional checkbox the Operator's settings page uses.
+let ContactCard = ({ e: b }: { e: Bundle }): ReactNode => {
+  let press = useContext(Pressing)
+  let [said, say] = useState<Confirm>({})
+  let number = String(
+    (b.operator_contact as { address?: string } | undefined)?.address ?? '',
+  )
+  if (b.verified) return h(Notice, {}, 'Your contact is confirmed.')
+  if (b.cancelled) {
+    return h(
+      Notice,
+      {},
+      'The contact verification request is no longer active.',
+    )
+  }
+  if (number.includes('@')) {
+    return h(Notice, {}, 'Check your email for the contact verification code.')
+  }
+  if (!/^\+1\d{10}$/.test(number)) return null
+  let sent = async (
+    event: { preventDefault(): void; currentTarget: unknown },
+  ) => {
+    event.preventDefault()
+    let form = event.currentTarget as HTMLFormElement
+    let field = (name: string) =>
+      form.querySelector<HTMLInputElement>(`[name=${name}]`)
+    say({ ...said, error: undefined })
+    try {
+      if (!press) {
+        throw new Error('a contact was confirmed on a page that answers none')
+      }
+      let answer = confirmedOf(
+        await press(contactConfirm({
+          contact: b.entity.eid,
+          number,
+          agreed: !!field('agreed')?.checked,
+          code: (field('code')?.value ?? '').trim(),
+        })),
+      )
+      if ('refused' in answer) return say({ ...said, error: answer.refused })
+      if ('pending' in answer) {
+        say({ code: true, status: answer.message })
+        // once the field is shown
+        setTimeout(() => field('code')?.focus())
+        return
+      }
+      say({
+        code: said.code,
+        done: true,
+        status:
+          'Number confirmed. Your Operator can send texts to the confirmed number.',
+      })
+    } catch (error) {
+      globalThis.reportError?.(error)
+      say({ ...said, error: 'The number could not be saved. Try again.' })
+    }
+  }
+  return h(
+    Form,
+    {
+      method: 'dialog',
+      action: oldAction(b),
+      'data-contact-form': '',
+      onSubmit: (event: Parameters<typeof sent>[0]) => void sent(event),
+    },
+    h(Form.Hidden, { name: 'contact', value: b.entity.eid }),
+    h(Form.Hidden, { name: 'number', value: number }),
+    h('p', null, `Text you at ${number}?`),
+    h(
+      Check,
+      null,
+      h(Check.Input, {
+        type: 'checkbox',
+        name: 'agreed',
+        value: 'yes',
+        required: true,
+      }),
+      h('span', null, CONSENT),
+    ),
+    h(
+      Form.Field,
+      { hidden: !said.code, 'data-contact-code': '' },
+      h(Form.Label, null, 'Verification code'),
+      h(Field, {
+        name: 'code',
+        placeholder: '6 digits from your text',
+        inputmode: 'numeric',
+        autocomplete: 'one-time-code',
+        pattern: '[0-9]{6}',
+        maxlength: 6,
+      }),
+    ),
+    h(
+      Button,
+      { type: 'submit', ...said.done ? { disabled: true } : {} },
+      said.code ? 'Confirm number' : 'Agree to texts',
+    ),
+    h(Notice, { role: 'status', 'data-contact-status': '' }, said.status),
+    h(
+      ErrorNotice.Slot,
+      null,
+      h(
+        ErrorNotice,
+        said.error
+          ? { onDismiss: () => say({ ...said, error: undefined }) }
+          : null,
+        said.error,
+      ),
+    ),
+  )
+}
+
 /** The Operator's renderers and the actions its rows offer. */
 export let views: {
   renderers: ComponentRenderer[]
@@ -189,6 +339,13 @@ export let views: {
       'An approval: what it would do, with Approve and Decline while it waits for its person, or how it was answered.',
     schema: { type: 'string', description: 'An approval’s id.' },
     Render: ApprovalCard,
+  }, {
+    view: 'Conversation.Part',
+    match: parse('.operator_contact'),
+    description:
+      'A contact proposed in a conversation: for a mobile number, a form that agrees to texts and takes the code texted to it; otherwise where the contact stands.',
+    schema: { type: 'string', description: 'A proposed contact’s id.' },
+    Render: ContactCard,
   }],
   actions: {
     operator_approval: [act('approve', 'Approve'), act('decline', 'Decline')],
@@ -197,3 +354,6 @@ export let views: {
 
 /** An approval as a line of its person's conversation: its part. */
 export let approvalCard = (b: Bundle): ReactNode => h(ApprovalCard, { e: b })
+
+/** A proposed contact as a line of its person's conversation: its part. */
+export let contactCard = (b: Bundle): ReactNode => h(ContactCard, { e: b })

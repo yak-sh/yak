@@ -154,8 +154,8 @@ Each name below is an export of `@yaks/operator`.
   `operator-voice`, `operator-voice-view`, `operator-speakers`,
   `operator-timing`, `operator-timing-view`, `operator-timing-browser`,
   `operator-activity`, `operator-activity-view`, `operator-reply-view`,
-  `operator-approval-card`, `operator-contact-card`, `operator-copy-browser`,
-  `entry-actions`, `entry-actions-browser`.
+  `operator-approval-card`, `operator-copy-browser`, `entry-actions`,
+  `entry-actions-browser`.
 - What an app's store owes outside itself: `app-relay` (`appRelay`), the effects
   a host runs over that store's door for the workers that claim them, with the
   models, keys and uploads the host lends.

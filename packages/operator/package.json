@@ -177,7 +177,6 @@
     "./operator-aside-browser": "./operator-aside-browser.ts",
     "./operator-box-browser": "./operator-box-browser.ts",
     "./operator-rows": "./operator-rows.ts",
-    "./operator-contact-card": "./operator-contact-card.ts",
     "./operator-api-page": "./operator-api-page.ts",
     "./operator-attachments": "./operator-attachments.ts",
     "./operator-reading": "./operator-reading.ts",

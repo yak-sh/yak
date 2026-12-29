@@ -249,7 +249,7 @@ export let personDoor = (lent: PersonLent): PersonDoor => {
           who: person,
           own: true,
         }),
-      // Its contact card's form (@yaks/operator/operator-contact-card).
+      // Its contact card's form (./views.ts `contactCard`).
       confirm: async ({ contact, number, agreed, code }: Confirming) =>
         (await lent.press()).confirmContact(
           held,

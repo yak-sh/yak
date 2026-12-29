@@ -101,8 +101,7 @@ import {
 } from './operator-source.ts'
 export { cameBy } from './operator-source.ts'
 import { type Details, detailsOf, drawDetails } from './operator-step.ts'
-import { contactCard } from './operator-contact-card.ts'
-import { approvalCard } from './views.ts'
+import { approvalCard, contactCard } from './views.ts'
 import { RECALL_SOURCE, remembered } from './operator-recall.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -1296,18 +1295,6 @@ let proseLine = (b: Bundle): Said | null => {
   return text ? { node: reply(text), text } : null
 }
 
-// A contact the person asked to add: the card that confirms it, and once it
-// is answered, what came of it.
-let contact = (b: Bundle): Said => ({
-  node: b.verified
-    ? h(Notice, {}, 'Your contact is confirmed.')
-    : b.cancelled
-    ? h(Notice, {}, 'The contact verification request is no longer active.')
-    : String(comp(b, 'operator_contact')?.address ?? '').includes('@')
-    ? h(Notice, {}, 'Check your email for the contact verification code.')
-    : contactCard(said(b)),
-})
-
 // How long a call went on, as its line says it.
 let lasted = (seconds: number) =>
   seconds < 60 ? 'under a minute' : `${Math.round(seconds / 60)} min`
@@ -1529,7 +1516,7 @@ let own = (summary: boolean): Kind<Heard>[] => [
       : step
   }),
   kind('.operator_approval', (b) => ({ node: approvalCard(b) })),
-  kind('.operator_contact', contact),
+  kind('.operator_contact', (b) => ({ node: contactCard(b) })),
   kind('.voice_call&!output', onCall),
   kind('.operator_call&!output', onCall),
   kind('.operator_stopped&!result', (b, heard) => {
