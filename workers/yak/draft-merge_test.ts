@@ -5,6 +5,7 @@
 // write they did not see.
 import { equal, ok, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
+import { short } from '@yaks/id'
 import { appStore } from './directory.ts'
 import { merges } from './build-door.ts'
 import type { Env } from './env.ts'
@@ -258,5 +259,30 @@ test('a release keeps the preview branch reachable when storing the row count fa
   await run('app_deploy', { app: 'notes', draft, rows: 'all' })
   equal((await texts())[id], 'kept')
   equal((await dir.app(space, 'notes'))!.version, version)
+  equal(await dir.draftRows(app, draft), null)
+})
+
+test('a released draft is named by its short handle, with or without the #', async () => {
+  let handles = { Seven: short, Eight: (id: string) => short(id).slice(1) }
+  for (let [word, named] of Object.entries(handles)) {
+    let { draft, branch } = await drafted(word, [
+      note(crypto.randomUUID(), 'short'),
+    ])
+    await release()
+    let out = said(
+      await run('app_files', {
+        app: 'notes',
+        op: 'discard',
+        draft: named(draft),
+      }),
+    )
+    ok(out.includes('discarded the 1 row'), out)
+    ok(!(await branches()).includes(branch))
+  }
+  let id = crypto.randomUUID()
+  let { draft } = await drafted('Nine', [note(id, 'merged')])
+  await release()
+  await run('app_deploy', { app: 'notes', draft: short(draft), rows: 'all' })
+  equal((await texts())[id], 'merged')
   equal(await dir.draftRows(app, draft), null)
 })

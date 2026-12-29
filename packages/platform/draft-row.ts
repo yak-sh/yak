@@ -1,4 +1,5 @@
 import { derivedEid } from '@yaks/graph/identity'
+import { BARE, hexOf, SHORT } from '@yaks/id'
 import { commandRef, type RefusalText, refusalWords } from '@yaks/tools/errors'
 
 /** An open draft, including a legacy draft still named by the app row. */
@@ -19,6 +20,38 @@ export type AppDraft = {
    * It stays open, and only a call that names it works in it. Read, never
    * stored. */
   behind?: true
+}
+
+/**
+ * The draft `asked` names: its eid, or the start of it as a `#…` handle or
+ * that handle's hex without the `#`, as a caller copies one. A start two
+ * drafts share names neither.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { namedDraft } from '@yaks/platform/draft-row'
+ * let eid = '5924e22a-f6aa-4aaa-8aaa-aaaaaaaaaaaa'
+ * equal(namedDraft([{ eid }], eid), { eid })
+ * equal(namedDraft([{ eid }], '#5924e22af6'), { eid })
+ * equal(namedDraft([{ eid }], '5924e22af6'), { eid })
+ * equal(namedDraft([{ eid }], '5924'), undefined)
+ * ```
+ */
+export let namedDraft = <D extends Pick<AppDraft, 'eid'>>(
+  drafts: D[],
+  asked: string,
+): D | undefined => {
+  let exact = drafts.find((d) => d.eid == asked)
+  let prefix = SHORT.test(asked)
+    ? hexOf(asked)
+    : BARE.test(asked)
+    ? asked.toLowerCase()
+    : null
+  if (exact || !prefix) return exact
+  let matches = drafts.filter((d) =>
+    d.eid.replaceAll('-', '').startsWith(prefix)
+  )
+  return matches.length == 1 ? matches[0] : undefined
 }
 
 /** A release takes the draft and leaves a way back to its preview rows in

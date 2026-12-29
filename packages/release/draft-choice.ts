@@ -1,6 +1,5 @@
 import { relative } from '@yaks/ui/relative'
 import { type Clock, system } from '@yaks/fp'
-import { hexOf, SHORT } from '@yaks/id'
 import {
   CallError,
   commandRef,
@@ -9,9 +8,10 @@ import {
 } from '@yaks/tools/errors'
 import type { Version } from '@yaks/platform/versions'
 
-import type { AppDraft } from '@yaks/platform/draft-row'
+import { type AppDraft, namedDraft } from '@yaks/platform/draft-row'
 export {
   type AppDraft,
+  namedDraft,
   previewRows,
   previewRowsId,
   restoreDrafts,
@@ -82,31 +82,6 @@ export let crossedPaths = (
  * those a release left behind. */
 export let current = <D extends Draft>(drafts: D[]): D[] =>
   drafts.filter((d) => !d.behind)
-
-/** The draft `asked` names among `drafts`: by its eid, or by a `#…` handle
- * only one of them starts with.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { short } from '@yaks/id'
- * import { namedDraft } from '@yaks/release/draft-choice'
- * let eid = crypto.randomUUID()
- * equal(namedDraft([{ eid }], eid), { eid })
- * equal(namedDraft([{ eid }], short(eid)), { eid })
- * equal(namedDraft([], short(eid)), undefined)
- * ```
- */
-export let namedDraft = <D extends Pick<Draft, 'eid'>>(
-  drafts: D[],
-  asked: string,
-): D | undefined => {
-  if (!SHORT.test(asked)) return drafts.find((d) => d.eid == asked)
-  let prefix = hexOf(asked)
-  let matches = drafts.filter((d) =>
-    d.eid.replaceAll('-', '').startsWith(prefix)
-  )
-  return matches.length == 1 ? matches[0] : undefined
-}
 
 /** A named draft, the caller's only current one, or the app's only current one. */
 let pick = <D extends AppDraft>(

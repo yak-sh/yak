@@ -232,7 +232,7 @@ import {
 import { agentName, instrumentEid } from '@yaks/platform/instrument'
 import { type Id, idOf, unnamed } from '@yaks/platform/listing'
 import type { Payment } from '@yaks/billing/plan-payment'
-import { type AppDraft, withLegacy } from '@yaks/platform/draft-row'
+import { type AppDraft, namedDraft, withLegacy } from '@yaks/platform/draft-row'
 import type { BrowserSession } from '@yaks/identity/browser-session-rows'
 import { emailLine } from '@yaks/identity/signin-rules'
 
@@ -3246,10 +3246,12 @@ export let directoryRows = (rows: {
     // A released draft's preview rows kept on its branch, by the draft's
     // eid (draft-merge.ts `DraftRows`); none once merged or discarded.
     draftRows: async (app: App, draft: string) => {
-      let row = await one(
-        line`.draft_rows.app=${app.eid}&.draft_rows.draft=${draft}`,
-      )
-      return row?.draft_rows ? draftRowsOf(row) : null
+      // `draft_rows.draft` is a string, so no query resolves a short handle of
+      // it: the app's kept rows are matched here.
+      let rows = (await query(line`.draft_rows.app=${app.eid}`))
+        .flatMap((r) => r.draft_rows ? [draftRowsOf(r)] : [])
+      let named = namedDraft(rows.map((r) => ({ eid: r.draft })), draft)
+      return rows.find((r) => r.draft == named?.eid) ?? null
     },
     // The eid of an app's newest write, which names the draft a writer
     // opens (written.ts `modifying`); none before its first.
