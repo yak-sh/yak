@@ -162,11 +162,31 @@ test('query syntax reaches its caller and reports only the grammar and position'
   )
   ok(answer.includes('Try q:'))
   ok(answer.includes('https://yaks.app/docs/querying'))
-  let rows = await heard('graph_query')
+  let rows = (await heard('graph_query')).filter((r) =>
+    r.refusal.code == 'SyntaxError'
+  )
   equal(rows.map((r) => [r.refusal.code, r.content.body]), [[
     'SyntaxError',
     'An operator joins a property and its value with no spaces (character <n>)',
   ]])
+})
+
+test('a comparison refusal gives the caller a retry without keeping the operand', async () => {
+  let operand = '"a private search"'
+  let compared = await agent.call('tools/call', {
+    name: 'graph_query',
+    arguments: { space, app: 'notes', q: `.doc~=${operand}` },
+  })
+  ok(compared.isError)
+  let answer = compared.content[0].text
+  ok(answer.includes(operand))
+  ok(answer.includes('compares a component'))
+  await k.settled()
+  let row = (await heard('graph_query')).find((r) =>
+    r.content.body.includes('compares a component')
+  )
+  ok(row && row.content.body.includes('.doc~=<value>'))
+  ok(!row?.content.body.includes('a private search'))
 })
 
 test('a graph_show miss returns an empty lookup with details only for the caller', async () => {
@@ -184,7 +204,8 @@ test('patch context reaches its caller and is absent from refusal reports', asyn
     r.tool_refusal.space == them.eids[space] && r.refusal.code == 'arguments'
   )
   equal(rows.length, 1)
-  ok(rows[0].content.body.includes('find matched <n> times in notes.txt'))
+  equal(rows[0].content.body, 'find matched <n> times in <path>.')
+  ok(answer.includes('notes.txt'))
   ok(!rows[0].content.body.includes('private line'))
 })
 

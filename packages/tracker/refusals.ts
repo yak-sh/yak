@@ -5,6 +5,7 @@ import { derivedEid, who } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { SHOW_MISSING } from '@yaks/graph/errors'
 import type { Refused } from '@yaks/tools'
+import { fileCause, fileValues, queryValues } from './refusal-values.ts'
 
 export let REFUSAL_READ: string =
   '.counted.report=<report-eid> selects occurrences in yak/platform. ' +
@@ -88,8 +89,16 @@ let HOSTNAME: [RegExp, string] = [
  */
 export let cause = (said: string, tool = ''): string =>
   (tool.startsWith('domain_') ? [HOSTNAME, ...VALUES] : VALUES)
-    .reduce((s, [value, as]) => s.replace(value, as), said)
+    .reduce((s, [value, as]) => s.replace(value, as), privateValues(said, tool))
     .replace(/\s+/g, ' ').trim().slice(0, 300)
+
+let privateValues = (said: string, tool: string) => {
+  if (['app_files', 'app_propose', 'app_test'].includes(tool)) {
+    return fileCause(said)
+  }
+  if (tool == 'graph_query' || tool == 'graph_apply') return queryValues(said)
+  return said
+}
 
 /** Where a refusal happened, as far as its boundary knows. */
 export type Where = {
@@ -99,6 +108,18 @@ export type Where = {
   // The space's slug the refusal's words may name, which a report leaves out
   // of the cause it groups by (`causeOf`) and lists beneath the group.
   slug?: string
+}
+
+let occurrenceCause = (
+  said: string,
+  call: Bundle,
+  tool: string | undefined,
+) => {
+  let words = privateValues(said, tool ?? '')
+  return cause(
+    words === said && tool != 'graph_apply' ? fileValues(words, call) : words,
+    tool,
+  )
 }
 
 /** One occurrence as the platform store keeps it. */
@@ -124,7 +145,7 @@ export let occurrence = (
   content: {
     body: refusal.code == SHOW_MISSING
       ? 'Some requested references name nothing in this store selection.'
-      : cause(refusal.summary ?? refusal.said, tool),
+      : occurrenceCause(refusal.summary ?? refusal.said, call, tool),
   },
 })
 
@@ -141,7 +162,10 @@ let text = (c: Comp | undefined, k: string) =>
  * once whichever space said it. The detail keeps the slug (`letter`). The
  * `yak` of a `yak admin` command stays, even where the space is `yak`. */
 let causeOf = (row: Row) => {
-  let body = text(row.content, 'body')
+  let body = privateValues(
+    text(row.content, 'body'),
+    text(row.tool_refusal, 'tool'),
+  )
   // This summary already has its slug removed. A slug like `trash` or
   // `owner` must not replace a word in the fixed guidance.
   if (body.startsWith('<space> is in the trash — ')) return body
@@ -225,12 +249,10 @@ export let letter = (
       `${rows.length} tool refusals since the last report, grouped by tool, ` +
       'code and cause, the most first. A refusal is not a tracker bug; it ' +
       'can show where a tool should explain what it accepts more clearly. ' +
-      "Each cause is the refusal's words with its values taken out: " +
-      `${
-        VALUES.map(([, as]) => as).filter((as) => as.startsWith('<'))
-          .join(', ')
-      } stand for what the caller sent, and its refusal ` +
-      'named them; nothing kept here holds them.',
+      'Placeholders in a cause show what was removed: <value> is a query operand, ' +
+      '<query> a query, <path> a file path, <space> a space name, <app> an app name, ' +
+      '<hostname> a hostname, <url> a link, <email> an email address, <id> an ID, ' +
+      '<token> a token, <n> a number, and “…” quoted text.',
       ...writer
         ? [
           `The Store wrote this report on Worker version ${writer}. ` +
