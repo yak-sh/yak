@@ -67,8 +67,6 @@ test('a shown task and decision are drawn live where the server left their place
     [...root.querySelectorAll('.Tile_Title')].map((t) => t.textContent),
     ['Print the recipe cards', 'Choose the paper for the printed cards'],
   )
-  Deno.mkdirSync('.scratch', { recursive: true })
-  Deno.writeTextFileSync('.scratch/part.html', root.innerHTML)
   parts.close()
   front.close()
 })
