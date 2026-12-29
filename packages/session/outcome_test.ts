@@ -224,6 +224,28 @@ test('a peek shows the last lines, and refuses what is not a session', async () 
   )
 })
 
+test('a peek says a shown part by its title, never the raw block', async () => {
+  let { g } = host()
+  let shown = mint()
+  await g.apply([
+    { entity: { eid: 's' }, session: {} },
+    { entity: { eid: shown }, task: {}, doc: { title: 'Pack the tent' } },
+    {
+      entity: { eid: 'e1' },
+      entry: { session: 's' },
+      content: {
+        body:
+          `Here:\n\`\`\`show\n${shown}\n\`\`\`\nand\n\`\`\`show\nT-404\n\`\`\``,
+      },
+      output: { source: 's' },
+    },
+  ])
+  let seen = body(await tools.session_peek!(...asked(g, { session: 's' })))
+  assertStringIncludes(seen, 'Pack the tent')
+  assertStringIncludes(seen, '[shows T-404]')
+  assert(!seen.includes('```'), seen)
+})
+
 let peekGraph = host().g
 let [holder, sender, task, knock, notice, unclaimed] = Array.from(
   { length: 6 },

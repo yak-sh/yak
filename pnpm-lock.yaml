@@ -8223,6 +8223,9 @@ importers:
       '@yaks/context':
         specifier: 0.2.43
         version: link:../context
+      '@yaks/doc':
+        specifier: 0.2.43
+        version: link:../doc
       '@yaks/durable-object':
         specifier: 0.2.43
         version: link:../durable-object
@@ -8338,9 +8341,6 @@ importers:
       '@yaks/cli':
         specifier: 0.2.43
         version: link:../cli
-      '@yaks/doc':
-        specifier: 0.2.43
-        version: link:../doc
       '@yaks/goal':
         specifier: 0.2.43
         version: link:../goal

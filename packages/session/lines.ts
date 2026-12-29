@@ -6,7 +6,7 @@
 // from.
 
 import type { Comp } from '@yaks/graph'
-import { partsAs, partWords } from '@yaks/markdown/structural'
+import { type Part, partsAs, partWords } from '@yaks/markdown/structural'
 import { parse } from '@yaks/query/core'
 import {
   type Bundle,
@@ -57,8 +57,14 @@ let preview = (b: Bundle, body: string, ctx: Record<string, unknown>) => {
 /** Shared prose tree; renderers keep metadata structural rather than stripping
  * text. */
 export let entryBody: Rendering = (b, h, ctx) => {
-  // A `show` block draws nothing in a terminal: it is the words that name it.
-  let body = partsAs(textOf(b), (part) => `[shows ${partWords(part)}]`)
+  // A `show` block is what the host drew of its part (`ctx.part`, as
+  // ./peek.ts lends it: the title, status and id of what it names); a host
+  // that read nothing says the words that name it.
+  let drawn = ctx.part as ((part: Part) => string | undefined) | undefined
+  let body = partsAs(
+    textOf(b),
+    (part) => drawn?.(part) || `[shows ${partWords(part)}]`,
+  )
   let first = ctx.full
     ? preview(b, body, ctx)
     : body.split('\n')[0].slice(0, 70)
@@ -154,7 +160,7 @@ let said = passage({
  * context may carry `names` (model or tool eid → name), `anchor` (reads a
  * provider's anchor off an ask entry), and `entries` (the transcript, for
  * `Status`), `full` (entry prose), `maxLines` and `maxChars` (bounds on that
- * prose's preview). In a list
+ * prose's preview), and `part` (a `show` block's part as the host drew it). In a list
  * of answers, words someone said in a transcript are a passage (`words`, the
  * words sought, marks them), any other entry's `Tile` is its line, and a
  * transcript's is its status as the store computed it. A transcript's `Title`

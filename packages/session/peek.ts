@@ -9,14 +9,20 @@ import {
 } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import { human } from '@yaks/id'
-import { line } from '@yaks/query'
-import { render } from '@yaks/text'
+import { type Part, parts, partWords } from '@yaks/markdown/structural'
+import { line, whole } from '@yaks/query'
+import { parse as asked, windowOf } from '@yaks/query/core'
+import type { Registry } from '@yaks/render'
+import { views } from '@yaks/render/views'
+import { views as docViews } from '@yaks/doc/views'
+import { views as taskViews } from '@yaks/task/views'
+import { drawPart, plain, render, tree } from '@yaks/text'
 import { CallError } from '@yaks/tools/errors'
 import { SESSION } from './comp.ts'
 import { sessionViews } from './lines.ts'
 import { ENTRY, OUTPUT } from './native.ts'
 import { entryStatus } from './reach.ts'
-import { ordered } from './state.ts'
+import { ordered, textOf } from './state.ts'
 import { parkedLine } from './wake.ts'
 import { sessionFor } from './who.ts'
 
@@ -38,6 +44,68 @@ let recent = async (graph: Graph, session: string, limit: number) =>
       line`.${ENTRY}.session=${session}&.order=-entry.seq&.limit=${limit}&*`,
     ),
   )
+
+let registry = {
+  renderers: [
+    ...taskViews.renderers,
+    ...docViews.renderers,
+    ...views.renderers,
+  ],
+} as Registry
+
+// How many rows a query's part lists when it names no limit (@yaks/ux `Part`).
+let MOST = 20
+
+// What a part names, read from the graph the session is in. A query the
+// model wrote wrongly, an app's rows and an id nothing holds are no rows.
+let named = async (graph: Graph, part: Part): Promise<Bundle[]> => {
+  try {
+    if ('id' in part) {
+      let [eid] = await addressed(graph, [part.id])
+      return (await graph.get([eid])).filter(alive)
+    }
+    if (!('query' in part) || part.app) return []
+    return await graph.read(whole(
+      windowOf(asked(part.query)).limit != null
+        ? part.query
+        : `${part.query}&.limit=${MOST}`,
+    ))
+  } catch {
+    return []
+  }
+}
+
+/** Each part `entries` show, drawn by @yaks/text through the registry a page
+ * draws a part with: an entity as its id, title and status, a query as a
+ * list of them. Answers what says a part in words, for `entryBody`'s
+ * `ctx.part`. */
+export let partsDrawn = async (
+  graph: Graph,
+  entries: Bundle[],
+): Promise<(part: Part) => string | undefined> => {
+  let { vocab } = graph
+  let ctx: Record<string, unknown> = {
+    id: human(vocab),
+    kind: (b: Bundle) => vocab.kindOf(b),
+    name: (eid: string) => eid,
+    when: (at: string) => at,
+    show: (b: Bundle, view: string) => tree(registry, b, view, vocab, ctx),
+  }
+  let said = new Map<string, string>()
+  await Promise.all(
+    entries.flatMap((b) => parts(textOf(b))).map(async (part) => {
+      let rows = 'bundle' in part ? [] : await named(graph, part)
+      if (!rows.length && !('bundle' in part)) return
+      said.set(
+        partWords(part),
+        plain(
+          drawPart(registry, { ...part, view: 'Part' }, () => rows, vocab, ctx),
+        ),
+      )
+    }),
+  )
+  return (part) => said.get(partWords(part))
+}
 
 let knockTargets = (row: Bundle): string[] => {
   let knock = comp(row, 'knock')
@@ -105,11 +173,13 @@ export let peeked = async (
   let status = await parkedLine(graph, row.entity.eid, row) ??
     (str(comp(row, SESSION)?.status) ||
       await entryStatus(graph, row.entity.eid))
+  let part = await partsDrawn(graph, shown)
   return [
     `${human(graph.vocab)(row)} — ${status}`,
     ...shown.map((b) =>
       render(sessionViews, b, 'Line', graph.vocab, {
         full: true,
+        part,
         ...OUTPUT in b ? PREVIEW.output : PREVIEW.other,
       }, 'plain')
         .trim()
