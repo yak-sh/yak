@@ -14,6 +14,7 @@ import {
   type Expr,
   isNull,
   lit,
+  not,
   oneOf,
   or,
   select,
@@ -80,8 +81,14 @@ export let historyOf = (db: Driver, have: Set<string>, write: boolean) => {
         'journal_field_change',
       )
       : 0
+    let held = (open: boolean) => {
+      let is = eq(col('$to'), lit(0))
+      return gone('content$versions', main(and(of, open ? is : not(is))))
+    }
+    let open = held(true)
     return {
-      versions: gone('content$versions', main(of)),
+      open,
+      versions: open + held(false),
       shapes: have.has(SHAPES)
         ? gone(SHAPES, main(and(of, eq(col('component'), lit('content')))))
         : 0,

@@ -337,3 +337,22 @@ test('refuses a store with an existing branch even when it is trashed', async ()
     'existing branch',
   )
 })
+
+test('a named branch passes only in the trash and with no writes of its own', async () => {
+  let [b] = await now.store.branches!.list()
+  await now.store.branches!.drop(b.id)
+  let go = () => trim(input, db, { write: true, pause: 0, forks: [b.id] })
+  await throws(go, 'holds writes')
+  for (
+    let [from, where] of [
+      ['journal_field', eq(col('change'), val(branchChange))],
+      ['journal_change', eq(col('tx'), val(branchTx))],
+      ['journal_tx', eq(col('id'), val(branchTx))],
+      ['content$versions', eq(col('$branch'), val(b.id))],
+      ['$archetype$versions', eq(col('$branch'), val(b.id))],
+    ] as const
+  ) db.query({ t: 'delete', from, where })
+  equal((await go()).stopped, false)
+  await now.store.branches!.restore(b.id)
+  await throws(go, 'existing branch')
+})

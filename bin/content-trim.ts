@@ -1,14 +1,18 @@
 // T-11335: count or trim main history for transcript and tool text. This
 // rehearsal command only writes to a working copy, never the shared baseline.
-//   deno run -A bin/content-trim.ts <scratch-config> [--write [window]]
+//   deno run -A bin/content-trim.ts <scratch-config> [--write [window [trashed-branch…]]]
 import { blobRead } from '@yaks/blob'
 import { type Clock, sleep, system } from '@yaks/fp'
 import type { Storage } from '@yaks/graph'
 import {
+  and,
+  as,
   catalogue,
   col,
   type Driver,
+  eq,
   gt,
+  left,
   lit,
   oneOf,
   select,
@@ -16,6 +20,7 @@ import {
   val,
 } from '@yaks/sql'
 import type { ArchivedText } from '@yaks/sql'
+import { BRANCH_TRASH, BRANCHES } from '../packages/sqlite/history.ts'
 import { mainTables } from '@yaks/sqlite/physical'
 import { unit } from '../packages/sqlite/unit.ts'
 import type { Vocab } from '@yaks/vocab'
@@ -55,17 +60,56 @@ let checked = (vocab: Vocab, db: Driver) => {
   return have
 }
 
-let noBranches = (db: Driver, have: Set<string>) => {
-  if (
-    have.has('$branch') && db.query(select({
+// A fork reads main's history as of its making, so any branch refuses a write,
+// a trashed one too, since it can be restored. A caller may name branches whose
+// view of this text may go: each must be in the trash and hold no writes. That
+// is read once; a window then checks, under its lock, that each is still in the
+// trash since the same moment, as a restore and another drop would change it.
+let branchesOf = (db: Driver, have: Set<string>, forks: number[]) => {
+  let standing = () =>
+    have.has(BRANCHES)
+      ? db.query(select({
+        cols: [col('id', 'b'), col('fork', 'b'), as(col('at', 't'), 'trashed')],
+        from: table(BRANCHES, 'b'),
+        joins: [
+          left(table(BRANCH_TRASH, 't'), eq(col('id', 'b'), col('id', 't'))),
+        ],
+        order: [col('id', 'b')],
+      }))
+      : []
+  let seen = standing()
+  for (let b of seen) {
+    let id = Number(b.id)
+    if (!forks.includes(id)) continue
+    let wrote = [...have].filter((t) =>
+      t.endsWith('$versions')
+    ).some((t) =>
+      db.query(select({
+        cols: [lit(1)],
+        from: table(t),
+        where: eq(col('$branch'), lit(id)),
+        limit: lit(1),
+      })).length
+    ) || db.query(select({
       cols: [lit(1)],
-      from: table('$branch'),
+      from: table('journal_tx'),
+      where: and(
+        gt(col('id'), val(Number(b.fork))),
+        eq(col('branch'), val(id)),
+      ),
       limit: lit(1),
     })).length
-  ) {
-    throw new Error(
-      'an existing branch (including a trashed one) may read main at its fork',
-    )
+    if (wrote) throw new Error(`branch ${id} holds writes`)
+  }
+  let was = JSON.stringify(seen)
+  return () => {
+    let now = standing()
+    if (now.some((b) => !forks.includes(Number(b.id)) || b.trashed == null)) {
+      throw new Error(
+        'an existing branch (including a trashed one) may read main at its fork',
+      )
+    }
+    if (JSON.stringify(now) != was) throw new Error('a branch changed')
   }
 }
 
@@ -101,6 +145,7 @@ export let trim = async (
     lockMs = 2000,
     clock = { ...system, now: () => performance.now() },
     kept,
+    forks = [],
   }: {
     write?: boolean
     window?: number
@@ -108,6 +153,8 @@ export let trim = async (
     lockMs?: number
     clock?: Clock
     kept?: ArchivedText
+    /** trashed, empty branches whose view of this text may go */
+    forks?: number[]
   } = {},
 ) => {
   if (
@@ -118,6 +165,8 @@ export let trim = async (
     throw new Error('invalid window or lock limit')
   }
   let have = checked(vocab, db)
+  let unread = branchesOf(db, have, forks)
+  let times: number[] = []
   let present = markers.filter((m) => have.has(m))
   let history = historyOf(db, have, write)
   let trash = trashOf(db, vocab, { derived: blobRead(vocab), kept }, write)
@@ -126,6 +175,7 @@ export let trim = async (
     write,
     entities: 0,
     versions: 0,
+    versionsOpen: 0,
     shapes: 0,
     changes: 0,
     fields: 0,
@@ -135,6 +185,9 @@ export let trim = async (
     attributionHeld: 0,
     writersAtRisk: 0,
     windows: 0,
+    p50Ms: 0,
+    p99Ms: 0,
+    over100Ms: 0,
     maxMs: 0,
     stopped: false,
   }
@@ -143,8 +196,9 @@ export let trim = async (
     let attribution = writers(mine, get)
     n.entities += mine.length
     n.trashFilled += trash(mine)
-    let { versions, shapes, changes, fields } = history(mine)
+    let { versions, open, shapes, changes, fields } = history(mine)
     n.versions += versions
+    n.versionsOpen += open
     n.shapes += shapes
     n.changes += changes
     n.fields += fields
@@ -154,6 +208,14 @@ export let trim = async (
     n.attributionHeld += attribution.held
     n.writersAtRisk += attribution.atRisk
     return attribution.patches
+  }
+  let done = () => {
+    let sorted = times.toSorted((a, b) => a - b)
+    let at = (q: number) => sorted[Math.floor(q * (sorted.length - 1))] ?? 0
+    n.p50Ms = at(0.5)
+    n.p99Ms = at(0.99)
+    n.over100Ms = times.filter((t) => t > 100).length
+    return n
   }
   for (let [i, marker] of present.entries()) {
     let skip = [...present.slice(0, i), ...have.has('memory') ? ['memory'] : []]
@@ -165,7 +227,7 @@ export let trim = async (
       if (write) {
         await storage.tx((tx) => {
           locked = clock.now()
-          noBranches(db, have)
+          unread()
           let patches = step(eligible(db, page, marker, skip), tx.get)
           if (patches.length && tx.book!(patches) instanceof Promise) {
             throw new Error('expected a synchronous SQLite writer')
@@ -174,24 +236,25 @@ export let trim = async (
       } else {unit(db, () =>
           step(eligible(db, page, marker, skip), storage.get), 'read')}
       let held = write ? clock.now() - locked : 0
+      times.push(held)
       n.maxMs = Math.max(n.maxMs, held)
       n.stopped = held > lockMs
       if (++n.windows % 1000 == 0) {
-        console.error(JSON.stringify({ ...n, marker, after }))
+        console.error(JSON.stringify({ ...done(), marker, after }))
       }
-      if (n.stopped) return n
+      if (n.stopped) return done()
       if (write && Math.max(pause, held) > 0) {
         await sleep(Math.max(pause, held), undefined, clock)
       }
     }
   }
-  return n
+  return done()
 }
 
 if (import.meta.main) {
-  let [path, flag, size] = Deno.args
-  if (!path || flag && flag != '--write' || Deno.args.length > 3) {
-    throw new Error('usage: <scratch-config> [--write [window]]')
+  let [path, flag, size, ...forks] = Deno.args
+  if (!path || flag && flag != '--write') {
+    throw new Error('usage: <scratch-config> [--write [window [branch…]]]')
   }
   if (Deno.env.get('YAK_AT') || Deno.env.get('YAK_BRANCH')) {
     throw new Error('open the working copy on main')
@@ -223,6 +286,7 @@ if (import.meta.main) {
     let result = await trim(host, db, {
       write,
       kept,
+      forks: forks.map(Number),
       window: size == null ? undefined : Number(size),
     })
     console.log(JSON.stringify(result))
