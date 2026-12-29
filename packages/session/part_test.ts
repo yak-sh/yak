@@ -37,6 +37,12 @@ let vocab = loadVocab([
   contextDoc,
   ...uxDocs,
   ...idDocs,
+  // a page's own word with a property named as a component it lacks
+  {
+    $defs: {
+      reading: { component: true, properties: { lines: { type: 'number' } } },
+    },
+  },
 ], [kernelKeywords, edgeKeywords])
 
 let SESSION = '6f1d2c3a-0000-4000-8000-000000000001'

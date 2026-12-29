@@ -29,6 +29,7 @@ import { entire } from '@yaks/client/named'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { parse } from '@yaks/id'
+import { orderOf, parse as asked, windowOf } from '@yaks/query/core'
 import type { Part as Spec } from '@yaks/markdown'
 import { type HostRegistry, Registry, render } from '@yaks/react'
 import { resolve } from '@yaks/render'
@@ -93,6 +94,25 @@ let one = (id: string): string => {
   return said?.prefix
     ? `.entity.num=${said.num}&.entity.prefix=${said.prefix}&*`
     : `.entity.eid=${id}&*`
+}
+
+// How many rows a part lists when its query names no limit of its own.
+let MOST = 20
+
+// The line a query's part asks: its newest MOST rows where it says neither
+// how many nor in what order, so a broad query never lists all it matches.
+let bounded = (query: string, dated: boolean): string => {
+  try {
+    let q = asked(query)
+    if (windowOf(q).limit != null) return query
+    return [
+      query,
+      dated && !orderOf(q) && '.order=-created.at',
+      `.limit=${MOST}`,
+    ].filter(Boolean).join('&')
+  } catch {
+    return query
+  }
 }
 
 type FoundProps = {
@@ -203,7 +223,9 @@ let Placed = (
   return front
     ? h(Found, {
       front,
-      query: entire(part.query),
+      query: entire(
+        bounded(part.query, !part.app && !!host.vocab.comp('created')),
+      ),
       view,
       listed: true,
       said,

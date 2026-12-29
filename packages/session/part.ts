@@ -37,7 +37,8 @@ let Progress = (props: Given): ReactNode => {
     ...props.e,
     entity: { ...props.e.entity, eid: session },
   } as Bundle
-  let q = asks(session)
+  // a page's graph declares only some of what an entry carries
+  let q = asks(session, (c) => !!vocab.comp(c))
   // a graph that declares no claims or worked tasks has none to name it by
   let none = `.entity.eid=${session}&.${ENTRY}`
   let claim = useRows(front, vocab.comp('claim') ? q.claim : none)

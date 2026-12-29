@@ -10,7 +10,7 @@
 // loads its transcript.
 
 import type { Bundle, Graph } from '@yaks/graph'
-import { type Built, line } from '@yaks/query'
+import { type Built, line, sub } from '@yaks/query'
 import { SESSION } from './comp.ts'
 
 /** The rows a session's name is found from, each answering its query in
@@ -19,13 +19,37 @@ import { SESSION } from './comp.ts'
  * there. */
 export type Read = { claim?: Bundle[]; work?: Bundle[]; first?: Bundle[] }
 
+// What an opening entry may carry beside its place in the session.
+let OPENING = [
+  'content',
+  'output',
+  'notice',
+  'prompt',
+  'call',
+  'result',
+  'reasoning',
+  'stop',
+  'exception',
+  'refusal',
+  'ask',
+  'interrupted',
+  'using',
+  'lines',
+]
+
 /** The bounded reads a session's name is found from, by what {@link Read}
- * holds each answer under. */
-export let asks = (eid: string): Record<keyof Read, Built> => ({
+ * holds each answer under. A graph that declares only some of what an entry
+ * carries says which (`has`), and is asked for no other. */
+export let asks = (
+  eid: string,
+  has: (comp: string) => boolean = () => true,
+): Record<keyof Read, Built> => ({
   claim: line`.claim.session=${eid}&.fields=doc.title&.limit=1`,
   work: line`.worked&.edge.from=${eid}&.fields=edge.to.doc.title&.limit=1`,
-  first:
-    line`.entry.session=${eid}&.order=entry.seq&.limit=12&?content&?output&?notice&?prompt&?call&?result&?reasoning&?stop&?exception&?refusal&?ask&?interrupted&?using&?lines`,
+  first: OPENING.filter(has).reduce<Built>(
+    (q, c) => line`${sub(q)}&?${c}`,
+    line`.entry.session=${eid}&.order=entry.seq&.limit=12`,
+  ),
 })
 
 /** How long a name drawn from words runs before it is cut. */
