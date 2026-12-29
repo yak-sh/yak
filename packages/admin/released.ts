@@ -72,7 +72,7 @@ export let RELEASED: Release[] = [
   {
     dir: 'apps/blog',
     app: 'posts',
-    space: 'yourname',
+    space: 'yak',
     access: 'private',
   },
   {
