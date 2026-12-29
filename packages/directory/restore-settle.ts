@@ -5,7 +5,7 @@
 // read against the providers' receipts before they are applied. Nothing here
 // runs an effect or arms an alarm.
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import type { StoreAddress } from '@yaks/platform/restore'
+import type { StoreAddress } from './restore.ts'
 import { line } from '@yaks/query'
 import { OPEN, READY, results } from '@yaks/tools/result'
 import { cadence, due, next, soonest, wakeOf } from '@yaks/wake'

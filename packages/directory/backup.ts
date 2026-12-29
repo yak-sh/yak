@@ -32,8 +32,8 @@ import {
   workbenchEntries,
 } from '@yaks/sandbox/backup'
 import type { Lending } from '@yaks/sandbox/cloudflare'
-import type { App, Space } from './directory-types.ts'
-import { decode, type Index, META } from './release-index.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
+import { decode, type Index, META } from '@yaks/platform/release-index'
 
 /** What the directory says its apps' files are. */
 export type Naming = {

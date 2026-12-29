@@ -10,7 +10,7 @@ import type { Assembly } from '@yaks/host/assembly'
 import { vocabsOf } from '@yaks/host/vocabs'
 import { type Words, wordsOf } from '@yaks/host/words'
 import { planned } from '@yaks/durable-object/compose'
-import { able, quiet } from '@yaks/platform/space-steps'
+import { able, quiet } from './space-steps.ts'
 
 /** The words `config` names, read without loading any graph facet. */
 export let wordsFor = (
@@ -30,7 +30,7 @@ export let planFor =
   async () => (await planned(config, load, ROLES)())(words)
 
 /** `config` with the Operator's steps, tools and other effects left to its
- * `model` worker (@yaks/platform/space-steps). */
+ * `model` worker (packages/operator/space-steps.ts). */
 export let stepsAway = (config: Config): Config => ({
   ...config,
   workers: { ...config.workers, ...able },

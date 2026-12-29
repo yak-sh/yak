@@ -709,7 +709,7 @@ service = "yak-steps"
 
 # Rings yak-model (model/) for what a space's Operator owes that nobody waits
 # on, and for its steps in the spaces OPERATOR_STEPS_SPACES names
-# (@yaks/platform/space-steps).
+# (packages/operator/space-steps.ts).
 [[services]]
 binding = "SPACE_STEPS"
 service = "yak-model"
@@ -1198,7 +1198,7 @@ service = "yak-steps-staging"
 
 # Rings yak-model (model/) for what a space's Operator owes that nobody waits
 # on, and for its steps in the spaces OPERATOR_STEPS_SPACES names
-# (@yaks/platform/space-steps).
+# (packages/operator/space-steps.ts).
 [[env.staging.services]]
 binding = "SPACE_STEPS"
 service = "yak-model-staging"

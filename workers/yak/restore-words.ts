@@ -1,6 +1,6 @@
 // How a restore opens each staged store file: with the words, search triggers
 // and history the Worker itself would open it with (graph.ts, operator-store.ts).
-import type { StoreAddress } from '@yaks/platform/restore'
+import type { StoreAddress } from '@yaks/directory/restore'
 import { versions } from '@yaks/platform/config'
 import type { Driver } from '@yaks/sql'
 import { type Opts, requirements } from '@yaks/sqlite'

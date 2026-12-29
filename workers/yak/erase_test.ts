@@ -52,7 +52,7 @@ import {
 import { collected } from './erase-testing.ts'
 import { outbox } from '@yaks/directory/erasure-outbox'
 import { omitting } from '@yaks/backup/exclusions'
-import { platformFileFilter } from '@yaks/platform/backup'
+import { platformFileFilter } from '@yaks/directory/backup'
 import { memoryBucket } from '@yaks/blob/memory'
 import { callsPrefix } from '@yaks/model/inference-keys'
 import { directory, ranked } from './directory.ts'

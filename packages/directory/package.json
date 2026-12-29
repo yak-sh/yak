@@ -8,6 +8,8 @@
   ],
   "description": "The directory store for spaces, apps and their shared state: storage configuration, reads, writes and tools.",
   "exports": {
+    "./restore": "./restore.ts",
+    "./backup": "./backup.ts",
     "./journal-move": "./journal-move.ts",
     "./connection-work": "./connection-work.ts",
     "./trash-page": "./trash-page.ts",

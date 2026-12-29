@@ -12,7 +12,7 @@ import {
   platformFileFilter,
   restoredFiles,
 } from './backup.ts'
-import { PLATFORM_STORE } from './names.ts'
+import { PLATFORM_STORE } from '@yaks/platform/names'
 
 export type StoreAddress = {
   kind: 'directory' | 'operator' | 'app' | 'sample' | 'visit' | 'git'

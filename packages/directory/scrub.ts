@@ -1,5 +1,5 @@
 // What was erased after a backup's cut, taken out of what was restored from it
-// (@yaks/platform/restore `scrub`): the directory's rows, one app store's, and
+// (@yaks/directory/restore `scrub`): the directory's rows, one app store's, and
 // which vault rows go with them. A live erase already did the work outside the
 // graph (./erasing.ts), so this only removes rows, saved copies and history.
 //
@@ -22,7 +22,7 @@ import { type Bundle, dead, type Graph } from '@yaks/graph'
 import { falling, purgeEntities } from '@yaks/graph/trash'
 import { keyId } from '@yaks/mail/mail-senders'
 import { isTestAddress } from '@yaks/platform/bots'
-import { ERASABLE } from '@yaks/platform/restore'
+import { ERASABLE } from './restore.ts'
 import { type Built, type Line, line } from '@yaks/query'
 import { sendingKeyId } from '@yaks/resend/domains'
 import { erasure } from '@yaks/store/erasure'

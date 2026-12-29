@@ -17,7 +17,7 @@ import type { Objects } from '@yaks/blob'
 import type { Clock } from '@yaks/fp'
 import { vaultEntries } from '@yaks/d1'
 import type { Namespace } from '@yaks/durable-object/door'
-import { type FilesHost, platformBuckets } from '@yaks/platform/backup'
+import { type FilesHost, platformBuckets } from './backup.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { workbenchEntries } from '@yaks/sandbox/backup'
 import {

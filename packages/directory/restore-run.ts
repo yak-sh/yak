@@ -3,7 +3,7 @@
 // still owed, settle that, then put the stores, vault and workbenches in.
 // It never lifts the hold: promotion is a deploy an owner makes afterwards.
 import type { Inventory, Recovery } from '@yaks/backup'
-import type { StoreAddress } from '@yaks/platform/restore'
+import type { StoreAddress } from './restore.ts'
 import type { LocalWorkspace } from './restore-local.ts'
 import { recoverPlatform, type StagedPlatform } from './restore-platform.ts'
 import {

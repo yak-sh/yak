@@ -291,8 +291,6 @@ its callers use. Three documents only point at another package's words:
   with `versions`, the journal a store that keeps versions adds; `THROUGH` and
   the parts every platform store's config shares (`spine`, `provenance`,
   `machine`, `behind`, …)
-- `journal-move`: `journalPage`, a page of a store's recorded values become
-  versions, which the directory's mover rule takes
 - [@yaks/directory](../directory/README.md) owns the directory configuration,
   local adapter and write fences.
 - `facets`: `facets`, where each `yak/*` plugin a store config names keeps its
@@ -346,63 +344,5 @@ system for another host. `@yaks/platform/vocab` is a JSON document with no
 runtime calls. The routes and graph facets act through what a host lends them,
 and the Store's kernel side is [@yaks/store](../store/README.md)'s.
 
-## Restoring the files
-
-`./backup` leaves out of a restore what was erased after the backup's cut (see
-[Erasures](../backup/README.md#erasures)). Four kinds of address name files:
-
-| kind     | id                                                      | leaves out                                                                    |
-| -------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `app`    | the app's eid                                           | its files, uploads, releases, declarations, model calls and visitors' uploads |
-| `space`  | the space's eid                                         | everything else under the space's handle, and its workbenches                 |
-| `upload` | `erasedUpload(app, sha)` from `@yaks/blob/upload-erase` | one upload in one app, with its sizes and posters                             |
-| `person` | the person's eid                                        | the uploads of visits no app took over                                        |
-
-A space's erasure also names every app erased with it. An app with no address of
-its own had moved to another space, and its files come back. An address that
-names nothing in the backup is harmless.
-
-1. `platformFileFilter(directory, exclusions)`: make it from the staged
-   directory before its erased rows are purged, since those rows say whose each
-   file was.
-2. `restoredFiles(entry, filter)`: the files to put back from each entry. Read
-   every entry through it. `restoreWorkbench` takes `filter.workbench`.
-3. Purge the staged directory (`scrubDirectory`, `@yaks/directory/scrub`) and
-   clean its Git histories (below). Ask `erasedSecrets` for the vault's rows
-   before this, since it reads the rows this removes.
-4. `filter.content(held)`: the keys under `sha/` that only erased apps named.
-   These files are shared by content, so which ones go is known only after every
-   release's index was read. Delete them from the staged bucket before anyone
-   can reach it. `held` answers which ones a Git history still needs.
-
-What no filter leaves out:
-
-- **Git histories.** A space's packs (`<handle>/.git/`) and the objects under
-  `git/` mix its apps' history, so an app erased from a space that stands is
-  still in them. Remove it with `@yaks/git/app-source` and
-  `@yaks/git/app-collect`, as erasing it live does.
-
-An app's hosted model calls are in the `model-receipts` bucket under
-`inference/apps/<app eid>/` (`callsPrefix`, `@yaks/model/inference-keys`), each
-with the artifacts it made. The key alone says whose a call is.
-
-A backup made after an erasure needs no filter. It copies what the bucket holds,
-and a pack that lost a file is made again without it. Shared files an erased app
-named are copied until the daily sweep deletes them, and the restored
-directory's own sweep deletes them again.
-
-## Staging a platform backup
-
-`stagePlatform(copy, target)` (`@yaks/platform/restore`) consumes a verified
-backup in inventory order. Obtain `copy` through `recover` (`@yaks/backup`),
-which rechecks the exclusion witness and expiry after staging and discards
-failed attempts before trying the next night. `stagePlatform` verifies store
-addresses against the directory cut, requires both vault entries and both bucket
-settlements, filters erased material, and asks the target to scrub rows and
-shared files. It answers what the night is missing: stores it lists as not
-copied, and named files already gone. A store absent without a listed reason, or
-a missing directory or Git store, is refused. It does not publish data, arm
-alarms or start effects.
-
-The SQLite-backed target and private namespace importer are documented under
-[Platform backup recovery](../directory/README.md#platform-backup-recovery).
+See [Platform backup recovery](../directory/README.md#platform-backup-recovery)
+for restoring a backup.

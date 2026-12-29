@@ -49,7 +49,8 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/directory](./directory)** composes the directory store, reads and
   writes space and app rows, and serves space and app management tools. It holds
   the Durable Object class every app's store and the directory run in
-  (`./store-object`), over what a host lends it (`./store-lends`).
+  (`./store-object`), over what a host lends it (`./store-lends`). It also
+  inventories platform backups and stages platform recovery.
 - **[@yaks/selling](./selling)** sells through yaks.app: seller accounts, sales,
   purchases of priced apps, giving, fundraising, quotes and refunds.
 - **[@yaks/billing](./billing)** is what a space pays and uses: the month's

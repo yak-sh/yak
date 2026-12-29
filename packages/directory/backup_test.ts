@@ -4,7 +4,7 @@ import { memoryBucket } from '@yaks/blob/memory'
 import type { Sandboxes } from '@yaks/sandbox/cloudflare'
 import { equal, test } from '@yaks/testing'
 import { fileEntries, type Naming } from './backup.ts'
-import type { App, Space } from './directory-types.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 
 let bench = '0'.repeat(64)
 let sandboxes: Sandboxes = {

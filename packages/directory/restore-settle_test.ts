@@ -1,5 +1,5 @@
 import type { Bundle, Comp } from '@yaks/graph'
-import type { StoreAddress } from '@yaks/platform/restore'
+import type { StoreAddress } from './restore.ts'
 import { line } from '@yaks/query'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'

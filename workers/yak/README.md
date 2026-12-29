@@ -123,9 +123,9 @@ rest) and owed embeddings of each app's Store (@yaks/platform/app-steps), all of
 them relayed.
 
 `yak-model` (`model/`) runs the conversation steps, tools and other work of each
-space's Operator (@yaks/platform/space-steps), relayed through the kernel's
-`SpaceSteps` (`space-relay.ts`): each run gets the Operator's store over its
-object's door (@yaks/operator/operator-remote). It is rung through
+space's Operator (packages/operator/space-steps.ts), relayed through the
+kernel's `SpaceSteps` (`space-relay.ts`): each run gets the Operator's store
+over its object's door (@yaks/operator/operator-remote). It is rung through
 `SPACE_STEPS`. An Operator leaves it only the effects nobody waits on (`quiet`),
 such as the day's spend tally, and keeps its conversations' steps, except in the
 spaces `OPERATOR_STEPS_SPACES` names, which leave it those too.

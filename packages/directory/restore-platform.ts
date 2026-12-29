@@ -18,7 +18,7 @@ import {
   type RestoreTarget,
   stagePlatform,
   type StoreAddress,
-} from '@yaks/platform/restore'
+} from './restore.ts'
 import { type Classes, restoreWorkbench } from '@yaks/sandbox/backup'
 import { opened } from '@yaks/secrets/export'
 import { whole } from '@yaks/query'

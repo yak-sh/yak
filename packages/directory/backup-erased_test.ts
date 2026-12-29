@@ -12,7 +12,7 @@ import {
   platformFileFilter,
   restoredFiles,
 } from './backup.ts'
-import type { App, Space } from './directory-types.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
 
 let photo = 'a'.repeat(64), other = 'b'.repeat(64)
 let app = (eid: string, more: object = {}) => ({

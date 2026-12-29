@@ -531,7 +531,7 @@ export type Env = AdSettings & AiBindings & {
   // (@yaks/platform/app-steps). Absent, a store runs its own.
   STEPS?: Fetcher
   // yak-model (model/), rung for what a space's Operator owes that nobody
-  // waits on (@yaks/platform/space-steps `quiet`), and for its conversations'
+  // waits on (packages/operator/space-steps.ts `quiet`), and for its conversations'
   // steps too in the spaces OPERATOR_STEPS_SPACES names by eid, split by
   // commas. Absent, an Operator runs its own.
   SPACE_STEPS?: Fetcher

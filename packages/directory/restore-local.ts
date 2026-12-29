@@ -3,7 +3,7 @@
 // other isolated resources (bucket, vault and workbench namespaces).
 import type { Graph } from '@yaks/graph'
 import { makeTempDir, remove } from '@yaks/file/io'
-import type { StoreAddress } from '@yaks/platform/restore'
+import type { StoreAddress } from './restore.ts'
 import { open, type Opened } from '@yaks/sqlite/db'
 import type {
   StagedPlatform,

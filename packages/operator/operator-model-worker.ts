@@ -1,15 +1,10 @@
-// The `model` worker of every space's Operator (@yaks/platform/space-steps): it
+// The `model` worker of every space's Operator (packages/operator/space-steps.ts): it
 // claims what a conversation owes, and its host runs each
 // (@yaks/directory/relay).
 import { type Relay, relayed } from '@yaks/directory/relay'
 import { type Rung, rung, type Working } from '@yaks/durable-object/rung'
 import type { Load } from '@yaks/host'
-import {
-  able,
-  once,
-  plugins,
-  relayed as RELAYED,
-} from '@yaks/platform/space-steps'
+import { able, once, plugins, relayed as RELAYED } from './space-steps.ts'
 
 let relays = (plugin: string) =>
   Promise.resolve({

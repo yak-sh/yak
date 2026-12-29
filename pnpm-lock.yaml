@@ -6820,9 +6820,6 @@ importers:
       '@yaks/archetype':
         specifier: 0.2.43
         version: link:../archetype
-      '@yaks/backup':
-        specifier: 0.2.43
-        version: link:../backup
       '@yaks/blob':
         specifier: 0.2.43
         version: link:../blob
@@ -6946,9 +6943,6 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
-      '@yaks/sandbox':
-        specifier: 0.2.43
-        version: link:../sandbox
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
