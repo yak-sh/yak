@@ -17,6 +17,8 @@
 // Read transport options on every attempt: secrets can arrive after startup.
 
 import type { Handler, Handlers } from '@yaks/effects'
+import type { Bundle } from '@yaks/graph'
+import { whole } from '@yaks/query'
 import { after } from '@yaks/fp'
 import { waitForSender } from './delivery.ts'
 import type { Host } from '@yaks/host'
@@ -68,11 +70,18 @@ export let effects = (
     if (!row?.person) return undefined
     let { partsDrawn } = await import('./parts.ts')
     let at = options.mentions
+    // This store is the only one a letter's effect holds, so a part that
+    // names an app (`<app>: <query>`) lists this store's rows, read as the
+    // recipient like any other part.
     return await partsDrawn(
       graph,
       body,
       { person: to },
       at ? (eid) => at.replaceAll('{id}', encodeURIComponent(eid)) : undefined,
+      async (person, _app, query) => {
+        let rows = await graph.read(whole(query), { person })
+        return { rows: Array.isArray(rows) ? rows as Bundle[] : [] }
+      },
     )
   })
   let transport = (): Built => {

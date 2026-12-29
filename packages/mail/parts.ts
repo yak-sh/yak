@@ -3,17 +3,29 @@
 // store as the person the words are for and drawn by @yaks/text through the
 // registry a page draws with, as Markdown: an entity as its id, title, status
 // and link, a query as a list of them. Nothing is read with nobody to read as.
+// A part that names an app (`<app>: <query>`) is read through `AppRows`, which
+// the host lends, and drawn in the words that app speaks.
 import type { Bundle, Graph, ReadOpts } from '@yaks/graph'
 import { human, parse } from '@yaks/id'
 import { type Part, partOf, partsAs } from '@yaks/markdown/structural'
 import { whole } from '@yaks/query'
 import { parse as asked, windowOf } from '@yaks/query/core'
 import type { Registry } from '@yaks/render'
+import type { Vocab } from '@yaks/vocab'
 import { drawPart, markdown, tree } from '@yaks/text'
 import type { Part as Drawn } from './md.ts'
 
 /** The store a part is read from. */
 export type Shown = Pick<Graph, 'read' | 'vocab'>
+
+/** The rows of the app named `app` that `query` answers `person`; nothing
+ * where they do not reach it. `vocab` is the words that app speaks, where
+ * they are not the store's own: rows drawn in it carry no link. */
+export type AppRows = (
+  person: string,
+  app: string,
+  query: string,
+) => Promise<{ rows: Bundle[]; vocab?: Vocab } | undefined>
 
 // Imported at the first part, so a text that shows none reads no view.
 let views: Promise<Registry> | undefined
@@ -31,7 +43,7 @@ let registry = (): Promise<Registry> =>
 // How many rows a query's part lists when it names no limit (@yaks/ux `Part`).
 let MOST = 20
 
-// The line a part asks of the store; none for an app's rows or a bundle.
+// The line a part asks of the store it names; none for a bundle.
 let lineOf = (part: Part): string | undefined => {
   if ('id' in part) {
     let said = parse(part.id)
@@ -39,7 +51,7 @@ let lineOf = (part: Part): string | undefined => {
       ? `.entity.num=${said.num}&.entity.prefix=${said.prefix}&*`
       : `.entity.eid=${part.id}&*`
   }
-  if (!('query' in part) || part.app) return undefined
+  if (!('query' in part)) return undefined
   return windowOf(asked(part.query)).limit != null
     ? part.query
     : `${part.query}&.limit=${MOST}`
@@ -51,33 +63,49 @@ let drawn = async (
   found: Part[],
   read?: ReadOpts,
   link?: (eid: string) => string | undefined,
+  app?: AppRows,
 ): Promise<string[]> => {
-  let rows = await Promise.all(found.map(async (part): Promise<Bundle[]> => {
-    if (!read?.person) return []
+  type Read = { rows: Bundle[]; vocab?: Vocab }
+  let reads = await Promise.all(found.map(async (part): Promise<Read> => {
+    if (!read?.person) return { rows: [] }
     // A query its writer wrote wrongly is their own words, not a failure.
     try {
       let line = lineOf(part)
-      let got = line ? await g.read(whole(line), read) : []
-      return Array.isArray(got) ? got as Bundle[] : []
+      if (!line) return { rows: [] }
+      if ('query' in part && part.app) {
+        return await app?.(read.person, part.app, line) ?? { rows: [] }
+      }
+      let got = await g.read(whole(line), read)
+      return { rows: Array.isArray(got) ? got as Bundle[] : [] }
     } catch {
-      return []
+      return { rows: [] }
     }
   }))
-  let { vocab } = g
   let reg = await registry()
-  let ctx: Record<string, unknown> = {
-    id: human(vocab),
-    kind: (b: Bundle) => vocab.kindOf(b),
-    name: (eid: string) => eid,
-    when: (at: string) => at,
-    link,
-    show: (b: Bundle, view: string) => tree(reg, b, view, vocab, ctx),
+  // Rows drawn in another store's words open nowhere in this one.
+  let drawing = (vocab: Vocab, own: boolean) => {
+    let ctx: Record<string, unknown> = {
+      id: human(vocab),
+      kind: (b: Bundle) => vocab.kindOf(b),
+      name: (eid: string) => eid,
+      when: (at: string) => at,
+      link: own ? link : undefined,
+      show: (b: Bundle, view: string) => tree(reg, b, view, vocab, ctx),
+    }
+    return ctx
   }
-  return found.map((part, i) =>
-    markdown(
-      drawPart(reg, { ...part, view: 'Part' }, () => rows[i], vocab, ctx),
+  return found.map((part, i) => {
+    let vocab = reads[i].vocab ?? g.vocab
+    return markdown(
+      drawPart(
+        reg,
+        { ...part, view: 'Part' },
+        () => reads[i].rows,
+        vocab,
+        drawing(vocab, !reads[i].vocab),
+      ),
     )
-  )
+  })
 }
 
 let partsIn = (text: string): Part[] => {
@@ -93,10 +121,11 @@ export let partsSaid = async (
   text: string,
   read?: ReadOpts,
   link?: (eid: string) => string | undefined,
+  app?: AppRows,
 ): Promise<string> => {
   let found = partsIn(text)
   if (!found.length) return text
-  let said = await drawn(g, found, read, link)
+  let said = await drawn(g, found, read, link, app)
   return partsAs(text, (_part, i) => said[i])
 }
 
@@ -107,10 +136,11 @@ export let partsDrawn = async (
   body: string,
   read: ReadOpts,
   link?: (eid: string) => string | undefined,
+  app?: AppRows,
 ): Promise<Drawn | undefined> => {
   let found = partsIn(body)
   if (!found.length) return undefined
-  let said = await drawn(g, found, read, link)
+  let said = await drawn(g, found, read, link, app)
   let by = new Map(found.map((part, i) => [JSON.stringify(part), said[i]]))
   return (info, inner) => {
     let part = partOf(inner, `show ${info}`)

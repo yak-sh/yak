@@ -706,7 +706,7 @@ let noted = {
   entity: { eid: '6f1d2c3a-0000-4000-8000-000000000002' },
   doc: { title: 'Pack the tent' },
 }
-let showing = async (to: string) => {
+let showing = async (to: string, said: string = noted.entity.eid) => {
   let box = stash()
   let asked: unknown[] = []
   let shown = {
@@ -720,14 +720,14 @@ let showing = async (to: string) => {
     sender: { via: 'platform' },
     mentions: 'https://books.example/{id}',
   })
-  let eid = `shows-${to}`
+  let eid = `shows-${to}-${said.length}`
   lent.tx.patch([
     { entity: { eid: 'p-out' }, email: { address: 'out@elsewhere.com' } },
     {
       entity: { eid },
       doc: {
         title: 'Camp',
-        body: 'Here:\n\n```show\n' + noted.entity.eid + '\n```\n\nDone.',
+        body: 'Here:\n\n```show\n' + said + '\n```\n\nDone.',
       },
       mail: { from: 'hello@books.example' },
       deliver: { to },
@@ -754,4 +754,14 @@ test('a letter to nobody of the store shows no part and reads nothing', async ()
   let { text, asked } = await showing('p-out')
   assertEquals(text, 'Here:\n\nDone.')
   assertEquals(asked, [])
+})
+
+test("a part naming an app lists the store's rows its recipient may read", async () => {
+  let { text, asked } = await showing('p-ana', 'camp: .doc')
+  assert(text.includes('Pack the tent'), text)
+  assert(!text.includes('camp:'), text)
+  assertEquals(asked, [{ person: 'p-ana' }])
+  let out = await showing('p-out', 'camp: .doc')
+  assertEquals(out.text, 'Here:\n\nDone.')
+  assertEquals(out.asked, [])
 })
