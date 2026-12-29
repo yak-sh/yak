@@ -8,6 +8,9 @@
 // (@yaks/phone) the same way, so the words a store's addresses are written in
 // are given, and a row of nothing but them is kept. A form's `notify`
 // (@yaks/forms) names whom its letters will go to, so it marks them as well.
+// Where such a row holds more, a title say, its address alone is kept, by
+// `email.private`: titling a row is not choosing to publish an address. An app
+// that means to show one writes `private: false`, and nothing here is marked.
 
 import { type Bundle, type Eid, hook, merged, type Plugin } from '@yaks/graph'
 import { comps } from '@yaks/graph/bundle'
@@ -65,7 +68,23 @@ let listing = (tx: Tx, lists: [comp: string, prop: string][]) =>
       ),
   )
 
-// The `recipient` mark owed to the addresses this batch writes or names, as
+/** The patch that keeps the address of a row a list names, or null: a row that
+ * is only an address is marked `recipient`, and one holding more keeps its
+ * `email` private. A row that already says either way is left. */
+export let keeping = (
+  row: Bundle,
+  addresses: string[] = [EMAIL],
+): Bundle | null => {
+  let { eid } = row.entity
+  let said = (row[EMAIL] as { private?: unknown } | null | undefined)?.private
+  if (row[RECIPIENT] || said === false) return null
+  if (bare(row, addresses)) return { entity: { eid }, [RECIPIENT]: {} }
+  return row[EMAIL] && said == null
+    ? { entity: { eid }, [EMAIL]: { private: true } }
+    : null
+}
+
+// The marks owed to the addresses this batch writes or names, as
 // they will stand once it is written: an address a letter or a list in the
 // batch names, or one in the batch that a stored letter or list names. A store
 // that answers without waiting is not made to wait: a batch that names no
@@ -74,17 +93,18 @@ let marking =
   (addresses: string[], lists: [comp: string, prop: string][]) =>
   (bundles: Bundle[], tx: Tx): Bundle[] | Promise<Bundle[]> => {
     let named = new Set<Eid>(), written = new Set<Eid>()
+    let listed = new Set<Eid>()
     for (let b of bundles) {
       let to = (b[DELIVER] as { to?: unknown } | null | undefined)?.to
       if (typeof to == 'string') named.add(to)
       for (let [comp, prop] of lists) {
         let eids = (b[comp] as Record<string, unknown> | null | undefined)
           ?.[prop]
-        if (Array.isArray(eids)) eids.forEach((eid) => named.add(eid))
+        if (Array.isArray(eids)) eids.forEach((eid) => listed.add(eid))
       }
       if (addresses.some((a) => b[a])) written.add(b.entity.eid)
     }
-    let eids = [...new Set([...named, ...written])]
+    let eids = [...new Set([...named, ...listed, ...written])]
     if (!eids.length) return bundles
     let stored: ReturnType<typeof listing> | undefined
     return after(
@@ -96,18 +116,26 @@ let marking =
               merged,
               held.find((h) => h.entity.eid == eid) ?? null,
             )
-            if (!row || row[RECIPIENT] || !bare(row, addresses)) return marks
-            let mark = (lettered: boolean) =>
-              lettered
-                ? [...marks, { entity: { eid }, [RECIPIENT]: {} }]
-                : marks
-            return named.has(eid) ? mark(true) : after(
+            if (!row) return marks
+            // An app that shows an address on purpose takes back the mark.
+            if (
+              row[RECIPIENT] &&
+              (row[EMAIL] as { private?: unknown } | undefined)?.private ===
+                false
+            ) return [...marks, { entity: { eid }, [RECIPIENT]: null }]
+            let owed = keeping(row, addresses)
+            if (!owed) return marks
+            let mark = (is: boolean) => is ? [...marks, owed] : marks
+            let byList = () =>
+              listed.has(eid) ? mark(true) : after(
+                stored ??= listing(tx, lists),
+                (all) => mark(all.has(eid)),
+              )
+            // A letter keeps only a row that is nothing but its address.
+            if (!owed[RECIPIENT]) return byList()
+            return named.has(eid) || listed.has(eid) ? mark(true) : after(
               pointing(tx, eid),
-              (letters) =>
-                letters.length ? mark(true) : after(
-                  stored ??= listing(tx, lists),
-                  (all) => mark(all.has(eid)),
-                ),
+              (letters) => letters.length ? mark(true) : byList(),
             )
           }),
           (marks) => [...bundles, ...marks],
@@ -121,7 +149,9 @@ let marking =
  * the words an address is written in: `email`, and `phone` where texts go.
  * `lists` are the properties, beside `deliver.to`, that list whom letters will
  * go to, such as a form's `notify`; an address one names is marked whichever of
- * the two is written first.
+ * the two is written first, and one on a row holding more is kept by
+ * `email.private` instead, so the rest of the row stays readable. An address
+ * that says `private: false` is shown on purpose and never marked.
  *
  * ```ts
  * import { graph } from '@yaks/graph'

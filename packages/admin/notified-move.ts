@@ -1,18 +1,18 @@
-// The addresses forms already named in `notify` before that marked them
-// (T-12261): a row that is only an address, which a form emails each sign-up,
-// is kept to the app's owners and editors by `recipient` (@yaks/mail
-// recipient.ts), as one written now is.
-import { bare } from '@yaks/mail'
+// The addresses forms already named in `notify` before a write of one kept them
+// (T-12261, T-12274): a row that is only an address is marked `recipient`, and
+// one holding more keeps its `email` private (@yaks/mail recipient.ts
+// `keeping`), as one written now does.
+import { keeping } from '@yaks/mail'
 import { line as ql } from '@yaks/query'
 import type { Rule } from '@yaks/store/mover'
 
-/** Marks the addresses each form's `notify` names. It writes a mark older
- * releases already read, so it stays out of `BOUNDARIES`. */
+/** Keeps the addresses each form's `notify` names to the app's owners and
+ * editors. It is only rehearsed: jeff/bot shows its own on purpose, and
+ * T-12286 asks whether its rows should. */
 export let notifiedRule: Rule = {
-  mark: 'yak/store/notified/1',
+  mark: 'yak/store/notified/2',
   stores: 'app',
   core: ['form', 'email', 'recipient'],
-  live: 'apps',
   find: ql`.form.notify&.fields=form.notify`,
   move: (row, read) => {
     if (!read) throw new Error('an address is read by its eid')
@@ -20,8 +20,7 @@ export let notifiedRule: Rule = {
     let eids = Array.isArray(notify) ? notify.map(String) : []
     return eids.length
       ? read(ql`.entity.eid=${eids}&.email&!recipient&?*`)
-        .filter((to) => bare(to))
-        .map((to) => ({ entity: { eid: to.entity.eid }, recipient: {} }))
+        .flatMap((to) => keeping(to) ?? [])
       : []
   },
 }

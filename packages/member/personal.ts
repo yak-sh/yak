@@ -18,11 +18,11 @@ import type {
 } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
 import { Denied } from './deny.ts'
-import { asking, top } from './asking.ts'
+import { asking, readable, top } from './asking.ts'
 import { floorsIn, readersIn, shownIn } from './keywords.ts'
 import { type Declared, kept, privacy } from './privacy.ts'
 import type { Personal } from '@yaks/platform/access'
-import { type Level, LEVELS, stands, writes } from './words.ts'
+import { type Floor, type Level, LEVELS, stands, writes } from './words.ts'
 
 export type { Personal }
 
@@ -169,7 +169,11 @@ export let personal = (
       editors.has(name) || PROVENANCE.includes(name) ||
       vocab.comp(name)?.substantive === false
     )
-  let shown = Object.entries(shownIn(vocab))
+  let shown = Object.entries(shownIn(vocab)).map(([name, asked]) => ({
+    name,
+    asked,
+    ask: asking(asked, vocab),
+  }))
   if (floors.some(([, asked]) => typeof asked != 'string') && !kept(vocab)) {
     // Conditions are matched where an entity's privacy is reckoned; a store
     // that keeps none could only read them by hiding the whole component.
@@ -185,7 +189,12 @@ export let personal = (
   // What ownership is read from: those, and the instrument a row was made
   // through.
   let owning = [...owned, 'created']
-  let comps = [...owning, ...floors.map(([name]) => name)]
+  let comps = [
+    ...owning,
+    ...floors.map(([name]) => name),
+    ...shown.filter(({ asked }) => typeof asked != 'string')
+      .map(({ name }) => name),
+  ]
   let entityOwned = entries.filter(([, by]) => by != 'entity')
   // The components that may be kept from this reader: those whose readers'
   // highest floor it does not stand on. One that asks by conditions is kept
@@ -194,13 +203,20 @@ export let personal = (
     asks.filter(({ top }) =>
       !stands(opts.person ?? null, vouched(opts.level), top)
     ).map(({ name }) => name)
-  // The components this reader reads entities without: those `shown` to a
-  // floor it does not stand on.
-  let withheld = (opts: ReadOpts) =>
-    shown.filter(([, f]) =>
-      !stands(opts.person ?? null, vouched(opts.level), f)
-    )
-      .map(([name]) => name)
+  // The components this reader reads entities without, those `shown` to a
+  // floor it does not stand on: the entities it reads one of, and whether an
+  // entity's own row keeps it back.
+  let withheld = (opts: ReadOpts) => {
+    let on = (f: Floor) => stands(opts.person ?? null, vouched(opts.level), f)
+    return shown.flatMap(({ name, asked, ask }) => {
+      let scope = readable(asked, on)
+      let keeps = (row: Bundle) => {
+        let f = ask(row)
+        return !!f && !on(f)
+      }
+      return scope ? [{ name, scope, keeps }] : []
+    })
+  }
   // Whether a row is kept from this reader: by a component asking a floor it
   // does not stand on, or by another person's private one.
   let foreign = (row: Bundle, opts: ReadOpts) =>
@@ -394,14 +410,15 @@ export let personal = (
   let conceal = (
     b: Bundle,
     opts: ReadOpts,
-    aside: string[],
+    aside: ReturnType<typeof withheld>,
     row?: Bundle,
   ): Bundle => {
     let kept = [
       ...entries.flatMap(([name, by]) =>
         by == 'entity' && b.entity.eid != opts.person ? [name] : []
       ),
-      ...aside,
+      ...aside.filter(({ keeps }) => keeps(b) || !!row && keeps(row))
+        .map(({ name }) => name),
     ]
     if (!kept.some((name) => Object.hasOwn(b, name) || row?.[name])) return b
     let out = { ...b }
@@ -434,8 +451,7 @@ export let personal = (
               name,
               and(who ? eq('entity.eid', who) : absent('entity')),
             ]),
-          // Every entity has an `entity`, so no row shows these.
-          ...aside.map((name) => [name, and(absent('entity'))]),
+          ...aside.map(({ name, scope }) => [name, scope]),
         ]),
       }
     },

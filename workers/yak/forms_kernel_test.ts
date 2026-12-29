@@ -643,6 +643,42 @@ test('a public app keeps the address its own letter is for from visitors, and sh
   equal(await asked('.recipient .count', owner.cookie), [200, '{"count":1}'])
 })
 
+test('a public app keeps the address a form notifies from visitors and shows its title, unless the app says the address is public', async () => {
+  let [office, contact] = [crypto.randomUUID(), crypto.randomUUID()]
+  await agent.tool('graph_apply', {
+    app: shown,
+    entities: [
+      {
+        entity: { eid: office },
+        doc: { title: 'Notified office' },
+        email: { address: 'office@example.com' },
+      },
+      {
+        entity: { eid: contact },
+        doc: { title: 'Front desk' },
+        email: { address: 'desk@example.com', private: false },
+      },
+      {
+        entity: { eid: crypto.randomUUID() },
+        form: { notify: [office, contact] },
+      },
+    ],
+  })
+  let count = async (q: string, cookie?: string) =>
+    (await asked(`${q} .count`, cookie))[1]
+  for (let cookie of [undefined, stranger.cookie]) {
+    equal(await count(`.entity.eid=${office}&.doc`, cookie), '{"count":1}')
+    equal(await count(`.entity.eid=${office}&.email`, cookie), '{"count":0}')
+    equal(await count('.email.address=desk@example.com', cookie), '{"count":1}')
+    let row = (await asked(`.entity.eid=${office}&*`, cookie))[1]
+    equal(row.includes('office@example.com'), false)
+  }
+  equal(
+    await count('.email.address=office@example.com', owner.cookie),
+    '{"count":1}',
+  )
+})
+
 // A stranger at a private published app is served its sample
 // (@yaks/visits/visits), and still meets the app's own forms at its form
 // door.

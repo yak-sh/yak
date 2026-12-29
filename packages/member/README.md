@@ -317,9 +317,13 @@ that is no floor and a query that does not parse or tests another component,
 the floor reads an entity wearing it without that component, and a query on it
 finds nothing, while the entity's other components read as they otherwise would.
 A directory keeps what a person ticked on a sign-up form to its editors by
-declaring `interests` `"shown": "editor"` beside a members' `individual`.
+declaring `interests` `"shown": "editor"` beside a members' `individual`. Like
+`readers`, it also takes an object of floors to queries on the component's own
+properties, which keeps the component back only on the entities a query matches:
+@yaks/mail's `email` declares `{"editor": ".email.private=true"}`. Such a query
+is asked in reverse to choose what a reader sees, so it may not use `~=`.
 `shownIn(vocab)` reads the declarations back, and `floored(doc)` reports a
-`shown` that is not a floor.
+`shown` that is neither.
 
 The [person-owned data](#person-owned-data) plugin, `personal(vocab)`, enforces
 both, at the same reads and with the same bypasses. Each external read supplies

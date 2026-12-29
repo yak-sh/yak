@@ -1,4 +1,5 @@
 import { type Bundle, graph } from '@yaks/graph'
+import { type Line, line as ql } from '@yaks/query'
 import { ram } from '@yaks/ram'
 import { equal, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
@@ -34,7 +35,7 @@ test('an address written with its letter, or before it, is marked', async () => 
   equal(await marked([address('a')], [letter]), ['a'])
 })
 
-test('an address a list of recipients names is marked, unless it is more than an address', async () => {
+test('an address a list of recipients names is marked, or kept by itself where its row holds more', async () => {
   let told = async (...batches: Bundle[][]) => {
     let g = graph({
       storage: ram(vocab),
@@ -42,14 +43,19 @@ test('an address a list of recipients names is marked, unless it is more than an
       plugins: [recipients(['email'], [['form', 'notify']])],
     })
     for (let batch of batches) await g.apply(batch)
-    return (await g.read('.recipient')).map((b) => b.entity.eid)
+    let ids = async (q: Line) => (await g.read(q)).map((b) => b.entity.eid)
+    return [await ids(ql`.recipient`), await ids(ql`.email.private=true`)]
   }
   let form: Bundle = { entity: { eid: 'f' }, form: { notify: ['a'] } }
-  equal(await told([address('a'), address('b'), form]), ['a'])
-  equal(await told([address('a')], [form]), ['a'])
-  equal(await told([form], [address('a'), address('b')]), ['a'])
-  equal(await told([{ ...address('a'), individual: {} }, form]), [])
-  equal(await told([form], [{ ...address('a'), individual: {} }]), [])
+  equal(await told([address('a'), address('b'), form]), [['a'], []])
+  equal(await told([address('a')], [form]), [['a'], []])
+  equal(await told([form], [address('a'), address('b')]), [['a'], []])
+  equal(await told([{ ...address('a'), individual: {} }, form]), [[], ['a']])
+  equal(await told([form], [{ ...address('a'), individual: {} }]), [[], ['a']])
+  let shown = { entity: { eid: 'a' }, email: { private: false } }
+  let staff = { ...address('a'), individual: {} }
+  equal(await told([address('a'), form], [shown], [letter]), [[], []])
+  equal(await told([staff, form], [shown], [form]), [[], []])
 })
 
 test('an address no letter is for is not marked', async () => {

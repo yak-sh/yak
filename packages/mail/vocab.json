@@ -144,7 +144,15 @@
           "type": "string",
           "description": "the address itself, canonical (see canon)",
           "index": true
+        },
+        "private": {
+          "$id": "urn:uuid:1fe94a36-05e4-4dc4-91b3-baf5d6d22486",
+          "type": "boolean",
+          "description": "whether the address is kept to an app's owners and editors while the rest of its entity stays readable; the platform writes true when a form's `notify` names an address that says neither, and false shows it on purpose"
         }
+      },
+      "shown": {
+        "editor": ".email.private=true"
       }
     },
     "recipient": {

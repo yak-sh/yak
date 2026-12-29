@@ -79,10 +79,13 @@ and every installed copy has the form.
   for an address that is not the app's, they come from the app's own address.
 - `notify` (a list of eids): who is emailed each sign-up. Each is an entity with
   `email{address}`. For "email me each sign-up", write a row with the person's
-  address, then name it here; either may be written first. Naming a row that is
-  only an address keeps it to the app's owners and editors, even in a `public`
-  app, so it needs no component of your own to hide it. A row that also wears
-  something else, such as `doc`, is read by whoever can read the app.
+  address, then name it here; either may be written first. Naming a row keeps
+  its address to the app's owners and editors, even in a `public` app, so it
+  needs no component of your own to hide it. A row that is only an address is
+  kept whole. One that also wears something else, such as a `doc`, stays
+  readable without its `email`: the platform writes `email.private: true` on it.
+  To show the address on purpose, such as an office's contact, write
+  `email: { address: 'office@example.org', private: false }`.
 - `opens`, `closes` (date-times): the form takes sign-ups from `opens` up to,
   but not at, `closes`.
 - `capacity` (number): how many sign-ups it takes. Cancelled ones, and ones an

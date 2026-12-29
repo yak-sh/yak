@@ -42,12 +42,30 @@
       ]
     },
     "shown": {
-      "description": "The least a reader of this component itself holds: a reader below it reads the entity without this component, while its other components stay as the app's access and their own declarations say. \"person\" is anyone signed in; \"viewer\", \"editor\" and \"owner\" are that level on the app, or more. Absent, whoever reads the entity reads it.",
-      "enum": [
-        "person",
-        "viewer",
-        "editor",
-        "owner"
+      "description": "The least a reader of this component itself holds: a reader below it reads the entity without this component, while its other components stay as the app's access and their own declarations say. \"person\" is anyone signed in; \"viewer\", \"editor\" and \"owner\" are that level on the app, or more. Absent, whoever reads the entity reads it. An object maps floors to queries on the component's own properties instead: an entity's component asks the highest floor whose query it matches, and nothing when it matches none.",
+      "oneOf": [
+        {
+          "enum": [
+            "person",
+            "viewer",
+            "editor",
+            "owner"
+          ]
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "person",
+              "viewer",
+              "editor",
+              "owner"
+            ]
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
       ]
     },
     "permit": {

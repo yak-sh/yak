@@ -726,6 +726,13 @@ A form question whose `fills` is `interests.choices` adds what the person ticked
 to their own `interests`, which their entry shows to the app's editors and
 owners and to no viewer.
 
+`shown` also takes queries on the component's own properties, as `readers` does,
+to keep it back on only some rows. A query may not use `~=` here. With
+`"shown": { "editor": ".contact.private=true" }`, a `contact` that says
+`private: true` is read by editors and owners, and any other by whoever reads
+its row. The platform's `email` works this way (<https://yaks.app/docs/mail.md>,
+"Only the address: `email.private`").
+
 **What a model's turn wrote: `turn`.** A property declared `"stamped": true`
 with `"turn": "talk.villager"` is filled by the store, never by a page: when
 your app's model calls an `apply` command, the store copies that component and

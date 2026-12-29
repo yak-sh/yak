@@ -309,9 +309,16 @@ owners and editors yourself. Declare a component with `"readers": "editor"` in
       email: { address: 'ana@example.com' },
       volunteer: { shift: 'Saturday' } }
 
+**Only the address: `email.private`.** `email: { address, private: true }` keeps
+that row's `email` to the app's owners and editors, and everyone who can read
+the app still reads the rest of the row, such as its title. `private: false`
+says the address is shown on purpose, and the platform then never hides it.
+
 The emails a form sends for a sign-up, and the addresses they go to, are kept by
-the platform too, and so is a row that is only an address once a form's `notify`
-names it (<https://yaks.app/docs/forms.md>).
+the platform too. So is an address once a form's `notify` names it: a row that
+is only an address is kept whole, and on any other row the platform writes
+`private: true` unless you wrote `private: false`
+(<https://yaks.app/docs/forms.md>).
 
 ## Delivery status: `delivered` and `bounced`
 

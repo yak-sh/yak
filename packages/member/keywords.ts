@@ -12,7 +12,8 @@
 // an object of floors to queries asks a floor only of the entities it matches.
 // `shown` asks a floor of whoever reads the component alone: a reader below it
 // reads the entity without the component, as `personal: "entity"` keeps one
-// aspect of a person's entity.
+// aspect of a person's entity; an object of floors to queries keeps it only on
+// the entities it matches.
 // `permit` lets the owner of a stored reference answer with a companion mark,
 // without gaining the declaring row or permission to change its request.
 // `personal` names the owner of a private entity or private person component.
@@ -85,8 +86,8 @@ export let readersIn = (v: Vocab): Record<string, Asked> =>
   said(v, 'readers', askedOf)
 
 /**
- * The floor each component a loaded vocabulary declares `shown` asks of
- * whoever reads it, component → floor.
+ * What each component a loaded vocabulary declares `shown` asks of whoever
+ * reads it, component → a floor, or the queries that choose one.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -101,11 +102,12 @@ export let readersIn = (v: Vocab): Record<string, Asked> =>
  * assertEquals(shownIn(v), { interests: 'editor' })
  * ```
  */
-export let shownIn = (v: Vocab): Floors => said(v, 'shown', floor)
+export let shownIn = (v: Vocab): Record<string, Asked> =>
+  said(v, 'shown', askedOf)
 
 /**
  * Every `floor`, `readers` or `shown` a document declares that is not a floor, or a
- * `readers` condition that is no query of the component, as sentences, the way
+ * condition of either that is no query of the component, as sentences, the way
  * @yaks/vocab's `storable` answers.
  *
  * ```ts
@@ -124,17 +126,17 @@ export let floored = (d: VocabDoc): string[] =>
       'or owner',
     ],
     ...s?.readers === undefined ? [] : askedErrors(name, s.readers),
-    ...s?.shown === undefined || isFloor(s.shown) ? [] : [
-      `${name} is shown to "${s.shown}" — shown is person, viewer, editor ` +
-      'or owner',
-    ],
+    ...s?.shown === undefined ? [] : askedErrors(name, s.shown, 'shown'),
   ])
 
-/** The `readers` conditions that name a property the loaded vocabulary does
+/** The `readers` and `shown` conditions that name a property the loaded vocabulary does
  * not declare, as sentences: what {@link floored} cannot see in a document
  * alone. */
 export let conditioned = (v: Vocab): string[] =>
-  Object.entries(readersIn(v)).flatMap(([name, asked]) => {
+  [
+    ...Object.entries(readersIn(v)),
+    ...Object.entries(shownIn(v)),
+  ].flatMap(([name, asked]) => {
     try {
       asking(asked, v)
       return []
