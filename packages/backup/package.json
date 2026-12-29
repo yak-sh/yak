@@ -32,6 +32,9 @@
     "./service": ["node"]
   },
   "license": "Apache-2.0",
+  "asks": [
+    "Keep an encrypted copy of our records somewhere else every night, and prove it can be restored."
+  ],
   "description": "Bounded, encrypted, versioned backup streams with verified restore.",
   "dependencies": {
     "@yaks/blob": "0.2.43",

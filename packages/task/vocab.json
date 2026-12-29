@@ -446,6 +446,9 @@
     },
     "task_burn": {
       "tool": true,
+      "asks": [
+        "Chart how our to-do list has grown and shrunk over the last month."
+      ],
       "noun": "task",
       "verb": "burn",
       "title": "Chart the burn-down",
