@@ -14,7 +14,7 @@ import { type HostRegistry, Registry } from '@yaks/react'
 import { render } from '@yaks/react/draw'
 import { views as generic } from '@yaks/render/views'
 import { taskDoc } from '@yaks/task/vocab'
-import { cleanup, lend, test, until } from '@yaks/testing'
+import { lend, test, until } from '@yaks/testing'
 import { toolEid } from '@yaks/tools/result'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { type Host, Part, Ux } from '@yaks/ux'
@@ -49,13 +49,12 @@ let line = (n: number, comps: object) => ({
 })
 
 test('a session part says its work and what it is doing, live', async () => {
-  let { window, document } = parseHTML('<main></main>')
-  // Put back when the test ends: a MessagePort dispatches with the global
-  // Event, and React's scheduler posts through one in the files after this.
-  cleanup(lend('document', document))
-  cleanup(lend('Event', window.Event))
-  cleanup(frames((f) => setTimeout(f)))
+  let { document } = parseHTML('<main></main>')
+  using lent = new DisposableStack()
+  lent.defer(lend('document', document))
+  lent.defer(frames((f) => setTimeout(f)))
   let front = client(vocab, [], { vault: false, wireVault: false })
+  lent.defer(() => front.close())
   front.mutate([
     { entity: { eid: LOOK }, tool: { name: 'look', title: 'Look around' } },
     {
@@ -89,6 +88,7 @@ test('a session part says its work and what it is doing, live', async () => {
     renderers: [...generic.renderers, ...parts.renderers],
   }
   let root = document.querySelector('main')!
+  lent.defer(() => render(null, root))
   render(
     h(
       Registry.Provider,
@@ -119,6 +119,4 @@ test('a session part says its work and what it is doing, live', async () => {
     root.querySelector('[role=img]')?.getAttribute('aria-label'),
     'Done',
   )
-  render(null, root)
-  front.close()
 })
