@@ -235,8 +235,9 @@ export let FULL: string =
 /** How a newcomer's space gets past building: the person gives their email. */
 export let KEEP: string =
   'This space is a free build until they keep it, and until then it can ' +
-  'only build. Ask them to type their email into the card above this ' +
-  'chat; once they have, call it again.'
+  'only build. Ask them for their email by showing the sign-in form in ' +
+  'your reply, a `show` block holding {"$signin": {"SignIn": {}}}; once ' +
+  'they have signed in, call it again.'
 
 /** A tool that reaches past building, refused until the newcomer gives their
  * email: the Operator reads its message, and a page asks the person for the
