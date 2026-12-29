@@ -699,3 +699,59 @@ test('a letter one run is sending is not handed over by its other run', async ()
   await Promise.all([first, second])
   assertEquals(sent, 1)
 })
+
+// A letter whose body shows a part, to a person of the store and to an
+// address that is nobody's.
+let noted = {
+  entity: { eid: '6f1d2c3a-0000-4000-8000-000000000002' },
+  doc: { title: 'Pack the tent' },
+}
+let showing = async (to: string) => {
+  let box = stash()
+  let asked: unknown[] = []
+  let shown = {
+    vocab: pooled,
+    read: (_query: unknown, opts: unknown) => {
+      asked.push(opts)
+      return Promise.resolve([noted])
+    },
+  } as unknown as Host['graph']
+  let code = effects({ senders: { platform: box }, graph: shown }, {
+    sender: { via: 'platform' },
+    mentions: 'https://books.example/{id}',
+  })
+  let eid = `shows-${to}`
+  lent.tx.patch([
+    { entity: { eid: 'p-out' }, email: { address: 'out@elsewhere.com' } },
+    {
+      entity: { eid },
+      doc: {
+        title: 'Camp',
+        body: 'Here:\n\n```show\n' + noted.entity.eid + '\n```\n\nDone.',
+      },
+      mail: { from: 'hello@books.example' },
+      deliver: { to },
+    },
+  ])
+  await code.mail_post(
+    { kind: 'created', name: 'deliver', entity: { eid } },
+    lent.tx,
+    lent.write,
+  )
+  return { text: box.last()!.text, asked }
+}
+
+test('a letter says each part its body shows, read as the person it is sent to', async () => {
+  let { text, asked } = await showing('p-ana')
+  assert(text.startsWith('Here:\n\n') && text.endsWith('\n\nDone.'), text)
+  assert(text.includes('Pack the tent'), text)
+  assert(text.includes(`https://books.example/${noted.entity.eid}`), text)
+  assert(!text.includes('```'), text)
+  assertEquals(asked, [{ person: 'p-ana' }])
+})
+
+test('a letter to nobody of the store shows no part and reads nothing', async () => {
+  let { text, asked } = await showing('p-out')
+  assertEquals(text, 'Here:\n\nDone.')
+  assertEquals(asked, [])
+})

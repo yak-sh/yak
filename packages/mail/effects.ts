@@ -22,7 +22,7 @@ import { waitForSender } from './delivery.ts'
 import type { Host } from '@yaks/host'
 import type { Built } from '@yaks/host/senders'
 import type { Options } from './options.ts'
-import type { Sender } from './send.ts'
+import type { Post, Sender } from './send.ts'
 import { cutOff, letterOf, lost, owed, sending } from './send.ts'
 import { stash } from './stash.ts'
 import { post } from './transport.ts'
@@ -50,7 +50,7 @@ export let waiting = (reason: string): Handler => (event, tx, write, attempt) =>
 export let effects = (
   host?:
     | Pick<Host, 'senders'>
-      & Partial<Pick<Host, 'vocab' | 'report' | 'artifacts'>>
+      & Partial<Pick<Host, 'vocab' | 'report' | 'artifacts' | 'graph'>>
     | null,
   options: Options = {},
 ): Handlers => {
@@ -58,6 +58,23 @@ export let effects = (
   let files = host?.artifacts && carries(host.vocab)
     ? { files: filesFrom(host.artifacts) }
     : {}
+  // Each part a letter's body shows, read as the person the letter is sent to:
+  // a recipient who is no person of this store (an outside address) is sent
+  // none, and nothing is ever read with nobody to read as.
+  let graph = host?.graph
+  let parts: Post['parts'] = graph && (async (tx, body, to) => {
+    if (!body.includes('```show')) return undefined
+    let [row] = await tx.get([to])
+    if (!row?.person) return undefined
+    let { partsDrawn } = await import('./parts.ts')
+    let at = options.mentions
+    return await partsDrawn(
+      graph,
+      body,
+      { person: to },
+      at ? (eid) => at.replaceAll('{id}', encodeURIComponent(eid)) : undefined,
+    )
+  })
   let transport = (): Built => {
     let said = options.sender
     if (!said) return { waiting: 'waiting for a configured sender' }
@@ -79,6 +96,7 @@ export let effects = (
         ...(options.internal?.length ? { internal: options.internal } : {}),
         ...(host?.report ? { report: host.report } : {}),
         ...files,
+        ...(parts ? { parts } : {}),
       })
       : waiting(reason!)
     return run(event, tx, write, attempt)

@@ -74,8 +74,11 @@ export type Post = {
   /** how the parts a letter's body shows (its `show` blocks) are said in
    * words: read what the body's parts name from the store, and answer what
    * draws each as Markdown (./md.ts `Part`). The host lends it, since only
-   * the host has a registry; with none, a part is left out of the letter. */
-  parts?: (tx: ReadTx, body: string) =>
+   * the host has a registry; with none, a part is left out of the letter.
+   * `to` is the entity the letter is sent to, whom its parts are read as. A
+   * letter copied to others (`mail.cc`) shows none: they would be sent rows
+   * read as somebody else. */
+  parts?: (tx: ReadTx, body: string, to: string) =>
     | Part
     | undefined
     | Promise<
@@ -379,7 +382,9 @@ export let sending = (
           Promise.all([
             answered ? threadOf(tx, answered) : '',
             mail.public || mail.plain ? undefined : namesOf(tx, body, mentions),
-            mail.public || mail.plain ? undefined : parts?.(tx, body),
+            mail.public || mail.plain || str(mail, 'cc')
+              ? undefined
+              : parts?.(tx, body, recipient),
           ]),
           async ([replyTo, names, part]) => {
             let outgoing = blind(

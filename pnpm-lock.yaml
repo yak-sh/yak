@@ -5295,6 +5295,9 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
+      '@yaks/markdown':
+        specifier: 0.2.43
+        version: link:../markdown
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
@@ -5307,9 +5310,15 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/render':
+        specifier: 0.2.43
+        version: link:../render
       '@yaks/secrets':
         specifier: 0.2.43
         version: link:../secrets
+      '@yaks/task':
+        specifier: 0.2.43
+        version: link:../task
       '@yaks/text':
         specifier: 0.2.43
         version: link:../text
@@ -5338,9 +5347,6 @@ importers:
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
-      '@yaks/task':
-        specifier: 0.2.43
-        version: link:../task
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing
