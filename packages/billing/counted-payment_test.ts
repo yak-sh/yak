@@ -56,14 +56,14 @@ let collect = async (event: Changed, owners: string[], test = false) => {
     stamp: () => Promise.resolve(),
     granting: () => Promise.resolve([]),
   } as unknown as BillingDirectory
-  let plans = { standing: () => 'paying', on: () => false } as Plans
+  let plans = { standing: () => 'paying', on: () => false } as unknown as Plans
   let host = {
     directory: () => dir,
     plans: () => Promise.resolve(plans),
     step: (name, _, about) => steps.push([name, about]),
     told: () => {},
   } satisfies Partial<Billing>
-  await apply(host as Billing, event)
+  await apply(host as unknown as Billing, event)
   return steps.filter((step) =>
     Array.isArray(step) && step[0] == 'plan_payment'
   )
