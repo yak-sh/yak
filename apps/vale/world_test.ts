@@ -155,10 +155,11 @@ test('new ground draws before detail and keeps a worker free while travelling', 
   })
   w.focus.set(128, 5, 128)
   await w.near()
-  let close =
-    wanted(CHUNK, 128, 128, w.fog.far, () => undefined).filter((c) => c.d < 24)
-      .length
-  assert(w.chunks[2] >= close)
+  // The focus stands on a corner, so four chunks touch it.
+  let under = wanted(CHUNK, 128, 128, w.fog.far, () => undefined)
+    .filter((c) => c.d == 0).length
+  assertEquals(under, 4)
+  assert(w.chunks[2] >= under)
   assertEquals(sent.slice(0, 4).every((a) => a.lod == 2), true)
   for (let n = 0; fine.length < 3 && n < 50; n++) await Promise.resolve()
   assertEquals(fine.length, 3)
