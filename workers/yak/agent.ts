@@ -228,12 +228,15 @@ export let { answered, running, sugared } = callsOf<Ctx>({
   news: (ctx, space) => told(ctx.env, space, callNow(ctx.roster?.names)),
   remember: (ctx, session, target) =>
     rememberApp(ctx.env, ctx.person, session, target),
+  rejoins: (ctx, t) =>
+    !!ctx.env.OUTLAST && !!ctx.operatorScope && OPERATOR_OUTLASTS.has(t.name),
   outlast: (ctx, t, args, { call, session, remember }) => {
     let operator = OPERATOR_OUTLASTS.has(t.name) ? ctx.operatorScope : undefined
     let objects = ctx.outlast || operator ? ctx.env.OUTLAST : undefined
     if (!objects || !t.outlasts) return
     let { by, progress } = t.outlasts
     let key = runOf(args, ctx, by?.map((k) => args[k]))
+    let receipt = operator ? call : ctx.receipt
     return elapsed(
       'outlast_wait',
       () =>
@@ -255,7 +258,9 @@ export let { answered, running, sugared } = callsOf<Ctx>({
             ...(session ? { mcpSession: session } : {}),
             ...(ctx.appWork ? { work: ctx.appWork } : {}),
             ...(ctx.talk ? { talk: ctx.talk } : {}),
-            ...(ctx.receipt ? { receipt: ctx.receipt } : {}),
+            // An Operator's call is its own receipt: asked again after a reset
+            // of the Operator's object, it hears the run it started.
+            ...(receipt ? { receipt } : {}),
             ...operator ? { operator } : {},
           },
           progress,

@@ -60,6 +60,9 @@ export type CallingHost<C> = {
   news: (ctx: C, space: Space) => Promise<string>
   /** keep the app a session last worked on */
   remember: (ctx: C, session: string, target: Target) => Promise<void>
+  /** whether a call to the tool, asked again under its own id, hears the run
+   * it already started rather than starting another */
+  rejoins?: (ctx: C, tool: ConnectorTool<C>) => boolean
   /** run a call that may outlast its caller where it can finish, or nothing
    * where it runs in place */
   outlast: (
@@ -323,6 +326,11 @@ export let callsOf = <C extends Calling>(host: CallingHost<C>): Calls<C> => {
           ? answered(invocation, out, call.entity.eid, looks(t, argsOf(call)))
           : []
       },
+    },
+    // A caller that restarted under a resumable call asks for it again: the
+    // object that outlasted the caller answers with the run it kept.
+    ...!t.recover && t.outlasts?.resumable && host.rejoins?.(ctx, t) && {
+      recover: (call) => running(ctx, t)(argsOf(call), call.entity.eid),
     },
   })
 

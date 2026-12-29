@@ -75,6 +75,7 @@ let sites = await seeded({
   pins: site,
   sandbox: [],
   parallel: site,
+  rejoined: site,
   link: site,
   sandboxWait: [],
 })
@@ -1223,6 +1224,82 @@ test('parallel Operator previews return handles and keep each viewport and scree
         'The page was still loading when captured.',
       )
     }
+  } finally {
+    finish.resolve()
+  }
+})
+
+test('an Operator that restarts under a preview hears the run it started, not a second one', async () => {
+  let time = clock(Date.now())
+  let opened = Promise.withResolvers<void>()
+  let finish = Promise.withResolvers<void>()
+  let visits = 0
+  let bindings!: Env
+  let restart = () => {}
+  await lend({
+    BROWSER: {
+      fetch: async () => {
+        visits++
+        opened.resolve()
+        await finish.promise
+        return Response.json({
+          image: 'shot',
+          shots: [],
+          text: 'Map',
+          status: 200,
+          duration: 200,
+          loading: 'complete',
+          console: [],
+          errors: [],
+          dialogs: [],
+          accessibility: { problems: [], review: [] },
+        })
+      },
+    },
+  }, (env) => {
+    bindings = env
+    restart = outlasts(env, { time })
+  })
+  try {
+    let { space, person, cookie, eids } = sites.rejoined
+    let files = await connector(k, cookie).answer('app_files', {
+      space,
+      app: 'site',
+      files: [{ path: 'index.html', content: '<h1>Map</h1>' }],
+    })
+    // The tool as each incarnation of the Operator's object makes it.
+    let preview = async () =>
+      sugared(
+        await operatorContext(
+          bindings,
+          { person },
+          (await k.dir.at(eids[space]))!,
+          () => k.dir,
+        ),
+        TOOLS.find((t) => t.name == 'app_preview')!,
+      )
+    let call = {
+      entity: { eid: mint() },
+      call: {
+        args: { space, app: 'site', draft: files.value?.draft, width: 390 },
+      },
+    }
+    let first = Promise.resolve((await preview()).run(call, undefined!))
+    await Promise.race([
+      opened.promise,
+      first.then((rows) => {
+        throw Error(texts(rows).join('\n'))
+      }),
+    ])
+    let again = (await preview()).recover!(call, undefined!)
+    finish.resolve()
+    let shot = [{ data: 'shot', mime_type: 'image/png' }]
+    assertEquals(imagesIn(await again), shot)
+    assertEquals(imagesIn(await first), shot)
+    restart()
+    let kept = await (await preview()).recover!(call, undefined!)
+    assertEquals(imagesIn(kept), shot)
+    assertEquals(visits, 1)
   } finally {
     finish.resolve()
   }
