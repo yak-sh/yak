@@ -371,7 +371,7 @@ test('the funnel reads each step, a share of the one it follows, and where visit
           Date.parse(SORTED) / 1000
         }), 'home_loaded_untold', blob2)) AS step`,
     )
-    // The window's seven reads start at `since`, the period before ends at
+    // The window's eight reads start at `since`, the period before ends at
     // it, and the days drawn reach back past it.
     assertEquals(
       sql.asked.every((q) => q.includes(`index1 = '${FUNNEL}'`)),
@@ -381,7 +381,7 @@ test('the funnel reads each step, a share of the one it follows, and where visit
       sql.asked.filter((q) =>
         q.includes(`timestamp >= toDateTime(${since.getTime() / 1000})`)
       ).length,
-      7,
+      8,
     )
     assertEquals(
       sql.asked.filter((q) => q.includes('AS day')).length,
@@ -590,6 +590,23 @@ test('a game started on a landing page and each mark of its play is counted unde
       ['played_3m', 'browser', 'games'],
     ],
   )
+  // One start's tap and how its wait ended: a step, the page and a number,
+  // with no country, site or campaign beside them.
+  for (let said of ['tapped 0', 'ready 12.3', 'stopped 4', 'left 99999']) {
+    await post(`/games ${said}`)
+  }
+  assertEquals(
+    views.points.splice(0),
+    ([['tapped', 0], ['ready', 12.3], ['stopped', 4], ['left', 3600]] as const)
+      .map(([how, seconds]) => ({
+        indexes: [FUNNEL],
+        blobs: ['', `play_${how}`, '', '', '', 'browser', '', '', 'games'],
+        doubles: [0, seconds],
+      })),
+  )
+  for (let said of ['ready', 'ready -1', 'ready 1.23', 'ready ada', 'ada 1']) {
+    await post(`/games ${said}`)
+  }
   // Another count of seconds, a page that is no home page, another site's.
   await post('/games 61')
   await post('/pricing 0')

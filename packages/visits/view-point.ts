@@ -101,19 +101,24 @@ export type Taker = 'signed_in' | 'owner_network' | 'untold'
  * newcomer's first app) says only the step and the campaign `came`, the one its
  * taker arrived by (directory.ts `stepper`). A step a test account took
  * (@yaks/platform/bots) says `test` where a view says who asked, so it is
- * counted apart from a person's.
+ * counted apart from a person's. A step with `seconds`, how long a game was
+ * waited for (./funnel-step.ts `played`), says only that number after the
+ * status, its page and who asked in a word: no country, site or campaign.
  */
 export let stepOf = (
   step: string,
   req?: Visited,
-  { button = '', test = false, taker, came = '', page }: {
+  { button = '', test = false, taker, came = '', page, seconds }: {
     button?: string
     test?: boolean
     taker?: Taker
     came?: string
     page?: string
+    seconds?: number
   } = {},
 ): ReturnType<typeof point> => {
+  let client = test ? 'test' : taker ?? (req ? classed(req) : '')
+  if (seconds != null) req = undefined
   let url = req && new URL(req.url)
   let p = point({
     app: FUNNEL,
@@ -122,7 +127,7 @@ export let stepOf = (
     path: url?.pathname ?? '',
     country: req?.cf?.country ?? '',
     from: req && url ? referred(req.headers.get('referer'), url.host) : '',
-    client: test ? 'test' : taker ?? (req ? classed(req) : ''),
+    client,
     status: 0,
   })
   p.blobs.push(
@@ -130,6 +135,7 @@ export let stepOf = (
     clipped(button),
     clipped(page ?? (req ? arrival(req)?.page ?? '' : '')),
   )
+  if (seconds != null) p.doubles.push(seconds)
   return p
 }
 

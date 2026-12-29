@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { passed, play } from './game.js'
+import { passed, play, READY } from './game.js'
 
 test('a mark of play is said once, as the seconds pass it', () => {
   assertEquals(passed(-1, 0), [0])
@@ -49,4 +49,87 @@ test('a tap on the game starts it in place and says so at once, and stopping bri
   }
   assertEquals(root.querySelector('iframe'), null)
   assertEquals(go.hasAttribute('hidden'), false)
+})
+
+let AT = 'https://yourname.yaks.app'
+
+// A page with the game on it, its window, and a clock the test moves.
+let page = (ready = 'data-play-ready') => {
+  let { document } = parseHTML(
+    `<div id=root><div data-play="${AT}/vale/" data-play-name="Mossvale" ${ready}>
+    <div data-play-view><a data-play-go href="${AT}/vale/">Play</a>
+    <span data-play-note></span><span data-play-loading hidden></span></div>
+    <div data-play-bar hidden><button data-play-stop></button></div></div></div>`,
+  )
+  let root = document.getElementById('root')!
+  ;(root.querySelector('[data-play]') as HTMLElement).scrollIntoView = () => {}
+  let said: unknown[][] = [], win = new EventTarget(), at = 0
+  play(root, (...all: unknown[]) => said.push(all), { win, now: () => at })
+  let click = (what: string) =>
+    root.querySelector(what)!.dispatchEvent(
+      new document.defaultView!.Event('click', {
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  return {
+    said,
+    win,
+    after: (ms: number) => at += ms,
+    stop: () => click('[data-play-stop]'),
+    // Starts the game and answers its frame's window.
+    start: () => {
+      click('[data-play-go]')
+      let source = {}
+      Object.defineProperty(root.querySelector('iframe')!, 'contentWindow', {
+        value: source,
+      })
+      return source
+    },
+    says: (source: unknown, origin = AT, type = READY) =>
+      win.dispatchEvent(
+        Object.assign(new Event('message'), { source, origin, data: { type } }),
+      ),
+  }
+}
+
+test('a start is timed to the first word from its own frame that the player can move, once', () => {
+  let p = page(), game = p.start()
+  p.after(1000)
+  p.says({})
+  p.says(game, 'https://other.yaks.app')
+  p.says(game, AT, 'game:loaded')
+  p.after(11_340)
+  p.says(game)
+  p.says(game)
+  p.win.dispatchEvent(new Event('pagehide'))
+  p.stop()
+  assertEquals(p.said, [['tapped', 0], [0], ['ready', 12.3]])
+})
+
+test('stopping and leaving before the player can move are told apart, each once a start', () => {
+  let p = page(), first = p.start()
+  p.after(4000)
+  p.stop()
+  p.win.dispatchEvent(new Event('pagehide'))
+  p.start()
+  p.after(2500)
+  p.says(first)
+  p.win.dispatchEvent(new Event('pagehide'))
+  p.stop()
+  assertEquals(p.said, [
+    ['tapped', 0],
+    [0],
+    ['stopped', 4],
+    ['tapped', 0],
+    ['left', 2.5],
+  ])
+})
+
+test('no wait is counted for a game that does not say when its player can move', () => {
+  let p = page('')
+  p.start()
+  p.win.dispatchEvent(new Event('pagehide'))
+  p.stop()
+  assertEquals(p.said, [[0]])
 })

@@ -7,17 +7,25 @@ import type { ReactElement } from 'react'
 import { Button } from '@yaks/ui'
 import type { Copy } from './words.ts'
 
-/** A game played in place: its name, where it is live, and a picture of it. */
+/** A game played in place: its name, where it is live, a picture of it, and
+ * whether it says when its player can first move (game.js `READY`). Without
+ * `ready` no wait is counted, since every one would read as given up. */
 export type Playable = {
   name: string
   at: string
+  ready?: boolean
   poster: { src: string; width: number; height: number }
 }
 
 export let Play = (
   { copy, play }: { copy: Copy; play: Playable },
 ): ReactElement => (
-  <div className='Home_Play' data-play={play.at} data-play-name={play.name}>
+  <div
+    className='Home_Play'
+    data-play={play.at}
+    data-play-name={play.name}
+    data-play-ready={play.ready ? '' : undefined}
+  >
     <div className='Home_PlayView' data-play-view=''>
       <img
         className='Home_PlayPoster'

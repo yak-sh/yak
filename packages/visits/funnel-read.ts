@@ -14,6 +14,7 @@ import {
   CTAS,
   type Funnel,
   type FunnelFollowed,
+  type FunnelWait,
   SORTED,
   STAGES,
   STEPS,
@@ -33,6 +34,7 @@ let {
   variants,
   apart,
   badges,
+  waits,
   between,
   daily,
   campaignDaily,
@@ -142,6 +144,39 @@ export let bySpace = async (
     .filter((r) => r.n || r.loaded)
     .sort((a, b) => b.n - a.n || b.loaded - a.loaded)
 }
+
+/**
+ * How long waits took, by how each ended, from the count at each number of
+ * seconds: the seconds half of them, and nine in ten, had ended by.
+ *
+ * @example
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { waited } from '@yaks/visits/funnel-read'
+ * let rows = [
+ *   { step: 'play_ready', seconds: 30, n: 1 },
+ *   { step: 'play_ready', seconds: 2.5, n: '3' },
+ *   { step: 'play_left', seconds: 8, n: 1 },
+ * ]
+ * assertEquals(waited(rows), [
+ *   { step: 'play_ready', n: 4, half: 2.5, most: 30 },
+ *   { step: 'play_left', n: 1, half: 8, most: 8 },
+ * ])
+ * ```
+ */
+export let waited = (rows: Record<string, unknown>[]): FunnelWait[] =>
+  [...Map.groupBy(rows, (r) => String(r.step))].map(([step, all]) => {
+    let took = all.map((r) => ({
+      s: Number(r.seconds) || 0,
+      n: Number(r.n) || 0,
+    })).sort((a, b) => a.s - b.s)
+    let n = took.reduce((sum, t) => sum + t.n, 0)
+    let by = (share: number) => {
+      let past = 0
+      return took.find((t) => (past += t.n) >= n * share)?.s ?? 0
+    }
+    return { step, n, half: by(0.5), most: by(0.9) }
+  })
 
 let split = <S extends string>(
   rows: Record<string, unknown>[],
@@ -279,13 +314,15 @@ export let funnel = async (
     shown,
     others,
     followed,
+    ends,
     days,
     byCampaign,
     was,
   ] = await Promise.all([
-    ...[counts, sources, campaigns, buttons, variants, apart, badges].map((
-      q,
-    ) => read(q(since, dataset))),
+    ...[counts, sources, campaigns, buttons, variants, apart, badges, waits]
+      .map((
+        q,
+      ) => read(q(since, dataset))),
     read(daily(drawn, dataset)),
     read(campaignDaily(drawn, dataset)),
     counted ? read(between(earlier, since, dataset)) : undefined,
@@ -302,6 +339,7 @@ export let funnel = async (
       others,
       await bySpace(followed!, spaceOf),
     ),
+    waits: waited(ends!),
     ...was
       ? {
         before: {

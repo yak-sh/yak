@@ -53,7 +53,7 @@ export let step = (
   env: Steps,
   name: Step,
   req?: Request,
-  { button, who, campaign, test, page, kept, taker }: {
+  { button, who, campaign, test, page, kept, taker, seconds }: {
     button?: string
     who?: Who
     campaign?: string
@@ -61,6 +61,7 @@ export let step = (
     page?: string
     kept?: boolean
     taker?: Taker
+    seconds?: number
   } = {},
 ): void => {
   let check = !!req && checked(arrival(req))
@@ -72,6 +73,7 @@ export let step = (
       taker,
       came: campaign,
       page,
+      seconds,
     }), (e) => caught(e, { request: 'funnel write' }))
 }
 
@@ -209,21 +211,41 @@ export let typed = async (
 }
 
 /** Where a landing page's script (@yaks/site home/game.js) posts that the game
- * it opens with was started, and that it is still being played. */
+ * it opens with was started, how the wait for it ended, and that it is still
+ * being played. */
 export let PLAYED = '/api/played'
 
 // The seconds of play a page says, and the step each is.
-let PLAYS: Record<string, Step> = {
-  '0': 'played',
-  '60': 'played_1m',
-  '180': 'played_3m',
-}
+let PLAYS = new Map<string, Step>([
+  ['0', 'played'],
+  ['60', 'played_1m'],
+  ['180', 'played_3m'],
+])
+
+// What a page says of one start of the game, each with the seconds since the
+// tap: the tap itself, then the one way the wait for it ended.
+let WAITS = new Map<string, Step>([
+  ['tapped', 'play_tapped'],
+  ['ready', 'play_ready'],
+  ['stopped', 'play_stopped'],
+  ['left', 'play_left'],
+])
+
+// The longest wait kept as it was: an hour, past which it says only that.
+let LONGEST = 3600
+
+// The seconds a page says a wait took, to a tenth, or nothing it could be.
+let waited = (said = '') =>
+  /^\d{1,9}(\.\d)?$/.test(said) ? Math.min(LONGEST, Number(said)) : undefined
 
 /**
  * Count a game started in place on a landing page, and how long it was
  * played: a browser's post, from a page of ours, of the page's own path and
  * the seconds played so far, sent as the game starts and once at each of a
- * minute and three minutes of the page showing it. It says nothing of who
+ * minute and three minutes of the page showing it. A page whose game says when
+ * its player can move also posts each start (`/games tapped 0`) and how its
+ * wait ended (`/games ready 12.3`), kept as a step, a page and that number
+ * (./view-point.ts `stepOf`). It says nothing of who
  * played or what they did. Apart when it is no stranger's; any other post is
  * answered alike and counts nothing.
  */
@@ -234,10 +256,11 @@ export let played = async (
   if (req.method != 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 })
   }
-  let [path = '', seconds = ''] = (await req.text()).slice(0, 96).split(' ')
-  let page = homeAt(path, mount), name = PLAYS[seconds]
+  let [path = '', said = '', took] = (await req.text()).slice(0, 96).split(' ')
+  let page = homeAt(path, mount), seconds = waited(took)
+  let name = seconds == null ? PLAYS.get(said) : WAITS.get(said)
   if (page && name && ours(req, env)) {
-    step(env, name, req, { page: page.name, taker: await taker(req) })
+    step(env, name, req, { page: page.name, taker: await taker(req), seconds })
   }
   return new Response(null, { status: 204 })
 }

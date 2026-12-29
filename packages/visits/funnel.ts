@@ -176,6 +176,19 @@ export let signupSourceFacts = (
   ['First apps', String(counts.apps)],
 ]
 
+/** How long the waits for a game that ended one way took, in seconds: half
+ * took `half` or less, and nine in ten `most` or less. */
+export type FunnelWait = {
+  step: string
+  n: number
+  half: number
+  most: number
+}
+
+/// waitSays({ step: 'play_ready', n: 8, half: 4.2, most: 11 }) -> 'half within 4.2 s, nine in ten within 11 s (8 counted)'
+export let waitSays = ({ n, half, most }: FunnelWait): string =>
+  `half within ${half} s, nine in ten within ${most} s (${n} counted)`
+
 export type Funnel = {
   /** Where the window starts, as an ISO time; it runs to now. */
   since: string
@@ -200,6 +213,9 @@ export type Funnel = {
   badges?: FunnelFollowed[]
   badgeReferrals?: BadgeReferralCount[]
   signupSources?: SignupSourceCounts[]
+  /** How long people waited for a game a landing page opens with, by how the
+   * wait ended. A Worker older than these has none. */
+  waits?: FunnelWait[]
   /** Each step's count over the period before this one, as long as it, where
    * the funnel had counted that far back (./funnel-read.ts `BEGAN`). */
   before?: { since: string; steps: Record<string, number> }
@@ -338,6 +354,11 @@ export let funnelLines = (f: Funnel): string[] => {
       : [],
     `People since ${f.since}:`,
     ...f.steps.map(count),
+    ...group(
+      'Seconds from tapping Play:',
+      f.waits ?? [],
+      (w) => `  ${waitOf(w)}: ${waitSays(w)}`,
+    ),
     ...f.trials ? tallyLines(f.trials, f.since) : [],
     ...group(
       'Came to the home page from:',
@@ -432,6 +453,25 @@ export let STEPS = [
     say: 'Games started on a landing page',
     of: 'home_loaded',
   },
+  // Each start, a page's second as well as its first, and how the wait for the
+  // game ended (home/game.js `waiting`). A start with none of the three is one
+  // still waiting, or a page that ended before it could say.
+  { name: 'play_tapped', say: 'Times Play was tapped' },
+  {
+    name: 'play_ready',
+    say: 'Waits for a game that ended with the player able to move',
+    of: 'play_tapped',
+  },
+  {
+    name: 'play_stopped',
+    say: 'Waits for a game stopped before the player could move',
+    of: 'play_tapped',
+  },
+  {
+    name: 'play_left',
+    say: 'Pages left before the player could move',
+    of: 'play_tapped',
+  },
   { name: 'played_1m', say: 'Games played for a minute', of: 'played' },
   { name: 'played_3m', say: 'Games played for three minutes', of: 'played' },
   {
@@ -490,6 +530,10 @@ export let STEPS = [
 ] as const
 
 export type Step = typeof STEPS[number]['name']
+
+/** What a wait's step is called. */
+export let waitOf = (w: FunnelWait): string =>
+  STEPS.find((s) => s.name == w.step)?.say ?? w.step
 
 /** A stranger's way, stage by stage, each one step, and the stage it is a
  * share of: a visit to the home page, then by either of two doors, a build

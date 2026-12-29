@@ -45,6 +45,8 @@ import {
   TYPED_SINCE,
   UNTOLD,
   untold,
+  waitOf,
+  waitSays,
 } from './funnel.ts'
 import { ADMIN } from '@yaks/platform/routes'
 import { NOT_ON } from '@yaks/dashboard/visit-counts'
@@ -113,6 +115,10 @@ let counts = (f: Funnel) =>
             : ` · ${pct(s.share)} of ${of(s.name)}`
         }`,
       ]),
+    ),
+    section(
+      'Seconds from tapping Play',
+      f.waits?.map((w) => [waitOf(w), waitSays(w)]),
     ),
     section(
       'Came to the home page from',

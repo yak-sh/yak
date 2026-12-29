@@ -13,6 +13,8 @@ export let BUTTON: string = 'blob8'
 export let VARIANT: string = 'blob9'
 export let VISITOR: string = 'blob10'
 export let SOURCE: string = 'blob11'
+// How long a wait took, in seconds, on a step that times one.
+export let SECONDS: string = 'double2'
 
 // A blob is capped rather than trusted: a path is whatever the visitor typed,
 // and 16 KB is the budget for all six of them together.

@@ -1,6 +1,14 @@
 // Analytics Engine SQL for the sign-up and publishing funnel.
 import { COUNT } from './analytics-engine.ts'
-import { BUTTON, CAMPAIGN, CLIENT, FROM, SLUG, VARIANT } from './view-point.ts'
+import {
+  BUTTON,
+  CAMPAIGN,
+  CLIENT,
+  FROM,
+  SECONDS,
+  SLUG,
+  VARIANT,
+} from './view-point.ts'
 import { DATASET, TOP } from './view-queries.ts'
 import { interval } from '@yaks/sql/analytics'
 import {
@@ -151,6 +159,7 @@ type Queries =
     | 'variants'
     | 'buttons'
     | 'badges'
+    | 'waits'
     | 'daily'
     | 'campaignDaily',
     Read
@@ -269,6 +278,17 @@ export let queries = (
       limit: lit(TOP * FOLLOWS.length),
     })
 
+  // How a wait for a game can end.
+  let ENDS = ['play_ready', 'play_stopped', 'play_left'] as const
+
+  /** How many waits for a game ended each way after each number of seconds. */
+  let waits = (since: Date, dataset = DATASET) =>
+    select({
+      cols: [as(STEP, 'step'), as(col(SECONDS), 'seconds'), N],
+      ...over(since, dataset, people, among(STEP, ENDS.map(lit))),
+      group: [col('step'), col('seconds')],
+    })
+
   let between = (since: Date, until: Date, dataset = DATASET) =>
     select({
       cols: [as(STEP, 'step'), ONCE],
@@ -301,6 +321,7 @@ export let queries = (
     variants,
     buttons,
     badges,
+    waits,
     between,
     daily,
     campaignDaily,

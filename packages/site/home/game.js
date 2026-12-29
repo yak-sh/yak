@@ -11,6 +11,9 @@
 // game was started, and that it is still being played a minute and three
 // minutes on, timed only while the page shows. It sends the page's path and
 // those seconds, and nothing of the browser or the person.
+//
+// Where the game says when its player can first move (`data-play-ready`), the
+// page also counts each start and the one way its wait ended (`waiting`).
 
 /** The seconds of play the page says. */
 export let MARKS = [0, 60, 180]
@@ -22,14 +25,52 @@ let sent = (root) => {
   let doc = root.ownerDocument
   let at = doc.querySelector('script[data-yak-at]')?.dataset.yakAt || '/'
   let to = new URL(`${at}api/played`, location.href).href
-  return (seconds) => {
-    let body = `${location.pathname} ${seconds}`
+  return (...said) => {
+    let body = [location.pathname, ...said].join(' ')
     navigator.sendBeacon?.(to, body) ||
       fetch(to, { method: 'POST', body, keepalive: true }).catch(() => {})
   }
 }
 
-export let play = (root, say) => {
+/** What a game posts to the page around it, once, when its player can first
+ * move: `parent.postMessage({ type: 'game:ready' }, 'https://yaks.app')`. */
+export let READY = 'game:ready'
+
+/** Count one start of the game in `frame`: that it was tapped, then the first
+ * of these to happen, with the seconds since the tap: the game said it is
+ * `ready`, the person `stopped` it (the function returned), or the page was
+ * `left`. Only this frame's own window, at the game's own `origin`, can say it
+ * is ready. A page put away without a `pagehide`, as when a phone ends the
+ * browser, says no ending: its start stays a tap with none. */
+export let waiting = (frame, { origin, say, win, now }) => {
+  let from = now(), open = true
+  let end = (how) => {
+    if (!open) return
+    open = false
+    win.removeEventListener('message', heard)
+    win.removeEventListener('pagehide', left)
+    say(how, Math.round((now() - from) / 100) / 10)
+  }
+  let left = () => end('left')
+  let heard = (e) => {
+    if (
+      e.source == frame.contentWindow && e.origin == origin &&
+      e.data?.type == READY
+    ) end('ready')
+  }
+  win.addEventListener('message', heard)
+  win.addEventListener('pagehide', left)
+  say('tapped', 0)
+  return () => end('stopped')
+}
+
+/** @param {Element} root @param {(...said: any[]) => void} [say]
+ * @param {{ win?: EventTarget, now?: () => number }} [on] */
+export let play = (
+  root,
+  say,
+  { win = globalThis, now = () => performance.now() } = {},
+) => {
   let stage = root.querySelector('[data-play]')
   if (!stage) return
   say ??= sent(root)
@@ -39,7 +80,7 @@ export let play = (root, say) => {
   let note = stage.querySelector('[data-play-note]')
   let loading = stage.querySelector('[data-play-loading]')
   let bar = stage.querySelector('[data-play-bar]')
-  let frame, clock, seconds = -1
+  let frame, clock, stopped, seconds = -1
 
   // A second of play is a second the page showed the game.
   let tick = () => {
@@ -50,6 +91,8 @@ export let play = (root, say) => {
 
   let stop = () => {
     clearInterval(clock)
+    stopped?.()
+    stopped = undefined
     frame?.remove()
     frame = undefined
     delete stage.dataset.playing
@@ -73,6 +116,10 @@ export let play = (root, say) => {
       frame?.focus()
     }, { once: true })
     frame.src = stage.dataset.play
+    if ('playReady' in stage.dataset) {
+      let { origin } = new URL(stage.dataset.play)
+      stopped = waiting(frame, { origin, say, win, now })
+    }
     view.append(frame)
     stage.scrollIntoView({ block: 'start' })
     // Each mark is said once a page, however often the game is started.
