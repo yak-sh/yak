@@ -98,9 +98,13 @@ export let operator = (): OperatorDoor => ({
         }
         opening ??= presentation(req)
         try {
+          // The space's accounting takes one submission a call, and a trial's
+          // request is sent again when it times out or the network fails.
+          await req.onSubmit?.()
           let answered = await without(() =>
             model({
               ...req,
+              onSubmit: undefined,
               model: o.name,
               effort: o.effort,
               web: false,

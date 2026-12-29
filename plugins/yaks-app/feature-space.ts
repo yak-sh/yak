@@ -22,6 +22,10 @@ let guarded: typeof fetch = (input, init) => {
     ? outside(req)
     : Promise.reject(new TypeError(`A trial space cannot reach ${origin}`))
 }
+// Set once, before any kernel opens: each kernel's router (workers/yak
+// endpoints.ts) goes over it and sends what it does not route here. Set again
+// over a router, the two would call each other without end.
+globalThis.fetch = guarded
 
 // The platform packages an app's compile links, built from this checkout.
 let packed = async (): Promise<Record<string, string>> => {
@@ -55,10 +59,6 @@ let built: Promise<Record<string, string>> | undefined
 
 /** Runs a sitting's work, which reaches nothing outside its kernel. */
 export let within = <T>(work: () => Promise<T>): Promise<T> => {
-  if (globalThis.fetch != guarded) {
-    outside = globalThis.fetch
-    globalThis.fetch = guarded
-  }
   return sealed.run(true, work)
 }
 
