@@ -19,6 +19,14 @@ import { sittingSpace, within, without } from './feature-space.ts'
 let { handleChannels } = await import('../../workers/yak/channels-host.ts')
 let { operating } = await import('../../workers/yak/operator-lent.ts')
 
+// A script's `fs` sends a file's bytes; what it wrote is scored as text.
+let written = (args: string): { content?: string } => {
+  let { op, base64 } = JSON.parse(args)
+  return op == 'write' && typeof base64 == 'string'
+    ? { content: new TextDecoder().decode(Uint8Array.fromBase64(base64)) }
+    : {}
+}
+
 // A script's calls are the Operator's choices too, and no transcript entry
 // holds them, so they are heard as the script makes them.
 let scripts = (heard: Action[]) => {
@@ -46,7 +54,10 @@ let scripts = (heard: Action[]) => {
         ...file
           ? {
             file: (app, args) =>
-              hear('app_files', args, () => file(app, args), { app }),
+              hear('app_files', args, () => file(app, args), {
+                app,
+                ...written(args),
+              }),
           }
           : {},
       },
