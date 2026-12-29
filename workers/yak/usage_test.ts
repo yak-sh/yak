@@ -47,7 +47,7 @@ import { sweep } from './usage-testing.ts'
 import { holding } from '@yaks/billing/space-held'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
-import { preparedPlatform as platform } from './testing.ts'
+import { kernelTime, preparedPlatform } from './testing.ts'
 import { meta } from './speaks.ts'
 import type { Vars } from './env.ts'
 import type { Host } from '@yaks/platform/host'
@@ -380,6 +380,14 @@ test('bytes read as a person says them', () => {
 // The ceilings, at the seam every door reads (T-32758).
 let NOW = new Date('2026-09-15T12:00:00Z')
 let FREE_MONTH = monthlyBudget('free', monthOf(NOW))
+
+// The directory reads the meter itself each hour on its kernel's clock. It
+// stands at `NOW`, so no hour turning on the machine's clock adds a reading.
+let platform = (secret: string, vars: Vars = {}) =>
+  preparedPlatform(secret, {
+    CLOCK: { ...kernelTime, now: () => NOW.getTime() },
+    ...vars,
+  })
 
 let space = (meter: Partial<Meter> = {}, tier: Tier | null = null): Space => ({
   eid: 'e1',

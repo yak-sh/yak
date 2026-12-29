@@ -4,7 +4,7 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { type Hour, type Usage, warning } from '@yaks/billing/usage-alert'
 import { API } from '@yaks/cloudflare/analytics'
 import { sweep } from './usage-testing.ts'
-import { platform } from './testing.ts'
+import { kernelTime, platform } from './testing.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 
@@ -117,6 +117,8 @@ test('a spike of visits through the Workers is a letter before it is money', () 
 
 test('hourly account alert is mailed once and kept on the wake row', async () => {
   let p = platform('account usage alert', {
+    // The directory's own hourly reading never comes due among these.
+    CLOCK: { ...kernelTime, now: () => +at(10) },
     CF_ACCOUNT: 'account',
     CF_ANALYTICS_TOKEN: 'read-only',
     CF_BILLING_DAY: '5',
