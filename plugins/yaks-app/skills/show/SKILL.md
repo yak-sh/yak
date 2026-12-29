@@ -31,3 +31,5 @@ read the row. The block holds only the id or the query, never the row's words.
 
 Parts draw in the chat on a screen. By text, mail or on a call the block arrives
 as it is written.
+
+The rest of the guide is at <https://yaks.app/docs.md>.

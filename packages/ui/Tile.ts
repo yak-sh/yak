@@ -121,7 +121,7 @@ export let specimens = (): Specimen[] => [
     'Tile, Id, Kind, Title, Note, Count',
     h(
       Tile,
-      { href: '#tile' },
+      { href: '#' },
       h(Id, {}, 'T-45488'),
       h(Kind, {}, 'task'),
       h(Title, {}, 'Inspect the data model'),
@@ -140,7 +140,7 @@ export let specimens = (): Specimen[] => [
     'Tile, Title-wrap, Sub-wrap',
     h(
       Tile,
-      { href: '#topic' },
+      { href: '#' },
       h(Title, { mod: 'wrap' }, 'Vehicle maintenance'),
       h(
         Sub,

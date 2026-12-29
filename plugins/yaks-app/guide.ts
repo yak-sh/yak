@@ -77,6 +77,7 @@ export let PAGES: Page[] = [
   'clipping',
   'library',
   'sharing',
+  'show',
   'home',
   'mail',
   'texts',

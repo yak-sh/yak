@@ -469,6 +469,9 @@ browser a store of its own, and installing keeps what they made there
 Deeper: <https://yaks.app/docs/sharing.md> — access, members, roles, publishing,
 installing, pinning.
 
+Deeper: <https://yaks.app/docs/show.md> — the `show` block, which draws a task,
+decision or list inside an Operator's reply.
+
 ## Email
 
 Every app has a mailbox at `<space>.<app>@yaks.app`. Mail in both directions is
