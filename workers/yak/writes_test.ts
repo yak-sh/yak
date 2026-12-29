@@ -32,6 +32,10 @@ import { keyed } from '@yaks/store/write-log'
 
 let NAME = 'ada/notes'
 
+// The SQL adapter still passes the refusal to Store, but need not log an
+// unexplained engine error for a failure the fixture deliberately injects.
+let injected = (message: string) => new Error(message, { cause: 'injected' })
+
 // One object's storage, and a way to wake it again over the same rows, on
 // `time` when the case moves its own.
 let object = (time?: Time) => {
@@ -104,7 +108,7 @@ let poisoned = (o: ReturnType<typeof object>, word: string, stays = false) => {
     let hit = titling(query, bindings, word)
     down ||= stays && hit
     if (hit || down) {
-      throw new Error('SQLITE_IOERR: disk I/O error')
+      throw injected('SQLITE_IOERR: disk I/O error')
     }
     return exec.call(sql, query, ...bindings)
   }
@@ -708,7 +712,7 @@ test('receipt insertion failure rolls back the mutation and keeps replayable inp
       broken && /^insert into "yak_writes"/i.test(query) &&
       query.includes("'applied'")
     ) {
-      throw new Error('SQLITE_IOERR: receipt failure')
+      throw injected('SQLITE_IOERR: receipt failure')
     }
     return exec.call(sql, query, ...bindings)
   }

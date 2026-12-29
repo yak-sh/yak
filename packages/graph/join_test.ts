@@ -184,3 +184,13 @@ test('match narrowing keeps intrinsic ids without admitting undeclared paths', (
   assertEquals(asked(present, vocab), present)
   assertEquals(asked(present, bare), null)
 })
+
+test('a match through a reference drops only absent words the host lacks', () => {
+  assertEquals(asked(match('.result.call.person'), vocab), null)
+  assertEquals(
+    asked(match('.result !result.call.process'), vocab),
+    match('.result'),
+  )
+  let declared = match('.result.call.session')
+  assertEquals(asked(declared, vocab), declared)
+})

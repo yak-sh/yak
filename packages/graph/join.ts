@@ -548,7 +548,17 @@ let asking = (m: Match, v: Vocab): Match | null => {
   // is loaded, and that tolerance is exactly what this question must not
   // inherit.
   let known = (path: string[]): boolean => {
-    if (v.assoc(path[0]) || v.comp(path[0])) return true
+    if (v.assoc(path[0])) return true
+    if (v.comp(path[0])) {
+      // A known reference can lead to a component only a different host
+      // declares (e.g. `.created.by.person` in an app store).
+      let back = v.turn(path)
+      let forward = back < 0 ? path : path.slice(0, back)
+      return forward.every((word, at) =>
+        at % 2 != 0 || !!v.comp(word) ||
+        word == 'entity' && forward[at + 1] == 'eid'
+      )
+    }
     // Only the intrinsic entity.eid path can route without a declaration.
     // An absent component is ordinary here, not an error to construct and catch.
     if (path[0] != 'entity' || path[1] != 'eid') return false
