@@ -111,6 +111,92 @@ test('a draft reads its form definition from its own branch', async () => {
   equal((await (await show('tea')).json()).questions[0].question.label, 'Email')
 })
 
+test('a draft takes a sign-up on its own branch and sends nothing', async () => {
+  let { value } = await agent.answer('app_files', {
+    app,
+    draft: 'new',
+    path: 'index.html',
+    content: '<h1>Preview of supper</h1>',
+  })
+  let shown = await agent.answer('app_preview', {
+    app,
+    draft: value!.draft,
+    screenshot: false,
+  })
+  let base = new URL(String(shown.value!.url))
+  let at = (path: string, init?: RequestInit) => {
+    let url = new URL(path, base)
+    return k.at(base.hostname, url.pathname + url.search, init)
+  }
+  let json = (path: string, body: object) =>
+    at(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  let supper = crypto.randomUUID(), asks = crypto.randomUUID()
+  let told = letters(k, 'organizer@example.com').length
+  let made = await json('api/apply', {
+    entities: [
+      {
+        entity: { eid: supper },
+        alias: { name: 'supper' },
+        form: { capacity: 1, notify: [notify] },
+      },
+      {
+        entity: { eid: asks },
+        question: {
+          form: supper,
+          kind: 'email',
+          label: 'Email',
+          required: true,
+        },
+      },
+    ],
+  })
+  equal([made.status, made.ok ? '' : await made.text()], [200, ''])
+  let send = (answers: object) => json('api/form/supper', { answers })
+  let blank = await send({})
+  equal([blank.status, await blank.text()], [
+    400,
+    'Answer every required question.',
+  ])
+  let sent = await send({ [asks]: 'draft@example.com' })
+  equal([sent.status, await sent.text()], [204, ''])
+  equal((await (await at('api/form/supper')).json()).open, false)
+  let kept = await at(
+    `api/query?q=${encodeURIComponent(`.registration.form=${supper}&*`)}`,
+  )
+  equal(kept.status, 200)
+  ok((await kept.text()).includes('draft@example.com'))
+
+  // A plain HTML form goes back to the draft's page, not the live app's.
+  let posted = await at('api/form/supper', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams([[asks, 'late@example.com']]).toString(),
+  })
+  equal(posted.status, 303)
+  let returned = new URL(posted.headers.get('location')!)
+  equal(returned.pathname, base.pathname)
+  equal(
+    JSON.parse(returned.searchParams.get('yak-form')!).said,
+    'This form is closed or full.',
+  )
+
+  // The live app holds none of it, and nobody was written to.
+  equal(
+    (await agent.answer('graph_query', {
+      app,
+      query: `.registration.form=${supper}`,
+    })).rows,
+    [],
+  )
+  await k.settled()
+  equal(letters(k, 'draft@example.com').length, 0)
+  equal(letters(k, 'organizer@example.com').length, told)
+})
+
 let unfilled = await show('tea')
 let invalid = await submit({})
 let accepted = await submit({ [question]: 'ann@example.com' }, {

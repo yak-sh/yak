@@ -214,6 +214,10 @@ The door answers a form post by sending the browser back to the page it came
 from with `?yak-form=` in its address: a JSON object holding `at`, the door's
 address, and either `sent: true` or `said`, the sentence that refused it.
 
+**A draft's preview takes sign-ups too**, so a form can be tried from end to end
+before `app_deploy`. They are checked as on the released app and kept on the
+draft's branch: they send no letters and take no places on the live form.
+
 ## What a sign-up sets off
 
 Each sign-up the door takes does these, with no code in the app:

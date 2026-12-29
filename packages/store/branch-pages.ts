@@ -187,7 +187,7 @@ export let branchPages = (
       id,
       path == '/query' || path == '/apply' ? request : undefined,
     )
-    if (path.startsWith(FORM) && request.method == 'GET' && kernel) {
+    if (path.startsWith(FORM) && kernel) {
       return await host.form(request, on.graph, id)
     }
     if (path == '/seed' && request.method == 'POST' && kernel) {

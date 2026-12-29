@@ -1594,8 +1594,11 @@ export let appPreviews = <E extends PreviewEnv>(
         }),
       )
     }
-    if (path.startsWith(FORM) && req.method == 'GET') {
+    // A form is shown and filled on the draft's branch, which runs no effects:
+    // a sign-up there is kept with the draft and sends no letter.
+    if (path.startsWith(FORM) && ['GET', 'POST'].includes(req.method)) {
       if (found.of && found.of.branch == null) return no(503)
+      if (found.reads && req.method == 'POST') return no(403)
       let answer = await host.forms({
         req,
         env,
