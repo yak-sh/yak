@@ -13,8 +13,59 @@ import { views } from '@yaks/render/views'
 import { opening } from '@yaks/session/conversation-data'
 import { componentViews } from '@yaks/session/views'
 import { views as taskViews } from '@yaks/task/views'
-import { heldDrafts, type Host, Part, Ux } from '@yaks/ux'
-import { type Draw, partLine } from './operator-part.ts'
+import { REACH } from '@yaks/platform/names'
+import { type Front, heldDrafts, type Host, Part, Ux } from '@yaks/ux'
+import { appPartLine, type Draw, partLine } from './operator-part.ts'
+
+/** How an app part's line is asked of the page graph's door. */
+export type Ask = (line: string) => Promise<Response>
+
+let asked: Ask = (line) => fetch(`${REACH}/query?q=${encodeURIComponent(line)}`)
+
+// Why an app's rows are not drawn, said to the person reading.
+let unread = (app: string, status?: number): string =>
+  status == 401 || status == 403 || status == 404
+    ? `You do not have access to ${app}.`
+    : `${app} could not be read.`
+
+// An app's store as a part reads it: asked of the page graph's door as the
+// person, once each time the part is drawn. The tab's page graph does not
+// speak an app's words, so its rows are kept here and not there.
+let appFront = (space: string, app: string, ask: Ask): Front => ({
+  mutate: () => {},
+  ent: () => undefined,
+  watch: (query) => {
+    let rows: Bundle[] = [], ready = false, refused: string | undefined
+    let heard = new Set<(rows: Bundle[]) => void>()
+    ask(appPartLine(space, app, query)).then(async (answer) => {
+      if (!answer.ok) {
+        await answer.body?.cancel()
+        refused = unread(app, answer.status)
+        return
+      }
+      let got = await answer.json()
+      rows = Array.isArray(got) ? got : []
+      ready = true
+    }, () => {
+      refused = unread(app)
+    }).then(() => heard.forEach((fn) => fn(rows)))
+    return {
+      get value() {
+        return rows
+      },
+      get ready() {
+        return ready
+      },
+      get refused() {
+        return refused
+      },
+      subscribe: (fn) => {
+        heard.add(fn)
+        return () => void heard.delete(fn)
+      },
+    }
+  },
+})
 
 let registry = {
   renderers: [
@@ -51,12 +102,14 @@ export let liveParts = (
   front: Client,
   space: string,
   mentions?: string,
+  ask: Ask = asked,
 ): {
   draw: Draw
   fill: (box: Element) => void
   close: () => void
 } => {
   let { refs } = opening(mentions)
+  let apps = new Map<string, Front>()
   let host: Host = {
     vocab: front.vocab,
     front: {
@@ -64,6 +117,9 @@ export let liveParts = (
       watch: (query) => front.watch(partLine(space, query)),
       ent: (eid) => front.ent(eid),
     },
+    app: (name) =>
+      apps.get(name) ??
+        apps.set(name, appFront(space, name, ask)).get(name),
     drafts: heldDrafts(),
     // a tile has no control that changes a stored row
     write: () => {},

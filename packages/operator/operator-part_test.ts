@@ -11,7 +11,12 @@ import { frames } from '../preact/draw.ts'
 import { lend, test, until } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { docs as uxDocs } from '@yaks/ux/vocab'
-import { operatorPartWords, parted, partRows } from './operator-part.ts'
+import {
+  appPartLine,
+  operatorPartWords,
+  parted,
+  partRows,
+} from './operator-part.ts'
 import { liveParts } from './operator-part-browser.ts'
 
 let SPACE = '6f1d2c3a-0000-4000-8000-000000000001'
@@ -69,5 +74,67 @@ test('a shown task and decision are drawn live where the server left their place
   assertEquals(
     [...root.querySelectorAll('.Tile_Title')].map((t) => t.textContent),
     ['Print the recipe cards', 'Choose the paper for the printed cards'],
+  )
+})
+
+test('an app’s rows are read through the door as the viewer, and a refusal or none is said', async () => {
+  let said = markup(h(
+    'div',
+    {},
+    parted(
+      SPACE,
+      h(Markdown, { source: '```show\nrecipes: .recipe\n```\n' }),
+    ),
+  ))
+  let draw = async (answer: () => Response, seen: string) => {
+    let { document } = parseHTML(`<main>${said}</main>`)
+    using lent = new DisposableStack()
+    lent.defer(lend('document', document))
+    lent.defer(frames(queueMicrotask))
+    let vocab = loadVocab([...docDocs, ...idDocs, ...uxDocs, {
+      $defs: { entity: { component: true, type: 'object', wire: false } },
+    }])
+    let front = client(vocab, [], { vault: false, wireVault: false })
+    lent.defer(() => front.close())
+    let lines: string[] = []
+    let parts = liveParts(front, SPACE, '/e/{id}', (line) => {
+      lines.push(line)
+      return Promise.resolve(answer())
+    })
+    lent.defer(() => parts.close())
+    let root = document.querySelector('main')!
+    parts.fill(root)
+    await until(() => root.textContent?.includes(seen))
+    return {
+      text: root.textContent,
+      lines,
+      titles: [...root.querySelectorAll('.Tile_Title')].map((t) =>
+        t.textContent
+      ),
+    }
+  }
+  let shown = await draw(() =>
+    Response.json([{
+      entity: { eid: T },
+      recipe: { serves: 4 },
+      doc: { title: 'Dal' },
+    }]), 'Dal')
+  assertEquals(
+    shown.titles,
+    ['Dal'],
+  )
+  assertEquals(shown.lines, [
+    appPartLine(SPACE, 'recipes', '.recipe&.limit=20&*'),
+  ])
+  assertEquals(
+    (await draw(
+      () => new Response(null, { status: 403 }),
+      'access',
+    )).text,
+    'You do not have access to recipes.',
+  )
+  assertEquals(
+    (await draw(() => Response.json([]), 'Nothing')).text,
+    'Nothing here.',
   )
 })

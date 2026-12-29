@@ -25,6 +25,22 @@ export let partsAsked = (
   return space ? { space, query } : undefined
 }
 
+let APP_LINE = /^\.appPart\.space=([^&]+)&\.appPart\.app=([^&]+)&(.*)$/
+
+/** The line that asks the store of `app` in `space` for `query`, as a part
+ * written `<app>: <query>` does. The page graph's door answers it as the
+ * person who asks (./page-graph-door.ts). */
+export let appPartLine = (space: string, app: string, query: string): string =>
+  `.appPart.space=${space}&.appPart.app=${app}&${query}`
+
+/** The space, app and query an app part's line asks. */
+export let appPartAsked = (
+  line: string,
+): { space: string; app: string; query: string } | undefined => {
+  let [, space, app, query] = APP_LINE.exec(line) ?? []
+  return space ? { space, app, query } : undefined
+}
+
 /** The rows a part's line answers, marked so the page's graph matches them. */
 export let partRows = (space: string, rows: Bundle[]): Bundle[] =>
   rows.map((r) => ({ ...r, operatorPart: { space } }))

@@ -184,9 +184,10 @@ item on its own, never a report of your work:
 
 In the chat on their screen, a fenced block whose language is `show` draws a
 thing in place, live, between your sentences: an id (`T-123`) is drawn as that
-task, decision or other row, and a query (`.task .limit=5`) as a list. Show a
-thing rather than describe it. By text, mail or on a call the block arrives as
-code, so say it in words there.
+task, decision or other row, and a query (`.task .limit=5`) as a list, of an
+app's rows when its name comes first (`recipes: .recipe`). Show a thing rather
+than describe it. By text, mail or on a call the block arrives as code, so say
+it in words there.
 
 ## How what you write reads
 

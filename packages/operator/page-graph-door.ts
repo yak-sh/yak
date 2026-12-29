@@ -90,6 +90,7 @@ import { CallError } from '@yaks/tools/errors'
 import { filed } from '@yaks/workerd/defects'
 import type { Clock } from '@yaks/workerd/timing'
 import { makingApp } from './app-canvas.ts'
+import { appPartAsked } from './operator-part.ts'
 import { operatorWrite } from './operator-drafts.ts'
 import { carried } from './operator-kernel-marks.ts'
 import { matchesAsked, pickOf } from './operator-matches.ts'
@@ -284,6 +285,23 @@ export let pageDoors = <E extends PageEnv>(host: PageHost<E>): {
       if (door == '/query' && req.method == 'GET') {
         let q = new URL(req.url).searchParams
         let line = q.get('q') ?? ''
+        // An app's rows a reply's part shows (./operator-part.ts), read from
+        // that app's store with the standing the person has there; one they
+        // may not read is refused as any read of it is.
+        let rows = appPartAsked(line)
+        if (rows) {
+          let at = await host.inAppRows(caller, {
+            space: rows.space,
+            app: rows.app,
+          })
+          return Response.json(
+            await host.read(
+              env,
+              [{ space: at.space, app: at.app, who: at.who }],
+              whole(rows.query),
+            ),
+          )
+        }
         let repairs = repairsSpace(line)
         if (repairs != undefined) return Response.json(await repairsOf(repairs))
         let theirs = fixesSpace(line) ?? cardsSpace(line) ??

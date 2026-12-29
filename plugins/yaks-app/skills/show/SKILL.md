@@ -25,9 +25,22 @@ A query draws a list of the rows it answers.
 ```
 ````
 
-Each part is read live from the space's Operator store as the person looking at
-it, so it changes as the row does, and it draws nothing for someone who may not
-read the row. The block holds only the id or the query, never the row's words.
+A query after an app's name and a colon draws rows from that app's store.
+
+````markdown
+```show
+recipes: .recipe .limit=5
+```
+````
+
+An app's rows are read from that app's store when the part is drawn, with the
+access the person looking has there. Someone without access to the app is told
+so in place of the rows, and a query that answers none says there is nothing.
+
+Every other part is read live from the space's Operator store as the person
+looking at it, so it changes as the row does, and it draws nothing for someone
+who may not read the row. The block holds only the id or the query, never the
+row's words.
 
 Parts draw in the chat on a screen. By text, mail or on a call the block arrives
 as it is written.

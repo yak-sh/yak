@@ -9,7 +9,8 @@
  * derived from its entry and name, and what a person changes in it stays
  * there.
  *
- * What the reader may not read is not drawn. A part nothing can draw (a query
+ * What the reader may not read is not drawn, but for an app's rows, where the
+ * part says why in the words its store gives (`Front` `refused`). A part nothing can draw (a query
  * the page cannot read, a component with no renderer) is its words.
  *
  * @module
@@ -130,17 +131,22 @@ type FoundProps = {
   said: string
   // where the list stops, when the part named no limit of its own
   most?: number
+  // a refusal is said, in the words the watch gives
+  told?: boolean
 }
 
 // The rows a query answers, each drawn as the view says.
 let Found = (
-  { front, query, view, listed, said, most }: FoundProps,
+  { front, query, view, listed, said, most, told }: FoundProps,
 ): ReactNode => {
   let host = useHost()
   let registry = useRegistry()
   let asked = useMemo(() => asking(front), [front])
   let answered = useAnswered(asked, query)
   if (answered.refused == UNREADABLE) return words(said)
+  if (told && answered.refused !== undefined) {
+    return h(Notice, {}, answered.refused)
+  }
   // One the reader may not read is refused, or answers no rows.
   if (answered.refused !== undefined) return null
   if (!listed && answered.ready && !answered.rows.length) return null
@@ -249,6 +255,7 @@ let Placed = (
       view,
       listed: true,
       said,
+      told: !!part.app,
     })
     : words(said)
 }
