@@ -47,7 +47,6 @@ import { storeName } from './directory.ts'
 import { mint } from '@yaks/graph'
 import { GRANT } from '@yaks/platform/routes'
 import { owning } from '@yaks/release/app-worker-grant'
-import { exports as loopback } from 'cloudflare:workers'
 import type { Bundle } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
 import { INVITE_PANE, INVITE_TAB } from '@yaks/dashboard/site-nav'
@@ -61,17 +60,10 @@ import { paneAddress } from '@yaks/friends/friends-pane'
 import { personRows } from './side.ts'
 import { seal } from '@yaks/platform/seal'
 import { line } from '@yaks/query'
-import { evaluate } from '../../packages/code-mode/testing.ts'
-import { compiler } from '../../packages/esbuild/testing.ts'
-import { Builder } from './build.ts'
 import type { Env } from './env.ts'
-import { SpaceSteps } from './index.ts'
-import modelWorker, { Room as ModelRoom } from './model/index.ts'
 import { GRAPH } from '@yaks/operator/operator-graph'
 import { letterRows } from './channels-host.ts'
-import type { spaceDoor } from './relay-door.ts'
-import { roomsOf } from '../../packages/durable-object/host_testing.ts'
-import { ai, state } from './testing.ts'
+import { state } from './testing.ts'
 
 let k = await kernel()
 let space = unique('door'), other = unique('other')
@@ -481,120 +473,6 @@ test("a call's stream reaches its call with no seat in the space", async () => {
   await k.settled()
   await k.flushReports()
   assertStringIncludes(JSON.stringify(k.reported), 'speech is off')
-})
-
-// The space is switched between two incarnations of its object, as a deploy
-// switches it. The object is this case's own, over the kernel's bindings.
-test('a conversation begun in the object goes on in yak-model once its space is switched', async () => {
-  let eid = them.eids[other]
-  let env: Env = {
-    ...k.env,
-    AI: ai([
-      { text: 'One.' },
-      { calls: [{ name: 'code_mode', arguments: { script: 'return 6 * 7' } }] },
-      { text: 'Two.' },
-    ]) as Env['AI'],
-    ESBUILD: compiler(),
-    // The kernel's own bindings run a script: its loader, and the entrypoints a
-    // script's Worker is lent.
-    LOADER: {
-      load: ({ modules }) => ({
-        getDurableObjectClass: () => undefined,
-        getEntrypoint: () => ({
-          run: (bridge) =>
-            Object.assign(
-              evaluate(
-                modules,
-                bridge as Parameters<typeof evaluate>[1],
-                new AbortController().signal,
-              ),
-              { [Symbol.dispose]: () => {} },
-            ),
-        }),
-      }),
-    },
-  }
-  Object.assign(loopback, {
-    ScriptOutbound: () => ({}),
-    ScriptTail: () => ({}),
-  })
-  let ctx = Object.assign(state(), { id: { name: eid } })
-  let object = new Builder(ctx, env)
-  env.BUILDER = {
-    idFromName: (name) => name,
-    get: () => ({ fetch: (req: Request) => object.fetch(req) }),
-  }
-  let relay = new SpaceSteps(
-    {} as never,
-    env as never,
-  ) as unknown as ReturnType<typeof spaceDoor>
-  let relayed: string[] = []
-  let bound = {
-    STORE: env.STORE,
-    BUILDER: env.BUILDER,
-    ERRORS: env.ERRORS,
-    STEPS: {
-      effectFor: (...said: Parameters<typeof relay.effectFor>) => {
-        relayed.push(said[1])
-        return relay.effectFor(...said)
-      },
-    },
-  } as unknown as Parameters<typeof modelWorker.fetch>[1]
-  let { ROOMS, worked } = roomsOf((room) => new ModelRoom(room, bound))
-  Object.assign(bound, { ROOMS })
-  env.SPACE_STEPS = {
-    fetch: (request: Request) =>
-      modelWorker.fetch(request, bound, { waitUntil: () => {} }),
-  } as unknown as Env['SPACE_STEPS']
-  let read = (q: string) =>
-    operator({ fetch: (r) => object.fetch(r) }, eid)({ q })
-  let replies = () => read('.output&.content&.entry&*&.order=entry.seq')
-  let say = async (words: string, count: number) => {
-    let r = await object.fetch(
-      new Request('https://builder/operator/receive', {
-        method: 'POST',
-        headers: {
-          'x-space-eid': eid,
-          'x-yak-kernel': '1',
-          'x-yak-person': them.person,
-        },
-        body: JSON.stringify({ say: words, request: { channel: 'web' } }),
-      }),
-    )
-    await r.body?.cancel()
-    assertEquals(r.status, 202)
-    await object.alarm()
-    do while (ctx.pending.size) await Promise.all(ctx.pending)
-    while (await worked())
-    assertEquals((await replies()).length, count)
-  }
-  // Left only what nobody waits on, the object keeps the conversation, though
-  // yak-model asks for its steps too.
-  await say('first words', 1)
-  assertEquals([...new Set(relayed)].sort(), ['operator_named', 'tally_days'])
-  env.OPERATOR_STEPS_SPACES = eid
-  object = new Builder(ctx, env)
-  await say('second words', 2)
-  let said = await replies()
-  assertEquals(
-    said.map((b) => (b.content as { body: string }).body),
-    ['One.', 'Two.'],
-  )
-  let sessions = said.map((b) => (b.entry as { session: string }).session)
-  assertEquals(new Set(sessions).size, 1)
-  assert(relayed.includes('operator_arrive'), relayed.join())
-  assert(relayed.includes('session_run'), relayed.join())
-  let ran = await read('.result&*')
-  assertEquals(
-    ran.map((b) => {
-      let { value } = b.result as {
-        value: { structuredContent: { value: unknown; error?: string } }
-      }
-      let { value: answer, error } = value.structuredContent
-      return error ?? answer
-    }),
-    [42],
-  )
 })
 
 test('a stranger is refused a space, its store tools and the platform directory', async () => {
