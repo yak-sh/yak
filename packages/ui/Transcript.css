@@ -210,7 +210,8 @@
   transition: rotate var(--motion) var(--ease-spring),
     scale var(--motion) var(--ease-spring);
 }
-/* The dots stand upright to fit a narrow margin, and turn level when open. */
+/* The dots stand upright to fit a narrow margin. Opening the menu gives them
+   a half turn, so they end upright and are never cut off at the page's edge. */
 .Transcript_Actions > button.Menu_More > .Icon {
   rotate: 90deg;
 }
@@ -218,7 +219,7 @@
   scale: .88;
 }
 .Transcript_Actions > button.Menu_More[aria-expanded='true'] > .Icon {
-  rotate: 0deg;
+  rotate: 270deg;
 }
 .Transcript_Divider {
   display: flex;
