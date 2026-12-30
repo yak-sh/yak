@@ -1031,7 +1031,7 @@ test('a malformed query is a 400 to the caller, not a failure', async () => {
   for (
     let [q, error, said] of [
       ['.recipe!!', 'SyntaxError', 'Expected an operator after .recipe.'],
-      ['.recipe&?.doc&.count', 'SyntaxError', '?.doc is written ?doc'],
+      ['.recipe&doc?&.count', 'SyntaxError', 'doc? is written ?doc'],
       [
         '.recipe.nope=1',
         'Unknown',

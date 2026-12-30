@@ -528,10 +528,14 @@ test('graph_query explains a bare .is as an unknown component or kind', async ()
 test('graph_query gives syntax and vocabulary guidance for ordering guesses', async () => {
   let ask = (q: string) => admin.tool('graph_query', { app: 'yak/platform', q })
   let order = '.order=-tool_refusal.at'
-  for (let guess of ['.tool_refusal.at:desc', '.order=tool_refusal.at:desc']) {
-    await throws(() => ask(`.tool_refusal&${guess}&.limit=1`), order)
+  await throws(
+    () => ask('.tool_refusal&.tool_refusal.at:desc&.limit=1'),
+    order,
+  )
+  // A direction in words reads as the order it can only mean.
+  for (let said of [order, '.order=tool_refusal.at:desc']) {
+    ok(Array.isArray(JSON.parse(await ask(`.tool_refusal&${said}&.limit=1`))))
   }
-  ok(Array.isArray(JSON.parse(await ask(`.tool_refusal&${order}&.limit=1`))))
 
   for (
     let [guess, mentioned] of [
