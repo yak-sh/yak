@@ -34,8 +34,10 @@
 //   lands a helper's or a fixer's work in its place. The session that stays
 //   on a topic is no helper, and a hand-up is all of its writing that reaches
 //   another session.
-// - a task update a worker knocks its parent with. A run's exit report
-//   carries a comment on the task.
+// - a knock another session wrote to the operator's session by name: a message
+//   to that session, whoever started its writer. What the system writes by
+//   itself is routine: a run's ending, though it is written in the run's name,
+//   and what a process writes (a bug, a wake, a watcher's knock).
 //
 // A routine item gets `routine{project}` in the same batch, so no listener
 // ever reads it as the operator's (./listen.ts leaves it out) and
@@ -181,43 +183,43 @@ let answering = (tx: Tx, letters: Bundle[]) => {
   )
 }
 
+// The knocks that go straight to the session they name (the head of this
+// file). A run's ending carries its `outcome`: beside a comment on the task it
+// worked, or with no `about` where it worked none. The other knock with an
+// outcome tells of a task parked on a person's answer.
 let directKnocks = (tx: Tx, knocks: Bundle[], via: (b: Bundle) => string) =>
   after(
-    reading(tx, unique(knocks.map(via)), [HELPING, SESSION, 'spawned', LANDS]),
-    (rows) => {
-      let senders = new Map(rows.map((b) => [b.entity.eid, b]))
-      let sender = (b: Bundle) => senders.get(via(b))
-      let parent = (b: Bundle) => str(comp(sender(b), 'spawned').parent)
-      let update = (b: Bundle) =>
-        !b.comment && parent(b) == target(b) ? str(comp(b, 'knock').about) : ''
+    together([
+      reading(tx, unique(knocks.map(via)), [
+        HELPING,
+        SESSION,
+        'spawned',
+        LANDS,
+      ]),
+      reading(tx, unique(knocks.map(target)), [SESSION]),
+    ]),
+    ([writing, named]) => {
+      let senders = new Map(writing.map((b) => [b.entity.eid, b]))
+      let sessions = new Map(
+        named.filter((b) => b[SESSION]).map((b) => [b.entity.eid, b]),
+      )
+      let ending = (b: Bundle) => {
+        let { outcome, about } = comp(b, 'knock')
+        return !!outcome && (!!b.comment || !about)
+      }
       // A child can finish after its operator hands the project off. Its
-      // receipt reaches the standing successor the same way direct updates do.
-      let receipts = knocks.filter((b) =>
-        b.comment && comp(b, 'knock').outcome && parent(b) &&
-        parent(b) != target(b)
-      )
-      return after(
-        together([
-          wearing(tx, unique(knocks.map(update)), 'task'),
-          reading(tx, unique(receipts.map(target)), [SESSION]),
-        ]),
-        ([tasks, recipients]) => {
-          let standing = new Set(
-            recipients
-              .filter((b) => comp(b, SESSION).standing).map((b) =>
-                b.entity.eid
-              ),
-          )
-          let inherited = new Set(
-            receipts.filter((b) => standing.has(target(b))),
-          )
-          return new Set(knocks.filter((b) => {
-            let row = sender(b)
-            return row?.[HELPING] || row?.[LANDS] || comp(row, SESSION).topic ||
-              tasks.has(update(b)) || inherited.has(b)
-          }))
-        },
-      )
+      // receipt reaches the standing successor directly.
+      let inherited = (b: Bundle, parent: string) =>
+        !!b.comment && !!parent && parent != target(b) &&
+        !!comp(sessions.get(target(b)), SESSION).standing
+      return new Set(knocks.filter((b) => {
+        let from = senders.get(via(b))
+        if (!from) return false
+        return from[HELPING] || from[LANDS] || comp(from, SESSION).topic ||
+          (ending(b)
+            ? inherited(b, str(comp(from, 'spawned').parent))
+            : from[SESSION] && sessions.has(target(b)))
+      }))
     },
   )
 

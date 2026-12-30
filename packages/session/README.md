@@ -2429,15 +2429,15 @@ wearing `persona`, whose context holds only what was waiting.
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | a knock at the project, at a project filed under it at any depth, or at a session a person opened (`session.operator`) wearing a persona homed there                                 | a person's act or words: `knock.from`, else the knock's writer, wears `person`; a letter's `mail.from` is a person's `email.address` |
 | a letter that arrived for one of those projects or for an address filed under one, unless it answers a letter another session wrote that is not over (that session hears the answer) | a hand-up: a knock written through a helper's session, a lander (`lands`), or a session opened on a topic (`session.topic`)          |
+|                                                                                                                                                                                      | a knock another session wrote to the operator's session by name (`session_send`, `session_handup`), except a run's ending            |
 |                                                                                                                                                                                      | a person's words relayed: a letter at an address wearing `relay`, from a writer @yaks/mail vouched for                               |
 
 The rule runs in the write that leaves the knock or letter (`routing`, a
 `precondition` hook in [`routine.ts`](./routine.ts)) and marks a routine one
 `routine{project}`. No listener says a marked item to any session, so the
 operator's session is woken only by a person's mail, comment, text or answer, a
-hand-up, or a progress knock from a child it started. A child's knock about a
-task goes to its parent directly. An exit report carries a comment on the task
-and goes through the helper.
+hand-up, or a knock another session wrote to it. A run's ending, written in the
+run's name as it stops, goes through the helper, as bugs and wakes do.
 
 `session_help` runs after that commit ([`help.ts`](./help.ts)). When no helper
 of the project is at work, it writes one session, `helping{project}` and
@@ -2471,8 +2471,9 @@ The session that stays on a topic (see Standing duties) is no helper, and hands
 up with the same tool: its project is the home of the persona it wears. That
 knock is all of its writing that reaches another session. Such sessions do not
 message each other or the operator, and what needs a person is a decision or a
-task assigned to them, not a hand-up. The same line from any other session is an
-ordinary knock at the operator, and so routine.
+task assigned to them, not a hand-up. The same line from any other session
+reaches the operator's session too; with no operator there, it is at the project
+and so routine.
 
 A helper that does not finish gives back everything it took: one that exited
 with anything but 0 or whose transcript failed (refused before its first turn,

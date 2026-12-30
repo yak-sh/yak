@@ -1,7 +1,7 @@
 // A project wearing `helper` has its operator's routine taken by a helper: a
 // knock no person wrote starts one session with everything waiting, one at a
-// time, and only a person's words and a hand-up reach the operator, from a
-// helper or from a session opened on a topic, committed and run as the rule
+// time, and only a person's words, a hand-up and what another session wrote to
+// it by name reach the operator, committed and run as the rule
 // (./routine.ts) and `session_help` are.
 
 import { line } from '@yaks/query'
@@ -470,7 +470,7 @@ test('a worker’s progress goes to its parent, and its exit report starts a hel
   equal(await o.helpers(), [])
   await o.knock('Here is the report.', {
     comment: { target: 'gate' },
-    knock: { target: 'operator', about: 'gate' },
+    knock: { target: 'operator', about: 'gate', outcome: 'open' },
     $actor: { via: 'worker' },
   })
   let [h, ...more] = await o.helpers()
@@ -479,7 +479,7 @@ test('a worker’s progress goes to its parent, and its exit report starts a hel
   equal(await o.heard(), ['T-1 not ready: Fix the gate (report C-1)'])
 })
 
-test('a routine comment from a live worker produces no completion verdict', async () => {
+test('a comment on a live worker’s task produces no completion verdict', async () => {
   let o = await office()
   await o.write([
     {
@@ -491,7 +491,6 @@ test('a routine comment from a live worker produces no completion verdict', asyn
   await o.knock('Still investigating.', {
     comment: { target: 'gate' },
     knock: { target: 'operator', about: 'gate' },
-    $actor: { via: 'worker' },
   })
   let [h] = await o.helpers()
   await o.exit(h.eid, 0)
@@ -742,7 +741,7 @@ test('a helper’s hand-up reaches the operator, and its own ending knocks nobod
   equal((await o.helpers()).length, 1)
 })
 
-test('a session opened on a topic hands up as a helper does, and any other session’s line is the helper’s', async () => {
+test('a session opened on a topic hands up as a helper does, and so does any other session', async () => {
   let o = await office()
   await o.write([
     { entity: { eid: 'funnel' }, topic: { name: 'funnel' } },
@@ -758,8 +757,45 @@ test('a session opened on a topic hands up as a helper does, and any other sessi
     'T-1: two reverts would fix it, and which is yours',
   ])
   await o.handUp('worker', 'landed')
-  equal((await o.helpers()).map((h) => h.told), [['T-1: landed']])
-  equal(await o.heard(), [])
+  equal(await o.helpers(), [])
+  equal(await o.heard(), ['T-1: landed'])
+})
+
+let named = await office()
+await named.write([
+  { entity: { eid: 'agent' }, session: { id: 'agent', persona: 'taskmaster' } },
+])
+test('a knock an agent writes to the operator’s session reaches it, beside a comment or alone', async () => {
+  let say = (body: string, more: object = {}) =>
+    named.knock(body, {
+      knock: { target: 'operator', from: 'taskmaster' },
+      $actor: { by: 'taskmaster', via: 'agent' },
+      ...more,
+    })
+  await say('The refund link is ready.')
+  await say('Which one lands?', { comment: { target: 'gate' } })
+  equal(await named.helpers(), [])
+  equal((await named.heard()).length, 2)
+})
+
+let system = await office()
+await system.write([
+  { entity: { eid: 'agent' }, session: { id: 'agent', persona: 'taskmaster' } },
+  { entity: { eid: 'machine' }, process: { pid: 3 } },
+])
+test('a run’s ending, a process’s knock and an agent’s knock at the project are the helper’s', async () => {
+  let agent = { by: 'taskmaster', via: 'agent' }
+  await system.knock('settled', {
+    knock: { target: 'operator', outcome: 'settled' },
+    $actor: agent,
+  })
+  await system.knock('C-1 on T-1 by Fixer', {
+    knock: { target: 'operator', from: 'taskmaster', via: 'agent' },
+    $actor: { via: 'machine' },
+  })
+  await system.knock('For whoever runs this', { $actor: agent })
+  equal((await system.g.read('.knock&.routine')).length, 3)
+  equal(await system.heard(), [])
 })
 
 test('a hand-up waits at the project while no operator can hear, and no session that works for none hands up', async () => {
