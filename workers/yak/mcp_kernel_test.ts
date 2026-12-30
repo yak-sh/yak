@@ -33,7 +33,6 @@ import {
   connector,
   kernel,
   meta,
-  reach,
   seed,
   txt,
   unique,
@@ -50,12 +49,7 @@ import { owning } from '@yaks/release/app-worker-grant'
 import type { Bundle } from '@yaks/graph'
 import { parseHTML } from 'linkedom'
 import { INVITE_PANE, INVITE_TAB } from '@yaks/dashboard/site-nav'
-import {
-  INVITE_PAGE,
-  inviteOf,
-  SIGNED_IN,
-  signedInOf,
-} from '@yaks/dashboard/account-rows'
+import { INVITE_PAGE, inviteOf } from '@yaks/dashboard/account-rows'
 import { paneAddress } from '@yaks/friends/friends-pane'
 import { personRows } from './side.ts'
 import { seal } from '@yaks/platform/seal'
@@ -72,6 +66,11 @@ let them = await seed(k, [
   { slug: other, apps: [] },
 ])
 let agent = connector(k, them.cookie)
+// Someone with an account and no seat in either space, for every case that
+// needs one, and the OAuth token each of the two holds.
+let outsider = await k.account()
+let theirToken = await bearerFor(k, them.cookie)
+let outsiderToken = await bearerFor(k, outsider.cookie)
 
 // A private app written straight into the directory, for a case about who may
 // reach one rather than how it is made.
@@ -299,7 +298,7 @@ test('/repl is for the signed in, and no page may frame it', async () => {
 })
 
 test('a planted shared cookie cannot change the account the connector and Profile see', async () => {
-  let planted = await k.account()
+  let planted = outsider
   let mine = `${HOST_COOKIE}=${cookieValue(them.cookie)}`
   let mixed = `${planted.cookie}; ${mine}; ${them.cookie}`
   let about = await connector(k, mixed).tool('about')
@@ -481,7 +480,7 @@ test("a call's stream reaches its call with no seat in the space", async () => {
 })
 
 test('a stranger is refused a space, its store tools and the platform directory', async () => {
-  let stranger = connector(k, (await k.account()).cookie)
+  let stranger = connector(k, outsider.cookie)
   for (
     let [tool, args, said] of [
       ['store_connection_list', { space }, space],
@@ -506,9 +505,9 @@ test('manage pages and forms take a browser session, never a bearer token', asyn
   let said = await agent.tool('grant', { space })
   let tokens = [
     /^yak login (\S+)$/m.exec(said)![1],
-    await bearerFor(k, them.cookie),
+    theirToken,
   ]
-  let visitor = await k.account()
+  let visitor = outsider
   let ask = (token: string, path: string, method = 'GET', cookie = '') =>
     k.at('yaks.app', path, {
       method,
@@ -558,7 +557,7 @@ test('manage pages and forms take a browser session, never a bearer token', asyn
 })
 
 test('an injected space admits no stranger to an app', async () => {
-  let stranger = await k.account()
+  let stranger = outsider
   let injected = `${space})|(.member.person=${stranger.person}`
   for (
     let [name, args] of [
@@ -647,7 +646,7 @@ test('a grant follows its space through a rename, at every door', async () => {
 })
 
 test('the invite address opens the gift pane, with one invite link', async () => {
-  let person = await k.account()
+  let person = outsider
   let open = (path: string) =>
     k.at('yaks.app', path, { headers: { cookie: person.cookie } })
   let invite = managePath('invite')
@@ -707,13 +706,7 @@ test('a page at another address writes nothing and reads as nobody', async () =>
   })
   assertEquals(hers.status, 200, await hers.text())
   // The owner's own cookie opens a private app to no other page.
-  await agent.tool('app_new', {
-    space,
-    slug: 'diary',
-    title: 'Diary',
-    access: 'private',
-    blank: true,
-  })
+  await privateApp(space, 'diary')
   let away = await from('https://elsewhere.example', '/diary/api/query?.doc')
   assertEquals(away.status, 401)
   assertEquals((await away.json()).error.code, 'not_a_reader')
@@ -871,7 +864,7 @@ test("an app's own worker reads its people's private rows", async () => {
 
 test('Profile lists this browser, and it and logout end only the sessions chosen', async () => {
   let one = await k.account(), two = await k.account(one.email)
-  let three = await k.account(one.email), other = await k.account()
+  let three = await k.account(one.email), other = outsider
   let profile = managePath('profile')
   let post = (path: string, cookie: string, fields = {}) =>
     k.at(k.host, path, {
@@ -925,22 +918,11 @@ test('Profile lists this browser, and it and logout end only the sessions chosen
     let foreign = (await k.dir.browserSessions(other.person))[0]
     assertEquals((await signOut(two.cookie, foreign.eid)).status, 200)
     assertEquals(await signed(other.cookie), true)
-    let third = sessions.find((s) => s.eid != sessions[0].eid)!
-    // The browser chooses a row from the rendered list, regardless of its order.
-    assert(document.querySelector(`[data-sign-out="${third.eid}"]`))
-    let current = sessions[0]
-    await signOut(two.cookie, third.eid)
-    let live = [await signed(two.cookie), await signed(three.cookie)]
-    assertEquals(live.filter(Boolean).length, 1)
-    let survivor = live[0] ? two.cookie : three.cookie
-    assertEquals((await k.dir.browserSessions(one.person))[0].eid, current.eid)
-    let held = await (await reach(
-      k,
-      { person: one.person, cookie: survivor },
-      `/query?q=${SIGNED_IN}`,
-    )).json()
-    assertEquals(signedInOf(held).map((b) => b.eid), [current.eid])
-    await signOut(survivor, 'all')
+    // Ending one chosen browser is workers/yak/reach-door_test.ts's.
+    for (let { eid } of sessions) {
+      assert(document.querySelector(`[data-sign-out="${eid}"]`))
+    }
+    await signOut(two.cookie, 'all')
     assertEquals(await signed(two.cookie), false)
     assertEquals(await signed(three.cookie), false)
     assertEquals(await signed(other.cookie), true)
@@ -991,8 +973,8 @@ test('a sign-up is credited by hand only by an owner of the platform', async () 
 test('a bearer reads what its person may, and never becomes a session', async () => {
   let slug = space, elsewhere = other, owner = them
   await Promise.all([slug, elsewhere].map((s) => privateApp(s)))
-  let token = await bearerFor(k, owner.cookie)
-  let stranger = await bearerFor(k, (await k.account()).cookie)
+  let token = theirToken
+  let stranger = outsiderToken
   let grant = await agent.tool('grant', { space: slug, hours: 1 })
   let narrow = /yak login (\S+)/.exec(grant)![1]
   let status = async (space: string, headers: Record<string, string>) => {
@@ -1050,9 +1032,7 @@ test('a bearer reads what its person may, and never becomes a session', async ()
 
 test('OAuth names the account and opens admin doors without a website cookie', async () => {
   let ownerToken = await bearerFor(k, k.owner.cookie)
-  let token = await bearerFor(k, them.cookie)
-  let other = await k.account()
-  let otherToken = await bearerFor(k, other.cookie)
+  let token = theirToken, otherToken = outsiderToken
   let bearer = (token: string) => ({ authorization: `Bearer ${token}` })
   let get = (path: string, headers: Record<string, string> = {}) =>
     k.at(k.host, path, { headers })
@@ -1195,7 +1175,7 @@ test('a pass link lets a guest into one album of a private app', async () => {
 })
 
 test('an absent person’s cookies, grants and connector tokens cannot authenticate or recreate them', async () => {
-  let gone = await k.account(), live = await k.account()
+  let gone = await k.account(), live = outsider
   let grant =
     /yak login (\S+)/.exec(await connector(k, gone.cookie).tool('grant'))![1]
   let oauth = await bearerFor(k, gone.cookie)
@@ -1287,7 +1267,7 @@ test('a directory registers no handler of its own', async () => {
 })
 
 test('a platform owner’s credit is written to the directory', async () => {
-  let [inviter, invitee] = await Promise.all([k.account(), k.account()])
+  let inviter = them, invitee = await k.account()
   let res = await k.at(k.host, '/api/invite-credit', {
     method: 'POST',
     headers: {
