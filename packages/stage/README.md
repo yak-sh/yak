@@ -346,3 +346,44 @@ no voxel, graph or application dependencies, and its sound takes points as
 lamp light are [@yaks/voxel](../voxel/README.md)'s. The platform compiler serves
 the exports `package.json` declares for the browser, and an app opts in with
 `"@yaks/stage": "platform"` in its `package.json` dependencies.
+
+## Distance fields and repeated scenery
+
+`surfaceNet(field, low, high, steps)` samples a scalar field once on a grid (2
+to 128 steps per axis). Negative values are inside. Leave a positive margin on
+all six sides. Features smaller than a cell can disappear. Reuse the indexed
+geometry across placements rather than evaluating the field per pixel.
+
+`grove(shape, stamps, wash)` draws one batch of positive-scale placements.
+Center the shape in a unit cube. `bend` moves the top in metres, `glow` adds
+light, and `turn` is an XYZ rotation in radians. Update `wash.clock` in seconds
+and mutate its linear colors before drawing. Set `bands` to zero for continuous
+shading and `dapple` from zero to one for moving shade. The mesh owns its
+geometry copy and material. Dispose both and the mesh when unloading the batch.
+
+```ts
+import { Color } from 'three'
+import { grove, surfaceNet } from './mod.ts'
+import { equal } from '@yaks/testing'
+let bud = surfaceNet((x, y, z) => Math.hypot(x, y, z) - .42, [-.5, -.5, -.5], [
+  .5,
+  .5,
+  .5,
+], 8)
+let patch = grove(bud, [{
+  at: [1, 2, 3],
+  size: [1, 1, 1],
+  color: 'red',
+  bend: .1,
+}], {
+  clock: 0,
+  light: new Color('white'),
+  shade: new Color('blue'),
+  mist: new Color('gray'),
+  near: 5,
+  far: 60,
+  bands: 3,
+  dapple: .4,
+})
+equal(patch.count, 1)
+```
