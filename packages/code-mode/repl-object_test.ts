@@ -73,9 +73,13 @@ test("a REPL's object runs each cell as its one facet, carries what it kept, and
     }),
   }
   let g = globalThis as { facetKv?: unknown }
+  // A Durable Object refuses a value over its cap; this one's is small.
   g.facetKv = {
     get: (k: string) => structuredClone(facetKv.get(k)),
-    put: (k: string, v: unknown) => void facetKv.set(k, structuredClone(v)),
+    put: (k: string, v: unknown) => {
+      if (JSON.stringify(v).length > 1000) throw new Error('SQLITE_TOOBIG')
+      facetKv.set(k, structuredClone(v))
+    },
   }
   let repl = new Repl(state, loader, {}, () => 1000)
   let cell = async (script: string) =>
@@ -90,6 +94,14 @@ test("a REPL's object runs each cell as its one facet, carries what it kept, and
   equal(await cell('n++; return n'), { value: 42 })
   equal(alarm, 1000 + 60 * 60_000)
   equal(log, ['abort cell', 'start cell', 'abort cell', 'start cell'])
+  // One value too big to keep is dropped by name, and the others stay.
+  equal(await cell('let big = "x".repeat(2000), m = 1'), {
+    value: null,
+    dropped: ['big'],
+  })
+  equal(await cell('return [n, m, typeof big]'), {
+    value: [42, 1, 'undefined'],
+  })
   await repl.alarm()
   equal([kv.size, facetKv.size, log.at(-1)], [0, 0, 'delete cell'])
   delete g.facetKv

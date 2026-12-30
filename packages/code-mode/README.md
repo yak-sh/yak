@@ -311,7 +311,8 @@ A host that passes `repl` runs the script as a cell of that REPL
 (`@yaks/code-mode/repl`). The cell's Worker exports `Cell`, a Durable Object
 class the host runs as one facet for every cell, so `storage.sql` and
 `storage.kv` are one database across cells. When a cell ends, its top-level
-values that structured clone can copy are kept there, and the host keeps their
+values that structured clone can copy, and that fit together in the 2 MB a
+Durable Object holds under one key, are kept there, and the host keeps their
 names and each function and class declaration's source (`cells`), so the next
 cell declares them again before its own code (`carry`). `declared` (./scan.ts)
 reads what a cell declares from its tokens.

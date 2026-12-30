@@ -243,7 +243,9 @@ let body = (stripped: string) =>
 // What a cell keeps of its top-level values once it ends, however it ended:
 // each a structured clone can copy, together in one value so two names for
 // one object stay one object. Each other (a function, a promise, a socket)
-// is dropped, and the answer names it.
+// is dropped, and the answer names it. A Durable Object refuses a value over
+// 2 MB, so past that they are added one at a time, those carried from earlier
+// cells first, and each that does not fit is dropped and named too.
 let keeping = `function keep(kv, carried) {
   let values = carried.capture ? carried.capture() : carried.values;
   let kept = {};
@@ -256,8 +258,24 @@ let keeping = `function keep(kv, carried) {
       dropped.push(name);
     }
   }
+  let put = (held) => kv.put(${JSON.stringify(VALUES)}, held);
   try {
-    kv.put(${JSON.stringify(VALUES)}, kept);
+    try {
+      put(kept);
+    } catch {
+      let all = kept;
+      kept = {};
+      put(kept);
+      let earlier = (name) => Object.hasOwn(carried.values, name);
+      for (let name of Object.keys(all).sort((a, b) => earlier(b) - earlier(a))) {
+        try {
+          put({...kept, [name]: all[name]});
+          kept[name] = all[name];
+        } catch {
+          dropped.push(name);
+        }
+      }
+    }
   } catch (error) {
     return {$kept: [], dropped: Object.keys(values), unkept: String(error?.message ?? error).slice(0, 1024)};
   }

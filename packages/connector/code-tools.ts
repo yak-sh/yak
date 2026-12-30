@@ -514,7 +514,7 @@ export let codeTools = <C extends CodeCtx>(host: CodeHost<C>): CodeTools<C> => {
           ...host.repls(ctx)
             ? {
               repl: str(
-                'Run the script as a cell of a REPL: "new" starts one, and the answer\'s repl is its id for the next cell. A cell\'s top-level let, const and var values carry to the next cell when structured clone can copy them (the answer lists dropped names), function and class declarations carry as source, and storage.sql and storage.kv are its SQLite database. /tmp lasts one cell. A REPL ends an hour after its last cell. Omit for a fresh run.',
+                'Run the script as a cell of a REPL: "new" starts one, and the answer\'s repl is its id for the next cell. A cell\'s top-level let, const and var values carry to the next cell when structured clone can copy them and they fit together in 2 MB (the answer lists dropped names), function and class declarations carry as source, and storage.sql and storage.kv are its SQLite database. /tmp lasts one cell. A REPL ends an hour after its last cell. Omit for a fresh run.',
               ),
             }
             : {},
