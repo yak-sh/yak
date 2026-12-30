@@ -4,6 +4,7 @@ import type { Bundle } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import type { Item } from '@yaks/model'
+import type { Binding } from '@yaks/cloudflare-mail'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
@@ -16,7 +17,17 @@ let operatorService = await hostedOperatorService()
 // privileged act it carries, or one its words lead to, waits for the
 // person's tap when it fires only where someone else's words may have asked
 // for it. Set in the person's own turn, it runs unasked (T-3155).
-let { env } = platform('operator-wakes-steered')
+// The invitation is a test side effect. A missing sender bounces it back
+// into the Operator conversation, racing the next scripted scheduling turn.
+let sent: (string | string[])[] = []
+let { env } = platform('operator-wakes-steered', {
+  MAIL: {
+    send: (letter) => {
+      sent.push(letter.to)
+      return Promise.resolve({ messageId: 'sent' })
+    },
+  } satisfies Binding,
+})
 let dir = directoryOf(env.STORE)
 let person = crypto.randomUUID(), eid = crypto.randomUUID()
 let owner = { 'x-yak-person': person, 'x-yak-role': 'owner' }
@@ -168,4 +179,9 @@ for (let [why, channel, say, who] of cases) {
 
 test("a wake's act waits for the tap only when someone else's words set it", () => {
   assertEquals(outcomes, cases.map(([why, , , , want]) => [why, want]))
+  assertEquals(sent.flat().sort(), [
+    'ann@x.example',
+    'cat@x.example',
+    'eve@x.example',
+  ])
 })
