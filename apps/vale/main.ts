@@ -250,7 +250,7 @@ let w = world(
   v,
   {
     capacity,
-    chunk: (ci, ck, lod) => meshed(VOX * COARSER[lod], ci, ck, lod == 0),
+    chunk: (ci, ck, lod) => meshed(VOX * COARSER[lod], ci, ck, lod == 0, fine),
     template,
   },
   phone,

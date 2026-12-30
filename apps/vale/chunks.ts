@@ -1,3 +1,5 @@
+import { type Bit, foxglove, reeds, toadstool } from '@yaks/voxel/bits'
+import { stream } from '@yaks/game'
 // What a chunk of the world draws: the ground and non-building props are
 // meshed and packed, with a foundation of stone under each structure. Its
 // buildings are placements of shared shapes (world.ts). Flowers and grass
@@ -19,6 +21,7 @@ import { CHUNK, decor, foundation, standAt, type Vale } from './terrain.ts'
 export type Chunk = {
   ci: number
   ck: number
+  grass?: Bit[]
   solid: Packed
   roof: Packed | null
   small: Packed | null
@@ -46,7 +49,14 @@ let FOUND = 0x8e8b82
  * assertEquals(chunk(vale(1), 4, 4, false).small, null)
  * ```
  */
-export let chunk = (v: Vale, ci: number, ck: number, small: boolean): Chunk => {
+export let chunk = (
+  v: Vale,
+  ci: number,
+  ck: number,
+  small: boolean,
+  fine = false,
+): Chunk => {
+  let grass: Bit[] = []
   let ox = ci * CHUNK, oz = ck * CHUNK
   let patch = patchOf(v, ci, ck)
   let roof = out()
@@ -68,6 +78,53 @@ export let chunk = (v: Vale, ci: number, ck: number, small: boolean): Chunk => {
     let kind = KINDS[p.kind], tiny = kind.small
     if (tiny && !small) continue
     let y = standAt(v, p)
+    if (
+      fine && tiny &&
+      [
+        'tuft',
+        'reed',
+        'goldreed',
+        'flower',
+        'bluebell',
+        'heather',
+        'rimeheather',
+        'marram',
+        'mushroom',
+        'cottongrass',
+        'fern',
+        'bracken',
+      ].includes(p.kind)
+    ) {
+      let r = stream(p.seed), at: Vec = [p.x, y, p.z]
+      let j = Math.floor((p.x - ox) / v.voxel) +
+        Math.floor((p.z - oz) / v.voxel) * (patch.n - 2)
+      let leaf =
+        skin.paint(patch.regions[patch.region[j]]).tops[patch.top[j]] ??
+          0x6b983a
+      let flower: Record<string, number[]> = {
+        flower: [0xffb5ac, 0xffda59, 0xff7359],
+        bluebell: [0x818fee],
+        heather: [0xba77ba],
+        rimeheather: [0xe6bcf0],
+      }
+      if (p.kind == 'mushroom') grass.push(...toadstool(r, at, .55 + r() * .4))
+      else if (flower[p.kind]) {
+        grass.push(...foxglove(r, at, flower[p.kind], [0x4b883d, leaf]))
+      } else {grass.push(
+          ...reeds(
+            r,
+            at,
+            p.kind.endsWith('reed') ? 1.1 : .22 + r() * .26,
+            p.kind == 'goldreed'
+              ? 0xe1af56
+              : p.kind == 'reed'
+              ? 0x69944c
+              : leaf,
+            7,
+          ),
+        )}
+      continue
+    }
     let mesh = tiny ? model(p.kind, p.seed, p.turn, small, v.voxel) : null
     let n = tiny
       ? smallSpace!(thingAt([p.x, y, p.z], [mesh!], v.voxel))
@@ -106,6 +163,7 @@ export let chunk = (v: Vale, ci: number, ck: number, small: boolean): Chunk => {
   return {
     ci,
     ck,
+    grass,
     solid: pack(solid),
     roof: roof.idx.length ? pack(roof) : null,
     small: bits.idx.length ? pack(bits) : null,

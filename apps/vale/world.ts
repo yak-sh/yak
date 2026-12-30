@@ -16,7 +16,7 @@ import { adopt, usedRegions } from '@yaks/voxel/ground'
 import * as THREE from 'three'
 import { AIRS } from './air.ts'
 import { airOf } from '@yaks/stage/air'
-import { skyOf } from '@yaks/stage/sky'
+import { ripples, skyOf } from '@yaks/stage/sky'
 import { modelKey } from './props.ts'
 import type { Glow } from './buildings/kit.ts'
 import type { Chunk } from './chunks.ts'
@@ -35,11 +35,13 @@ import type { Cut } from './solid.ts'
 import { canopies, cutaway } from './stand.ts'
 import {
   breeze,
+  compact,
   cut,
   CUTS,
   geometry,
   leaves,
   night,
+  scatter,
   sight,
   soft,
 } from '@yaks/voxel/three'
@@ -134,9 +136,10 @@ let bytes = (p: Packed) =>
 
 // Static voxel arrays can leave the CPU after upload. Stage owns only the
 // resulting geometry's retention and disposal, not its packed representation.
-let uploaded = (p: Packed) => {
-  let g = geometry(p)
-  g.userData.bytes = bytes(p)
+let uploaded = (p: Packed, fine = false) => {
+  let g = fine ? compact(p) : geometry(p)
+  g.userData.bytes = bytes(p) - p.bw.byteLength +
+    g.getAttribute('bw').array.byteLength
   for (let a of Object.values(g.attributes)) {
     if (a instanceof THREE.BufferAttribute) release(a)
   }
@@ -145,6 +148,9 @@ let uploaded = (p: Packed) => {
 }
 
 let WATER_FRAGMENT = /* glsl */ `
+#ifdef GLINT
+${ripples}
+#endif
 #include <fog_pars_fragment>
 uniform float time;
 uniform vec3 deep;
@@ -164,6 +170,9 @@ void main() {
   c = mix(c, sheen, fres * .5);
   vec3 h = normalize(view + sunDir);
   c += sunColor * pow(max(dot(n, h), 0.), 180.) * 1.5;
+  #ifdef GLINT
+  c=mix(c,sheen,.48*ripple(p,time,distance(cameraPosition,vWorld)));
+  #endif
   gl_FragColor = vec4(c, .78 + fres * .15);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -193,7 +202,14 @@ export let world = (
   // The look of the region the focus is in, blended with the next near a
   // border (`looks`): its haze, its water, the colour its sky leans to, and
   // what drifts in its air.
-  let sky = skyOf(scene, phone ? { haze: [25, 70] } : {})
+  let sky = skyOf(
+    scene,
+    fine
+      ? { haze: phone ? [16, 64] : [25, 104] }
+      : phone
+      ? { haze: [25, 70] }
+      : {},
+  )
   let fog = sky.fog
 
   // Each chunk drawn is two meshes: the ground and what stands on it, which
@@ -204,7 +220,9 @@ export let world = (
     speckle: fine ? 0.2 : 0.1,
     see: true,
     dapple: fine,
+    grain: fine,
   })
+  let blades = fine ? soft({ sway: true, speckle: 0 }) : null
   let row = fine ? willowRow(scene, v, phone) : null
   let caveRoof = soft({ speckle: 0.1, see: true })
   type Render = {
@@ -217,7 +235,7 @@ export let world = (
     buildings: instances(
       scene,
       ground,
-      (...args) => mesh.template(...args).then(uploaded),
+      (...args) => mesh.template(...args).then((p) => uploaded(p, fine)),
       modelKey,
       (kind) => kind.split('.')[0],
     ),
@@ -242,6 +260,7 @@ export let world = (
     render: Render
     solid: THREE.Mesh
     roof: THREE.Mesh | null
+    grass: THREE.InstancedMesh | null
     small: THREE.Mesh | null
     lamps: Lamp[]
     glows: Glow[]
@@ -262,7 +281,7 @@ export let world = (
     ck: number,
     material = ground,
   ) => {
-    let g = uploaded(p)
+    let g = uploaded(p, fine)
     let m = new THREE.Mesh(g, material)
     m.position.set(ci * CHUNK, 0, ck * CHUNK)
     m.matrixAutoUpdate = false
@@ -329,6 +348,11 @@ export let world = (
       scene.remove(m)
       m.geometry.dispose()
     }
+    if (d.grass) {
+      scene.remove(d.grass)
+      d.grass.geometry.dispose()
+      d.grass.dispose()
+    }
     d.render.buildings.drop(d.key)
     props = null
     if (!keeps) {
@@ -362,6 +386,11 @@ export let world = (
       let solid = meshOf(c.solid, c.ci, c.ck)
       let roof = c.roof && meshOf(c.roof, c.ci, c.ck, caveRoof)
       let small = c.small && meshOf(c.small, c.ci, c.ck)
+      let grass = blades && c.grass?.length ? scatter(c.grass, blades) : null
+      if (grass) {
+        grass.receiveShadow = true
+        scene.add(grass)
+      }
       if (was) drop(was, keeps)
       prepared.draw(k)
       solid.castShadow = true
@@ -378,6 +407,7 @@ export let world = (
         render: r,
         solid,
         roof,
+        grass,
         small,
         lamps: lamps ?? lampsOf(glows),
         glows,
@@ -405,7 +435,7 @@ export let world = (
     size: CHUNK,
     capacity: mesh.capacity,
     first: FIRST,
-    rings: phone ? [16, 40] : undefined,
+    rings: fine ? phone ? [12, 27] : [24, 54] : phone ? [16, 40] : undefined,
     view: () => [focus.x, focus.z, fog.far],
     make: mesh.chunk,
     prepare,
@@ -415,6 +445,7 @@ export let world = (
   // The water: one plane at the water line under the focus, out past the
   // fog, drawn over the ground beneath it.
   let waterMat = new THREE.ShaderMaterial({
+    defines: fine ? { GLINT: 1 } : {},
     vertexShader: WATER_VERTEX,
     fragmentShader: WATER_FRAGMENT,
     transparent: true,
@@ -469,7 +500,7 @@ export let world = (
     let la = levelOf(b.a)?.look ?? {}, lb = levelOf(b.b)?.look ?? la
     let under = row?.under(focus.x, focus.z) ?? 0
     let haze = lerp(lb.haze ?? 1, la.haze ?? 1, b.t)
-    haze = lerp(haze, Math.max(haze, phone ? 1.25 : 1.9), under)
+    haze = lerp(haze, Math.max(haze, phone ? 1.12 : 1.7), under)
     sky.haze(phone ? Math.max(1, haze) : haze)
     leans.set(lb.sky ?? 0xffffff).lerp(
       new THREE.Color(la.sky ?? 0xffffff),
@@ -577,6 +608,7 @@ export let world = (
         for (let m of [o.material].flat()) materials.add(m)
       })
       geometries.add(lampBox)
+      if (blades) materials.add(blades)
       materials.add(ground)
       materials.add(caveRoof)
       for (let g of geometries) g.dispose()
@@ -598,6 +630,10 @@ export let world = (
         let under = row.under(focus.x, focus.z) * (1 - dark)
         sky.sun.color.lerp(GOLD, under * 0.6)
         sky.sun.intensity *= 1 + under * 0.35
+      }
+      if (blades) {
+        breeze(blades, t)
+        night(blades, dark)
       }
       night(ground, dark)
       night(caveRoof, dark)

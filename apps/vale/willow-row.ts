@@ -8,10 +8,12 @@
 import * as THREE from 'three'
 import { stream } from '@yaks/game'
 import {
+  arch,
   awning,
   type Bit,
   foxglove,
   moveBits,
+  reeds,
   shingles,
   toadstool,
   tuft,
@@ -241,6 +243,53 @@ export let dressing = (
     else {leafy.push(
         ...tuft(r, [at[0], at[1] + 0.05, at[2]], 0.24, row.leaves, 5, 0.02),
       )}
+  }
+  if (level == 'mossvale') {
+    let rz = cz - 34, floor = groundAt(v, cx, rz)
+    for (let [x, h] of [[-3.8, 2.6], [0, 3.7], [3.8, 2.8]]) {
+      hard.push(
+        ...moveBits(
+          arch(r, 1.9, h, 0x45586a, 1.4, x < 0 ? [-1] : x > 0 ? [1] : [-1, 1]),
+          [cx + x, floor, rz],
+        ),
+      )
+    }
+    r = stream(6719)
+    for (let side of [-1, 1]) {
+      for (let i = 0; i < 6; i++) {
+        let x = cx + side * (5 + r() * 11),
+          z = rz - 5 - r() * 11,
+          h = 4 + r() * 6,
+          y = groundAt(v, x, z)
+        if (!open(x, z)) continue
+        hard.push({
+          at: [x, y + h / 2 - 0.5, z],
+          size: [.54, h + 1, .61],
+          hex: 0x564337,
+        })
+        for (let j = 0; j < 16; j++) {
+          let xx = x + r() * 5 - 2.5,
+            yy = y + h + r() * 1.7,
+            zz = z + r() * 3 - 1.5
+          leafy.push({
+            at: [xx, yy, zz],
+            size: [1.55, 1.73, 2],
+            hex: j % 2 ? 0x448970 : 0x38755c,
+          }, {
+            at: [xx, yy - 1.63, zz + .63],
+            size: [.32, 2.6, .45],
+            hex: 0x437738,
+            bend: .06,
+          })
+        }
+      }
+      for (let i = 0; i < 78; i++) {
+        let x = cx + side * (2.45 + r() * 6), z = rz + r() * 8 - 3
+        if (!open(x, z)) continue
+        let y = groundAt(v, x, z)
+        leafy.push(...reeds(r, [x, y, z], .4 + r() * .96, 0x668535, 4))
+      }
+    }
   }
   return { hard, soft: leafy }
 }

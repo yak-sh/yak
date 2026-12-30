@@ -43,7 +43,7 @@ import ground from './ground-vocab.json' with { type: 'json' }
  * its small things or without; or a chart of the square `size` metres on a
  * side from (x, z), a pixel every `m` metres. */
 export type Ask =
-  | { voxel: number; ci: number; ck: number; small: boolean }
+  | { voxel: number; ci: number; ck: number; small: boolean; fine?: boolean }
   | { chart: [number, number, number]; m: number }
   | { fog: [number, number, number]; visited: string[] }
   | { template: [string, number, number, boolean] }
@@ -154,7 +154,7 @@ let draw = (
 ): Reply<Answer> => {
   let v = vale(a.voxel)
   if (held) adopt(v, held)
-  let drawn = chunk(v, a.ci, a.ck, a.small)
+  let drawn = chunk(v, a.ci, a.ck, a.small, a.fine)
   forget(v)
   return [{ drawn, ...page && { made: news() } }, [
     ...buffers(drawn.solid),

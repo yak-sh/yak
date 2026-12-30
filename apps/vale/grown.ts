@@ -124,16 +124,17 @@ export let meshed = async (
   ci: number,
   ck: number,
   small: boolean,
+  fine = false,
 ): Promise<Chunk> => {
   let version = chartVersion
   let drawn: Chunk
   try {
-    let a = await workers.ask({ voxel, ci, ck, small })
+    let a = await workers.ask({ voxel, ci, ck, small, fine })
     keepMade(a, version)
-    drawn = a.drawn ?? chunk(vale(voxel), ci, ck, small)
+    drawn = a.drawn ?? chunk(vale(voxel), ci, ck, small, fine)
   } catch {
     // The pool reports worker failures.
-    drawn = chunk(vale(voxel), ci, ck, small)
+    drawn = chunk(vale(voxel), ci, ck, small, fine)
   }
   if (version == chartVersion) {
     charts.keep([ci, ck], () => {
