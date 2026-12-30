@@ -94,7 +94,7 @@
           "$id": "urn:uuid:332a776d-b11c-428c-9054-54e1f347e44a",
           "type": "string",
           "stamped": true,
-          "description": "the workspace backend's process handle, when different from the graph process id"
+          "description": "the workspace backend's own id for the process, written once the backend has started it"
         },
         "workspace": {
           "$id": "urn:uuid:f446209c-0bb2-4fdb-9778-c4a01e48a47d",
