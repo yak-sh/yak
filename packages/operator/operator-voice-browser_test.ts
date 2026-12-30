@@ -1,3 +1,4 @@
+import { SIDECAR } from '@yaks/platform/names'
 import { clock, equal, ok, test, until } from '@yaks/testing'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -225,6 +226,26 @@ test('End stops the microphone and the voice and removes the controls at once, l
     // The server closes the socket once it has heard the last words.
     b.socket()!.dispatchEvent(new CloseEvent('close', { code: 1000 }))
     equal(b.did.includes('socket closed'), false)
+  } finally {
+    b.restore()
+  }
+})
+
+test('a call and an open pill pane share a stack, and End leaves the pane open', async () => {
+  let b = browser()
+  try {
+    let sidecar = b.document.createElement('div')
+    sidecar.id = SIDECAR
+    sidecar.setAttribute('data-open', 'friends')
+    let pane = b.document.createElement('section')
+    sidecar.append(pane)
+    b.document.body.append(sidecar)
+    b.trigger.click()
+    await until(() => !!b.socket())
+    equal(sidecar.firstElementChild?.getAttribute('aria-label'), 'Voice call')
+    b.document.querySelector<HTMLElement>('[data-call-end]')!.click()
+    equal([...sidecar.children], [pane])
+    equal(sidecar.getAttribute('data-open'), 'friends')
   } finally {
     b.restore()
   }

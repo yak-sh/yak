@@ -1,6 +1,7 @@
 // The document outlives a page transition. One call owns the mic, socket and
 // controls until it ends. The composer only supplies an entry point to it.
 import { type Clock, system } from '@yaks/fp'
+import { SIDECAR } from '@yaks/platform/names'
 import { fill } from '@yaks/ui/meter-browser'
 import { loudness, microphone, player } from './operator-voice-audio.ts'
 import type { VoiceState } from './operator-voice.ts'
@@ -100,8 +101,11 @@ let draw = (template: HTMLTemplateElement, style: string) => {
   let screen = bar.querySelector<HTMLButtonElement>('[data-call-screen]')
   let view = bar.querySelector<HTMLVideoElement>('[data-call-view]')
   let note = bar.querySelector<HTMLElement>('[data-call-note]')!
-  let room = doc.getElementById('operator-voice') ?? doc.body
-  room.append(bar)
+  // The account pill is kept across page swaps, just like the standalone
+  // call mount used by embedded chat. Its panes share the call's stack.
+  let sidecar = doc.getElementById(SIDECAR)
+  let room = sidecar ?? doc.getElementById('operator-voice') ?? doc.body
+  room.prepend(bar)
   return {
     bar,
     mute,

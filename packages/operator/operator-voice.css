@@ -2,17 +2,39 @@
   position: fixed;
   z-index: 40;
   right: max(1rem, env(safe-area-inset-right));
-  /* Clear of yaks.app's side-car pill under it, lifted as the pill is
-     (@yaks/ui Sidecar: its foot, lift and height). */
-  bottom: max(
-    6rem,
-    calc(max(1rem, env(safe-area-inset-bottom)) + var(--sidecar-lift, 0px) +
-    42px + .75rem)
-  );
+  bottom: 6rem;
   max-width: calc(100vw - 2rem);
   border-color: var(--border2);
   box-shadow: var(--shadow);
   overflow: hidden;
+}
+/* The account pill and its call share one stack. Reserve room for the
+   call before sizing the panes, including when the keyboard shortens it. */
+.Sidecar:has(> .VoiceCall) {
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  max-height: calc(var(--viewport-height, 100dvh) - var(--sidecar-foot) -
+    var(--sidecar-lift, 0px) - env(safe-area-inset-top, 0px) - .5rem);
+  translate: var(--sidecar-shift, 0 calc(-1 * var(--keyboard-inset, 0px)));
+}
+.Sidecar > .VoiceCall {
+  position: relative;
+  inset: auto;
+  flex: none;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--sidecar-edge));
+  pointer-events: auto;
+}
+.Sidecar:has(> .VoiceCall) .Sidecar_Panes {
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.Sidecar:has(> .VoiceCall) .Sidecar_Pane {
+  max-height: min(100%, var(--sidecar-room));
+}
+.Sidecar:has(> .VoiceCall) :is(.Sidecar_Bar, .Sidecar_Toasts) {
+  flex: none;
 }
 /* A slot as wide as the longest status, so the card never resizes as the
    status changes. */
@@ -32,6 +54,10 @@
 @media (max-width: 480px) {
   .VoiceCall {
     left: max(1rem, env(safe-area-inset-left));
+  }
+  .Sidecar > .VoiceCall {
+    width: calc(100vw - 2 * var(--sidecar-edge));
+    left: auto;
   }
 }
 /* Wraps at the card's width: contain keeps its own length out of it. */
@@ -56,4 +82,9 @@
 }
 .VoiceCall_View[hidden] {
   display: none;
+}
+/* Keep the preview from using the room the pill's pane needs on a short
+   viewport. The call's status and actions keep their full height. */
+.Sidecar .VoiceCall > .VoiceCall_View {
+  height: min(30vh, var(--viewport-height, 100dvh) / 4);
 }
