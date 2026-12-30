@@ -49,6 +49,9 @@ body.HomeTalk { background: transparent; }
 .HomeTalk .Dock_Foot { padding-inline: .25rem; padding-block-end: .25rem; }
 .HomeTalk [data-making] { display: grid; gap: .5rem; color: var(--muted); }
 .HomeTalk .Transcript_Activity .Transcript_Status { white-space: normal; }
+/* The hero's frame is short: nothing under way keeps no room, so the newest
+   line (the sign-in form) stands just above the box with its words in view. */
+.HomeTalk .Transcript_Activity:empty { min-block-size: 0; }
 `
 
 /** What the panel says in place of the chat, and the one press it offers:

@@ -202,7 +202,7 @@
 }
 
 .Home_Talk[data-made] > .Home_TalkFrame:not(.Home_TalkApp) {
-  height: min(17rem, 40dvh);
+  height: min(20rem, 45dvh);
 }
 
 .Home_TalkApp {
