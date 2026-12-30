@@ -756,6 +756,19 @@ test('an app-only editor writes and restores the same rows from MCP and the app 
     .value as unknown as { id: string }[]
   await theirs.tool('graph_restore', { id: trashed.id })
   assertEquals(await titles(), ['page'])
+  // A deleted row still answers to its handle, with or without the `#`.
+  await theirs.tool('graph_apply', {
+    ...at,
+    bundles: [{ entity: { eid }, $delete: true }],
+  })
+  let hex = eid.replaceAll('-', '').slice(0, 10)
+  for (let handle of [`#${hex}`, hex]) {
+    let found = (await theirs.answer('graph_trash', { ids: [handle] }))
+      .value as unknown as { bundles: Bundle[] }[]
+    assertEquals(found[0]?.bundles[0].entity.eid, eid)
+  }
+  await theirs.tool('graph_restore', { ids: [`#${hex}`] })
+  assertEquals(await titles(), ['page'])
   // The grant is the app's rows, never its releases.
   await assertRejects(() => theirs.tool('app_deploy', at), Error, space)
 })

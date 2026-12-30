@@ -79,7 +79,8 @@ export let fits = (id: string, eids: Eid[]): string =>
   `${id} names ${eids.length} entities (${eids.slice(0, 3).join(', ')}` +
   `${eids.length > 3 ? ', …' : ''}); give more of it`
 
-let handled = (id: string): boolean =>
+/** Whether an id is written as a short handle, with or without its `#`. */
+export let handled = (id: string): boolean =>
   SHORT.test(id) || BARE.test(id) && !minted(id)
 
 let titled = (

@@ -12,6 +12,10 @@ import {
   restoring,
   type Trash,
 } from '@yaks/graph/trash'
+import { handled } from '@yaks/graph/read'
+import { detached } from '@yaks/graph/storage'
+import { hexOf, SHORT } from '@yaks/id'
+import { starting } from '@yaks/id/graph'
 import { json } from '@yaks/api'
 import type { Route } from '@yaks/api/routed'
 import { appReader, vouchOf, writer } from '@yaks/member/app-authority'
@@ -43,6 +47,17 @@ let eidsOf = (value: unknown): string[] => {
   return value
 }
 
+// The eids a listing is asked for. A handle names every row here that it starts,
+// the deleted too: a graph composed over several stores reads no graves, so it
+// hands the handle on as written, and only the store holding the row can say.
+let started = async (graph: Graph, ids: string[]): Promise<string[]> =>
+  (await Promise.all(ids.map(async (id) => {
+    if (!handled(id)) return [id]
+    let hex = SHORT.test(id) ? hexOf(id) : id.toLowerCase()
+    let found = await starting(detached(graph.storage), hex)
+    return found.length ? found : [id]
+  }))).flat()
+
 export let trashDoor = async (
   request: Request,
   graph: Graph,
@@ -68,7 +83,10 @@ export let trashDoor = async (
   if (url.pathname == '/trash' && request.method == 'GET') {
     let eids = url.searchParams.getAll('eid')
     return json(
-      await read(eids.length ? eidsOf(eids) : undefined, trashPage(url)),
+      await read(
+        eids.length ? await started(graph, eidsOf(eids)) : undefined,
+        trashPage(url),
+      ),
     )
   }
   if (

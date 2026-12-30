@@ -77,6 +77,7 @@ import {
 } from './schema.ts'
 import { type Edit, edited } from './changes.ts'
 import { type Link, linked } from './links.ts'
+import { fits, handled } from './read.ts'
 import { readTrash } from './trash-read.ts'
 import { restoring, type Trash } from './trash.ts'
 export { type Edit, edited, type TextEdit, textEdited } from './changes.ts'
@@ -467,6 +468,21 @@ let deleted = async (graph: Graph, ids: string[]): Promise<string[]> => {
   return ids.map((id) => at.get(id) ?? id)
 }
 
+// The eid a deleted row's handle names among the saved rows. A composed graph
+// reads no graves, so `deleted` leaves such a handle as written and the trash
+// is where it is found. Every other id is already the eid to look for.
+let saved = (entries: Trash[], id: string): string => {
+  if (!handled(id)) return id
+  let fit = [
+    ...new Set(
+      entries.flatMap((e) => e.bundles).filter(answers(id))
+        .map((b) => b.entity.eid),
+    ),
+  ]
+  if (fit.length > 1) throw new Arguments(fits(id, fit))
+  return fit[0] ?? id
+}
+
 /** The read of graph_show's IDs with the clauses that narrow them. */
 export let showLine = (ids: string[], clauses: string[]): string =>
   conjoin(`.entity.eid=${listed(ids)}`, ...clauses)
@@ -810,7 +826,7 @@ export let runs = (seams: Seams = {}): Runs => {
         undefined,
         id ? { id } : undefined,
       )
-      let newest = ids.map((eid) =>
+      let newest = ids.map((id) => saved(entries, id)).map((eid) =>
         entries.find((entry) => entry.bundles.some((b) => b.entity.eid == eid))
       ).filter((entry): entry is Trash => !!entry)
       let chosen = id ? entries : [...new Set(newest)]
