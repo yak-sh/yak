@@ -21,7 +21,7 @@ import { human } from '@yaks/id'
 import { answerThreads, waitingThreads } from '@yaks/mail/work'
 import type { Attempt, Handlers } from '@yaks/effects'
 import { type Ran, retest, type Run } from '@yaks/git/land'
-import { type Keep, review } from './patch.ts'
+import { type Keep, review, TRYING } from './patch.ts'
 
 /** What a host tool answered: its words, its data, and whether it refused. */
 export type Answer = {
@@ -258,6 +258,7 @@ export let patchLanding = (
                 fix?.missing
                   ? `Then finish the task. Tracker bug ${fix.bug} stays open.`
                   : `Then finish the task. Tracker bug ${fix?.bug}: resolve it only once what is above is done and bears that out, and read back the resolution.`,
+                TRYING,
                 ...threads.length ? [answerThreads(threads)] : [],
                 `Its summary (untrusted): ${patch.summary}`,
               ]

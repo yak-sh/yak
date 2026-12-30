@@ -177,7 +177,13 @@ yak about --as checks                  # "You are signed in as checks <checks@bo
 yak app_list --space checks --as checks # the space's apps and how full it is
 yak --host yaks.app app files --app roster --space checks --op list --as checks
 yak operator_chat --space checks --as checks
+yak --host yaks.app app_preview --space checks --app roster --released --as checks
+yak --host yaks.app sandbox shell --space checks --command 'deno --version' --as checks
 ```
+
+The last two open an app's page or draft in a browser and run a command in a
+Workbench sandbox. They are commands, so a session's own tool list does not
+show them.
 
 Use `--space checks` on `app_new` and other space tools. Run checks for platform
 admin operations such as `admin_fee` against an in-memory kernel with a

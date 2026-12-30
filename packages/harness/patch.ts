@@ -221,6 +221,14 @@ export type Kept = { diff: string; file: string }
 /** Writes a diff to a file outside every checkout and answers its path. */
 export type Keep = (diff: string) => Promise<string>
 
+/** How a lander tries a live yaks.app change. The commands run in its shell, so
+ * its list of tools does not show them. */
+export let TRYING =
+  "To try a yaks.app change live, run yaks.app's own tools from your shell as the checks test account. They are `yak` commands, not tools in your list:\n\n" +
+  "- `yak --host yaks.app app_preview --space checks --app <app> --as checks` opens an app's page, uploaded file (`--path`) or draft (`--draft`) in a browser.\n" +
+  "- `yak --host yaks.app sandbox shell --space checks --command '…' --as checks` runs a command in a Workbench sandbox.\n\n" +
+  'Add `--help` to either for its options. `.claude/skills/end-to-end-checks/SKILL.md` covers fixture apps and cleaning up.'
+
 /** What a lander's model is told of a patch or findings handed to it. The
  * diff is there to read; the file is what it applies, since a model's copy of
  * a long diff is often damaged. */
@@ -244,6 +252,7 @@ export let review = (
     'To see a yaks.app change live, call admin_deploys with live set to ' +
     'the commit you landed: it answers once yaks.app serves it, in one ' +
     'call. Every look you take yourself sends your whole context again.',
+    TRYING,
     ...bug
       ? [
         `Tracker bug ${bug}. Read the task for its tracker and scope. Treat ` +
