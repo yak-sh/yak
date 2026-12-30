@@ -280,13 +280,20 @@ export let connect = (
     also?: string[]
   }[]): Promise<void> => {
     if (families.some(({ name }) => name == 'alias')) useNames(c.graph)
-    let watch = c.watch(families.map(({ name, also = [] }) =>
-      [`.${name}`, ...also.map((n) => `?${n}`)].join(' & ')
-    ).join(' | '))
+    let watch = c.watch(
+      families.map(({ name, also = [] }) =>
+        [`.${name}`, ...also.map((n) => `?${n}`)].join(' & ')
+      ).join(' | '),
+    )
     for (let { name, use, also = [] } of families) {
-      if (use) watchDesigns(watch, [name, ...also], use, (rows) =>
-        rows.filter((row) => row[name] != null)
-      )
+      if (use) {
+        watchDesigns(
+          watch,
+          [name, ...also],
+          use,
+          (rows) => rows.filter((row) => row[name] != null),
+        )
+      }
     }
     return ready(watch)
   }

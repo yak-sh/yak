@@ -195,27 +195,40 @@ let hadThemes = false
 let hadBuildings = false
 let redraw: (affects: Affects, kinds?: Set<string>) => void = () => {}
 let regionReady = opening.designs([
-  { name: 'theme_design', use: (rows) => {
-    let affects = useThemeRows(rows)
-    if (hadThemes) redraw(affects)
-    hadThemes = true
-  } },
-  { name: 'building_design', use: (rows) => {
-    let { affects, kinds } = useBuildingDesigns(rows)
-    if (hadBuildings) redraw(affects, kinds)
-    hadBuildings = true
-  } },
+  {
+    name: 'theme_design',
+    use: (rows) => {
+      let affects = useThemeRows(rows)
+      if (hadThemes) redraw(affects)
+      hadThemes = true
+    },
+  },
+  {
+    name: 'building_design',
+    use: (rows) => {
+      let { affects, kinds } = useBuildingDesigns(rows)
+      if (hadBuildings) redraw(affects, kinds)
+      hadBuildings = true
+    },
+  },
 ])
 // Keep the small terrain answer ahead of the rules. Figures and spawn data
 // must still be installed before creatures can be rendered or fought.
 let rulesReady = Promise.all([
   opening.designs([
-    { name: 'item_design', use: (rows) => {
-      useItems(rows)
-      refreshSprites()
-    } },
+    {
+      name: 'item_design',
+      use: (rows) => {
+        useItems(rows)
+        refreshSprites()
+      },
+    },
     { name: 'ability_design', use: useAbilities },
-    { name: 'beast_design', use: useBeasts, also: ['combat', 'loot', 'sounds'] },
+    {
+      name: 'beast_design',
+      use: useBeasts,
+      also: ['combat', 'loot', 'sounds'],
+    },
     { name: 'den', use: useDens },
     { name: 'alias', also: ['key'] },
   ]),
