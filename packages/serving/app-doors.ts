@@ -6,6 +6,7 @@ import { FILED } from '@yaks/api/headers'
 import type { edited as editedWords } from '@yaks/copy'
 import type { Door } from '@yaks/durable-object/door'
 import { mint } from '@yaks/graph/identity'
+import { writes } from '@yaks/member'
 import { appCodes, appReads } from '@yaks/member/app-authority'
 import type { Who } from '@yaks/platform/caller'
 import type { Directory } from '@yaks/platform/directory-client'
@@ -35,6 +36,8 @@ export type PayAt = {
   paymentDomain: string
   buyer?: string | null
   via?: string | null
+  /** the app as its draft shows it, which takes test payments alone */
+  draft?: App
 }
 
 /** Taking money for an app. */
@@ -291,6 +294,13 @@ export let appDoors =
             )
           }
           if (!mayUse) throw new CallError('access', MEMBER.not_a_reader)
+          // What a source does is done with the live app's own account there.
+          if (app.shows) {
+            throw new CallError(
+              'access',
+              'A preview runs no commands of the services an app connects.',
+            )
+          }
           return await (await sourced()).run(at, name, args)
         },
       })
@@ -313,6 +323,7 @@ export let appDoors =
     // asked, its own domain's where it has one (@yaks/platform/routes
     // `shownRoot`).
     let shown = () => shownRoot(req, mount)
+    let drafted = app.shows ? { draft: app } : {}
     if (path == '/pay/give') {
       if (!mayUse) return refuse('not_a_reader')
       let params = new URL(req.url).searchParams
@@ -345,6 +356,7 @@ export let appDoors =
         paymentDomain: shown().hostname,
         buyer: who.service?.person ?? who.person,
         via: who.via,
+        ...drafted,
       }, await req.json().catch(() => null))
     }
     if (path == '/pay/fundraiser') {
@@ -374,7 +386,9 @@ export let appDoors =
           buyer: who.service?.person ?? who.person,
           via: who.via,
           source: who.service?.app ?? app.eid,
-          merchant: who.person == app.eid,
+          // A draft's worker holds its link's standing, never the app's own.
+          merchant: who.person == app.eid || !!app.shows && writes(who.role),
+          ...drafted,
           ...came ? { arrived: fitted(came) } : {},
         },
         body,
@@ -407,6 +421,10 @@ export let appDoors =
       if (req.method != 'POST') return json(405, 'method_not_allowed')
       if (!appReads(app.access, who) || sandboxed(app)) {
         return refuse('not_a_reader')
+      }
+      // A suggestion is released to the live app's copy.
+      if (app.shows) {
+        return json(403, 'draft', 'Suggest translations on the live app.')
       }
       if (!req.headers.get('content-type')?.startsWith('application/json')) {
         return json(400, 'arguments', 'Send translation feedback as JSON.')

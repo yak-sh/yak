@@ -316,8 +316,20 @@ await host({
 Preact apps use [@yaks/preact](https://jsr.io/@yaks/preact) and can import the
 same kits.
 
-Calls a draft worker makes to external services still reach those services; the
-draft's branch keeps its writes from the app's data, not external side effects.
+A draft answers every `./api/` path the released app does, except the visitor
+chat at `./api/operator/chat`. What it does stays with the draft:
+
+- Rows go to the draft's branch, which runs no effects: no letter is sent, and
+  no builder or model reply that a row would start runs there.
+- `./api/pay/checkout` and `./api/pay/give` price from the draft's rows and open
+  a test checkout. Paying it writes no order in the live app. Where the platform
+  has no sandbox account connected, they answer `409 test_only`.
+- Reference photos a customer sends are kept apart from the live app's.
+- `./api/fetch` reads through a connection, and refuses a call that is not a GET
+  or HEAD.
+
+Calls a draft worker itself makes to external services still reach those
+services.
 
 Browser time is estimated at $0.09 per hour ($0.000025 per second), charged to
 the space's monthly budget. Each reply reports its browser cost; compilation,

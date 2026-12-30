@@ -69,11 +69,68 @@ export let unsent = async (
   return scopes.filter((_, i) => held[i])
 }
 
+type Kept = { rows: Map<Eid, UploadRow>; files: Map<Eid, Blob> }
+let pages = new Map<string, Kept>()
+
+/** Uploads kept for the life of the page, by the rules the browser's disk
+ * keeps them by. A queue opened again on its scope finds its files. */
+export let pageDisk = (scope: string, keepReceipts = false): UploadDisk => {
+  let kept = pages.get(scope)
+  if (!kept) pages.set(scope, kept = { rows: new Map(), files: new Map() })
+  let { rows, files } = kept
+  let settle = () => {
+    if (keepReceipts || files.size) return
+    if ([...rows.values()].every((row) => row.upload_result)) rows.clear()
+  }
+  return {
+    list: () => {
+      settle()
+      return Promise.resolve(
+        [...rows.values()].map((row) =>
+          row.upload_result || files.has(row.eid) ? row : missingUpload(row)
+        ),
+      )
+    },
+    read: (eid) => Promise.resolve(rows.get(eid)),
+    file: (eid) => Promise.resolve(files.get(eid)),
+    add: (entries) => {
+      for (let { row, file } of entries) {
+        rows.set(row.eid, row)
+        files.set(row.eid, file)
+      }
+      return Promise.resolve()
+    },
+    remove: (eid, receipt = false) => {
+      let row = rows.get(eid)
+      if (!row || !receipt && row.upload_result) return Promise.resolve(false)
+      rows.delete(eid)
+      files.delete(eid)
+      settle()
+      return Promise.resolve(true)
+    },
+    change: (eid, patch) => {
+      let row = rows.get(eid)
+      if (!row || row.upload_result) return Promise.resolve(row)
+      let next = patch(row)
+      rows.set(eid, next)
+      if (next.upload_result) {
+        files.delete(eid)
+        settle()
+      }
+      return Promise.resolve(next)
+    },
+    close: () => {},
+  }
+}
+
 export let uploadDisk = (
   scope: string,
   factory?: IDBFactory,
   keepReceipts = false,
 ): UploadDisk => {
+  // A walled page (a draft's preview, an install) has an `indexedDB` that
+  // refuses every call, handed in by its app or not.
+  if (globalThis.origin == 'null') return pageDisk(scope, keepReceipts)
   let held: Promise<IDBDatabase> | undefined
   let db = () =>
     held ??= new Promise<IDBDatabase>((ok, no) => {

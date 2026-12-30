@@ -34,11 +34,13 @@ test("a preview shows the chat widget without opening the writer's conversation"
   }
 })
 
-test('a preview finds its attached stores as the released app does', () => {
-  let open = (path: string) =>
-    door({ path, method: 'GET', reads: false, waiting: false })
-  assertEquals(open('/api/env'), { to: 'platform', door: '/env' })
-  assertEquals(open('/api/fetch'), { to: 'nothing', status: 404 })
+test('a preview asks the released app’s router for every door, known here or not', () => {
+  for (let at of ['/env', '/drafts', '/pay/references/ready', '/added-later']) {
+    assertEquals(
+      door({ path: '/api' + at, method: 'GET', reads: false, waiting: false }),
+      { to: 'api', door: at },
+    )
+  }
 })
 
 test('a ticket opens its link only where it was sealed, for a writer', () => {
@@ -78,7 +80,13 @@ test('a ticket opens its link only where it was sealed, for a writer', () => {
 })
 
 test('a link carries standing but no person or browser claims', () => {
-  let as = { person: null, role: 'owner' as const, via: 'link', browsers: [] }
+  let as = {
+    person: null,
+    guest: true as const,
+    role: 'owner' as const,
+    via: 'link',
+    browsers: [],
+  }
   assertEquals(viewer(ticket, 'owner', true, 'link'), as)
   assertEquals(viewer(ticket, 'owner', false, 'link'), {
     ...as,

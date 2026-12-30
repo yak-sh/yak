@@ -33,11 +33,6 @@
  *
  * @module
  */
-import { CLIENT_MODULES } from '@yaks/store/client-modules'
-import { FEEDBACK_MODULES, NAMED_CLIENT } from '@yaks/serving/kept'
-import { EDIT_CLIENT } from '@yaks/store/edit-client-path'
-import { UPLOAD_CLIENT } from '@yaks/blob/upload-client-path'
-import { DOORS as STORE } from '@yaks/api'
 import { type Level, writes } from '@yaks/member'
 import { derivedEid } from '@yaks/graph/identity'
 import { decoded, inside, seedy } from '@yaks/platform/file-rules'
@@ -199,86 +194,47 @@ export let viewer = (t: Ticket, role: Level, open: boolean, via: string): {
   role: Level
   via: string
   browsers: string[]
+  guest: true
 } => ({
   person: null,
+  // Writes the draft's rows, never the app's files, words or public files.
+  guest: true,
   role: reading(t, open) ? 'viewer' : role,
   via,
   browsers: [],
 })
 
-/** The store doors a link's pages reach, from the app's `/api`: every door
- * @yaks/api answers, so a page's client finds each one it asks (`me()` asks
- * `/who`), and the platform's own beside them. */
-export let DOORS: string[] = [
-  ...STORE,
-  ...FEEDBACK_MODULES,
-  '/client.js',
-  '/operator-chat.js',
-  ...Object.values(CLIENT_MODULES).map((name) => '/' + name),
-  '/' + EDIT_CLIENT,
-  '/' + UPLOAD_CLIENT,
-  '/storage.js',
-  '/storage',
-  '/_draft.js',
-  '/_outbox.js',
-  '/_wire.js',
-  '/me',
-  '/graph',
-  '/vocab.json',
-  '/face/matches',
-  '/line',
-]
-
-/** The app's platform doors a link's pages and worker reach as the released
- * app's do, by the first segment of their path from its `/api`: its models,
- * speech and voice, its attached stores' addresses and connections'
- * sentinels (`env`), and what its visitors have typed and not sent (`drafts`),
- * kept on the draft's branch as the link's own, asked at the link's level
- * (workers/yak apps.ts `platformDoor`). A page's calls out through a
- * connection (`fetch`) stay the released app's. */
-export let PLATFORM_DOORS: string[] = ['ai', 'speech', 'rtc', 'env', 'drafts']
+/** The doors a page asks with a POST that changes nothing, by the first segment
+ * of their path from its `/api`: a query, and the app's models, speech and
+ * voice. A link that only reads may ask these. */
+let ASKS = ['query', 'ai', 'speech', 'rtc']
 
 /** Which of a link's doors a request goes to. */
 export type Door =
   /** nothing, with `status` */
   | { to: 'nothing'; status: 403 | 404 | 503; message?: string }
-  /** one of the store doors, `door` from its `/api` */
+  /** one of the app's own doors, `door` from its `/api`: whatever the released
+   * app answers there */
   | { to: 'api'; door: string }
-  /** one of the app's platform doors (`PLATFORM_DOORS`), `door` from its
-   * `/api` */
-  | { to: 'platform'; door: string }
   /** the app's page, its worker first and its files behind, `file` the path
    * decoded */
   | { to: 'page'; file: string }
 
-// An upload's paths: a whole file, or one sent in parts at its sha.
-let UPLOAD = /^\/blob(?:\/[0-9a-f]{64}(?:\/\d+)?)?$/
-
-/** Which door `path`, from the app's root, goes to. An open draft's pages
- * read and write its branch alone, never the live rows, so until it has one
- * (`waiting`) its store doors wait. A link that only `reads` (a TV's, or one
- * whose draft is closed): its page's writes are refused, and what the page
- * keeps for the person stays in the page. */
+/** Which door `path`, from the app's root, goes to. No path is refused for its
+ * name: the released app's router answers every one under `/api/`, so a door
+ * a package adds is there in a draft too. What keeps a draft from the live app
+ * is where its effects land: its rows on its branch, its payments in test.
+ * Until it has that branch (`waiting`) its doors wait. A link that only
+ * `reads` (a TV's, or one whose draft is closed) shows the live rows, so it
+ * may ask and never write. */
 /// door({ path: '/api/query', method: 'GET', reads: false, waiting: false }) -> { to: 'api', door: '/query' }
-/// door({ path: '/api/who', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/who' }
+/// door({ path: '/api/pay/checkout', method: 'POST', reads: false, waiting: false }) -> { to: 'api', door: '/pay/checkout' }
+/// door({ path: '/api/a-door-added-later', method: 'GET', reads: false, waiting: false }) -> { to: 'api', door: '/a-door-added-later' }
 /// door({ path: '/api/query', method: 'GET', reads: false, waiting: true }) -> { to: 'nothing', status: 503 }
-/// door({ path: '/api/client.ca14b976de.js', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/client.ca14b976de.js' }
-/// door({ path: '/api/blob', method: 'GET', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
-/// door({ path: '/api/blob', method: 'POST', reads: false, waiting: false }) -> { to: 'api', door: '/blob' }
-/// door({ path: '/api/blob', method: 'POST', reads: true, waiting: false }) -> { to: 'nothing', status: 403 }
-/// door({ path: '/api/blob/' + 'a'.repeat(64), method: 'POST', reads: false, waiting: false }) -> { to: 'api', door: '/blob/' + 'a'.repeat(64) }
-/// door({ path: '/api/blob/' + 'a'.repeat(64) + '/2', method: 'PUT', reads: false, waiting: false }) -> { to: 'api', door: '/blob/' + 'a'.repeat(64) + '/2' }
-/// door({ path: '/api/blob/' + 'a'.repeat(64) + '/2', method: 'PUT', reads: true, waiting: false }) -> { to: 'nothing', status: 403 }
-/// door({ path: '/api/blob/ab12', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/blob/ab12' }
-/// door({ path: '/api/blob/ab12', method: 'DELETE', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
-/// door({ path: '/api/face/matches', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/face/matches' }
-/// door({ path: '/api/speech/speak', method: 'POST', reads: false, waiting: false }) -> { to: 'platform', door: '/speech/speak' }
-/// door({ path: '/api/ai/run', method: 'POST', reads: true, waiting: false }) -> { to: 'platform', door: '/ai/run' }
-/// door({ path: '/api/speech/speak', method: 'POST', reads: false, waiting: true }) -> { to: 'nothing', status: 503 }
-/// door({ path: '/api/drafts', method: 'POST', reads: false, waiting: false }) -> { to: 'platform', door: '/drafts' }
-/// door({ path: '/api/drafts', method: 'GET', reads: true, waiting: false }) -> { to: 'platform', door: '/drafts' }
-/// door({ path: '/api/drafts', method: 'POST', reads: true, waiting: false }) -> { to: 'nothing', status: 403 }
-/// door({ path: '/api/storage', method: 'PUT', reads: true, waiting: false }) -> { to: 'nothing', status: 403 }
+/// door({ path: '/api/query', method: 'POST', reads: true, waiting: false }) -> { to: 'api', door: '/query' }
+/// door({ path: '/api/ai/run', method: 'POST', reads: true, waiting: false }) -> { to: 'api', door: '/ai/run' }
+/// door({ path: '/api/apply', method: 'POST', reads: true, waiting: false }) -> { to: 'nothing', status: 403 }
+/// door({ path: '/api/pay/checkout', method: 'POST', reads: true, waiting: false }) -> { to: 'nothing', status: 403 }
 /// door({ path: '/a%20b.css', method: 'GET', reads: false, waiting: false }) -> { to: 'page', file: '/a b.css' }
 /// door({ path: '/vocab.json', method: 'GET', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
 export let door = (
@@ -300,28 +256,11 @@ export let door = (
     }
     if (waiting) return { to: 'nothing', status: 503 }
     let at = path.slice(4)
-    if (PLATFORM_DOORS.includes(at.split('/')[1])) {
-      // The drafts door writes with its own standing, so a link that only
-      // reads is refused here.
-      if (reads && at == '/drafts' && method != 'GET') {
-        return { to: 'nothing', status: 403 }
-      }
-      return { to: 'platform', door: at }
-    }
-    // The app's uploads read as on the released app: a photo, a crop.
-    let file = at.startsWith('/blob/') && (method == 'GET' || method == 'HEAD')
-    // And are written as there, by its pages or its worker, whole or in
-    // parts: their rows go to the draft's branch (app-preview.ts).
-    let upload = (method == 'POST' || method == 'PUT') && UPLOAD.test(at)
-    let known = DOORS.includes(at) || NAMED_CLIENT.test(at)
-    if (!file && !upload && !known) return { to: 'nothing', status: 404 }
-    if (
-      reads &&
-      (upload || at == '/apply' || (at == '/storage' && method != 'GET'))
-    ) {
-      return { to: 'nothing', status: 403 }
-    }
-    return { to: 'api', door: at }
+    let asks = method == 'GET' || method == 'HEAD' ||
+      ASKS.includes(at.split('/')[1])
+    return reads && !asks
+      ? { to: 'nothing', status: 403 }
+      : { to: 'api', door: at }
   }
   let file = decoded(path)
   return file && !inside(file)

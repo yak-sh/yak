@@ -225,24 +225,11 @@ let appDoor = appDoors<Env, Acts>({
 })
 
 /** The app's platform door under its /api/ prefix that `path` names (its
- * models, speech, voice and the rest of `DOORS`), or null where none does:
- * the released app's, and a preview link's for the doors it serves
- * (@yaks/platform/preview `PLATFORM_DOORS`). */
-export let platformDoor = async (asked: Asked) => {
+ * models, speech, voice and the rest of `DOORS`), or null where none does. */
+let platformDoor = async (asked: Asked) => {
   let door = DOORS.get(asked.path.split('/')[1])
   return door ? await (await door())(asked) : null
 }
-
-/** A preview link's ask of one of the app's platform doors, as `who`. */
-export let previewDoor = (
-  req: Request,
-  env: Env,
-  dir: ReturnType<typeof directory>,
-  space: Space,
-  app: App,
-  path: string,
-  who: Who,
-) => platformDoor(apiAsk(req, env, dir, space, app, path, who))
 
 let api = async (
   req: Request,
@@ -257,7 +244,7 @@ let api = async (
   friendPage: boolean,
   visitor: Request,
   first?: FirstWrite,
-) =>
+): Promise<Response> =>
   await appDoor(
     apiAsk(req, env, dir, space, source.app, path, source.who),
     dir,
@@ -281,6 +268,36 @@ let api = async (
       visitor,
       first,
     )
+
+/** A preview link's ask of its app's doors: the released app's router, over
+ * the app as its draft shows it. */
+export let previewApi = (
+  req: Request,
+  env: Env,
+  dir: ReturnType<typeof directory>,
+  space: Space,
+  app: App,
+  path: string,
+  who: Who,
+  c: Clock,
+  mount: string,
+  visitor: Request,
+): Promise<Response> => {
+  let served = { app, who }
+  return api(
+    req,
+    env,
+    dir,
+    space,
+    served,
+    served,
+    path,
+    c,
+    mount,
+    false,
+    visitor,
+  )
+}
 
 /** What a sandboxed page keeps (@yaks/serving/page-storage). */
 export let storing = pageStorage<Env>((env, space, app) =>

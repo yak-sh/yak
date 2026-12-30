@@ -109,7 +109,12 @@ export let showGiving = async (
       ...await givingTerms(at),
       ...givingSource(at),
       payment: async (fund: Fund) => {
-        let { test, account } = await fundPayment(at.env, at.space, fund)
+        let { test, account } = await fundPayment(
+          at.env,
+          at.space,
+          fund,
+          !!at.app.shows,
+        )
         return {
           test,
           account: account &&
@@ -126,6 +131,7 @@ export let showGiving = async (
         paymentDomain: shown.hostname,
         buyer: at.who.service?.person ?? at.who.person,
         via: at.who.via,
+        ...at.app.shows ? { draft: at.app } : {},
       }, body),
   )
 

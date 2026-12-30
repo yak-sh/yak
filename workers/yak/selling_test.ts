@@ -21,6 +21,7 @@ import type { Env, Vars } from './env.ts'
 import { added, asked } from './examples/shop/cart.js'
 import { delivered } from '@yaks/stripe/testing'
 import { paymentDoor } from './payment-doors.ts'
+import { fetch as preview } from './preview.ts'
 import * as sell from './sell.ts'
 import { answer } from './apex.ts'
 import { platformCalls } from '@yaks/admin/calls'
@@ -342,6 +343,106 @@ test('a seller is updated by its events and stopped by its button', async () => 
   await stopped.body?.cancel()
   assertEquals(await sold(env), null)
   assertEquals(await updated(true), 'no space sells through that account')
+})
+
+// A draft's shop is walked to the payment page before its release: the price is
+// the draft's own row, the account the sandbox's, and nothing reaches the live
+// app, its seller's account included.
+test('a draft checks out its own price in test and the live shop hears nothing', async () => {
+  await using k = await shopping()
+  await k.deploy()
+  let [shirt] = await k.shirts()
+  await stamp(k.env, {
+    entities: [{
+      entity: { eid: k.space.eid },
+      plan: { tier: 'plus' },
+      seller: { via: 'stripe', account: 'acct_shop', ready: true },
+    }],
+  })
+  await call(k.ctx, 'app_files', {
+    space: 'ada',
+    app: 'shop',
+    path: 'note.txt',
+    content: 'drafted',
+  })
+  let made = await call(k.ctx, 'app_preview', {
+    space: 'ada',
+    app: 'shop',
+    screenshot: false,
+  })
+  let link = String(made.value!.url)
+  let live = {
+    ...k.env,
+    STRIPE_KEY: 'rk_live_fixture',
+    STRIPE_CONNECT_WEBHOOK_SECRET: WHSEC,
+  }
+  let env = {
+    ...live,
+    STRIPE_SANDBOX_KEY: 'rk_test_probe',
+    STRIPE_SANDBOX_ACCOUNT: 'acct_sandbox',
+  }
+  let post = (path: string, body: unknown, on: typeof live = env) =>
+    preview(
+      new Request(new URL(path, link), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'null' },
+        body: JSON.stringify(body),
+      }),
+      on,
+    )
+  let priced = await post('api/apply', [{
+    entity: { eid: shirt.entity.eid },
+    product: { price_cents: 1234 },
+  }])
+  assertEquals(priced.status, 200, await priced.text())
+
+  let real = globalThis.fetch
+  let sent: { on: string | null; key: string | null; body: URLSearchParams }[] =
+    []
+  using _ = stub(globalThis, 'fetch', (url, init) => {
+    if (!String(url).startsWith('https://api.stripe.com/')) {
+      return real(url, init)
+    }
+    let headers = new Headers(init?.headers)
+    sent.push({
+      on: headers.get('stripe-account'),
+      key: headers.get('authorization'),
+      body: new URLSearchParams(String(init?.body ?? '')),
+    })
+    return Promise.resolve(
+      Response.json({ url: 'https://checkout.stripe.com/test' }),
+    )
+  })
+  let cart = { items: [{ product: shirt.entity.eid, qty: 1 }] }
+  let refused = await post('api/pay/checkout', cart, live)
+  assertEquals(refused.status, 409, await refused.text())
+  assertEquals(sent, [])
+
+  let opened = await post('api/pay/checkout', cart)
+  assertEquals(opened.status, 200, await opened.clone().text())
+  assertEquals((await opened.json()).url, 'https://checkout.stripe.com/test')
+  let [{ on, key, body }] = sent
+  assertEquals(on, 'acct_sandbox')
+  assertStringIncludes(key!, 'rk_test_probe')
+  assertEquals(body.get('line_items[0][price_data][unit_amount]'), '1234')
+  assert(body.get('success_url')!.startsWith(link.split('?')[0]))
+  assertEquals(body.get('metadata[draft]'), k.app.eid)
+
+  assertEquals(
+    await connected(env)('checkout.session.completed', {
+      id: 'cs_draft',
+      payment_intent: 'pi_draft',
+      payment_status: 'paid',
+      amount_total: 1234,
+      metadata: { space: k.space.eid, app: 'shop', draft: k.app.eid },
+    }, 'acct_shop'),
+    'a draft’s test payment',
+  )
+  assertEquals(
+    (await k.shirts()).find((r) => r.entity.eid == shirt.entity.eid)!.product
+      .price_cents,
+    shirt.product.price_cents,
+  )
 })
 
 // A buyer pays, the seller refunds part of it, and the buyer disputes the

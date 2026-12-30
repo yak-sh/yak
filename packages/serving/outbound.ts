@@ -337,6 +337,14 @@ export let outbounds = <E extends ConnectionEnv>(
     let { env, req, path, app, who, json, refuse } = asked
     if (path != '/fetch') return null
     if (!appReads(app.access, who)) return refuse('not_a_reader')
+    // The connection is the live app's own account with that service.
+    if (app.shows && !['GET', 'HEAD'].includes(req.method)) {
+      return json(
+        403,
+        'draft',
+        'A preview reads through a connection and sends nothing through it.',
+      )
+    }
     let to = new URL(req.url).searchParams.get('url') ?? ''
     if (!URL.canParse(to)) {
       return json(400, 'bad_url', 'url= is the whole address to call')

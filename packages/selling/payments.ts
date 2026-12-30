@@ -80,10 +80,15 @@ export let fundPayment = async (
   host: Paying,
   space: Space,
   fund: Fund,
+  /** asked from a draft, which takes test gifts alone */
+  draft = false,
 ): Promise<{
   test: boolean
   account: DonationTarget | null
 }> => {
+  if (draft) {
+    return { test: true, account: await donationAccount(host, space, true) }
+  }
   let mode = (await host.payments()).shops.mode()
   if (fund.autoLive && mode == 'live' && paid(space.tier)) {
     let account = await donationAccount(host, space, false)

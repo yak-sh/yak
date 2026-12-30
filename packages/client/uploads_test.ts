@@ -609,3 +609,33 @@ test('a reception on a dropping connection: every photo arrives, through hangs, 
     first.close()
   }
 })
+
+// A draft's preview has an opaque origin, where the browser's own IndexedDB
+// refuses every call even when the app hands it in.
+test('a walled page keeps files to upload for its own life', async () => {
+  let had = Object.getOwnPropertyDescriptor(globalThis, 'origin')
+  Object.defineProperty(globalThis, 'origin', {
+    value: 'null',
+    configurable: true,
+  })
+  try {
+    let refusing = {
+      open: () => {
+        throw new DOMException('denied', 'SecurityError')
+      },
+    } as unknown as IDBFactory
+    let row = { eid: 'a', upload: { name: 'a.jpg', bytes: 1 } }
+    let entry = { row, file: photo(1) } as unknown as Parameters<
+      ReturnType<typeof uploadDisk>['add']
+    >[0][number]
+    await uploadDisk('walled', refusing).add([entry])
+    let again = uploadDisk('walled', refusing)
+    equal((await again.list()).map(({ eid }) => eid), ['a'])
+    equal((await again.file('a'))?.size, 16)
+    equal(await again.remove('a'), true)
+    equal(await again.list(), [])
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'origin', had)
+    else Reflect.deleteProperty(globalThis, 'origin')
+  }
+})

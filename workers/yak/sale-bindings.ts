@@ -38,7 +38,10 @@ let bound = (env: Env): sale.SaleHost => ({
     ),
   references: (space, app) => ({
     bucket: env.BLOBS,
-    scope: blobPrefix(space, app),
+    // A draft's rows began as the live app's and name its customers' photos,
+    // which a draft erasing an order would erase, so it keeps its own.
+    scope: blobPrefix(space, app) +
+      (app.branch == null ? '' : `@${app.branch}/`),
     images: env.IMAGES,
     ready: async () => ready(await keyed(env), 'openai', privateModels),
   }),

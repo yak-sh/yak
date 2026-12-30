@@ -154,7 +154,6 @@ import type { Env as CompileEnv } from '@yaks/esbuild/app-compiler'
 import type { AppPages } from '@yaks/serving/app-pages'
 import type { IconEnv } from '@yaks/serving/app-icons'
 import type { ServingEnv } from '@yaks/serving/app-serving'
-import type { StoreApi } from '@yaks/serving/store-api'
 import type { Declaration } from '@yaks/store/declaration'
 import type { StoreWords } from '@yaks/store/store-words'
 import type { Clock } from '@yaks/workerd/timing'
@@ -228,8 +227,8 @@ export type PreviewHost<E extends PreviewEnv> = {
       who: Who
     },
   ) => Promise<Response | null>
-  /** an app's models, speech and voice */
-  platformDoor: (
+  /** the app's doors under its `/api/`, by the router the released app has */
+  api: (
     req: Request,
     env: E,
     dir: Directory,
@@ -237,8 +236,10 @@ export type PreviewHost<E extends PreviewEnv> = {
     app: App,
     path: string,
     who: Who,
-  ) => Promise<Response | null>
-  storeApi: StoreApi<E>['storeApi']
+    c: Clock,
+    mount: string,
+    visitor: Request,
+  ) => Promise<Response>
   /** waits for the script just uploaded for `app` to answer */
   answering: (env: E, space: Space, app: App) => Promise<void>
   /** what the app's worker answers */
@@ -1634,6 +1635,12 @@ export let appPreviews = <E extends PreviewEnv>(
     // No ambient platform login follows a preview or reaches its app code.
     let headers = new Headers(req.headers)
     headers.delete('cookie')
+    // The wall gives the draft's page no origin, and the app's code checks for
+    // its own. Whoever holds the link may ask it anything, so its page's
+    // requests say the address they are made at, as the released app's do.
+    if (headers.get('origin') == 'null') {
+      headers.set('origin', new URL(req.url).origin)
+    }
     if (ours(headers.get('authorization'))) headers.delete('authorization')
     req = new Request(req, {
       headers,
@@ -1678,22 +1685,13 @@ export let appPreviews = <E extends PreviewEnv>(
         }),
       )
     }
-    // The app's models, speech and voice, as the released app serves them,
-    // asked at the link's level: each door says whom it lets in.
-    if (to.to == 'platform') {
-      let page = await host.platformDoor(
-        req,
-        env,
-        dir,
-        space,
-        found.preview,
-        to.door,
-        who,
-      )
-      return page ? privateResponse(page) : no()
-    }
     if (to.to == 'api') {
-      let page = await host.storeApi(
+      // The seller's side of a sale (its customers' files, quotes and refunds)
+      // is its worker's to ask, as on the released app. A page is a shopper.
+      if (to.door.startsWith('/pay/') && !bearing(req)) {
+        who = { ...who, role: 'viewer' }
+      }
+      let page = await host.api(
         req,
         env,
         dir,
@@ -1703,7 +1701,6 @@ export let appPreviews = <E extends PreviewEnv>(
         who,
         clock(),
         mount,
-        false,
         visitor,
       )
       return privateResponse(to.door == '/line' ? cors(page) : page)

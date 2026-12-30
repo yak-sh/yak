@@ -342,17 +342,43 @@ test('a walled preview page gets the platform localStorage, kept in the preview 
 })
 
 test('preview API cannot publish live files or use live platform connections', async () => {
+  let said: [string, string, number][] = []
   for (
-    let path of [
-      'public',
-      'fetch',
-      'tunneled',
-      'files',
-      'pay/checkout',
+    let [method, path] of [
+      ['POST', 'public'],
+      ['PUT', 'files/index.html'],
+      ['POST', 'fetch?url=https://example.com'],
+      ['POST', 'tunneled'],
+      ['POST', 'copy/suggest'],
+      ['POST', 'save'],
+      ['POST', 'pay/quotes'],
+      ['GET', 'pay/references/ready'],
+      ['POST', 'pay/checkout'],
     ]
   ) {
-    equal((await request('api/' + path, { method: 'POST' })).status, 404)
+    let res = await request('api/' + path, {
+      method,
+      ...method == 'GET' ? {} : {
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      },
+    })
+    await res.body?.cancel()
+    said.push([method, path, res.status])
   }
+  equal(said, [
+    ['POST', 'public', 401],
+    ['PUT', 'files/index.html', 401],
+    ['POST', 'fetch?url=https://example.com', 403],
+    ['POST', 'tunneled', 404],
+    ['POST', 'copy/suggest', 403],
+    ['POST', 'save', 401],
+    ['POST', 'pay/quotes', 403],
+    // The seller's worker asks this one, never a shopper's page.
+    ['GET', 'pay/references/ready', 403],
+    // No sandbox account is connected here, so nothing is charged.
+    ['POST', 'pay/checkout', 409],
+  ])
   equal(
     (await request('api/query?q=.draft_note', { headers: { origin: 'null' } }))
       .status,

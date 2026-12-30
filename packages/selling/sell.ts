@@ -623,6 +623,13 @@ let closed = async (env: Selling, space: Space) => {
   )
 }
 
+let untested = () =>
+  json(
+    409,
+    'test_only',
+    'A draft takes test payments only, and no sandbox account is connected here.',
+  )
+
 /**
  * The door itself (apps.ts routes `/<app>/api/pay/checkout` here).
  *
@@ -650,12 +657,20 @@ export let buying = async (
     /** how the buyer's browser first came to the app
      * (@yaks/visits/arrival `fitted`), for the order to keep */
     arrived?: string
+    /** the app as its draft shows it: priced from the draft's own rows and
+     * paid in test, whatever the space sells through */
+    draft?: App
   },
   body: unknown,
 ): Promise<Response> => {
-  let shut = await closed(env, at.space)
+  let test = at.draft ? await donationAccount(env, at.space, true) : null
+  if (at.draft && !test) return untested()
+  let shut = test ? null : await closed(env, at.space)
   if (shut) return shut
-  let lent = await shops(env)
+  let lent = test?.shops ?? await shops(env)
+  // The seller's account, which makes it their charge rather than ours; the
+  // house's is the platform's own, ''.
+  let account = test ? test.account : at.space.seller!.account
   let items: Item[]
   let quote: Quote | undefined
   let recurring: { per: Per; app: string } | undefined
@@ -670,7 +685,7 @@ export let buying = async (
       quantity?: unknown
       destination?: unknown
     } | null
-    let app = await inApp(env, at.space, at.app)
+    let app = at.draft ?? await inApp(env, at.space, at.app)
     if (!app) throw refuse('missing', 'seller app not found')
     store = asApp(env, at.space, app)
     if (requested?.quote != null) {
@@ -705,7 +720,7 @@ export let buying = async (
         lent.tag,
       )
       if (priceless.per) {
-        if (!at.space.seller!.account) {
+        if (!account) {
           throw refuse(
             'conflict',
             'Subscriptions need a connected seller account.',
@@ -733,7 +748,7 @@ export let buying = async (
     // The rate as it stands right now, read fresh (`dirOf`): a sale is
     // charged what the owner set a moment ago, never what a cached row still
     // says. The house pays none: it would be paid to the platform itself.
-    let house = !!at.space.seller!.house
+    let house = !!at.space.seller?.house
     let bps = house ? 0 : await platformFee(env, at.space)
     let made = quote
       ? await checkoutQuote(store!, quote, {
@@ -763,10 +778,12 @@ export let buying = async (
       })
     let checkout = await openCheckout(
       lent,
-      // The seller's account, which makes it their charge rather than ours;
-      // the house's is the platform's own, ''.
-      at.space.seller!.account,
-      { ...made, descriptor: at.space.title || at.space.slug },
+      account,
+      {
+        ...made,
+        descriptor: at.space.title || at.space.slug,
+        ...at.draft ? { tags: { ...made.tags, draft: at.draft.eid } } : {},
+      },
       embedded,
       at.paymentDomain ?? new URL(at.root).hostname,
     )
@@ -818,9 +835,16 @@ export let quoteDoor = async (
       if (quote.seller != at.app.eid) {
         throw refuse('quote', 'quote seller must be this app')
       }
-      let { shops } = await env.payments()
+      // A draft's rows began as the live app's, so its quotes can share an id
+      // with a checkout a real buyer has open: it closes only test ones.
+      let test = at.app.shows && await donationAccount(env, at.space, true)
+      if (at.app.shows && !test) return untested()
+      let lent = test ? test.shops : await shops(env)
       return Response.json(
-        await shops.close(at.space.seller?.account ?? '', quote.id),
+        await lent.close(
+          test ? test.account : at.space.seller?.account ?? '',
+          quote.id,
+        ),
       )
     }
     if (req.method != 'POST' || id) {
@@ -976,6 +1000,10 @@ export let receipt = (
   }
 }
 
+// What the provider's word of a draft's test payment comes to: the live app
+// sold nothing, so nothing of it is written there.
+let DRAFTED = 'a draft’s test payment'
+
 /**
  * One verified event about a seller's account, as the provider heard it at
  * its door (payment-doors.ts), applied.
@@ -995,6 +1023,10 @@ export let apply = async (env: Selling, heard: Shopped): Promise<string> => {
   let on = heard.account
   let dir = dirOf(env)
   let gift = giftTags(heard)
+  if (
+    gift?.draft || heard.about == 'sale' && heard.sale.tags.draft ||
+    heard.about == 'term' && heard.tags.draft
+  ) return DRAFTED
   if (gift?.donation_route || gift?.designation) {
     if (!on || !await verifiedDonation(env.SESSION_SECRET, on, gift)) {
       return 'not a platform donation route'
@@ -1258,6 +1290,7 @@ export let sandboxGift = async (
     return 'not a test gift'
   }
   if ((sale?.gift?.live ?? bill?.live) !== false) return 'not a test payment'
+  if (tags.draft) return DRAFTED
   if (
     (tags.donation_route || tags.designation) &&
     !await verifiedDonation(env.SESSION_SECRET, account, tags)
@@ -1563,13 +1596,15 @@ export let giving = async (
     paymentDomain?: string
     buyer?: string | null
     via?: string | null
+    /** as {@link buying}'s */
+    draft?: App
   },
   body: unknown,
 ): Promise<Response> => {
   let made: Sale
   let target: DonationTarget
   try {
-    let app = await inApp(env, at.space, at.app)
+    let app = at.draft ?? await inApp(env, at.space, at.app)
     if (!app) throw refuse('missing', 'app not found')
     let asked = (body ?? {}) as Record<string, unknown>
     let id = String(asked.fund ?? '')
@@ -1578,7 +1613,12 @@ export let giving = async (
       : []
     if (!row?.fund) throw refuse('missing', `no fund ${id || '?'} in this app`)
     let fund = fundOf(row as Parameters<typeof fundOf>[0])
-    let { test, account: connection } = await fundPayment(env, at.space, fund)
+    let { test, account: connection } = await fundPayment(
+      env,
+      at.space,
+      fund,
+      !!at.draft,
+    )
     if (typeof asked.test == 'boolean' && asked.test != test) {
       return json(
         409,
@@ -1650,6 +1690,7 @@ export let giving = async (
         ...(designation ? { designation, gift_app: app.eid } : {}),
         ...(at.buyer ? { buyer: at.buyer } : {}),
         ...(at.via ? { via: at.via } : {}),
+        ...(at.draft ? { draft: at.draft.eid } : {}),
       },
     }
     if (designation) {
@@ -1718,7 +1759,12 @@ export let giftStatus = async (
   let [row] = await asApp(env, space, app).query(line`.entity.eid=${id}&.fund`)
   if (!row) return missing()
   let fund = fundOf(row as Parameters<typeof fundOf>[0])
-  let { test, account: target } = await fundPayment(env, space, fund)
+  let { test, account: target } = await fundPayment(
+    env,
+    space,
+    fund,
+    !!app.shows,
+  )
   let sale = target && await target.shops.paid(target.account, checkout)
   if (!sale && fund.autoLive && !test) {
     let sandbox = await donationAccount(env, space, true)
@@ -1766,7 +1812,11 @@ export let fundraising = async (
       space: at.space.eid,
       designation: at.space.title || at.space.slug,
       target: async (test) => {
-        let target = await donationAccount(env, at.space, test)
+        let target = await donationAccount(
+          env,
+          at.space,
+          test || !!at.app.shows,
+        )
         if (target && target.shops.mode() != 'test') {
           let upgrade = refusedSell(at.space, env)
           if (upgrade) throw refuse('forbidden', upgrade)
@@ -1775,7 +1825,7 @@ export let fundraising = async (
       },
       provider: async (test) => {
         let primary = await shops(env)
-        return test && primary.mode() != 'test'
+        return (test || at.app.shows) && primary.mode() != 'test'
           ? (await env.sandboxPayments()).shops
           : primary
       },
