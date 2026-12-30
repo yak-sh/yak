@@ -770,10 +770,10 @@ test('a property named alone is refused with the forms that name it', () => {
     )
   }
   // the eid alone is the spine's, the one every entity has
-  assertEquals(
-    compile(parse('.eid=c1'), v),
-    compile(parse('.entity.eid=c1'), v),
+  let [bare, full] = ['.eid=c1', '.entity.eid=c1'].map((line) =>
+    compile(parse(line), v)
   )
+  assertEquals([bare.sql, bare.params], [full.sql, full.params])
   // a name alone is the component, even where a property shares it
   let { sql } = compile(parse('.name'), named)
   assert(sql.includes('"name"'), sql)
