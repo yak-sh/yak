@@ -201,6 +201,29 @@ test('an interrupted app repair resumes privately with the same app and error', 
   assertStringIncludes(heard.at(-1)!, 'Fix this error in cookbook')
   let task = breakTask(app)
   assertEquals((await store.g.read(q`.contains .edge.from=${task}`)).length, 1)
+  // Taken up again, the task still says what it repairs.
+  let [kept] = await store.g.get([task])
+  assertEquals((kept.doc as Comp).title, 'Fix this error in cookbook')
+})
+
+test("an app's next failure retitles its repair task and keeps its conversation", async () => {
+  let task = breakTask(repaired)
+  let say = 'Fix the printing in cookbook.\n\nRead it with app_errors.'
+  await run(async () => {
+    await receive(store, {
+      space,
+      person: owner,
+      channel: 'error',
+      app: repaired,
+      about: crypto.randomUUID(),
+    }, say)
+    await drain(store)
+  })
+  let [row] = await store.g.get([task])
+  let { title, body } = row.doc as Comp
+  assertEquals([title, body], ['Fix the printing in cookbook.', say])
+  assertStringIncludes(heard.at(-1)!, 'Fix the printing in cookbook.')
+  assertEquals((await store.g.read(q`.contains .edge.from=${task}`)).length, 1)
 })
 
 test("closing an app's repair and opening it again asks the model nothing", async () => {

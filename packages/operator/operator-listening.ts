@@ -159,13 +159,15 @@ export type Listens = {
   ) => Promise<Listening>
   /** Where words worked on as a task go, as {@link Listens.listening} for a
    * conversation: the task's newest session, or `session` begun on it, with
-   * the task made where there is none. */
+   * the task made where there is none. An app has one repair task, so a new
+   * failure (`renews`) retitles it: it says what its session works on now. */
   tasking: (
     held: Asker,
     space: Space,
     o: Pick<Asking, 'channel' | 'model' | 'provider'> & {
       task: string
       session?: string
+      renews?: boolean
     },
   ) => Promise<Listening>
   /** `held`'s one conversation in `space`, for a line that starts no turn:
@@ -848,14 +850,24 @@ export let listeningOf = ({
         // open while its app has an unresolved error (operator-repairs.ts
         // `repairStands`), whatever is said in it.
         await g.apply([
-          ...old ? channel?.name == 'error' ? [] : [reopened(task)] : [{
-            entity: { eid: task },
-            task: {},
-            doc: taskText(body),
-            ...REPORTED.has(channel?.name ?? '') ? { heard: {} } : {},
-            filed: { project: space.eid },
-            $actor: { by },
-          }],
+          ...old
+            ? o.renews
+              ? [{
+                entity: { eid: task },
+                doc: taskText(body),
+                $actor: { by },
+              }]
+              : channel?.name == 'error'
+              ? []
+              : [reopened(task)]
+            : [{
+              entity: { eid: task },
+              task: {},
+              doc: taskText(body),
+              ...REPORTED.has(channel?.name ?? '') ? { heard: {} } : {},
+              filed: { project: space.eid },
+              $actor: { by },
+            }],
           ...newest ? [] : [{
             entity: { eid: crypto.randomUUID() },
             edge: { from: task, to: session },

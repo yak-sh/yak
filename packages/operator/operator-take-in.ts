@@ -343,6 +343,8 @@ export let takingIn = (
             ...model,
             task,
             session: derivedEid('operator-session|' + row.entity.eid),
+            // A repair taken up again names the task it stopped on.
+            renews: request.channel == 'error' && !request.task,
           })
           : await operator.listening(held, space, {
             ...model,
