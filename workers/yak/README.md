@@ -2275,6 +2275,10 @@ returned by Outlast. The RPC includes the run, so these times are not additive.
 `outlast_failed_rpc` and `outlast_backoff` show time in failed attempts and the
 pauses between them, respectively.
 
+An Operator's `app_preview`, `app_test` and `app_deploy` run in Outlast too, so
+their reads and compiles stay out of the isolate its conversations share. An
+Operator that restarts under one asks Outlast how the run ended.
+
 Before turn traces, `operator_wait` in Server-Timing measured requests to the
 Builder, such as the page open in C-1303. The session's `fixed{parts}` splits
 the fixed input token estimate by persona and tool. The ask records the

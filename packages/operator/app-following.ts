@@ -36,8 +36,9 @@ export type StoreCall<E> = (
 
 export type AppFollowing<C> = {
   /** Have `ctx` followed as `work`, or where nobody can tell whose work it is,
-   * only able to say who is on an app. */
-  followed: (ctx: C, work?: AppWork) => Following
+   * only able to say who is on an app. An Operator's call run outside its own
+   * object is followed as the work of its session in `home`, its space. */
+  followed: (ctx: C, work?: AppWork, home?: string) => Following
   /** Have an Operator's calls followed as its session's work. Its own space's
    * store is at hand; in another space it is an assistant like any other there,
    * whose task it has no tool to fill in, so nothing is asked of it. */
@@ -74,9 +75,30 @@ export let appFollowing = <
     ctx.changing = one.changing
     return one
   }
+  // An Operator's call about an app in a space that is not its own.
+  let away = async (
+    ctx: C,
+    session: string,
+    ...[space, who, to, args]: Parameters<Followed['call']>
+  ) => {
+    if (to == 'app_work_standing' || to == 'app_work_task') return
+    let talk = { agent: 'Operator', conversation: session }
+    return await storeCall(ctx.env, space, who, to, { ...args, talk })
+  }
   return {
-    followed: (ctx, work) =>
-      follow(ctx, work, (...asked) => storeCall(ctx.env, ...asked)),
+    followed: (ctx, work, home) => {
+      let session = home && work?.talk && 'session' in work.talk
+        ? work.talk.session
+        : undefined
+      return follow(
+        ctx,
+        work,
+        (...asked) =>
+          session && asked[0].eid != home
+            ? away(ctx, session, ...asked)
+            : storeCall(ctx.env, ...asked),
+      )
+    },
     operatorFollowed: (ctx, g, home, session) =>
       follow(ctx, { talk: { session } }, async (space, who, to, args) => {
         if (space.eid == home) {
@@ -91,9 +113,7 @@ export let appFollowing = <
             at,
           )
         }
-        if (to == 'app_work_standing' || to == 'app_work_task') return
-        let talk = { agent: 'Operator', conversation: session }
-        return await storeCall(ctx.env, space, who, to, { ...args, talk })
+        return await away(ctx, session, space, who, to, args)
       }),
   }
 }

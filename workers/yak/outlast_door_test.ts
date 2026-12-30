@@ -65,6 +65,7 @@ let sites = await seeded({
   replayDeploy: site,
   feedback: site,
   recovers: site,
+  operatorDeploy: site,
   admin: site,
   burst: site,
   remade: site,
@@ -556,6 +557,82 @@ test('an app_deploy handle recovers the committed release after a restart', asyn
       ],
     )
     assertEquals(purges, 1)
+  } finally {
+    spread.resolve()
+  }
+})
+
+// A release holds its app's fence while it runs, and an app_deploy's recovery
+// lifts the fence of a run that died. The Operator's object can restart while
+// the release goes on in this one, so it asks here how the run ended.
+test('an Operator that restarts under an app_deploy hears the release it started, whose fence stands', async () => {
+  let time = clock(Date.now())
+  let reached = Promise.withResolvers<void>()
+  let spread = Promise.withResolvers<void>()
+  let names: string[] = []
+  let bindings!: Env
+  let restart = () => {}
+  await lend({
+    PURGER: {
+      idFromName: () => 'purger',
+      get: () => ({
+        purge: async () => {
+          reached.resolve()
+          await spread.promise
+        },
+      }),
+    },
+  }, (env) => {
+    bindings = env
+    restart = outlasts(env, { time, named: (name) => void names.push(name) })
+  })
+  try {
+    let { space, person, cookie, eids } = sites.operatorDeploy
+    let home = (await k.dir.at(eids[space]))!
+    await connector(k, cookie).answer('app_files', {
+      space,
+      app: 'site',
+      files: [{ path: 'index.html', content: '<h1>Map</h1>' }],
+    })
+    // The tool as each incarnation of the Operator's object makes it.
+    let deploy = async () =>
+      sugared(
+        await operatorContext(bindings, { person }, home, () => k.dir),
+        TOOLS.find((t) => t.name == 'app_deploy')!,
+      )
+    let asking = () => ({
+      entity: { eid: mint() },
+      call: { args: { space, app: 'site', message: 'Release the map' } },
+    })
+    let call = asking()
+    let first = Promise.resolve((await deploy()).run(call, undefined!))
+    await Promise.race([
+      reached.promise,
+      first.then((rows) => {
+        throw Error(texts(rows).join('\n'))
+      }),
+    ])
+    let again = Promise.resolve((await deploy()).recover!(call, undefined!))
+    // Past the wait a connector's caller gets, it is still the release it
+    // waits for and not a handle to it.
+    await time.advance(PATIENCE)
+    spread.resolve()
+    for (let rows of [await first, await again]) {
+      assertStringIncludes(texts(rows).join('\n'), `deployed ${space}/site v1`)
+      assertEquals((valueIn(rows) as { version?: number }).version, 1)
+    }
+    assertEquals(
+      new Set(names.filter((n) => n.includes('|app_deploy|'))).size,
+      1,
+    )
+    restart()
+    let kept = await (await deploy()).recover!(call, undefined!)
+    assertEquals((valueIn(kept) as { version?: number }).version, 1)
+    // A call this object never took is recovered from the release history,
+    // and releases nothing.
+    let lost = await (await deploy()).recover!(asking(), undefined!)
+    assertStringIncludes(texts(lost).join('\n'), 'no version of')
+    assertEquals((await k.dir.app(home, 'site'))?.version, 1)
   } finally {
     spread.resolve()
   }

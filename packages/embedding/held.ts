@@ -92,8 +92,9 @@ export let FOLLOW = 4096
  * their exact cosine (more where it asks for more neighbours). */
 export let RESCORE = 100
 
-// Rows read to a statement while a copy loads.
-let PAGE = 2048
+// Rows read to a statement while a copy loads: fewer in a Worker, where 2048
+// float vectors were some 17 MB of the isolate's 128 at once (bug 31922199).
+let PAGE = 2048, SMALL = 256
 
 // The bytes one vector costs held: its codes, its owner, its scale, and its
 // entry in the owner index.
@@ -302,18 +303,19 @@ let load = (db: Statements, model: string): Held | null => {
   if (!(shared && grow(h, spare(count))) && !grow(h, count)) {
     return refuse(db, h)
   }
+  let page = shared ? PAGE : SMALL
   for (let after = 0;;) {
     let rows = db.query(select({
       cols: [col('owner'), col('vec')],
       from: table(TABLE),
       where: and(gt(col('owner'), val(after)), eq(col('model'), val(model))),
       order: [col('owner')],
-      limit: lit(PAGE),
+      limit: lit(page),
     }))
     for (let r of rows) {
       if (!keep(h, Number(r.owner), r.vec as Uint8Array)) return refuse(db, h)
     }
-    if (rows.length < PAGE) break
+    if (rows.length < page) break
     after = Number(rows[rows.length - 1].owner)
   }
   // The copy is the table now, so what the set named is in it.

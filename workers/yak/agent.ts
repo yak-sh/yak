@@ -38,6 +38,7 @@ import { type Plugin, type Tool } from '@yaks/graph'
 // follows (tools.ts `homesIn`): the schema an agent reads is the words it can
 // actually write.
 import { draftVocab } from '@yaks/release/draft-word'
+import { TURN } from '@yaks/release/release-record'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { at } from '@yaks/store/store-reach'
 import { barred, openly } from '@yaks/connector/anon'
@@ -215,8 +216,10 @@ export let { named, searching, connected, renewing, reachWrite, reaching } =
 // The tools an Operator runs in the outlasting object rather than in its own
 // Durable Object: a preview or a test run waits on other Workers long enough
 // that a reset of the Operator's object would otherwise leave the call
-// interrupted with no answer (T-8458).
-let OPERATOR_OUTLASTS = new Set(['app_preview', 'app_test'])
+// interrupted with no answer (T-8458). A release also reads and compiles the
+// app, beside every conversation in the space's isolate and its 128 MB: a
+// kill for memory struck during one (bug 31922199).
+let OPERATOR_OUTLASTS = new Set(['app_preview', 'app_test', 'app_deploy'])
 
 // A tool called for one person (@yaks/connector/connector-calls).
 export let { answered, running, sugared } = callsOf<Ctx>({
@@ -229,7 +232,7 @@ export let { answered, running, sugared } = callsOf<Ctx>({
     rememberApp(ctx.env, ctx.person, session, target),
   rejoins: (ctx, t) =>
     !!ctx.env.OUTLAST && !!ctx.operatorScope && OPERATOR_OUTLASTS.has(t.name),
-  outlast: (ctx, t, args, { call, session, remember }) => {
+  outlast: (ctx, t, args, { call, session, remember, recover }) => {
     let operator = OPERATOR_OUTLASTS.has(t.name) ? ctx.operatorScope : undefined
     let objects = ctx.outlast || operator ? ctx.env.OUTLAST : undefined
     if (!objects || !t.outlasts) return
@@ -260,6 +263,10 @@ export let { answered, running, sugared } = callsOf<Ctx>({
             // An Operator's call is its own receipt: asked again after a reset
             // of the Operator's object, it hears the run it started.
             ...(receipt ? { receipt } : {}),
+            ...(recover ? { recover } : {}),
+            // An Operator goes on while a call runs, so it waits for the
+            // release itself, which its page follows, and not for a handle.
+            ...operator && t.name == 'app_deploy' ? { patience: TURN } : {},
             ...operator ? { operator } : {},
           },
           progress,

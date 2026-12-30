@@ -73,6 +73,9 @@ export type CallingHost<C> = {
       call?: Eid
       session?: string
       remember?: (target: Target) => Promise<void>
+      /** asked again by a caller that restarted: say how the run ended, and
+       * start none */
+      recover?: boolean
     },
   ) => Promise<Bundle[]> | undefined
 }
@@ -239,7 +242,7 @@ export let callsOf = <C extends Calling>(host: CallingHost<C>): Calls<C> => {
    * the space it worked in, as the connector runs it ({@link sugared}).
    */
   let running =
-    (ctx: C, t: ConnectorTool<C>) =>
+    (ctx: C, t: ConnectorTool<C>, recover = false) =>
     (args: Record<string, unknown>, call?: Eid) => {
       doing(t.name)
       let invocation = { ...ctx, ...(call ? { call } : {}) }
@@ -247,7 +250,12 @@ export let callsOf = <C extends Calling>(host: CallingHost<C>): Calls<C> => {
       let remember = session
         ? (target: Target) => host.remember(ctx, session, target)
         : undefined
-      let outlasting = host.outlast(ctx, t, args, { call, session, remember })
+      let outlasting = host.outlast(ctx, t, args, {
+        call,
+        session,
+        remember,
+        ...recover ? { recover } : {},
+      })
       if (outlasting) return outlasting
       // A run in place reports its stages the way an outlasting one's
       // Server-Timing does: a door that keeps no stopwatch of its own lends it
@@ -312,27 +320,40 @@ export let callsOf = <C extends Calling>(host: CallingHost<C>): Calls<C> => {
 
   /** One of the platform's own tools, as a graph `Tool`. The answer is the same
    * sentence it always was, worn as the one bundle that carries words. */
-  let sugared = (ctx: C, t: ConnectorTool<C>): Tool => ({
-    ...said(t, ctx.env),
-    // The runner hands a tool the call and the graph; what a platform verb reads
-    // is its arguments, which the runner has already checked, and the call it is
-    // answering.
-    run: (call) => running(ctx, t)(argsOf(call), call.entity.eid),
-    ...t.recover && {
-      recover: async (call) => {
-        let invocation = { ...ctx, call: call.entity.eid }
-        let out = await t.recover!(invocation, argsOf(call))
-        return out
-          ? answered(invocation, out, call.entity.eid, looks(t, argsOf(call)))
-          : []
-      },
-    },
-    // A caller that restarted under a resumable call asks for it again: the
-    // object that outlasted the caller answers with the run it kept.
-    ...!t.recover && t.outlasts?.resumable && host.rejoins?.(ctx, t) && {
-      recover: (call) => running(ctx, t)(argsOf(call), call.entity.eid),
-    },
-  })
+  let sugared = (ctx: C, t: ConnectorTool<C>): Tool => {
+    let rejoins = !!t.outlasts?.resumable && !!host.rejoins?.(ctx, t)
+    return {
+      ...said(t, ctx.env),
+      // The runner hands a tool the call and the graph; what a platform verb
+      // reads is its arguments, which the runner has already checked, and the
+      // call it is answering.
+      run: (call) => running(ctx, t)(argsOf(call), call.entity.eid),
+      // A caller that restarted under a resumable call asks for it again: the
+      // object that outlasted the caller answers with the run it kept. A tool
+      // that recovers itself does so there too, never here, where its run may
+      // still be going in the object (an app_deploy's recovery lifts the
+      // fence of the release it takes for dead).
+      ...rejoins
+        ? {
+          recover: (call) =>
+            running(ctx, t, !!t.recover)(argsOf(call), call.entity.eid),
+        }
+        : t.recover && {
+          recover: async (call) => {
+            let invocation = { ...ctx, call: call.entity.eid }
+            let out = await t.recover!(invocation, argsOf(call))
+            return out
+              ? answered(
+                invocation,
+                out,
+                call.entity.eid,
+                looks(t, argsOf(call)),
+              )
+              : []
+          },
+        },
+    }
+  }
 
   return { answered, running, sugared }
 }

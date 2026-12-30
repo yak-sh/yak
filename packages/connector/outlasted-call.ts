@@ -59,6 +59,8 @@ export type Asked = {
   pickup?: string
   run?: string
   receipt?: string
+  /** Say how the run this receipt names ended, and start none. */
+  recover?: boolean
 }
 
 /** One object, as the door asks it for a run. */
@@ -66,6 +68,8 @@ export type ToolRun = {
   call(asked: Asked, object?: string): Promise<Heard>
   invoke(object: string, key: string, asked: Asked): Promise<Heard>
   invokeOperator(object: string, key: string, asked: Asked): Promise<Heard>
+  /** How the run an Operator's call started ended, starting none. */
+  recoverOperator(object: string, key: string, asked: Asked): Promise<Heard>
   /** Keep which run a short handle names, for the caller this object is of. */
   issue(handle: string, result: Result): Promise<void>
   issued(handle: string): Promise<Result | undefined>
@@ -125,6 +129,9 @@ let heardFrom = async (
   let invoking = () =>
     send((stub) => {
       if (asked.pickup) return stub.call(next(), object)
+      // An older object lacks this method and refuses, where it would take the
+      // same call to `invokeOperator` for a new run.
+      if (asked.recover) return stub.recoverOperator(object, key, next())
       // An older object ignores the Operator scope on the connector endpoint.
       if (asked.operator) return stub.invokeOperator(object, key, next())
       return stub.invoke(object, key, next())

@@ -75,6 +75,7 @@ export let OUTLAST = [
   'call',
   'invoke',
   'invokeOperator',
+  'recoverOperator',
   'issue',
   'issued',
   'effect',

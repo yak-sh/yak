@@ -82,7 +82,8 @@ export type OutlastHost<C, I, O> =
       space: Space,
       open: () => Directory,
     ) => Promise<Pick<OutlastContext, 'dir' | 'reopen'>>
-    follow: (ctx: C, work: AppWork) => void
+    /** `home` is the space of the Operator that asked, where one did */
+    follow: (ctx: C, work: AppWork, home?: string) => void
     scripted: CodeTools<C>['scripted']
     preview: () => Promise<PreviewJobs<I, O>>
     tool: (name: string) => ConnectorTool<C> | undefined
@@ -130,7 +131,7 @@ let ran = async <C extends OutlastContext, I, O>(
   })
   // Followed here, where the tool enters its app: the door that took the call
   // never does.
-  if (asked.work) host.follow(ctx, asked.work)
+  if (asked.work) host.follow(ctx, asked.work, asked.operator?.space)
   let app: Omit<Target, 'at'> | undefined
   if (followsApp(asked.tool)) {
     ctx.activityApp = (at) => app = { app: at.eid, space: at.space }
@@ -161,6 +162,7 @@ let ran = async <C extends OutlastContext, I, O>(
         }
         let invocation = { ...ctx, call: asked.call }
         let out = await t.recover?.(invocation, asked.args)
+        if (!out && asked.recover) return []
         if (!out) throw Error('An interrupted tool run has no recorded result.')
         return await host.answered(
           invocation,
@@ -346,6 +348,10 @@ export class Outlast<C extends OutlastContext, I, O extends object>
     return this.invoke(object, key, asked)
   }
 
+  recoverOperator(object: string, key: string, asked: Asked): Promise<Heard> {
+    return this.invoke(object, key, { ...asked, recover: true })
+  }
+
   issue(handle: string, result: Result): Promise<void> {
     return this.enter(
       'issue',
@@ -382,6 +388,12 @@ export class Outlast<C extends OutlastContext, I, O extends object>
     { before }: Attempt,
     entered?: number,
   ) {
+    // No receipt of this call is kept, so its run began elsewhere or never.
+    if (asked.recover) {
+      let at = new Date().toISOString()
+      return this.#ran(asked, () => {}, { recover: true, entered })
+        .then((out): Heard => ({ ...out, asked: at }))
+    }
     let replay = { object, asked }
     if (asked.tool == 'code_mode') {
       return this.#calls(object)(
