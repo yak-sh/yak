@@ -184,7 +184,7 @@ export let recoveryBrief = (
 ): string => {
   let action = todo(at, preview, draft)
   return `Fix a problem in ${app}.\n\n` +
-    `Read error ${error} with app_errors and find its cause in ${space}/${app}. ` +
+    `Read it with app_errors(app: "${space}/${app}", error: "${error}") and find its cause in ${space}/${app}. ` +
     `${action} After verifying the fix, archive it with app_errors(fixed: ["${error}"]). ` +
     `If yaks.app is at fault, leave the app alone and use platform_bug with error ${error}. ` +
     'Keep your findings here. Only if the person needs to act, use notification_send once to ask in one plain sentence. ' +

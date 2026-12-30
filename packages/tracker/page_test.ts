@@ -870,6 +870,20 @@ test('any other uncaught rejection is filed', async () => {
   equal(await p.said(), ['unhandled rejection: boom'])
 })
 
+test("a rejection from an embedding program's own bridge is not filed", async () => {
+  let p = page({})
+  let reject = (reason: unknown) =>
+    p.heard.get('unhandledrejection')!({ reason })
+  let words = 'Object Not Found Matching Id:1, MethodName:update, ParamCount:4'
+  reject(words)
+  reject(Error(words))
+  reject('Object Not Found')
+  equal(await p.said(), [
+    `unhandled rejection: ${words}`,
+    'unhandled rejection: Object Not Found',
+  ])
+})
+
 // A Connections page: a card's Connect beside a field holding what was typed,
 // and the line the card says what came of a press in.
 let connections = () => {

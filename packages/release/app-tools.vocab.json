@@ -1058,6 +1058,10 @@
           "type": "string",
           "description": "the app slug, eid or short hex id, optionally prefixed with <space>/"
         },
+        "error": {
+          "type": "string",
+          "description": "List only this error, by the id a repair request or a line named, or the id of any of its repeats. Without it, every open error is listed under its newest id."
+        },
         "fixed": {
           "type": "array",
           "items": {

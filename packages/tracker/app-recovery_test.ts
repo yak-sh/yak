@@ -1,7 +1,8 @@
 import { errors } from './app-errors-tool.ts'
 import { trackedHit } from './app-hit.ts'
 import { equal, test, throws } from '@yaks/testing'
-import { type Bundle, mint } from '@yaks/graph'
+import { type Bundle, type Comp, mint } from '@yaks/graph'
+import { short } from '@yaks/id'
 import { FIXED, FIXING, repair, repairMessages } from './app-recovery.ts'
 
 let space = { slug: 'garden', eid: mint() }
@@ -95,4 +96,47 @@ test('a visitor’s words are retrieved as error evidence, never included in the
   }, {})
   equal(result.heard, true)
   equal(result.text.includes(words), true)
+})
+
+test('the id a repair names reads its error, whichever repeat came first', async () => {
+  let at = (row: Bundle, at: string) => ({
+    ...row,
+    error: { ...row.error as Comp, at },
+  })
+  let first = at(report('repeats'), '2026-12-30T06:36:47.202Z')
+  let newest = at(report('repeats'), '2026-12-30T06:36:47.387Z')
+  let other = at(report('unrelated'), '2026-12-30T06:36:48.000Z')
+  let answer = async (error?: string) =>
+    (await errors({ app: () => Promise.resolve({ space }) }, {
+      archive: () => Promise.resolve(0),
+      open: () =>
+        Promise.resolve(
+          [first, newest, other].map((row) => ({ app, hit: trackedHit(row) })),
+        ),
+      words: () => Promise.resolve([]),
+      icon: () => Promise.resolve(undefined),
+    }, { error })).text
+  let read = async (error?: string) =>
+    (await answer(error)).split('\n').filter((l) => l.startsWith('- '))
+  let asked = ''
+  await repair(
+    space.eid,
+    [first, newest],
+    directory,
+    () => Promise.resolve(false),
+    (_, __, { say }) => {
+      asked = /error: "(#\w+)"/.exec(say)![1]
+      return Promise.resolve()
+    },
+    () => Promise.resolve(),
+  )
+  equal(asked, short(first.entity.eid))
+  equal((await read()).some((l) => l.includes(asked)), false)
+  let lines = await read(asked)
+  equal(lines.length, 1)
+  equal(lines[0].startsWith(`- ${asked} `), true)
+  equal(lines[0].includes('repeats (2 times'), true)
+  equal((await answer(asked)).includes('other open errors: 1;'), true)
+  equal((await answer()).includes('other open errors'), false)
+  equal(await read(short(mint())), [])
 })

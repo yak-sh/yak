@@ -533,11 +533,18 @@
   }
   addEventListener('error', error, true)
 
+  // CefSharp, a desktop program's embedded Chromium that some mail link scanners
+  // open pages with, rejects a call to an object its host has let go with these
+  // words and no stack. The object is the host program's, never the page's.
+  let BRIDGE =
+    /^Object Not Found Matching Id:\d+, MethodName:\w+, ParamCount:\d+$/
+  let bridged = (reason) => !reason?.stack && BRIDGE.test(said(reason))
+
   // A refusal from ./api/client.js that the page never caught carries the
   // answer's status, and goes to the door as the fetch below sends it: the door
   // judges a no somebody meant, and only a break draws over the page.
   let rejection = (e) => {
-    if (decided(e.reason)) return
+    if (decided(e.reason) || bridged(e.reason)) return
     let status = e.reason && e.reason.status
     let body = {
       message: `unhandled rejection: ${said(e.reason)}`,

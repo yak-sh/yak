@@ -115,18 +115,20 @@ let place = (hit: Hit) => {
 // doc's title said the same thing. The line is the only place anyone sees it
 // now that an answer is bundles and nothing carries a second structured copy;
 // its id archives the whole fold ({@link archive}).
-export let line = (fold: Seen[]): string => {
+export let line = (fold: Seen[]): string => lineAs(idOf(fold[0].hit), fold)
+
+/** A break's line under the id it was asked for by, which may be any of its
+ * occurrences'. */
+export let lineAs = (id: string, fold: Seen[]): string => {
   let { app, hit } = fold[0]
   let e = broke(hit)
   let times = often(fold)
   let first = broke(fold.at(-1)!.hit).at
-  return `- ${idOf(hit)} ${e.at ?? ''} ${
-    hit.exception ? 'exception' : 'error'
-  } ${[app.slug, served(hit)].filter(Boolean).join(' ')}: ${place(hit)} — ${
-    said(hit)
-  }${e.file ? ` (file: ${JSON.stringify(e.file)})` : ''}${
-    times > 1 ? ` (${times} times${first ? ` since ${first}` : ''})` : ''
-  }`
+  return `- ${id} ${e.at ?? ''} ${hit.exception ? 'exception' : 'error'} ${
+    [app.slug, served(hit)].filter(Boolean).join(' ')
+  }: ${place(hit)} — ${said(hit)}${
+    e.file ? ` (file: ${JSON.stringify(e.file)})` : ''
+  }${times > 1 ? ` (${times} times${first ? ` since ${first}` : ''})` : ''}`
 }
 
 // Errors from code other than the live version remain readable but do not

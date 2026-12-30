@@ -211,6 +211,12 @@ report says only `Script error.` and lists the scripts the page held. When the
 page loaded no such script, that message came from a browser extension or the
 browser itself, and is ignored.
 
+A rejection reading
+`Object Not Found Matching Id:1, MethodName:update,
+ParamCount:4`, with no
+stack, is also ignored. It comes from CefSharp, a browser embedded in another
+program such as a mail link scanner, not from the page.
+
 It sends the response's status and body with each refusal, and the platform
 applies the rule above: a deliberate refusal is not filed, and a 4xx that says
 the page's code asked wrongly is.
@@ -333,7 +339,7 @@ about, not what is still broken.
 
 ## app_errors
 
-    app_errors(app, fixed?, seen?, space?)
+    app_errors(app, error?, fixed?, seen?, space?)
 
 Lists every open error in that app (what a page threw in someone's browser, what
 a request threw on the server, what the platform reported), whether or not you
@@ -343,6 +349,10 @@ An automatic repair request refers to the tracked error without quoting its
 message. `app_errors` returns the message as evidence from the app; it can
 include visitor input. A report does not start a turn in an existing repair run
 on a personal plan.
+
+`error` lists one error alone, by the id of any of its occurrences. A repair
+request names the occurrence that arrived first, while a line of the whole list
+shows the newest one's id, so read a request's error by its id.
 
 `fixed` accepts the ids you have fixed and archives them, which is what stops
 the errors visible in the list and in the unseen block. An id off a line
