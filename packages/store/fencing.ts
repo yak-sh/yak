@@ -287,6 +287,9 @@ export type FenceWaits = {
   /** The time spent in `phase`, by this request's own writes and by the
    * turns it waited behind. */
   spent: (phase: FencePhase) => number
+  /** The stretches it waited while nobody held the turn: the writer next in
+   * line had not yet heard that it was its own. */
+  free: () => { from: number; to: number }[]
   observe: () => {
     behind: (owner: FenceActivity | undefined) => void
     end: () => void
@@ -300,8 +303,10 @@ export let fenceWaits = (now: () => number): FenceWaits => {
   let total = 0
   let behind = new Map<FencePhase, number>()
   let mine: FenceActivity[] = []
+  let free: { from: number; to: number }[] = []
   return {
     longest: () => longest,
+    free: () => free,
     total: () => total,
     mine: (activity) => void mine.push(activity),
     spent: (phase) =>
@@ -314,9 +319,13 @@ export let fenceWaits = (now: () => number): FenceWaits => {
       let end = (to: number) => {
         if (!ahead) return
         let { turn, entry, write, stages } = ahead
+        let left = stages.at(-1)?.end ?? to
+        if (left < to) free.push({ from: Math.max(from, left), to })
         for (let { phase, revision, at, end } of stages) {
-          let ms = Math.min(to, end ?? to) - Math.max(from, at)
+          let start = Math.max(from, at), stop = Math.min(to, end ?? to)
+          let ms = stop - start
           if (ms <= 0) continue
+          if (phase == 'queued') free.push({ from: start, to: stop })
           total += ms
           behind.set(phase, (behind.get(phase) ?? 0) + ms)
           longest.push({ turn, entry, write, phase, at, revision, ms })

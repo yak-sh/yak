@@ -1,0 +1,88 @@
+import { held } from '@yaks/durable-object/held'
+import type { Bundle, Comp } from '@yaks/graph'
+import { fenceActivity, fenceWaits } from '@yaks/store/fencing'
+import { confirmations } from '@yaks/store/store-held'
+import { clock, equal, test } from '@yaks/testing'
+import { resolvers } from '@yaks/fp'
+import { within } from '@yaks/workerd/defects'
+import { slowRequests } from './slow-requests.ts'
+
+// A write that waits its turn behind one that committed at 100. The turn then
+// stands free for `free` ms, the storage confirming for `sync` of them, while
+// other work of the object reads `rows`.
+let waited = async (
+  { free, sync, rows }: { free: number; sync: number; rows: number },
+) => {
+  let time = clock(), lately = held(), reports: Bundle[] = []
+  let confirm = resolvers<void>()
+  let confirms = confirmations({
+    now: time.now,
+    doing: () => undefined,
+    sync: () => confirm.promise,
+  })
+  let doing = lately.begin('POST /apply', time.now())
+  let waits = fenceWaits(time.now)
+  let watch = slowRequests({
+    directory: () => true,
+    now: time.now,
+    born: () => -1,
+    doing: () => doing,
+    lately,
+    fenceWaits: () => waits,
+    confirmed: () => 0,
+    syncedIn: confirms.syncedIn,
+  })
+  await within(
+    {
+      ERRORS: {
+        send: (sent: Bundle[]) => Promise.resolve(void reports.push(...sent)),
+      },
+    },
+    {},
+    async () => {
+      let answered = watch(
+        new Request('http://store/apply', { method: 'POST' }),
+      )
+      let ahead = fenceActivity('POST /apply', 'apply app', time.now)
+      ahead.step('write', 1)
+      let turn = waits.observe()
+      turn.behind(ahead)
+      await time.advance(100)
+      ahead.end()
+      let durable = confirms.durable()
+      let read = lately.begin('GET /query', time.now())
+      lately.read(read, rows, time.now())
+      await time.advance(sync)
+      confirm.resolve()
+      await durable
+      await time.advance(free - sync)
+      lately.end(read, time.now())
+      turn.end()
+      answered?.()
+    },
+    time,
+  )
+  await time.advance(10_000)
+  return reports.flatMap((row) => {
+    let error = row.error as Comp | undefined
+    if (error?.fault != 'directory stall') return []
+    let { held_ms, sync_ms } = error.tags as Record<string, string>
+    return [{ held_ms, sync_ms }]
+  })
+}
+
+test("a free turn waiting out the storage's confirmation is not the directory's stall", async () => {
+  equal(await waited({ free: 2274, sync: 2258, rows: 22_383 }), [])
+})
+
+test('a free turn is the stall where the rows read could fill it', async () => {
+  equal(await waited({ free: 2274, sync: 2258, rows: 40_000 }), [
+    { held_ms: '2374', sync_ms: '0' },
+  ])
+})
+
+test('a free turn is the stall for as long as nothing was confirming', async () => {
+  equal(await waited({ free: 2274, sync: 200, rows: 500 }), [
+    { held_ms: '2174', sync_ms: '200' },
+  ])
+})

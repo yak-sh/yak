@@ -36,12 +36,19 @@ export type Confirmations = {
   syncing: () => boolean
   /** how long ago a write here was last unconfirmed: 0 while one is */
   unsynced: () => number
+  /** how long of a window the storage was confirming a write, in ms */
+  syncedIn: (from: number, to: number) => number
 }
+
+// How many of the storage's latest confirmations are kept.
+let KEEP = 32
 
 /** The confirmations one incarnation waits on. */
 export let confirmations = (host: ConfirmationsHost): Confirmations => {
   let spent = new WeakMap<object, number>()
   let syncing = 0, synced = -Infinity
+  // When the storage was confirming, confirmations that overlap as one.
+  let syncs: { at: number; end?: number }[] = []
   return {
     confirming: async (work) => {
       let at = host.now(), doing = host.doing()
@@ -53,16 +60,22 @@ export let confirmations = (host: ConfirmationsHost): Confirmations => {
     },
     waited: (doing) => spent.get(doing),
     durable: async () => {
-      syncing++
+      if (!syncing++ && syncs.push({ at: host.now() }) > KEEP) syncs.shift()
       try {
         await host.sync()
       } finally {
-        syncing--
         synced = host.now()
+        if (!--syncing) syncs.at(-1)!.end = synced
       }
     },
     syncing: () => syncing > 0,
     unsynced: () => syncing ? 0 : host.now() - synced,
+    syncedIn: (from, to) =>
+      syncs.reduce(
+        (sum, { at, end = to }) =>
+          sum + Math.max(0, Math.min(to, end) - Math.max(from, at)),
+        0,
+      ),
   }
 }
 

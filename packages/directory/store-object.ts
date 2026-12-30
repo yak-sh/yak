@@ -427,6 +427,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
     lately: this.#atWork.lately,
     fenceWaits: (doing) => this.#fences.waits(doing),
     confirmed: (doing) => this.#confirms.waited(doing),
+    syncedIn: (from, to) => this.#confirms.syncedIn(from, to),
   })
   #leaving = callerLeft({
     directory: () => this.kind == 'directory',

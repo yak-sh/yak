@@ -42,6 +42,8 @@ test("a fence wait measures each head and only the phases that overlap it, and a
 
   equal(waits.total(), 1220)
   equal(waits.spent('copy begin'), 650)
+  // The first left at 900, and each writer looks every 10 ms.
+  equal(waits.free(), [{ from: 900, to: 910 }, { from: 1330, to: 1340 }])
   equal(waits.longest(), [
     {
       turn: first.turn,

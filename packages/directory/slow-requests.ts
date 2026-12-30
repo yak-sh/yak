@@ -37,7 +37,13 @@
 // whether a restore is owed, which every start asks (the store's start): live,
 // the reads behind a start after a restore waited 1,137 and 1,061 ms on two
 // bucket reads (bug 73244693, 2026-12-25 21:48-21:49 UTC). A bucket that does
-// not answer in time is filed as `read directory restore`. A copy that never
+// not answer in time is filed as `read directory restore`. So is the time a
+// write's turn stood free, held by nobody, while the storage confirmed the
+// write before it: the next writer takes its turn on its own 10 ms timer, and
+// that timer did not fire until the confirmation came. Live, two writes waited
+// 2,274 ms so on a confirmation of 2,258 (bug 73244693, 2026-12-30 18:00 UTC).
+// It stays the object's where the rows it read meanwhile could fill it, since
+// its own compute holds a timer and a confirmation alike. A copy that never
 // answers leaves the write's caller without one, which @yaks/store/caller-left reports.
 // One report a few seconds: the requests queued behind one stall all say the
 // same thing.
@@ -73,6 +79,8 @@ export type SlowRequestsHost = {
   fenceWaits: (doing: Ran) => FenceWaits | undefined
   /** the time it spent waiting for confirmations, in milliseconds */
   confirmed: (doing: Ran) => number | undefined
+  /** how long of a window the storage was confirming any write */
+  syncedIn: (from: number, to: number) => number
 }
 
 /** Watches one directory request and reports it, once answered, if this object
@@ -100,7 +108,14 @@ export let slowRequests = (
       let waits = doing && host.fenceWaits(doing)
       let copied = waits?.spent('copy begin') ?? 0
       let confirmed = (doing && host.confirmed(doing)) ?? 0
-      let held = now - received - copied - confirmed
+      let from = received - late
+      let ran = host.lately.during(from, now, doing)
+      let synced = (waits?.free() ?? []).reduce(
+        (sum, free) => sum + host.syncedIn(free.from, free.to),
+        0,
+      )
+      if (filled(synced, ran.rows)) synced = 0
+      let held = now - received - copied - confirmed - synced
       if (late + held < SLOW) return
       let url = new URL(request.url), path = url.pathname
       // Both repair doors are called by a fill after the reader was answered.
@@ -112,8 +127,6 @@ export let slowRequests = (
       if (now - said < SLOW_TOLD && (!fence || saidFence)) {
         return
       }
-      let from = received - late
-      let ran = host.lately.during(from, now, doing)
       let quiet = host.lately.quiet(from, received, doing)
       let busy = host.lately.busiest(received - quiet, received, doing)
       // Held while this object ran nothing else and no write's turn stood
@@ -139,6 +152,7 @@ export let slowRequests = (
           quiet_rows: String(busy),
           held_ms: String(held),
           copy_ms: String(copied),
+          sync_ms: String(synced),
           waited: tagged(stands().waited.filter((w) => w.ms > 0), 'none'),
           fence_blockers: blockers?.length
             ? JSON.stringify(blockers)
