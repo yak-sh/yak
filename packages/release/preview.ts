@@ -231,11 +231,12 @@ export let DOORS: string[] = [
 
 /** The app's platform doors a link's pages and worker reach as the released
  * app's do, by the first segment of their path from its `/api`: its models,
- * speech and voice, and its attached stores' addresses and connections'
- * sentinels (`env`), asked at the link's level (workers/yak apps.ts
- * `platformDoor`). A page's calls out through a connection (`fetch`) stay
- * the released app's. */
-export let PLATFORM_DOORS: string[] = ['ai', 'speech', 'rtc', 'env']
+ * speech and voice, its attached stores' addresses and connections'
+ * sentinels (`env`), and what its visitors have typed and not sent (`drafts`),
+ * kept on the draft's branch as the link's own, asked at the link's level
+ * (workers/yak apps.ts `platformDoor`). A page's calls out through a
+ * connection (`fetch`) stay the released app's. */
+export let PLATFORM_DOORS: string[] = ['ai', 'speech', 'rtc', 'env', 'drafts']
 
 /** Which of a link's doors a request goes to. */
 export type Door =
@@ -274,6 +275,9 @@ let UPLOAD = /^\/blob(?:\/[0-9a-f]{64}(?:\/\d+)?)?$/
 /// door({ path: '/api/speech/speak', method: 'POST', reads: false, waiting: false }) -> { to: 'platform', door: '/speech/speak' }
 /// door({ path: '/api/ai/run', method: 'POST', reads: true, waiting: false }) -> { to: 'platform', door: '/ai/run' }
 /// door({ path: '/api/speech/speak', method: 'POST', reads: false, waiting: true }) -> { to: 'nothing', status: 503 }
+/// door({ path: '/api/drafts', method: 'POST', reads: false, waiting: false }) -> { to: 'platform', door: '/drafts' }
+/// door({ path: '/api/drafts', method: 'GET', reads: true, waiting: false }) -> { to: 'platform', door: '/drafts' }
+/// door({ path: '/api/drafts', method: 'POST', reads: true, waiting: false }) -> { to: 'nothing', status: 403 }
 /// door({ path: '/api/storage', method: 'PUT', reads: true, waiting: false }) -> { to: 'nothing', status: 403 }
 /// door({ path: '/a%20b.css', method: 'GET', reads: false, waiting: false }) -> { to: 'page', file: '/a b.css' }
 /// door({ path: '/vocab.json', method: 'GET', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
@@ -297,6 +301,11 @@ export let door = (
     if (waiting) return { to: 'nothing', status: 503 }
     let at = path.slice(4)
     if (PLATFORM_DOORS.includes(at.split('/')[1])) {
+      // The drafts door writes with its own standing, so a link that only
+      // reads is refused here.
+      if (reads && at == '/drafts' && method != 'GET') {
+        return { to: 'nothing', status: 403 }
+      }
       return { to: 'platform', door: at }
     }
     // The app's uploads read as on the released app: a photo, a crop.

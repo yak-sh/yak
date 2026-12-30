@@ -416,6 +416,39 @@ test("a draft link's page uploads a file whole and in parts, its rows on the dra
   }
 })
 
+test("a draft link keeps what its visitor has typed on the draft's branch, never in the live app", async () => {
+  let first = await request('api/drafts')
+  equal(first.status, 200)
+  let { principal, drafts } = await first.json()
+  equal(drafts, [])
+  let kept = await request('api/drafts', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      principal,
+      place: 'book:prompt',
+      text: 'A fox at sea',
+      over: '',
+    }),
+  })
+  equal(kept.status, 200)
+  await kept.body?.cancel()
+  let again = await (await request('api/drafts')).json()
+  equal(
+    again.drafts.map((d: { draft: { text: string } }) => d.draft.text),
+    ['A fox at sea'],
+  )
+  equal(
+    await appStore(env.STORE, space, app, env).consume(
+      `/query?q=${encodeURIComponent('.draft')}`,
+      (r) => r.json(),
+      {},
+      ADA_OWNS,
+    ),
+    [],
+  )
+})
+
 // The branch of the app's store a draft's link pages are on.
 let branchOf = async (link: string) =>
   (await dir.drafts(app)).find((d) => d.eid == link)!.branch
@@ -670,6 +703,9 @@ test("a version's page says what its release changed and opens that version as i
   })
   equal(wrote.status, 403)
   await wrote.body?.cancel()
+  let typed = await at('api/drafts', { method: 'POST', body: '{}' })
+  equal(typed.status, 403)
+  await typed.body?.cancel()
   let now = await page(shipped + 1)
   equal(
     [...now.querySelectorAll('.Version_Acts a')].map((a) => a.textContent),
