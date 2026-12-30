@@ -23,6 +23,7 @@ import {
 } from '@std/assert'
 import { COOKIE, cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
 import { draftEid } from '@yaks/draft'
+import { born } from '@yaks/directory/app-birth'
 import { sign } from '@yaks/identity/token'
 import { chatPath, dashboardPath, managePath } from '@yaks/platform/routes'
 import { placeOf } from '@yaks/serving/edit-mode'
@@ -34,7 +35,6 @@ import {
   meta,
   reach,
   seed,
-  signIn,
   txt,
   unique,
   vocabFile,
@@ -68,10 +68,21 @@ import { state } from './testing.ts'
 let k = await kernel()
 let space = unique('door'), other = unique('other')
 let them = await seed(k, [
-  { slug: space, apps: ['notes', 'garden'] },
+  { slug: space, apps: ['notes'] },
   { slug: other, apps: [] },
 ])
 let agent = connector(k, them.cookie)
+
+// A private app written straight into the directory, for a case about who may
+// reach one rather than how it is made.
+let privateApp = async (slug: string, app = 'private') => {
+  let row = born((await k.dir.space(slug))!, app, {
+    title: app,
+    access: 'private',
+  })
+  await k.dir.stamp({ entities: [row] })
+  return row.entity.eid
+}
 
 let rpc = (
   method: string,
@@ -593,14 +604,7 @@ test('a grant follows its space through a rename, at every door', async () => {
   let moved = `${slug}-moved`, spare = `${slug}-other`
   let owner = await seed(k, [{ slug, apps: [] }, { slug: spare, apps: [] }])
   let person = connector(k, owner.cookie)
-  for (let space of [slug, spare]) {
-    await person.tool('app_new', {
-      space,
-      slug: 'private',
-      title: space,
-      access: 'private',
-    })
-  }
+  await Promise.all([slug, spare].map((s) => privateApp(s)))
   let said = await person.tool('grant', { space: slug })
   let token = /^yak login (\S+)$/m.exec(said)![1]
   let cli = connector(k, undefined, token)
@@ -954,9 +958,9 @@ test('Profile lists this browser, and it and logout end only the sessions chosen
 
 test("an app is erased by its owner's press on the letter app_erase sends", async () => {
   let slug = unique('erase')
-  let owner = await seed(k, [{ slug, apps: ['shop'] }])
+  let owner = await seed(k, [{ slug, apps: [] }])
   let agent = connector(k, owner.cookie)
-  let eid = owner.eids[`${slug}/shop`]
+  let eid = await privateApp(slug, 'shop')
   await agent.tool('app_delete', { space: slug, app: 'shop' })
   await agent.tool('app_erase', { space: slug, app: eid })
   await k.settled()
@@ -996,17 +1000,8 @@ test('a sign-up is credited by hand only by an owner of the platform', async () 
 })
 
 test('a bearer reads what its person may, and never becomes a session', async () => {
-  let slug = unique('bearer'), elsewhere = unique('bearer-other')
-  let owner = await seed(k, [{ slug, apps: [] }, { slug: elsewhere, apps: [] }])
-  let agent = connector(k, owner.cookie)
-  for (let space of [slug, elsewhere]) {
-    await agent.tool('app_new', {
-      space,
-      slug: 'private',
-      title: 'Private',
-      access: 'private',
-    })
-  }
+  let slug = space, elsewhere = other, owner = them
+  await Promise.all([slug, elsewhere].map((s) => privateApp(s)))
   let token = await bearerFor(k, owner.cookie)
   let stranger = await bearerFor(k, (await k.account()).cookie)
   let grant = await agent.tool('grant', { space: slug, hours: 1 })
@@ -1161,33 +1156,19 @@ test('OAuth names the account and opens admin doors without a website cookie', a
 
 test('a pass link lets a guest into one album of a private app', async () => {
   let slug = other
-  let at = { space: slug, app: 'album' }
-  await agent.tool('app_new', {
-    space: slug,
-    slug: 'album',
-    title: 'Album',
-    access: 'private',
-  })
-  await agent.tool('app_files', {
-    ...at,
-    files: [
-      { path: 'index.html', content: '<h1>Album</h1>' },
-      { path: 'vocab.json', content: vocabFile({ photo: { album: txt } }) },
-    ],
-  })
-  await agent.tool('app_deploy', at)
+  await privateApp(slug, 'album')
   let host = `${slug}.${k.host}`
   let [ours, theirs, pass, over] = [mint(), mint(), mint(), mint()]
   await client(k, host, 'album', them.cookie).applied([
-    { entity: { eid: ours }, photo: { album: 'here' } },
-    { entity: { eid: theirs }, photo: { album: 'there' } },
+    { entity: { eid: ours }, doc: { title: 'here' } },
+    { entity: { eid: theirs }, doc: { title: 'there' } },
     {
       entity: { eid: pass },
-      pass: { read: '.photo.album=here', uploads: 1 },
+      pass: { read: '.doc.title=here', uploads: 1 },
     },
     {
       entity: { eid: over },
-      pass: { read: '.photo', until: '2000-01-01T00:00:00Z' },
+      pass: { read: '.doc', until: '2000-01-01T00:00:00Z' },
     },
   ])
   let open = async (eid: string) => {
@@ -1204,7 +1185,7 @@ test('a pass link lets a guest into one album of a private app', async () => {
   await opened.body?.cancel()
   let cookie = opened.headers.getSetCookie()
     .map((c) => c.split(';')[0]).join('; ')
-  let seen = await k.at(host, '/album/api/query?.photo', {
+  let seen = await k.at(host, '/album/api/query?.doc', {
     headers: { cookie },
   })
   assertEquals(
@@ -1225,7 +1206,7 @@ test('a pass link lets a guest into one album of a private app', async () => {
 })
 
 test('an absent person’s cookies, grants and connector tokens cannot authenticate or recreate them', async () => {
-  let gone = await signIn(k), live = await signIn(k)
+  let gone = await k.account(), live = await k.account()
   let grant =
     /yak login (\S+)/.exec(await connector(k, gone.cookie).tool('grant'))![1]
   let oauth = await bearerFor(k, gone.cookie)
