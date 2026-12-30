@@ -96,6 +96,13 @@ type Sale = {
     shipping_level?: string
   }
 }
+/** An answer of the platform's that is not ok, with its status for a caller
+ * that tells a refusal from a failure. */
+class Unanswered extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
+}
 let json = async <T>(
   name: string,
   store: Binding,
@@ -124,10 +131,11 @@ let json = async <T>(
     // A draft where no test payments are set up: a no to whoever is trying
     // it, where any other refusal is a fault in what the app sent.
     if (code === 'test_only') throw new AccessError(reason)
-    throw new Error(
+    throw new Unanswered(
       `${name} platform ${path.split('?')[0]} failed (${response.status})${
         reason ? `: ${String(reason).slice(0, 500)}` : ''
       }`,
+      response.status,
     )
   }
   return response.json()
@@ -481,6 +489,18 @@ let unready = async (env: Environment, seller: Seller, missing: string) => {
   )
 }
 
+/** A checkout the platform refused (a seller who can't take payments yet, a
+ * quote it won't sell): its reason is written for the seller, so the tracker
+ * hears that and the buyer is told plainly. A 5xx stays a failure. */
+let unsold = (env: Environment, seller: Seller) => async (error: unknown) => {
+  if (!(error instanceof Unanswered) || error.status >= 500) throw error
+  await reporter(env)(error, { location: 'print.checkout' })
+  throw new Refusal(
+    `${seller.name} can't take your payment right now. You haven't been charged, and your book is saved. We've been told and are looking into it.`,
+    503,
+  )
+}
+
 /** The printer of a seller with no Lulu connection yet: preparing a document
  * needs no printer, so only a call to Lulu finds the setup missing. */
 let unconnected = (env: Environment, seller: Seller): Printer => {
@@ -733,12 +753,12 @@ export let runtime = async (
         url.searchParams.set('preview', '1')
         return { url: url.href }
       }
-      return json(seller.name, env.APP, '/pay/checkout', {
+      return json<{ url: string }>(seller.name, env.APP, '/pay/checkout', {
         quote: quote.id,
         // The payment endpoint resolves these against the app's public root.
         success: urls?.success ?? seller.success(quote.id),
         cancel: urls?.cancel ?? seller.cancel,
-      })
+      }).catch(unsold(env, seller))
     },
     payment: async (order) => {
       let [quoted] = await graph.query<

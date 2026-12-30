@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects, assertThrows } from '@std/assert'
-import type { Refusal } from '@yaks/store'
+import { Refusal } from '@yaks/store'
 import { test } from '@yaks/testing'
 import type { Quote } from '@yaks/host/payments'
 import { APPROVE, REJECT, runtime } from './runtime.ts'
@@ -12,9 +12,14 @@ let refusedCheckout = async (
   status: number,
   error: { code: string; message: string },
 ) => {
+  let reported: string[] = []
   let APP = {
-    fetch: (path: string) =>
-      Promise.resolve(
+    fetch: (path: string, init?: RequestInit) => {
+      if (path == '/report') {
+        reported.push(JSON.parse(String(init?.body)).message)
+        return Promise.resolve(new Response(null, { status: 204 }))
+      }
+      return Promise.resolve(
         path.startsWith('/query')
           ? Response.json([{
             print_service: {
@@ -25,7 +30,8 @@ let refusedCheckout = async (
             },
           }])
           : Response.json({ error }, { status }),
-      ),
+      )
+    },
   }
   let ports = await runtime(
     { APP, LULU_KEY: 'k', LULU_SECRET: 's' },
@@ -36,29 +42,51 @@ let refusedCheckout = async (
       cancel: 'studio',
     },
   )
-  return await assertRejects(
+  let failed = await assertRejects(
     () => ports.checkout({ id: 'q' } as Quote, { seller: 's' }),
     Error,
   )
+  return { error: failed, reported }
 }
 
-// The refusal's own sentence reaches the error the app reports, not a bare
-// status.
-test('a refused checkout carries the platform’s reason', async () => {
-  let error = await refusedCheckout(400, {
-    code: 'arguments',
-    message: 'success and cancel stay inside this app',
+// The platform's reason is written for the seller: the tracker hears it, and
+// the buyer is told plainly.
+test('a refused checkout reports the platform’s reason and tells the buyer plainly', async () => {
+  let { error, reported } = await refusedCheckout(409, {
+    code: 'not_selling',
+    message: 'printbound has not connected a Stripe account',
   })
-  assertEquals(error instanceof AccessError, false)
+  assertEquals(error instanceof Refusal, true)
   assertEquals(
     error.message,
-    'PrintBound platform /pay/checkout failed (400): success and cancel stay inside this app',
+    "PrintBound can't take your payment right now. You haven't been charged, and your book is saved. We've been told and are looking into it.",
   )
+  assertEquals(reported, [
+    'PrintBound platform /pay/checkout failed (409): printbound has not connected a Stripe account',
+  ])
+})
+
+test('a checkout the platform fails is a failure, not a refusal', async () => {
+  let { error, reported } = await refusedCheckout(502, {
+    code: 'checkout_failed',
+    message: 'try again in a minute',
+  })
+  assertEquals(error instanceof Refusal || error instanceof AccessError, false)
+  assertEquals(
+    error.message,
+    'PrintBound platform /pay/checkout failed (502): try again in a minute',
+  )
+  // It is thrown on to the worker's own reporter, so not reported twice.
+  assertEquals(reported, [])
 })
 
 test('a draft with no test payments is told so, not failed', async () => {
   let message = 'A draft takes test payments only'
-  let error = await refusedCheckout(409, { code: 'test_only', message })
+  let { error, reported } = await refusedCheckout(409, {
+    code: 'test_only',
+    message,
+  })
+  assertEquals(reported, [])
   assertEquals(error instanceof AccessError, true)
   assertEquals(error.message, message)
 })

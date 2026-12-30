@@ -262,6 +262,7 @@ let setup = (commission = false) => {
       opened.push(body.quote)
       return Response.json({ url: stripe })
     }
+    if (url.pathname === '/report') return new Response(null, { status: 204 })
     return url.pathname === '/pay/artifacts/cover-preview'
       ? new Response('cover', { headers: { 'content-type': 'image/png' } })
       : new Response(null, { status: 404 })
@@ -428,6 +429,25 @@ test('a draft with no test payments says so on the page', async () => {
   let dom = parseHTML(await res.text()).document
   ok(dom.body.textContent?.includes(message))
   // The levels stay, so the buyer keeps their place.
+  equal(dom.querySelectorAll('input[name=quote]').length, levels.length)
+})
+
+test('a seller who can’t take payments yet is explained to the buyer on the page', async () => {
+  let { ask, share, levels, refuse, calls } = setup()
+  let priced = await ask(`checkout?book=${share}`, posted(address))
+  let message = 'printbound has not connected a Stripe account'
+  refuse({ code: 'not_selling', message })
+  let res = await ask(
+    priced.headers.get('location')!,
+    posted({ quote: levels[1].id }),
+  )
+  equal(res.status, 409)
+  let dom = parseHTML(await res.text()).document
+  let text = dom.body.textContent ?? ''
+  ok(text.includes("can't take your payment right now"))
+  ok(!text.includes(message))
+  ok(calls.includes('/report'))
+  // The levels stay, so the buyer can try again.
   equal(dom.querySelectorAll('input[name=quote]').length, levels.length)
 })
 
