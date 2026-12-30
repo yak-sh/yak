@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { equal, test } from '@yaks/testing'
 import { cuboids } from '../boxes.ts'
 import { out, pack } from '../mesh.ts'
-import { cut, flash, geometry, night, sight, soft } from './soft.ts'
+import { breeze, cut, flash, geometry, night, sight, soft } from './soft.ts'
 
 test('packed geometry keeps the mesher arrays and their bounds', () => {
   let p = pack(cuboids(out(), [[[1, 2, 3], [2, 4, 6], 0x807060]]))
@@ -40,5 +40,15 @@ test('material effects replace sight and cut values and clear unused entries', (
   equal(u.flashing.value, 0.4)
   equal(u.flash.value.getHex(), 0xff0000)
   equal(u.night.value, 0.8)
+  m.dispose()
+})
+
+test('the wind keeps its place in a 32-bit float on a clock counted from 1970', () => {
+  let m = soft({ sway: true }), now = 1_800_000_000.25
+  breeze(m, now)
+  let held = Math.fround(m.userData.soft.clock.value)
+  for (let speed of [2.4, 0.7]) {
+    equal(Math.abs(Math.sin(held * speed) - Math.sin(now * speed)) < 1e-3, true)
+  }
   m.dispose()
 })

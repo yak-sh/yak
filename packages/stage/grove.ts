@@ -3,6 +3,7 @@
 // @ts-types="npm:@types/three@^0.186.0"
 import * as T from 'three'
 import type { Triple } from './field.ts'
+import { loop } from './sky.ts'
 export type Stamp = {
   at: Triple
   size: Triple
@@ -112,7 +113,7 @@ export let grove = (
         value: pools.map((p) => new T.Vector4(...p.at, 1 / p.radius)),
       },
       tints: { value: pools.map((p) => p.color) },
-      clock: { value: wash.clock },
+      clock: { value: loop(wash.clock) },
       light: { value: wash.light },
       shade: { value: wash.shade },
       mist: { value: wash.mist },
@@ -135,7 +136,7 @@ export let grove = (
     response.set([bend ?? 0, glow ?? 0], 2 * i)
   })
   mesh.onBeforeRender = () => {
-    material.uniforms.clock.value = wash.clock
+    material.uniforms.clock.value = loop(wash.clock)
   }
   mesh.computeBoundingSphere()
   mesh.boundingSphere!.radius += rows.reduce(

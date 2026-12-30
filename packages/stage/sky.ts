@@ -239,8 +239,21 @@ export let skyOf = (
   }
 }
 
-/** Short horizontal strokes on a water plane. Pass world xz, seconds and
- * the view distance to ripple; mix the result toward the sky's sheen. */
+/** Seconds for a shader's clock, from any clock. A shader's 32-bit float holds
+ * the time since 1970 only to the nearest 128 seconds, so motion drawn from it
+ * stands still and in step. This starts again every 40π seconds, which is a
+ * whole number of turns for any sine whose speed is a multiple of 0.05.
+ *
+ * ```ts
+ * import { assertAlmostEquals } from '@std/assert'
+ * let now = 1_800_000_000.25
+ * assertAlmostEquals(Math.sin(loop(now) * 1.65), Math.sin(now * 1.65), 1e-5)
+ * ```
+ */
+export let loop = (seconds: number): number => seconds % (40 * Math.PI)
+
+/** Short horizontal strokes on a water plane. Pass world xz, `loop` seconds
+ * and the view distance to ripple; mix the result toward the sky's sheen. */
 export let ripples: string = /* glsl */ `
 float ripple(vec2 point, float seconds, float depth) {
   vec2 p = point * vec2(.56, 6.);

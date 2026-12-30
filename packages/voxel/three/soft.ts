@@ -479,10 +479,15 @@ export let night = (m: THREE.Material, amount: number): void => {
   if (u) u.night.value = amount
 }
 
-/** Move what the wind moves in a soft material to `seconds`. */
+// A shader's 32-bit float holds the time since 1970 only to the nearest 128
+// seconds. The wind's speeds are multiples of 0.1, so it starts again unseen
+// every 20π seconds.
+let GUST = 20 * Math.PI
+
+/** Move what the wind moves in a soft material to `seconds`, on any clock. */
 export let breeze = (m: THREE.Material, seconds: number): void => {
   let u = m.userData.soft
-  if (u) u.clock.value = seconds
+  if (u) u.clock.value = seconds % GUST
 }
 
 /** The crown of leaves the sun comes through on a `dapple` material: its
