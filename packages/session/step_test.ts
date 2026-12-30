@@ -452,3 +452,71 @@ test('a tool waits in place on a worker that stays, and is handed on when it lea
     results: ['FINAL_1'],
   })
 })
+
+// A run retried while the process that held its call is still shutting down.
+let left = await (async () => {
+  let session = 'left', deferrals = 0, over = false, ran = 0
+  let h = running(g, {
+    holder: 'worker',
+    model,
+    gone: (holder) => Promise.resolve(holder == 'old' && over),
+    tools: [{
+      name: 'read',
+      description: '',
+      parameters: {},
+      readOnly: true,
+      run: (args) => {
+        ran++
+        return `FINAL_${args.n}`
+      },
+    }],
+  })
+  let attempt = {
+    defer: () => {
+      deferrals++
+      return Promise.resolve()
+    },
+  } as unknown as Parameters<typeof h[string]>[3]
+  let run = (handler: string, target: string, name = 'session') =>
+    h[handler](
+      { kind: 'matched', entity: { eid: target }, name },
+      g.outside,
+      (rows) => g.apply(rows),
+      attempt,
+    )
+  await g.apply([
+    { entity: { eid: 'old' }, session: { id: 'old' } },
+    { entity: { eid: session }, session: { id: session } },
+    {
+      entity: { eid: `input-${session}` },
+      entry: { session },
+      content: { body: 'read both' },
+      using: { model: M, provider: P },
+    },
+  ])
+  await run('session_run', `input-${session}`, 'using')
+  let [call] = (await entries(session)).filter((b) => b.call)
+  await g.apply([{ entity: call.entity, execution: { by: 'old' } }], {
+    trusted: true,
+  })
+  let seen = async () => ({
+    deferrals,
+    ran,
+    results: (await entries(session)).filter((b) => b.result).length,
+  })
+  await run('session_tool', call.entity.eid)
+  let during = await seen()
+  over = true
+  await run('session_tool', call.entity.eid)
+  let after = await seen()
+  await run('session_tool', call.entity.eid)
+  return { during, after, again: await seen() }
+})()
+
+test('a call another process still holds is waited for, then answered', () => {
+  equal(left, {
+    during: { deferrals: 1, ran: 0, results: 0 },
+    after: { deferrals: 1, ran: 1, results: 1 },
+    again: { deferrals: 1, ran: 1, results: 1 },
+  })
+})

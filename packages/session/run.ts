@@ -1123,6 +1123,17 @@ export let running = (
       await attempt?.defer?.(1000)
       return
     }
+    // Another process still has the call, as one shutting down does after its
+    // claim on this run lapsed. Ending here would leave nobody owing the
+    // answer, so this run waits for that process to answer or be gone.
+    let by = (call.execution as Comp | undefined)?.by as Eid | undefined
+    if (by != null && by != deps.owner && attempt?.defer) {
+      let [holder] = await g.get([by], ['exit'])
+      if (!holder?.exit && !await r.gone?.(by)) {
+        await attempt.defer(1000)
+        return
+      }
+    }
     // A stop written while the call runs withdraws it, as it does a step.
     let stop = new AbortController()
     let unwatch = watching(

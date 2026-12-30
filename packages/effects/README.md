@@ -572,9 +572,11 @@ store's **door** and answers each with what to write. The store serves the door
 to requests it trusts, over a graph that admits its own writes, and judges every
 claim by its own clock and rows.
 
-- `claim({handlers, n, owner, version, waiting})` answers up to `n` ready runs,
-  each with its row, its target as the store holds it, a `token` and how long
-  the claim stands (`hold`).
+- `claim({handlers, n, owner, version, waiting, running})` answers up to `n`
+  ready runs, each with its row, its target as the store holds it, a `token` and
+  how long the claim stands (`hold`). `running` names the runs the worker is
+  still running: one whose claim lapsed while the store could not be written is
+  not given to it again, and its next renewal keeps it.
 - `renew(run, token)` holds the claim longer.
 - `land(run, token, bundles, how)` writes before the run ends and keeps the
   claim. `landing(opts)` (`@yaks/effects/work`) makes `how` from an apply's

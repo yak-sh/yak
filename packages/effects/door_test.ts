@@ -678,6 +678,50 @@ for (let [kind, kept] of Object.entries(stores)) {
     equal([calls, await runs('post_note')], [2, []])
   })
 
+  test(`a worker never takes a run it is still running (${kind})`, async () => {
+    let { g, hire, runs, time, errors } = made()
+    await g.apply([post])
+    let gate = Promise.withResolvers<void>()
+    let began = {
+      p1: Promise.withResolvers<void>(),
+      p2: Promise.withResolvers<void>(),
+    }
+    let calls: string[] = [], ring = () => {}
+    let working = hire({
+      post_note: async ({ entity }, _tx, write) => {
+        calls.push(entity.eid)
+        began[entity.eid as 'p1'].resolve()
+        await gate.promise
+        write([{ entity: { eid: entity.eid }, post: { body: 'noted' } }])
+      },
+    }, { version: 'v1', hear: (go) => ring = go }).work()
+    await began.p1.promise
+    // The store took no renewal for longer than the lease.
+    let [held] = await runs('post_note')
+    await g.apply([{
+      entity: held.entity,
+      effect: {
+        ...held.effect as Comp,
+        lease_expiry: new Date(time.now() - 1).toISOString(),
+      },
+    }], { trusted: true })
+    await g.apply([{ entity: { eid: 'p2' }, post: { title: 'Second' } }])
+    ring()
+    await began.p2.promise
+    let [still] = (await runs('post_note')).filter((b) =>
+      b.entity.eid == held.entity.eid
+    )
+    equal(
+      (still.effect as Comp).lease_token,
+      (held.effect as Comp).lease_token,
+    )
+    await time.advance(20_000)
+    gate.resolve()
+    equal(await working, 2)
+    equal([calls, errors], [['p1', 'p2'], []])
+    equal(await runs('post_note'), [])
+  })
+
   test(`a worker renews what it is running, and hears when it has lost it (${kind})`, async () => {
     let { g, hire, store, time, errors } = made()
     await g.apply([post])

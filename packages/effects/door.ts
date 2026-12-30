@@ -59,6 +59,10 @@ export type Ask = {
   /** by `fifo` handler, the run its rank puts first (./registry.ts `ranked`):
    * only the worker has the code that ranks them. Unnamed, the oldest is. */
   first?: Record<string, Eid>
+  /** the runs it is still running. A store that could not be written for longer
+   * than a lease finds their claims lapsed, and the worker that asks must not
+   * take its own run again beside itself: it renews them instead. */
+  running?: Eid[]
 }
 
 /** A run a worker holds. */
@@ -511,7 +515,7 @@ export let door = (g: Access, opts: Opts): Door => {
         ? await capacity(g, slots, clock())
         : undefined
       let waiting = new Map(Object.entries(ask.waiting ?? {}))
-      let seen: Eid[] = []
+      let seen: Eid[] = [...ask.running ?? []]
       let out: Claimed[] = []
       let ahead = async ({ id, effect }: Slot): Promise<Bundle[]> => {
         if ((rooms?.get(id)?.left ?? 1) <= 0) return []

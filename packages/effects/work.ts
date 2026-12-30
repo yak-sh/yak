@@ -377,7 +377,7 @@ export let worker = (
 
   return {
     work: async (signal) => {
-      let going = new Set<Promise<void>>()
+      let going = new Map<Promise<void>, Eid>()
       let took = 0
       // A ring heard while it claims is kept until it would wait.
       let rung = false, stir = () => {}
@@ -408,7 +408,14 @@ export let worker = (
           }
           let first: Record<string, Eid> = {}
           for (let [name, { rank }] of n > 0 ? ranks : []) {
-            let head = await foremost(store, store.tx, name, rank, time.now())
+            let head = await foremost(
+              store,
+              store.tx,
+              name,
+              rank,
+              time.now(),
+              new Set(going.values()),
+            )
             if (head) first[name] = head.entity.eid
           }
           let runs = n > 0
@@ -419,13 +426,14 @@ export let worker = (
               version: opts.version,
               waiting,
               ...ranks.length ? { first } : {},
+              ...going.size ? { running: [...going.values()] } : {},
             })
             : []
           took += runs.length
           for (let c of runs) {
             let one: Promise<void> = run(c, signal)
               .finally(() => going.delete(one))
-            going.add(one)
+            going.set(one, c.run)
           }
           if (!going.size) {
             // Its last run ended as it looked at its thread: it asked for none.
@@ -437,13 +445,13 @@ export let worker = (
           if (rung || runs.length == PAGE && going.size < max) continue
           let heard = new Promise<void>((go) => stir = go)
           let cancel = behind ? time.after(BREATH, stir) : () => {}
-          await Promise.race([...going, heard])
+          await Promise.race([...going.keys(), heard])
           cancel()
         }
       } catch (err) {
         if (!dormant(err)) throw err
       } finally {
-        await Promise.all(going)
+        await Promise.all(going.keys())
       }
       return took
     },
