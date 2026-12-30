@@ -2,6 +2,7 @@ import type { VocabDoc } from '@yaks/vocab'
 import { slotted } from '@yaks/vocab/tools'
 import { TOOLS_EXAMPLE } from '@yaks/tools/declared'
 import {
+  DATA,
   FIND,
   MOST,
   PREVIEW_STEPS,
@@ -28,6 +29,7 @@ let values = {
   captureRange: range(wait),
   captureDefault: String(wait.default),
   quiet: String(QUIET),
+  data: String(DATA),
   captureMax: String(wait.maximum),
   wait: PREVIEW_WAIT_HELP,
   render: seconds(RENDER),

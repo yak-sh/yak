@@ -15,6 +15,7 @@ import { audit, type Axe, type Checked, interruption } from './preview-audit.ts'
 import { FIT, type Fit } from './preview-fit.ts'
 import { bounded, BrowserTimeout } from '@yaks/browser/time'
 import {
+  DATA,
   FIND,
   MOST,
   PREVIEW_STEPS,
@@ -83,7 +84,8 @@ export { SCROLL_BUDGET, slowScroll } from './scroll.ts'
 /** A window: its size, how long to wait after loading, whether it is a
  * phone's (touch events, a mobile viewport), and whether the system asks for
  * the dark theme. `settle` makes that wait the most it may take: it ends once
- * nothing the page draws or runs with has loaded for {@link QUIET} ms.
+ * nothing the page draws or runs with has loaded for {@link QUIET} ms, and
+ * lets it last up to {@link DATA} ms while a request for data is still out.
  * `cpu` slows the processor by that factor and `network`
  * holds the connection to a mobile one (`NETWORKS`), as a slower phone
  * opens the page; `cold` opens it with no cache, service worker or stored
@@ -1019,7 +1021,8 @@ let stepWait = (step: Step) =>
 export let waiting = (
   { view, steps = [] }: Pick<Visit, 'view' | 'steps'>,
 ): number =>
-  Math.max(0, view.wait) + steps.reduce((ms, step) => ms + stepWait(step), 0)
+  Math.max(0, view.wait, view.settle ? DATA : 0) +
+  steps.reduce((ms, step) => ms + stepWait(step), 0)
 
 /** How long a visit's load, steps and screenshots may take, its planned
  * waits aside: each step its own time, so a long walk through a page is not
@@ -1131,12 +1134,21 @@ let DRAWN = new Set([
   'xhr',
 ])
 
-/** A settling wait of at most `most` ms, answering how long it took. */
-type Settle = (most: number, signal: AbortSignal) => Promise<number>
+/** A settling wait of at most `most` ms, or `longest` while the page's data is
+ * still coming, answering how long it took. */
+type Settle = (
+  most: number,
+  longest: number,
+  signal: AbortSignal,
+) => Promise<number>
 
 // Heard from before the page loads, so the requests of its load count. The
 // wait lasts QUIET at least, from its start or the last request that ended.
-let settling = (page: Page, time: Clock): Settle => {
+let settling = (
+  page: Page,
+  time: Clock,
+  data: ReadonlySet<PageRequest>,
+): Settle => {
   let open = new Set<PageRequest>()
   let last = time.now()
   let moved = () => {}
@@ -1154,15 +1166,21 @@ let settling = (page: Page, time: Clock): Settle => {
   }
   page.on('requestfinished', ended)
   page.on('requestfailed', ended)
-  return (most, signal) =>
+  return (most, longest, signal) =>
     new Promise((done) => {
       let start = time.now()
       let cancel = () => {}
+      let awaiting = false
+      // When the data the wait held for came, which the page has yet to draw.
+      let came = -Infinity
       let check = () => {
         cancel()
         let now = time.now()
+        if (awaiting && !data.size) came = now
+        awaiting = data.size > 0
+        let cap = awaiting ? longest : Math.max(most, came + QUIET - start)
         let quiet = open.size ? Infinity : Math.max(last, start) + QUIET
-        let end = Math.min(start + most, quiet)
+        let end = Math.min(start + Math.min(cap, longest), quiet)
         if (now < end && !signal.aborted) {
           cancel = time.after(end - now, check)
           return
@@ -1194,7 +1212,9 @@ let pause = (
       later?.(),
     )
   }
-  return settle ? settle(ms, signal) : sleep(ms, signal, time).then(() => ms)
+  return settle
+    ? settle(ms, Math.max(ms, Math.min(DATA, left - READ)), signal)
+    : sleep(ms, signal, time).then(() => ms)
 }
 
 let said = (step: Step) => JSON.stringify(step).slice(0, 200)
@@ -2096,7 +2116,7 @@ let loaded = async (
       })
       page.on('pageerror', error)
       page.on('error', error)
-      let settle = view.settle ? settling(page, time) : undefined
+      let settle = view.settle ? settling(page, time, data) : undefined
       signal.throwIfAborted()
       if (probe) await page.evaluateOnNewDocument(WEBGL_PROBE)
       await page.setViewport(viewport(view))

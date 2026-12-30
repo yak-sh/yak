@@ -52,6 +52,10 @@ export let watches = (step: object): boolean =>
  * it ends: room for the script a response ran to ask for what comes next. */
 export let QUIET = 200
 
+/** The most a settling wait goes on while a request for the page's data is
+ * still out: past it the page is captured as it is, and the answer says so. */
+export let DATA = 5_000
+
 /** The most a visit waits for a page that is still out of sight to show,
  * before it takes its picture: past the three seconds an app page may hold its
  * first paint (@yaks/serving/hold). */

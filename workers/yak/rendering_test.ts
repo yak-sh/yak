@@ -34,7 +34,7 @@ import {
   STEP,
   type Step,
 } from '@yaks/browser/visit'
-import { REVEAL } from '@yaks/browser/limits'
+import { DATA, REVEAL } from '@yaks/browser/limits'
 import { render, seen } from '@yaks/browser/render'
 import { actions } from '@yaks/browser/testing'
 import { type Audit, report } from '@yaks/browser/preview-audit'
@@ -1032,7 +1032,7 @@ let waitedOut = async (
     undefined,
     time,
   )
-  await time.advance(1000)
+  await time.advance(DATA)
   return (await running).browserTiming!.waited
 }
 
@@ -1043,9 +1043,15 @@ test('a settling wait ends once what the page draws has loaded for a while', asy
     300 + QUIET,
   )
   assertEquals(await waitedOut(true, ['other'], ['eventsource']), QUIET)
-  assertEquals(await waitedOut(true, ['fetch', 900]), 1000)
+  assertEquals(await waitedOut(true, ['fetch', 900]), 900 + QUIET)
   assertEquals(await waitedOut(true, ['script']), 1000)
   assertEquals(await waitedOut(false), 1000)
+})
+
+test('a settling wait holds for data the page is still asking for', async () => {
+  assertEquals(await waitedOut(true, ['fetch', 2400]), 2400 + QUIET)
+  assertEquals(await waitedOut(true, ['xhr']), DATA)
+  assertEquals(await waitedOut(false, ['fetch', 2400]), 1000)
 })
 
 // A preview of a page that stays out of sight until `at` ms: when its picture
