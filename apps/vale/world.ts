@@ -16,7 +16,7 @@ import { adopt, usedRegions } from '@yaks/voxel/ground'
 import * as THREE from 'three'
 import { AIRS } from './air.ts'
 import { airOf } from '@yaks/stage/air'
-import { ripples, skyOf } from '@yaks/stage/sky'
+import { loop, ripples, skyOf } from '@yaks/stage/sky'
 import { modelKey } from './props.ts'
 import type { Glow } from './buildings/kit.ts'
 import type { Chunk } from './chunks.ts'
@@ -671,7 +671,7 @@ export let world = (
         WATER,
         Math.round(focus.z / CHUNK) * CHUNK,
       )
-      waterMat.uniforms.time.value = t
+      waterMat.uniforms.time.value = loop(t)
       waterMat.uniforms.sunDir.value.copy(dir)
       waterMat.uniforms.sunColor.value.copy(color).multiplyScalar(lux / 2.7)
       fire.intensity = hearth
