@@ -1646,10 +1646,14 @@ export let pageRequest = (req: Request): boolean => {
     : !!req.headers.get('accept')?.includes('text/html')
 }
 
-// A script, stylesheet, picture or fetch a browser's page asks for. A Worker's
-// own read of its files carries a grant and hears the status itself.
+// A script, stylesheet, picture or fetch a browser's page asks for. Two readers
+// hear the status themselves: a Worker reading its files, which carries a
+// grant, and an open page fetching its own HTML after a draft write, which
+// asks again on a 202 and reloads on a redirect (@yaks/serving
+// release-page.js `pageUpdates`).
 let pagePart = (req: Request): boolean =>
-  !!req.headers.get('sec-fetch-dest') && !pageRequest(req) && !bearing(req)
+  !!req.headers.get('sec-fetch-dest') && !pageRequest(req) && !bearing(req) &&
+  !req.headers.get('accept')?.includes('text/html')
 
 /** A preview that cannot answer yet says so and when to ask again. A page
  * asks again on its own, so a person who opened the link while it was being

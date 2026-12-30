@@ -522,6 +522,8 @@ test('what a page loads from a preparing preview asks its own address again', ()
     [307, true],
   ])
   assertEquals(asked('style', { [GRANT]: 'g' }), [202, null])
+  // An open page fetching its own HTML asks again on a 202.
+  assertEquals(asked('empty', { accept: 'text/html' }), [202, null])
 })
 
 test("a draft's link keeps the sign-in only for the tab that opens it", () => {
