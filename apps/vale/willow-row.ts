@@ -9,7 +9,6 @@ import * as THREE from 'three'
 import { stream } from '@yaks/game'
 import {
   arch,
-  awning,
   type Bit,
   foxglove,
   moveBits,
@@ -21,11 +20,9 @@ import {
 } from '@yaks/voxel/bits'
 import type { Vec } from '@yaks/voxel/mesh'
 import { breeze, cut, night, scatter, sight, soft } from '@yaks/voxel/three'
-import { DRESSES } from './buildings/dress.ts'
-import { shade } from './buildings/kit.ts'
-import type { Building } from './solid.ts'
+import { willowPalette } from './buildings/willow.ts'
 import type { Spot } from './levels.ts'
-import { KINDS, raisedOf } from './props.ts'
+import { KINDS } from './props.ts'
 import {
   buildingOf,
   builtOf,
@@ -48,8 +45,6 @@ export type Row = {
   leaves: number[]
   tiles: number[]
   petals: number[]
-  /** the buildings that hang an awning over their doors, and its stripes */
-  awnings: Record<string, [number, number]>
 }
 
 export let ROWS: Record<string, Row> = {
@@ -62,15 +57,8 @@ export let ROWS: Record<string, Row> = {
       9.5,
     ]],
     bark: [0x6b4630, 0x815034, 0x593a29],
-    leaves: [0x4c7a22, 0x92ac22, 0x778c10, 0xbacc30],
-    tiles: [0x2a8f86, 0x237a78, 0x35a090, 0x1f6c70],
+    ...willowPalette,
     petals: [0xea68cf, 0xfda4eb, 0xb546bb],
-    awnings: {
-      tailor: [0x982968, 0xffe6bd],
-      store: [0x2a7f78, 0xffe6bd],
-      apothecary: [0x6a4a9a, 0xffe6bd],
-      inn: [0xb04c36, 0xffe6bd],
-    },
   },
 }
 
@@ -106,15 +94,6 @@ export let rooted = (v: Vale): Vale => {
     ],
   }
 }
-
-let kindOf = (b: Building) => b.kind.split('.')
-let roofs = (b: Building) => {
-  let hexes = DRESSES[kindOf(b)[1]]?.roofs ?? []
-  return new Set(hexes.flatMap((c) => [c, shade(c, 0.88), shade(c, 0.8)]))
-}
-// The quarter turn that faces what looks south toward (x, z).
-let facing = (x: number, z: number) =>
-  Math.round(Math.atan2(x, z) / (Math.PI / 2))
 
 // The house in the willow: a floor on the trunk, lit windows, a ladder down.
 let treehouse = (): Bit[] => {
@@ -172,35 +151,6 @@ export let dressing = (
   )
   leafy.push(...moveBits(great.leaves, foot))
   let buildings = builtOf(level).flatMap((p) => buildingOf(v, p) ?? [])
-  for (let b of buildings) {
-    let raised = raisedOf(b.kind, b.seed)
-    if (!raised) continue
-    let tiled = roofs(b)
-    leafy.push(...moveBits(
-      shingles(raised.shell, raised.size, raised.at, (c) => tiled.has(c), {
-        hexes: row.tiles,
-        moss: row.leaves,
-        leafy: 0.07 * full,
-        r,
-      }),
-      [b.x, b.y, b.z],
-      b.turn,
-    ))
-    let stripes = row.awnings[kindOf(b)[0]], d = b.doors[0]
-    if (!stripes || !d) continue
-    let mid = b.doors.reduce(
-      ([x, z], d) => [
-        x + (d.hinge[0] + d.along[0] * d.wide / 2) / b.doors.length,
-        z + (d.hinge[2] + d.along[1] * d.wide / 2) / b.doors.length,
-      ],
-      [0, 0],
-    )
-    hard.push(...moveBits(awning(3, stripes), [
-      mid[0] - d.into[0] * 0.15,
-      d.hinge[1] + d.tall + 0.55,
-      mid[1] - d.into[1] * 0.15,
-    ], facing(-d.into[0], -d.into[1])))
-  }
   // The well's little roof is tiled like its neighbours.
   for (let p of builtOf(level).filter((p) => p.kind == 'well')) {
     let { vox, size } = KINDS.well.make(p.seed)

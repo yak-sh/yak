@@ -46,6 +46,7 @@ import {
   soft,
 } from '@yaks/voxel/three'
 import { willowRow } from './willow-row.ts'
+import { willowBuildings } from './buildings/willow-scene.ts'
 import { CUED, type Mark, wholly } from './wayside.ts'
 import { vista } from './vista.ts'
 import { day } from './day.ts'
@@ -74,6 +75,7 @@ export type Mesher = {
     seed: number,
     turn: number,
     near: boolean,
+    willow?: boolean,
   ) => Promise<Packed>
   /** a land's landmarks, for those seen past the haze */
   marks?: (land: string) => Promise<Mark[]>
@@ -231,6 +233,7 @@ export let world = (
   })
   let blades = fine ? soft({ sway: true, speckle: 0 }) : null
   let row = fine ? willowRow(scene, v, phone) : null
+  let dressed = fine ? willowBuildings(scene, phone) : null
   // The landmarks along the road, near and past the haze.
   let mark = soft({ sway: true, see: true, speckle: 0 })
   let beyond = vista(scene, () => mesh.marks?.(CUED) ?? Promise.resolve([]))
@@ -245,8 +248,8 @@ export let world = (
     buildings: instances(
       scene,
       ground,
-      (...args) => mesh.template(...args).then((p) => uploaded(p, fine)),
-      modelKey,
+      (kind, seed, turn, near) => mesh.template(kind, seed, turn, near, fine).then((p) => uploaded(p, fine)),
+      (kind, seed, turn, near) => modelKey(kind, seed, turn, near, Infinity, fine),
       (kind) => kind.split('.')[0],
     ),
     hanging: doors(scene, ground),
@@ -276,6 +279,7 @@ export let world = (
     lamps: Lamp[]
     glows: Glow[]
     doors: Hung
+    dropDressing?: () => void
     props: ChunkProps
     regions: string[]
     /** its middle */
@@ -370,6 +374,7 @@ export let world = (
       m.dispose()
     }
     d.render.buildings.drop(d.key)
+    d.dropDressing?.()
     props = null
     if (!keeps) {
       for (let l of d.lamps) {
@@ -438,6 +443,7 @@ export let world = (
         lamps: lamps ?? lampsOf(glows),
         glows,
         doors: hung ?? doorsOf(r, c.ci, c.ck),
+        dropDressing: dressed?.draw(c.buildings),
         props: {
           ci: c.ci,
           ck: c.ck,
@@ -597,6 +603,7 @@ export let world = (
         }))
       cut(ground, boxes)
       row?.see(from, feet, tall, foes, boxes)
+      dressed?.see(from, feet, tall, foes, boxes)
     },
     glance: (yaw) => beyond.glance(focus.x, focus.z, yaw),
     swing: (near, dt) => {
@@ -628,6 +635,7 @@ export let world = (
       row?.dispose()
       beyond.dispose()
       chunks.dispose()
+      dressed?.dispose()
       sky.dispose()
       render.hanging.dispose()
       render.buildings.dispose()
@@ -672,6 +680,7 @@ export let world = (
       night(mark, dark)
       night(ground, dark)
       night(caveRoof, dark)
+      dressed?.tick(dark)
       if (row) {
         row.tick(t, focus, dark)
         let crown = row.crown()

@@ -114,10 +114,29 @@ export type Glow = { at: Vec; size: number; color?: number; fire?: boolean }
  * corner is, in metres (a Model, props/kit.ts); its doors; each storey's
  * floor and then its eaves, in metres up from its foot; where things are
  * used, lit and worked; and its footprint, metres. */
+export type CutOpening = {
+  kind: 'door' | 'window'
+  side: Side
+  storey: number
+  /** Bottom centre of the cut, at the exterior wall surface, in metres. */
+  at: Vec
+  wide: number
+  tall: number
+}
+
+export type Canopy = { at: Vec; wide: number; colors: [number, number] }
+
 export type Raised = {
   vox: Vox
   /** Walls, roof and outside detail, drawn until the room is near. */
   shell: Vox
+  /** Roof courses only, not walls or chimneys sharing the same paint. */
+  roofing: Vox
+  openings: CutOpening[]
+  canopies: Canopy[]
+  /** Plain-look exterior pieces a finer model can replace visually. */
+  awningCells: number[]
+  shutterCells: number[]
   size: number
   at: Vec
   doors: Door[]
@@ -139,6 +158,7 @@ export type Kit = {
   floors: number[]
   dress: Dress
   seed: number
+  canopy?: (a: Canopy) => void
   /** a voxel `d` in from wall `side` (0 its row, −1 outside it), `t` along */
   cell: (side: Side, t: number, d: number) => [number, number]
   put: (x: number, y: number, z: number, p: Paint, who?: string) => void
@@ -226,6 +246,8 @@ export let raise = (plan: Plan, dress: Dress, seed: number): Raised => {
   let own = new Map<number, string>()
   let room = new Map<number, string>()
   let doors: Door[] = [], uses: Use[] = [], glows: Glow[] = []
+  let openings: CutOpening[] = [], canopies: Canopy[] = []
+  let roofCells = new Set<number>(), facadeCells = new Set<number>()
   let stations: Raised['stations'] = []
   let color = (p: Paint, x: number, y: number, z: number) =>
     paint(p, x, y, z, seed)
@@ -235,6 +257,8 @@ export let raise = (plan: Plan, dress: Dress, seed: number): Raised => {
     vox.set(k, c)
     if (outer) shell?.set(k, c)
     own.set(k, who)
+    if (who == 'the awning' || who == 'the awning fringe' ||
+      who == 'an awning bracket' || who == 'a shutter') facadeCells.add(k)
   }
   let box = (a: Vec, b: Vec, p: Paint, who?: string) => {
     for (let x = Math.min(a[0], b[0]); x <= Math.max(a[0], b[0]); x++) {
@@ -356,6 +380,17 @@ export let raise = (plan: Plan, dress: Dress, seed: number): Raised => {
       }
     }
   }
+  let opening = (kind: CutOpening['kind'], side: Side, a: number, b: number,
+    low: number, high: number, storey: number) => {
+    let [x0, z0] = cell(side, a, 0), [x1, z1] = cell(side, b, 0)
+    let [ix, iz] = inward(side)
+    openings.push({
+      kind, side, storey,
+      at: [(x0 + x1 + 1 - ix) * S / 2, low * S, (z0 + z1 + 1 - iz) * S / 2],
+      wide: (b - a + 1) * S,
+      tall: (high - low + 1) * S,
+    })
+  }
   plan.storeys.forEach((s, i) => {
     let f = floors[i]
     for (let o of s.doors ?? []) door(o, f, i)
@@ -366,6 +401,7 @@ export let raise = (plan: Plan, dress: Dress, seed: number): Raised => {
     let wide = m(o.wide ?? 1), tall = m(o.tall ?? 2.25)
     let [a, b] = span(o.at, wide)
     cut(o.side, [a, b], f, f + tall - 1, `the ${o.side} door`)
+    opening('door', o.side, a, b, f, f + tall - 1, storey)
     let t = dress.timber
     for (let y = f; y <= f + tall; y++) {
       put(...xyz(cell(o.side, a - 1, 0), y), t)
@@ -428,6 +464,7 @@ export let raise = (plan: Plan, dress: Dress, seed: number): Raised => {
     let [a, b] = span(o.at, wide)
     let top = sill + tall - 1
     cut(o.side, [a, b], sill, top, `the ${o.side} window`)
+    opening('window', o.side, a, b, sill, top, storey)
     let t = dress.timber, mid = Math.floor((a + b) / 2)
     for (let u = a - 1; u <= b + 1; u++) {
       put(...xyz(cell(o.side, u, 0), sill - 1), t)
@@ -557,6 +594,7 @@ export let raise = (plan: Plan, dress: Dress, seed: number): Raised => {
       for (let b of [b0, b1]) {
         let [x, z] = long ? [a, b] : [b, a]
         put(x, eaves + l, z, edge ? dress.timber : c, 'the roof')
+        if (!edge) roofCells.add(key(x, eaves + l, z))
       }
     }
     for (let b = b0 + 1; b < b1 && l; b++) {
@@ -690,12 +728,29 @@ export let raise = (plan: Plan, dress: Dress, seed: number): Raised => {
     cell,
     put,
     box,
+    canopy: (a) => canopies.push(a),
     place: (piece, at, face) => place({ piece, at, face }, 0, true),
   })
 
+  let roofing: Vox = new Map()
+  for (let k of roofCells) {
+    if (own.get(k) == 'the roof' && shell.has(k)) roofing.set(k, shell.get(k)!)
+  }
+  let awningCells: number[] = [], shutterCells: number[] = []
+  for (let k of facadeCells) {
+    let who = own.get(k)
+    if (who == 'a shutter') shutterCells.push(k)
+    else if (who == 'the awning' || who == 'the awning fringe' ||
+      who == 'an awning bracket') awningCells.push(k)
+  }
   return {
     vox,
     shell,
+    roofing,
+    openings,
+    canopies,
+    awningCells,
+    shutterCells,
     size: S,
     at: [0, 0, 0],
     doors,

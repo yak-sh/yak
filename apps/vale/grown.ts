@@ -163,12 +163,13 @@ export let template = async (
   seed: number,
   turn: number,
   near: boolean,
+  willow = false,
 ): Promise<Packed> => {
   try {
-    let a = await workers.ask({ template: [kind, seed, turn, near] })
-    return a.template ?? pack(model(kind, seed, turn, near))
+    let a = await workers.ask({ template: [kind, seed, turn, near, willow] })
+    return a.template ?? pack(model(kind, seed, turn, near, Infinity, willow))
   } catch {
-    return pack(model(kind, seed, turn, near))
+    return pack(model(kind, seed, turn, near, Infinity, willow))
   }
 }
 

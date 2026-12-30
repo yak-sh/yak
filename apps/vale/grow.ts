@@ -48,7 +48,7 @@ export type Ask =
   | { chart: [number, number, number]; m: number }
   | { fog: [number, number, number]; visited: string[] }
   | { marks: string }
-  | { template: [string, number, number, boolean] }
+  | { template: [string, number, number, boolean, willow?: boolean] }
 
 /** What a worker answers: the chunk or the chart asked for. */
 export type Answer = {
@@ -218,7 +218,8 @@ answer<Ask, Answer>({
   },
   work: (a) => {
     if ('template' in a) {
-      let template = pack(model(...a.template))
+      let [kind, seed, turn, near, willow] = a.template
+      let template = pack(model(kind, seed, turn, near, Infinity, willow))
       return [{ template }, buffers(template)]
     }
     if ('marks' in a) {

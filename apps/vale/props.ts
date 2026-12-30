@@ -8,6 +8,7 @@
 import { BUILDINGS, useBuildings } from './buildings.ts'
 import { type Glow, type Raised, spin, spun } from './buildings/kit.ts'
 import { light } from '@yaks/voxel/light'
+import { fineCasements } from './buildings/willow.ts'
 import type { Bundle } from './net.ts'
 import {
   blob,
@@ -105,11 +106,12 @@ export let modelKey = (
   turn = 0,
   near = true,
   voxel = Infinity,
+  willow = false,
 ) => {
   let s = shapeOf(kind, seed)
   let cell = KINDS[kind].detail ? cellOf(kind, s.shape(), voxel) : null
   return `${s.id}:${((turn % 4) + 4) % 4}${
-    KINDS[kind].raise ? `:${near}` : ''
+    KINDS[kind].raise ? `:${near}${willow ? ':willow' : ''}` : ''
   }${cell != null ? `:${cell}` : ''}`
 }
 
@@ -120,6 +122,7 @@ let makeModel = (
   turn: number,
   near: boolean,
   voxel: number,
+  willow = false,
 ) => {
   let { shape } = shapeOf(kind, seed)
   let base = shape()
@@ -128,6 +131,11 @@ let makeModel = (
   let { vox, size, at = [-size / 2, 0, -size / 2] } = m
   let raised = KINDS[kind].raise ? raisedOf(kind, seed) : null
   if (raised && !near) vox = raised.shell
+  if (raised && willow && (raised.awningCells.length || (fineCasements() && raised.shutterCells.length))) {
+    vox = new Map(vox)
+    for (const cell of raised.awningCells) vox.delete(cell)
+    if (fineCasements()) for (const cell of raised.shutterCells) vox.delete(cell)
+  }
   let o = blob(
     out(),
     spun(vox, turn, 1 + (at[0] + at[2]) / size),
@@ -155,10 +163,11 @@ export let model = (
   turn = 0,
   near = true,
   voxel = Infinity,
+  willow = false,
 ): Out => {
-  let look = modelKey(kind, seed, turn, near, voxel)
+  let look = modelKey(kind, seed, turn, near, voxel, willow)
   let o = meshed.get(look)
-  if (!o) meshed.set(look, o = makeModel(kind, seed, turn, near, voxel))
+  if (!o) meshed.set(look, o = makeModel(kind, seed, turn, near, voxel, willow))
   return o
 }
 

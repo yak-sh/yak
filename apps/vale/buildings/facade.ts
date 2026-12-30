@@ -31,6 +31,11 @@ export let facade = (k: Kit, { mark, awning }: Front) => {
     let center = voxel(awning.at), wide = voxel(awning.wide)
     let start = center - Math.floor(wide / 2)
     let y = k.floors[0] + (awning.height ?? 11)
+    k.canopy?.({
+      at: [(start + wide / 2) * S, (y + 0.5) * S, (k.z1 + 1) * S],
+      wide: wide * S,
+      colors: awning.colors,
+    })
     for (let t = start; t < start + wide; t++) {
       for (let d = -1; d >= -4; d--) {
         let c = awning.colors[Math.floor((t - start) / 2) % 2]

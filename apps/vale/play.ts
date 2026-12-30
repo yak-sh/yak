@@ -957,6 +957,7 @@ export let game = (
       intent: Intent,
       look: number,
       dt: number,
+      openingVillagers = Infinity,
     ): Frame | null => {
       let me = net.hero
       if (!me) return null
@@ -2426,10 +2427,13 @@ export let game = (
         }
       }
 
-      // The people within sight who give quests.
+      // At startup admit nearby villagers one at a time, at their actual
+      // positions, rather than finding every cold route in the same frame.
+      let waiting = openingVillagers
       let givers: Giver[] = GIVERS.flatMap((g) => {
         let [px, pz] = spotOf(g.level, g.place) ?? [Infinity, Infinity]
         if (Math.hypot(px - body.x, pz - body.z) > SIGHT + 45) return []
+        if (waiting-- <= 0) return []
         let home: [number, number] = [px + g.offset[0], pz + g.offset[1]]
         let [x, y, z] = stand(g.id, home, now, v)
         if (Math.hypot(x - body.x, z - body.z) >= SIGHT) return []

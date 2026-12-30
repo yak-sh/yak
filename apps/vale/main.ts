@@ -1068,6 +1068,8 @@ let last: Frame | null = null
 let job: Job | null = null
 let firstFrame = false
 let firstPaint = false
+// Only the automatic new-guest launch starts with a cold village budget.
+let openingVillagers = Infinity
 let grounded = false
 let idleGate = false
 let paint = pace()
@@ -1145,7 +1147,9 @@ let loop = frameLoop((t, dt, elapsed) => {
     }
     let yaw = last?.body.yaw ?? cam.yaw + Math.PI
     steer(cam, i, yaw, dt)
-    let f = g.frame(walking, i, moveLook(cam, i, yaw, dt), dt)
+    let f = g.frame(walking, i, moveLook(cam, i, yaw, dt), dt, openingVillagers)
+    if (f && firstPaint && openingVillagers < 6) openingVillagers++
+    if (openingVillagers == 6) openingVillagers = Infinity
     last = f
     if (f) {
       if (!firstFrame) {
@@ -1568,6 +1572,9 @@ if (!me.reads) {
   else if (played && !me.via && await net.known(played)) begin(played)
   // Games launches straight into the same world with a new guest hero. A
   // returning tab, a signed-in player, or an ordinary visit keeps its gate.
-  else if (!played && directPlay) await enterNew()
+  else if (!played && directPlay) {
+    openingVillagers = 0
+    await enterNew()
+  }
   else make(me, null)
 }
