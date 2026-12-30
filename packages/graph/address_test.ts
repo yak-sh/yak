@@ -233,6 +233,25 @@ await graphTests(async ({ test, store, adapter }) => {
     }
   })
 
+  test('a handle several eids start with names the one of the kind asked for', async () => {
+    let one = await handles()
+    await one.apply([{ entity: { eid: both[1] }, doc: { title: 'Dune' } }])
+    for (let said of ['47e9678bdf', '#47e9678bdf']) {
+      assertEquals(
+        await one.address([said], 'doc'),
+        new Map([[said, both[1]]]),
+      )
+      // both are books, and neither is a review
+      for (let kind of ['book', 'review', 'entity', undefined]) {
+        await assertRejects(
+          async () => await one.address([said], kind),
+          Refused,
+          `${said} names 2 entities`,
+        )
+      }
+    }
+  })
+
   // A deleted entity keeps its eid and number, so its id names it still, though
   // no query selects it.
   if (adapter != 'd1') {

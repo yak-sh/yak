@@ -156,8 +156,9 @@ still (read with `graves`, @yaks/graph `ReadOpts`) for a reader who could see it
 alive: its page and its history answer, and a write to it brings it back. To
 anyone else its number names nothing, as a number no entity carries, which is
 refused. A short handle several entities share is answered with all of them, and
-the graph refuses it, naming them. Eids and other strings are left to the
-graph's other addressing.
+the graph takes the one of the kind asked for, or refuses it, naming them, when
+that is not just one. Eids and other strings are left to the graph's other
+addressing.
 
 A handle copied without its `#` is the graph's to resolve
 ([@yaks/graph](../graph/README.md) `address`): it is asked after every plugin,

@@ -492,7 +492,8 @@ export type Graph = {
    * eids start with, naming them. `kind` is the
    * component the ids are meant to name, where the caller knows it (a tool
    * argument declared `ref: 'session'`): a plugin may answer to a key only
-   * that kind has, such as a transcript's own id. With `opts`, the ids are
+   * that kind has, such as a transcript's own id, and a handle several eids
+   * start with names the one entity of that kind, where just one is. With `opts`, the ids are
    * asked as that reader reads, under its scope, so one naming what is hidden
    * from it names nothing; a read addresses its own ids so, keeping one that
    * names nothing as written (a stored Message-ID may read `outbox-1`). */

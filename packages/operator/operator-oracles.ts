@@ -135,6 +135,13 @@ let topics = (person: string, { spaces, apps }: Subjects): Bundle[] => [
   ]),
 ]
 
+// The id the map gives each topic: its short handle, or its whole eid where
+// another entity of the store starts the same way.
+let handles = async (g: Graph, eids: string[]) => {
+  let at = await g.named(eids.map(short))
+  return (eid: string) => at.get(short(eid)) == eid ? short(eid) : `#${eid}`
+}
+
 /** The current space's map shared by a conversation and its work forks.
  * Its roster lists the apps, their kinds and the commands they declare
  * (T-162679, D-162751). `shapes` adds the kind properties to the map. */
@@ -155,19 +162,22 @@ export let oracleMap = async <C extends OracleCtx, R extends Subject>(
     keep(g, topics(ctx.person, { spaces: [space], apps })),
     host.listed(ctx, apps, { space: space.eid }),
   ])
+  let of = (subject: string) => oracleOf(ctx.person, subject)
+  let id = await handles(
+    g,
+    [space, ...lines.map((l) => l.app)].map((s) => of(s.eid)),
+  )
   return [
     '## Oracles',
     'This map describes the current space. Use commands to discover what apps in other spaces hold and do.',
     ...shapes
       ? []
       : ['Use graph_schema on the app and kind to read its properties.'],
-    `- ${short(oracleOf(ctx.person, space.eid))} space ${safe(space.slug)}: ${
-      safe(space.title)
-    }`,
+    `- ${id(of(space.eid))} space ${safe(space.slug)}: ${safe(space.title)}`,
     ...lines.map(({ app, kinds, does, noted, shapes: detail }) =>
-      `  - ${short(oracleOf(ctx.person, app.eid))} app ${
-        safe(space.slug + '/' + app.slug)
-      }: ${safe(app.title)}, ${
+      `  - ${id(of(app.eid))} app ${safe(space.slug + '/' + app.slug)}: ${
+        safe(app.title)
+      }, ${
         shapes
           ? safe(host.holds(kinds))
           : `kinds ${safe((kinds.length ? kinds : ['doc']).join(', '))}`

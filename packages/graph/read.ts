@@ -9,6 +9,7 @@ import {
   map,
   mask,
   parse,
+  present,
   want,
   words,
 } from '@yaks/query/core'
@@ -319,7 +320,33 @@ export let reader = (opts: {
         bareHandles(reader, vocab, ids.filter((id) => at.get(id) == null)),
         (more) => new Map([...at, ...more]),
       ))
-    return continuing(all, (at) => {
+    // An id several entities fit names the one of the kind asked for, when
+    // just one of them is: a tool that takes a topic means the topic.
+    let told = continuing(all, (at) => {
+      let several = [...at].flatMap(([id, eids]) =>
+        Array.isArray(eids) ? [{ id, eids }] : []
+      )
+      if (!several.length || !kind || kind == 'entity' || !vocab.comp(kind)) {
+        return at
+      }
+      return continuing(
+        reader.read(and(
+          eq('entity.eid', list(...several.flatMap(({ eids }) => eids))),
+          present(kind),
+          want('entity'),
+        )),
+        (rows) => {
+          let of = new Set(rows.map((b) => b.entity.eid))
+          let out = new Map(at)
+          for (let { id, eids } of several) {
+            let fit = eids.filter((eid) => of.has(eid))
+            if (fit.length == 1) out.set(id, fit[0])
+          }
+          return out
+        },
+      )
+    })
+    return continuing(told, (at) => {
       let found = new Map<string, Eid>()
       let nothing: string[] = []
       let refusals: string[] = []

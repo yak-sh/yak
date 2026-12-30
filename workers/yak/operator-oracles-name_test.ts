@@ -1,6 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { line } from '@yaks/query'
 import { named } from '@yaks/topic'
+import { short } from '@yaks/id'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { declared } from './testing.ts'
@@ -78,4 +79,27 @@ test('the map describes the current space and another space resolves by slug', a
   equal(map.includes('app home/recipes'), true)
   equal(map.includes('space away'), false)
   equal(await oracleTopic(oracles, their, g, 'away'), oracleOf(person, away))
+})
+
+test('the map gives a topic whose handle another entity shares an id that names it alone', async () => {
+  let topic = oracleOf(person, current)
+  // The same first ten digits, and another last one.
+  let twin = topic.slice(0, -1) + (topic.endsWith('0') ? '1' : '0')
+  await g.apply([{ entity: { eid: twin }, doc: { title: 'Twin' } }], {
+    trusted: true,
+  })
+  let map = await oracleMap(oracles, ctx, g, space)
+  let [, said] = map.match(/- (#\S+) app home\/recipes/)!
+  equal(said, `#${topic}`)
+  equal(await g.address([said]), new Map([[said, topic]]))
+  equal(await oracleTopic(oracles, ctx, g, said), topic)
+  // A tool that takes a topic reads the short one as the topic too.
+  equal(
+    await g.address([short(topic)], 'topic'),
+    new Map([[short(topic), topic]]),
+  )
+  equal(
+    map.includes(`- ${short(oracleOf(person, space.eid))} space home`),
+    true,
+  )
 })
