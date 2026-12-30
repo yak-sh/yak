@@ -106,6 +106,7 @@ import type { Local } from '@yaks/secrets'
 import { opKeeper } from '@yaks/secrets/op'
 import { command, reporter, revision } from './report.ts'
 import type { Overrun } from './read_thread.ts'
+import { how, since, spent } from './stall.ts'
 import { faults } from '@yaks/api/refuse'
 import { type Backend, backend } from '@yaks/blob/backend'
 import { artifactsAt, fileBlobs } from '@yaks/file/blobs'
@@ -1095,6 +1096,15 @@ let composed = async (
           lease: config.lease,
           depth: config.depth,
           gone: built.gone,
+          thread: () => {
+            let at = performance.now(), was = spent('thread-self')
+            return () =>
+              how(
+                "the store's thread",
+                performance.now() - at,
+                since(was, spent('thread-self')),
+              )
+          },
           // How busy a worker says its process is (@yaks/effects worker).
           cpu: () => {
             let { user, system } = process.cpuUsage()

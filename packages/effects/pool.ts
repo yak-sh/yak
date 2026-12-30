@@ -336,6 +336,10 @@ export type PoolOpts = {
   clock?: Clock
   /** ids for the rows it writes (default: `crypto.randomUUID()`) */
   mint?: () => Eid
+  /** Start reading how the store's thread spends its time, and answer what
+   * says how it was spent since: a late start's report says whether its claim
+   * ran, waited for a CPU or was blocked. */
+  thread?: () => () => string
   /** whether a process is known to be over (@yaks/process `gone`), so its
    * presence need not be waited out. Ending processes release their claims;
    * otherwise claims recover when their leases expire. */

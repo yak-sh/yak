@@ -172,6 +172,9 @@ type Held = {
 // The longest a kind of run waited in one claim, and which run that was.
 type Slow = { run: Eid; row: Comp; waited: number }
 
+// What a claim has cost so far: the ms its writes took, and all of it said.
+type Cost = { wrote: number; said: () => string }
+
 /** When a run a person waits on last started late, by the store's clock. */
 export type Lag = { at?: number }
 
@@ -439,14 +442,16 @@ export let door = (g: Access, opts: Opts): Door => {
   let take = async (
     picks: Picked[],
     ask: Ask,
-    spent: () => string,
+    cost: Cost,
   ): Promise<Claimed[]> => {
     let held: Held[] = []
     for (let pick of picks) {
       let one = await judge(pick, ask)
       if (one) held.push(one)
     }
+    let from = clock()
     held = await secure(held)
+    cost.wrote += clock() - from
     if (!held.length) return []
     let tx = g.outside
     let read = async () => {
@@ -485,7 +490,7 @@ export let door = (g: Access, opts: Opts): Door => {
         await fail(run, token, effect, [], err)
       }
     }))
-    if (slow.size) behind([...slow.values()], spent())
+    if (slow.size) behind([...slow.values()], cost.said())
     return took.filter((c) => !!c)
   }
 
@@ -516,7 +521,7 @@ export let door = (g: Access, opts: Opts): Door => {
 
   return {
     claim: async (ask) => {
-      let asked = clock()
+      let asked = clock(), thread = opts.thread?.()
       await inherit(ask)
       let inherited = clock()
       let left = ask.n ?? 1, looks = left + PAGE
@@ -525,10 +530,18 @@ export let door = (g: Access, opts: Opts): Door => {
       )
       let { names } = await owing(g, known)
       let owed = clock()
-      let spent = () =>
-        `its worker asked ${stamp(asked)}; claims left by dead workers took ` +
-        `${inherited - asked} ms, reading what is owed ${owed - inherited} ` +
-        `ms, taking runs ${clock() - owed} ms`
+      let cost: Cost = {
+        wrote: 0,
+        said: () =>
+          [
+            `its worker asked ${stamp(asked)}`,
+            `claims left by dead workers took ${inherited - asked} ms, ` +
+            `reading what is owed ${owed - inherited} ms, ` +
+            `taking runs ${clock() - owed} ms, ` +
+            `${cost.wrote} ms of it writing their claims`,
+            ...thread ? [thread()] : [],
+          ].join('; '),
+      }
       if (!names.length) return []
       let slots = names.flatMap((name) => slotOf(name) ?? [])
       let rooms = slots.some((s) => s.effect?.resource)
@@ -608,7 +621,7 @@ export let door = (g: Access, opts: Opts): Door => {
             if (!picks.length) break
             looks -= picks.length
             seen.push(...picks.map(({ b }) => b.entity.eid))
-            let runs = await take(picks, ask, spent)
+            let runs = await take(picks, ask, cost)
             left -= runs.length
             out.push(...runs)
             // One not taken gives its slot back.
