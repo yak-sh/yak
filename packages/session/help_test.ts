@@ -37,6 +37,7 @@ import { reported, targets, watch } from './watch.ts'
 import { runs } from './tools.ts'
 import { overDoor } from './testing.ts'
 import { LEASE } from './operating.ts'
+import { OUTRANKED, WAITS } from './waits.ts'
 
 let vocab = loadVocab([
   kernelDoc,
@@ -909,6 +910,55 @@ test('a helper no plan has room for gives its operator what it took and what wai
       'gave back 1 item: #',
     ],
   )
+})
+
+// A step asked the queue and was told to wait (./queue.ts `asking`).
+let told = (
+  o: Awaited<ReturnType<typeof office>>,
+  session: string,
+  reason: string,
+) => o.write([{ entity: { eid: session }, [WAITS]: { reason } }])
+
+let FULL = 'No eligible account has plan capacity.'
+
+test('a helper that finds no plan with room to begin gives everything back at once', async () => {
+  let o = await office()
+  await o.knock('bug a', {}, 'operator')
+  await o.knock('bug b', {}, 'operator')
+  await told(o, (await o.helpers())[0].eid, FULL)
+  equal((await o.helpers()).map((h) => [h.told, h.stopped]), [
+    [['bug a'], true],
+  ])
+  equal(
+    (await o.heard()).map((line) => line.replace(/#\w+|[A-Z]-\d+/g, '#'))
+      .sort(),
+    [
+      'bug a',
+      'bug b',
+      'helper # found no plan with room and was stopped, and gave back 1 ' +
+      'item: #',
+    ],
+  )
+})
+
+test('a helper giving way to more urgent work keeps what it took until there is no room', async () => {
+  let o = await office()
+  await o.knock('bug a')
+  let [h] = await o.helpers()
+  await told(o, h.eid, OUTRANKED)
+  equal((await o.helpers()).map((h) => h.stopped), [false])
+  await told(o, h.eid, FULL)
+  equal((await o.helpers()).map((h) => h.stopped), [true])
+})
+
+test('a helper that finds no room between turns keeps what it took', async () => {
+  let o = await office()
+  await o.knock('bug a')
+  let [h] = await o.helpers()
+  await answered(o, h.eid)
+  await told(o, h.eid, FULL)
+  equal((await o.helpers()).map((h) => h.stopped), [false])
+  equal(await o.heard(), [])
 })
 
 test('a wait for room between turns is no part of a helper’s limit', async () => {

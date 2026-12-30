@@ -24,9 +24,10 @@
 // A helper that does not finish gives back what it took: one that ended
 // badly (refused before its first turn, say), and one the next routine item
 // stops because it said nothing for {@link QUIET} or was still going after
-// {@link LIMIT}. So does one that waited {@link ROOM} for a plan with room, and
-// what queued behind it goes back too, since a new helper would wait on the
-// same plans. An item's own run of `session_help` stays owed, looking again
+// {@link LIMIT}. So does one that finds no plan with room for its first turn,
+// at once, and one that waited {@link ROOM} between turns or behind more urgent
+// work. What queued behind it goes back too, since a new helper would wait on
+// the same plans. An item's own run of `session_help` stays owed, looking again
 // every {@link QUIET}, until its helper is over, so none of this needs another
 // knock to arrive. A run that has said its last words can linger for good on a
 // background command it started, and everything behind it would wait. Each
@@ -69,6 +70,7 @@ import { operatorOf } from './watch.ts'
 import { STOP_ENTRY } from './native.ts'
 import { cleanEnd } from './wake.ts'
 import { planWaits } from './plan-wait.ts'
+import { OUTRANKED, WAITS } from './waits.ts'
 import { settled, statusOf } from '@yaks/task'
 
 type G = Pick<Graph, 'vocab' | 'read' | 'get' | 'apply'>
@@ -85,8 +87,10 @@ export let QUIET = 5 * 60_000
  * on letters. */
 export let MOST = 4
 
-/** How long a helper may wait for an account with room before what it took,
- * and what waits behind it, goes back to the operator (ms). */
+/** How long a helper that has begun, or that gives way to more urgent work, may
+ * wait for an account with room before what it took, and what waits behind it,
+ * goes back to the operator (ms). One no plan has room to begin waits for
+ * nothing. */
 export let ROOM = 30 * 60_000
 
 /** What a test holds still, the clock, {@link LIMIT} and {@link QUIET}, and
@@ -244,6 +248,7 @@ let going = async (g: G, project: Eid): Promise<Bundle[]> => {
       'created.at',
       `${SESSION}.status`,
       ...has('process') ? ['process.pid'] : [],
+      ...has(WAITS) ? [`${WAITS}.reason`] : [],
     ),
   ))
   return rows.filter((b) =>
@@ -291,11 +296,12 @@ let release = (g: G, items: Bundle[]) =>
   )
 
 // How many helpers are at work for the project. One owed a turn nothing has
-// begun, its first or any after, waits for an account with room (./react.ts
-// `ROOM_WAIT`) and keeps what it took for up to `ROOM`. One that waited that
-// long, said nothing for `quiet`, or has worked past the limit, is asked
-// to stop and handed up with its last words, and does not count: what waits
-// behind it would otherwise wait for good.
+// begun waits for an account with room (./react.ts `ROOM_WAIT`). Between turns
+// it is partway through what it took, so it keeps that for up to `ROOM`. One
+// that waited that long, found no room for its first turn, said nothing for
+// `quiet`, or has worked past the limit, is asked to stop and handed up with
+// its last words, and does not count: what waits behind it would otherwise wait
+// for good.
 let atWork = async (g: G, project: Eid, o: Opts): Promise<number> => {
   let now = (o.now ?? Date.now)()
   let limit = o.limit ?? LIMIT, quiet = o.quiet ?? QUIET
@@ -305,12 +311,14 @@ let atWork = async (g: G, project: Eid, o: Opts): Promise<number> => {
   let busy = 0
   for (let b of await going(g, project)) {
     let waits = !b.process && comp(b, SESSION).status == 'pending'
-    let ms = waits ? undefined : await worked(g, b.entity.eid, now)
+    let ms = await worked(g, b.entity.eid, now)
+    let reason = str(comp(b, WAITS).reason)
+    let full = waits && ms == null && !!reason && reason != OUTRANKED
     let last = waits || ms != null ? await newest(g, b.entity.eid) : undefined
-    let over = ms != null && ms >= limit
+    let over = !waits && ms != null && ms >= limit
     if (
       waits
-        ? !(since(last) >= ROOM)
+        ? !full && !(since(last) >= ROOM)
         : ms == null || !over && since(last) < quiet
     ) {
       busy++
@@ -340,7 +348,9 @@ let atWork = async (g: G, project: Eid, o: Opts): Promise<number> => {
       b,
       'overdue',
       `helper ${human(g.vocab)(b)} ` +
-        (waits
+        (full
+          ? 'found no plan with room'
+          : waits
           ? `waited ${min(ROOM)} min for a plan with room`
           : over
           ? `was still going after ${min(limit)} min`
@@ -598,8 +608,8 @@ let unhandled = async (g: G, eid: Eid): Promise<boolean> => {
 }
 
 /** The code behind `session_help`, for the entity a commit moved: a routine
- * knock, a helper that exited or whose native transcript ended (./run.ts
- * tells that), or a project whose `helper` went. */
+ * knock, a helper that exited, whose native transcript ended (./run.ts tells
+ * that) or that began to wait for room, or a project whose `helper` went. */
 export let help = async (g: G, eid: Eid, o: Opts = {}): Promise<void> => {
   let has = (name: string) => !!g.vocab.comp(name)
   let [row] = await g.get(
@@ -630,6 +640,8 @@ export let help = async (g: G, eid: Eid, o: Opts = {}): Promise<void> => {
   let project = str(comp(row, ROUTINE).project) ||
     str(comp(row, HELPING).project) || (row.project ? eid : '')
   if (!project) return
+  // One that found no room gives back what it took even with nothing queued.
+  if (row[HELPING] && !row.exit && !finished) await atWork(g, project, o)
   await take(g, project, o)
   if (row[ROUTINE] && o.later && await unhandled(g, eid)) {
     await o.later(o.quiet ?? QUIET, 'A helper has not finished with this')

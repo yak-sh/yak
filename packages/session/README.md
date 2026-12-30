@@ -2505,19 +2505,21 @@ with anything but 0 or whose transcript failed (refused before its first turn,
 say), and one the next routine item asks to stop before starting another,
 because its transcript gained no entry for 5 minutes (`QUIET`) or it had worked
 for 30 (`LIMIT`). A helper owed a turn that has not begun is waiting for an
-account with room: it keeps what it took, and the wait counts toward neither.
-After 30 minutes of one wait (`ROOM`) it is stopped, and what it took and what
-queued behind it go to the operator. A routine item's own `session_help` run
-stays owed until its helper is over, looking again every 5 minutes, so a helper
-that waits or hangs is ended with no further knock. The stop is an entry on a
-native helper's transcript, so it takes no further turn. Each item it took loses
-`routine` and `notified`, so the operator's session hears it whole, as it would
-with no helper, and one more hand-up says why, with the helper's last words or
-its refusal and the items it gave back, each with the task it concerns
-(`K-4 (T-9)`). A run that has said its last words can linger for good on a
-background command it started, and everything behind it would wait. A helper's
-own ending knocks nobody (`reported`), and a run it started that ends after it
-knocks the operator, where it is routine again.
+account with room, and the wait counts toward neither. One that finds no plan
+with room for its first turn is stopped at once, and what it took and what
+queued behind it go to the operator: its `room_wait` runs `session_help`. One
+that has begun, or that gives way to more urgent work, keeps what it took for up
+to 30 minutes of one wait (`ROOM`) before the same happens. A routine item's own
+`session_help` run stays owed until its helper is over, looking again every 5
+minutes, so a helper that waits or hangs is ended with no further knock. The
+stop is an entry on a native helper's transcript, so it takes no further turn.
+Each item it took loses `routine` and `notified`, so the operator's session
+hears it whole, as it would with no helper, and one more hand-up says why, with
+the helper's last words or its refusal and the items it gave back, each with the
+task it concerns (`K-4 (T-9)`). A run that has said its last words can linger
+for good on a background command it started, and everything behind it would
+wait. A helper's own ending knocks nobody (`reported`), and a run it started
+that ends after it knocks the operator, where it is routine again.
 
 A run's ending and a task's mark are routine to read, not to hear of. When a
 helper exits, each task it took an exited run's report or a mark for reaches the

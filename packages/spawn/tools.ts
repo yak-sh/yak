@@ -23,6 +23,7 @@ import {
   type Choice,
   ENTRY,
   OUTPUT,
+  OUTRANKED,
   queued,
   roomWait,
   SESSION,
@@ -337,7 +338,7 @@ export let runs = (
               now,
               lane,
               urgency: rank,
-              reason: spent ?? 'More urgent work goes first',
+              reason: spent ?? OUTRANKED,
             })
           }
           if (!waiting && using) {

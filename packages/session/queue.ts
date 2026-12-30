@@ -34,6 +34,7 @@ import { ASK, ENTRY, STOP_ENTRY } from './native.ts'
 import {
   because,
   lineup,
+  OUTRANKED,
   PERSON,
   sooner,
   urgency,
@@ -364,7 +365,7 @@ export let asking = async (
     if (mine) await leave(g, session)
     return
   }
-  let why = full ?? 'More urgent work goes first'
+  let why = full ?? OUTRANKED
   if (
     !mine || mine.reason != why || mine.lane != lane ||
     mine.urgency != work.urgency || now - mine.seen > ASK_AGAIN / 2

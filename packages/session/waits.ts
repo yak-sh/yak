@@ -5,6 +5,10 @@ import type { Bundle, Comp } from '@yaks/graph'
 /** The mark on a session whose next step or start waits for capacity. */
 export const WAITS = 'room_wait'
 
+/** The `room_wait.reason` of work that found room and lets more urgent work
+ * have it. Any other reason says why there is no room. */
+export let OUTRANKED = 'More urgent work goes first'
+
 /** How long after a waiting run last asked it still counts (ms): it asks each
  * minute, so one silent this long has nothing asking for it. */
 export let FRESH = 3 * 60_000

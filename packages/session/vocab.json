@@ -2667,13 +2667,17 @@
       "created": [
         "routine",
         "exit",
-        "about"
+        "about",
+        "room_wait"
+      ],
+      "changed": [
+        "room_wait.reason"
       ],
       "removed": [
         "helper"
       ],
       "target": ".routine|.helping|.project|(.about .edge.to.routine)",
-      "description": "start a project's helper when a routine knock waits and none is at work, or on waiting letters for a different task when fewer than four are. A filed letter follows the session already working on its task: the claim holder, lander, or helper that took earlier letters. Each new helper is one session wearing the project's `helper{persona}`, whose first input is every routine knock waiting, each marked notified in the same write, and whose `using` asks for its run the way session spawn does. A helper's `exit` asks again for what came while it ran; one that ended badly, or that said nothing for five minutes, is still going after half an hour or waited half an hour for a plan with room and is stopped, gives back every item it took, each said whole to the operator's session, and a hand-up says why. Removing `helper` from a project gives its waiting knocks back to the operator"
+      "description": "start a project's helper when a routine knock waits and none is at work, or on waiting letters for a different task when fewer than four are. A filed letter follows the session already working on its task: the claim holder, lander, or helper that took earlier letters. Each new helper is one session wearing the project's `helper{persona}`, whose first input is every routine knock waiting, each marked notified in the same write, and whose `using` asks for its run the way session spawn does. A helper's `exit` asks again for what came while it ran; one that ended badly, or that said nothing for five minutes, is still going after half an hour, finds no plan with room for its first turn, or waited half an hour for one between turns and is stopped, gives back every item it took, each said whole to the operator's session, and a hand-up says why. Removing `helper` from a project gives its waiting knocks back to the operator"
     },
     "native": {
       "$id": "urn:uuid:389f8e34-8213-42b3-ad8d-7287faff06fa",

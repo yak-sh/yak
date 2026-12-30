@@ -126,7 +126,7 @@ export {
   subscriptionLane,
   urgencies,
 } from './queue.ts'
-export { sooner, urgency, type Wait, WAITS } from './waits.ts'
+export { OUTRANKED, sooner, urgency, type Wait, WAITS } from './waits.ts'
 export { kindOf, seqOf } from './state.ts'
 export * from './providers.ts'
 export { asks, type Read, sessionName, sessionTitle } from './name.ts'
