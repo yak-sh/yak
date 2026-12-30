@@ -2657,7 +2657,7 @@
     "session_knock": {
       "effect": true,
       "match": ".knock !notified .knock.target.session !knock.target.process",
-      "description": "say a knock at a native session to it, as its next input, once. Owed only on a host that runs no session bus, which otherwise says a session's knocks together. The host says how a session may take it in, by whose act or words it tells (starts.admits)"
+      "description": "say a knock at a native session to it, as its next input, once. A host that runs a session bus says a session's knocks together instead, and there this does nothing. The host says how a session may take it in, by whose act or words it tells (starts.admits)"
     },
     "session_texted": {
       "effect": true,

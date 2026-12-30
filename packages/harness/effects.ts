@@ -332,9 +332,11 @@ export let effects = (
         await texted?.(event, tx, write, attempt)
       }
     }
-    sessions.session_public_mail = async (event) => {
-      await receive('mail', event.entity.eid)
-    }
+  }
+  // Settled with nothing to do where no public contact is configured, so a
+  // worker's run of it never waits for code nobody has.
+  sessions.session_public_mail = async (event) => {
+    await receive?.('mail', event.entity.eid)
   }
   return {
     ...sessions,

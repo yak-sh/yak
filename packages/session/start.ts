@@ -382,9 +382,9 @@ let serially = () => {
 }
 
 /**
- * The `session_start` and `session_comment` handlers, for a host that can open
- * a session, and `session_knock` for one with no `bus`: only the ones the
- * vocabulary declares.
+ * The `session_start`, `session_comment` and `session_knock` handlers, for a
+ * host that can open a session: only the ones the vocabulary declares. Where
+ * the host has a `bus`, `session_knock` leaves the knock to it.
  *
  * ```ts
  * import { starting } from '@yaks/session'
@@ -401,11 +401,11 @@ export let starting = (
   let { limit = 2, wait = 10_000 } = options
   let serial = serially()
   let handlers: Handlers = {
-    // A bus says knocks together, once a quiet window closes.
-    ...bus ? {} : {
-      session_knock: async (e) => {
-        await hearKnock(g, e.entity.eid, options)
-      },
+    // A bus says knocks together, once a quiet window closes. A run owed there
+    // is settled with nothing to do: a store owes a worker's runs whether or
+    // not its host has a bus, and one nobody handles would wait for ever.
+    session_knock: async (e) => {
+      if (!bus) await hearKnock(g, e.entity.eid, options)
     },
     session_comment: async (e) => {
       await hear(g, e.entity.eid, options)

@@ -60,10 +60,15 @@ let comment = (eid: string, on: string, actor = JEFF): Bundle => ({
 
 // A project with its operator and a worker at work, Jeff, and a pool worker
 // that starts sessions `limit` at a time.
-let box = async (limit = 2, bus = true) => {
+let box = async (
+  limit = 2,
+  bus = true,
+  owes: 'handled' | 'declared' = 'handled',
+) => {
   let now = 0
   let fx = effects(vocab, {
     owner: 'pool',
+    owes,
     defer: true,
     clock: { ...system, now: () => now },
     report: (error) => {
@@ -242,6 +247,30 @@ let knocked = await scene(async () => {
 })
 test(`with no bus, a knock is its session's next input, once, and a stopped session's stays unsaid`, () => {
   equal(knocked(), [['It is done.'], []])
+})
+
+// A store owes a worker every effect it declares, handled there or not.
+let bused = await scene(async () => {
+  let b = await box(2, true, 'declared')
+  await b.g.apply([{ entity: { eid: 'worker' }, native: {} }], {
+    trusted: true,
+  })
+  await b.g.apply([{
+    entity: { eid: 'news' },
+    knock: { target: 'worker' },
+    doc: { body: 'It is done.' },
+  }], { trusted: true })
+  let owed = async () =>
+    (await b.g.read('.effect.handler=session_knock&.effect.state=pending'))
+      .length
+  let before = await owed()
+  await b.work()
+  await b.work()
+  let said = await b.g.read('.entry.session=worker&.intake')
+  return { before, after: await owed(), said: said.length }
+})
+test(`with a bus, a knock's run is settled and the bus alone says the knock`, () => {
+  equal(bused(), { before: 1, after: 0, said: 1 })
 })
 
 let limited = await scene(async () => {
