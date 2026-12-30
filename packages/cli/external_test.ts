@@ -107,6 +107,23 @@ test('coverage reads the store again once the feed missed commits', async () => 
   assertEquals(p.reads(), 2)
 })
 
+test('a fresh look finds a worker the feed has not told of', async () => {
+  let held = [row('pool', ['graph', 'effects'])]
+  let p = processes(held)
+  let covered = coverage(
+    p.store,
+    ['effects', 'wake'],
+    () => Promise.resolve(false),
+  )
+  assertEquals(await covered.missing(), ['wake'])
+  held.push(row('waker', ['wake']))
+  assertEquals(await covered.missing(), ['wake'])
+  assertEquals(await covered.missing(true), [])
+  // What it found is kept, so the next look need not read again.
+  assertEquals(await covered.missing(), [])
+  assertEquals(p.reads(), 2)
+})
+
 // A read answers what the store held when it looked, which can be before a
 // commit the feed hands over while the read is still under way.
 let reading =
@@ -259,7 +276,7 @@ let deferred = <T>() => {
 let fixture = (initial: string[] = [], grace = 0) => {
   let time = clock()
   let needed = initial
-  let inspect = () => Promise.resolve(needed)
+  let inspect = (_fresh?: boolean) => Promise.resolve(needed)
   let launch = (_roles: string[], _signal: AbortSignal) => Promise.resolve()
   let notify = () => {}
   let unsubscribed = 0
@@ -271,7 +288,7 @@ let fixture = (initial: string[] = [], grace = 0) => {
   }[] = []
   let control = new AbortController()
   let coverage = monitor({
-    uncovered: () => inspect(),
+    uncovered: (fresh) => inspect(fresh),
     start: (roles, signal) => {
       events.push({ kind: 'start', roles })
       return launch(roles, signal)
@@ -354,6 +371,27 @@ test('a lost duty has the grace to come back before it is reported or stood in f
     f.needed(['wake'])
     await f.time.advance(400)
     assertEquals(reports(), 2)
+  } finally {
+    await f.coverage.close()
+  }
+})
+
+test('a duty a fresh look finds served is neither reported nor stood in for', async () => {
+  let f = fixture([], 300)
+  let fresh = 0
+  try {
+    await f.coverage.checked
+    // The feed is held up: only a fresh look sees the worker that took wake.
+    f.inspect((again) => {
+      if (again) fresh++
+      return Promise.resolve(again ? ['effects'] : ['effects', 'wake'])
+    })
+    await f.time.advance(400)
+    assertEquals(fresh, 1)
+    assertEquals(f.events.map((e) => [e.kind, e.role ?? e.roles]), [
+      ['report', 'effects'],
+      ['start', ['effects']],
+    ])
   } finally {
     await f.coverage.close()
   }

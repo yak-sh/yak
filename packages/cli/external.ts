@@ -32,7 +32,9 @@ export type Feed = (each: (news: News) => void) => () => void
  * feed missed some, they are read once more. A read takes long enough for the
  * feed to speak meanwhile, and may have looked before what it says, so what it
  * hears during a read is folded into what the read found. A store with no
- * feed says nothing of what changed, so each look reads it whole. */
+ * feed says nothing of what changed, so each look reads it whole. The feed can
+ * also fall behind, held up by news it cannot read, so a look that is about to
+ * be acted on asks for a `fresh` read. */
 export let coverage = (
   processes: Store,
   roles: readonly string[],
@@ -87,9 +89,9 @@ export let coverage = (
       return moved
     },
     /** The roles asked for that no live, unexited process serves. */
-    missing: async (): Promise<string[]> => {
+    missing: async (fresh = false): Promise<string[]> => {
       if (!wanted.size) return []
-      if (!known || !fed) known = await read()
+      if (!known || !fed || fresh) known = await read()
       let needed = new Set(roles)
       for (let [eid, duties] of [...known]) {
         if (!duties.some((role) => needed.has(role))) continue
@@ -123,10 +125,11 @@ export let GRACE = 30_000
  * never reported. A role lost after that is reported and started only once it
  * has stayed unserved for `grace`, since a stand-in started sooner races the
  * restarting worker for its service leases and keeps them, on this web's
- * code, for as long as this web runs. Launch failures retry at most once per
- * interval, even during a change storm. */
+ * code, for as long as this web runs. It is looked for once more, `fresh`,
+ * before either. Launch failures retry at most once per interval, even during
+ * a change storm. */
 export let monitor = (options: {
-  uncovered: () => Promise<string[]>
+  uncovered: (fresh?: boolean) => Promise<string[]>
   start: (roles: string[], signal: AbortSignal) => Promise<void>
   report: Report
   subscribe?: (changed: () => void) => () => void
@@ -180,6 +183,15 @@ export let monitor = (options: {
             : { since: -Infinity, said: true })
       let losses = lost = new Map(needed.map((role) => [role, found(role)]))
       let due = needed.filter((role) => at - losses.get(role)!.since >= grace)
+      if (
+        before && due.length &&
+        (at >= retry || due.some((role) => !losses.get(role)!.said))
+      ) {
+        let still = new Set(await options.uncovered(true))
+        if (stop.signal.aborted) return
+        for (let role of needed) if (!still.has(role)) losses.delete(role)
+        due = due.filter((role) => still.has(role))
+      }
       for (let role of due) {
         let loss = losses.get(role)!
         if (loss.said) continue
