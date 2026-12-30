@@ -44,7 +44,7 @@ import { briefTask } from './opening.ts'
 import { assignment, quietSince, readyToEnd, tailOf } from './task-session.ts'
 import { CLAIM } from './comp.ts'
 import { takers } from './lease.ts'
-import { STOP_ENTRY } from './native.ts'
+import { ASK, STOP_ENTRY } from './native.ts'
 import {
   currentStatus,
   type Deps,
@@ -551,15 +551,45 @@ let cancelled = async (
   status: TranscriptStatus,
 ): Promise<boolean> => {
   if (status == 'stopped' || !await dropped(g, session)) return false
+  let waits = g.vocab.comp(WAITS)
   await g.apply([
     {
       entity: { eid: derivedEid(`${session}:cancelled`) },
       entry: { session },
       [STOP_ENTRY]: {},
     },
-    ...g.vocab.comp(WAITS) ? [{ entity: { eid: session }, [WAITS]: null }] : [],
+    ...waits ? [{ entity: { eid: session }, [WAITS]: null }] : [],
+    // The steps of its tree still waiting to start go with it.
+    ...(await unstarted(g, session)).flatMap((child) => [
+      {
+        entity: { eid: derivedEid(`${child}:cancelled`) },
+        entry: { session: child },
+        [STOP_ENTRY]: {},
+        content: {
+          body: 'Not run: the task this was started under was cancelled.',
+        },
+      },
+      ...waits ? [{ entity: { eid: child }, [WAITS]: null }] : [],
+    ]),
   ], { trusted: true })
   return true
+}
+
+// The helpers a session started that have asked their model nothing yet and
+// were not stopped: queued for a place or for capacity, their work unbegun.
+let unstarted = async (g: Graph, session: Eid): Promise<Eid[]> => {
+  if (!g.vocab.prop('spawned', 'parent') || !g.vocab.comp(ASK)) return []
+  let children = await g.read(
+    line`.spawned.parent=${session}&.fields=entity.eid`,
+  )
+  let idle: Eid[] = []
+  for (let { entity: { eid } } of children) {
+    let begun = await g.read(
+      line`.entry.session=${eid}&(.${ASK}|.${STOP_ENTRY})&.limit=1&.fields=entity.eid`,
+    )
+    if (!begun.length) idle.push(eid)
+  }
+  return idle
 }
 
 // The status a pass that takes no step from it starts in.

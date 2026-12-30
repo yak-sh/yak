@@ -1705,7 +1705,9 @@ puts its tree in play, so a tree nobody holds starts nothing.
 - A managed run, which has no helpers, claims its ready leaves and is told to
   work them on its existing provider.
 - Stopping the holder stops every helper under it, started or still queued
-  (`stopAll`).
+  (`stopAll`). Cancelling the task it holds stops the holder and its helpers
+  that have not asked their model anything yet; one already at work finishes its
+  step.
 
 A resting session that already holds a leaf receives the instruction instead; a
 failed or missing session's claim goes through `session_release` first. Changes

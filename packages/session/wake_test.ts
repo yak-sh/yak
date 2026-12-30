@@ -780,3 +780,19 @@ test('the write that touches a held tree starts its ready step as a helper holdi
   await TREE_LIVE.finish('y')
   assertEquals((await TREE_LIVE.g.read('.session.task=x')).length, 1)
 })
+
+test('cancelling a held root stops its steps still waiting to start', async () => {
+  let w = await image(native, OUTSIDE)
+  await w.finish('y')
+  let [child] = await w.g.read('.session.task=x&.fields=entity.eid')
+  await w.g.apply([{ entity: { eid: 'y' }, cancelled: {} }], { trusted: true })
+  await settle(w.g, 's1', {
+    holder: 'worker',
+    tools: [],
+    model: () => Promise.reject(new Error('no turn is taken here')),
+  })
+  let stops = await w.g.read(
+    line`.entry.session=${child.entity.eid}&.stop&.fields=entity.eid`,
+  )
+  assertEquals(stops.length, 1)
+})
