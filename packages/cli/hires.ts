@@ -12,6 +12,7 @@ import type { Config } from '@yaks/host'
 import { type StoreTools, toolDoor } from '@yaks/host/tool-door'
 import { bell, type Workers } from '@yaks/host/workers'
 import { admitter, managedRoom } from '@yaks/machine/room'
+import { saying } from '@yaks/tools/call-door'
 import { Interrupted } from '@yaks/tools/errors'
 import { standDoor, type Standing } from '@yaks/tools/stand'
 import { resolve } from 'node:path'
@@ -35,7 +36,7 @@ export let doorOf = (
     read: () => ({ person: undefined }),
     trust: () => ({ graph, actor: null }),
     trusted: {
-      ...doors(() => store().fx),
+      ...doors(() => store().fx, saying),
       ...graphDoor,
       ...standDoor(store),
       ...toolDoor(() => {

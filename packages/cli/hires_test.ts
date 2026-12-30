@@ -1,16 +1,17 @@
 // The door a store opens for its workers, and the look that rings again
 // (./hires.ts).
-import { effects } from '@yaks/effects'
+import { effectDoc, effects } from '@yaks/effects'
+import { remoteGraph } from '@yaks/effects/remote-graph'
 import { filled, remote, worker } from '@yaks/effects/work'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { clock, equal, test } from '@yaks/testing'
+import { clock, equal, ok, test } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools'
 import { Interrupted } from '@yaks/tools/errors'
 import { loadVocab } from '@yaks/vocab'
-import { effectDoc } from '@yaks/effects'
 import { doorOf, LOOK, ringing, rouse } from './hires.ts'
 
-let vocab = loadVocab([effectDoc, {
+let vocab = loadVocab([effectDoc, toolsDoc, {
   $defs: {
     letter: { component: true, properties: { to: { type: 'string' } } },
     posted: { component: true, properties: { to: { type: 'string' } } },
@@ -18,19 +19,21 @@ let vocab = loadVocab([effectDoc, {
   },
 }])
 
-let fx = effects(vocab, {
-  owes: 'declared',
-  write: (b) => g.apply(b, { trusted: true }),
-})
-let g = graph({ storage: ram(vocab), vocab, plugins: [fx] })
-let door = doorOf(() => ({ graph: g, fx }))
-await g.apply([{ entity: { eid: 'l1' }, letter: { to: 'ada' } }])
+let opened = () => {
+  let fx = effects(vocab, {
+    owes: 'declared',
+    write: (b) => g.apply(b, { trusted: true }),
+  })
+  let g = graph({ storage: ram(vocab), vocab, plugins: [fx] })
+  let door = doorOf(() => ({ graph: g, fx }))
+  let go = async (path: string, init?: RequestInit) =>
+    await door(new Request(`http://store${path}`, init))
+  return { g, go, store: remote(go, { vocab }) }
+}
 
 test('a worker takes a run through the door and its write lands', async () => {
-  let store = remote(
-    async (path, init) => await door(new Request(`http://store${path}`, init)),
-    { vocab },
-  )
+  let { g, store } = opened()
+  await g.apply([{ entity: { eid: 'l1' }, letter: { to: 'ada' } }])
   let took = await worker(store, {
     letter_post: async ({ entity }, tx, write) => {
       let [row] = await tx.get([entity.eid])
@@ -40,6 +43,30 @@ test('a worker takes a run through the door and its write lands', async () => {
   }).work()
   let [row] = await g.get(['l1'])
   equal([took, row.posted, await g.read('.effect')], [1, { to: 'ada' }, []])
+})
+
+test('a worker lands its tool result with a receipt of the committed write', async () => {
+  let { g, go, store } = opened()
+  await g.apply([
+    { entity: { eid: 'l1' }, letter: { to: 'ada' } },
+    { entity: { eid: 'c1' }, call: { name: 'send' } },
+  ])
+  let [claim] = await store.claim({
+    handlers: ['letter_post'],
+    owner: 'worker',
+  })
+  let over = remoteGraph(go, { vocab, claim })
+  let written = await over.apply([
+    { entity: { eid: '$posted' }, posted: { to: 'ada' } },
+    { entity: { eid: 'r1' }, result: { call: 'c1' } },
+  ], { receipt: () => [] })
+  let eid = written.find((b) => b.posted)!.entity.eid
+  ok(eid != '$posted')
+  let [result, posted] = await g.get(['r1', eid])
+  let { body } = result.content as { body: string }
+  let receipt = JSON.parse(body) as typeof written
+  equal(receipt.find((b) => b.posted)?.entity.eid, eid)
+  equal(posted.posted, { to: 'ada' })
 })
 
 test('realtime workers start with their owner, and one failing stops no other', async () => {
