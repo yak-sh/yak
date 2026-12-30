@@ -211,7 +211,7 @@ function reader() {
     '(max-width: 740px) and (orientation: portrait), (max-width: 580px)',
   )
   const [spread, ...images] = all('.Album img')
-  const cover = one('.Bookshot_Cover')
+  const cover = { src: stack.dataset.cover }
   const pages = [cover, spread, spread, ...images]
   const alts = [
     'Maya & the Moon Garden',

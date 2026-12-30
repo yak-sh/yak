@@ -719,7 +719,11 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
           class: 'Shut',
         }, glyph('close')),
       ),
-      h('div', { class: 'BookDesk' }, h('div', { class: 'Leaves' })),
+      h(
+        'div',
+        { class: 'BookDesk' },
+        h('div', { class: 'Leaves', 'data-cover': to('img/cover.webp') }),
+      ),
       h(
         'div',
         { class: 'Controls' },

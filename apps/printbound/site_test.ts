@@ -72,18 +72,17 @@ test('the home page links its studio, guides, look and pictures from the address
     let home = await page('', place), base = place[0]
     let hero = home.querySelector('.Hero')!
     ok(hero.textContent!.includes(`$${custom.subtotal / 100}`))
-    ok(hero.textContent!.includes(`${custom.pages}-page`))
-    for (let path of ['#pdf', '#chat']) {
-      ok(hero.querySelector(`a[href="${base}${path}"]`), path)
-    }
+    ok(hero.querySelector(`a[href="${base}#pdf"]`))
     let chat = hero.querySelector('a.Button-go')!.getAttribute('href')
     equal(chat, base + 'make-your-book')
     ok(hrefs(home, '#faq details').includes(chat!))
     let offer = home.querySelector(`#pricing a[href="${chat}"]`)
+    let card = offer!.closest('article')!
     equal(
-      offer!.closest('article')!.querySelector('strong')!.textContent,
+      card.querySelector('strong')!.textContent,
       `$${custom.subtotal / 100}`,
     )
+    ok(card.textContent!.includes(`${custom.pages}-page`))
     equal(css(home), [base + 'look/spellbound.css'])
     let rules = home.querySelector('style')!.textContent!
     let kit = rules.indexOf('.Button {')
@@ -95,13 +94,21 @@ test('the home page links its studio, guides, look and pictures from the address
         'make-a-picture-book-in-chatgpt',
         'print-from-chatgpt-or-claude',
         '#how',
+        '#chat',
       ]
     ) {
       ok(links.includes(base + to), to)
     }
     ok(links.every((href) => /^(#main$|https:|mailto:)/.test(href)))
     equal(
-      home.querySelector('.Bookshot img')!.getAttribute('src'),
+      [...hero.querySelectorAll('.PhotoProof img')].map((img) =>
+        img.getAttribute('src')
+      ),
+      [base + 'img/maya-photo.webp', base + 'img/maya-book.webp'],
+    )
+    // garden.js opens the sample book on this cover.
+    equal(
+      home.querySelector('.Reader .Leaves')!.getAttribute('data-cover'),
       base + 'img/cover.webp',
     )
   }
@@ -119,7 +126,9 @@ test('the home page offers a photo start only when the editor and platform can u
   let photoStart = async () => {
     let response = await site(new Request(PLACES[1][0]), { ...env, APP })
     let { document } = parseHTML(await response!.text())
-    return /photo/i.test(document.querySelector('.Hero')!.textContent!)
+    return /photo/i.test(
+      document.querySelector('.Hero a.Button-go')!.textContent!,
+    )
   }
   equal(await photoStart(), false)
   await db.apply([{
