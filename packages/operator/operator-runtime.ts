@@ -4,7 +4,7 @@ import {
   listedIn,
   listedUnder,
 } from './operator-filing.ts'
-import { named } from './operator-named.ts'
+import { named, toolsNamed } from './operator-named.ts'
 import { SIGNUP } from './operator-signup.ts'
 import { approvals } from './operator-approval-answer.ts'
 import { asker } from './operator-approval-ask.ts'
@@ -2972,7 +2972,8 @@ export let runtime = <
       promptText,
       instructionScope,
       instructions,
-      remote: roster,
+      remote: async (session) =>
+        toolsNamed(await roster(session), options.timed),
       reuseContext: {
         scope: (session, part) =>
           recallHop(

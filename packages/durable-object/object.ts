@@ -242,6 +242,34 @@ export let running = (
     ...spent.loads ? { loads: loaded(spent) } : {},
   }))
 
+// The works of every object in this isolate that ended last, the latest last.
+let past: {
+  object?: string
+  name: string
+  ms: number
+  bytes: number
+  at: number
+}[] = []
+// How many are kept, and how long after its end one is still told.
+let PAST = 32, RECENT = 30_000
+
+/** What ended in this isolate in the last half minute, the latest last: each
+ * by how long it ran, the estimated `bytes` its statements answered, and how
+ * long `ago` it ended. A kill for memory can follow the work that filled it:
+ * one struck in the stall a tool ended in, and its report named only what
+ * still ran (bug 31922199). */
+export let ended = (
+  now: number = Date.now(),
+): {
+  object?: string
+  name: string
+  ms: number
+  bytes: number
+  ago: number
+}[] =>
+  past.filter(({ at }) => now - at <= RECENT)
+    .map(({ at, ...work }) => ({ ...work, ago: now - at }))
+
 // Where the deploy an object last ran is kept, in its synchronous kv.
 let VERSION = '@yaks/durable-object:version'
 // Where its kind is, beside it.
@@ -457,6 +485,14 @@ export class Durable {
       this.#late()
       this.#running.delete(doing)
       isolate.delete(doing)
+      let { at, object } = doing, now = this.#now()
+      past = [...past.slice(-(PAST - 1)), {
+        ...object ? { object } : {},
+        name,
+        ms: now - at,
+        bytes: spent.bytes,
+        at: now,
+      }]
       this.#ended = [...this.#ended.slice(-(ENDED - 1)), name]
       if (!this.#running.size) {
         clearTimeout(this.#probe)

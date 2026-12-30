@@ -7,7 +7,7 @@ import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { as, select, val } from '@yaks/sql'
 import { tick } from './alarm.ts'
-import { Durable, type Opened, running, type Spec } from './object.ts'
+import { Durable, ended, type Opened, running, type Spec } from './object.ts'
 import type { Bill } from './bill.ts'
 import { Stopped } from './ceiling.ts'
 import { driver } from './sql.ts'
@@ -321,6 +321,7 @@ test('what the isolate runs names each object’s entry until it ends', async ()
         },
       }),
     alarm: { now: () => 1000 },
+    lag: { now: () => 1000 },
   })
   let answer = get(made)
   await new Promise((r) => setTimeout(r, 0))
@@ -331,6 +332,12 @@ test('what the isolate runs names each object’s entry until it ends', async ()
   release()
   await answer
   assertEquals(running().filter((r) => r.object == 'jeff'), [])
+  // What ended is told a while longer, then no more.
+  let over = (now: number) => ended(now).filter((r) => r.object == 'jeff')
+  assertEquals(over(3000), [
+    { object: 'jeff', name: 'GET /', ms: 0, bytes: 0, ago: 2000 },
+  ])
+  assertEquals(over(60_000), [])
 })
 
 test('what the isolate runs says what each work’s statements loaded', async () => {

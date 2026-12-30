@@ -1,6 +1,6 @@
 // The names the Operator's work runs under, and what a tab's say starts.
 import { equal, test } from '@yaks/testing'
-import { named, tabStarts } from './operator-named.ts'
+import { named, tabStarts, toolsNamed } from './operator-named.ts'
 
 test('a handler runs under its own name, and keeps what it declares', async () => {
   let running: string[] = [], during: string[] = []
@@ -25,6 +25,24 @@ test('a handler runs under its own name, and keeps what it declares', async () =
     [],
     5,
   ])
+})
+
+test('a tool runs under its own name, and keeps its declaration', async () => {
+  let ran: string[] = []
+  let tool = {
+    name: 'graph_query',
+    description: 'Query.',
+    parameters: {},
+    run: (args: Record<string, unknown>) => String(args.q),
+  }
+  let [one] = toolsNamed([tool], (name, work) => {
+    ran.push(name)
+    return work()
+  })
+  equal(await one.run({ q: '.task' }), '.task')
+  equal(ran, ['tool graph_query'])
+  equal(JSON.stringify(one), JSON.stringify(tool))
+  equal(toolsNamed([tool])[0], tool)
 })
 
 test('a focused tab warms the Operator and its say is kept as whereabouts', () => {

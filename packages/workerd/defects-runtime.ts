@@ -7,7 +7,7 @@ import type { WindowClock } from '@yaks/tracker/report'
 import { learn, restarting } from './worker-version.ts'
 import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
 import { bounded, type Report } from '@yaks/durable-object/ceiling'
-import { running } from '@yaks/durable-object/object'
+import { ended, running } from '@yaks/durable-object/object'
 import { tagged, type Wait, watching } from './waits.ts'
 import { timeLeft } from './fetch.ts'
 
@@ -161,10 +161,13 @@ export let holding = (work: {
 
 // What a kill's report says ran, with the statements that loaded the most of
 // it logged beside it: their SQL is longer than the tracker keeps of a tag.
+// What ended just before is logged too, since it may be what filled memory.
 let killed = (): string | undefined => {
   let work = running()
   let loads = work.filter((w) => w.loads)
   if (loads.length) console.warn('yak isolate loads', { work: loads })
+  let over = ended()
+  if (over.length) console.warn('yak isolate ended', { work: over })
   return holding(work)
 }
 
