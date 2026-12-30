@@ -117,8 +117,10 @@ export let rouse = async (
 }
 
 /** The longest a run put off, or one whose ring was lost, waits to be looked
- * for (ms). */
-export let LOOK = 5_000
+ * for (ms). A store hears the runs another process commits, but not one it
+ * puts off, as a worker leaving a handover does with the calls it held: only
+ * a look finds those, and a person waits on them. */
+export let LOOK = 1_000
 
 /** Ring the workers for runs nobody came for, until the signal aborts. */
 export let ringing = async (

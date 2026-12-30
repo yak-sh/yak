@@ -122,6 +122,45 @@ test('the store rings again when a run is due, and looks when none is', async ()
   ])
 })
 
+test('a run a leaving store puts off is soon rung for by the one that stays', async () => {
+  let time = clock(1_000_000)
+  let stop = new AbortController()
+  let storage = ram(vocab)
+  let rung: number[] = []
+  let errors: unknown[] = []
+  let opened = (ring: () => void) => {
+    let fx = effects(vocab, { owes: 'declared', clock: time })
+    let g = graph({ storage, vocab, plugins: [fx] })
+    fx.hire({
+      workers: { letters: ['letter_post'] },
+      ring,
+      graph: () => g,
+    })
+    return { fx, g }
+  }
+  let old = opened(() => {})
+  let next = opened(() => void rung.push(time.now()))
+  await old.g.apply([{ entity: { eid: 'l3' }, letter: { to: 'cy' } }])
+  let door = old.fx.door(old.g)
+  let [held] = await door.claim({ handlers: ['letter_post'], owner: 'old' })
+  let going = ringing(
+    next.fx,
+    stop.signal,
+    (error) => void errors.push(error),
+    time,
+  )
+  // The one that stays has just looked, and found the run held.
+  await time.advance(10)
+  equal(rung, [])
+  await door.answer(held.run, held.token, { defer: { ms: 1 } })
+  let due = time.now() + 1
+  for (let i = 0; i < 60 && !rung.length; i++) await time.advance(100)
+  stop.abort()
+  await going
+  equal([rung.length, errors], [1, []])
+  ok(rung[0] - due <= 1_000)
+})
+
 for (
   let [stopBeforeReject, error, reported] of [
     [true, new Interrupted('the reader closed', 'signal'), false],
