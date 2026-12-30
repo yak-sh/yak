@@ -198,7 +198,26 @@ test('a granted token works until revoked, and one space opens no stream', async
   await assertRejects(() => cli.call('tools/list'), Error, 'mcp 401')
 })
 
-test("a signed-in client's event stream hears a release move views", async () => {
+// Before the release below, which gives the app a vocabulary.
+test('an app with no vocabulary keeps its writer\u2019s draft', async () => {
+  let host = `${space}.yaks.app`
+  let kept = await k.at(host, '/notes/api/apply', {
+    method: 'POST',
+    headers: { cookie: them.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify([{
+      entity: { eid: draftEid(them.person, placeOf('hero')) },
+      draft: { by: them.person, place: placeOf('hero'), text: 'Hello' },
+      typed: { over: '' },
+    }]),
+  })
+  assertEquals(kept.status, 200, await kept.text())
+  let read = await k.at(host, `/notes/api/query?.draft.by=${them.person}`, {
+    headers: { cookie: them.cookie },
+  })
+  assertStringIncludes(JSON.stringify(await read.json()), '"Hello"')
+})
+
+test("a signed-in client's event stream hears a release move views, and its page wears the writer's pencil", async () => {
   let init = await k.at(
     k.host,
     '/mcp',
@@ -218,6 +237,7 @@ test("a signed-in client's event stream hears a release move views", async () =>
   await agent.tool('app_files', {
     ...at,
     files: [
+      { path: 'index.html', content: '<h1 data-copy="hero">Hi</h1>' },
       { path: 'walk.html', content: '<!doctype html><h1>walks</h1>' },
       {
         path: 'vocab.json',
@@ -255,6 +275,12 @@ test("a signed-in client's event stream hears a release move views", async () =>
   assertEquals(await offered('/mcp'), [true, true, true])
   assertEquals(await offered('/mcp/claude'), [true, false, false])
   assertEquals(await offered('/mcp/chatgpt'), [true, false, false])
+  let page = async (headers: Record<string, string> = {}) =>
+    await (await k.at(`${space}.yaks.app`, '/notes/', { headers })).text()
+  let owned = await page({ cookie: them.cookie })
+  assertStringIncludes(owned, 'data-yak-edit="')
+  assertStringIncludes(owned, `${chatPath(space)}?app=notes`)
+  assert(!(await page()).includes('data-yak-edit'))
 })
 
 test('/repl is for the signed in, and no page may frame it', async () => {
@@ -356,38 +382,6 @@ test('an app\u2019s pages, its api and the connector read the same store', async
     q: '.doc',
   })
   assertStringIncludes(JSON.stringify(answer), 'Cake')
-})
-
-test('a writer\u2019s page wears the pencil, and its app keeps the draft', async () => {
-  let at = { space, app: 'notes' }
-  await agent.tool('app_files', {
-    ...at,
-    files: [{ path: 'index.html', content: '<h1 data-copy="hero">Hi</h1>' }],
-  })
-  await agent.tool('app_deploy', at)
-  let host = `${space}.yaks.app`
-  let page = async (headers: Record<string, string> = {}) =>
-    await (await k.at(host, '/notes/', { headers })).text()
-  let owned = await page({ cookie: them.cookie })
-  assertStringIncludes(owned, 'data-yak-edit="')
-  assertStringIncludes(owned, `${chatPath(space)}?app=notes`)
-  assert(!(await page()).includes('data-yak-edit'))
-
-  // The app has no vocabulary of its own.
-  let kept = await k.at(host, '/notes/api/apply', {
-    method: 'POST',
-    headers: { cookie: them.cookie, 'content-type': 'application/json' },
-    body: JSON.stringify([{
-      entity: { eid: draftEid(them.person, placeOf('hero')) },
-      draft: { by: them.person, place: placeOf('hero'), text: 'Hello' },
-      typed: { over: '' },
-    }]),
-  })
-  assertEquals(kept.status, 200, await kept.text())
-  let read = await k.at(host, `/notes/api/query?.draft.by=${them.person}`, {
-    headers: { cookie: them.cookie },
-  })
-  assertStringIncludes(JSON.stringify(await read.json()), '"Hello"')
 })
 
 // What a look may read is look_test.ts's: here the gateway asks it, and a
