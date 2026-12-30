@@ -50,7 +50,8 @@ export let refusedWatch = <At extends { app: { version?: number | null } }>(
     let query = host.original(held)
     if (!app || status(error) != 400) return
     let message = error instanceof Error ? error.message : String(error)
-    let key = `${query}\n${message}`
+    // A preview's refusal and the live app's are two breaks.
+    let key = `${branch ?? ''}\n${query}\n${message}`
     if (filed.has(key) || filed.size >= 100) return
     filed.add(key)
     let file = async () => {

@@ -803,6 +803,8 @@ test('a preview names the files its draft and a release since its base both chan
   let after = await shown()
   equal(after.value!.crossed, ['index.html'])
   ok(after.text.includes('changed index.html'), after.text)
+  // The free plan's apps are few, and later tests make their own.
+  await run('app_delete', { app: 'mixed' })
 })
 
 // The platform declares `event` (@yaks/events). An app that declared it first
