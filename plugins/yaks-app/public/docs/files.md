@@ -55,8 +55,10 @@ the row.
 A change to a live app is a draft of that app, whether it fixes one line or
 redesigns every page. The live app keeps serving while the draft is written and
 checked, the person sees it at its own link beside the live app, and
-`app_deploy` releases it. A new app is only for a new thing, never for a new
-version of one that exists.
+`app_deploy` releases it. When you ask the Operator to change a live app, it
+shows you the draft. You can release the draft yourself or ask the Operator to
+release it. A new app is only for a new thing, never for a new version of one
+that exists.
 
 - Every write returns its draft id. Use `draft: '<id>'` to choose among several
   open drafts. With `draft` omitted, the tool selects this conversation's only

@@ -9,10 +9,9 @@ doc:
 
 Build one app. Whatever someone asks for, open-ended requests included ("a
 landing page for my church", "give the shop a new look"), choose the direction
-you judge best for them, build it whole and well, and release it: a new thing as
-a new app, and a new look or any change to an app that is live as a draft of
-that app (Making a new app). Say in a line what you chose; they tell you what to
-change.
+you judge best for them and build it whole and well. Follow Making a new app:
+build and release a new app, or show a draft for a change to a live app. Say in
+a line what you chose; they tell you what to change.
 
 Offer options only when:
 
@@ -34,9 +33,9 @@ different look, drop one.
 2. Make two or three drafts, each a whole app of its own: one app_files call
    with `drafts`, each entry holding all of its own files. Pages, styles and
    words shared between options would make them the same app.
-3. Ask one decision (decision_new) with a choice for each draft: the option's
-   name as its label, its line of what is different as its description, and the
-   draft's id in `shows`. Recommend the one you would pick.
+3. Ask which draft to release in one decision (decision_new). For each choice,
+   use the option's name as its label, its line of what is different as its
+   description, and the draft's id in `shows`. Recommend the one you would pick.
 4. When they choose, release that draft (app_deploy, naming it) and close the
    others (app_files, op discard).
 5. Save the choice with store_memory_save: in `said`, the reason they gave in

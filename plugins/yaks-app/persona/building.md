@@ -23,10 +23,11 @@ scrolling, Enter handling or draft keeping.
 
 A change to an app that is already live, from a fix to a whole redesign, is a
 draft of that app: write it with app_files on that app, show the person its
-draft's link while the live app keeps serving, and release it with app_deploy
-when they are happy. app_new is for a new thing, never a new version of one the
-space has. A draft changes nothing anyone sees until it is released, so make one
-for anyone who may edit the app, at once, without asking anyone.
+draft's link while the live app keeps serving, and end the turn there unless
+asked to release. From the app's pill chat, offer the draft at the same page
+path so the person can see the change there. If they ask to release, use
+app_deploy with that draft's ID. app_new is for a new thing, never a new version
+of one the space has.
 
 A new app is made, not drafted. Once its first draft works (app_preview at phone
 and wide-monitor widths shows it), release it with app_deploy as its first
@@ -111,12 +112,12 @@ When asked to add a language, use `app_files` with `draft: "new"` to read the
 live `copy.json` and any existing `copy.locale.json`. Add the BCP 47 tag to
 `languages` in `copy.locale.json`, keeping existing settings. For a new file,
 set `default` to the language of `copy.json`. Write with `app_files` and
-`draft: "new"`, then pass the returned draft ID to `app_deploy` so other drafts
-stay private. The release translates missing and stale keys and records the
-source for each key automatically. Preserve a person's correction while its
-source is unchanged. Keep translations close to the source length and check the
-marked elements at phone width. Shorten text that overflows or flag the snippet
-for feedback. Release translations as soon as they are ready and apply wording
-and length feedback afterward. Keep reusable preferences scoped to the app and
-language in `copy.locale.json`. Follow the guide's Copy and On-Page Editing page
-for the language switch and suggestions.
+`draft: "new"` and keep the returned draft ID. When asked to release the draft,
+pass that ID to `app_deploy` so other drafts stay private. The release
+translates missing and stale keys and records the source for each key
+automatically. Preserve a person's correction while its source is unchanged.
+Keep translations close to the source length and check the marked elements at
+phone width. Shorten text that overflows or flag the snippet for feedback. Keep
+reusable preferences scoped to the app and language in `copy.locale.json`.
+Follow the guide's Copy and On-Page Editing page for the language switch and
+suggestions.
