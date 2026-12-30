@@ -35,6 +35,7 @@ import { monitor, received } from './monitor.ts'
 import { receiptOf } from '../backup.ts'
 import { directory } from './changes.ts'
 import { calling } from './rpc.ts'
+import { settleOwn } from '../effects.ts'
 import { activate, type Mailbox, none, type Post, sender } from './mail.ts'
 import type { Bundle } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
@@ -286,6 +287,8 @@ export class Tracker extends Durable {
             this.#upkeep?.()
             return this.#upkept()
           },
+          // Before the pool, which then tells each app's repair task.
+          reports: () => this.#settleReports(tracker),
           // Grouping and the pool pace their own half of every window.
           drain: async () => {
             await this.ceiling.lane(
@@ -389,10 +392,22 @@ export class Tracker extends Durable {
     if (install) await this.#mail()
     if (this.#upkeep(false) != null) await this.#arm()
     if (
-      install && this.scope != platform && this.env.TRACKERS &&
-      this.#traceMeta().get('scope-populated') == null
+      install && this.scope != platform &&
+      (this.#unsettled() ||
+        this.env.TRACKERS &&
+          this.#traceMeta().get('scope-populated') == null)
     ) await this.#owe()
     return tracker
+  }
+  // Bugs resolved before `bug_settle` closed a space's own reports left them
+  // open in `app_errors`. Each space's tracker closes them once, on its alarm.
+  #unsettled = () =>
+    this.scope != platform && this.#traceMeta().get('reports-settled') == null
+  #settleReports = async (tracker: TrackerStore) => {
+    if (!this.#unsettled()) return null
+    await settleOwn(tracker.graph)
+    this.ceiling.free(() => this.#traceMeta().set('reports-settled', '1'))
+    return null
   }
   #mail = async () => {
     if (this.#mailReady) return

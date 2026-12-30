@@ -283,3 +283,60 @@ test("a space's grouped occurrences close by each door that archives them", asyn
   equal(await object.settle([settled[0].entity.eid], 'fixed upstream'), 1)
   equal(await open(), [])
 })
+
+// A bug resolved before `bug_settle` closed a space's own reports: its mark
+// stands, its reports are open, and no run is owed for either.
+test("a space's tracker closes, once, the reports its resolved bugs left open", async () => {
+  let app = '00000000-0000-4000-8000-000000000003', db = durable()
+  let boot = () =>
+    new Tracker({
+      id: { name: space },
+      storage: db,
+      getWebSockets: () => [],
+      acceptWebSocket: () => {},
+    })
+  let object = boot()
+  let broke = (why: string, at: string) =>
+    capture(Error(why), { at, sink: () => {}, during: { space, app } })
+  let before = broke('fixed', '2026-12-10T15:14:00Z')
+  let after = broke('fixed', '2999-01-01T00:00:00Z')
+  let unfixed = broke('unfixed', '2026-12-10T15:14:00Z')
+  // Worked without its alarm, which is what closes them.
+  await object.boot()
+  await object.tracker!.ingest([...before, ...after, ...unfixed])
+  await object.tracker!.drain()
+  let g = object.tracker!.graph
+  let id = (rows: Bundle[]) => rows[0].entity.eid
+  let [row] = await g.get([id(before)])
+  await object.tracker!.mark(String((row.error as Comp).bug), 'resolved', {
+    cause: 'c',
+    recur: 'no',
+  })
+  await object.tracker!.drain()
+  let open = async () =>
+    (await object.tracker!.graph.read('.error !archived'))
+      .map((b) => b.entity.eid).sort()
+  // As the release before left it.
+  let reopen = () =>
+    g.apply([{ entity: { eid: id(before) }, archived: null }], {
+      trusted: true,
+    })
+  await reopen()
+  equal((await open()).length, 3)
+  await db.deleteAlarm()
+
+  object = boot()
+  await object.boot()
+  equal(await db.getAlarm() != null, true)
+  await object.alarm()
+  equal(await open(), [id(after), id(unfixed)].sort())
+  let [closed] = await object.tracker!.graph.get([id(before)], ['archived'])
+  equal((closed.archived as Comp).reason, 'Fixed by yaks.app: c')
+
+  // Opened again by hand, it stays open.
+  g = object.tracker!.graph
+  await reopen()
+  object = boot()
+  await object.alarm()
+  equal((await open()).length, 3)
+})

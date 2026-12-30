@@ -162,6 +162,20 @@ export let settle = async (
   }
 }
 
+/** Close the reports of apps that a resolution left open: each open one from
+ * before its bug, in this same tracker, was resolved is archived as
+ * {@link settle} archives it now. `bug_settle` runs only as a bug is resolved,
+ * so a bug resolved before it closed a tracker's own reports needs this once. */
+export let settleOwn = async (g: Desk): Promise<void> => {
+  let open = await g.read(
+    '.error !archived .during.app .error.bug .fields=error.bug',
+  )
+  // With no options, only this tracker's own reports are touched.
+  for (let bug of new Set(open.map((b) => str(comp(b, 'error').bug)))) {
+    await settle(g, bug, {})
+  }
+}
+
 export let effects = (
   host: { graph: Graph; config?: { port?: number } },
   options: Options = {},

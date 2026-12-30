@@ -219,6 +219,9 @@ its occurrences stand for elsewhere: an occurrence tagged with a space's `scope`
 and its `occurrence` there is archived in that space's tracker, and each space
 whose stopped work one names in a `rerun` tag is handed the faults to run again.
 
+A bug resolved before `settle` archived a tracker's own reports left them open.
+Each space's hosted tracker closes those once, on its alarm, with `settleOwn`.
+
 ```ts
 import { loadVocab } from '@yaks/vocab'
 import { graph } from '@yaks/graph'
