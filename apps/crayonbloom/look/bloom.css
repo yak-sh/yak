@@ -28,6 +28,31 @@
   background: none;
   padding: 0;
 }
+.photo-hero { background: radial-gradient(ellipse at 72% 45%, #fde9ad 0%, transparent 67%), #fff7e6; border-bottom: 1px solid #efdcb8; }
+.photo-hero-inner { width: min(calc(100% - 3rem), 1160px); margin: auto; padding: clamp(2rem, 6vw, 6rem) 0; display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); align-items: center; gap: clamp(1.5rem, 4vw, 4rem); }
+.bloom .photo-hero-copy h1 { display: block; min-width: 0; font: 800 clamp(2.85rem, 5.1vw, 5rem)/.99 var(--display); letter-spacing: -.045em; text-wrap: balance; white-space: normal; }
+.photo-hero-copy h1 > span { display: block; white-space: normal; }
+.photo-hero-copy h1 em { font-style: normal; color: #a83531; }
+.photo-hero .photo-hero-promise { margin: 1rem 0 1.25rem; font-size: clamp(1rem, 1.6vw, 1.25rem); line-height: 1.45; max-width: 26em; text-wrap: pretty; }
+.photo-hero-copy .sticker { display: inline-flex; align-items: center; gap: .55rem; }
+.photo-hero-example { margin: 0; min-width: 0; }
+.photo-hero-pair { display: grid; grid-template-columns: minmax(0,.7fr) minmax(26px,.16fr) minmax(0,1.4fr); align-items: center; }
+.photo-hero-pair > div { text-align: center; min-width: 0; font: 700 .9rem/1.2 var(--display); }
+.photo-hero-pair img { box-sizing: border-box; display: block; width: 100%; height: auto; margin: 0 0 .7rem; }
+.photo-hero-source img { border: 6px solid #fffdf6; border-radius: 6px; box-shadow: 0 7px 21px #653b2c30; transform: rotate(-4deg); }
+.photo-hero-spread { display: grid; grid-template-columns: minmax(0,.8fr) minmax(0,1fr); align-items: center; gap: clamp(3px, 1vw, 10px); padding: 7px 3px 3px; }
+.photo-hero-spread img { border-radius: 3px 7px 7px 3px; border: 1px solid #dbcaba; box-shadow: 2px 7px 16px #653b2c35; }
+.photo-hero-cover { transform: rotate(-3deg); }
+.photo-hero-interior { transform: rotate(3deg); padding: 4%; background: #fff; }
+.photo-hero-arrow { width: 100%; color: #a83531; transform: rotate(-7deg); }
+.photo-hero-example figcaption { color: #664b43; text-align: center; margin-top: .65rem; font-size: .77rem; }
+@media (max-width: 740px) {
+  .photo-hero-inner { width: min(calc(100% - 2.5rem), 480px); grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1.6rem 0 1.3rem; }
+  .bloom .photo-hero-copy h1 { font-size: clamp(2.15rem, 9vw, 3.7rem); text-wrap: initial; }
+  .photo-hero .photo-hero-copy .byline { margin-bottom: .55rem; justify-content: flex-start; }
+  .photo-hero .photo-hero-promise { margin: .65rem 0 .85rem; }
+  .photo-hero-pair { max-width: 365px; margin: auto; }
+}
 .bloom :is(a,button):focus-visible,
 .sketchpad textarea:focus-visible {
   outline: 4px solid #1b60c9;
