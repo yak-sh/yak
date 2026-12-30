@@ -1394,6 +1394,19 @@ importers:
         specifier: 0.2.43
         version: link:../sql
 
+  packages/bunny:
+    dependencies:
+      '@yaks/domains':
+        specifier: 0.2.43
+        version: link:../domains
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
+    devDependencies:
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+
   packages/canva:
     dependencies:
       '@yaks/session':

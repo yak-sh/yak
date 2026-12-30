@@ -3911,6 +3911,15 @@
           ]
         }
       },
+      "packages/bunny": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@yaks/domains@0.2.43",
+            "npm:@yaks/outside@0.2.43",
+            "npm:@yaks/testing@0.2.43"
+          ]
+        }
+      },
       "packages/canva": {
         "packageJson": {
           "dependencies": [

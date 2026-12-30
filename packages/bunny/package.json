@@ -1,0 +1,17 @@
+{
+  "name": "@yaks/bunny",
+  "version": "0.2.43",
+  "type": "module",
+  "exports": {
+    "./zones": "./zones.ts"
+  },
+  "license": "Apache-2.0",
+  "description": "Bunny DNS as the provider that holds a connected domain's zone, under nameserver names of the host's own.",
+  "dependencies": {
+    "@yaks/domains": "0.2.43",
+    "@yaks/outside": "0.2.43"
+  },
+  "devDependencies": {
+    "@yaks/testing": "0.2.43"
+  }
+}
