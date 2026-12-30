@@ -569,7 +569,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             'Print your softcover picture book.',
             '9 × 7 in',
             'We print your illustrated pages in full color with a flexible cover.',
-            `Extra copies from ${EXTRA_PAPERBACK} each.`,
+            'Extra-copy prices depend on the book.',
             '#pdf',
             'Upload a PDF',
             undefined,
