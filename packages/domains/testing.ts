@@ -43,6 +43,7 @@ export let resolver = () => {
   }
   return {
     fetch,
+    a: says('A'),
     txt: says('TXT'),
     /** The nameservers of the zone `name`. */
     ns: says('NS'),

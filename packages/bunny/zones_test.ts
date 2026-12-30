@@ -45,7 +45,7 @@ test('a zone cut off before it had our nameservers is finished by making it agai
   let { api, zones } = account()
   await made(zones)
   api.zone('ada.com', { CustomNameserversEnabled: false })
-  equal(await zones.standing('ada.com'), undefined)
+  equal((await zones.standing('ada.com'))!.nameservers, [])
   equal((await made(zones)).nameservers, ours)
 })
 

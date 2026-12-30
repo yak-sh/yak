@@ -165,6 +165,23 @@
           "ref": "entity",
           "death": "cascade",
           "description": "the space that connected the domain"
+        },
+        "provider": {
+          "$id": "urn:uuid:28ccdb49-c2de-44e0-bc3a-e7a6435b4f7e",
+          "type": "string",
+          "description": "the DNS provider that holds the zone, by name; absent for Cloudflare"
+        },
+        "records": {
+          "$id": "urn:uuid:3a440fe7-9cfb-4af0-b16c-0dfebbd38d57",
+          "type": "array",
+          "items": { "type": "object" },
+          "description": "a copy of the records the provider held when last looked at, each {type, name, content, priority}, so the zone can be made again at another provider"
+        },
+        "switched": {
+          "$id": "urn:uuid:ff641ae3-d052-4376-aa03-ba8a57ab7788",
+          "type": "string",
+          "format": "date-time",
+          "description": "when the domain was first seen using the zone's nameservers; absent while it never has"
         }
       }
     },

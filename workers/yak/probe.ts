@@ -32,6 +32,7 @@ import { endpoints } from './endpoints.ts'
 import { delivered, fakeSub } from '@yaks/stripe/testing'
 import { domainsApi } from '../../packages/resend/testing.ts'
 import { cloudflare } from '../../packages/cloudflare/testing.ts'
+import { bunny } from '../../packages/bunny/testing.ts'
 import {
   letter,
   letters,
@@ -78,7 +79,7 @@ export let driven = (
   base: string,
   secret: string,
   host: string,
-  { cloudflare, dns, mail, conversions }: Omit<
+  { cloudflare, bunny, dns, mail, conversions }: Omit<
     ReturnType<typeof services>,
     'url' | 'stop'
   >,
@@ -87,6 +88,7 @@ export let driven = (
   secret,
   host,
   cloudflare,
+  bunny,
   dns,
   mail,
   conversions,
@@ -329,6 +331,7 @@ export let vars = (secret: string, outside: string) => ({
   CF_HOSTNAMES_TOKEN: 'a-token',
   CF_DNS_TOKEN: 'a-token',
   HOSTNAMES_API: outside,
+  BUNNY_API: outside,
   RESEND_FIXTURE_TOKEN: 'a-token',
   DNS_API: `${outside}/dns-query`,
   STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
@@ -1107,10 +1110,11 @@ export let seed = async (
  * one origin. A name registered expires at `expires`. */
 export let services = (expires?: string) => {
   let api = cloudflare(expires), dns = resolver(), mail = sending()
-  let calls = sfu(), meta = conversions()
+  let calls = sfu(), meta = conversions(), zones = bunny()
   let { url, stop } = endpoint((req) => {
     let { pathname } = new URL(req.url)
     if (pathname == '/dns-query') return dns.fetch(req)
+    if (pathname.startsWith('/dnszone')) return zones.handle(req)
     if (pathname.startsWith('/meta/')) return meta.fetch(req)
     if (pathname.startsWith('/apps/')) return calls.fetch(req)
     if (pathname.endsWith('/email/sending/send')) return mail.fetch(req)
@@ -1118,7 +1122,15 @@ export let services = (expires?: string) => {
     if (pathname == '/source.git/git-upload-pack') return new Response('0000')
     return api.fetch(req)
   })
-  return { url, stop, cloudflare: api, dns, mail, conversions: meta }
+  return {
+    url,
+    stop,
+    cloudflare: api,
+    bunny: zones,
+    dns,
+    mail,
+    conversions: meta,
+  }
 }
 
 /** What the kernel's apex answers a request posted to `path`, the way a

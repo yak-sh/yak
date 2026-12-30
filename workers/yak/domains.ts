@@ -4,11 +4,13 @@ import type { Kind } from '@yaks/dashboard/confirm-kind'
 import * as trash from '@yaks/directory/domain-trash'
 import * as zone from '@yaks/directory/domain-zone'
 import * as domains from '@yaks/directory/domains'
+import * as redirects from '@yaks/directory/redirects'
 import type { DomainSettings, DomainsHost } from '@yaks/directory/domains-host'
 import { directory, fetch, stamp } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { domainMail } from './mail-domains.ts'
 import { plans } from './payments.ts'
+import { keyed } from './platform-keys.ts'
 import { excluding, finished, meta } from './speaks.ts'
 
 // What this Worker lends beside its settings.
@@ -16,6 +18,7 @@ let lent = (env: Env): Omit<DomainsHost, keyof DomainSettings> => ({
   read: (q) => meta(env).query(q),
   stamp: (mutation) => stamp(env, mutation),
   directory: () => directory(bound(env.DIRECTORY, fetch, env)),
+  bunnyKey: async () => (await keyed(env)).BUNNY_DNS_KEY,
   mail: domainMail(env),
   plans: () => plans(env),
   recordEvent: async (space, telling) =>
@@ -50,6 +53,7 @@ export let billedDomains = at(domains.billedDomains)
 export let pointDomain = at(domains.pointDomain)
 export let dropZone = at(zone.dropZone)
 export let zonedOf = at(zone.zonedOf)
+export let redirectList = at(redirects.redirectList)
 
 /** Releasing a trashed domain for good, as a person confirms it. */
 export let trashedDomain: Kind<trash.Releasing, Env> = {

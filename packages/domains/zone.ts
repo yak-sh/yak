@@ -6,7 +6,8 @@
  * the `Resolve` of `./doh`, and the DNS provider that holds the zone as a
  * {@link Zones} port, which @yaks/cloudflare/zones fills.
  *
- * `domain_zone{name, space, account}` says the domain's zone was made for a space. It
+ * `domain_zone{name, space, account, provider, records, switched}` says the
+ * domain's zone was made for a space, and keeps a copy of its records. It
  * is written before the zone is made and removed only with it, going to the
  * trash while the domain is detached. A space takes over only a zone its own
  * `domain_zone` or `domain_order` names, and removes only one made for it.
@@ -25,7 +26,8 @@ import type { Rec } from './mod.ts'
 
 /** A zone as its provider holds it: whether the provider sees the domain
  * naming its nameservers now (`active`) and whether it ever has
- * (`activated`), the `nameservers` it gave for the domain, the registrar the
+ * (`activated`), the `nameservers` it gave for the domain (none while the zone
+ * is half made, which `make` finishes), the registrar the
  * domain is held at, where it knows, and when the zone was `made`. */
 export type Standing = {
   id: string
@@ -49,8 +51,12 @@ export class Full extends Error {
 
 /** The DNS provider for the domain, scoped to its account. */
 export type Zones = {
-  /** Provision and return the managed account to record on a new claim. */
-  prepare?: () => Promise<string | undefined>
+  /** Settle where a new zone goes, before it is made, and answer what its claim
+   * records of that. */
+  prepare?: () => Promise<{ account?: string; provider?: string } | undefined>
+  /** The addresses of the host that sends a bare name on to its `www`, for a
+   * provider whose bare names cannot be pointed at the site itself. */
+  redirects?: () => Promise<string[] | undefined>
   /** the zone for a domain, or undefined where the account has none */
   standing: (name: string) => Promise<Standing | undefined>
   /** make a zone for a domain, throwing {@link Full} where the account takes
@@ -329,7 +335,7 @@ export let stands = (
   },
 ): Stands => {
   if (zone && 'held' in zone) return 'held'
-  if (!zone || lacking.length) return 'prepare'
+  if (!zone?.nameservers.length || lacking.length) return 'prepare'
   if (dnssec) return 'dnssec'
   let ours = new Set(zone.nameservers.map(plain))
   let switched = zone.active ||
@@ -456,6 +462,39 @@ let SITE = ['A', 'AAAA', 'CNAME']
 let sited = (records: Rec[], name: string): boolean =>
   records.some((r) => SITE.includes(r.type) && plain(r.name) == name)
 
+// A name's records at the host that sends it on.
+let sentTo = (name: string, addresses: string[]): Rec[] =>
+  addresses.map((content) => ({
+    type: content.includes(':') ? 'AAAA' : 'A',
+    name,
+    content,
+  }))
+
+// Keep what was seen of a domain's zone on its claim: the records it holds, and
+// that the domain uses it. A zone suddenly empty is not taken for its records.
+let noted = async (
+  graph: ZonePorts['graph'],
+  domain: string,
+  { records, active }: { records: Rec[]; active: boolean },
+): Promise<void> => {
+  let [row] = await graph.read(line`.domain_zone.name=${domain}&?trashed`)
+  if (!row) return
+  let had = row.domain_zone as { records?: Rec[]; switched?: string }
+  let order = (all: Rec[] = []) =>
+    JSON.stringify(
+      all.map((r) => [r.type, r.name, r.content, r.priority ?? null].join(' '))
+        .sort(),
+    )
+  let next = {
+    ...records.length && order(records) != order(had.records)
+      ? { records }
+      : {},
+    ...active && !had.switched ? { switched: new Date().toISOString() } : {},
+  }
+  if (!Object.keys(next).length) return
+  await graph.apply([{ entity: { eid: row.entity.eid }, domain_zone: next }])
+}
+
 // What a reference reads back as: an eid, or the entity it names.
 let idOf = (v: unknown): string | undefined =>
   typeof v == 'string' ? v : (v as { eid?: string } | null | undefined)?.eid
@@ -513,19 +552,21 @@ export let connected = async (
   // The row before the zone, so no zone is left that no space can claim.
   let eid = row?.entity.eid ?? mint()
   if (!row) {
-    let account = await p.zones.prepare?.()
+    let where = await p.zones.prepare?.()
     await p.graph.apply([{
       entity: { eid },
-      domain_zone: { name: domain, space, ...account ? { account } : {} },
+      domain_zone: { name: domain, space, ...where },
     }])
   }
   // No zone, no row. Where the provider can't say whether it made one, the row
   // stays, and `kept` looks again.
   let unmade = () => p.graph.apply([{ entity: { eid }, domain_zone: null }])
-  let zone = had ?? await p.zones.make(domain).catch(async (e) => {
-    if (!await p.zones.standing(domain).catch(() => true)) await unmade()
-    throw e
-  })
+  let zone = had?.nameservers.length
+    ? had
+    : await p.zones.make(domain).catch(async (e) => {
+      if (!await p.zones.standing(domain).catch(() => true)) await unmade()
+      throw e
+    })
   if ('held' in zone) {
     await unmade()
     return {
@@ -550,8 +591,10 @@ export let connected = async (
     .map((r) => ({ ...r, proxied: false }))
   if (missing.length || old.length) {
     await p.zones.write(zone.id, [...missing, ...old])
-    missing = lacking(survey.records, await p.zones.list(zone.id), domain)
+    held = await p.zones.list(zone.id)
+    missing = lacking(survey.records, held, domain)
   }
+  await noted(p.graph, domain, { records: held, active: zone.active })
   return {
     stands: stands({
       zone,
@@ -599,6 +642,13 @@ export type SettlePorts = ZonePorts & {
     space: string,
     showing: boolean,
   ) => Promise<Rec[]>
+  /** hold a name that another host sends on, and answer the records it needs
+   * beside its address: its mail */
+  hold: (
+    name: string,
+    serves: string | undefined,
+    space: string,
+  ) => Promise<Rec[]>
   /** whether a site answers at a URL */
   answers: (url: string) => Promise<boolean>
   /** where a URL redirects, or null where it does not or gives no answer */
@@ -612,7 +662,9 @@ export type SettlePorts = ZonePorts & {
  * once, since one can be an alias of the other; then the name that serves moves
  * before the one that sends to it. `records` is what the zone holds. A
  * hostname whose site record already points at the origin is left alone, so
- * run again it goes on from where it was. Answers whether every hostname is in
+ * run again it goes on from where it was. Where the provider's bare names are
+ * sent on by another host (`redirects`), a name that sends to another is
+ * pointed at that host's addresses instead. Answers whether every hostname is in
  * place. */
 export let settled = async (
   p: SettlePorts,
@@ -629,8 +681,33 @@ export let settled = async (
     records.filter((r) =>
       SITE.includes(r.type) && plain(r.name) == host && !ours(r, host)
     )
-  let moving: { site?: Rec; old: Rec[] }[] = []
+  let moving: { site: Rec[]; old: Rec[] }[] = []
+  let addresses = await p.zones.redirects?.() ?? []
+  let waits = false
   for (let h of hosts) {
+    if (h.to && addresses.length) {
+      let site = sentTo(h.name, addresses)
+      let ours = new Set(site.map(same))
+      let at = records.filter((r) =>
+        SITE.includes(r.type) && plain(r.name) == h.name
+      )
+      let was = at.filter((r) => !ours.has(same(r)))
+      if (!was.length && at.length == site.length) continue
+      let beside = await p.hold(h.name, h.serves ?? undefined, space)
+      if (beside.length) await p.zones.write(zone.id, beside)
+      // The old site stays until the name it is sent on to serves ours: that
+      // one moves now with its certificate, or moved before and answers.
+      let next = h.to
+      let there = moving.some((m) => m.site[0]?.name == next) ||
+        records.some((r) => SITE.includes(r.type) && plain(r.name) == next) &&
+          await p.answers(`https://${next}/`)
+      if (was.length && !there) {
+        waits = true
+        continue
+      }
+      moving.push({ site, old: was })
+      continue
+    }
     if (records.some((r) => ours(r, h.name))) continue
     let was = old(h.name)
     let showing = was.length > 0
@@ -639,19 +716,19 @@ export let settled = async (
     let now = showing ? needed.filter((r) => !ours(r, h.name)) : needed
     if (now.length) await p.zones.write(zone.id, now)
     if (showing) {
-      moving.push({ site: needed.find((r) => ours(r, h.name)), old: was })
+      moving.push({ site: needed.filter((r) => ours(r, h.name)), old: was })
     }
   }
-  if (moving.some((a) => !a.site)) return false
+  if (moving.some((a) => !a.site.length)) return false
   for (let { site, old } of moving) {
-    await p.zones.unwrite(zone.id, old)
+    if (old.length) await p.zones.unwrite(zone.id, old)
     // A name left with no record answers nobody, so the old ones go back.
-    await p.zones.write(zone.id, [site!]).catch(async (e) => {
+    await p.zones.write(zone.id, site).catch(async (e) => {
       await p.zones.write(zone.id, old.map((r) => ({ ...r, proxied: false })))
       throw e
     })
   }
-  return hosts.length > 0
+  return hosts.length > 0 && !waits
 }
 
 // How many of a zone's mail records a look asks DNS about.
@@ -698,6 +775,7 @@ export let checked = async (
     }
   }
   let records = await p.zones.list(zone.id)
+  await noted(p.graph, domain, { records, active: zone.active })
   let placed = zone.active &&
     await settled(p, { name: domain, space }, zone, records)
   let site = await Promise.all(
@@ -784,12 +862,13 @@ let MAKING = 3_600_000
  * zone stands, then removed with nobody told. Answers what it did. */
 export let kept = async (
   p: SettlePorts & { tell: (space: string, note: Note) => Promise<void> },
-  { eid, name, space, since, trashed }: {
+  { eid, name, space, since, trashed, switched }: {
     eid: string
     name: string
     space: string
     since?: string
     trashed?: boolean
+    switched?: string
   },
   now: number,
 ): Promise<'settled' | 'waiting' | 'removed'> => {
@@ -802,11 +881,13 @@ export let kept = async (
     return 'removed'
   }
   if (zone?.active) {
-    await settled(p, { name: domain, space }, zone, await p.zones.list(zone.id))
+    let records = await p.zones.list(zone.id)
+    await noted(p.graph, domain, { records, active: true })
+    await settled(p, { name: domain, space }, zone, records)
     return 'settled'
   }
   // One that was live is no setup that never finished.
-  if (zone?.activated) return 'waiting'
+  if (zone && (zone.activated || switched)) return 'waiting'
   if (zone && now - Date.parse(zone.made ?? '') <= STALE) return 'waiting'
   // A zone that does not say when it was made is not known to be stale.
   if (zone && !zone.made) return 'waiting'

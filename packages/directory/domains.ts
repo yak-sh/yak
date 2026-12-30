@@ -9,6 +9,7 @@
 // Unset, every door here refuses saying so: a domain half-attached would
 // leave a billable hostname at Cloudflare with nothing pointing at it.
 import type { HostStage, Rec } from '@yaks/platform/directory-row'
+import { line } from '@yaks/query'
 import {
   certificateRecords,
   certified,
@@ -403,6 +404,44 @@ let challenge = (row: Hostname, custom: Custom | null) => {
 let vouchedFor = (row: Hostname) =>
   !!row.verified || (row.stage == 'active' && row.verification == null)
 
+/** The addresses of the host that sends a bare name on (@yaks/redirect). */
+export let redirectsOf = (env: DomainsHost): string[] =>
+  (env.REDIRECT_ADDRESSES ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+
+// How a bare name stands that a host of ours sends on, or null for any other:
+// it serves once DNS answers that host's address, and Cloudflare is never asked
+// for it. One not there yet waits where its zone's provider has such a host.
+let onward = async (env: DomainsHost, row: Hostname): Promise<Look | null> => {
+  let addresses = redirectsOf(env)
+  if (!row.to || !apex(row.name) || !addresses.length) return null
+  let reply = await lookup(env, row.name, 'A')
+  let there = (reply.Answer ?? []).some((a) =>
+    a.type == 1 && addresses.includes(a.data)
+  )
+  let stage: HostStage = 'active'
+  if (!there || !row.verified) {
+    let [claim] = await env.read(line`.domain_zone.name=${row.name}&!trashed`)
+    let { provider } = (claim?.domain_zone ?? {}) as { provider?: string }
+    if (!provider) return null
+    // A lookup that failed says nothing of where the name points.
+    stage = [0, 3].includes(reply.Status) || !row.stage ? 'pending' : row.stage
+  }
+  if (stage != row.stage) {
+    await env.stamp({
+      entities: [{
+        entity: { eid: row.eid },
+        hostname: { stage, at: new Date().toISOString() },
+        $was: {
+          hostname: { name: token(row.name), stage: token(row.stage) },
+        },
+      }],
+    }).catch((e) => {
+      if (!(e instanceof Stale)) throw e
+    })
+  }
+  return { stage, records: [] }
+}
+
 // Every look at a domain that is not serving advances it: a visitor's, the
 // connector's, and its owners' on the Domains page and in Finish setting up. A
 // hostname Cloudflare dropped is set up again first, once for each drop, since
@@ -422,6 +461,8 @@ export let refresh = async (
   row: Hostname,
   found: Custom | null,
 ): Promise<Look> => {
+  let sent = await onward(env, row)
+  if (sent) return sent
   // A nameserver-only reservation is not a dropped custom hostname. Never
   // create one on a look unless its owner can add records or it has served
   // before. An existing provider attachment is always safe to check.

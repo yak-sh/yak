@@ -513,6 +513,12 @@ export let routes = (env: Env): Passing[] => {
     // The tunnel a space has to a machine (tunnel.ts, T-39585), and what that
     // machine calls out through (machine-link.ts, T-3914).
     ...on('/api/tunnel', (req) => tunnel.fetch(req, env)),
+    // The bare names the redirect host sends on (@yaks/redirect).
+    ...on(
+      '/api/redirects',
+      async (req) => (await import('./domains.ts')).redirectList(env, req),
+      'GET',
+    ),
     ...on(
       [
         '/api/machine',

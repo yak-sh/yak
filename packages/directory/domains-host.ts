@@ -31,6 +31,20 @@ export type DomainSettings = Host & Resolving & {
   CF_TENANT_UNIT?: string
   CF_TENANT_TOKEN?: string
   HOSTNAMES_API?: string
+  /** the DNS provider a newly connected domain's zone goes to: `bunny`, or
+   * Cloudflare's tenant accounts when unset */
+  DOMAIN_DNS?: string
+  /** Bunny's API, when not its own */
+  BUNNY_API?: string
+  /** the two nameservers, in names of our own, a domain at Bunny is given,
+   * comma separated, and the contact address its zone says */
+  DNS_NAMESERVERS?: string
+  DNS_CONTACT?: string
+  /** the addresses of the host that sends a bare name on (@yaks/redirect),
+   * comma separated */
+  REDIRECT_ADDRESSES?: string
+  /** the bearer that host fetches its list of names with */
+  REDIRECT_KEY?: string
   WORKERS_API?: string
   /** what looks at a customer's own site, `fetch` when unset */
   SITE_FETCH?: typeof fetch
@@ -51,6 +65,8 @@ export type DomainsHost = DomainSettings & {
   /** write the directory as the platform */
   stamp: (mutation: { entities: Bundle[] }) => Promise<Bundle[]>
   directory: () => Directory
+  /** the key of the Bunny account zones are made in */
+  bunnyKey: () => Promise<string | undefined>
   /** the mail of domains people attach */
   mail: Attached
   plans: () => Promise<Plans>

@@ -174,6 +174,7 @@ let opened = (
         apply: (bundles) => Promise.resolve(patched(world.rows, bundles)),
       },
       origin: 'origin.saas.yaks.app',
+      hold: () => Promise.resolve([]),
       hosts: (domain) =>
         Promise.resolve(
           rows.filter((r) => [domain, `www.${domain}`].includes(r.name)),
@@ -549,7 +550,11 @@ test('connecting copies the mail records, and keeps www serving with the bare na
     adaRows.map((r) => [r.name, r.serves, r.to ?? null]),
     [['www.ada.com', 'space', null], ['ada.com', 'space', 'www.ada.com']],
   )
-  equal(w.rows.map((b) => b.domain_zone), [{ name: 'ada.com', space: 'space' }])
+  equal(w.rows.map((b) => b.domain_zone), [{
+    name: 'ada.com',
+    space: 'space',
+    records: w.held.get('ada.com')!.records,
+  }])
   // Its own entity, so a hostname that goes leaves it saying whose zone it is.
   equal(adaRows.some((r) => r.eid == w.rows[0].entity.eid), false)
 })
@@ -633,6 +638,10 @@ test('detaching a connected domain trashes its domain_zone, and connecting again
   equal(world.held.has('ada.com'), true)
   await tools(p).domain_connect({ hostname: 'ada.com' })
   equal(world.rows.map((b) => [b.domain_zone, !!b.trashed]), [
-    [{ name: 'ada.com', space: 'space' }, false],
+    [{
+      name: 'ada.com',
+      space: 'space',
+      records: world.held.get('ada.com')!.records,
+    }, false],
   ])
 })

@@ -267,7 +267,11 @@ let working = (env: DomainsHost): Work => {
       }
       let now = env.CLOCK?.now() ?? Date.now()
       for (let row of rows) {
-        let zone = row.domain_zone as { name: string; space: unknown }
+        let zone = row.domain_zone as {
+          name: string
+          space: unknown
+          switched?: string
+        }
         let space = typeof zone.space == 'string'
           ? zone.space
           : (zone.space as { eid: string }).eid
@@ -280,6 +284,7 @@ let working = (env: DomainsHost): Work => {
             space,
             since,
             trashed,
+            switched: zone.switched,
           }
           await kept(
             { ...zonePorts(env, graph, space, zone.name), tell },

@@ -4413,6 +4413,7 @@
             "npm:@yaks/blog@0.2.43",
             "npm:@yaks/browser@0.2.43",
             "npm:@yaks/builders@0.2.43",
+            "npm:@yaks/bunny@0.2.43",
             "npm:@yaks/chat@0.2.0",
             "npm:@yaks/cli@0.2.43",
             "npm:@yaks/client@0.2.43",

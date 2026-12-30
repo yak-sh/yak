@@ -399,6 +399,7 @@ test('preparing makes the zone, scans and writes what it lacks', () => {
   equal(w.rows.map((b) => b.domain_zone), [{
     name: 'ada.com',
     space: 'space-a',
+    records: w.zones.get('ada.com')!.records,
   }])
 })
 
@@ -520,6 +521,7 @@ let keeping = (zone?: Standing, www: Partial<Served> = {}) => {
         Promise.resolve([
           { type: 'CNAME', name, content: 'origin.saas.yaks.app' },
         ]),
+      hold: () => Promise.resolve([]),
       answers: () => Promise.resolve(false),
       sends: () => Promise.resolve(null),
       tell: (space: string, note: { subject: string; body: string }) => {
@@ -730,6 +732,102 @@ test('a domain that shows nothing moves at once', () => {
     asked: [false, false],
     written: ['ada.com', 'www.ada.com'],
   })
+})
+
+// The bare name is sent on by another host, at a provider that says where.
+let redirected = async () => {
+  let origin = 'origin.saas.yaks.app'
+  let k = keeping({ ...zone, active: true }, { name: 'www.ada.com' })
+  let held: Rec[] = [
+    { type: 'A', name: 'ada.com', content: '203.0.113.7' },
+    mx,
+    { type: 'CNAME', name: 'www.ada.com', content: 'ada.com' },
+  ]
+  let certified = false
+  let attached: string[] = []
+  let p = {
+    ...k.p,
+    hosts: () =>
+      Promise.resolve([
+        { eid: 'row', name: 'ada.com', serves: 'app', to: 'www.ada.com' },
+        { eid: 'www', name: 'www.ada.com', serves: 'app' },
+      ]),
+    zones: {
+      ...k.p.zones,
+      redirects: () => Promise.resolve(['198.51.100.9', '2001:db8::9']),
+      write: (_: string, records: Rec[]) =>
+        Promise.resolve(void held.push(...records)),
+      unwrite: (_: string, gone: Rec[]) =>
+        Promise.resolve(void (held = held.filter((r) => !gone.includes(r)))),
+    },
+    attach: (name: string) => {
+      attached.push(name)
+      return Promise.resolve(
+        certified ? [{ type: 'CNAME', name, content: origin }] : [],
+      )
+    },
+  }
+  let run = () =>
+    settled(p, { name: 'ada.com', space: 'space-a' }, zone, [...held])
+  let before = await run()
+  let kept = held.length
+  certified = true
+  let after = await run()
+  let asked = attached.length
+  let again = await run()
+  return { before, kept, after, again, held, attached, asked }
+}
+let onward = await redirected()
+
+test('a bare name another host sends on is pointed there once www is ready, beside its mail', () => {
+  equal([onward.before, onward.kept, onward.after], [false, 3, true])
+  equal(onward.held.map((r) => `${r.type} ${r.name} ${r.content}`), [
+    'MX ada.com in1-smtp.messagingengine.com',
+    'CNAME www.ada.com origin.saas.yaks.app',
+    'A ada.com 198.51.100.9',
+    'AAAA ada.com 2001:db8::9',
+  ])
+  equal(new Set(onward.attached), new Set(['www.ada.com']))
+  equal([onward.again, onward.attached.length], [true, onward.asked])
+})
+
+test('an old site at the bare name stays until www, just written, answers', async () => {
+  let k = keeping({ ...zone, active: true })
+  let held: Rec[] = [{ type: 'A', name: 'ada.com', content: '203.0.113.7' }]
+  let up = false
+  let p = {
+    ...k.p,
+    hosts: () =>
+      Promise.resolve([
+        { eid: 'row', name: 'ada.com', serves: 'app', to: 'www.ada.com' },
+        { eid: 'www', name: 'www.ada.com', serves: 'app' },
+      ]),
+    answers: () => Promise.resolve(up),
+    zones: {
+      ...k.p.zones,
+      redirects: () => Promise.resolve(['198.51.100.9']),
+      write: (_: string, records: Rec[]) =>
+        Promise.resolve(void held.push(...records)),
+      unwrite: (_: string, gone: Rec[]) =>
+        Promise.resolve(void (held = held.filter((r) => !gone.includes(r)))),
+    },
+  }
+  let bare = () => held.find((r) => r.name == 'ada.com')!.content
+  let run = async () => [
+    await settled(p, { name: 'ada.com', space: 'space-a' }, zone, [...held]),
+    bare(),
+  ]
+  equal(await run(), [false, '203.0.113.7'])
+  equal(await run(), [false, '203.0.113.7'])
+  up = true
+  equal(await run(), [true, '198.51.100.9'])
+})
+
+test('a domain once seen switched is never put away as one that was not', async () => {
+  let k = keeping({ ...zone, made: made(40) })
+  let switched = made(30)
+  equal(await kept(k.p, { ...about, switched }, now), 'waiting')
+  equal([k.did, k.told], [[], []])
 })
 
 // Only the bare name has a site: www has nothing to keep up.

@@ -317,6 +317,17 @@ export type Env = AdSettings & AiBindings & {
   // or platform DNS access. The unit is the unit_tag, not the tenant ID.
   CF_TENANT_UNIT?: string
   CF_TENANT_TOKEN?: string
+  // Where a newly connected domain's DNS goes (@yaks/directory/domains-host):
+  // `bunny`, or the tenant accounts above when unset. Bunny takes its key (a
+  // connection of the `yak` space), our two nameserver names, and the
+  // addresses of the redirect host, which fetches its list with REDIRECT_KEY.
+  DOMAIN_DNS?: string
+  BUNNY_DNS_KEY?: string
+  BUNNY_API?: string
+  DNS_NAMESERVERS?: string
+  DNS_CONTACT?: string
+  REDIRECT_ADDRESSES?: string
+  REDIRECT_KEY?: string
   // And the base URL those calls go to, which a probe aims somewhere other
   // than Cloudflare — the same seam MAIL_API is, and for the same reason:
   // attaching a domain is a conversation, and the test that holds it must be

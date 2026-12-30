@@ -16,6 +16,8 @@ import {
   refusalWords,
 } from '@yaks/tools/errors'
 import { provider } from '@yaks/cloudflare/zones'
+import { provider as bunny } from '@yaks/bunny/zones'
+import { caught, observer } from '@yaks/workerd/defects'
 import { provisionAccount, type Tenant } from '@yaks/cloudflare/tenant'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Rec } from '@yaks/domains'
@@ -30,7 +32,6 @@ import {
   zoneAt,
   type Zones,
 } from '@yaks/domains/zone'
-import { caught } from '@yaks/workerd/defects'
 import { apex as hostApex } from '@yaks/platform/host'
 import type { MailDomain, Space } from '@yaks/platform/directory-types'
 import type { DomainsHost } from './domains-host.ts'
@@ -45,6 +46,7 @@ import {
   lookup,
   provision,
   records,
+  redirectsOf,
   unsetSetting,
 } from './domains.ts'
 
@@ -66,6 +68,32 @@ let tenantOf = (env: DomainsHost): Tenant | undefined =>
       api: env.HOSTNAMES_API,
     }
     : undefined
+
+let listOf = (setting?: string): string[] =>
+  (setting ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+
+/** The zones at Bunny, whose bare names are sent on by a host of ours, since
+ * Cloudflare refuses a hostname another provider flattens. */
+let bunnyZones = async (env: DomainsHost): Promise<Zones> => {
+  let key = await env.bunnyKey()
+  let [first, second] = listOf(env.DNS_NAMESERVERS)
+  let redirects = redirectsOf(env)
+  if (!key) throw unsetSetting('BUNNY_DNS_KEY', NEEDS_ZONES)
+  if (!first || !second) throw unsetSetting('DNS_NAMESERVERS', NEEDS_ZONES)
+  if (!redirects.length) throw unsetSetting('REDIRECT_ADDRESSES', NEEDS_ZONES)
+  return {
+    ...bunny({
+      key,
+      nameservers: [first, second],
+      resolve: (name, type) => lookup(env, name, type),
+      soa: env.DNS_CONTACT,
+      api: env.BUNNY_API,
+      observe: observer(),
+      clock: env.CLOCK,
+    }),
+    redirects: () => Promise.resolve(redirects),
+  }
+}
 
 let platformZones = (env: DomainsHost) =>
   env.CF_ACCOUNT && env.CF_REGISTRAR_TOKEN
@@ -101,7 +129,9 @@ export let zonesOf = (
 ): Zones => {
   let claim = async () => {
     let [row] = await graph.read(line`.domain_zone.name=${name}&?trashed`)
-    return row?.domain_zone as { space: unknown; account?: string } | undefined
+    return row?.domain_zone as
+      | { space: unknown; account?: string; provider?: string }
+      | undefined
   }
   let account: string | undefined
   let legacy = false
@@ -115,6 +145,10 @@ export let zonesOf = (
           `${name} is already connected in another space`,
         )
       }
+      if (row?.provider == 'bunny') return await bunnyZones(env)
+      if (row?.provider) {
+        throw new Error(`no DNS provider here is called ${row.provider}`)
+      }
       account = row?.account
       if (account) return managed(account)
       if (owned || await boughtHere(graph, name, space)) {
@@ -124,7 +158,10 @@ export let zonesOf = (
         legacy = true
         return platformZone(env)
       }
-      if (!tenantOf(env)) throw new CallError('unavailable', NEEDS_ZONES)
+      // A new claim's provider is settled by `prepare`; one that lacks its
+      // settings refuses here, before anything is written.
+      if (env.DOMAIN_DNS == 'bunny') await bunnyZones(env)
+      else if (!tenantOf(env)) throw new CallError('unavailable', NEEDS_ZONES)
     })()
   let managed = (id: string) => {
     if (id == env.CF_ACCOUNT) {
@@ -139,19 +176,31 @@ export let zonesOf = (
     return zones
   }
   return {
-    // The platform's existing zones are read here only to detect conflicts.
-    standing: async (name) =>
-      (await find() ?? platformZones(env))?.standing(name),
+    // With no claim, the zones already held are read only to detect conflicts:
+    // one no claim names, as our own domains' are, is nobody's to connect.
+    standing: async (name) => {
+      let zones = await find()
+      if (zones) return await zones.standing(name)
+      let had = await platformZones(env)?.standing(name)
+      return had || env.DOMAIN_DNS != 'bunny'
+        ? had
+        : await (await bunnyZones(env)).standing(name)
+    },
     prepare: async () => {
-      if (await find()) return account
+      if (await find()) return account ? { account } : undefined
+      if (env.DOMAIN_DNS == 'bunny') {
+        found = bunnyZones(env)
+        return { provider: 'bunny' }
+      }
       let t = tenantOf(env)!
       // A separate account per domain keeps it isolated even after transfer.
       let key = derivedEid(`cloudflare tenant ${t.unit} ${space} ${name}`)
       let label = `yaks.app domain ${key}`
       account = await provisionAccount(t, label, key)
       found = Promise.resolve(managed(account))
-      return account
+      return { account }
     },
+    redirects: async () => await (await find())?.redirects?.(),
     make: async (name) => {
       let zones = await ready()
       if (legacy) {
@@ -179,6 +228,14 @@ export let graphOf = (env: DomainsHost): Graph => ({
 let idOf = (v: unknown): string | undefined =>
   typeof v == 'string' ? v : (v as { eid?: string } | null)?.eid ?? undefined
 
+let mailRecords = (mail: Pick<Mail, 'records'>): Rec[] =>
+  mail.records.map((r): Rec => ({
+    type: r.type,
+    name: r.name,
+    content: r.value,
+    ...r.priority == null ? {} : { priority: r.priority },
+  }))
+
 // The records a zone holds for a hostname of ours: its site, its proof of
 // ownership and its mail.
 let given = (
@@ -193,12 +250,7 @@ let given = (
     content: r.value,
     ...r.type == 'CNAME' ? { proxied: false } : {},
   })),
-  ...mail.records.map((r): Rec => ({
-    type: r.type,
-    name: r.name,
-    content: r.value,
-    ...r.priority == null ? {} : { priority: r.priority },
-  })),
+  ...mailRecords(mail),
 ]
 
 /** Attaches a name whose DNS is ours, answering the records it takes. */
@@ -265,6 +317,34 @@ export let attachOwned =
     }])
     let m = mail ? await env.mail.setUp(mail) : { records: [] }
     return given(env, name, verification, m)
+  }
+
+// A name of a connected domain that a host of ours sends on: shown to be its
+// owner's, since we hold its DNS, and given its mail. Cloudflare is asked for no
+// hostname, since the name never reaches it.
+let holding =
+  (env: DomainsHost, graph: Graph) =>
+  async (name: string, serves: string | undefined, space: string) => {
+    let [held] = await graph.read(line`.hostname.name=${name}&?mail_domain`)
+    let row = held?.hostname as
+      | { space?: unknown; serves?: unknown }
+      | undefined
+    if (
+      !row ||
+      (row.space ? idOf(row.space) != space : idOf(row.serves) != serves)
+    ) {
+      throw new Error(`${name} is not held by the space its zone was made for`)
+    }
+    let had = held.mail_domain as MailDomain | undefined
+    let mail = had ?? await env.mail.place(name)
+    let at = new Date().toISOString()
+    let lifted = await unveiled(graph.read, { name, serves: serves ?? null })
+    await graph.apply([...lifted, {
+      entity: { eid: held.entity.eid },
+      verified: { at },
+      ...had ? {} : { mail_domain: mail },
+    }])
+    return mailRecords(await env.mail.setUp(mail))
   }
 
 // While a name of a connected domain still shows its old site, it is pointed
@@ -353,6 +433,7 @@ export let connecting = (
       // The bare name first.
       .sort((a, b) => a.name.length - b.name.length),
   attach: attachMoving(env, graph),
+  hold: holding(env, graph),
   answers: async (url) => ((await got(env, url))?.status ?? 500) < 500,
   sends: async (url) => {
     let r = await got(env, url)
@@ -409,7 +490,14 @@ export let releaseZone = async (
   return await unzoned(ports, {
     name: h.name,
     space,
-    records: given(env, h.name, h.verification, mail),
+    records: [
+      ...given(env, h.name, h.verification, mail),
+      ...redirectsOf(env).map((content): Rec => ({
+        type: content.includes(':') ? 'AAAA' : 'A',
+        name: h.name,
+        content,
+      })),
+    ],
   })
 }
 

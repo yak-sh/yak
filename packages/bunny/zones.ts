@@ -228,7 +228,10 @@ export let provider = (a: Account): Zones => {
     }
   }
   let stood = async (zone: ZoneRow): Promise<Standing> => {
-    let nameservers = [zone.Nameserver1, zone.Nameserver2]
+    // One not given our names yet was cut off as it was made.
+    let nameservers = zone.CustomNameserversEnabled
+      ? [zone.Nameserver1, zone.Nameserver2]
+      : []
     let set = nameservers.map(plain)
     let reply = await a.resolve(plain(zone.Domain), 'NS')
     let live = (reply.Answer ?? []).filter((r) => r.type == 2)
@@ -248,11 +251,9 @@ export let provider = (a: Account): Zones => {
   }
 
   return {
-    // One whose nameservers were never set was cut off as it was made, and
-    // `make` finishes it.
     standing: async (name) => {
       let zone = await find(plain(name))
-      return zone?.CustomNameserversEnabled ? await stood(zone) : undefined
+      return zone && await stood(zone)
     },
     make: async (name): Promise<Standing | Held> => {
       let domain = plain(name)

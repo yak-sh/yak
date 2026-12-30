@@ -405,8 +405,9 @@ export let runs = <
     }
     p.reachable()
     let serving = www
+    let zones = p.zones(domain)
     let c = await connected(
-      { ...p.connecting, zones: p.zones(domain), resolve: p.resolve },
+      { ...p.connecting, zones, resolve: p.resolve },
       { name: domain, space: space.eid },
     ).catch((e) => {
       failing(p, 'domain_connect')(e)
@@ -444,9 +445,11 @@ export let runs = <
       // browsers remember the redirect, so the other one would loop.
       let base = `https://${www}/`
       let sent = await p.connecting.sends(base)
-      let bare = held[0]?.to == domain ||
-        !!sent && URL.canParse(sent, base) &&
-          new URL(sent, base).hostname == domain
+      // Where the bare name can only be sent on, www serves whatever it did.
+      let bare = !(await zones.redirects?.())?.length &&
+        (held[0]?.to == domain ||
+          !!sent && URL.canParse(sent, base) &&
+            new URL(sent, base).hostname == domain)
       serving = bare ? domain : www
       await p.apply(
         bare

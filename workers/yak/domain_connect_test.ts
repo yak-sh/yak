@@ -18,7 +18,7 @@ import {
 } from './probe.ts'
 import { stamp } from './directory.ts'
 import { excluding } from './speaks.ts'
-import { trashedDomain } from './domains.ts'
+import { customOf, look, trashedDomain } from './domains.ts'
 import { door, ticket } from '@yaks/directory/erase'
 import { trashed, trashSpace } from './erase.ts'
 import { previewed } from './newcomer.ts'
@@ -631,3 +631,104 @@ test('erasing a space names its connected domains, then frees them', async () =>
   })
   equal((await claims(name, them.eids[neighbor])).length, 1)
 })
+
+// Connecting while new domains go to Bunny, under our own nameserver names.
+let atBunny = async (run: () => Promise<void>) => {
+  let settings = {
+    DOMAIN_DNS: 'bunny',
+    BUNNY_DNS_KEY: 'a-key',
+    DNS_NAMESERVERS: 'ns1.dns.test, ns2.dns.test',
+    REDIRECT_ADDRESSES: '198.51.100.9',
+    REDIRECT_KEY: 'r-key',
+  }
+  Object.assign(env, settings)
+  try {
+    await run()
+  } finally {
+    for (let name of Object.keys(settings)) {
+      delete (env as unknown as Record<string, unknown>)[name]
+    }
+  }
+}
+
+test('a domain at Bunny keeps its mail, serves at www, is sent on from its bare name and is released whole', () =>
+  atBunny(async () => {
+    let name = `${unique('own-dns')}.com`
+    let www = `www.${name}`
+    k.dns.ns(name, 'dns1.registrar-servers.com.')
+    k.dns.mx(name, `10 mx.${name}.`)
+    k.dns.a(`mx.${name}`, '203.0.113.9')
+    k.dns.a(name, '203.0.113.7')
+    let held = () =>
+      k.bunny.zone(name)!.Records.map((r) => `${r.Type} ${r.Name} ${r.Value}`)
+    let list = async (key: string) => {
+      let r = await k.at('yaks.app', '/api/redirects', {
+        headers: { authorization: `Bearer ${key}` },
+      })
+      return r.ok ? (await r.json())[name] ?? null : r.status
+    }
+
+    let asked = await ours.tool('domain_connect', {
+      space: mine,
+      hostname: name,
+    })
+    ok(asked.includes('  ns1.dns.test\n  ns2.dns.test'), asked)
+    equal(k.cloudflare.zone(name), null)
+    equal(held().sort(), [
+      '0  203.0.113.7',
+      '0 mx 203.0.113.9',
+      `4  mx.${name}`,
+    ])
+    equal(await list('r-key'), null)
+
+    k.dns.ns(name, 'ns1.dns.test.', 'ns2.dns.test.')
+    await ours.tool('domain_status', { space: mine, hostname: name })
+    ok(held().includes('2 www origin.saas.yaks.app'), held().join('\n'))
+    ok(held().includes('0  203.0.113.7'), held().join('\n'))
+    let live = await ours.tool('domain_status', { space: mine, hostname: name })
+    ok(live.includes('Live.'), live)
+    ok(held().includes('0  198.51.100.9'), held().join('\n'))
+    ok(!held().includes('0  203.0.113.7'), held().join('\n'))
+    ok(held().includes(`4  mx.${name}`), held().join('\n'))
+    equal([await list('r-key'), await list('wrong')], [www, 401])
+
+    k.dns.a(name, '198.51.100.9')
+    let row = (await k.dir.hosts({ eid: us.eids[mine] }))
+      .find((h) => h.name == name)!
+    equal((await look(env, row)).stage, 'active')
+    equal(await customOf(env, name), null)
+    let [claim] = await claims(name, us.eids[mine])
+    let kept = claim.domain_zone as {
+      provider: string
+      switched?: string
+      records: { type: string; name: string }[]
+    }
+    equal([kept.provider, !!kept.switched], ['bunny', true])
+    ok(kept.records.some((r) => r.type == 'MX' && r.name == name))
+
+    await ours.tool('domain_detach', { space: mine, hostname: name })
+    await purged(name)
+    ok(!held().includes('0  198.51.100.9'), held().join('\n'))
+    ok(held().includes(`4  mx.${name}`), held().join('\n'))
+    await ours.tool('domain_detach', { space: mine, hostname: www })
+    await purged(www)
+    equal(k.bunny.zone(name), undefined)
+  }))
+
+test('a zone at Bunny no space claims, as our nameserver domain is, cannot be connected', () =>
+  atBunny(async () => {
+    let name = `${unique('nameservers')}.com`
+    let made = await k.bunny.fetch('https://bunny.test/dnszone', {
+      method: 'POST',
+      headers: { AccessKey: 'a-key' },
+      body: JSON.stringify({ Domain: name }),
+    })
+    await made.body?.cancel()
+    await assertRejects(
+      () => ours.tool('domain_connect', { space: mine, hostname: name }),
+      Error,
+      'not set up for this space',
+    )
+    ok(k.bunny.zone(name))
+    equal(await claims(name, us.eids[mine]), [])
+  }))

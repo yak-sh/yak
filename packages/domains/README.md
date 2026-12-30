@@ -87,7 +87,7 @@ equal(await fulfil(ports, 'o1'), { done: 'nothing' })
 | `domain_refused{at, why}`                                                                   | it could not be registered: a sandbox payment, a name another checkout bought first, or the registry's refusal; the payment is owed back |
 | `domain_refunded{at, refund}`                                                               | the payment was returned whole                                                                                                           |
 | `domain_unplaced{person, at}`                                                               | an order whose space was erased, kept for the person who confirmed it                                                                    |
-| `domain_zone{name, space, account}`                                                         | the platform answers this domain's DNS, for the space that connected it ([`./zone`](#connecting-a-domain-by-its-nameservers-zone))       |
+| `domain_zone{name, space, account, provider, records, switched}`                            | the platform answers this domain's DNS, for the space that connected it ([`./zone`](#connecting-a-domain-by-its-nameservers-zone))       |
 | `domain_choice{order}`                                                                      | the order a space chooses for its renewal allowance                                                                                      |
 | `domain_credit_used{expires, order}`                                                        | the renewal year a space last spent its allowance on                                                                                     |
 | `domain_renewal{expires, cents, credit, checkout}`                                          | the current yearly renewal and its quoted price                                                                                          |
@@ -391,7 +391,12 @@ fills.
   `make(name)` (a `Standing`, or `{ held: true }` for a domain another account
   will not release; it throws `Full` where the account takes no more),
   `remove(id)`, `scan(id)`, `list(id)`, `write(id, records)` and
-  `unwrite(id, records)`.
+  `unwrite(id, records)`. @yaks/cloudflare and @yaks/bunny each fill it, and
+  `domain_zone.provider` says which holds a domain's zone. `domain_zone.records`
+  is the host's own copy of the zone, taken at each look, so it can be written
+  at another provider. A provider whose bare names cannot be pointed at the site
+  answers `redirects()`, the addresses of a host (@yaks/redirect) that sends
+  them on to `www`.
 - `surveyed(resolve, domain)`: the live records worth keeping, as
   `{ records, email, dnssec, unread }`: at the bare name MX, TXT, A, AAAA and
   CAA; the names sites, mail programs and phones commonly use (`www`, `mail`,
