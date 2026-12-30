@@ -245,6 +245,35 @@ test('completion answers an open delegation call; wait rejects foreign children'
   )
 })
 
+let quiet = await parent()
+await quiet.g.apply(['', '(listening)'].flatMap((body, i): Bundle[] => {
+  let child = 'quiet' + i
+  return [
+    { entity: { eid: child }, session: {}, spawned: { parent: 'p' } },
+    {
+      entity: { eid: child + ':input' },
+      entry: { session: child, seq: 1 },
+      content: { body: 'go' },
+      using: {},
+    },
+    ...['Findings.', body].map((body, n) => ({
+      entity: { eid: child + ':said' + n },
+      entry: { session: child, seq: n + 2 },
+      content: { body },
+      output: { source: 'ask' },
+    })),
+  ]
+}))
+
+test('a child whose last reply says nothing reports what it said before', async () => {
+  let { g } = quiet
+  for (let child of ['quiet0', 'quiet1']) await deliverChild(g, child)
+  assertEquals(
+    (await entriesOf(g, 'p')).filter((b) => b.delivery).map(textOf),
+    ['child quiet0 settled\nFindings.', 'child quiet1 settled\nFindings.'],
+  )
+})
+
 // A fork, its helper and the helper's own helper, each started by a call of the
 // level above; the two upper ones have said a first word, the deepest is at
 // work.

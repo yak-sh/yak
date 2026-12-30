@@ -35,7 +35,7 @@ import {
   saidOf,
   usingOf,
 } from './reach.ts'
-import { passes } from './turn.ts'
+import { silent } from './turn.ts'
 import { live, newestAsk, seqOf, textOf, usingBefore } from './state.ts'
 import { type Clock, system } from '@yaks/fp'
 import { changes } from './wait.ts'
@@ -908,14 +908,15 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
 }
 
 // What a child reports where its transcript ends at `last`: a helper that ends
-// by passing (./turn.ts) leaves its reply before that as its report. A fork
-// that passes has nothing to tell.
+// by passing (./turn.ts), or with a reply of no words, leaves its reply before
+// that as its report. A fork that does has nothing to tell.
 let reportedBy = async (
   g: Graph,
   child: Eid,
   last: Bundle | undefined,
 ): Promise<Bundle | undefined> =>
-  last?.output && passes(textOf(last)) && !(await row(g, child))?.fork
+  last?.output && silent(textOf(last)) &&
+    !(await row(g, child))?.fork
     ? await saidOf(g, child)
     : last
 

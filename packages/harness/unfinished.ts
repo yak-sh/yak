@@ -23,7 +23,7 @@ import {
   tailOf,
   workingChildren,
 } from '@yaks/session'
-import { PASS, passes } from '@yaks/session/turn'
+import { PASS, silent } from '@yaks/session/turn'
 
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
@@ -195,7 +195,7 @@ let handBack = async (
   let by = comp(owner, 'filed')?.project ?? comp(owner, 'session')?.persona ??
     comp(reply, 'created')?.by
   let said = String(comp(reply, 'content')?.body ?? '')
-  let body = passes(said)
+  let body = silent(said)
     ? String(comp(await saidOf(g, session), 'content')?.body ?? '')
     : said
   let applied = await g.apply([

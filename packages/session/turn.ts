@@ -32,6 +32,18 @@ export let PASS = '(listening)'
  */
 export let passes = (text: string): boolean => QUIET.test(text.trim())
 
+/** Whether a reply says nothing: it has no words, or only {@link passes}.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { silent } from '@yaks/session/turn'
+ * equal(silent(' \n'), true)
+ * equal(silent('(listening)'), true)
+ * equal(silent('Done.'), false)
+ * ```
+ */
+export let silent = (text: string): boolean => !text.trim() || passes(text)
+
 let QUIET = /^[([{<]?\s*(listening|no[\s_-]*reply)\s*[)\]}>]?\.?$/i
 
 /** An answer's words without a {@link PASS} a model wrote after them on a
