@@ -93,3 +93,30 @@ test("a name's SERVFAIL and an answer that is no use are taken at once", async (
     equal([asked, seen, status(got)], [1, [false], 500])
   }
 })
+
+test('a lookup one server refuses is asked of the next, and TXT reads the same from both', async () => {
+  let hosts: string[] = []
+  let ask = (Status: number, data = '') =>
+    doh(
+      (url) => {
+        hosts.push(url.host)
+        let first = url.host == 'cloudflare-dns.com'
+        return Promise.resolve(Response.json(
+          first ? { Status, Answer: [{ name: 'ada.com', type: 16, data }] } : {
+            Status: 0,
+            Answer: [{ name: 'ada.com.', type: 16, data: 'a "b" c' }],
+          },
+        ))
+      },
+      undefined,
+      {
+        clock: { ...system, pause: () => Promise.resolve() },
+      },
+    )('ada.com', 'TXT')
+  let text = '"a \\"b\\" c"'
+  equal((await ask(5)).Answer![0].data, text)
+  equal(hosts, ['cloudflare-dns.com', 'dns.google'])
+  equal((await ask(0, text)).Answer![0].data, text)
+  equal((await ask(0, '"p=ab" "cd"')).Answer![0].data, '"p=ab" "cd"')
+  equal(hosts.length, 4)
+})

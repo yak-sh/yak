@@ -99,8 +99,28 @@ export let nearestZone = (
 /** The `fetch` a lookup goes through. */
 export type Fetch = (url: URL, init: RequestInit) => Promise<Response>
 
-/** Cloudflare's DNS over HTTPS server, the one a lookup asks by default. */
+/** Cloudflare's DNS over HTTPS server, the one a lookup asks first by default. */
 export let CLOUDFLARE = 'https://cloudflare-dns.com/dns-query'
+
+/** Google's, asked by default where Cloudflare's does not answer: on
+ * 2026-12-30 Cloudflare's refused most lookups of one domain, seconds after
+ * answering every lookup of another, and Google's answered them all. */
+export let GOOGLE = 'https://dns.google/resolve'
+
+// Google answers a TXT record as its bare text, Cloudflare as quoted strings.
+// Every reply is read in the quoted form.
+let quoted = (reply: Reply): Reply =>
+  reply.Answer?.some((a) => a.type == 16)
+    ? {
+      ...reply,
+      Answer: reply.Answer.map((a) =>
+        a.type != 16 ||
+          /^"(?:[^"\\]|\\.)*"(?:\s+"(?:[^"\\]|\\.)*")*$/.test(a.data)
+          ? a
+          : { ...a, data: `"${a.data.replace(/["\\]/g, '\\$&')}"` }
+      ),
+    }
+    : reply
 
 /** A DNS name as DNS compares it: lowercase, without its trailing dot. */
 export let plain = (name: string): string =>
@@ -114,19 +134,25 @@ let WAIT = 5000
 
 /** A `Resolve` that asks `api` through `fetch`, again when the server did not
  * answer: a dropped connection, a 5xx or a 429, or REFUSED, all within one
- * lookup's five seconds. A server that never answers is `Unsent`; REFUSED to
- * the last is the reply, for {@link answered} to judge. SERVFAIL is the
- * server's answer about the name, and is taken at once. Any other status, or a
- * body that is not JSON, throws a plain `Error`. */
+ * lookup's five seconds. Where `api` lists several servers, each ask goes to
+ * the next. A lookup never answered is `Unsent`; REFUSED to the last is the
+ * reply, for {@link answered} to judge. SERVFAIL is the server's answer about
+ * the name, and is taken at once. Any other status, or a body that is not
+ * JSON, throws a plain `Error`. A TXT answer is read as quoted strings,
+ * whichever server gave it. */
 export let doh = (
   fetch: Fetch,
-  api: string = CLOUDFLARE,
+  api: string | string[] = [CLOUDFLARE, GOOGLE],
   options: Pick<Options, 'observe' | 'clock'> = {},
 ): Resolve =>
 async (name, type) => {
-  let at = new URL(api)
-  at.searchParams.set('name', name)
-  at.searchParams.set('type', type)
+  let servers = [api].flat().map((server) => {
+    let at = new URL(server)
+    at.searchParams.set('name', name)
+    at.searchParams.set('type', type)
+    return at
+  })
+  let asked = 0
   let said = `${type} lookup for ${name}`
   let unanswered = new WeakSet<object>()
   try {
@@ -142,7 +168,7 @@ async (name, type) => {
         retryDelay: (_, retry) => retry * 200,
       },
       async (signal) => {
-        let r = await fetch(at, {
+        let r = await fetch(servers[asked++ % servers.length], {
           headers: { accept: 'application/dns-json' },
           signal,
         })
@@ -164,7 +190,7 @@ async (name, type) => {
           unanswered.add(reply)
           throw new AttemptFailure({ response: reply })
         }
-        return reply
+        return quoted(reply)
       },
       options,
     )
