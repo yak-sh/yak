@@ -62,7 +62,11 @@ test('away from the square the ground is as it was', () =>
 
 test('fronds hang above a hero and what is drawn is finite', () => {
   let foot = groundAt(v, trunk.x, trunk.z)
-  let fronds = laid.soft.filter((b) => (b.bend ?? 0) > 0.05)
+  // The willow's own: reeds and moss by the north gate sway as much.
+  let fronds = laid.soft.filter((b) =>
+    (b.bend ?? 0) > 0.05 &&
+    Math.hypot(b.at[0] - trunk.x, b.at[2] - trunk.z) < 20
+  )
   ok(fronds.length > 100)
   ok(fronds.every((b) => b.at[1] > foot + 2.5))
   ok(
