@@ -20,11 +20,12 @@ export type Type =
   | 'DS'
   | 'MX'
   | 'NS'
+  | 'SRV'
   | 'TXT'
 
 /** One record in an answer: the `name` it is at, its DNS type number (5 a
- * CNAME, 1 an A, 2 an NS, 15 an MX, 16 a TXT, 28 an AAAA, 43 a DS, 257 a
- * CAA), and its `data`. */
+ * CNAME, 1 an A, 2 an NS, 15 an MX, 16 a TXT, 28 an AAAA, 33 an SRV, 43 a DS,
+ * 257 a CAA), and its `data`. */
 export type Answer = { name: string; type: number; data: string }
 
 /** What DNS says for one name and type: `Status` is the response code (0 an

@@ -115,10 +115,18 @@ and answers:
 - **The two nameservers** to set there.
 - **Whether DNSSEC is on.**
 - **Whether the domain has email.**
-- **Any live record it could not copy.**
+- **Any live record it could not copy**, and any lookup DNS did not answer,
+  where a record may have been missed.
 
 Calling it again is safe. It makes nothing twice and answers where the domain
 stands.
+
+DNS has no list of a domain's names, so `domain_connect` finds the ones in
+common use and the ones those lead to. A name of the domain's own that nothing
+points at is missed. Before the switch, ask the person what else uses the
+domain, in their words: a newsletter, a store, a calendar, a booking page, a
+door or phone system. If something does, look for its record at their present
+DNS provider and settle it as you would one that could not be copied.
 
 Once the nameservers have switched, the old site stays up until yaks.app is
 ready at both names. Then `www.<domain>` serves the space or app and the bare

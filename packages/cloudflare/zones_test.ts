@@ -214,6 +214,35 @@ test('a record already in the zone is not written again, and a removed one is go
   assertEquals(cf.has(), ['MX ada.com mx.example'])
 })
 
+test('a service and a certificate record are written in parts and listed as DNS answers them', async () => {
+  let cf = cloudflare()
+  let id = await zone(cf.account, 'ada.com')
+  let recs = [
+    {
+      type: 'SRV',
+      name: '_caldavs._tcp.ada.com',
+      content: '0 5 2080 dav.example.net',
+    },
+    { type: 'CAA', name: 'ada.com', content: '0 issue "pki.goog"' },
+  ]
+  let { write, list, unwrite } = provider(cf.account)
+  await write(id, recs)
+  // Cloudflare formats the content of these itself, in its own way.
+  for (let r of cf.records.values()) {
+    assertEquals('content' in r, false)
+    r.content = 'as Cloudflare puts it'
+  }
+  assertEquals([...cf.records.values()].map((r) => r.data), [
+    { priority: 0, weight: 5, port: 2080, target: 'dav.example.net' },
+    { flags: 0, tag: 'issue', value: 'pki.goog' },
+  ])
+  assertEquals(await list(id), recs)
+  await write(id, recs)
+  assertEquals(cf.records.size, 2)
+  await unwrite(id, recs)
+  assertEquals(cf.records.size, 0)
+})
+
 test('every record of a zone is listed, past one page', async () => {
   let cf = cloudflare()
   let z = cf.at(await zone(cf.account, 'ada.com'))

@@ -76,6 +76,7 @@ let NUMBER: Record<Type, number> = {
   MX: 15,
   TXT: 16,
   AAAA: 28,
+  SRV: 33,
   DS: 43,
   CAA: 257,
 }
@@ -96,12 +97,53 @@ let read = (reply: Reply, name: string, type: Type): Rec[] =>
           priority: Number(priority),
         }
       }
-      let named = type == 'CNAME' || type == 'NS'
+      let named = ['CNAME', 'NS', 'SRV'].includes(type)
       return { type, name, content: named ? plain(a.data) : a.data }
     })
 
-// Names below the domain that mail programs and the site use.
-let HOSTS = ['www', 'autodiscover', 'autoconfig']
+// Names below the domain that people, mail programs and phones use: the site,
+// mail servers, webmail, Google's calendar and drive, Microsoft 365's sign-in.
+let HOSTS = [
+  'www',
+  'autodiscover',
+  'autoconfig',
+  'imap',
+  'smtp',
+  'pop',
+  'pop3',
+  'mx',
+  'email',
+  'webmail',
+  'calendar',
+  'contacts',
+  'drive',
+  'docs',
+  'mta-sts',
+  'sip',
+  'lyncdiscover',
+  'enterpriseregistration',
+  'enterpriseenrollment',
+]
+
+// Names that hold only text: DMARC, and mail servers' TLS policy and reports.
+let POLICIES = ['_dmarc', '_mta-sts', '_smtp._tls']
+
+// The services a mail, calendar or phone program finds by SRV record.
+let SERVICES = [
+  '_autodiscover._tcp',
+  '_imap._tcp',
+  '_imaps._tcp',
+  '_pop3._tcp',
+  '_pop3s._tcp',
+  '_submission._tcp',
+  '_submissions._tcp',
+  '_caldav._tcp',
+  '_caldavs._tcp',
+  '_carddav._tcp',
+  '_carddavs._tcp',
+  '_sip._tls',
+  '_sipfederationtls._tcp',
+]
 
 // The DKIM selectors the common mail providers use, under `_domainkey`.
 let DKIM = [
@@ -110,49 +152,129 @@ let DKIM = [
   'selector1',
   'selector2',
   'k1',
+  'k2',
+  'k3',
   's1',
   's2',
+  'fm1',
+  'fm2',
+  'fm3',
+  'sig1',
+  'protonmail',
+  'protonmail2',
+  'protonmail3',
+  'zoho',
+  'zmail',
+  'mail',
+  'dkim',
   'resend',
 ]
 
-/** What a domain answers today that is worth keeping. */
-export type Survey = { records: Rec[]; email: boolean; dnssec: boolean }
+// The names a record sends its reader on to: a mail or service host, an alias,
+// or a name an SPF record says to read.
+let onward = (r: Rec): string[] =>
+  r.type == 'TXT'
+    ? /^"?v=spf1/i.test(r.content)
+      ? [
+        ...r.content.matchAll(/(?:include:|\ba:|\bmx:|redirect=)([^\s"/%]+)/gi),
+      ]
+        .map((m) => plain(m[1]))
+      : []
+    : ['MX', 'CNAME', 'SRV'].includes(r.type)
+    ? [plain(r.content.split(' ').at(-1)!)]
+    : []
+
+/** What a domain answers today that is worth keeping, and the lookups DNS gave
+ * no answer to (`unread`): a record may be there that `records` lacks. */
+export type Survey = {
+  records: Rec[]
+  email: boolean
+  dnssec: boolean
+  unread: { type: Type; name: string }[]
+}
 
 /** The live records of `domain` worth keeping, asked through `resolve`: at the
- * bare name its MX, TXT, A, AAAA and CAA; `www`, `mail`, `autodiscover` and
- * `autoconfig`; `_dmarc`; and the common DKIM names. `email` says whether the
- * domain takes mail, and `dnssec` whether its registry holds a DS record, so
- * DNSSEC is on. */
+ * bare name its MX, TXT, A, AAAA and CAA; the names below it that sites, mail
+ * programs and phones commonly use; their SRV records; `_dmarc` and the common
+ * DKIM names; and every name inside the domain that one of those records sends
+ * its reader on to, such as its own mail server. DNS lists no names, so a name
+ * of the domain's own that nothing points at is not found.
+ *
+ * A domain that answers for any name at all (a wildcard) answers for each of
+ * these too. A random name tells: the wildcard is kept as `*.<domain>`, and a
+ * guessed name that only repeats it is left out. `email` says whether the domain
+ * takes mail, and `dnssec` whether its registry holds a DS record, so DNSSEC is
+ * on. */
 export let surveyed = async (
   resolve: Resolve,
   domain: string,
 ): Promise<Survey> => {
   let d = plain(domain)
+  let unread: Survey['unread'] = []
+  let ask = async (name: string, type: Type): Promise<Reply> => {
+    let reply = await resolve(name, type)
+    if (![0, 3].includes(reply.Status)) unread.push({ type, name })
+    return reply
+  }
   let at = async (name: string, ...types: Type[]): Promise<Rec[]> =>
     (await Promise.all(
-      types.map(async (t) => read(await resolve(name, t), name, t)),
+      types.map(async (t) => read(await ask(name, t), name, t)),
     )).flat()
-  // A name that is an alias holds nothing else.
-  let below = async (name: string, ...types: Type[]): Promise<Rec[]> => {
-    let all = await at(name, 'CNAME', ...types)
-    let alias = all.filter((r) => r.type == 'CNAME')
-    return alias.length ? alias : all
+  // A name that is an alias answers it to any type and holds nothing else, and
+  // a name there is none of (3) holds nothing of any type.
+  let below = async (
+    name: string,
+    first: Type,
+    ...types: Type[]
+  ): Promise<Rec[]> => {
+    let reply = await ask(name, first)
+    let alias = read(reply, name, 'CNAME')
+    if (alias.length || reply.Status == 3) return alias
+    return [...read(reply, name, first), ...await at(name, ...types)]
   }
-  let [mx, ds, bare, rest] = await Promise.all([
-    resolve(d, 'MX'),
-    resolve(d, 'DS'),
+  let under = (label: string) => `${label}.${d}`
+  let random = under(`x${crypto.randomUUID().slice(0, 12)}`)
+  let [mx, ds, bare, any, guessed] = await Promise.all([
+    ask(d, 'MX'),
+    ask(d, 'DS'),
     at(d, 'TXT', 'A', 'AAAA', 'CAA'),
+    below(random, 'A', 'AAAA', 'MX', 'TXT'),
     Promise.all([
-      ...HOSTS.map((h) => below(`${h}.${d}`, 'A', 'AAAA')),
-      below(`mail.${d}`, 'A', 'AAAA', 'MX', 'TXT'),
-      below(`_dmarc.${d}`, 'TXT'),
-      ...DKIM.map((s) => below(`${s}._domainkey.${d}`, 'TXT')),
+      ...HOSTS.map((h) => below(under(h), 'A', 'AAAA')),
+      below(under('mail'), 'A', 'AAAA', 'MX', 'TXT'),
+      ...POLICIES.map((p) => below(under(p), 'TXT')),
+      ...DKIM.map((s) => below(under(`${s}._domainkey`), 'TXT')),
+      ...SERVICES.map((s) => below(under(s), 'SRV', 'TXT')),
     ]),
   ])
+  let wild = any.map((r) => ({ ...r, name: under('*') }))
+  let repeats = new Set(wild.map(same))
+  // The site's name is moved and `mail` is written to later, and a name with a
+  // record of its own no longer answers the wildcard's, so both are kept whole.
+  let own = [under('www'), under('mail')]
+  let found = [
+    ...read(mx, d, 'MX'),
+    ...bare,
+    ...guessed.flat().filter((r) =>
+      own.includes(r.name) || !repeats.has(same({ ...r, name: under('*') }))
+    ),
+    ...wild,
+  ]
+  let seen = new Set([d, ...found.map((r) => r.name)])
+  for (let next = found; next.length;) {
+    let names = [...new Set(next.flatMap(onward))]
+      .filter((n) => n.endsWith(`.${d}`) && !seen.has(n))
+    names.forEach((n) => seen.add(n))
+    next = (await Promise.all(
+      names.map((n) => below(n, 'A', 'AAAA', 'TXT')),
+    )).flat()
+    found.push(...next)
+  }
   return {
-    records: [...read(mx, d, 'MX'), ...bare, ...rest.flat()],
+    records: found,
     email: hasMx(mx),
     dnssec: (ds.Answer ?? []).some((a) => a.type == NUMBER.DS),
+    unread,
   }
 }
 
@@ -324,6 +446,8 @@ export type Connected = {
   registrar?: string
   email: boolean
   lacking: Rec[]
+  /** the lookups DNS did not answer, where a live record may have been missed */
+  unread?: Survey['unread']
 }
 
 let SITE = ['A', 'AAAA', 'CNAME']
@@ -440,6 +564,7 @@ export let connected = async (
     ...zone.registrar ? { registrar: zone.registrar } : {},
     email: survey.email,
     lacking: missing,
+    ...survey.unread.length ? { unread: survey.unread } : {},
   }
 }
 
@@ -549,8 +674,8 @@ export type Checked = {
 /** Look at a connected domain: read its zone, the nameservers DNS answers and
  * its live records, put its site on the zone once the zone is active
  * ({@link settled}), and ask whether the site answers over HTTPS at the bare
- * name and `www` and whether each MX and TXT record the zone holds still
- * answers. A domain with no zone stands at `prepare`. */
+ * name and `www` and whether each MX, TXT and SRV record the zone holds
+ * still answers. A domain with no zone stands at `prepare`. */
 export let checked = async (
   p: SettlePorts,
   { name, space }: { name: string; space: string },
@@ -582,7 +707,7 @@ export let checked = async (
     })),
   )
   let mail = records
-    .filter((r) => r.type == 'MX' || r.type == 'TXT')
+    .filter((r) => ['MX', 'TXT', 'SRV'].includes(r.type))
     .slice(0, ASKED)
   let asked = [...new Set(mail.map((r) => `${r.type} ${plain(r.name)}`))]
   let live = (await Promise.all(asked.map(async (key) => {

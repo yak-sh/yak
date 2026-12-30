@@ -30,15 +30,19 @@ let NUMBER: Record<string, number> = {
   MX: 15,
   TXT: 16,
   AAAA: 28,
+  SRV: 33,
   DS: 43,
   CAA: 257,
 }
 
-// DNS holding `answers`, each at its name and of its type.
+// DNS holding `answers`, each at its name and of its type, an alias answering
+// for every type.
 let dns = (...answers: Answer[]): Resolve => (name, type) =>
   Promise.resolve({
     Status: 0,
-    Answer: answers.filter((a) => a.name == name && a.type == NUMBER[type]),
+    Answer: answers.filter((a) =>
+      a.name == name && [NUMBER[type], NUMBER.CNAME].includes(a.type)
+    ),
   })
 
 // ada.com: a site at one host, mail at another, with SPF, DKIM and DMARC.
@@ -108,7 +112,70 @@ test('a domain with no mail servers has no email', async () => {
     records: [],
     email: false,
     dnssec: false,
+    unread: [],
   })
+})
+
+let named = (records: Rec[]) =>
+  records.map((r) => `${r.type} ${r.name} ${r.content}`)
+
+test('a survey follows records to the names inside the domain they need', async () => {
+  let { records } = await surveyed(
+    dns(
+      { name: 'ada.com', type: 15, data: '30 post.ada.com.' },
+      { name: 'ada.com', type: 16, data: '"v=spf1 include:spf.ada.com ~all"' },
+      { name: 'post.ada.com', type: 1, data: '203.0.113.9' },
+      { name: 'spf.ada.com', type: 16, data: '"v=spf1 ip4:203.0.113.9 -all"' },
+      {
+        name: '_caldavs._tcp.ada.com',
+        type: 33,
+        data: '0 0 2080 dav.ada.com.',
+      },
+      { name: 'dav.ada.com', type: 5, data: 'box.ada.com.' },
+      { name: 'box.ada.com', type: 1, data: '203.0.113.10' },
+    ),
+    'ada.com',
+  )
+  equal(named(records), [
+    'MX ada.com post.ada.com',
+    'TXT ada.com "v=spf1 include:spf.ada.com ~all"',
+    'SRV _caldavs._tcp.ada.com 0 0 2080 dav.ada.com',
+    'A post.ada.com 203.0.113.9',
+    'TXT spf.ada.com "v=spf1 ip4:203.0.113.9 -all"',
+    'CNAME dav.ada.com box.ada.com',
+    'A box.ada.com 203.0.113.10',
+  ])
+})
+
+test('a domain answering for any name keeps its wildcard, and only the names that differ', async () => {
+  let held = dns(
+    { name: 'ada.com', type: 15, data: '30 mx.ada.com.' },
+    { name: 'mx.ada.com', type: 1, data: '203.0.113.9' },
+  )
+  let { records } = await surveyed(async (name, type) => {
+    let reply = await held(name, type)
+    return reply.Answer!.length || name == 'ada.com' || name == 'mx.ada.com'
+      ? reply
+      : { Status: 0, Answer: [{ name, type: 5, data: 'sites.example.net.' }] }
+  }, 'ada.com')
+  equal(named(records), [
+    'MX ada.com mx.ada.com',
+    'CNAME www.ada.com sites.example.net',
+    'A mx.ada.com 203.0.113.9',
+    'CNAME mail.ada.com sites.example.net',
+    'CNAME *.ada.com sites.example.net',
+  ])
+})
+
+test('a lookup DNS fails is said, never read as no record', async () => {
+  let held = dns(...ada)
+  let failing: Resolve = (name, type) =>
+    name == '_dmarc.ada.com' ? Promise.resolve({ Status: 2 }) : held(name, type)
+  let { p } = world(failing)
+  equal(
+    (await connected(p, { name: 'ada.com', space: 'space-a' })).unread,
+    [{ type: 'TXT', name: '_dmarc.ada.com' }],
+  )
 })
 
 test('the zone lacks what it does not hold, compared as DNS compares', () => {

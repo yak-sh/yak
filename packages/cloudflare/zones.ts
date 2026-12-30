@@ -269,7 +269,44 @@ export let dnssec = async (
 // answer a TXT record's content in quotes.
 let bare = (s: string) => s.toLowerCase().replace(/\.$/, '')
 let content = (r: ZoneRecord) =>
-  r.type == 'TXT' ? r.content.replace(/^"(.*)"$/, '$1') : bare(r.content)
+  r.type == 'TXT' ? r.content.replace(/^"(.*)"$/, '$1') : bare(whole(r))
+
+// An SRV or CAA record is written in parts (`data`), its `content` being
+// Cloudflare's to format, and read back from them as DNS answers one:
+// `0 0 443 mail.example.com`, `0 issue "pki.goog"`.
+type Parts = Record<string, string | number>
+let whole = (r: ZoneRecord & { data?: unknown }): string => {
+  let d = r.data as Parts | undefined
+  if (r.type == 'SRV' && d) {
+    return `${d.priority} ${d.weight} ${d.port} ${bare(String(d.target))}`
+  }
+  if (r.type == 'CAA' && d) return `${d.flags} ${d.tag} "${d.value}"`
+  return r.content
+}
+let parted = (r: ZoneRecord): Record<string, unknown> => {
+  let { content, ...rest } = r
+  if (r.type == 'SRV') {
+    let [priority, weight, port, target] = content.trim().split(/\s+/)
+    return {
+      ...rest,
+      data: {
+        priority: Number(priority),
+        weight: Number(weight),
+        port: Number(port),
+        target: bare(target),
+      },
+    }
+  }
+  let caa = r.type == 'CAA' &&
+    /^(\d+)\s+(\S+)\s+"?(.*?)"?$/.exec(content.trim())
+  if (caa) {
+    return {
+      ...rest,
+      data: { flags: Number(caa[1]), tag: caa[2], value: caa[3] },
+    }
+  }
+  return r
+}
 let same = (a: ZoneRecord, b: ZoneRecord) =>
   a.type == b.type && bare(a.name) == bare(b.name) && content(a) == content(b)
 
@@ -290,7 +327,11 @@ export let written = async (z: Zone, recs: ZoneRecord[]): Promise<void> => {
   for (let r of recs) {
     if (await there(r)) continue
     try {
-      await post(z, records(z.zone), { ttl: 1, ...r, name: bare(r.name) })
+      await post(z, records(z.zone), {
+        ttl: 1,
+        ...parted(r),
+        name: bare(r.name),
+      })
     } catch (why) {
       if (!await there(r)) throw why
     }
@@ -357,11 +398,13 @@ export let provider = (
     remove: async (id) => void await removed(a, id),
     scan: async (id) => void await scanned(a, id, wait),
     list: async (id) =>
-      (await listed(a, id)).map(({ type, name, content, priority }): Rec => ({
-        type,
-        name,
-        content,
-        ...priority == null ? {} : { priority },
+      (await listed(a, id)).map((r): Rec => ({
+        type: r.type,
+        name: r.name,
+        content: whole(r),
+        ...r.priority == null || r.type == 'SRV'
+          ? {}
+          : { priority: r.priority },
       })),
     write: (id, records) => written({ ...a, zone: id }, records),
     unwrite: (id, records) => unwritten({ ...a, zone: id }, records),

@@ -392,10 +392,16 @@ fills.
   `remove(id)`, `scan(id)`, `list(id)`, `write(id, records)` and
   `unwrite(id, records)`.
 - `surveyed(resolve, domain)`: the live records worth keeping, as
-  `{ records, email, dnssec }`: at the bare name MX, TXT, A, AAAA and CAA;
-  `www`, `mail`, `autodiscover` and `autoconfig`; `_dmarc`; and the DKIM names
-  `default`, `google`, `selector1`, `selector2`, `k1`, `s1`, `s2` and `resend`
-  under `_domainkey`. `dnssec` is whether the registry holds a DS record.
+  `{ records, email, dnssec, unread }`: at the bare name MX, TXT, A, AAAA and
+  CAA; the names sites, mail programs and phones commonly use (`www`, `mail`,
+  `imap`, `webmail`, `calendar`, `autodiscover` and more); SRV records for mail,
+  calendars, contacts and calls; `_dmarc`, `_mta-sts` and the DKIM names of
+  common mail providers; and every name inside the domain those records lead to,
+  such as its own mail server. A domain that answers for any name keeps that
+  record as `*.<domain>`, and guessed names that only repeat it are left out.
+  `dnssec` is whether the registry holds a DS record, and `unread` lists the
+  lookups DNS did not answer. DNS lists no names, so one nothing points at is
+  not found: the person is asked what else uses the domain.
 - `lacking(live, zone, domain)`: the live records the zone does not hold,
   compared as DNS compares them (names by `plain`, TXT without its quotes). The
   addresses and alias at the bare name and `www` are left out, because the site

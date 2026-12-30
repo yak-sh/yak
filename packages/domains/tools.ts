@@ -295,7 +295,15 @@ export let connectedText = (
       ? 'These live records could not be copied. Each stops answering once ' +
         'the nameservers change unless it is added by hand:\n\n' +
         c.lacking.map(recLine).join('\n')
-      : 'Every live mail and verification record was copied.',
+      : 'Every live mail and verification record found was copied.',
+    ...c.unread?.length
+      ? [
+        'DNS did not answer these lookups, so a record there may have been ' +
+        `missed. Call domain_connect(hostname: '${domain}') again before the ` +
+        'nameservers change:\n\n' +
+        c.unread.map((u) => `  ${u.type} ${u.name}`).join('\n'),
+      ]
+      : [],
     ...switched ? [] : [
       `domain_status(hostname: '${domain}') says where the switch stands. ` +
       'A registrar usually takes minutes and can take a day.',
