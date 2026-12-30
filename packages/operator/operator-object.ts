@@ -613,8 +613,9 @@ export let spaceObject = (host: SpaceHost) => (object: Durable): Spec => {
       changed: alarm.changed,
       keep: ctx.waitUntil && ((work) => ctx.waitUntil!(work)),
       // A person's tool call waited seconds behind the alarm's works run back
-      // to back (bug c02ee7b4), so the Operator yields between them.
-      pause: tick,
+      // to back (bug c02ee7b4), so the Operator yields between them. A clock
+      // that passes pauses at once, as a test kernel's does, passes these too.
+      pause: () => host.clock?.pause?.(0) ?? tick(),
       // Which work held the object (bug c02ee7b4): by what it awaited, and by
       // the rows it read. The clock moves only on I/O, so a work that only
       // computed over the object's own SQLite measures 0 ms here, and its
