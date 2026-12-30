@@ -279,7 +279,8 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
               src: to('img/maya-book.webp'),
               width: 351,
               height: 392,
-              alt: 'Maya & the Moon Garden book cover, with Maya in the same yellow raincoat and red boots by a moonlit gate',
+              alt:
+                'Maya & the Moon Garden book cover, with Maya in the same yellow raincoat and red boots by a moonlit gate',
               fetchpriority: 'high',
             }),
           ),

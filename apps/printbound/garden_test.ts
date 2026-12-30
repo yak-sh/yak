@@ -39,7 +39,10 @@ for (
         throw new Error('Missing PDF submission form')
       }
       const photoHome = draw(base, h(Home, { base, photos: true }))
-      if (!photoHome.includes('Start with a photo') || !html.includes('Start my book') || !photoHome.includes('Example: Maya')) {
+      if (
+        !photoHome.includes('Start with a photo') ||
+        !html.includes('Start my book') || !photoHome.includes('Example: Maya')
+      ) {
         throw new Error('Missing photo action or sample caption')
       }
       const head = draw(base, h(HomeHead, { base }))
