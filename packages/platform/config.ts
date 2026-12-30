@@ -14,7 +14,7 @@ import { modelFamilies, modelOutputs } from '@yaks/model/app-model-families'
 /** The sandbox image a store's shell jobs run in, by the tag its Dockerfile
  * hashes to. A builder's definition names it, so a new image makes its shell
  * builds outdated (@yaks/builders `preserve`). */
-export let SANDBOX_IMAGE = 'base-e24f9a306b915d5f'
+export let SANDBOX_IMAGE = 'base-08603aebbe811132'
 
 /** The rows each read as the entity they name does (@yaks/member
  * `through`): a document's pages, and a heard recording's turns. */

@@ -232,6 +232,34 @@ fi
 exec /container-server/sandbox "$@"
 ENTRYPOINT
 SETUP
+# What a fresh checkout of the yak repo needs before its first test: pnpm and
+# its store, the pinned SQLite library and shell, and Deno's cache with the
+# TypeScript compiler. The checkout itself is removed. Any later commit works:
+# it fetches only what changed since this one, so move YAK_COMMIT when a first
+# run is slow again. SQLite is built here, by Zig, against this image's libc.
+#
+# All of it is under /root/.cache, which a sandbox's snapshot leaves out
+# (@yaks/sandbox recovery-script.ts), so each container has its image's own. A
+# kept checkout linked to a package the image lacks installs again
+# (bin/installed).
+ARG YAK_COMMIT=0f88cc1d8fb8d0911657a6810d5782e0e2dc9b61
+ENV pnpm_config_store_dir=/root/.cache/pnpm-store
+RUN set -eux; \
+    git init -q -b main /tmp/yak; \
+    cd /tmp/yak; \
+    git fetch -q --depth 2 https://github.com/yak-sh/yak.git "${YAK_COMMIT}"; \
+    git reset -q --hard FETCH_HEAD; \
+    npm install --global --no-audit --no-fund \
+      "pnpm@$(node -p 'require("./package.json").pnpmVersion')"; \
+    bin/workspace-dependencies; \
+    test -d "${pnpm_config_store_dir}"; \
+    test ! -e /root/.local/share/pnpm/store; \
+    deno run -A bin/sqlite.ts; \
+    deno run -A bin/sqlite.ts shell; \
+    deno task check:types packages/graph/mod.ts; \
+    cd /; \
+    rm -rf /tmp/yak /root/.npm /root/.cache/zig /root/.cache/yak/checkouts
+
 # A GitHub transfer that carries nothing for 30 seconds fails: git by itself
 # waits for as long as the connection stays open.
 RUN git config --system http.https://github.com/.lowSpeedLimit 1 \

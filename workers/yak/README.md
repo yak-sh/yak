@@ -482,6 +482,13 @@ registry once per version of that file as `yak-sandbox:base-<its hash>`.
 pin is landed. The CLI sources travel with the live Worker instead of the image,
 so a CLI change adds no Docker work to a deploy.
 
+The image also holds what a checkout of the yak repo needs before its first
+test: pnpm and its store, the pinned SQLite, and Deno's cache with the
+TypeScript compiler, all from the Dockerfile's `YAK_COMMIT`. A later commit
+downloads only what changed since. They are under `/root/.cache`, which a
+snapshot leaves out, so a woken sandbox has its image's own; `bin/installed` has
+a checkout install again when a package it links to is gone.
+
 `yak-sandbox` has a second class, `Coder` (the kernel's `CODER` binding), for
 linked machines that work on the yak repo. It is the same object over
 `sandbox/coder/Dockerfile`: the published coder image (workers/machine), which

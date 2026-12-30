@@ -1,0 +1,19 @@
+#!/bin/sh
+# Whether this checkout's packages are installed: pnpm's record is newer than
+# the lockfile, and every package link leads somewhere. The links go into a
+# store outside the checkout, which can go while the checkout stays: a yaks.app
+# sandbox keeps its checkouts across sleeps and image changes, and its store
+# is the image's. Without the records removed here, the next
+# bin/workspace-dependencies installs the packages again.
+cd "$(dirname "$0")/.." || exit 1
+[ node_modules/.pnpm/lock.yaml -nt pnpm-lock.yaml ] || exit 1
+# -L tells a link that leads nowhere (still a link) from one that resolves.
+# Depth 1 keeps it out of the packages, whose links lead back here.
+lost=$(find -L node_modules node_modules/@* \
+  packages/*/node_modules packages/*/node_modules/@* \
+  workers/yak/node_modules workers/yak/node_modules/@* \
+  -maxdepth 1 -type l 2>/dev/null | head -n 1)
+[ -n "$lost" ] || exit 0
+rm -f node_modules/.pnpm/lock.yaml node_modules/.pnpm/.yak-lock.yaml \
+  node_modules/.modules.yaml
+exit 1

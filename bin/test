@@ -10,9 +10,9 @@
 set -eu
 
 limit=${TASKS_TEST_DEADLINE:-9}
-# An install newer than the lockfile is current, as `check:types` reads it. The
+# bin/installed says whether the packages are current, as for `check:types`. The
 # modules the Worker imports are written by bin/test.ts, beside its own work.
-setup='[ node_modules/.pnpm/lock.yaml -nt pnpm-lock.yaml ] ||
+setup='bin/installed ||
   deno run -A bin/workspace-dependencies.ts --installed || exit $?'
 mark=': > "$TASKS_TEST_READY"'
 suite='DB_PATH=:memory: TASKS_SYNC=off TASKS_EMBED=0 TASKS_BACKOFF="" \
