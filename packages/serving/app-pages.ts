@@ -17,7 +17,7 @@ import { cssUrls } from '@yaks/platform/css-urls'
 import { type App, type Space } from '@yaks/platform/directory-types'
 import { type Assets, type Packing } from '@yaks/platform/fingerprint'
 import { type Host } from '@yaks/platform/host'
-import { ADDRESS, bearing, styleGuideRead } from '@yaks/platform/routes'
+import { ADDRESS, API_AT, bearing, styleGuideRead } from '@yaks/platform/routes'
 import { asset as siteAsset, client } from '@yaks/platform/site-assets'
 import { releaseId } from '@yaks/platform/versions'
 import { appFile, fileCache, pageTag, unchanged } from './app-file.ts'
@@ -336,7 +336,13 @@ export let appPages = <E extends PageEnv>(host: PagesHost<E>): AppPages<E> => {
           installVersion(app),
           app.source,
           bearing(req) ? undefined : partial,
-          bearing(req) ? 'worker' : 'all',
+          // Site mounts the home page at the apex but keeps its own assets
+          // and /api/ there. Only the home app's API is at the override.
+          bearing(req)
+            ? 'worker'
+            : req.headers.has(API_AT)
+            ? 'unversioned'
+            : 'all',
         ),
       copy,
       sandbox,

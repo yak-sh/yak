@@ -349,7 +349,8 @@ export let weavePage = async (
   // A draft names its modules but has no door for versioned static files.
   // A worker's own read leaves its references for the outgoing HTML pass,
   // which has the worker's final body, mount, and Content Security Policy.
-  assetMode: 'all' | 'modules' | 'worker' = 'all',
+  // A page mounted on a host that serves its own assets leaves them as written.
+  assetMode: 'all' | 'modules' | 'worker' | 'unversioned' = 'all',
 ): Promise<string> => {
   if (readPartial && /data-include/i.test(original)) {
     original = await included(new Response(original), readPartial).text()
@@ -364,7 +365,8 @@ export let weavePage = async (
     : assetMode == 'worker'
     ? null
     : await pageBase(original, new URL(address, hostUrl(env)).href)
-  let move = from != null && (assetMode != 'worker' || streamed)
+  let move = from != null && assetMode != 'unversioned' &&
+    (assetMode != 'worker' || streamed)
   let root = from ?? base
   let assets = await env.releaseAssets(app.source)
   if (move) assets = await packedAssets(env, original, at, bare, root, assets)

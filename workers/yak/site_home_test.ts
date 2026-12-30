@@ -22,6 +22,8 @@ import { ACCOUNT_SIDECAR_FOLD } from '@yaks/platform/names'
 import { FEEDBACK_PILL } from '@yaks/identity/skins'
 import { FUNNEL } from '@yaks/visits/view-point'
 import { dataset } from '../../packages/cloudflare/testing.ts'
+import { releasesPrefix } from '@yaks/blob/file-root'
+import { releaseFiles } from '../../packages/release/testing.ts'
 
 // A page, of the drawing `drawn` where one is given (drawing.ts).
 let html = (body: string, drawn?: string) =>
@@ -505,6 +507,89 @@ let missing = await unfound(
 
 test("the home app's pages load nothing its release lacks: the site's files are yaks.app's", () => {
   assertEquals(missing, [])
+})
+
+test('the released games page loads its assets from the apex deployment', async () => {
+  let poster = '/home-play/mossvale.webp'
+  let page = html(
+    `<h1>Released games</h1><img src="${poster}">`,
+    'games',
+  ).replace(
+    '<link rel="stylesheet" href="style.css">',
+    `<base href="https://yaks.app/">` +
+      `<link rel="preload" as="image" href="${poster}">` +
+      '<link rel="stylesheet" href="_home.css">' +
+      '<script type="module" src="away.js"></script>',
+  )
+  let files = new Map([
+    [poster, 'poster bytes'],
+    ['/_home.css', 'body {}'],
+    ['/away.js', 'export {}'],
+  ])
+  let games = await site(
+    {},
+    {
+      fetch: (req: Request) => {
+        let path = new URL(req.url).pathname
+        if (path == '/games') {
+          return Promise.resolve(
+            new Response(page.replace('Released games', 'Built-in games'), {
+              headers: { 'content-type': 'text/html' },
+            }),
+          )
+        }
+        return Promise.resolve(
+          files.has(path)
+            ? new Response(files.get(path))
+            : new Response(null, { status: 404 }),
+        )
+      },
+    } as Env['ASSETS'],
+  )
+  let space = (await games.dir.space('yak'))!
+  let app = (await games.dir.app(space, 'home'))!
+  let source = releasesPrefix(space, app) + crypto.randomUUID()
+  let next = { ...app, source, version: 2 }
+  await releaseFiles(games.env, source, { 'games.html': page })
+  await declared(games.env, space, next)
+  await games.dir.stamp({
+    entities: [{
+      entity: { eid: app.eid },
+      app: {
+        source,
+        version: next.version,
+      },
+    }],
+  }, OWNS)
+
+  let got = await games('/games')
+  assertEquals(got.status, 200)
+  assertStringIncludes(got.text, 'Released games')
+  assertEquals(
+    got.headers.get('link'),
+    '<https://yaks.app/_home.css>; rel=preload; as=style',
+  )
+  let { document } = parseHTML(got.text)
+  for (
+    let [selector, attr, path] of [
+      ['link[rel="preload"][as="image"]', 'href', poster],
+      ['img', 'src', poster],
+      ['link[rel="stylesheet"]', 'href', '/_home.css'],
+      [
+        'script[type="module"][src$="/away.js"], script[src="away.js"]',
+        'src',
+        '/away.js',
+      ],
+    ]
+  ) {
+    let ref = document.querySelector(selector)?.getAttribute(attr)
+    assert(ref, selector)
+    let url = new URL(ref, 'https://yaks.app/games')
+    assertEquals(url.pathname, path)
+    let asset = await answer(new Request(url), games.env)
+    assertEquals(asset.status, 200)
+    assertEquals(await asset.text(), files.get(path))
+  }
 })
 
 // A deploy drawn as `b`, and the home app's release a page of each drawing.
