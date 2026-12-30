@@ -122,6 +122,9 @@ Before a sentinel is swapped:
 - It must be one of the calls the connection is limited to, where its owner
   limited it (@yaks/connections `limited{calls}`), and never one that answers
   with a credential. Both are checked again once the credential is in place.
+- For a caller marked `reads` (a draft running a recorded call), a request to a
+  host of any connection the app uses must be a GET, a HEAD or one of the
+  integration's `api.reads`, whether or not it carries a sentinel.
 - The app's `uses` link must not have made the calls its `cap` allows this month
   (below).
 

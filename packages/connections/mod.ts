@@ -114,6 +114,7 @@ export {
   hostsOf,
   type Mint,
   narrows,
+  onlyReads,
   outside,
   type Permissions,
   permitted,

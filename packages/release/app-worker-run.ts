@@ -221,17 +221,19 @@ let hostOnly = (res: Response): Response => {
 let outboundCaller = (
   app: Pick<App, 'eid'>,
   who: Pick<Who, 'person' | 'role' | 'visit' | 'service'>,
+  reads = false,
 ): Calling => ({
   app: app.eid,
   level: who.service ? 'editor' : atApp(who).role,
   person: who.person,
+  ...reads ? { reads } : {},
 })
 
 /** A script in the apps' namespace, run for `app` and its visitor `who`: the
  * namespace's outbound Worker (outbound.ts) is handed `outboundCaller` as the
  * caller of every fetch the script makes, and the call is held to `cpuMs`,
  * an ordinary request's by default. Throws for a script that is not there
- * (`nowhere`). */
+ * (`nowhere`). `reads` holds its calls out to reading. */
 export let script = (
   runner: AppRunner<Calling>,
   name: string,
@@ -239,11 +241,12 @@ export let script = (
   who: Pick<Who, 'person' | 'role' | 'visit' | 'service'>,
   cpuMs = workerLimits.request,
   until?: number,
+  reads = false,
 ): ReturnType<AppRunner<Calling>['script']> => {
   let ran = running()
   return runner.script(name, {
     caller: {
-      ...outboundCaller(app, who),
+      ...outboundCaller(app, who, reads),
       ...until == null ? {} : { until },
       ...ran ? { ran } : {},
     },
@@ -439,6 +442,9 @@ export let called = <T>(
           who,
           opts.cpuMs,
           started + ms,
+          // A draft's rows can be written by whoever holds its link, so the
+          // recorded calls they lead to place no order with a live key.
+          !!app.shows && !!opts.call,
         ).fetch(out, { signal: out.signal })
         attempt.headers = age()
         return response

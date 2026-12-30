@@ -22,8 +22,14 @@ export { type Level, type Mode, MODES, writes }
 
 /** Who is calling out: the app, what the host vouches the caller holds on it
  * or `null` for nothing, and the person the host vouches they
- * are, or `null` for nobody signed in. */
-export type Caller = { app: string; level: Level | null; person: string | null }
+ * are, or `null` for nobody signed in. `reads` holds the call to one that
+ * changes nothing at any service the app has a connection to. */
+export type Caller = {
+  app: string
+  level: Level | null
+  person: string | null
+  reads?: true
+}
 
 /** The roles, least to most. */
 export let ROLES: Role[] = ['member', 'owner']

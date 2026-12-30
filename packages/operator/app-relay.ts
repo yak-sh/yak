@@ -271,7 +271,14 @@ let relays = <E extends OperationsEnv>(host: RelayHost<E>) =>
         claim,
       })
       : branch != null
-      ? builders({ vocab: at.graph.vocab }, { image: SANDBOX_IMAGE, stand })
+      ? {
+        ...builders({ vocab: at.graph.vocab }, { image: SANDBOX_IMAGE, stand }),
+        // The host's loan delivers no review for a store with a `context`.
+        ...workflow(
+          { vocab: at.graph.vocab },
+          host.loansOf('@yaks/workflow', at),
+        ),
+      }
       : FACES.has(effect)
       ? (await host.facing())({
         env,

@@ -13,6 +13,7 @@
     "base": "https://api.lulu.com",
     "docs": "https://api.lulu.com/docs/",
     "reads": [
+      "POST /auth/realms/glasstree/protocol/openid-connect/token",
       "POST /print-job-cost-calculations/",
       "POST /shipping-options/"
     ]

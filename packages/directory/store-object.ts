@@ -1077,11 +1077,23 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
           ? (worker, plugin) =>
             worker == 'steps' && [
               '@yaks/builders',
+              '@yaks/workflow',
               '@yaks/session',
               'yak/models',
               '@yaks/tools',
             ].includes(plugin)
           : undefined,
+        // The draft's own commands, made again when its declaration moves.
+        tools: {
+          package: 'worker/store',
+          generic: false,
+          revision: () => this.#branchTools(id),
+          offer: (made) =>
+            this.#appCommands.offered(
+              made.graph,
+              readTools(this.#branchTools(id)),
+            ),
+        },
         calls: (made) => ({
           records: this.#kernelWrites.records(made.graph, app, id),
         }),
@@ -1771,22 +1783,31 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
     turn: this.#ownTurn,
   })
 
+  // The commands a branch declares, or main's where it declares none.
+  #branchTools = (id: number): string =>
+    this.#get(`tools@${id}`) ?? this.#get('tools') ?? '{}'
+
   #branchDoors(g: Graph, id: number) {
     let made = this.#branchHosts.get(id)
     if (!made || !this.#get(`preview@${id}`)) return readDoors
     let trusted = this.#kernelWrites.graph(g, id)
-    let commands = () =>
-      readTools(this.#get(`tools@${id}`) ?? this.#get('tools') ?? '{}')
-    // A background call can open a builder's model session, not invoke the
-    // store's live tools, an operation, or an arbitrary app command.
+    let commands = () => readTools(this.#branchTools(id))
+    // A recorded call runs the draft's own commands, whose worker is the
+    // preview's, or opens a builder's model session. The other tools and
+    // operations of the store are not lent to a draft.
+    let tool = (to: string) => {
+      let found = made.registry.get(to)
+      return found &&
+          (to == modelToolEid() || Object.hasOwn(commands(), found.name))
+        ? found
+        : undefined
+    }
     let calls = callWork({
       host: () => ({
         graph: g,
-        registry: {
-          get: (to) => to == modelToolEid() ? made.registry.get(to) : undefined,
-        },
+        registry: { get: tool },
       }),
-      commands: () => ({}),
+      commands,
       app: () => this.#get('app'),
       records: (graph, app) => this.#kernelWrites.records(graph, app, id),
       caller: (app, actor) => this.#callers.inApp(app, actor),
@@ -1815,12 +1836,14 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
           }),
       }), saying),
       ...standDoor(() => ({
-        stand: async (tool) => {
-          if (tool != modelToolEid()) {
-            throw new Refused('a draft builder can only call its model')
+        stand: async (to) => {
+          let body = tool(to)
+          if (!body) {
+            throw new Refused(
+              "a draft builder can only call its model or the app's commands",
+            )
           }
-          let body = made.registry.get(tool)
-          if (body?.name) await made.runner.ensure([body.name])
+          await made.runner.ensure([body.name])
         },
       })),
       ...callDoor(() => calls),
@@ -1835,9 +1858,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
           let def = Object.hasOwn(commands(), name)
             ? commands()[name]
             : undefined
-          if (!def?.model) {
-            throw new Refused('no such model command on this draft')
-          }
+          if (!def) throw new Refused(`no command ${name} on this draft`)
           return this.#appCommands.turn(g, name, def, call, input)
         },
       })),

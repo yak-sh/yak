@@ -285,6 +285,41 @@ export let permitted = (calls: readonly string[], req: Asked): boolean =>
     calls.some((call) => covers(shapeOf(call), shape(method, req.url)))
   )
 
+/** Whether a request to an integration's host only reads there: a GET or HEAD,
+ * or one of the calls its `api.reads` lists (`*` for one segment), at any of
+ * its hosts.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let i = { api: { base: 'https://api.example/v1', reads: ['POST /quotes/'] } }
+ * let asks = (method: string, url: string, headers = {}) =>
+ *   onlyReads(i, new Request(url, { method, headers }))
+ * assertEquals(asks('GET', 'https://api.example/v1/jobs/'), true)
+ * assertEquals(asks('POST', 'https://api.example/v1/quotes/'), true)
+ * assertEquals(asks('POST', 'https://api.example/v1/jobs/'), false)
+ * assertEquals(
+ *   asks('GET', 'https://api.example/v1/jobs/', { 'x-http-method': 'POST' }),
+ *   false,
+ * )
+ * ```
+ */
+export let onlyReads = (
+  i: Pick<Integration, 'api'> | undefined,
+  req: Asked,
+): boolean => {
+  let { origin } = new URL(req.url)
+  let base = URL.parse(i?.api?.base ?? '')?.pathname.replace(/\/$/, '') ?? ''
+  let calls = (i?.api?.reads ?? []).map((read) => {
+    let [method, path] = read.split(' ')
+    let slotted = path.split('/').map((s) => s == '*' ? '{any}' : s).join('/')
+    return `${method} ${origin}${base}${slotted}`
+  })
+  return methodsOf(req).every((method) =>
+    method == 'GET' || method == 'HEAD' ||
+    calls.some((call) => covers(shapeOf(call), shape(method, req.url)))
+  )
+}
+
 /** The hosts a connection's credential may be sent to: its integration's, or
  * for a minted one those of them it was minted for. */
 export let hostsOf = (

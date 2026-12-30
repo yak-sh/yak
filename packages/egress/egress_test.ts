@@ -70,6 +70,14 @@ let SEEDS: Integration[] = [
   { name: 'notes', hosts: ['api.notes.example'] },
   { name: 'mail', hosts: ['api.mail.example'] },
   {
+    name: 'press',
+    hosts: ['api.press.example'],
+    api: {
+      base: 'https://api.press.example',
+      reads: ['POST /token', 'POST /quotes/'],
+    },
+  },
+  {
     name: 'bucket',
     hosts: ['s3.example'],
     fields: [
@@ -711,6 +719,40 @@ test('a limited connection sends only its own calls, by a sentinel or a grant', 
   await forward(c, caller, ask('/zones/z1'))
   await granted(lent, ask('/zones/z1'), net)
   assertEquals(seen.length, 2)
+})
+
+await g.apply([{ entity: { eid: 'dapp' }, app: {} }])
+let [press] = await g.apply(
+  await need(g.read, { app: 'dapp', owner: 'space', integration: 'press' }),
+)
+await connect(c, press.entity.eid, { key: 'pk' })
+
+test('a caller held to reading orders nothing, by a sentinel or a token it was given', async () => {
+  answering()
+  let sentinel = (await resolve(c, 'dapp', 'press'))!.sentinels.key
+  let caller: Caller = { app: 'dapp', level: 'editor', person: null }
+  let draft: Caller = { ...caller, reads: true }
+  let ask = (path: string, key: string, method = 'POST', headers = {}) =>
+    new Request('https://api.press.example' + path, {
+      method,
+      headers: { authorization: `Bearer ${key}`, ...headers },
+    })
+  for (let key of [sentinel, 'a-token-from-its-sign-in']) {
+    for (
+      let req of [
+        ask('/jobs/', key),
+        ask('/jobs/1/status/', key, 'PUT'),
+        ask('/jobs/', key, 'GET', { 'x-http-method-override': 'POST' }),
+      ]
+    ) await assertRejects(() => forward(c, draft, req), Refused, 'only reads')
+  }
+  assertEquals(seen.length, 0)
+  await forward(c, draft, ask('/token', sentinel))
+  await forward(c, draft, ask('/quotes/', 'a-token-from-its-sign-in'))
+  await forward(c, draft, ask('/jobs/', sentinel, 'GET'))
+  await forward(c, draft, new Request('https://x.example', { method: 'POST' }))
+  await forward(c, caller, ask('/jobs/', 'a-token-from-its-sign-in'))
+  assertEquals(seen.length, 5)
 })
 
 test('a sentinel sends its key nowhere a graph write points it later', async () => {

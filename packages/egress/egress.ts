@@ -54,6 +54,7 @@ import {
   known,
   knownAll,
   knownIn,
+  onlyReads,
   outside,
   permitted,
   reachOf,
@@ -478,6 +479,26 @@ export let forward = async (
     ? await forMachine(c, caller.machine, req)
     : (await carried(c, caller, req, c.fetch ?? fetch)).res
 
+// A caller held to reading (`reads`) changes nothing at a service its app has a
+// connection to. It is told by the host the call goes to, since a service can
+// answer a sentinel's sign-in with a token the call then carries by itself.
+let reading = async (c: Ctx, caller: Caller, req: Request) => {
+  let { host } = new URL(req.url)
+  let list = await used(c, caller.app, caller.person)
+  let rows = await knownAll(c.graph.read, [
+    ...new Set(list.map(integrationOf)),
+  ])
+  for (let r of list) {
+    let i = knownIn(rows, integrationOf(r))
+    if (i?.hosts?.includes(host) && !onlyReads(i, req)) {
+      throw new Refused(
+        `a draft only reads through ${i.title || i.name}, and this call may ` +
+          'change something there',
+      )
+    }
+  }
+}
+
 let carried = async (
   c: Host,
   caller: Caller,
@@ -486,6 +507,7 @@ let carried = async (
   needed = false,
   heldTo: (hits: readonly Hit[]) => void = () => {},
 ): Promise<{ res: Response; hits: Hit[] }> => {
+  if (caller.reads) await reading(c, caller, req)
   let { found, sent } = await prepare(req, send, c.observed)
   if (needed && !found.length) {
     throw new Refused("a machine's call carries a connection's sentinel")

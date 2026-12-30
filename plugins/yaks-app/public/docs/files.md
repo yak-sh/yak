@@ -325,7 +325,13 @@ chat at `./api/operator/chat`. What it does stays with the draft:
 
 - Draft writes, model replies and model builder outputs stay on the draft's
   branch. Models are charged to the space's budget. Draft effects do not send
-  email, texts or notices, place print orders, or use the app's connections.
+  email, texts, notices or reviews to the Operator.
+- Stored steps run on the branch, and a recorded call of one of the app's
+  commands runs in the draft's worker and records its result there. A call or
+  step waiting on a `wake` does not run in a draft.
+- A recorded call in a draft only reads at a service the app has a connection
+  to: a GET, a HEAD, or a call its integration lists as reading, such as a price
+  quote. Any other call there, such as placing an order, answers 403.
 - `./api/pay/checkout` and `./api/pay/give` price from the draft's rows and open
   a test checkout. Paying it writes no order in the live app. Where the platform
   has no sandbox account connected, they answer `409 test_only`.
@@ -333,7 +339,7 @@ chat at `./api/operator/chat`. What it does stays with the draft:
 - `./api/fetch` reads through a connection, and refuses a call that is not a GET
   or HEAD.
 
-Calls a draft worker itself makes to external services still reach those
+Other calls a draft worker makes to external services still reach those
 services.
 
 Browser time is estimated at $0.09 per hour ($0.000025 per second), charged to

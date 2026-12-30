@@ -57,7 +57,9 @@ type BranchHost = {
     shape: Shape,
     said: string | null,
   ) => Graph
-  lend: (id: number) => Pick<Binding, 'options' | 'host' | 'staffing' | 'calls'>
+  lend: (
+    id: number,
+  ) => Pick<Binding, 'options' | 'host' | 'staffing' | 'tools' | 'calls'>
   effects: (id: number, shape: Shape, disabled: string[]) => Effects
   bound: (id: number, host: Host) => void
   report: Open

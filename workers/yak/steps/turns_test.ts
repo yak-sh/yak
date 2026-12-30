@@ -9,6 +9,7 @@ import { modelToolEid } from '@yaks/builders/model'
 import type { AppAbout } from '@yaks/platform/app-letters'
 import { consentEid } from '@yaks/phone'
 import { cleanup, equal, test, until } from '@yaks/testing'
+import { toolEid } from '@yaks/tools'
 import { d1 } from '../../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
 import { vale } from '../testing.ts'
@@ -110,7 +111,7 @@ let drafted = async (v: Awaited<ReturnType<typeof vale>>) => {
   let made = await v.kernel('/branches', {})
   equal(made.status, 201, made.ok ? '' : await made.text())
   let { branch: { id } } = await made.json()
-  let request = (path: string, body?: unknown) =>
+  let request = (path: string, body?: unknown, person?: string) =>
     v.socket.fetch(
       new Request(`http://store${path}`, {
         method: body === undefined ? 'GET' : 'POST',
@@ -122,11 +123,12 @@ let drafted = async (v: Awaited<ReturnType<typeof vale>>) => {
           'x-yak-branch': String(id),
           'x-yak-policy': String(v.app.policy),
           'x-yak-kernel': '1',
+          ...person ? { 'x-yak-person': person } : {},
         },
       }),
     )
-  let send = async (path: string, body: unknown) => {
-    let res = await request(path, body)
+  let send = async (path: string, body: unknown, person?: string) => {
+    let res = await request(path, body, person)
     equal(res.status, 200, await res.text())
   }
   let read = async (q: string): Promise<Bundle[]> => {
@@ -253,6 +255,112 @@ test('a draft runs a chain of model builders on its branch, charged to the space
   equal(v.asked.length, 2)
   equal(((await v.spent()).meter?.models ?? 0) > paid, true)
   equal(await v.read('.built|.build|.call|.session|.entry'), [])
+})
+
+test('a draft runs its stored steps and recorded calls through its preview worker', async () => {
+  let worker: string[] = [], heard: string[] = [], held: unknown[] = []
+  let v = await vale(() => ({ response: 'Made.' }), {
+    steps: (effect) => void heard.push(effect),
+    manifest: {
+      $defs: {
+        sketch: { component: true, type: 'object', properties: {} },
+        keep: {
+          tool: true,
+          worker: '/studio/keep',
+          description: 'Keep a drawing.',
+          input: { sketch: { type: 'string' } },
+        },
+      },
+    },
+    env: {
+      DISPATCH: {
+        get: (name, _args, options) => ({
+          fetch: (req) => {
+            held.push(options?.outbound?.CALLER?.reads)
+            worker.push(name, new URL(req.url).pathname)
+            return Promise.resolve(Response.json({ kept: true }))
+          },
+        }),
+      },
+    },
+  })
+  cleanup(v.close)
+  // The released app's own step, which the draft's branch begins with.
+  let sent = await v.send('/apply', [{
+    entity: { eid: crypto.randomUUID() },
+    step: {
+      match: '$s .sketch',
+      write: [{
+        entity: { eid: '$c' },
+        call: { to: toolEid('keep'), args: { sketch: '$s' } },
+      }],
+    },
+  }])
+  equal(sent.status, 200, await sent.text())
+  await v.settled()
+  let draft = await drafted(v)
+  worker.length = heard.length = 0
+  let sketch = crypto.randomUUID()
+  await draft.send('/apply', [
+    { entity: { eid: sketch }, sketch: {} },
+  ])
+  await v.settled()
+  equal(worker, ['draft-script', '/vale/~draft/studio/keep'])
+  equal(heard.includes('step_run'), true)
+  equal(await draft.read('.step_due'), [])
+
+  let call = crypto.randomUUID()
+  await draft.send('/apply', [{
+    entity: { eid: call },
+    call: { to: toolEid('keep'), args: { sketch } },
+  }])
+  await v.settled()
+  equal(worker.length, 4)
+  // Its calls out only read through the app's connections.
+  equal(held, [true, true])
+  equal((await draft.read(`.result.call=${call}`)).length, 1)
+  let [output] = await draft.read(`.output.source=${call}&*`)
+  equal((output.output as Comp).value, { kept: true })
+  equal(await v.read('.sketch|.call|.result|.output|.step_due'), [])
+})
+
+test('a draft tells no Operator of a saved review', async () => {
+  let heard: string[] = []
+  let v = await vale(() => ({ response: 'Made.' }), {
+    steps: (effect) => void heard.push(effect),
+    manifest: { packages: ['@yaks/workflow'], $defs: {} },
+  })
+  cleanup(v.close)
+  let draft = await drafted(v)
+  let person = crypto.randomUUID()
+  let task = crypto.randomUUID(), attempt = crypto.randomUUID()
+  let handoff = crypto.randomUUID()
+  await draft.send('/apply', [
+    { entity: { eid: person }, person: {} },
+    {
+      entity: { eid: task },
+      task: {},
+      doc: { title: 'Find the record' },
+      work_review: { attempt },
+    },
+    {
+      entity: { eid: attempt },
+      work_attempt: { task, outcome: 'negative' },
+    },
+    {
+      entity: { eid: handoff },
+      work_review_handoff: { attempt, prompt: 'Look at this' },
+    },
+  ], person)
+  let [saved] = await draft.read(`.entity.eid=${attempt}&*`)
+  equal((saved.created as Comp).by, person)
+  await v.settled()
+  equal(heard.includes('work_review_send'), true)
+  // Delivered to an Operator, this would fail: its submitter has no seat.
+  equal(await draft.read('.effect.handler=work_review_send'), [])
+  equal(await draft.read(`.entity.eid=${handoff}&.failed`), [])
+  equal(await v.read('.work_review_handoff|.work_attempt'), [])
+  equal(v.asked, [])
 })
 
 test('a draft sends no letter, text or request, and leaves the live app’s queue alone', async () => {
