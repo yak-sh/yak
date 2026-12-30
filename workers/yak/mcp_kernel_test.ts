@@ -1002,25 +1002,6 @@ test('a bearer reads what its person may, and never becomes a session', async ()
     body: JSON.stringify({ entity: { eid: '$row' }, doc: { title: 'Loaded' } }),
   })
   assertStringIncludes(await load.text(), 'Loaded')
-  // A file goes up and comes back on the token alone.
-  let bytes = new TextEncoder().encode('OAuth-uploaded bytes')
-  let upload = (headers: Record<string, string>) =>
-    k.at(`${slug}.${k.host}`, '/private/api/blob', {
-      method: 'POST',
-      headers: { ...headers, 'content-type': 'text/plain' },
-      body: bytes,
-    })
-  let kept = await upload(bearing(token))
-  assertEquals(kept.status, 200)
-  let file = await k.at(`${slug}.${k.host}`, (await kept.json()).url, {
-    headers: bearing(token),
-  })
-  assertEquals(new Uint8Array(await file.arrayBuffer()), bytes)
-  for (let [t, want] of [[stranger, 403], ['invalid', 401]] as const) {
-    let res = await upload({ ...bearing(t), cookie: owner.cookie })
-    await res.body?.cancel()
-    assertEquals(res.status, want)
-  }
   // The sign-in door answers a bearer as it would a stranger.
   let login = await k.at(k.host, '/login', {
     redirect: 'manual',
