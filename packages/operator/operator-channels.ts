@@ -253,7 +253,12 @@ export let handleChannels = (
           text: await partsSaid(
             g,
             answer.text,
-            readerOf(request),
+            readerOf(
+              request,
+              at && request.person
+                ? await host.directory().role(at, request.person)
+                : null,
+            ),
             at ? linkIn(hostUrl(host.env), at.slug) : undefined,
             operator.appRows,
           ),

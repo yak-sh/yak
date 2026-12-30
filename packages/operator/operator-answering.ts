@@ -31,7 +31,7 @@ import { UNTOLD } from './operator-trust.ts'
 /** What the host lends for an answer to go back. */
 export type Lent = {
   store: OperatorStore
-  dir: () => Pick<Directory, 'at'>
+  dir: () => Pick<Directory, 'at' | 'role'>
   /** the deployment's address, which a part said in words links into */
   home?: string
   /** an app's rows as a person reads them, which a part naming it lists */
@@ -278,7 +278,11 @@ export let answeringOf = ({
       ? await saying.partsSaid(
         g,
         text,
-        saying.heardBy(person, came),
+        saying.heardBy(
+          person,
+          came,
+          from && person ? await dir().role(from, person) : null,
+        ),
         from && home ? saying.linkIn(home, from.slug) : undefined,
         appRows,
       )

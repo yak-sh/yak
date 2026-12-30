@@ -78,6 +78,11 @@ test("a group answer reads its parts as nobody, a person's own as them", async (
   )
   assertEquals(asked, [])
   assertEquals(readerOf({ person: 'p' }), { person: 'p' })
+  assertEquals(readerOf({ person: 'p' }, 'editor'), {
+    person: 'p',
+    level: 'editor',
+  })
+  assertEquals(heardBy('p', [], 'owner'), { person: 'p', level: 'owner' })
 })
 
 test('an answer posted to a shared chat room reads its parts as nobody', async () => {

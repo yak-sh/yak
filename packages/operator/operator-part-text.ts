@@ -22,19 +22,22 @@ export let linkIn = (home: string, slug: string) => (eid: string): string =>
 /** Whom a reply's parts are read as. A reply that reaches more than its asker
  * (a group text, a shared chat or voice room: `group` or `writer`) is read as
  * nobody, so each part is the words that name it and nobody in the room gets
- * rows the narrowest of them may not see. A person's own reply reads as them. */
+ * rows the narrowest of them may not see. A person's own reply reads as them,
+ * at the `level` they hold in the space: without it the store shows them only
+ * what is theirs, and a task nobody owns is said as its id alone. */
 export let readerOf = (
   request: Pick<Request, 'person' | 'group' | 'writer'>,
+  level?: string | null,
 ): ReadOpts | undefined =>
   request.group?.length || request.writer || !request.person
     ? undefined
-    : { person: request.person }
+    : { person: request.person, ...level ? { level } : {} }
 
 /** Whom an answer to words a channel's door took in itself (`intake`) is read
  * as: nobody where any of them was said in a chat room others share, which
  * is every chat message not said to the bot alone (`addressed: 'direct'`),
  * so the room is never shown rows only one of them may read; otherwise the
- * conversation's person.
+ * conversation's person, at the `level` they hold in the space.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -46,10 +49,11 @@ export let readerOf = (
 export let heardBy = (
   person: string | undefined,
   items: (Bundle | undefined)[],
+  level?: string | null,
 ): ReadOpts | undefined =>
   !person || items.some((b) => {
       let m = b?.chat_message as { addressed?: string } | undefined
       return m && m.addressed != 'direct'
     })
     ? undefined
-    : { person }
+    : { person, ...level ? { level } : {} }
