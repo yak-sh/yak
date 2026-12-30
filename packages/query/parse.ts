@@ -157,7 +157,7 @@ let PATH = new RegExp(`^\\.?${WORD}$`)
 // removed — which is why a leading minus marks a component name here, and a
 // bare `-word` is no longer a text term.
 let SIGIL = new RegExp(`^(\\+!|[-!+*#$?])(${WORD})$`)
-// A prefix with a dot after it: the one spelling it had beside the one it has.
+// A prefix with a dot after it (`!.p`), read as the prefix alone.
 let DOTTED = new RegExp(`^(\\+!|[-!+*#$?])\\.(?=${NAME})(.*)$`, 's')
 // An absence with a value, `!entry.session=x`: a `!` marks a component or a
 // property alone, so the value is said by the operator, `.entry.session!=x`.
@@ -185,10 +185,9 @@ let OPS = /^(!=|~=|<=|>=|->|<-|<|>|=)/
 let SPINE = 'entity'
 let EID = 'eid'
 
-// A clause in a spelling it had before each had one (T-39341), refused by the
-// one it has. Suffix presence `.p!` and optional `.p?` still arrive from kept
-// app releases and are translated below; `.p!=` with no value, absence `.p=`
-// with no value, and a dotted prefix `!.p` are refused.
+// A clause in a spelling the grammar does not have. One that can mean only one
+// thing (`!.p`, `.p~v`, `.fields:p`) is read as it; `.p!=` and `.p=` with no
+// value could mean something else, and are refused by the nearest form.
 // The summary is fixed grammar guidance. Details may quote caller input.
 class SyntaxIssue extends SyntaxError {
   constructor(message: string, readonly summary = message) {
@@ -224,11 +223,12 @@ class SyntaxEdit extends SyntaxIssue {
   }
 }
 
+// The summary is all a refusal report keeps, so each spelling has its own.
 let spelled = (
   token: string,
   one: string,
+  summary: string,
   why = '',
-  summary = 'Expected a clause in query notation',
 ) => {
   let at = [...token].findIndex((c, i) => c != one[i])
   return new SyntaxEdit(
@@ -258,9 +258,35 @@ let unknown = (
   rest: string,
   compares: boolean,
 ) => {
+  // `!~cake`, `!~=cake`: the grammar has no opposite of `~=`, and `=cake`
+  // would ask something else.
+  let part = compares && rest.match(/^(!~=?|[*^$]=)(.+)$/s)
+  if (part) {
+    let near = `${head}~=${part[2]}`
+    let why = part[1].startsWith('!')
+      ? `No operator leaves out a substring. ${near} finds the rows that ` +
+        'contain it, to leave out of the rest'
+      : `${
+        part[1]
+      } is no operator here. ${near} finds the text anywhere in the value`
+    return new SyntaxEdit(
+      why,
+      0,
+      token.length,
+      near,
+      head.length,
+      part[1].startsWith('!')
+        ? 'No operator leaves out a substring'
+        : 'A match on part of a value is written ~=',
+    )
+  }
   let operand = rest.replace(/^[^\w\s.'"-]+/, '')
   if (compares && operand && operand != rest) {
-    return spelled(token, `${head}=${operand}`)
+    return spelled(
+      token,
+      `${head}=${operand}`,
+      'Unknown operator after a property',
+    )
   }
   return new SyntaxEdit(
     `Expected an operator after ${head}. To search for ${token}, quote it.`,
@@ -278,10 +304,11 @@ let unknown = (
 // (`.doc{title}`, a property of a property) is refused with the clause the
 // property is queried by. A comma splits the line before a token reaches
 // here, so it holds one.
+let BRACES = 'A property is written after a dot, not in braces'
 let braced = (token: string, comp: string, rest: string): string => {
   let contains = rest.match(/^\{\s*([\w$]+)\s*~=?\s*(.*?)\s*\}$/s)
   if (contains) {
-    throw spelled(token, `.${comp}.${contains[1]}~=${contains[2]}`)
+    throw spelled(token, `.${comp}.${contains[1]}~=${contains[2]}`, BRACES)
   }
   let [, prop, value] =
     rest.match(/^\{\s*([\w$]+)(?:\s*[:=]\s*(.+?))?\s*\}$/s) ??
@@ -294,7 +321,7 @@ let braced = (token: string, comp: string, rest: string): string => {
     )
   }
   let said = `.${comp}.${prop}${value == null ? '' : `=${value}`}`
-  if (value == null || comp.includes('.')) throw spelled(token, said)
+  if (value == null || comp.includes('.')) throw spelled(token, said, BRACES)
   return said
 }
 
@@ -404,14 +431,16 @@ let oneField = (directive: string, value: string, offset: number) => {
   )
 }
 let ORDER_SUFFIX = /^(.*):(asc|desc)$/i
-let orderSpelling = (token: string, field: string) => {
+let ordered = (field: string): string | undefined => {
   let suffix = ORDER_SUFFIX.exec(field)
   if (!suffix || !PATH.test(suffix[1])) return
   let path = suffix[1].replace(/^\./, '')
-  throw spelled(
-    token,
-    `.order=${suffix[2].toLowerCase() == 'desc' ? '-' : ''}${path}`,
-  )
+  return `${suffix[2].toLowerCase() == 'desc' ? '-' : ''}${path}`
+}
+let orderSpelling = (token: string) => {
+  let order = ordered(token)
+  if (!order) return
+  throw spelled(token, `.order=${order}`, 'An order is written with .order=')
 }
 
 // The order's one qualifier, `[last]`: an entity with no value for the
@@ -469,23 +498,25 @@ let sigil = (token: string, opts: ParseOpts): Clause[] | null => {
   let plain = token.match(PLAIN)
   if (plain) {
     let word = plain[1]
-    // Keep the existing directive corrections where a colon also fits a
-    // package label: `.fields:doc.title` and `.created.at:desc`.
-    if (word.startsWith('fields:')) {
-      throw spelled(token, token.replace(':', '='))
-    }
-    if (word.includes('.') && word.includes(':')) orderSpelling(token, token)
+    // A colon also fits a package label, so `.created.at:desc` lands here.
+    if (word.includes('.') && word.includes(':')) orderSpelling(token)
     return [PRESENCE[word] ?? pres(word)]
   }
   if (token.startsWith('.')) return null
   let dot = token.match(DOTTED)
-  if (dot) throw spelled(token, dot[1] + dot[2])
+  if (dot) return parseDot(dot[1] + dot[2], opts)
   // Read as words, it searched every text for them and found nothing: the
   // box's transcripts took 12 s to rank `entry session` and an id (T-5564).
   let negated = token.match(NEGATED)
   if (negated) {
     let [, path, op, value] = negated
-    if (OPPOSITE[op]) throw spelled(token, `.${path}${OPPOSITE[op]}${value}`)
+    if (OPPOSITE[op]) {
+      throw spelled(
+        token,
+        `.${path}${OPPOSITE[op]}${value}`,
+        'A ! marks a name alone; a value is left out with !=',
+      )
+    }
     throw new SyntaxIssue(
       `${token}: a ! marks a name alone, as in !${path}, and ${op} has no opposite`,
       'A ! marks a component or property alone',
@@ -543,6 +574,12 @@ let WANTED = new RegExp(`^\\?(?=${NAME})`)
 // an edge is an entity, and `.cites&.edge.from=T-1` reads one as a row.
 let RIDER = /^(?:\.edges!?|\.?edges(?:\[.*\]!?|\.(?:peers|limit)=.*))$/s
 
+// A directive whose value follows a colon or sits in parentheses. A colon also
+// joins a package to its component (`.order:line`), so after `order` it is read
+// this way only before a `-`, which no component name starts with.
+let TOLD =
+  /^\.(?=fields[:(]|limit[:(]\d|order(?::-|\())(fields|limit|order)(?::(.+)|\(([^()]+)\))$/s
+
 // One token to the clauses it contributes, or null when it is not a clause at
 // all (a bare word) — which the caller reads as a text term. A directive is one
 // clause; an ordinary predicate is one clause too.
@@ -589,6 +626,13 @@ export let parseDot = (
     )
   }
   if (RIDER.test(token)) return []
+  // A directive written as a label or a call: `.fields:doc.title`,
+  // `.order:-created.at`, `.limit(5)`.
+  let told = aliases && token.match(TOLD)
+  if (told) {
+    let [, name, labelled, called] = told
+    return parseDot(`.${name}=${labelled ?? called}`, opts)
+  }
   let marked = sigil(token, opts)
   if (marked) return marked
   // `$x=5` — a variable and the value bound to it. A query consisting of
@@ -638,7 +682,14 @@ export let parseDot = (
   // A bracket belongs to a path, and a prefix character marks a whole component
   // name: `?doc[x]` is a broken clause, never a search term.
   if (BRACKETED.test(token)) {
-    throw new SyntaxIssue(`not a clause: ${token}`, 'Expected a clause')
+    throw new SyntaxEdit(
+      `not a clause: ${token}. A prefix takes a whole component, with no bracket`,
+      0,
+      token.length,
+      token.slice(0, token.indexOf('[')),
+      token.indexOf('['),
+      'A prefixed component takes no bracket',
+    )
   }
   // The `.` prefix is accepted everywhere and required nowhere: it keeps a URL
   // query string's filters apart from its `page` and `per` parameters, and a
@@ -658,7 +709,11 @@ export let parseDot = (
   let segs = pathStr.split('.')
 
   if (!dotted && (rest == '!' || rest == '?')) {
-    throw spelled(token, `${rest == '!' ? '.' : '?'}${pathStr}`)
+    throw spelled(
+      token,
+      `${rest == '!' ? '.' : '?'}${pathStr}`,
+      'Presence is written .component, and an optional component ?component',
+    )
   }
 
   if (!rest || rest == '!') {
@@ -675,10 +730,7 @@ export let parseDot = (
   }
   let o = rest.match(OPS)
   if (!o) {
-    if (bracket == null && rest == '{}') throw spelled(token, `.${pathStr}`)
-    if (head == '.limit' && /^\(\d+\)$/.test(rest)) {
-      throw spelled(token, `.limit=${rest.slice(1, -1)}`)
-    }
+    if (bracket == null && rest == '{}') return parseDot(`.${pathStr}`, opts)
     if (dotted && rest.startsWith(';')) {
       throw new SyntaxIssue(
         'A semicolon separates the bundles of a batch: write a space after ' +
@@ -692,18 +744,21 @@ export let parseDot = (
     if (!dotted && bracket == null && !rest.startsWith('~')) return null
     if (rest.startsWith('{')) {
       let said = braced(token, pathStr, rest)
-      if (bracket != null) throw spelled(token, said)
+      if (bracket != null) throw spelled(token, said, BRACES)
       return parseDot(said, opts)
     }
     // `.meeting?doc`: a second clause, `?doc`, with no `&` before it.
     if (WANTED.test(rest)) {
-      throw spelled(token, `${head}&${rest}`)
+      return [head, rest].flatMap((one) => parseDot(one, opts) ?? [])
     }
     // `.web.url~cloudflare`: a match on part of a value, short of its `=`.
+    // With nothing after it, what it was to match is somewhere else.
     if (rest.startsWith('~')) {
-      throw spelled(token, `${dotted ? '' : '.'}${head}~=${rest.slice(1)}`)
+      let meant = `${dotted ? '' : '.'}${head}~=${rest.slice(1)}`
+      if (rest.length > 1) return parseDot(meant, opts)
+      throw spelled(token, meant, '~= needs text after it')
     }
-    if (dotted && bracket == null) orderSpelling(token, token)
+    if (dotted && bracket == null) orderSpelling(token)
     throw unknown(token, head, rest, segs.length > 1 || pathStr == 'fields')
   }
   let op: string = o[1]
@@ -757,7 +812,8 @@ export let parseDot = (
   if (pathStr == 'order' && op == '=') {
     oneField(pathStr, val, start)
     strayName(val.replace(/^-/, ''), start + Number(val.startsWith('-')))
-    orderSpelling(token, val)
+    // `.order=created.at:desc`: the direction in words.
+    val = ordered(val) ?? val
     if (!whole(val.replace(/^-/, ''))) {
       throw new SyntaxIssue(`${token}: ${ORDER}`, ORDER)
     }
@@ -826,7 +882,9 @@ export let parseDot = (
           'for example .fields=pin.x,pin.y',
       )
     }
-    if (op != '=') throw spelled(token, `.fields=${rawValue}`)
+    if (op != '=') {
+      throw spelled(token, `.fields=${rawValue}`, '.fields is written with =')
+    }
     return [{ kind: 'fields', fields }]
   }
   // `.limit=200` — how many rows at most. A bound that was guessed is worse
@@ -837,7 +895,7 @@ export let parseDot = (
       let n = val.match(/^\W*(\d+)\W*$/)?.[1]
       let why = ': .limit takes a whole number'
       if (n) {
-        throw spelled(token, `.limit=${n}`, why, '.limit takes a whole number')
+        throw spelled(token, `.limit=${n}`, '.limit takes a whole number', why)
       }
       throw new SyntaxIssue('.limit takes a whole number: .limit=200')
     }
@@ -873,12 +931,18 @@ export let parseDot = (
           '.in= needs an app',
         )
       }
-      if (op == '=') throw spelled(token, `!${pathStr}`)
+      if (op == '=') {
+        throw spelled(
+          token,
+          `!${pathStr}`,
+          'Absence is written !component.property',
+        )
+      }
       throw spelled(
         token,
         `.${pathStr}`,
-        ' for presence. != needs a value.',
         '!= needs a value',
+        ' for presence. != needs a value.',
       )
     }
   }
@@ -1053,7 +1117,7 @@ export type ParseOpts = {
 // (`+doc.body=`, `*doc.body=`), a bound variable (`$x=`) or an absence
 // misspelled with one (`!doc.title=`), refused whole.
 let VALUED = new RegExp(
-  `^[.+*$!]?${WORD}(?:\\[[^\\]]*\\])?(?:!=|~=|<=|>=|->|<-|<|>|=)`,
+  `^[.+*$!]?${WORD}(?:\\[[^\\]]*\\])?(?:!=|~=?|<=|>=|->|<-|<|>|=)|^\\.fields[:(]`,
 )
 
 /**

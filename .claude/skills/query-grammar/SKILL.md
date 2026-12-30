@@ -72,9 +72,9 @@ A malformed clause throws rather than becoming a search term.
   @yaks/query because kept app releases still send them (T-122930, M-37853).
   They answer through every query door and in strict matches; released code
   stays untouched. `retired(parse(q))` names the ones a query used, and yaks.app
-  records who still sends them (`yaks-app`, T-123000). Other old forms (`!.p`,
-  `.p=`) are refused with a message naming the accepted one
-  (`!.task is written !task`).
+  records who still sends them (`yaks-app`, T-123000). An empty
+  `.p=` is refused with a message naming the accepted form
+  (`.doc.title= is written !doc.title`).
 - The empty query selects nothing, and `graph_query` refuses it. It refuses a
   line that only asks (`?topic .limit=3`) too, since that answers the newest
   entities of every kind, naming the line it meant (`.topic&.limit=3`). A line
@@ -119,10 +119,13 @@ a component is refused with the properties that hold one: `.topic~=moss` answers
 `.topic~=moss names a component, not a property: … write
 .topic.name~=moss, or the bare word moss to search all indexed text`.
 An operator written with spaces around it (`.doc.title ~= cake`) is refused with
-the clause it meant. A path followed by no operator the grammar has
-(`.web.url~cloudflare`, `.individual?created`) is refused with the operators it
-has. A lone `~` or a clause such as `doc.title~copy` is refused with a `~=`
-example. When a dotted path names a component where a property belongs, the
+the clause it meant. A misspelling that can mean only one thing reads as
+it: `doc.title~copy` as `.doc.title~=copy`, `.individual?created` as
+`.individual&?created`, `!.task` as `!task`, `.fields:doc.title` and
+`.limit(5)` with `=`, `.order=created.at:desc` as `.order=-created.at`. An
+operator the grammar lacks (`.doc.title!~cake`, `.doc.title*=cake`) and a lone
+`~` are refused with the nearest form. Each refusal's `summary` names its own
+mistake, since a refusal report keeps nothing else. When a dotted path names a component where a property belongs, the
 refusal suggests the conjunction, such as `.space&.doc.title` for
 `.space.doc.title`. For a missing property declared elsewhere, it names the
 qualified alternatives. A path through a reference goes on with the target's

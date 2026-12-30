@@ -255,6 +255,25 @@ for (
     ['.space{slug="claude review"}', '.space.slug="claude review"'],
     ['.check&.select=check.note', '.check&.fields=check.note'],
     ['.doc .fields=doc.title,.doc.body~', '.doc .fields=doc.title,doc.body~'],
+    ['.task .fields:doc.title,doc.body', '.task .fields=doc.title,doc.body'],
+    ['.fields(doc.title,doc.body) .task', '.fields=doc.title,doc.body .task'],
+    ['.house_file{} .limit(500)', '.house_file .limit=500'],
+    ['.task .limit:500', '.task .limit=500'],
+    ['.task .order:-created.at', '.task .order=-created.at'],
+    ['.sort=created.at:desc', '.order=-created.at'],
+    ['.order=tool_refusal.at:asc', '.order=tool_refusal.at'],
+    ['.task !.assignee', '.task !assignee'],
+    ['.task ?.doc', '.task ?doc'],
+    ['.task !.@yaks/model:cost', '.task !@yaks/model:cost'],
+    ['.meeting?doc', '.meeting&?doc'],
+    ['.meeting?@yaks/model:doc', '.meeting&?@yaks/model:doc'],
+    ['-.created', '-created'],
+    ['+!.created', '+!created'],
+    ['+.doc.title=$x', '+doc.title=$x'],
+    ['.web.url~cloudflare', '.web.url~=cloudflare'],
+    ['doc.title~copy', '.doc.title~=copy'],
+    ['.doc.title~a,b', '.doc.title~=a,b'],
+    ['.comments!.doc.title~x', '.comments!.doc.title~=x'],
   ]
 ) {
   test(`${q} reads as ${means}`, () => assertEquals(parse(q), parse(means)))
@@ -294,7 +313,6 @@ refused([
   ['!task.status=open,done', 'Try q: ".task.status!=open,done"'],
   ['!doc.title~=cake', 'a ! marks a name alone, as in !doc.title'],
   ['.app{name:', 'a property is queried as .app.<prop>=<value>'],
-  ['house_file{} .limit(500)', 'Try q: ".house_file .limit=500"'],
   [
     '$photo .wedding_photo; $face .face.photo=$photo.wedding_photo.blob .limit=2',
     'separates the bundles of a batch',
@@ -305,7 +323,6 @@ refused([
   ['?app .order=.num', '.order=.num: .order takes a property as comp.prop'],
   ['.order=-.num', '(.order=-created.at, .order=entity.num)'],
   ['.order=', 'or a ranking (hot; search with words; similar with .near)'],
-  ['.sort=created.at:desc', 'is written .order=-created.at'],
   ['.take=all', '.limit takes a whole number: .limit=200'],
   [
     '.attachment.group .group=attachment.group .count',
@@ -322,7 +339,6 @@ refused([
   ['.distinct=face.photo,entity', 'write .fields=face.photo,entity'],
   ['.tally=face.photo,entity', 'write .fields=face.photo,entity'],
   ['.tool_refusal.at:desc', 'is written .order=-tool_refusal.at'],
-  ['.order=tool_refusal.at:desc', 'is written .order=-tool_refusal.at'],
   ['.tally=.filed.project', 'with no leading dot: .tally=filed.project'],
   ['.distinct=filed.', '.distinct=filed.project'],
   ['.doc .fields>doc.title', 'Try q: ".doc .fields=doc.title"'],
@@ -332,8 +348,8 @@ refused([
   ['.task .limit>5', 'Try q: ".task .limit=5"'],
   // and a second refusal past the first correction is placed in the fixed query
   [
-    '.doc.title~cake .x{a=1,b=2}',
-    'With that fixed, q: ".doc.title~=cake .x{a=1,b=2}" still fails:\nnot a clause: .x{a=1; a property is queried as .x.<prop>=<value> (character 18)\n.doc.title~=cake .x{a=1,b=2}\n                 ^',
+    '.doc.title^cake .x{a=1,b=2}',
+    'With that fixed, q: ".doc.title=cake .x{a=1,b=2}" still fails:\nnot a clause: .x{a=1; a property is queried as .x.<prop>=<value> (character 17)\n.doc.title=cake .x{a=1,b=2}\n                ^',
   ],
   // an operator with spaces around it is refused with the clause it was part of
   [
@@ -553,9 +569,12 @@ test('refusals', () => {
 refused([
   [
     '.task (.doc.title^cake | .doc.title~pie) .limit=5',
-    'Try q: ".task (.doc.title=cake | .doc.title~=pie) .limit=5"',
+    'Try q: ".task (.doc.title=cake | .doc.title~pie) .limit=5"',
   ],
-  ['.task .fields:doc.title', 'Try q: ".task .fields=doc.title"'],
+  // an operator the grammar lacks is never read as one that asks another thing
+  ['.doc.title!~cake', 'No operator leaves out a substring'],
+  ['.doc.title*=cake', 'Try q: ".doc.title~=cake"'],
+  ['?doc[x]', 'Try q: "?doc"'],
   [
     '.task.status=open, .doc.title^cake',
     'Try q: ".task.status=open, .doc.title=cake"',
@@ -567,12 +586,11 @@ refused([
   ['.task .cake/recipes', `Try q: ${JSON.stringify('.task ".cake/recipes"')}`],
 ])
 
-// A `~` short of its `=` is refused with the match it meant.
+// A `~` with nothing after it, or inside braces, is refused with the match it
+// meant.
 for (
   let [token, meant] of [
     ['.doc.title~', '.doc.title~='],
-    ['.web.url~cloudflare', '.web.url~=cloudflare'],
-    ['doc.title~copy', '.doc.title~=copy'],
     ['.deploy{message~"Saved a minute"}', '.deploy.message~="Saved a minute"'],
   ]
 ) {
@@ -630,15 +648,9 @@ refused(
     ['.assignee!=', '.assignee'],
     ['.assignee=', '!assignee'],
     ['created.at=', '!created.at'],
-    ['!.assignee', '!assignee'],
-    ['?.doc', '?doc'],
-    ['-.created', '-created'],
-    ['+!.created', '+!created'],
-    ['+.doc.title=$x', '+doc.title=$x'],
     ['.refs=', '!refs'],
     ['.doc{title}', '.doc.title'],
     ['.app.name{x=1}', '.app.name.x=1'],
-    ['.meeting?doc', '.meeting&?doc'],
   ].map(([old, now]): [string, string] => [
     `.task ${old}`,
     `${old} is written ${now}`,
@@ -779,9 +791,7 @@ for (
 }
 
 refused([
-  ['!.@yaks/model:cost', 'is written !@yaks/model:cost'],
   ['?@yaks/model:cost[x]', 'not a clause'],
-  ['.meeting?@yaks/model:doc', 'is written .meeting&?@yaks/model:doc'],
 ])
 
 // An inbox asks after every thread it holds in one line, thousands of ids
@@ -793,4 +803,28 @@ test('a long any-of list reads in one pass', () => {
   assertEquals(parse(`.entity.eid=${ids}`), and(eq('entity.eid', list(...ids))))
   let ms = performance.now() - t
   assert(ms < 1000, `read 20000 ids in ${Math.round(ms)}ms`)
+})
+
+// A refusal report keeps only the summary, so each names its own mistake.
+test('a refusal summary says which spelling was wrong, and none of the value', () => {
+  let said = [
+    '.doc{title}',
+    '!doc.title=cake',
+    '.doc.title:desc',
+    '.doc.title^cake',
+    '.doc.title*=cake',
+    '.doc.title!~cake',
+    '.doc.title=',
+    'doc!',
+    '?doc[cake]',
+  ].map((q) => {
+    try {
+      parse(q)
+    } catch (e) {
+      return (e as { summary: string }).summary
+    }
+    throw new Error(`${q} was read`)
+  })
+  assertEquals(new Set(said).size, said.length)
+  assert(!said.some((s) => s.includes('cake')))
 })

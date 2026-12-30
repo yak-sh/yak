@@ -275,8 +275,11 @@ reads as no clause at all; an edge is an entity, read as a row
 (`.cites&.edge.from=T-1`). `retired(parse(q))` lists the retired spellings a
 query was written in, so a door can note who still sends them. `!=` requires a
 value. If you write `.comp.prop!=`, the refusal suggests `.comp.prop` to test
-presence. The forms `.p=` and `!.p` throw with the accepted spelling. An empty
-query has a `never` clause, which selects nothing.
+presence. The form `.p=` throws with the accepted spelling. A spelling that can
+mean only one thing reads as it: `!.p` as `!p`, `.p~v` as `.p~=v`, `.a?b` as
+`.a&?b`, `.a{}` as `.a`, `.fields:a.b` and `.fields(a.b)` as `.fields=a.b`, and
+`.order=a.b:desc` as `.order=-a.b`. An empty query has a `never` clause, which
+selects nothing.
 
 Parsed ASTs are frozen throughout and cached by query string and strictness.
 Treat them as immutable; construct a different AST with builders or `map()`.
