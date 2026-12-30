@@ -25,6 +25,11 @@ import {
 } from './edit.ts'
 import { type Ask, type Feature, met, pagesRead } from './feature.ts'
 
+// The longest reply a sitting asks for. An agent building an app writes whole
+// files in one reply, and a request's deadline is sized by this (./attempt.ts
+// `limited`): at 2,000 tokens it was two minutes, which such a reply outlasts.
+let OUTPUT = 20_000
+
 /** What a door hands an agent, and its tools really called. */
 export type ConnectedDoor = {
   kind?: 'connected'
@@ -272,7 +277,7 @@ export let sit = async (o: {
       say: o.ask.say,
       chosen: (actions) => needs.every((need) => met(need, actions)),
       requests: o.requests ?? 6,
-      output: o.output ?? 2000,
+      output: o.output ?? OUTPUT,
     })
     let shown = await fingerprint(opening)
     o.keep?.(shown, opening)
@@ -333,7 +338,7 @@ export let sit = async (o: {
       // Room for the door's whole tool list, so the harness writes no
       // summary over a sitting of a few requests.
       window: o.window ?? 200_000,
-      output: o.output ?? 2000,
+      output: o.output ?? OUTPUT,
     },
     more: tools,
     model,
