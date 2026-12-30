@@ -188,3 +188,17 @@ test('a resend carries its key on, and an unnamed one carries none', () => {
   assertEquals(sent('once'), { [IDEMPOTENCY]: 'once' })
   assertEquals([sent(), sent('')], [{}, {}])
 })
+
+test('a misspelling the parser reads keeps its whole value from a page', () => {
+  for (
+    let [page, means] of [
+      ['.app&.doc.title~two%20words', '.app&.doc.title~="two words"'],
+      ['.app&.fields:%20doc.title', '.app&.fields=doc.title'],
+      [
+        '.app&.fields(doc.title,%20doc.body)',
+        '.app&.fields=doc.title,doc.body',
+      ],
+      ['.app&.limit(9)', '.app&.limit=9'],
+    ]
+  ) assertEquals(parse(lined(page)), parse(means), page)
+})

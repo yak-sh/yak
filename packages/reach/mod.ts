@@ -205,8 +205,11 @@ let aggOf = (line: string) =>
   segsOf(line).map(firstWord).find((w) => AGGS.includes(w))
 
 let limitOf = (line: string) =>
-  Number(segsOf(line).find((s) => /^\.?limit=/.test(s))?.split('=')[1]) ||
-  undefined
+  Number(
+    segsOf(line).map((s) => /^\.?limit[=:(]\s*(\d+)/.exec(s)?.[1]).find(
+      Boolean,
+    ),
+  ) || undefined
 
 // Does this line ask for every component? `*` is a directive in the grammar
 // (@yaks/query), not a word cut out of the line, so this asks the parser

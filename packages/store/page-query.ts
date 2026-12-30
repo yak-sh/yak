@@ -11,8 +11,9 @@ let RIDERS: Record<string, string> = {
 }
 
 // Where a segment's name ends and its value begins: the operators the grammar
-// knows, longest first, so `!=` is not read as `!`.
-let OPERATOR = /^([A-Za-z_.\-[\]][A-Za-z0-9_.\-[\]]*)(!=|~=|<=|>=|<|>|=)/
+// knows, longest first, so `!=` is not read as `!`. A lone `~` is read as `~=`
+// by the parser, so its value is kept whole here too.
+let OPERATOR = /^([A-Za-z_.\-[\]][A-Za-z0-9_.\-[\]]*)(!=|~=|<=|>=|<|>|=|~)/
 
 // One value, as the page wrote it. A page builds its own line, so a value may
 // be escaped (`search()` escapes what it is given) or plain (a filter typed
@@ -110,7 +111,7 @@ export let lined = (search: string, tokenize = lex): string =>
       // Contains (`~=`) reads its value as one literal, commas and all.
       let value = plain(seg.slice(m[0].length))
       return `${RIDERS[m[1]] ?? m[1]}${m[2]}${
-        m[2] == '~=' ? glued(value) : members(value)
+        m[2].startsWith('~') ? glued(value) : members(value)
       }`
     }),
   )

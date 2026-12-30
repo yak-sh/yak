@@ -44,6 +44,9 @@ export type Cut = { after?: string; left?: number; ids?: true }
 
 let cutOf = (row: Row) => (row as Row & { $page?: Cut }).$page
 
+// A window clause in any spelling the parser reads as one (./parse.ts).
+let WINDOW = /^\.(?:(?:limit|take|after)=|limit[:(]\s*\d)/
+
 /** Every row a tool's query asks for: an answer the Store read budget cut
  * ({@link Cut}) is read on from its last row, at the size that fit, until its
  * `.limit` or its last match. Where a row is too wide to send at all, the
@@ -65,6 +68,14 @@ let cutOf = (row: Row) => (row as Row & { $page?: Cut }).$page
  * let rows = await everyPage(read, '.app .limit=9')
  * equal(rows.map((r) => r.entity.eid), ['a', 'b', 'c'])
  * equal(sent, ['.app .limit=9', '.app&.limit=2&.after=b'])
+ *
+ * // A limit in another spelling is replaced too.
+ * pages = [[{ entity: { eid: 'a' } }, {
+ *   entity: { eid: '$said' },
+ *   $page: { after: 'a', left: 1 },
+ * }], [{ entity: { eid: 'b' } }]]
+ * await everyPage(read, '.app .limit(2)')
+ * equal(sent.at(-1), '.app&.limit=1&.after=a')
  * ```
  */
 export let everyPage = async <R extends Row>(
@@ -75,7 +86,7 @@ export let everyPage = async <R extends Row>(
   let first = page.map(cutOf).find((cut) => cut)
   if (!first) return page
   let found = (page: R[]) => page.filter((r) => r.entity.eid != '$said')
-  let rest = tokens(bareLine(query)).filter((c) => !/^\.(limit|after)=/.test(c))
+  let rest = tokens(bareLine(query)).filter((c) => !WINDOW.test(c))
   let left = (first.left ?? Infinity) + found(page).length
   let rows: R[] = []
   let size = Infinity
