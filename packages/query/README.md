@@ -299,7 +299,8 @@ equal(
   (await throws(() => parse('.task.status=open, done'))) instanceof SyntaxError,
   true,
 )
-equal((await throws(() => parse('!.task'))) instanceof SyntaxError, true)
+equal(parse('!.task'), parse('!task'))
+equal((await throws(() => parse('.doc.title='))) instanceof SyntaxError, true)
 equal(Object.isFrozen(parse('.task').clauses[0]), true)
 ```
 

@@ -259,6 +259,11 @@ for (
     ['.fields(doc.title,doc.body) .task', '.fields=doc.title,doc.body .task'],
     ['.house_file{} .limit(500)', '.house_file .limit=500'],
     ['.task .limit:500', '.task .limit=500'],
+    ['.task .limit: 5 cake', '.task .limit=5 cake'],
+    ['.fields(doc.title, doc.body) .task', '.fields=doc.title,doc.body .task'],
+    ['.fields: doc.title .limit( 5 )', '.fields=doc.title .limit=5'],
+    ['.order(created.at desc)', '.order=-created.at'],
+    ['.order:created.at:desc', '.order=-created.at'],
     ['.task .order:-created.at', '.task .order=-created.at'],
     ['.sort=created.at:desc', '.order=-created.at'],
     ['.order=tool_refusal.at:asc', '.order=tool_refusal.at'],
@@ -573,6 +578,7 @@ refused([
   ],
   // an operator the grammar lacks is never read as one that asks another thing
   ['.doc.title!~cake', 'No operator leaves out a substring'],
+  ['.doc.title!~"two words"', '.doc.title~="two words" finds the rows'],
   ['.doc.title*=cake', 'Try q: ".doc.title~=cake"'],
   ['?doc[x]', 'Try q: "?doc"'],
   [

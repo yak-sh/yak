@@ -576,9 +576,12 @@ let RIDER = /^(?:\.edges!?|\.?edges(?:\[.*\]!?|\.(?:peers|limit)=.*))$/s
 
 // A directive whose value follows a colon or sits in parentheses. A colon also
 // joins a package to its component (`.order:line`), so after `order` it is read
-// this way only before a `-`, which no component name starts with.
+// this way only before a space, a `-`, or a value that ends in its direction.
 let TOLD =
-  /^\.(?=fields[:(]|limit[:(]\d|order(?::-|\())(fields|limit|order)(?::(.+)|\(([^()]+)\))$/s
+  /^\.(?=fields[:(]|limit[:(]\s*\d|order(?::[\s-]|:.+:(?:asc|desc)$|\())(fields|limit|order)(?::(.*\S)|\(([^()]*\S)\s*\))$/s
+// The same, still open: the space after it belongs to its value.
+let TELLING = /^\.(?:fields|limit|order):\s*$/
+let CALLED = /^\.(?:fields|limit|order)$/
 
 // One token to the clauses it contributes, or null when it is not a clause at
 // all (a bare word) — which the caller reads as a text term. A directive is one
@@ -631,7 +634,10 @@ export let parseDot = (
   let told = aliases && token.match(TOLD)
   if (told) {
     let [, name, labelled, called] = told
-    return parseDot(`.${name}=${labelled ?? called}`, opts)
+    let said = (labelled ?? called).trim()
+      .replace(/\s*,\s*/g, ',')
+      .replace(/\s+(asc|desc)$/i, ':$1')
+    return parseDot(`.${name}=${said}`, opts)
   }
   let marked = sigil(token, opts)
   if (marked) return marked
@@ -981,7 +987,7 @@ export let bareLine = (line: string): string =>
 // Keep the quoted value of a misspelled contains predicate together so the
 // parser can show the corrected clause.
 let SHORT_CONTAINS = new RegExp(
-  `(?:^|[(&|\\s])\\.?${WORD}(?:\\{[\\w$]+)?~$`,
+  `(?:^|[(&|\\s])\\.?${WORD}(?:\\{[\\w$]+)?!?~$`,
 )
 
 // The token split: whitespace and `&` both end a token; a quoted run is one
@@ -1029,15 +1035,17 @@ let lexed = (q: string, commas = false): Token[] => {
     ) {
       quote = c
       cur += c
-    } else if (c == '(' && !cur) {
+    } else if (c == '(' && (!cur || CALLED.test(cur))) {
       depth = 1
-      cur = c
+      cur += c
     } else if (c == '[' && PATH.test(cur)) {
       bracket = true
       cur += c
     } else if (c == '|') {
       emit(i)
       out.push({ text: c, at: i })
+    } else if (/\s/.test(c) && TELLING.test(cur)) {
+      cur += c
     } else if (c == '&' || /\s/.test(c)) {
       emit(i)
     } else cur += c
