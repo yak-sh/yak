@@ -196,6 +196,59 @@ test('upload admission checks the whole batch against unused browser space, and 
   }
 })
 
+test('a sandboxed page skips browser locks and persistence but still uploads', async () => {
+  let { ask } = fixtures()
+  let locked = 0, estimated = 0, persisted = 0
+  let previousOrigin = globalThis.origin
+  let previousNavigator = globalThis.navigator
+  Object.defineProperty(globalThis, 'origin', {
+    configurable: true,
+    value: 'null',
+  })
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      locks: {
+        request: () => {
+          locked++
+          return Promise.reject(new Error('Locks access denied'))
+        },
+      },
+      storage: {
+        estimate: () => {
+          estimated++
+          return Promise.reject(new Error('Storage access denied'))
+        },
+        persist: () => {
+          persisted++
+          return Promise.reject(new Error('Storage access denied'))
+        },
+      },
+    },
+  })
+  let queue = uploads({
+    ...disk(),
+    scope: 'sandboxed-photos',
+    ask,
+  })
+  try {
+    let ids = await queue.add([photo(1)])
+    let rows = await until(queue, (rows) => complete(rows) == 1)
+    equal(rows.map((row) => row.entity.eid), ids)
+    equal([locked, estimated, persisted], [0, 0, 0])
+  } finally {
+    queue.close()
+    Object.defineProperty(globalThis, 'origin', {
+      configurable: true,
+      value: previousOrigin,
+    })
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: previousNavigator,
+    })
+  }
+})
+
 test('a photo batch resumes after reopening halfway, then after an offline interval', async () => {
   let { server, ask } = fixtures()
   let opts = disk()

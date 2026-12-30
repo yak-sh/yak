@@ -166,10 +166,12 @@ export let uploadQueue = (
   let online = opts.online ?? (() => globalThis.navigator?.onLine !== false)
   let visible = opts.visible ??
     (() => globalThis.document?.visibilityState != 'hidden')
-  let locks = opts.locks ?? globalThis.navigator?.locks
+  let walled = globalThis.origin == 'null'
+  let locks = opts.locks ?? (walled ? undefined : globalThis.navigator?.locks)
   let report = opts.report ??
     ((error: unknown) => caught(error, 'upload queue'))
-  let storage = opts.storage ?? globalThis.navigator?.storage
+  let storage = opts.storage ??
+    (walled ? undefined : globalThis.navigator?.storage)
   let broadcast = opts.broadcast ??
     ((name: string) =>
       globalThis.document && globalThis.BroadcastChannel
