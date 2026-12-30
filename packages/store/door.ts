@@ -26,10 +26,14 @@ import {
   ambient,
   apart,
   elapsed,
+  GATE,
   heard,
   HEAVIEST,
   heavy,
+  HELD,
   hop,
+  outside,
+  WAITS,
   writing,
 } from '@yaks/workerd/hops'
 import {
@@ -113,6 +117,49 @@ let metered = async (
     if (value != null && /^\d+$/.test(value)) hop(name, Number(value))
   }
   return res
+}
+
+/** How long a store holds a read, in ms, before its caller logs the query. */
+export let SLOW_READ = 1_000
+
+/** `send`, a read of store `name`, logged with its query, values hidden, when
+ * the store took {@link SLOW_READ} or more over it. Only the caller can say so:
+ * a store's clock stands still while it computes, so a read that ran alone
+ * there took no time by its own account (T-12722). `queued_ms` is what the
+ * read waited behind the store's other work and does not count toward slow;
+ * a read its caller gave up on has no answer to say it, and is logged as
+ * unanswered. */
+export let slowRead = async (
+  name: string,
+  req: Request,
+  send: () => Promise<Response>,
+  now: () => number = Date.now,
+  log: (said: string, detail: Record<string, unknown>) => void = (
+    said,
+    detail,
+  ) => console.info(said, detail),
+): Promise<Response> => {
+  let from = now(), res: Response | undefined
+  try {
+    return res = await send()
+  } finally {
+    let ms = now() - from
+    let said = (header: string) => res?.headers.get(header) ?? undefined
+    let queued = outside(said(HELD) ?? null, ms)[GATE] ?? 0
+    if (ms - queued >= SLOW_READ) {
+      log('yak store slow read', {
+        store: name,
+        asked: maskPath(new URL(req.url)).slice(0, 512),
+        branch: req.headers.get(BRANCH) ?? undefined,
+        ms,
+        queued_ms: queued,
+        answered: !!res,
+        rows: said('x-yak-rows'),
+        wake_ms: said('x-yak-wake'),
+        waits: said(WAITS),
+      })
+    }
+  }
 }
 
 /** Anything a request can be handed to: a service binding, or a part of this
@@ -356,7 +403,10 @@ export let doorOf = (
     let read = req.method == 'GET' || req.method == 'HEAD'
     return metered(
       name == PLATFORM_STORE ? 'directory_wait' : STORE_WAIT,
-      () => read ? send(req) : writing(name, () => send(req)),
+      () =>
+        read
+          ? slowRead(name, req, () => send(req))
+          : writing(name, () => send(req)),
       asked(name, req),
     )
   }, VOUCH)
