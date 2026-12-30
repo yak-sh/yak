@@ -71,7 +71,19 @@ export let following = ({
     let q = operatorReading({ space, open, ...asked })
     let r = await read(`${at}/query?q=${encodeURIComponent(q)}`)
     let got = r.ok ? readingOf(await r.json() as Bundle[]) : undefined
-    if (!got) throw new Error('Your conversation could not be read.')
+    if (!got) {
+      // Keep the read's own status and ray in the shell report, not the
+      // query or response bytes. The report POST has a different ray.
+      let ray = r.headers.get('cf-ray')?.match(
+        /^([0-9a-f]{16})(?:-[a-z]{3})?$/i,
+      )?.[1]
+      let answer = r.ok ? 'no operatorReading row' : 'HTTP error'
+      throw Object.assign(new Error('Your conversation could not be read.'), {
+        cause: `Operator query: HTTP ${r.status}, ${answer}${
+          ray ? `, ray ${ray}` : ''
+        }`,
+      })
+    }
     return got
   }
   let reads = rereading(async () => {

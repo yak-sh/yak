@@ -92,3 +92,39 @@ test('the reply as written is told as it grows, and once it ends', async () => {
   r.drop()
   equal(r.got.slice(2), ['typing He', 'typing Hello', 'typing ', 'offline'])
 })
+
+test('a failed conversation read reports its status and ray without its contents', async () => {
+  let at = 'https://yaks.app/manage/s/operator'
+  for (
+    let [response, cause] of [
+      [
+        Response.json([{ doc: { body: 'private conversation' } }], {
+          headers: { 'cf-ray': 'a71d3dca5d763443-ORD' },
+        }),
+        'Operator query: HTTP 200, no operatorReading row, ray a71d3dca5d763443',
+      ],
+      [
+        new Response('private reply', {
+          status: 503,
+          headers: { 'cf-ray': 'not a ray' },
+        }),
+        'Operator query: HTTP 503, HTTP error',
+      ],
+    ] as const
+  ) {
+    let error = await new Promise<Error>((trouble) => {
+      following({
+        at,
+        space: 'S',
+        open: 'private conversation id',
+        heard: { trouble },
+        graph: () => {
+          throw new Error('A failed read must not start a watch')
+        },
+        read: () => Promise.resolve(response),
+      })
+    })
+    equal(error.message, 'Your conversation could not be read.')
+    equal(error.cause, cause)
+  }
+})
