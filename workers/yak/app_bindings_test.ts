@@ -132,7 +132,7 @@ let fixture = async (vault = false) => {
     failedFile: '',
     readFailure: 'private file error',
     objects: new Set<string>(),
-    scripts: new Set<string>(),
+    scripts: new Map<string, string[]>(),
     beforeCreate: undefined as (() => Promise<unknown>) | undefined,
     beforeUploadReply: undefined as (() => Promise<unknown>) | undefined,
   }
@@ -185,7 +185,7 @@ let fixture = async (vault = false) => {
       state.beforeUploadReply = undefined
       await before?.()
       uploads.push(body)
-      state.scripts.add(path)
+      state.scripts.set(path, body.tags ?? [])
       result = { version_id: `worker-${uploads.length}` }
     } else if (method == 'POST') {
       let before = state.beforeCreate
@@ -212,6 +212,15 @@ let fixture = async (vault = false) => {
       // An uploaded script's secrets: names only, and none set here.
       if (path.endsWith('/secrets') && state.scripts.has(path.slice(0, -8))) {
         return Response.json({ success: true, result: [] })
+      }
+      // The namespace's scripts that wear a tag (`?tags=a:yes`).
+      if (path.endsWith('/scripts')) {
+        let [tag] = (url.searchParams.get('tags') ?? '').split(':')
+        return Response.json({
+          success: true,
+          result: [...state.scripts].filter(([, tags]) => tags.includes(tag))
+            .map(([at]) => ({ id: at.split('/scripts/')[1] })),
+        })
       }
       if (path == '/d1/database') {
         return Response.json({

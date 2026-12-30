@@ -37,7 +37,13 @@ import { FORM } from '@yaks/forms/routes'
 import type { App, Shown, Space } from '@yaks/platform/directory-types'
 import { background, caught, defect } from '@yaks/workerd/defects'
 import { carried } from './app-worker-modules.ts'
-import { drop, hasAppAccount, type Module } from '@yaks/cloudflare/app-scripts'
+import {
+  drop,
+  hasAppAccount,
+  type Module,
+  scriptsTagged,
+} from '@yaks/cloudflare/app-scripts'
+import { previewsTag } from '@yaks/platform/names'
 import { grantee } from './app-worker-run.ts'
 import { upload } from './app-worker-upload.ts'
 import {
@@ -86,6 +92,7 @@ import {
   entered,
   linkFor,
   linkMount,
+  linkTag,
   outside,
   type PreparedPreview,
   previewHome,
@@ -231,6 +238,8 @@ export type PreviewHost<E extends PreviewEnv> = {
     who: Who,
   ) => Promise<Response | null>
   storeApi: StoreApi<E>['storeApi']
+  /** waits for the script just uploaded for `app` to answer */
+  answering: (env: E, space: Space, app: App) => Promise<void>
   /** what the app's worker answers */
   ran: (
     env: E,
@@ -270,6 +279,11 @@ export type AppPreviews<E> = {
     read: (path: string) => Promise<Uint8Array | null>,
   ) => Promise<void>
   unbranched: (env: E, space: Space, app: App, d: AppDraft) => Promise<void>
+  unscripted: (
+    env: E,
+    app: App,
+    d: Pick<AppDraft, 'eid' | 'by'>,
+  ) => Promise<void>
   buildPreview: (env: E, work: PreviewWork) => Promise<PreparedPreview>
   watching: (env: E, space: Space, app: App, person?: string | null) => Tell
   linkOf: (
@@ -390,9 +404,11 @@ let previewing = (
   mount: string,
   branch: number | null,
   shows: Shown,
-  worker = false,
+  state?: Built,
 ): App => {
-  let script = worker ? scriptOf(app.eid, link) : undefined
+  let script = state?.worker
+    ? state.script ?? scriptOf(app.eid, link)
+    : undefined
   return {
     ...app,
     ...branch != null ? { branch } : {},
@@ -644,7 +660,23 @@ export let appPreviews = <E extends PreviewEnv>(
       await dropBranch(host.store(env, space, app), d.branch)
     }
     if (hasAppAccount(env)) {
+      // The script its states shared before each worker had its own, untagged.
       await drop(env, scriptOf(app.eid, linkFor(app, d)), true)
+    }
+    await unscripted(env, app, d)
+  }
+
+  /** The scripts of a closed draft's link let go of. The link from before each
+   * draft had its own serves the next draft too, whose states may run them. */
+  let unscripted = async (
+    env: E,
+    app: App,
+    d: Pick<AppDraft, 'eid' | 'by'>,
+  ) => {
+    let link = linkFor(app, d)
+    if (link != d.eid || !hasAppAccount(env)) return
+    for (let script of await scriptsTagged(env, linkTag(link))) {
+      await drop(env, script, true)
     }
   }
 
@@ -766,8 +798,9 @@ export let appPreviews = <E extends PreviewEnv>(
     let secrets = modules ? await host.connected(ctx.env, app) : {}
     let worker = modules &&
       await fingerprint(modules, config, Object.keys(secrets))
+    let script = worker ? scriptOf(app.eid, link, worker) : undefined
     carrying?.('preview_carry')
-    if (modules && worker != was?.worker) {
+    if (modules && script && script != was?.script) {
       if (!hasAppAccount(ctx.env)) {
         throw refuse(
           'unavailable',
@@ -778,18 +811,27 @@ export let appPreviews = <E extends PreviewEnv>(
       let send = () =>
         upload(
           ctx.env,
-          scriptOf(app.eid, link),
+          script,
           modules,
           config,
           [],
           undefined,
           secrets,
+          [previewsTag(app.eid), linkTag(link)],
         )
       await previewStage(ctx, 'worker_upload', send)
+      // Its pages ask for it once it answers, as a release's do.
+      await previewStage(
+        ctx,
+        'worker_start',
+        () =>
+          host.answering(ctx.env, space, { ...app, script, worker: script }),
+      )
     }
     ctx.doing?.('the draft preview files are being published')
     let record: Built = {
       worker,
+      ...script ? { script } : {},
       previous,
       ...frontend ? { frontend: bound } : {},
     }
@@ -1143,7 +1185,7 @@ export let appPreviews = <E extends PreviewEnv>(
       return state &&
         previewing(space, app, link, source, mount, null, {
           version: release.version,
-        }, !!state.worker)
+        }, state)
     }
     // A closed draft's link shows what was released, which the app already
     // serves built: its release's files and its own worker. Building that
@@ -1227,7 +1269,7 @@ export let appPreviews = <E extends PreviewEnv>(
       mount,
       branch,
       { draft: of.eid },
-      !!state.worker,
+      state,
     )
     let after = !beside && branch != null && state.previous !== undefined &&
       !!state.worker
@@ -1877,6 +1919,7 @@ export let appPreviews = <E extends PreviewEnv>(
     branches,
     branchWords,
     unbranched,
+    unscripted,
     buildPreview,
     watching,
     linkOf,

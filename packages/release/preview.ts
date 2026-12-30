@@ -358,15 +358,30 @@ export let stateOf = (
  * preview needs, fivefold (bug 8afb4151). */
 export let SETTLE = 3_000
 
-/** The worker a link's states run in, where one has a worker. */
+/** The script one worker of a link runs as, named for the link and the
+ * worker's fingerprint. Each worker has its own, as each release does:
+ * Cloudflare answers with a replaced script's old code for a while after it
+ * confirms an upload, so a draft's new state showed its old page (bug
+ * da85ef3e). Without a `worker`, the one script a link's states shared before
+ * that, which states built then still run. */
 /// scriptOf('a1', 'd1') -> 'app-a1-preview-d1'
-export let scriptOf = (app: string, link: string): string =>
-  `app-${app}-preview-${link}`
+/// scriptOf('a1', 'd1', 'f1') == scriptOf('a1', 'd1', 'f1') -> true
+/// scriptOf('a1', 'd1', 'f1') == scriptOf('a1', 'd1', 'f2') -> false
+/// scriptOf('a1', 'd1', 'f1') == scriptOf('a1', 'd2', 'f1') -> false
+export let scriptOf = (app: string, link: string, worker?: string): string =>
+  `app-${app}-preview-${worker ? derivedEid(`${link}|${worker}`) : link}`
+
+/** The tag every script of one link wears, to be found by. */
+/// linkTag('d1') -> 'preview-d1'
+export let linkTag = (link: string): string => `preview-${link}`
 
 /** What a built state says of itself beside its index. A missing previous
  * source identifies an older build whose branch was prepared with its files. */
 export type Built = {
   worker: string | null
+  /** The script `worker` runs as, none in a state built when a link's states
+   * shared one ({@link scriptOf}). */
+  script?: string
   previous?: string | null
   /** Release-only config sections skipped by a frontend-only draft. */
   frontend?: string[]

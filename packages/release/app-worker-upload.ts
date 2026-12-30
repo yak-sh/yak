@@ -35,6 +35,7 @@ export let preparedWorker = (
   typed: Record<string, string>,
   script?: { migration_tag?: string; named_handlers?: { name: string }[] },
   owner?: { script_name: string; dispatch_namespace: string },
+  tags: string[] = [],
 ): {
   metadata: ReturnType<typeof metadata> & { tags: string[] }
   entry: string
@@ -54,7 +55,7 @@ export let preparedWorker = (
   ]
   let tunneled = (config.vpc_services ?? []).map((v) => v.binding)
   return {
-    metadata: { ...settings, tags: [WRAP] },
+    metadata: { ...settings, tags: [WRAP, ...tags] },
     entry: shim(config.main, tunneled, config.ai?.binding, typed) +
       retirementExports(archives),
     result: { retired, archives, tag: settings.migrations?.new_tag ?? tag },
@@ -72,7 +73,7 @@ export let NEEDS_TOKEN: string =
   'the worker is not'
 
 /** Upload an app's worker with its bindings and secrets, wrapped in the
- * platform's own module. */
+ * platform's own module, and wearing `tags` to be found by. */
 export let upload = async (
   env: AppAccount,
   store: string,
@@ -81,6 +82,7 @@ export let upload = async (
   bound: Bound[] = [],
   durableOwner?: string,
   secrets: Record<string, string> = {},
+  tags: string[] = [],
 ): Promise<Uploaded> => {
   let { worker, result } = await uploadScript(
     env,
@@ -97,6 +99,7 @@ export let upload = async (
         durableOwner
           ? { script_name: durableOwner, dispatch_namespace: namespace(env) }
           : undefined,
+        tags,
       ),
   )
   return { worker, ...result }

@@ -57,17 +57,25 @@ await act({ do: 'key', connection: hub, key: 'sk-hub' })
 
 // Cloudflare's scripts, each with the secrets it was uploaded or set with.
 let scripts = new Map<string, Record<string, string>>()
+let tagged = new Map<string, string[]>()
 let cloudflare = async (input: RequestInfo | URL, init?: RequestInit) => {
   let req = new Request(input, init)
   let [, name, tail = ''] = /\/scripts\/([^/?]+)(?:\/([^?]*))?/.exec(req.url) ??
     []
   let answer = (result: unknown) => Response.json({ success: true, result })
-  if (!name) return answer({})
+  if (!name) {
+    let [tag] = (new URL(req.url).searchParams.get('tags') ?? '').split(':')
+    return answer(
+      [...tagged].filter(([, tags]) => tags.includes(tag))
+        .map(([id]) => ({ id })),
+    )
+  }
   let held = scripts.get(name)
   if (!tail && req.method == 'PUT') {
-    let { bindings } = JSON.parse(
+    let { bindings, tags } = JSON.parse(
       await ((await req.formData()).get('metadata') as File).text(),
     )
+    tagged.set(name, tags)
     scripts.set(name, {
       ...held,
       ...Object.fromEntries(
@@ -78,6 +86,11 @@ let cloudflare = async (input: RequestInfo | URL, init?: RequestInit) => {
     return answer({ id: name, deployment_id: 'dep-1' })
   }
   if (!held) return new Response(null, { status: 404 })
+  if (!tail && req.method == 'DELETE') {
+    scripts.delete(name)
+    tagged.delete(name)
+    return answer({})
+  }
   if (tail == 'secrets' && req.method == 'PUT') {
     let { name, text } = await req.json()
     held[name] = text
@@ -94,6 +107,7 @@ let was = globalThis.fetch
 globalThis.fetch = cloudflare as typeof fetch
 let steps: Record<string, string>[] = [], wants: Record<string, string>[] = []
 let names: string[] = []
+let edited: string[] = [], later: string[][] = [], released: string[] = []
 try {
   await tool('app_files', {
     app: 'notes',
@@ -121,6 +135,19 @@ try {
   await c.graph.apply([{ entity: { eid: mail }, tombstone: {} }])
   await p.settled()
   await look()
+  let edit = async (content: string) => {
+    await tool('app_files', { app: 'notes', path: 'worker.js', content })
+    await tool('app_preview', { app: 'notes', screenshot: false })
+    await p.settled()
+  }
+  await edit('export default { fetch: () => new Response("second") }')
+  edited = [...scripts.keys()]
+  mail = await asks('Later')
+  await act({ do: 'key', connection: mail, key: 'sk-later' })
+  later = [...scripts.values()].map((held) => Object.keys(held))
+  await tool('app_deploy', { app: 'notes' })
+  await p.settled()
+  released = [...scripts.keys()]
 } finally {
   globalThis.fetch = was
 }
@@ -143,4 +170,19 @@ test("an ended connection's binding leaves the draft's worker", () => {
 
 test("a connection deleted without disconnecting leaves the draft's worker too", () => {
   equal(steps[3], {})
+})
+
+test("a draft's edited worker runs as a script of its own, never over the one its pages ran", () => {
+  equal(edited.length, 2)
+  equal(edited[0], names[0])
+  ok(edited[1] != edited[0])
+})
+
+test('a connection given later reaches every worker of the draft', () => {
+  equal(later, [['LATER'], ['LATER']])
+})
+
+test("a release lets go of its draft's scripts", () => {
+  equal(released.filter((name) => name.includes('-preview-')), [])
+  equal(released.length, 1)
 })

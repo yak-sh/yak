@@ -237,6 +237,8 @@ export type Releasing = {
     dir?: string,
   ) => Promise<unknown>
   watching: (space: Space, app: App) => Tell
+  /** let go of the scripts a closed draft's previews ran */
+  unscripted: (app: App, draft: Pick<AppDraft, 'eid' | 'by'>) => Promise<void>
   copies: () => Copies
   merges: () => Merges
   /** tell a space's connected agents its views moved */
@@ -1367,6 +1369,18 @@ let published = async (
           files: [],
           at: new Date().toISOString(),
         }),
+      )
+    }
+    // The link runs the release's worker from here, not its draft's.
+    if (closing) {
+      background(
+        after(() => host.unscripted(app, closing)).catch((e) =>
+          caught(e, {
+            request: 'drop draft scripts',
+            space: space.slug,
+            app: app.slug,
+          })
+        ),
       )
     }
     let live = { ...app, version, declaration: pointer }

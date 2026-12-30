@@ -19,7 +19,7 @@ import { appStore, draftStore } from './directory.ts'
 import { retirementLetter } from './durable-retirement.ts'
 import { compiled } from './esbuild.ts'
 import { warm } from '@yaks/serving/file-reads'
-import { watching } from './preview.ts'
+import { unscripted, watching } from './preview.ts'
 import { vocabAt } from './reach.ts'
 import { meta } from './speaks.ts'
 import { byCaller, type Ctx, reacquire } from './tool.ts'
@@ -77,6 +77,7 @@ export let releaseHost = (ctx: Ctx): Releasing => {
     purger: env.PURGER,
     warm: (app, source, paths, dir) => warm(env, app, source, paths, dir),
     watching: (space, app) => watching(env, space, app),
+    unscripted: (app, draft) => unscripted(env, app, draft),
     copies: () => copies(env),
     merges: () => merges(env, ctx.dir),
     viewsMoved: (space) => viewsMoved(ctx, space),

@@ -19,6 +19,10 @@ export let PITCH = 'Build, host and share web apps.'
  * pages a commit links into as `${REPO}/commit/<sha>`. */
 export let REPO = 'https://github.com/yak-sh/yak'
 
+/** The tag every script an app's previews run wears, to be found by. */
+/// previewsTag('a1') -> 'previews-a1'
+export let previewsTag = (app: string): string => `previews-${app}`
+
 /** A space's or an app's slug. */
 export let SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
 

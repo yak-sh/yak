@@ -236,6 +236,17 @@ let named = (result: unknown) => {
   return ''
 }
 
+/** The names of the namespace's scripts that wear `tag`. */
+export let scriptsTagged = async (
+  env: AppAccount,
+  tag: string,
+): Promise<string[]> => {
+  let found = await answered(
+    await sent(env, `?tags=${encodeURIComponent(tag)}:yes`, {}),
+  ) as { id: string }[] | null
+  return (found ?? []).map(({ id }) => id)
+}
+
 // The app's worker gone, when its worker.js is (or when the app is). A
 // script that was never there is not a failure to delete.
 export let drop = async (

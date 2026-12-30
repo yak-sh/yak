@@ -8,6 +8,7 @@
  */
 import type { Attempt, Handler, Handlers } from '@yaks/effects'
 import type { Bundle, ReadTx, Taken } from '@yaks/graph'
+import { type AppAccount, hasAppAccount } from '@yaks/cloudflare/app-scripts'
 import type { ConnectionApps } from '@yaks/connections/connection-apps'
 import type {
   ConnectionEnv,
@@ -31,7 +32,7 @@ import type { Directory } from './directory.ts'
 import { waits } from './maintenance.ts'
 
 /** What the work reads of its host's settings. */
-export type ConnectionWorkEnv = ConnectionEnv & {
+export type ConnectionWorkEnv = ConnectionEnv & AppAccount & {
   CLOCK?: { now: () => number }
 }
 
@@ -48,7 +49,7 @@ export type ConnectionWorkHost<E extends ConnectionWorkEnv> =
     /** where the vault records what it erases */
     erasuresOf: (env: E, dir: Directory) => Recording | undefined
     /** the scripts an app's preview links run (@yaks/release/preview-scripts) */
-    previewScripts: (dir: Directory, app: App) => Promise<string[]>
+    previewScripts: (env: E, dir: Directory, app: App) => Promise<string[]>
   }
 
 // No handler here reads through its transaction: each has the graph.
@@ -144,8 +145,11 @@ export let connectionWorks = <E extends ConnectionWorkEnv>(
         let { space, app: live } = target
         let connections = host.ctxOf(env, undefined, graphOf(env))
         await host.rebind(env, space, live, gone, connections)
+        // Without a vault or a Cloudflare token `rebind` binds nothing, and
+        // there is no namespace to list.
+        if (!hasAppAccount(env)) return
         // A preview with no worker has no script, which `rebind` passes over.
-        for (let script of await host.previewScripts(dir, live)) {
+        for (let script of await host.previewScripts(env, dir, live)) {
           let shown = { ...live, script, worker: '' }
           await host.rebind(env, space, shown, gone, connections)
         }

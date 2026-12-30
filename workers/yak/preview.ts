@@ -9,7 +9,7 @@ import { connectedEnv } from './connections.ts'
 import { declarationOf } from './declaration.ts'
 import * as directoryPart from './directory.ts'
 import { appStore, directory } from './directory.ts'
-import { ran } from './dispatch.ts'
+import { answering, ran } from './dispatch.ts'
 import { bound, type Env } from './env.ts'
 import { compiled } from './esbuild.ts'
 import { storeApi } from './store-api.ts'
@@ -20,6 +20,7 @@ export let {
   branches,
   branchWords,
   unbranched,
+  unscripted,
   buildPreview,
   watching,
   linkOf,
@@ -47,6 +48,7 @@ export let {
   forms: async (asked) => await (await import('./forms.ts')).forms(asked),
   platformDoor: (...args) => previewDoor(...args),
   storeApi: (...args) => storeApi(...args),
+  answering: (...args) => answering(...args),
   ran: (...args) => ran(...args),
   woven: (...args) => woven(...args),
   storing: (...args) => storing(...args),

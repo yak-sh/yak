@@ -31,7 +31,9 @@ release notes, and links to it and the versions beside it. `./ui` is its card in
 the kit and style guide.
 
 `./preview-scripts` names the scripts an app's preview links run, for a host
-that binds connections to each.
+that binds connections to each. Each worker a draft is built with is a script of
+its own, tagged with its app and link, and goes when the draft is released or
+discarded.
 
 ## Compiling a release
 

@@ -17,7 +17,11 @@ import {
   purgedPrefix,
   retiringPrefix,
 } from '@yaks/blob/retirement'
-import { drop, hasAppAccount } from '@yaks/cloudflare/app-scripts'
+import {
+  drop,
+  hasAppAccount,
+  scriptsTagged,
+} from '@yaks/cloudflare/app-scripts'
 import {
   type Credential,
   eraseCredential,
@@ -41,7 +45,7 @@ import type {
   Trashed,
 } from '@yaks/platform/directory-types'
 import { apex } from '@yaks/platform/host'
-import { storeName } from '@yaks/platform/names'
+import { previewsTag, storeName } from '@yaks/platform/names'
 import { own } from '@yaks/platform/versions'
 import type { Line } from '@yaks/query'
 import { KERNEL } from '@yaks/store/meta'
@@ -202,6 +206,9 @@ export let emptied = async (
       if (v.script && v.script != app.script) await drop(host, v.script, true)
     }
     await drop(host, `app-${app.eid}-r-${(app.version ?? 0) + 1}`, true)
+    for (let script of await scriptsTagged(host, previewsTag(app.eid))) {
+      await drop(host, script, true)
+    }
   }
   await deleteBindings(host, host.meta(), app)
   await swept(host, under(space, app), app.eid, purge)
