@@ -345,9 +345,9 @@ export let roadsOf = (
  * other roads out of either land. A chart may call this after themes load. */
 export let roadLink = (from: string, to: string) => {
   if (from == to) return undefined
-  let ends = AUTHORED().find(([a, b]) =>
-    a == from && b == to || a == to && b == from
-  ) ?? neighbours(from).find((pair) => pair.includes(to))
+  let ends =
+    AUTHORED().find(([a, b]) => a == from && b == to || a == to && b == from) ??
+      neighbours(from).find((pair) => pair.includes(to))
   if (!ends) return undefined
   let road = roadOf(ends)
   let [exit, entry] = road.from == from ? road.signs : [...road.signs].reverse()
