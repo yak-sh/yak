@@ -353,6 +353,74 @@ test('ranked words are read as soon as a lane frees, not behind the decisions se
   equal((await recalled).includes('immutable files'), true)
 })
 
+test('the nearest words are read first, and the rest only where those quote too few', async () => {
+  let reads = async (distinct: number) => {
+    let said = Array.from({ length: 10 }, (_, i): Bundle => ({
+      ...input,
+      entity: { eid: `said${i}` },
+      content: { body: `attachment files ${Math.min(i, distinct - 1)}` },
+    }))
+    let asked: number[] = []
+    let note = await earlier({
+      ...g,
+      get: (ids: string[]) => (
+        asked.push(ids.length),
+          Promise.resolve(said.filter((b) => ids.includes(b.entity.eid)))
+      ),
+    } as unknown as Graph, {
+      person: 'person',
+      name: 'Ada',
+      words: 'where should attachment files live',
+      before: '2026-02-01T00:00:00Z',
+      meaning: (_, { within = '' } = {}) =>
+        Promise.resolve(
+          within.includes('Ada')
+            ? said.map((b) => ({
+              entity: b.entity.eid,
+              similarity: .9,
+              excerpt: '',
+            }))
+            : [],
+        ),
+    })
+    return { asked, quoted: note.split('attachment files').length - 1 }
+  }
+  equal(await reads(10), { asked: [6], quoted: 3 })
+  equal(await reads(2), { asked: [6, 4], quoted: 2 })
+})
+
+test('a recall that runs out reading the rest still quotes the nearest it read', async () => {
+  let time = clock(), late = Promise.withResolvers<Bundle[]>()
+  let reads = 0, failures: string[] = []
+  let recalled = earlier({
+    ...g,
+    get: () => reads++ ? late.promise : Promise.resolve([input]),
+  } as unknown as Graph, {
+    person: 'person',
+    name: 'Ada',
+    words: 'where should attachment files live',
+    before: '2026-02-01T00:00:00Z',
+    wait: 5,
+    clock: time,
+    meaning: (_, { within = '' } = {}) =>
+      Promise.resolve(
+        within.includes('Ada')
+          ? ['input', 'b', 'c', 'd', 'e', 'f', 'g'].map((entity) => ({
+            entity,
+            similarity: .9,
+            excerpt: '',
+          }))
+          : [],
+      ),
+    failed: (error) => failures.push((error as Error).name),
+  })
+  await new Promise((done) => setTimeout(done))
+  await time.advance(5)
+  equal((await recalled).includes('immutable files'), true)
+  equal([reads, failures], [2, ['TimeoutError']])
+  late.resolve([])
+})
+
 test('a floor keeps only the memories and decisions at least that near', async () => {
   equal(
     (await recall(.79)).split('\n\n')[1],

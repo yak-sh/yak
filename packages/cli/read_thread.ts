@@ -246,6 +246,8 @@ export let readThread = (
      * the worker's thread had spent then */
     sent?: number
     spent?: Spent
+    /** what this thread had spent then */
+    host?: Spent
     starved?: boolean
     diskStarved?: boolean
     waitLog?: ReturnType<typeof waitLog>
@@ -345,7 +347,11 @@ export let readThread = (
     if (job.yielding) {
       job.yielding = job.long = false
       job.yielded = true
-      job.sent = job.spent = job.waitLog = undefined
+      job.sent =
+        job.spent =
+        job.host =
+        job.waitLog =
+          undefined
       // Ahead of the reads that never ran, behind others that gave way.
       waiting.splice(waiting.findLastIndex((j) => j.yielded) + 1, 0, job)
       return drain()
@@ -424,6 +430,18 @@ export let readThread = (
       ...s ? [how('that worker', now() - job.sent!, s, millis)] : [],
       ...op ? [`it was in ${op.text}, for ${millis(op.ms)}`] : [],
       ...op?.past ? [`before that ${op.past}`] : [],
+    ].join('; ')
+  }
+  // How long a posted reply has waited for this thread, and how this thread
+  // spent the read: at work, kept off a CPU by the box, or blocked. A recall
+  // once ran out with all three replies unheard, and nothing said whether they
+  // had waited a second or a moment, or on what (T-7729).
+  let unheard = (lane: Lane, job: Job): string => {
+    let at = lane.activity.replied(job.id)
+    let s = since(job.host, measure('thread-self'))
+    return [
+      ...at == undefined ? [] : [`posted ${millis(now() - at)} ago`],
+      ...s ? [how('the main thread', now() - job.sent!, s, millis)] : [],
     ].join('; ')
   }
   // What a read past `slow` waited on, as far as this thread can see: how its
@@ -556,6 +574,7 @@ export let readThread = (
   let begin = (lane: Lane, job: Job) => {
     job.sent = now()
     job.spent = spentBy(lane)
+    job.host = measure('thread-self')
     lane.unwatch = timer(() => {
       if (lane.job !== job || lane.activity.completed(job.id) || !lane.thread) {
         return
@@ -692,7 +711,8 @@ export let readThread = (
             ? `a read lane was starting for ${what}`
             : `a read lane had ${what} for ${now() - job.sent} ms` +
               (activity.completed(job.id)
-                ? ', its reply not yet heard'
+                ? ', its reply not yet heard' +
+                  (brief ? '' : ` (${unheard(lane, job)})`)
                 : brief
                 ? ''
                 : ` (${progress(lane, job)})`)

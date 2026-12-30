@@ -208,13 +208,19 @@ let once = (
 
 // The rows among `line` nearest `words` in meaning and at least `floor`
 // similar, nearest first; undefined where meaning answered nothing at all. A
-// meaning that failed fails the recall, for its caller to report.
+// meaning that failed fails the recall, for its caller to report. The nearest
+// few are read first, and the rest only where those are not `enough`: a recall
+// quotes three, and on the box one read of all 24 was blocked 199 ms on the
+// disk and ran out of a prompt's 700 (T-7729). `enough` is given the rows read
+// so far, so a caller with a deadline can keep them.
+let SOON = 6
 let nearest = async (
   g: Graph,
   meaning: Meaning | undefined,
   words: string,
   line: Built,
   floor: number,
+  enough: (rows: Bundle[]) => boolean,
   limit = 24,
 ): Promise<Bundle[] | undefined> => {
   let hits = meaning
@@ -223,12 +229,24 @@ let nearest = async (
   if (!hits.length) return
   let ids = hits.filter((h) => h.similarity >= floor).map((h) => h.entity)
   if (!ids.length) return []
-  let rows = await g.get(
-    ids,
-    ['entry', 'comment', 'knock', 'content', 'doc', 'created', ...UNSAID]
-      .filter((c) => g.vocab.comp(c)),
-  )
-  return ids.flatMap((eid) => rows.filter((b) => b.entity.eid == eid))
+  let comps = [
+    'entry',
+    'comment',
+    'knock',
+    'content',
+    'doc',
+    'created',
+    ...UNSAID,
+  ].filter((c) => g.vocab.comp(c))
+  let found: Bundle[] = []
+  for (let some of [ids.slice(0, SOON), ids.slice(SOON)]) {
+    if (!some.length || enough(found)) break
+    let rows = await g.get(some, comps)
+    found.push(
+      ...some.flatMap((eid) => rows.filter((b) => b.entity.eid == eid)),
+    )
+  }
+  return found
 }
 
 /** One thing the person said before, and the row that holds it. */
@@ -346,6 +364,9 @@ export let emptyRecall = (attempted = false): RecallAnswer => ({
   attempted,
 })
 
+// How many of the person's earlier words a recall quotes.
+let QUOTES = 3
+
 /** What a person said, kept and decided before on the subject of `words`.
  * With `wait`, the answer includes the reads completed by the deadline. */
 export async function earlierAnswer(
@@ -420,11 +441,21 @@ export async function earlierAnswer(
     let ranking = meaning &&
       ((w: string, o?: Parameters<Meaning>[1]) =>
         timed('earlier words ranked', meaning(w, o)))
-    related =
-      await nearest(g, ranking, words, own, options.quoted ?? QUOTED, most) ??
-        ((await focused).length
-          ? []
-          : await lexical(g, own, tokens, person, name))
+    related = await nearest(
+      g,
+      ranking,
+      words,
+      own,
+      options.quoted ?? QUOTED,
+      (rows) => {
+        related = rows
+        return quotes(g, rows, source, QUOTES).length == QUOTES
+      },
+      most,
+    ) ??
+      ((await focused).length
+        ? []
+        : await lexical(g, own, tokens, person, name))
   }
   let relating = timed('earlier words', relatedWords())
   let keeping = timed(
@@ -437,7 +468,7 @@ export async function earlierAnswer(
     undefined,
     'Earlier words recall',
   )
-  let said = quotes(g, [...grounded, ...related], source, 3)
+  let said = quotes(g, [...grounded, ...related], source, QUOTES)
   let id = human(g.vocab)
   // A memory can be one of the person's own inputs, already quoted above.
   let shown = new Set(said.map((q) => q.id))
@@ -644,6 +675,8 @@ export function bearing(
   let ranking = once(meaning, words)
   let found = async (): Promise<Bearing> => {
     let name = await named(g, person, options.name)
+    let source = { person, name, words, before, held: options.held }
+    let said = (rows: Bundle[]) => quotes(g, rows, source, FEW.said)
     let [rows, settled] = await Promise.all([
       nearest(
         g,
@@ -651,16 +684,12 @@ export function bearing(
         words,
         theirs(g, { person, name }),
         floor,
+        (rows) => said(rows).length == FEW.said,
       ),
       decided(g, words, before, ranking, Math.max(floor, FLOOR), false),
     ])
     return {
-      said: quotes(
-        g,
-        rows ?? [],
-        { person, name, words, before, held: options.held },
-        FEW.said,
-      ),
+      said: said(rows ?? []),
       decided: settled.filter(fresh).slice(0, FEW.decided),
     }
   }

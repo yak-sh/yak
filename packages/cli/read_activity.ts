@@ -7,7 +7,7 @@ import { channel, type Event } from '@yaks/trace'
  * in had done before, by `clock` (ms since the epoch, the one clock both
  * threads share). */
 export let readActivity = (
-  buffer = new SharedArrayBuffer(16_424),
+  buffer = new SharedArrayBuffer(16_432),
   clock = Date.now,
 ) => {
   let head = new Int32Array(buffer, 0, 2)
@@ -16,13 +16,20 @@ export let readActivity = (
   let taken = new Int32Array(buffer, 20, 1)
   let began = new Float64Array(buffer, 24, 1)
   let before = new Int32Array(buffer, 32, 1)
-  let bytes = new Uint8Array(buffer, 40)
+  let replied = new Float64Array(buffer, 40, 1)
+  let bytes = new Uint8Array(buffer, 48)
   let encoder = new TextEncoder(), decoder = new TextDecoder()
   return {
     buffer,
     /** The reply posted for this job, even while its message awaits delivery. */
-    done: (id: number) => void Atomics.store(posted, 0, id),
+    done: (id: number) => {
+      replied[0] = clock()
+      Atomics.store(posted, 0, id)
+    },
     completed: (id: number) => Atomics.load(posted, 0) == id,
+    /** when this job's reply was posted, or undefined while it has not been */
+    replied: (id: number): number | undefined =>
+      Atomics.load(posted, 0) == id ? replied[0] : undefined,
     /** The worker took up this job: a read posted while it was busy with
      * something else waits until then. */
     begin: (id: number) => {

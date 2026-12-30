@@ -844,16 +844,19 @@ test('a reader says what its lanes are reading and what waits', async () => {
     at = 15
     workers[0].activity!.begin(workers[0].jobs[0].id)
     workers[0].activity!.say('phase rank', '1 statements in 3 ms')
+    at = 30
+    workers[1].posted()
     at = 40
     spent = { cpu: 12, wait: 5 }
-    workers[1].posted()
     assertEquals(
       reader.doing(),
       'a read lane had .a for 40 ms (its worker began it after 15 ms; ' +
         'in 40 ms that worker ran 12 ms on a CPU, waited 5 ms for one and ' +
         'was off one 23 ms; it was in phase rank, for 25 ms; ' +
         'before that 1 statements in 3 ms); ' +
-        'a read lane had .b for 40 ms, its reply not yet heard; ' +
+        'a read lane had .b for 40 ms, its reply not yet heard ' +
+        '(posted 10 ms ago; in 40 ms the main thread ran 12 ms on a CPU, ' +
+        'waited 5 ms for one and was off one 23 ms); ' +
         '1 reads waited for a lane',
     )
     assertEquals(

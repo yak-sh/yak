@@ -4,7 +4,7 @@ import { readActivity, readOperations } from './read_activity.ts'
 
 test('a worker operation is visible through its shared buffer and stays bounded', () => {
   let at = 1000, clock = () => at
-  let writer = readActivity(new SharedArrayBuffer(64), clock)
+  let writer = readActivity(new SharedArrayBuffer(72), clock)
   let reader = readActivity(writer.buffer, clock)
   writer.say('sqlite is stepping')
   at = 3500
@@ -30,9 +30,13 @@ test('a job is begun once its worker takes it up', () => {
 })
 
 test('a posted reply names its job independently of the current operation', () => {
-  let writer = readActivity(), reader = readActivity(writer.buffer)
-  equal(reader.completed(1), false)
+  let at = 1000
+  let writer = readActivity(undefined, () => at)
+  let reader = readActivity(writer.buffer)
+  equal([reader.completed(1), reader.replied(1)], [false, undefined])
   writer.done(1)
+  at = 2000
+  equal([reader.replied(1), reader.replied(2)], [1000, undefined])
   writer.say('reading the next job')
   equal(reader.completed(1), true)
   equal(reader.completed(2), false)
