@@ -452,13 +452,17 @@ export let tellingOf = <W extends Work>({
     // with a guest's tools, and spends the share of the visitor who
     // reported it, if one did (@yaks/operator/operator-odd).
     if (args.investigate) {
-      return workingRow({
-        person: investigatorOf(o.space),
-        channel: 'chat',
-        ...typeof args.investigate == 'string'
+      return {
+        ...workingRow({
+          person: investigatorOf(o.space),
+          channel: 'chat',
+        }),
+        // Marks the helper, whose own reader is then no owner of it
+        // (./operator-owner.ts), with the visitor's share where one reported.
+        investigation_share: typeof args.investigate == 'string'
           ? { visitor: args.investigate }
           : {},
-      })
+      }
     }
     // A helper an outside agent starts keeps what that agent withholds.
     if (args.withholds) o = { ...o, withholds: args.withholds as Withholds }

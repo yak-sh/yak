@@ -948,7 +948,7 @@
       "$id": "urn:uuid:3bb318d0-a9fb-4aed-b712-b89020cb0d48",
       "component": true,
       "type": "object",
-      "description": "On a session looking into an odd request: whose share of the space's budget it spends (./operator-odd.ts).",
+      "description": "On every session looking into an odd request (./operator-odd.ts). It works as nobody with a seat, so it is owned by whom it reports to; visitor says whose share of the space's budget it spends.",
       "properties": {
         "visitor": {
           "$id": "urn:uuid:d3fec320-50ea-4db8-a49a-af183bc10d9e",

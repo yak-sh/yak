@@ -3,6 +3,7 @@ import { line as q } from '@yaks/query'
 import { markOf } from '@yaks/mail/sent'
 import { derivedEid } from '@yaks/graph/identity'
 import { test } from '@yaks/testing'
+import { textOf } from '@yaks/session/state'
 import type { Binding } from '@yaks/cloudflare-mail'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 let equal = assertEquals
@@ -12,7 +13,7 @@ import { directoryOf } from './directory.ts'
 import { callable, operatorModel } from '@yaks/operator/operator-in-memory'
 import { hostedOperatorMemory } from './testing.ts'
 import { hostedOperatorService, updating } from './testing.ts'
-import { operatorContext } from './operator-lent.ts'
+import { operatorContext, operatorRoster } from './operator-lent.ts'
 import { safetyOf } from './channels-host.ts'
 import {
   answeringAt,
@@ -728,9 +729,28 @@ test("an odd request's helper holds a guest's tools, and its report reaches the 
   for (let door of ['mail_send', 'graph_apply', 'fork', 'odd_report']) {
     equal(names.includes(door), false, door)
   }
-  assert(
-    JSON.stringify(await entries(mine)).includes('likely phishing'),
-    "the helper's report reaches the owner's conversation",
+  let report = (await entries(mine)).find((b) =>
+    b.delivery && textOf(b).includes('likely phishing')
+  )
+  assert(report, "the helper's report reaches the owner's conversation")
+  let { child } = report.delivery as { child: string }
+  assert(textOf(report).includes(`child ${child} settled`))
+  let peekAs = async (reader: string) => {
+    let ctx = await operatorContext(env, { person: reader }, space)
+    return (await operatorRoster(ctx, store, { space: eid }))
+      .find((t) => t.name == 'session_peek')!
+  }
+  let call = {
+    session: mine,
+    call: { entity: { eid: crypto.randomUUID() }, call: {} },
+    entries: () => Promise.resolve([]),
+  }
+  let peeked = await (await peekAs(person)).run({ session: child }, call)
+  assert(JSON.stringify(peeked).includes('likely phishing'))
+  await assertRejects(
+    async () => await (await peekAs(ana)).run({ session: child }, call),
+    Error,
+    'not a session',
   )
 })
 

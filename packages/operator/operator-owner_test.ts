@@ -645,3 +645,20 @@ test('a store whose owners were done before attachments had them is given theirs
   equal(await at.g.get(hung), rows)
   equal(total(), count)
 })
+
+// Last: the paths a store is read by while its owners are still being written
+// name the investigator too, so they would not agree on this helper.
+test("an odd request's helper is owned by whom it reports to", async () => {
+  let [looked, told] = [id(), id()]
+  await write([
+    {
+      entity: { eid: looked },
+      session: {},
+      spawned: { parent: root },
+      works_for: { person: id() },
+      investigation_share: {},
+    },
+    { entity: { eid: told }, entry: { session: looked } },
+  ])
+  equal(await owners(looked, told), [ada, ada])
+})

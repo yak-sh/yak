@@ -199,6 +199,7 @@ let NAMING = [
     ...OWNED.flatMap(([name, , comp = name]) => [name, comp]),
     ...NAMED.map(([name]) => name),
     ...UNREAD,
+    'investigation_share',
   ]),
 ]
 // What an entity's owner is read from: what names one on it, what it hangs
@@ -220,6 +221,12 @@ let ref = (b: Bundle | undefined, comp: string, prop: string) => {
   return v == null ? undefined : String(v)
 }
 
+// A helper looking into an odd request works as nobody with a seat
+// (./operator-odd.ts `investigatorOf`), who is no person to own what it does:
+// it is the person's it reports to, its parent's.
+let unseated = (b: Bundle, name: string) =>
+  name == 'works_for' && !!b.investigation_share
+
 // Whom an entity's own components name: one for each that names an owner,
 // null where it names nobody. A person is named by their id; a reader that
 // is a key, a public snapshot's `public:<app>` (yaks.app's result-tools.ts), names
@@ -233,7 +240,7 @@ let named = (b: Bundle | undefined): (string | null)[] => {
     }),
     ...UNREAD.flatMap((name) => b[name] ? [null] : []),
     ...OWNED.flatMap(([name, by, comp = name]) => {
-      if (!b[name]) return []
+      if (!b[name] || unseated(b, name)) return []
       let v = (b[comp] as Comp | undefined)?.[by]
       return [typeof v == 'string' && minted(v) ? v : null]
     }),
@@ -264,7 +271,9 @@ export let owners = (
     ...named(at(ref(e, 'spawned', 'parent'))),
     ...named(session),
     ...named(at(ref(session, 'spawned', 'parent'))),
-    ...WORKING.flatMap((c) => via?.[c] ? [ref(via, c, 'person') ?? null] : []),
+    ...WORKING.flatMap((c) =>
+      via?.[c] && !unseated(via, c) ? [ref(via, c, 'person') ?? null] : []
+    ),
   ]
 }
 
