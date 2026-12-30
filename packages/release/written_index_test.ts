@@ -24,7 +24,7 @@ let writes = Array.from({ length: 2400 }, (_, i) => ({
   written: {
     app: i % 2 ? 'notes' : 'recipes',
     by: i % 2 ? 'writer' : 'other',
-    draft: i % 2 ? 'draft' : 'elsewhere',
+    draft: i % 2 ? i > 2380 && i % 6 == 5 ? 'late' : 'draft' : 'elsewhere',
     at: new Date(Date.UTC(2026, 0, 1, 0, 0, Math.floor(i / 3))).toISOString(),
   },
 }))
@@ -44,6 +44,9 @@ let newest = writes.toSorted((a, b) =>
   b.written.at.localeCompare(a.written.at) || b.entity.num - a.entity.num
 )
 
+// One draft's history, behind every other write its app holds.
+let late = newest.toReversed().filter((w) => w.written.draft == 'late')
+
 for (
   let [query, expected] of [
     ['.written&.order=-written.at&.limit=40', newest.slice(0, 40)],
@@ -54,6 +57,7 @@ for (
     ['.written.draft=draft&.order=written.at&.limit=1&.written.at', [
       writes[1],
     ]],
+    ['.written.app=notes&.written.draft=late&.order=written.at&.limit=5', late],
   ] as const
 ) {
   test(`${query} reads a page from an existing write history`, async () => {
