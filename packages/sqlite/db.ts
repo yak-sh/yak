@@ -145,6 +145,10 @@ export let filled = (d: Driver, wal: number): () => boolean => {
   }
 }
 
+/** What a hold on upkeep stops: nothing, the work that `waits`, or `all` that
+ * is paced (./owe.ts `Chore`). */
+export type Held = boolean | 'all'
+
 /** Whether upkeep of this database is held: a file named `<database>-hold`
  * lies beside the one SQLite opened, whatever it holds. Making that file needs
  * no lock and no restart, so it stops the work when the work is what holds the
@@ -152,16 +156,26 @@ export let filled = (d: Driver, wal: number): () => boolean => {
  *
  * ```sh
  * touch "$(readlink -f ~/.yak/yak.db)-hold"
- * ``` */
-export let held = (d: Driver): () => boolean => {
+ * ```
+ *
+ * One that says `all` stops the chores that rest too, such as the merging of
+ * full index levels that an empty one lets go on. */
+export let held = (d: Driver): () => Held => {
   let main = d.query({ t: 'pragma', name: 'database_list' })
     .find((r) => r.name == 'main')
   let hold = `${main!.file}-hold`
   return () => {
     try {
-      return !!io.statSync(hold)
+      io.statSync(hold)
     } catch {
       return false
+    }
+    // One that cannot be read still holds.
+    try {
+      let said = new TextDecoder().decode(io.readFileSync(hold)).trim()
+      return said == 'all' ? 'all' : true
+    } catch {
+      return true
     }
   }
 }

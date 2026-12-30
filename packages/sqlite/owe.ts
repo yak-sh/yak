@@ -903,7 +903,8 @@ let sleep = (ms: number, signal: AbortSignal) =>
  *
  * `held` is looked at before each window (./db.ts `held`). While it says so, no
  * chore that `waits` runs and no free pages are given back, the work that can
- * be put off for as long as anyone likes; everything else goes on.
+ * be put off for as long as anyone likes; everything else goes on. While it says
+ * `all`, no chore that `rests` runs either.
  *
  * `rest` is the least pause, in milliseconds, after a window of that same work
  * and of any chore that `rests`.
@@ -919,7 +920,7 @@ export let tend = async (
     daily?: Daily[]
     chores?: Chore[]
     full?: () => boolean
-    held?: () => boolean
+    held?: () => boolean | 'all'
     rest?: number
   },
 ): Promise<void> => {
@@ -932,6 +933,7 @@ export let tend = async (
     { name: 'strays', run: (d) => restray(d) },
   ]
   let going = chores.filter((c) => !c.waits)
+  let bare = going.filter((c) => !c.rests)
   let drained = async () => {
     let until = performance.now() + idle
     while (
@@ -945,14 +947,14 @@ export let tend = async (
     let last: { did?: Worked; held: number } = { held: 0 }
     let once = () => {
       if (opts.signal.aborted) return
-      let at = performance.now(), held = opts.held?.()
+      let at = performance.now(), hold = opts.held?.()
       last.did = unwaiting(driver, () =>
         work(
           driver,
           Date.now(),
           daily,
-          held ? { ...SIZES, slack: Infinity } : SIZES,
-          held ? going : chores,
+          hold ? { ...SIZES, slack: Infinity } : SIZES,
+          hold == 'all' ? bare : hold ? going : chores,
         ))
       last.held = performance.now() - at
       let { did } = last

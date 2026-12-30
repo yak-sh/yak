@@ -966,3 +966,21 @@ test('a chore that rests is paced like one that waits', async () => {
   let took = await paused({ rests: true })
   assertEquals(took >= 190, true)
 })
+
+test('a hold on all stops chores that rest too, and the rest goes on', async () => {
+  let stop = new AbortController(), ran: string[] = []
+  let ends = (name: string, n: number) => () => {
+    if (ran.push(name) >= n) stop.abort()
+    return true
+  }
+  await tend(copy(files), {
+    signal: stop.signal,
+    idle: 5,
+    held: () => 'all',
+    chores: [
+      { name: 'thin', rests: true, run: ends('thin', 3) },
+      { name: 'pieces', run: ends('pieces', 3) },
+    ],
+  })
+  assertEquals(ran, ['pieces', 'pieces', 'pieces'])
+})

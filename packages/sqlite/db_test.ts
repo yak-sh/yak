@@ -311,3 +311,20 @@ test('a WAL past its mark, and a hold on upkeep, are seen through a symlink to t
     Deno.removeSync(dir, { recursive: true })
   }
 })
+
+test('a hold file says whether it holds all', () => {
+  let dir = Deno.makeTempDirSync()
+  let sql = open(`${dir}/graph.db`)
+  try {
+    let holding = held(sql), hold = `${dir}/graph.db-hold`
+    let said = [holding()]
+    for (let text of ['', 'all\n']) {
+      Deno.writeTextFileSync(hold, text)
+      said.push(holding())
+    }
+    assertEquals(said, [false, true, 'all'])
+  } finally {
+    sql.close()
+    Deno.removeSync(dir, { recursive: true })
+  }
+})
