@@ -20,10 +20,11 @@ export let pictureVersion = async (
   dir: People,
   person: string,
 ): Promise<string | undefined> => {
-  let [row] = await dir.read(
-    line`.entity.eid=${person}&.person&!trashed&.fields=profile_picture.version`,
-  )
-  return (row?.profile_picture as { version?: string } | undefined)?.version
+  // The dashboard already reads this row for the name and account settings.
+  // Use the same line so the picture can reuse that first directory answer.
+  let [row] = await dir.read(line`.entity.eid=${person}`)
+  if (!row?.person || row.trashed) return
+  return (row.profile_picture as { version?: string } | undefined)?.version
 }
 
 /** Read a photo at its current unguessable address, never at an old address. */

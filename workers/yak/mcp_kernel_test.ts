@@ -872,7 +872,13 @@ test('Profile lists this browser, and it and logout end only the sessions chosen
     let root = nav.closest('[data-contents-root]')!
     assertEquals(
       headings(root, nav.dataset.contents!).map((e) => e.label),
-      ['Profile', 'Sign-in addresses', 'Passkeys', 'Signed-in browsers'],
+      [
+        'Profile',
+        'Profile picture',
+        'Sign-in addresses',
+        'Passkeys',
+        'Signed-in browsers',
+      ],
     )
     let rows = [...document.querySelectorAll('.Rows_Item')].filter((r) =>
       r.querySelector('[data-sign-out]')

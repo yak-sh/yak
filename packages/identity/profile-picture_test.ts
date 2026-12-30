@@ -26,7 +26,11 @@ let setup = () => {
     read: () =>
       Promise.resolve(
         version
-          ? [{ entity: { eid: person }, profile_picture: { version } }]
+          ? [{
+            entity: { eid: person },
+            person: {},
+            profile_picture: { version },
+          }]
           : [],
       ),
     stamp: ({ entities }) => {
