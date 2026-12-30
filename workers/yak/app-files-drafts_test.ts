@@ -1048,3 +1048,52 @@ test('a vocabulary repair and a link cleanup keep the draft, the other files and
   equal((await dir.drafts(await identity())).map((d) => d.eid), [draft])
   equal(await rows(), kept)
 })
+
+test('a file goes from one draft to another by its sha, and only one the app holds does', async () => {
+  let app = await made('copied-by-sha')
+  // As a caller finds them: a list names every file's sha, a picture's too.
+  let listed = async (draft: string) => {
+    let out = await run('app_files', { app, op: 'list', draft })
+    let files = out.value!.files as { path: string; sha: string }[]
+    return Object.fromEntries(files.map((f) => [f.path, f.sha]))
+  }
+  let bytes = new Uint8Array(50_000).map((_, i) => i % 251)
+  let base64 = btoa(String.fromCharCode(...bytes))
+  let first = await run('app_files', {
+    app,
+    files: [{ path: 'one.bin', base64 }, { path: 'gone.txt', content: 'old' }],
+  })
+  let from = String(first.value!.draft)
+  let { 'one.bin': sha, 'gone.txt': old } = await listed(from)
+  let copy = await run('app_files', {
+    app,
+    draft: 'new',
+    files: [{ path: '/two.bin', sha }, { path: 'index.html', content: 'hi' }],
+  })
+  let into = String(copy.value!.draft)
+  ok(into != from)
+  ok(copy.text.includes(`two.bin — 50000 bytes, sha256 ${sha}`), copy.text)
+  equal(await listed(into), {
+    'two.bin': sha,
+    'index.html': await digest(new TextEncoder().encode('hi')),
+  })
+  // One its history alone still names.
+  await run('app_files', { app, draft: from, path: 'gone.txt', content: 'new' })
+  let fan = await run('app_files', {
+    app,
+    draft: 'new',
+    files: [{ path: 'back.txt', sha: old }],
+    drafts: [{ files: [{ path: 'a.bin', sha }] }, {
+      files: [{ path: 'b.txt', content: 'b' }],
+    }],
+  })
+  let [a, b] = fan.value!.drafts as string[]
+  equal(await listed(a), { 'back.txt': old, 'a.bin': sha })
+  equal((await listed(b))['back.txt'], old)
+  // The bucket is shared, so another app's bytes are not this one's to name.
+  let other = await made('copied-other')
+  await throws(
+    () => run('app_files', { app: other, files: [{ path: 'x.bin', sha }] }),
+    `holds no file with sha256 ${sha}`,
+  )
+})

@@ -7,6 +7,7 @@ import {
   type Drafting,
   fannedAt,
   landedIn,
+  type Sent,
   stored,
   wroteAt,
   wrotePinned,
@@ -116,7 +117,8 @@ export type Filing = {
 let TAKES: Record<string, string> = {
   list: 'an optional draft',
   read: 'path, paths, or neither for every text file',
-  write: 'path and content (base64 for bytes), or files: [{path, content}, …]',
+  write:
+    'path and content (base64 for bytes), or files: [{path, content}, …], where sha in place of content copies a file the app holds',
   patch: 'path, find and replace, or edits: [{path, find, replace}, …]',
   fetch: 'path and url',
   delete: 'path',
@@ -259,13 +261,18 @@ let filePath = (value: unknown, field = 'path') => {
   )
 }
 
+// A file as a write names it: its bytes, or the sha of bytes the app holds.
+type Entry =
+  | { path: string; bytes: Uint8Array<ArrayBuffer> }
+  | { path: string; sha: string }
+
 // The many-file form of a write: `files: [{path, content}]`, so an app is one
 // call and not one call per file (C-32624 item 5). Each refusal says which
 // entry was wrong, since the model sent them all at once.
 let files = (
   v: unknown,
   name = 'files',
-): { path: string; bytes: Uint8Array<ArrayBuffer> }[] => {
+): Entry[] => {
   if (v == null) return []
   if (!Array.isArray(v)) {
     throw refuse('arguments', `${name}: a list of {path, content}`)
@@ -275,10 +282,10 @@ let files = (
       throw refuse('arguments', `${name}[${i}]: {path, content}`)
     }
     let f = one as Record<string, unknown>
-    return {
-      path: filePath(f.path, `${name}[${i}].path`),
-      bytes: bytesOf(f, `${name}[${i}].`),
-    }
+    let path = filePath(f.path, `${name}[${i}].path`)
+    return f.sha != null && f.content == null && f.base64 == null
+      ? { path, sha: text(f.sha, `${name}[${i}].sha`) }
+      : { path, bytes: bytesOf(f, `${name}[${i}].`) }
   })
 }
 
@@ -479,8 +486,8 @@ let fannedOut = async (
   space: Space,
   app: App,
   who: Who,
-  shared: { path: string; bytes: Uint8Array }[],
-  fan: { path: string; bytes: Uint8Array }[][],
+  shared: Sent[],
+  fan: Sent[][],
   c: Clock,
   asked: DraftTarget,
 ): Promise<Answer> => {
@@ -497,7 +504,8 @@ let fannedOut = async (
     call,
   )
   let said = (fs: typeof sent) =>
-    fs.map((f) => `${f.path} — ${stored(f.path, f.bytes, f.sha)}`).join('\n')
+    fs.map((f) => `${f.path} — ${stored(f.path, f.bytes ?? f.size, f.sha)}`)
+      .join('\n')
   let ids = drafts.filter((d): d is string => !!d)
   return {
     text: `wrote ${ids.length} drafts of ${space.slug}/${app.slug}` +
@@ -1448,9 +1456,57 @@ let operated = async (
     path: filePath(args.path),
     bytes: bytesOf(args),
   })
-  let shared = batch.length || args.path == null ? batch : [single()]
+  // A file named by its sha is copied from what this app holds or has held,
+  // in any of its drafts. The bucket is every space's, so no other sha is
+  // taken, and a copy of words from outside is heard as a read of them is.
+  let copied: Files = {}
+  let filled = async (entries: Entry[]): Promise<Sent[]> => {
+    if (entries.every((f) => 'bytes' in f)) return entries
+    let [d, rows] = await Promise.all([draft(), writes()])
+    let holding = [...Object.entries(d.files), ...Object.entries(d.live)]
+    return await Promise.all(entries.map(async (f) => {
+      if ('bytes' in f) return f
+      let from = holding.find(([, sha]) => sha == f.sha)?.[0]
+      let sha = f.sha
+      if (from == null) {
+        from = rows.find((w) => w.sha == f.sha || w.was == f.sha)?.path
+        if (from == null) {
+          throw refuse(
+            'missing',
+            `${f.path}: ${space.slug}/${app.slug} holds no file with ` +
+              `sha256 ${f.sha}. op: list and op: history give the sha256 ` +
+              'of each file it holds',
+          )
+        }
+        sha = await keptFile(lent.git, rows, from, f.sha)
+      }
+      let kept = await blobs.open(addressed(sha))
+      if (!kept) {
+        throw refuse(
+          'missing',
+          `${f.path}: the bytes of ${f.sha} are no longer kept — the ` +
+            'history goes back 30 days',
+        )
+      }
+      copied[from] = sha
+      // Under another type its bytes are checked as new ones are.
+      if (mimeOf(from) != mimeOf(f.path)) {
+        let bytes = await blobs.get(addressed(sha))
+        if (bytes) return { path: f.path, bytes }
+      }
+      return { path: f.path, sha, size: kept.size }
+    }))
+  }
+  let heard = async () =>
+    Object.keys(copied).length && await outside(copied)
+      ? { heard: true as const }
+      : {}
+  let shared = await filled(
+    batch.length || args.path == null ? batch : [single()],
+  )
+  let laid = await Promise.all(fan.map(filled))
   if (fan.length > 1) {
-    return await fannedOut(
+    let answer = await fannedOut(
       host,
       lent.directory,
       making.call,
@@ -1458,14 +1514,15 @@ let operated = async (
       app,
       who,
       shared,
-      fan,
+      laid,
       c,
       id == NEW ? NEW : asked,
     )
+    return { ...answer, ...await heard() }
   }
-  let sent = fan.length
+  let sent: Sent[] = fan.length
     ? [
-      ...new Map([...shared, ...fan[0]].map((f) => [named(f.path), f]))
+      ...new Map([...shared, ...laid[0]].map((f) => [named(f.path), f]))
         .values(),
     ]
     : shared.length
@@ -1486,7 +1543,9 @@ let operated = async (
   let there = new Set(already)
   let each = await Promise.all(
     sent.map(async (f, i) =>
-      stored(paths[i], f.bytes, await digest(new Uint8Array(f.bytes))) +
+      ('bytes' in f
+        ? stored(paths[i], f.bytes, await digest(new Uint8Array(f.bytes)))
+        : stored(paths[i], f.size, f.sha)) +
       (there.has(paths[i]) ? ', already there' : '')
     ),
   )
@@ -1514,6 +1573,7 @@ let operated = async (
       already,
       draft: into,
     },
+    ...await heard(),
   }
 }
 

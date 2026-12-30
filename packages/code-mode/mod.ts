@@ -354,7 +354,7 @@ export let execute = async (
         throw new CallError(
           'limit',
           app === undefined
-            ? TOO.args(new TextEncoder().encode(args).length)
+            ? TOO.args(new TextEncoder().encode(args).length, !!files)
             : 'app files are limited to 1 MiB per fs write',
         )
       }

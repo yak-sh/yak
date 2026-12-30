@@ -358,6 +358,14 @@ property value in JSON at position 45971`
 gives the position of the error. That is a note in the reply, not a refusal: the
 file is still stored.
 
+**Copy a file the app already holds by its `sha`.** An entry in `files` can give
+`sha` in place of `content`: the SHA-256 that `op: 'list'` or `op: 'history'`
+shows. The file can be in any of the app's drafts, its live release or its
+history. No bytes are sent, so a large picture moves between drafts, or to a new
+path, in one small call:
+
+    app_files(app, draft: '<id>', files: [{ path: 'hero.webp', sha: '9f2a…' }])
+
 **`op: patch` edits one file in place** using `path`, `find`, and `replace`. By
 default, the exact text in `find` must match once. If it matches several times,
 the refusal gives the count and match locations. Add surrounding text to `find`

@@ -56,12 +56,28 @@ export type Wrote = Pick<Modified<string[]>, 'already' | 'draft' | 'drafts'> & {
   gone: string[]
 }
 
-/** A file's bytes, and the address they are kept at. */
+/** A file's address and size, with its bytes where they are not kept yet. */
 export type Hashed = {
   path: string
-  bytes: Uint8Array
+  bytes?: Uint8Array
   sha: string
   size: number
+}
+
+/** A file to write: its bytes, or the address of bytes already kept. */
+export type Sent =
+  | { path: string; bytes: Uint8Array }
+  | { path: string; sha: string; size: number }
+
+// Each file by its address, in the order sent. New bytes are checked and
+// hashed; kept ones were when they were first written at a path of their type.
+let addressing = async (files: Sent[]): Promise<Hashed[]> => {
+  await pictured(files.filter((f) => 'bytes' in f))
+  return (await Promise.all(
+    files.map((f) =>
+      'bytes' in f ? hashed([f]) : [{ ...f, path: f.path.replace(/^\/+/, '') }]
+    ),
+  )).flat()
 }
 
 /** Files kept as they arrive, and the changes that name them. */
@@ -165,18 +181,17 @@ export let wroteAt = async (
   space: Space,
   app: App,
   who: Who,
-  files: { path: string; bytes: Uint8Array }[],
+  files: Sent[],
   c: Clock = clock(),
   draft?: DraftTarget,
   replace?: string,
 ): Promise<Wrote & { paths: string[] }> => {
-  await c.time('pictures', () => pictured(files))
   return await wrotePinned(
     host,
     space,
     app,
     who,
-    await hashed(files),
+    await c.time('pictures', () => addressing(files)),
     c,
     draft,
     replace,
@@ -341,14 +356,16 @@ export let fannedAt = async (
   space: Space,
   app: App,
   who: Who,
-  shared: { path: string; bytes: Uint8Array }[],
-  own: { path: string; bytes: Uint8Array }[][],
+  shared: Sent[],
+  own: Sent[][],
   c: Clock,
   asked: DraftTarget,
   call?: string,
 ): Promise<{ sent: Hashed[]; each: Hashed[][]; drafts: (string | null)[] }> => {
-  await c.time('pictures', () => pictured([...shared, ...own.flat()]))
-  let [sent, ...each] = await Promise.all([shared, ...own].map(hashed))
+  let [sent, ...each] = await c.time(
+    'pictures',
+    () => Promise.all([shared, ...own].map(addressing)),
+  )
   await admitted(host, space, app, [...sent, ...each.flat()], c)
   let { from, into, fresh } = await fanned(
     dir,

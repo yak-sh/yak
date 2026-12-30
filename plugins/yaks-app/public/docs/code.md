@@ -90,9 +90,11 @@ return { checked }
   calls. Each `fs` call under `/apps` counts as one. To write or read many files
   in one call, use `tools.yaks.app_files` with `files: [{path, content}, …]` or
   `paths: [...]`. One call's arguments hold up to 64 KiB (65536 bytes) as JSON,
-  so split a larger write across calls. The answer includes the return value and
-  receipts for the calls the script started. If the connector returns a
-  `result_handle` after 40 seconds, pass it to `result_wait` for the answer.
+  so split a larger write across calls. Write one larger file with
+  `fs.writeFile`, and copy a file the app already holds with
+  `files: [{path, sha}]`, which sends no bytes. The answer includes the return
+  value and receipts for the calls the script started. If the connector returns
+  a `result_handle` after 40 seconds, pass it to `result_wait` for the answer.
   Script execution spends from the space budget, and a space runs four scripts
   at once.
 
