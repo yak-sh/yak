@@ -25,7 +25,8 @@ export type Interruption = 'target' | 'document'
 export type Checked =
   | Audit
   | { interrupted: Interruption }
-  | { incomplete: string }
+  /** `retry` is false where another preview would be no different. */
+  | { incomplete: string; retry?: false }
   | { failed: string }
 
 /** A closed DevTools session or a document invalidated by navigation or closure. */
@@ -109,7 +110,11 @@ export let report = (checked: Checked): string => {
     return `Accessibility (WCAG 2.1 AA): the check failed, so this preview has no accessibility report. ${checked.failed}`
   }
   if ('incomplete' in checked) {
-    return `Accessibility (WCAG 2.1 AA): the check was incomplete. ${checked.incomplete}. Retry the preview to get an accessibility report.`
+    return `Accessibility (WCAG 2.1 AA): the check was incomplete. ${checked.incomplete}.${
+      checked.retry === false
+        ? ''
+        : ' Retry the preview to get an accessibility report.'
+    }`
   }
   let { problems, review } = checked
   return [

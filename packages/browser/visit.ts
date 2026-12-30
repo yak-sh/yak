@@ -364,6 +364,30 @@ let EDGE = /\/cdn-cgi\//
 /// edge({ type: () => 'log', text: () => 'page ready' }) -> false
 export let edge = (m: Message): boolean =>
   EDGE.test(m.text()) || EDGE.test(m.location?.().url ?? '')
+/** Whether a document answered with these content security policies runs no
+ * script: one of them sandboxes it without `allow-scripts`. Chrome then
+ * refuses every timer, frame and observer callback in it, DevTools' own worlds
+ * included, and says so on the console. An expression DevTools evaluates still
+ * runs, so what is read at once can be read.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { scriptless } from './visit.ts'
+ * equal(scriptless("sandbox; script-src 'none'"), true)
+ * equal(scriptless("default-src 'self'\nsandbox allow-forms"), true)
+ * equal(scriptless('sandbox allow-forms allow-scripts'), false)
+ * equal(scriptless("script-src 'none'"), false)
+ * equal(scriptless(undefined), false)
+ * ```
+ */
+export let scriptless = (policies: string | undefined): boolean =>
+  // DevTools joins repeated headers with a newline, HTTP with a comma.
+  (policies ?? '').toLowerCase().split(/[,\n]/).some((policy) => {
+    let sandbox = policy.split(';').map((d) => d.trim().split(/\s+/))
+      .find(([name]) => name == 'sandbox')
+    return !!sandbox && !sandbox.includes('allow-scripts')
+  })
+let BLOCKED = /^Blocked script execution in /
 /** An alert, confirm, prompt or beforeunload dialog the page opened. Input
  * waits while one is open, so a step that opens one would never return. */
 export type Dialog = {
@@ -384,7 +408,10 @@ export type PageRequest = {
   }): Promise<void>
   continue(): Promise<void>
 }
-type PageResponse = { status(): number }
+type PageResponse = {
+  status(): number
+  headers?(): Record<string, string>
+}
 type Events = {
   console: Message
   dialog: Dialog
@@ -533,7 +560,7 @@ export type Rendered = {
   /** The accessibility check, unless the visit asked for none. */
   accessibility?: Checked
   /** How long the page took to load, and each move a step made in place
-   * (`TIMELINE`). */
+   * (`timeline`). */
   timings?: Timing[]
   scroll?: Scroll
   /** How the page fits its window's width, with the accessibility check. */
@@ -564,8 +591,10 @@ export type Timing = {
 // each long frame (a `frame`), saying how much of it was style and layout and
 // which scripts held it, with the style and layout each forced. Written as
 // the script it runs, since a bundler's helpers would not come along with a
-// function's own text.
-let TIMELINE = `(async () => {
+// function's own text. Long frames arrive by callback, so a document that runs
+// no script is not asked for them.
+let timeline = (scripts: boolean) =>
+  `(async () => {
   let round = (n) => Math.round(n * 10) / 10
   let server = (url) => {
     let last = performance.getEntriesByName(url)
@@ -691,7 +720,7 @@ let TIMELINE = `(async () => {
       server: server(String(url)),
     })
   }
-  let frames = typeof PerformanceObserver == 'undefined' ||
+  let frames = ${!scripts} || typeof PerformanceObserver == 'undefined' ||
       !PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')
     ? []
     : await new Promise((done) => {
@@ -1364,7 +1393,7 @@ let viewport = (view: View, keyboard = 0) => ({
 /** How much of a page's visible text a render carries. */
 export let TEXT = 6000
 
-// Like TIMELINE, this is sent to the page as source. Keep the first third
+// Like the timeline, this is sent to the page as source. Keep the first third
 // and last two thirds so a long chat or feed includes its newest lines.
 let pageText = (most: number) =>
   `(() => {
@@ -1637,7 +1666,15 @@ type Reading = {
   elements?: string[]
   timings?: Timing[]
   scroll?: Scroll
+  /** Whether a document that may run no script holds any of its own. */
+  scripted?: boolean
 }
+
+// Whether the document asks to run script as it loads: a script element, or an
+// event handler written as an attribute.
+let SCRIPTED = `!!document.querySelector('script') ||
+  Array.from(document.querySelectorAll('*')).some((el) =>
+    el.getAttributeNames().some((name) => name.startsWith('on')))`
 
 // The audit and page diagnostics have their own deadlines. A stalled
 // diagnostic retains the completed audit and any earlier reads.
@@ -1649,10 +1686,13 @@ let checked = async (
   scroll: boolean,
   preview: boolean,
   drawn: boolean,
+  /** The document runs no script, so nothing that waits on a callback in it,
+   * as the scroll sample and axe-core do, would ever finish. */
+  inert: boolean,
 ): Promise<Reading> => {
   let read: Reading = { text: '' }
   let world: Awaited<ReturnType<typeof isolated>> | undefined
-  if (scroll) {
+  if (scroll && !inert) {
     try {
       let sample = () =>
         bounded(
@@ -1670,7 +1710,13 @@ let checked = async (
       report(e)
     }
   }
-  if (axe) {
+  if (axe && inert) {
+    read.accessibility = {
+      incomplete:
+        "The document's sandbox allows no scripts, which axe-core needs",
+      retry: false,
+    }
+  } else if (axe) {
     let stage = 'opening the audit context'
     try {
       read.accessibility = await bounded(
@@ -1725,6 +1771,12 @@ let checked = async (
         read.text = String(
           await evaluate('reading visible text', pageText(TEXT)),
         )
+        if (inert) {
+          read.scripted = await evaluate(
+            'looking for scripts',
+            SCRIPTED,
+          ) as boolean
+        }
         if (preview) {
           let elements = await evaluate(
             'reading visible controls',
@@ -1734,7 +1786,7 @@ let checked = async (
         }
         read.timings = await evaluate(
           'reading page timings',
-          TIMELINE,
+          timeline(!inert),
         ) as Timing[]
       },
     )
@@ -1752,6 +1804,8 @@ type Loaded =
   & {
     page: Page
     traced?: Timing[]
+    /** The document runs no script ({@link scriptless}). */
+    inert: boolean
   }
 
 class BrowserClosed extends Error {
@@ -1768,16 +1822,24 @@ let closed = (e: unknown) => interruption(e) == 'target'
 // document the browser started to load before reading or acting on it.
 let navigating = (page: Page) => {
   let main:
-    | { request: PageRequest; loaded?: boolean; status?: number }
+    | {
+      request: PageRequest
+      loaded?: boolean
+      status?: number
+      inert?: boolean
+    }
     | undefined
   let pending: PromiseWithResolvers<void> | undefined
   let drawn: ((status: number) => void) | undefined
+  let inert = false
   let arrived = () => {
     pending?.resolve()
     pending = undefined
   }
   let ready = () => {
-    if (main?.loaded && main.status != null) drawn?.(main.status)
+    if (!main?.loaded || main.status == null) return
+    inert = !!main.inert
+    drawn?.(main.status)
   }
   page.on('request', (asked) => {
     if (asked.isNavigationRequest() && asked.frame() === page.mainFrame()) {
@@ -1788,6 +1850,7 @@ let navigating = (page: Page) => {
   page.on('response', (response) => {
     if (main && response.request?.() === main.request) {
       main.status = response.status()
+      main.inert = scriptless(response.headers?.()['content-security-policy'])
       ready()
     }
   })
@@ -1805,6 +1868,8 @@ let navigating = (page: Page) => {
   return {
     pending: () => pending?.promise,
     status: () => main?.status,
+    // A move that brought no document leaves the one before it.
+    inert: () => main?.inert ?? inert,
     go: async (move: () => Promise<PageResponse | null>) => {
       // Puppeteer's navigation also waits on started child frames. The main
       // document can be drawn as soon as its response and DOM event arrive.
@@ -2273,6 +2338,7 @@ let loaded = async (
       }
       return {
         page,
+        inert: navigation.inert(),
         image: screens ? '' : image,
         shots,
         console,
@@ -2400,7 +2466,7 @@ export let capture = async (
         browserTiming.opening += time.now() - began
         let pageAt = time.now()
         await screens?.reset()
-        let { page, traced = [], ...shot } = await loaded(
+        let { page, inert, traced = [], ...shot } = await loaded(
           browser,
           visit,
           { lab, probe },
@@ -2414,7 +2480,7 @@ export let capture = async (
         ).finally(() => browserTiming.page += time.now() - pageAt)
         let readingAt = time.now()
         screens?.progress("reading the page's text and timings")
-        let read = await checked(
+        let { scripted, ...read } = await checked(
           page,
           visit.audit === false ? null : browsing.axe,
           time,
@@ -2431,10 +2497,16 @@ export let capture = async (
             shot.status < 300,
           preview,
           preview && lab,
+          inert,
         )
         browserTiming.diagnostics += time.now() - readingAt
         return {
           ...shot,
+          // Chrome says the same of the browser's own scripts and the page's.
+          // A document that holds none had only the browser's blocked.
+          ...inert && scripted === false
+            ? { console: shot.console.filter((m) => !BLOCKED.test(m.text)) }
+            : {},
           ...read,
           ...traced.length
             ? { timings: [...read.timings ?? [], ...traced] }

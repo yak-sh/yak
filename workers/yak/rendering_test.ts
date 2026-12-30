@@ -1274,6 +1274,82 @@ test('an axe run that stalls returns an incomplete check with the preview', asyn
   assertEquals(time.pending(), 0)
 })
 
+// Chrome in a document sandboxed without `allow-scripts`: what DevTools
+// evaluates answers, and what waits on a callback never does.
+let sandboxed = (scripted: boolean) => {
+  let blocked = "Blocked script execution in 'https://x.invalid/' because " +
+    "the document's frame is sandboxed and the 'allow-scripts' permission is not set."
+  let p = page({
+    world: (expression) => {
+      if (/axe\.run\(document|requestAnimationFrame/.test(expression)) {
+        return new Promise(() => {})
+      }
+      if (expression.includes('getEntriesByType')) {
+        return expression.includes('let frames = true ||')
+          ? []
+          : new Promise(() => {})
+      }
+      return expression.includes("querySelector('script')")
+        ? scripted
+        : axe(expression)
+    },
+  })
+  p.p.goto = () => {
+    let request = {
+      url: () => 'https://x.invalid/',
+      isNavigationRequest: () => true,
+      frame: () => p.p.mainFrame(),
+    }
+    let response = {
+      url: request.url,
+      status: () => 200,
+      headers: () => ({
+        'content-security-policy': "sandbox; script-src 'none'",
+      }),
+      request: () => request,
+    }
+    p.hear.get('request')?.(request)
+    p.hear.get('response')?.(response)
+    p.hear.get('console')?.(
+      { type: () => 'error', text: () => blocked } satisfies Message,
+    )
+    p.hear.get('console')?.(
+      { type: () => 'error', text: () => 'a font failed' } satisfies Message,
+    )
+    p.hear.get('domcontentloaded')?.(undefined)
+    return Promise.resolve(response)
+  }
+  return { p, blocked }
+}
+
+for (let scripted of [false, true]) {
+  test(`a document whose sandbox allows no scripts is read without waiting on any (its own scripts: ${scripted})`, async () => {
+    let { p, blocked } = sandboxed(scripted)
+    let time = clock()
+    let { result, reports } = await reported(() =>
+      render(bound(p.browsing, time), {
+        url: 'https://x.invalid/',
+        view,
+        scroll: true,
+      })
+    )
+    assertEquals(result.text, 'Meetings\nAgenda')
+    assertEquals(result.fit, WIDE)
+    assertEquals(result.errors, [])
+    assertEquals(
+      result.console.map((m) => m.text),
+      [...scripted ? [blocked] : [], 'a font failed'],
+    )
+    assertEquals(
+      report(result.accessibility),
+      "Accessibility (WCAG 2.1 AA): the check was incomplete. The document's sandbox allows no scripts, which axe-core needs.",
+    )
+    assertEquals('scripted' in result || 'inert' in result, false)
+    assertEquals(reports, '[]')
+    assertEquals(time.pending(), 0)
+  })
+}
+
 test('slow timing diagnostics preserve the completed accessibility check and visible text', async () => {
   let p = page({
     world: (expression) =>
