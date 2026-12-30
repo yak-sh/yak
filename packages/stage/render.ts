@@ -66,3 +66,46 @@ export let quality = (
 ]
 
 export { frameLoop } from './pace.ts'
+
+/** Render a portrait to a 2D canvas using the visible renderer. Call before
+ * the world draws: this borrows the lower-left of the drawing buffer. Returns
+ * false without rendering if the canvas does not fit or a render target is bound. */
+export let paintPortrait = (
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.PerspectiveCamera,
+  canvas: HTMLCanvasElement,
+): boolean => {
+  if (renderer.getRenderTarget() !== null) return false
+  let k = renderer.getPixelRatio()
+  let w = Math.round(canvas.clientWidth * k)
+  let h = Math.round(canvas.clientHeight * k)
+  let size = renderer.getDrawingBufferSize(new THREE.Vector2())
+  if (!w || !h || w > size.x || h > size.y) return false
+  let ctx = canvas.getContext('2d')
+  if (!ctx) return false
+  let viewport = renderer.getViewport(new THREE.Vector4())
+  let scissor = renderer.getScissor(new THREE.Vector4())
+  let test = renderer.getScissorTest(), clear = renderer.autoClear
+  let aspect = camera.aspect
+  try {
+    canvas.width = w
+    canvas.height = h
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+    renderer.setViewport(0, 0, w / k, h / k)
+    renderer.setScissor(0, 0, w / k, h / k)
+    renderer.setScissorTest(true)
+    renderer.autoClear = true
+    renderer.render(scene, camera)
+    ctx.drawImage(renderer.domElement, 0, size.y - h, w, h, 0, 0, w, h)
+    return true
+  } finally {
+    renderer.setViewport(viewport)
+    renderer.setScissor(scissor)
+    renderer.setScissorTest(test)
+    renderer.autoClear = clear
+    camera.aspect = aspect
+    camera.updateProjectionMatrix()
+  }
+}

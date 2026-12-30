@@ -15,19 +15,19 @@ point. A **voice** is one sound: how long, how loud, and how to play it. The
 **ears** (`Ear`) are where a sound is heard from, and a **bus** is one volume
 control.
 
-| Export                         | What it offers                               |
-| ------------------------------ | -------------------------------------------- |
-| `@yaks/stage`                  | `render`, `pace`, `cam` and `aim` together   |
-| `/pace`                        | `pace`, `frameLoop`, `pageLoop`              |
-| `/render`                      | `renderer`, `keepUp`, `quality`, `frameLoop` |
-| `/scene`                       | `followScene`                                |
-| `/sky`                         | an open sky over a scene                     |
-| `/cam`                         | the orbit camera                             |
-| `/aim`                         | rays against a heightfield and spheres       |
-| `/instances`                   | repeated geometry                            |
-| `/fx` `/air` `/halo` `/flames` | particles, labels, weather, glow and fire    |
-| `/ears` `/sound`               | positional sound                             |
-| `/samples` `/bus`              | recorded clips and volume                    |
+| Export                         | What it offers                                                |
+| ------------------------------ | ------------------------------------------------------------- |
+| `@yaks/stage`                  | `render`, `pace`, `cam` and `aim` together                    |
+| `/pace`                        | `pace`, `frameLoop`, `pageLoop`                               |
+| `/render`                      | `renderer`, `keepUp`, `quality`, `frameLoop`, `paintPortrait` |
+| `/scene`                       | `followScene`                                                 |
+| `/sky`                         | an open sky over a scene                                      |
+| `/cam`                         | the orbit camera                                              |
+| `/aim`                         | rays against a heightfield and spheres                        |
+| `/instances`                   | repeated geometry                                             |
+| `/fx` `/air` `/halo` `/flames` | particles, labels, weather, glow and fire                     |
+| `/ears` `/sound`               | positional sound                                              |
+| `/samples` `/bus`              | recorded clips and volume                                     |
 
 ## Frames
 
@@ -112,6 +112,13 @@ let keep = keepUp(
 for (let i = 0; i < 4; i++) keep(0.25) // 4 frames a second is slow
 equal(eased, ['pixels'])
 ```
+
+Use `paintPortrait(renderer, scene, camera, canvas)` from `/render` to draw a
+portrait into a 2D canvas without a second WebGL context. Call it when the
+portrait changes, before drawing the world for that frame. The canvas's CSS size
+determines the portrait's size. `paintPortrait` restores the viewport, scissor
+and camera aspect, and returns `false` if it cannot draw into the canvas at the
+current pixel ratio.
 
 ## A sky
 

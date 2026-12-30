@@ -13,7 +13,7 @@
 import * as THREE from 'three'
 import { type Box, drawn, moved, type Solid, worn } from '../boxes.ts'
 import { out, pack, place, type Vec } from '../mesh.ts'
-import { geometry } from './soft.ts'
+import { compact } from './soft.ts'
 
 /** A limb: the part at the hip or shoulder, and the one below the joint. */
 export type Limb = [THREE.Bone, THREE.Bone]
@@ -61,6 +61,22 @@ let square = (from: THREE.Object3D, to: THREE.Object3D) => {
   }
 }
 
+// Every vertex follows just one bone. The weight is exactly one with a
+// normalized byte, and only rigs with more than 256 bones need wide indices.
+let rigidSkin = (g: THREE.BufferGeometry, ends: number[]) => {
+  let n = g.getAttribute('position').count * 4
+  let index = ends.length <= 256 ? new Uint8Array(n) : new Uint16Array(n)
+  let weight = new Uint8Array(n), v = 0
+  for (let [bone, end] of ends.entries()) {
+    for (; v < end * 4; v += 4) {
+      index[v] = bone
+      weight[v] = 255
+    }
+  }
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4))
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4, true))
+}
+
 /** Draw every part under `root` as one skinned mesh in `material`, each part
  * a bone of it. A part's boxes stay in its own space and its bone carries
  * them wherever the part is turned, so a pose is set on the parts as before.
@@ -103,7 +119,7 @@ export let knit = (
     return mesh
   }
   let solids: Solid[][] = []
-  let all = out(), index: number[] = [], weight: number[] = []
+  let all = out(), ends: number[] = []
   for (let [i, b] of bones.entries()) {
     let under = bones.slice(0, i).flatMap((a, j) => {
       let f = square(a, b)
@@ -113,14 +129,10 @@ export let knit = (
     let part = drawn(out(), solids[i], b.userData.cell)
     b.userData.part = part
     place(all, part, [0, 0, 0])
-    for (let v = 0; v < part.pos.length; v += 3) {
-      index.push(i, 0, 0, 0)
-      weight.push(1, 0, 0, 0)
-    }
+    ends.push(all.pos.length / 3)
   }
-  let g = geometry(pack(all))
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(index, 4))
-  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4))
+  let g = compact(pack(all))
+  rigidSkin(g, ends)
   let mesh = bind(g)
   // Its bounds, from the pose it is built in, with room for a limb flung out
   // or a lunge: what the camera judges whether to draw it by.
