@@ -627,7 +627,8 @@ let untested = () =>
   json(
     409,
     'test_only',
-    'A draft takes test payments only, and no sandbox account is connected here.',
+    'A draft takes test payments only, and the platform has none set up yet. ' +
+      'Nothing was charged, and there is nothing to connect in this space.',
   )
 
 /**

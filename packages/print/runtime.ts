@@ -21,7 +21,7 @@ import { documents } from './render.ts'
 import { type Box, catalogued, format, front } from './layout.ts'
 import { advance, type Draft, type PageSource, start } from './document.ts'
 import { type ServicePorts } from './service.ts'
-import { InputError } from './refusal.ts'
+import { AccessError, InputError } from './refusal.ts'
 import { price, type Pricing } from './pricing.ts'
 import { registered } from './tax.ts'
 import { checkoutRate } from './shared-checkout.ts'
@@ -115,10 +115,15 @@ let json = async <T>(
     // a bare status in the app's errors.
     let said = await response.text()
     let reason: string = said
+    let code: string | undefined
     try {
       let { error } = JSON.parse(said)
       reason = error?.message ?? error ?? said
+      code = error?.code
     } catch { /* a body that is not JSON is its own reason */ }
+    // A draft where no test payments are set up: a no to whoever is trying
+    // it, where any other refusal is a fault in what the app sent.
+    if (code === 'test_only') throw new AccessError(reason)
     throw new Error(
       `${name} platform ${path.split('?')[0]} failed (${response.status})${
         reason ? `: ${String(reason).slice(0, 500)}` : ''

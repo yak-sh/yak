@@ -5,10 +5,13 @@ import type { Quote } from '@yaks/host/payments'
 import { APPROVE, REJECT, runtime } from './runtime.ts'
 import type { Order } from './fulfillment.ts'
 import { front, products } from './layout.ts'
+import { AccessError } from './refusal.ts'
 
-// A live seller whose platform refuses the checkout: the refusal's own
-// sentence reaches the error the app reports, not a bare status.
-test('a refused checkout carries the platform’s reason', async () => {
+// What a live seller's checkout fails with when the platform refuses it.
+let refusedCheckout = async (
+  status: number,
+  error: { code: string; message: string },
+) => {
   let APP = {
     fetch: (path: string) =>
       Promise.resolve(
@@ -21,12 +24,7 @@ test('a refused checkout carries the platform’s reason', async () => {
               contact: 'a@b.c',
             },
           }])
-          : Response.json({
-            error: {
-              code: 'arguments',
-              message: 'success and cancel stay inside this app',
-            },
-          }, { status: 400 }),
+          : Response.json({ error }, { status }),
       ),
   }
   let ports = await runtime(
@@ -38,11 +36,31 @@ test('a refused checkout carries the platform’s reason', async () => {
       cancel: 'studio',
     },
   )
-  await assertRejects(
+  return await assertRejects(
     () => ports.checkout({ id: 'q' } as Quote, { seller: 's' }),
     Error,
-    '/pay/checkout failed (400): success and cancel stay inside this app',
   )
+}
+
+// The refusal's own sentence reaches the error the app reports, not a bare
+// status.
+test('a refused checkout carries the platform’s reason', async () => {
+  let error = await refusedCheckout(400, {
+    code: 'arguments',
+    message: 'success and cancel stay inside this app',
+  })
+  assertEquals(error instanceof AccessError, false)
+  assertEquals(
+    error.message,
+    'PrintBound platform /pay/checkout failed (400): success and cancel stay inside this app',
+  )
+})
+
+test('a draft with no test payments is told so, not failed', async () => {
+  let message = 'A draft takes test payments only'
+  let error = await refusedCheckout(409, { code: 'test_only', message })
+  assertEquals(error instanceof AccessError, true)
+  assertEquals(error.message, message)
 })
 
 // A seller missing part of its print setup: the tracker hears what is

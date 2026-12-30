@@ -258,6 +258,7 @@ let setup = (commission = false) => {
       let body = JSON.parse(String(init!.body))
       ok(body.cancel.startsWith(`checkout?book=${share}&shipping=`))
       equal(body.success, `checkout?book=${share}&returned=1`)
+      if (refused) return Response.json({ error: refused }, { status: 409 })
       opened.push(body.quote)
       return Response.json({ url: stripe })
     }
@@ -265,6 +266,8 @@ let setup = (commission = false) => {
       ? new Response('cover', { headers: { 'content-type': 'image/png' } })
       : new Response(null, { status: 404 })
   }
+  let refused: { code: string; message: string } | undefined
+  let refuse = (error: typeof refused) => void (refused = error)
   let ask = async (at: string, init: RequestInit = {}) =>
     ok(
       await worker.fetch(
@@ -294,6 +297,7 @@ let setup = (commission = false) => {
     owner,
     calls,
     shareNewEdition,
+    refuse,
   }
 }
 
@@ -409,6 +413,22 @@ test('the buyer’s address is priced live, and Stripe opens at the level chosen
   equal(paying.headers.get('location'), stripe)
   equal(opened, [levels[1].id])
   equal(calls.filter((path) => path === '/pay/checkout').length, 1)
+})
+
+test('a draft with no test payments says so on the page', async () => {
+  let { ask, share, levels, refuse } = setup()
+  let priced = await ask(`checkout?book=${share}`, posted(address))
+  let message = 'A draft takes test payments only'
+  refuse({ code: 'test_only', message })
+  let res = await ask(
+    priced.headers.get('location')!,
+    posted({ quote: levels[1].id }),
+  )
+  equal(res.status, 409)
+  let dom = parseHTML(await res.text()).document
+  ok(dom.body.textContent?.includes(message))
+  // The levels stay, so the buyer keeps their place.
+  equal(dom.querySelectorAll('input[name=quote]').length, levels.length)
 })
 
 test('an incomplete address is refused on the page with what was typed kept', async () => {
