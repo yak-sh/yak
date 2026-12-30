@@ -66,6 +66,9 @@ export type ToolRun = {
   call(asked: Asked, object?: string): Promise<Heard>
   invoke(object: string, key: string, asked: Asked): Promise<Heard>
   invokeOperator(object: string, key: string, asked: Asked): Promise<Heard>
+  /** Keep which run a short handle names, for the caller this object is of. */
+  issue(handle: string, result: Result): Promise<void>
+  issued(handle: string): Promise<Result | undefined>
 }
 
 /** The objects by name. */
@@ -169,7 +172,8 @@ let earlier = (name: string, asked: string) =>
   'it ended between calls, so this call started nothing. Changes made ' +
   `after it was asked are not in it: call ${name} again to run it anew.\n`
 
-type Result = {
+/** The run a handle names, and whose it is. */
+export type Result = {
   key: string
   tool: string
   asked: string
@@ -182,6 +186,50 @@ let scopeOf = (who?: Caller) =>
   who?.agent == 'operator' && who.actor
     ? `operator:${who.actor}:${who.instrument ?? ''}`
     : who?.spaceEid ?? who?.space ?? null
+
+// A model copies a handle by writing it out again, and one of 630 characters
+// came back with a digit changed. So a handle is the start of its run's id,
+// kept in an object of the caller's own, where no other caller's is found.
+let SHORT = /^[0-9a-f]{10}$/
+let shortOf = (run: string) => run.replaceAll('-', '').slice(0, 10)
+
+let handlesOf = (
+  objects: Runs,
+  person: string,
+  scope: string | null,
+  time: Clock = system,
+) =>
+<T>(ask: (stub: ToolRun) => Promise<T>): Promise<T> => {
+  let id = objects.idFromName(`handles|${JSON.stringify([person, scope])}`)
+  return retried(
+    async () => await ask(objects.get(id)),
+    true,
+    evicted,
+    jittered(time),
+  )
+}
+
+// The whole result sealed is the handle where the short one can't be kept: an
+// object of the previous deploy has no `issue`.
+let handleFor = async (
+  objects: Runs,
+  result: Result,
+  secret: string,
+  time: Clock,
+): Promise<string> => {
+  if (result.run) {
+    let handle = shortOf(result.run)
+    try {
+      await handlesOf(objects, result.person, result.scope, time)((stub) =>
+        stub.issue(handle, result)
+      )
+      return handle
+    } catch (error) {
+      if ((error as Error)?.name != 'TypeError') reported(error)
+    }
+  }
+  return seal('tool-result', result, secret)
+}
 
 /** What a request keeps after the run's wait for the rest of its answer:
  * with the gateway's 50 s deadline, a call asked at once waits all of
@@ -227,8 +275,8 @@ export let outlasted = async (
   }
   if ('running' in heard) {
     let { running, doing } = heard
-    let handle = secret && await seal(
-      'tool-result',
+    let handle = secret && await handleFor(
+      objects,
       {
         key,
         tool: name,
@@ -236,8 +284,9 @@ export let outlasted = async (
         run: heard.run,
         person: asked.person,
         scope: scopeOf(asked.who),
-      } satisfies Result,
+      },
       secret,
+      time,
     )
     // One next step, taken at once: it waits for the answer itself, so a
     // caller has no reason to sleep before it.
@@ -298,8 +347,13 @@ export let resultOf = async (
   include?: (header: string) => void,
   time?: Clock,
 ): Promise<Bundle[]> => {
-  let result = secret && person &&
-    await opened<Result>('tool-result', handle.trim(), secret)
+  let named = handle.trim().replace(/^#/, '')
+  let result = objects && secret && person &&
+    (SHORT.test(named)
+      ? await handlesOf(objects, person, scopeOf(who), time)((stub) =>
+        stub.issued(named)
+      )
+      : await opened<Result>('tool-result', named, secret))
   if (
     !objects || !result || result.person != person ||
     result.scope != scopeOf(who)

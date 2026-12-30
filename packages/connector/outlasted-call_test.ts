@@ -22,6 +22,8 @@ test('the previous release can answer on its legacy RPC', async () => {
       invoke: () => Promise.reject(missing),
       invokeOperator: () => Promise.reject(missing),
       effect: () => Promise.resolve(),
+      issue: () => Promise.resolve(),
+      issued: () => Promise.resolve(undefined),
     }),
   }
   let asked = { tool: 'app_deploy', args: {}, person: 'p' }
@@ -78,6 +80,8 @@ test('the door says a late answer was asked earlier, and a refusal stays one', a
       invoke: () => Promise.resolve(heard as never),
       invokeOperator: () => Promise.resolve(heard as never),
       effect: () => Promise.resolve(),
+      issue: () => Promise.resolve(),
+      issued: () => Promise.resolve(undefined),
     }),
   })
   let asked = { tool: 'app_deploy', args: { app: 'yak-sh' }, person: 'p' }
@@ -157,6 +161,8 @@ test("a pickup's wait on the run is the waited stage, beside the run's own", asy
         invoke: answer,
         invokeOperator: answer,
         effect: () => Promise.resolve(),
+        issue: () => Promise.resolve(),
+        issued: () => Promise.resolve(undefined),
       }
     },
   })
@@ -202,6 +208,8 @@ test('a call asked late in its request waits only until the request must answer'
         invoke: answer,
         invokeOperator: answer,
         effect: () => Promise.resolve(),
+        issue: () => Promise.resolve(),
+        issued: () => Promise.resolve(undefined),
       }
     },
   }

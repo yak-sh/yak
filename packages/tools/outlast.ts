@@ -60,7 +60,8 @@ export type KeptRun<Replay = never> =
 /** The durable record of each invocation for which a handle was issued. */
 export type RunResults<T = KeptRun> = {
   get(run: string): Promise<T | undefined>
-  put(run: string, record: T): Promise<void>
+  /** Kept for `keep` ms, {@link KEPT} unless said. */
+  put(run: string, record: T, keep?: number): Promise<void>
 }
 
 /** Store issued handles in the graph owned by the invocation host. */
@@ -73,8 +74,9 @@ export let runResults = <T = KeptRun>(
     let [row] = await g.get([id], ['result'])
     return (row?.result as { value: T } | undefined)?.value
   },
-  put: async (id, record) => {
-    let at = time.now()
+  put: async (id, record, keep = KEPT) => {
+    // The sweep takes a row KEPT after its date, so a longer keep is dated on.
+    let at = time.now() + keep - KEPT
     await arm(at + KEPT)
     await g.apply([{
       entity: { eid: id },

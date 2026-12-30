@@ -6,6 +6,7 @@ import { texts } from '@yaks/tools'
 import { valueIn } from '@yaks/tools/value'
 import { PATIENCE } from '@yaks/tools/outlast'
 import { outlasted, resultOf } from '@yaks/connector/outlasted-call'
+import { seal } from '@yaks/platform/seal'
 import { type Options, outlasts, reset } from './outlast-testing.ts'
 import { running } from './agent.ts'
 import { type Ctx, type Tool } from './tool.ts'
@@ -84,13 +85,13 @@ let door = (
       time,
     )
   let ask = async (message: string) => texts(await call(message)).join('')
-  let pick = (handle: string) =>
+  let pick = (handle: string, by = who) =>
     resultOf(
       env.OUTLAST!,
       SECRET,
       handle,
       'ada',
-      who,
+      by,
       undefined,
       undefined,
       time,
@@ -193,4 +194,26 @@ test("a caller's calls to one tool share its object, each set of arguments a run
   equal(texts(await release('v2')), ['released v2'])
   equal(names, ['ada|release|', 'ada|release|'])
   equal(r.released, ['v1', 'v2'])
+})
+
+test('a pending call is picked up by a short handle, only in the scope that asked, and by a sealed one', async () => {
+  let d = door()
+  let stopped = d.cut('before')
+  let first = d.call('v1')
+  await stopped
+  await d.time.advance(PATIENCE)
+  let { result_handle, asked } = valueIn(await first) as Record<string, string>
+  equal(result_handle.length, 10)
+  let elsewhere = { person: 'ada', space: 'away' } as Ctx['who']
+  await throws(() => d.pick(result_handle, elsewhere), 'No pending tool result')
+  d.restart()
+  equal(texts(await d.pick(result_handle)), ['released v1'])
+  let sealed = await seal('tool-result', {
+    key: 'ada|release|v2',
+    tool: 'release',
+    asked,
+    person: 'ada',
+    scope: 'home',
+  }, SECRET)
+  await throws(() => d.pick(sealed), 'no longer pending')
 })

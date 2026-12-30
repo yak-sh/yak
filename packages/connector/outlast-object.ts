@@ -2,6 +2,7 @@
 // Its host supplies the tools, a fresh directory, and the preview builder.
 import { CallError } from '@yaks/tools/errors'
 import { graph, mint } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
 import { storage } from '@yaks/durable-object/store'
 import { provenanceDoc } from '@yaks/provenance/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
@@ -24,11 +25,12 @@ import {
   type Receipt,
   receipting,
   type Run,
+  type RunResults,
   runResults,
 } from '@yaks/tools/outlast'
 import { type Clock as Timing, clock } from '@yaks/workerd/timing'
 import type { CodeTools, ScriptRun } from './code-tools.ts'
-import type { AppWork, Asked } from './outlasted-call.ts'
+import type { AppWork, Asked, Result } from './outlasted-call.ts'
 import type { ConnectorTool } from './connector-roster.ts'
 import { type Calls as ToolCalls, looks } from './connector-calls.ts'
 import type { Directory } from '@yaks/platform/directory-client'
@@ -210,6 +212,11 @@ let vocab = loadVocab([
 
 type Replay = { object: string; asked: Asked }
 
+// How long a handle finds its run: past any run, whose answer is kept KEPT
+// from when it ends.
+let ISSUED = 24 * 60 * 60_000
+let handleEid = (handle: string) => derivedEid('outlast-handle:' + handle)
+
 // Preview receipts keep the same key across incarnations.
 let PREVIEWS = 'preview-jobs'
 type Previews<I, O> = Jobs<I, O> & { name: (work: I) => string }
@@ -224,6 +231,7 @@ export class Outlast<C extends OutlastContext, I, O extends object>
   #runs = new Map<string, Calls<Replay>>()
   #calls: (object: string) => Calls<Replay>
   #receipts: ReturnType<typeof receipting>
+  #handles: RunResults<Result>
   #host: OutlastHost<C, I, O>
   #preview: Previews<I, O> | undefined
   constructor(
@@ -279,6 +287,7 @@ export class Outlast<C extends OutlastContext, I, O extends object>
       (e) => caught(e, { request: 'keep outlast receipt' }),
       time?.now,
     )
+    this.#handles = runResults<Result>(g, (at) => this.clock.arm(at), time)
     this.#host = host
     let preparing = async () => {
       if (this.#preview) return this.#preview
@@ -335,6 +344,17 @@ export class Outlast<C extends OutlastContext, I, O extends object>
 
   invokeOperator(object: string, key: string, asked: Asked): Promise<Heard> {
     return this.invoke(object, key, asked)
+  }
+
+  issue(handle: string, result: Result): Promise<void> {
+    return this.enter(
+      'issue',
+      () => this.#handles.put(handleEid(handle), result, ISSUED),
+    )
+  }
+
+  issued(handle: string): Promise<Result | undefined> {
+    return this.enter('issued', () => this.#handles.get(handleEid(handle)))
   }
 
   effect(attempt: string): Promise<void> {

@@ -64,6 +64,8 @@ export let outlasts = (
         call: (asked, key) => object.call(asked, key),
         invokeOperator: (target, key, asked) =>
           object.invokeOperator(target, key, asked),
+        issue: (handle, result) => object.issue(handle, result),
+        issued: (handle) => object.issued(handle),
         effect: (attempt) => object.effect(attempt),
         preparePreview: (work, wait, after) =>
           object.preparePreview(work, wait, after),
