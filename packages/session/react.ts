@@ -2690,8 +2690,19 @@ export let react = async (
   }
   // The account the step signs in with, kept on its ask for the steps after.
   if (!subscription) signed = await deps.account?.(using, routed)
+  // A plan spent with no other to move on to waits in the queue for room, as
+  // a model asked alone does. Asked instead, the step could only fail, and a
+  // session holding a tree would take the tree down with it.
+  let nowhere = !subscription && !using?.only && !!signed?.spent &&
+    !!deps.attempt?.defer && !!deps.onward &&
+    !await deps.onward(
+      using,
+      new ModelError('limit', signed.spent),
+      movedFrom(entries, session),
+    )
   if (
-    !subscription && (using?.only || overPace()) && deps.attempt?.defer
+    !subscription && (using?.only || overPace() || nowhere) &&
+    deps.attempt?.defer
   ) {
     let waits = await queues(
       await askQueue(g, session, {

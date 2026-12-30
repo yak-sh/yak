@@ -2509,6 +2509,31 @@ test('a graded step with no subscription room waits in the pool, and refuses out
   ])
 })
 
+test('a step whose plan is spent, with no other to move on to, waits in the pool instead of failing', async () => {
+  let g = world()
+  let why = 'No eligible account has plan capacity.'
+  let waits: unknown[] = []
+  let { model, asked } = scripted([])
+  let attempt = {
+    last: () => true,
+    progressed: () => Promise.resolve(),
+    defer: (ms: number, reason?: string) =>
+      Promise.resolve(void waits.push([ms, reason])),
+  }
+  let step = await react(g, ids.s, {
+    model,
+    tools: [],
+    mint,
+    attempt,
+    account: (using) => Promise.resolve({ using: using ?? {}, spent: why }),
+    onward: () => Promise.resolve(undefined),
+  })
+  assertEquals(step.did, 'nothing')
+  assertEquals(waits, [[ROOM_WAIT, why]])
+  assertEquals(asked.length, 0)
+  assertEquals(await kinds(g, ids.s), ['input'])
+})
+
 test('an ask says why its tier was chosen, then why its account was, and a later ask only its own', async () => {
   let g = world()
   let [first] = await g.get(['e1'], ['using'])
