@@ -194,3 +194,35 @@ test('a level with room is left, and so is a merge of the whole', () => {
   let { before, after, took } = thinned(20)
   equal([took, after], [0, before])
 })
+
+test('a level that fills after a merge of it began is merged too', () => {
+  let db = open(':memory:')
+  let store = storage(db, vocab)
+  store.install()
+  store.raise()
+  adopt(db, fields)
+  manual(db, fields)
+  let id = 0
+  let write = (n: number, length: number) => {
+    for (let i = 0; i < n; i++) {
+      let text = Array.from({ length }, letter).join('')
+      db.query(insert('entity', { id: ++id, eid: `n${id}` }))
+      db.query(insert('note', { entity: id, text }))
+    }
+  }
+  let run = () => {
+    let took = 0
+    while (took < 1000 && thin(db, fields, sizes)) took++
+    return took
+  }
+  // One window begins a merge of ten segments and leaves it unfinished.
+  write(10, 3000)
+  merge(db, fields, { ...sizes, least: 1e6 })
+  let few = run()
+  write(28, 300)
+  let many = run()
+  equal(few, 0)
+  ok(many > 1, `${many} windows`)
+  equal(run(), 0)
+  equal(heal(db, fields, { deep: true }), [])
+})

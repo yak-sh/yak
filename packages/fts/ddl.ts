@@ -488,7 +488,10 @@ let nextLevel = (levels: Level[]) => {
     if (n > most) [most, found] = [n, level]
     if (level.merging) break
   }
-  return { most, inputs: found?.segments.slice(0, found.merging) ?? [] }
+  return {
+    holds: found?.segments.length ?? 0,
+    inputs: found?.segments.slice(0, found.merging) ?? [],
+  }
 }
 
 // FTS5's settings for merging inside whatever write comes next. `automerge`
@@ -561,11 +564,13 @@ let crowded = (
   }
 }
 
-// The first index whose next merge step is on a level of FULL segments.
+// The first index whose next merge step is on a level of FULL segments. Those
+// that came after a merge of the level began count too, as they do for the merge
+// FTS5 forces: what a window has left over can begin one on a level of fewer.
 let full = (db: Driver, fields: Field[]) => {
   for (let fts of raisedOf(db, fields)) {
-    let { most, inputs } = nextLevel(levelsOf(db, fts))
-    if (most >= FULL) return { fts, inputs }
+    let { holds, inputs } = nextLevel(levelsOf(db, fts))
+    if (holds >= FULL) return { fts, inputs }
   }
 }
 
