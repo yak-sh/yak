@@ -398,17 +398,19 @@ A domain that is not serving yet is also a step for the space's owners in
 **Finish setting up**, the card on their space's pages, and a row on their
 Domains page. Both say where it stands in one plain line, the same on both while
 a bare domain is not live, and link to their conversation with you. A domain
-connected with `domain_connect` says the one thing left to do: the two
-nameservers to set, and where. The step checks itself off once the domain is
-live, so a person who connects a domain for someone else can leave the change to
-them. A domain and its `www` are one step, or two when they open different
-places. A bare domain's step stays open until it is live. For a customer domain,
-the step asks the Operator which records to add at the current DNS provider. No
-record appears in the step. The records to add are on Domains, under **Set it up
-myself** on the domain's row: a name below a domain has them, and a bare domain
-only where its DNS provider takes one there. A domain bought on yaks.app has no
-step, since its records are written for the buyer, and neither does a name under
-one, whose DNS yaks.app holds.
+connected with `domain_connect` says the one thing left to do: turn DNSSEC off,
+wait out the day after it, go over the records found with you, or set the two
+nameservers, and where. The nameservers show only once the rest is done. The
+step checks itself off once the domain is live, so a person who connects a
+domain for someone else can leave the change to them. A domain and its `www` are
+one step, or two when they open different places. A bare domain's step stays
+open until it is live. For a customer domain, the step asks the Operator which
+records to add at the current DNS provider. No record appears in the step. The
+records to add are on Domains, under **Set it up myself** on the domain's row: a
+name below a domain has them, and a bare domain only where its DNS provider
+takes one there. A domain bought on yaks.app has no step, since its records are
+written for the buyer, and neither does a name under one, whose DNS yaks.app
+holds.
 
 On Domains, **Use a domain you own** is one field. What the person types arrives
 in your conversation as a request to set up the domain. For a customer domain,
