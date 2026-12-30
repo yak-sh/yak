@@ -55,7 +55,7 @@ export let ringer = (
   let waiting = async (names: string[], now: number) =>
     (await graph().rows(
       and(...ready(names).clauses, limit(1), fields('entity.eid')),
-      { unordered: true, now },
+      { unordered: true, keyed: true, now },
     )).length > 0
 
   // When the first run held or put off past `now` comes free. A short page
@@ -83,7 +83,7 @@ export let ringer = (
             limit(1),
             fields(prop),
           ),
-          { unordered: true, now },
+          { unordered: true, keyed: true, now },
         )
         if (row) at = Math.min(at, Date.parse(String(row[prop])))
       }

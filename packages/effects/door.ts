@@ -520,7 +520,7 @@ export let door = (g: Access, opts: Opts): Door => {
         if (!effect?.fifo) {
           return await g.read(
             except({ ...q, clauses: [...q.clauses, window(left)] }, seen),
-            { unordered: true, now },
+            { unordered: true, keyed: true, now },
           )
         }
         // A fifo queue has one candidate, ready or not: the run its worker
@@ -533,11 +533,11 @@ export let door = (g: Access, opts: Opts): Door => {
             line`.effect.handler=${id}&.effect.state=pending&.effect.lease_expiry>${
               stamp(now)
             }&.limit=1`,
-            { unordered: true },
+            { unordered: true, keyed: true },
           )
           if (held) return []
         }
-        return await g.read(q, { eids: [first], now })
+        return await g.read(q, { eids: [first], keyed: true, now })
       }
       // Each handler's ready runs, asked for together: a worker names dozens of
       // handlers and few have any. A short page holds every ready run, so only
@@ -548,7 +548,7 @@ export let door = (g: Access, opts: Opts): Door => {
         let q = ready(open.map((s) => s.id), { waiting })
         let page = await g.read(
           except({ ...q, clauses: [...q.clauses, window(PAGE)] }, seen),
-          { unordered: true, now: clock() },
+          { unordered: true, keyed: true, now: clock() },
         )
         let by = groupBy(page, (b) => String((b.effect as Comp).handler))
         let queues: Bundle[][] = []

@@ -1,8 +1,9 @@
 // The bell of the workers beside a store: when each is rung, and when the
 // store that sleeps between rings is to ask again.
-import { graph } from '@yaks/graph'
+import { graph, type Taken } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { clock, equal, test } from '@yaks/testing'
+import { LOOK } from './ready.ts'
 import { effects } from './registry.ts'
 import { ringer } from './ring.ts'
 import { pooledBlog } from './testing.ts'
@@ -183,4 +184,27 @@ test('an idle queue costs one read, however many workers a store has', async () 
   // One read says who owes work, and each worker that does is asked about.
   await bell.heard()
   equal(asked <= 3, true)
+})
+
+// A host answers keyed reads beside its long queries (@yaks/cli
+// read_thread.ts), so a ring never waits for a search to end.
+test('every look for ready runs is asked keyed', async () => {
+  let { g, looked } = store()
+  let asked: (boolean | undefined)[] = []
+  let bell = ringer({
+    workers: { notes: ['post_note'] },
+    ring: () => {},
+    graph: () => ({
+      rows: (q, o) => (asked.push(o?.keyed), g.rows(q as Taken, o)),
+    }),
+  }, { now: () => 1_000_000, report: () => {} })
+  // More than a look's page, so each handler's next moment is asked for too.
+  await g.apply(Array.from({ length: LOOK + 1 }, (_, i) => ({
+    entity: { eid: `k${i}` },
+    post: { title: 'Hello' },
+  })))
+  await looked()
+  await bell.heard()
+  await bell.next()
+  equal([asked.length > 3, asked.every(Boolean)], [true, true])
 })
