@@ -13,6 +13,7 @@ import {
 import { clubhouse } from './testing.ts'
 import type { Options } from './options.ts'
 import { reSubject, runs, sides } from './tools.ts'
+import { runs as listedRuns } from './listed-tools.ts'
 import { markOf } from './sent.ts'
 import type { Host } from '@yaks/host'
 
@@ -307,6 +308,39 @@ test('a second letter shows what they were sent first, and goes once that is see
   assertEquals(stale.some((b) => b.mail), false)
   let seen = markOf(prose(shown))
   await g.apply(await once(g, 'mail_send', letter('Bring a dish.', seen)))
+  assertEquals(post.last()?.text, 'Bring a dish.')
+})
+
+test('the listed mail_send hands back what they were sent, then goes once that is seen', async () => {
+  let { g, post } = await club()
+  let listed = listedRuns(null, {
+    reach: {
+      call: async (name, args) => {
+        let made = await once(g, name, args)
+        return made.some((b) => b.mail) ? await g.apply(made) : made
+      },
+    },
+  })
+  let send = async (body: string, seen?: string) =>
+    await listed.mail_send({
+      entity: { eid: mint() },
+      call: {
+        args: {
+          to: 'nina@elsewhere.example',
+          title: 'Thursday',
+          body,
+          ...(seen ? { seen } : {}),
+        },
+      },
+    }, g) as Bundle[]
+  let [first] = await send('We meet at seven.')
+  assertEquals(comp(first, 'doc').title, 'Thursday')
+  let shown = await send('Bring a dish.')
+  assertEquals(shown.some((b) => b.mail), false)
+  assert(prose(shown).includes('We meet at seven.'))
+  assertEquals(post.last()?.text, 'We meet at seven.')
+  let [second] = await send('Bring a dish.', markOf(prose(shown)))
+  assertEquals(comp(second, 'doc').body, 'Bring a dish.')
   assertEquals(post.last()?.text, 'Bring a dish.')
 })
 
