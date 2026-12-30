@@ -110,3 +110,89 @@ export let takenBy = <M extends Target>(
   }
   return []
 }
+
+/** One short stride of a body, or null where the world stops it. The caller's
+ * collision decides, and carries height on its own point. */
+export type Stride<P extends TargetPoint> = (at: P, to: TargetPoint) => P | null
+
+/** Move straight toward a point, at most `most` metres, stopping at the last
+ * place the body fits. Strides are at most 0.25 metres, so a wall thicker than
+ * that is never jumped. A return to an anchor is this move. */
+export let slid = <P extends TargetPoint>(
+  from: P,
+  to: TargetPoint,
+  stride: Stride<P>,
+  most = Infinity,
+): P => {
+  let dx = to.x - from.x, dz = to.z - from.z
+  let d = Math.hypot(dx, dz)
+  let share = d ? Math.min(1, Math.max(0, most) / d) : 0
+  let n = Math.ceil(d * share / 0.25)
+  let at = from
+  for (let i = 1; i <= n; i++) {
+    let k = share * i / n
+    let next = stride(at, { x: from.x + dx * k, z: from.z + dz * k })
+    if (!next) return at
+    at = next
+  }
+  return at
+}
+
+/** Dash the way the body faces for `metres`, or to a chosen point no farther
+ * than that. */
+export let dashed = <P extends AimOrigin>(
+  me: P,
+  metres: number,
+  stride: Stride<P>,
+  point?: TargetPoint,
+): P =>
+  slid(
+    me,
+    point ?? {
+      x: me.x + Math.sin(me.yaw) * metres,
+      z: me.z + Math.cos(me.yaw) * metres,
+    },
+    stride,
+    metres,
+  )
+
+/** Pull a body at most `metres` toward a point, leaving it `gap` metres short.
+ * One already inside the gap stays where it is. */
+export let pulled = <P extends TargetPoint>(
+  body: P,
+  to: TargetPoint,
+  gap: number,
+  metres: number,
+  stride: Stride<P>,
+): P => {
+  let d = Math.hypot(to.x - body.x, to.z - body.z)
+  return slid(body, to, stride, Math.min(metres, d - gap))
+}
+
+/** Ground struck within `wide` metres of a line. A burst's ends are equal. */
+export type Zone = { from: TargetPoint; to: TargetPoint; wide: number }
+
+let nearestOn = ({ from, to }: Zone, p: TargetPoint): TargetPoint => {
+  let dx = to.x - from.x, dz = to.z - from.z
+  let len = dx * dx + dz * dz
+  let k = len ? ((p.x - from.x) * dx + (p.z - from.z) * dz) / len : 0
+  k = Math.min(1, Math.max(0, k))
+  return { x: from.x + dx * k, z: from.z + dz * k }
+}
+
+/** Live targets a cast's zones strike, each once however many zones overlap on
+ * it. `open` says whether a blow at that nearest point of a zone reaches the
+ * target, so a wall shields it. Size is the target's full width. */
+export let crossed = <M extends Target>(
+  zones: Zone[],
+  mobs: M[],
+  size: (m: M) => number,
+  open: (from: TargetPoint, m: M) => boolean,
+): M[] =>
+  mobs.filter((m) =>
+    !m.down && zones.some((zone) => {
+      let p = nearestOn(zone, m.body)
+      return Math.hypot(m.body.x - p.x, m.body.z - p.z) <=
+          zone.wide + size(m) * 0.5 && open(p, m)
+    })
+  )

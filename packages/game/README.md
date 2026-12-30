@@ -10,6 +10,8 @@ values, and writes the result in its own batch.
   no DOM, graph or timers, so they are safe in a browser or a Worker.
 - A **status** is a lasting effect on one target (`Status`); an **area** is one
   planted on the ground that pulses (`Area`).
+- An **anchor** is one owner's mark on the ground, such as a trap or a decoy,
+  that the owner's later move uses (`Anchor`).
 - A **room** is an invitation-only live game; a **seat** is one browser's place
   in it, and the room's **host** holds the first seat.
 - **Room rules** are what an app says about its rooms (`RoomRules`).
@@ -461,6 +463,54 @@ equal(
     .map((m) => m.eid),
   ['ahead', 'behind'],
 )
+```
+
+### Anchors and movement
+
+`anchored` plants an anchor and keeps its owner's newest few of that kind.
+`reclaimed` takes up the owner's standing anchors; another player's, an earlier
+life's or another level's stay. `lureOf` finds the decoy that draws a creature,
+whoever planted it. `anchors` decodes saved ones.
+
+`dashed`, `pulled` and `slid` move a body in a straight line and stop at the
+last place it fits. The game supplies `stride`, one short move through its own
+collision that returns null where the body is stopped. A return to an anchor is
+`slid(body, anchor, stride)`.
+
+A **zone** is the ground within some metres of a line (`Zone`). `crossed` finds
+the targets a cast's zones strike, each once. For a dash or return, end the line
+where the body stopped, not where it was aimed. The game's `open` says whether
+the blow reaches a target or a wall is between.
+
+```ts
+import { anchored, crossed, dashed, reclaimed, slid } from '@yaks/game'
+import { equal } from '@yaks/testing'
+
+type Body = { x: number; z: number; yaw: number }
+// A wall stands at x = 6.
+let stride = (at: Body, to: { x: number; z: number }) =>
+  to.x < 6 ? { ...at, ...to } : null
+let ana = { owner: 'ana', life: 0, level: 'pass', kind: 'thread' }
+let me = { x: 0, z: 0, yaw: Math.PI / 2 }
+let held = anchored(
+  [],
+  { ...ana, id: 'slip-1', x: 0, y: 0, z: 0, from: 0, until: 5000 },
+  1,
+)
+let there = dashed(me, 4, stride)
+equal(Math.round(there.x), 4)
+
+equal(reclaimed(held, { ...ana, owner: 'bo' }, 900).used, [])
+let { used: [thread] } = reclaimed(held, ana, 900)
+let back = slid(there, thread, stride)
+let wolf = { eid: 'wolf', down: false, near: 2, body: { x: 2, z: 1 } }
+let hits = crossed(
+  [{ from: there, to: back, wide: 1 }],
+  [wolf],
+  () => 1,
+  () => true,
+)
+equal(hits.map((m) => m.eid), ['wolf'])
 ```
 
 ## Multiplayer and simulation
