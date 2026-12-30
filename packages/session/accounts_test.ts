@@ -120,7 +120,7 @@ test('a native step keeps the offered account its session already has while it h
   )
 })
 
-test('a native step tips a little over pace on its account to finish, and no further', async () => {
+test('a native step goes on over pace on its account, told how far, up to a hard limit', async () => {
   let { g, claude, own, teams } = await box()
   let sign = (using: Record<string, unknown>, continuing = false) =>
     accountUsing(g, using, NOW, undefined, undefined, continuing)
@@ -133,16 +133,15 @@ test('a native step tips a little over pace on its account to finish, and no fur
   equal(await sign({ provider: claude, account: teams }, true), {
     using: { provider: claude, account: teams },
     home: '/u/.claude-teams',
-    over: { account: '.claude-teams', points: 2 },
+    over: { account: '.claude-teams', points: 2, left: 18 },
   })
-  // The account a person's live session runs on is theirs: nothing tips over
-  // its pace, whichever account that is.
-  equal(
-    (await sign({ provider: claude, account: own }, true)).spent?.startsWith(
-      'No eligible',
-    ),
-    true,
-  )
+  // The account a person's live session runs on is theirs: a run there has
+  // only a few points to finish in.
+  equal((await sign({ provider: claude, account: own }, true)).over, {
+    account: '.claude',
+    points: 2,
+    left: 3,
+  })
   // Pace decides where new work starts, a fork or resume of the session too:
   // none over it finds room.
   equal(
@@ -155,7 +154,21 @@ test('a native step tips a little over pace on its account to finish, and no fur
     ),
     true,
   )
-  await g.apply([over(teams, 90, '2026-11-13T23:30:00Z')])
+  await g.apply([
+    over(own, 49, '2026-11-13T23:20:00Z'),
+    over(teams, 62, '2026-11-13T23:20:00Z'),
+  ])
+  equal(
+    (await sign({ provider: claude, account: teams }, true)).over,
+    { account: '.claude-teams', points: 19, left: 1 },
+  )
+  equal(
+    (await sign({ provider: claude, account: own }, true)).spent?.startsWith(
+      'No eligible',
+    ),
+    true,
+  )
+  await g.apply([over(teams, 64, '2026-11-13T23:30:00Z')])
   equal(
     (await sign({ provider: claude, account: teams }, true)).spent?.startsWith(
       'No eligible',

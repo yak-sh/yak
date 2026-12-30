@@ -72,7 +72,7 @@ export type AccountGiven = {
   using?: Comp
   home?: string
   spent?: string
-  over?: { account: string; points: number }
+  over?: { account: string; points: number; left?: number }
   provider?: string
   model?: { name: string; grade?: string; context?: number }
 }

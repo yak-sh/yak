@@ -1245,10 +1245,13 @@ last checkpoint, the window is the model's (`windowOf`), the summary point is
 present where a summarizer is set, and the spend sums the session's `cost` rows.
 Where the account the step runs on is over its weekly pace (`Deps.account`'s
 `over`), the line says so and asks the model to finish the work in hand rather
-than widen it:
+than widen it. The session goes on: it is held only at a hard limit, 20 points
+over (5 on the operator's account), or at the end of one of the account's
+windows. Within 5 points of the nearest of those, the line says how many are
+left, and to commit and hand off while the context is still cached:
 
 ```text
-Meter: …; this session runs on .claude-teams-bob, 3.2 points over its weekly pace, so finish the work in hand rather than widen it.
+Meter: …; this session runs on .claude-teams-bob, 3.2 points over its weekly pace, and may go on: finish the work in hand, what it was handed included, rather than widen it.
 ```
 
 Near a model's long-context line, the meter also says where the session stands
@@ -2199,19 +2202,19 @@ picker for a CLI that keeps several accounts on this machine
 pace, five-hour use and sessions already assigned (@yaks/model `freest`). The
 account a person's live session runs on (`reserved()`) is the operator's,
 whichever directory that is: it is left to them while another has room, given no
-new automatic work within 2 points of its weekly pace, and never given a run
-over it. Nothing automatic starts on any account over its weekly pace; only
-realtime work (`using{realtime}`, a person waiting) may, never past a limit, and
-a step continuing its request, or one whose session's cached prompt is still
-warm, may tip a few points over to finish, told so on its meter line. Spawned
-runs (@yaks/spawn) and native sessions both ask it: a native step on such a CLI
-takes its account from `accountUsing()` (react's `Deps.account`), which writes
-it into the ask's `using{account}` so the session keeps it, and so does every
-other request a host's CLI provider is asked (@yaks/model `Lent.signIn`). An
-account withdrawn from runs (`account{offered: false}`, as the operator's own
-`~/.claude` is) is never given one: where no offered account has room, the step
-is refused as a spent plan rather than signed in with the CLI's own login, and
-the session moves on to another provider with room.
+new automatic work within 2 points of its weekly pace, and runs work already
+there at most 5 points over it. Nothing automatic starts on any account over its
+weekly pace; only realtime work (`using{realtime}`, a person waiting) may, never
+past a limit, and a step continuing its request, or one whose session's cached
+prompt is still warm, goes on up to 20 points over, told so on its meter line.
+Spawned runs (@yaks/spawn) and native sessions both ask it: a native step on
+such a CLI takes its account from `accountUsing()` (react's `Deps.account`),
+which writes it into the ask's `using{account}` so the session keeps it, and so
+does every other request a host's CLI provider is asked (@yaks/model
+`Lent.signIn`). An account withdrawn from runs (`account{offered: false}`, as
+the operator's own `~/.claude` is) is never given one: where no offered account
+has room, the step is refused as a spent plan rather than signed in with the
+CLI's own login, and the session moves on to another provider with room.
 
 ```ts
 import { graph } from '@yaks/graph'
@@ -2776,10 +2779,11 @@ takes each opening. Work gives way only to work in its own `lane`, which could
 use the same room. Children waiting for a place under the concurrency bound go
 by the same urgency, and equals there in the order they queued.
 
-A wake that hands a session unattended dependencies (`woken{work}`) is new work,
-even while the session's prompt cache is warm. Over weekly pace, the step it
-asks for waits here for the account to come under pace, and a waiting session is
-handed nothing more. Any other words it is given are answered as usual.
+A step whose session's prompt cache is warm is going on, not starting, so it
+never gives way here. One exception: a wake hands a session the unattended
+dependencies it waits on (`woken{work}`) each time it settles. Handed the same
+ones again, undone, while its account is over weekly pace, the session waits
+here for the account to come under pace, and is handed nothing more meanwhile.
 
 A run that waited does not start if its task was done, cancelled, superseded or
 taken by another session meanwhile. One that waits a day is stopped, its claim

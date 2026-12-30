@@ -287,8 +287,9 @@ export let newest = <T extends Served>(
 
 /** An account an offering may run on (`account`), and what it is called,
  * for the reason. A `last` account is taken only once every other is spent
- * or over pace; a `paced` one never runs over its weekly pace, realtime or
- * not. The caller marks the operator's account both (@yaks/session/accounts
+ * or over pace; work never starts on a `paced` one over its weekly pace,
+ * realtime or not, and goes on there only a few points over. The caller marks
+ * the operator's account both (@yaks/session/accounts
  * `reserved`). `resets` are when each reset it holds expires (`plan_reset`):
  * while one counts as room ({@link weeks}), or its week is about to reset
  * unused ({@link expiring}), the account is not taken last. */
@@ -469,18 +470,21 @@ const LAST = 98
 // headroom weighs twice as much as the same difference in weekly pace.
 const RUN = 20
 
-// Work already running on an account may tip this many points of the week
-// over its pace to finish, and no further; on a `paced` account, none. Only a
+// Work already running on an account goes on past its weekly pace, told so on
+// its meter line, and is held only this many points of the week over it: held
+// sooner, its prompt cache goes cold and its whole context is paid for again.
+// On a `paced` account it is a few, so a run is not cut off mid-step. Only a
 // step of the same request, or one whose cached prompt is still warm,
 // continues: a fork is new work, and so is a resume once that cache expires.
-const TIP = 5
+const TIP = 20
+const PACED_TIP = 5
+let tip = (a: { paced?: boolean }) => a.paced ? PACED_TIP : TIP
 
 // The points under pace a `paced` account needs before work nobody waits on
-// starts there. Nothing runs on it over pace, so work started at its pace
-// leaves at its next step and writes its whole conversation to another
+// starts there. Work goes on there only a few points over pace, so work started
+// at its pace soon leaves and writes its whole conversation to another
 // account's cache. Usage is reported in whole points, so one point of room may
 // be none; more than two keeps work waiting while the account sits unused.
-// Work already there stays down to the pace itself.
 const START = 2
 let floor = (a: { paced?: boolean }, waited?: boolean) =>
   a.paced && !waited ? START : 0
@@ -509,9 +513,47 @@ let windowsOf = (readings: Reading[], account: Eid) => {
 
 // Whether a reading is of a window its account has spent: its five hours
 // nearly used, or its week used up.
+let ends = (r: Reading, staying: boolean) =>
+  r.window != HOURS ? 100 : staying ? LAST : FULL
 let spends = (r: Reading, now: number, staying = false) =>
-  !(r.resets && Date.parse(r.resets) <= now) &&
-  r.used >= (r.window != HOURS ? 100 : staying ? LAST : FULL)
+  !(r.resets && Date.parse(r.resets) <= now) && r.used >= ends(r, staying)
+
+/**
+ * The points left before work running on an account is held: to the hard limit
+ * over its weekly pace (20 points, 5 on a `paced` account; none for `realtime`
+ * work elsewhere), or to the end of one of its windows, whichever is nearer.
+ * `under` is its points under pace.
+ *
+ * ```ts
+ * import { leeway } from './route.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let now = Date.parse('2026-11-14T00:00:00Z')
+ * let week = (used: number) =>
+ *   [{ provider: 'claude', account: 'a', window: 10080, used, resets: '2026-11-18T00:00:00Z' }]
+ * equal(leeway({ account: 'a' }, -3, week(46), now), 17)
+ * equal(leeway({ account: 'a', paced: true }, -3, week(46), now), 2)
+ * equal(leeway({ account: 'a' }, -3, week(98), now), 2)
+ * equal(leeway({ account: 'a' }, -30, week(73), now, true), 27)
+ * ```
+ */
+export let leeway = (
+  account: Pick<Account, 'account' | 'paced' | 'resets'>,
+  under: number,
+  readings: Reading[],
+  now: number,
+  realtime = false,
+): number => {
+  let kept = account.paced && heldUntil(account.resets, now).length
+  let windows = windowsOf(readings, account.account)
+    .filter((r) => !(Date.parse(r.resets ?? '') <= now))
+    .map((r) =>
+      ends(r, !account.paced) - r.used -
+      (kept && r.window == WEEK ? RESERVE : 0)
+    )
+  let pace = realtime && !account.paced ? [] : [tip(account) + under]
+  return Math.max(0, Math.min(...pace, ...windows))
+}
 
 /** Use an account is about to lose: the points `unused`, when they are lost,
  * and whether that is a held `reset` expiring rather than its week ending.
@@ -733,9 +775,9 @@ let capacity = (
  * Claude must have paid overage disabled; Codex may hold a credit balance,
  * but only verified room in its included windows counts. Pace only
  * decides where work starts: a request `continuing` on the model and account
- * an earlier step was `held` on may tip a few points over pace to finish
- * there, never on a `paced` account, and goes on nearly to the end of its
- * five hours and across its week's reset. New work on a held session (a fork, a
+ * an earlier step was `held` on goes on there up to 20 points over pace, 5 on
+ * a `paced` account, nearly to the end of its five hours and across its week's
+ * reset. New work on a held session (a fork, a
  * resume after its cache expired) stays only where its account is under pace and not `last`;
  * otherwise it is routed as a new start: to an account under pace, or it
  * waits. A reset an account holds is room too ({@link weeks}), on a `paced`
@@ -760,16 +802,18 @@ let capacity = (
  *     offers, accounts, readings: [week('a', a), week('b', b)], grade: 'strong',
  *     work: 'code', now, held: { model: 'opus', account: held }, continuing,
  *   })?.account
- * // A request held on an account may tip over its pace to finish there,
- * equal(ask(20, 46, 'b'), 'b')
+ * // A request held on an account goes on there well over its pace,
+ * equal([ask(20, 46, 'b'), ask(20, 60, 'b')], ['b', 'b'])
  * // and the answer says how far over it runs (`under` below zero),
  * equal(subscriptionRoute({
  *   offers, accounts, readings: [week('a', 20), week('b', 46)], grade: 'strong',
  *   work: 'code', now, held: { model: 'opus', account: 'b' }, continuing: true,
  * })?.under, -3.1)
- * // but not run on to its limit,
- * equal(ask(20, 50, 'b'), 'a')
- * // and never on a `paced` one: it moves to an account under pace, or waits.
+ * // but not past the hard limit,
+ * equal(ask(20, 64, 'b'), 'a')
+ * // which is near on a `paced` one: past it, it moves to an account under
+ * // pace, or waits.
+ * equal(ask(46, 30, 'a'), 'a')
  * equal(ask(60, 30, 'a'), 'b')
  * equal(ask(60, 50, 'a'), undefined)
  * // So work starts on a `paced` one only with room to stay a while; work
@@ -981,7 +1025,7 @@ export let subscriptionDecision = ({
   let kept = held &&
     [...routes, ...capped].find((r) =>
       r.route.model == held.model && r.a.account == held.account &&
-      (continuing ? r.under > (r.a.paced ? 0 : -TIP) : r.under > 0 && !r.a.last)
+      (continuing ? r.under > -tip(r.a) : r.under > 0 && !r.a.last)
     )
   let chosen = kept ?? paced(routes) ?? paced(capped) ??
     (realtime ? room(routes) ?? room(capped) : undefined)
@@ -1120,9 +1164,9 @@ export let freed = (
  * `full` where none has any. Unless the work is `realtime`, an account over
  * its weekly pace has no room either; a `paced` account never does over
  * pace, and a `last` one goes after every other with room. Pace only decides
- * where work starts: work `continuing` on an account it already runs on may
- * tip a few points over pace to finish, no further, and on a `paced` account
- * not at all. An account a person's session runs on (`kept`)
+ * where work starts: work `continuing` on an account it already runs on goes
+ * on up to 20 points over pace, 5 on a `paced` account. An account a person's
+ * session runs on (`kept`)
  * goes after every other account with room, however far over its pace that
  * one is, so runs leave it to the person: it is taken only where every other
  * is spent. A reset an account holds counts as room ({@link weeks}), and
@@ -1186,14 +1230,14 @@ export let freed = (
  * // most, though never a `paced` account's.
  * let over = [week('a', 60), week('b', 50)]
  * equal(freest({ accounts, readings: over, now })?.full, true)
- * equal(freest({ accounts: accounts.slice(0, 1), readings: over, now, continuing: true })?.full, true)
- * // Continuing work may tip a few points over pace to finish.
- * equal(freest({ accounts: accounts.slice(0, 1), readings: [week('a', 46)], now, continuing: true })?.full, undefined)
+ * equal(freest({ accounts: accounts.slice(0, 1), readings: [week('a', 64)], now, continuing: true })?.full, true)
+ * // Continuing work goes on over pace, short of the hard limit.
+ * equal(freest({ accounts: accounts.slice(0, 1), readings: over, now, continuing: true })?.full, undefined)
  * equal(freest({ accounts: accounts.slice(0, 1), readings: [week('a', 100)], now, continuing: true })?.full, true)
- * // A `paced` account is never continued on over its pace.
+ * // A `paced` account is continued on only a few points over its pace.
  * let mine = [{ ...accounts[0], paced: true }]
  * equal(freest({ accounts: mine, readings: [week('a', 60)], now, continuing: true })?.full, true)
- * equal(freest({ accounts: mine, readings: [week('a', 40)], now, continuing: true })?.full, undefined)
+ * equal(freest({ accounts: mine, readings: [week('a', 46)], now, continuing: true })?.full, undefined)
  * equal(freest({ accounts, readings: over, now, realtime: true }), {
  *   account: 'b',
  *   why: '.claude-teams is 7 points over its weekly pace, .claude is 17 points over its weekly pace',
@@ -1279,7 +1323,7 @@ export let freest = (
       weekUsed: week?.used,
       reserve: !!week && current(week) && inReserve(a, week.used, now),
       over: pace.under <
-          (asked.continuing ? a.paced ? 0 : -TIP : floor(a, asked.realtime)) &&
+          (asked.continuing ? -tip(a) : floor(a, asked.realtime)) &&
         (!asked.realtime || !!a.paced),
       last: a.last && !pace.more && !soon,
       kept: kept.has(a.account) && !pace.more && !soon,

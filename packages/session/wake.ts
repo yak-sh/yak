@@ -615,8 +615,8 @@ export let rouse = async (
         using,
         [WOKEN]: {
           task: open[0].entity.eid,
-          // Work to start waits for its account's pace (./react.ts); a
-          // problem to repair is news.
+          // Handed again undone, work waits for its account's pace
+          // (./react.ts); a problem to repair is news.
           ...work.tasks.length ? { work: true } : {},
         },
         $was: { entry: { session: null } },

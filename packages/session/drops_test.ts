@@ -263,7 +263,10 @@ let second = async (
       model: 'fake-1',
       items: [{ kind: 'call', id: 'c1', name: 'echo', args: '{"text":"hi"}' }],
     },
-    ...['done', 'done again', 'and again'].map((text, i): Reply => ({
+    ...['done', 'done again', 'and again', 'more', 'last'].map((
+      text,
+      i,
+    ): Reply => ({
       id: 'r' + (i + 2),
       model: 'fake-1',
       items: [{ kind: 'assistant', text }],
@@ -369,9 +372,20 @@ let overPace = async (...words: object[]) => {
     return rows.filter((b) => b.ask).length
   }
   sent = await asks()
+  let more = 0
   return {
     asks: sent,
     waits,
+    again: async (body: string) => {
+      await g.apply([{
+        entity: { eid: `again${more++}` },
+        entry: { session: 's' },
+        content: { body },
+        ...WORK,
+      }])
+      await run()
+      return [await asks(), waits]
+    },
     marked: async () => !!(await g.get(['s'], ['room_wait']))[0]?.room_wait,
     paced: async () => {
       over = undefined
@@ -383,10 +397,12 @@ let overPace = async (...words: object[]) => {
 
 let WORK = { woken: { task: 't', work: true } }
 let handedWork = await overPace(WORK)
-test('work a wake hands a warm session over its pace waits once, and runs when the account is under pace', async () => {
-  equal([handedWork.asks, handedWork.waits], [3, 1])
+test('work a wake hands a warm session over its pace runs, and handed again undone waits until the account is under pace', async () => {
+  equal([handedWork.asks, handedWork.waits], [4, 0])
+  equal(await handedWork.again('other work'), [5, 0])
+  equal(await handedWork.again('other work'), [5, 1])
   equal(await handedWork.marked(), true)
-  equal(await handedWork.paced(), 4)
+  equal(await handedWork.paced(), 6)
   equal(await handedWork.marked(), false)
 })
 

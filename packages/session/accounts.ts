@@ -18,16 +18,22 @@ import {
   type Account as Ranked,
   freed,
   freest,
+  leeway,
   type Reading,
 } from '@yaks/model/route'
 import { line } from '@yaks/query'
-import type { Over } from './meter.ts'
+import { NEAR, type Over } from './meter.ts'
 
 /** An account a run signs in with: its row, and its directory; `closed`
  * where a request named it and it is no longer offered to runs. */
 export type Account = { eid: string; home: string; closed?: true }
 
-type Choice = Account & { full?: true; why: string; under: number }
+type Choice = Account & {
+  full?: true
+  why: string
+  under: number
+  left: number
+}
 export type ReadUsage = (g: Graph) => Promise<Bundle[]>
 
 export let spentPlan = (choice: Choice): string =>
@@ -56,7 +62,7 @@ export let resetsOf = async (
 
 /** What the router needs of offered account rows: each one's name, the
  * resets it holds, and whether it is reserved for the operator, so taken last
- * and never run over pace. */
+ * and run at most a few points over pace. */
 export let ranked = async (
   g: Graph,
   rows: Bundle[],
@@ -306,7 +312,7 @@ export let roomAt = async (
 
 /** Rank offered account rows with the usage and assignments in this graph:
  * over pace, only `realtime` work (a person waiting) finds room, and work
- * `continuing` on its account may tip a few points over pace to finish. */
+ * `continuing` on its account goes on over pace to a hard limit. */
 export let best = async (
   g: Graph,
   rows: Bundle[],
@@ -324,8 +330,9 @@ export let best = async (
     operated(g, homes),
     rows.length > 1 ? assigned(g, now) : new Map<string, number>(),
   ])
+  let accounts = await ranked(g, rows, kept, now)
   let chosen = freest({
-    accounts: (await ranked(g, rows, kept, now)).map((a) => ({
+    accounts: accounts.map((a) => ({
       ...a,
       running: running.get(a.account),
     })),
@@ -340,6 +347,13 @@ export let best = async (
     home: homes.get(chosen.account)!,
     why: chosen.why,
     under: chosen.under,
+    left: leeway(
+      accounts.find((a) => a.account == chosen.account)!,
+      chosen.under,
+      readings,
+      now,
+      realtime,
+    ),
     ...chosen.full ? { full: chosen.full } : {},
   }
 }
@@ -363,8 +377,8 @@ export let offered = async (
 
 /** The account a step signs in with: the `using` to ask and record, the
  * account's directory, or why no account has room (`spent`); and, where the
- * account runs over its weekly pace, by how many points (`over`), which the
- * step's meter line tells the model (./meter.ts). */
+ * account runs over its weekly pace or near a limit, by how many points
+ * (`over`), which the step's meter line tells the model (./meter.ts). */
 export type Signed = {
   using?: Comp
   home?: string
@@ -372,10 +386,16 @@ export type Signed = {
   over?: Over
 }
 
-// The points an account a step was given runs over its weekly pace, if any.
-export let overOf = (name: string, under: number): Over | undefined =>
-  under < 0
-    ? { account: name, points: Math.round(-under * 10) / 10 }
+// The points an account a step was given runs over its weekly pace and has
+// left before the step's session is held, where it is over or nearly held.
+let tenth = (n: number) => Math.round(n * 10) / 10
+export let overOf = (
+  name: string,
+  under: number,
+  left: number,
+): Over | undefined =>
+  under < 0 || left < NEAR
+    ? { account: name, points: tenth(Math.max(0, -under)), left: tenth(left) }
     : undefined
 
 export let PLAN_SPENT = 'Plan capacity unavailable'
@@ -466,9 +486,9 @@ export let accountFull = async (
  * step's ask records it and every later step reads it back: a session keeps
  * one account, and its prompt cache, until it moves to another provider or
  * that account's plan is spent. Pace chose that account when the session
- * started; a request `continuing` there may tip a few points over pace to
- * finish, never on the operator's {@link reserved} account, and is told so
- * (`over`). New work on the session (a fork, a
+ * started; a request `continuing` there goes on up to 20 points over pace, 5
+ * on the operator's {@link reserved} account, and is told so (`over`). New
+ * work on the session (a fork, a
  * resume after its cache expired) keeps the account only while it is under pace.
  *
  * Where no offered account has room, the step is not asked: `spent` says why,
@@ -505,13 +525,13 @@ export let accountUsing = async (
   let kept = named &&
     await best(g, [named], now, readUsage, realtime, continuing)
   if (kept && !kept.full) {
-    let over = overOf(nameOf(named!), kept.under)
+    let over = overOf(nameOf(named!), kept.under, kept.left)
     return { using, home: kept.home, ...over ? { over } : {} }
   }
   let chosen = await best(g, rows, now, readUsage, realtime)
   if (chosen && !chosen.full) {
     let row = rows.find((b) => b.entity.eid == chosen.eid)!
-    let over = overOf(nameOf(row), chosen.under)
+    let over = overOf(nameOf(row), chosen.under, chosen.left)
     return {
       using: { ...using, account: chosen.eid },
       home: chosen.home,

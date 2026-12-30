@@ -240,10 +240,11 @@ grade by its row. A provider that grades none of its models runs its own
 
 [Pace](../model/README.md#routing-a-default) decides where a run starts. Only
 realtime work (`using{realtime}`) starts on an account over pace, and `--force`
-marks a spawn realtime, for a person waiting on it. A request already running
-may tip a few points over pace on its account to finish, never on the operator's
-account, the one a person's live session runs on. A fork or a resume of a
-session is routed by pace like a new start.
+marks a spawn realtime, for a person waiting on it. A session already running,
+or given more words while its prompt cache is warm, goes on up to 20 points over
+pace, told so on its meter line; 5 on the operator's account, the one a person's
+live session runs on. A fork, or a resume once the cache is cold, is routed by
+pace like a new start.
 
 ### Accounts
 

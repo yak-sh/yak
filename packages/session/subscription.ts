@@ -4,6 +4,7 @@ import {
   type Burn,
   burning,
   GRADES,
+  leeway,
   subscriptionDecision,
   WORK,
   type Work,
@@ -58,11 +59,11 @@ export let burns = async (
 }
 
 /** Resolve a tier on the subscription transports the caller can use. A
- * request `continuing` on the model and account an earlier step routed may
- * tip a few points over pace to finish there (@yaks/model/route
- * `subscriptionRoute`), and is told how far (`over`); new work on the
- * session is routed by pace. The operator's {@link reserved} account is
- * taken last and never run over pace, except that a reset it holds is room. */
+ * request `continuing` on the model and account an earlier step routed goes on
+ * there up to 20 points over pace (@yaks/model/route `subscriptionRoute`), and
+ * is told how far (`over`); new work on the session is routed by pace. The
+ * operator's {@link reserved} account is taken last and run at most 5 points
+ * over pace, except that a reset it holds is room. */
 export let subscriptionUsing = async (
   g: Graph,
   using: Comp,
@@ -135,6 +136,9 @@ export let subscriptionUsing = async (
     ]),
   )
   let mine = await reserved(g, accounts)
+  let ranks = await ranked(g, accounts, mine, now)
+  let readings = accounts.length ? await readingsOf(g, accounts, readUsage) : []
+  let realtime = using.realtime === true
   let { chosen: choice, eligible, skipped } = subscriptionDecision({
     grade,
     work,
@@ -153,23 +157,28 @@ export let subscriptionUsing = async (
         at: comp(b, 'created')?.at as string | undefined,
       }))
     ),
-    accounts: (await ranked(g, accounts, mine, now)).map((a, i) => ({
+    accounts: ranks.map((a, i) => ({
       ...a,
       plan: String(comp(accounts[i], 'account')?.provider),
     })),
-    realtime: using.realtime === true,
+    realtime,
     ...using.model && using.account
       ? { held: { model: String(using.model), account: String(using.account) } }
       : {},
     continuing,
-    readings: accounts.length ? await readingsOf(g, accounts, readUsage) : [],
+    readings,
   })
   if (!choice) return { ...unavailable, eligible, skipped }
   let { under, ...chosen } = choice
   let row = accounts.find((b) => b.entity.eid == chosen.account)
   let home = comp(row, 'account')?.home
   if (!home) return unavailable
-  let over = overOf(nameOf(row!), under)
+  let rank = ranks.find((a) => a.account == chosen.account)!
+  let over = overOf(
+    nameOf(row!),
+    under,
+    leeway(rank, under, readings, now, realtime),
+  )
   return {
     using: { ...using, ...chosen },
     home: String(home),

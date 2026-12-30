@@ -492,8 +492,8 @@ export type Deps = {
    * which fails the step as a spent plan. `continuing` where the step
    * belongs to the request an earlier ask began, or the session's cached
    * prompt is still warm; a fork is new work, and so is a resume once that
-   * cache has expired. `over` where that account runs over its weekly pace:
-   * the turn's meter line says so. */
+   * cache has expired. `over` where that account runs over its weekly pace or
+   * near a limit: the turn's meter line says so. */
   account?: (
     using: Comp | undefined,
     step?: { continuing: boolean; session?: Eid },
@@ -2621,20 +2621,25 @@ export let react = async (
     session,
   }
   let signed = subscription ? await deps.account?.(using, routed) : undefined
-  // Work a wake hands the session is new work, though the cache is warm: over
-  // pace it waits for this account, its cache kept, and moves once that is
-  // cold. Run instead, the session could only decline it, and settling would
-  // have it handed the same work again (./wake.ts `rouse`).
+  // A warm session goes on over pace with whatever it is given. Only work a
+  // wake hands it again, word for word, after a turn that left it undone waits
+  // for the account to come under pace: settling hands it over each time
+  // (./wake.ts `rouse`), so a session that declines it would be asked forever.
   let answeredTo = through ?? asked
   let newWords = prior
     ? []
     : entries.filter((b) =>
       given(b) && !b.prompt && (!answeredTo || seqOf(b) > seqOf(answeredTo))
     )
-  let handed = newWords.length > 0 && using?.realtime !== true &&
-    newWords.every((b) => comp(b, 'woken')?.work === true)
+  let handing = (b: Bundle) => comp(b, 'woken')?.work === true
+  let handedBefore = answeredTo &&
+    entries.findLast((b) => handing(b) && seqOf(b) <= seqOf(answeredTo))
+  let bodyOf = (b: Bundle) => comp(b, 'content')?.body
+  let handedAgain = !!handedBefore && newWords.length > 0 &&
+    using?.realtime !== true &&
+    newWords.every((b) => handing(b) && bodyOf(b) == bodyOf(handedBefore))
   let overPace = () =>
-    handed && signed?.over
+    handedAgain && signed?.over && signed.over.points > 0
       ? `${signed.over.account} is ${signed.over.points} points over its ` +
         'weekly pace'
       : undefined
@@ -2656,7 +2661,7 @@ export let react = async (
           lane: subscriptionLane(using!),
           now: now(),
           full: signed?.spent ?? overPace(),
-          first: step.continuing,
+          first: routed.continuing,
         }),
       )
       if (waits) return waits
@@ -2693,7 +2698,7 @@ export let react = async (
         lane: String(comp(modelEntity, MODEL)?.name),
         now: now(),
         full: signed?.spent ?? overPace(),
-        first: step.continuing,
+        first: routed.continuing,
       }),
     )
     if (waits) return waits
