@@ -31,4 +31,6 @@ test('a failed suite compile reports one cause and keeps all diagnostics for app
   equal(report.includes(ENTRY) || report.includes('\n'), false)
   let detail = ranSaid(run)
   for (let name of imports) equal(detail.split(name).length, 2, detail)
+  match(detail, /needs no test package: call test\(name, callback\)/)
+  equal(report.includes('needs no test package'), false)
 })

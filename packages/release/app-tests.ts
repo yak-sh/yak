@@ -296,6 +296,17 @@ let message = (error: unknown) =>
 
 let REFUSED = 'A test store call takes a query or bundles'
 
+// A test written for a source repository's suite imports that suite's
+// packages, which no app has. Its compile error says how an app's test is
+// written, since replacing one such import leaves the next (Mossvale v497).
+let hinted = (error: string) =>
+  /imports (@yaks\/testing|@std\/)/.test(error)
+    ? `${error}\nAn app test needs no test package: call test(name, callback), ` +
+      'which is already defined, and throw an Error to fail. If this test ' +
+      "belongs to a source repository's own suite, keep it there and delete " +
+      'it from the app.'
+    : error
+
 /** Every file of `suite` compiled once and run, each in its own Worker on
  * its own branch of the app's store, all at once; the branches are dropped
  * afterward. A file's tests run in order, so what each has the store do is
@@ -348,7 +359,7 @@ export let runSuite = async (
       return summary([{
         path: ENTRY,
         name: 'Tests could not compile',
-        error: message(error).replaceAll(ENTRY, 'The test suite'),
+        error: hinted(message(error).replaceAll(ENTRY, 'The test suite')),
       }])
     }
     let results = await Promise.all(suite.map(async (path, i) => {
