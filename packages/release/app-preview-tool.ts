@@ -316,7 +316,7 @@ let rendering = async (
   let settling: ((name: string) => void) | undefined
   let rendered = await ctx.previews.held(
     space,
-    browserDollars(previewTime(visit)),
+    browserDollars(previewTime({ ...visit, repeatable: !live })),
     (spent) =>
       previewStage(
         ctx,

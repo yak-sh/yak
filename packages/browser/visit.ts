@@ -1038,11 +1038,14 @@ export let waiting = (
  * ```
  */
 export let allowed = (
-  { steps = [], audit }: Pick<Visit, 'steps' | 'audit'>,
+  { steps = [], audit, repeatable }: Pick<
+    Visit,
+    'steps' | 'audit' | 'repeatable'
+  >,
   lab = audit === false,
 ): number =>
-  RENDER + loadTime(lab) - LOAD + steps.length * STEP +
-  steps.filter((s) => 'open' in s).length * loadTime(lab)
+  RENDER + loadTime(lab, repeatable) - LOAD + steps.length * STEP +
+  steps.filter((s) => 'open' in s).length * loadTime(lab, repeatable)
 
 /** How long the kernel waits for yak-browser to answer a browse visit: the
  * browser's opening, the visit's work and waits, and the reply's way back. */
@@ -1059,7 +1062,7 @@ export let waitRoom = (
 
 /** How long a visit may take in the browser: its work and its waits. */
 export let visitTime = (
-  visit: Pick<Visit, 'view' | 'steps' | 'audit'>,
+  visit: Pick<Visit, 'view' | 'steps' | 'audit' | 'repeatable'>,
   lab?: boolean,
 ): number => allowed(visit, lab) + waitRoom(visit)
 
@@ -1082,7 +1085,11 @@ let LOAD = 10_000
 // A lab session waits longer: a 3D game that draws while it starts draws on
 // the CPU there, and Mossvale's startup took 18 s.
 let LAB_LOAD = 45_000
-let loadTime = (lab: boolean) => lab ? LAB_LOAD : LOAD
+// A draft's link holds a request for up to 10 s while it builds, then answers
+// that it is not ready. A shorter load would end before hearing that.
+let DRAFT_LOAD = 15_000
+let loadTime = (lab: boolean, draft = false) =>
+  lab ? LAB_LOAD : draft ? DRAFT_LOAD : LOAD
 
 // A standard session answers null for a WebGL context, and the page says so
 // here, on its console, for the visit to take to a lab session.
@@ -2059,6 +2066,7 @@ let loaded = async (
     let after = unready()
     if (after != null) throw new Preparing(after)
   }
+  let load = loadTime(lab, repeatable)
   let deadline = time.now() + ms
   let loading = bounded(
     time,
@@ -2163,7 +2171,7 @@ let loaded = async (
         status = await moves.go(() =>
           page.goto(url, {
             waitUntil: 'domcontentloaded',
-            timeout: loadTime(lab),
+            timeout: load,
           })
         )
       } catch (e) {
@@ -2171,13 +2179,13 @@ let loaded = async (
         if (
           e instanceof Error &&
           e.message ===
-            `Navigation timeout of ${loadTime(lab)} ms exceeded`
+            `Navigation timeout of ${load} ms exceeded`
         ) {
           let response = moves.status()
           if (audit === false || response == null) {
             throw new NavigationTimeout(
               `The main document did not reach DOMContentLoaded within ${
-                loadTime(lab) / 1000
+                load / 1000
               } seconds.`,
               { cause: e },
             )
@@ -2307,7 +2315,7 @@ let loaded = async (
             status = await moves.go(() =>
               page.goto(address, {
                 waitUntil: 'domcontentloaded',
-                timeout: loadTime(lab),
+                timeout: load,
               })
             )
           } catch (e) {

@@ -2334,10 +2334,13 @@ let holding = (answers: (time: number) => boolean) => {
     })
     p.hear.get('domcontentloaded')?.(undefined)
   }
-  p.p.goto = async () => {
+  p.p.goto = async (_, { timeout }) => {
     loads++
-    // Each ask waits on the build before it answers.
-    await time.advance(7_000)
+    // The link holds each ask for 10 s of the build before it answers.
+    await time.advance(Math.min(timeout, 10_200))
+    if (timeout < 10_200) {
+      throw new Error(`Navigation timeout of ${timeout} ms exceeded`)
+    }
     let ready = answers(loads)
     load(ready)
     return { status: () => ready ? 200 : 202 }
@@ -2408,7 +2411,7 @@ test('a preview of a draft that is never built is refused, with no picture and n
     Error,
     'The draft was still being built',
   )
-  assertEquals(loads(), 4)
+  assertEquals(loads(), 3)
   assertEquals(p.log.some((line) => line.includes('#map')), false)
 })
 
