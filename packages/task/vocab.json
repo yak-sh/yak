@@ -278,6 +278,14 @@
               "body": {
                 "type": "string"
               },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "wip"
+                ],
+                "description": "Override the shared task status for this row."
+              },
               "project": {
                 "type": "string",
                 "ref": "project",

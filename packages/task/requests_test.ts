@@ -8,6 +8,7 @@ import { resolved, validated } from '../tools/args.ts'
 import { taskDoc } from './comp.ts'
 import { teamGraph } from './testing.ts'
 import { runs } from './tools.ts'
+import { statusOf } from './words.ts'
 
 let { g } = teamGraph()
 await g.apply([{
@@ -61,6 +62,27 @@ test('task creation files a batch with sibling dependencies', async () => {
     from: last.entity.eid,
     to: goal.entity.eid,
   })
+})
+
+test('task rows can override the shared task status', async () => {
+  let wrote = await call('task_new', {
+    status: 'wip',
+    tasks: [
+      { id: '$inherited', title: 'Inherit the shared status' },
+      { id: '$open', title: 'Override to open', status: 'open' },
+      { id: '$wip', title: 'Override to wip', status: 'wip' },
+    ],
+  })
+  let rows = wrote.filter((bundle) => bundle.task)
+  let made = await g.get(rows.map((bundle) => bundle.entity.eid))
+  let statuses = new Map(
+    made.map((bundle) => [bundle.entity.eid, statusOf(g.vocab, bundle)]),
+  )
+  assertEquals(rows.map((bundle) => statuses.get(bundle.entity.eid)), [
+    'wip',
+    'open',
+    'wip',
+  ])
 })
 
 test('generated task and link aliases stay distinct from supplied aliases', async () => {
