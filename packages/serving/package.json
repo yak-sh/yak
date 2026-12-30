@@ -43,6 +43,7 @@
     "./hostnames": "./hostnames.ts",
     "./routes": "./routes.ts",
     "./hold": "./hold.ts",
+    "./socket-ahead": "./socket-ahead.ts",
     "./home-globs": "./home-globs.ts",
     "./home-router": "./home-router.ts",
     "./hosted-page": "./hosted-page.ts",

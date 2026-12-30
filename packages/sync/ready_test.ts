@@ -96,3 +96,25 @@ test('ready listeners detach and a successful apply confirms after completion', 
   s.close()
   assertEquals(heard, [true])
 })
+
+test('a socket its page opened ahead answers the first subscription', async () => {
+  let { client, server } = pair()
+  client.emit('open')
+  server.emit('open')
+  let key = Symbol.for('yaks.sockets')
+  let host = globalThis as unknown as Record<symbol, unknown>
+  host[key] = new Map([['ws://box.test/ws', client]])
+  let s = sync(boxGraph(true), { url: 'http://box.test' })
+  try {
+    s.subscribe('.recipe', 'r')
+    assertEquals(
+      client.sent.filter((m) => (m as { id?: string }).id == 'r').length,
+      1,
+    )
+    server.send(JSON.stringify({ id: 'r', bundles: [] }))
+    await until(() => s.ready('r'))
+  } finally {
+    s.close()
+    delete host[key]
+  }
+})

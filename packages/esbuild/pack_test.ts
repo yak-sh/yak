@@ -62,7 +62,7 @@ test('two roots share one instance of what both import', async () => {
 })
 
 test('what the pack does not hold is imported by its path from the root, as it was imported', async () => {
-  let { entries, files } = await packModules({
+  let { entries, files, links } = await packModules({
     roots: ['views/main.ts'],
     modules: {
       'views/main.ts':
@@ -77,6 +77,9 @@ test('what the pack does not hold is imported by its path from the root, as it w
     main,
   )
   assertEquals(main.includes('"./api/client.js"'), true, main)
+  // The page preloads the JSON, which it would otherwise ask for only once
+  // the pack had arrived.
+  assertEquals(links[entries['views/main.ts']], ['./data.json'])
 })
 
 test("a module's URL is its own address, as when it loaded alone", async () => {

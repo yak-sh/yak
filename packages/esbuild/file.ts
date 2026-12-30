@@ -27,7 +27,7 @@ export let FILE_COMPILER = 5
 /** What a pack of an app's own modules makes (./pack.ts), as a number: a
  * pack kept under another is made again. Raise it whenever the same modules
  * would pack to other bytes, or to another record. */
-export let PACKER = 11
+export let PACKER = 12
 
 /** How a file compiles beyond what its path says: the package an app's JSX
  * is automatic from (`preact`, `react`), or classic `React.createElement`

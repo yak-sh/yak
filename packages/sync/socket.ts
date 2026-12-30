@@ -313,9 +313,20 @@ let asking = () => {
 let OPEN = 1
 let BUFFER = 8 * 1024
 
+// A page can open its server's socket before its scripts run, and leave it
+// under this key by its address (@yaks/serving/socket-ahead). The first wire
+// there takes it, unless it has closed; every later one makes its own.
+let AHEAD = Symbol.for('yaks.sockets')
+let ahead = (url: string): Socket | undefined => {
+  let held = (globalThis as { [AHEAD]?: Map<string, Socket> })[AHEAD]
+  let socket = held?.get(url)
+  held?.delete(url)
+  return socket && socket.readyState <= OPEN ? socket : undefined
+}
+
 let global = (): Connect | undefined => {
   let W = (globalThis as { WebSocket?: new (url: string) => Socket }).WebSocket
-  return W && ((url) => new W(url))
+  return W && ((url) => ahead(url) ?? new W(url))
 }
 
 // The browser's say on whether this machine has a network: `navigator.onLine`
@@ -747,7 +758,7 @@ export let wire = (opts: WireOpts): Wire => {
     let s = connect(address)
     socket = s
     let opened: number | undefined
-    s.addEventListener('open', () => {
+    let begin = () => {
       if (socket != s || closed) return
       opened = agreed.read()
       if (attempt) attempt.opened = opened
@@ -774,7 +785,8 @@ export let wire = (opts: WireOpts): Wire => {
       }
       resume() // at once, when nothing is asked
       say(true)
-    })
+    }
+    s.addEventListener('open', begin)
     let inbox: Frame[] = []
     let landing = false
     let ack = (frame: Frame) => {
@@ -929,6 +941,8 @@ export let wire = (opts: WireOpts): Wire => {
       lost(undefined, 'handshake timed out')
       s.close()
     }, later)
+    // One handed over already open says nothing more of opening.
+    if (s.readyState == OPEN) begin()
   }
 
   return {
@@ -942,8 +956,11 @@ export let wire = (opts: WireOpts): Wire => {
       resetting.add(key)
       revised.asked(key)
       opts.pending?.(key)
+      // Opening asks everything held, this included, so it is said here only
+      // on a socket already open.
+      let live = socket?.readyState == OPEN
       open()
-      send({ subscribe: query, id: key, ...asking() })
+      if (live) send({ subscribe: query, id: key, ...asking() })
       return key
     },
     ask,

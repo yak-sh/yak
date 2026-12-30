@@ -56,6 +56,18 @@ receives.
     let chores = subscribe('.chore&?doc', draw)
     let [who, rows] = await Promise.all([me(), chores.ready])
 
+**Open the store's socket while the scripts load.** This is for a page that
+builds its own graph with `@yaks/client`, as a game does; a page using
+`./api/client.js` needs nothing, since its first rows don't wait for the socket.
+Such a page makes its socket only once its scripts have arrived and run. Add one
+line to the `<head>`, and the platform opens the socket when the page is parsed
+and `client` takes it over:
+
+    <link rel="preconnect" href="api/ws">
+
+The client's `url` has to be the app's own `api`, and a socket nobody takes is
+closed after 30 seconds.
+
 **Query every kind of row in one line.** `|` means "or", so
 `(.recipe|.chore)&?doc` returns recipes and chores together. Each row carries
 its own components, and `row.recipe` tells you which kind it is. Seven kinds

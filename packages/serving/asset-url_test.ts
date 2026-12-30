@@ -373,3 +373,28 @@ test('a stylesheet link names its joined file, and no preloads', async () => {
   )
   equal(at('ui/theme.css'), null)
 })
+
+test('a page preloads the JSON its pack imports, at the address the import asks for', () => {
+  let html = assetMaps(
+    page,
+    '/box/',
+    '/box/',
+    'r',
+    () => false,
+    '/box/',
+    null,
+    () => true,
+    withPack({ ...assets, 'data.json': { ...a } }, {
+      entries: { 'main.ts': 'pack-0.js' },
+      files: { 'pack-0.js': 'x' },
+      links: { 'pack-0.js': ['./data.json', './gone.json'] },
+    }),
+  )
+  ok(
+    html.includes(
+      '<link rel="modulepreload" as="json" href="/box/data.json">',
+    ),
+    html,
+  )
+  equal(html.includes('gone.json'), false)
+})

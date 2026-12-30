@@ -24,6 +24,7 @@ import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { openScript } from '@yaks/serving/open-script'
 import { EARLY_REPORT } from '@yaks/tracker/early-report'
 import { holdProgram } from '@yaks/serving/hold'
+import { socketAhead } from '@yaks/serving/socket-ahead'
 import { FEEDBACK_PILL, sidecarScript } from '@yaks/identity/skins'
 import { SEEN } from '@yaks/visits/arrival'
 import { type SidecarFold, sidecarFoldAttrs } from '@yaks/ux/sidecar-fold'
@@ -232,10 +233,11 @@ export let pageScript = async (
       ? { 'data-yak-repair': repairKey ?? '' }
       : {}
     // The early error buffer, the hold on its first paint until its sheets
-    // are in (@yaks/serving/hold) and the observer of the page's opening,
+    // are in (@yaks/serving/hold), the store socket it asks for early
+    // (@yaks/serving/socket-ahead) and the observer of the page's opening,
     // which must see it from its start, before the reporter they hand to.
     opening ??= await inline(
-      `${EARLY_REPORT}\n;${holdProgram}\n;${openScript()}`,
+      `${EARLY_REPORT}\n;${holdProgram}\n;${socketAhead}\n;${openScript()}`,
     )
     worn.push([opening, { 'data-yak-open': `${timings}?open=1` }])
     add('report.js', follow)

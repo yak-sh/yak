@@ -506,7 +506,11 @@ let packGraph = (
   return Object.fromEntries(
     Object.entries(links).map(([file, to]) => [
       href(file),
-      to.map((t) => t.startsWith('./') ? href(t.slice(2)) : t),
+      to.map((t) =>
+        t.startsWith('./') && Object.hasOwn(files, t.slice(2))
+          ? href(t.slice(2))
+          : t
+      ),
     ]),
   )
 }
@@ -515,7 +519,8 @@ let mapJson = (map: unknown) => JSON.stringify(map).replaceAll('<', '\\u003c')
 
 // Each module a page's module scripts reach in its release's graph
 // (`reached`), as a modulepreload, so the browser asks for all of them beside
-// the first rather than one round of imports at a time. The scripts
+// the first rather than one round of imports at a time, and each JSON file
+// its pack imports, at the address the import asks for. The scripts
 // themselves the page already asks for.
 let reaches = (
   html: string,
@@ -541,6 +546,10 @@ let reaches = (
   return reached(graph, imports, roots).flatMap((node) => {
     if (roots.includes(node)) return []
     let path = node.slice(2)
+    if (node.startsWith('./') && /\.json$/i.test(path) && assets[path]) {
+      let at = esc(`${mount}${encoded(path)}`)
+      return [`<link rel="modulepreload" as="json" href="${at}">`]
+    }
     let href = !node.startsWith('./')
       ? node
       : assets[path]?.module

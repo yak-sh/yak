@@ -176,3 +176,52 @@ test('a batched packet is applied in order before its ACK', async () => {
   assertEquals(socket.sent.at(-1), { ack: 'group' })
   w.close()
 })
+
+test('the first wire takes the socket its page opened ahead, and asks each query once', () => {
+  let socket = pair().client
+  let made: string[] = []
+  let key = Symbol.for('yaks.sockets')
+  let host = globalThis as unknown as Record<string | symbol, unknown>
+  let was = host.WebSocket
+  host.WebSocket = class {
+    constructor(url: string) {
+      made.push(url)
+      return pair().client
+    }
+  }
+  let start = () =>
+    wire({
+      url: 'http://box.test',
+      land: () => {},
+      report: (err) => {
+        throw err
+      },
+    })
+  try {
+    socket.emit('open')
+    host[key] = new Map([['ws://box.test/ws', socket]])
+    let w = start()
+    w.subscribe('.recipe', 'a')
+    w.subscribe('.chore', 'b')
+    assertEquals(
+      socket.sent.map((m) => (m as { id?: string }).id),
+      ['a', 'b'],
+    )
+    assertEquals(w.connected(), true)
+    assertEquals(made, [])
+    let other = start()
+    other.subscribe('.recipe', 'a')
+    assertEquals(made, ['ws://box.test/ws'])
+    other.close()
+    w.close()
+    // One that closed before anyone took it is not taken.
+    host[key] = new Map([['ws://box.test/ws', socket]])
+    let late = start()
+    late.open()
+    assertEquals(made.length, 2)
+    late.close()
+  } finally {
+    host.WebSocket = was
+    delete host[key]
+  }
+})

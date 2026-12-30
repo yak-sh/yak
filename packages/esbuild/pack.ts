@@ -37,8 +37,9 @@ export type PackJob = {
 }
 
 /** A pack: the file each root became, each file's text, what each imports
- * statically, another of its files by `./<file>` or a bare specifier, which
- * a page preloads, and what else it may load (`laterOf`). */
+ * statically, another of its files by `./<file>`, a JSON file of the app's by
+ * its path or a bare specifier, which a page preloads, and what else it may
+ * load (`laterOf`). */
 export type Packed = {
   entries: Record<string, string>
   files: Record<string, string>
@@ -145,17 +146,21 @@ let reached = (
   return { texts: seen, addresses, anything }
 }
 
-// What each file imports statically: another of the pack's files, or a bare
-// specifier.
+// What each file imports statically: another of the pack's files, a JSON file
+// the app serves, or a bare specifier.
 let linksOf = (files: Record<string, string>) =>
   Object.fromEntries(
     Object.entries(files).map(([file, js]) => {
       let out = new Set<string>()
-      for (let { n: spec, d } of parse(js)[0]) {
+      for (let { n: spec, d, at: attributes } of parse(js)[0]) {
         if (spec == null || d != -1) continue
         if (RELATIVE.test(spec)) {
           let to = spec.replace(/^\.\//, '')
+          let json = attributes?.some(([k, v]) => k == 'type' && v == 'json')
           if (Object.hasOwn(files, to)) out.add(`./${to}`)
+          else if (json && !/[?#]/.test(to)) {
+            out.add(`./${decodeURIComponent(to)}`)
+          }
         } else if (!spec.startsWith('/') && !spec.includes(':')) out.add(spec)
       }
       return [file, [...out]]
