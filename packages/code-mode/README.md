@@ -208,10 +208,12 @@ limit. A script's failure leaves started writes in flight. A receipt with
 
 The hosted adapter supplies `fs` with a request-local `/tmp` and `/apps/<app>`
 for draft files. App file operations use the ordinary `app_files` tool with its
-draft selection, permissions and receipts. The host gives the isolate an egress
-binding for HTTP requests. Pass `app` to use that app's connection sentinels.
-Egress holds the credentials and sends them to destinations the connection
-permits.
+draft selection, permissions and receipts. App files whose `readFile` calls
+start together, as in a `Promise.all`, are read by one `app_files` call for each
+app, and by more where they pass the bytes one call answers. The host gives the
+isolate an egress binding for HTTP requests. Pass `app` to use that app's
+connection sentinels. Egress holds the credentials and sends them to
+destinations the connection permits.
 
 A host that passes `browser`, puppeteer's module, gives a script that names
 `browser` a `browser.launch()`: puppeteer launches on the Worker's

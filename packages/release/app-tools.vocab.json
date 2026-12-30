@@ -380,7 +380,7 @@
           "enum": [
             "base64"
           ],
-          "description": "For read with a single path, return the original bytes in base64 (up to 1 MiB, optionally from offset)."
+          "description": "For read, return the original bytes in base64: with path, one file up to 1 MiB, optionally from offset; with paths, each file up to 1 MiB and 4 MiB in all, and unread names what was left out and why."
         },
         "offset": {
           "type": "integer",

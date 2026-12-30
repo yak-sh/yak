@@ -22,54 +22,110 @@ export let READ = 64 * 1024
 export type Read = { path: string; sha: string; size: number; text: string }
 
 /** A path the read did not answer: no file there, a file that is not text,
- * or one past what the budget had left. */
+ * one past what the budget had left, or one larger than any read holds. */
 export type Unread = {
   path: string
-  why: 'missing' | 'binary' | 'budget'
+  why: 'missing' | 'binary' | 'budget' | 'large'
   size?: number
 }
 
 export type Perused = { files: Read[]; unread: Unread[] }
 
 // A file whose size fit, read: its text, or why it has none.
-let take = async (path: string, o: Opened): Promise<Read | Unread> => {
+let take = async (
+  path: string,
+  o: Opened,
+): Promise<{ read: Read } | Unread> => {
   let bytes = new Uint8Array(await new Response(await o.read()).arrayBuffer())
   if (!utf8(bytes)) return { path, why: 'binary', size: bytes.byteLength }
   return {
-    path,
-    sha: await digest(bytes),
-    size: bytes.byteLength,
-    text: new TextDecoder().decode(bytes),
+    read: {
+      path,
+      sha: await digest(bytes),
+      size: bytes.byteLength,
+      text: new TextDecoder().decode(bytes),
+    },
   }
 }
 
-/**
- * The files at these paths, in their order, while their sizes fit the budget.
- * One that does not fit is passed over and the next tried, so a big file
- * leaves room for the small ones after it.
- */
-export let peruse = async (
+type Open = (path: string) => Promise<Opened | null>
+
+// The files at these paths, in their order, each as `take` reads it, while
+// their sizes fit the budget. One that does not fit is passed over and the
+// next tried, so a big file leaves room for the small ones after it. One over
+// `most` fits no read.
+let fitting = async <T>(
   paths: string[],
-  open: (path: string) => Promise<Opened | null>,
-  budget = READ,
-): Promise<Perused> => {
+  open: Open,
+  take: (path: string, o: Opened) => Promise<{ read: T } | Unread>,
+  budget: number,
+  most = Infinity,
+): Promise<{ files: T[]; unread: Unread[] }> => {
   let named = [...new Set(paths)]
   let opened = await Promise.all(named.map(open))
   let left = budget
   let all = await Promise.all(
-    named.map((path, i): Read | Unread | Promise<Read | Unread> => {
+    named.map((path, i): Unread | Promise<{ read: T } | Unread> => {
       let o = opened[i]
       if (!o) return { path, why: 'missing' }
+      if (o.size > most) return { path, why: 'large', size: o.size }
       if (o.size > left) return { path, why: 'budget', size: o.size }
       left -= o.size
       return take(path, o)
     }),
   )
   return {
-    files: all.filter((r): r is Read => 'text' in r),
-    unread: all.filter((r): r is Unread => 'why' in r),
+    files: all.flatMap((r) => 'read' in r ? [r.read] : []),
+    unread: all.flatMap((r) => 'why' in r ? [r] : []),
   }
 }
+
+/** The text files at these paths, as far as the budget goes. */
+export let peruse = (
+  paths: string[],
+  open: Open,
+  budget: number = READ,
+): Promise<Perused> => fitting(paths, open, take, budget)
+
+/** The most bytes one base64 read of several files answers. A program reads
+ * these, not a model; they stay well inside what an isolate holds while they
+ * are encoded and sent. */
+export let PACKED: number = 4 * 1024 * 1024
+
+export type Packed = {
+  path: string
+  sha: string
+  size: number
+  base64: string
+}
+
+/** The files at these paths as their own bytes in base64, each up to `most`,
+ * as far as the budget goes. */
+export let pack = (
+  paths: string[],
+  open: Open,
+  most: number,
+  budget: number = PACKED,
+): Promise<{ files: Packed[]; unread: Unread[] }> =>
+  fitting(
+    paths,
+    open,
+    async (path, o) => {
+      let bytes = new Uint8Array(
+        await new Response(await o.read()).arrayBuffer(),
+      )
+      return {
+        read: {
+          path,
+          sha: await digest(bytes),
+          size: bytes.byteLength,
+          base64: toBase64(bytes),
+        },
+      }
+    },
+    budget,
+    most,
+  )
 
 // A fence one backtick longer than any run of them in the text, so a file
 // holding a fence of its own (a README) stays inside this one.

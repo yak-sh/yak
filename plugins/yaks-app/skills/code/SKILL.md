@@ -66,16 +66,19 @@ return { checked }
 - Use `tools.yaks.<tool>(args)` for other platform tools and `results.read(id)`
   for kept results. Call `code_mode` without `script` for declarations.
 - A run has up to 30 seconds of CPU, two minutes of elapsed time and 64 tool
-  calls. Each `fs` call under `/apps` counts as one. To write or read many files
-  in one call, use `tools.yaks.app_files` with `files: [{path, content}, …]` or
-  `paths: [...]`. One call's arguments hold up to 64 KiB (65536 bytes) as JSON,
-  so split a larger write across calls. Write one larger file with
-  `fs.writeFile`, and copy a file the app already holds with
-  `files: [{path, sha}]`, which sends no bytes. The answer includes the return
-  value and receipts for the calls the script started. If the connector returns
-  a `result_handle` after 40 seconds, pass it to `result_wait` for the answer.
-  Script execution spends from the space budget, and a space runs four scripts
-  at once.
+  calls. `fs.readFile` calls under `/apps` that start together, as in
+  `Promise.all(paths.map((p) => fs.readFile(p, 'utf8')))`, share one call for
+  each app, or one for every 4 MiB they read. Every other `fs` call under
+  `/apps` counts as one, and so does each read a loop awaits in turn. To write
+  or read many files in one call, use `tools.yaks.app_files` with
+  `files: [{path, content}, …]` or `paths: [...]`. One call's arguments hold up
+  to 64 KiB (65536 bytes) as JSON, so split a larger write across calls. Write
+  one larger file with `fs.writeFile`, and copy a file the app already holds
+  with `files: [{path, sha}]`, which sends no bytes. The answer includes the
+  return value and receipts for the calls the script started. If the connector
+  returns a `result_handle` after 40 seconds, pass it to `result_wait` for the
+  answer. Script execution spends from the space budget, and a space runs four
+  scripts at once.
 
 A browser script opens any address, including a draft's private address from
 `app_preview({app, screenshot: false})`:

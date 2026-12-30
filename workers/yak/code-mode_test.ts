@@ -893,6 +893,32 @@ test('a script path names an app with its space, and a folder of an app stays a 
   equal(sibling.value, 'first')
 })
 
+test('a script reads every file of a 96-file app at once', async () => {
+  let at = { space: sourceSpace.slug, app: 'script-files' }
+  let made = Array.from({ length: 96 }, (_, i) => ({
+    path: `many/${i}.ts`,
+    content: `export let n = ${i}\n`,
+  }))
+  let { draft } =
+    (await agent.answer('app_files', { ...at, draft: 'new', files: made }))
+      .value!
+  let out = (await agent.call('tools/call', {
+    name: 'code_mode',
+    arguments: {
+      ...at,
+      draft,
+      script: `
+        let root = '/apps/script-files/many/';
+        let names = await fs.readdir(root);
+        return Object.fromEntries(await Promise.all(names.map(async (n) =>
+          ['many/' + n, await fs.readFile(root + n, 'utf8')])))`,
+    },
+  })).structuredContent
+  equal(out.error, undefined)
+  equal(out.value, Object.fromEntries(made.map((f) => [f.path, f.content])))
+  equal(out.calls.length, 2)
+})
+
 test('script file writes stay within the caller’s app permissions', async () => {
   let denied = (await graphAgent.call('tools/call', {
     name: 'code_mode',

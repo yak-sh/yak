@@ -38,8 +38,9 @@ export let TOO = {
     `the ${n} before it ran, so don't repeat them. Batch instead of calling ` +
     'once per row or file: one graph_apply({bundles: [...]}) writes every ' +
     'row, one graph_query reads many, and one app_files call writes files: ' +
-    '[{path, content}, …] or reads paths: [...]. Continue the rest in another ' +
-    'code_mode call',
+    '[{path, content}, …] or reads paths: [...]. fs.readFile calls under /apps ' +
+    'started together in one Promise.all share one call. Continue the rest in ' +
+    'another code_mode call',
   system: 'result exceeds the 32 MiB system safety limit; this is likely an ' +
     'accidental result, so narrow the query or calculation',
 }
@@ -149,7 +150,7 @@ ${
         let {default: execute} = await import('./user.js');
         let value = await execute(tools, {read: (id) => bridge.read(id)}, ${
     files
-      ? 'filesystem((app, args) => bridge.file(app, args), (app, path) => bridge.mount(app, path))'
+      ? 'filesystem((app, args) => bridge.file(app, args), (app, paths) => bridge.mount(app, paths))'
       : 'undefined'
   }, ${
     browser

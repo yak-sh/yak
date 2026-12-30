@@ -89,7 +89,7 @@ import { Stale } from '@yaks/graph/errors'
 import type { Comp } from '@yaks/graph'
 import type { Answer, AppWork, Showcase } from './app-tools.ts'
 import type { Directory } from '@yaks/directory/directory'
-import { glance, perusal, peruse } from './file-read.ts'
+import { glance, pack, perusal, peruse } from './file-read.ts'
 import { appUrl, type Host } from '@yaks/platform/host'
 import type { Reach } from '@yaks/platform/tool-reach'
 
@@ -603,18 +603,19 @@ let operated = async (
   }
   if (
     args.encoding != null &&
-    (op != 'read' || args.path == null || args.paths != null)
+    (op != 'read' || args.path == null && args.paths == null)
   ) {
-    throw refuse('arguments', 'encoding requires op: read with one path')
+    throw refuse('arguments', 'encoding requires op: read with path or paths')
   }
   if (
     args.offset != null &&
-    (args.encoding != 'base64' || typeof args.offset != 'number' ||
+    (args.encoding != 'base64' || args.paths != null ||
+      typeof args.offset != 'number' ||
       !Number.isSafeInteger(args.offset) || args.offset < 0)
   ) {
     throw refuse(
       'arguments',
-      'offset takes a nonnegative integer for a base64 read.',
+      'offset takes a nonnegative integer for a base64 read of one path.',
     )
   }
   let c = lent.clock ?? clock()
@@ -1097,6 +1098,33 @@ let operated = async (
       value: { version: app.version ?? 0, ...value },
       ...images ? { images } : {},
       ...await outside({ [path]: d.files[path] })
+        ? { heard: true as const }
+        : {},
+    }
+  }
+  // Several files as their bytes, for a program: a script's `fs` reads that
+  // start together come as one call (@yaks/code-mode/files).
+  if (op == 'read' && args.encoding == 'base64') {
+    around().catch(() => {})
+    let d = await draft()
+    let paths = [...list(args.path, 'path'), ...list(args.paths, 'paths')]
+      .map(named)
+    let { files, unread } = await pack(
+      paths,
+      (path) => d.view.open(at(d, path)),
+      FILE_BYTES,
+    )
+    let total = files.reduce((n, f) => n + f.size, 0)
+    return {
+      text: `Read ${files.length} files as base64 (${size(total)}).` +
+        (unread.length
+          ? ` Not read: ${
+            unread.map((u) => `${u.path} (${u.why})`).join(', ')
+          }.`
+          : ''),
+      space,
+      value: { files, unread, version: app.version ?? 0 },
+      ...await outside(Object.fromEntries(files.map((f) => [f.path, f.sha])))
         ? { heard: true as const }
         : {},
     }

@@ -47,7 +47,7 @@ export function filesystem(call, mount) {
   // after the first is the app of a space or a folder in an app.
   async function resolve(path) {
     let at = locate(path);
-    return at?.path ? await mount(at.app, at.path) : at;
+    return at?.path ? (await mount(at.app, [at.path]))[0] : at;
   }
   async function appFile(at, op, args) {
     let result = await call(at.app, JSON.stringify({op, path: at.path || undefined, ...args}));
@@ -58,13 +58,82 @@ export function filesystem(call, mount) {
     if (!at.path) throw new Error('EISDIR: ' + path);
     return at;
   }
+  // App files whose reads start together, as in a Promise.all, are asked for
+  // together: one lookup and one tool call for each app, not one for each
+  // file. A call answers as many as its byte budget holds, and the rest are
+  // asked for again.
+  let waiting = [];
+  function read(at, name) {
+    return new Promise((resolve, reject) => {
+      if (waiting.push({at, name, resolve, reject}) === 1) queueMicrotask(send);
+    });
+  }
+  function send() {
+    let asked = waiting;
+    waiting = [];
+    for (let reads of grouped(asked, r => r.at.app).values()) {
+      together(reads, () => mounted(reads));
+    }
+  }
+  function grouped(all, key) {
+    let groups = new Map();
+    for (let one of all) {
+      let k = key(one);
+      groups.has(k) ? groups.get(k).push(one) : groups.set(k, [one]);
+    }
+    return groups;
+  }
+  // What fails for the whole group fails each read still waiting in it.
+  async function together(reads, work) {
+    try {
+      await work();
+    } catch (error) {
+      for (let r of reads) r.reject(error);
+    }
+  }
+  async function mounted(reads) {
+    let ats = await mount(reads[0].at.app, reads.map(r => r.at.path));
+    let found = [];
+    reads.forEach((r, i) => {
+      if (ats[i].path) found.push({...r, at: ats[i]});
+      else r.reject(new Error('EISDIR: ' + r.name));
+    });
+    for (let some of grouped(found, r => r.at.app).values()) {
+      together(some, () => fetched(some));
+    }
+  }
+  async function fetched(reads) {
+    let {app} = reads[0].at;
+    let byPath = grouped(reads, r => r.at.path);
+    let paths = [...byPath.keys()];
+    if (paths.length === 1) {
+      let {base64} = await appFile(reads[0].at, 'read', {encoding: 'base64'});
+      for (let r of reads) r.resolve(base64);
+      return;
+    }
+    while (paths.length) {
+      let {files, unread} = await appFile({app}, 'read', {paths, encoding: 'base64'});
+      for (let f of files) for (let r of byPath.get(f.path)) r.resolve(f.base64);
+      for (let u of unread) {
+        if (u.why === 'budget') continue;
+        for (let r of byPath.get(u.path)) {
+          r.reject(new Error(u.why === 'missing'
+            ? 'ENOENT: no such file ' + r.name
+            : r.name + ' is ' + u.size + ' bytes, and an fs read holds at most 1 MiB. ' +
+              "Read it in ranges with app_files op: 'read', path, encoding: 'base64' and offset"));
+        }
+      }
+      let left = unread.filter(u => u.why === 'budget').map(u => u.path);
+      if (left.length === paths.length) throw new Error('app_files read none of ' + left.join(', '));
+      paths = left;
+    }
+  }
   return {
     async readFile(path, options) {
-      let at = await resolve(path);
+      let at = locate(path);
       if (!at) return tmp.readFile(path, options);
       let encoding = typeof options === 'string' ? options : options?.encoding;
-      let result = await appFile(file(at, path), 'read', {encoding: 'base64'});
-      let data = Buffer.from(result.base64, 'base64');
+      let data = Buffer.from(await read(file(at, path), path), 'base64');
       return encoding == null ? data : data.toString(encoding);
     },
     async writeFile(path, data) {

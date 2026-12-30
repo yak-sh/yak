@@ -112,8 +112,8 @@ export type Evaluate = (
     call(set: string, name: string, args: string): Promise<Result>
     read(id: string): Promise<unknown>
     file?(app: string, args: string): Promise<Result>
-    /** where a path under /apps leads, for a script given `fs` */
-    mount?(app: string, path: string): Promise<Mounted>
+    /** where paths under one /apps/<app> lead, for a script given `fs` */
+    mount?(app: string, paths: string[]): Promise<Mounted[]>
     /** The host's own work before the script runs (its space for a bill, a
      * retry's reservation). It is timed as `script_prepare`, not as the script's
      * `command`. */
@@ -379,10 +379,14 @@ export let execute = async (
         throw new CallError('args', 'tool arguments must be an object')
       }
       if (app !== undefined) {
-        let { op, path, base64, encoding } = input as Record<string, unknown>
+        let { op, path, paths, base64, encoding } = input as Record<
+          string,
+          unknown
+        >
         input = {
           op,
           ...path === undefined ? {} : { path },
+          ...paths === undefined ? {} : { paths },
           ...base64 === undefined ? {} : { base64 },
           ...encoding === undefined ? {} : { encoding },
           app,
@@ -456,13 +460,14 @@ export let execute = async (
       if (work) pending.delete(work), bridged.leave()
     }
   }
-  let mount = async (app: string, path: string): Promise<Mounted> => {
+  let mount = async (app: string, paths: string[]): Promise<Mounted[]> => {
     if (!active) throw new CallError('expired', ENDED)
-    if (!opts.mount) return { app, path }
+    let { mount } = opts
+    if (!mount) return paths.map((path) => ({ app, path }))
     bridged.enter()
     reaching.enter()
     try {
-      return await opts.mount(app, path)
+      return await Promise.all(paths.map((path) => mount(app, path)))
     } finally {
       reaching.leave()
       bridged.leave()
@@ -680,7 +685,7 @@ export let definition = (
       (opts.limits ?? LIMITS).cpuMs
     }ms CPU, 128MiB isolate, ${(opts.limits ?? LIMITS).calls} tool calls a run${
       opts.files
-        ? ' (each fs call under /apps is one; app_files takes many files in one)'
+        ? ' (fs.readFile calls under /apps started together, as in Promise.all, share one; every other fs call there is one; app_files takes many files in one)'
         : ''
     }, 64KiB script and tool arguments. ` +
     'Started writes may complete after a script fails or times out; pending receipts mean the outcome is still unknown.',

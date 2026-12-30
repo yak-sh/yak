@@ -180,6 +180,16 @@ let lines = async function* (stream: ReadableStream<Uint8Array>) {
   }
 }
 
+// What a child asks of the bridge, one line of JSON each.
+type Asked =
+  & { id: number }
+  & (
+    | { op: 'call'; args: [set: string, name: string, args: string] }
+    | { op: 'read'; args: [id: string] }
+    | { op: 'file'; args: [app: string, args: string] }
+    | { op: 'mount'; args: [app: string, paths: string[]] }
+  )
+
 /** An evaluator that runs each script in a child `start` begins (a `deno` with
  * no permissions by default), killed when the script answers or is withdrawn. */
 export let evaluator = (start: () => Child = launch): Evaluate =>
@@ -196,15 +206,16 @@ async (
   let tell = (said: unknown) =>
     input.write(new TextEncoder().encode(JSON.stringify(said) + '\n'))
       .catch(() => {})
-  let answer = async (id: number, op: string, args: string[]) => {
+  let answer = async (asked: Asked) => {
+    let { id } = asked
     try {
-      let value = op == 'read'
-        ? await bridge.read(args[0])
-        : op == 'file'
-        ? await bridge.file!(args[0], args[1])
-        : op == 'mount'
-        ? await bridge.mount!(args[0], args[1])
-        : await bridge.call(args[0], args[1], args[2])
+      let value = asked.op == 'read'
+        ? await bridge.read(...asked.args)
+        : asked.op == 'file'
+        ? await bridge.file!(...asked.args)
+        : asked.op == 'mount'
+        ? await bridge.mount!(...asked.args)
+        : await bridge.call(...asked.args)
       await tell({ id, value: value ?? null })
     } catch (e) {
       await tell({ id, error: e instanceof Error ? e.message : String(e) })
@@ -218,7 +229,7 @@ async (
       let said = JSON.parse(line)
       if ('done' in said) return said.done
       if ('failed' in said) throw new CallError('script', said.failed)
-      void answer(said.id, said.op, said.args)
+      void answer(said)
     }
     signal.throwIfAborted()
     throw new CallError(

@@ -36,7 +36,7 @@ export type ScriptBridge = {
   call(set: string, name: string, args: string): Promise<Result>
   read(id: string): Promise<unknown>
   file(app: string, args: string): Promise<Result>
-  mount(app: string, path: string): ReturnType<NonNullable<Bridge['mount']>>
+  mount(app: string, paths: string[]): ReturnType<NonNullable<Bridge['mount']>>
 }
 
 /** A script's way back to its caller's tools, as the script's Worker calls
@@ -61,8 +61,8 @@ export let bridging =
       file(app: string, args: string) {
         return within(() => bridge.file!(app, args))
       }
-      mount(app: string, path: string) {
-        return within(() => bridge.mount!(app, path))
+      mount(app: string, paths: string[]) {
+        return within(() => bridge.mount!(app, paths))
       }
     }()
   }

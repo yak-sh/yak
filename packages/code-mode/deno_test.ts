@@ -28,7 +28,7 @@ let bridge: Bridge = {
   prepare: (work) => work(),
   file: (app, args) =>
     Promise.resolve({ content: [], structuredContent: { app, args } }),
-  mount: (app, path) => Promise.resolve({ app, path }),
+  mount: (app, paths) => Promise.resolve(paths.map((path) => ({ app, path }))),
 }
 let entries = ['echo', 'broken'].map((name) => ({
   name,
