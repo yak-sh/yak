@@ -1014,7 +1014,7 @@
           }
         }
       },
-      "description": "Create, patch or delete rows in an app’s store as this account, through the connector’s graph_apply: the store’s rules and journal hold, and the write is recorded as the account. The space’s owner and the platform’s admin write any app’s rows; --check rehearses the batch and keeps nothing.\n\n  yak admin apply yourname/vale '[{\"entity\": {\"eid\": \"<eid>\"}, \"sfx\": {\"notes\": \"chime\"}}]'\n  yak admin apply jeff/recipes @fix.json --check\n  yak admin apply concept @trash.json --operator",
+      "description": "Create, patch or delete rows in an app’s store as this account, through the connector’s graph_apply: the store’s rules and journal hold, and the write is recorded as the account. The space’s owner and the platform’s admin write any app’s rows; --check rehearses the batch and keeps nothing.\n\n  yak admin apply try/vale '[{\"entity\": {\"eid\": \"<eid>\"}, \"sfx\": {\"notes\": \"chime\"}}]'\n  yak admin apply jeff/recipes @fix.json --check\n  yak admin apply concept @trash.json --operator",
       "input": {
         "where": {
           "type": "string",

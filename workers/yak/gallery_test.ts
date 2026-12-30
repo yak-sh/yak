@@ -363,10 +363,10 @@ test('a site page on staging keeps the demos on yaks.app', () => {
   let shot = 'https://yaks.app/gallery/image/a/b'
   assertEquals(
     hostedPage(
-      `<a href="https://yourname.yaks.app/menu/"><img src="${shot}"></a><a href="https://yaks.app/pricing">`,
+      `<a href="https://try.yaks.app/menu/"><img src="${shot}"></a><a href="https://yaks.app/pricing">`,
       { APEX: 'yaks.fyi' },
     ),
-    `<a href="https://yourname.yaks.app/menu/"><img src="${shot}"></a><a href="https://yaks.fyi/pricing">`,
+    `<a href="https://try.yaks.app/menu/"><img src="${shot}"></a><a href="https://yaks.fyi/pricing">`,
   )
 })
 

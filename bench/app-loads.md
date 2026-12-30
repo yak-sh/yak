@@ -5,7 +5,7 @@ before they run, on yaks.app: a page released as hashed modules (D-499, the
 checks space) against the same app bundled by the compile container.
 
 ```sh
-RUNS=5 deno run -A bin/app-load-time.ts https://yourname.yaks.app/vale/ https://checks.yaks.app/<app>/
+RUNS=5 deno run -A bin/app-load-time.ts https://try.yaks.app/vale/ https://checks.yaks.app/<app>/
 ```
 
 `bin/app-load-time.ts` fetches the page, then everything it names at once
@@ -13,7 +13,7 @@ RUNS=5 deno run -A bin/app-load-time.ts https://yourname.yaks.app/vale/ https://
 those import that nothing fetched yet, over HTTP/2 with new connections each
 run. Scripts are not run, so this is the network's part of a cold load. The
 hashed pages are kept bench pushes (`KEEP=1 bin/app-push-time.ts`); the bundled
-ones are the same apps in the yourname space, which is not hashed.
+ones are the same apps in the try space, which is not hashed.
 
 ## 2026-12-05, from the fleet box
 
@@ -85,7 +85,7 @@ first visit after a release, and its own modules are packed behind it
 (@yaks/esbuild/pack); later visits load the pack. Vale packs into one file (1.0
 MB raw, 300 KB brotli), church-website into one a page script. Packages stay
 modules at `/__m/`. Three rounds of five cold visits, median (p95), from the
-fleet box; the bundled pages are the yourname space's.
+fleet box; the bundled pages are the try space's.
 
 | app            | released as             | files in round 1 | page → last file, three rounds       |
 | -------------- | ----------------------- | ---------------: | ------------------------------------ |

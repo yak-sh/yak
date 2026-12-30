@@ -26,10 +26,10 @@ export type Probe = { name: string; url: string; status: number }
 export let PROBES: Probe[] = [
   { name: 'home', url: 'https://yaks.app/', status: 200 },
   { name: 'MCP', url: 'https://yaks.app/mcp', status: 401 },
-  { name: 'app', url: 'https://yourname.yaks.app/recipes/api/me', status: 200 },
+  { name: 'app', url: 'https://try.yaks.app/recipes/api/me', status: 200 },
   {
     name: 'query',
-    url: 'https://yourname.yaks.app/recipes/api/query?.recipe&.limit=1',
+    url: 'https://try.yaks.app/recipes/api/query?.recipe&.limit=1',
     status: 200,
   },
 ]

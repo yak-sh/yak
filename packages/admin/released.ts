@@ -56,7 +56,7 @@ export let RELEASED: Release[] = [
     as: 'jeff@yak.sh',
     access: 'private',
   },
-  ...repoApps('yourname', [
+  ...repoApps('try', [
     'church-website',
     'guestbook',
     'handouts',
@@ -78,7 +78,7 @@ export let RELEASED: Release[] = [
   {
     dir: 'apps/recipes',
     app: 'recipes',
-    space: 'yourname',
+    space: 'try',
     keep: ['seed.json'],
   },
   {

@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-read --allow-write --allow-net=registry.cloudflare.com,api.cloudflare.com,yourname.yaks.app,yourname.yaks.fyi,yaks.app,yaks.fyi --allow-env --allow-sys=uid --allow-run=deno,node,pnpm,git,pgrep,kill,docker,env
+#!/usr/bin/env -S deno run --allow-read --allow-write --allow-net=registry.cloudflare.com,api.cloudflare.com,try.yaks.app,try.yaks.fyi,yaks.app,yaks.fyi --allow-env --allow-sys=uid --allow-run=deno,node,pnpm,git,pgrep,kill,docker,env
 // The one door to this Worker's wrangler: `deno task deploy:yak`,
 // `deno task dev:yak` and their `-staging` variants come through here. How a
 // deploy runs is @yaks/cloudflare/deploy's; this file says what is yaks.app's:
@@ -232,11 +232,11 @@ export let door: Door = {
   },
   // The recipe box of the demo space (M-37804), whose API asks the Directory
   // for the space and its Store for the person. In the 2026-11-23 outage it
-  // timed out. Staging has no `yourname` space, so there the Directory
+  // timed out. Staging has no `try` space, so there the Directory
   // answers 404.
   probes: {
-    production: 'https://yourname.yaks.app/recipes/api/me',
-    staging: 'https://yourname.yaks.fyi/recipes/api/me',
+    production: 'https://try.yaks.app/recipes/api/me',
+    staging: 'https://try.yaks.fyi/recipes/api/me',
   },
   held: {
     variable: 'RESTORE',

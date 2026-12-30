@@ -5,7 +5,7 @@
 // its own address shows it, so that address is its canonical one.
 //
 // The app is the published `township-office`, whose sample copy stands in the
-// demo space at yourname.yaks.app/township. Its button installs a copy. The
+// demo space at try.yaks.app/township. Its button installs a copy. The
 // calculator runs that app's own deadlines.js, imported from the sample's
 // address as the page runs (public/township-dues.js), so the page and every
 // township's meeting pages count the days alike.
@@ -28,7 +28,7 @@ export let PATH = '/townships'
 export let APP = 'township-office'
 
 /** The sample township's site, a copy of the app in the demo space. */
-export let SAMPLE = 'https://yourname.yaks.app/township/'
+export let SAMPLE = 'https://try.yaks.app/township/'
 
 /** The app's own function of what a meeting makes due, served open to every
  * origin: `dues(starts, zone)` answers `{proposed, approved, notice}`. */

@@ -15,7 +15,7 @@ export type Demo = { slug: string; name: string; turn: Line[][] }
 /** Where the demos' pictures are: on yaks.app's apex, as their apps are in
  * its demo space (`DEMO_AT`). */
 export const SHOT: string = url({}, PICTURES)
-export const DEMO_AT = 'https://yourname.yaks.app/'
+export const DEMO_AT = 'https://try.yaks.app/'
 /** The demos' addresses, which stay production's on a page another
  * deployment serves (@yaks/platform/host `hosted`). */
 export const DEMOED: string[] = [DEMO_AT, SHOT]

@@ -52,12 +52,12 @@ test('each door that fails files the bug of that door', async () => {
     ['tracker|platform-uptime|MCP', 'MCP probe: 500 from https://yaks.app/mcp'],
     [
       'tracker|platform-uptime|app',
-      'app probe: 500 from https://yourname.yaks.app/recipes/api/me',
+      'app probe: 500 from https://try.yaks.app/recipes/api/me',
     ],
     [
       'tracker|platform-uptime|query',
       'query probe: 500 from ' +
-      'https://yourname.yaks.app/recipes/api/query?.recipe&.limit=1',
+      'https://try.yaks.app/recipes/api/query?.recipe&.limit=1',
     ],
   ])
 })
@@ -68,12 +68,12 @@ test('a door that refuses what it is asked files the bug of that door', async ()
     ['tracker|platform-uptime|MCP', 'MCP probe: 400 from https://yaks.app/mcp'],
     [
       'tracker|platform-uptime|app',
-      'app probe: 400 from https://yourname.yaks.app/recipes/api/me',
+      'app probe: 400 from https://try.yaks.app/recipes/api/me',
     ],
     [
       'tracker|platform-uptime|query',
       'query probe: 400 from ' +
-      'https://yourname.yaks.app/recipes/api/query?.recipe&.limit=1',
+      'https://try.yaks.app/recipes/api/query?.recipe&.limit=1',
     ],
   ])
 })
@@ -82,7 +82,7 @@ test('a door that hangs past the deadline files the bug naming it', async () => 
   equal(await filed(hangs), [[
     'tracker|platform-uptime|app',
     'app probe: no answer within 10 s from ' +
-    'https://yourname.yaks.app/recipes/api/me',
+    'https://try.yaks.app/recipes/api/me',
   ]])
 })
 

@@ -2,7 +2,7 @@
 // demo space, a conversation with a turn for each feature the page tells, and
 // the pictures beside them. Its picture is a capture of the live site, kept in
 // the home app's files, taken again with `yak admin browse
-// https://yourname.yaks.app/game-night/ --width 1280 --height 900
+// https://try.yaks.app/game-night/ --width 1280 --height 900
 // --touch=false --stranger` and sent up with `yak admin upload yak/home`.
 import { url } from '@yaks/platform/host'
 import {

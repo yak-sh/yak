@@ -77,4 +77,4 @@ to have recorded as his (M-31958).
   platform; the tracker's minute probe (packages/tracker/hosted/monitor.ts `PROBES`)
   asks such a door and files a bug.
 
-- The examples to look at live in the `yourname` space (M-37804).
+- The examples to look at live in the `try` space (M-37804).

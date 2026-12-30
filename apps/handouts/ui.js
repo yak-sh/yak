@@ -152,7 +152,7 @@ export let forms = ({ box, desk, apply }) => ({
 // of your own by saying one line to your assistant.
 export let footer = (el, { published, readOnly }) => {
   let words = `Install the yaks.app app called ${published}`
-  let demo = location.hostname.split('.')[0] == 'yourname'
+  let demo = location.hostname.split('.')[0] == 'try'
   el.innerHTML =
     `<p class="foot_Text">Made on <a class="foot_Link" href="https://yaks.app/">yaks.app</a>: you ask your assistant for an app, and it builds it.</p>` +
     (demo

@@ -1,9 +1,9 @@
 # Highpass
 
-A co-op journey for one to four friends at `yourname.yaks.app/highpass/`:
-couriers carry the last mail sack over the mountains before the snow closes the
-passes. `design.md` is the game; this file is how the app is built. The design
-behind it is D-478 (T-3718).
+A co-op journey for one to four friends at `try.yaks.app/highpass/`: couriers
+carry the last mail sack over the mountains before the snow closes the passes.
+`design.md` is the game; this file is how the app is built. The design behind it
+is D-478 (T-3718).
 
 ## Rooms
 
@@ -59,6 +59,6 @@ deno task test apps/highpass
 Deploy only from a clean main checkout whose `HEAD` equals `origin/main`:
 
 ```sh
-yak admin push apps/highpass --space yourname --as admin
-yak --host yaks.app app_errors --space yourname --app highpass --as admin
+yak admin push apps/highpass --space try --as admin
+yak --host yaks.app app_errors --space try --app highpass --as admin
 ```

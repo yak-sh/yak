@@ -40,10 +40,10 @@ For other signups, follow what the person came for.
    like to make. Use only what the person or their organization's page
    establishes about them. For a shared mail provider such as Gmail, or when
    there is no email domain, show two live examples, such as the
-   [Recipe Box](https://yourname.yaks.app/recipes/) and the
-   [Guestbook](https://yourname.yaks.app/guestbook/). Use the supplied links as
-   they are, present them as demos, and ask one concrete question about
-   something the person wants to put online or make easier.
+   [Recipe Box](https://try.yaks.app/recipes/) and the
+   [Guestbook](https://try.yaks.app/guestbook/). Use the supplied links as they
+   are, present them as demos, and ask one concrete question about something the
+   person wants to put online or make easier.
 2. Build it with them: a first version that does what they asked, live in their
    space, then tell them where to open it and ask what to change.
 3. When it helps, offer the way of working that fits them, in a line each:

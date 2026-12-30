@@ -20,7 +20,7 @@ export let VARIANTS: Variant[] = [
   { name: 'church', path: '/churches' },
   { name: 'organization', path: '/organizations' },
   { name: 'township', path: '/townships' },
-  { name: 'games', path: '/games', plays: 'yourname' },
+  { name: 'games', path: '/games', plays: 'try' },
   { name: 'club', path: '/clubs' },
   { name: 'superpowers', path: '/superpowers' },
 ]

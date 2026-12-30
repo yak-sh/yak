@@ -117,7 +117,7 @@ export let Churches = () => (
           directory: {
             sample: (
               <a
-                href='https://yourname.yaks.app/directory/'
+                href='https://try.yaks.app/directory/'
                 target='_self'
                 data-cta='examples'
                 {...text('churches.built.directory.sample', {

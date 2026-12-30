@@ -8,7 +8,7 @@ export default {
         return new Response('Read only', { status: 405 })
       }
       try {
-        const source = new URL('https://yourname.yaks.app/recipes/api/query')
+        const source = new URL('https://try.yaks.app/recipes/api/query')
         source.search = '.recipe&?doc&.limit=30'
         const response = await fetch(source, {
           headers: { accept: 'application/json' },

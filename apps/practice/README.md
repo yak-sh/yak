@@ -16,6 +16,6 @@ and how it runs in `doc`.
 and the foot, `app.js` the page. Typed coaching points and notes are kept as
 drafts until saved.
 
-The demo at https://yourname.yaks.app/practice/ holds a varsity basketball
-season written into its store; an installed copy starts empty. Run
+The demo at https://try.yaks.app/practice/ holds a varsity basketball season
+written into its store; an installed copy starts empty. Run
 `deno task test apps/practice` for the planner's logic.

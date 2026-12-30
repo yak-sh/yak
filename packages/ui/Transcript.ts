@@ -675,7 +675,7 @@ export let specimens = (): Specimen[] => [
             mine: true,
             app: {
               title: 'Recipe Box',
-              href: 'https://yourname.yaks.app/recipes/',
+              href: 'https://try.yaks.app/recipes/',
               icon: 'https://yaks.app/favicon-32.png',
             },
           }),

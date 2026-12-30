@@ -6,7 +6,7 @@ import { play, tapPost } from './game.js'
 let page = (still = false) => {
   let { document } = parseHTML(
     `<div id=root><div data-play><video data-play-clip="/games/m.mp4"></video>
-    <a data-play-go href="https://yourname.yaks.app/vale/">Play</a></div></div>`,
+    <a data-play-go href="https://try.yaks.app/vale/">Play</a></div></div>`,
   )
   let root = document.getElementById('root')!, taps = 0
   play(root, () => taps++, { still })

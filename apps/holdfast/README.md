@@ -1,9 +1,9 @@
 # Holdfast
 
-A cooperative 3D tower defense at `yourname.yaks.app/holdfast/`. Build beside
-other players, share one purse, and hold twelve waves on The Orchard, Riverbend
-or The Switchback. This app is kept in Git and deployed to the `yourname` space;
-it is not a published gallery offering.
+A cooperative 3D tower defense at `try.yaks.app/holdfast/`. Build beside other
+players, share one purse, and hold twelve waves on The Orchard, Riverbend or The
+Switchback. This app is kept in Git and deployed to the `try` space; it is not a
+published gallery offering.
 
 A **run** is one defense of one map. Its link carries the run's entity id in
 `?run=…`. Everyone opening that link reads the same towers, purchases, completed
@@ -171,8 +171,8 @@ Land changes with `yak land`. Deploy only from a clean main checkout whose
 `HEAD` equals `origin/main`:
 
 ```sh
-yak admin push apps/holdfast --space yourname --as admin
-yak --host yaks.app app_errors --space yourname --app holdfast --as admin
+yak admin push apps/holdfast --space try --as admin
+yak --host yaks.app app_errors --space try --app holdfast --as admin
 ```
 
 This releases the app without publishing a gallery offering. Git remains its

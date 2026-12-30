@@ -257,7 +257,7 @@ the task history. The stored evidence always points at the source’s eid.
 ## The visitors' book
 
 A form that keeps what a visitor types until the book has it, and the notes left
-so far, newest first. It runs at <https://yourname.yaks.app/signbook/>. Its
+so far, newest first. It runs at <https://try.yaks.app/signbook/>. Its
 `style.css` puts the form beside the book on a wide window. Its `vocab.json`
 declares `signature` with `name` and `message`, and its `copy.json` holds the
 words the module names.

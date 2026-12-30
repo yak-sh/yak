@@ -76,7 +76,7 @@ test('verify: staging probes its own doors and tails its own worker', async () =
       0,
     )
     assertEquals(tailed, true)
-    let app = site.replace('//', '//yourname.')
+    let app = site.replace('//', '//try.')
     assertEquals(seen.filter((at) => at == app), [app])
     assertEquals(
       seen.filter((at) => at != app),

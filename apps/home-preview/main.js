@@ -161,7 +161,7 @@ async function load() {
       'The live demo is taking a moment. You can retry, or open the original recipe box.'
     view.setAttribute('aria-busy', 'false')
     view.innerHTML =
-      '<div class="empty"><p>We couldn’t reach the live recipe box.</p><button class="empty_Retry" id="retry">Try again ↺</button><a class="empty_Link" href="https://yourname.yaks.app/recipes/">Open the recipe box ↗</a></div>'
+      '<div class="empty"><p>We couldn’t reach the live recipe box.</p><button class="empty_Retry" id="retry">Try again ↺</button><a class="empty_Link" href="https://try.yaks.app/recipes/">Open the recipe box ↗</a></div>'
     $('#retry').addEventListener('click', load)
   }
 }

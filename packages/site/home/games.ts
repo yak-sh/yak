@@ -2,9 +2,9 @@
 // each a conversation with a turn for each feature the page tells, and the
 // pictures beside them. Mossvale's picture is its gallery card's; Holdfast's
 // is a capture of its first screen kept in the app's own files, taken again
-// with `yak admin browse https://yourname.yaks.app/holdfast/ --width 1280
+// with `yak admin browse https://try.yaks.app/holdfast/ --width 1280
 // --height 900 --touch=false --stranger` and sent up with `yak admin upload
-// yourname/holdfast`.
+// try/holdfast`.
 import {
   built,
   buyDomain,

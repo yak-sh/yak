@@ -143,7 +143,7 @@ export let fault = (row: Row) => {
 // can answer while every store fails. Staging has no such space and answers
 // 404, so only a failure counts.
 export let app = async (get: Fetch, site: string) => {
-  let url = `https://yourname.${new URL(site).host}/recipes/api/me`
+  let url = `https://try.${new URL(site).host}/recipes/api/me`
   return await failing(url, get)
 }
 

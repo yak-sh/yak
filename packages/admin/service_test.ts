@@ -893,8 +893,8 @@ test('a carry superseded by Git waits for a newer release source', async () => {
     },
     (error) => void reported.push(error),
     [
-      { space: 'yourname', app: 'vale', dir: 'apps/vale' },
-      { space: 'yourname', app: 'recipes', dir: 'apps/recipes' },
+      { space: 'try', app: 'vale', dir: 'apps/vale' },
+      { space: 'try', app: 'recipes', dir: 'apps/recipes' },
     ],
   )
   let read = (sha: string) => Promise.resolve({ sha, tree: sha })
@@ -940,7 +940,7 @@ test('an app is released once the Worker its page imports from is live, and at o
   }
   await service(host(f.g, f.report), {}, stop.signal, f.doors)
   let apps = (sha: string) =>
-    ['yak/home', 'jeff/yak-sh', 'yourname/recipes'].map((a) => `${sha}:${a}`)
+    ['yak/home', 'jeff/yak-sh', 'try/recipes'].map((a) => `${sha}:${a}`)
   equal(pushed, [...apps(HEAD), ...apps(NEXT)])
 })
 

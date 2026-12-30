@@ -3,12 +3,12 @@
 A separate consumer home page experiment at https://yak.yaks.app/home-preview/.
 It does not replace the platform home page in `packages/site/pages/home.tsx`.
 
-The workbench is a guided demonstration over the live recipe app in the
-`yourname` demo space. A fixed, read-only worker route reads its recipe cards.
-Visitors can reshape those cards into category groups, select recipes to pull
-out their ingredient lists, open the original app, and explore the other live
-examples. The page explicitly distinguishes the guided demonstration from a live
-AI conversation. It does not write to the source app or spend model budget.
+The workbench is a guided demonstration over the live recipe app in the `try`
+demo space. A fixed, read-only worker route reads its recipe cards. Visitors can
+reshape those cards into category groups, select recipes to pull out their
+ingredient lists, open the original app, and explore the other live examples.
+The page explicitly distinguishes the guided demonstration from a live AI
+conversation. It does not write to the source app or spend model budget.
 
 CSS View Transitions carry each recipe from its card to its category row.
 Unsupported browsers use an immediate redraw; reduced-motion preferences disable

@@ -224,7 +224,7 @@ when the command exits.
 
 ### A build Jeff will open
 
-Build an app Jeff will open in `yourname`, where he can open it signed in as
+Build an app Jeff will open in `try`, where he can open it signed in as
 himself. Build it `--as admin@bot.yak.sh`: the platform admin stands as an owner
 there without a seat, as in any person's space, and checks holds none. Use that
 app's draft and preview, then release the version he will open. Leave a linked

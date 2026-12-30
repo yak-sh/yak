@@ -1,8 +1,8 @@
 # Bible Study Notes
 
 The app lives in `jeff/bible-study`; the gallery copy lives at
-https://yourname.yaks.app/bible-study/. The files here maintain its passage
-worker and gallery illustration. The rest of the app's files are read through
+https://try.yaks.app/bible-study/. The files here maintain its passage worker
+and gallery illustration. The rest of the app's files are read through
 `app_files`.
 
 Passage lookup leaves access control to the platform and the connection's

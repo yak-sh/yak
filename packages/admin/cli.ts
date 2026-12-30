@@ -18,7 +18,7 @@ export let commands: CliCommand[] = [{
   verb: 'film',
   title: 'Film a page at an even 60 frames a second, with its sound',
   description:
-    "Film a page of yaks.app, signed in as a test account, to an MP4. The page's clock moves one frame at a time and each frame is drawn before the next, so the film is even however slowly the browser draws; the wait grows with the length and the size. The script is a JSON file saying how to get into the page and what to press (@yaks/browser README, Films). Scout first: it draws one frame a second into a directory.\n\n  yak admin film https://yourname.yaks.app/vale/ --script packages/admin/films/mossvale.json --scout --to .scratch/scout\n  yak admin film https://yourname.yaks.app/vale/ --script packages/admin/films/mossvale.json --size 1080x1920 --seconds 20 --to ~/shared/film/short.mp4",
+    "Film a page of yaks.app, signed in as a test account, to an MP4. The page's clock moves one frame at a time and each frame is drawn before the next, so the film is even however slowly the browser draws; the wait grows with the length and the size. The script is a JSON file saying how to get into the page and what to press (@yaks/browser README, Films). Scout first: it draws one frame a second into a directory.\n\n  yak admin film https://try.yaks.app/vale/ --script packages/admin/films/mossvale.json --scout --to .scratch/scout\n  yak admin film https://try.yaks.app/vale/ --script packages/admin/films/mossvale.json --size 1080x1920 --seconds 20 --to ~/shared/film/short.mp4",
   positional: ['url'],
   name: 'admin_film',
   globals: ['as'],

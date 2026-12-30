@@ -31,7 +31,7 @@ Their move functions belong to the packages that own the affected data.
 ```sh
 yak auth yaks.app
 yak admin fee
-yak admin query yourname/vale '.doc' --as admin@bot.yak.sh
+yak admin query try/vale '.doc' --as admin@bot.yak.sh
 yak admin errors --as admin
 ```
 
@@ -118,7 +118,7 @@ make a throwaway replace the person's account.
 ```sh
 yak auth yaks.app
 yak admin fee
-yak admin query yourname/vale '.doc' --as admin@bot.yak.sh
+yak admin query try/vale '.doc' --as admin@bot.yak.sh
 yak admin upload probe/notes ./attachment.pdf --as probe
 yak admin upload probe/notes ./invoice.pdf --private --buyer <customer-eid> --mime application/pdf --as probe
 ```
@@ -702,8 +702,8 @@ CPU, so a film takes far longer to make than to watch: 2 seconds of Mossvale at
 into a directory, to check the steps.
 
 ```sh
-yak admin film https://yourname.yaks.app/vale/ --script packages/admin/films/mossvale.json --scout --to .scratch/scout
-yak admin film https://yourname.yaks.app/vale/ --script packages/admin/films/mossvale.json --size 1080x1920 --seconds 20 --to ~/shared/film/short.mp4
+yak admin film https://try.yaks.app/vale/ --script packages/admin/films/mossvale.json --scout --to .scratch/scout
+yak admin film https://try.yaks.app/vale/ --script packages/admin/films/mossvale.json --size 1080x1920 --seconds 20 --to ~/shared/film/short.mp4
 ```
 
 ## OAuth clients

@@ -14,6 +14,6 @@ heading, and `-` or `1.` a list.
 dialog and the foot, `app.js` the page. A handout's text is kept as a draft
 until saved.
 
-The demo at https://yourname.yaks.app/handouts/ holds eight handouts and three
-PDFs written into its store; an installed copy starts empty. Run
+The demo at https://try.yaks.app/handouts/ holds eight handouts and three PDFs
+written into its store; an installed copy starts empty. Run
 `deno task test apps/handouts` for the logic.

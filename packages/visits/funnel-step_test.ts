@@ -612,7 +612,7 @@ test('Play taps and results from the game are counted separately', async () => {
     'sec-fetch-site': 'same-site',
     origin: `https://${space}.yaks.app`,
   })
-  let vale = from('yourname')
+  let vale = from('try')
   await post('/games 0')
   assertEquals(
     views.points.splice(0).map((p) => [1, 5, 8].map((i) => p.blobs![i])),

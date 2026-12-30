@@ -1,6 +1,6 @@
 # Sound Lab
 
-The playable studio at https://yourname.yaks.app/sound-lab/, published as
+The playable studio at https://try.yaks.app/sound-lab/, published as
 `sound-lab`. Its design begins with the Frequency homepage study and takes its
 instrument direction from the owner's words in NOTES.md. It has no build step:
 the browser modules, stylesheet, HTML, icon and vocabulary deploy together.

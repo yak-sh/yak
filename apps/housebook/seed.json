@@ -217,7 +217,7 @@
     },
     "house_file": {
       "item": "483fe89d-c717-5572-8d47-76eba812170c",
-      "url": "https://yourname.yaks.app/housebook/samples/appliance-care.txt",
+      "url": "https://try.yaks.app/housebook/samples/appliance-care.txt",
       "mime": "text/plain",
       "reference": true
     }
@@ -232,7 +232,7 @@
     },
     "house_file": {
       "item": "b213a31f-62da-562a-b4b4-4c98acc0531d",
-      "url": "https://yourname.yaks.app/housebook/samples/paint-schedule.txt",
+      "url": "https://try.yaks.app/housebook/samples/paint-schedule.txt",
       "mime": "text/plain",
       "reference": true
     }

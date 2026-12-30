@@ -258,7 +258,7 @@ place for explicitness and technicality!" (`writing-documentation`).
 - Define "space" before you use it.
 - Say "the Plus plan" (M-37846) and "the Pro plan".
 - Use the one-liner as it stands (M-37845).
-- Show live apps from the yourname space (M-37804).
+- Show live apps from the try space (M-37804).
 - Let prompts start from the person's own situation (M-37856).
 
 ## The evidence, and where it's found
@@ -339,7 +339,7 @@ Jeff's: a reading writes nothing in Meta.
   The home page is the first, pages/games.tsx at /games the second and
   pages/clubs.tsx at /clubs, for board game and tabletop clubs, the third.
   /townships says what the township app does (published as `township-office`,
-  its sample at yourname.yaks.app/township) and holds no box: its button
+  its sample at try.yaks.app/township) and holds no box: its button
   installs that app, and its calculator of Open Meetings Act dates imports the
   sample's own deadlines.js, so the page and every township's meeting pages
   count alike. /organizations sells the Pro plan to any organization's office as

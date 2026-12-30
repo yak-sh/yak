@@ -31,7 +31,7 @@ let PAID = ['website', 'forms', 'directory', 'calendar']
 
 let sample = (slug: string, key: string) => (
   <a
-    href={`https://yourname.yaks.app/${slug}/`}
+    href={`https://try.yaks.app/${slug}/`}
     target='_self'
     data-cta='examples'
     {...text(key, { arrow: <span aria-hidden='true'>↗</span> })}
@@ -42,9 +42,9 @@ let domain = () => <b {...text('organizations.example')} />
 
 // The exchange the page shows took place: an email sent to the demo space's
 // assistant on 2026-11-11 about its visitor card
-// (https://yourname.yaks.app/visitors/), and the answer that came back 39
+// (https://try.yaks.app/visitors/), and the answer that came back 39
 // seconds later, each word for word. The people in it are made up. To show
-// another, email yourname@yaks.app from a member's address and copy both
+// another, email try@yaks.app from a member's address and copy both
 // letters from the mailbox they arrive in into the copy.
 let ASKED = 'organizations.letters.asked'
 let ANSWERED = 'organizations.letters.answered'
