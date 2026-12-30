@@ -75,10 +75,13 @@ export let SKILLS: Record<string, Skill> = {
   brawn: {
     name: 'Brawn',
     icon: 'heartPlus',
-    says: '10% more health.',
+    says:
+      '10% more health. Thick of It: Crook also wards you as the herd arrives.',
     discipline: 'might',
     row: 1,
     boon: { health: 0.1 },
+    ability: 'crook',
+    form: { effects: [{ kind: 'ward', share: 0.12 }] },
   },
   heft: {
     name: 'Heft',

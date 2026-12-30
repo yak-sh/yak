@@ -2,33 +2,19 @@
 // and its miss, and a fight won alone.
 import { test } from '@yaks/testing'
 import { assert, assertAlmostEquals, assertEquals } from '@std/assert'
-import { rows as beasts } from './beasts_fixture.ts'
 import { comp } from './bundle.ts'
 import { seedDesigns } from './designs_fixture.ts'
-import { hits, install, said, type Spots, world } from './fight_fixture.ts'
+import {
+  hits,
+  install,
+  installWolves,
+  said,
+  wielding,
+} from './fight_fixture.ts'
 import { barred, offered, type Pair } from './moves.ts'
-import type { Bundle } from './net.ts'
 import { formOf } from './skills.ts'
 
-let row = (eid: string, more: Record<string, unknown>) =>
-  ({ entity: { eid }, ...more }) as Bundle
-
-/** A level 5 hero with a bow at [70, 70], facing +z, who knows `skills` and
- * chose `pair`, among creatures of level `lvl`. */
-let wield = (foes: Spots, skills: string[] = [], pair?: Pair, lvl = 1) =>
-  world({ a: [70, 70] }, foes, [], {
-    gear: { main: 'bow1' },
-    lvl,
-    rows: [
-      row('xp', { journal: { quest: 'past', step: 'done', at: 1, xp: 3000 } }),
-      ...skills.map((skill, at) => row(skill, { learned: { skill, at } })),
-      ...pair
-        ? [row('pair', {
-          loadout: { weapon: 'bow', first: pair[0], second: pair[1], at: 1 },
-        })]
-        : [],
-    ],
-  })
+let wield = wielding('bow')
 type World = ReturnType<typeof wield>
 
 let put = (w: World, eid: string, x: number, z: number) =>
@@ -139,20 +125,9 @@ test('Tripwire holds each foe that crosses it, once, and misses one that goes ro
 
 test('a wire holds a creature another page moves', () => {
   install({ speed: 0.01 })
-  let w = world({ a: [71, 70], b: [70, 70] }, { f: [70, 75] }, [], {
-    gear: { main: 'bow1' },
-    rows: [
-      row('xp', { journal: { quest: 'past', step: 'done', at: 1, xp: 3000 } }),
-      ...RAIN.map((skill, at) => row(skill, { learned: { skill, at } })),
-      row('pair', {
-        loadout: {
-          weapon: 'bow',
-          first: 'tripwire',
-          second: 'spring',
-          at: 1,
-        },
-      }),
-    ],
+  let w = wield({ f: [70, 75] }, RAIN, ['tripwire', 'spring'], 1, {
+    a: [71, 70],
+    b: [70, 70],
   })
   w.step('a')
   w.step('b')
@@ -164,10 +139,7 @@ test('a wire holds a creature another page moves', () => {
 })
 
 test('alone against a pack of its level, a hero with Stake and Spring wins', () => {
-  let wolf = (beasts as Bundle[]).find((r) =>
-    comp(r, 'beast_design').name == 'Grey wolf'
-  )!
-  install(comp(wolf, 'combat'))
+  installWolves()
   // Stake at once, spring when two or the last are on it, and shoot between.
   let w = wield({ f: [70, 78], g: [76, 77], h: [64, 77] }, [], [
     'stake',

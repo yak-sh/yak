@@ -56,6 +56,7 @@ let ICONS: Record<string, Glyph> = {
   guard: 'shield',
   ward: 'shieldPlus',
   heal: 'heartPlus',
+  reap: 'heartPulse',
   dot: 'flame',
   hot: 'heartPulse',
   area: 'target',

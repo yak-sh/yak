@@ -2,34 +2,20 @@
 // and its miss, and a fight won alone.
 import { test } from '@yaks/testing'
 import { assert, assertAlmostEquals, assertEquals } from '@std/assert'
-import { rows as beasts } from './beasts_fixture.ts'
 import { comp } from './bundle.ts'
 import { seedDesigns } from './designs_fixture.ts'
-import { hits, install, said, type Spots, world } from './fight_fixture.ts'
+import {
+  hits,
+  install,
+  installWolves,
+  said,
+  wielding,
+} from './fight_fixture.ts'
 import { barred, offered, type Pair } from './moves.ts'
-import type { Bundle } from './net.ts'
 import type { Event } from './play.ts'
 import { formOf } from './skills.ts'
 
-let row = (eid: string, more: Record<string, unknown>) =>
-  ({ entity: { eid }, ...more }) as Bundle
-
-/** A level 5 hero with a hammer at [70, 70], who knows `skills` and chose
- * `pair`, among creatures of level `lvl`. */
-let wield = (foes: Spots, skills: string[] = [], pair?: Pair, lvl = 1) =>
-  world({ a: [70, 70] }, foes, [], {
-    gear: { main: 'hammer1' },
-    lvl,
-    rows: [
-      row('xp', { journal: { quest: 'past', step: 'done', at: 1, xp: 3000 } }),
-      ...skills.map((skill, at) => row(skill, { learned: { skill, at } })),
-      ...pair
-        ? [row('pair', {
-          loadout: { weapon: 'hammer', first: pair[0], second: pair[1], at: 1 },
-        })]
-        : [],
-    ],
-  })
+let wield = wielding('hammer')
 type World = ReturnType<typeof wield>
 
 let saw = (events: Event[], type: Event['type']) =>
@@ -153,10 +139,7 @@ test('Rebound throws attackers back after a block, and only strikes without', ()
 })
 
 test('alone against a pack of its level, a hero with Brace and Bell wins', () => {
-  let wolf = (beasts as Bundle[]).find((r) =>
-    comp(r, 'beast_design').name == 'Grey wolf'
-  )!
-  install(comp(wolf, 'combat'))
+  installWolves()
   /** Health left, bracing as a bite comes and ringing once one is blocked;
    * plain blows between. */
   let fight = () => {

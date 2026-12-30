@@ -150,6 +150,7 @@ export let abilityLines = (a: Ability, d: Doer): AbilityLine[] => {
   let guard = effect(a.effects, 'guard')
   let ward = effect(a.effects, 'ward')
   let heal = effect(a.effects, 'heal')
+  let reap = effect(a.effects, 'reap')
   let num = (key: string, n: number, text = String(n)): AbilityNumber => ({
     key,
     n,
@@ -279,6 +280,14 @@ export let abilityLines = (a: Ability, d: Doer): AbilityLine[] => {
       'Restores ',
       num('health', Math.round(d.max * heal.share)),
       ' Health',
+    )
+  }
+  if (reap) {
+    add(
+      'reap',
+      'Ends bleeding, restoring ',
+      num('health', Math.round(d.max * reap.share)),
+      ' Health for each foe',
     )
   }
   for (let e of a.effects.filter(lasting)) {

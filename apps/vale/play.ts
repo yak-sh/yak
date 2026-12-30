@@ -2038,6 +2038,8 @@ export let game = (
         let bonus = a && effect(a.effects, 'bonus')
         let pull = a && effect(a.effects, 'pull')
         let push = a && effect(a.effects, 'push')
+        let reap = a && effect(a.effects, 'reap')
+        let reaped = 0
         // A counter is spent by a cast that uses one and hits, and then serves
         // everyone it hit.
         let counter = false
@@ -2104,6 +2106,17 @@ export let game = (
                 until: now + ms + HEARD,
               },
             ]
+          }
+          // Only bleeding of mine is mine to end.
+          if (reap) {
+            let flows = blows.filter((b) => b.bleed && b.eid == m.eid)
+            let dots = fought.statuses.filter((st) =>
+              st.kind == 'dot' && st.target == m.eid && st.life == lifeOf(m) &&
+              st.until > now
+            )
+            if (flows.length || dots.length) reaped++
+            blows = blows.filter((b) => !flows.includes(b))
+            fought.statuses = fought.statuses.filter((st) => !dots.includes(st))
           }
           for (let e of a?.effects.filter(lasting) ?? []) {
             if (e.kind == 'dot' || e.kind == 'debuff') {
@@ -2175,6 +2188,11 @@ export let game = (
               bleed: true,
             })
           }
+        }
+        if (reap && reaped && !down) {
+          let n = Math.min(s.max - hp, Math.round(s.max * reap.share * reaped))
+          hp += n
+          if (n) events.push({ type: 'heal', n, at: at(body, 2) })
         }
       }
       // Blows arriving. One an ability struck that fells what it lands on is

@@ -7,6 +7,7 @@ import { seedDesigns } from './designs_fixture.ts'
 import { useFigures } from './figure.ts'
 import { rows as figures } from './figures_fixture.ts'
 import type { Intent } from './input.ts'
+import type { Pair } from './moves.ts'
 import type { Bundle, Net } from './net.ts'
 import { type Event, type Frame, game } from './play.ts'
 import { flat, type Wall } from './terrain.ts'
@@ -156,6 +157,91 @@ export let world = (
       return seen
     },
   }
+}
+
+let row = (eid: string, more: Record<string, unknown>) =>
+  ({ entity: { eid }, ...more }) as Bundle
+
+/** Level 5 heroes with a plain `family` weapon and nothing in the other hand,
+ * facing +z, who know `skills` and chose `pair`, among creatures of level
+ * `lvl`. */
+export let wielding = (family: string) =>
+(
+  foes: Spots,
+  skills: string[] = [],
+  pair?: Pair,
+  lvl = 1,
+  heroes: Spots = { a: [70, 70] },
+) =>
+  world(heroes, foes, [], {
+    gear: { main: `${family}1` },
+    lvl,
+    rows: [
+      row('xp', { journal: { quest: 'past', step: 'done', at: 1, xp: 3000 } }),
+      ...skills.map((skill, at) => row(skill, { learned: { skill, at } })),
+      ...pair
+        ? [row('pair', {
+          loadout: { weapon: family, first: pair[0], second: pair[1], at: 1 },
+        })]
+        : [],
+    ],
+  })
+
+/** Creatures that fight as a Grey wolf does. */
+export let installWolves = () => {
+  let wolf = (beasts as Bundle[]).find((r) =>
+    comp(r, 'beast_design').name == 'Grey wolf'
+  )!
+  install(comp(wolf, 'combat'))
+}
+/** Where three of them start, for a hero at [70, 70]. */
+export let PACK: Spots = { f: [70, 78], g: [76, 77], h: [64, 77] }
+
+type Mobs = Frame['mobs']
+
+/** Hero `a` fights until every one of `foes` was seen to go down, or a minute
+ * passes: a creature merely out of sight is not a win. `play` picks a move,
+ * knowing whether a bite is `due` and which creatures are `up`; with none
+ * picked, the hero rolls from a bite, or else turns to the nearest, closes and
+ * strikes. Answers the share of health left, 0 for a loss. */
+export let duel = (
+  w: ReturnType<typeof world>,
+  play: (f: Frame, due: boolean, up: Mobs) => number,
+  { foes = 3, roll = true } = {},
+): number => {
+  let f = w.step('a'), felled = new Set<string>()
+  for (let t = 0; t < 60_000 && !f.down && felled.size < foes; t += 50) {
+    let up = f.mobs.filter((m) => !m.down), [x, z] = w.at('a')
+    let due = up.some((m) => {
+      let ms = Number(comp(w.rows.get(m.eid), 'hunt').bite ?? 0) - w.now()
+      return m.near < 3.5 && ms > 0 && ms <= 400
+    })
+    let ability = play(f, due, up)
+    let act: Partial<Intent> = ability ? { ability } : { strike: true }
+    // Up the screen is -z.
+    if (!ability && due && roll) {
+      // Away from them all, the nearest most.
+      let dx = 0, dz = 0
+      for (let m of up) {
+        dx += (x - m.body.x) / m.near ** 2
+        dz += (z - m.body.z) / m.near ** 2
+      }
+      let far = Math.hypot(dx, dz) || 1
+      act = { move: [dx / far, -dz / far], faceMove: true, dodge: true }
+    } else if (!ability && up.length) {
+      let m = up.reduce((a, b) => b.near < a.near ? b : a)
+      let dx = m.body.x - x, dz = m.body.z - z, d = Math.hypot(dx, dz) || 1
+      let yaw = Number(comp(w.rows.get('a'), 'motion').yaw)
+      let ahead = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d
+      if (d > 2.2 || ahead < 0.88) {
+        act = { strike: true, move: [dx / d, -dz / d], faceMove: true }
+      }
+    }
+    f = w.step('a', act, 0.05)
+    w.wait(50)
+    for (let m of f.mobs) if (m.down) felled.add(m.eid)
+  }
+  return !f.down && felled.size == foes ? f.vitals.hp / f.vitals.max : 0
 }
 
 export let hits = (events: Event[], eid?: string) =>

@@ -125,6 +125,8 @@ began.
 - An ability with a `weapon` and a `slot` is in that weapon's first pair. One
   with no `slot` is offered in place of either, free or once its `skill` is
   known. A `loadout` row keeps the pair chosen for a weapon (moves.ts).
+- `reap` ends the hero's own bleeding on each foe struck and heals a share of
+  health for each, so it too needs a move that makes foes bleed.
 - A move that uses an anchor or waits on a condition can be chosen only beside
   one that sets it up. Both are read from the effects, so a new finisher needs
   no list.

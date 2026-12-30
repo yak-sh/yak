@@ -2,34 +2,21 @@
 // and its miss, and a fight won alone.
 import { test } from '@yaks/testing'
 import { assert, assertAlmostEquals, assertEquals } from '@std/assert'
-import { rows as beasts } from './beasts_fixture.ts'
 import { comp } from './bundle.ts'
 import { seedDesigns } from './designs_fixture.ts'
-import { hits, install, said, type Spots, world } from './fight_fixture.ts'
+import {
+  duel,
+  hits,
+  install,
+  installWolves,
+  PACK,
+  said,
+  wielding,
+} from './fight_fixture.ts'
 import { barred, offered, type Pair } from './moves.ts'
-import type { Intent } from './input.ts'
-import type { Bundle } from './net.ts'
 import { formOf } from './skills.ts'
 
-let row = (eid: string, more: Record<string, unknown>) =>
-  ({ entity: { eid }, ...more }) as Bundle
-
-/** A level 5 hero with a dagger at [70, 70], facing +z, who knows `skills` and
- * chose `pair`, among creatures of level `lvl`. */
-let wield = (foes: Spots, skills: string[] = [], pair?: Pair, lvl = 1) =>
-  world({ a: [70, 70] }, foes, [], {
-    gear: { main: 'dagger1' },
-    lvl,
-    rows: [
-      row('xp', { journal: { quest: 'past', step: 'done', at: 1, xp: 3000 } }),
-      ...skills.map((skill, at) => row(skill, { learned: { skill, at } })),
-      ...pair
-        ? [row('pair', {
-          loadout: { weapon: 'dagger', first: pair[0], second: pair[1], at: 1 },
-        })]
-        : [],
-    ],
-  })
+let wield = wielding('dagger')
 type World = ReturnType<typeof wield>
 
 let put = (w: World, eid: string, x: number, z: number) =>
@@ -176,39 +163,14 @@ test('Seam opens every foe across the thread from where the hero stands, and no 
 })
 
 test('alone against a pack of its level, a hero with Slip and Recall wins', () => {
-  let wolf = (beasts as Bundle[]).find((r) =>
-    comp(r, 'beast_design').name == 'Grey wolf'
-  )!
-  install(comp(wolf, 'combat'))
+  installWolves()
   // Slip out as a bite winds up, cut back along the thread from the next, and
   // roll when neither is ready.
-  let w = wield({ f: [70, 78], g: [76, 77], h: [64, 77] }, [], [
-    'slip',
-    'recall',
-  ], 5)
-  let f = w.step('a')
-  assertEquals([f.sheet.lvl, f.mobs[0].lvl], [5, 5])
-  let felled = new Set<string>()
-  for (let t = 0; t < 60_000 && !f.down && felled.size < 3; t += 50) {
-    let up = f.mobs.filter((m) => !m.down)
-    let due = up.some((m) => m.bite > 0.15 && m.bite < 0.4 && m.near < 3.5)
-    let act: Partial<Intent> = { strike: true }
-    if (due && marks(w)?.length && !f.cool.recall) act = { ability: 2 }
-    else if (due && !f.cool.slip) act = { ability: 1 }
-    else if (due) {
-      // Away from them all, the nearest most; up the screen is -z.
-      let [x, z] = w.at('a'), dx = 0, dz = 0
-      for (let m of up) {
-        dx += (x - m.body.x) / m.near ** 2
-        dz += (z - m.body.z) / m.near ** 2
-      }
-      let far = Math.hypot(dx, dz) || 1
-      act = { move: [dx / far, -dz / far], faceMove: true, dodge: true }
-    }
-    f = w.step('a', act, 0.05)
-    w.wait(50)
-    for (let m of f.mobs) if (m.down) felled.add(m.eid)
-  }
-  assert(!f.down)
-  assertEquals(felled.size, 3)
+  let w = wield(PACK, [], ['slip', 'recall'], 5)
+  let left = duel(
+    w,
+    (f, due) =>
+      !due ? 0 : marks(w)?.length && !f.cool.recall ? 2 : !f.cool.slip ? 1 : 0,
+  )
+  assert(left > 0)
 })

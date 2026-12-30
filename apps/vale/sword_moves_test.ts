@@ -2,41 +2,21 @@
 // and its miss, and a fight won alone.
 import { test } from '@yaks/testing'
 import { assert, assertAlmostEquals, assertEquals } from '@std/assert'
-import { rows as beasts } from './beasts_fixture.ts'
 import { comp } from './bundle.ts'
 import { seedDesigns } from './designs_fixture.ts'
-import { hits, install, type Spots, world } from './fight_fixture.ts'
-import type { Intent } from './input.ts'
+import {
+  duel,
+  hits,
+  install,
+  installWolves,
+  PACK,
+  wielding,
+} from './fight_fixture.ts'
 import { barred, offered, type Pair } from './moves.ts'
-import type { Bundle } from './net.ts'
 import type { Event } from './play.ts'
 import { formOf } from './skills.ts'
 
-let row = (eid: string, more: Record<string, unknown>) =>
-  ({ entity: { eid }, ...more }) as Bundle
-
-/** Level 5 heroes with a sword, facing +z, who know `skills` and chose `pair`,
- * among creatures of level `lvl`. */
-let wield = (
-  foes: Spots,
-  skills: string[] = [],
-  pair?: Pair,
-  lvl = 1,
-  heroes: Spots = { a: [70, 70] },
-) =>
-  world(heroes, foes, [], {
-    gear: { main: 'sword1' },
-    lvl,
-    rows: [
-      row('xp', { journal: { quest: 'past', step: 'done', at: 1, xp: 3000 } }),
-      ...skills.map((skill, at) => row(skill, { learned: { skill, at } })),
-      ...pair
-        ? [row('pair', {
-          loadout: { weapon: 'sword', first: pair[0], second: pair[1], at: 1 },
-        })]
-        : [],
-    ],
-  })
+let wield = wielding('sword')
 type World = ReturnType<typeof wield>
 
 let FREE: Pair = ['escort', 'intercept']
@@ -202,48 +182,11 @@ test('Reprisal lunges with a blocked blow behind it, and plainly without', () =>
 })
 
 test('alone against a pack of its level, a hero with Escort and Intercept wins', () => {
-  let wolf = (beasts as Bundle[]).find((r) =>
-    comp(r, 'beast_design').name == 'Grey wolf'
-  )!
-  install(comp(wolf, 'combat'))
-  // Face the nearest and strike; as a bite comes, intercept it, or else run out
-  // with Escort, or else roll away.
-  let w = wield({ f: [70, 78], g: [76, 77], h: [64, 77] }, [], FREE, 5)
-  let f = w.step('a')
-  assertEquals([f.sheet.lvl, f.mobs[0].lvl], [5, 5])
-  let felled = new Set<string>()
-  for (let t = 0; t < 60_000 && !f.down && felled.size < 3; t += 50) {
-    let up = f.mobs.filter((m) => !m.down)
-    let [x, z] = w.at('a')
-    let due = up.some((m) => {
-      let ms = Number(comp(w.rows.get(m.eid), 'hunt').bite ?? 0) - w.now()
-      return m.near < 3.5 && ms > 0 && ms <= 400
-    })
-    let act: Partial<Intent> = { strike: true }
-    if (due && !f.cool.intercept) act = { ability: 2 }
-    else if (due && !f.cool.escort) act = { ability: 1 }
-    else if (due) {
-      // Away from them all, the nearest most; up the screen is -z.
-      let dx = 0, dz = 0
-      for (let m of up) {
-        dx += (x - m.body.x) / m.near ** 2
-        dz += (z - m.body.z) / m.near ** 2
-      }
-      let far = Math.hypot(dx, dz) || 1
-      act = { move: [dx / far, -dz / far], faceMove: true, dodge: true }
-    } else if (up.length) {
-      let m = up.reduce((a, b) => b.near < a.near ? b : a)
-      let dx = m.body.x - x, dz = m.body.z - z, d = Math.hypot(dx, dz) || 1
-      let yaw = Number(comp(w.rows.get('a'), 'motion').yaw)
-      let ahead = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d
-      if (d > 2.2 || ahead < 0.88) {
-        act = { strike: true, move: [dx / d, -dz / d], faceMove: true }
-      }
-    }
-    f = w.step('a', act, 0.05)
-    w.wait(50)
-    for (let m of f.mobs) if (m.down) felled.add(m.eid)
-  }
-  assert(!f.down)
-  assertEquals(felled.size, 3)
+  installWolves()
+  // As a bite comes, intercept it, or else run out with Escort, or else roll.
+  let left = duel(
+    wield(PACK, [], FREE, 5),
+    (f, due) => !due ? 0 : !f.cool.intercept ? 2 : !f.cool.escort ? 1 : 0,
+  )
+  assert(left > 0)
 })

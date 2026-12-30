@@ -72,7 +72,7 @@
           "type": "array",
           "validate": true,
           "minItems": 1,
-          "maxItems": 19,
+          "maxItems": 20,
           "items": {
             "oneOf": [
               {
@@ -365,6 +365,24 @@
                   "share": {
                     "type": "number",
                     "maximum": 1,
+                    "minimum": 0.01
+                  }
+                },
+                "required": [
+                  "kind",
+                  "share"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "reap"
+                  },
+                  "share": {
+                    "type": "number",
+                    "maximum": 0.3,
                     "minimum": 0.01
                   }
                 },
@@ -839,6 +857,17 @@
               "contains": {
                 "properties": {
                   "kind": {
+                    "const": "reap"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "kind": {
                     "const": "renew"
                   }
                 }
@@ -1143,6 +1172,11 @@
               "each": "effects",
               "where": { "kind": "heal" },
               "product": [3, { "field": "share" }]
+            },
+            {
+              "each": "effects",
+              "where": { "kind": "reap" },
+              "product": [6, { "field": "share" }]
             },
             {
               "each": "effects",

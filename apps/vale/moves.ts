@@ -69,6 +69,8 @@ let uses = (a?: Ability): Need[] =>
       ? bound(a!) ? [e.mark] : []
       : (e.kind == 'pull' || e.kind == 'push' || e.kind == 'bonus') && e.when
       ? [e.when]
+      : e.kind == 'reap'
+      ? ['bleeding']
       : []
   )
 

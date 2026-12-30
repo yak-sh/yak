@@ -45,6 +45,8 @@ type Direct =
   | { kind: 'bonus'; when: When; scale: number }
   | { kind: 'ward'; share: number }
   | { kind: 'heal'; share: number }
+  /** ends my bleeding on each foe struck, and heals this share for each */
+  | { kind: 'reap'; share: number }
   | { kind: 'renew' }
   | { kind: 'refund' }
   | { kind: 'dot'; scale: number; ms: number }

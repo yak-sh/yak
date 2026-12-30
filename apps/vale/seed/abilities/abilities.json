@@ -275,6 +275,118 @@
   },
   {
     "entity": {
+      "eid": "46aa1aac-db00-4e7f-8be4-00d3abe5b6e3"
+    },
+    "ability_design": {
+      "kind": "crook",
+      "name": "Crook",
+      "icon": "shrink",
+      "shape": "ring",
+      "pose": "spin",
+      "far": 8,
+      "time": 400,
+      "cool": 6000,
+      "tint": 14174266,
+      "description": "Hook every bleeding foe and drag the herd to you",
+      "weapon": "axe",
+      "effects": [
+        {
+          "kind": "pull",
+          "metres": 7,
+          "when": "bleeding"
+        },
+        {
+          "kind": "bonus",
+          "when": "bleeding",
+          "scale": 0.8
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "94837651-cae5-47ed-84d0-474e3623c6f9"
+    },
+    "ability_design": {
+      "kind": "split",
+      "name": "Split",
+      "icon": "slice",
+      "shape": "burst",
+      "pose": "swing",
+      "far": 2.5,
+      "cool": 6000,
+      "tint": 14174266,
+      "description": "Open one foe, and the wound spreads to everyone beside it",
+      "weapon": "axe",
+      "effects": [
+        {
+          "kind": "damage",
+          "scale": 0.9
+        },
+        {
+          "kind": "bleed",
+          "scale": 1.4
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "3642d617-b5a9-4baa-a405-d7412400077b"
+    },
+    "ability_design": {
+      "kind": "harvest",
+      "name": "Harvest",
+      "icon": "heartPulse",
+      "shape": "ring",
+      "pose": "spin",
+      "far": 3,
+      "cool": 8000,
+      "tint": 14174266,
+      "description": "Reap the wounds around you and take their strength",
+      "weapon": "axe",
+      "skill": "butcher",
+      "effects": [
+        {
+          "kind": "damage",
+          "scale": 1
+        },
+        {
+          "kind": "reap",
+          "share": 0.12
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "d64c0f30-28b4-422b-b72c-a7877c289b46"
+    },
+    "ability_design": {
+      "kind": "scatter",
+      "name": "Scatter",
+      "icon": "expand",
+      "shape": "ring",
+      "pose": "spin",
+      "far": 3,
+      "cool": 7000,
+      "description": "Sweep the pack off you and drive the survivors apart",
+      "weapon": "axe",
+      "skill": "cyclone",
+      "effects": [
+        {
+          "kind": "damage",
+          "scale": 1.2
+        },
+        {
+          "kind": "push",
+          "metres": 5
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
       "eid": "4c831268-ccd1-81f5-869c-6070d1a44efe"
     },
     "ability_design": {
