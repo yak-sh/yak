@@ -1143,11 +1143,8 @@ test('a pass link lets a guest into one album of a private app', async () => {
   assertEquals([await upload(1), await upload(2)], [200, 403])
 })
 
-test('an absent person’s cookies, grants and connector tokens cannot authenticate or recreate them', async () => {
+test('an absent person’s cookies cannot authenticate or recreate them', async () => {
   let gone = await k.account(), live = outsider
-  let grant =
-    /yak login (\S+)/.exec(await connector(k, gone.cookie).tool('grant'))![1]
-  let oauth = await bearerFor(k, gone.cookie)
   let old = `yak_session=${await sign({
     person: gone.person,
     space: null,
@@ -1167,16 +1164,13 @@ test('an absent person’s cookies, grants and connector tokens cannot authentic
     let r = await k.at(k.host, '/login/who', { headers: { cookie } })
     assertEquals((await r.json()).signedIn, false)
   }
-  let credentials: Record<string, string>[] = [{ cookie: gone.cookie }, {
-    cookie: old,
-  }, {
-    authorization: `Bearer ${grant}`,
-  }, { authorization: `Bearer ${oauth}` }]
-  for (let headers of credentials) {
+  // A grant and a connector token end with their person in @yaks/identity's
+  // grants_test.ts and connector-grants_test.ts.
+  for (let cookie of [gone.cookie, old]) {
     let r = await k.at(k.host, '/mcp', {
       method: 'POST',
       headers: {
-        ...headers,
+        cookie,
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
       },
