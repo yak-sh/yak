@@ -354,12 +354,12 @@ let helpFor = async (
       )
       : undefined
     // A line that names no place goes to the box's graph, unless the
-    // environment sends it to a host.
-    let flag = env('YAKS_HOST') ? `--config ${tilde(path!, env)} ` : ''
+    // environment sends it to a host. Only a machine with a config has one.
+    let flag = () => env('YAKS_HOST') ? `--config ${tilde(path!, env)} ` : ''
     where = [
       `Runs on ${c.host}${who ? ` as ${who}` : ''}`,
       ...(theirs
-        ? [`This box has one too: ${program} ${flag}${commandOf(theirs)}`]
+        ? [`This box has one too: ${program} ${flag()}${commandOf(theirs)}`]
         : []),
     ]
   } else {

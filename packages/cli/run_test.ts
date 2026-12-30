@@ -1134,6 +1134,25 @@ test('a help page says the host and account it runs as, and the box’s twin', a
   ])
 })
 
+test('a help page renders where the host is named and there is no config', async () => {
+  // A sandbox: YAKS_HOST set, and nothing under HOME.
+  let opts: Opts = {
+    env: (name) =>
+      name == 'YAKS_HOST'
+        ? 'https://yaks.test'
+        : name == 'HOME'
+        ? '/nowhere'
+        : undefined,
+    more: (c) => [placed(c.host, true)],
+  }
+  assertEquals(await ran([], ['task_list', '--help'], opts), 0)
+  assertEquals(printed.join('\n').split('\n').slice(0, 3), [
+    'Usage: yak task_list',
+    'Runs on https://yaks.test',
+    '',
+  ])
+})
+
 test('a terminal-only command’s help says it runs in this terminal', async () => {
   await ran(one, ['one', '--help'])
   assertEquals(printed.join('\n').split('\n')[1], 'Runs in this terminal')
