@@ -212,6 +212,24 @@ export let reported = async (
   return html.transform(page)
 }
 
+/** Where a page's references resolve from: `from`, or its own `<base>` read
+ * against it. Null where that base names another origin, whose files are not
+ * the app's to move. */
+export let pageBase = async (
+  html: string,
+  from: string,
+): Promise<string | null> => {
+  if (!hasBase(html)) return from
+  let href: string | null = null
+  await new HTMLRewriter().on('base[href]', {
+    element: (el) => {
+      href ??= decodeHTMLAttribute(el.getAttribute('href')!)
+    },
+  }).transform(new Response(html)).text()
+  let to = href == null ? null : URL.parse(href, from)
+  return to && to.origin == new URL(from).origin ? to.href : null
+}
+
 // A page's assets with the pack of its modules, where its host keeps one:
 // its scripts load the pack's files in place of their own modules. A pack
 // that could not be read leaves the page on its modules.
@@ -339,9 +357,17 @@ export let weavePage = async (
   // Large file pages keep the existing map before their worker streams them.
   let streamed = assetMode == 'worker' &&
     new TextEncoder().encode(original).byteLength >= MAPPED_PAGE_BYTES
-  let move = (assetMode != 'worker' || streamed) && !hasBase(original)
+  // A page a draft's worker served from its files carries the base its own
+  // read of them wove in, so what it loads resolves from there.
+  let from = !hasBase(original)
+    ? base
+    : assetMode == 'worker'
+    ? null
+    : await pageBase(original, new URL(address, hostUrl(env)).href)
+  let move = from != null && (assetMode != 'worker' || streamed)
+  let root = from ?? base
   let assets = await env.releaseAssets(app.source)
-  if (move) assets = await packedAssets(env, original, at, bare, base, assets)
+  if (move) assets = await packedAssets(env, original, at, bare, root, assets)
   let holds = assetMode == 'modules'
     ? (path: string) => !!assets[path]?.module
     : undefined
@@ -361,7 +387,7 @@ export let weavePage = async (
         at,
         bare,
         app.source,
-        base,
+        root,
         holds,
         assets,
         env.client(),
@@ -385,7 +411,7 @@ export let weavePage = async (
         at,
         bare,
         app.source,
-        base,
+        root,
         holds,
         assets,
         false,

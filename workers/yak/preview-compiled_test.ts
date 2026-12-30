@@ -10,6 +10,8 @@ import { PACKED_BY } from '@yaks/esbuild/container'
 import { RECORD } from '@yaks/release/preview'
 import { decode, META } from '@yaks/platform/release-index'
 import { memoryBucket } from '@yaks/blob/memory'
+import { MAPPED_PAGE_BYTES } from '@yaks/serving/hosted-page'
+import { appWorker, serverSource } from '../../packages/release/testing.ts'
 
 let PAGE = [
   {
@@ -147,6 +149,74 @@ test('a draft preview in a space releasing modules loads its TypeScript page scr
   )
   equal(script.headers.get('content-type'), 'text/javascript; charset=utf-8')
   equal((await script.text()).includes(': number'), false)
+  await k.stop()
+})
+
+// A worker reads its page through `env.FILES`, which weaves a base into it, and
+// answers it at a nested route. A page too long to map as it leaves the live
+// worker is mapped on that read already.
+test('a page a draft’s worker serves from its files loads the modules its file does', async () => {
+  let worker = 'data:text/javascript,' + encodeURIComponent(`export default {
+    fetch: (req, env) => {
+      let page = /\\/studio\\/(new|long)$/.exec(new URL(req.url).pathname)?.[1]
+      return page
+        ? env.FILES.fetch('/' + page + '.html')
+        : new Response(null, { status: 404 })
+    },
+  }`)
+  let k: Awaited<ReturnType<typeof fresh>> = await fresh({
+    HASHED_MODULES_SPACES: '*',
+    ESBUILD: compiler(),
+    DISPATCH: await appWorker(new URL(worker), (...asked) => k.at(...asked)),
+  })
+  let agent = connector(k, k.owner.cookie)
+  let at = { space: k.owner.name, app: 'studio' }
+  await agent.tool('app_new', {
+    blank: true,
+    space: at.space,
+    slug: at.app,
+    title: 'Studio',
+  })
+  let html = '<html><head></head><body>' +
+    '<script type="module" src="./main.ts"></script></body></html>'
+  await agent.tool('app_files', {
+    ...at,
+    files: [
+      serverSource,
+      { path: 'new.html', content: html },
+      {
+        path: 'long.html',
+        content: html.replace(
+          '<body>',
+          '<body>' + 'x'.repeat(MAPPED_PAGE_BYTES),
+        ),
+      },
+      {
+        path: 'main.ts',
+        content: "import { n } from './part.ts'\nconsole.log(n)",
+      },
+      { path: 'part.ts', content: 'export let n: number = 1' },
+    ],
+  })
+  let preview = await agent.answer('app_preview', { ...at, screenshot: false })
+  let link = new URL(String(preview.value?.url))
+  let loads = async (path: string) => {
+    let page = await (await k.at(link.host, link.pathname + path)).text()
+    let maps = [
+      ...page.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g),
+    ]
+    return {
+      src: /<script type="module" src="([^"]*main\.js[^"]*)"/.exec(page)?.[1],
+      part: maps.map(([, body]) =>
+        JSON.parse(body).imports[link.pathname + 'part.ts']
+      ),
+    }
+  }
+  let file = await loads('new')
+  equal(/\?v=[a-f0-9]{64}/.test(file.src ?? ''), true, file.src)
+  equal(file.part.map((to) => /part\.js\?v=/.test(to)), [true])
+  equal(await loads('studio/new'), file)
+  equal(await loads('studio/long'), file)
   await k.stop()
 })
 

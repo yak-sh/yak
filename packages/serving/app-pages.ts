@@ -29,6 +29,7 @@ import {
   MAPPED_PAGE_BYTES,
   mapPolicy,
   packedAssets,
+  pageBase,
   released,
   reported as reportPage,
   weavePage,
@@ -38,7 +39,7 @@ import { assetKept, loadsAsset, moduleAt } from './kept.ts'
 import { appApi } from './ladder.ts'
 import { type PageCopy } from './page-copy.ts'
 import { included, type ReadPartial } from './partials.ts'
-import { hasBase, paintedManifest } from './woven.ts'
+import { paintedManifest } from './woven.ts'
 import { json } from '@yaks/tracker/refused'
 import { background, caught, defect, failing } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
@@ -368,22 +369,9 @@ export let appPages = <E extends PageEnv>(host: PagesHost<E>): AppPages<E> => {
       )
     }
     let original = new TextDecoder().decode(held)
-    if (hasBase(original)) {
-      let href: string | null = null
-      await new HTMLRewriter().on('base[href]', {
-        element: (el) => {
-          href ??= el.getAttribute('href')
-        },
-      }).transform(new Response(original)).text()
-      if (href == null || !URL.canParse(href, base)) {
-        return new Response(held, page)
-      }
-      let resolved = new URL(href, base)
-      if (resolved.origin != new URL(base).origin) {
-        return new Response(held, page)
-      }
-      base = resolved.href
-    }
+    let from = await pageBase(original, base)
+    if (from == null) return new Response(held, page)
+    base = from
     assets = await packedAssets(pageHost(env), original, at, bare, base, assets)
     let generated: string | undefined
     let html = mapped(
