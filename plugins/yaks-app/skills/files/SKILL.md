@@ -889,7 +889,9 @@ The upload authorization is private and expires after at most ten minutes. It
 authorizes only the specified file into the selected app. You can retry the same
 transfer until expiry. Both paths take up to 100 MiB per file and honor the
 app's upload limits and the space's storage allowance. The file uses the app's
-normal read permissions. Use a private app for private originals.
+normal read permissions. Use a private app for private originals. A private
+`url` opens for a signed-in reader, as in the `app_preview` browser, and answers
+401 to a sandbox's `$YAKS_TOKEN`.
 
 `app_upload` and the binary `PUT` both return
 `{blob, attachment, sha256, name, mime, bytes, url}`. `blob` is the SHA-256 of

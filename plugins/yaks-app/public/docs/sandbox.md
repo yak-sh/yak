@@ -287,11 +287,13 @@ prefer to write the JSON-RPC yourself:
            {"name":"app_list","arguments":{}}}'
 
 The container never holds the grant itself. `$YAKS_TOKEN` is a placeholder, and
-yaks.app replaces it with the grant in an outgoing request, only when the
-request goes to yaks.app or to your space's own address (`<space>.yaks.app`,
-which answers a clone of your app). Sent to any other route, including an app
-page or custom worker, it stays a placeholder, so printing it, or a package
-reading it, reveals nothing.
+yaks.app replaces it with the grant in an outgoing request's `Authorization`
+header, only on the connector (`https://yaks.app/mcp`) and on a git clone, fetch
+or push at your space's own address (`<space>.yaks.app`). Sent anywhere else,
+including an app's pages, its `./api/` routes and its uploads, it stays a
+placeholder, so a private upload's `url` answers 401. To check one, compare the
+`sha256` the upload answered with your file's, and open the `url` in the
+`app_preview` browser, which is signed in.
 
 The grant is minted when the container wakes and **expires with the container**:
 it is revoked as soon as the sandbox is destroyed, and it expires on its own
