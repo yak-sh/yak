@@ -1800,11 +1800,15 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             n < passes && clock() < until && requested.while?.() !== false;
             n++
           ) {
+            let before = ran
             let { started, more, late, progressed: advanced } = await pass(
               g,
               n ? page : page - opening.length,
             )
-            progressed ||= advanced
+            // A run that ended while the pass read may have owed another after
+            // the read: nothing is running, but the queue is not known empty.
+            let ended = ran != before
+            progressed ||= advanced || ended
             if (!n && opening.length) started = [...opening, ...started]
             if (requested.hold) {
               for (let { run } of own()) {
@@ -1812,11 +1816,11 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
                 handed.add(run)
                 requested.hold(run)
               }
-              if (!started.length && !more) break
+              if (!started.length && !more && !ended) break
               if (n + 1 < passes && clock() < until) await turn()
               continue
             }
-            if (!started.length && !more && !own().length) break
+            if (!started.length && !more && !ended && !own().length) break
             // A drain refills a slot as soon as its run ends, even while a
             // slower run still holds another. A finite pass settles its batch
             // and leaves newly owed work for the next wake.

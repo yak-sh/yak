@@ -23,6 +23,7 @@ import { loadVocab, pick } from '@yaks/vocab'
 import { parse, whole } from '@yaks/query'
 import { memory } from '../graph/testing.ts'
 import { test, until } from '@yaks/testing'
+import { enqueue } from './enqueue.ts'
 import { effects, type Handler, type Opts } from './registry.ts'
 import { leaseEid, released } from './lease.ts'
 import { LATE, POOL, working } from './pool.ts'
@@ -1305,3 +1306,37 @@ test('a drain that hands its runs on starts new work beside one still going', as
     await Promise.all(held)
   }
 })
+
+// A run a commit started may owe another and end while a pass is reading: the
+// pass read before the new run was written, and nothing is running after it.
+for (let hold of [undefined, () => {}]) {
+  let how = hold ? 'handing its runs on' : 'waiting for its runs'
+  test(`a drain ${how} takes what a run ending during its read owed`, async () => {
+    let a = proc(store(), { singleOwner: true })
+    let go = Promise.withResolvers<void>()
+    a.fx.handle({
+      post_note: async (e) => {
+        a.ran.push(e.entity.eid)
+        if (e.kind == 'matched') return
+        await go.promise
+        await enqueue(a.g, 'post_note', 'p1')
+      },
+    })
+    await a.fx.work(a.g)
+    await a.g.apply([post('p1')])
+    assertEquals(a.fx.running().length, 1)
+    let gated: Access = {
+      ...a.g,
+      rows: async (...asked) => {
+        let found = await a.g.rows(...asked)
+        go.resolve()
+        await until(() => !a.fx.running().length)
+        return found
+      },
+    }
+    let moved = await a.fx.work(gated, undefined, { hold })
+    await a.fx.idle()
+    assertEquals([moved, a.ran, a.oops], [true, ['p1', 'p1'], []])
+    assertEquals(await owed(a.g), [])
+  })
+}

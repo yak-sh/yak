@@ -69,6 +69,24 @@ env.BUILDER = service.binding
 let { store } = service
 await present(env, { person, channel: 'operator', place: eid, state: 'here' })
 
+// What the store still owes and the newest lines it holds: why a drain ended
+// before a wake was set (bug 621f4483).
+let left = async () => {
+  let owed = await store.g.read('.effect&*')
+  let lines = await store.g.read('.entry&.order=-created.at&.limit=6&*')
+  return JSON.stringify({
+    now: new Date().toISOString(),
+    running: store.fx.running(),
+    owed: owed.map((b) => b.effect),
+    lines: lines.map(({ created, content, call, failed }) => ({
+      created,
+      content,
+      call,
+      failed,
+    })),
+  })
+}
+
 // Set a wake from words on `channel`, then fire it: whether its act ran.
 let fired = async (channel: string, say: string) => {
   let before = new Set(
@@ -78,6 +96,7 @@ let fired = async (channel: string, say: string) => {
   await service.drain()
   let [set] = (await store.g.read(line`.wake.for=${person}&*`))
     .filter((b) => !before.has(b.entity.eid))
+  if (!set) throw new Error(`no wake was set by "${say}": ${await left()}`)
   await store.g.apply([{
     entity: set.entity,
     wake: { at: new Date().toISOString() },
