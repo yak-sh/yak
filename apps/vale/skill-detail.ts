@@ -62,6 +62,7 @@ let ICONS: Record<string, Glyph> = {
   counter: 'shield',
   plant: 'target',
   lure: 'target',
+  wire: 'reach',
   reclaim: 'refresh',
   pull: 'reach',
   push: 'reach',

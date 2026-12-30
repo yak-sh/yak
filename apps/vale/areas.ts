@@ -17,13 +17,27 @@ export type Area = GroundArea<Ground, {
 }>
 
 /** A trap, thread end, decoy or banner; one with a `lure` draws creatures that
- * many metres off. */
-export type Anchor = GroundAnchor & { lure: number }
+ * many metres off. One with a `wire` is that many metres wide, across `yaw`,
+ * and holds each creature that crosses it for `held` ms. */
+export type Anchor = GroundAnchor & {
+  lure: number
+  yaw: number
+  wire: number
+  held: number
+}
+
+let amount = (a: object, key: string): number => {
+  let n = (a as Record<string, unknown>)[key]
+  return typeof n == 'number' ? n : 0
+}
 
 export let anchors = (value: unknown): Anchor[] =>
   decodeAnchors(value).map((a) => ({
     ...a,
-    lure: 'lure' in a && typeof a.lure == 'number' ? a.lure : 0,
+    lure: amount(a, 'lure'),
+    yaw: amount(a, 'yaw'),
+    wire: amount(a, 'wire'),
+    held: amount(a, 'held'),
   }))
 
 export let areas = (value: unknown): Area[] => decode(value)

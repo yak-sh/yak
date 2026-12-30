@@ -38,12 +38,14 @@ let move = (
   },
 } as unknown as Bundle)
 
-// A sword offering four more: one sets a trap, one needs it, one needs a
-// counter, and one a skill teaches.
+// Every weapon's first pair, and a sword offering four more: one sets a trap,
+// one needs it, one needs a counter, and one a skill teaches.
 let author = () => {
   seedDesigns()
   useAbilities([
-    ...abilities.map((row) =>
+    ...abilities.filter((row) =>
+      'slot' in row.ability_design || 'offhand' in row.ability_design
+    ).map((row) =>
       row.ability_design.kind == 'block'
         ? {
           ...row,

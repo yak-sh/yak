@@ -276,3 +276,23 @@ export let zonesOf = (
     ),
   ]
 }
+
+/** The ground a wire covers: `wire` metres, centred on its anchor and across
+ * the way its planter faced.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let { from, to } = wireOf({ x: 5, z: 2, yaw: 0, wire: 4 })
+ * assertEquals([from, to], [{ x: 3, z: 2 }, { x: 7, z: 2 }])
+ * ```
+ */
+export let wireOf = (
+  a: { x: number; z: number; yaw: number; wire: number },
+): Zone => {
+  let x = Math.cos(a.yaw) * a.wire / 2, z = Math.sin(a.yaw) * a.wire / 2
+  return {
+    from: { x: a.x - x, z: a.z + z },
+    to: { x: a.x + x, z: a.z - z },
+    wide: 0.3,
+  }
+}

@@ -109,6 +109,10 @@ began.
 - `plant` leaves a trap, thread, decoy or banner, and `reclaim` uses the hero's
   own: a blow about each, a line to it, or a run back to it. They stay across a
   region border, and go when they expire, when their owner faints or teleports.
+- A `plant` with a `lure` draws creatures already hunting someone. One with a
+  `wire` is strung across the way the hero faces, and the same move's `stun`
+  takes each creature that crosses it, once. The wire stays, still a trap to
+  spring.
 - `guard` with a `counter` readies one counter when it turns a bite aside. The
   next cast that asks for it and hits spends it, for everyone that cast hit.
 - Any block also makes the hero's next damaging cast or blow a great one, for a

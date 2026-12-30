@@ -145,6 +145,7 @@ import {
   LAND,
   landOf,
   takenBy,
+  wireOf,
   zonesOf,
 } from './strike.ts'
 import { regionOf, spotOf } from './regions.ts'
@@ -1672,6 +1673,9 @@ export let game = (
           from: now,
           until: now + e.ms,
           lure: e.lure ?? 0,
+          yaw: body.yaw,
+          wire: e.wire ?? 0,
+          held: e.wire ? effect(a.effects, 'stun')?.ms ?? 0 : 0,
         }, Math.max(e.most ?? 1, e.ends ? 2 : 1))
       }
       // My standing anchors of a kind that are near enough to use.
@@ -1759,7 +1763,6 @@ export let game = (
           if (!reclaim?.keep) {
             fought.anchors = fought.anchors.filter((x) => !used.includes(x))
           }
-          leave(a, body)
           let friend = a.shape == 'ally' ? friendOf(a) : null
           swingAt = now
           busy = a.time ?? k.pace
@@ -1781,6 +1784,8 @@ export let game = (
           hand = handOf(k, fought.swing)
           if (target) face(target)
           else if (castPoint) facePoint(castPoint)
+          // Once facing it, so that a wire is strung across its way.
+          leave(a, body)
           let dashEffect = effect(a.effects, 'dash')
           // A dash that is not at a foe: back to an anchor, to an ally, away,
           // or right through. Where it stops is settled now, short of walls.
@@ -2170,6 +2175,25 @@ export let game = (
         }
       }
 
+      // What crosses my wires is held, each creature once a wire. I say so,
+      // whoever moves the creature, as for any blow of mine.
+      for (let a of fought.anchors) {
+        if (!a.wire || now >= a.until) continue
+        for (
+          let m of crossed(
+            [wireOf(a)],
+            mobs,
+            (m) => sizeOf(m.beast),
+            (p, m) => clear(v, m.body, p),
+          )
+        ) {
+          let key = `${a.id}:${m.eid}:${lifeOf(m)}`
+          if (fought.ticks[key]) continue
+          fought.ticks[key] = now
+          land(m, 0, false, a.held)
+        }
+      }
+
       ground = [...fought.areas, ...otherFights.flatMap((f) => f.areas)]
       for (let area of ground) {
         if (now > area.until) continue
@@ -2253,7 +2277,8 @@ export let game = (
       fought.ticks = Object.fromEntries(
         Object.entries(fought.ticks)
           .filter(([id]) =>
-            ground.some((a) => id.startsWith(a.id)) || sentIds.has(id)
+            [...ground, ...fought.anchors].some((a) => id.startsWith(a.id)) ||
+            sentIds.has(id)
           ),
       )
       statuses = [...peerStatuses, ...fought.statuses]

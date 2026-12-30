@@ -106,6 +106,11 @@
                   },
                   "ends": {
                     "type": "boolean"
+                  },
+                  "wire": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 8
                   }
                 },
                 "required": [
@@ -977,6 +982,19 @@
                 0.04,
                 {
                   "field": "lure",
+                  "default": 0
+                }
+              ]
+            },
+            {
+              "each": "effects",
+              "where": {
+                "kind": "plant"
+              },
+              "product": [
+                0.08,
+                {
+                  "field": "wire",
                   "default": 0
                 }
               ]
@@ -2372,7 +2390,7 @@
         },
         "anchors": {
           "type": "array",
-          "description": "The traps, thread ends, decoys and banners this hero has left standing. One with a lure draws creatures that many metres off, whichever page moves them.",
+          "description": "The traps, thread ends, decoys and banners this hero has left standing. One with a lure draws creatures that many metres off, whichever page moves them. One with a wire is that many metres wide, across yaw, and holds each creature that crosses it for held milliseconds.",
           "items": {
             "type": "object",
             "properties": {
@@ -2404,6 +2422,15 @@
                 "type": "number"
               },
               "lure": {
+                "type": "number"
+              },
+              "yaw": {
+                "type": "number"
+              },
+              "wire": {
+                "type": "number"
+              },
+              "held": {
                 "type": "number"
               },
               "from": {
@@ -2474,7 +2501,7 @@
           "additionalProperties": {
             "type": "number"
           },
-          "description": "The last area pulse taken, by area id, and when each move or aid was done, by its id, so none is done twice."
+          "description": "The last area pulse taken, by area id, when each move or aid was done, by its id, and when each creature crossed a wire, by the wire's id, so none is done twice."
         },
         "swing": {
           "type": "number",

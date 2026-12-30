@@ -18,7 +18,9 @@ type Direct =
   /** `counter` is how long a bite turned aside leaves a counter ready, in ms */
   | { kind: 'guard'; ms: number; counter?: number }
   /** Leaves an anchor where the hero stands, keeping the newest `most`; `ends`
-   * leaves another where the dash stops, and `lure` draws creatures that near */
+   * leaves another where the dash stops, and `lure` draws creatures that near.
+   * `wire` is strung that many metres across the way the hero faces, and the
+   * same move's `stun` takes each creature that crosses it, once */
   | {
     kind: 'plant'
     mark: AnchorKind
@@ -26,6 +28,7 @@ type Direct =
     most?: number
     lure?: number
     ends?: boolean
+    wire?: number
   }
   /** Uses the hero's own anchors: a blow `radius` about each, or along the line
    * to each without one; `return` runs back to the newest, `keep` leaves them */

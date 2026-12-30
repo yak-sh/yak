@@ -213,6 +213,13 @@ export let abilityLines = (a: Ability, d: Doer): AbilityLine[] => {
     if ((plant.most ?? 1) > 1) {
       add('most', 'Up to ', num('most', plant.most!), ` ${plant.mark}s`)
     }
+    if (plant.wire) {
+      add(
+        'wire',
+        num('wire', plant.wire),
+        ' m wire across your path stuns what crosses it',
+      )
+    }
     if (plant.ends) add('ends', `Leaves a second ${plant.mark} where you land`)
     if (plant.lure) {
       add('lure', 'Draws creatures within ', num('lure', plant.lure), ' m')

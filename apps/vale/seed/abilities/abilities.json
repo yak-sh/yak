@@ -468,6 +468,113 @@
   },
   {
     "entity": {
+      "eid": "2e26c79a-480e-41d1-961d-6746302d9919"
+    },
+    "ability_design": {
+      "kind": "stake",
+      "name": "Stake",
+      "icon": "pin",
+      "shape": "self",
+      "pose": "guard",
+      "time": 400,
+      "cool": 4000,
+      "tint": 9282618,
+      "description": "Plant a barbed stake and lead your pursuers over it",
+      "weapon": "bow",
+      "effects": [
+        {
+          "kind": "plant",
+          "mark": "trap",
+          "ms": 15000
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "69a8b561-7e69-4e24-831b-fef43154bca3"
+    },
+    "ability_design": {
+      "kind": "spring",
+      "name": "Spring",
+      "icon": "sprout",
+      "shape": "path",
+      "pose": "cast",
+      "cool": 4000,
+      "tint": 9282618,
+      "description": "Burst the ground about your traps",
+      "weapon": "bow",
+      "effects": [
+        {
+          "kind": "damage",
+          "scale": 1.6
+        },
+        {
+          "kind": "reclaim",
+          "mark": "trap",
+          "radius": 3
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "cf46d826-fb13-4695-a1da-87088d5b2d00"
+    },
+    "ability_design": {
+      "kind": "bait",
+      "name": "Bait",
+      "icon": "fish",
+      "shape": "self",
+      "pose": "guard",
+      "time": 400,
+      "cool": 9000,
+      "tint": 9282618,
+      "description": "Bait a stake, and what hunts you goes for it instead",
+      "weapon": "bow",
+      "skill": "deadeye",
+      "effects": [
+        {
+          "kind": "plant",
+          "mark": "trap",
+          "ms": 6000,
+          "lure": 9
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "05d9271f-423f-45d3-a47b-ef6559f34f9e"
+    },
+    "ability_design": {
+      "kind": "tripwire",
+      "name": "Tripwire",
+      "icon": "activity",
+      "shape": "self",
+      "pose": "guard",
+      "time": 400,
+      "cool": 9000,
+      "tint": 9282618,
+      "description": "String a wire across the way you face",
+      "weapon": "bow",
+      "skill": "rain",
+      "effects": [
+        {
+          "kind": "plant",
+          "mark": "trap",
+          "ms": 10000,
+          "wire": 5
+        },
+        {
+          "kind": "stun",
+          "ms": 2500
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
       "eid": "b6893c26-26e3-870b-b785-957bec8b03a4"
     },
     "ability_design": {

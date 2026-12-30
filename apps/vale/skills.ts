@@ -194,11 +194,19 @@ export let SKILLS: Record<string, Skill> = {
   steady: {
     name: 'Steady hand',
     icon: 'bowArrow',
-    says: 'Bows hit 12% harder.',
+    says:
+      'Bows hit 12% harder. Briar Fence: Stake also vaults you away, and leaves a second trap where you land.',
     discipline: 'finesse',
     row: 1,
     boon: { force: 0.12 },
     with: ['bow'],
+    ability: 'stake',
+    form: {
+      effects: [
+        { kind: 'plant', mark: 'trap', ms: 15_000, most: 2, ends: true },
+        { kind: 'dash', metres: 5, away: true },
+      ],
+    },
   },
   sweep: {
     name: 'Wide sweep',
