@@ -156,7 +156,7 @@ export let semantic = (
         ),
       })
     return {
-      ...render(held(), undefined, undefined, site.vocab),
+      ...render(held(), undefined, site.vocab),
       probe: (owner) => exists(held(owner)),
     }
   }
