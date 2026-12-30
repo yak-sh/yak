@@ -18,7 +18,7 @@
 
 import type { Vocab } from '@yaks/vocab'
 import type { Clock } from '@yaks/fp'
-import { DEPTH, render, type Stmt, VARIABLES } from '@yaks/sql'
+import { render, type Stmt, VARIABLES } from '@yaks/sql'
 import { retry } from './retry.ts'
 
 /** A value D1 binds: its documented type table, and nothing else. A boolean is
@@ -108,7 +108,7 @@ export let prepare = <S extends Prepared<S>>(
   s: Stmt,
   vocab?: Vocab,
 ): S => {
-  let r = render(s, VARIABLES, DEPTH, vocab)
+  let r = render(s, VARIABLES, vocab)
   return db.prepare(r.sql).bind(...r.params.map(bind))
 }
 

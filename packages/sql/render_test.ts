@@ -1,4 +1,4 @@
-import { equal, test, throws } from '@yaks/testing'
+import { equal, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { open } from '../sqlite/db.ts'
 import { textual } from '../sqlite/testing.ts'
@@ -19,7 +19,7 @@ import {
   when,
 } from './mod.ts'
 import { type Cte, type Expr, type Query, raw, type Stmt } from './ast.ts'
-import { deep, DEPTH, inline, LENGTH, VARIABLES } from './render.ts'
+import { inline, LENGTH } from './render.ts'
 
 test('compiled fragments inline values outside quoted text and names', () => {
   let fragment = render(select({
@@ -50,7 +50,6 @@ test('a component stored under its identity is read with only the columns its se
   let from = (where: string) =>
     render(
       select({ cols: [lit(1)], from: table('note', 'n'), where: raw(where) }),
-      undefined,
       undefined,
       v,
     ).sql.replace(/ where .*/, '')
@@ -195,113 +194,10 @@ let naming = (ctes: Cte[]) =>
     ),
   })
 
-let limited = (s: Stmt, cap = VARIABLES) => render(s, cap, DEPTH)
-
-test('an engine with no cursor limit binds a shared relation’s values once', () => {
+test('a shared relation’s values are bound once however often it is named', () => {
   let r = render(naming([seen]))
   equal(r.params, ['a', 'b'])
   equal(r.sql.startsWith('with "seen" as not materialized ('), true)
-})
-
-test('a relation written not materialized is a subquery wherever it is named, each binding its own values in order', () => {
-  let r = limited(naming([seen]))
-  equal({ sql: r.sql, params: r.params }, {
-    sql:
-      'select "s"."id" from (select "id" from "item" where "k" = ?) as "s" ' +
-      'where ("s"."n" = ? and exists (select 1 from ' +
-      '(select "id" from "item" where "k" = ?) as "seen"))',
-    params: ['a', 'b', 'a'],
-  })
-})
-
-test('the relations beside one written out stay in the statement’s with', () => {
-  let kept: Cte = {
-    name: 'kept',
-    materialized: true,
-    q: select({ cols: [val('m')] }),
-  }
-  let r = limited(naming([kept, seen]))
-  equal([
-    r.sql.startsWith('with "kept" as materialized (select ?) select'),
-    r.params,
-  ], [
-    true,
-    ['m', 'a', 'b', 'a'],
-  ])
-  equal(limited(naming([seen, kept])).params, ['m', 'a', 'b', 'a'])
-})
-
-test('a relation one written out names is written out inside it', () => {
-  let through: Cte = {
-    name: 'through',
-    materialized: false,
-    q: select({ cols: [col('id')], from: table('seen') }),
-  }
-  let r = limited(
-    select({
-      with: [seen, through],
-      cols: [col('id')],
-      from: table('through'),
-    }),
-  )
-  equal({ sql: r.sql, params: r.params }, {
-    sql: 'select "id" from (select "id" from ' +
-      '(select "id" from "item" where "k" = ?) as "seen") as "through"',
-    params: ['a'],
-  })
-})
-
-test('a copy past the engine’s parameters is written as literals', () => {
-  let r = limited(naming([seen]), 2)
-  equal([r.params, r.sql.endsWith(`where "k" = 'a') as "seen"))`)], [
-    ['a', 'b'],
-    true,
-  ])
-})
-
-test('a text written out once is written the same way for other values', () => {
-  // `naming([seen])` with its two values `k` and `n` for `b`.
-  let other = (k: string, n: string) =>
-    select({
-      with: [{
-        ...seen,
-        q: select({
-          cols: [col('id')],
-          from: table('item'),
-          where: eq(col('k'), val(k)),
-        }),
-      }],
-      cols: [col('id', 's')],
-      from: table('seen', 's'),
-      where: and(
-        eq(col('n', 's'), val(n)),
-        exists(select({ cols: [lit(1)], from: table('seen') })),
-      ),
-    })
-  let first = limited(other('a', 'b'))
-  let again = limited(other('x', 'y'))
-  equal([again.sql, again.params], [first.sql, ['x', 'y', 'x']])
-  // Past the engine's parameters, each value is its own literal.
-  for (let k of ['c', 'e']) {
-    equal(
-      limited(other(k, 'd'), 2).sql.endsWith(`"k" = '${k}') as "seen"))`),
-      true,
-    )
-  }
-})
-
-test('a table’s index hint is left off a relation written out', () => {
-  for (let hint of ['not indexed', 'indexed by "item_k"']) {
-    let r = limited(select({
-      with: [seen],
-      cols: [col('id')],
-      from: raw(`"seen" as "s" ${hint}`),
-    }))
-    equal(
-      r.sql,
-      'select "id" from (select "id" from "item" where "k" = ?) as "s"',
-    )
-  }
 })
 
 test('keyword names work on a table and on a CTE that shadows it', () => {
@@ -338,164 +234,16 @@ test('keyword names work on a table and on a CTE that shadows it', () => {
       }],
     }
     equal(db.query(render(shadowed)), [{ where: 7 }])
-    equal(db.query(limited(shadowed)), [{ where: 7 }])
   } finally {
     db.close()
   }
-})
-
-test('a relation that names its columns, or leaves the planner to choose, stays in the with', () => {
-  for (
-    let cte of [{ ...seen, cols: ['id'] }, { ...seen, materialized: undefined }]
-  ) {
-    equal(limited(naming([cte])).sql.startsWith('with "seen"'), true)
-  }
-})
-
-test('a relation sharing its name with a column is written out where it is a source', () => {
-  let person: Cte = {
-    name: 'person',
-    materialized: false,
-    q: select({ cols: [col('id')], from: table('item') }),
-  }
-  let naming = (where: Parameters<typeof exists>[0]) =>
-    limited(select({
-      with: [person],
-      cols: [col('person', 'grant'), col('person')],
-      from: table('grant'),
-      where: exists(where),
-    })).sql
-  let source = select({
-    cols: [lit(1)],
-    from: table('person'),
-    where: eq(col('person', 'grant'), lit(1)),
-  })
-  let sql = naming(source)
-  equal(
-    [sql.startsWith('with'), sql.includes('from (select "id" from "item")')],
-    [false, true],
-  )
-})
-
-test('a name defined again below with another body reads its own rows there', () => {
-  let person = (from: string): Cte => ({
-    name: 'person',
-    materialized: false,
-    q: select({ cols: [col('id')], from: table(from) }),
-  })
-  let { sql } = limited(select({
-    with: [person('item')],
-    cols: [col('id')],
-    from: table('person'),
-    where: exists(select({
-      with: [person('grant')],
-      cols: [lit(1)],
-      from: table('person'),
-    })),
-  }))
-  let below = sql.slice(sql.indexOf('exists'))
-  equal([below.includes('"grant"'), below.includes('"item"')], [true, false])
-})
-
-test('a statement that would pass the engine’s length keeps its relation in the with', () => {
-  let wide: Cte = {
-    ...seen,
-    q: select({
-      cols: [col('id')],
-      from: table('item'),
-      where: eq(lit('x'.repeat(60_000)), lit('y')),
-    }),
-  }
-  equal(
-    limited(naming([wide])).sql.startsWith('with "seen" as not materialized'),
-    true,
-  )
-})
-
-// A page read once and named twice, over a screen of `tables` tables.
-let paged = (tables: number): Cte => ({
-  name: 'page',
-  materialized: true,
-  q: select({
-    cols: [col('id')],
-    from: table('item'),
-    where: and(
-      eq(col('k'), val('a')),
-      ...Array.from(
-        { length: tables },
-        () => exists(select({ cols: [lit(1)], from: table('item') })),
-      ),
-    ),
-  }),
-})
-let twice = (cte: Cte, most?: number) =>
-  render(
-    select({
-      with: [cte],
-      cols: [col('id')],
-      from: table('page'),
-      where: exists(select({
-        cols: [lit(1)],
-        from: table('page'),
-        where: eq(col('id'), lit(1)),
-      })),
-    }),
-    VARIABLES,
-    most,
-  )
-
-test('a materialized relation stays in the with while the statement holds fewer cursors than the engine counts to', () => {
-  let r = twice(paged(20), DEPTH)
-  equal([r.sql.startsWith('with "page" as materialized ('), deep(r.sql)], [
-    true,
-    false,
-  ])
-  // An engine that counts nothing is written every relation as it was built.
-  equal(twice(paged(60)).sql.startsWith('with "page" as materialized ('), true)
-})
-
-test('a statement past SQLite’s cursor limit returns its rows after expanding the relation', async () => {
-  let db = textual({ exprDepth: DEPTH, sqlLength: LENGTH })
-  let run = ({ sql, params }: ReturnType<typeof render>) => db.run(sql, params)
-  try {
-    run(render({
-      t: 'create table',
-      name: 'item',
-      cols: [{ name: 'id' }, { name: 'k' }],
-    }))
-    run(render(insert('item', { id: 1, k: 'a' })))
-    run(render(insert('item', { id: 2, k: 'b' })))
-    let page = paged(DEPTH)
-    await throws(
-      () => run(twice(page)),
-      'VIEWs and/or subqueries nested too deep',
-    )
-    equal(run(twice(page, DEPTH)), [{ id: 1 }])
-  } finally {
-    db.close()
-  }
-})
-
-test('a relation whose body calls a source by its own name is written out past the depth', () => {
-  let sql = 'with "page" as not materialized (select "id" from "item" ' +
-    'as "page" where 0) select 1 from "page" join ' +
-    Array.from({ length: DEPTH }, (_, i) => `"t${i}"`).join(' join ')
-  equal(render(raw(sql), VARIABLES, DEPTH).sql.includes('with'), false)
-})
-
-test('a recursive relation past the depth stays as it was written', () => {
-  let sql = 'with recursive "up"("id") as (select 1 union all select "id" ' +
-    'from "up" join ' +
-    Array.from({ length: 60 }, (_, i) => `"t${i}"`).join(' join ') +
-    ') select 1 from "up" where exists (select 1 from "up")'
-  equal(render(raw(sql), VARIABLES, DEPTH).sql, sql)
 })
 
 // A WHERE some 30 deep in an IN, under three EXISTS: SQLite counts a
 // subquery's WHERE again at every level it is nested in, which was 130 deep
 // for a statement holding 34.
 test('a subquery nested in subqueries reads within workerd’s expression depth', () => {
-  let db = textual({ exprDepth: DEPTH })
+  let db = textual({ exprDepth: 100 })
   let run = (node: Stmt) => {
     let { sql, params } = render(node)
     return db.run(sql, params)

@@ -96,7 +96,7 @@ let tracked = (driver: Driver, table: string): boolean => {
     s.t != 'create trigger' ||
     body(objects.get(s.name)?.sql ?? '') ==
       body(
-        render({ ...s, ifNot: false }, undefined, undefined, driver.stored?.v)
+        render({ ...s, ifNot: false }, undefined, driver.stored?.v)
           .sql,
       )
   )

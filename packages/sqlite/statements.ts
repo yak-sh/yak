@@ -58,7 +58,7 @@ export let statements = (driver: Driver): Statements => {
   let made: Statements = {
     render: (s) =>
       driver.render?.(s, driver.stored?.v) ??
-        render(s, undefined, undefined, driver.stored?.v),
+        render(s, undefined, driver.stored?.v),
     tableName: (name) => tableAsWritten(driver.stored?.v, name),
     holds: (tables, comp) => descriptorHolds(tables, driver.stored?.v, comp),
     named: (tables) => descriptor(driver, tables).tables,

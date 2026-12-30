@@ -95,7 +95,6 @@ export let snapshotSearch = (
               ),
             }),
             undefined,
-            undefined,
             site.vocab,
           ))
           for (let row of rows) {

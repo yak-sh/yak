@@ -219,7 +219,8 @@ test('a rule checks a pending gate by owner across a batch', () => {
   )
 })
 
-// Workerd refuses a statement past 25,000 operations. A rule whose patterns
+// Workerd refuses a statement past its operation limit, 25,000 when this was
+// written. A rule whose patterns
 // all read what the batch overlays once compiled to a copy of itself for each
 // way of choosing committed or batch rows across them, past that at four.
 test('a rule asked of a batch compiles to a statement that grows with its patterns, not their product', () => {

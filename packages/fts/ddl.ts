@@ -989,7 +989,7 @@ let body = (sql: string, name: string): string => {
 // Whether this object already has the requested definition.
 let says = (db: Driver, sql: string, stmt: Stmt & { name: string }): boolean =>
   body(sql, stmt.name) == body(
-    render(stmt, undefined, undefined, db.stored?.v).sql,
+    render(stmt, undefined, db.stored?.v).sql,
     stmt.name,
   )
 
@@ -1135,7 +1135,7 @@ export let adopt = (
   // must not make every later comparison reread the entire schema.
   let before = catalogue(db)
   let v = db.stored?.v
-  let written = (s: Stmt) => render(s, undefined, undefined, v).sql
+  let written = (s: Stmt) => render(s, undefined, v).sql
   let gone = (kind: 'trigger' | 'view' | 'table', name: string) =>
     db.query({ t: 'drop', kind, name, ifExists: true })
   // What one of `mine` would be stored as, by the name it creates.

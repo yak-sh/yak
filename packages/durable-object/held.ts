@@ -44,6 +44,7 @@ export type Lately = {
   quiet: (from: number, to: number, except?: Ran) => number
   busiest: (from: number, to: number, except?: Ran) => number
   during: (from: number, to: number, except?: Ran) => During
+  asked: (from: number, to: number) => string[]
 }
 
 /** How many pieces of work an object remembers, and how many clock ticks
@@ -63,9 +64,10 @@ export let HEAVY = 512
  * on (`read`, at the clock's time) and to `end`; `during` says what
  * overlapped a window, heaviest first; `quiet` says how long before `to`, and
  * since `from`, the object began nothing else; `busiest` says the most rows
- * one piece of work read in a window. A request that waited behind the
- * object's own work waited that long, since a busy object takes nothing new
- * on; one that arrived late while the object kept taking others on was late
+ * one piece of work read in a window; `asked` says the queries that ran in
+ * one, the most rows first, leaving out work that asked none. A request that
+ * waited behind the object's own work waited that long, since a busy object
+ * takes nothing new on; one that arrived late while the object kept taking others on was late
  * on its way. A quiet object is busy only if it read in the quiet: one that
  * read nothing then was idle, and a request it took late was late on its way.
  *
@@ -152,6 +154,10 @@ export let held = (keep = KEEP): Lately => {
         ...most?.shape ? { statement: most.shape } : {},
       }
     },
+    asked: (from: number, to: number): string[] =>
+      ran.filter((r) => r.about && r.at <= to && (r.end ?? to) >= from)
+        .sort((a, b) => b.rows - a.rows || span(b, to) - span(a, to))
+        .slice(0, NAMED).map((r) => said(r, to)),
   }
 }
 

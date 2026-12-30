@@ -60,7 +60,7 @@ import {
   unionAll,
   val,
 } from './ast.ts'
-import { DEPTH, render as renderIn } from './render.ts'
+import { render as renderIn } from './render.ts'
 import { field, indexName } from './sqlite.ts'
 
 /** How far a cascade's rungs are counted before the number stops climbing.
@@ -83,25 +83,12 @@ let alive = (comp: string) =>
     where: eq(col('entity', 'tombstone'), owner(comp)),
   })))
 
-// SQLite 3.54.1 counts FROM sources again each time a CTE is named. The
-// seed takes at most two cursors, and a recursive arm takes three (the
-// worklist, component and tombstone). A soft-reference arm takes three of
-// its own and names the worklist twice: once to seek referrers and once to
-// exclude dead owners. Leave room for at least one such arm.
-let softCost = (cascade: number): number => 3 + 2 * (1 + 2 + 3 * cascade)
-let width = (terms: number, cursors: number): number =>
-  Math.min(
-    terms,
-    Math.floor((cursors - 1 - softCost(0)) / (softCost(1) - softCost(0))),
-  )
-
 /** Whether the vocabulary's cascade fits in one statement. When it does,
  * {@link looseSql} can restate the closure, so both lookups can run together. */
 export let narrow = (
   v: Vocab,
   terms: number = ARMS,
-  cursors: number = DEPTH,
-): boolean => v.deaths('cascade').length <= width(terms, cursors)
+): boolean => v.deaths('cascade').length <= terms
 
 /** What a look at the file found it lacks of the vocabulary's schema (as
  * @yaks/sqlite's survey reports it): each component whose table it lacks, each
@@ -212,17 +199,16 @@ let closure = (h: Held, eids: string[], group: [string, string][]): Cte => {
 // including the empty set. Each answer owns its statement and bindings; no
 // caller can change a kept plan.
 type Plan = Partial<Record<'doom' | 'loose', Raw[]>>
-type Build = (h: Held, eids: string[], terms: number, cursors: number) => Raw[]
+type Build = (h: Held, eids: string[], terms: number) => Raw[]
 
 // Text written with the names `v` stores its words under (./render.ts).
-let render = (n: Stmt, v: Vocab): Raw => renderIn(n, undefined, undefined, v)
+let render = (n: Stmt, v: Vocab): Raw => renderIn(n, undefined, v)
 let plans = new WeakMap<Vocab, Map<string, [Plan, Plan]>>()
 let planned = (
   v: Vocab,
   eids: string[],
   terms: number,
   lacks: Lacks,
-  cursors: number,
   kind: keyof Plan,
   build: Build,
 ): Raw[] => {
@@ -230,7 +216,7 @@ let planned = (
   if (!cache) plans.set(v, cache = new Map())
   let whole = !lacks.absent?.length && !lacks.lacking?.length &&
     !lacks.unindexed?.length
-  let key = `${terms}:${cursors}|${whole ? '' : lackKey(v, lacks)}`
+  let key = `${terms}|${whole ? '' : lackKey(v, lacks)}`
   let forms = cache.get(key)
   if (!forms) cache.set(key, forms = [{}, {}])
   let one = eids.length == 1
@@ -239,7 +225,6 @@ let planned = (
     held(v, lacks),
     one ? [''] : [],
     terms,
-    cursors,
   )
   if (!kept.length) return []
   let value = seed(eids)
@@ -264,11 +249,10 @@ export let doomSql = (
   eids: string[],
   terms: number = ARMS,
   lacks: Lacks = {},
-  cursors: number = DEPTH,
-): Raw[] => planned(v, eids, terms, lacks, cursors, 'doom', doom)
+): Raw[] => planned(v, eids, terms, lacks, 'doom', doom)
 
-let doom: Build = (h, eids, terms, cursors) =>
-  cut(h.deaths('cascade'), width(terms, cursors)).map((group) =>
+let doom: Build = (h, eids, terms) =>
+  cut(h.deaths('cascade'), terms).map((group) =>
     render(
       select({
         with: [closure(h, eids, group)],
@@ -311,21 +295,16 @@ export let looseSql = (
   eids: string[],
   terms: number = ARMS,
   lacks: Lacks = {},
-  cursors: number = DEPTH,
-): Raw[] => planned(v, eids, terms, lacks, cursors, 'loose', loose)
+): Raw[] => planned(v, eids, terms, lacks, 'loose', loose)
 
-let loose: Build = (h, eids, terms, cursors) => {
-  let cascade = narrow(h.v, terms, cursors) ? h.deaths('cascade') : []
+let loose: Build = (h, eids, terms) => {
+  let cascade = narrow(h.v, terms) ? h.deaths('cascade') : []
   let head = cascade.length
     ? closure(h, eids, cascade)
     : { name: W, q: seeds(eids) }
   let soft = [...h.deaths('release'), ...h.deaths('detach')]
-  let room = Math.min(
-    terms,
-    Math.floor((cursors - 1) / softCost(cascade.length)),
-  )
   if (!soft.length) return []
-  return cut(soft, room).map((group) => {
+  return cut(soft, terms).map((group) => {
     let parts = group.map(([comp, prop]) =>
       select({
         distinct: true,

@@ -4,7 +4,7 @@ import '../sqlite/sqlitepath.ts'
 import { archetypeDoc, archetypes } from '@yaks/archetype'
 import { graph } from '@yaks/graph'
 import { parse } from '@yaks/query'
-import { compile, DEPTH, renderStable, VARIABLES } from '@yaks/sql'
+import { compile, renderStable, VARIABLES } from '@yaks/sql'
 import { equal, ok, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { memberDoc } from '../member/comp.ts'
@@ -43,7 +43,7 @@ let world = (n: number) => {
   let db = {
     ...engine,
     query: (s: Parameters<typeof engine.query>[0]) =>
-      engine.query(renderStable(s, VARIABLES, DEPTH, engine.stored?.v)),
+      engine.query(renderStable(s, VARIABLES, engine.stored?.v)),
   }
   let store = storage(db, vocab)
   store.install()

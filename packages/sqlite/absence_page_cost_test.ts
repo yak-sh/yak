@@ -3,7 +3,7 @@
 // first to find the few it keeps (bug 766b671e).
 import { archetypeDoc, archetypes } from '@yaks/archetype'
 import { graph } from '@yaks/graph'
-import { DEPTH, insert, renderStable, VARIABLES } from '@yaks/sql'
+import { insert, renderStable, VARIABLES } from '@yaks/sql'
 import { equal, ok, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { memberDoc } from '../member/comp.ts'
@@ -35,7 +35,7 @@ let made = (shapes: number) => {
   let driver = {
     ...engine,
     query: (s: Parameters<typeof engine.query>[0]) =>
-      engine.query(renderStable(s, VARIABLES, DEPTH, engine.stored?.v)),
+      engine.query(renderStable(s, VARIABLES, engine.stored?.v)),
   }
   let store = storage(driver, vocab)
   store.install()

@@ -41,3 +41,16 @@ test('work that fails has ended', async () => {
   )
   assertEquals([one?.entry, one?.end], ['http other', 0])
 })
+
+test('the queries that ran in a window are named, the most rows first, and work that asked none is not', async () => {
+  let { work, pass } = made()
+  await work.run('GET /query', () => work.read(3), { about: '.early' })
+  pass(100)
+  await work.run('ws relay', () => work.read(50))
+  await work.run('GET /query', () => work.read(7), { about: '.look' })
+  await work.run('ws subscribe', () => work.read(9), { about: '.item' })
+  assertEquals(work.lately.asked(50, 100), [
+    'ws subscribe .item 9 rows 0 ms',
+    'GET /query .look 7 rows 0 ms',
+  ])
+})

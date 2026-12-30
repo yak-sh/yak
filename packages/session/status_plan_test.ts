@@ -28,7 +28,7 @@ let store = storage(d, vocab, { derived: sessionDerived(vocab) })
 store.install()
 store.raise()
 let write = (name: string, row: Record<string, string | number>) => {
-  let q = render(insert(name, row), undefined, undefined, d.stored?.v)
+  let q = render(insert(name, row), undefined, d.stored?.v)
   db.exec(q.sql, ...q.params)
 }
 write('entity', { id: 900001, eid: 'shape' })
@@ -60,7 +60,6 @@ let query = render(
     from: table('session', 's'),
     where: eq(col('entity', 's'), val(1)),
   }),
-  undefined,
   undefined,
   d.stored?.v,
 )

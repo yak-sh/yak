@@ -19,9 +19,8 @@
 //   a blob comes back as an ArrayBuffer
 //   it holds workerd's SQLite limits   100 binds, an expression 100 deep, a
 //                                      compound select of 5: see {@link LIMITS}
-//   it is workerd's SQLite             the tests' library is workerd's version
-//                                      (bin/sqlite.ts), so a CTE named past
-//                                      100 cursors is refused as it is there
+//   it is close to workerd's SQLite    the tests' library is the release
+//                                      nearest workerd's (bin/sqlite.ts)
 //
 // so a bug this stand-in cannot see is a bug the runtime would not have shown
 // either.
@@ -89,7 +88,7 @@ let refused = (query: string): string | undefined =>
     : undefined
 
 /** The limits workerd sets on every object's SQLite, from its
- * src/workerd/util/sqlite.c++. A statement past one is refused in production
+ * src/workerd/util/sqlite-policy.h. A statement past one is refused in production
  * however stock SQLite would take it. */
 let LIMITS: Limits = {
   length: 8 * 1024 * 1024 + 34,
@@ -97,7 +96,7 @@ let LIMITS: Limits = {
   column: 100,
   exprDepth: 100,
   compoundSelect: 5,
-  vdbeOp: 25_000,
+  vdbeOp: 250_000,
   functionArg: 127,
   attached: 0,
   likePatternLength: 50,

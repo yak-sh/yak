@@ -93,7 +93,7 @@ let draft = (vocab: Vocab, derived: Derived, file: boolean) => {
       POPULATION_VERSION,
       RAISED,
       ...file ? [FOLLOWED] : [],
-      ...stmts.map((s) => render(s, undefined, undefined, vocab).sql),
+      ...stmts.map((s) => render(s, undefined, vocab).sql),
     ].join(';\n'),
     raised,
     made: stmts.flatMap((s, i) => makes(s) && !on[i].length ? [s.name] : []),

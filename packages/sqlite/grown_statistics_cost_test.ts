@@ -4,7 +4,7 @@
 // lookup of 29 receipts read every `cost` row once per receipt (bug
 // b5285b5d).
 import { graph } from '@yaks/graph'
-import { DEPTH, renderStable, VARIABLES } from '@yaks/sql'
+import { renderStable, VARIABLES } from '@yaks/sql'
 import { equal, ok, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { storage } from './mod.ts'
@@ -33,7 +33,7 @@ let { driver: engine, steps } = stepping()
 let driver = Object.assign({
   ...engine,
   query: (s: Parameters<typeof engine.query>[0]) =>
-    engine.query(renderStable(s, VARIABLES, DEPTH, engine.stored?.v)),
+    engine.query(renderStable(s, VARIABLES, engine.stored?.v)),
 }, { statistics: { bytes: () => 1 } })
 let open = () => {
   let s = storage(driver, vocab)

@@ -90,15 +90,11 @@ export {
   type Write,
 } from './ast.ts'
 export {
-  cursors,
-  deep,
-  DEPTH,
   excerpt,
   relationOf,
   render,
   renderStable,
   shape,
-  STOCK_DEPTH,
   STOCK_LENGTH,
   STOCK_VARIABLES,
   tableOf,

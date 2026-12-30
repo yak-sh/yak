@@ -2090,6 +2090,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
       afterWrite: () => this.#eids.after(true, false),
       profile: () => this.#profile,
       trace: (entry, work) => this.#traced(entry, work),
+      asked: (from, to) => this.#atWork.lately.asked(from, to),
       frameLabel: (entry) => {
         let doing = this.#atWork.doing()
         if (doing) doing.what = doing.entry = entry
@@ -2686,12 +2687,17 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
    */
   override fetch(request: Request): Promise<Response> {
     this.#openedAs ??= request.headers.get(KIND)
-    return this.#usage.serving(request, () =>
-      this.#traced(
-        routeKind(request),
-        () => this.#holding(request),
-        request,
-      ))
+    let name = `${request.method} ${new URL(request.url).pathname}`
+    return this.#usage.serving(
+      request,
+      () =>
+        this.timed(name, () =>
+          this.#traced(
+            routeKind(request),
+            () => this.#holding(request),
+            request,
+          )),
+    )
   }
 
   // A request held until its answer is confirmed (@yaks/store/store-held).

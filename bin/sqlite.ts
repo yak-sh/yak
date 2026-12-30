@@ -8,12 +8,13 @@
 // on the machine finds it. bin/test.ts hands it to every test runtime by
 // `DENO_SQLITE_PATH`, which @yaks/sqlite honors (packages/sqlite/sqlitepath.ts).
 //
-// The version is workerd's (its MODULE.bazel), the SQLite under every
-// Durable Object on yaks.app, so a statement the stand-in
-// (packages/durable-object/testing.ts) is given meets the engine production
-// runs, under production's limits: 3.54.1 refuses to name a common table
-// expression once a statement holds 100 cursors, which 3.53 never did, and
-// nothing short of that engine showed it (bug 40483d8e).
+// The version is the published release nearest workerd's, the SQLite under
+// every Durable Object on yaks.app, so the stand-in
+// (packages/durable-object/testing.ts) refuses what production refuses.
+// Workerd 2026-12-27 runs 3.56.0, which has no published tarball. Move this as
+// workerd moves: 3.54.1 alone refused a common table expression named past 100
+// cursors, and staying on it kept a rewrite that took most of a draft read's
+// CPU after production had stopped needing it (T-12722).
 //
 // The options are Homebrew's, with what SQLite's own configure adds to them.
 // On Linux that includes fdatasync, which syncs a file's data and the size it
@@ -36,17 +37,17 @@
 //   deno run -A bin/sqlite.ts          # builds the library when absent, says its path
 //   deno run -A bin/sqlite.ts shell    # the same for the sqlite3 shell
 
-export let VERSION = '3.54.1'
+export let VERSION = '3.55.0'
 
 // The tarball, from sqlite.org or a mirror of it: sqlite.org refuses
 // connections from Google Cloud, where the gate's runner is. The digest pins
 // the bytes, so whichever answers first gives the same source.
-let TARBALL = 'sqlite-autoconf-3540100.tar.gz'
+let TARBALL = 'sqlite-autoconf-3550000.tar.gz'
 let SOURCES = [
   `https://www.sqlite.org/2026/${TARBALL}`,
   `https://distfiles.macports.org/sqlite3/${TARBALL}`,
 ]
-let SHA256 = '926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e'
+let SHA256 = '1d9c4569215c99f8e8e1c4a8aa405a89105de45bb1ce010a6bfba9dfa74049e8'
 
 export let OPTIONS = [
   'API_ARMOR',

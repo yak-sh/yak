@@ -93,8 +93,7 @@ import { clocked, versioned } from './versions.ts'
 
 // A statement as the file keeps it: written with the names `v` stores its
 // words under (@yaks/sql `render`).
-let text = (s: Stmt, v?: Vocab): string =>
-  render(s, undefined, undefined, v).sql
+let text = (s: Stmt, v?: Vocab): string => render(s, undefined, v).sql
 import { telling, writtenDdl } from './written.ts'
 import { tallying } from './population.ts'
 

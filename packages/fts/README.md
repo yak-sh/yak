@@ -304,11 +304,9 @@ way, and an index holding only such text is not asked for names. Equal matches
 go newest first. No recency or popularity weighting is added.
 
 A ranking runs a statement a step, and each statement admits through one index's
-screen: workerd's SQLite refuses to name a common table expression once a
-statement holds 100 cursors, each source of each naming's body among them, and
-one index's page under a visibility screen holds dozens. Each index's page, its
-tied places and its exact names are read alone; joining them is arithmetic in
-JavaScript.
+screen: a visibility screen reads dozens of sources, and every index's page in
+one statement would pass workerd's 100 KB. Each index's page, its tied places
+and its exact names are read alone; joining them is arithmetic in JavaScript.
 
 Under the sort plan, the screen's owners that carry an index's component are
 listed first, up to `BEARING` (64); SQLite reads them from the smaller side.

@@ -809,7 +809,6 @@ let apartGet = (
         with: tagged(Object.fromEntries(names.map((c) => [c, ''])), names),
       },
       undefined,
-      undefined,
       reading,
     )
     let at = statement.params.indexOf(JSON.stringify(any))
@@ -949,7 +948,6 @@ let joinedPlan = (
     let spine = namedSpine(vocab, eids)
     let statement = render(
       select({ ...spine, with: tagged(blank, tags), cols: columns }),
-      undefined,
       undefined,
       vocab,
     )

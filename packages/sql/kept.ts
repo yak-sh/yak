@@ -151,8 +151,7 @@ let VARIANTS = 8
 let MOVED = 16
 let shelves = new Map<Vocab, Shelf>()
 // Text written with the names `v` stores its words under (./render.ts).
-let render = (n: Stmt | Expr, v: Vocab): Raw =>
-  renderIn(n, undefined, undefined, v)
+let render = (n: Stmt | Expr, v: Vocab): Raw => renderIn(n, undefined, v)
 
 let shelf = (v: Vocab): Shelf => {
   let found = shelves.get(v)

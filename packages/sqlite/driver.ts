@@ -13,7 +13,6 @@ import {
   statement,
   type Stmt,
   STOCK,
-  STOCK_DEPTH,
   STOCK_LENGTH,
   STOCK_VARIABLES,
   writing,
@@ -37,8 +36,7 @@ let naming =
   }
 
 // An embedded SQLite's limits are the stock ones.
-let render = (s: Stmt, v?: Vocab) =>
-  renderStable(s, STOCK_VARIABLES, STOCK_DEPTH, v)
+let render = (s: Stmt, v?: Vocab) => renderStable(s, STOCK_VARIABLES, v)
 
 // The version pragmas' text, written once.
 let VERSIONS = {

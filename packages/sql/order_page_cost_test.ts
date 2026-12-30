@@ -12,8 +12,6 @@ import {
   type BindOpts,
   col,
   compile,
-  deep,
-  DEPTH,
   insert,
   render,
   renderStable,
@@ -176,7 +174,7 @@ let status = Deno.dlopen(sqlitePath, {
 })
 let read = (line: string, opts?: BindOpts) => {
   let compiled = compile(parse(line), vocab, opts)
-  let q = opts?.stable ? renderStable(compiled, VARIABLES, DEPTH) : compiled
+  let q = opts?.stable ? renderStable(compiled, VARIABLES) : compiled
   let stmt = db.prepare(q.sql)
   try {
     let rows = stmt.all<Row>(...q.params)
@@ -420,7 +418,7 @@ test('a page of few owners reads them, not the index', () => {
 // read once and named twice counts all of that twice against workerd's depth:
 // written for it, they are written where they are named, and the page is
 // still the walk's.
-test('a page of few owners under a screen is written under the depth of an engine that counts', () => {
+test('a page of few owners under a screen answers what the walk does', () => {
   let hidden: BindOpts = {
     visibility: {
       entity: '(!link|.link.to=row-1)&(!comment|.content.body~=common)',
@@ -429,8 +427,7 @@ test('a page of few owners under a screen is written under the depth of an engin
   let line =
     '.comment !link .content.body~=common .created.at>2025-01-01 .order=-created.at .limit=3'
   let built = compile(parse(line), vocab, { ...few({ comment: 2 }), ...hidden })
-  let q = render(built, VARIABLES, DEPTH)
-  assertEquals([deep(built.sql), deep(q.sql)], [true, false])
+  let q = render(built, VARIABLES)
   assertEquals(
     db.prepare(q.sql).all<Row>(...q.params).map((r) => r.eid),
     read(line, hidden).eids,

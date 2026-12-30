@@ -141,10 +141,8 @@ import { ARMS, cut, unionAllWithin } from './compound.ts'
 import { packed } from './wide.ts'
 
 // Text written with the names `v` stores its words under (./render.ts).
-let render = (n: Stmt | Cond, v: Vocab): Raw =>
-  renderIn(n, undefined, undefined, v)
-let renderStable = (n: Stmt | Cond, v: Vocab): Raw =>
-  stableIn(n, undefined, undefined, v)
+let render = (n: Stmt | Cond, v: Vocab): Raw => renderIn(n, undefined, v)
+let renderStable = (n: Stmt | Cond, v: Vocab): Raw => stableIn(n, undefined, v)
 let inline = (e: Cond, v: Vocab): string => inlineIn(e, v)
 import { alternatives } from './alternatives.ts'
 import {
@@ -2073,9 +2071,7 @@ let refsUnion = (ctx: Ctx, r: Refs): Cond => {
   if (ctx.spine) throw new Unsupported('.refs', `over ${ctx.spine} entities`)
   let values = targets.get(r) ?? [r.value]
   // Whether the scope admits a target is asked beside the union, never in
-  // it: its lookup in each arm is the identity's alone, so an engine that
-  // refuses a relation named past its cursors (@yaks/sql `cursors`) can have
-  // it written out at each arm.
+  // it: its lookup in each arm is the identity's alone.
   let entity = source(ctx, 'entity')
   let scoped = !!ctx.d.unscoped && ctx.d.unscoped('entity') != entity
   let held = referrers(ctx, values, scoped && values.length > 1)
@@ -2144,7 +2140,7 @@ let backlinks = (alts: Clause[]): Clause[] => {
 // holds no table for (./absent.ts), which no row can name: cut to what one
 // compound SELECT may carry (compound.ts). An absent component's arm would
 // read nothing and still cost the statement its operations, and a store that
-// has written few of its components drew more than workerd's 25,000 (an
+// has written few of its components drew more than the 25,000 workerd then allowed (an
 // "out of memory" refusal) for a visitor's `.refs=`. They are fixed for a
 // vocabulary and what of it is absent, so they are cut once rather than on
 // every backlink read.
@@ -2205,9 +2201,7 @@ let PREFIX = 1024
 // A host that resolved the targets (`BindOpts.references`) has their ids bound
 // here. Without them the test looks them up, and each pushed copy looks them up
 // again: a directory's 279 reference columns read its 5 targets 279 times over,
-// about 2,500 rows a statement (T-4077). The statement names no common table
-// expression to look them up once: workerd refuses to name one past 100
-// cursors.
+// about 2,500 rows a statement (T-4077).
 //
 // Each column is its own term, never one of a table's columns combined with
 // OR, and the test is marked `likelihood` rare. Statistics describe a column's
@@ -2263,9 +2257,8 @@ let BESIDE = 3000
 
 // Whether a statement holding `n` copies of a backlink union is one the engine
 // reads. A page that chooses between walking and seeking writes the union for
-// each road and each test of the choice, and workerd lets no wide relation be
-// named instead (render.ts `DEPTH`): an Operator's 91 reference columns, in
-// ten copies, made 195,969 characters, and it refused them (bug ca9835f3).
+// each road and each test of the choice: an Operator's 91 reference columns, in
+// ten copies, made 195,969 characters, and workerd refused them (bug ca9835f3).
 // Where they do not fit, the page seeks its referrers and sorts them, which
 // writes the union once.
 let copied = (ctx: Ctx, held: Frag, n: number): boolean =>
@@ -5083,8 +5076,7 @@ let fewOwners = (ctx: Ctx, clauses: Clause[]): Frag | undefined => {
 // selection into the statement, which copies the compound before narrowing it:
 // 28,864 rows where 143 will do. A compound the statement may be driven from,
 // its presence spine, its walk or a marker, is left as it is. The owners are
-// those the clauses require, never a finished page's ids: a page read twice is
-// written out twice past the engine's cursor limit (render.ts `DEPTH`).
+// those the clauses require, never a finished page's ids.
 let narrowJoins = (ctx: Ctx, clauses: Clause[], joins: Link[]): Link[] => {
   let compound = (j: Link) =>
     ctx.compounds?.find((c) =>

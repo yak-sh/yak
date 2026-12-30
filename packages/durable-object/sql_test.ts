@@ -268,9 +268,8 @@ test('a long refused statement shows its length, its start and its end', () => {
   }
 })
 
-// Workerd's SQLite (3.54.1) refuses to name a common table expression once a
-// statement holds 100 cursors, wherever they are: here a hundred subqueries in
-// the WHERE before the one naming.
+// SQLite 3.54.1 alone refused this: a hundred subqueries in the WHERE before
+// the one naming.
 test('a statement that holds 100 cursors before it names a relation is answered', () => {
   let held = (n: number) =>
     select({

@@ -7,7 +7,7 @@ import { privacy } from '../member/privacy.ts'
 import { stepping } from '../sqlite/testing.ts'
 import { storage } from '../sqlite/mod.ts'
 import { parse } from '@yaks/query'
-import { compile, DEPTH, insert, lit, renderStable, VARIABLES } from './mod.ts'
+import { compile, insert, lit, renderStable, VARIABLES } from './mod.ts'
 
 let vocab = loadVocab([memberDoc, {
   $defs: {
@@ -61,7 +61,6 @@ for (let screened of [false, true]) {
       },
     }),
     VARIABLES,
-    DEPTH,
   )
   let statements = new Map([
     '.note.text=common',
@@ -77,7 +76,6 @@ for (let screened of [false, true]) {
         screened ? { visibility } : {},
       ),
       VARIABLES,
-      DEPTH,
     ),
   ]))
   let read = (filter: string) => {

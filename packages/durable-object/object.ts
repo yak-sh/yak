@@ -203,6 +203,9 @@ export type Lag = {
     }[],
     ended: string[],
   ): unknown
+  /** The queries that ran between two times, values hidden
+   * (`./held.ts` `asked`), which the logged line names. */
+  asked?(from: number, to: number): string[]
   /** The object's clock; `Date.now` by default. */
   now?: () => number
 }
@@ -535,7 +538,7 @@ export class Durable {
     this.#seen = Math.max(this.#seen, now)
     if (this.#due == null) return
     let late = now - this.#due
-    let { over = LAG, heard } = this.spec.lag ?? {}
+    let { over = LAG, every = PROBE, heard, asked } = this.spec.lag ?? {}
     if (late < over) return
     this.#due = now
     let during = [...this.#running]
@@ -560,6 +563,9 @@ export class Durable {
         object: this.ctx.id?.name,
         during,
         ended,
+        // From when the timer was set: work that only computed began and
+        // ended then, on a clock that had not moved.
+        ...asked ? { asked: asked(now - late - every, now) } : {},
       })
     } catch (e) {
       this.spec.report(e, 'lag')

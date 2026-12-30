@@ -21,6 +21,8 @@ export type StoreSpecHost = Entry & {
   profile: () => Pick<ReturnType<typeof profile>, 'run' | 'flush'> | null
   trace: <T>(entry: string, work: () => Promise<T>) => Promise<T>
   frameLabel: (entry: string) => void
+  /** the queries that ran between two times (./held.ts) */
+  asked: (from: number, to: number) => string[]
 }
 
 /** The runtime spec for an object holding a store. */
@@ -40,6 +42,7 @@ export let storeSpec = (host: StoreSpecHost): Spec => ({
       closed: host.closed,
     }),
   report: host.report,
+  lag: { asked: host.asked },
   alarm: {
     now: host.now,
     retry: host.retry,

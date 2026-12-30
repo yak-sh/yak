@@ -20,7 +20,6 @@ import {
   as,
   asWritten,
   cardinality,
-  DEPTH,
   type Driver,
   fn,
   labeled,
@@ -140,9 +139,8 @@ let unbind = (row: Row): Row => {
 
 // Workerd keeps each prepared statement by its text (SqlStorage's
 // StatementCache), so every collection binds as one JSON array: a read's text
-// is the same whatever ids it names, and is prepared once. Workerd refuses to
-// name a common table expression past DEPTH cursors.
-let render = (s: Stmt, v?: Vocab) => renderStable(s, VARIABLES, DEPTH, v)
+// is the same whatever ids it names, and is prepared once.
+let render = (s: Stmt, v?: Vocab) => renderStable(s, VARIABLES, v)
 
 // `rows` as they are drawn, each told to `draw` as it comes.
 let drawn = function* (rows: Iterable<Row>, draw: (row: Row) => void) {

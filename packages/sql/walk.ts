@@ -116,7 +116,7 @@ let reached = (c: Walk, step: Frag): Frag => {
  * directory to find the one app A's space (bug 73244693).
  */
 export let walk = (owner: Expr, c: Walk, step: Query, v?: Vocab): Expr => {
-  let rows = reached(c, render(step, undefined, undefined, v))
+  let rows = reached(c, render(step, undefined, v))
   return among(
     owner,
     select({

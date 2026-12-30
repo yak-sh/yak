@@ -484,7 +484,7 @@ export let rule = (
   // which copies that select once for each of its arms. Every overlaid source
   // in one select doubles it again: a rule of n patterns, each standing on an
   // overlaid spine and component, was 4^n copies of itself, and four patterns
-  // passed workerd's 25,000 operations to a statement. So each pattern is
+  // passed the 25,000 operations workerd then allowed a statement. So each pattern is
   // found in a select of its own, its sources folded there and nowhere else,
   // and what the rest of the arm needs of it (its eid and its slots) comes back
   // as one JSON row per match, which `json_each` crosses into the arm. Its

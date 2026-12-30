@@ -1451,7 +1451,7 @@ test('session status seeks its own turn without reading unrelated asks', () => {
           sessionDerived(vocab)['session.status'].expr(val(Number(owner.id))),
         ],
       })
-      let compiled = render(query, undefined, undefined, d.stored?.v)
+      let compiled = render(query, undefined, d.stored?.v)
       let plan = d.query({ t: 'explain query plan', of: query }).map((r) =>
         String(r.detail)
       ).join('\n')

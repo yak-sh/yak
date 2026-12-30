@@ -164,7 +164,7 @@ let making = (table: string, event: typeof events[number], v?: Vocab) => {
       key,
       held = [
         s.name,
-        body(render({ ...s, ifNot: false }, undefined, undefined, v).sql),
+        body(render({ ...s, ifNot: false }, undefined, v).sql),
       ],
     )
   }

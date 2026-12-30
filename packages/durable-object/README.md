@@ -450,7 +450,8 @@ where the spec names the subclass's own members:
   long it had run, the estimated bytes its statements had answered and the
   statements that brought in the most of them (`loads`), and the entries and
   works that ended since, and logged as "yak durable lag" by default: the entry
-  or work that held a request waiting.
+  or work that held a request waiting. `lag.asked(from, to)` adds the queries
+  that ran meanwhile, values hidden, with the rows each read.
 - `billed(bill)` hears what the object's written rows were spent on, each time
   they pass a thousand (`./bill.ts` `EVERY`): the entries and works that wrote
   the most, and the statements of each by shape, with no values. It is logged as

@@ -172,8 +172,7 @@ export let storeAs = (driver: Driver, v: Vocab): void => {
   if (driver.stored) return void (driver.stored.v = v)
   let at: { v?: Vocab } = { v }
   driver.stored = at
-  let text = (s: Stmt): Stmt =>
-    s.t == 'raw' ? s : render(s, undefined, undefined, at.v)
+  let text = (s: Stmt): Stmt => s.t == 'raw' ? s : render(s, undefined, at.v)
   let query = driver.query.bind(driver)
   driver.query = (s) => labeled(() => asWritten(s, query(text(s)), at.v), at.v)
   if (driver.run) {
