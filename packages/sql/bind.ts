@@ -2081,6 +2081,13 @@ let refsUnion = (ctx: Ctx, r: Refs): Cond => {
   let held = referrers(ctx, values, scoped && values.length > 1)
   if (!held) return FALSE
   let key = ctx.d.ownerKey('entity')
+  // On an engine with workerd's limits the union is kept one relation, by a
+  // limit SQLite does not flatten past. Flattened, each reference column's arm
+  // took its own copy of everything joined beside it, a person's visibility
+  // among them: 53,741 operations for the Operator's 336 columns, where workerd
+  // prepares 25,000 and answers "out of memory" past them; kept apart, 4,346
+  // (bug a20e1d96). The target's test is inside, so each arm still seeks.
+  let apart = ctx.length <= LENGTH ? ' limit -1' : ''
   // The owners are a selection of their own (`selection`), so a backlink
   // beside a shape drives the read: tested on each of the shape's owners
   // instead, `.key .refs=X !alias` read 138,779 rows to return 3 (bug
@@ -2089,7 +2096,7 @@ let refsUnion = (ctx: Ctx, r: Refs): Cond => {
     raw(key),
     select({
       cols: [col('o', '__backlink')],
-      from: from(raw(held.sql, held.params), '__backlink'),
+      from: from(raw(held.sql + apart, held.params), '__backlink'),
     }),
   )
   if (!scoped) return owners
@@ -2112,7 +2119,7 @@ let refsUnion = (ctx: Ctx, r: Refs): Cond => {
   )
   return cond({
     sql:
-      `${key} in (select "o" from (${held.sql}) as "__held" where "t" in (select "id" from ${entity} as "__refs_seen" where ${visible.sql}))`,
+      `${key} in (select "o" from (${held.sql}${apart}) as "__held" where "t" in (select "id" from ${entity} as "__refs_seen" where ${visible.sql}))`,
     params: [...held.params, ...visible.params],
   })
 }

@@ -424,6 +424,34 @@ test('the standing brief reads pending helpers through Operator visibility under
   equal(text.includes('Hidden helper'), false)
 })
 
+// The union of every reference column, flattened into the statement, gave each
+// column its own copy of the person's visibility, past the operations workerd
+// prepares (bug a20e1d96).
+test('a person’s backlinks across every reference column fit workerd’s statement', async () => {
+  let page = sub(
+    line`.order=-created.at&.limit=20&.fields=doc.title,created.at`,
+  )
+  for (let member of [true, false]) {
+    let g = seenBy(briefStore, { person: ada, member })
+    for (
+      let q of [
+        line`.refs=${conversation}`,
+        line`(.refs=${conversation}|.refs=${pending})`,
+      ]
+    ) {
+      for (let rest of [page, sub(line`.limit=20`)]) {
+        let eids = (await g.read(line`${sub(q)}&${rest}`))
+          .map((b) => b.entity.eid)
+        equal([pending, idle, hidden].map((eid) => eids.includes(eid)), [
+          true,
+          true,
+          false,
+        ])
+      }
+    }
+  }
+})
+
 test('the standing brief says replies that said something, linking only one it cut, and activity_read opens each by any id', async () => {
   let at = await operatorStore(durable())
   let s = id(), said = id(), blank = id(), quiet = id(), theirs = id()
