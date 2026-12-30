@@ -117,20 +117,32 @@ let fill = (template: string, binding: Binding): string => {
   }
 }
 
-// Runs one command to its end. Its name is a receipt, so a retry under the same
-// name finds the process it started rather than starting a second. Says why the
-// command failed, if it did, along with the process it ran as. `fault` says the
-// failure is the toolchain's or the workspace's, not the job's own outcome.
-// `halted` says a signal or a lost exit ended it, as a stop does (`Halted`).
-let execute = async (
+// Starts one command and answers its process. Its name is a receipt, so a retry
+// under the same name finds the process it started rather than starting a second.
+let launch = async (
   ws: Workspace,
   command: string,
   cwd: string | undefined,
   name: string,
+): Promise<string> =>
+  (await ws.receipt?.(name)) ?? await ws.start(command, cwd, name)
+
+// Stops a process that is still running.
+let stop = async (ws: Workspace, id: string): Promise<void> => {
+  let proc = await ws.look(id)
+  if (proc && !proc.exit) await ws.kill(id, 'SIGKILL')
+}
+
+// Waits for a launched process to end. Says why the command failed, if it did,
+// along with the process it ran as. `fault` says the failure is the toolchain's
+// or the workspace's, not the job's own outcome. `halted` says a signal or a
+// lost exit ended it, as a stop does (`Halted`).
+let finish = async (
+  ws: Workspace,
+  id: string,
   seconds: number,
   clock: Clock,
 ): Promise<{ id: string; why?: string; fault?: boolean; halted?: boolean }> => {
-  let id = (await ws.receipt?.(name)) ?? await ws.start(command, cwd, name)
   let proc = await settle(ws, id, {
     ms: seconds * 1000,
     now: clock.now,
@@ -266,19 +278,28 @@ let cutOff = async (
   return new Interrupted(err.message, UNSTARTED)
 }
 
+// The key of the attempt the build waits on now. A cut-off run's re-ask keeps
+// it, and a newer revision replaces it for good: no key comes back.
+let keyOf = async (graph: Graph, build: string): Promise<string> => {
+  let [run] = await graph.get([build])
+  return str(comp(run, BUILD)?.key)
+}
+
 // A newer revision of the build stops the processes its older attempts left
 // running, so one runs for the build (agent.ts `superseded`). The build's key
 // names the attempt it keeps, read here rather than taken from the caller: a
 // call a newer one has overtaken must not stop the newer attempt's process.
+// The calls are read before the key. An attempt writes its call and its key
+// together, so a call seen here under any other key is older than the build's,
+// and an attempt that lands after the calls are read is not among them.
 let superseded = async (
   ws: Workspace,
   graph: Graph,
   build: string,
 ): Promise<void> => {
-  let [run] = await graph.get([build])
-  let kept = str(comp(run, BUILD)?.key)
-  if (!kept) return
   let calls = await graph.read(line`.call.source=${build}&*`)
+  let kept = await keyOf(graph, build)
+  if (!kept) return
   let older = new Set(
     calls
       .map((c) => (comp(c, 'call')?.args as Args | undefined)?.key)
@@ -286,9 +307,7 @@ let superseded = async (
   )
   for (let key of older) {
     let id = await ws.receipt?.(key)
-    if (!id) continue
-    let proc = await ws.look(id)
-    if (proc && !proc.exit) await ws.kill(id, 'SIGKILL')
+    if (id) await stop(ws, id)
   }
 }
 
@@ -339,7 +358,7 @@ export let shellTool = (
       let [held] = await ws.stat([`${MARKS}/${mark}`])
       // A setup that failed leaves no marker, so the next call runs it.
       if (held?.kind != 'file') {
-        let setting = await execute(
+        let id = await launch(
           ws,
           [
             'set -e',
@@ -348,9 +367,8 @@ export let shellTool = (
           ].join(NL),
           undefined,
           `${attempt}-setup`,
-          MOST_SECONDS,
-          clock,
         )
+        let setting = await finish(ws, id, MOST_SECONDS, clock)
         if (setting.why) {
           // A setup serves no one binding, so its failure is a fault: reported.
           throw new Error([
@@ -365,7 +383,15 @@ export let shellTool = (
     // one that is current starts its own.
     if (!await current(call, graph)) return []
     await superseded(ws, graph, build)
-    let ran = await execute(ws, job.command, dir, attempt, seconds, clock)
+    let id = await launch(ws, job.command, dir, attempt)
+    // A revision that landed since that check may have swept before this process
+    // started, so this call stops its own. A re-ask under the same key shares the
+    // process, which goes on.
+    if (await keyOf(graph, build) != attempt) {
+      await stop(ws, id)
+      return []
+    }
+    let ran = await finish(ws, id, seconds, clock)
     if (ran.why) {
       let reason = [ran.why, ...await tailOf(ws, ran.id, options.report)]
         .join(NL)

@@ -48,6 +48,9 @@ type Ran = {
   unstarted?: number
   // Runs as the next setup starts, as a revision that lands meanwhile does.
   during?: () => unknown
+  // Runs before the next job's process exists, as a revision that lands between
+  // a run's last check and its start does.
+  starting?: () => unknown
   // The exit code a kill leaves: 137, or null if the workspace lost it.
   killed?: number | null
   output?: (source: string) => string | undefined
@@ -74,6 +77,11 @@ let fake = (ran: Ran = {}) => {
       if (cwd && ran.unstarted) {
         ran.unstarted--
         throw new Interrupted('The process restarted')
+      }
+      if (cwd && ran.starting) {
+        let starting = ran.starting
+        ran.starting = undefined
+        await starting()
       }
       let id = `proc-${starts.length + 1}`
       let alive = [...procs.values()].filter((p) => !p.exit).length
@@ -601,6 +609,85 @@ test('a revision that lands while a run is in its setup starts no job of its own
     ),
     ['var a'],
   )
+})
+
+// A shop whose jobs keep running, with one older call and a way to land a newer
+// revision and wait until its job runs. `reading` runs once, just before the
+// tool next reads a build's calls.
+let racing = async () => {
+  let ran: Ran = { output: answer, running: true }
+  let hooks: { reading?: () => unknown } = {}
+  let w = fake(ran)
+  let wait = held()
+  // The newer run waits on its process first, so a second wait is the older's.
+  let waits = 0
+  let stuck = () => {}
+  let waiting = new Promise<void>((resolve) => {
+    stuck = resolve
+  })
+  let clock: Clock = {
+    now: wait.clock.now,
+    after: (ms, callback) => {
+      if (++waits == 2) stuck()
+      return wait.clock.after(ms, callback)
+    },
+  }
+  let tool = shellTool(lent(w.ws), { clock })
+  let made = await shop({}, [], [{
+    ...tool,
+    run: (call: Bundle, graph: Graph) =>
+      tool.run!(call, {
+        ...graph,
+        read: (async (...args: Parameters<Graph['read']>) => {
+          let reading = hooks.reading
+          hooks.reading = undefined
+          await reading?.()
+          return await graph.read(...args)
+        }) as Graph['read'],
+      }),
+  }])
+  await made.g.apply([input('a'), ...compile(job())])
+  let [older] = await calls(made.g)
+  let revise = async () => {
+    await made.g.apply([input('a', 'module Next exposing (..)')])
+    void made.runner.due(await latest(made.g))
+    await wait.slept
+  }
+  // Runs the older call until it ends, or until it waits on its own process.
+  let overtaken = () =>
+    Promise.race([made.runner.due(older.entity.eid), waiting])
+  let key = async (eid: string) =>
+    (comp((await made.g.get([eid]))[0]!, 'call').args as { key: string }).key
+  // The attempts whose processes were stopped, by key.
+  let stopped = () =>
+    w.kills.map((id) => w.starts[Number(id.split('-')[1]) - 1].call)
+  return {
+    ...made,
+    ran,
+    hooks,
+    older: older.entity.eid,
+    revise,
+    overtaken,
+    key,
+    stopped,
+  }
+}
+
+test("an older run's sweep leaves alone a newer attempt that starts during it", async () => {
+  let r = await racing()
+  r.hooks.reading = r.revise
+  await r.overtaken()
+  assertEquals(r.stopped().includes(await r.key(await latest(r.g))), false)
+  assertEquals(r.failed, [])
+})
+
+test('a run whose build moves on as its process starts stops that process', async () => {
+  let r = await racing()
+  r.ran.starting = r.revise
+  await r.overtaken()
+  assertEquals(r.stopped(), [await r.key(r.older)])
+  assertEquals((await r.g.read('.build&.failed&*')).length, 0)
+  assertEquals(r.failed, [])
 })
 
 test('a restart that cuts a job off before its process starts uses up none of its tries', async () => {
