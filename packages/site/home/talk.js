@@ -96,6 +96,8 @@ export let talk = (root) => {
       app?.remove()
       app = doc.createElement('iframe')
       app.className = 'Home_TalkFrame Home_TalkApp'
+      // The hero already has the assistant; show only the app in its preview.
+      app.name = 'preview-live'
       app.title = made.textContent.trim()
       app.src = live
       made.querySelector('a')?.setAttribute('href', live)
