@@ -366,7 +366,10 @@ references held in this app's own store.
 
 `graph_schema` reports components, properties and types. When signed in, pass
 `space` to read the vocabulary of the apps you can reach in that space. Omit
-`space` to read across all reachable apps. When signed out, use
+`space` to read across all reachable apps. A component that only your draft's
+`vocab.json` declares is described too, with a note that it isn't released yet
+and the `app_deploy` call that releases it. If several of your apps have never
+been released, pass `app` to say which draft you mean. When signed out, use
 `app: '<space>/<app>'` for an app anyone with the link can read. `graph_apply`
 takes bundles such as `{entity: {eid}}` with components, and the store checks
 their properties against its vocabulary.

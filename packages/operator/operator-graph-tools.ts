@@ -3,6 +3,7 @@ import {
   answers,
   asked,
   queryHead,
+  schemaNames,
   showLine,
   ShowMissing,
   shownWith,
@@ -13,10 +14,12 @@ import { PLATFORM_STORE } from '@yaks/platform/names'
 import { core, type CoreOpts, inputSchemaOf } from '@yaks/mcp'
 import { queryGuided } from '@yaks/mcp/tools'
 import { refusalOf } from '@yaks/tools'
+import { CallError } from '@yaks/tools/errors'
 import type { Vocab } from '@yaks/vocab'
 import { apart } from '@yaks/identity/admission'
 import { SPACE as SPACE_AIM } from '@yaks/platform/aim'
 import type { Space } from '@yaks/platform/directory-types'
+import type { DraftedNames } from '@yaks/store/store-composition'
 import { writeSpace } from '@yaks/store/store-reach'
 import { addressOf, firstQueryPage, scope } from '@yaks/store/query-line'
 import { refuse, str } from '@yaks/tools/arguments'
@@ -285,11 +288,25 @@ let selfQuery = (name: Scoped, args: Record<string, unknown>) =>
     ...typeof args.limit == 'number' ? [`.limit=${args.limit}`] : [],
   )
 
+type DraftIn = (
+  names: string[],
+  app?: string,
+  space?: string,
+) => Promise<DraftedNames | undefined>
+
+// A tool's answer with a note above its prose.
+let noted = (answer: Awaited<ReturnType<Tool['run']>>, note: string) =>
+  [answer].flat().map((b) => {
+    let body = (b as Bundle & { content?: { body?: string } }).content?.body
+    return body == null ? b : { ...b, content: { body: `${note}\n\n${body}` } }
+  }) as Bundle[]
+
 let spaceSchema = (
   host: GraphToolsHost,
   tool: Tool,
   vocabIn: (space: string) => Promise<Vocab>,
   vocabAt: (app: string) => Promise<Vocab>,
+  draftIn?: DraftIn,
 ): Tool => {
   let schema = inputSchemaOf(tool)
   return {
@@ -310,14 +327,35 @@ let spaceSchema = (
     run: async (call, graph) => {
       let { space: slug, app, ...args } = argsOf(call)
       let at = named(slug, app)
-      if (!at && slug == null) return tool.run(call, graph)
+      let space = at || slug == null
+        ? undefined
+        : (await host.own({ space: slug })).space.eid
       let vocab = at
         ? await vocabAt(at)
-        : await vocabIn((await host.own({ space: slug })).space.eid)
-      return tool.run(
-        { ...call, call: { ...call.call as object, args } },
-        { ...graph, vocab },
+        : space
+        ? await vocabIn(space)
+        : graph.vocab
+      let run = (vocab: Vocab) =>
+        tool.run(
+          { ...call, call: { ...call.call as object, args } },
+          { ...graph, vocab },
+        )
+      let { named: comps, kind } = schemaNames(args)
+      let missing = [...comps, kind].filter((name) =>
+        name && !vocab.comp(name) && !vocab.kind(name)
       )
+      let draft = missing.length
+        ? await draftIn?.(missing, at, space)
+        : undefined
+      if (!draft) return run(vocab)
+      if ('vocab' in draft) return noted(await run(draft.vocab), draft.note)
+      try {
+        return await run(vocab)
+      } catch (error) {
+        let refusal = refusalOf(error)
+        if (!refusal) throw error
+        throw new CallError(refusal.code, refusal.said, draft.detail)
+      }
     },
   }
 }
@@ -334,10 +372,13 @@ export let attachmentCore = (
   vocabIn: (space: string) => Promise<Vocab>,
   vocabAt: (app: string) => Promise<Vocab>,
   editIn: (graph: Graph, app?: string, space?: string) => Promise<Graph>,
+  draftIn?: DraftIn,
 ): Tool[] =>
   core(opts).map((tool): Tool => {
     let name = tool.name ?? ''
-    if (name == 'graph_schema') return spaceSchema(host, tool, vocabIn, vocabAt)
+    if (name == 'graph_schema') {
+      return spaceSchema(host, tool, vocabIn, vocabAt, draftIn)
+    }
     if (!scoped(name)) return tool
     let schema = inputSchemaOf(tool)
     let writes = name == 'graph_apply'

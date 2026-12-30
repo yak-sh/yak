@@ -30,7 +30,6 @@ import { conjoin, line, parse, stringify, whole } from '@yaks/query'
 import { corrections, nearestFirst } from '@yaks/query/corrections'
 import { addressed, wordish } from '@yaks/alias'
 import { edges } from '@yaks/edge'
-import { writes } from '@yaks/member'
 import { hexOf, SHORT } from '@yaks/id'
 import { starting } from '@yaks/id/graph'
 import type { CoreOpts, Search } from '@yaks/mcp'
@@ -46,7 +45,13 @@ import {
 import { elapsed } from '@yaks/workerd/hops'
 import { sharing } from '@yaks/workerd/shared'
 import { packagesOf } from './manifest-words.ts'
-import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
+import {
+  CallError,
+  commandRef,
+  type RefusalText,
+  refusalWords,
+} from '@yaks/tools/errors'
+import { type DraftVocab, type Unreleased, unreleased } from './draft-vocab.ts'
 import { lined } from './page-wire.ts'
 import { scope, unasked } from './query-line.ts'
 import { QUERY_GUIDE, queryProperty, queryRefusal } from './query-refusal.ts'
@@ -84,6 +89,12 @@ export type Composing<E> = {
   reopen?: (fresh?: boolean) => Directory
 }
 
+/** What a draft says of the names a schema read asked for: the live words with
+ * the draft's added and a note that they are unreleased, or why it has none. */
+export type DraftedNames =
+  | { vocab: Vocab; note: string }
+  | { detail: RefusalText }
+
 /** What a host lends the composition. */
 export type ComposingHost<E, C> = {
   stores: () => Reaches<E>
@@ -95,16 +106,8 @@ export type ComposingHost<E, C> = {
       | 'wordAdvice'
     >
     & { operatorDoc?: VocabDoc }
-  /** Describe a query word in the caller's selected draft, `declared` when
-   * the draft declares it. */
-  draftWord: (
-    ctx: C,
-    target: Reach,
-    word: string,
-  ) => Promise<
-    | import('@yaks/tools/errors').RefusalText & { declared?: boolean }
-    | undefined
-  >
+  /** the vocabulary of the caller's selected draft of an app */
+  draftVocab: (ctx: C, target: Reach) => Promise<DraftVocab | undefined>
   /** every app the caller can read */
   inReach: (ctx: C) => Promise<Reach[]>
   /** the app a call names, open to its guests too */
@@ -156,6 +159,13 @@ export type ComposingHost<E, C> = {
     /** the graph a text edit reads what it changes from: the app it names, or
      * wherever a write naming none, kept to `space` if given, would land */
     editIn: (graph: Graph, app?: string, space?: string) => Promise<Graph>,
+    /** what the caller's draft in that app, space or whole reach says of
+     * names the live vocabulary lacks */
+    draftIn: (
+      names: string[],
+      app?: string,
+      space?: string,
+    ) => Promise<DraftedNames | undefined>,
   ) => Tool[]
   /** the platform's own tools, as plugins on the graph */
   plugins: (ctx: C) => Plugin[]
@@ -446,31 +456,14 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
           missingComponent(e.message)
         let elsewhere = !hint && word && words().wordAdvice(word)
         if (!hint && word) {
-          let drafts = where.filter(({ app, who }) =>
-            !app.version && !who.guest && writes(who.role)
-          )
-          let detail = drafts.length == 1
-            ? await lent.draftWord(ctx, drafts[0], word).catch((error) => {
-              caught(error, { request: 'read draft vocabulary' })
-            })
-            : undefined
+          let draft = await draftFor(ctx, where)
+          let detail = draft?.says(word)
           // A word the draft declares is the app's own, whatever else has it.
           if (elsewhere && !detail?.declared) {
             throw new CallError('Unknown', noComponent(word), elsewhere)
           }
-          if (detail) {
-            throw new CallError(
-              'Unknown',
-              'The app has no deployed vocabulary for this query.',
-              detail,
-            )
-          }
-          if (drafts.length > 1) {
-            throw new CallError(
-              'Unknown',
-              'The query word is absent from live vocabulary.',
-              `If .${word} is in a draft, pass its app as "space/app" to check the draft vocabulary.`,
-            )
+          if (draft && detail) {
+            throw new CallError('Unknown', draft.summary, detail)
           }
         }
         if (
@@ -599,7 +592,46 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
     return sharing(kept, key, () => speaking(ctx, apps), 32)
   }
 
-  let speaking = async (ctx: C, apps: Reach[]): Promise<Vocab> => {
+  // A draft that cannot be read leaves the live vocabulary's answer standing.
+  let draftFor = (ctx: C, where: Reach[]): Promise<Unreleased | undefined> =>
+    unreleased(where, (target) => lent.draftVocab(ctx, target))
+      .catch((error) => {
+        caught(error, { request: 'read draft vocabulary' })
+        return undefined
+      })
+
+  let draftNames = async (
+    ctx: C,
+    where: Reach[],
+    names: string[],
+  ): Promise<DraftedNames | undefined> => {
+    let draft = await draftFor(ctx, where)
+    let said = names.flatMap((name) => {
+      let says = draft?.says(name)
+      return says ? [{ name, says }] : []
+    })
+    if (!draft || !said.length) return
+    let found = said.filter(({ says }) => says.declared).map((s) => s.name)
+    if (!found.length || !draft.doc || !draft.release) {
+      return { detail: said[0].says }
+    }
+    let live = ranked(where, (r) => r.app).filter((r) =>
+      r.app.store != META_STORE
+    )
+    return {
+      vocab: await speaking(ctx, live, draft.doc),
+      note: `Not released yet: ${found.join(', ')}. Only the draft declares ` +
+        `${found.length == 1 ? 'it' : 'them'}. Release with ` +
+        `${draft.release.text} before querying or writing live rows.`,
+    }
+  }
+
+  // `draft` adds the words an unreleased manifest declares beneath the live ones.
+  let speaking = async (
+    ctx: C,
+    apps: Reach[],
+    draft?: VocabDoc,
+  ): Promise<Vocab> => {
     // Each store's words as the document it keeps, read once per request
     // (store-reach.ts `vocabAt`): the roster already asked for them (@yaks/connector/app-roster
     // `kindsOf`).
@@ -609,6 +641,7 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
     let said = await Promise.all(
       apps.map((r) => stores().vocabAt(ctx.env, r.space, r.app)),
     )
+    if (draft) said.push(draft)
     let defs: Record<string, PropSchema> = {}
     let kinds: Record<string, KindDecl> = {}
     let core = words().appVocab()
@@ -796,6 +829,14 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
           address: (ids) => reached(detached(storage), host.vocab, ids),
         }
       },
+      async (names, app, space) =>
+        draftNames(
+          ctx,
+          app
+            ? [await named(ctx, app, false, reach)]
+            : reach.filter((r) => !space || r.space.eid == space),
+          names,
+        ),
     ),
     search: searching(ctx, reach),
     // Where a component is documented at length, so graph_schema hands over the

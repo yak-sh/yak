@@ -37,7 +37,7 @@ import { type Plugin, type Tool } from '@yaks/graph'
 // documents, first declaration winning, which is the same rule a word's HOME
 // follows (tools.ts `homesIn`): the schema an agent reads is the words it can
 // actually write.
-import { draftWord } from '@yaks/release/draft-word'
+import { draftVocab } from '@yaks/release/draft-word'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { at } from '@yaks/store/store-reach'
 import { barred, openly } from '@yaks/connector/anon'
@@ -156,14 +156,13 @@ export let { named, searching, connected, renewing, reachWrite, reaching } =
       wordAdvice,
       operatorDoc,
     }),
-    draftWord: (ctx, target, word) =>
-      draftWord(
+    draftVocab: (ctx, target) =>
+      draftVocab(
         r2RawObjects(ctx.env.BLOBS),
         ctx.dir,
         target.app,
         target.who,
         at(target),
-        word,
       ),
     inReach: (ctx) => inReach(ctx),
     inAppRows: (ctx, args, write) => inAppRows(ctx, args, write),

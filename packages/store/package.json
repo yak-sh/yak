@@ -47,6 +47,7 @@
     "./vocab": "./store-tools-vocab.ts",
     "./tools": "./store-tools.ts",
     "./store-merge-tool": "./store-merge-tool.ts",
+    "./draft-vocab": "./draft-vocab.ts",
     "./manifest": "./manifest.ts",
     "./manifest-words": "./manifest-words.ts",
     "./rehomed": "./rehomed.ts",

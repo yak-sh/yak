@@ -188,6 +188,35 @@ export type Seams = {
   keywords?: Keywords[]
 }
 
+/** The names a `graph_schema` call asks for, however they were sent: those
+ * given as components, and the one given as a kind. */
+export let schemaNames = (
+  args: Record<string, unknown>,
+): { named: string[]; kind: string } => {
+  // A component's name is one word, so a string of several, however they
+  // are set apart (`topic persona`, `topic, persona`), is those names.
+  let words = strings([args.component].flat())
+    .flatMap((s) => s.split(/[\s,]+/).filter(Boolean))
+  // A word set as an argument (`component=task`, `kind=task`) is that
+  // argument; one this tool does not take (`space=yourname`) is refused
+  // with the two it does, since it names no component.
+  let set = words.map((w) => w.match(/^(\w+)=(.*)$/))
+  let other = set.find((m) => m && !['component', 'kind'].includes(m[1]))
+  if (other) {
+    throw new Arguments(
+      `Expected component or kind, not ${other[1]}: this command ` +
+        `describes every component this graph declares, so call it ` +
+        `with no arguments for the index, or with component '<name>'`,
+    )
+  }
+  let named = words.flatMap((w, i) =>
+    !set[i] ? [w] : set[i][1] == 'component' ? [set[i][2]] : []
+  )
+  let kind = str(args.kind) || set.find((m) => m?.[1] == 'kind')?.[2] ||
+    ''
+  return { named, kind }
+}
+
 /** How many rows a search answers when it asks for no window of its own: its
  * best, as the `search` tool's are. */
 export let BEST = 20
@@ -810,27 +839,7 @@ export let runs = (seams: Seams = {}): Runs => {
     graph_schema: (call, graph) => {
       let args = argsOf(call)
       let v = graph.vocab
-      // A component's name is one word, so a string of several, however they
-      // are set apart (`topic persona`, `topic, persona`), is those names.
-      let words = strings([args.component].flat())
-        .flatMap((s) => s.split(/[\s,]+/).filter(Boolean))
-      // A word set as an argument (`component=task`, `kind=task`) is that
-      // argument; one this tool does not take (`space=yourname`) is refused
-      // with the two it does, since it names no component.
-      let set = words.map((w) => w.match(/^(\w+)=(.*)$/))
-      let other = set.find((m) => m && !['component', 'kind'].includes(m[1]))
-      if (other) {
-        throw new Arguments(
-          `Expected component or kind, not ${other[1]}: this command ` +
-            `describes every component this graph declares, so call it ` +
-            `with no arguments for the index, or with component '<name>'`,
-        )
-      }
-      let named = words.flatMap((w, i) =>
-        !set[i] ? [w] : set[i][1] == 'component' ? [set[i][2]] : []
-      )
-      let kind = str(args.kind) || set.find((m) => m?.[1] == 'kind')?.[2] ||
-        ''
+      let { named, kind } = schemaNames(args)
       let kinds = new Set<string>()
       let unknown: string[] = []
       let comps = named.flatMap((name) => {

@@ -2,7 +2,7 @@
 // installs it, app_deploy, rather than that its vocab.json does not declare
 // it (vocab.ts `teach`); once deployed, a word it does not declare is said so.
 import { test } from '@yaks/testing'
-import { assertRejects } from '@std/assert'
+import { assertRejects, assertStringIncludes } from '@std/assert'
 import { connector, kernel, signIn, txt, vocabFile } from './probe.ts'
 
 test('a word of an app never deployed is installed by app_deploy, and one it does not declare is said so after', async () => {
@@ -39,6 +39,22 @@ test('a word of an app never deployed is installed by app_deploy, and one it doe
       () => read('.thanks_card'),
       Error,
       ".thanks_card is missing from the draft's vocab.json. Read the draft with app_files",
+    )
+    let schema = (component: string, scoped = true) =>
+      agent.tool('graph_schema', {
+        ...scoped ? { app: 'guestbook' } : {},
+        component,
+      })
+    for (let scoped of [true, false]) {
+      let said = await schema('thanks_contact', scoped)
+      assertStringIncludes(said, 'Not released yet: thanks_contact.')
+      assertStringIncludes(said, 'app_deploy(')
+      assertStringIncludes(said, 'photo')
+    }
+    await assertRejects(
+      () => schema('thanks_card'),
+      Error,
+      ".thanks_card is missing from the draft's vocab.json",
     )
     let role = (query: string) =>
       agent.tool('role_set', {
@@ -90,6 +106,30 @@ test('a word of an app never deployed is installed by app_deploy, and one it doe
     await agent.tool('app_deploy', { app: 'guestbook' })
     await write('thanks_contact')
     await read('.thanks_contact')
+    let live = await schema('thanks_contact')
+    if (live.includes('Not released yet')) throw new Error(live)
+    // The next draft's words are said the same way beside the live ones.
+    await agent.tool('app_files', {
+      app: 'guestbook',
+      path: 'vocab.json',
+      op: 'write',
+      content: vocabFile({
+        thanks_contact: {
+          name: txt,
+          photo: { type: 'string', ref: 'entity', death: 'detach' },
+        },
+        thanks_gift: { label: txt },
+      }),
+    })
+    assertStringIncludes(
+      await schema('thanks_gift'),
+      'Not released yet: thanks_gift.',
+    )
+    await assertRejects(
+      () => read('.thanks_gift'),
+      Error,
+      ".thanks_gift is declared in the draft's vocab.json",
+    )
     await role('.thanks_contact')
     await role('.thanks_contacts.thanks_contact.name=Ada')
     await assertRejects(
