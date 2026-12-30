@@ -4,9 +4,11 @@
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { human } from '@yaks/id'
+import { line } from '@yaks/query'
 import { isProposal, settled, statusOf } from '@yaks/task'
 import { awaitedBy } from './awaits.ts'
 import { currentStatus } from './react.ts'
+import { underway } from './task-session.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -17,6 +19,10 @@ export type Problem = { task: Bundle; text: string }
 export type Work = {
   tasks: Bundle[]
   claims: Bundle[]
+  /** ready steps nobody holds, each to be given a session of its own */
+  start: Bundle[]
+  /** steps a run was started for and left open: the holder's to decide */
+  ended: Problem[]
   problems: Problem[]
   resume: Map<Eid, Bundle[]>
   release: Bundle[]
@@ -35,10 +41,13 @@ export let unattended = async (
   g: Graph,
   session: Eid,
   roots: Bundle[],
+  starts = false,
 ): Promise<Work> => {
   let found: Work = {
     tasks: [],
     claims: [],
+    start: [],
+    ended: [],
     problems: [],
     resume: new Map(),
     release: [],
@@ -110,6 +119,28 @@ export let unattended = async (
       tasks.push(row)
       found.resume.set(String(holder), tasks)
       return
+    }
+    if (!holder) {
+      // A run started for it and still at work has it, claim or no claim.
+      if (await underway(g, eid)) return
+      let ran = g.vocab.prop('session', 'task')
+        ? await g.read(line`.session.task=${eid}&.fields=entity.eid`)
+        : []
+      if (ran.length) {
+        found.ended.push({
+          task: row,
+          text:
+            `${id(row)} is still open, and ${
+              ran.map(id).join(', ')
+            } ended without finishing it. It is yours to decide: start it ` +
+            'again, give it a stronger model, split it into steps, or ask',
+        })
+        return
+      }
+      if (starts) {
+        found.start.push(row)
+        return
+      }
     }
     found.tasks.push(row)
     found.claims.push({

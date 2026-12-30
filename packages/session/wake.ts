@@ -32,6 +32,9 @@ import { STOP_ENTRY } from './native.ts'
 import { currentStatus } from './react.ts'
 import { awaitedBy } from './awaits.ts'
 import { type Problem, unattended } from './dependencies.ts'
+
+/** Starts a session of its own on a ready step of a tree `parent` holds. */
+export type Starter = (parent: Eid, task: Bundle) => Promise<void>
 import { underway } from './task-session.ts'
 import { enqueue } from '@yaks/effects'
 
@@ -535,14 +538,17 @@ export let rouse = async (
   g: Graph,
   session: Eid,
   gone: Record<Eid, Bundle[]> = {},
+  start?: Starter,
 ): Promise<void> => {
   if (!holds(g)) return
   let row = await one(g, session, SEEN)
+  // A native holder's tree works itself: each ready step gets its own session.
+  let starts = !!start && !row?.process && !comp(row, SESSION)?.transcript
   let stop = row?.process ? 0 : await lastStop(g, session)
   if (!await resting(g, session, row)) return
   let held = await g.read(line`.task&.${CLAIM}.session=${session}&*`)
   let open = held.filter((task) => !settled(taskStatus(g.vocab, task)))
-  let work = await unattended(g, session, open)
+  let work = await unattended(g, session, open, starts)
   for (let task of work.release) {
     if (g.vocab.comp('effect')) {
       await enqueue(g, 'session_release', task.entity.eid)
@@ -568,6 +574,7 @@ export let rouse = async (
     }
     return
   }
+  for (let task of work.start) await start!(session, task)
   let wakes: Bundle[] = []
   for (let [holder, tasks] of work.resume) {
     if (await requested(g, holder)) continue
@@ -589,7 +596,7 @@ export let rouse = async (
       ),
     )
   }
-  if (work.tasks.length || work.problems.length) {
+  if (work.tasks.length || work.problems.length || work.ended.length) {
     let id = human(g.vocab)
     let body = [
       work.tasks.length &&
@@ -599,12 +606,14 @@ export let rouse = async (
       ...work.problems.map(({ text }) =>
         `${text}. Repair this dependency so the run can progress.`
       ),
+      ...work.ended.map(({ text }) => `${text}.`),
     ].filter(Boolean).join('\n')
     // A problem is told once for this topology, rather than asking a model
     // forever about a dependency it cannot run. Runnable work is owed each run.
     let eid = work.tasks.length ? crypto.randomUUID() : derivedEid(
       `session dependency problem ${session} ${
-        work.problems.map((p) => p.text).toSorted().join('\n')
+        [...work.problems, ...work.ended].map((p) => p.text).toSorted()
+          .join('\n')
       }`,
     )
     if (!(await g.get([eid], ['entry']))[0]?.entry) {
@@ -633,6 +642,9 @@ export let rouse = async (
     let deps = await looked(g, task)
     let told = await untold(g, task, deps, gone[task.entity.eid])
     if (!told) continue
+    // A tree that works itself tells its holder once the last step is done,
+    // not for each one.
+    if (starts && deps.left > 0 && !told.gone.length) continue
     wakes.push({
       entity: { eid: named(session, task.entity.eid, told) },
       entry: { session },
@@ -660,7 +672,11 @@ export let rouse = async (
  * The code behind `session_wake`: a task finished, so every transcript
  * parked on a task that waits on it is {@link rouse}d.
  */
-export let wake = async (g: Graph, task: Eid): Promise<void> => {
+export let wake = async (
+  g: Graph,
+  task: Eid,
+  start?: Starter,
+): Promise<void> => {
   let [row] = await g.get([task], ['task'])
   if (!row?.task) return
   let ids = new Set<Eid>([task])
@@ -677,7 +693,7 @@ export let wake = async (g: Graph, task: Eid): Promise<void> => {
     waiting.map((b) => comp(b, CLAIM)?.session)
       .filter((s): s is string => typeof s == 'string'),
   )
-  for (let session of holders) await rouse(g, session)
+  for (let session of holders) await rouse(g, session, {}, start)
 }
 
 /**
@@ -697,10 +713,16 @@ export let unlinked = async (
   g: Graph,
   task: Eid,
   dep: Eid,
+  start?: Starter,
 ): Promise<void> => {
   let session = comp(await one(g, task, [CLAIM]), CLAIM)?.session
   if (typeof session != 'string') return
   let [row] = await g.get([dep])
   if (row && settled(taskStatus(g.vocab, row))) return
-  await rouse(g, session, { [task]: [row ?? { entity: { eid: dep } }] })
+  await rouse(
+    g,
+    session,
+    { [task]: [row ?? { entity: { eid: dep } }] },
+    start,
+  )
 }

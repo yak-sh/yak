@@ -694,6 +694,11 @@ let delegation = (
                 steered(ctx.entries, askedFor(ctx.entries, ctx.call))
               ? { heard: {} }
               : {},
+            // A step its tree started is new work, which waits for pace.
+            ...submitted && args.handed === true && task &&
+                g.vocab.comp('woken')
+              ? { woken: { task: task.entity.eid, work: true } }
+              : {},
           },
         }),
       })

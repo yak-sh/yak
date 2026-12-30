@@ -21,6 +21,7 @@ import { loadVocab } from '@yaks/vocab'
 import { edgeDoc, edgeEid, edgeKeywords, link } from '@yaks/edge'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { docDoc } from '@yaks/doc'
+import { contextDoc } from '@yaks/context'
 import { taskDoc } from '@yaks/task'
 import { processDoc } from '@yaks/process'
 import { modelDoc } from '@yaks/model'
@@ -53,6 +54,7 @@ let vocab = loadVocab([
   notifyDoc,
   personaDoc,
   projectDoc,
+  contextDoc,
 ], [kernelKeywords, edgeKeywords])
 
 let P = identityEid('provider', ['fake'])
@@ -197,8 +199,8 @@ let native = [
   },
   { entity: { eid: 'y' }, claim: { session: 's1' } },
 ]
-let NATIVE = await image(native, finished('x'))
-let TOLD = await image(native, finished('x'))
+let NATIVE = await image(native, finished('x'), finished('z'))
+let TOLD = await image(native, finished('x'), finished('z'))
 let HOSTED = await image(native, finished('x'))
 await TOLD.finish('x')
 // A managed run holding `y`: ended, with `x` since finished, deleted or its
@@ -518,26 +520,27 @@ test('a notice of a dependency that cannot progress names the task it holds up, 
   )
 })
 
-test('a native transcript resumes unattended dependencies when it settles', async () => {
+test('a native transcript that settles has its ready step started as a helper', async () => {
   let calls = 0
   await settle(NATIVE_WORK.g, 's1', {
     holder: 'worker',
     tools: [],
-    model: async () => {
+    model: () => {
       calls++
-      await NATIVE_WORK.g.apply([{
-        entity: { eid: 'x' },
-        completed: { via: 's1' },
-      }], { trusted: true })
-      return {
-        id: 'reply',
-        model: 'fake-1',
-        items: [{ kind: 'assistant', text: 'finished x' }],
-      }
+      return Promise.reject(new Error('the holder takes no turn for a step'))
     },
   })
-  assertEquals(calls, 1)
-  assertEquals(await NATIVE_WORK.claim('x'), 's1')
+  assertEquals(calls, 0)
+  let [child] = await NATIVE_WORK.g.read(
+    '.session.task=x&.fields=spawned.parent,entity.eid',
+  )
+  assertEquals((child.spawned as Comp).parent, 's1')
+  assertEquals(await NATIVE_WORK.claim('x'), child.entity.eid)
+  // Its first words are handed work, which waits for its account's pace.
+  let [input] = await NATIVE_WORK.g.read(
+    line`.entry.session=${child.entity.eid}&.woken&.fields=woken`,
+  )
+  assertEquals(input.woken, { task: 'x', work: true })
 })
 
 test('a native transcript parked on a task takes a turn when a dependency finishes', async () => {
@@ -729,4 +732,51 @@ test('an owed dependency wake does not reopen a native session after stop', asyn
   await rouse(g, 's1')
   assertEquals((await newest(g, 's1')).stop, {})
   assertEquals(await claim('x'), undefined)
+})
+
+// A tree its native holder was started on: `y` waits on `x`, which nobody
+// holds, and on `z`, which waits on a vendor.
+let TREE = await image(native, OUTSIDE)
+let TREE_RAN = await image(native, OUTSIDE, [
+  { entity: { eid: 'gone' }, session: { task: 'x', ended: true }, native: {} },
+])
+let TREE_LIVE = await image(native, OUTSIDE)
+
+test('a ready step of a held tree is given a session of its own, not its holder', async () => {
+  let started: string[] = []
+  let before = await count(TREE.g, 's1')
+  await rouse(TREE.g, 's1', {}, (parent, task) => {
+    started.push(`${parent} ${task.entity.eid}`)
+    return Promise.resolve()
+  })
+  assertEquals(started, ['s1 x'])
+  assertEquals(await TREE.claim('x'), undefined)
+  assertEquals(await count(TREE.g, 's1'), before)
+})
+
+test('a step whose run ended without finishing it goes to the holder to decide, once', async () => {
+  let started: string[] = []
+  let start = (_: string, task: Bundle) => {
+    started.push(task.entity.eid)
+    return Promise.resolve()
+  }
+  await rouse(TREE_RAN.g, 's1', {}, start)
+  assertEquals(started, [])
+  let told = textOf(await newest(TREE_RAN.g, 's1'))
+  assert(told.includes('ended without finishing it'), told)
+  let before = await count(TREE_RAN.g, 's1')
+  await rouse(TREE_RAN.g, 's1', {}, start)
+  assertEquals(await count(TREE_RAN.g, 's1'), before)
+})
+
+test('the write that touches a held tree starts its ready step as a helper holding it', async () => {
+  await TREE_LIVE.finish('y')
+  let [child] = await TREE_LIVE.g.read(
+    '.session.task=x&.fields=spawned.parent,entity.eid',
+  )
+  assertEquals((child.spawned as Comp).parent, 's1')
+  assertEquals(await TREE_LIVE.claim('x'), child.entity.eid)
+  // Asked again, the step is under way and nothing more starts.
+  await TREE_LIVE.finish('y')
+  assertEquals((await TREE_LIVE.g.read('.session.task=x')).length, 1)
 })

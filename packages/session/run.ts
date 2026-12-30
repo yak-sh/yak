@@ -35,7 +35,8 @@ import {
   swap,
   tail,
 } from './admission.ts'
-import { type ChildLimits, deliverChild } from './children.ts'
+import { type ChildLimits, deliverChild, spawnChild } from './children.ts'
+import { Bounced } from './bounce.ts'
 import { workingChildren } from './working.ts'
 import { answered, finished } from './finished.ts'
 import { occurred } from './occurred.ts'
@@ -66,7 +67,15 @@ import {
 } from './state.ts'
 import { UnknownSession } from './unknown.ts'
 import { type Naming, replies, said } from './answer.ts'
-import { cleanEnd, requested, rouse, unlinked, waits, wake } from './wake.ts'
+import {
+  cleanEnd,
+  requested,
+  rouse,
+  type Starter,
+  unlinked,
+  waits,
+  wake,
+} from './wake.ts'
 import { type Telling, watch } from './watch.ts'
 import { text } from './texted.ts'
 import { failedBrief, knock } from './woken.ts'
@@ -194,12 +203,44 @@ let closeTask = async (g: Graph, session: Eid, task: Eid, tail: number) => {
   )
 }
 
+// How a tree its holder was started on works itself: a ready step nobody holds
+// gets a helper of the holder's, on the tier the step names (`using{grade}`)
+// or else the holder's own model, through the admission every helper takes. It
+// is named for the step, so a tree starts each step once: one that ends
+// unfinished is its holder's to decide (./dependencies.ts). Its first words
+// are marked as handed work, which waits for its account's pace (./react.ts).
+let stepping = (g: Graph, r: Runner | Promise<Runner>): Starter =>
+async (
+  parent,
+  task,
+) => {
+  let { eid } = task.entity
+  let grade = comp(task, 'using')?.grade
+  try {
+    await spawnChild(
+      g,
+      parent,
+      {
+        task: eid,
+        report: 'record',
+        handed: true,
+        ...grade ? { model: grade } : {},
+      },
+      await r,
+      derivedEid(`tree step ${eid}`),
+    )
+  } catch (error) {
+    // Somebody took it meanwhile.
+    if (!(error instanceof Bounced)) throw error
+  }
+}
+
 // A transcript that has ended: its parent told, its dispatch settled, and its
 // place among the children given to the next. The parent is told first, so a
 // run cut short between the two leaves the child still `active`, which the
 // queued recovery can run again, and telling is idempotent.
 let ended = async (g: Graph, session: Eid, r: Runner) => {
-  await rouse(g, session)
+  await rouse(g, session, {}, stepping(g, r))
   let task = holds(g) ? await assignment(g, session) : undefined
   let tail = task ? await tailOf(g, session) : undefined
   let status = await currentStatus(g, session)
@@ -1222,7 +1263,7 @@ export let running = (
       }
       : {},
     ...declared(g, 'session_wake')
-      ? { session_wake: (e: Event) => woken(g, e) }
+      ? { session_wake: (e: Event) => woken(g, e, stepping(g, ready)) }
       : {},
     ...declared(g, 'session_watch')
       ? {
@@ -1263,14 +1304,14 @@ export let running = (
 
 // A task finished, or a dependency link went away: read as the commit found
 // it, since a deleted edge no longer says which ends it had.
-let woken = async (g: Graph, e: Event): Promise<void> => {
+let woken = async (g: Graph, e: Event, start: Starter): Promise<void> => {
   let edge = comp(e.before, 'edge') ??
     comp(await one(g, e.entity.eid, ['edge']), 'edge')
-  if (!edge) return await wake(g, e.entity.eid)
+  if (!edge) return await wake(g, e.entity.eid, start)
   if (e.kind == 'removed') {
-    await unlinked(g, String(edge.from), String(edge.to))
+    await unlinked(g, String(edge.from), String(edge.to), start)
   }
-  await wake(g, String(edge.from))
+  await wake(g, String(edge.from), start)
 }
 
 let declared = (g: Graph, name: string) =>

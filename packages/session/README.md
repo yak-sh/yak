@@ -1685,17 +1685,36 @@ not finished wakes the transcript parked on the task it led from the same way
 (`unlinked(graph, task, dep)`), read from the edge as the commit found it
 (`@yaks/effects` `Event.before`).
 
-Before parking, the transcript follows its unfinished dependency chains. It
-claims unattended runnable leaves and receives an instruction to work them on
-its existing provider. A resting session that already holds a leaf receives the
-instruction instead; a failed or missing session's claim goes through
-`session_release` first. Changes to claims and dependency links reconcile the
-waiting ancestors, so losing that session after parking resumes the work too.
-Decisions, explicit outside blockers and tasks assigned to a person remain
-external waits. A cycle, missing task or missing provider is reported to the
-spawning session as soon as it is found, through a knock `about` the task held
-up, naming it; repairable dependency problems also give the waiting transcript a
-turn to fix them.
+Before parking, the transcript follows its unfinished dependency chains to the
+steps that are ready: open, with all they wait on done. Holding a task is what
+puts its tree in play, so a tree nobody holds starts nothing.
+
+- A native holder's tree works itself. Each ready step nobody holds gets a
+  helper of the holder's (`spawnChild`), which claims it, through the admission
+  and the capacity queue every helper takes, on the tier the step names
+  (`using{grade}` on the task) or else the holder's own model. Steps that do not
+  wait on each other run together. Its first words are handed work
+  (`woken{work}`), so it waits for its account's pace. The write that finishes a
+  step is what starts the next (`session_wake`); nothing polls.
+- The holder is told nothing for each step. It takes a turn when nothing a held
+  task waits on is open, to check the whole and finish it, and when a step's run
+  ended without finishing it: that step is the holder's to decide (start it
+  again, a stronger model, split it, or ask), told once, while the rest of the
+  tree goes on. A step with steps of its own is held by its helper, and the same
+  holds there.
+- A managed run, which has no helpers, claims its ready leaves and is told to
+  work them on its existing provider.
+- Stopping the holder stops every helper under it, started or still queued
+  (`stopAll`).
+
+A resting session that already holds a leaf receives the instruction instead; a
+failed or missing session's claim goes through `session_release` first. Changes
+to claims and dependency links reconcile the waiting ancestors, so losing that
+session after parking resumes the work too. Decisions, explicit outside blockers
+and tasks assigned to a person remain external waits. A cycle, missing task or
+missing provider is reported to the spawning session as soon as it is found,
+through a knock `about` the task held up, naming it; repairable dependency
+problems also give the waiting transcript a turn to fix them.
 
 News is a dependency that finished after the claim was taken, by somebody other
 than the holder, or the link to an unfinished one going away. Each wake is named
