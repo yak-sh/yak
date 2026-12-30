@@ -34,13 +34,13 @@ let drawn = (place: Place) => (offer: Offer, contact: string) =>
               h(Button, { mod: 'go', type: 'submit' }, offer.press),
             ),
           ),
-      ),
-      h(
-        'p',
-        {},
-        'Questions? Write to ',
-        h('a', { href: 'mailto:' + contact }, contact),
-        '.',
+        h(
+          'p',
+          {},
+          'Questions? Write to ',
+          h('a', { href: 'mailto:' + contact }, contact),
+          '.',
+        ),
       ),
     ),
   })
