@@ -27,6 +27,8 @@ export type Pricing = {
     paperbackMargin?: number
   }
   wholeDollars?: boolean
+  /** Charge the stated binding prices regardless of print cost. */
+  fixed?: boolean
   exact?: boolean
 }
 
@@ -82,6 +84,7 @@ export let each = (terms: Pricing, unit: number, product: string): number => {
   // when every copy is an extra one, out of the margin. What the floor
   // leaves short is grossed up by the fee and the reserve both.
   let least = floor(extra, product)
+  if (terms.fixed) return least
   let margin = hardcovers.has(catalogued(product)?.binding ?? '')
     ? extra.margin
     : extra.paperbackMargin ?? extra.margin
@@ -120,6 +123,10 @@ export let price = (
   shipping = 0,
   taxRate = 0,
 ): number => {
+  if (terms.fixed) {
+    return (first ?? floor(terms, product)) +
+      (quantity - 1) * floor(terms.extra ?? terms, product)
+  }
   let least = minimum(terms, cost, shipping, taxRate)
   if (!terms.extra && first === undefined) {
     let sum = cost + terms.margin

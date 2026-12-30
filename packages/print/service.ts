@@ -287,7 +287,7 @@ let priced = async (
       )
       return {
         subtotal,
-        ...(pricing && terms.extra && {
+        ...((pricing || terms.fixed) && terms.extra && {
           copies: {
             ...(again
               ? {}

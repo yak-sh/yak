@@ -472,7 +472,6 @@ export let Editor = (s: Studio) =>
         place: s.place,
         book: s.book,
         signed: s.signed,
-        pages: s.pages,
       }),
       s.book && !s.book.photos && h(Consent, { book: s.book }),
       s.book && h(Delete, { book: s.book, discarding: s.discarding }),

@@ -10,8 +10,6 @@ import { Refusal } from '@yaks/store'
 import { runtime } from '@yaks/print/runtime'
 import { commands, quoteStep } from '@yaks/print/service'
 import type { ShippingLevel } from '@yaks/print/shared-checkout'
-import { each } from '@yaks/print/pricing'
-import { first, pricing } from './offer.ts'
 
 // The words the workflow's approval step writes beside the app's own.
 let words = {
@@ -339,11 +337,11 @@ test('a preview book ships at the chosen rate for the latest address, with singl
   // The first copy at CrayonBloom's copy price, the second as an extra.
   assertEquals(
     next.subtotal,
-    first(24) + each(pricing, 700, 'coloring'),
+    2600,
   )
   assertEquals(options[0].copies, {
-    first: first(24),
-    extra: each(pricing, 700, 'coloring'),
+    first: 1900,
+    extra: 700,
   })
   let priced = await read()
   await assertRejects(() => press.purchase(priced, [page], single.id), Refusal)

@@ -108,16 +108,17 @@ the studio. A different document needs its own approval.
 Only an approved document can be quoted. CrayonBloom sells the book through its
 own checkout and Lulu connection. The `print_service` row in
 [seed.json](seed.json) sets the coloring product, and [offer.ts](offer.ts) sets
-the price: the first copy includes the making cost based on the number of
-illustrated story pages. Activity pages are not counted as illustrations. Extra
+the fixed prices for the first and extra copies. New stories default to 24
+coloring pages; the printer pads the interior to at least 32 physical pages.
+Existing books of other lengths keep working at the same fixed prices. Extra
 copies cost less, including every copy of a later order of the same edition.
 Copies in one order ship together at Lulu's quoted shipping cost. Lulu's tax is
 part of printing, and Michigan sales tax is added on books shipped there
 ([@yaks/print/tax](../../packages/print/tax.ts)). The pricing page, FAQ, and
-Copies field read the starting prices from `offer.ts`. The quote records the
-actual copy prices for the studio, `quote_print`, and Stripe Checkout. A paid
-order goes to the seller for review before submission to Lulu. Shipping dates
-are estimates.
+Copies field read the book prices from `offer.ts`. The quote records the actual
+copy prices for the studio, `quote_print`, and Stripe Checkout. A paid order
+goes to the seller for review before submission to Lulu. Shipping dates are
+estimates.
 
 [economics.ts](economics.ts) is CrayonBloom's financial model: the prices over
 measured costs (generation, Lulu's printing and shipping, Stripe, a refund

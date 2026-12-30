@@ -558,7 +558,7 @@
     "make_coloring_book": {
       "tool": true,
       "floor": "person",
-      "description": "Make a child’s coloring book. Before inventing a story, call spark with no arguments. Let a detail from the family or their photos drive what happens. Treat the cues as optional background. Imagine 4 to 8 plots. Send anonymous one-sentence premises in English to spark, best story first. Develop the one it selects in the family’s language. If it asks you to retry, try new plots. For the family’s own story, keep it and send its anonymous premise as chosen instead. Leave names, photos and private details out of spark. Write a page-by-page script with the family (6 to 24 pages). Keep the words few. Let the pictures reveal things the words leave unsaid. CrayonBloom draws each page as black-and-white line art in a few minutes. Check progress with read_coloring_book. The parent can edit the pages at the returned studio address.",
+      "description": "Make a child’s coloring book. Before inventing a story, call spark with no arguments. Let a detail from the family or their photos drive what happens. Treat the cues as optional background. Imagine 4 to 8 plots. Send anonymous one-sentence premises in English to spark, best story first. Develop the one it selects in the family’s language. If it asks you to retry, try new plots. For the family’s own story, keep it and send its anonymous premise as chosen instead. Leave names, photos and private details out of spark. Write a 24-page script with the family unless they requested a different length. Keep the words few. Let the pictures reveal things the words leave unsaid. CrayonBloom draws each page as black-and-white line art in a few minutes. Check progress with read_coloring_book. The parent can edit the pages at the returned studio address.",
       "input": {
         "title": {
           "type": "string",
@@ -718,7 +718,7 @@
     "quote_print": {
       "tool": true,
       "floor": "person",
-      "description": "Get live prices and shipping options for an approved coloring book. The first copy covers making the illustrated story pages; extra copies of the same edition cost less, including on reorders. Copies in one order share shipping. Use /pricing on CrayonBloom for published starting prices, and show the actual first-copy and extra-copy prices, shipment total and estimated arrival from this quote. If pending, call read_coloring_book in a few seconds.",
+      "description": "Get live prices and shipping options for an approved coloring book. The first copy is $19 and extra copies of the same edition are $7 each, including on reorders. Copies in one order share shipping. Use /pricing on CrayonBloom for published prices, and show the actual first-copy and extra-copy prices, shipment total and estimated arrival from this quote. If pending, call read_coloring_book in a few seconds.",
       "input": {
         "id": {
           "type": "string",

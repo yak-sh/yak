@@ -3,6 +3,7 @@ import { parseHTML } from 'linkedom'
 import { placed } from './pages/chrome.ts'
 import { ready } from './pages/free.ts'
 import { home } from './pages/home.ts'
+import { money, pricing, storyPages } from './offer.ts'
 import { coloring } from './pages/themes.ts'
 import samples from './pages/samples.json' with { type: 'json' }
 import themes from './pages/themes.json' with { type: 'json' }
@@ -15,6 +16,13 @@ let hrefs = (document: Document, selector: string) =>
 test('the home page sends an idea to the studio under its mount', async () => {
   let place = placed('https://checks.yaks.app/preview/', '/')
   let document = await drawn(home(place))
+  let copy = document.body.textContent!
+  ok(
+    copy.includes(
+      `${storyPages} coloring pages for ${money(pricing.paperback)}`,
+    ),
+  )
+  ok(copy.includes(`Extra copies are ${money(pricing.extra.paperback)} each`))
   let form = document.querySelector('form#start')!
   equal(form.getAttribute('action'), '/preview/studio')
   equal(form.querySelector('textarea')!.getAttribute('name'), 'prompt')

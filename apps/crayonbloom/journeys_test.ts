@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import { encode } from 'fast-png'
 import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib'
@@ -16,7 +16,7 @@ let place = placed(
   '/studio/printable',
 )
 let runtime = { preview: true, font: 'f'.repeat(64) }
-let fixture = async () => {
+let fixture = async (mode = 'free') => {
   let { db } = memory(manifest)
   let book: Book = {
     entity: { eid: crypto.randomUUID() },
@@ -27,7 +27,7 @@ let fixture = async () => {
       age: '4-8',
       style: crypto.randomUUID(),
       character: 'A striped hat',
-      mode: 'free',
+      mode,
       personalization: '',
       dedication: '',
     },
@@ -59,6 +59,15 @@ let suggestion = {
   character: 'A girl in a striped hat',
   pages: [1, 2, 3].map((n) => ({ prompt: `Scene ${n}`, caption: `Line ${n}` })),
 }
+
+test('a new book asks the writer for 24 coloring pages', async () => {
+  let f = await fixture('story')
+  await story(f.db, { ...runtime, preview: false })(f.book)
+  assertStringIncludes(
+    ((await f.read()).story_request as { prompt: string }).prompt,
+    'in 24 pages',
+  )
+})
 
 test('a suggested story lays out as pages the parent edits, keeping their idea', async () => {
   let f = await fixture(), suggest = story(f.db, { ...runtime, preview: false })

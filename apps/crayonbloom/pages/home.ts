@@ -3,6 +3,7 @@
 import { h } from 'preact'
 import type { ComponentChildren } from 'preact'
 import { answered, type Place } from './frame.ts'
+import { prices } from '../offer.ts'
 import samples from './samples.json' with { type: 'json' }
 import bloom from '../look/bloom.css' with { type: 'text' }
 
@@ -456,7 +457,9 @@ const book = (place: Place, photos: boolean) =>
             'li',
             {},
             h('strong', {}, 'Print it.'),
-            ' Check the whole book before you order. You’ll see the price with shipping and any tax before you pay.',
+            prices(
+              ' Get a book with __STORY_PAGES__ coloring pages for __COPY_PRICE__. Extra copies are __EXTRA_PRICE__ each, plus shipping and any tax.',
+            ),
           ),
         ),
         h(

@@ -6,6 +6,7 @@ import { sparkGuide } from '@yaks/print/spark'
 import { type Bundle, sha256 } from '@yaks/graph'
 import { Refusal, type Store, was } from '@yaks/store'
 import type { Runtime } from './generation.ts'
+import { storyPages } from './offer.ts'
 import { type Book, fingerprint, ordered, type Page } from './model.ts'
 
 /** The story builder in seed.json. */
@@ -77,7 +78,11 @@ Write an age-appropriate illustrated coloring-book story from this parent's own 
     book.book_photos
       ? 'Photos will supply the appearance of the subjects. Keep the parent’s description as given without inventing features. '
       : ''
-  }Tell a complete story in six pages. ${pageScript} In the character brief, list each recurring character's fixed features, outfit and exceptions. Respect the parent's content and style. Do not infer personal details they did not supply.`
+  }Tell a complete story in ${
+    book.coloring_book.mode === 'free' ? 1 : storyPages
+  } ${
+    book.coloring_book.mode === 'free' ? 'page' : 'pages'
+  }. ${pageScript} In the character brief, list each recurring character's fixed features, outfit and exceptions. Respect the parent's content and style. Do not infer personal details they did not supply.`
 let fixture = (book: Book): Story => ({
   character: book.coloring_book.character || book.coloring_book.prompt,
   pages: [1, 2, 3, 4].map((n) => ({
