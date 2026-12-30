@@ -433,19 +433,22 @@ export type Merging = {
 }
 export let MERGING: Merging = { step: 25, least: 1000, share: 0.25 }
 
-// An index's segments, from the one row FTS5 keeps its structure in: those a
-// merge begun is still reading (`inputs`), the pages of each segment, and the
-// most segments on one level. The row is a 4-byte cookie, a 4-byte mark where
-// the index keeps secure deletes, then varints (SQLite's fts5_index.c,
-// "Structure record").
-let segments = (db: Driver, fts: string) => {
+type Segment = { id: number; first: number; last: number }
+// A level's segments, of which a merge begun is still reading the first
+// `merging`.
+type Level = { merging: number; segments: Segment[] }
+
+// An index's levels, from the one row FTS5 keeps its structure in. The row is
+// a 4-byte cookie, a 4-byte mark where the index keeps secure deletes, then
+// varints (SQLite's fts5_index.c, "Structure record").
+let levelsOf = (db: Driver, fts: string): Level[] => {
   let [row] = db.query(select({
     cols: [col('block')],
     from: table(`${fts}_data`),
     where: eq(col('id'), lit(10)),
   }))
   let block = row?.block as Uint8Array | undefined
-  if (!block) return { inputs: [], pages: [], most: 0 }
+  if (!block) return []
   let marked = block[4] == 0xff && block[5] == 0 && block[6] == 0 &&
     block[7] == 1
   let at = marked ? 8 : 4
@@ -459,22 +462,33 @@ let segments = (db: Driver, fts: string) => {
     }
     return n
   }
-  let levels = next(), most = 0
-  let pages: number[] = []
-  let inputs: { id: number; first: number; last: number }[] = []
+  let levels = next()
   next() // segments in all
   next() // the write counter
-  for (let l = 0; l < levels; l++) {
+  return Array.from({ length: levels }, () => {
     let merging = next(), count = next()
-    most = Math.max(most, count)
-    for (let s = 0; s < count; s++) {
-      let id = next(), first = next(), last = next()
-      if (s < merging) inputs.push({ id, first, last })
-      pages.push(last ? last - first + 1 : 0)
+    let segments = Array.from({ length: count }, () => {
+      let segment = { id: next(), first: next(), last: next() }
       if (marked) { for (let i = 0; i < 5; i++) next() }
-    }
+      return segment
+    })
+    return { merging, segments }
+  })
+}
+
+let pagesOf = (s: Segment) => s.last ? s.last - s.first + 1 : 0
+
+// The level FTS5's next `merge` step works on (its `fts5IndexMerge`): the one
+// with the most segments, looking no higher than the first with a merge begun,
+// which counts for what that merge reads.
+let nextLevel = (levels: Level[]) => {
+  let most = 0, found: Level | undefined
+  for (let level of levels) {
+    let n = level.merging || level.segments.length
+    if (n > most) [most, found] = [n, level]
+    if (level.merging) break
   }
-  return { inputs, pages, most }
+  return { most, inputs: found?.segments.slice(0, found.merging) ?? [] }
 }
 
 // FTS5's settings for merging inside whatever write comes next. `automerge`
@@ -520,18 +534,38 @@ export let manual = (db: Driver, fields: Field[]): boolean => {
 // default).
 let CROWD = 4
 
-// The first index that needs merging, and whether as a whole.
+// The segments on one level at which {@link thin} merges it: half of what FTS5
+// forces a merge at, and more than a merge of a whole index reads.
+let FULL = 32
+
+// The first index that needs merging, and whether as a whole. One of FULL
+// segments or more has its crowded levels merged first, so that a merge of the
+// whole never reads as many, and `thin` never takes one up.
 let crowded = (
   db: Driver,
   fields: Field[],
   { least, share }: Merging,
 ) => {
   for (let fts of raisedOf(db, fields)) {
-    let { inputs, pages, most } = segments(db, fts)
+    let levels = levelsOf(db, fts)
+    let pages = levels.flatMap((l) => l.segments.map(pagesOf))
+    let most = Math.max(0, ...levels.map((l) => l.segments.length))
+    let begun = levels.some((l) => l.merging)
     let largest = Math.max(0, ...pages)
     let rest = pages.reduce((sum, n) => sum + n, 0) - largest
-    let whole = !inputs.length && rest >= least && rest >= largest * share
-    if (inputs.length || whole || most >= CROWD) return { fts, whole, inputs }
+    let whole = !begun && rest >= least && rest >= largest * share &&
+      (pages.length < FULL || most < CROWD)
+    if (begun || whole || most >= CROWD) {
+      return { fts, whole, inputs: nextLevel(levels).inputs }
+    }
+  }
+}
+
+// The first index whose next merge step is on a level of FULL segments.
+let full = (db: Driver, fields: Field[]) => {
+  for (let fts of raisedOf(db, fields)) {
+    let { most, inputs } = nextLevel(levelsOf(db, fts))
+    if (most >= FULL) return { fts, inputs }
   }
 }
 
@@ -542,14 +576,16 @@ let SEGMENT = 2 ** 37
  * Read the pages the next window of {@link merge} will, so that it finds them
  * in memory and holds the write lock for less time. Run it before the window's
  * unit (`Chore.ready`). It takes each segment's share of the window by its
- * size, and half as much again, since the shares are not exact.
+ * size, and half as much again, since the shares are not exact. `thinning`
+ * reads for {@link thin}'s next window instead.
  */
 export let ahead = (
   db: Driver,
   fields: Field[],
   bounds: Merging = MERGING,
+  thinning = false,
 ): void => {
-  let found = crowded(db, fields, bounds)
+  let found = thinning ? full(db, fields) : crowded(db, fields, bounds)
   if (!found) return
   let inputs = found.inputs.filter((s) => s.last)
   let size = (s: { first: number; last: number }) => s.last - s.first + 1
@@ -592,6 +628,25 @@ export let merge = (
   // with a merge begun, or merges a crowded level.
   let { fts, whole } = found
   db.query(command(fts, 'merge', whole ? -bounds.step : bounds.step))
+  return true
+}
+
+/**
+ * Do one window of merging a level that has filled with segments, and nothing
+ * else: it begins no merge of a whole index, and goes on with none. A host that
+ * holds {@link merge} off runs this meanwhile. With FTS5's automatic merging off
+ * ({@link manual}), segments otherwise gather until one ordinary write has to
+ * merge the level whole. A window that finishes its level may spend what is
+ * left of it on a merge begun. False when no level is full.
+ */
+export let thin = (
+  db: Driver,
+  fields: Field[],
+  bounds: Merging = MERGING,
+): boolean => {
+  let found = full(db, fields)
+  if (!found) return false
+  db.query(command(found.fts, 'merge', bounds.step))
   return true
 }
 

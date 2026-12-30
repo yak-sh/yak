@@ -462,6 +462,12 @@ runs inside ordinary writes, hundreds of pages at a time. `merge` then does that
 work too, so a host that calls it once keeps calling it. A store it is never
 called on keeps FTS5's own merging.
 
+A host that puts `merge` off runs `thin(db, fields, sizes?)` meanwhile. It does
+one window of merging a level that has filled with 32 segments, and starts or
+continues no merge of a whole index, though a window that finishes its level may
+spend the rest of its pages on one already begun. Without it, segments gather
+until one ordinary write has to merge the whole level.
+
 A schema installer can use `{ heal: false }` to skip the content census of
 retained indexes. Missing indexes and changed views or writers are still
 rebuilt; unchanged indexes keep their terms without reading their content:

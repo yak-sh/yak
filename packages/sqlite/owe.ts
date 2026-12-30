@@ -255,7 +255,7 @@ export let build = (
 /** What one call to {@link work} did: the work it finished or advanced, or
  * the window that failed. */
 export type Worked =
-  | { name: string; done: boolean; waits?: boolean }
+  | { name: string; done: boolean; rests?: boolean }
   | { name: string; error: unknown }
 
 /**
@@ -291,13 +291,15 @@ let DAILY = 'daily:'
  * answers whether it found any to do. One that throws is put off an hour, as
  * `chore:<name>` in `server_meta`. `ready` runs before the unit takes the write
  * lock, to read what the window will need. One that `waits` stops while upkeep is held
- * ({@link tend}); the others go on.
+ * ({@link tend}); the others go on. One that `rests`, as each that waits does,
+ * is paced by `tend`'s `rest`.
  */
 export type Chore = {
   name: string
   run: (driver: Driver) => boolean
   ready?: (driver: Driver) => void
   waits?: boolean
+  rests?: boolean
 }
 
 let CHORE = 'chore:'
@@ -338,7 +340,7 @@ let chore = (
         if (at) m.del(name)
         return c.run(driver)
       })
-      if (did) return { name, done: false, waits: c.waits }
+      if (did) return { name, done: false, rests: c.rests ?? c.waits }
     } catch (error) {
       return failed(
         driver,
@@ -492,7 +494,7 @@ export let reclaim = (
       driver,
       () => driver.query({ t: 'pragma', name: 'incremental_vacuum', arg: n }),
     )
-    return { name: RECLAIMING, done: n == past, waits: true }
+    return { name: RECLAIMING, done: n == past, rests: true }
   } catch (error) {
     return failed(
       driver,
@@ -903,7 +905,8 @@ let sleep = (ms: number, signal: AbortSignal) =>
  * chore that `waits` runs and no free pages are given back, the work that can
  * be put off for as long as anyone likes; everything else goes on.
  *
- * `rest` is the least pause, in milliseconds, after a window of that same work.
+ * `rest` is the least pause, in milliseconds, after a window of that same work
+ * and of any chore that `rests`.
  * Its windows are short but many, and one after another they can write more than
  * the disk under the file keeps up with.
  */
@@ -971,7 +974,7 @@ export let tend = async (
       opts.report?.(did.error, did.name)
     }
     let more = did && !('error' in did)
-    let least = did && 'waits' in did && did.waits ? opts.rest ?? 10 : 10
+    let least = did && 'rests' in did && did.rests ? opts.rest ?? 10 : 10
     await sleep(more ? Math.max(least, held) : idle, opts.signal)
   }
 }

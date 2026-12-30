@@ -97,6 +97,7 @@ import {
   schema as textSchema,
   search,
   split,
+  thin,
   unfound,
   unpiece,
   worded as wordFields,
@@ -1324,8 +1325,9 @@ let composed = async (
     // index holds every row, refilling in windows one that drifted. Between
     // them it makes the pieces of the texts longer than a substring index
     // holds (@yaks/fts `pieces`) and merges the indexes deletes have grown
-    // (`merge`), a window each. Only merging waits while upkeep is held; FTS5's
-    // own, which no hold reaches, is turned off first (`manual`).
+    // (`merge`), a window each. Only that merging waits while upkeep is held, and
+    // levels that fill meanwhile are merged alone (`thin`); FTS5's own, which no
+    // hold reaches, is turned off first (`manual`).
     // Beside that it moves deletions nobody is likely to ask for again to packs
     // in the byte store (@yaks/sqlite/archive).
     let upkeep: Served['upkeep'] = async (signal, report) => {
@@ -1334,6 +1336,9 @@ let composed = async (
         signal,
         full: sql.full,
         held: sql.file ? held(sql) : undefined,
+        // Merging the box's index with less rest than this brought far more
+        // and longer pool syncs (T-11628).
+        rest: 250,
         daily: text.length
           ? [{
             name: 'heal',
@@ -1345,6 +1350,12 @@ let composed = async (
           ? [
             { name: 'manual', run: (d) => manual(d, text) },
             { name: 'pieces', run: (d) => pieces(d, text, schemaDerived) },
+            {
+              name: 'thin',
+              ready: (d) => ahead(d, text, undefined, true),
+              run: (d) => thin(d, text),
+              rests: true,
+            },
             {
               name: 'merge',
               ready: (d) => ahead(d, text),

@@ -5,7 +5,7 @@ import { loadVocab } from '@yaks/vocab'
 import { col, type Driver, eq, insert, select, table, val } from '@yaks/sql'
 import { open } from '@yaks/sqlite/db'
 import { storage } from '@yaks/sqlite'
-import { adopt, ahead, heal, indexed, merge } from './mod.ts'
+import { adopt, ahead, heal, indexed, manual, merge, thin } from './mod.ts'
 
 let vocab = loadVocab([{
   $defs: {
@@ -136,4 +136,61 @@ test('ordinary writes do not merge a level at sixteen segments', () => {
 test('reading ahead finds pages of the segments a merge is reading', () => {
   ok(found.length > 1, `${found.length} segments`)
   ok(found.every((n) => Number(n) > 0), `${found}`)
+})
+
+// An index with a merge of the whole begun, then `small` writes of a segment
+// each: the segments it holds before and after `thin` runs until it has no more
+// to do, and how many windows that took.
+let thinned = (small: number) => {
+  let db = open(':memory:')
+  let store = storage(db, vocab)
+  store.install()
+  store.raise()
+  adopt(db, fields)
+  manual(db, fields)
+  let id = 0
+  let write = (n: number, length: number) => {
+    for (let i = 0; i < n; i++) {
+      let text = Array.from({ length }, letter).join('')
+      db.query(insert('entity', { id: ++id, eid: `n${id}` }))
+      db.query(insert('note', { entity: id, text }))
+    }
+  }
+  // FTS5 keeps a segment's pages from rowid `segment * 2 ** 37`.
+  let segments = () =>
+    new Set(
+      db.query(select({ cols: [col('id')], from: table('note_trigram_data') }))
+        .map((r) => Math.floor(Number(r.id) / 2 ** 37)).filter((n) => n > 0),
+    ).size
+  // A level above the lowest first, so the whole merge sits above the writes.
+  write(10, 3000)
+  windows(db, { ...sizes, least: 1e6 })
+  write(20, 3000)
+  merge(db, fields, sizes)
+  let whole = segments()
+  write(small, 300)
+  let before = segments(), took = 0
+  while (took < 1000 && thin(db, fields, sizes)) took++
+  return {
+    whole,
+    before,
+    after: segments(),
+    took,
+    left: windows(db, { ...sizes, least: 1e6 }),
+    faults: heal(db, fields, { deep: true }),
+  }
+}
+
+test('a level that fills is merged alone, leaving a merge of the whole begun', () => {
+  let { whole, before, after, took, left, faults } = thinned(40)
+  ok(took > 1, `${took} windows`)
+  ok(before > whole + 32, `${before} segments, ${whole} before the writes`)
+  equal(after, whole + 1)
+  ok(left > 5, `${left} windows left of the whole merge`)
+  equal(faults, [])
+})
+
+test('a level with room is left, and so is a merge of the whole', () => {
+  let { before, after, took } = thinned(20)
+  equal([took, after], [0, before])
 })
