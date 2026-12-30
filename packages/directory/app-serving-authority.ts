@@ -6,7 +6,11 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { type Level, type Mode, mode } from '@yaks/member'
 import { EPOCH, FENCE_WAIT } from './directory-copy.ts'
-import { PLATFORM_STORE } from '@yaks/platform/names'
+import {
+  PLATFORM_SPACE,
+  PLATFORM_STORE,
+  platformSpace,
+} from '@yaks/platform/names'
 import { ROUTE_MEMORY } from '@yaks/store/route-memory'
 import { APP_ROLES, FRIEND_READER, MADE_UP, PASSES } from '@yaks/platform/names'
 import {
@@ -188,7 +192,9 @@ export let servingAuthority = (host: Host): ServingAuthority => {
   // by their browser's visit to the app (@yaks/visits/visits `visitorRole`),
   // and one holding nothing at all by the passes the kernel checked they hold,
   // while one of them works (@yaks/member/passes): as a viewer, whose reads
-  // the passes scope.
+  // the passes scope. The platform's admin, vouched for as one, stands as an
+  // owner with no seat here, as at every tool door (@yaks/identity/admission
+  // `admin`), while they still own the platform's space.
   let recheck = async (
     req: Request,
     expired?: { space: string | null },
@@ -204,6 +210,11 @@ export let servingAuthority = (host: Host): ServingAuthority => {
     let seat = person && !itself
       ? line`|.member.person=${person}&?member|.grant.app=${at}&.grant.person=${person}&?grant`
       : line``
+    let vouchedAdmin = !!person && !itself &&
+      req.headers.get('x-yak-administrative') == '1'
+    let platform = vouchedAdmin
+      ? line`|.space.store=${PLATFORM_SPACE}&?space`
+      : line``
     let visit = edge ? line`|.entity.eid=${edge}&?visit` : line``
     let definitionAt = line`.entity.eid=${at}&?app&?published&?demo`
     let live = expired
@@ -216,9 +227,9 @@ export let servingAuthority = (host: Host): ServingAuthority => {
       }`
       : definitionAt
     // Select the authority fields without loading release or offer metadata.
-    let q = line`(${sub(live)}${sub(seat)}${
+    let q = line`(${sub(live)}${sub(seat)}${sub(platform)}${
       sub(visit)
-    })&.fields=app.space,app.access,published.name,demo.store,member.space,member.role,grant.access,visit.store,visit.adopted,trashed`
+    })&.fields=app.space,space.store,app.access,published.name,demo.store,member.space,member.role,grant.access,visit.store,visit.adopted,trashed`
     let { revision: raw, rows } = await ask(
       q,
       req.method === 'GET' ? req.signal : undefined,
@@ -237,13 +248,19 @@ export let servingAuthority = (host: Host): ServingAuthority => {
     ) {
       throw new Refused('app unavailable')
     }
-    let member = rows.find((r) => {
-      let m = r.member as Comp | undefined
-      let held = typeof m?.space == 'string'
-        ? m.space
-        : (m?.space as { eid?: string } | undefined)?.eid
-      return held == space && !!m
-    })?.member as Comp | undefined
+    let seatIn = (at: string | undefined) =>
+      rows.find((r) => {
+        let m = r.member as Comp | undefined
+        let held = typeof m?.space == 'string'
+          ? m.space
+          : (m?.space as { eid?: string } | undefined)?.eid
+        return held == at && !!m
+      })?.member as Comp | undefined
+    let member = seatIn(space)
+    let meta = vouchedAdmin
+      ? rows.find((r) => platformSpace(r.space as Comp | undefined))?.entity.eid
+      : undefined
+    let admin = !!meta && seatIn(meta)?.role == 'owner'
     let grants = rows.flatMap((r) =>
       r.grant ? [String((r.grant as Comp).access)] : []
     )
@@ -257,7 +274,7 @@ export let servingAuthority = (host: Host): ServingAuthority => {
     // The kernel authenticated the app as itself. Its standing follows
     // the app's live row, since it has no seat in its own roster.
     let standing = appStanding(
-      member?.role as Level | undefined,
+      admin ? 'owner' : member?.role as Level | undefined,
       grants,
     )
     let role = itself

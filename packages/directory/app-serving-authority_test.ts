@@ -1,6 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { servingAuthority } from './app-serving-authority.ts'
 import { EPOCH } from './directory-copy.ts'
+import { PLATFORM_SPACE } from '@yaks/platform/names'
 import { within } from '@yaks/workerd/defects'
 
 let app = '00000000-0000-4000-8000-000000000001'
@@ -42,6 +43,51 @@ test('the app retains its editor standing on recheck without a member row', asyn
   await authority.recheck(forStranger)
   equal(forApp.headers.get('x-yak-role'), 'editor')
   equal(forStranger.headers.get('x-yak-role'), null)
+})
+
+// A release sends its seed as the caller it admitted, and the store reads them
+// again when the directory moved while it ran (T-12791).
+test("the platform's admin stays an owner on recheck while they own the platform's space", async () => {
+  let ada = '00000000-0000-4000-8000-000000000003'
+  let meta = '00000000-0000-4000-8000-000000000004'
+  let recheck = async (role: string, administrative: boolean) => {
+    let store = servingAuthority({
+      read: (word) => word === 'app' ? app : null,
+      write: () => {},
+      hold: () => {},
+      copy: () => null,
+      directory: () => null,
+      now: () => 0,
+      transport: () => ({
+        fetch: () =>
+          Promise.resolve(Response.json([
+            { entity: { eid: app }, app: { access: 'open' } },
+            { entity: { eid: meta }, space: { store: PLATFORM_SPACE } },
+            {
+              entity: { eid: crypto.randomUUID() },
+              member: { space: meta, person: ada, role },
+            },
+          ], { headers: { [EPOCH]: '3' } })),
+      }),
+      vouch: () => {},
+      atomic: (run) => run(),
+      bind: () => {},
+      mode: () => {},
+    })
+    let req = new Request('https://app.test', {
+      headers: {
+        'x-yak-app': app,
+        'x-yak-person': ada,
+        'x-yak-role': 'owner',
+        ...administrative ? { 'x-yak-administrative': '1' } : {},
+      },
+    })
+    await store.recheck(req)
+    return req.headers.get('x-yak-role')
+  }
+  equal(await recheck('owner', true), 'owner')
+  equal(await recheck('editor', true), null)
+  equal(await recheck('owner', false), null)
 })
 
 test('one invocation rechecking a reader on many sockets asks the directory once', async () => {
