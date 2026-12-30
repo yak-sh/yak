@@ -66,9 +66,18 @@ export let door = async (
   if (grant.digest !== await digest(raw)) return empty(401)
   if (request.method === 'GET') {
     let cursor = new URL(request.url).searchParams.get('cursor') ?? undefined
+    // Guessing here could finish the job without the key it needed, so a job
+    // whose key cannot be looked up waits for the next poll.
+    let needsSender = async (name: string) => {
+      try {
+        return !await keys.has(name)
+      } catch (error) {
+        host.caught(error, { request: 'Resend box sender key' })
+      }
+    }
     try {
       return Response.json(
-        await queue.work(cursor, async (name) => !await keys.has(name), clock),
+        await queue.work(cursor, needsSender, clock),
         { headers: { 'cache-control': 'no-store' } },
       )
     } catch (error) {

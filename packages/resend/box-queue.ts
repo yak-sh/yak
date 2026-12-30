@@ -34,9 +34,11 @@ type Save = (
 export type Queue = {
   domains: MailDomains
   arrival: (email: string, request: Arrival) => Promise<void>
+  /** `needsSender` answers undefined when it cannot tell yet: that job stays
+   * queued for a later poll, and the rest of the page is still answered. */
   work: (
     cursor?: string,
-    needsSender?: (name: string) => Promise<boolean>,
+    needsSender?: (name: string) => Promise<boolean | undefined>,
     time?: Clock,
   ) => Promise<Page>
   complete: (
@@ -166,7 +168,7 @@ export let queue = (
 
   let work = async (
     cursor?: string,
-    needsSender?: (name: string) => Promise<boolean>,
+    needsSender?: (name: string) => Promise<boolean | undefined>,
     time: Clock = system,
   ) => {
     // Answer before the front Worker resends an unanswered GET at 5 seconds.
@@ -189,12 +191,10 @@ export let queue = (
           })
           if (signal.aborted || !entry || (entry.after ?? 0) > now()) return
           let { job } = entry
-          let item: Work = {
-            id: key.slice(jobs.length),
-            job,
-            ...needsSender && 'name' in job && job.op !== 'remove'
-              ? { sender: await needsSender(job.name) }
-              : {},
+          let item: Work = { id: key.slice(jobs.length), job }
+          if (needsSender && 'name' in job && job.op !== 'remove') {
+            item.sender = await needsSender(job.name)
+            if (item.sender === undefined) return
           }
           if (!signal.aborted) ready[index] = item
         })),
