@@ -37,15 +37,17 @@ import {
   type Shared,
 } from './kept.ts'
 import { type Cache, cached } from './grow-cache.ts'
+import { type Mark, marksOf } from './wayside.ts'
 import ground from './ground-vocab.json' with { type: 'json' }
 
 /** What the page asks of a worker: one chunk, grown at a voxel edge, with
  * its small things or without; or a chart of the square `size` metres on a
- * side from (x, z), a pixel every `m` metres. */
+ * side from (x, z), a pixel every `m` metres; or a land's landmarks. */
 export type Ask =
   | { voxel: number; ci: number; ck: number; small: boolean; fine?: boolean }
   | { chart: [number, number, number]; m: number }
   | { fog: [number, number, number]; visited: string[] }
+  | { marks: string }
   | { template: [string, number, number, boolean] }
 
 /** What a worker answers: the chunk or the chart asked for. */
@@ -54,6 +56,7 @@ export type Answer = {
   px?: Uint8ClampedArray<ArrayBuffer>
   fog?: Uint8ClampedArray<ArrayBuffer>
   template?: Packed
+  marks?: Mark[]
   /** what it had to work out that the page did not hold */
   made?: Rows
   warning?: string
@@ -217,6 +220,14 @@ answer<Ask, Answer>({
     if ('template' in a) {
       let template = pack(model(...a.template))
       return [{ template }, buffers(template)]
+    }
+    if ('marks' in a) {
+      let look = (): Reply<Answer> => {
+        let v = vale(), marks = marksOf(v, a.marks)
+        forget(v)
+        return [{ marks, ...page && { made: news() } }, []]
+      }
+      return page ? withCache(page, () => Promise.resolve(look())) : look()
     }
     if ('chart' in a) {
       let from = page

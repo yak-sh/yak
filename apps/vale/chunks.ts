@@ -14,6 +14,7 @@ import { KINDS, model } from './props.ts'
 import { type Natural, naturalAt } from './nature.ts'
 import { off, propAt, spacer, step, type Stood, thingAt } from './stand.ts'
 import { CHUNK, decor, foundation, standAt, type Vale } from './terrain.ts'
+import { waysideIn } from './wayside.ts'
 
 /** A chunk, `ci` across and `ck` down: what casts shadows, and its small
  * things, or null when it has none or none were asked for; and its ground,
@@ -22,6 +23,8 @@ export type Chunk = {
   ci: number
   ck: number
   grass?: Bit[]
+  /** the road's landmarks, where they stand in this chunk (wayside.ts) */
+  wayside?: { hard: Bit[]; lush: Bit[] }
   solid: Packed
   roof: Packed | null
   small: Packed | null
@@ -164,6 +167,7 @@ export let chunk = (
     ci,
     ck,
     grass,
+    wayside: waysideIn(v, ci, ck, small),
     solid: pack(solid),
     roof: roof.idx.length ? pack(roof) : null,
     small: bits.idx.length ? pack(bits) : null,

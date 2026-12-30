@@ -27,6 +27,7 @@ import {
   installThemeDesigns,
   vale,
 } from './terrain.ts'
+import type { Mark } from './wayside.ts'
 
 // How many workers mesh at once.
 export let capacity = globalThis.matchMedia?.('(pointer: coarse)').matches
@@ -146,6 +147,14 @@ export let meshed = async (
     }).catch(reportError)
   }
   return drawn
+}
+
+/** A land's landmarks (wayside.ts), worked out off the page. */
+export let marked = async (land: string): Promise<Mark[]> => {
+  let version = chartVersion
+  let a = await workers.ask({ marks: land })
+  keepMade(a, version)
+  return a.marks ?? []
 }
 
 /** A model meshed off the page, sent once for each visible shape. */

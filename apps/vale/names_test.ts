@@ -27,7 +27,7 @@ test('a name the store adds, changes or drops answers the next lookup', async ()
     timer: () => {},
   })
   try {
-    let opening = page.names()
+    let opening = page.designs([{ name: 'alias', also: ['key'] }])
     socket.emit('open')
     let asks = socket.sent as { id: string; subscribe?: string }[]
     let { id } = asks.find((a) => a.subscribe?.includes('.alias'))!

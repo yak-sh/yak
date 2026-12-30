@@ -46,6 +46,8 @@ import {
   soft,
 } from '@yaks/voxel/three'
 import { willowRow } from './willow-row.ts'
+import { CUED, type Mark, wholly } from './wayside.ts'
+import { vista } from './vista.ts'
 import { day } from './day.ts'
 import { streamer } from '@yaks/voxel/stream'
 import {
@@ -73,6 +75,8 @@ export type Mesher = {
     turn: number,
     near: boolean,
   ) => Promise<Packed>
+  /** a land's landmarks, for those seen past the haze */
+  marks?: (land: string) => Promise<Mark[]>
 }
 
 export type World = {
@@ -97,6 +101,9 @@ export type World = {
     dt?: number,
     foes?: THREE.Vector4[],
   ) => void
+  /** how far the view should tip toward a landmark ahead, 0 to 1, with the
+   * camera looking from `yaw` round the focus */
+  glance: (yaw: number) => number
   /** swing each door open while someone in `near` is near it */
   swing: (near: Vec[], dt: number) => void
   /** once every chunk within FIRST of the focus is drawn, at any detail */
@@ -224,6 +231,9 @@ export let world = (
   })
   let blades = fine ? soft({ sway: true, speckle: 0 }) : null
   let row = fine ? willowRow(scene, v, phone) : null
+  // The landmarks along the road, near and past the haze.
+  let mark = soft({ sway: true, see: true, speckle: 0 })
+  let beyond = vista(scene, () => mesh.marks?.(CUED) ?? Promise.resolve([]))
   let caveRoof = soft({ speckle: 0.1, see: true })
   type Render = {
     buildings: ReturnType<typeof instances>
@@ -262,6 +272,7 @@ export let world = (
     roof: THREE.Mesh | null
     grass: THREE.InstancedMesh | null
     small: THREE.Mesh | null
+    marks: THREE.InstancedMesh[]
     lamps: Lamp[]
     glows: Glow[]
     doors: Hung
@@ -353,6 +364,11 @@ export let world = (
       d.grass.geometry.dispose()
       d.grass.dispose()
     }
+    for (let m of d.marks) {
+      scene.remove(m)
+      m.geometry.dispose()
+      m.dispose()
+    }
     d.render.buildings.drop(d.key)
     props = null
     if (!keeps) {
@@ -391,6 +407,15 @@ export let world = (
         grass.receiveShadow = true
         scene.add(grass)
       }
+      let marks = (['hard', 'lush'] as const).flatMap((part) => {
+        let bits = c.wayside?.[part]
+        if (!bits?.length) return []
+        let m = scatter(bits, mark)
+        m.castShadow = part == 'hard'
+        m.receiveShadow = true
+        scene.add(m)
+        return [m]
+      })
       if (was) drop(was, keeps)
       prepared.draw(k)
       solid.castShadow = true
@@ -409,6 +434,7 @@ export let world = (
         roof,
         grass,
         small,
+        marks,
         lamps: lamps ?? lampsOf(glows),
         glows,
         doors: hung ?? doorsOf(r, c.ci, c.ck),
@@ -536,6 +562,8 @@ export let world = (
     see: (from, feet, tall, dt = 1 / 60, foes = []) => {
       sight(ground, from, feet, tall, foes)
       sight(caveRoof, from, feet, tall, foes)
+      sight(mark, from, feet, tall, foes)
+      beyond.see(from, fog)
       let ceiling = roofOver(v, feet.x, feet.y + 0.5, feet.z)
       cut(
         caveRoof,
@@ -570,6 +598,7 @@ export let world = (
       cut(ground, boxes)
       row?.see(from, feet, tall, foes, boxes)
     },
+    glance: (yaw) => beyond.glance(focus.x, focus.z, yaw),
     swing: (near, dt) => {
       for (let d of chunks.drawn()) d.doors.swing(near, dt)
     },
@@ -579,10 +608,12 @@ export let world = (
     },
     refresh: (affects, kinds) => {
       if (gone) return
+      beyond.refresh()
       if (affects) {
         row?.refresh()
         render.buildings.invalidate(kinds ?? new Set())
-        chunks.refresh((ci, ck, d) => affects(ci, ck, d?.regions))
+        let stale = wholly(affects)
+        chunks.refresh((ci, ck, d) => stale(ci, ck, d?.regions))
       } else {
         row?.refresh()
         let old = render
@@ -595,6 +626,7 @@ export let world = (
       if (gone) return
       gone = true
       row?.dispose()
+      beyond.dispose()
       chunks.dispose()
       sky.dispose()
       render.hanging.dispose()
@@ -610,6 +642,7 @@ export let world = (
       geometries.add(lampBox)
       if (blades) materials.add(blades)
       materials.add(ground)
+      materials.add(mark)
       materials.add(caveRoof)
       for (let g of geometries) g.dispose()
       for (let m of materials) m.dispose()
@@ -635,6 +668,8 @@ export let world = (
         breeze(blades, t)
         night(blades, dark)
       }
+      breeze(mark, t)
+      night(mark, dark)
       night(ground, dark)
       night(caveRoof, dark)
       if (row) {

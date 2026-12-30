@@ -47,6 +47,7 @@ import { bits, overlay } from '@yaks/stage/fx'
 import { glyphText } from './glyphs.ts'
 import {
   capacity,
+  marked,
   meshed,
   template,
   useBuildingDesigns,
@@ -267,6 +268,7 @@ let w = world(
     capacity,
     chunk: (ci, ck, lod) => meshed(VOX * COARSER[lod], ci, ck, lod == 0, fine),
     template,
+    marks: marked,
   },
   phone,
   fine,
@@ -426,6 +428,10 @@ let helperView = companionView(w.scene, glass)
 let bounty = nodes(w.scene, v, marks, glow, phone)
 let pins = papers(w.scene, v, marks, phone)
 
+// The tilt the camera starts at, and how far it has eased from it toward a
+// landmark down the road (vista.ts). A tilt the player chose is left alone.
+let resting = NaN, tipped = 0
+let GLANCE = 0.24
 // The camera (cam.ts) follows the hero.
 let cam: Cam = {
   yaw: 0,
@@ -557,7 +563,7 @@ let begin = async (
     preview = null
     playing = true
     cam.yaw = 0
-    cam.pitch = innerWidth < innerHeight ? 0.6 : 0.42
+    cam.pitch = resting = innerWidth < innerHeight ? 0.6 : 0.42
     cam.dist = phone ? 11 : 9.5
     // The camera starts behind the hero, wherever they stand.
     cam.x = NaN
@@ -1390,6 +1396,10 @@ let loop = frameLoop((t, dt, elapsed) => {
   // upper floors too (soft.ts).
   feet.set(cam.x, cam.y, cam.z)
   let home = within(v, feet.x, feet.y, feet.z)
+  let tilt = cam.pitch
+  let toward = playing && tilt == resting ? w.glance(cam.yaw) : 0
+  tipped += (toward - tipped) * (1 - Math.exp(-dt * 1.6))
+  if (tilt > GLANCE) cam.pitch = tilt + (GLANCE - tilt) * tipped
   aim(
     cam,
     camera,
@@ -1401,6 +1411,7 @@ let loop = frameLoop((t, dt, elapsed) => {
     dt,
     home ? 0.85 : 0,
   )
+  cam.pitch = tilt
   let foes = (last?.mobs ?? []).filter((m) => m.aim && !m.down && m.near < 8)
     .sort((a, b) => a.near - b.near).slice(0, FOES).map((m) => {
       let size = sizeOf(m.beast)
