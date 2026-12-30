@@ -5,10 +5,14 @@ import { type Bundle, derivedEid } from '@yaks/graph'
 /** The rows of the letter `title` about `about`. Without `send` it is kept for
  * inspection and no delivery is asked for (a sandbox or preview seller). */
 export let letter = (
-  { about, from, to, title, body, send }: {
+  { about, name, from, to, reply, title, body, send }: {
     about: string
+    /** The name it is from, beside the address. */
+    name?: string
     from: string
     to: string
+    /** Where an answer goes, when not to `from`. */
+    reply?: string
     title: string
     body: string
     send: boolean
@@ -22,7 +26,12 @@ export let letter = (
         eid: derivedEid(JSON.stringify(['book letter', about, title])),
       },
       doc: { title, body },
-      mail: { from, target: about },
+      mail: {
+        ...name && { name },
+        from,
+        ...reply && { reply_address: reply },
+        target: about,
+      },
       ...send && { deliver: { to: address } },
     },
   ]

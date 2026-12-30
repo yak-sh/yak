@@ -288,6 +288,7 @@ test('a private PrintBound storefront prepares a book and fulfills only its buye
         country_code: 'US',
         postcode: '10001',
         phone_number: '5555555555',
+        email: 'ana@example.com',
       },
     },
   )
@@ -309,9 +310,11 @@ test('a private PrintBound storefront prepares a book and fulfills only its buye
     ;({ status } = await post<{ status: string }>('studio/progress', { id }))
   }
   assertEquals(status, 'shipped')
-  // The seller hears of the shipment from their own inbox (2026-12-22).
+  // The buyer hears of the shipment once, and the seller keeps a record.
   let letters = await read<{ doc?: { title: string } }>('.mail&?doc')
-  assert(letters.some((l) => l.doc?.title.startsWith('Shipped: ')))
+  let titled = (words: string) =>
+    letters.filter((l) => l.doc?.title.includes(words)).length
+  assertEquals([titled('is on its way'), titled('Shipped: ')], [1, 1])
   assertEquals(
     (await ask(`receipt?order=${receipt.id}`, customer)).status,
     200,

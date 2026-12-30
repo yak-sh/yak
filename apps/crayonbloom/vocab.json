@@ -769,6 +769,10 @@
             "phone_number": {
               "type": "string",
               "description": "For the carrier"
+            },
+            "email": {
+              "type": "string",
+              "description": "Where to send the tracking link when it ships, if not to the email given at checkout. Give it when ordering for someone else who should hear, and never guess one."
             }
           },
           "required": [

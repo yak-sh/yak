@@ -22,6 +22,8 @@ export type Address = {
   country_code: string
   postcode: string
   phone_number: string
+  /** Where the tracking link goes when the book ships, when that is not the
+   * email given at checkout. */
   email?: string
 }
 
@@ -295,6 +297,9 @@ export let validPrint = (input: Print): Print => {
     throw new InputError(
       'Enter the full shipping address and a phone number.',
     )
+  }
+  if (a.email && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(a.email)) {
+    throw new InputError('Enter a valid email address for shipping news.')
   }
   return { ...input, address: fit(a) }
 }

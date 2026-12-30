@@ -6,7 +6,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { Options } from '@yaks/outside'
 import { type Quote, type QuoteReceipt } from '@yaks/host/payments'
 import { type Order, type Review } from './fulfillment.ts'
-import { letter } from './letter.ts'
+import { shipment } from './shipment.ts'
 import {
   type Arrival,
   type Cost,
@@ -91,6 +91,7 @@ type Sale = {
     intent: string
     total_cents: number
     currency: string
+    email?: string
     status: string
     shipping_cents?: number
     shipping_level?: string
@@ -574,23 +575,20 @@ export let runtime = async (
         `.entity.eid=${order.print_order.quote}&?print_quote`,
       )
       let arrival = receipt.arrival ?? row?.print_quote?.arrival
-      let { title, quantity, address } = order.print_order.print
-      return letter({
-        about: order.entity.eid,
-        from: settings.contact!,
-        to: settings.contact!,
-        title: `Shipped: “${title}” to ${address.name}`,
-        body: [
-          `${quantity} ${quantity === 1 ? 'copy' : 'copies'} of “${title}” ` +
-          `shipped to ${address.name} in ${address.city}.`,
-          ...receipt.tracking.length
-            ? receipt.tracking.map((url) => `Tracking: ${url}`)
-            : ['The printer gave no tracking link.'],
-          arrival
-            ? `Estimated arrival: ${arrival.earliest} to ${arrival.latest}.`
-            : 'No estimated arrival.',
-          `Order ${order.entity.eid}.`,
-        ].join('\n\n'),
+      // The email given for shipping news, else the one the buyer paid with.
+      // One paid from the shop's own address was placed for someone unnamed.
+      let email = order.print_order.print.address.email ||
+        (await sale(graph, order))?.order.email
+      let buyer = email?.toLowerCase() === settings.contact.toLowerCase()
+        ? undefined
+        : email
+      return shipment(order, {
+        shop: seller.name,
+        contact: settings.contact,
+        buyer,
+        tracking: receipt.tracking,
+        arrival,
+        now: now(),
         send: !preview && !settings.sandbox,
       })
     },

@@ -75,6 +75,25 @@ let day = (iso: string) =>
 let span = ({ earliest, latest }: Dates) =>
   earliest === latest ? day(earliest) : `${day(earliest)} to ${day(latest)}`
 
+/// arriving({ earliest: '2026-12-23', latest: '2026-12-28' }, '2026-12-29T19:16:16Z') -> undefined
+/// arriving({ earliest: '2026-12-23', latest: '2026-12-30' }, '2026-12-29T19:16:16Z') -> undefined
+/// arriving({ earliest: '2026-12-23', latest: '2027-01-02' }, '2026-12-29T19:16:16Z') -> 'by Sat, Jan 2'
+/// arriving({ earliest: '2026-12-31', latest: '2027-01-02' }, '2026-12-29T19:16:16Z') -> 'Thu, Dec 31 to Sat, Jan 2'
+/** When a book that ships at `now` should arrive, or nothing once the
+ * estimate has passed or ends by tomorrow: a book that has only just left
+ * will not keep it. */
+export let arriving = (
+  arrival: Dates | undefined,
+  now: string,
+): string | undefined => {
+  let tomorrow = new Date(Date.parse(now) + 86_400_000).toISOString()
+    .slice(0, 10)
+  if (!arrival || arrival.latest <= tomorrow) return
+  return arrival.earliest < tomorrow
+    ? `by ${day(arrival.latest)}`
+    : span(arrival)
+}
+
 /** The printer's estimates for an order, each a label and its days: when the
  * book ships, until it has, and when it arrives. A book arrives no earlier
  * than it ships, so delivery days before the first ship date are left out.

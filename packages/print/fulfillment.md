@@ -72,11 +72,17 @@ An external refund or dispute blocks a new print submission. Already accepted
 print jobs remain observable, cancellable and refundable as merchant
 obligations.
 
-The write that first records a job as `SHIPPED` also writes one letter to
-`print_service.contact`, from that same address, with the recipient, the
-tracking links and the estimated arrival (the job's, else the quote's). That is
-how the seller's operator hears of every shipment; a sandbox or preview seller
-keeps the letter without sending it.
+The write that first records a job as `SHIPPED` also writes two letters
+(`shipment.ts`), both from `print_service.contact`. The buyer's, in the shop's
+name, has the tracking link. It goes to the order's `print.address.email` when
+the quote was given one, else to the email the buyer paid with. When you order a
+book for someone else, give their email in the quote's `address`, or the
+tracking link goes to you. The seller's copy goes to `print_service.contact` as
+a record, with a no-reply address so it opens no task; when the order has no
+email at all, that copy asks for someone to tell the buyer. The estimated
+arrival (the job's, else the quote's) is left out once it has passed or ends by
+the next day. A sandbox or preview seller keeps the letters without sending
+them.
 
 The job's `estimated_shipping_dates` are kept on `print_receipt` as Lulu gives
 them: `dispatch{earliest, latest}`, when it leaves the printer, and

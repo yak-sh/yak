@@ -78,7 +78,7 @@ export type Fulfillment = {
   authorize: (order: Order) => Promise<boolean>
   review: (order: Order) => Promise<Review>
   printer: Printer
-  /** The rows that tell the seller this order's books shipped. */
+  /** The rows that tell the buyer and the seller this order's books shipped. */
   shipped: (order: Order, receipt: Receipt) => Promise<Bundle[]>
   assets: (document: Manifest) => Promise<Files>
   refund: (order: Order, reference: string) => Promise<{ id: string } | null>
@@ -157,7 +157,7 @@ let received = async (
     same(previous.arrival, value.arrival)
   ) return order
   let print_receipt = { ...value, observed: ports.now() }
-  // The seller hears of a shipment in the write that records it: the order's
+  // The buyer and seller hear of a shipment in the write that records it: the order's
   // steps end there, so a letter written afterwards could be lost for good.
   let news = value.status === 'SHIPPED' && previous?.status !== 'SHIPPED'
     ? await ports.shipped(order, value)
