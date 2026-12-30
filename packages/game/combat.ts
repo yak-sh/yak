@@ -1,5 +1,7 @@
 // Combat over values: games supply their critical-hit and armour tuning;
 // health is a ledger scoped to one target and one life.
+import { granted, type Token } from './status.ts'
+
 export type BlowRules = {
   sure: boolean
   luck: number
@@ -54,3 +56,41 @@ export let hpOf = (
   for (let d of dealt) if (d.foe == eid && d.life == life) n += d.dmg
   return Math.max(0, most - n)
 }
+
+/** One raised guard; `id` names the cast that raised it. */
+export type Guard = {
+  id: string
+  holder: string
+  life: number
+  from: number
+  until: number
+}
+
+/** Whether a guard was up when a bite landed: from the moment it is raised,
+ * and no longer at the moment it drops. */
+export let guarded = (
+  g: Guard,
+  bite: { holder: string; life: number; at: number },
+): boolean =>
+  g.holder == bite.holder && g.life == bite.life &&
+  g.from <= bite.at && bite.at < g.until
+
+/** A guarded bite earns the guard's one token, lasting `ms` from the bite
+ * itself, however late the frame that sees it. */
+export let countered = <K extends string>(
+  held: Token<K>[],
+  g: Guard,
+  bite: { holder: string; life: number; at: number },
+  kind: K,
+  ms: number,
+): Token<K>[] =>
+  guarded(g, bite)
+    ? granted(held, {
+      id: g.id,
+      holder: g.holder,
+      life: g.life,
+      kind,
+      from: bite.at,
+      until: bite.at + ms,
+    })
+    : held

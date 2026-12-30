@@ -98,3 +98,61 @@ export let refreshed = <K extends string, S extends string>(
     : next
   return [...held.filter((s) => s.id != next.id), keep]
 }
+
+/** One charge its holder may spend. `id` names what earned it, so one source
+ * earns one token; `cast` is the cast that spent it. */
+export type Token<K extends string = string> = {
+  id: string
+  holder: string
+  life: number
+  kind: K
+  from: number
+  until: number
+  cast?: string
+}
+
+/** A hit on one victim: who cast it, which cast, and when it landed. */
+export type TokenHit<K extends string = string> = {
+  holder: string
+  life: number
+  kind: K
+  cast: string
+  at: number
+}
+
+let alike = (
+  a: { holder: string; life: number; kind: string },
+  b: { holder: string; life: number; kind: string },
+) => a.holder == b.holder && a.life == b.life && a.kind == b.kind
+
+/** Hold one unspent token of a kind. Its source earns it once, at the earliest
+ * moment reported in any order. The last spent token stays, so a cast still
+ * landing keeps its charge and takes no other. */
+export let granted = <K extends string>(
+  held: Token<K>[],
+  next: Token<K>,
+): Token<K>[] => {
+  let mine = held.filter((t) => alike(t, next))
+  let prior = mine.find((t) => t.id == next.id)
+  if (prior && (prior.cast != null || prior.from <= next.from)) return held
+  let last = mine.findLast((t) => t.cast != null)
+  return [...held.filter((t) => !alike(t, next) || t == last), next]
+}
+
+/** Spend a ready token on the first victim a cast hits. The cast's other
+ * victims get the same token back, even past its expiry. A miss reports no
+ * hit, so it spends nothing. */
+export let spent = <K extends string>(
+  held: Token<K>[],
+  hit: TokenHit<K>,
+): { held: Token<K>[]; token?: Token<K> } => {
+  let mine = held.filter((t) => alike(t, hit))
+  let prior = mine.find((t) => t.cast == hit.cast)
+  if (prior) return { held, token: prior }
+  let ready = mine.find((t) =>
+    t.cast == null && t.from <= hit.at && hit.at < t.until
+  )
+  if (!ready) return { held }
+  let token = { ...ready, cast: hit.cast }
+  return { held: held.map((t) => t == ready ? token : t), token }
+}

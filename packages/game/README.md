@@ -387,6 +387,28 @@ damage floor. `fallOf` collapses duplicate falls in a respawn window; `hpOf`
 sums only damage to the requested target and life. The game owns the ledger and
 supplies its rows; no graph is read here.
 
+A **token** is one charge its holder may spend before it expires (`Token`).
+`countered` earns one when a bite lands inside a raised guard, and `spent` uses
+it on the next hit of the same kind. One guard earns one token however many
+bites land, and tokens of a kind do not stack. One cast spends one token and
+every victim of that cast gets it, so pass the same `cast` for each. Call
+`spent` only for victims hit: a miss leaves the token ready. Times are when the
+bite or hit landed, not when the frame saw it.
+
+```ts
+import { countered, spent } from '@yaks/game'
+import { equal } from '@yaks/testing'
+
+let guard = { id: 'brace-1', holder: 'ana', life: 0, from: 1000, until: 1500 }
+let bite = { holder: 'ana', life: 0, at: 1200 }
+let held = countered([], guard, bite, 'counter', 1600)
+let hit = { holder: 'ana', life: 0, kind: 'counter', cast: 'bell-1', at: 1800 }
+let wolf = spent(held, hit)
+let boar = spent(wolf.held, hit)
+equal([wolf.token?.id, boar.token?.id], ['brace-1', 'brace-1'])
+equal(spent(boar.held, { ...hit, cast: 'bell-2' }).token, undefined)
+```
+
 ```ts
 import { blow, fallOf, hpOf, through } from '@yaks/game'
 import { equal } from '@yaks/testing'
