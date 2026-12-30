@@ -238,3 +238,19 @@ export let skyOf = (
     },
   }
 }
+
+/** Short horizontal strokes on a water plane. Pass world xz, seconds and
+ * the view distance to ripple; mix the result toward the sky's sheen. */
+export let ripples: string = /* glsl */ `
+float ripple(vec2 point, float seconds, float depth) {
+  vec2 p = point * vec2(.56, 6.);
+  p.x += .28 * sin(floor(p.y) * 3. + seconds * .8);
+  vec2 id = floor(p);
+  vec3 s = fract(id.xyx * vec3(.1031,.1030,.0973));
+  s += dot(s,s.yzx+33.33);
+  float seed = fract((s.x+s.y)*s.z);
+  vec2 edge = abs(fract(p)-.5);
+  float crest = smoothstep(.64,1.,sin(seconds * 1.65 + seed * 40.));
+  return crest * (1. - smoothstep(.3,.45, max(edge.x, edge.y * 1.6)))
+    * (1. - smoothstep(8.,28.,depth));
+}`

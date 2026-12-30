@@ -56,9 +56,27 @@ export let geometry = (p: Packed): THREE.BufferGeometry => {
   return g
 }
 
+/** As geometry, with four bytes rather than twelve for the widths and
+ * voxel size. Positions (including shared edges) and colours stay exact.
+ * Count the new widths instead of the packed ones before releasing arrays. */
+export let compact = (p: Packed): THREE.BufferGeometry => {
+  let g = geometry(p)
+  let a = new Uint8Array(p.bw.length / 3 * 4)
+  for (let i = 0, j = 0; i < p.bw.length; i += 3, j += 4) {
+    let cell = Math.round(p.bw[i + 2] * 4096)
+    if (!(cell > 0 && cell < 254 * 256)) return g
+    a[j] = Math.round(p.bw[i] * 510)
+    a[j + 1] = Math.round(p.bw[i + 1] * 510)
+    a[j + 2] = cell & 255
+    a[j + 3] = 2 + (cell >> 8)
+  }
+  g.setAttribute('bw', new THREE.BufferAttribute(a, 4))
+  return g
+}
+
 let VERTEX_PARS = /* glsl */ `
 attribute vec4 edge;
-attribute vec3 bw;
+attribute vec4 bw;
 #ifdef SWAY
 attribute vec4 sway;
 uniform float clock;
@@ -85,7 +103,7 @@ vec4 worldAt = vec4(transformed, 1.);
   worldAt = instanceMatrix * worldAt;
 #endif
 #ifdef SWAY
-  vec3 blown = vec3(sway.x * sin(clock * 1.7 + worldAt.x * .9 + worldAt.z), 0., 0.);
+  vec3 blown = vec3(sway.x * (position.y + .5) * sin(clock * 2.4 + worldAt.x * 1.2 + worldAt.z), 0., 0.);
   worldAt.xyz += blown;
 #endif
 vAt = (modelMatrix * worldAt).xyz;
@@ -93,7 +111,11 @@ vFace = edge.xy;
 vMaterial = edge.w;
 vWarmth = floor(edge.z / 16.) / 15.;
 vRim = mod(floor(edge.z / vec4(1., 2., 4., 8.)), 2.);
-vBw = bw.xy;
+// A three-component attribute arrives with w = 1. Compact faces store
+// their cell in 4096ths of a metre, with the high byte offset by two.
+bool compactFace = bw.w >= 2.;
+vBw = compactFace ? bw.xy / 510. : bw.xy;
+float unitSize = compactFace ? (bw.z + (bw.w - 2.) * 256.) / 4096. : bw.z;
 // The face's own axes, from its normal as it was meshed, turned as the mesh
 // is turned: by its instance, or by the bone that carries it.
 vec3 an = abs(normal);
@@ -109,7 +131,7 @@ vec3 tv = an.y > .5 ? vec3(0., 0., 1.) : vec3(0., 1., 0.);
 #endif
 vTu = normalize(normalMatrix * tu);
 vTv = normalize(normalMatrix * tv);
-vCell = (position - normal * (bw.z * .5)) / bw.z;
+vCell = position / unitSize - normal * .5;
 `
 
 // three's project_vertex, but for the world before the view.
@@ -145,8 +167,15 @@ uniform float seeTall;
 uniform vec4 seeFoes[FOES];
 uniform vec4 cutLo[CUTS];
 uniform vec3 cutHi[CUTS];
+#ifdef GRAIN
+float fleck(vec3 q){
+ vec3 p=fract(floor(q)*vec3(.1031,.1030,.0973));
+ p+=dot(p,p.yzx+33.33);
+ return fract((p.x+p.y)*p.z)-.5;
+}
+#endif
 float edge(float flag, float d, float w) {
-  return flag * (1. - smoothstep(0., w, d));
+  return flag * (1. - smoothstep(0., max(w, 1e-5), d));
 }
 float b2(vec2 p) {
   float x = mod(p.x, 2.), y = mod(p.y, 2.);
@@ -215,6 +244,12 @@ float rounded = max(max(r0, r1), max(r2, r3));
 vec3 cellOf = floor(vCell + 1e-3);
 float speck = fract(sin(dot(cellOf, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 diffuseColor.rgb *= 1. + speckle * (speck - .5);
+#ifdef GRAIN
+  // World-space flecks stay put across chunk boundaries and detail swaps.
+  vec3 grainCell = (vAt + .001) / .055;
+  float fade = (1. - smoothstep(.5, 2., length(fwidth(grainCell)))) * step(1.5, vMaterial);
+  diffuseColor.rgb *= 1. + fade * (.31 * fleck(grainCell) + .19 * fleck(grainCell * .41));
+#endif
 diffuseColor.rgb *= 1. + .14 * rounded;
 diffuseColor.rgb = mix(diffuseColor.rgb, flash, flashing);
 `
@@ -233,7 +268,7 @@ uniform float clock;
 float through() {
   float k = leafy.w * (1. - smoothstep(leafy.z * .6, leafy.z, distance(vAt.xz, leafy.xy)));
   if (k <= 0.) return 1.;
-  float s = vAt.x - .67 * vAt.y + sin(clock * .5 + vAt.z) * .16;
+  float s = vAt.x - .67 * vAt.y + sin(clock * .7 + vAt.z) * .22;
   float t = vAt.z - .52 * vAt.y;
   float leaf = sin(s * 2.1 + sin(t * 3.4)) + sin(t * 2.6 + s) + sin(s * 5. - t * 4.3) * .5;
   return mix(1., mix(.3, 1.35, smoothstep(-.1, 1.1, leaf)), k);
@@ -303,6 +338,7 @@ export let soft = (
     opacity?: number
     see?: boolean
     sway?: boolean
+    grain?: boolean
     dapple?: boolean
   } = {},
 ): THREE.MeshLambertMaterial => {
@@ -333,6 +369,7 @@ export let soft = (
     FOES,
     ...opts.see ? { SEE: '' } : {},
     ...opts.sway ? { SWAY: '' } : {},
+    ...opts.grain ? { GRAIN: '' } : {},
     ...opts.dapple ? { DAPPLE: '' } : {},
   }
   m.onBeforeCompile = (s) => {
@@ -378,7 +415,13 @@ export let soft = (
       )
   }
   m.customProgramCacheKey = () =>
-    ['soft', opts.see && 'see', opts.sway && 'sway', opts.dapple && 'dapple']
+    [
+      'soft',
+      opts.grain && 'grain',
+      opts.see && 'see',
+      opts.sway && 'sway',
+      opts.dapple && 'dapple',
+    ]
       .filter(Boolean).join('-')
   return m
 }

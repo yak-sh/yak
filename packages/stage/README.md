@@ -115,6 +115,9 @@ equal(eased, ['pixels'])
 
 ## A sky
 
+`ripples` from `/sky` is a GLSL snippet for water shaders. Mix the water color
+toward the reflected sky by `ripple(world.xz, seconds, distanceToCamera)`.
+
 `skyOf(scene, { looks, ground, haze })`, from `/sky`, puts an open sky over a
 scene: a dome with the sun and, at night, stars, the sun that casts the shadows,
 the light the sky and ground give back, and the haze the distance fades into.

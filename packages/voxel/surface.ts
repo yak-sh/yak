@@ -34,10 +34,8 @@ export type Skin = {
 // A face no corner of which is shaded.
 let OPEN: [number, number, number, number] = [3, 3, 3, 3]
 // How far a chunk's skirt hangs below the lower of its edge and the ground
-// beyond, in metres: past the most two details of one hill part by; and how
-// far under that ground it starts.
+// beyond, in metres: past the most two details of one hill part by.
 let SKIRT = 3
-let TUCK = 0.02
 let UP = [0, 1, 0, 0]
 
 // A colour, drifted by the column's hue: lusher or drier by a little.
@@ -263,36 +261,51 @@ export let groundMesh = (p: Patch, skin: Skin, o: Out, roof = o): Out => {
       )
     }
   }
-  // On the chunk's edge, the skirt: one quad from just under the lower of
-  // the column and the ground past it, so it never shows along the ground's
-  // own edge, down past where a coarser neighbour's ground could lie. It is
-  // coloured and lit as the column's top, so what shows of it through a crack
-  // is the ground.
-  let skirt = (
-    i: number,
-    k: number,
-    [x, z, axis, sign]: [number, number, number, number],
-    lo: number,
-  ) => {
-    let c = colour(i, k)
-    let into = upper(i, k)
-    let depth = B(i, k) ? 0.5 : SKIRT
-    let edge = B(i, k) ? H(i, k) : lo
-    quad(
-      into,
-      [x * V, edge * V - depth, z * V],
-      axis,
-      V,
-      depth - TUCK,
-      sign,
-      [...c, ...c, ...c, ...c],
-      [0, 0, 0, 0],
-      round,
-      OPEN,
-      V,
-    )
-    into.nrm.splice(-16, 16, ...UP, ...UP, ...UP, ...UP)
+  // A skirt begins exactly at the bottom of the exposed face. Tucking it
+  // below that face leaves daylight when the next chunk is a coarser step
+  // down. A level run shares a single skirt, lit like the land above it.
+  let hem = (si: number, sk: number, axis: number, sign: number) => {
+    let edge = (n: number) => {
+      let i = si ? (si < 0 ? 0 : C - 1) : n
+      let k = sk ? (sk < 0 ? 0 : C - 1) : n
+      let h = H(i, k), other = H(i + si, k + sk)
+      let bridge = B(i, k)
+      let top = bridge || other == NONE ? h : Math.min(h, other)
+      return { i, k, h, top, bridge, into: upper(i, k) }
+    }
+    for (let n = 0; n < C;) {
+      let a = edge(n++), b = a
+      if (a.h == NONE) continue
+      while (n < C) {
+        let next = edge(n)
+        if (
+          next.h == NONE || next.top != a.top || next.bridge != a.bridge ||
+          next.into != a.into ||
+          p.top[next.i + next.k * C] != p.top[a.i + a.k * C]
+        ) break
+        b = next
+        n++
+      }
+      let depth = a.bridge ? 0.5 : SKIRT
+      let c = colour(a.i, a.k), d = colour(b.i, b.k)
+      let x = a.i + Math.max(si, 0), z = a.k + Math.max(sk, 0)
+      quad(
+        a.into,
+        [x * V, a.top * V - depth, z * V],
+        axis,
+        (1 + b.i - a.i + b.k - a.k) * V,
+        depth,
+        sign,
+        [...c, ...d, ...d, ...c],
+        [0, 0, 0, 0],
+        round,
+        OPEN,
+        V,
+      )
+      a.into.nrm.splice(-16, 16, ...UP, ...UP, ...UP, ...UP)
+    }
   }
+  for (let dir of SIDES) hem(...dir)
   for (let k = 0; k < C; k++) {
     for (let i = 0; i < C; i++) {
       let h = H(i, k)
@@ -310,12 +323,6 @@ export let groundMesh = (p: Patch, skin: Skin, o: Out, roof = o): Out => {
           // above the neighbouring surface, even when both columns have caves.
           if (R(i, k) != NONE) from = Math.max(from, R(i, k))
           side(i, k, face, from, h)
-        }
-        if (
-          h != NONE &&
-          (i + si < 0 || i + si >= C || k + sk < 0 || k + sk >= C)
-        ) {
-          skirt(i, k, face, Math.min(h, nh == NONE ? h : nh))
         }
       }
     }

@@ -325,3 +325,58 @@ export let willow = (w: Willow): { wood: Bit[]; leaves: Bit[] } => {
   }
   return { wood, leaves }
 }
+
+/** A ring of stones above two piers. The centre of the opening is
+ * over the origin. Sink the feet below uneven ground with `foot`. */
+export let arch = (
+  r: Roll,
+  radius: number,
+  rise: number,
+  stone: number,
+  foot = 0,
+  piers: readonly (-1 | 1)[] = [-1, 1],
+): Bit[] => {
+  let w = radius * .46
+  let ring = times(13, (i): Bit => {
+    let a = i * Math.PI / 12
+    return {
+      at: [radius * Math.cos(a), rise + radius * Math.sin(a), 0],
+      size: [w, radius * .25, w * 1.28],
+      turn: [0, 0, a],
+      hex: vary(r, stone),
+    }
+  })
+  let step = (rise + foot) / 8
+  return [
+    ...ring,
+    ...piers.flatMap((side) =>
+      times(
+        8,
+        (i): Bit => ({
+          at: [side * radius, step * (i + .5) - foot, 0],
+          size: [w, step * .98, w * 1.38],
+          hex: vary(r, stone),
+        }),
+      )
+    ),
+  ]
+}
+
+/** A stand of reeds or grass. Bend only the tips, so the roots stay planted. */
+export let reeds = (
+  r: Roll,
+  [x, y, z]: Vec,
+  h: number,
+  colour: number,
+  n = 5,
+): Bit[] =>
+  times(n, () => {
+    let tall = h * (.5 + r() * .65), w = .026 + h * .035
+    return {
+      at: [x + (r() - .5) * h * .76, y + tall * .45, z + (r() - .5) * h * .58],
+      size: [w, tall, w * 1.3],
+      hex: vary(r, colour, .5),
+      turn: [r() * .22 - .11, 0, r() * .46 - .23],
+      bend: tall * .1,
+    }
+  })
