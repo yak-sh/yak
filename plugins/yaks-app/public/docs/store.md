@@ -965,7 +965,10 @@ How seeding behaves:
   row, which it already has: the seed leaves the row out, and the answer says so
   (`seed left 4 entities to township, whose board, page, posting, site they
   wear`).
-  A second copy of an app in the same space seeds nothing of the first's.
+  A second copy of an app in the same space seeds nothing of the first's. A
+  `builder` or `step` whose query reads such a word is left out too, with the
+  seed rows that name it: it runs only over the store that holds it, so it
+  belongs in the seed of the app that keeps the word.
 - A bundle the store refuses refuses the whole deploy, and nothing is written.
   The refusal names the file and the entry, then explains what was wrong:
   `seed/02-menu.json[7] was refused: unknown property: recipe.serving`. A file

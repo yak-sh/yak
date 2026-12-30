@@ -30,6 +30,12 @@ await agent.tool('app_files', {
     seed({ journal_note: { title: 'First note' } }, {
       journal_note: { title: 'Tagged note' },
       journal_tag: { title: 'First tag' },
+    }, {
+      builder: {
+        query: '$tag .journal_tag, journal_tag.title=$title',
+        to: modelToolEid(),
+        immediate: true,
+      },
     }),
   ],
 })
@@ -60,6 +66,10 @@ test('a first deploy seeds its own word and leaves a row wearing a borrowed one'
   assertStringIncludes(
     said,
     'seed left 1 entity to tags, whose journal_tag they wear',
+  )
+  assertStringIncludes(
+    said,
+    'seed left out 1 entity that reads journal_tag, which tags keeps',
   )
 })
 

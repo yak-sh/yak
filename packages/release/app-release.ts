@@ -1137,6 +1137,7 @@ let published = async (
         host.routing(named),
         named.app,
         homes,
+        uses,
         draft,
         head,
         vocabFile,

@@ -3,7 +3,9 @@
 // rows, and those rows are already there: a seed written into them would land
 // sample data in a live app. So a seed's row that wears a word another app
 // homes is that app's kind of row, and the seed leaves it whole, rather than
-// write half of it here and half there. What it left, the release says.
+// write half of it here and half there. A builder or a step runs only over the
+// store that holds it, so one whose query names such a word could never run
+// here, and the seed leaves it out too. What it left, the release says.
 import type { App } from '@yaks/platform/directory-types'
 import type { Door } from '@yaks/durable-object/door'
 import { type Applying, at, type Sown, type Text } from './seed.ts'
@@ -12,7 +14,8 @@ import { addressed } from '@yaks/platform/versions'
 import { seedy } from '@yaks/platform/file-rules'
 import { Pending, said } from '@yaks/api/log'
 import type { Left } from './reseed.ts'
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
+import { borrowed } from '@yaks/reach'
 import type { RefusalText } from '@yaks/tools/errors'
 
 /** What a store said it will do with a staged seed: the rows it writes and
@@ -78,16 +81,60 @@ export let seedPath = (file: string, from?: string): string =>
   '/seed?' + new URLSearchParams({ vocab: file, ...from ? { from } : {} })
 
 /** Rows a seed left to an app whose words they wear: the app, the rows'
- * eids, and the words. */
-export type Lent = { home: string; eids: string[]; words: string[] }
+ * eids, and the words. With `reads`, they are left out because a builder or a
+ * step among them reads those words, which its own store does not hold. */
+export type Lent = {
+  home: string
+  eids: string[]
+  words: string[]
+  reads?: boolean
+}
+
+// The queries a store runs by itself, over its own rows alone.
+let RUNS = [['builder', 'query'], ['step', 'match']]
+
+let runs = (b: Bundle, uses: Record<string, string>): string[] =>
+  RUNS.flatMap(([comp, prop]) => {
+    let query = (b[comp] as Comp | null | undefined)?.[prop]
+    return typeof query == 'string' ? borrowed(query, uses) : []
+  })
+
+let names = (value: unknown, eids: Set<unknown>): boolean =>
+  typeof value == 'string'
+    ? eids.has(value)
+    : !!value && typeof value == 'object' &&
+      Object.values(value).some((v) => names(v, eids))
+
+// The rows that cannot run here, each with the borrowed words it reads, and
+// the rows that name one of them, such as a workflow's edge to its step.
+let unrunnable = (
+  rows: Bundle[],
+  uses: Record<string, string>,
+): Map<Bundle, string[]> => {
+  let out = new Map<Bundle, string[]>()
+  for (let row of rows) {
+    let words = runs(row, uses)
+    if (words.length) out.set(row, words)
+  }
+  for (let [left, words] of out) {
+    let eids = new Set<unknown>([left.entity?.eid])
+    for (let row of rows) {
+      let { entity: _, ...said } = row
+      if (!out.has(row) && names(said, eids)) out.set(row, words)
+    }
+  }
+  return out
+}
 
 /** The seed's batch routed as any write is, to learn which rows wear another
- * app's words, and only the rest written to the draft. `lent` hears, once the
- * seed is written, the rows each other app keeps. */
+ * app's words, and only the rest written to the draft, without the builders and
+ * steps that read a word in `uses`. `lent` hears, once the seed is written,
+ * the rows left and the app whose words they wear or read. */
 export let seeding = (
   route: Routing,
   app: App,
   homes: App[],
+  uses: Record<string, string>,
   draft: Door,
   head: Record<string, string>,
   file: string,
@@ -99,8 +146,10 @@ export let seeding = (
     let parts = await route(homes, bundles)
     let theirs = parts.filter((part) => part.app.eid != app.eid)
     let away = new Set(theirs.flatMap(({ entities }) => entities.map(eid)))
-    let mine = parts.find((part) => part.app.eid == app.eid)?.entities
+    let here = parts.find((part) => part.app.eid == app.eid)?.entities
       .filter((b) => !away.has(eid(b))) ?? []
+    let idle = unrunnable(here, uses)
+    let mine = here.filter((b) => !idle.has(b))
     let no = mine.length
       ? await applying(draft, head, seedPath(file, app.eid), heard)(
         mine,
@@ -113,6 +162,18 @@ export let seeding = (
           home: home.slug,
           eids: entities.map((b) => eid(b)!),
           words: [...new Set(entities.flatMap(worn))].sort(),
+        })
+      }
+      let words = [...new Set([...idle.values()].flat())].sort()
+      for (let home of new Set(words.map((word) => uses[word]))) {
+        let read = words.filter((word) => uses[word] == home)
+        lent?.({
+          home,
+          eids: [...idle].filter(([, held]) =>
+            held.some((word) => read.includes(word))
+          ).map(([b]) => eid(b)!),
+          words: read,
+          reads: true,
         })
       }
     }
@@ -158,15 +219,25 @@ export let sownSaid = (sowed: Sown[], lent: Lent[] = []): string => {
  *   "\nseed left 4 entities to township, whose board, site they wear: " +
  *     "a seed writes only this app's own store",
  * )
+ * equal(
+ *   lentSaid([{ home: 'library', eids: ['a'], words: ['book'], reads: true }]),
+ *   '\nseed left out 1 entity that reads book, which library keeps: a builder ' +
+ *     "or a step runs only over its own app's store, so give it to library",
+ * )
  * equal(lentSaid([]), '')
  * ```
  */
 export let lentSaid = (lent: Lent[]): string =>
-  lent.map(({ home, eids, words }) =>
-    `\nseed left ${entities(eids.length)} to ${home}, whose ${
-      words.join(', ')
-    } ` +
-    "they wear: a seed writes only this app's own store"
+  lent.map(({ home, eids, words, reads }) =>
+    reads
+      ? `\nseed left out ${entities(eids.length)} that ${
+        eids.length == 1 ? 'reads' : 'read'
+      } ${words.join(', ')}, which ${home} keeps: a builder or a step runs ` +
+        `only over its own app's store, so give it to ${home}`
+      : `\nseed left ${entities(eids.length)} to ${home}, whose ${
+        words.join(', ')
+      } ` +
+        "they wear: a seed writes only this app's own store"
   ).join('')
 
 /** A later release's seed, as the release answer says it: the rows it
