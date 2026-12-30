@@ -1,5 +1,5 @@
 // The production store requires the directory revision on every app request.
-import { clock, equal, test } from '@yaks/testing'
+import { clock, equal, test, until } from '@yaks/testing'
 import { appStore, directory, fetch as directoryFetch } from './directory.ts'
 import { copyOf, type ServingCopyDoor } from '@yaks/directory/directory-copy'
 import { handler } from './kernel.ts'
@@ -11,6 +11,7 @@ import { seeded } from './testing.ts'
 import { ADA, ADA_OWNS, SECRET } from '../../packages/identity/testing.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { watching } from '@yaks/workerd/waits'
+import { within } from '@yaks/workerd/defects'
 import { operators } from '../../packages/operator/testing-kernel.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 
@@ -332,4 +333,65 @@ test('a preview whose preparation took most of its wait is asked for again, and 
   equal(await ask(3_000), [200, 0, 2])
   await edit('two')
   equal(await ask(11_000, 1_000), [200, 0, 3])
+})
+
+// An app's worker can read its own page after its other calls used up its
+// time. What used it is filed there; a read held a second or more still files.
+test('a preview read files a missed deadline only when it was given time to miss', async () => {
+  let ask = async (left: number) => {
+    let time = clock(Date.now()), filed: unknown[] = []
+    let stuck = Promise.withResolvers<null>()
+    let passed = false, reading = false, answered = false
+    let env = {
+      ...p.env,
+      CLOCK: time,
+      // The worker passes, and the draft's files behind it never answer.
+      DISPATCH: {
+        get: () => ({
+          fetch: () => {
+            passed = true
+            return Promise.resolve(new Response(null, { status: 404 }))
+          },
+        }),
+      },
+      BLOBS: new Proxy(p.env.BLOBS, {
+        get: (blobs, name) => {
+          let had = Reflect.get(blobs, name)
+          if (typeof had != 'function') return had
+          return (...args: unknown[]) => {
+            if (!passed) return had.apply(blobs, args)
+            reading = true
+            return stuck.promise
+          }
+        },
+      }),
+    }
+    // The clock runs its timers where it is advanced, so it is advanced where
+    // reports are heard, up to the link's own deadline.
+    let res = await within(
+      {},
+      { request: 'test' },
+      async () => {
+        let asked = watching(
+          () => handler.fetch(new Request(new URL('index.html', url)), env),
+          left,
+          () => new Response('late', { status: 504 }),
+          time,
+        ).finally(() => answered = true)
+        await until(async () => (await time.advance(0), reading || answered), {
+          label: 'the preview read to stall or answer',
+        })
+        if (!answered) await time.advance(left - 500)
+        return await asked
+      },
+      undefined,
+      { report: (error) => filed.push(String(error)) },
+    )
+    stuck.resolve(null)
+    return [res.status, res.headers.get('retry-after'), filed]
+  }
+  equal(await ask(150), [503, '2', []])
+  equal(await ask(5_000), [503, '2', [
+    'Error: The preview link missed its response deadline',
+  ]])
 })

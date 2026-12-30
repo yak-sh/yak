@@ -28,6 +28,7 @@ import { ACCEPTED } from '@yaks/store/door'
 import {
   DIRECTORY_STALL,
   directoryStalled,
+  HELD as STALLED,
   LOOP_HELD,
   loopHeld,
   stalledOn,
@@ -1915,7 +1916,10 @@ export let appPreviews = <E extends PreviewEnv>(
                 tags,
                 { fault: DIRECTORY_STALL },
               )
-            } else {
+            } else if (elapsed >= STALLED) {
+              // A read answered sooner had a caller that spent its time before
+              // asking, such as an app's worker after a slow store call. What
+              // spent it is filed where it was (bug ce81d789).
               caught(
                 Error('The preview link missed its response deadline'),
                 tags,
