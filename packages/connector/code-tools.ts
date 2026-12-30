@@ -289,37 +289,40 @@ export let codeTools = <C extends CodeCtx>(host: CodeHost<C>): CodeTools<C> => {
       now.activityApp?.(found[0].app)
       return found[0]
     }
-    // Where a script's `/apps/<app>/<path>` leads. An app of that slug keeps the
-    // path as it stands, so a folder of it is never taken for an app; else a
-    // space of that slug makes the next segment its app, as `<space>/<app>` does
-    // in a tool's arguments. The app the script selected goes by the name it was
-    // selected by, so its draft follows it. `app_files` admits the caller.
+    // Where a script's `/apps/<app>/<path>` leads. `<space>/<app>` in full is that
+    // app where the script selected it, or where the two share a slug. Otherwise
+    // an app of the first name keeps the path as it stands, so a folder of it is
+    // not taken for another app; else a space of that name makes the next segment
+    // its app, as `<space>/<app>` does in a tool's arguments. The app the script
+    // selected goes by the name it was selected by, so its draft follows it.
+    // `app_files` admits the caller.
     let mounting = (
       files: { space?: string; app?: string },
       selected?: { app: { eid: string } } | null,
     ) => {
       let seen = opts.reach && Promise.resolve(opts.reach)
       let find = (reach: Reach[], app: string, path: string) => {
+        let [next, ...rest] = path.split('/')
+        let spaced = /^[a-z0-9][a-z0-9-]*$/.test(next) &&
+          reach.some((r) => r.space.slug == app)
+        let [row] = spaced ? picked(reach, `${app}/${next}`) : []
+        let chosen = !!files.app && !!row && row.app.eid == selected?.app.eid
+        let doubled = !!row && next == app &&
+          (!files.space || files.space == app)
         if (
+          !(chosen && app != files.app) && !doubled &&
           reach.some((r) =>
             r.app.slug == app && (!files.space || r.space.slug == files.space)
           )
         ) return { app, path }
-        let [next, ...rest] = path.split('/')
-        if (
-          !/^[a-z0-9][a-z0-9-]*$/.test(next) ||
-          !reach.some((r) => r.space.slug == app)
-        ) return
-        let [row] = picked(reach, `${app}/${next}`)
+        if (!spaced) return
         return {
-          app: files.app && row && row.app.eid == selected?.app.eid
-            ? files.app
-            : `${app}/${next}`,
+          app: chosen ? files.app! : `${app}/${next}`,
           path: rest.join('/'),
         }
       }
       return async (app: string, path: string) => {
-        if (app == files.app) return { app, path }
+        if (app == files.app && path.split('/')[0] != app) return { app, path }
         let known = seen
         let found = known && find(await known, app, path)
         if (found) return found

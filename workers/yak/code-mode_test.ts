@@ -855,6 +855,39 @@ test('a script path names an app with its space, and a folder of an app stays a 
   `)
   equal(folder.error, undefined)
   equal(folder.value, [app])
+  // Its full path is still its root when it shares its space's name, and the
+  // app a script selected is reached by its own full path.
+  let twin = (await agent.answer('app_files', {
+    space,
+    app: space,
+    path: 'README.md',
+    content: 'twin',
+  })).value!.draft
+  for (
+    let named of [
+      { app: `${space}/${space}` },
+      { space, app: space },
+    ]
+  ) {
+    let out = await run(
+      `return fs.readFile('/apps/${space}/${space}/README.md', 'utf8')`,
+      { ...named, draft: twin },
+    )
+    equal(out.error, undefined)
+    equal(out.value, 'twin')
+  }
+  let unselected = await run(`
+    await fs.writeFile('/apps/${space}/${space}/e.txt', 'e');
+    return fs.readFile('/apps/${space}/e.txt', 'utf8');
+  `)
+  equal(unselected.error, undefined)
+  equal(unselected.value, 'e')
+  let sibling = await run(
+    `return fs.readFile('/apps/${space}/${app}/a.txt', 'utf8')`,
+    { app: `${space}/${app}`, draft: first },
+  )
+  equal(sibling.error, undefined)
+  equal(sibling.value, 'first')
 })
 
 test('script file writes stay within the caller’s app permissions', async () => {
