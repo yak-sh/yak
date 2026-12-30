@@ -262,7 +262,7 @@ test('/repl is for the signed in, and no page may frame it', async () => {
 })
 
 test('a planted shared cookie cannot change the account the connector and Profile see', async () => {
-  let planted = await signIn(k)
+  let planted = await k.account()
   let mine = `${HOST_COOKIE}=${cookieValue(them.cookie)}`
   let mixed = `${planted.cookie}; ${mine}; ${them.cookie}`
   let about = await connector(k, mixed).tool('about')
@@ -503,7 +503,7 @@ test('manage pages and forms take a browser session, never a bearer token', asyn
     /^yak login (\S+)$/m.exec(said)![1],
     await bearerFor(k, them.cookie),
   ]
-  let visitor = await signIn(k)
+  let visitor = await k.account()
   let ask = (token: string, path: string, method = 'GET', cookie = '') =>
     k.at('yaks.app', path, {
       method,
@@ -553,7 +553,7 @@ test('manage pages and forms take a browser session, never a bearer token', asyn
 })
 
 test('an injected space admits no stranger to an app', async () => {
-  let stranger = await signIn(k)
+  let stranger = await k.account()
   let injected = `${space})|(.member.person=${stranger.person}`
   for (
     let [name, args] of [
@@ -652,7 +652,7 @@ test('a grant follows its space through a rename, at every door', async () => {
 })
 
 test('the invite address opens the gift pane, with one invite link', async () => {
-  let person = await signIn(k)
+  let person = await k.account()
   let open = (path: string) =>
     k.at('yaks.app', path, { headers: { cookie: person.cookie } })
   let invite = managePath('invite')
@@ -875,8 +875,8 @@ test("an app's own worker reads its people's private rows", async () => {
 })
 
 test('Profile lists this browser, and it and logout end only the sessions chosen', async () => {
-  let one = await signIn(k), two = await signIn(k, one.email)
-  let three = await signIn(k, one.email), other = await signIn(k)
+  let one = await k.account(), two = await k.account(one.email)
+  let three = await k.account(one.email), other = await k.account()
   let profile = managePath('profile')
   let post = (path: string, cookie: string, fields = {}) =>
     k.at(k.host, path, {
@@ -1008,7 +1008,7 @@ test('a bearer reads what its person may, and never becomes a session', async ()
     })
   }
   let token = await bearerFor(k, owner.cookie)
-  let stranger = await bearerFor(k, (await signIn(k)).cookie)
+  let stranger = await bearerFor(k, (await k.account()).cookie)
   let grant = await agent.tool('grant', { space: slug, hours: 1 })
   let narrow = /yak login (\S+)/.exec(grant)![1]
   let status = async (space: string, headers: Record<string, string>) => {
@@ -1049,7 +1049,7 @@ test('OAuth names the account and opens admin doors without a website cookie', a
   let ownerToken = await bearerFor(k, k.owner.cookie)
   let them = await seed(k, [{ slug: 'oauth-doors', apps: ['files'] }])
   let token = await bearerFor(k, them.cookie)
-  let other = await signIn(k)
+  let other = await k.account()
   let otherToken = await bearerFor(k, other.cookie)
   let bearer = (token: string) => ({ authorization: `Bearer ${token}` })
   let get = (path: string, headers: Record<string, string> = {}) =>
