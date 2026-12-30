@@ -30,6 +30,7 @@ import { type Clock, system } from '@yaks/fp'
 export { type Ran, sandboxes } from '../../packages/sandbox/testing.ts'
 import * as workersAi from '../../packages/workers-ai/testing.ts'
 export { modelPage, type Turn } from '../../packages/workers-ai/testing.ts'
+import { COLD } from '@yaks/copy'
 import { INSTRUCTIONS } from '../../packages/session/title.ts'
 import { DIM, MODEL } from './embedding.ts'
 import { cookbook } from '../../packages/directory/testing.ts'
@@ -144,17 +145,24 @@ let titles = (input: unknown) =>
   (input as { messages?: { content?: unknown }[] } | undefined)
     ?.messages?.[0]?.content == INSTRUCTIONS
 
-/** Workers AI answering `script`. A session's title is asked for beside its
- * turns, at no fixed point among them, so it spends none of the script and is
- * not in `asked`; the session stays untitled. */
+// Whether a request is the cold read of an app's words (@yaks/copy
+// `coldReader`).
+let coldReads = (input: unknown) =>
+  (input as { messages?: { content?: unknown }[] } | undefined)
+    ?.messages?.[0]?.content == COLD
+
+/** Workers AI answering `script`. A session's title and a preview's cold read
+ * are asked for beside its turns, at no fixed point among them, so they spend
+ * none of the script and are not in `asked`; the session stays untitled, and
+ * the read finds no line odd. */
 export let ai = (script: workersAi.Turn[]) => {
   let model = workersAi.ai(script, vectors)
   return {
     ...model,
     run: (name: string, input: unknown) =>
-      titles(input)
+      titles(input) || coldReads(input)
         ? Promise.resolve({
-          response: '',
+          response: coldReads(input) ? '{"odd":[]}' : '',
           tool_calls: [],
           usage: { prompt_tokens: 0, completion_tokens: 0 },
         })
