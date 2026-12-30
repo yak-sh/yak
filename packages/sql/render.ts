@@ -199,6 +199,9 @@ export let VARIABLES = 100
  * 100,000 (its SQLITE_MAX_SQL_LENGTH), the lowest of any supported engine. */
 export let LENGTH = 100_000
 
+/** What an embedded SQLite allows: the stock SQLITE_MAX_SQL_LENGTH. */
+export let STOCK_LENGTH = 1_000_000_000
+
 // Whether text is past LENGTH, which the engine counts in UTF-8 bytes: up to
 // three for each UTF-16 unit.
 let utf8 = new TextEncoder()

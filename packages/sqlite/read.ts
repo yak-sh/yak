@@ -183,6 +183,7 @@ let catalogued = (driver: Driver, vocab: Vocab, opts: BindOpts): BindOpts => ({
   // (./ddl.ts) are the store's bookkeeping, and no entity of its graph.
   ...vocab.comp('archetype') ? {} : { bookkeeping: KEPT },
   stable: opts.stable ?? driver.stable,
+  length: opts.length ?? driver.length,
 })
 let KEPT = ['archetype']
 

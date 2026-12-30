@@ -94,6 +94,13 @@ export type Driver = {
    */
   arms?: number
   /**
+   * How long a statement's text may be on this engine. Workerd refuses one
+   * past 100,000 bytes (`LENGTH`), where an embedded SQLite takes far more
+   * (`STOCK_LENGTH`). A driver that leaves it out gets workerd's, and a read
+   * whose faster plan is longer takes a shorter one.
+   */
+  length?: number
+  /**
    * This driver keeps each prepared statement by its text and binds every
    * collection as one JSON array (`renderStable`): a list in a compiled read
    * binds that way too, so the read's text is the same whatever the list

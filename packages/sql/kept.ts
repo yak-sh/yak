@@ -620,6 +620,7 @@ let called = (
     spelled,
     o.storageOrder ?? null,
     opts.stable ?? null,
+    opts.length ?? null,
     o.unordered ?? null,
     opts.graves ?? null,
     o.exactIds ?? null,

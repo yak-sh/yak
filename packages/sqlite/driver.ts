@@ -14,6 +14,7 @@ import {
   type Stmt,
   STOCK,
   STOCK_DEPTH,
+  STOCK_LENGTH,
   STOCK_VARIABLES,
   writing,
 } from '@yaks/sql/core'
@@ -102,6 +103,7 @@ export let driver = (
     file: opts.file,
     statistics: opts.file ? 'sampled' : undefined,
     arms: STOCK,
+    length: STOCK_LENGTH,
     stable: true,
   }
   return d

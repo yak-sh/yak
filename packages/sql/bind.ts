@@ -130,6 +130,7 @@ import {
 } from './ast.ts'
 import {
   inline as inlineIn,
+  LENGTH,
   q,
   relationOf,
   render as renderIn,
@@ -263,6 +264,9 @@ export type BindOpts = {
    * their text (@yaks/sql `Driver.stable`): the statement's text is then the
    * same whatever the list holds. */
   stable?: boolean
+  /** How long a statement the engine reads (@yaks/sql `Driver.length`), the
+   * strictest engine's (`LENGTH`) when left out. */
+  length?: number
 }
 
 /** The tables a store keeps its counts in: `population(archetype, n)` and
@@ -549,6 +553,8 @@ type Ctx = {
     /** for a finished page, a few owners holding all of it (`fewOwners`) */
     within?: Frag
   }
+  /** how long a statement the engine reads (`BindOpts.length`) */
+  length: number
   shapeCandidates?: boolean
   numberedShapePage?: boolean
   /** A page in storage order (`storageOrder`): an OR's arms each read in
@@ -2242,6 +2248,31 @@ let referrers = (
     params: [...list.params, ...test.params],
   }
 }
+
+// What stands beside each copy of a backlink union in a page's statement: the
+// reader's scope and the road's own joins, about 2,400 characters for a member
+// reading an Operator's store.
+let BESIDE = 3000
+
+// Whether a statement holding `n` copies of a backlink union is one the engine
+// reads. A page that chooses between walking and seeking writes the union for
+// each road and each test of the choice, and workerd lets no wide relation be
+// named instead (render.ts `DEPTH`): an Operator's 91 reference columns, in
+// ten copies, made 195,969 characters, and it refused them (bug ca9835f3).
+// Where they do not fit, the page seeks its referrers and sorts them, which
+// writes the union once.
+let copied = (ctx: Ctx, held: Frag, n: number): boolean =>
+  n * (held.sql.length + BESIDE) <= ctx.length
+
+// The targets of every `.refs=` in `cs`, however deep.
+let pointing = (cs: Clause[]): string[] =>
+  cs.flatMap((c) =>
+    c.kind == 'and' || c.kind == 'or'
+      ? pointing(c.clauses)
+      : c.kind == 'refs' && c.op == '=' && c.value
+      ? [c.value]
+      : []
+  )
 
 // Whether a reference's value `"t"` is one of the targets `eids`: by their ids
 // where the host resolved them, else by looking them up.
@@ -6172,6 +6203,7 @@ export let prepared = (
     now: opts.now ?? Date.now(),
     storageOrder: opts.storageOrder,
     unordered: opts.unordered,
+    length: opts.length ?? LENGTH,
     tallied: opts.caps?.tallied ?? TALLIED,
     compared: opts.caps?.compared ?? COMPARED,
     tables: new Set(),
@@ -6682,6 +6714,13 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
       ? render(page({ walk: { comp, index } }, [], limit.n), ctx.v)
       : undefined
   }
+  // The roads below write the filters, each `.refs=` among them its own union,
+  // up to four times where the ordered value is required. Where it is not, they
+  // write them ten times, or twelve with the rows lacking the value first.
+  let pointed = pointing(filters)
+  let union = pointed.length ? referrers(ctx, [pointed[0]]) : undefined
+  let copies = required ? 4 : desc || order.last ? 10 : 12
+  if (union && !copied(ctx, union, pointed.length * copies)) return
   // Beside a test, fewer than a page of the component that drives the read
   // may pass it, and the walk then reads the whole index to learn so: 6 s for
   // the box's live sessions, `.session !session.ended`, among 3.5 million
@@ -7907,7 +7946,7 @@ let lower = (
       !claims(ctx, 'refs') && (ctx.d.scoped || ctx.d.spine == '"entity"')
     ? referrers(ctx, [target])
     : undefined
-  if (limit && held) {
+  if (limit && held && copied(ctx, held, 4)) {
     let list = fresh(ctx, [held.sql], '__backlinks_')
     let many = raw(
       `exists (select 1 from ${q(list)} limit 1 offset ${MANY})`,

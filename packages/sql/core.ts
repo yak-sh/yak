@@ -99,6 +99,7 @@ export {
   renderStable,
   shape,
   STOCK_DEPTH,
+  STOCK_LENGTH,
   STOCK_VARIABLES,
   tableOf,
   VARIABLES,
