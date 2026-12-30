@@ -38,8 +38,9 @@ export let storeEffects = (
     depth: 3,
     // No request waits on a ring, so none counts its trips.
     apart,
-    report: (error, { handler }) =>
-      defect(error, { request: `effect ${handler}`, store: name }),
+    // A run given up on says which target it was for, and the claim it held.
+    report: (error, { handler, tags }) =>
+      defect(error, { ...tags, request: `effect ${handler}`, store: name }),
   })
 
 /** Arm the store for each instant its rows name. A write that moves a wake

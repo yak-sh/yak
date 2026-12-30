@@ -28,6 +28,22 @@ export let final = (err: unknown): unknown => {
   return e
 }
 
+/** What a run given up on held, as tags for its report. Settling clears the
+ * claim, and an effect's writes aren't journaled, so nothing else keeps it.
+ * `version` is the code of the worker that gave up on it. */
+export let claimTags = (
+  row: Comp,
+  version?: string,
+): Record<string, string> => ({
+  effect_target: String(row.target),
+  effect_attempts: String(row.attempts ?? 0),
+  effect_owner: String(row.lease_owner ?? 'none'),
+  effect_expiry: String(row.lease_expiry ?? 'none'),
+  effect_next: String(row.next ?? 'none'),
+  effect_version: String(row.version ?? 'none'),
+  worker_version: version ?? 'none',
+})
+
 /** The claim's fields, let go. */
 export let FREED = {
   lease_owner: null,

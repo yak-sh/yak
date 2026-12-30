@@ -449,6 +449,31 @@ for (let [kind, kept] of Object.entries(stores)) {
     equal(errors.length, 1)
   })
 
+  test(`a run given up on reports the claim it held (${kind})`, async () => {
+    let told: unknown[] = []
+    let { g, store, time } = made({
+      report: (_e, { tags }) => void told.push(tags),
+    })
+    await g.apply([post])
+    let { hold } = one(await store.claim(ask('a', { version: 'v1' })))
+    await time.advance(hold)
+    await store.claim(ask('b', { version: 'v1' }))
+    await time.advance(1000)
+    one(await store.claim(ask('b', { version: 'v1' })))
+    let expiry = new Date(time.now() + hold).toISOString()
+    await time.advance(hold)
+    equal(await store.claim(ask('c', { version: 'v1' })), [])
+    equal(told, [{
+      effect_target: 'p1',
+      effect_attempts: '2',
+      effect_owner: 'b',
+      effect_expiry: expiry,
+      effect_next: 'none',
+      effect_version: 'v1',
+      worker_version: 'v1',
+    }])
+  })
+
   test(`a run given up on tells its handler at the store (${kind})`, async () => {
     let { g, fx, store, time, get } = made({}, {
       post_note: Object.assign(() => {}, {

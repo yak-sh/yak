@@ -37,7 +37,16 @@ import { decode, stringify } from '@yaks/vocab/wire'
 import { type Failure, retryOf } from './perform.ts'
 import { capacity } from './capacity.ts'
 import { except, firstPending, owing, ready } from './ready.ts'
-import { eventOf, final, FREED, judged, missed, said, stamp } from './run.ts'
+import {
+  claimTags,
+  eventOf,
+  final,
+  FREED,
+  judged,
+  missed,
+  said,
+  stamp,
+} from './run.ts'
 import { type PoolOpts, TRIES } from './pool.ts'
 import { late, LONG, type Times, times } from './times.ts'
 import type { Report, Slot } from './registry.ts'
@@ -195,11 +204,17 @@ export let door = (g: Access, opts: Opts): Door => {
   let slotOf = (name: unknown) =>
     opts.slots().find((s) => s.effect && s.id == name)
   let limit = (s?: Slot) => s?.effect?.tries ?? opts.tries ?? TRIES
-  let tell = (err: unknown, run: Eid, row: Comp) =>
+  let tell = (
+    err: unknown,
+    run: Eid,
+    row: Comp,
+    tags?: Record<string, string>,
+  ) =>
     opts.report(err, {
       handler: String(row.handler),
       event: eventOf(run, row),
       slot: slotOf(row.handler),
+      ...tags ? { tags } : {},
     })
 
   // A patch, or the erasure, of a run under its claim.
@@ -364,7 +379,12 @@ export let door = (g: Access, opts: Opts): Door => {
       let error = verdict.failed
       let effect = { state: 'failed', error, next: null, ...FREED }
       if (await swap(run, was, { effect })) {
-        tell(new Error(`${row.handler}: ${error}`), run, row)
+        tell(
+          new Error(`${row.handler}: ${error}`),
+          run,
+          row,
+          claimTags(row, ask.version),
+        )
         let gen = Number(row.generation ?? 0) + 1
         await abandoned(
           s,

@@ -150,7 +150,16 @@ import type { Event, Kind } from './trace.ts'
 import type { Write } from './write.ts'
 import { HOLD, LEASE, leaseEid, sleep, take } from './lease.ts'
 import { asked, type Perform, perform, retryOf } from './perform.ts'
-import { eventOf, final, FREED, judged, missed, said, stamp } from './run.ts'
+import {
+  claimTags,
+  eventOf,
+  final,
+  FREED,
+  judged,
+  missed,
+  said,
+  stamp,
+} from './run.ts'
 import { abandoned } from './abandon.ts'
 import { callRun } from './invocation.ts'
 import { capacity } from './capacity.ts'
@@ -1075,17 +1084,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           handler: String(row.handler),
           event: { kind: 'created', entity: { eid }, name: EFFECT },
           slot: s,
-          // Settling clears the claim, and the effect's writes aren't
-          // journaled. Keep the facts that led this pass to give up.
-          tags: {
-            effect_target: String(row.target),
-            effect_attempts: String(row.attempts ?? 0),
-            effect_owner: String(row.lease_owner ?? 'none'),
-            effect_expiry: String(row.lease_expiry ?? 'none'),
-            effect_next: String(row.next ?? 'none'),
-            effect_version: String(row.version ?? 'none'),
-            worker_version: opts.version ?? 'none',
-          },
+          tags: claimTags(row, opts.version),
         })
         let write = ctx.writer(Number(row.generation ?? 0))
         await abandoned(s, eid, row, g.outside, write, ctx.report)
