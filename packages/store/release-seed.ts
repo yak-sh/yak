@@ -8,7 +8,13 @@
 // here, and the seed leaves it out too. What it left, the release says.
 import type { App } from '@yaks/platform/directory-types'
 import type { Door } from '@yaks/durable-object/door'
-import { type Applying, at, type Sown, type Text } from './seed.ts'
+import {
+  type Applying,
+  at,
+  type SeedRefusal,
+  type Sown,
+  type Text,
+} from './seed.ts'
 import type { Objects } from '@yaks/blob'
 import { addressed } from '@yaks/platform/versions'
 import { seedy } from '@yaks/platform/file-rules'
@@ -30,13 +36,20 @@ export type Routing = (
   bundles: Bundle[],
 ) => Promise<{ app: App; entities: Bundle[] }[]>
 
-// A store's refusal, with the commands its body marks in the sentence.
-let refusedBy = async (r: Response): Promise<string | RefusalText> => {
+// A store's refusal, with the commands its body marks in the sentence and the
+// bundle it says it is about.
+let refusedBy = async (r: Response): Promise<string | SeedRefusal> => {
   let body = await r.clone().json().catch(() => null) as
-    | { message?: unknown; commands?: RefusalText['commands'] }
+    | {
+      message?: unknown
+      commands?: RefusalText['commands']
+      index?: unknown
+    }
     | null
-  return typeof body?.message == 'string' && Array.isArray(body.commands)
-    ? { text: body.message, commands: body.commands }
+  let index = typeof body?.index == 'number' ? body.index : undefined
+  let commands = Array.isArray(body?.commands) ? body.commands : undefined
+  return typeof body?.message == 'string' && (commands || index != null)
+    ? { text: body.message, commands: commands ?? [], index }
     : await said(r)
 }
 
@@ -176,6 +189,12 @@ export let seeding = (
           reads: true,
         })
       }
+    }
+    // The store counts the rows it was sent; the caller, those it asked for.
+    if (no && typeof no != 'string' && no.index != null) {
+      let one = mine[no.index]
+      let index = bundles.findIndex((b) => b == one || eid(b) == eid(one))
+      return { ...no, index: index < 0 ? undefined : index }
     }
     return no
   }

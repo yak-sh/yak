@@ -10,7 +10,7 @@ import { signed } from '@yaks/api'
 import { Unnamed } from '@yaks/session'
 import type { Driver } from '@yaks/sql'
 import { occupied } from '@yaks/sqlite/physical'
-import { commandRef, refusalWords } from '@yaks/tools/errors'
+import { commandRef, refusalWords, statusOf } from '@yaks/tools/errors'
 import { type VocabDoc, vocabFormat } from '@yaks/vocab'
 import { defect, refusing } from '@yaks/workerd/defects'
 import {
@@ -109,6 +109,30 @@ let seedRefusal = (graph: Graph, error: unknown): unknown => {
   )
   error.message = advice.text
   return Object.assign(error, { commands: advice.commands })
+}
+
+// Which bundle a refused seed fails on: the last of the shortest prefix
+// refused in the same words. Searched on the candidate graph that refused the
+// whole, since each request for a trial composes the store's graph twice, once
+// for the candidate and once to put the serving one back.
+let blamed = (
+  count: number,
+  error: unknown,
+  trial: (count: number) => void,
+): number => {
+  let said = message(error), lo = 1, hi = count
+  while (lo < hi) {
+    let mid = (lo + hi) >> 1
+    let same = false
+    try {
+      trial(mid)
+    } catch (e) {
+      same = message(e) == said
+    }
+    if (same) hi = mid
+    else lo = mid + 1
+  }
+  return lo - 1
 }
 
 /** The doors of one store, over what its host lends. */
@@ -243,7 +267,8 @@ export let releaseDoors = (host: ReleaseHost): ReleaseDoors => {
   }
 
   // Check a draft seed with its candidate vocabulary and hold it for the
-  // release switch. The trial's schema and rows roll back together.
+  // release switch. The trial's schema and rows roll back together. A refusal
+  // says which bundle it is about, by its `index` in the batch.
   let seed = async (request: Request): Promise<Response> => {
     let release = candidate(request)
     if (request.method != 'POST' || !release) {
@@ -275,15 +300,26 @@ export let releaseDoors = (host: ReleaseHost): ReleaseDoors => {
             )
             host.providing()
             let graph = host.graph()
-            sown = sowing(graph, bundles, priorSeed(read, from).previous)
-            let result
-            try {
-              result = graph.apply(signed(sown.bundles, actor), { check: true })
-            } catch (error) {
-              throw seedRefusal(graph, error)
+            let { previous } = priorSeed(read, from)
+            let trial = (count: number): Reseeded => {
+              let some = sowing(graph, bundles.slice(0, count), previous)
+              let result = graph.apply(signed(some.bundles, actor), {
+                check: true,
+              })
+              if (result instanceof Promise) {
+                throw new Error('a staged seed must check synchronously')
+              }
+              return some
             }
-            if (result instanceof Promise) {
-              throw new Error('a staged seed must check synchronously')
+            try {
+              sown = trial(bundles.length)
+            } catch (error) {
+              // A store that failed, as one reset under the trial, refused no
+              // bundle.
+              if (statusOf(error) >= 500) throw error
+              let index = blamed(bundles.length, error, trial)
+              let no = seedRefusal(graph, error)
+              throw no instanceof Error ? Object.assign(no, { index }) : no
             }
             throw rollback
           })

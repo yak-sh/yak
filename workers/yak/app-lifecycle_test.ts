@@ -58,6 +58,18 @@ test('candidate declarations and seed trials leave the serving graph alone until
     }], '1')).ok,
     false,
   )
+  let good = (text: string) => ({
+    entity: { eid: crypto.randomUUID() },
+    note: { text },
+  })
+  let refused = await request('/seed', '2', [
+    good('a'),
+    good('b'),
+    good('c'),
+    { entity: { eid: crypto.randomUUID() }, note: { missing: 'd' } },
+    good('e'),
+  ], '1')
+  equal([refused.status, (await refused.json()).index], [400, 3])
   equal(await (await request('/vocab', '1')).json(), serving)
   rows = await (await request('/query?q=.note', '1')).json()
   equal(rows.map((row: { note: { text: string } }) => row.note.text), [

@@ -177,6 +177,10 @@ export { CARRIES, PART }
 /** The batches a load is written in, in order (@yaks/store/parts `cut`). */
 export let parts = (all: Sown[]): Sown[][] => cut(all, (one) => one.bundle)
 
+/** A store's refusal of a batch, with the `index` of the bundle it is about
+ * where the store found that itself. */
+export type SeedRefusal = RefusalText & { index?: number }
+
 /** The door a seed is written through: a batch in, the refusal's own sentence
  * (with the commands it suggests, where it has any) out, or null when the
  * store took it. `check` asks only whether it would — every phase runs and the transaction rolls back. A batch the store kept but
@@ -185,13 +189,15 @@ export let parts = (all: Sown[]): Sown[][] => cut(all, (one) => one.bundle)
 export type Applying = (
   bundles: Bundle[],
   check: boolean,
-) => Promise<string | RefusalText | null>
+) => Promise<string | SeedRefusal | null>
 
-let textOf = (no: string | RefusalText | null) =>
+let textOf = (no: string | SeedRefusal | null) =>
   no && typeof no != 'string' ? no.text : no
 
-// Which bundle the store refused. The refusal names the word that was wrong,
-// never the entry that carried it, so the batch is asked again as prefixes —
+// Which bundle the store refused, where its refusal does not say (a draft's
+// seed door does, ./release-doors.ts). The refusal names the word that was
+// wrong, never the entry that carried it, so the batch is asked again as
+// prefixes —
 // `?check=1`, which writes nothing — and the shortest prefix refused in the
 // same words ends at the bundle that caused it. Binary search, because a seed
 // is exactly the large thing this feature exists for and a bundle-at-a-time
@@ -227,10 +233,13 @@ export let load = async (all: Sown[], apply: Applying): Promise<Sown[]> => {
   if (!all.length) return all
   let no = await apply(all.map((s) => s.bundle), false)
   if (no == null) return all
+  let index = typeof no == 'string' ? undefined : no.index
+  let one = (index == null ? undefined : all[index]) ??
+    await blamed(all, apply, textOf(no)!)
   throw refuse(
     'arguments',
     refusalWords(
-      `${at(await blamed(all, apply, textOf(no)!))} was refused: `,
+      `${at(one)} was refused: `,
       no,
     ),
   )
