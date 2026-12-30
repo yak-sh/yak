@@ -118,6 +118,8 @@ export type Evaluate = (
      * retry's reservation). It is timed as `script_prepare`, not as the script's
      * `command`. */
     prepare<T>(work: () => Promise<T>): Promise<T>
+    /** A REPL cell was given a browser after restoring its declarations. */
+    browses?(): void
   },
   signal: AbortSignal,
 ) => Promise<string>
@@ -158,8 +160,8 @@ export type Options = Pick<Opts, 'clock' | 'report' | 'refused'> & {
    * where the path named its space, and the rest of the path (default: the
    * first segment is the app) */
   mount?: (app: string, path: string) => Promise<Mounted>
-  /** puppeteer's module, read only for a script that names `browser`, which
-   * launches a browser on the evaluator's `env.BROWSER` */
+  /** Puppeteer’s module, for a script (including restored declarations) that
+   * names `browser`, which launches a browser on the evaluator’s `env.BROWSER`. */
   browser?: () => Promise<string>
   /** the REPL this execution is a cell of: its top-level values and its
    * `storage` last from cell to cell (./repl.ts) */
@@ -504,6 +506,7 @@ export let execute = async (
           browser: opts.browser && /\bbrowser\b/.test(script)
             ? await opts.browser()
             : undefined,
+          browserInCell: !!(opts.repl && opts.browser),
           cell: !!opts.repl,
         }))()
         .then((modules) => opts.repl ? described(modules) : modules)
@@ -515,6 +518,9 @@ export let execute = async (
           return evaluate(modules, {
             call: (set, name, args) => call(set, name, args),
             read,
+            browses: () => {
+              browses = true
+            },
             prepare: async (work) => {
               preparing.enter()
               try {

@@ -332,7 +332,9 @@ values that structured clone can copy, and that fit together in the 2 MB a
 Durable Object holds under one key, are kept there, and the host keeps their
 names and each function and class declaration's source (`cells`), so the next
 cell declares them again before its own code (`carry`). `declared` (./scan.ts)
-reads what a cell declares from its tokens.
+reads what a cell declares from its tokens. A browser-capable host also lends
+`browser` to a cell when a restored declaration names it. This is a fresh
+binding for that cell, not a browser session kept from an earlier cell.
 
 `@yaks/code-mode/repl-rows` keeps a REPL and its cells as rows (`opened`, `ran`)
 in a graph the host names, held in the process (`storeIn`) or reached over a

@@ -1,8 +1,10 @@
-import { equal, test } from '@yaks/testing'
+import { equal, test, throws } from '@yaks/testing'
+import { CallError } from '@yaks/tools/errors'
 import type { Evaluate } from './mod.ts'
 import { described } from './repl.ts'
 import { source } from './source.ts'
-import type { Loader } from './worker-loader.ts'
+import { type Code, evaluator, type Loader } from './worker-loader.ts'
+import { evaluating, storage } from './testing.ts'
 import { strip } from '@yaks/esbuild/strip'
 import { Repl, type ReplState } from './repl-object.ts'
 
@@ -105,4 +107,96 @@ test("a REPL's object runs each cell as its one facet, carries what it kept, and
   await repl.alarm()
   equal([kv.size, facetKv.size, log.at(-1)], [0, 0, 'delete cell'])
   delete g.facetKv
+})
+
+test('a restored browser declaration is bound and billed by the REPL exactly once, before its facet starts', async () => {
+  let events: string[] = []
+  let allowed = true
+  let browser =
+    'export default { launch: async () => ({ target: () => ({ createCDPSession: async () => ({}) }), close: async () => {} }) }'
+  let state: ReplState = {
+    storage: {
+      kv: storage().kv,
+      setAlarm: () => Promise.resolve(),
+      deleteAll: () => Promise.resolve(),
+    },
+    facets: {
+      abort: () => {},
+      delete: () => {},
+      get: (_, start) =>
+        start().class as ReturnType<ReplState['facets']['get']>,
+    },
+  }
+  let facet = { storage: storage() }
+  let loader: Loader = {
+    load: (code: Code) => ({
+      getEntrypoint: () => {
+        throw new Error('expected a facet')
+      },
+      getDurableObjectClass: () => ({
+        run: async () => {
+          events.push(code.env.BROWSER ? 'bound' : 'unbound')
+          return await evaluating(code.env, facet)(
+            code.modules,
+            bridge,
+            new AbortController().signal,
+          )
+        },
+      }),
+    }),
+  }
+  let lend = {
+    browser: () => ({ fetch: () => Promise.resolve(new Response()) }),
+  }
+  let repl = new Repl(state, loader, lend, Date.now, {
+    browser: () => Promise.resolve(browser),
+    browse: async (_, work) => {
+      events.push('repl hold')
+      if (!allowed) {
+        throw new CallError('limit', 'no browser budget')
+      }
+      return await work()
+    },
+  })
+  let evaluate = evaluator(loader, (b) => b, {
+    lend,
+    repls: () => ({
+      run: (...args) =>
+        Object.assign(repl.run(...args), { [Symbol.dispose]() {} }),
+    }),
+    browse: (_, work) => (events.push('outer hold'), work()),
+    permit: () =>
+      Promise.resolve({
+        release: () => (events.push('CPU released'), Promise.resolve(true)),
+        estimate: () => Promise.resolve(true),
+      }),
+  })
+  let cell = async (script: string, explicit = false) =>
+    await evaluate(
+      described(
+        await source(script, [], 1 << 20, strip, {
+          cell: true,
+          browserInCell: true,
+          browser: explicit ? browser : undefined,
+        }),
+      ),
+      { ...bridge, browses: () => events.push('browser timing') },
+      new AbortController().signal,
+      { repl: 'r', bill: { call: 'c' } },
+    )
+  equal(await cell('return 1'), '{"value":1}')
+  equal(events.splice(0), ['unbound'])
+  equal(
+    await cell(
+      'async function pair() { await browser.launch(); return 42 }',
+      true,
+    ),
+    '{"value":null}',
+  )
+  equal(events.splice(0), ['outer hold', 'bound'])
+  equal(await cell('return await pair()'), '{"value":42}')
+  equal(events.splice(0), ['repl hold', 'bound', 'browser timing'])
+  allowed = false
+  await throws(() => cell('return await pair()'), 'no browser budget')
+  equal(events, ['repl hold', 'CPU released'])
 })

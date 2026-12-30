@@ -6,7 +6,7 @@
 // keeps what this module needs to declare them again in the next cell: the
 // names kept, and the source of each function and class declared.
 import { type Declared, declared } from './scan.ts'
-import { CARRIED } from './source.ts'
+import { CARRIED, withBrowser } from './source.ts'
 
 /** What a REPL carries from one cell to the next, kept by its host. */
 export type Carried = {
@@ -25,6 +25,15 @@ let id = (name: string) => JSON.stringify(name)
 export let cellOf = (modules: Record<string, string>): Declared =>
   JSON.parse(modules[CELL] ?? '{"names":[],"declarations":{}}')
 
+let restored = (modules: Record<string, string>, carried: Carried) => {
+  let cell = cellOf(modules)
+  let own = new Set([...cell.names, ...Object.keys(cell.declarations)])
+  let values = carried.values.filter((name) => !own.has(name))
+  let declarations = Object.entries(carried.declarations)
+    .filter(([name]) => !own.has(name))
+  return { cell, values, declarations }
+}
+
 /** The cell's modules with `declared`'s reading of its code beside them. */
 export let described = (
   modules: Record<string, string>,
@@ -41,12 +50,12 @@ export let described = (
 export let carry = (
   modules: Record<string, string>,
   carried: Carried,
+): Record<string, string> => carrying(modules, restored(modules, carried))
+
+let carrying = (
+  modules: Record<string, string>,
+  { cell, values, declarations }: ReturnType<typeof restored>,
 ): Record<string, string> => {
-  let cell = cellOf(modules)
-  let own = new Set([...cell.names, ...Object.keys(cell.declarations)])
-  let values = carried.values.filter((name) => !own.has(name))
-  let declarations = Object.entries(carried.declarations)
-    .filter(([name]) => !own.has(name))
   let read = [...new Set([...cell.names, ...values])]
   let prelude = [
     `function $capture() {\n  const $o = {};\n${
@@ -102,10 +111,19 @@ export type Keeping = {
 export let cells = (
   kept: Keeping,
   run: (modules: Record<string, string>) => Promise<string>,
+  browser?: () => Promise<string>,
 ) =>
 async (modules: Record<string, string>): Promise<string> => {
   let carried = kept.read() ?? EMPTY
-  let text = await run(carry(modules, carried))
+  let earlier = restored(modules, carried)
+  let loaded = carrying(modules, earlier)
+  // A restored declaration can name the browser even when the new cell
+  // doesn't. Decide after restoring, under the same queue that runs the cell.
+  if (
+    browser && 'browser.js' in loaded && !('puppeteer.js' in loaded) &&
+    earlier.declarations.some(([, text]) => /\bbrowser\b/.test(text))
+  ) loaded = withBrowser(loaded, await browser())
+  let text = await run(loaded)
   let settled = settle(carried, modules, text)
   kept.write(settled.carried)
   return settled.text

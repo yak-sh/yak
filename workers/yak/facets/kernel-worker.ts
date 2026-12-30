@@ -20,7 +20,7 @@ import { DurableObject, waitUntil, WorkerEntrypoint } from 'cloudflare:workers'
 import { type Deferred, type WorkerFacet, workerUpgrade } from '@yaks/workerd'
 import type { Calling } from '@yaks/store/door'
 import { modelHost } from '@yaks/workers-ai/worker'
-import { type Env, type Inbound } from '../env.ts'
+import { type Env, hasScriptBrowser, type Inbound } from '../env.ts'
 import type { Lent } from '../kernel.ts'
 import type { EntryCache } from '@yaks/workerd/cache'
 import type { Assets } from '@yaks/platform/fingerprint'
@@ -398,12 +398,23 @@ export let classes: Record<string, Deferred> = {
   Repl: entered(
     DurableObject,
     REPL,
-    async (ctx: never, env) =>
-      new (await import('@yaks/code-mode/repl-object')).Repl(
+    async (ctx: never, env) => {
+      let [{ Repl }, { puppeteer }, { browseScript }] = await Promise.all([
+        import('@yaks/code-mode/repl-object'),
+        import('../script-browser.ts'),
+        import('../script-spend.ts'),
+      ])
+      return new Repl<import('../script-spend.ts').ScriptBill>(
         ctx,
         env.LOADER!,
         lending(env),
-      ),
+        Date.now,
+        {
+          browser: hasScriptBrowser(env) ? () => puppeteer(env) : undefined,
+          browse: (bill, run) => browseScript(env, bill, run),
+        },
+      )
+    },
   ),
   Chats: entered(
     DurableObject,

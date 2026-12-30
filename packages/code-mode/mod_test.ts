@@ -7,8 +7,8 @@ import { loadVocab } from '@yaks/vocab'
 import { registry, runner, toolEid, toolsDoc } from '@yaks/tools'
 import { spineDoc } from '@yaks/kernel/vocab'
 import { provenanceDoc } from '@yaks/provenance/vocab'
-import { tool } from './mod.ts'
-import { evaluate } from './testing.ts'
+import { execute, tool } from './mod.ts'
+import { evaluate, repl } from './testing.ts'
 
 let answering = (name: string, more: Record<string, unknown>) => ({
   name,
@@ -107,4 +107,42 @@ test('a script reads what a tool said by name, never by the id its words were ke
     '$said',
     { value: wrote },
   ]])
+})
+
+test('a restored REPL function can launch the browser without naming it in the new cell', async () => {
+  let reads = 0
+  let browser = () => {
+    reads++
+    return Promise.resolve(`export default { launch: async (binding) => ({
+      label: binding.label,
+      target: () => ({ createCDPSession: async () => ({}) }),
+      close: async () => {},
+    }) }`)
+  }
+  let run = repl({ BROWSER: { label: 'launched' } }, browser)
+  let cell = (code: string) =>
+    execute(
+      code,
+      tools,
+      runner(g, { tools }),
+      { entity: { eid: mint() } },
+      run,
+      (_, source) => source,
+      { browser, repl: 'test' },
+    )
+  equal((await cell('return 1')).value, 1)
+  equal(reads, 0)
+  equal(
+    (await cell(`
+    async function pair() { return (await browser.launch()).label }
+    return await pair()
+  `)).value,
+    'launched',
+  )
+  let next = await cell('return await pair()')
+  equal(next.error, undefined)
+  equal(next.value, 'launched')
+  equal(reads, 2)
+  equal((await cell('function pair() { return 2 }; return pair()')).value, 2)
+  equal(reads, 2)
 })

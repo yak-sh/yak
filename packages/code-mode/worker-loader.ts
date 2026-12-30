@@ -86,6 +86,11 @@ export let workerCode = (
   ...bill && lend.tail ? { tails: [lend.tail(bill.call)] } : {},
 })
 
+// Only a cell built with the new browser scaffold can get either prefix, and
+// only the trusted REPL host can add it to the cell's JSON.
+export let REPL_BROWSER = 'browser:'
+export let REPL_REFUSED = 'refused:'
+
 /** A REPL's object, which runs each of its cells. */
 export type Repls<Bill extends ScriptBill = ScriptBill> = (repl: string) => {
   run(
@@ -172,7 +177,19 @@ async (modules, bridge, signal, running = {}) => {
     // A run the runtime says it never started is sent again; one it cut
     // off after it started may have changed state, so its caller hears so.
     let send = () => retried(run, true, untouched, pause)
-    return browses && bill && browse ? await browse(bill, send) : await send()
+    let text = browses && bill && browse
+      ? await browse(bill, send)
+      : await send()
+    if (repl && text.startsWith(REPL_REFUSED)) {
+      sent = false
+      let { code, message } = JSON.parse(text.slice(REPL_REFUSED.length))
+      throw new CallError(code, message)
+    }
+    if (repl && text.startsWith(REPL_BROWSER)) {
+      bridge.browses?.()
+      return text.slice(REPL_BROWSER.length)
+    }
+    return text
   } catch (error) {
     cut = moved(error)
     if (signal.aborted) throw new CallError('expired', ENDED)

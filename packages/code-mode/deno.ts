@@ -116,7 +116,7 @@ let DENIED = ['read', 'write', 'net', 'env', 'run', 'sys', 'ffi', 'import']
 
 // The modules that import others: the rest hold a caller's own code, whose
 // text is left as it stands.
-let LINKING = ['script.js', 'worker.js', 'app.js']
+let LINKING = ['script.js', 'browser.js', 'worker.js', 'app.js']
 
 /** A module's source with each module it imports written in as a data URL. */
 let linked = (modules: Record<string, string>, name: string): string => {

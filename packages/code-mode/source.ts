@@ -54,6 +54,8 @@ export type Given = {
    * launches on the evaluator's `env.BROWSER`, kept alive for as long as the
    * run may last, and every browser it launched is closed when the run ends */
   browser?: string
+  /** A browser-capable REPL can add puppeteer after restoring declarations. */
+  browserInCell?: boolean
   /** a REPL's cell: the Worker exports `Cell`, a Durable Object class whose
    * storage is the REPL's, and keeps the cell's top-level values there
    * (./repl.ts) */
@@ -80,10 +82,15 @@ export let source = async (
   entries: Entry[],
   most: number,
   strip: Strip,
-  { wallMs = 30_000, files = false, browser, cell }: Given = {},
+  { wallMs = 30_000, files = false, browser, browserInCell, cell }: Given = {},
 ): Promise<Record<string, string>> => ({
   ...files ? { 'files.js': fileModule } : {},
-  ...browser ? { 'puppeteer.js': browser } : {},
+  ...browser ? withBrowser({}, browser) : browserInCell
+    ? {
+      'browser.js':
+        'export const launching = () => undefined; export const describe = (message) => message;',
+    }
+    : {},
   'user.js': cell
     ? `${signature(cell)}\n${CARRIED}\n${
       body(await strip('user.ts', `${signature(cell)}\n${script}\n}`))
@@ -93,7 +100,11 @@ export let source = async (
     cell ? 'DurableObject' : 'WorkerEntrypoint'
   } } from 'cloudflare:workers';
 ${files ? "import { filesystem } from './files.js';" : ''}
-${browser ? `import puppeteer from './puppeteer.js';\n${explaining}` : ''}
+${
+    browser || browserInCell
+      ? "import { launching, describe } from './browser.js';"
+      : ''
+  }
 const wait = scheduler.wait.bind(scheduler);
 const race = Promise.race.bind(Promise);
 const stringify = JSON.stringify.bind(JSON);
@@ -153,34 +164,8 @@ ${
       ? 'filesystem((app, args) => bridge.file(app, args), (app, paths) => bridge.mount(app, paths))'
       : 'undefined'
   }, ${
-    browser
-      ? `{launch: async (options) => {
-          // Cloudflare closes a browser after 60 seconds without a DevTools
-          // message, and a script awaiting the page sends none. Puppeteer
-          // waits 180 seconds for a command to answer, longer than the run,
-          // so one that never answers fails at half the run, naming its
-          // method, while the script can still catch and say so.
-          let opened = await puppeteer.launch(this.env.BROWSER, {
-            ...options,
-            keep_alive: Math.max(options?.keep_alive ?? 0, ${wallMs}),
-            protocolTimeout: Math.min(options?.protocolTimeout ?? Infinity, ${
-        commandMs(wallMs)
-      }),
-          });
-          launched.push(opened);
-          let session = await opened.target().createCDPSession();
-          // Chrome draws only a window's front tab: a page behind another
-          // gets no frames, so a tap or animation frame on it waits until
-          // the run ends. Every page the script opens, in any context, is
-          // made here, and each gets a window of its own.
-          opened._createPageInContext = async (browserContextId) => {
-            let {targetId} = await session.send('Target.createTarget', {url: 'about:blank', newWindow: true, browserContextId: browserContextId || undefined});
-            let page = await (await opened.waitForTarget((t) => t._targetId === targetId)).page();
-            pages.push(watch(page));
-            return page;
-          };
-          return opened;
-        }}`
+    browser || browserInCell
+      ? `launching(this.env, launched, pages, ${wallMs}, ${commandMs(wallMs)})`
       : 'undefined'
   }${cell ? ', {sql: this.ctx.storage.sql, kv}, carried' : ''});
         return {value: value === undefined ? null : value};
@@ -195,8 +180,8 @@ ${
       return text;
     } catch (error) {
       return stringify({error: ${
-    browser
-      ? '(await explain(String(error?.message ?? error), pages, timer.signal))'
+    browser || browserInCell
+      ? '(await describe(String(error?.message ?? error), pages, timer.signal, wait, race))'
       : 'String(error?.message ?? error)'
   }.slice(0,1024)${cell ? ', ...keep(kv, carried)' : ''}});
     } finally {
@@ -205,6 +190,42 @@ ${
     }
   }
 }`,
+})
+
+/** Add puppeteer and the browser facade, with a new binding per Worker. */
+export let withBrowser = (
+  modules: Record<string, string>,
+  puppeteer: string,
+) => ({
+  ...modules,
+  'puppeteer.js': puppeteer,
+  'browser.js': `import puppeteer from './puppeteer.js';
+export let launching = (env, launched, pages, wallMs, commandMs) => ({launch: async (options) => {
+  // Cloudflare closes a browser after 60 seconds without a DevTools
+  // message, and a script awaiting the page sends none. Puppeteer
+  // waits 180 seconds for a command to answer, longer than the run,
+  // so one that never answers fails at half the run, naming its
+  // method, while the script can still catch and say so.
+  let opened = await puppeteer.launch(env.BROWSER, {
+    ...options,
+    keep_alive: Math.max(options?.keep_alive ?? 0, wallMs),
+    protocolTimeout: Math.min(options?.protocolTimeout ?? Infinity, commandMs),
+  });
+  launched.push(opened);
+  let session = await opened.target().createCDPSession();
+  // Chrome draws only a window's front tab: a page behind another
+  // gets no frames, so a tap or animation frame on it waits until
+  // the run ends. Every page the script opens, in any context, is
+  // made here, and each gets a window of its own.
+  opened._createPageInContext = async (browserContextId) => {
+    let {targetId} = await session.send('Target.createTarget', {url: 'about:blank', newWindow: true, browserContextId: browserContextId || undefined});
+    let page = await (await opened.waitForTarget((t) => t._targetId === targetId)).page();
+    pages.push(watch(page));
+    return page;
+  };
+  return opened;
+}});
+${explaining}`,
 })
 
 // Puppeteer says only which DevTools command went unanswered, and to raise a
@@ -220,7 +241,7 @@ function watch(page) {
   }
   return {page, open};
 }
-async function explain(message, pages, signal) {
+export async function describe(message, pages, signal, wait, race) {
   let [, method] = /^(\\S+) timed out\\. /.exec(message) ?? [];
   if (!method) return message;
   let now = Date.now();

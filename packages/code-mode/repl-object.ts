@@ -6,10 +6,14 @@
 // next cell declares again (./repl.ts `Carried`) is kept here, as
 // the facet's storage cannot be read from outside it. Its alarm, an hour after
 // the last cell, drops the facet and everything it kept.
+import { CallError } from '@yaks/tools/errors'
 import { type Carried, cells } from './repl.ts'
 import {
+  type Hosting,
   type Lend,
   type Loader,
+  REPL_BROWSER,
+  REPL_REFUSED,
   type Running,
   type ScriptBill,
   workerCode,
@@ -36,57 +40,91 @@ export type ReplState = {
 let CELL = 'cell'
 let CARRIED = 'carried'
 
-export class Repl {
+type Browsing<Bill extends ScriptBill> = Pick<Hosting<Bill>, 'browse'> & {
+  browser?: () => Promise<string>
+}
+
+export class Repl<Bill extends ScriptBill = ScriptBill> {
   #queue: Promise<unknown> = Promise.resolve()
   #ctx: ReplState
   #loader: Loader
   #lend: Lend
   #now: () => number
+  #browsing: Browsing<Bill>
 
   constructor(
     ctx: ReplState,
     loader: Loader,
     lend: Lend,
     now: () => number = Date.now,
+    browsing: Browsing<Bill> = {},
   ) {
     this.#ctx = ctx
     this.#loader = loader
     this.#lend = lend
     this.#now = now
+    this.#browsing = browsing
   }
 
   /** Run a cell once the cells asked before it have ended. */
   run(
     modules: Record<string, string>,
     bridge: unknown,
-    running: Omit<Running<ScriptBill>, 'repl'>,
+    running: Omit<Running<Bill>, 'repl'>,
   ): Promise<string> {
     let turn = this.#queue.then(() => this.#cell(modules, bridge, running))
     this.#queue = turn.catch(() => {})
     return turn
   }
 
-  #cell(
+  async #cell(
     modules: Record<string, string>,
     bridge: unknown,
-    running: Omit<Running<ScriptBill>, 'repl'>,
+    running: Omit<Running<Bill>, 'repl'>,
   ) {
     let { storage, facets } = this.#ctx
-    return cells({
-      read: () => storage.kv.get(CARRIED) as Carried | undefined,
-      write: (carried) => storage.kv.put(CARRIED, carried),
-    }, async (loaded) => {
-      let worker = this.#loader.load(workerCode(loaded, this.#lend, running))
-      facets.abort(CELL, new Error('the next cell starts'))
-      let facet = facets.get(CELL, () => ({
-        class: worker.getDurableObjectClass('Cell'),
-      }))
-      try {
-        return await facet.run(bridge)
-      } finally {
-        await storage.setAlarm(this.#now() + LASTS)
+    let { browser, browse } = this.#browsing
+    let implicit = false, started = false
+    try {
+      let text = await cells({
+        read: () => storage.kv.get(CARRIED) as Carried | undefined,
+        write: (carried) => storage.kv.put(CARRIED, carried),
+      }, async (loaded) => {
+        let browses = 'puppeteer.js' in loaded
+        implicit = browses && !('puppeteer.js' in modules)
+        if (browses && !this.#lend.browser) {
+          throw new CallError('unavailable', 'no browser is bound here')
+        }
+        let run = async () => {
+          let worker = this.#loader.load(
+            workerCode(loaded, this.#lend, running),
+          )
+          facets.abort(CELL, new Error('the next cell starts'))
+          let facet = facets.get(CELL, () => ({
+            class: worker.getDurableObjectClass('Cell'),
+          }))
+          try {
+            started = true
+            return await facet.run(bridge)
+          } finally {
+            await storage.setAlarm(this.#now() + LASTS)
+          }
+        }
+        // Explicit browser cells are already held by the outer evaluator.
+        // Restored browser code is only known here, before lending the binding.
+        return implicit && running.bill && browse
+          ? await browse(running.bill, run)
+          : await run()
+      }, browser)(modules)
+      return implicit ? REPL_BROWSER + text : text
+    } catch (error) {
+      // No facet ran to settle the CPU hold if browser admission refused.
+      if (implicit && !started && error instanceof CallError) {
+        return REPL_REFUSED +
+          JSON.stringify({ code: error.code, message: error.message })
       }
-    })(modules)
+      throw error
+    }
   }
 
   /** The REPL has ended: its facet's database and what it carried go. */

@@ -47,14 +47,19 @@ async (modules, bridge) => {
         files ? `data:text/javascript,${encodeURIComponent(files)}` : '',
       ),
     )
-    .replace(
-      "'./puppeteer.js'",
-      JSON.stringify(
-        `data:text/javascript,${
-          encodeURIComponent(modules['puppeteer.js'] ?? '')
-        }`,
-      ),
-    )
+    .replace("'./browser.js'", () => {
+      let browser = modules['browser.js']?.replace(
+        "'./puppeteer.js'",
+        JSON.stringify(
+          `data:text/javascript,${
+            encodeURIComponent(modules['puppeteer.js'] ?? '')
+          }`,
+        ),
+      )
+      return JSON.stringify(
+        `data:text/javascript,${encodeURIComponent(browser ?? '')}`,
+      )
+    })
     .replace(
       "import { WorkerEntrypoint } from 'cloudflare:workers';",
       entrypoint('WorkerEntrypoint', `env = ${lent}.env`),
@@ -78,12 +83,19 @@ async (modules, bridge) => {
 export let evaluate: Evaluate = evaluating()
 
 /** One REPL's evaluator: each cell carries what the cells before it kept. */
-export let repl = (env: object = {}): Evaluate => {
+export let repl = (
+  env: object = {},
+  browser?: () => Promise<string>,
+): Evaluate => {
   let carried: Carried | undefined
   let run = evaluating(env)
   return (modules, bridge, signal) =>
     cells(
       { read: () => carried, write: (c) => carried = c },
-      (loaded) => run(loaded, bridge, signal),
+      (loaded) => {
+        if ('puppeteer.js' in loaded) bridge.browses?.()
+        return run(loaded, bridge, signal)
+      },
+      browser,
     )(modules)
 }

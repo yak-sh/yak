@@ -1,6 +1,19 @@
 import { scriptBrowser } from '@yaks/browser/script'
 import { type Env, hasScriptBrowser } from './env.ts'
 import { opened, seal } from '@yaks/platform/seal'
+import { url } from '@yaks/platform/host'
+import { sharing } from '@yaks/workerd/shared'
+
+// The puppeteer a script's browser runs (puppeteer-asset.ts), read from this
+// version's assets once per isolate, and only by a script that browses.
+let modules = new WeakMap<Env['ASSETS'], string>()
+export let puppeteer = (env: Env) =>
+  sharing(modules, env.ASSETS, async () => {
+    let r = await env.ASSETS.fetch(new Request(url(env, '/_puppeteer.js')))
+    if (r.ok) return await r.text()
+    await r.body?.cancel()
+    throw new Error(`script puppeteer ${r.status}`)
+  })
 
 /** Each Dynamic Worker gets its own signed browser references. The loader
  * accepts a Worker service binding and keeps its props in the parent Worker. */
