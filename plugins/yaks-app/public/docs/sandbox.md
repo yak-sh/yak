@@ -118,8 +118,9 @@ check(process.argv[2]).catch((error) => {
 ## Document files
 
 `sandbox_write` with `attachment` and a path copies an attachment's original
-bytes into the sandbox. Run a script with `sandbox_shell` to read or change the
-file:
+bytes into the sandbox. For a file in an app's uploads, add `app` and pass the
+upload's `blob` or `attachment` id. Run a script with `sandbox_shell` to read or
+change the file:
 
 | File                                   | Installed tools                                                                                                        |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |

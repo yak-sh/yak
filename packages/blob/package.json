@@ -49,6 +49,7 @@
     "./face-input": "./face-input.ts",
     "./upload-erase": "./upload-erase.ts",
     "./uploads": "./uploads.ts",
+    "./upload-read": "./upload-read.ts",
     "./upload-doors": "./upload-doors.ts",
     "./connector-upload": "./connector-upload.ts",
     "./upload-client-path": "./upload-client-path.ts",

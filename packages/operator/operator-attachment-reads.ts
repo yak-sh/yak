@@ -43,7 +43,7 @@ let present = <T>(space: Space, id: string, value: T | null): T => {
     throw refuse(
       'missing',
       refusalWords(
-        `${space.slug} keeps no attachment ${id}. Use the attachment id from the conversation or list your attachments in this space and use their attachment.artifact values.\n`,
+        `${space.slug} keeps no attachment ${id}. Use the attachment id from the conversation or list your attachments in this space and use their attachment.artifact values. For a file uploaded to an app, pass app as well.\n`,
         commandRef('graph_query', {
           space: space.slug,
           self: true,

@@ -522,7 +522,7 @@
         "done": "Read what you attached",
         "icon": "read"
       },
-      "description": "Read original UTF-8 text from a message or file by its attachment id in this space. Use the id from the conversation, or list your attachments with graph_query using the same space, self true and q \".attachment&*\". Pass a row's attachment.artifact value as attachment. Call inside code_mode: structuredContent.result[0].output.value.text contains the complete text, preserving whitespace, with no truncation. Parse, reconcile and verify in the script; return only counts or concise differences. This does not wake the sandbox. Set encoding to base64 to read binary or invalid UTF-8 files, or use sandbox_write with attachment to write their bytes into the sandbox.",
+      "description": "Read original UTF-8 text from a message or file by its attachment id in this space. Use the id from the conversation, or list your attachments with graph_query using the same space, self true and q \".attachment&*\". Pass a row's attachment.artifact value as attachment. For a file in an app's uploads, such as one app_upload kept, pass app and its blob or attachment id; you read it with your own access to the app. Call inside code_mode: structuredContent.result[0].output.value.text contains the complete text, preserving whitespace, with no truncation. Parse, reconcile and verify in the script; return only counts or concise differences. This does not wake the sandbox. Set encoding to base64 to read binary or invalid UTF-8 files, or use sandbox_write with attachment to write their bytes into the sandbox.",
       "input": {
         "space": {
           "type": "string",
@@ -530,7 +530,11 @@
         },
         "attachment": {
           "type": "string",
-          "description": "an attachment id from the conversation (64 hex characters), naming the bytes of a file"
+          "description": "an attachment id from the conversation (64 hex characters), naming the bytes of a file; with app, the blob or attachment id of an upload in that app"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app whose upload to read, by slug, eid or short hex id, optionally prefixed with <space>/. Omit it for a file from the conversation"
         },
         "encoding": {
           "type": "string",
@@ -1234,7 +1238,7 @@
         "done": "Wrote %{path} in the sandbox",
         "icon": "edit"
       },
-      "description": "Write one file inside the person's sandbox in this space: a script, a data file, a Cargo.toml, whatever a command will read. These are not the app's files: nothing here is served. Sandbox files are retained across shutdowns; use app storage for data an app reads. app_files stages what app_deploy will serve; sandbox_ship copies files from the sandbox into the app. Waking the sandbox is metered by the second, as with sandbox_shell. Pass a sandbox path and nonempty text, or in place of the text an attachment id from the conversation, which writes its bytes there for a command to read. This overwrites that path without file history and returns the path written. Python includes pypdf, pdfplumber, python-docx, openpyxl, python-pptx, pandas and Pillow; pandoc and poppler-utils and LibreOffice headless are also installed. Use them to read, edit and write documents, spreadsheets, presentations, CSV and images. Nothing to undo: nothing of the app lives here, and only sandbox_ship copies sandbox files into durable app files. Documentation: https://yaks.app/docs/sandbox.",
+      "description": "Write one file inside the person's sandbox in this space: a script, a data file, a Cargo.toml, whatever a command will read. These are not the app's files: nothing here is served. Sandbox files are retained across shutdowns; use app storage for data an app reads. app_files stages what app_deploy will serve; sandbox_ship copies files from the sandbox into the app. Waking the sandbox is metered by the second, as with sandbox_shell. Pass a sandbox path and nonempty text, or in place of the text an attachment id from the conversation, which writes its bytes there for a command to read; with app, the id of an upload in that app. This overwrites that path without file history and returns the path written. Python includes pypdf, pdfplumber, python-docx, openpyxl, python-pptx, pandas and Pillow; pandoc and poppler-utils and LibreOffice headless are also installed. Use them to read, edit and write documents, spreadsheets, presentations, CSV and images. Nothing to undo: nothing of the app lives here, and only sandbox_ship copies sandbox files into durable app files. Documentation: https://yaks.app/docs/sandbox.",
       "outlasts": {
         "progress": "The sandbox is preparing to run your request.",
         "recovers": true
@@ -1254,7 +1258,11 @@
         },
         "attachment": {
           "type": "string",
-          "description": "an attachment id from the conversation (64 hex characters), naming the bytes of a file"
+          "description": "an attachment id from the conversation (64 hex characters), naming the bytes of a file; with app, the blob or attachment id of an upload in that app"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app whose upload to read, by slug, eid or short hex id, optionally prefixed with <space>/. Omit it for a file from the conversation"
         }
       },
       "required": [

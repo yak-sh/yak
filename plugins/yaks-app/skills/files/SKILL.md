@@ -922,6 +922,12 @@ the original bytes. `attachment` identifies the row that records the filename
 and MIME type. These are the same uploads a page's `upload()` makes, so they
 keep embedded metadata and are available without a deploy.
 
+To read an upload back through MCP, call `attachment_read` with `app` and either
+id as `attachment`. It returns UTF-8 text, or the original bytes with
+`encoding: "base64"`. `sandbox_write` with the same `app` and `attachment`, and
+a `path`, copies the bytes into the sandbox. Both use your own access to the app
+and read files up to 32 MiB.
+
 ### Publishing a file through MCP
 
 For “a public link to this picture,” add `path` to `app_upload_link`, for

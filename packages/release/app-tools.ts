@@ -31,6 +31,7 @@ import type { Runs } from '@yaks/graph/tools'
 import { text } from '@yaks/tools/arguments'
 import { saying } from '@yaks/tools/value'
 import { toBase64 } from '@yaks/fp'
+import { uploadBytes } from '@yaks/blob/upload-read'
 import type { Who } from '@yaks/platform/caller'
 import type { Directory } from '@yaks/directory/directory'
 import type { Space } from '@yaks/platform/directory-types'
@@ -240,12 +241,12 @@ export let runs = (
     answer(await versions(reach, apps, argsOf(call)), apps),
   attachment_read: async (call) => {
     let args = argsOf(call)
-    let { space, who } = await reach.space(args, true)
-    let bytes = await apps.attachmentBytes(
-      space,
-      text(args.attachment, 'attachment'),
-      who,
-    )
+    let id = text(args.attachment, 'attachment')
+    let app = args.app == null ? undefined : await reach.rows(args)
+    let { space, who } = app ?? await reach.space(args, true)
+    let bytes = app
+      ? await uploadBytes(app, id)
+      : await apps.attachmentBytes(space, id, who)
     let binary = args.encoding == 'base64'
     return answer({
       text: `Read ${bytes.byteLength} bytes${binary ? '' : ' of UTF-8 text'}.`,
