@@ -3162,6 +3162,27 @@ type OperatorReader = Pick<Held, 'person' | 'space' | 'administrative'>
 let readableBy = (store: Store, held: OperatorReader, id: string) =>
   held.administrative === true || owns(store, id, held)
 
+/** What the id a caller names opens (`openedOf`), for operator_read and
+ * operator_chat: by any address of it, `T-12` as its eid. Undefined where
+ * `held` may not read it, as where nothing has that id. */
+export let openedTo = async (
+  store: Store,
+  held: OperatorReader,
+  id: string,
+): Promise<
+  ({ open: string } & Awaited<ReturnType<typeof openedOf>>) | undefined
+> => {
+  let [open] = await addressed(store.g, [id])
+  if (!await readableBy(store, held, open)) return
+  let found = await openedOf(store, open)
+  let row = found.session ?? found.task
+  if (
+    row && row.entity.eid != open &&
+    !await readableBy(store, held, row.entity.eid)
+  ) return
+  return { open, ...found }
+}
+
 let operatorListing = async (store: Store, held: OperatorReader) => {
   let mine = async (query: Line) => {
     let rows = await store.g.read(query)
@@ -3201,19 +3222,13 @@ export let operatorRead = async (
   held: OperatorReader,
   args: Record<string, unknown>,
 ): Promise<OperatorRead | null> => {
-  let [open = ''] = typeof args.task == 'string' && args.task
-    ? await addressed(store.g, [args.task])
-    : []
-  if (!open) return operatorListing(store, held)
-  if (!await readableBy(store, held, open)) return null
-  let found = await openedOf(store, open)
-  let row = found.session ?? found.task
-  if (
-    row && row.entity.eid != open &&
-    !await readableBy(store, held, row.entity.eid)
-  ) {
-    return null
+  if (typeof args.task != 'string' || !args.task) {
+    return operatorListing(store, held)
   }
+  let found = await openedTo(store, held, args.task)
+  if (!found) return null
+  let { open } = found
+  let row = found.session ?? found.task
   let section = args.section
   let options = {
     before: typeof args.before == 'string' ? args.before : undefined,

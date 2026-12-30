@@ -240,7 +240,7 @@ test('request and transcript doors hide other people’s requests and tasks', as
         args: { task, say: 'Go on.' },
       }),
     Error,
-    'That conversation is missing.',
+    'Nothing of yours in this space has the id',
   )
   let held = { person: bea, space }
   assertEquals(await stopped(store, held, task), undefined)

@@ -3,10 +3,11 @@
 // tasks and goals.
 import type { Space } from '@yaks/platform/directory-types'
 import type { Calling } from './operator-calling.ts'
-import { conversant, owns } from './operator-access.ts'
+import { conversant } from './operator-access.ts'
+import { conversationAt, converse } from './operator-conversations.ts'
 import { writes } from '@yaks/member'
 import { refuse } from '@yaks/tools/arguments'
-import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
+import { CallError } from '@yaks/tools/errors'
 import { worded } from '@yaks/tools/result'
 import { valueIn } from '@yaks/tools/value'
 import { MACHINE_ONLY } from '@yaks/model/machine'
@@ -38,19 +39,8 @@ let READS = new Set(['conversation_read', 'conversation_recent'])
 let TALKS = new Set(['conversation_start', 'conversation_send'])
 
 let chatting = async ({ store, work, chat }: Host, held: Held, args: Args) => {
-  if (args.task && !await owns(store, String(args.task), held)) {
-    throw refuse(
-      'missing',
-      refusalWords(
-        'That conversation is missing.\nCall ',
-        commandRef('operator_read'),
-        ' with no task to ' +
-          'list your recent tasks and conversations in this space, and pass ' +
-          'one of their ids. A conversation started in another space is read ' +
-          'there.',
-      ),
-    )
-  }
+  // Refused before the Operator is made.
+  if (args.task) await conversationAt(store, held, String(args.task))
   return chat(await work(), held, args)
 }
 
@@ -214,7 +204,6 @@ export let calledIn = async (
   }
   if (READS.has(to)) return reading(host, held, to, args)
   if (TALKS.has(to)) {
-    let { converse } = await import('./operator-conversations.ts')
     let kept = files.map((f) => keptOf(space, f))
     return converse(await host.work(), held, space, to, args, kept)
   }

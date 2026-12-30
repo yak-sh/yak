@@ -11,6 +11,7 @@ import { preparedPlatform as platform } from './testing.ts'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
 import { hostedOperatorService } from './testing.ts'
 import { calls } from '../../packages/operator/testing-kernel.ts'
+import { conversationAt } from '@yaks/operator/operator-conversations'
 
 let operatorService = await hostedOperatorService()
 
@@ -174,6 +175,53 @@ service.store.g.read = reading
 test('carrying on a long conversation answers without reading its whole history', () => {
   equal([run.status, run.text], ['settled', 'Heard.'])
   equal(most < history, true)
+})
+
+// operator_chat takes the ids operator_read takes: a conversation's own, or a
+// line of it.
+let bySession = await talk('operator_chat', {
+  task: earlier.session,
+  say: 'By its session.',
+})
+let byLine = await talk('operator_chat', {
+  task: started.input,
+  say: 'By a line.',
+})
+let chore = mint()
+let helper = mint()
+await service.store.g.apply([
+  {
+    entity: { eid: chore },
+    task: {},
+    doc: { title: 'Sweep' },
+    $actor: { by: person },
+  },
+  {
+    entity: { eid: helper },
+    session: { operator: false, task: chore },
+    spawned: { parent: earlier.session },
+    $actor: { by: person },
+  },
+], { trusted: true })
+let refused = (id: string) =>
+  conversationAt(service.store, { person, space }, id).then(
+    () => '',
+    (e: Error) => e.message,
+  )
+let unworked = await refused(chore)
+let helped = await refused(helper)
+
+test("a conversation's own id or a line of it carries that conversation on", () => {
+  equal(
+    [bySession.session, bySession.task, byLine.session],
+    [earlier.session, run.task, started.session],
+  )
+})
+
+test('an id that cannot be carried on is refused with what can be', () => {
+  equal(unworked.includes(`${chore} is a task no conversation works on.`), true)
+  equal(unworked.includes('operator_read'), true)
+  equal(helped.includes(`Pass task ${run.task}, the conversation`), true)
 })
 
 // Files the chat page kept for words to the person's machine go with them,
