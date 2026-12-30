@@ -2,7 +2,11 @@
 // on the platform's keys or the app's own connections, with its media kept in
 // the app's files and its cost charged to the space.
 import { type ArtifactStore, objectBlobs } from '@yaks/blob'
-import { blobPrefix, receiptPrefix } from '@yaks/blob/blob-prefix'
+import {
+  blobPrefix,
+  receiptPrefix,
+  referencePrefix,
+} from '@yaks/blob/blob-prefix'
 import { artifactStore } from '@yaks/blob/identify'
 import { type Ledger, spending } from '@yaks/billing/model-spend'
 import { vaulted, vaultOf } from '@yaks/connections/vault'
@@ -231,7 +235,14 @@ export let storeModelsOf = <E extends InferenceEnv>(
 
   // The store's providers on the current platform credentials.
   let provided = (at: ModelsAt<E>, env: E): Record<string, Model> =>
-    served(env, lent(at), serving)
+    served(
+      env,
+      lent(at),
+      at.context?.app.branch == null ? serving : {
+        ...serving,
+        plugins: serving.plugins?.filter((plug) => !bare(plug)),
+      },
+    )
 
   let appModels = (at: ModelsAt<E>): AppModels | undefined => {
     let { env, app } = at
@@ -248,7 +259,7 @@ export let storeModelsOf = <E extends InferenceEnv>(
       visiting: async (row) => {
         let access = audienceOf(row)
         if (!access) return
-        let found = await directory()?.appAt(app)
+        let found = await place()
         let served = found ? { ...found, root: host.url(env, found) } : null
         return host.visitorTools(access, served, at.manifest(), at.command)
       },
@@ -269,7 +280,7 @@ export let storeModelsOf = <E extends InferenceEnv>(
         outside: outside(env.CLOCK),
         scope: async () => {
           let found = await place()
-          return found ? blobPrefix(found.space, found.app) : undefined
+          return found ? referencePrefix(found.space, found.app) : undefined
         },
       }),
       catalog: () =>
@@ -295,6 +306,7 @@ export let storeModelsOf = <E extends InferenceEnv>(
       capped: (name, privatePhoto) =>
         capped(keys, name, privatePhoto ? privateModels : serving),
       own: async (name) => {
+        if (at.context?.app.branch != null) return
         let key = await ownKey(env, app, name)
         if (!key) return
         let id = name + '|' + key
@@ -328,7 +340,9 @@ export let storeModelsOf = <E extends InferenceEnv>(
         await keyed(env)
       },
       executor: (provider, model, confidential) =>
-        lending(at, provider, model, { confidential }),
+        at.context?.app.branch != null
+          ? Promise.resolve(undefined)
+          : lending(at, provider, model, { confidential }),
     }
   }
 

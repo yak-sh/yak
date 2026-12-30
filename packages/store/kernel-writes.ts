@@ -27,7 +27,7 @@ export type KernelWrites = {
   /** a graph whose writes are the kernel's, on a branch where one is named */
   graph: (graph: Graph, branch?: number) => Graph
   /** the graph a tool runner records its calls in */
-  records: (graph: Graph, app: string | null) => Graph
+  records: (graph: Graph, app: string | null, branch?: number) => Graph
 }
 
 /** The trusted writes of the store whose graph stands now.
@@ -87,8 +87,8 @@ export let kernelWrites = (graph: () => Graph): KernelWrites => {
     // A builder opens a transcript through the tool runner. An otherwise
     // unsigned turn is signed here, where it is known to come from automation.
     // An unsigned turn from an open app's page belongs to nobody.
-    records: (g, app) => {
-      let records = kernel(g)
+    records: (g, app, branch) => {
+      let records = kernel(g, branch)
       if (!app) return records
       return {
         ...records,

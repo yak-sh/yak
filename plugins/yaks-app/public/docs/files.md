@@ -323,8 +323,9 @@ same kits.
 A draft answers every `./api/` path the released app does, except the visitor
 chat at `./api/operator/chat`. What it does stays with the draft:
 
-- Rows go to the draft's branch, which runs no effects: no letter is sent, and
-  no builder or model reply that a row would start runs there.
+- Draft writes, model replies and model builder outputs stay on the draft's
+  branch. Models are charged to the space's budget. Draft effects do not send
+  email, texts or notices, place print orders, or use the app's connections.
 - `./api/pay/checkout` and `./api/pay/give` price from the draft's rows and open
   a test checkout. Paying it writes no order in the live app. Where the platform
   has no sandbox account connected, they answer `409 test_only`.

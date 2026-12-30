@@ -44,6 +44,7 @@ import {
   configured,
   includesFacet,
   type Options,
+  used,
 } from './config.ts'
 import type { Duty, FacetName, Load, Meaning } from './facets.ts'
 import { type Composition, compositionAnatomy } from './anatomy.ts'
@@ -108,6 +109,8 @@ export type Binding = {
   /** Suppress the assembled plugins' post-commit effects on a branch.
    * Observers attached to the bound graph can still see its commits. */
   unobserved?: boolean
+  /** Workers and plugin capabilities this binding lends to its effect queue. */
+  staffing?: (worker: string, plugin: string) => boolean
   /** Bring the store to its composed schema, given the statements the graph
    * plugins need beside the store's own, after extensions have bound and
    * before graph plugins are asked. A reader leaves it out. */
@@ -673,6 +676,20 @@ export let assemble = (
         graphs.flatMap(([r, options]) => r.schema?.(host, options) ?? []),
       )
       part?.('effects')
+      let staff = binding.staffing
+        ? roster({
+          ...config,
+          workers: Object.fromEntries(
+            Object.entries(config.workers ?? {})
+              .map(([name, worker]) => [name, {
+                ...worker,
+                plugins: worker.plugins.filter((plug) =>
+                  binding.staffing!(name, used(plug))
+                ),
+              }]),
+          ),
+        }, contributions)
+        : workers
       let fx = watching = binding.effects(
         host,
         contributions.flatMap(({ effects, options, plugin }) =>
@@ -698,7 +715,7 @@ export let assemble = (
         observed.graph(plugin, made)
         return made
       })
-      let effectPlugin = onGraph(fx)
+      let effectPlugin = binding.staffing ? fx : onGraph(fx)
       let schemas = admitSchema(vocab)
       observed.graph('@yaks/effects', [effectPlugin])
       // A numbered entity is printed as an id a person types back (`T-7`), and a
@@ -820,13 +837,14 @@ export let assemble = (
       // A process that runs no effects still rings the workers its machine lends
       // for what its commits owe. A branch owes no runs, so it rings nobody.
       if (
-        elsewhere.size && !binding.unobserved && (effecting || host.workers)
+        Object.values(staff).some((names) => names.length) &&
+        (!binding.unobserved || binding.staffing) && (effecting || host.workers)
       ) {
         let { ring } = bell(host.workers)
         let { kind, name, about } = host.stack ?? { kind: '', name: '' }
         fx.hire({
-          workers,
-          realtime: Object.keys(workers)
+          workers: staff,
+          realtime: Object.keys(staff)
             .filter((name) => config.workers?.[name].realtime),
           ring: (worker) => ring(worker, kind, name, about?.()),
           graph: () => host.graph,

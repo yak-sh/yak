@@ -53,6 +53,8 @@ export let siteOf = (mail: string | null): string | undefined => {
 export type AppAbout = About & {
   /** its own name, which a provider's notice about a letter comes back by */
   store: string
+  /** The branch whose worker is rung, omitted on main. */
+  branch?: string | null
   app: string | null
   /** its own name while it runs a preview of the app, null otherwise: the
    * live app is told nothing of a preview's rows */

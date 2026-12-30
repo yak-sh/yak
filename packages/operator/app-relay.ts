@@ -167,8 +167,18 @@ let relays = <E extends OperationsEnv>(host: RelayHost<E>) =>
     ) return {}
     let { space } = found
     // The store that rang, which a preview's is not its app's.
-    let app: App = { ...found.app, store: of.store }
+    let branch = of.branch == null ? undefined : Number(of.branch)
+    let app: App = { ...found.app, store: of.store, branch }
+
     let door = host.store(env, space, app)
+    if (branch != null) {
+      let view = JSON.parse(await declares(door, '/draft-runtime')) as
+        | App
+        | null
+      if (!view || view.branch != branch || view.eid != app.eid) return {}
+      app = { ...view, store: of.store, policy: app.policy }
+      door = host.store(env, space, app)
+    }
     // A preview runs its draft's code at its own mount, never the live app's.
     // Its name says so: what a ring said may be older than the preview.
     let draft = of.store.startsWith('preview/')
@@ -206,7 +216,7 @@ let relays = <E extends OperationsEnv>(host: RelayHost<E>) =>
       meta: false,
       app: of.app,
       name: of.store,
-      ...draft ? { context: { space, app } } : {},
+      ...draft || branch != null ? { context: { space, app } } : {},
       graph: graph as unknown as Graph,
       now: () => host.time(env)?.now() ?? Date.now(),
     } as RelayedStore<E>
@@ -250,6 +260,18 @@ let relays = <E extends OperationsEnv>(host: RelayHost<E>) =>
           })
         )
       })
+      : branch != null && CALLS.has(effect)
+      ? (await host.calling())({
+        env,
+        store: of.store,
+        space,
+        app,
+        go: reaching(door),
+        graph: at.graph,
+        claim,
+      })
+      : branch != null
+      ? builders({ vocab: at.graph.vocab }, { image: SANDBOX_IMAGE, stand })
       : FACES.has(effect)
       ? (await host.facing())({
         env,

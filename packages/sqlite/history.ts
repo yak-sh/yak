@@ -805,7 +805,12 @@ let unshadowed = (comp: string, of: string, mode: Mode): Expr =>
  * keeps none, as of a transaction, the live table as it stands; on a branch,
  * the branch's open rows and the live rows it has not written.
  */
-export let seen = (vocab: Vocab, comp: string, mode: Mode): Query => {
+export let seen = (
+  vocab: Vocab,
+  comp: string,
+  mode: Mode,
+  local = false,
+): Query => {
   let names = ['entity', ...stored(vocab, comp)]
   let v = '__v'
   let picked = (of?: string) => names.map((c) => col(c, of))
@@ -827,12 +832,14 @@ export let seen = (vocab: Vocab, comp: string, mode: Mode): Query => {
     })
   }
   if (past) return select({ cols: picked(), from: main(comp) })
+  let mine = select({
+    cols: picked(),
+    from: main(beside(comp)),
+    where: and(eq(col(BRANCH), b), eq(col(TO), lit(0))),
+  })
+  if (local) return mine
   return unionAll(
-    select({
-      cols: picked(),
-      from: main(beside(comp)),
-      where: and(eq(col(BRANCH), b), eq(col(TO), lit(0))),
-    }),
+    mine,
     select({
       cols: picked('__live'),
       from: main(comp, '__live'),

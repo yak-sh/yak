@@ -101,3 +101,89 @@ test('a turn cut off after it was sent is not asked of the model again', async (
     [],
   )
 })
+
+test('a signed-out draft model calls its preview worker and writes only to its branch', async () => {
+  let worker: string[] = []
+  let v = await vale(
+    (_, n) =>
+      n == 1
+        ? { response: '', tool_calls: [{ name: 'spark', arguments: {} }] }
+        : { response: 'The draft answered.' },
+    {
+      steps: () => {},
+      manifest: {
+        $defs: {
+          spark: {
+            tool: true,
+            model: true,
+            worker: '/service/spark',
+            description: 'Suggest a premise.',
+          },
+        },
+      },
+      env: {
+        DISPATCH: {
+          get: (name) => ({
+            fetch: (req) => {
+              worker.push(name, new URL(req.url).pathname)
+              return Promise.resolve(
+                Response.json({ premise: 'A traveling lantern' }),
+              )
+            },
+          }),
+        },
+      },
+    },
+  )
+  cleanup(v.close)
+  let made = await v.kernel('/branches', {})
+  equal(made.status, 201, made.ok ? '' : await made.text())
+  let { branch: { id } } = await made.json()
+  let request = (path: string, body?: unknown, trusted = true) =>
+    v.socket.fetch(
+      new Request(`http://store${path}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: {
+          'x-store': 'ada/vale',
+          'x-yak-app': v.app.eid,
+          'x-yak-access': 'public',
+          'x-yak-branch': String(id),
+          'x-yak-policy': String(v.app.policy),
+          ...trusted ? { 'x-yak-kernel': '1' } : { 'x-yak-via': visitor },
+        },
+      }),
+    )
+  let visitor = crypto.randomUUID()
+  let view = {
+    ...v.app,
+    branch: id,
+    shows: { draft: crypto.randomUUID() },
+    scope: 'store',
+    mount: '/vale/~draft/',
+    worker: 'draft-script',
+    script: 'draft-script',
+  }
+  let registered = await request('/draft-runtime', view)
+  equal(registered.status, 200, await registered.text())
+  let s = crypto.randomUUID()
+  let sent = await request('/apply', [
+    { entity: { eid: s }, session: {} },
+    line(s, { using, sending: { tools: ['spark'] } }),
+  ])
+  equal(sent.status, 200, await sent.text())
+  await v.settled()
+  let q = `.entry.session=${s}&.output&*`
+  let debug = await request(
+    `/query?q=${
+      encodeURIComponent(`(.effect|.entry.session=${s})&*`)
+    }&trusted=1`,
+  ).then((r) => r.json())
+  let replies = await request(`/query?q=${encodeURIComponent(q)}&trusted=1`)
+    .then((r) => r.json())
+  equal(replies.map((row: Bundle) => (row.content as Comp).body), [
+    'The draft answered.',
+  ], JSON.stringify(debug).slice(-6500))
+  equal(worker, ['draft-script', '/vale/~draft/service/spark'])
+  equal(await v.read(q), [])
+})

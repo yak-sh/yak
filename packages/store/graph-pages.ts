@@ -19,6 +19,7 @@ export type GraphPages = {
   subs: Subs
   live: Sockets
   route: Handler
+  trusted: GraphPagesHost['trusted']
   reading: Handler
   /** its pages' watches of lines naming a borrowed word */
   afar: Reached
@@ -149,5 +150,14 @@ export let graphPages = (host: GraphPagesHost): GraphPages => {
     trusted: host.kernel,
     taught: host.taught,
   })
-  return { graph, subs, live, route, reading, afar, feed }
+  return {
+    graph,
+    subs,
+    live,
+    route,
+    reading,
+    afar,
+    feed,
+    trusted: host.trusted,
+  }
 }

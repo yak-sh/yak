@@ -1,9 +1,10 @@
 // Bind a store's main and branch assemblies to its SQLite tables and indexes.
-import { effects } from '@yaks/effects'
+import { type Effects, effects } from '@yaks/effects'
 import { search, snapshotSearch } from '@yaks/fts'
 import { type Graph, graph, type GraphBranches } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import type { Assembly, Binding } from '@yaks/host/assembly'
+import type { Host } from '@yaks/host'
 import { backed } from '@yaks/journal'
 import { type Driver, statements } from '@yaks/sql'
 import { branchOf, moded, type Opts, printed, storage } from '@yaks/sqlite'
@@ -56,13 +57,15 @@ type BranchHost = {
     shape: Shape,
     said: string | null,
   ) => Graph
-  lend: () => Pick<Binding, 'options' | 'host'>
+  lend: (id: number) => Pick<Binding, 'options' | 'host' | 'staffing' | 'calls'>
+  effects: (id: number, shape: Shape, disabled: string[]) => Effects
+  bound: (id: number, host: Host) => void
   report: Open
   dropped: (id: number) => void
 }
 
 /** Bind each requested branch once. It uses its own words and indexes and
- * never runs effects; its writes become visible on main only through a merge. */
+ * can owe work only to the workers it is lent. */
 export let branchStorage = (
   host: BranchHost,
   main: { shape: Shape; plan: Assembly },
@@ -76,19 +79,22 @@ export let branchStorage = (
     let shape = said ? host.shape(said) : main.shape
     let plan = said ? host.plan(shape) : main.plan
     let { vocab, derived, searchable } = shape
-    let quiet = effects(vocab, {
-      write: () => Promise.reject(new Error('a branch runs no effects')),
-      singleOwner: true,
-      startup: 'manual',
-      defer: true,
-    })
+    let loan = host.lend(id)
+    let quiet = () =>
+      effects(vocab, {
+        write: () => Promise.reject(new Error('a branch runs no effects')),
+        singleOwner: true,
+        startup: 'manual',
+        defer: true,
+      })
     let bound = plan.bind({
-      ...host.lend(),
+      ...loan,
       storage: (_host, extend, _words, history) =>
         moded(host.drive(), vocab, {
           ...opened(shape, host.report),
           over: (layout) => shape.overFor(layout),
           history: history!,
+          local: ['effect', 'effect_hour'],
           extend,
         }, mode),
       extend: (
@@ -96,10 +102,12 @@ export let branchStorage = (
       ) => [
         snapshotSearch(searchable, () => statements(bound.storage), derived),
       ],
-      effects: () => quiet,
+      effects: (_host, disabled) =>
+        loan.staffing ? host.effects(id, shape, disabled) : quiet(),
       graph: (options) => host.graph(options, shape, said),
       unobserved: true,
     })
+    host.bound(id, bound.host)
     host.opened.set(id, made = bound.host.graph)
     return made
   }

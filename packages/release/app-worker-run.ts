@@ -542,6 +542,7 @@ export let commandWorker = async (
   } = {},
 ): Promise<Response> => {
   let root = new URL(opts.root ?? appUrl(space, app, env.host))
+  if (!opts.root && app.shows && app.mount) root = new URL(app.mount, root)
   let asked = new URL(path.slice(1), root)
   // A root at the hostname's top is the app's own; below it, its path
   // already names the app.

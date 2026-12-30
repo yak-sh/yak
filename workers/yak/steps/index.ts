@@ -25,7 +25,11 @@ let worker = stepsWorker<Env>((env) => ({
   of: ({ name, about }) => {
     let relay = relayFor(env.STEPS, about as AppAbout)
     return {
-      headers: { 'x-yak-kernel': '1', 'x-store': name },
+      headers: {
+        'x-yak-kernel': '1',
+        'x-store': name,
+        ...about?.branch == null ? {} : { 'x-yak-branch': about.branch },
+      },
       options: (_plugin, said) => ({ ...said, relay }),
     }
   },

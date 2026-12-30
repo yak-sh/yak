@@ -5,7 +5,7 @@ import * as sale from '@yaks/selling/sale-routes'
 import { imageVariant } from '@yaks/blob/blob-images'
 import { outside } from '@yaks/workerd/defects'
 import type { Answer, Asked } from './apps.ts'
-import { blobPrefix } from '@yaks/blob/blob-prefix'
+import { blobPrefix, referencePrefix } from '@yaks/blob/blob-prefix'
 import type { Env } from './env.ts'
 import { blobBytes } from '@yaks/serving/file-reads'
 import { r2Objects } from '@yaks/platform/bucket'
@@ -40,8 +40,7 @@ let bound = (env: Env): sale.SaleHost => ({
     bucket: env.BLOBS,
     // A draft's rows began as the live app's and name its customers' photos,
     // which a draft erasing an order would erase, so it keeps its own.
-    scope: blobPrefix(space, app) +
-      (app.branch == null ? '' : `@${app.branch}/`),
+    scope: referencePrefix(space, app),
     images: env.IMAGES,
     ready: async () => ready(await keyed(env), 'openai', privateModels),
   }),

@@ -12,7 +12,10 @@ type Pool = NonNullable<Parameters<typeof effects>[1]>
  * run came to is journaled and cast to every open socket. `free` writes how a
  * run ended while the store is stopped too, so a finished run never repeats. */
 export type StoreEffectsHost =
-  & Pick<Pool, 'disabled' | 'write' | 'clock' | 'free' | 'nudge' | 'keep'>
+  & Pick<
+    Pool,
+    'disabled' | 'write' | 'clock' | 'free' | 'nudge' | 'keep' | 'queryTargets'
+  >
   & { name: string }
 
 /** The registry that owes a store's runs. A hook that fails after its batch

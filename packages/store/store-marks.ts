@@ -60,6 +60,9 @@ export type StoreMark =
   | 'kernel'
   | 'wakes'
   | 'effect-migrated'
+  | 'branch-work'
+  | `preview@${number}`
+  | `tools@${number}`
   // The store this object was copied from (relocate.ts `copy`), until the
   // copy has forgiven what that store owed (`#forgiven`).
   | 'copied'

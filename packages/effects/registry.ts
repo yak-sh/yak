@@ -219,6 +219,7 @@ export type Report = (err: unknown, ctx: Job) => void
 
 /** How a registry is built. */
 export type Opts = Partial<PoolOpts> & {
+  queryTargets?: boolean
   /** where a failing handler is reported (default: `console.warn`) */
   report?: Report
   /** the plugin's name, for diagnostics (default: `@yaks/effects`) */
@@ -465,7 +466,7 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
     let where = plan?.patterns[0].filter
     let made: Target = !plan || !where
       ? null
-      : local(where)
+      : !opts.queryTargets && local(where)
       ? { local: true, comps: reads(plan, vocab), test: filter(where, vocab) }
       : {
         local: false,
@@ -486,7 +487,7 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       )
     }
     return after(
-      tx.read(t.read, { eids }),
+      tx.read(t.read, { eids }, []),
       (rows) => rows.map((b) => b.entity.eid),
     )
   }

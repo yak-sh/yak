@@ -222,7 +222,12 @@ export let rung = <Env extends object>(
     let answer = await retried(
       async () => {
         try {
-          return await stubOf(rooms, `${n} ${kind} ${store}`).fetch(
+          return await stubOf(
+            rooms,
+            `${n} ${kind} ${store}${
+              ring.about?.branch == null ? '' : ` @${ring.about.branch}`
+            }`,
+          ).fetch(
             new Request('https://room/ring', {
               method: 'POST',
               body: JSON.stringify(ring),

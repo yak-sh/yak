@@ -23,6 +23,14 @@ export let blobPrefix = (
   app: { slug: string; files?: string | null; blobs?: string | null },
 ): string => app.blobs ?? `${ownedPrefix(space, app)}/blobs/`
 
+/** Where the app keeps private order photos. Draft uploads never share the
+ * released app's originals, even if their rows name the same digest. */
+export let referencePrefix = (
+  space: Parameters<typeof blobPrefix>[0],
+  app: Parameters<typeof blobPrefix>[1] & { branch?: number | null },
+): string =>
+  blobPrefix(space, app) + (app.branch == null ? '' : `@${app.branch}/`)
+
 /** Internal root namespaces cannot be space names or mirrored app files.
  * An app eid keeps the private receipt prefix stable across space renames. */
 export let receiptPrefix = (app: { eid: string }) =>

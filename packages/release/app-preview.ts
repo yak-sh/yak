@@ -920,6 +920,7 @@ export let appPreviews = <E extends PreviewEnv>(
     let read = (path: string) =>
       files[path] ? raw.read(addressed(files[path])) : Promise.resolve(null)
     let store = host.store(env, space, candidate)
+    await post(store, '/draft-runtime', 'draft runtime', candidate, who)
     if (resets(files, prev)) {
       await branchWords(env, space, app, store, who, Object.keys(files), read)
     }
@@ -1331,6 +1332,15 @@ export let appPreviews = <E extends PreviewEnv>(
       !!state.worker
     if (after || beside) ctx.doing?.('the draft data branch is being prepared')
     if (!await (beside ?? (after ? stand(branch!) : true))) return null
+    if (branch != null && !staticFile) {
+      await post(
+        host.store(ctx.env, space, candidate),
+        '/draft-runtime',
+        'draft runtime',
+        candidate,
+        who,
+      )
+    }
     return state.frontend
       ? { ...candidate, frontend: state.frontend }
       : candidate
@@ -1707,8 +1717,8 @@ export let appPreviews = <E extends PreviewEnv>(
         }),
       )
     }
-    // A form is shown and filled on the draft's branch, which runs no effects:
-    // a sign-up there is kept with the draft and sends no letter.
+    // A form is shown and filled on the draft's branch. A sign-up there
+    // is kept with the draft and sends no letter.
     if (path.startsWith(FORM) && ['GET', 'POST'].includes(req.method)) {
       if (found.of && found.of.branch == null) return no(503)
       if (found.reads && req.method == 'POST') return no(403)

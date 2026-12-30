@@ -67,6 +67,7 @@ let relations = (
   derived: Derived,
   mode: Mode,
   stands: (name: string) => boolean,
+  local: readonly string[],
 ): Cte[] => [
   ...[...covered(vocab)].map((comp): Cte => ({
     name: comp,
@@ -84,7 +85,7 @@ let relations = (
         from: { t: 'table', name: comp, schema: 'main' },
         where: lit(false),
       })
-      : seen(vocab, comp, mode),
+      : seen(vocab, comp, mode, local.includes(comp)),
   })),
   ...docDdl(vocab, derived).flatMap((s): Cte[] =>
     s.t == 'create view' ? [{ name: s.name, materialized: false, q: s.q }] : []
@@ -198,7 +199,7 @@ export let erased = (driver: Driver): void => {
 export let moded = (
   driver: Driver,
   vocab: Vocab,
-  base: Opts & { history: History },
+  base: Opts & { history: History; local?: readonly string[] },
   mode: Mode,
 ): Store => {
   vocab = bindStorage(driver, vocab)
@@ -209,7 +210,13 @@ export let moded = (
   let all = (): Cte[] => {
     let now = revision(driver, 'schema')
     if (at !== now) {
-      known = relations(vocab, derived, mode, standsIn(driver, vocab))
+      known = relations(
+        vocab,
+        derived,
+        mode,
+        standsIn(driver, vocab),
+        base.local ?? [],
+      )
       at = now
     }
     return known

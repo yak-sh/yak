@@ -16,7 +16,7 @@ let ASKED = 100
  * runs. */
 export let declares = (
   door: Door,
-  path: '/vocab' | '/tools' | '/expires',
+  path: '/vocab' | '/tools' | '/expires' | '/draft-runtime',
 ): Promise<string> =>
   door.consume(
     path,

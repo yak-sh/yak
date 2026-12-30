@@ -21,6 +21,7 @@ import { writer } from '@yaks/member/app-authority'
 import type { Driver } from '@yaks/sql'
 import { branchOf } from '@yaks/sqlite'
 import { vocabFormat } from '@yaks/vocab'
+import { parseTools } from '@yaks/tools/declared'
 import { refusing } from '@yaks/workerd/defects'
 import {
   priorSeed,
@@ -39,6 +40,7 @@ import type { StoreKind, StoreWords } from './store-words.ts'
 /** What a page reaches of one branch's graph. */
 export type BranchPage = {
   graph: Graph
+  trusted?: Record<string, unknown>
   route: Handler
   reading: Handler
   live: Pick<Sockets, 'accept'>
@@ -48,6 +50,7 @@ export type BranchPage = {
 export type BranchPagesHost = {
   kind: () => StoreKind
   name: () => string | null | undefined
+  preview: (request: Request, id: number) => Promise<Response>
   /** the storage now: an erased store opens another */
   sql: () => Driver
   read: Read
@@ -136,8 +139,10 @@ export let branchPages = (
       )
       let no = tried(doc, () => contract(host.sql(), [...dropped, ...retyped]))
       if (no) return no
+      let tools = parseTools(JSON.parse(body), Object.keys(doc.$defs ?? {}))
       let declared = JSON.stringify(vocabFormat.write(doc))
       if (host.said(id) != declared) host.say(id, declared)
+      write(`tools@${id}`, JSON.stringify(tools))
       return Response.json({
         ok: true,
         comps: Object.keys(doc.$defs ?? {}),
@@ -161,6 +166,12 @@ export let branchPages = (
     if (host.kind() != 'app') return missing()
     let path = new URL(request.url).pathname
     let kernel = request.headers.get('x-yak-kernel') == '1'
+    if (kernel && path == '/draft-runtime') {
+      return await host.preview(request, id)
+    }
+    if (kernel && path == '/tools' && request.method == 'GET') {
+      return new Response(read(`tools@${id}`) ?? read('tools') ?? '{}')
+    }
     if (path == '/vocab') {
       if (request.method == 'POST') return await declare(request, id)
       return Response.json(words.meant(host.said(id) ?? read('vocab') ?? '{}'))
@@ -218,7 +229,7 @@ export let branchPages = (
       headers.delete(IDEMPOTENCY)
       return await branchRun(() => on.route(new Request(request, { headers })))
     }
-    if (kernel && Object.hasOwn(readDoors, path)) {
+    if (kernel && Object.hasOwn(on.trusted ?? readDoors, path)) {
       return await branchRun(() => on.route(request))
     }
     return missing()

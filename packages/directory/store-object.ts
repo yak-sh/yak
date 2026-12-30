@@ -173,6 +173,7 @@ import {
   type Handler,
   json,
   type PeerWriter,
+  signed,
   type Subs,
   subscriptions,
   type Tags,
@@ -227,6 +228,7 @@ import {
   yielded,
 } from '@yaks/durable-object/object-state'
 import { doors, type Effects, PATHS, readDoors } from '@yaks/effects'
+import { modelToolEid } from '@yaks/builders/model'
 import { standDoor } from '@yaks/tools/stand'
 import { turnDoor, type Turns } from '@yaks/session/turn-door'
 import { fields, find, indexedText, worded } from '@yaks/fts'
@@ -296,7 +298,7 @@ import { ledger } from '@yaks/connector/call-ledger'
 import { ACROSS, BRANCH, doorOf, HEARD, WARM } from '@yaks/store/door'
 import { yielding } from '@yaks/durable-object/door'
 import type { Who } from '@yaks/platform/caller'
-import type { Role } from '@yaks/platform/directory-types'
+import type { App, Role } from '@yaks/platform/directory-types'
 import type { Reached } from '@yaks/api/reached'
 import { DIRECTORY, PLATFORM_SPACE, PLATFORM_STORE } from '@yaks/platform/names'
 import type { StoreKind } from '@yaks/store/store-words'
@@ -335,6 +337,7 @@ import { storeKernel } from './store-kernel.ts'
 import { writeLog } from '@yaks/sqlite/writes'
 import { graphCommands } from '@yaks/connector/graph-commands'
 import { storeDraftMove } from '@yaks/connections/store-draft-move'
+import { ramVault } from '@yaks/secrets/vault'
 import { vaultOf } from '@yaks/connections/vault'
 import { connectionAccess } from '@yaks/connections/access'
 import { apex, mailNaming } from '@yaks/platform/host'
@@ -640,6 +643,8 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
   #versioned = false
   // Each branch's graph this incarnation composed (`#build`).
   #forks = new Map<number, Graph>()
+  #branchHosts = new Map<number, PluginHost>()
+  #branchNudges = new Map<number, object>()
   // Whether it sleeps in the trash (@yaks/store/app-dormancy).
   #dormancy = dormancy({
     storage: () => this.#ctx.storage,
@@ -1029,6 +1034,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
       },
     })
     let forks = this.#forks = new Map<number, Graph>()
+    this.#branchHosts.clear()
     this.#opened.reset()
     let onBranch: StoredOf<E> = Object.assign(
       Object.create(at) as StoredOf<E>,
@@ -1048,10 +1054,50 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
       plan: planOf,
       report,
       dropped: (id) => this.#unbranch(id),
-      lend: () => ({
+      lend: (id) => ({
         options: optionsOf(onBranch),
-        host: { ...lending, duties: () => Promise.resolve() },
+        host: {
+          ...lending,
+          vault: ramVault(),
+          senders: undefined,
+          embedders: undefined,
+          stack: lending.stack && {
+            ...lending.stack,
+            about: () => ({
+              ...lending.stack!.about?.(),
+              branch: String(id),
+              mail: null,
+              phone: null,
+              bcc: null,
+            }),
+          },
+          duties: () => Promise.resolve(),
+        },
+        staffing: this.#get(`preview@${id}`) && this.#lent.workers(env).steps
+          ? (worker, plugin) =>
+            worker == 'steps' && [
+              '@yaks/builders',
+              '@yaks/session',
+              'yak/models',
+              '@yaks/tools',
+            ].includes(plugin)
+          : undefined,
+        calls: (made) => ({
+          records: this.#kernelWrites.records(made.graph, app, id),
+        }),
       }),
+      effects: (id, { vocab }, disabled) =>
+        storeEffects(vocab, {
+          name,
+          disabled,
+          write: (rows) => this.#kernelWrites.asIs(rows, { branch: id }),
+          clock: clockOf(this.#time),
+          free: (write) => this.ceiling.free(write),
+          nudge: () => this.#oweBranch(id),
+          queryTargets: true,
+          keep: (work) => this.#ctx.waitUntil?.(work),
+        }),
+      bound: (id, made) => this.#branchHosts.set(id, made),
       graph: (options, { vocab }, said) =>
         branchGraph(options, {
           catalogue,
@@ -1352,7 +1398,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
           ...queueDoor(() => this.#owedTexts),
           ...lexiconDoor(() => this.#lexicon),
         }
-        : readDoors,
+        : this.#branchDoors(g, branch!),
       across: this.#spanning,
       uses: () => this.#uses(),
       naming: (subs, words) => this.#rowNames.watches(subs, words),
@@ -1725,6 +1771,61 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
     turn: this.#ownTurn,
   })
 
+  #branchDoors(g: Graph, id: number) {
+    let made = this.#branchHosts.get(id)
+    if (!made || !this.#get(`preview@${id}`)) return readDoors
+    let trusted = this.#kernelWrites.graph(g, id)
+    let commands = () =>
+      readTools(this.#get(`tools@${id}`) ?? this.#get('tools') ?? '{}')
+    // A background call can open a builder's model session, not invoke the
+    // store's live tools, an operation, or an arbitrary app command.
+    let calls = callWork({
+      host: () => ({
+        graph: g,
+        registry: {
+          get: (to) => to == modelToolEid() ? made.registry.get(to) : undefined,
+        },
+      }),
+      commands: () => ({}),
+      app: () => this.#get('app'),
+      records: (graph, app) => this.#kernelWrites.records(graph, app, id),
+      caller: (app, actor) => this.#callers.inApp(app, actor),
+      kernel: () => trusted,
+      incarnation: () => this.#incarnation,
+      now: this.#now,
+    })
+    return {
+      ...doors(() => made.fx, saying),
+      ...standDoor(() => ({
+        stand: async (tool) => {
+          if (tool != modelToolEid()) {
+            throw new Refused('a draft builder can only call its model')
+          }
+          let body = made.registry.get(tool)
+          if (body?.name) await made.runner.ensure([body.name])
+        },
+      })),
+      ...callDoor(() => calls),
+      ...turnDoor<Who>(() => ({
+        apply: async (rows) => await trusted.apply(rows),
+        as: async (person, rows, via) =>
+          await g.apply(signed(rows, {
+            ...person ? { by: person } : {},
+            ...via ? { via, turn: via } : {},
+          })),
+        command: (name, _def, call, input) => {
+          let def = Object.hasOwn(commands(), name)
+            ? commands()[name]
+            : undefined
+          if (!def?.model) {
+            throw new Refused('no such model command on this draft')
+          }
+          return this.#appCommands.turn(g, name, def, call, input)
+        },
+      })),
+    }
+  }
+
   #modelTurns: Omit<Turns<Who>, 'address'> = {
     apply: async (bundles) =>
       await this.#stored(this.#graph).graph.apply(bundles, { trusted: true }),
@@ -1836,8 +1937,46 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
 
   // Rings for the runs left to workers that are ready, and answers when the
   // next is: one a worker died holding comes free when its claim lapses.
-  #ring = (): Promise<number | null> =>
-    this.#effectsReady ? this.#effects.ring() : Promise.resolve(null)
+  #ring = async (): Promise<number | null> => {
+    if (!this.#effectsReady) return null
+    let main = await this.#effects.ring()
+    let branches = await Promise.all(
+      this.#workingBranches().map(async (id) => {
+        let seen = this.#branchNudges.get(id)
+        try {
+          await this.#graph.branches!.on(id)
+        } catch (error) {
+          if (!(error instanceof Refused)) throw error
+        }
+        let due = await this.#branchHosts.get(id)?.fx.ring() ?? null
+        if (due == null && seen == this.#branchNudges.get(id)) {
+          this.#restBranch(id)
+        }
+        return due
+      }),
+    )
+    return earliest(main, ...branches)
+  }
+
+  #workingBranches = (): number[] =>
+    JSON.parse(this.#get('branch-work') ?? '[]')
+
+  #restBranch(id: number) {
+    this.#branchNudges.delete(id)
+    this.#put(
+      'branch-work',
+      JSON.stringify(this.#workingBranches().filter((b) => b != id)),
+    )
+  }
+
+  #oweBranch(id: number) {
+    this.#branchNudges.set(id, {})
+    let held = this.#workingBranches()
+    if (!held.includes(id)) {
+      this.#put('branch-work', JSON.stringify([...held, id]))
+    }
+    this.#owedEffects()
+  }
 
   // Only completed, selected requests leave the object. Queue delivery is
   // deliberately outside the recording and its SQL counts. No routing lookup
@@ -2116,6 +2255,26 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
   #onBranch = branchPages({
     kind: () => this.kind,
     name: () => this.#name(),
+    preview: async (request, id) => {
+      await this.#graph.branches!.on(id)
+      if (request.method == 'GET') {
+        return Response.json(JSON.parse(this.#get(`preview@${id}`) ?? 'null'))
+      }
+      if (request.method != 'POST') return new Response(null, { status: 405 })
+      let app = await request.json() as Partial<App>
+      if (
+        app.eid != this.#get('app') || app.branch != id || !app.shows ||
+        !('draft' in app.shows)
+      ) {
+        throw new Refused('no draft on this branch')
+      }
+      let key = `preview@${id}` as const
+      let was = this.#get(key), next = JSON.stringify(app)
+      let activate = !was
+      if (was !== next) this.#put(key, next)
+      if (activate) this.#forgetBranch(id)
+      return Response.json(null)
+    },
     sql: () => this.#sql,
     read: (key) => this.#get(key as StoreMark),
     write: (key, value) => this.#put(key as StoreMark, value),
@@ -2128,8 +2287,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
         left = this.#fitting.fit(this.#fitting.fitted(this.#fitting.shape()))
       })
       if (left.length) throw left[0]
-      this.#forks.delete(id)
-      this.#opened.forget(id)
+      this.#forgetBranch(id)
     },
     declaring: () => this.#declaring,
     bytes: () => this.#ctx.storage.sql.databaseSize,
@@ -2176,8 +2334,15 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
 
   // A trashed branch keeps its words and pages' storage for restore; only
   // its open doors and sockets close.
-  #unbranch(id: number) {
+  #forgetBranch(id: number) {
+    this.#forks.delete(id)
+    this.#branchHosts.delete(id)
     this.#opened.forget(id)
+  }
+
+  #unbranch(id: number) {
+    this.#forgetBranch(id)
+    if (this.#workingBranches().includes(id)) this.#restBranch(id)
     for (let ws of this.#ctx.getWebSockets(tagOf(id))) {
       ws.close?.(1000, 'branch trashed')
     }
