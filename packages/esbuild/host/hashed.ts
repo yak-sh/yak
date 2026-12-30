@@ -58,6 +58,7 @@ import type { Packed, PackJob } from '../pack.ts'
 import { reached } from '../file.ts'
 import { type Assets, IMPORTS, type Pack, type Packing } from './built.ts'
 import { keptPack, packKey, PACKS, Unpacked } from './packs.ts'
+import { restartedAt, workerPacks } from './worker-packs.ts'
 import { publicTextModules, TEXT } from './text-modules.ts'
 export type { Pack, Packing } from './built.ts'
 import { type Files, LOCK, own, script } from './built.ts'
@@ -1091,7 +1092,9 @@ export let packFor = async (
  * every page reads and minifies the modules they share once, where a compile
  * a page made the container do that work a page at a time, all at once.
  * Modules that will not pack together are packed a page at a time, so one
- * page's refusal is its own. Null for each where the host packs nothing.
+ * page's refusal is its own. The module workers the release starts are packed
+ * first, and the pages' packs start those (./worker-packs.ts). Null for each
+ * where the host packs nothing.
  * `time` hears the read of the modules (`pack_read`), the compile
  * (`pack_bundle`) and the keeping of its files (`pack_keep`).
  *
@@ -1141,7 +1144,18 @@ export let packsFor = async (
   let cold = pages.filter((_, i) => !kept[i])
   if (!cold.length) return kept
   let imports = assets[IMPORTS]?.imports ?? {}
-  let [texts, packages] = await time('pack_read', () => {
+  // Each page's pack starts its workers' packs, made while its modules are read.
+  let packing = workerPacks(
+    {
+      store: modules.store,
+      bundle: (job) =>
+        time('pack_bundle', () => bundle(job), `worker ${job.roots.join(' ')}`),
+    },
+    assets[IMPORTS]?.linking,
+    imports,
+    moduleTexts(modules),
+  )
+  let reading = time('pack_read', () => {
     let text = moduleTexts(modules, assets[IMPORTS]?.batches)
     let all = (texts: Promise<[string, string]>[]) =>
       Promise.all(texts).then(Object.fromEntries) as Promise<
@@ -1162,6 +1176,8 @@ export let packsFor = async (
       ),
     ])
   })
+  let [workers, [texts, packages]] = await Promise.all([packing, reading])
+  for (let path in texts) texts[path] = restartedAt(texts[path], workers)
   // The files of one compile of `of`, each kept under its own name.
   let made = async (of: string[][]): Promise<Pack> => {
     let roots = [...new Set(of.flat())].sort()

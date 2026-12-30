@@ -783,7 +783,10 @@ compiler's image leaves them out. yaks.app lends it in
 - `./packs`: `packFor` in `./hashed` packs a page's modules, its own and the
   package modules its map names, after its release is live (`./pack`), kept
   under `packKey` and read with `keptPack`; `pagePacks` is a host's memory of
-  them.
+  them. `./worker-packs` packs each module worker from its linked modules before
+  the pages that start it, and a page's pack starts the worker's pack, served at
+  the worker's own path. A page not packed yet, or whose worker will not pack,
+  starts the linked worker.
 - `./app-compiler`: what a deploy compiles, over the `ESBUILD` binding:
   `hashedRelease` makes an app's scripts modules of their own, and
   `compiled(host, count, refused)` and `compileEntry(host, count, refused)`

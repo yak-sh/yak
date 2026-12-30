@@ -61,7 +61,7 @@ test('a module worker loads at its own address as linked, since no map reaches i
   equal(await (await get(lib![1])).text(), 'export let n = 1\n')
 })
 
-test('a packed page loads its own modules as one file, which starts its worker by its linked module', async () => {
+test('a packed page loads its own modules as one file, which starts its worker packed', async () => {
   let page = await (await get('/')).text()
   let map = JSON.parse(
     /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
@@ -75,7 +75,7 @@ test('a packed page loads its own modules as one file, which starts its worker b
     /=1;/.test(packed.replaceAll(' ', '')) && !packed.includes('./lib/n.ts'),
     packed,
   )
-  // It names its worker's linked module, kept for good, beside the page.
+  // It names its worker's pack, kept for good, at the worker's own path.
   let grow = /"\.(\/grow\.ts\?v=[a-f0-9]{64})"/.exec(packed)
   ok(grow, packed)
   let worker = await get(grow![1])
@@ -83,6 +83,13 @@ test('a packed page loads its own modules as one file, which starts its worker b
     [worker.status, worker.headers.get('cache-control')],
     [200, 'public, max-age=31536000, immutable'],
   )
-  equal(await worker.text(), await (await get('/grow.ts')).text())
+  let code = await worker.text()
+  ok(!/\b(?:import|from)\b/.test(code), code)
+  // Until the page is packed it starts the linked worker.
+  let plain = await (await get(
+    /src="(\/main\.js[^"]*)"/.exec(await (await get('/', unpacked)).text())![1],
+  )).text()
+  let linked = /\/grow\.ts\?v=[a-f0-9]{64}/.exec(plain)![0]
+  equal(await (await get(linked)).text(), await (await get('/grow.ts')).text())
   ok(/new URL\("\.\/main\.ts",\s*import\.meta\.url\)/.test(packed), packed)
 })

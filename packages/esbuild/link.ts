@@ -424,9 +424,14 @@ export type Release = {
 // its module: `?a=1#b` is `&a=1#b`.
 let rest = (spec: string) => spec.replace(/^[^?#]*/, '').replace(/^\?/, '&')
 
-// A package module's name: its file's, as it is kept and served.
-let stem = (address: Node) =>
+/** A package module's name: its file's, as it is kept and served. */
+export let stem = (address: Node): string =>
   address.slice(address.lastIndexOf('/') + 1).replace(/\.js$/, '')
+
+/** Where the package module at `address` is served under another `name`. */
+/// packageAt('https://y/__m/a.js', 'b') -> 'https://y/__m/b.js'
+export let packageAt = (address: Node, name: string): string =>
+  `${address.slice(0, address.lastIndexOf('/') + 1)}${name}.js`
 
 /**
  * Each module worker a release's scripts start
@@ -512,7 +517,7 @@ export let linkWorkers = async (
     let name = names.get(to)!
     return own(to)
       ? `${relativeTo(from.slice(2), to.slice(2))}?v=${name}`
-      : `${to.slice(0, to.lastIndexOf('/') + 1)}${name}.js`
+      : packageAt(to, name)
   }
   // Where `from` starts the worker it names `spec`: its linked module.
   let startAt = (from: Node, spec: string) => {
