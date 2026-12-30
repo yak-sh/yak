@@ -3,6 +3,7 @@ import {
   type Actor,
   type Bundle,
   type Comp,
+  comps,
   dead,
   type Plugin,
   type ReadOpts,
@@ -48,6 +49,11 @@ let visible = (app: string, { person, browsers }: ReadOpts) => {
     ),
   }
 }
+
+// A patch that only takes components off a row, none of them the transcript's.
+let strips = (b: Bundle) =>
+  !dead(b) &&
+  comps(b).every(([name, comp]) => comp === null && !parts.includes(name))
 
 let sessionOf = (b: Bundle) => (b.entry as Comp | undefined)?.session
 
@@ -123,12 +129,20 @@ export let sessionAccess = (
             })
           if (context?.trusted) return stamp()
           // A different reader cannot detach a private line or append a turn
-          // that would run using the private conversation's authority.
+          // that would run using the private conversation's authority. The
+          // app's own worker, which reads every transcript (`callerRead`), may
+          // take other components off a transcript's row, such as a schedule's
+          // call. It adds none: a call there could run as the person.
+          let kept = new Set(
+            rows.filter((b) => person != app || !strips(b)).map((b) =>
+              b.entity.eid
+            ),
+          )
           let targets = [
             ...new Set([
-              ...held.filter((b) => b.session || b.entry || b[access]).map((
-                b,
-              ) => b.entity.eid),
+              ...held.filter((b) =>
+                b.entry || (b.session || b[access]) && kept.has(b.entity.eid)
+              ).map((b) => b.entity.eid),
               ...rows.map(sessionOf).filter((eid): eid is string =>
                 typeof eid == 'string'
               ),

@@ -93,7 +93,7 @@ test("a person lists an app's transcripts by their source with their status", ()
 // itself and reading as the door vouched for them.
 let app = (() => {
   let s = ram(vocab)
-  let level = { ada: 'owner', bo: 'editor' } as const
+  let level = { ada: 'owner', bo: 'editor', app: 'editor' } as const
   let vouch = (actor: Actor | null | undefined): Vouch | undefined => {
     let { by, via } = actor ?? {}
     return by
@@ -109,7 +109,7 @@ let app = (() => {
   })
   // The people and browsers its rows are created by.
   g.apply(
-    ['ada', 'bo', instrumentEid('tab')].map((eid) => ({
+    ['ada', 'bo', 'app', instrumentEid('tab')].map((eid) => ({
       entity: { eid },
       content: { body: eid },
     })),
@@ -208,4 +208,29 @@ test("an editor's personal transcript is read by them alone", () => {
     equal(seen('.entry.session=kept-close', who), [])
     equal(seen('.entity.eid=quiet', who), [])
   }
+})
+
+// An app's own worker reads every transcript its store holds, and retires what
+// the app hung on one, such as a schedule's call. The transcript stays its
+// reader's: the app adds no line to it, starts no work on it, and neither
+// drops nor deletes it.
+test("an app takes its own components off a person's transcript, and nothing else", () => {
+  let { g, write } = app
+  let call = { to: identityEid('tool', ['think']) }
+  let eid = 'villager'
+  g.apply([
+    { entity: { eid }, session: {}, call, created: { by: 'bo' } },
+    { entity: { eid: 'told' }, entry: { session: eid }, call },
+  ], { trusted: true, stamp: false })
+  let refused = (who: string, row: Bundle) =>
+    assertThrows(() => write(who, [row]), Denied)
+  refused('ada', { entity: { eid }, call: null })
+  refused('app', { entity: { eid }, call: { to: M } })
+  refused('app', { entity: { eid }, call: null, session: null })
+  refused('app', { entity: { eid }, $delete: true })
+  refused('app', { entity: { eid: 'told' }, call: null })
+  refused('app', { entity: { eid: 'line-in' }, entry: { session: eid } })
+  write('app', [{ entity: { eid }, call: null }])
+  let [row] = g.storage.get([eid]) as Bundle[]
+  equal([!!row.session, row.call ?? null], [true, null])
 })
