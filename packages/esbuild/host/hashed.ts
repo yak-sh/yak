@@ -20,6 +20,7 @@ import {
   wanted as installing,
 } from '../mod.ts'
 import type { Toolkit } from '../compile.ts'
+import { dependencies } from '../dependencies.ts'
 import {
   addressOf,
   APP_MODULES,
@@ -78,8 +79,10 @@ export type Modules = {
   pack: (
     job: { name: string; version: string; toolkit?: Toolkit; subpath?: string },
   ) => Promise<KeptPackage & { modules: Record<string, string> }>
-  /** the toolkit packages this host compiles @yaks dependencies from */
-  catalog: () => Promise<Catalog>
+  /** the toolkit packages this host compiles @yaks dependencies from: those
+   * `roots` reach at least, and any that supplies a renderer, or every one
+   * where no roots are given */
+  catalog: (roots?: Iterable<string>) => Promise<Catalog>
   /** each npm package `want` names (name to range), and each it needs, at
    * the version an install would choose (@yaks/esbuild/resolve
    * `resolved`); none where the host asks no registry */
@@ -368,7 +371,10 @@ export let serverModules = async (
       let key = `${SOURCES}${files[path]}`
       return used[key] = await once(key, () => read(path))
     },
-    async (spec) => toolkitText(await modules.catalog(), spec),
+    async (spec) => {
+      let name = packageOf(spec)
+      return name ? toolkitText(await modules.catalog([name]), spec) : undefined
+    },
   )
   if (!upload) return upload
   let keys = Object.keys(used).sort()
@@ -651,11 +657,10 @@ export let keptToolkit = async (
   modules: Modules,
   pkg: string,
 ): Promise<void> => {
-  let catalog = await modules.catalog()
+  let named: Record<string, string> = JSON.parse(pkg).dependencies ?? {}
+  let catalog = await modules.catalog(Object.keys(named))
   let dependencies = Object.fromEntries(
-    Object.entries(JSON.parse(pkg).dependencies ?? {}).filter(([name]) =>
-      Object.hasOwn(catalog, name)
-    ),
+    Object.entries(named).filter(([name]) => Object.hasOwn(catalog, name)),
   )
   let { platform } = seed(
     { 'package.json': JSON.stringify({ dependencies }) },
@@ -717,14 +722,13 @@ export let hashedModules = async (
   }
   let scripts = scriptsIn(files)
   if (!scripts.length) return null
-  let [pkg, lock, catalog] = await Promise.all([
-    text('package.json'),
-    text(LOCK),
-    modules.catalog(),
-  ])
+  let [pkg, lock] = await Promise.all([text('package.json'), text(LOCK)])
   // Packages taken as `held` compiled them ask neither catalog nor registry,
   // so what has changed or gone since does not reach this release.
   let held = previous?.pinned ? previous : null
+  let catalog = await modules.catalog(
+    Object.keys(held ? packagesIn(held.basis) : dependencies(pkg)),
+  )
   let setup = held
     ? heldSetup(held.basis, pkg)
     : seed(pkg == null ? {} : { 'package.json': pkg }, catalog)

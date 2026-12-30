@@ -41,7 +41,8 @@ import { keptPack, pagePacks, Unpacked } from './packs.ts'
 import { type Catalog, pins, plan, Unplanned } from '../mod.ts'
 import { resolved } from '../resolve.ts'
 import { asked as registered } from './registry.ts'
-import { catalogFor, catalogKey, type Toolkits, toolkits } from '../plan.ts'
+import { catalogFor, catalogKey } from '../plan.ts'
+import { pickedFrom, reachedIn } from './catalog-stream.ts'
 import type { CompiledPackage, Toolkit } from '../compile.ts'
 import { type Compile, type KeptPackage, PACKER, Unexported } from '../file.ts'
 import {
@@ -79,7 +80,7 @@ import {
   used,
 } from './compiler-toolkit.ts'
 import { keepShared } from './shared-files.ts'
-import { sharing } from '@yaks/workerd/shared'
+import { inFlight } from '@yaks/workerd/shared'
 import { type Clock, pause, system } from '@yaks/fp'
 
 /** What compiling takes from a host. */
@@ -170,23 +171,31 @@ let MODULE = `${BUILT}.worker.js`
 // deploy rolling out, and is kept by nobody: the one asked for is read from
 // the bucket, where its deploy kept it (`catalogKey`).
 //
-// Only the parsed catalog is kept, and one of them: a compile shares its
-// isolate's 128 MB with every other request there. Its text beside it was at
-// least 7.7 MB more, and the catalog before stood until the next was read (bug
-// 27e2aa3e). A compile sends only the packages it can read (`catalogFor`): the
-// whole catalog written out is 19 MB in memory, two bytes a character, held for
-// as long as the compiler takes (bug 00881102).
-let catalogs = new Map<string, Catalog>()
+// It is read as it streams, a package at a time, and only the packages asked
+// for are kept, for one toolkit: a compile shares its isolate's 128 MB with
+// every other request there. The whole catalog's text was 19 MB in memory, two
+// bytes a character, and what it parsed to 14 MB more, which a compile, and
+// each retry of the deploy it ended, held at once (bugs 27e2aa3e, 00881102,
+// 5103f569).
+let held: { made: string; catalog: Catalog } | undefined
+let reading = {}
 // The two kernels of a deploy answer the assets side by side, each path from
 // a kernel of its own for 17 s and more (bugs 4116e0b6, 8e64e994). A toolkit
 // whose catalog the bucket does not hold (kept 30 days, workers/yak/README.md)
 // is read again with its catalog, a few times, before the compile is `Unsent`.
 let AGREE = { tries: 4, wait: 5_000 }
 class Disagree extends Unsent {}
-let serving = async (host: CompileHost, env: Env): Promise<Catalog> => {
+// The toolkit packages `roots` reach, and any that supplies a renderer, or
+// every package where no roots are given. It can answer more: what this
+// isolate already holds.
+let serving = async (
+  host: CompileHost,
+  env: Env,
+  roots?: Iterable<string>,
+): Promise<Catalog> => {
   for (let tries = 1;; tries++) {
     try {
-      return await agreed(host, env)
+      return await agreed(host, env, roots)
     } catch (e) {
       if (!(e instanceof Disagree)) {
         throw e instanceof Unsent ? unsent('', e) : e
@@ -202,29 +211,62 @@ let serving = async (host: CompileHost, env: Env): Promise<Catalog> => {
     }
   }
 }
-let agrees = (catalog: Catalog, kit: Toolkits) =>
-  Object.entries(toolkits(catalog)).every(([name, { version }]) =>
-    !kit[name] || kit[name].version == version
-  )
-let agreed = async (host: CompileHost, env: Env) => {
+let agreed = async (
+  host: CompileHost,
+  env: Env,
+  roots?: Iterable<string>,
+): Promise<Catalog> => {
   let kit = await current(env)
   let made = await maker(env)
-  for (let old of catalogs.keys()) if (old != made) catalogs.delete(old)
-  return sharing(catalogs, made, async () => {
-    let catalog = await asset(env, '/_compiler/packages.json') as
-      | Catalog
-      | null
-    if (!catalog) throw new Error('no compiler catalog among the assets')
-    if (agrees(catalog, kit)) return catalog
-    let kept = await host.objects(env.BLOBS).read(catalogKey(made))
-    if (kept) return JSON.parse(decode(kept)) as Catalog
-    throw new Disagree(
-      'yaks.app is between two versions while this compiles; try again ' +
-        'in a minute',
-      60_000,
-    )
-  }, 1)
+  let holding = () => held?.made == made ? held.catalog : undefined
+  let had = holding()
+  let names = reachedIn(kit, roots)
+    .filter((name) => !had || !Object.hasOwn(had, name))
+  if (had && !names.length) return had
+  return await inFlight(reading, [made, ...names].join('\n'), async () => {
+    let wanted = new Set(names)
+    let none = true
+    let got = await asset(env, '/_compiler/packages.json', (r) => {
+      none = false
+      return pickedFrom(r.body!, wanted, kit)
+    }) as Catalog | null
+    if (none) throw new Error('no compiler catalog among the assets')
+    if (!got) {
+      let kept = await host.objects(env.BLOBS).open(catalogKey(made))
+      got = kept && await pickedFrom(await kept.read(), wanted, kit)
+    }
+    if (!got) {
+      throw new Disagree(
+        'yaks.app is between two versions while this compiles; try again ' +
+          'in a minute',
+        60_000,
+      )
+    }
+    // What was held as this began, and what another read brought meanwhile.
+    let catalog = { ...had, ...holding(), ...got }
+    held = { made, catalog }
+    return catalog
+  })
 }
+
+// The toolkit packages `ask` can read, by the rule that sends them
+// (`catalogFor`), told from the digests alone.
+let askedOf = async (env: Env, ask: Ask): Promise<string[]> =>
+  Object.keys(catalogFor(
+    ask,
+    Object.fromEntries(
+      Object.entries(await current(env)).map(([name, { version, uses }]) => [
+        name,
+        {
+          files: {},
+          dependencies: Object.fromEntries(
+            uses.map((dep) => [dep, 'platform']),
+          ),
+          version,
+        },
+      ]),
+    ),
+  ))
 
 type Cache = {
   compiler: string
@@ -440,7 +482,10 @@ let asked = async (
       env,
       JSON.stringify({
         ask,
-        catalog: catalogFor(ask, await serving(host, env)),
+        catalog: catalogFor(
+          ask,
+          await serving(host, env, await askedOf(env, ask)),
+        ),
         shared: true,
         origin: host.origin(env),
       }),
@@ -599,7 +644,7 @@ export let compiling =
         () => packedIn(host, env, name, version, toolkit, subpath),
         `${subpath ?? name}@${version}`,
       ),
-    catalog: () => serving(host, env),
+    catalog: (roots) => serving(host, env, roots),
     bundle: async (pack) => {
       let r = await job(env, JSON.stringify({ pack }))
       // A container older or newer than this kernel, while a deploy rolls
@@ -704,7 +749,8 @@ let releasePackages = async (
   imported: Set<string>,
 ) => {
   if (!env.ESBUILD) return
-  let catalog = Object.keys(record).length ? await serving(host, env) : {}
+  let reached = Object.keys(record)
+  let catalog = reached.length ? await serving(host, env, reached) : {}
   await packagesNamed(host, env, [
     ...Object.entries(pins(lock)),
     ...Object.entries(record).flatMap(([name, version]) =>

@@ -50,10 +50,14 @@ let COMPILED = `${BUILT}.compile.json`
 // hold no toolkit.json (a probe's) reads the digests out of its catalog.
 let kits = new WeakMap<object, WeakMap<Fetcher, Toolkits>>()
 
-/** One of the serving kernel's compiler assets, or null where it has none by
- * that path. A 5xx, or a call the runtime cut off, is asked again; one that
- * lasts is `Unsent`. */
-export let asset = async (env: ToolkitEnv, path: string): Promise<unknown> => {
+/** One of the serving kernel's compiler assets as `read` makes it (its JSON,
+ * unless said), or null where it has none by that path. A 5xx, or a call the
+ * runtime cut off, is asked again; one that lasts is `Unsent`. */
+export let asset = async (
+  env: ToolkitEnv,
+  path: string,
+  read: (r: Response) => Promise<unknown> = (r) => r.json(),
+): Promise<unknown> => {
   try {
     return await call(
       {
@@ -66,7 +70,7 @@ export let asset = async (env: ToolkitEnv, path: string): Promise<unknown> => {
       },
       async () => {
         let r = await env.ASSETS.fetch(new Request(ASSET_ORIGIN + path))
-        if (r.ok) return await r.json()
+        if (r.ok) return await read(r)
         await r.body?.cancel()
         if (r.status >= 500) throw new AttemptFailure({ response: r })
         return null
