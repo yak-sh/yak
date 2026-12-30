@@ -15,7 +15,9 @@ function assert(ok: unknown, message = 'Expected a truthy value'): asserts ok {
 
 function assertEquals(actual: unknown, expected: unknown, message?: string) {
   if (!Object.is(actual, expected)) {
-    throw new Error(`${message ? `${message}: ` : ''}expected ${expected}, got ${actual}`)
+    throw new Error(
+      `${message ? `${message}: ` : ''}expected ${expected}, got ${actual}`,
+    )
   }
 }
 
