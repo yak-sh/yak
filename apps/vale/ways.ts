@@ -341,6 +341,19 @@ export let roadsOf = (
     ...neighbours(id),
   ].map(roadOf)
 
+/** Resolve one existing road and its outward signs, without laying the
+ * other roads out of either land. A chart may call this after themes load. */
+export let roadLink = (from: string, to: string) => {
+  if (from == to) return undefined
+  let ends = AUTHORED().find(([a, b]) =>
+    a == from && b == to || a == to && b == from
+  ) ?? neighbours(from).find((pair) => pair.includes(to))
+  if (!ends) return undefined
+  let road = roadOf(ends)
+  let [exit, entry] = road.from == from ? road.signs : [...road.signs].reverse()
+  return { road, exit, entry }
+}
+
 /** The height of a bridge deck over a road's river crossing, or null beyond
  * its stone span. Its width includes the parapets beside the walked road. */
 export let bridgeAt = (
