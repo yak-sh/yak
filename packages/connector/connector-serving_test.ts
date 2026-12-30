@@ -137,3 +137,41 @@ test('a server built for a tool call reads none of the apps', async () => {
   equal(await built('tools/list'), [])
   equal(await built('resources/list'), ['views'])
 })
+
+test('an address whose listing is viewless neither lists nor reads an app view', async () => {
+  let uri = 'ui://ada/chores/walk.html'
+  let { extend } = servingOf<Served, E>({
+    docs: () => [],
+    listViews: () =>
+      Promise.resolve([{
+        uri,
+        name: 'ada/chores/walk.html',
+        title: 'Chores: walk.html',
+        description: 'A page',
+        mimeType: 'text/html',
+        _meta: {},
+      }]),
+    readView: () => Promise.resolve({ uri, text: 'walks', _meta: {} }),
+    PROMPTS: [],
+    WORK: { ...prompt, say: () => '' },
+  } as unknown as ServingHost<Served, E>)
+  let offered = async (limits: { viewless?: true }) => {
+    let server = protocol({ info: { name: 'test', version: '1' } })
+    await extend({ env: {} } as Served, {
+      apps: () => Promise.resolve([]),
+      listed: () => Promise.resolve([]),
+    }, limits)(server)
+    let ask = async (method: string, params = {}) =>
+      (await server.answer({ jsonrpc: '2.0', id: 1, method, params }, 'legacy'))
+        .reply as {
+          result?: { resources?: { uri: string }[] }
+          error?: unknown
+        }
+    return [
+      (await ask('resources/list')).result?.resources?.map((r) => r.uri) ?? [],
+      !(await ask('resources/read', { uri })).error,
+    ]
+  }
+  equal(await offered({}), [[uri], true])
+  equal(await offered({ viewless: true }), [[], false])
+})

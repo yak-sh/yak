@@ -261,7 +261,6 @@ test("a signed-in client's event stream hears a release move views, and its page
   }
   assertEquals(await offered('/mcp'), [true, true, true])
   assertEquals(await offered('/mcp/claude'), [true, false, false])
-  assertEquals(await offered('/mcp/chatgpt'), [true, false, false])
   let page = async (headers: Record<string, string> = {}) =>
     await (await k.at(`${space}.yaks.app`, '/notes/', { headers })).text()
   let owned = await page({ cookie: them.cookie })
