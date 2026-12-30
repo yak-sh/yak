@@ -163,6 +163,10 @@ Opening a draft preview after the platform compiler toolkit changes rebuilds the
 preview on demand, even if the draft was not edited. The preview link and its
 data branch stay the same.
 
+A preview link opened while its draft is still building shows a page that says
+so and tries again until the preview is ready. Scripts, stylesheets and other
+files that an open preview page loads during a build wait for that build.
+
 `app_preview` waits and retries browser allocation when the browser service is
 rate-limited. If the browser still cannot open within the preview's time limit,
 the preview returns `browser_timeout`; retry the preview.
