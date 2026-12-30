@@ -10,6 +10,7 @@ import { contextDoc } from './vocab.ts'
 import { keepResult, readResult, resultValue } from './kept-result.ts'
 import { jqOver, RESULT_LIMIT, resultBytes, resultSummary } from './result.ts'
 import { queryResult } from './result-query.ts'
+import { outputView } from './output.ts'
 
 let vocab = loadVocab([callDoc, contextDoc])
 let g = graph({ vocab, storage: ram(vocab) })
@@ -391,4 +392,48 @@ test('a kept result deleted for its age says so', async () => {
     CallError,
     'deleted after 30 days',
   )
+})
+
+// Each request words every result in its window again, so a copy already kept
+// is found without its text and is not written again (bug 1e43f434).
+test('viewing a result again neither loads nor rewrites its kept copy', async () => {
+  let loaded = 0, applied = 0
+  let counting =
+    <A extends unknown[], R>(run: (...a: A) => Promise<R>) =>
+    async (
+      ...a: A
+    ) => {
+      let found = await run(...a)
+      loaded += JSON.stringify(found).length
+      return found
+    }
+  let counted = {
+    ...g,
+    read: counting(g.read.bind(g) as (...a: unknown[]) => Promise<unknown>),
+    get: counting(g.get.bind(g) as (...a: unknown[]) => Promise<unknown>),
+    apply: (...a: Parameters<typeof g.apply>) => (applied++, g.apply(...a)),
+  } as typeof g
+  let entry = {
+    entity: { eid: crypto.randomUUID() },
+    content: { body: JSON.stringify({ rows: ['x'.repeat(100_000)] }) },
+  }
+  let views = [
+    () => outputView(counted, entry),
+    () =>
+      outputView(
+        counted,
+        entry,
+        undefined,
+        (value, from) => keepResult(counted, value, from, person),
+      ),
+  ]
+  for (let view of views) {
+    applied = 0
+    let first = await view()
+    equal(applied, 1)
+    loaded = 0
+    equal(await view(), first)
+    equal(applied, 1)
+    ok(loaded < 1000, `${loaded} characters loaded`)
+  }
 })

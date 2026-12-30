@@ -8,6 +8,7 @@ import type { CallError } from '@yaks/tools/errors'
 import { expiredNote } from '@yaks/tools/expired'
 import { refuse } from '@yaks/tools/arguments'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
+import { keeps } from './output.ts'
 import { RESULT_MAX, type ResultSummary, resultSummary } from './result.ts'
 
 /** A snapshot names its call and reader; the graph holding it scopes its space. */
@@ -26,15 +27,17 @@ export let keepResult = async (
   let id = derivedEid(
     'tool-result:' + person + ':' + source.entity.eid + ':' + revision,
   )
-  await g.apply([{
-    entity: { eid: id },
-    context_output: {
-      source: source.entity.eid,
-      reader: person,
-      revision,
-      body,
-    },
-  }], { trusted: true })
+  if (!await keeps(g, id)) {
+    await g.apply([{
+      entity: { eid: id },
+      context_output: {
+        source: source.entity.eid,
+        reader: person,
+        revision,
+        body,
+      },
+    }], { trusted: true })
+  }
   return resultSummary(id, value ?? null, bytes)
 }
 

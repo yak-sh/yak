@@ -2309,6 +2309,9 @@ importers:
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process
+      '@yaks/query':
+        specifier: 0.2.43
+        version: link:../query
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools

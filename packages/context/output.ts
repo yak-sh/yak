@@ -1,5 +1,6 @@
 /** Model-facing views of complete tool results. Programs keep their full answers. */
 import type { Bundle, Comp, Graph } from '@yaks/graph'
+import { line } from '@yaks/query'
 import { snapshot } from './mod.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { resultBytes, resultSummary } from './result.ts'
@@ -52,6 +53,15 @@ export let outputBody = (entry: Bundle): string => {
     : JSON.stringify(value)
 }
 
+/** Whether the graph holds the kept copy `id`, asked without its text. An id is
+ * derived from its text's hash, so a copy found is the copy wanted. Every
+ * request words its results again, and writing or comparing each one's text
+ * loaded all of them each time (bug 1e43f434). */
+export let keeps = async (g: Graph, id: string): Promise<boolean> =>
+  (await g.read(
+    line`.entity.eid=${id}&.context_output&.fields=context_output.revision`,
+  )).length > 0
+
 /** A result as the model reads it: whole within `limit`, else a summary naming
  * the complete copy kept in the graph. Plain text past {@link TEXT_LIMIT} is
  * shown by its start, its end and its failing lines. The source entry remains
@@ -92,14 +102,11 @@ export const outputView = async (
   let body = outputBody(whole)
   let revision = (await snapshot(body, entry.entity.eid)).revision
   let handle = derivedEid('output:' + entry.entity.eid + ':' + revision)
-  let [existing] = await g.get([handle], ['context_output'])
-  if (!existing?.context_output) {
+  if (!await keeps(g, handle)) {
     await g.apply([{
       entity: { eid: handle },
       context_output: { source: entry.entity.eid, revision, body },
     }], { trusted: true })
-  } else if ((existing.context_output as Comp).body !== body) {
-    throw new Error('Stored output snapshot does not match its revision')
   }
   if (prose) {
     let shown = trim(value as string, Math.min(limit, TEXT_SHOWN))
