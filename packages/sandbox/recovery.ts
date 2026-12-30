@@ -38,6 +38,8 @@ type Box = Ready & {
     stdout: string
     stderr: string
   }>
+  /** Drop the container and its disk without saving. */
+  discard?(): Promise<void>
 }
 type Filesystem = Ready & {
   live(): boolean | Promise<boolean>
@@ -46,6 +48,8 @@ type Filesystem = Ready & {
   /** Pack the changed files and send them as parts of a multipart upload. */
   save(name: string, upload: string): Promise<Sent>
   restore(name: string, size: number): Promise<string>
+  /** Drop the container and its disk without saving. */
+  discard?(): Promise<void>
 }
 type Recovery = {
   prepare(): Promise<void>
@@ -188,6 +192,7 @@ export let filesystem = (
     live: box.live,
     start: box.start,
     ready: box.ready,
+    discard: box.discard,
     run,
     save: async (name: string, upload: string) =>
       JSON.parse(
@@ -292,7 +297,15 @@ export let recovery = (
       let running = await box.live()
       if (!running) await box.start?.()
       let made = await run(running ? 'existing' : 'fresh')
-      if (made == 'fresh') await restored(woke)
+      if (made == 'fresh') {
+        await restored(woke).catch(async (error) => {
+          // A failed restore leaves partial files on the container's disk. The
+          // archive in the bucket stays the head, so drop the disk: the next
+          // attempt restores onto an empty one.
+          await box.discard?.()
+          throw error
+        })
+      }
       await box.ready?.()
     })().catch((error) => {
       prepared = undefined

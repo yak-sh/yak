@@ -175,6 +175,10 @@ export let workbenchObject = (
           // start in case the image or the launcher changed. The warm-up runs
           // in the background: the launcher locks its own install, so a
           // command that calls yak meanwhile waits for it, and others don't.
+          discard: async () => {
+            await super.destroy()
+            await this.meter.stopped()
+          },
           ready: async () => {
             let made = await this.run(start ?? INSTALL, { timeout: TIMEOUT })
             if (made.exitCode) throw new Error(`sandbox start: ${made.stderr}`)

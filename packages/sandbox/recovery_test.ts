@@ -26,6 +26,7 @@ let fixture = (time?: Clock) => {
   let waits: number[] = []
   let reads = 0
   let restores = 0
+  let discards = 0
   let aborted = 0
   let saving: () => void | Promise<void> = () => {}
   let uploading: () => void | Promise<void> = () => {}
@@ -73,6 +74,14 @@ let fixture = (time?: Clock) => {
       equal(content.length, size)
       files = new Map(JSON.parse(new TextDecoder().decode(content)))
       return Promise.resolve('')
+    },
+    discard: () => {
+      discards++
+      awake = false
+      baseline = false
+      ready = false
+      files = new Map()
+      return Promise.resolve()
     },
     run: (mode: string) => {
       awake = true
@@ -170,6 +179,9 @@ let fixture = (time?: Clock) => {
     },
     get aborted() {
       return aborted
+    },
+    get discards() {
+      return discards
     },
     get restores() {
       return restores
@@ -1118,4 +1130,19 @@ test('a stop that fails with nobody waiting tells the next to ask, then runs afr
   equal(bench.awake, false)
   await bench.prepare()
   equal(bench.files.get('/workspace/report'), 'latest')
+})
+
+test('a failed restore discards the container before the retry', async () => {
+  let bench = fixture()
+  await bench.prepare()
+  bench.files.set('/workspace/report', 'unique')
+  await bench.save()
+  bench.stop()
+  bench.failRestore(true)
+  await throws(bench.prepare, 'restore failed')
+  equal(bench.discards, 1)
+  bench.failRestore(false)
+  await bench.prepare()
+  equal(bench.discards, 1)
+  equal(bench.files.get('/workspace/report'), 'unique')
 })
