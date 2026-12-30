@@ -7,9 +7,16 @@ import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { as, select, val } from '@yaks/sql'
 import { tick } from './alarm.ts'
-import { Durable, ended, type Opened, running, type Spec } from './object.ts'
+import {
+  Durable,
+  ended,
+  type Lag,
+  type Opened,
+  running,
+  type Spec,
+} from './object.ts'
 import type { Bill } from './bill.ts'
-import { Stopped } from './ceiling.ts'
+import { LOAD, Stopped } from './ceiling.ts'
 import { driver } from './sql.ts'
 import { durable, state } from './testing.ts'
 
@@ -383,6 +390,41 @@ test('what the isolate runs says what each work’s statements loaded', async ()
   await Promise.all(answers)
   // A row, its one column, and two bytes a character.
   assertEquals(loaded, { 'GET /big': 64 + 16 + 2000, 'GET /small': 0 })
+})
+
+test('a late timer names the statements that loaded the most', async () => {
+  let clock = 1000, heard: Parameters<NonNullable<Lag['heard']>>[1][] = []
+  let { made, storage } = object({
+    open: (o) =>
+      Promise.resolve({
+        serve: async () => {
+          driver(o.ctx.storage).query(
+            select({ cols: [as(val('x'.repeat(LOAD)), 'body')] }),
+          )
+          clock = 3000
+          await new Promise((r) => setTimeout(r, 20))
+          return new Response('ok')
+        },
+      }),
+    lag: {
+      over: 40,
+      every: 5,
+      now: () => clock,
+      heard: (_ms, during) => void heard.push(during),
+    },
+  })
+  // The runtime's cursor counts its rows; the stand-in's does not.
+  let exec = storage.sql.exec
+  storage.sql.exec = (q, ...bindings) => ({
+    ...exec(q, ...bindings),
+    rowsRead: 1,
+    rowsWritten: 0,
+  })
+  await get(made)
+  let [[{ name, bytes, loads }]] = heard
+  assertEquals([heard.length, name, loads?.length], [1, 'GET /', 1])
+  assertEquals(loads![0].bytes, bytes)
+  assertEquals(loads![0].shape.startsWith('select'), true)
 })
 
 test('an object says which work and statement wrote its rows', async () => {

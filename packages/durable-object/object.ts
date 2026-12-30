@@ -189,12 +189,18 @@ export type Lag = {
   /** How often the timer is set while anything runs; {@link PROBE}. */
   every?: number
   /** A late timer: by how much, and what was running, each by how long
-   * it had run and the estimated bytes its statements had answered, and the
-   * entries and works that ended since the timer was last heard, the latest
-   * last; logged as `yak durable lag` by default. */
+   * it had run, the estimated bytes its statements had answered and the
+   * statements that brought in the most of them (`loads`), and the entries
+   * and works that ended since the timer was last heard, the latest last;
+   * logged as `yak durable lag` by default. */
   heard?(
     ms: number,
-    during: { name: string; ms: number; bytes: number }[],
+    during: {
+      name: string
+      ms: number
+      bytes: number
+      loads?: ({ shape: string } & Load)[]
+    }[],
     ended: string[],
   ): unknown
   /** The object's clock; `Date.now` by default. */
@@ -269,6 +275,10 @@ export let ended = (
 }[] =>
   past.filter(({ at }) => now - at <= RECENT)
     .map(({ at, ...work }) => ({ ...work, ago: now - at }))
+
+// How much of a statement a late timer's line shows: one line names several
+// for each work running.
+let SHAPE = 2000
 
 // Where the deploy an object last ran is kept, in its synchronous kv.
 let VERSION = '@yaks/durable-object:version'
@@ -533,6 +543,14 @@ export class Durable {
         name,
         ms: now - at,
         bytes: spent.bytes,
+        ...spent.loads
+          ? {
+            loads: loaded(spent).map((l) => ({
+              ...l,
+              shape: l.shape.slice(0, SHAPE),
+            })),
+          }
+          : {},
       }))
     let ended = this.#ended
     this.#ended = []
