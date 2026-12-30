@@ -272,19 +272,22 @@ export let connect = (
       })
     })
 
-  // A design family is a store query: the rows wearing every component
-  // `names` says, with each of `also` they wear. A page starts with its rows
-  // and keeps the same readers current when an editor adds or changes a
-  // design.
-  let designs = (
-    names: string[],
-    use: (rows: Bundle[]) => void,
-    also: string[] = [],
-  ): Promise<void> => {
-    let watch = c.watch(
-      [...names.map((n) => `.${n}`), ...also.map((n) => `?${n}`)].join(' '),
-    )
-    watchDesigns(watch, [...names, ...also], use)
+  // Families with the same startup deadline share a live answer. Each reader
+  // still sees just its family and runs only when that family's rows change.
+  let designs = (families: {
+    name: string
+    use?: (rows: Bundle[]) => void
+    also?: string[]
+  }[]): Promise<void> => {
+    if (families.some(({ name }) => name == 'alias')) useNames(c.graph)
+    let watch = c.watch(families.map(({ name, also = [] }) =>
+      [`.${name}`, ...also.map((n) => `?${n}`)].join(' & ')
+    ).join(' | '))
+    for (let { name, use, also = [] } of families) {
+      if (use) watchDesigns(watch, [name, ...also], use, (rows) =>
+        rows.filter((row) => row[name] != null)
+      )
+    }
     return ready(watch)
   }
 
@@ -569,11 +572,6 @@ export let connect = (
       return Promise.all([ready(watch), ready(spawnFailures)]).then(() => {})
     },
     designs,
-    /** Hold the store's alias rows, which names.ts looks up in this graph. */
-    names: () => {
-      useNames(c.graph)
-      return ready(c.watch('.alias ?key'))
-    },
     me: net.me,
     heroes: net.heroes,
     world: () => {

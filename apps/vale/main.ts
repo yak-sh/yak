@@ -194,32 +194,34 @@ let preferencesReady = asking.then(prefs.open)
 let hadThemes = false
 let hadBuildings = false
 let redraw: (affects: Affects, kinds?: Set<string>) => void = () => {}
-let themeReady = opening.designs(['theme_design'], (rows) => {
-  let affects = useThemeRows(rows)
-  if (hadThemes) redraw(affects)
-  hadThemes = true
-})
-let buildingReady = opening.designs(['building_design'], (rows) => {
-  let { affects, kinds } = useBuildingDesigns(rows)
-  if (hadBuildings) redraw(affects, kinds)
-  hadBuildings = true
-})
-let itemReady = opening.designs(['item_design'], (rows) => {
-  useItems(rows)
-  refreshSprites()
-})
-// Rules still have to be installed before a hero can take a step, but
-// neither these watches nor kit styling are prerequisites for growing land.
+let regionReady = opening.designs([
+  { name: 'theme_design', use: (rows) => {
+    let affects = useThemeRows(rows)
+    if (hadThemes) redraw(affects)
+    hadThemes = true
+  } },
+  { name: 'building_design', use: (rows) => {
+    let { affects, kinds } = useBuildingDesigns(rows)
+    if (hadBuildings) redraw(affects, kinds)
+    hadBuildings = true
+  } },
+])
+// Keep the small terrain answer ahead of the rules. Figures and spawn data
+// must still be installed before creatures can be rendered or fought.
 let rulesReady = Promise.all([
-  opening.designs(['ability_design'], useAbilities),
-  opening.designs(['beast_design'], useBeasts, ['combat', 'loot', 'sounds']),
-  opening.designs(['den'], useDens),
-  opening.names(),
+  opening.designs([
+    { name: 'item_design', use: (rows) => {
+      useItems(rows)
+      refreshSprites()
+    } },
+    { name: 'ability_design', use: useAbilities },
+    { name: 'beast_design', use: useBeasts, also: ['combat', 'loot', 'sounds'] },
+    { name: 'den', use: useDens },
+    { name: 'alias', also: ['key'] },
+  ]),
   opening.figures(),
   opening.spawnKinds(),
-  itemReady,
 ]).then(() => performance.mark('mossvale:rules'))
-let regionReady = Promise.all([themeReady, buildingReady])
 let visitor = Promise.all([asking, regionReady]).then(async ([me]) => {
   let heroes = me.reads ? await opening.heroes(me) : []
   performance.mark('mossvale:visitor')

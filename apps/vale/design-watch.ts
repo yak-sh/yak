@@ -7,11 +7,12 @@ export let watchDesigns = <T extends Row>(
   watch: { ready: boolean; value: T[]; subscribe: (fn: () => void) => unknown },
   names: string[],
   use: (rows: T[]) => void,
+  select: (rows: T[]) => T[] = (rows) => rows,
 ) => {
   let used: string | undefined
   let update = () => {
     if (!watch.ready) return
-    let rows = watch.value
+    let rows = select(watch.value)
     let parts = rows.map((b): [string, unknown[]] => [
       b.entity.eid,
       names.map((name) => b[name]),

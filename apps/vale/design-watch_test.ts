@@ -1,48 +1,27 @@
-// Design readers receive changed designs once, even when a watch republishes
-// the same rows while its connection or other graph components change.
-import { test } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
 import { watchDesigns } from './design-watch.ts'
 
-test('a design watch ignores equivalent rows and reports changed designs', () => {
-  let a = { entity: { eid: 'a' }, theme_design: { name: 'Wood' } }
-  let b = { entity: { eid: 'b' }, theme_design: { name: 'Marsh' } }
-  let ready = false
-  let value: ({
-    entity: { eid: string }
-    theme_design: { name: string }
-    created?: { at: string }
-  })[] = [a, b]
-  let notify = () => {}
-  let seen: string[][] = []
-  watchDesigns(
-    {
-      get ready() {
-        return ready
-      },
-      get value() {
-        return value
-      },
-      subscribe: (fn) => notify = fn,
-    },
-    ['theme_design'],
-    (rows) => seen.push(rows.map((r) => r.theme_design.name)),
-  )
-  notify()
-  assertEquals(seen, [])
-  ready = true
-  notify()
-  assertEquals(seen, [['Wood', 'Marsh']])
-  value = [
-    { ...b, entity: { eid: 'b' }, theme_design: { name: 'Marsh' } },
-    { ...a, entity: { eid: 'a' }, theme_design: { name: 'Wood' } },
-  ]
-  notify()
-  assertEquals(seen, [['Wood', 'Marsh']])
-  value = [{ ...a, created: { at: 'later' } }, b]
-  notify()
-  assertEquals(seen, [['Wood', 'Marsh']])
-  value = [{ ...a, theme_design: { name: 'Pine' } }, b]
-  notify()
-  assertEquals(seen, [['Wood', 'Marsh'], ['Pine', 'Marsh']])
+Deno.test('shared answers install and update only the affected design family', () => {
+  type Row = { entity: { eid: string }; theme?: string; building?: string }
+  let listeners: (() => void)[] = []
+  let watch = { ready: false, value: [] as Row[], subscribe: (fn: () => void) => listeners.push(fn) }
+  let seen: string[] = []
+  for (let name of ['theme', 'building'] as const) {
+    watchDesigns(watch, [name], (rows) => seen.push(`${name}:${rows.map((r) => r[name]).join()}`),
+      (rows) => rows.filter((r) => r[name] != null))
+  }
+  let send = () => listeners.forEach((fn) => fn())
+  let theme = { entity: { eid: 't' }, theme: 'green' }
+  let house = { entity: { eid: 'b' }, building: 'inn' }
+  watch.value = [theme, house]
+  send()
+  watch.ready = true
+  send()
+  watch.value = [house, theme]
+  send()
+  watch.value = [theme, { ...house, building: 'smith' }]
+  send()
+  watch.value = [watch.value[1]]
+  send()
+  let expected = 'theme:green|building:inn|building:smith|theme:'
+  if (seen.join('|') !== expected) throw new Error(seen.join('|'))
 })
