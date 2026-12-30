@@ -765,6 +765,11 @@
       "description": "A refused pricing step ends its request with words the buyer can act on. The refusal's own words are about the app's access, so they stay on the call.",
       "match": "$request .print_quoting.call=$call, !print_quoted, !print_quoting_failed; $call .call.source=$request; $fault .output.source=$call, .refusal; $request +print_quoting_failed.reason=\"This could not be priced just now. Request the quote again.\""
     },
+    "print_quoting_interrupted": {
+      "rule": true,
+      "description": "A pricing step cut off before it answered ends its request with words the buyer can act on.",
+      "match": "$request .print_quoting.call=$call, !print_quoted, !print_quoting_failed; $call .call.source=$request, .interrupted; $request +print_quoting_failed.reason=\"This could not be priced just now. Request the quote again.\""
+    },
     "book_quoting": {
       "description": "The pending studio quote request for this book's prepared document.",
       "properties": {

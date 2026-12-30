@@ -1093,6 +1093,23 @@ test('a refused pricing step ends the studio quote with words to retry', async (
   )
 })
 
+test('a pricing step cut off before it answers ends the studio quote with words to retry', async () => {
+  let { ask, g, document } = await fixture(() => Promise.resolve(1))
+  let asked = await ask('quote_request', order(document), who) as {
+    id: string
+  }
+  let [{ print_quoting }] = await g.read(whole(`.entity.eid=${asked.id}`))
+  await g.apply([{
+    entity: { eid: (print_quoting as { call: string }).call },
+    interrupted: { code: 'signal' },
+  }], { trusted: true })
+  await assertRejects(
+    () => ask('quote_status', { request: asked.id }, who),
+    InputError,
+    'This could not be priced just now. Request the quote again.',
+  )
+})
+
 // A page is a picture to show; a whole book's PDF is too big to hand over,
 // so it is a link the customer opens.
 test('document_file hands a page as a picture and a PDF as a link', async () => {
