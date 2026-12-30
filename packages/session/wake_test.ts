@@ -769,6 +769,23 @@ test('a step whose run ended without finishing it goes to the holder to decide, 
   assertEquals(await count(TREE_RAN.g, 's1'), before)
 })
 
+test('a step its run left blocked goes to the holder to decide, once', async () => {
+  let w = await image(native, OUTSIDE, [
+    {
+      entity: { eid: 'gone' },
+      session: { task: 'z', ended: true },
+      native: {},
+    },
+  ])
+  let start = () => Promise.resolve()
+  await rouse(w.g, 's1', {}, start)
+  let told = textOf(await newest(w.g, 's1'))
+  assert(told.includes('left it blocked on: vendor'), told)
+  let before = await count(w.g, 's1')
+  await rouse(w.g, 's1', {}, start)
+  assertEquals(await count(w.g, 's1'), before)
+})
+
 test('the write that touches a held tree starts its ready step as a helper holding it', async () => {
   await TREE_LIVE.finish('y')
   let [child] = await TREE_LIVE.g.read(

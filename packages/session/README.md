@@ -1700,8 +1700,9 @@ puts its tree in play, so a tree nobody holds starts nothing.
   task waits on is open, to check the whole and finish it, and when a step's run
   ended without finishing it: that step is the holder's to decide (start it
   again, a stronger model, split it, or ask), told once, while the rest of the
-  tree goes on. A step with steps of its own is held by its helper, and the same
-  holds there.
+  tree goes on. A step its run left `blocked` is told the same way, with what it
+  is blocked on, since clearing the blocker is what starts it again. A step with
+  steps of its own is held by its helper, and the same holds there.
 - A managed run, which has no helpers, claims its ready leaves and is told to
   work them on its existing provider.
 - Stopping the holder stops every helper under it, started or still queued

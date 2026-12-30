@@ -77,7 +77,25 @@ export let unattended = async (
       })
       return
     }
-    if (settled(statusOf(g.vocab, row)) || await external(g, row)) return
+    if (settled(statusOf(g.vocab, row))) return
+    if (await external(g, row)) {
+      // A step its own run blocked and left is the holder's to watch: nothing
+      // else clears the blocker when what it waits on comes through.
+      let on = comp(row, 'blocked')?.on
+      if (!starts || !on || comp(row, 'claim')?.session) return
+      if (!g.vocab.prop('session', 'task') || await underway(g, eid)) return
+      let ran = await g.read(line`.session.task=${eid}&.fields=entity.eid`)
+      if (!ran.length) return
+      found.ended.push({
+        task: row,
+        text:
+          `${id(row)} is still open, and ${
+            ran.map(id).join(', ')
+          } left it blocked on: ${on}\nIt is yours to decide: clear its ` +
+          'blocker once what it waits on is done, so it starts again, or ask',
+      })
+      return
+    }
     let holder = comp(row, 'claim')?.session
     let [owner] = holder && holder != session
       ? await g.get([String(holder)], ['session', 'process', 'exit', 'stop'])
