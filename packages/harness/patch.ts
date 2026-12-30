@@ -52,7 +52,10 @@ let filed = async (g: Graph, session: Eid): Promise<Bundle[]> => {
 // Stage into a private index. The fixer's index stays available for its own
 // commits, and the diff includes commits it made since the sandbox opened.
 // Another call's command may still be writing: a file it removes between git's
-// listing and its stat ends the whole add, so that add runs again.
+// listing and its stat ends the whole add, so that add runs again. Each call
+// mounts its own overlay over the one checkout, and two mounts writing the same
+// directory at once fail, so the objects staged here go in the scratch directory
+// and the checkout's are only read (bug b6632bc6).
 let diff = async (workspace: Workspace): Promise<string> => {
   let id = await workspace.start(
     `
@@ -66,6 +69,10 @@ if [ -f .git/index ]; then
 else
   git read-tree "$base"
 fi
+objects=$(realpath "$(git rev-parse --git-path objects)")
+mkdir "$scratch/objects"
+export GIT_ALTERNATE_OBJECT_DIRECTORIES="$objects"
+export GIT_OBJECT_DIRECTORY="$scratch/objects"
 for try in 1 2 3 4 5 6 7 8 9 10; do
   git -c core.hooksPath=/dev/null add -A 2>"$scratch/errors" && break
   if [ "$try" = 10 ] || ! grep -q 'No such file or directory' "$scratch/errors"; then
