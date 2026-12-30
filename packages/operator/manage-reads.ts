@@ -5,7 +5,7 @@
  * @module
  */
 import { monthOf } from '@yaks/billing/meter'
-import { invoiceProgress } from '@yaks/billing/plan-reads'
+import { invoiceProgress, rewardsOf } from '@yaks/billing/plan-reads'
 import { chatRows } from '@yaks/connections/connections-rows'
 import { waitingCounts } from '@yaks/dashboard/update-waiting'
 import { type Desk, waitingRows } from '@yaks/dashboard/updates-across'
@@ -284,6 +284,7 @@ export let manageReads = <E>(host: ManageReadsHost<E>): ManageReads<E> => {
         dir.freeBudget(),
         dir.unmeasured(walk, monthOf(new Date())),
         invoiceProgress(dir, { slug: at.slug }),
+        rewardsOf(dir, { slug: at.slug }),
         host.supportFor(at.env, walk, dir),
       ]
     }
