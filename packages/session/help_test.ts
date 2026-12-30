@@ -36,6 +36,7 @@ import { hear } from './listen.ts'
 import { reported, targets, watch } from './watch.ts'
 import { runs } from './tools.ts'
 import { overDoor } from './testing.ts'
+import { LEASE } from './operating.ts'
 
 let vocab = loadVocab([
   kernelDoc,
@@ -84,6 +85,14 @@ let office = async (helper: object | null = HELPER) => {
   await write([
     { entity: { eid: 'p' }, project: {}, doc: { title: 'Task Graph' } },
     { entity: { eid: 'p' }, ...helper ? { helper } : {} },
+    // The operator is listening, so it holds the project's lock.
+    {
+      entity: { eid: 'p' },
+      operating: {
+        session: 'operator',
+        until: new Date(Date.now() + LEASE).toISOString(),
+      },
+    },
     { entity: { eid: 'taskmaster' }, persona: { home: 'p' } },
     { entity: { eid: CLAUDE }, provider: { name: 'claude' } },
     { entity: { eid: SONNET }, model: { name: 'sonnet' } },
@@ -750,6 +759,7 @@ test('a hand-up waits at the project while no operator can hear, and no session 
       session: { id: 'head', persona: 'taskmaster', topic: 'funnel' },
     },
     { entity: { eid: 'operator' }, session: { ended: true } },
+    { entity: { eid: 'p' }, operating: null },
     { entity: { eid: 'stray' }, session: { id: 'stray' } },
   ])
   let [made] = await o.handUp('head', 'needs your call')

@@ -6,7 +6,6 @@ import { hook } from '@yaks/graph/plugin'
 import { and, eq, fields, list, present } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import { SESSION } from './comp.ts'
-import { MAIL_SESSION } from './mail-route.ts'
 import { kindOf } from './state.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -23,7 +22,6 @@ let addressed = (b: Bundle): string[] => [
     : '',
   ref(b, 'knock', 'target'),
   ref(b, 'deliver', 'to'),
-  ref(b, MAIL_SESSION, 'session'),
 ]
 
 let homes = (tx: Tx, vocab: Vocab | undefined, tasks: Bundle[]) => {
@@ -73,7 +71,7 @@ let route = (
 }
 
 export let reopening = hook(
-  ['entry', 'knock', 'deliver', MAIL_SESSION],
+  ['entry', 'knock', 'deliver'],
   (bundles, tx, _, ctx) => {
     let ids = unique(bundles.flatMap(addressed))
     if (!ids.length) return bundles

@@ -3342,30 +3342,26 @@ equal((await transcript(g, 'chat')).map(textOf).length, 3)
 
 ## Replies to a session's letters
 
-A mailbox can wear `mail_route{from, session}` to deliver one verified
-correspondent's letters directly. If a reply answers a letter sent by a live,
-non-standing operator session wearing the configured session's persona, the
-sending session receives it. Otherwise the operator holding the mailbox
-project's unexpired lock receives it if live, or the configured session receives
-it if no such operator holds the lock.
+One function says who hears a letter that arrived, `hearers`
+(@yaks/session/letters), asked each time a letter is read and never stored:
 
-The letter records this recipient in `mail_session{session}`. The recipient can
-hear it between turns, and the envelope, reply thread, and project mail task are
-unchanged.
+1. A reply to a letter a working session wrote is that session's while it can
+   hear: a native transcript gets it as input, and an outside harness hears it
+   from `yak session listen`, at its hook door, or beside its next tool reply. A
+   letter an operator session wrote is its project's, not its own.
+2. Otherwise the session holding the operator lock (`operating`) of the letter's
+   project, or of the nearest project that one is filed under, hears it.
+3. Otherwise the session holding the lock of the project wearing `catchall`
+   hears it.
+4. With no lock held the letter waits, and the next session to take the lock
+   hears it.
 
-A letter without a direct route that answers one a session wrote
-(`mail.reply_to` naming a letter whose `created.via` is that session) is that
-session's: a native transcript gets it as input, and an outside harness hears it
-from `yak session listen`, at its hook door, or beside its next tool reply when
-it has no hook, once. The reply reaches the session wherever the far side sent
-it, to the session's own address or to its project's. While that session may
-still hear it, the reply waits for it unmarked, and a session resumed under the
-same id hears it then.
+An open session that holds no lock is never chosen, a standing one included. A
+letter's project is the one it reached; a verified reply at an address no
+project has goes by the letter it answers: the task or persona of the session
+that wrote it.
 
-Once the session that wrote the letter is over (its harness ended it, or its
-transcript stopped or failed), a reply sent to a project is held for that
-project: the next session of the project hears it, the same way and once. A
-session's projects are the home of the persona it wears (`session.persona`,
+A session's projects are the home of the persona it wears (`session.persona`,
 @yaks/persona's `persona.home`) and every project filed under that home, at any
 depth. A session that chose none wears the persona of the checkout it starts in:
 its start hook says the directory, and `session_context` records the common
@@ -3380,7 +3376,7 @@ Such a letter is also filed as a task on the project's board (@yaks/mail
 `mail_task`), so it stays in sight until it is answered after a session has
 heard it.
 
-A route sends one correspondent's letter to its session:
+Letters to a project nobody operates go to the catch-all's operator:
 
 ```ts
 import { docDoc } from '@yaks/doc'
@@ -3392,6 +3388,8 @@ import { personaDoc } from '@yaks/persona/vocab'
 import { projectDoc } from '@yaks/project/vocab'
 import { ram } from '@yaks/ram'
 import { sessionDoc, sessions } from '@yaks/session'
+import { hearers } from '@yaks/session/letters'
+import { operate } from '@yaks/session/operating'
 import { equal } from '@yaks/testing'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab } from '@yaks/vocab'
@@ -3408,18 +3406,15 @@ let vocab = loadVocab([
 ])
 let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
 await g.apply([
-  { entity: { eid: 'ada' }, person: {} },
-  { entity: { eid: 'talk' }, session: {} },
-  { entity: { eid: 'box' }, mail_route: { from: 'ada', session: 'talk' } },
-])
-await g.apply([{
-  entity: { eid: 'letter' },
-  mail: { from: 'ada@example.com', target: 'box' },
-  doc: { title: 'Hello' },
-  $actor: { by: 'ada' }, // the sender @yaks/mail vouched for
-}], { trusted: true })
-let [letter] = await g.get(['letter'])
-equal(letter.mail_session, { session: 'talk' })
+  { entity: { eid: 'main' }, project: {}, catchall: {} },
+  { entity: { eid: 'shop' }, project: {} },
+  { entity: { eid: 'talk' }, session: { operator: true } },
+  { entity: { eid: 'letter' }, mail: { target: 'shop' } },
+], { trusted: true })
+equal((await hearers(g, ['letter'])).get('letter'), undefined) // it waits
+
+await operate(g, null, 'talk', ['main'])
+equal((await hearers(g, ['letter'])).get('letter'), 'talk')
 ```
 
 What is held for a project a person operates goes to its operator alone. A

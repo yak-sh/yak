@@ -39,7 +39,7 @@ import {
   present,
 } from '@yaks/query'
 import { CLAIM, SESSION } from './comp.ts'
-import { MAIL_RECIPIENT, MAIL_SESSION } from './mail-route.ts'
+import { hearers } from './letters.ts'
 import {
   arrived,
   comments,
@@ -81,7 +81,7 @@ export let scope = (all = false): Scope => ({
 let idle = (s: Scope) => !s.all && !s.items.size && !s.sessions.size
 
 // The components an item is, and those that route one to a session.
-let ITEMS = ['comment', 'knock', 'deliver', 'mail', 'notified', MAIL_SESSION]
+let ITEMS = ['comment', 'knock', 'deliver', 'mail', 'notified']
 let ROUTES = [
   CLAIM,
   SESSION,
@@ -167,14 +167,9 @@ let candidates = async (
         present('deliver.to.session'),
       )]
       : [],
-    ...g.vocab.comp('mail') && g.vocab.comp(MAIL_SESSION)
-      ? [unsaid('mail', present(MAIL_RECIPIENT))]
-      : [],
   ]
-  // A reply is for the session that wrote the letter or record it answers, and once
-  // that session is over, for a session of the project it reached; any other
-  // letter that reached a project, and a knock at one, is that project's from
-  // the start.
+  // Who hears a letter is ./letters.ts `hearers`'s to say; a knock at a
+  // project is that project's.
   let reached = g.vocab.comp('mail')
     ? await g.read(
       and(
@@ -192,12 +187,7 @@ let candidates = async (
   // First select unsaid human comments, then inspect only their targets.
   // Following target.created.via.session inside the global comment scan made
   // SQLite repeat the target chain over every historical comment each tick.
-  let creators = [
-    ...new Set([
-      ...news.comments.creators.values(),
-      ...news.replies.creators.values(),
-    ]),
-  ].filter(Boolean)
+  let creators = [...new Set(news.comments.creators.values())].filter(Boolean)
   let sessions = new Set(
     creators.length
       ? (await g.read(and(
@@ -207,11 +197,7 @@ let candidates = async (
       ))).map((b) => b.entity.eid)
       : [],
   )
-  let replies = news.replies.items.filter((b) =>
-    sessions.has(
-      news.replies.creators.get(String(comp(b, 'mail').reply_to)) ?? '',
-    )
-  )
+  let letters = [...news.replies.items, ...reached].map((b) => b.entity.eid)
   let items = [
     ...news.comments.items.filter((b) => {
       let on = String(comp(b, 'comment').target)
@@ -221,7 +207,7 @@ let candidates = async (
     ...queries.length
       ? await g.read(and(
         or(...queries),
-        route('knock.target', 'deliver.to', MAIL_RECIPIENT),
+        route('knock.target', 'deliver.to'),
       ))
       : [],
   ]
@@ -233,12 +219,8 @@ let candidates = async (
     ...new Set(
       [
         ...items.map((b) =>
-          comp(b, MAIL_SESSION).session ??
-            comp(b, 'comment').target ?? comp(b, 'knock').target ??
+          comp(b, 'comment').target ?? comp(b, 'knock').target ??
             comp(b, 'deliver').to
-        ),
-        ...replies.map((b) =>
-          news.replies.creators.get(String(comp(b, 'mail').reply_to))
         ),
       ].filter((id): id is Eid => typeof id == 'string'),
     ),
@@ -259,7 +241,8 @@ let candidates = async (
           id,
         ): id is Eid => typeof id == 'string')
       ),
-      ...await heirs(g, [...replies, ...reached, ...projects, ...comments]),
+      ...(await hearers(g, [...new Set(letters)])).values(),
+      ...await heirs(g, [...projects, ...comments]),
     ]),
   ]
 }

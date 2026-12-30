@@ -1441,41 +1441,12 @@
       "description": "on an address: a letter here from a writer this graph vouched for relays a person's words to the operator's own session",
       "properties": {}
     },
-    "mail_route": {
-      "$id": "urn:uuid:0f0240e3-da2d-4e76-8f02-2e62608749ac",
+    "catchall": {
+      "$id": "urn:uuid:52eae057-09c1-412a-8f39-5e38ab11f1b3",
       "component": true,
       "type": "object",
-      "description": "on a mail address: send incoming letters by this verified author straight to this session",
-      "properties": {
-        "from": {
-          "$id": "urn:uuid:eecab42f-33ca-4f78-a63a-160846977b62",
-          "type": "string",
-          "ref": "person",
-          "death": "detach"
-        },
-        "session": {
-          "$id": "urn:uuid:bc1af340-dd37-405c-b84e-16d5722f54d8",
-          "type": "string",
-          "ref": "session",
-          "death": "detach"
-        }
-      }
-    },
-    "mail_session": {
-      "$id": "urn:uuid:44f26b63-6f54-459c-bd17-64b37b629f49",
-      "component": true,
-      "type": "object",
-      "description": "on an incoming letter: the session that hears it directly, without changing the envelope or reply thread",
-      "properties": {
-        "session": {
-          "$id": "urn:uuid:27f31742-e945-4eff-8a20-4d77aa55780f",
-          "type": "string",
-          "ref": "session",
-          "death": "detach",
-          "index": true,
-          "stamped": true
-        }
-      }
+      "description": "on a project: the session holding its operator lock (`operating`) hears each letter whose own project nobody is operating, as a catch-all mailbox takes mail no other mailbox does",
+      "properties": {}
     },
     "routine": {
       "$id": "urn:uuid:72afc3a7-f0cb-4134-9ee5-dce17da27c40",
@@ -2666,11 +2637,6 @@
       ],
       "target": ".text !deliver",
       "description": "Knock whoever a text that arrived answers: the session that last texted its number while that session can hear, else its project's operator, else the project. A text from a number no session texted is the project's that the number it reached is filed under."
-    },
-    "session_mail_reply": {
-      "effect": true,
-      "match": ".mail.reply_to .mail.verified=true !deliver !comment !notified !routine !mail_session.session !mail.public !mail.automatic",
-      "description": "Route a verified incoming reply to an outgoing letter to the project operator when the writing session is over. Report an unread reply with nobody to hear it."
     },
     "session_public_mail": {
       "effect": true,

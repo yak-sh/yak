@@ -31,35 +31,23 @@
 // where no live session holds the task one is started on it with the comment
 // as its first input (./start.ts). It follows neither the session that filed
 // the task nor its project, so the operator is not asked to relay it.
-// A mailbox's `mail_route{from, session}` addresses verified correspondence
-// directly to an operator ahead of ordinary project routing (./mail-route.ts).
-// Otherwise a reply is the old session's while it may still hear it, and the project's
-// once it cannot. The session that wrote a letter hears the answer, wherever
-// the far side sent it, until that session is over (its harness ended it, or
-// its transcript stopped or failed). From then on the reply is held for the
-// project it reached (the letter went out from the project's address, so the
-// answer is routed to the project, @yaks/mail's `mail.target`), and the next
-// session of that project hears it. A session's project is the home of the
-// persona it wears (@yaks/persona's `persona.home`, "the project it works
-// for"), with every project filed under that home at any depth, since a
-// sub-project's work is done under its parent's persona (@yaks/project). A
-// persona can run other projects beside its home (@yaks/persona's `runs`
-// edge from it to each), and those, with what is filed under them, are its
-// projects too: Shep's persona is homed at the graph's project and runs
-// the ventures its owner handed it. A session wearing no persona has no
-// project and hears only its own replies.
 //
-// A letter no session wrote to, or whose writer can no longer hear it, is the
-// project's from the start: a new letter to the project's address (a platform
-// alert, a person's feedback), an answer to a tracker's letter (another graph
-// sent it, so this one never kept it), or to a letter that arrived here.
-// Nobody else could ever hear it. An address filed under the project
-// (@yaks/project's `filed.project` on an entity wearing @yaks/mail's `email`)
-// is the project's too, since an entity wears one address: hello@yaks.app,
-// where every platform letter asks to be answered, is filed under the
-// platform's project, which wears hello@bot.yak.sh. A knock at the project is
-// held the same way: the graph's own news for whoever works for it, such as
-// a bug the tracker opened (@yaks/heal knocks with the task it files).
+// Who hears a letter is one function's answer (./letters.ts `hearers`): the
+// working session that wrote what it answers, else the session holding its
+// project's operator lock, else the one holding the `catchall` project's, else
+// it waits for the next to take the lock.
+//
+// A session's project is the home of the persona it wears (@yaks/persona's
+// `persona.home`, "the project it works for"), with every project filed under
+// that home at any depth, since a sub-project's work is done under its
+// parent's persona (@yaks/project). A persona can run other projects beside
+// its home (@yaks/persona's `runs` edge from it to each), and those, with what
+// is filed under them, are its projects too: Shep's persona is homed at the
+// graph's project and runs the ventures its owner handed it. A session wearing
+// no persona has no project and hears only what is addressed to it.
+//
+// A knock at the project is the graph's own news for whoever works for it,
+// such as a bug the tracker opened (@yaks/heal knocks with the task it files).
 //
 // What is held for a project a person operates is the operator's alone: a
 // project is operated when a session a person opened (`session.operator`)
@@ -123,7 +111,7 @@ import { quotes } from '@yaks/memory'
 import { safe } from '@yaks/text'
 import type { Vocab } from '@yaks/vocab'
 import { CLAIM, SESSION } from './comp.ts'
-import { MAIL_RECIPIENT, MAIL_SESSION } from './mail-route.ts'
+import { lettersFor } from './letters.ts'
 import { holders, operate } from './operating.ts'
 import { planWaits } from './plan-wait.ts'
 import { predecessor } from './predecessor.ts'
@@ -170,9 +158,6 @@ let addressedTo = (
       : [],
     ...has('deliver')
       ? [unsaid(present('deliver'), eq('deliver.to', session))]
-      : [],
-    ...has('mail') && has(MAIL_SESSION)
-      ? [unsaid(present('mail'), eq(MAIL_RECIPIENT, session))]
       : [],
   ]
 }
@@ -461,19 +446,17 @@ let unoperated = async (
 
 /** The native transcripts eligible for these projects' held news: sessions
  * at work and the standing operator. Whether an item is held yet is
- * {@link held}'s to say. */
+ * {@link held}'s to say, and a letter's reader ./letters.ts `hearers`'s. */
 export let heirs = async (
   graph: Pick<Graph, 'vocab' | 'read' | 'get'>,
-  letters: Bundle[],
+  items: Bundle[],
 ): Promise<Eid[]> => {
   if (!graph.vocab.prop('persona', 'home')) return []
   // Many unread comments can share a target. Read each target's filing once
   // through this same caller's graph, then retain the items' project order.
   let targets = [
     ...new Set(
-      letters.filter((b) => b.comment).map((b) =>
-        str(comp(b, 'comment').target)
-      ),
+      items.filter((b) => b.comment).map((b) => str(comp(b, 'comment').target)),
     ),
   ]
   let filed = new Map(
@@ -483,10 +466,10 @@ export let heirs = async (
   )
   let reached = [
     ...new Set(
-      letters.map((b) =>
+      items.map((b) =>
         b.comment
           ? filed.get(str(comp(b, 'comment').target)) ?? ''
-          : str(comp(b, 'mail').target) || str(comp(b, 'knock').target)
+          : str(comp(b, 'knock').target)
       ).filter(Boolean),
     ),
   ]
@@ -547,19 +530,15 @@ export let heirs = async (
   ]
 }
 
-let unaddressedMail = (vocab: Vocab): Clause[] =>
-  vocab.comp(MAIL_SESSION) ? [absent(MAIL_RECIPIENT)] : []
-
-/** The letters that reached these projects (any, left out), unsaid: every
- * arrival (no `deliver`), a new letter or an answer, whether or not this graph
- * kept the letter it answers. */
-export let arrived = (vocab: Vocab, projects?: Eid[]): And =>
+/** The letters that reached an address here, unsaid: every arrival (no
+ * `deliver`), a new letter or an answer, whether or not this graph kept the
+ * letter it answers. Who hears each is ./letters.ts `hearers`. */
+export let arrived = (vocab: Vocab): And =>
   and(
     present('mail'),
     absent('deliver'),
-    absent(ROUTINE),
-    ...unaddressedMail(vocab),
-    projects ? eq('mail.target', value(projects)) : present('mail.target'),
+    ...vocab.comp(ROUTINE) ? [absent(ROUTINE)] : [],
+    present('mail.target'),
     absent(NOTIFIED),
   )
 
@@ -612,20 +591,6 @@ export let commented = (projects?: Eid[]): And =>
     absent(NOTIFIED),
   )
 
-/** The addresses filed under these projects: entities wearing `email` that
- * are not projects themselves. A letter to one reached the project. */
-let addresses = async (
-  graph: Pick<Graph, 'vocab' | 'read'>,
-  projects: Eid[],
-): Promise<Eid[]> =>
-  graph.vocab.comp('email') && graph.vocab.prop('filed', 'project')
-    ? (await graph.read(and(
-      present('email'),
-      absent('project'),
-      eq('filed.project', value(projects)),
-    ))).map((b) => b.entity.eid)
-    : []
-
 // The unsaid comments a person wrote are few, so they are sought first and
 // only those tested for where they are filed. Asked in one statement, SQLite
 // walked every record filed under the projects: 0.8 s of each listener's pass.
@@ -643,9 +608,9 @@ let filedComments = async (
     : []
 }
 
-/** What is held for these projects, unsaid: every knock at one, each letter
- * that answers no letter or one no session wrote, and replies to letters or
- * comments on records created by another session that is over. */
+/** What is held for these projects, unsaid: every knock at one, and a
+ * person's comments on records created by another session that is over.
+ * Letters are {@link lettersFor}'s. */
 export let held = async (
   graph: Pick<Graph, 'vocab' | 'read' | 'get'>,
   session: Eid,
@@ -662,20 +627,13 @@ export let held = async (
   // A comment a session at work takes up is never the project's.
   let working = await taken(graph, eids(filed))
   let comments = filed.filter((b) => !working.has(b.entity.eid))
-  let reach = [...projects, ...await addresses(graph, projects)]
-  let mail = graph.vocab.comp('mail')
-    ? await graph.read(and(...arrived(graph.vocab, reach).clauses, every()))
-    : []
-  let replies = [...mail, ...comments]
-  if (!replies.length) return knocks
-  let to = (b: Bundle) =>
-    str(comp(b, 'comment').target) || str(comp(b, 'mail').reply_to)
-  let answered = [...new Set(replies.map(to).filter(Boolean))]
-  let writer = new Map(
-    (answered.length ? await graph.get(answered, ['created']) : [])
+  if (!comments.length) return knocks
+  let on = (b: Bundle) => str(comp(b, 'comment').target)
+  let creator = new Map(
+    (await graph.get([...new Set(comments.map(on))], ['created']))
       .map((b) => [b.entity.eid, str(comp(b, 'created').via)]),
   )
-  let vias = [...new Set(writer.values())].filter(Boolean)
+  let vias = [...new Set(creator.values())].filter(Boolean)
   let sessions = vias.length
     ? await graph.read(and(
       eq('entity.eid', value(vias)),
@@ -687,13 +645,9 @@ export let held = async (
     graph,
     sessions.filter((s) => s.entity.eid != session),
   )
-  let wrote = new Set(sessions.map((s) => s.entity.eid))
-  let by = (b: Bundle) => writer.get(to(b)) ?? ''
   return [
     ...knocks,
-    ...replies.filter((b) =>
-      gone.has(by(b)) || (!b.comment && !wrote.has(by(b)))
-    ),
+    ...comments.filter((b) => gone.has(creator.get(on(b)) ?? '')),
   ]
 }
 
@@ -958,9 +912,9 @@ export let replies = (
     graph,
     and(
       present('mail.reply_to'),
+      absent('deliver'),
       absent(NOTIFIED),
       absent(ROUTINE),
-      ...unaddressedMail(graph.vocab),
       fields('mail.reply_to', 'mail.target'),
     ),
     'mail',
@@ -1016,11 +970,9 @@ export let pending = async (
       let on = str(comp(b, name)[prop])
       return creatorOf(r, b, on) == session || r.holders.get(on) == session
     }).map((b) => b.entity.eid)
-  let ids = [
-    ...mine(received.comments, 'comment', 'target'),
-    ...mine(received.replies, 'mail', 'reply_to'),
-  ]
+  let ids = mine(received.comments, 'comment', 'target')
   if (ids.length) addressed.push(...await graph.get(ids))
+  addressed.push(...await lettersFor(graph, session, received.replies))
   let queries = addressedTo(vocab, session, !native)
   if (queries.length) {
     addressed.push(...await graph.read(and(or(...queries), every())))

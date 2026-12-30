@@ -3,7 +3,6 @@
 // (./title.ts). A host gives each its data, and leaves none out.
 import type { Handlers } from '@yaks/effects'
 import type { Graph } from '@yaks/graph'
-import { handoffReply } from './mail-reply.ts'
 import { type Runner, running } from './run.ts'
 import { type Starting, starting } from './start.ts'
 import { type Titles, titling } from './title.ts'
@@ -40,9 +39,4 @@ export let handling = (
   ...running(g, runner, scope, telling),
   ...starting(g, starts, telling?.bus),
   ...titling(g, titles),
-  ...g.vocab.comp('mail')
-    ? {
-      session_mail_reply: (e) => handoffReply(g, e.entity.eid),
-    }
-    : {},
 })

@@ -11,9 +11,8 @@
 //   session a person opened (`session.operator`) wearing a persona homed
 //   there;
 // - a letter that arrived (no `deliver`) for one of those projects or for an
-//   address filed under one (@yaks/mail's `mail.target`). Letters addressed to
-//   a session (./mail-route.ts) and replies a writer may still hear
-//   (./listen.ts) go directly to those sessions.
+//   address filed under one (@yaks/mail's `mail.target`). Replies a working
+//   session may still hear (./letters.ts) go directly to it.
 //
 // The operator's own:
 //
@@ -44,7 +43,6 @@ import type { Tx } from '@yaks/graph'
 import { writers } from '@yaks/graph'
 import { after, together } from '@yaks/fp'
 import { SESSION } from './comp.ts'
-import { MAIL_SESSION } from './mail-route.ts'
 
 /** On a project: its operator's routine goes to a helper. */
 export let HELPER = 'helper'
@@ -247,9 +245,7 @@ let routed = (bundles: Bundle[], items: Bundle[], tx: Tx) =>
 export let routing = hook(
   ['knock', 'mail'],
   (bundles, tx) => {
-    let items = bundles.filter((b) =>
-      target(b) && !(ROUTINE in b) && !comp(b, MAIL_SESSION).session
-    )
+    let items = bundles.filter((b) => target(b) && !(ROUTINE in b))
     return items.length ? routed(bundles, items, tx) : bundles
   },
 )

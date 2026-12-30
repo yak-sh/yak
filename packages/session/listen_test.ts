@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { line, parse } from '@yaks/query'
-import { type Bundle, type Graph, graph } from '@yaks/graph'
+import { type Bundle, type Comp, type Graph, graph } from '@yaks/graph'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { provenanceDoc } from '@yaks/provenance'
 import { mailDoc } from '@yaks/mail/vocab'
@@ -277,27 +277,18 @@ for (
     ],
     [
       'ended',
-      ['reply-ended-1', 'reply-ended-2'],
-      'a session that ended hears its replies if it comes back',
+      [],
+      'a session that ended hears nothing of its project’s',
     ],
     [
       'next',
-      [
-        'alert',
-        'knock-p',
-        're-alert',
-        'reply-ended-1',
-        'reply-ended-2',
-        'reply-stopped-1',
-        'stray',
-        'to-hello',
-      ],
-      'a letter or knock that reached the project, or a reply whose letter’s writer is over or was no session, is heard by a session of the project or of a project above it',
+      ['knock-p'],
+      'a session of the project hears its knock, and leaves its letters to the lock holder',
     ],
     [
       'nearby',
-      ['reply-ended-2'],
-      'a sub-project’s session hears what reached the sub-project, not its parent',
+      [],
+      'a sub-project’s session hears nothing that reached its parent',
     ],
     ['other', [], 'another project’s session hears none of it'],
   ] as const
@@ -307,11 +298,7 @@ for (
 
 for (
   let [item, may, what] of [
-    ['reply-ended-1', ['busy'], 'a letter held for a project'],
-    ['reply-ended-2', ['busy', 'busy-sub'], 'a letter held for a sub-project'],
     ['knock-p', ['busy'], 'a knock at a project'],
-    ['to-hello', ['busy'], 'a letter to an address filed under a project'],
-    ['to-loose', [], 'a letter to an address filed nowhere'],
   ] as const
 ) {
   test(`${what} may reach only native transcripts at work of its project or of one above it`, async () =>
@@ -340,7 +327,7 @@ let resting = async (s: string) =>
 test('a native transcript at rest hears only what is addressed to it, never what is held for its project', async () =>
   equal(await resting('resting'), ['nudge']))
 test('a native transcript at work hears what is held for its project', async () =>
-  equal(await resting('working'), ['alert', 'news']))
+  equal(await resting('working'), ['news']))
 
 // The box as Shep runs it: the platform's project filed under the
 // graph's, hello@yaks.app filed under the platform, and one persona worn by
@@ -377,8 +364,14 @@ let platform = async (...more: Bundle[]) => {
     },
     ...more,
   ])
-  return async (session: string) =>
-    (await pending(g, session)).map(({ item }) => item.entity.eid).sort()
+  // A session a person opened listens, holding the lock of what it operates.
+  let runs = more.filter((b) => b.runs).map((b) => String((b.edge as Comp).to))
+  return async (session: string) => {
+    if (['master', 'returned'].includes(session)) {
+      await operate(g, null, session, ['graph', ...runs])
+    }
+    return (await pending(g, session)).map(({ item }) => item.entity.eid).sort()
+  }
 }
 let live = await platform()
 let away = await platform(
@@ -743,8 +736,8 @@ await woken.apply([
   ...venture,
   runs('shop'),
 ], { trusted: true })
-test('a letter to a venture the persona runs wakes its native standing operator', async () =>
-  equal(await heirs(woken, await woken.get(['letter', 'shop-bug'])), [
+test('a knock at a venture the persona runs wakes its native standing operator', async () =>
+  equal(await heirs(woken, await woken.get(['shop-bug'])), [
     'master',
   ]))
 
