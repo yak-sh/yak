@@ -255,6 +255,7 @@ export type Row = MeteredRow & {
     screenshot?: string | null
   }
   commit?: { message?: string | null; tree?: string | null }
+  tested?: import('./directory-client.ts').Tested
   restored?: {
     app: Id
     at?: string | null

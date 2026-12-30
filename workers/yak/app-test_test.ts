@@ -1,10 +1,12 @@
 import { mint } from '@yaks/graph'
 import { short } from '@yaks/id'
 import { commandRef } from '@yaks/tools/errors'
-import { equal, match, test } from '@yaks/testing'
+import { equal, match, test, until } from '@yaks/testing'
+import { clock } from '@yaks/workerd/timing'
 import { line } from '@yaks/query'
 import { testing } from '../../packages/release/app-tests_testing.ts'
 import { connector, fresh } from './probe.ts'
+import { call, type Ctx, recover } from './tools.ts'
 import { servingCopy } from '../../packages/directory/testing.ts'
 
 test('app_test compiles draft test files and drops their store writes after the run', async () => {
@@ -362,6 +364,53 @@ test('a gate releases only passing tests, and skip_gate releases a hotfix', asyn
     let passed = await deploy(PASS)
     match(passed.text, /tests: 1 passed, 0 failed/)
     equal((await live()).version, passed.value?.version)
+  } finally {
+    await k.stop()
+  }
+})
+
+// A restart can end a deploy once its release is live and before its tests are
+// recorded; what recovers the call has only the release's own records.
+test('a deploy cut off before its tests were recorded recovers with their result', async () => {
+  let { k, live, deploy, tested } = await deploying()
+  try {
+    await deploy(PASS)
+    let app = await live(), before = app.version!
+    let space = k.owner.name
+    let c = clock()
+    let died: Ctx = {
+      env: k.env,
+      dir: k.dir,
+      person: k.owner.person,
+      call: mint(),
+      clock: {
+        ...c,
+        time: (name, work, said) =>
+          name == 'tests' ? new Promise(() => {}) : c.time(name, work, said),
+      },
+    }
+    let args = { space, app: 'tested', message: 'Cut off' }
+    await call(died, 'app_files', {
+      space,
+      app: 'tested',
+      files: [{ path: 'a_test.ts', content: FAIL }],
+    })
+    void call(died, 'app_deploy', args)
+    await until(async () => (await live()).version == before + 1, {
+      timeout: 10_000,
+      label: 'the release went live',
+    })
+    equal(await tested(before + 1), undefined)
+    let again: Ctx = { ...died, clock: undefined }
+    let out = await recover(again, 'app_deploy', args)
+    equal(out?.value?.version, before + 1)
+    match(String(out?.text), /tests: 0 passed, 1 failed in \d+ ms/)
+    match(String(out?.text), /breaks/)
+    match(await tested(before + 1), { passed: 0, failed: 1 })
+    // Asked once more, it reads the result it kept rather than running again.
+    let kept = await recover(again, 'app_deploy', args)
+    match(String(kept?.text), /tests: 0 passed, 1 failed in \d+ ms/)
+    match(String(kept?.text), /in the app's errors/)
   } finally {
     await k.stop()
   }

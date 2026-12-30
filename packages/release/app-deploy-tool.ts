@@ -3,6 +3,7 @@ import { paused } from '@yaks/directory/app-birth'
 import {
   closedDeployDraft,
   deployDraftCall,
+  keptSaid,
   mergedSaid,
   previewRecovery,
   released,
@@ -24,7 +25,16 @@ import { latest, releaseMessage, TURN, unheld } from './release-record.ts'
 import { type Reach } from '@yaks/platform/tool-reach'
 import type { Who } from '@yaks/platform/caller'
 import { addressed, own } from '@yaks/platform/versions'
-import { draftsOf, hashed, NEW, releasing, served } from './written.ts'
+import {
+  drafting,
+  draftsOf,
+  hashed,
+  NEW,
+  releasing,
+  served,
+} from './written.ts'
+import { landedSaid, testPaths } from './app-tests.ts'
+import { ranOver } from './app-test-tool.ts'
 import { part } from '@yaks/effects/progress'
 import { type Comp, derivedEid } from '@yaks/graph'
 import {
@@ -422,7 +432,93 @@ let onTask = async (
   )
 }
 
-/** How a deploy that lost its runner ended, from the release history. */
+type Receipt = NonNullable<
+  Awaited<ReturnType<Releasing['directory']['deployReceipt']>>
+>
+
+// The preview rows a recovered release kept: the count it recorded, or one
+// taken now where the run died before it.
+let rowsRecovered = async (
+  host: Releasing,
+  { space, app, who }: { space: Space; app: App; who: Who },
+  draft: string,
+  rows?: Rows,
+): Promise<string> => {
+  let failed = (error: unknown) =>
+    caught(error, { tool: 'app_deploy', request: 'recover preview rows' })
+  let found = await part(() => host.directory.draftRows(app, draft), failed)
+  if (!found.ok) return previewRecovery(space, app, draft, rows)
+  let kept = found.value
+  if (!kept) return ''
+  if (rows == 'all') return previewRecovery(space, app, kept.draft, rows)
+  let counted = await part(async () => {
+    if (kept.rows != null) return kept.rows
+    let { draftKept } = await import('./draft-merge.ts')
+    return await draftKept(
+      host.merges(),
+      space,
+      app,
+      { eid: kept.draft, by: kept.by, branch: kept.branch },
+      who,
+    )
+  }, failed)
+  return counted.ok
+    ? keptSaid(counted.value, { eid: kept.draft }, space, app)
+    : previewRecovery(space, app, kept.draft, rows)
+}
+
+// What a recovered release's tests found: the result it recorded, or, where
+// the run died before that, a run of them now, landed as the deploy lands its
+// own. Only the live release's files can be run over the live rows.
+let testsRecovered = async (
+  host: Releasing,
+  { space, app, who }: { space: Space; app: App; who: Who },
+  { version, tested }: Receipt,
+  skip: boolean,
+): Promise<string> => {
+  if (tested) {
+    return landedSaid(tested, !!tested.skipped) +
+      (tested.failed ? "\nEach failure is in the app's errors." : '')
+  }
+  let { tests } = host
+  if (!tests) return ''
+  if (app.version != version) {
+    let was = await part(
+      () => host.directory.deployAt(app, version),
+      (error) =>
+        caught(error, { tool: 'app_deploy', request: 'recover tests' }),
+    )
+    if (was.ok && !testPaths(Object.keys(was.value?.files ?? {})).length) {
+      return ''
+    }
+    return `\nNo test results were recorded for v${version}, and ` +
+      `v${app.version} is live now. app_test runs the live version's tests.`
+  }
+  let ran = await part(async () => {
+    let live = await drafting(host.raw, host.directory, app, null)
+    let suite = testPaths(Object.keys(live.files))
+    if (!suite.length) return ''
+    return await tests.landed(
+      space,
+      app,
+      who,
+      version,
+      ranOver(tests, space, app, who, live, suite),
+      {
+        fail: app.testing?.fail ?? 'report',
+        skip,
+        back: () => host.rollback({ space: space.slug, app: app.slug }),
+      },
+    )
+  }, (error) => caught(error, { tool: 'app_deploy', request: 'recover tests' }))
+  return ran.ok
+    ? ran.value
+    : '\nWe couldn’t confirm the test results. Run app_test to check this release.'
+}
+
+/** How a deploy that lost its runner ended, from the release history. What
+ * the run had left to do once its release was live, counting the preview's
+ * rows and running the tests, is done here. */
 export let recovered = async (
   reach: Reach,
   work: AppWork,
@@ -456,13 +552,15 @@ export let recovered = async (
     }
   }
   await onTask(work, host, { space, app, who }, release.version)
-  let preview = release.draft && await part(
-    () => host.directory.draftRows(app, release.draft!),
-    (error) =>
-      caught(error, {
-        tool: 'app_deploy',
-        request: 'recover preview rows',
-      }),
+  let at = { space, app, who }
+  let kept = release.draft
+    ? await rowsRecovered(host, at, release.draft, args.rows as Rows)
+    : ''
+  let checked = await testsRecovered(
+    host,
+    at,
+    release,
+    args.skip_gate === true,
   )
   return deployedAnswer(
     work.site,
@@ -471,15 +569,10 @@ export let recovered = async (
     release.version,
     release.draft,
     '\nRecovered from the release history after a restart.' +
-      (preview && preview.ok && preview.value
-        ? previewRecovery(
-          space,
-          app,
-          preview.value.draft,
-          args.rows as Rows,
-        )
-        : args.rows == 'all'
-        ? ' The release committed, but this does not confirm the draft rows were merged.'
-        : ''),
+      (kept ||
+        (args.rows == 'all'
+          ? ' The release committed, but this does not confirm the draft rows were merged.'
+          : '')) +
+      checked,
   )
 }

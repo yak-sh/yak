@@ -3,8 +3,8 @@
 // at once where nothing conflicts, and where the preview and the live app
 // changed one property, once the person picks a side, never over a live
 // write they did not see.
-import { equal, ok, test } from '@yaks/testing'
-import type { Bundle } from '@yaks/graph'
+import { equal, ok, test, until } from '@yaks/testing'
+import { type Bundle, mint } from '@yaks/graph'
 import { short } from '@yaks/id'
 import { appStore } from './directory.ts'
 import { merges } from './build-door.ts'
@@ -15,7 +15,7 @@ import { directory, fetch as directoryFetch } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorMemory } from '@yaks/operator/testing'
 import { handler } from './kernel.ts'
-import { type Ctx, TOOLS } from './tools.ts'
+import { type Ctx, recover, TOOLS } from './tools.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { DRAFT, settled } from '@yaks/release/draft-merge'
 
@@ -260,6 +260,40 @@ test('a release keeps the preview branch reachable when storing the row count fa
   equal((await texts())[id], 'kept')
   equal((await dir.app(space, 'notes'))!.version, version)
   equal(await dir.draftRows(app, draft), null)
+})
+
+test('a deploy cut off before it counted the preview rows counts them as it recovers', async () => {
+  let { draft, branch } = await drafted('Cut off', [
+    note(crypto.randomUUID(), 'kept'),
+  ])
+  let cut = false
+  let died: Ctx = {
+    ...ctx,
+    call: mint(),
+    dir: {
+      ...dir,
+      stamp: (mutation, headers) => {
+        if (
+          mutation.entities.some((row) =>
+            (row.draft_rows as { rows?: number })?.rows
+          )
+        ) {
+          cut = true
+          return new Promise(() => {})
+        }
+        return dir.stamp(mutation, headers)
+      },
+    },
+  }
+  let args = { app: 'notes', message: 'Cut off' }
+  void TOOLS.find((t) => t.name == 'app_deploy')!.run(died, args)
+  await until(() => cut, { label: 'the run reached its count' })
+  let out = said((await recover({ ...died, dir }, 'app_deploy', args))!)
+  ok(out.includes("1 row the draft's preview wrote stays on its branch"), out)
+  equal((await dir.draftRows(app, draft))?.rows, 1)
+  await run('app_files', { app: 'notes', op: 'discard', draft })
+  ok(!(await branches()).includes(branch))
+  app = (await dir.app(space, 'notes'))!
 })
 
 test('a released draft is named by its short handle, with or without the #', async () => {

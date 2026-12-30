@@ -4,11 +4,50 @@ import type { Comp } from '@yaks/graph'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError, commandRef, refusalWords } from '@yaks/tools/errors'
 import { clock } from '@yaks/workerd/timing'
-import { ranSaid, testPaths } from './app-tests.ts'
+import { type Ran, ranSaid, testPaths } from './app-tests.ts'
 import type { Answer, AppWork } from './app-tools.ts'
 import { configured, sourceOf } from '@yaks/store/app-worker-config'
 import type { Reach } from '@yaks/platform/tool-reach'
-import { anew, drafting, draftsOf, NEW, selecting } from './written.ts'
+import {
+  anew,
+  type Draft,
+  drafting,
+  draftsOf,
+  NEW,
+  selecting,
+} from './written.ts'
+import type { Releasing } from './app-release.ts'
+import type { App, Space } from '@yaks/platform/directory-types'
+import type { Who } from '@yaks/platform/caller'
+
+/** Run `suite` over the files `draft` holds: a draft's, or the live ones. */
+export let ranOver = async (
+  tests: NonNullable<Releasing['tests']>,
+  space: Space,
+  app: App,
+  who: Who,
+  draft: Pick<Draft, 'of' | 'root' | 'files' | 'view'>,
+  suite: string[],
+): Promise<Ran> => {
+  let paths = Object.keys(draft.files)
+  let read = (path: string) => draft.view.read(`${draft.root}/${path}`)
+  let { config, refused } = await configured(read)
+  if (refused.length) throw refuse('arguments', refused.join('\n'))
+  let main = sourceOf(config, (path) => paths.includes(path))
+  return await tests.run(
+    space,
+    app,
+    who,
+    {
+      paths,
+      read,
+      words: !!draft.of,
+      ...paths.includes(main) ? { worker: { main, vars: config.vars } } : {},
+    },
+    suite,
+    config.compatibility_flags,
+  )
+}
 
 /** Run the tests of an app's draft, or of its live files. */
 export let tested = async (
@@ -76,23 +115,7 @@ export let tested = async (
       space,
     }
   }
-  let read = (path: string) => draft.view.read(`${draft.root}/${path}`)
-  let { config, refused } = await configured(read)
-  if (refused.length) throw refuse('arguments', refused.join('\n'))
-  let main = sourceOf(config, (path) => paths.includes(path))
-  let run = await lent.tests.run(
-    space,
-    app,
-    who,
-    {
-      paths,
-      read,
-      words: !!draft.of,
-      ...paths.includes(main) ? { worker: { main, vars: config.vars } } : {},
-    },
-    suite,
-    config.compatibility_flags,
-  )
+  let run = await ranOver(lent.tests, space, app, who, draft, suite)
   let { tests, passed, failed } = run
   return { text: ranSaid(run), value: { tests, passed, failed }, space }
 }

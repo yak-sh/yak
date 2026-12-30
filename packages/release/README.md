@@ -233,7 +233,10 @@ it, as the member who asked from a page.
 `@yaks/release/app-test-run` runs an app's suite over the files a release would
 serve: `suiteRan` compiles it once and runs each file in its own isolated
 Worker, on a private branch of the app's store, and `testsLanded` records what a
-live release's tests found and rolls it back where the app asks for that.
+live release's tests found and rolls it back where the app asks for that. A
+deploy cut off by a restart after its release went live finishes as it is
+recovered: `app_deploy` answers the recorded result, or runs the suite then if
+none was recorded and that release is still live, and counts the preview's rows.
 `@yaks/release/app-test-draft` answers what a test asks beyond its rows: made-up
 people in the app's roles, the store and upload doors its worker reaches as each
 of them, and a made-up letter its immediate builders answer. The worker runs in

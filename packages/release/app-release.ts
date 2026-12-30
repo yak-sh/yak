@@ -565,12 +565,12 @@ export let previewRecovery = (
 
 // What a release said of the rows its draft's preview left on its branch
 // (draft-merge.ts `draftKept`), and how to merge or drop them.
-let keptSaid = (
+export let keptSaid = (
   rows: number | undefined,
-  draft: AppDraft | null,
+  draft: Pick<AppDraft, 'eid'> | null,
   space: Space,
   app: App,
-) =>
+): string =>
   !rows || !draft ? '' : `\n${plural(rows, 'row')} the draft's preview wrote ` +
     `${rows == 1 ? 'stays' : 'stay'} on its branch, out of the live app: ` +
     `app_deploy(app: '${app.slug}', space: '${space.slug}', draft: ` +

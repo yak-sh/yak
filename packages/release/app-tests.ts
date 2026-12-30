@@ -492,13 +492,16 @@ export let slowerSaid = (
 
 /** What a deploy's tests found, a line for its answer. */
 export let landedSaid = (
-  run: Run & { ms: number },
+  run: Pick<Run, 'passed' | 'failed' | 'statements'> & {
+    ms: number
+    tests?: TestResult[]
+  },
   skipped: boolean,
 ): string =>
   `\ntests: ${run.passed} passed, ${run.failed} failed in ${run.ms} ms ` +
   `(${run.statements} SQL statements)` +
   (skipped ? ', not waited on (skip_gate)' : '') +
-  run.tests.filter((t) => t.error).map((t) => `\n${detail(t)}`).join('')
+  (run.tests ?? []).filter((t) => t.error).map((t) => `\n${detail(t)}`).join('')
 
 /** An app's files as a run reads them: their paths, a reader, and whether
  * their words are a draft's rather than the serving release's, which the

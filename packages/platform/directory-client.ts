@@ -170,6 +170,16 @@ export type Listing = {
   unsure: Map<string, Unmeasured>
 }
 
+/** What a release's tests found, as its deploy row keeps it. */
+export type Tested = {
+  passed: number
+  failed: number
+  ms: number
+  statements: number
+  rows: number
+  skipped?: boolean
+}
+
 export type Deploy = {
   eid: string
   version: number
@@ -763,6 +773,8 @@ export type Directory = {
     {
       version: number
       draft: string | undefined
+      /** what its tests found, once they were recorded */
+      tested: Tested | undefined
     } | undefined
   >
   deployAt: (app: App, version: number) => Promise<Deploy | null>

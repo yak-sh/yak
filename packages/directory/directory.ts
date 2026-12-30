@@ -3601,11 +3601,15 @@ export let directoryRows = (rows: {
     // A committed release identified by its original deploy invocation.
     deployReceipt: async (app: Pick<App, 'eid'>, release: string) => {
       let row = await one(
-        line`.entity.eid=${release}&.deploy.app=${app.eid}&.fields=deploy.version,deploy.draft`,
+        line`.entity.eid=${release}&.deploy.app=${app.eid}&?tested&.fields=deploy.version,deploy.draft,tested`,
       )
       if (row?.deploy) {
         let { version, draft } = row.deploy
-        return { version, draft: draft ? idOf(draft) : undefined }
+        return {
+          version,
+          draft: draft ? idOf(draft) : undefined,
+          tested: row.tested,
+        }
       }
     },
     // One release of the app, by its version.
