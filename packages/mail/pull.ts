@@ -402,7 +402,9 @@ export let pull = async (
       // An outbound copy has nothing to record; taking it clears the tray.
       if (m.dir && m.dir != 'in') return
       let bundles = await timed('read', () => receive(...received(m)))
-      if (bundles.length) await timed('write', () => graph.apply(bundles))
+      if (bundles.length) {
+        await timed('write', () => graph.apply(bundles, { trusted: true }))
+      }
       let came = m.ts ?? (Date.parse(m.received_at ?? '') || now())
       let waited = now() - came
       if (bundles.length && waited > LATE && came <= since) {

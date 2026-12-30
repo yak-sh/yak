@@ -222,6 +222,7 @@ let support = async (away = false) => {
     { entity: { eid: CLAUDE }, provider: { name: 'claude' } },
     { entity: { eid: SONNET }, model: { name: 'sonnet' } },
     { entity: { eid: subject }, doc: { title: 'Room report' } },
+    { entity: { eid: 'platform' }, project: {} },
   ], { trusted: true })
   let letter = (i: number): Bundle => ({
     entity: { eid: `letter${i}` },
@@ -236,6 +237,7 @@ let support = async (away = false) => {
         'Draft game room stays hidden and cannot validate multiple player seats',
       body: `${reports[i]}\n\nAbout: ${subject}\nthread #09525edc22`,
     },
+    $actor: { by: 'platform' },
   })
   let write = async (...rows: Bundle[]) => {
     await g.apply(rows, { trusted: true })
@@ -616,6 +618,16 @@ test('an alert that arrives by mail is its helper’s, and a person’s letter t
     'tool refusals: 7 in 5 spaces',
   ]])
   equal(await o.heard(), ['Re: Standup'])
+})
+
+test('a customer’s signed letter is the operator’s; an automatic one is its helper’s, and a sign-in code nobody’s', async () => {
+  let o = await office()
+  let signed = { verified: true }
+  await o.letter('neal@example.org', 'Any update?', signed)
+  await o.letter('neal@example.org', 'Away', { ...signed, automatic: true })
+  await o.letter('hello@example.com', 'A code', { ...signed, sign_in: true })
+  equal((await o.helpers()).map((h) => h.told), [['Away']])
+  equal(await o.heard(), ['Any update?'])
 })
 
 test('a letter that only says it is from a person is routine', async () => {

@@ -66,6 +66,7 @@ let box = async (locks: [string, string, number?][]) => {
       email: { address: SHOP },
       filed: { project: 'shop' },
     },
+    { entity: { eid: 'loose' }, email: { address: 'probe@shop.example' } },
     { entity: { eid: 'neal' }, email: { address: CUSTOMER } },
     { entity: { eid: 'lead' }, persona: { home: 'graph' } },
     { entity: { eid: 'seller' }, persona: { home: 'shop' } },
@@ -112,6 +113,14 @@ let box = async (locks: [string, string, number?][]) => {
       },
       $actor: { by: 'neal' },
     })),
+    {
+      entity: { eid: 'to-loose' },
+      mail: { from: CUSTOMER, target: 'loose', verified: true },
+    },
+    {
+      entity: { eid: 'code' },
+      mail: { from: SHOP, target: 'till', verified: true, sign_in: true },
+    },
     ...[['stray', true], ['forged', false]].map(([eid, verified]) => ({
       entity: { eid: String(eid) },
       mail: {
@@ -168,3 +177,6 @@ test('a reply at an address no project has goes by the work it answers, only whe
   let by = await hearers(own, ['stray', 'forged'], now)
   equal([by.get('stray'), by.get('forged')], ['clerk', undefined])
 })
+
+test('a letter to an address no project has, and a sign-in code, wake nobody', async () =>
+  equal([...await hearers(next, ['to-loose', 'code'], now)], []))

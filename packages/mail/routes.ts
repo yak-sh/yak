@@ -118,7 +118,11 @@ export let routes = (
           })
           // No bundles: this Message-ID is already here. A caller that cannot
           // tell "recorded" from "recorded earlier" would post it again.
-          let landed = bundles.length ? await host.graph.apply(bundles) : []
+          // `arrived` built these, so they may say what only a server says
+          // (`mail.sign_in`).
+          let landed = bundles.length
+            ? await host.graph.apply(bundles, { trusted: true })
+            : []
           return json({ eid: landed[0]?.entity.eid ?? null })
         } catch (err) {
           return refuse(err, request)

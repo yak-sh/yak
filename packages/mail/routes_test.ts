@@ -121,3 +121,18 @@ test('the path is the door option, and the default is one word', () => {
   assertEquals(said[0].path, '/letters')
   assertEquals(said[0].method, 'POST')
 })
+
+let coded = await seeded()
+test('a sign-in code that arrives is recorded as one', async () => {
+  let { g } = coded
+  let post = door(g, { ...EDGE, domain: 'books.example' })
+  let answer = await post({
+    headers: {
+      'Message-ID': '<code@x.example>',
+      Subject: '123456 is your yaks.app code',
+    },
+  })
+  let { eid } = await answer.json() as { eid: string }
+  let [row] = await g.get([eid], ['mail'])
+  assertEquals(comp(row, 'mail').sign_in, true)
+})

@@ -22,6 +22,10 @@
 //   that merely says it is from a person is routine. A watcher's knock
 //   telling of the owner's comment or answer, his text and his mail all name
 //   him so.
+// - a correspondent's letter: one its domain signed for, not sent
+//   automatically, from an address that is not ours (no project's, nor one
+//   filed under a project). A customer waits on an answer; our own notices and
+//   alerts are routine.
 // - a person's words relayed: a letter at an address wearing `relay`, written
 //   by a writer @yaks/mail vouched for.
 // - a hand-up: the knock was written through a session wearing `helping`,
@@ -74,6 +78,18 @@ let wearing = (tx: Tx, ids: Eid[], name: string) =>
   after(
     reading(tx, ids, [name]),
     (rows) => new Set(rows.filter((b) => b[name]).map((b) => b.entity.eid)),
+  )
+
+// Which of these writers are our own addresses: a project's, or one filed
+// under a project.
+let ours = (tx: Tx, ids: Eid[]) =>
+  after(
+    reading(tx, ids, ['project', 'filed']),
+    (rows) =>
+      new Set(
+        rows.filter((b) => b.project || comp(b, 'filed').project)
+          .map((b) => b.entity.eid),
+      ),
   )
 
 // How far up a line of projects is followed: a longer one is a cycle.
@@ -223,12 +239,17 @@ let routed = (bundles: Bundle[], items: Bundle[], tx: Tx) =>
         directKnocks(tx, knocks, via),
         answering(tx, letters),
         wearing(tx, unique(letters.map(target)), RELAY),
+        ours(tx, unique(letters.map(from))),
       ]),
-      ([people, direct, theirs, relays]) => {
+      ([people, direct, theirs, relays, own]) => {
+        let outside = (b: Bundle) => {
+          let { verified, automatic } = comp(b, 'mail')
+          return verified == true && !automatic && !own.has(from(b))
+        }
         let routine = new Set([
           ...knocks.filter((b) => !people.has(from(b)) && !direct.has(b)),
           ...letters.filter((b) =>
-            !people.has(from(b)) && !theirs.has(b) &&
+            !people.has(from(b)) && !theirs.has(b) && !outside(b) &&
             !(relays.has(target(b)) && from(b))
           ),
         ])
@@ -245,7 +266,10 @@ let routed = (bundles: Bundle[], items: Bundle[], tx: Tx) =>
 export let routing = hook(
   ['knock', 'mail'],
   (bundles, tx) => {
-    let items = bundles.filter((b) => target(b) && !(ROUTINE in b))
+    // A sign-in code is nobody's to take (./letters.ts).
+    let items = bundles.filter((b) =>
+      target(b) && !(ROUTINE in b) && comp(b, 'mail').sign_in != true
+    )
     return items.length ? routed(bundles, items, tx) : bundles
   },
 )

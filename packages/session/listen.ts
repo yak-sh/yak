@@ -86,6 +86,7 @@
 import type { Access, Actor, Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { signed } from '@yaks/graph/provenance'
 import { Refused, Stale } from '@yaks/graph/errors'
+import { retryable } from '@yaks/graph/enter'
 import { held as leased, holding } from '@yaks/effects/lease'
 import { token } from '@yaks/graph/sha256'
 import { human } from '@yaks/id'
@@ -1229,6 +1230,8 @@ export let listen = async (
       hold: ATTENDED,
       signal: ear.stop ?? new AbortController().signal,
       wait: false,
+      // A renewal the store was too busy for is asked again next beat.
+      report: (e) => retryable(e) || console.error(`${name} —`, e),
     },
     async (stop) => {
       ran = true
@@ -1237,6 +1240,17 @@ export let listen = async (
     },
   )
   if (!ran || lost) throw new Refused(await heldBy(graph, session, name))
+}
+
+// What `work` answers, or `busy` where another writer held the store past the
+// write's own patience: the next pass asks again, so the listener stays up.
+let patient = async <T>(work: () => Promise<T>, busy: T): Promise<T> => {
+  try {
+    return await work()
+  } catch (error) {
+    if (!retryable(error)) throw error
+    return busy
+  }
 }
 
 let attend = async (
@@ -1253,7 +1267,7 @@ let attend = async (
   while (!ear.stop?.aborted) {
     // An operator's listening holds its projects' operator lock.
     let start = tops.length
-      ? await takeOver(graph, actor, session, tops, now())
+      ? await patient(() => takeOver(graph, actor, session, tops, now()), [])
       : []
     for (let line of start) ear.out(line)
     let lines = start.length
@@ -1261,9 +1275,12 @@ let attend = async (
     // SQLite revisions include other processes' commits; watch does not.
     let revision = await graph.storage?.revision?.()
     if (first || revision === undefined || revision !== prior) {
-      first = false
       prior = revision
-      await hear(graph, actor, session, (line) => (lines++, ear.out(line)))
+      let say = (line: string) => (lines++, ear.out(line))
+      first = await patient(
+        () => hear(graph, actor, session, say).then(() => false),
+        true,
+      )
     }
     if (ear.fault && !told && now() - looked >= LOOK) {
       looked = now()

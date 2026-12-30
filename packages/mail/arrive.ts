@@ -45,6 +45,7 @@ import {
   type Received,
   verdict,
 } from './inbound.ts'
+import { codeSubject } from './sent.ts'
 
 /** A graph as this file uses one: a read, and the call that resolves an id a
  * caller typed. Nothing here writes — the bundles are returned to the
@@ -219,9 +220,11 @@ async (m, arrival = {}) => {
   let [record] = bundles
   let letter: Bundle = {
     ...record,
-    ...(isAutomatic(m)
-      ? { [MAIL]: { ...record[MAIL] as Comp, automatic: true } }
-      : {}),
+    [MAIL]: {
+      ...record[MAIL] as Comp,
+      ...isAutomatic(m) ? { automatic: true } : {},
+      ...codeSubject(m.headers.get('subject') ?? '') ? { sign_in: true } : {},
+    },
     $actor: by ? { by } : {},
   }
   for (let read of readings) {

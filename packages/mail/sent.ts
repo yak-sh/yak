@@ -121,13 +121,16 @@ export let reachOf = async (
   }
 }
 
-// Old envelopes carry no mark. Recognize the three subjects used before
-// mail.sign_in, without reading their bodies into the history window.
+/** Whether a letter's subject is one a sign-in or contact code is sent under.
+ * An envelope that arrived, or left before `mail.sign_in`, says it no other
+ * way. */
+export let codeSubject = (title: string): boolean =>
+  /^\d{6} is your (?:yaks\.app (?:contact )?code|.+ sign-in code)$/s
+    .test(title)
+
 let codeLetter = (b: Bundle) =>
   !!comp(b, 'mail') && (comp(b, 'mail')?.sign_in === true ||
-    /^\d{6} is your (?:yaks\.app (?:contact )?code|.+ sign-in code)$/s.test(
-      str(comp(b, 'doc')?.title),
-    ))
+    codeSubject(str(comp(b, 'doc')?.title)))
 
 /** Whether the person wrote this message, rather than were sent it. */
 export let fromThem = (b: Bundle, reach: Reach): boolean =>

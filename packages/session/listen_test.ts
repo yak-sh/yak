@@ -485,6 +485,28 @@ test('a listener told once waits for something to say, says it and ends', async 
   equal([waits, lines.length, marked()], [1, 1, ['c1']])
 })
 
+test('a listener outlasts a store too busy to mark what it said', async () => {
+  let { graph, marked } = stub(() => [{
+    entity: { eid: 'c1' },
+    comment: { target: 't' },
+    doc: { title: '', body: 'a reply' },
+  }])
+  let busy = 1
+  let apply: typeof graph.apply = (...args) =>
+    busy-- > 0
+      ? Promise.reject(Object.assign(new Error('locked'), { retryable: true }))
+      : graph.apply(...args)
+  let clock = 0
+  await listen({ ...graph, apply } as typeof graph, null, 'me', {
+    out: () => {},
+    every: () => Promise.resolve(void (clock += 1000)),
+    once: true,
+    quiet: 1000,
+    now: () => clock,
+  })
+  equal(marked().includes('c1'), true)
+})
+
 test('a listener told once stays up through the quiet window and ends with all that came', async () => {
   let note = (eid: string): Bundle => ({
     entity: { eid },

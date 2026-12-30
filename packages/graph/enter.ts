@@ -9,7 +9,8 @@
 
 import { isPromise, sleep } from '@yaks/fp'
 
-let retryable = (e: unknown): boolean =>
+/** Whether a store refused work that never began, so it may be asked again. */
+export let retryable = (e: unknown): boolean =>
   !!e && typeof e == 'object' && 'retryable' in e && e.retryable === true
 
 /// pause(1) -> 5

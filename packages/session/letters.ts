@@ -8,6 +8,9 @@
 // 3. The session holding the lock of the project wearing `catchall`.
 // 4. Nobody: the letter waits, and the next session to take the lock hears it.
 //
+// A letter at an address no project has, answering nothing of ours, is
+// nobody's, and so is a sign-in code: whoever asked for one looks for it.
+//
 // No other session is considered, standing or not. What a project's helper
 // takes (`routine`, ./routine.ts) is marked before anyone asks.
 
@@ -47,10 +50,10 @@ let answers = (letter: Bundle, prior: Bundle | undefined): boolean => {
   return !!to && from == to || !!by && ref(prior, 'deliver', 'to') == by
 }
 
-// The operator holding each of these projects' letters, '' being no project.
+// The operator who hears each of these projects' letters.
 let operating = async (g: G, asked: string[], now: number) => {
   let tree = await projects(g)
-  let lines = new Map(asked.map((p) => [p, p ? above(tree, p) : []]))
+  let lines = new Map(asked.map((p) => [p, above(tree, p)]))
   let spare = g.vocab.comp(CATCHALL)
     ? (await g.read(and(present(CATCHALL), fields('entity.eid'))))
       .map((b) => b.entity.eid)
@@ -114,6 +117,7 @@ export let hearers = async (
       out.set(eid, writer.entity.eid)
       continue
     }
+    if (comp(letter, 'mail').sign_in == true) continue
     let found = [
       ref(letter, 'mail', 'target'),
       ...answers(letter, prior)
@@ -140,9 +144,10 @@ export let hearers = async (
       : ref(b, 'filed', 'project') || ref(b, 'persona', 'home')
   }
   let filed = new Map(
-    [...clues].map((
-      [eid, ids],
-    ) => [eid, ids.map(project).find(Boolean) ?? '']),
+    [...clues].flatMap(([eid, ids]) => {
+      let p = ids.map(project).find(Boolean)
+      return p ? [[eid, p] as const] : []
+    }),
   )
   let locks = await operating(g, [...new Set(filed.values())], now)
   for (let [eid, p] of filed) {
