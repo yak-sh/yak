@@ -2,6 +2,8 @@
  * the host's success, refusal, or idle behavior. */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { equal, ok, test, throws } from '@yaks/testing'
+import { env } from '@yaks/process/system'
+import { CallError } from '@yaks/tools/errors'
 import {
   channel,
   type Context,
@@ -73,6 +75,51 @@ test('composition failure closes its root and active part without error text', a
     ok(!JSON.stringify(events).includes('not-a-role'))
   } finally {
     off()
+  }
+})
+
+test('invalid history selectors are refused before the graph opens', async () => {
+  let c: Config = {
+    db: 'file:/startup-history?vfs=memdb',
+    plugins: [
+      '@yaks/kernel',
+      '@yaks/doc',
+      { use: '@yaks/journal', with: { versions: true } },
+    ],
+  }
+  let vars = ['YAK_AT', 'YAK_BRANCH'] as const
+  let saved = vars.map((name) => [name, env.get(name)] as const)
+  vars.forEach((name) => env.delete(name))
+  let main = await compose(c, ['graph'])
+  try {
+    await main.graph.apply([{
+      entity: { eid: '$doc' },
+      doc: { title: 'kept' },
+    }])
+    for (let name of vars) {
+      for (let invalid of ['/tmp/checkout', '1.5', 'Infinity', ' ']) {
+        env.set(name, invalid)
+        let error = await throws(async () => {
+          let host = await compose(c, ['graph'])
+          try {
+            await host.graph.read('.doc')
+          } finally {
+            await host.close()
+          }
+        }, `${name} must be`)
+        ok(error instanceof CallError)
+      }
+      env.delete(name)
+    }
+    env.set('YAK_AT', '0')
+    let past = await compose(c, ['graph'])
+    await past.close()
+  } finally {
+    for (let [name, value] of saved) {
+      if (value === undefined) env.delete(name)
+      else env.set(name, value)
+    }
+    await main.close()
   }
 })
 

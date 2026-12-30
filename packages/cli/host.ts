@@ -373,11 +373,18 @@ export type ComposeOpts = {
 // The mode a process opens its graph in, as its environment says.
 let moding = (): ComposeOpts['mode'] => {
   let at = process.env.get('YAK_AT'), branch = process.env.get('YAK_BRANCH')
-  return at
-    ? { at: Number(at) }
-    : branch
-    ? { branch: Number(branch) }
-    : undefined
+  let raw = at || branch
+  if (!raw) return undefined
+  let id = Number(raw)
+  if (!raw.trim() || !Number.isSafeInteger(id) || id < (at ? 0 : 1)) {
+    throw new CallError(
+      'config',
+      at
+        ? 'YAK_AT must be a non-negative integer transaction ID'
+        : 'YAK_BRANCH must be a positive integer branch ID',
+    )
+  }
+  return at ? { at: id } : { branch: id }
 }
 
 export { dbOf } from './config.ts'
@@ -494,6 +501,7 @@ let composed = async (
   let platformOperations = roles.includes('effects')
     ? (await import('./platform_effects.ts')).platformEffects
     : undefined
+  let mode = opts.mode ?? moding()
   let path = dbOf(config)
   let clock = opts.clock ?? system
   // What `stop` aborts with: the host winding down. Whatever was waiting on
@@ -530,7 +538,6 @@ let composed = async (
       await report(error, { tags: { step } })
     }
   }
-  let mode = opts.mode ?? moding()
   let opened: Opened | undefined
   // A store as of a transaction or on a branch is @yaks/sqlite's writing store
   // (`moded`), which the read-only door does not open, so a reader in a mode
