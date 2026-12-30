@@ -181,10 +181,12 @@ open, an `app_files` write without `draft` opens a new one.
 
 `path: 'about/'` opens another page. `wait` is milliseconds after
 DOMContentLoaded to capture asynchronous rendering and diagnostics, from 0 to
-3000 (default 1000). `screenshot: false` omits the PNG. With `steps`, the
-browser still runs the steps and returns page diagnostics. With no steps, it
-returns only the preview URL and skips the browser. `width` and `height` are 240
-to 2560 CSS pixels (default 1280 by 900).
+3000. Left out, the capture comes once the page has loaded nothing for 200 ms,
+within 1000 ms, or within 5000 ms while a request for its data is still out.
+`screenshot: false` omits the PNG. With `steps`, the browser still runs the
+steps and returns page diagnostics. With no steps, it returns only the preview
+URL and skips the browser. `width` and `height` are 240 to 2560 CSS pixels
+(default 1280 by 900).
 
 `for` takes who the app is for, in the person's own words. A model shown only
 the words the app's pages show, and those words, names each line a visitor would
