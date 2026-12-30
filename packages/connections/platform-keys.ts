@@ -28,6 +28,8 @@ type Held = {
   env: Record<string, unknown>
   /** when the keys were last read */
   at: number
+  /** how many reads have ended, failed ones too */
+  reads: number
   turn: ReturnType<typeof turns>
 }
 
@@ -36,8 +38,9 @@ export type PlatformKeys = {
   /** `env` with the platform's own keys over its secrets of the same names.
    * The first ask in an isolate waits for them; one after they are a minute old
    * reads them again behind it, so no request waits on a refresh. A read that
-   * fails is reported. A failed snapshot keeps the last one, and a credential
-   * that can't be opened leaves the other bindings available. */
+   * fails is reported. A failed snapshot keeps the last one, or where there is
+   * none yet the next ask reads again, and a credential that can't be opened
+   * leaves the other bindings available. */
   keyed: <E extends object>(env: E) => Promise<E>
   /** `env`'s overlay as last read, without reading: the object `keyed`
    * refreshes, for what holds an env from before its first request. */
@@ -66,19 +69,23 @@ export let platformKeysOf = (
     if (now - h.at < FRESH) return h.env as E
     let first = h.at == -Infinity
     if (!first) h.at = now
+    let seen = h.reads
     let read = inFlight(held, h, async () => {
-      // Overlapping cold requests share the completed keys. Each waits in its
-      // own request context so a cancelled request cannot swallow its wake.
+      // Overlapping cold requests share one read, failed or not. Each waits in
+      // its own request context so a cancelled request cannot swallow its wake.
       let { ready, end, gone } = h.turn()
       try {
         await ready
-        if (first && h.at != -Infinity) return
+        if (first && h.reads != seen) return
         let keys = await platformKeys(h.base)
-        if (!gone()) h.keys = keys
+        if (!gone()) {
+          h.keys = keys
+          h.at = Math.max(h.at, now)
+        }
       } catch (e) {
         caught(e, { request: 'platform keys' })
       } finally {
-        if (!gone()) h.at = Math.max(h.at, now)
+        if (!gone()) h.reads++
         end()
       }
     })
@@ -104,7 +111,14 @@ export let platformKeysOf = (
     let h = held.get(env)
     if (h) return h
     let base = env as Record<string, unknown>
-    let made: Held = { base, keys: {}, env: base, at: -Infinity, turn: turns() }
+    let made: Held = {
+      base,
+      keys: {},
+      env: base,
+      at: -Infinity,
+      reads: 0,
+      turn: turns(),
+    }
     made.env = overlaid(base, () => made.keys)
     held.set(env, made)
     held.set(made.env, made)

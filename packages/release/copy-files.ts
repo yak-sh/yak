@@ -45,6 +45,13 @@ export type Asked = {
   messages: { role: string; content: string }[]
   response_format: { type: 'json_object' }
   max_tokens: number
+  chat_template_kwargs?: { enable_thinking: boolean }
+}
+
+// What is read of the model's reply: its text, and why it stopped.
+type Answered = {
+  response?: unknown
+  choices?: { finish_reason?: string }[]
 }
 
 let decoder = new TextDecoder()
@@ -96,14 +103,23 @@ let asking =
     try {
       // The model's time, which a deploy's budget leaves out
       // (@yaks/operator/operator-timing `TRANSLATED`).
-      let result = await spanned(TRANSLATED, () => model.run(MODEL, input))
-      if (
-        result == null || typeof result != 'object' ||
-        !('response' in result) || typeof result.response != 'string'
-      ) {
-        throw new Error('The copy model returned no text')
+      // Its tokens are sized for the answer, so none go to reasoning.
+      let result = await spanned(
+        TRANSLATED,
+        () =>
+          model.run(MODEL, {
+            ...input,
+            chat_template_kwargs: { enable_thinking: false },
+          }),
+      ) as Answered | null
+      let text = result?.response
+      if (typeof text != 'string' || !text.trim()) {
+        let why = result?.choices?.[0]?.finish_reason
+        throw new Error(
+          `The copy model returned no text${why ? ` (finished: ${why})` : ''}`,
+        )
       }
-      return result.response
+      return text
     } catch (error) {
       if (error instanceof ModelError && error.code == 'limit') {
         throw refuse('limit', error.message)

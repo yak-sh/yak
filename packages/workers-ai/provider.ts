@@ -146,6 +146,17 @@ let speechResponse = async (answer: unknown): Promise<Response> => {
   return new Response(answer.body, { headers: { 'content-type': type } })
 }
 
+// A chat completion with its text beside it as `response`, the field the
+// binding's own shape and OpenAI's door (@yaks/openai/native) answer it in, so
+// a caller reads one field whichever model answered. One with no text is left
+// as it came.
+let worded = (out: unknown): unknown => {
+  if (!out || typeof out != 'object' || 'response' in out) return out
+  let text = (out as { choices?: { message?: { content?: unknown } }[] })
+    .choices?.[0]?.message?.content
+  return typeof text == 'string' ? { ...out, response: text } : out
+}
+
 /**
  * The binding's own door. A model the catalogue does not price is refused
  * before anything is spent, and so is an input whose price has no bound (a
@@ -155,7 +166,7 @@ let speechResponse = async (answer: unknown): Promise<Response> => {
  * and reported, since only the host can buy more. An input the model refuses
  * ({@link unfit}) is refunded and refused as `bad_request`, the caller's to
  * correct. The answer is what the model said, out of any envelope AI Gateway
- * put it in ({@link said}).
+ * put it in ({@link said}), a chat completion's text also as `response`.
  */
 export let native = (
   lent: Lent,
@@ -342,7 +353,7 @@ export let native = (
         }
         : answer
     }
-    let out = said(answer)
+    let out = worded(said(answer))
     if (classificationCost != null) {
       await hold.settle(classificationCost, false)
       await spending.answered?.(model, { name: model, modalities: ['image'] })

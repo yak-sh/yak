@@ -343,7 +343,8 @@ to what the host's `Spending` affords (its output tokens cut to fit), refused
 before anything is spent where its price has no bound, and settled at its
 usage's cost. The account's spent credit is reported through `spending.report`;
 an input the model refuses (`unfit`) is refunded and refused as `bad_request`.
-It answers what the model said, out of AI Gateway's envelope.
+It answers what the model said, out of AI Gateway's envelope, with a chat
+completion's text also as `response`.
 
 A native call to `@cf/myshell-ai/melotts`, which Cloudflare has retired, takes
 `{prompt, lang?}` and returns `{audio}` containing base64 MP3. English (the

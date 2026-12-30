@@ -110,6 +110,31 @@ test('a metered run is sent once and refunded when the model is busy', async () 
   equal([sent.count, settled, heard], [1, [0], ['read answered', 'run down']])
 })
 
+test('a metered run answers its text as response, whichever shape the model spoke', async () => {
+  let page = 'Context Window | 1,000 tokens\n' +
+    '$1 per M input tokens, $2 per M output tokens'
+  let lent = {
+    fetch: () => Promise.resolve(new Response(page)),
+  } as unknown as Lent
+  let spending = {
+    hold: (quote: (left: number) => unknown) =>
+      Promise.resolve({ value: quote(1), settle: () => Promise.resolve() }),
+  } as unknown as Spending
+  let run = (answer: unknown) =>
+    native(lent, { ai: { run: sender(() => answer).send } }, spending)
+      .run('@cf/x/y', { messages: [{ role: 'user', content: 'hi' }] })
+  let chat = (content: string | null) => ({
+    choices: [{ message: { content }, finish_reason: 'stop' }],
+  })
+  equal(await run(chat('Hello')), { ...chat('Hello'), response: 'Hello' })
+  equal(await run({ state: 'Completed', result: chat('Hello') }), {
+    ...chat('Hello'),
+    response: 'Hello',
+  })
+  equal(await run({ response: 'Hello' }), { response: 'Hello' })
+  equal(await run(chat(null)), chat(null))
+})
+
 test('a docs page is asked for again while it fails, and once when refused', async () => {
   let reads = async (...answers: (() => unknown)[]) => {
     let { sent, send } = sender(...answers), { heard, observe } = hearing()

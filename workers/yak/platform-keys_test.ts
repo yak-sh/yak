@@ -151,6 +151,29 @@ test('a Worker secret answers until its connection is given, and the connection 
   assertEquals({ ...await keyed(next) }.ANTHROPIC_API_KEY, 'pasted')
 })
 
+test('a cold key read that fails is shared by those waiting on it, and the next ask reads again', async () => {
+  await given('probe-cold', 'PROBE_COLD', 'given', ['cold.example.test'])
+  let down = true, reads = 0
+  let env = fresh({
+    PROBE_COLD: 'secret',
+    VAULT: interceptAll(vaultDb, (sql) => {
+      if (!sql.includes('"yak_vault"')) return
+      reads++
+      if (down) {
+        throw Error(
+          'D1_ERROR: D1 DB is overloaded. Requests queued for too long.',
+        )
+      }
+    }),
+  })
+  let key = () =>
+    keyed<Record<string, unknown>>(env).then((env) => env.PROBE_COLD)
+  assertEquals(await Promise.all([key(), key()]), ['secret', 'secret'])
+  assertEquals(reads, 1)
+  down = false
+  assertEquals(await key(), 'given')
+})
+
 test('platform credentials use the vault while their directory metadata answers from the copy', async () => {
   let name = await given('probe-copy', 'PROBE_COPY', 'earlier', [
     'copy.example.test',
