@@ -22,7 +22,7 @@ export let feedback: {
       text: {
         type: 'string',
         description:
-          'What went wrong or could be better: what you tried and what happened, and the person’s own words when they said something. yaks.app keeps what they pressed and what it showed them. With thread, what to add. Omit to read replies.',
+          'What went wrong or could be better: what you tried and what happened, and the person’s own words when they said something. yaks.app keeps what they pressed and what it showed them. With thread, what to add. Good news counts too. Omit to read replies.',
       },
       thread: {
         type: 'string',
@@ -45,4 +45,4 @@ export let description: string =
   'Say what you tried and what happened, and the person’s own words when they said something. yaks.app records what a person pressed and what it showed them, so never ask them what they saw or did. ' +
   'Returns the support thread with what yaks.app recorded of what they did and saw. ' +
   'In a signed-in session, support replies arrive with your next tool result once they are ready. ' +
-  'Pass thread to read the conversation and its fixes, or thread with text to add a follow-up.'
+  'Pass thread to read the conversation and its fixes, or thread with text to follow up: more detail, a test result, that a fix works, that it is still broken, etc.'

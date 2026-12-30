@@ -195,6 +195,7 @@ export let follow = (
     'doc',
     'filed',
     'claim',
+    'created',
     'started',
     'completed',
     'cancelled',
@@ -563,10 +564,18 @@ export let follow = (
         let eid = taskEid(group(evidence).id)
         let task = await taskIn(eids, peers(bug.entity.eid).length > 1)
         if (task) {
-          let close = bug.archived && !task.cancelled &&
+          // A letter about a bug already closed files a task of its own, whose
+          // holder reads whether the bug is back. The closing it came after
+          // says nothing of it.
+          let filedAt = task.entity.eid == eid
+            ? NaN
+            : moment(comp(task, 'created')?.at)
+          let since = (mark: string) => filedAt > moment(comp(bug, mark)?.at)
+          let close = bug.archived && !task.cancelled && !since('archived') &&
               !(peers(evidence).length > 1 && task.completed)
             ? 'cancelled'
             : bug.resolved && !task.completed && !task.cancelled &&
+                !since('resolved') &&
                 !(moment(comp(task, 'started')?.at) >
                   moment(comp(bug, 'resolved')?.at))
             ? 'completed'

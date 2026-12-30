@@ -196,7 +196,7 @@ test('platform_bug opens a support thread its answer comes back to', async () =>
   assertEquals(read.text.includes(`About: ${bug}`), true)
 })
 
-test("a follow-up on a report's open thread is a message there, not a report", async () => {
+test("a follow-up on a report's thread, open or completed, is a message there, not a report", async () => {
   await using p = platform('unseen-secret')
   let { env } = p
   let { dir, space } = await seeded(env)
@@ -233,12 +233,22 @@ test("a follow-up on a report's open thread is a message there, not a report", a
   assertEquals(body.includes(text), true)
   assertEquals(subjects(body), [bugEid('', fault)])
 
-  // A report in a thread already completed says the fault is back.
+  // Whoever holds the thread reads whether the fault is back.
   await meta(env).apply(
     [{ entity: { eid: first.thread! }, completed: {} }],
     KERNEL,
   )
-  let again = await report({ text: 'It happens again.', thread: first.thread })
+  let good = 'Retested after the fix: old links still work.'
+  let after = await report({ text: good, thread: first.thread })
+  assertEquals(after, { row: undefined, thread: first.thread })
+  let told = await meta(env).query(line`.comment.target=${first.thread!}&?doc`)
+  assertEquals(
+    told.some((r) => (r.doc as { body: string }).body.includes(good)),
+    true,
+  )
+
+  // The same fault reported anew is an occurrence.
+  let again = await report({ text: 'task_list missed an open task' })
   assertEquals(faultOf(again.row!), fault)
 
   let apart = await report({ text, thread: crypto.randomUUID() })

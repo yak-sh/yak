@@ -491,7 +491,7 @@ export let feedbackDoor = <E extends FeedbackEnv, C extends FeedbackCtx<E>>(
   }
 
   /** Feedback about a fault the tracker holds: the thread it opens keeps the
-   * fault, for a report made in it once it is completed to file under. */
+   * fault it is about. */
   let faultFeedback = (ctx: C, args: Args, fault?: string) =>
     submit(support(ctx, args, undefined, fault), args)
 

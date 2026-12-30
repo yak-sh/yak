@@ -302,7 +302,9 @@ leaves the bug as it was. A completed task resolves nothing: a resolution needs
 its explanation, which only the resolver can give, so its bug stays open until
 someone resolves it explained. Archiving a bug is likewise an act on the bug,
 with its reason (`bug_archive`). A tracker resolution completes its task;
-archival cancels it, carrying its reason. The mark keeps the tracker's time
+archival cancels it, carrying its reason. A letter's task filed after the bug
+was closed stays open: whoever holds it reads whether the bug is back, and
+reopens it (`bug_reopen`) if so. The mark keeps the tracker's time
 (`completed{resolved}`, `cancelled{archived}`) beside its own `at`, so a bug
 that comes back before its task is closed still reopens it. That time says the
 tracker tells of the act, so the mark starts no one

@@ -1635,18 +1635,17 @@ export let runtime = <
   // the platform's tracker (M-37965), where its people fix it, and changes
   // nothing in the app to get around it. A report about a break the tracker
   // already has files under that break's fault, at the time and release where
-  // it happened. One that adds to an earlier report's open thread is a message
-  // there and nothing more: its letter reaches whoever holds that report's bug
-  // (@yaks/feedback/support `adding`), and a second occurrence would start a second fixer.
-  // Once the thread is completed, a report in it means the fault is back, and
-  // files under the fault the thread keeps. A report that files adds its words
-  // to the bug's history, tagged `waiting`, since its person waits on it: heal
-  // starts its fixer as realtime work (@yaks/heal `waited`). It also opens a
-  // support thread, as feedback does (feedback.ts), or adds to the one it
-  // names, so the people who run yaks.app hear it at once and their answer
-  // comes back to this conversation (support-reply.ts). Where a session on
-  // someone's yak.sh made what it is about (@yaks/operator/operator-maker), the
-  // report names it, and heal asks that session first whether it is its own test.
+  // it happened. One that names an earlier report's thread, open or completed,
+  // is a message there and nothing more: its letter reaches whoever holds that
+  // report's bug (@yaks/feedback/support `adding`), who reads whether the fault
+  // is back. A report that files adds its words to the bug's history, tagged
+  // `waiting`, since its person waits on it: heal starts its fixer as realtime
+  // work (@yaks/heal `waited`). It also opens a support thread, as feedback does
+  // (feedback.ts), so the people who run yaks.app hear it at once and their
+  // answer comes back to this conversation (support-reply.ts). Where a session
+  // on someone's yak.sh made what it is about (@yaks/operator/operator-maker),
+  // the report names it, and heal asks that session first whether it is its own
+  // test.
   let platformBug = (ctx: Ctx, space: Space, g?: Graph): Tool => ({
     name: 'platform_bug',
     title: 'Report a yaks.app fault',
@@ -1656,11 +1655,15 @@ export let runtime = <
       icon: 'send',
     },
     description:
-      "Report that yaks.app itself is at fault, not the app's own files: a tool that answered wrongly, a refusal the guide says should pass, a deploy that lost what was sent. Say what you did, what yaks.app answered, and why the app is not the cause. When it is about an app's error, give that error's id, as app_errors lists it, and the report joins what yaks.app already knows of it. It reaches the people who run yaks.app in a support thread, whose answer comes back here; leave the app as it is. Report it yourself as soon as you meet it, without being asked. The report is yours to handle: tell the person only what the fault changes for them.",
+      "Report that yaks.app itself is at fault, not the app's own files: a tool that answered wrongly, a refusal the guide says should pass, a deploy that lost what was sent. Say what you did, what yaks.app answered, and why the app is not the cause. When it is about an app's error, give that error's id, as app_errors lists it, and the report joins what yaks.app already knows of it. It reaches the people who run yaks.app in a support thread, whose answer comes back here; leave the app as it is. To follow up on a report, give its thread: more detail, a test result, that the fix works, that it is still broken, etc. Your words join that conversation, and whoever works on it reads what they mean for the fault. Report it yourself as soon as you meet it, without being asked. The report is yours to handle: tell the person only what the fault changes for them.",
     parameters: {
       type: 'object',
       properties: {
-        text: { type: 'string', description: 'What is wrong in yaks.app.' },
+        text: {
+          type: 'string',
+          description:
+            'What is wrong in yaks.app. With thread, what to add there, good news included.',
+        },
         app: { type: 'string', description: 'The app it happened in.' },
         error: {
           type: 'string',
@@ -1670,14 +1673,19 @@ export let runtime = <
         thread: {
           type: 'string',
           description:
-            "For more about a problem already reported: that report's support thread. Leave it out for a different problem.",
+            'To follow up on a report already made, answered or not: its support thread. Leave it out for a different problem.',
         },
       },
       required: ['text'],
     },
     run: async (args, context) => {
       let text = String(args.text ?? '').trim()
-      if (!text) throw refuse('arguments', 'say what is wrong in yaks.app')
+      if (!text) {
+        throw refuse(
+          'arguments',
+          'say what is wrong in yaks.app, or what to add',
+        )
+      }
       let word = typeof args.error == 'string' ? args.error.trim() : ''
       let about = word
         ? await platformFault(
@@ -1715,7 +1723,7 @@ export let runtime = <
       // The box's letter task and heal's fixer meet on the bug this line names
       // (@yaks/mail `subjects`).
       let naming = (fault: string) => `\n\nAbout: ${bugEid('', fault)}`
-      if (earlier && !earlier.completed) {
+      if (earlier) {
         // Not caught: no tracker holds these words, so a thread that could not
         // take them is the Operator's to hear.
         await feedback.faultFeedback(ctx, {
@@ -1744,7 +1752,7 @@ export let runtime = <
         },
         about
           ? { fault: about.fault, at: about.at, commit: about.commit, ...made }
-          : { fault: earlier?.fault, ...made },
+          : made,
       )
       let told = await feedback.faultFeedback(
         ctx,
@@ -1754,7 +1762,7 @@ export let runtime = <
               ? `; tracker occurrence ${occurrence.entity.eid}.` +
                 naming(faultOf(occurrence))
               : '.'),
-          ...thread ? { thread } : { space: space.slug },
+          space: space.slug,
         },
         occurrence && faultOf(occurrence),
       ).catch((error) => {

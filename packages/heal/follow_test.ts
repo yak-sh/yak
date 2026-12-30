@@ -1029,6 +1029,37 @@ test("a cancelled letter's task leaves the bug to a task and fixer of its own", 
   dropped.close()
 })
 
+// A follow-up's letter can file its task after the bug it names was closed.
+for (let closing of ['resolved', 'archived']) {
+  let f = await off()
+  await put(f.tracker, [{
+    entity: { eid: bug },
+    [closing]: { at: '2026-10-02T00:00:02.000Z' },
+  }])
+  let file = (eid: string, at: string) =>
+    put(f.g, [
+      { entity: { eid }, task: {}, created: { at } },
+      link(eid, 'about', bug),
+    ])
+  let ended = async (eid: string) => {
+    let [row] = await f.g.get([eid])
+    return !!(row.completed || row.cancelled)
+  }
+  await file(old, '2026-10-02T00:00:03.000Z')
+  await f.replay()
+  let after = await ended(old)
+  await put(f.tracker, [{
+    entity: { eid: bug },
+    [closing]: { at: '2026-10-02T00:00:04.000Z' },
+  }])
+  await f.replay()
+  let later = await ended(old)
+  f.close()
+  test(`a letter's task filed after its bug was ${closing} waits for its holder or a later closing`, () => {
+    equal([after, later], [false, true])
+  })
+}
+
 // The transport uses the graph's API and sync's socket pairs, with no network.
 let remote = async (unstamped = false, hearing?: Clock) => {
   let f = await off({}, unstamped)
@@ -1397,6 +1428,7 @@ let linkedTask = identityEid('task', ['linked completed work'])
 await put(archiveDone.g, [{
   entity: { eid: linkedTask },
   task: {},
+  created: { at: '2026-10-02T00:00:00.000Z' },
   completed: { at: '2026-10-02T00:00:01.000Z' },
 }, link(linkedTask, 'about', bug)])
 await put(archiveDone.tracker, [{ entity: { eid: bug }, archived: {} }])

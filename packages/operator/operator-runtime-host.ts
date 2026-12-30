@@ -686,7 +686,7 @@ export type Host<
         ctx: Ctx,
         thread: string,
       ) => Promise<
-        | { completed?: unknown; eid: string; fault?: string }
+        | { eid: string }
         | undefined
       >
       faultFeedback: (

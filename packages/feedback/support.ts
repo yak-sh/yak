@@ -619,7 +619,11 @@ export let adding = async (
         `yaks.app ${release} · ${new Date().toISOString()}`,
         // What the thread was opened about, so this message joins the work
         // on it and its holder hears (@yaks/mail `subjects`).
-        ...subjects(t.words).map((eid) => `About: ${eid}`),
+        ...subjects(t.words).flatMap((eid) => [
+          `About: ${eid}`,
+          'If that bug is resolved and these words show the fault is back, ' +
+          'reopen it with `bug_reopen`. Otherwise it stays resolved.',
+        ]),
       ],
     },
     headers,
