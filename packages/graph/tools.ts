@@ -125,8 +125,11 @@ export let loadTools = <R = Bundle[]>(
           (await found()).run(call, graph, signal),
         ...decl.outlasts?.recovers
           ? {
-            recover: async (call: Bundle, graph: Graph) =>
-              (await found()).recover!(call, graph),
+            recover: async (
+              call: Bundle,
+              graph: Graph,
+              signal?: AbortSignal,
+            ) => (await found()).recover!(call, graph, signal),
           }
           : {},
       }

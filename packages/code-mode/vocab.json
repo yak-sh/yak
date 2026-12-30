@@ -75,6 +75,26 @@
         }
       },
       "description": "One script run in a REPL, and its answer."
+    },
+    "script_run": {
+      "$id": "urn:uuid:c07df54a-3225-4988-9114-57e48dca537e",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "properties": {
+        "attempt": {
+          "$id": "urn:uuid:fec4e72a-b081-421b-97f0-892bf1a86316",
+          "type": "string",
+          "description": "the attempt that may change state for this call: the call's own id at first, another once a restart cut it off and it was run again"
+        },
+        "changed": {
+          "$id": "urn:uuid:2334cba5-1782-4dda-8396-434bb366ced3",
+          "type": "string",
+          "format": "date-time",
+          "description": "when an attempt was first or last about to do what may change state; without it the script only read"
+        }
+      },
+      "description": "On a code_mode call: the attempt running its script, and whether it may have changed anything, so a script a restart cut off is run again only if it had not."
     }
   }
 }

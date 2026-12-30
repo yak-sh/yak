@@ -320,8 +320,12 @@ export type Tool<R = Bundle[]> = {
    * in turn starts no more of them. */
   run: (call: Bundle, graph: Graph, signal?: AbortSignal) => R | Promise<R>
   /** Read the outcome of this invocation after its runner disappeared.
-   * Empty means its outcome is unknown. */
-  recover?: (call: Bundle, graph: Graph) => R | Promise<R>
+   * Empty means its outcome is unknown. `signal` aborts as `run`'s does. */
+  recover?: (
+    call: Bundle,
+    graph: Graph,
+    signal?: AbortSignal,
+  ) => R | Promise<R>
 }
 
 /** A read hook's caller options and committed storage, outside a transaction.

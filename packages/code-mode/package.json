@@ -8,6 +8,7 @@
     "./repl": "./repl.ts",
     "./repl-object": "./repl-object.ts",
     "./repl-rows": "./repl-rows.ts",
+    "./script-runs": "./script-runs.ts",
     "./script-worker": "./script-worker.ts",
     "./worker-loader": "./worker-loader.ts",
     "./deno": "./deno.ts",

@@ -21,7 +21,9 @@ export type ScriptHold = {
   estimate(): Promise<boolean>
 }
 export type ScriptTrace = { readonly cpuTime: number }
-export type ScriptAttempt = { object: string; id: string }
+/** Where a script's attempt is recorded: the outlasting object's key, or, with
+ * `space`, the call in that space's Operator store (./script-runs.ts). */
+export type ScriptAttempt = { object: string; id: string; space?: string }
 
 export type Outbound = { fetch(req: Request): Promise<Response> }
 /** How a script is run: for whom, billed to whom, and in which REPL. */

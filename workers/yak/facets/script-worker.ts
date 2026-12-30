@@ -18,6 +18,7 @@ import type {
   ScriptTrace,
 } from '@yaks/code-mode/worker-loader'
 import { caught } from '@yaks/workerd/defects'
+import { readable } from '@yaks/workerd/fetch'
 import { homeOf } from '@yaks/connector/outlast-home'
 import type { ScriptBill } from '../script-spend.ts'
 import { entered, shelved } from './object-runtime.ts'
@@ -62,7 +63,27 @@ export let scriptClasses = (): Record<string, Deferred> => ({
       (ctx as { props: { caller?: Caller; attempt?: ScriptAttempt } }).props
     return {
       fetch: async (req: Request) => {
-        if (attempt) {
+        // An Operator's script is recorded in its space's store, and a read
+        // changes nothing there; any other in the object that outlasts it.
+        if (attempt?.space) {
+          if (!readable(req)) {
+            let [{ builderOf }, { graphOver }, { changing }] = await Promise
+              .all([
+                import('../build-door.ts'),
+                import('@yaks/operator/operator-graph'),
+                import('@yaks/code-mode/script-runs'),
+              ])
+            await changing(
+              {
+                store: graphOver(builderOf(env, attempt.space)),
+                by: attempt.space,
+              },
+              attempt.object,
+              attempt.id,
+              env.CLOCK?.now() ?? Date.now(),
+            )
+          }
+        } else if (attempt) {
           let objects = env.OUTLAST!
           await objects.get(objects.idFromName(homeOf(attempt.object))).effect(
             attempt.id,

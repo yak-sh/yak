@@ -180,6 +180,19 @@ let answer = await execute(
 equal(answer.value, [{ status: 'open' }])
 ```
 
+## Scripts cut off by a restart
+
+`@yaks/code-mode/script-runs` keeps `script_run{attempt, changed}` on the call
+that asked for a script, in the graph the call is recorded in. `began` names the
+first attempt, and `changing` marks it before the first thing it does that may
+change state. After a restart, `again` answers a new attempt only where the last
+one was the first and had no mark, so a script that had only read is run again
+once. The old attempt, if it still runs somewhere, is refused at its next
+`changing`. A call with no record is not run again.
+
+The host decides what may change state. yaks.app's Operator counts every nested
+call but a read, every `fetch` but a GET or HEAD, a browser and a REPL cell.
+
 ## Limits
 
 `LIMITS` is the default: 30 seconds of elapsed time and 16 tool calls.

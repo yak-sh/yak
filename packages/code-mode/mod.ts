@@ -174,7 +174,11 @@ export type Options = Pick<Opts, 'clock' | 'report' | 'refused'> & {
    * still serve (default: that count, so any call that may write moves it) */
   standing?: (writes: number) => unknown
   /** Record a nested call's possible effects before dispatching it. */
-  beforeCall?: (set: string, tool: Tool) => Promise<void> | undefined
+  beforeCall?: (
+    set: string,
+    tool: Tool,
+    args: Record<string, unknown>,
+  ) => Promise<void> | undefined
   /** the results the host's harness kept, read by `results.read` */
   kept?: Kept
   /** whether the caller hears in a nested call's answer words it cannot
@@ -402,7 +406,11 @@ export let execute = async (
         readying.enter()
         try {
           await admitted.ensure()
-          await opts.beforeCall?.(set, admitted.tool)
+          await opts.beforeCall?.(
+            set,
+            admitted.tool,
+            input as Record<string, unknown>,
+          )
         } finally {
           readying.leave()
         }

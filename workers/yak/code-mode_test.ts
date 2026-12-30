@@ -45,6 +45,9 @@ import { attachmentKey } from '@yaks/serving/space-file'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { digest } from '@yaks/graph/sha256'
 import { scriptOutbound } from './outbound.ts'
+import { scriptClasses } from './facets/script-worker.ts'
+import { again, began } from '@yaks/code-mode/script-runs'
+import { storeIn } from '@yaks/code-mode/repl-rows'
 
 let operatorService = await hostedOperatorService()
 
@@ -968,6 +971,49 @@ let sourceRequest = await receive(service.store, {
   channel: 'chat',
 }, message)
 await service.drain()
+
+// What an Operator's script fetches, through the entrypoint its Worker is lent,
+// and what the call's record said as each request arrived.
+let egress = await (async () => {
+  let runs = { store: storeIn(service.store.g), by: sourceSpace.eid }
+  let call = mint(), taken = mint()
+  let changed = async (eid: string) =>
+    !!((await service.store.g.get([eid]))[0]?.script_run as Comp)?.changed
+  let arrived: [string, boolean][] = []
+  let remote = endpoint(async (req) => {
+    arrived.push([await req.text() || req.method, await changed(call)])
+    return new Response('ok')
+  })
+  let make = await scriptClasses().ScriptOutbound.load()
+  let send = async (object: string, id: string, init?: RequestInit) => {
+    let props = { attempt: { object, id, space: sourceSpace.eid } }
+    let door = await make({ props } as never, env! as never) as {
+      fetch(req: Request): Promise<Response>
+    }
+    let answer = await door.fetch(new Request(remote.url, init))
+    return await answer.text()
+  }
+  try {
+    let first = await began(runs, call)
+    await send(call, first)
+    await send(call, first, { method: 'POST', body: 'order' })
+    let old = await began(runs, taken)
+    let next = await again(runs, taken)
+    let refused = await send(taken, old, { method: 'POST', body: 'stale' })
+      .then(() => false, () => true)
+    return { arrived, refused, next, rerun: await again(runs, call) }
+  } finally {
+    await remote.stop()
+  }
+})()
+
+test('a script’s own POST is recorded before it is sent, and one from an attempt taken over is not sent', () => {
+  equal(egress.arrived, [['GET', false], ['order', true]])
+  equal(egress.rerun, undefined)
+  ok(egress.next)
+  ok(egress.refused)
+})
+
 // The same text attached as a file, which a person meant to attach.
 let csv = new TextEncoder().encode(message)
 let reference = await digest(csv)

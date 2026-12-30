@@ -1303,8 +1303,8 @@ export let runtime = <
             {
               ...t,
               applied: true,
-              run: async (call, graph) => {
-                let answer = await t.recover!(call, graph)
+              run: async (call, graph, signal) => {
+                let answer = await t.recover!(call, graph, signal)
                 found = answer.length > 0
                 return answer
               },

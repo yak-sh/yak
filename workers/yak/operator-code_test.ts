@@ -14,7 +14,7 @@ import { callable, operatorMemory, operatorModel } from '@yaks/operator/testing'
 import { operating } from './operator-lent.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { handleChannels } from './channels-host.ts'
-import { rootOf } from '@yaks/operator/operator-root'
+import { rootOf, spacedAt } from '@yaks/operator/operator-root'
 
 // A REPL's cells run in their own object, which the test evaluator stands in
 // for, so the binding is never asked.
@@ -220,3 +220,75 @@ test('a stop between two writes of a script leaves the rest unwritten', () => {
   equal(wrote, 2)
   equal((cut.interrupted as Comp).code, 'withdrawn')
 })
+
+// A restart under a script: its first nested call answers and nothing after
+// it does, and the next incarnation of the Operator's object finds the call.
+let restarted = async (script: string) => {
+  let first = operatorMemory()
+  let reached = false
+  let left = Promise.withResolvers<never>()
+  left.promise.catch(() => {})
+  let asks = () =>
+    operatorModel((req) => {
+      let last = req.items.at(-1)!
+      if (last.kind == 'result') heard.push(last.output)
+      return Promise.resolve({
+        id: crypto.randomUUID(),
+        model: req.model,
+        items: req.items.some((i) => i.kind == 'result')
+          ? say('Looked.')
+          : call('code_mode', { script }),
+        cost: 0.001,
+      })
+    }, { output: 32_000 })
+  let heard: string[] = []
+  let hung: Evaluate = (modules, bridge, signal) =>
+    evaluate(modules, {
+      ...bridge,
+      call: async (...input) => {
+        equal((await bridge.call(...input)).isError, undefined)
+        reached = true
+        return await left.promise
+      },
+    }, signal)
+  handleChannels(operating(first, { ...env, CODE_MODE: hung }, asks()), env)
+  await receive(first, {
+    space: space.eid,
+    person: owner,
+    channel: 'chat',
+  }, 'Look at the bulk app.')
+  void drain(first)
+  await until(() => reached)
+  let next = operatorMemory(first.storage)
+  spacedAt(next, space.eid)
+  let runs = 0
+  let counted: Evaluate = (...args) => (runs++, evaluate(...args))
+  handleChannels(operating(next, { ...env, CODE_MODE: counted }, asks()), env)
+  await drain(next)
+  let [asked] = await next.g.read(
+    line`.call.to=${toolEid('code_mode')}&.entry&*`,
+  )
+  return { runs, heard: heard.join(), asked, left }
+}
+let looked = await restarted(`
+  await tools.yaks.app_files({app:'bulk',path:'vocab.json'});
+  return 'looked ' + (await tools.yaks.graph_query({q:'.bulk_note'})).content.length;
+`)
+let noted = await restarted(`
+  await tools.yaks.graph_apply({app:'bulk',bundles:[{bulk_note:{body:'once'}}]});
+  return 'noted';
+`)
+
+test('a script a restart cut off is run again when it had only read', () => {
+  equal(looked.runs, 1)
+  ok(looked.heard.includes('looked 1'), looked.heard)
+  equal(looked.asked.interrupted, undefined)
+})
+
+test('a script a restart cut off after it wrote is not run again', () => {
+  equal(noted.runs, 0)
+  ok(noted.heard.includes('Tool execution was interrupted'), noted.heard)
+  ok(noted.asked.interrupted)
+})
+looked.left.reject(new Error('the old object is gone'))
+noted.left.reject(new Error('the old object is gone'))

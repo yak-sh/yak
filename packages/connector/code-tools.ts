@@ -16,6 +16,7 @@ import {
   tool as codeMode,
 } from '@yaks/code-mode'
 import { opened, ran, type ReplStore, storeIn } from '@yaks/code-mode/repl-rows'
+import { again, began, changing } from '@yaks/code-mode/script-runs'
 import type {
   CodeEvaluate,
   ScriptAttempt,
@@ -42,6 +43,7 @@ import { ambient, routed } from '@yaks/workerd/hops'
 import { type Clock, clock } from '@yaks/workerd/timing'
 import { ledger } from './call-ledger.ts'
 import { picked } from './command-pool.ts'
+import { fileOperation } from './file-operation.ts'
 import { offeredBy } from './listings.ts'
 
 type Args = Record<string, unknown>
@@ -51,6 +53,19 @@ let APP = str(AIM.APP)
 
 /** Where an outlasting script records that it is about to change state. */
 export type ScriptRun = { attempt: ScriptAttempt; before(): Promise<void> }
+
+// Whether a nested call only reads. app_files reads and writes by its `op`:
+// it is open to the world for its downloads alone, and a new draft is opened
+// by whatever names it first.
+let reads = (set: string, tool: Tool, args: Args): boolean =>
+  set == 'yaks' &&
+  (toolName(tool) == 'app_files'
+    ? args.draft != 'new' && ['list', 'read'].includes(fileOperation(args))
+    : !!tool.readOnly && !tool.openWorld)
+
+// The cut-off scripts being run again here, by call: two recoveries of one
+// call share its one run.
+let rerunning = new Map<string, Promise<Bundle[]>>()
 
 /** The caller scripts run for. */
 export type CodeCtx = Admitting & {
@@ -339,7 +354,22 @@ export let codeTools = <C extends CodeCtx>(host: CodeHost<C>): CodeTools<C> => {
         return find(await seen!, app, path) ?? { app, path }
       }
     }
-    let offered = async (args: Args, call: string, timed?: Timed) => {
+    // Where a call held in the caller's own store records its script's
+    // attempts, so one a restart cut off can be run again (`recover`).
+    let runs = local && { store: storeIn(local.graph), by: local.space }
+    let attempted = (call: string, id: string): ScriptRun => {
+      let marked: Promise<void> | undefined
+      return {
+        attempt: { object: call, id, space: local!.space },
+        before: () => marked ??= changing(runs!, call, id, now()),
+      }
+    }
+    let offered = async (
+      args: Args,
+      call: string,
+      timed?: Timed,
+      attempt?: string,
+    ) => {
       apart(args)
       let { app, space, draft } = args
       let files = {
@@ -360,7 +390,8 @@ export let codeTools = <C extends CodeCtx>(host: CodeHost<C>): CodeTools<C> => {
       let evaluate = host.evaluate(ctx) ?? unavailable
       let spaced = async () =>
         at?.space ?? (await host.inSpace(runCtx, args)).space
-      let retry = opts.scriptRun
+      let retry = opts.scriptRun ??
+        (attempt ? attempted(call, attempt) : undefined)
       if (args.repl != null) await retry?.before()
       let repl = await replOf(args, spaced, at?.app.eid)
       let tool = codeMode(
@@ -397,11 +428,8 @@ export let codeTools = <C extends CodeCtx>(host: CodeHost<C>): CodeTools<C> => {
           clock: host.time(ctx),
           report: opts.report,
           refused: opts.refused,
-          beforeCall: (set, tool) => {
-            if (set != 'yaks' || !tool.readOnly || tool.openWorld) {
-              return retry?.before()
-            }
-          },
+          beforeCall: (set, tool, args) =>
+            reads(set, tool, args) ? undefined : retry?.before(),
           current: async (fileApp) => {
             let drafting = files.draft == 'new' && fileApp &&
               fileApp == files.app
@@ -495,6 +523,55 @@ export let codeTools = <C extends CodeCtx>(host: CodeHost<C>): CodeTools<C> => {
       limits: HOSTED_LIMITS,
       ...browsing(),
     })
+    let running = async (
+      call: Bundle,
+      graph: Graph,
+      signal?: AbortSignal,
+      attempt?: string,
+    ) => {
+      let args = argsOf(call)
+      // Where the run's time went, on the door's stopwatch, or on one lent
+      // for the Operator's turn part (agent.ts `running`): a slow script
+      // says whether it was the compile, the nested calls or finding them.
+      let lent = !ctx.clock && ctx.staged ? clock() : undefined
+      let watch = ctx.clock ?? lent
+      let nested: Called[] = []
+      let timed: Timed | undefined = watch && {
+        stage: (name, ms) => watch.include(`${name};dur=${ms}`),
+        call: (c) => nested.push(c),
+      }
+      // How long after the call was made its run here began: the time its
+      // caller's wrappers, or other work holding the object, kept it from
+      // starting (bug bdf40021: 2.3 s of a 2.6 s call passed before this
+      // run, with `open` at 0 ms).
+      let made = Date.parse(
+        String((call.created as { at?: unknown } | undefined)?.at ?? ''),
+      )
+      if (Number.isFinite(made)) {
+        let begun = now() - made
+        if (begun > 0) timed?.stage('begun', begun)
+      }
+      try {
+        let open = async () => {
+          if (typeof remote == 'function') {
+            let catalog = scripts()
+            remoteTools = await remote()
+            catalog.replace('mcp', remoteTools)
+          }
+          return await offered(args, call.entity.eid, timed, attempt)
+        }
+        let tool = await (watch ? watch.time('open', open) : open())
+        // The run itself, beside the open: a slow turn part whose stages
+        // leave time unnamed says by `run` whether it went inside the
+        // script's run or around it, in the caller's wrappers (bug bdf40021:
+        // 2.3 s of a 2.6 s call named by no stage).
+        let run = async () => await tool.run(call, graph, signal)
+        return await (watch ? watch.time('run', run) : run())
+      } finally {
+        if (lent) ctx.staged?.(call.entity.eid, lent.stages())
+        if (nested.length) ctx.called?.(call.entity.eid, nested)
+      }
+    }
     let code: Tool = {
       ...described,
       inputSchema: {
@@ -525,48 +602,28 @@ export let codeTools = <C extends CodeCtx>(host: CodeHost<C>): CodeTools<C> => {
         let outlasting = args.script !== undefined &&
           host.outlasting(ctx, call, args)
         if (outlasting) return await outlasting
-        // Where the run's time went, on the door's stopwatch, or on one lent
-        // for the Operator's turn part (agent.ts `running`): a slow script
-        // says whether it was the compile, the nested calls or finding them.
-        let lent = !ctx.clock && ctx.staged ? clock() : undefined
-        let watch = ctx.clock ?? lent
-        let nested: Called[] = []
-        let timed: Timed | undefined = watch && {
-          stage: (name, ms) => watch.include(`${name};dur=${ms}`),
-          call: (c) => nested.push(c),
-        }
-        // How long after the call was made its run here began: the time its
-        // caller's wrappers, or other work holding the object, kept it from
-        // starting (bug bdf40021: 2.3 s of a 2.6 s call passed before this
-        // run, with `open` at 0 ms).
-        let made = Date.parse(
-          String((call.created as { at?: unknown } | undefined)?.at ?? ''),
-        )
-        if (Number.isFinite(made)) {
-          let begun = now() - made
-          if (begun > 0) timed?.stage('begun', begun)
-        }
-        try {
-          let open = async () => {
-            if (typeof remote == 'function') {
-              let catalog = scripts()
-              remoteTools = await remote()
-              catalog.replace('mcp', remoteTools)
-            }
-            return await offered(args, call.entity.eid, timed)
-          }
-          let tool = await (watch ? watch.time('open', open) : open())
-          // The run itself, beside the open: a slow turn part whose stages
-          // leave time unnamed says by `run` whether it went inside the
-          // script's run or around it, in the caller's wrappers (bug bdf40021:
-          // 2.3 s of a 2.6 s call named by no stage).
-          let run = async () => await tool.run(call, graph, signal)
-          return await (watch ? watch.time('run', run) : run())
-        } finally {
-          if (lent) ctx.staged?.(call.entity.eid, lent.stages())
-          if (nested.length) ctx.called?.(call.entity.eid, nested)
-        }
+        let attempt = runs && args.script !== undefined
+          ? await began(runs, call.entity.eid)
+          : undefined
+        return await running(call, graph, signal, attempt)
       },
+      // A script a restart cut off is run again, once, where it had only read.
+      ...runs && {
+        recover: async (call, graph, signal) => {
+          let id = call.entity.eid
+          let going = rerunning.get(id)
+          if (going) return await going
+          let run = (async () => {
+            if (argsOf(call).script === undefined) {
+              return await running(call, graph, signal)
+            }
+            let attempt = await again(runs, id)
+            return attempt ? await running(call, graph, signal, attempt) : []
+          })().finally(() => rerunning.delete(id))
+          rerunning.set(id, run)
+          return await run
+        },
+      } satisfies Pick<Tool, 'recover'>,
     }
     let scripts = () =>
       codeCatalog ??= registry([
