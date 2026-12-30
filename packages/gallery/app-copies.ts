@@ -10,7 +10,7 @@ import { type Who } from '@yaks/platform/caller'
 import { type App, type Space } from '@yaks/platform/directory-types'
 import { type Directory } from '@yaks/directory/directory'
 import { type Drafting } from '@yaks/release/draft-files'
-import { DEMO } from './gallery-listings.ts'
+import { demoSpace } from '@yaks/platform/names'
 import { ours } from './gallery-review.ts'
 import { copying, taken, vetted } from './copy-rules.ts'
 import { heldWords, homed } from '@yaks/store/manifest-words'
@@ -47,7 +47,7 @@ export let installing = (
   let published = offer.app.published!.version
   if (asked == null) return published
   let version = Number(asked)
-  if (offer.space.slug != DEMO) {
+  if (!demoSpace(offer.space)) {
     throw refuse(
       'arguments',
       'version is only for the apps of the demo space; an install takes ' +

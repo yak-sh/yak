@@ -100,12 +100,12 @@ test('a private listing visits its public demo and installs its private source',
   })
   let offers = [
     { space: space(), app: source },
-    { space: space({ slug: 'yourname' }), app: demo },
+    { space: space({ slug: 'try', store: 'yourname' }), app: demo },
   ]
   let shown = await listed(listings(offers))
   assertEquals(shown.length, 1)
   assertEquals(shown[0].eid, source.eid)
-  assertEquals(shown[0].at, 'https://yourname.yaks.app/recipes/')
+  assertEquals(shown[0].at, 'https://try.yaks.app/recipes/')
   assertEquals(install(shown[0]), "app_install(name: 'recipes')")
   assertEquals(shown[0].app.screenshot, 'approved')
 })
@@ -537,7 +537,8 @@ test('the homepage paints every chosen screenshot', async () => {
     app({ slug, gallery: null, screenshot: `${slug}-image` })
   )
   let dir = {
-    space: () => Promise.resolve(space({ slug: 'yourname' })),
+    answering: () =>
+      Promise.resolve(space({ slug: 'yourname', store: 'yourname' })),
     apps: () => Promise.resolve(apps),
   } as unknown as Directory
   let found = await examples(dir)

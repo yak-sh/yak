@@ -90,6 +90,7 @@ import {
   type StoreApiEnv,
   type StoreApiHost,
 } from './store-api.ts'
+import { leaves, leaving } from './handover.ts'
 import { dataAsset, webAsset, webPage } from './web-page.ts'
 import { badged, installStart, paintedManifest, pinnedPage } from './woven.ts'
 import { languageAt, LANGUAGES } from '@yaks/copy'
@@ -948,7 +949,14 @@ export let appServing = <E extends ServingEnv>(
       let none = host.nothingAt(url.pathname, env)
       return edge && step.kept ? keep(none, step.space ?? null, null) : none
     }
-    if (step.to == 'sent') return redirect(step.href, step.status)
+    if (step.to == 'sent') {
+      // Sent on with no space here is a space's old name: what this browser
+      // kept there goes with it.
+      if (!edge && !step.space && leaves(visitor, new URL(step.href).host)) {
+        return leaving(visitor.url, step.href)
+      }
+      return redirect(step.href, step.status)
+    }
     let { space, read: routing } = step
     if (routing.releaseViews?.length) {
       let views = new Map<string, ServingIndex>()

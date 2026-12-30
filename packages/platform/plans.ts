@@ -10,7 +10,7 @@ import type {
   Tier,
 } from './directory-types.ts'
 import { priceTag } from '@yaks/text/money'
-import { platformSpace } from './names.ts'
+import { DEMO_STORE, demoSpace, platformSpace } from './names.ts'
 import type { Comp } from './comp.ts'
 
 /** The order of plans in a comparison. */
@@ -79,9 +79,10 @@ export let planTier = (
     : plan.tier
 
 // Spaces the platform comps. `yak` holds its own directory, whose requests
-// serve every space. `yourname` is its shopfront, with the example apps every
-// home page links to. Neither has app/data or visitor ceilings (`ceilings`
-// below); platform traffic must not shut the directory's public doors.
+// serve every space. The demo space is its shopfront, with the example apps
+// every home page links to, known by its handle (`DEMO_STORE`). Neither has
+// app/data or visitor ceilings (`ceilings` below); platform traffic must not
+// shut the directory's public doors.
 //
 // These two platform spaces keep their unlimited app/data/visit exemption.
 // Operational comps are stamped comp{tier, reason, by} rows, managed through
@@ -90,8 +91,8 @@ type SpacePlan = string | { slug: string; store?: unknown }
 
 export let compedSpace = (space: SpacePlan): boolean =>
   typeof space == 'string'
-    ? space == 'yourname'
-    : space.slug == 'yourname' || platformSpace(space)
+    ? space == DEMO_STORE
+    : demoSpace(space) || platformSpace(space)
 
 /**
  * The tier a space is on. Paid features and usage allowances: `plus`

@@ -127,6 +127,15 @@ export let storeName = (
 export let platformSpace = (space?: { store?: unknown } | null): boolean =>
   space?.store == PLATFORM_SPACE
 
+/** The handle of the demo space, which holds the home pages' example apps. It
+ * is the name the space was born at and still redirects from, so no other
+ * space may take it. */
+export let DEMO_STORE = 'yourname'
+
+/** Whether a space is the demo space, independent of its address. */
+export let demoSpace = (space?: { store?: unknown } | null): boolean =>
+  space?.store == DEMO_STORE
+
 // `checks` is the agents' own space for live checks, its Operator included
 // (checks@bot.yak.sh): a check runs there, never in a person's space. `shep`
 // (shep@bot.yak.sh) is the Task Graph operator's own account, seated in the
@@ -145,7 +154,8 @@ export let PROTECTED: Set<string> = new Set([
 ])
 export let protectedSpace = (
   space: { slug: string; store?: unknown },
-): boolean => platformSpace(space) || PROTECTED.has(space.slug)
+): boolean =>
+  platformSpace(space) || demoSpace(space) || PROTECTED.has(space.slug)
 
 /** Where a sign-in link is spent. Under `/login/`, so the platform routes it
  * with the rest of the sign-in surface. */
@@ -380,9 +390,10 @@ export let ADDRESS_RESERVED: Set<string> = new Set([
 ])
 /** Whether no space may be named `slug`: a name no space or app takes, or one
  * the apex serves a page at, where a space's own address would stand
- * (@yaks/platform/names `ROOT`). */
+ * (@yaks/platform/names `ROOT`), or the demo space's first name, which links
+ * already out in the world still open. */
 export let unspaced = (slug: string): boolean =>
-  ADDRESS_RESERVED.has(slug) || ROOT.has(slug)
+  ADDRESS_RESERVED.has(slug) || ROOT.has(slug) || slug == DEMO_STORE
 
 /** The header yaks.app hands an arrival on in, to an app's worker and store:
  * a client's own is always stripped first. */

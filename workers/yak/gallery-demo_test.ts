@@ -32,7 +32,7 @@ let k = await fresh({
   dir = directoryOf(env.STORE)
 })
 let agent = connector(k, k.owner.cookie)
-await owned(k, k.owner.person, 'yourname', 'Demos')
+await owned(k, k.owner.person, 'yourname', 'Demos', 'yourname')
 await owned(k, k.owner.person, 'home', 'Private home')
 let cases = ['skip', 'tool', 'web', 'resume']
 let releaseNote = (app: string) =>
@@ -236,7 +236,7 @@ test('a copy follows an unpublished app its owner owns', async () => {
 let demos = await Promise.all(['bible-study', 'housebook'].map(async (app) => {
   let k = await fresh()
   let agent = connector(k, k.owner.cookie)
-  await owned(k, k.owner.person, 'yourname', 'Demos')
+  await owned(k, k.owner.person, 'yourname', 'Demos', 'yourname')
   await owned(k, k.owner.person, 'home', 'Private home')
   let at = { space: 'home', app }
   await agent.tool('app_new', {

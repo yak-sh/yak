@@ -32,7 +32,7 @@ import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
 import { ADDRESS, PICTURES, signInAppAt, signInAt } from '@yaks/platform/routes'
 import { appReferralLink } from '@yaks/member/app-referral'
 import { url } from '@yaks/platform/host'
-import { claimed, SPACE } from '@yaks/identity/site-data'
+import { claimed, LEFT, SPACE } from '@yaks/identity/site-data'
 
 // A deploy probe picks a version at the gateway; a miss is served by Site at
 // the same one (kernel.ts says the same of the apex's pages).
@@ -66,6 +66,7 @@ let appCookies = (req: Request) =>
   (req.headers.get('cookie') ?? '').split(';').some((part) => {
     let name = part.trim().split('=', 1)[0]
     return name && name != COOKIE && name != HOST_COOKIE && name != SPACE &&
+      name != LEFT &&
       !name.startsWith('yak-copy-')
   })
 

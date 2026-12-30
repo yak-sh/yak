@@ -273,9 +273,14 @@ their paths immediately.
 the new address with the path and the query string kept, so a link somebody was
 given a year ago still opens the same page. Email to `<old>.<app>@yaks.app` is
 still delivered, and so are webhooks and `git` fetches sent to the old address.
-The old name is available to other spaces as soon as the space leaves it: if
-another space takes it, everything sent to it reaches that space from then on.
-Tell the people who use the old address about the new one.
+A page left open at the old address keeps saving and stays live. What a browser
+kept at the old address (`localStorage`, `sessionStorage` and IndexedDB, such as
+settings and unsent text) is copied to the new one the first time that browser
+opens an old link; anything already at the new address is kept. Notifications
+and offline copies start again at the new address. The old name is available to
+other spaces as soon as the space leaves it: if another space takes it,
+everything sent to it reaches that space from then on. Tell the people who use
+the old address about the new one.
 
     space_set(forget: 'ada')         the old address stops redirecting now
 

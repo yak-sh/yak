@@ -45,9 +45,13 @@ let stop = async (
     ...asked,
   }, {
     kept: () => Promise.resolve(said.kept ?? null),
-    page: (_, app) =>
+    page: (space, app) =>
       Promise.resolve({
-        space: said.space === undefined ? ada : said.space,
+        space: space == said.formerly
+          ? { slug: space, trashed: null }
+          : said.space === undefined
+          ? ada
+          : said.space,
         app: said.app?.slug == app ? said.app! : null,
         home: said.home ?? null,
       }),
@@ -84,15 +88,29 @@ test('rung: a space that is not here is sent where it went', async () => {
     ['sent', { href: 'https://bea.yaks.app/menu/soup?q', status: 301 }],
   )
   assertEquals(
-    await stop('/menu/api/apply', { ...none, formerly: 'bea' }, {
-      method: 'POST',
-    }),
-    ['sent', { href: 'https://bea.yaks.app/menu/api/apply', status: 308 }],
+    await stop('/menu/soup', { ...none, formerly: 'bea' }, { method: 'POST' }),
+    ['sent', { href: 'https://bea.yaks.app/menu/soup', status: 308 }],
   )
   assertEquals(await stop('/x', { ...none, formerly: '' }), [
     'nothing',
     { kept: true },
   ])
+})
+
+test('rung: a page left open at a space’s old name saves and listens there', async () => {
+  let left = { space: null, formerly: 'bea', app: menu }
+  let at = (path: string) => [
+    'app',
+    { app: 'menu', path, front: false, bare: '/menu/' },
+  ]
+  assertEquals(
+    await stop('/menu/api/apply', left, { method: 'POST' }),
+    at('/api/apply'),
+  )
+  assertEquals(
+    await stop('/menu/api/ws', left, { socket: true }),
+    at('/api/ws'),
+  )
 })
 
 test('rung: the directory and a trashed space answer nothing', async () => {

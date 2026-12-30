@@ -39,6 +39,7 @@
     "./framed-draft": "./framed-draft.ts",
     "./front": "./front.ts",
     "./gateway": "./gateway.ts",
+    "./handover": "./handover.ts",
     "./hostnames": "./hostnames.ts",
     "./routes": "./routes.ts",
     "./hold": "./hold.ts",

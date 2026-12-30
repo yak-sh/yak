@@ -122,7 +122,7 @@ test('a private app opens as its demo copy, or offers only the copy', async () =
   )
   assertStringIncludes(alone, 'Make your own copy')
   let demo = {
-    space: space({ slug: 'yourname' }),
+    space: space({ slug: 'yourname', store: 'yourname' }),
     app: app({
       eid: 'demo-eid',
       installed: { of: 'app-eid', version: 1, sandboxed: null },

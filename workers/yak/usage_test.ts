@@ -459,7 +459,10 @@ test('a free space makes a sixth app nowhere, and a Plus or comped one makes mor
   assertEquals(appsFull(space(), apps(4, 3)), null)
   assertStringIncludes(appsFull(space(), apps(5))!, 'which is 5 apps')
   assertEquals(appsFull(space({}, 'plus'), apps(53)), null)
-  assertEquals(appsFull({ ...space(), slug: 'yourname' }, apps(53)), null)
+  assertEquals(
+    appsFull({ ...space(), slug: 'yourname', store: 'yourname' }, apps(53)),
+    null,
+  )
 })
 
 test('Plus ceilings are distinct and comped apps/data stay uncapped', () => {
@@ -480,7 +483,11 @@ test('Plus ceilings are distinct and comped apps/data stay uncapped', () => {
   }
   assertEquals(level(space({}, 'plus'), 10000, NOW), 'ok')
   assertEquals(level(space({ bytes: PLUS.bytes }, 'plus'), 1, NOW), 'over')
-  let comped = { ...space({ bytes: PLUS.bytes * 2 }, 'plus'), slug: 'yourname' }
+  let comped = {
+    ...space({ bytes: PLUS.bytes * 2 }, 'plus'),
+    slug: 'yourname',
+    store: 'yourname',
+  }
   assertEquals(level(comped, 10000, NOW), 'ok')
   let said = gauged(space({ bytes: PLUS.bytes }, 'plus'), 51, NOW)
   assertStringIncludes(said, '10 GB of 10 GB of app data')
@@ -537,7 +544,10 @@ test("a space's month is one line, and names a ceiling only near or at it", () =
   assertStringIncludes(near, 'https://yaks.app/manage/jeff/billing')
   assertStringIncludes(gauged(space(), 5, NOW), 'at the limit for apps;')
   // A comped space has no app ceiling to be near.
-  assert(!gauged({ ...space(), slug: 'yourname' }, 50, NOW).includes('limit'))
+  assert(
+    !gauged({ ...space(), slug: 'yourname', store: 'yourname' }, 50, NOW)
+      .includes('limit'),
+  )
   // Before the month's first sweep, what it reads is no reading at all.
   let early = gauged(space({ at: '', emails: 3 }), 1, NOW)
   assertStringIncludes(early, 'request units not read yet')
@@ -648,7 +658,12 @@ test('Plus byte writes use the 10 GB ceiling as the stores last told it; comped 
   assertStringIncludes(said, 'the Plus plan, which is 10 GB of app data')
   assertStringIncludes(said, 'holds 10 GB (notes 10 GB)')
   assertEquals(
-    await full(env, { ...plus(PLUS.bytes), slug: 'yourname' }, PLUS.bytes, NOW),
+    await full(
+      env,
+      { ...plus(PLUS.bytes), slug: 'yourname', store: 'yourname' },
+      PLUS.bytes,
+      NOW,
+    ),
     '',
   )
 })
@@ -723,7 +738,7 @@ test('file ceilings use live R2 growth, allow duplicates and shrinking overwrite
       '',
     )
     assertStringIncludes(
-      await fullFiles(env, { ...old, slug: 'yourname' }, [{
+      await fullFiles(env, { ...old, slug: 'yourname', store: 'yourname' }, [{
         key: 'yourname/a/new',
         bytes: 1,
       }]),

@@ -13,7 +13,11 @@
   keys in the bucket) and `app.store` (`ada/cookbook.385dac`, its Durable Object
   and script), never by its address. A rename is a directory write (directory.ts
   `rename`); the address left behind redirects until another space takes it,
-  which anyone may (D-399).
+  which anyone may (D-399). Until then its `/api/` doors and sockets answer in
+  place, for pages left open there (@yaks/serving/ladder), and a browser that
+  opened a page there before hands what it kept to the new origin
+  (@yaks/serving/handover). The demo space is known by its handle
+  (@yaks/platform/names `DEMO_STORE`), whose name no other space may take.
 - **The serving copy**: a copy of the directory's answers (`directory-copy.ts`,
   `serving-copy.ts`) that stands in when the directory stalls. The directory's
   own answer stands as read and is copied behind it, off the request's path; a

@@ -953,11 +953,26 @@ test('paid and comped domain attachment still provisions normally', async () => 
   }
   try {
     for (const slug of ['paid', 'yourname']) {
-      await call(ctx, 'space_new', { slug, title: slug })
       if (slug == 'paid') {
+        await call(ctx, 'space_new', { slug, title: slug })
         const space = (await dir.space(slug))!
         await dirPart.stamp(env, {
           entities: [{ entity: { eid: space.eid }, plan: { tier: 'plus' } }],
+        })
+      } else {
+        await assertRejects(
+          () => call(ctx, 'space_new', { slug, title: slug }),
+          Error,
+          'kept for yaks.app itself',
+        )
+        await dirPart.stamp(env, {
+          entities: [
+            { entity: { eid: '$demo' }, space: { slug, store: slug } },
+            {
+              entity: { eid: '$seat' },
+              member: { space: '$demo', person: ctx.person, role: 'owner' },
+            },
+          ],
         })
       }
       const result = await call(ctx, 'domain_attach', {

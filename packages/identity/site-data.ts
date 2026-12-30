@@ -18,6 +18,10 @@ import { cookieValue } from '@yaks/platform/cookie'
  * browser: its handle (directory.ts `Space.store`), which no rename moves. */
 export let SPACE: string = 'yak_space'
 
+/** The cookie a browser holds at a space's old name once what it kept there
+ * was handed on (@yaks/serving/handover), naming the host it went to. */
+export let LEFT: string = 'yak_left'
+
 // As long as a browser keeps any cookie (Chrome's cap is 400 days).
 let KEEPS = 400 * 24 * 60 * 60
 

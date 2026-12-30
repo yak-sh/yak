@@ -219,6 +219,9 @@ export let kernels = (app?: Pick<Apped, 'store'> | null): boolean =>
 
 let reading = (method: string) => method == 'GET' || method == 'HEAD'
 
+// An app's `/api/` doors, at its own path or the front page's.
+let dataDoor = (pathname: string) => /^(?:\/[^/]+)?\/api\//.test(pathname)
+
 // An address something has left, answered as the move it was. Permanent, so a
 // link someone holds heals itself: 301 for a read, 308 for everything else,
 // because a 301 is retried as a GET and a page writing to its old
@@ -280,12 +283,20 @@ let stop = async <R extends Reading>(
   // path does one level down.
   if (!space) {
     let was = await looks.formerly(r.space)
-    return was
-      ? moving(
-        method,
-        `https://${spaceHost(env, was.slug)}${pathname}${search}`,
-      )
-      : { to: 'nothing', kept: true }
+    if (!was) return { to: 'nothing', kept: true }
+    // A page left open at the old name still saves and listens there. No
+    // browser follows a socket's redirect, and one on another origin loses the
+    // page its answer, so the space answers its data doors where they stand.
+    if (asked.socket || dataDoor(pathname)) {
+      let there = await looks.page(was.slug, r.app, r.path)
+      if (there.space) {
+        return stop(asked, { ...r, space: was.slug }, there, looks, env)
+      }
+    }
+    return moving(
+      method,
+      `https://${spaceHost(env, was.slug)}${pathname}${search}`,
+    )
   }
   if (kernels(read.app)) return { to: 'nothing' }
   let at = { space, read }

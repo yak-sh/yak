@@ -1,6 +1,6 @@
 import type { Directory } from '@yaks/directory/directory'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { DEMO } from './gallery-listings.ts'
+import { DEMO_STORE, demoSpace } from '@yaks/platform/names'
 import { ours } from './gallery-review.ts'
 import { copyOf } from './install-page.ts'
 
@@ -21,14 +21,14 @@ export let demonstrate = async <C extends { dir: Directory }>(
   run: Run<C>,
 ): Promise<void> => {
   // An app of the demo space's own is its own demo: it keeps a sample already.
-  if (space.slug == DEMO) return
+  if (demoSpace(space)) return
   if (app.access != 'private' || !await ours(ctx.dir, space)) return
-  let demo = await ctx.dir.space(DEMO)
+  let demo = await ctx.dir.answering(DEMO_STORE)
   if (!demo) throw new Error('the gallery demo space is missing')
   let copy = copyOf(await ctx.dir.apps(demo), app)
   if (!copy) {
     let installed = await run(ctx, 'app_install', {
-      space: DEMO,
+      space: demo.slug,
       name: app.published!.name,
     })
     copy = await ctx.dir.app(demo, String(installed.value!.app)) ?? undefined
@@ -37,13 +37,13 @@ export let demonstrate = async <C extends { dir: Directory }>(
   let changed = !copy.version ||
     copy.installed!.version != app.published!.version
   if (changed) {
-    await run(ctx, 'app_update', { space: DEMO, app: copy.slug })
+    await run(ctx, 'app_update', { space: demo.slug, app: copy.slug })
   }
   // A sample is made at publish, so a copy made private is published again.
   let closed = copy.access != 'private'
   if (closed) {
     await run(ctx, 'app_set', {
-      space: DEMO,
+      space: demo.slug,
       app: copy.slug,
       access: 'private',
     })
@@ -53,7 +53,7 @@ export let demonstrate = async <C extends { dir: Directory }>(
     copy.published.version != copy.version
   ) {
     await run(ctx, 'app_publish', {
-      space: DEMO,
+      space: demo.slug,
       app: copy.slug,
       name: copy.published?.name ?? `${app.published!.name.slice(0, 58)}-demo`,
       ...(app.published!.about ? { about: app.published!.about } : {}),

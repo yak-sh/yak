@@ -7,9 +7,7 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import { appUrl as url, type Host, url as siteUrl } from '@yaks/platform/host'
 import { type Reputation, reputation, reputed } from './gallery-reputation.ts'
 import { opens } from '@yaks/visits/visits'
-
-/** Space whose public copies demonstrate otherwise private apps. */
-export let DEMO: string = 'yourname'
+import { demoSpace } from '@yaks/platform/names'
 
 export type Shown = {
   eid: string
@@ -53,7 +51,7 @@ export let shown = async (
 let shownFrom = (offers: OnOffer[], env: Host): Shown[] => {
   let demos = new Map(
     offers.filter(({ space, app }) =>
-      space.slug == DEMO && opens(app) && app.installed?.of
+      demoSpace(space) && opens(app) && app.installed?.of
     ).map((offer) => [offer.app.installed!.of, offer]),
   )
   return offers.map(({ space, app }) => {

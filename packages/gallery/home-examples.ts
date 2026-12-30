@@ -4,12 +4,13 @@
 import type { Directory } from '@yaks/directory/directory'
 import { markup } from '@yaks/html'
 import { type Host, hosted } from '@yaks/platform/host'
+import { DEMO_STORE } from '@yaks/platform/names'
 import { DEMOS } from '@yaks/site/examples'
 import { DEMOED } from '@yaks/site/home/demos'
 import { sheeted } from '@yaks/site/sheets'
 import { caught } from '@yaks/workerd/defects'
 import { pictures } from './app-picture.ts'
-import { DEMO, type Shown, shownOf } from './gallery-listings.ts'
+import { type Shown, shownOf } from './gallery-listings.ts'
 import { card } from './gallery-page.ts'
 
 /** The demo space's apps at these addresses, in this order, as cards; none
@@ -20,7 +21,7 @@ export let examples = async (
   env: Host = {},
   slugs: readonly string[] = DEMOS,
 ): Promise<Shown[]> => {
-  let space = await dir.space(DEMO)
+  let space = await dir.answering(DEMO_STORE)
   if (!space) return [] as Shown[]
   let apps = (await dir.apps(space)).filter((app) => !app.trashed)
   let chosen = slugs.map((slug) => apps.find((app) => app.slug == slug))

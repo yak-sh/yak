@@ -89,6 +89,7 @@ import { compose, type WorkerFacet } from '@yaks/workerd/compose'
 import { headed } from '@yaks/workerd/upgrade'
 import { background, caught, defect } from '@yaks/workerd/defects'
 import { gateway } from '@yaks/serving/gateway'
+import { arriving } from '@yaks/serving/handover'
 import { type Hostnames, hostnames } from '@yaks/serving/hostnames'
 import { gateOf } from './gate.ts'
 import * as apps from './apps.ts'
@@ -226,6 +227,13 @@ let hosted = (env: Env): Hostnames<dirPart.Host> => ({
   },
   handoff: async (req) =>
     bound(env.IDENTITY, (await import('./apex.ts')).identity, env).fetch(req),
+  arrive: (req, space) =>
+    arriving(
+      req,
+      space,
+      directory(bound(env.DIRECTORY, dirPart.fetch, env), { time: env.CLOCK }),
+      env,
+    ),
   guide: (req) => env.ASSETS.fetch(req),
   lost: () => lost(env),
   provisioning: (name, stage) => provisioning(name, stage, env),

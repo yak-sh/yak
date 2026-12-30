@@ -17,6 +17,7 @@ import {
 import { caught } from '@yaks/workerd/defects'
 import { moved } from './answers.ts'
 import type { HostRoute } from './gateway.ts'
+import { ARRIVE } from './handover.ts'
 import { sealed } from './kept.ts'
 
 /** A domain as the directory holds it. */
@@ -49,6 +50,9 @@ export type Hostnames<H extends Named = Named> = {
   early?: (req: Request, path: string) => Promise<Response | null>
   /** the sign-in a person's own domain is handed (@yaks/identity/handoff) */
   handoff: (req: Request) => Promise<Response>
+  /** the frame a renamed space takes a browser's kept data in
+   * (./handover.ts `arriving`), or null */
+  arrive?: (req: Request, space: string) => Promise<Response | null>
   /** the guide pages every hostname answers */
   guide: (req: Request) => Promise<Response>
   /** the page for an address nothing is at */
@@ -151,6 +155,11 @@ export let hostnames =
     // must not get it. A person's own domain is theirs, prefix and all.
     if (platform(host, asked, env)) {
       return sealed(r.space != null ? lent.lost() : await next(req), env)
+    }
+    // Unsealed: the page framing it is at the space's old name, which its own
+    // policy names.
+    if (r.space != null && asked == ARRIVE) {
+      return await lent.arrive?.(req, r.space) ?? sealed(lent.lost(), env)
     }
     // The one identity door a person's own hostname answers, caught before
     // `aim` carries the request off to the app, so this hostname sets its own

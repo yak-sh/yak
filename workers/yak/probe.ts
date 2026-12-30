@@ -1036,21 +1036,22 @@ export let owned = async (
   person: string,
   slug: string,
   title = slug,
-) => (await ownedAll(k, person, [{ slug, title }]))[0]
+  store?: string,
+) => (await ownedAll(k, person, [{ slug, title, store }]))[0]
 
 // Several such spaces, written in one apply: their eids, in order.
 let ownedAll = async (
   k: Kernel,
   person: string,
-  each: { slug: string; title?: string }[],
+  each: { slug: string; title?: string; store?: string }[],
 ) => {
   let eids = each.map(() => crypto.randomUUID())
   await k.dir.stamp({
-    entities: each.flatMap(({ slug, title = slug }, i) => [
+    entities: each.flatMap(({ slug, title = slug, store }, i) => [
       {
         entity: { eid: eids[i] },
         doc: { title },
-        space: { slug, store: spaceHandle(slug, eids[i]) },
+        space: { slug, store: store ?? spaceHandle(slug, eids[i]) },
       },
       {
         entity: { eid: `$seat${i}` },
