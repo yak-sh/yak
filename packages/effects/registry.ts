@@ -94,7 +94,7 @@ import {
 import { generation, marked, ORIGIN, unmark, type Write } from './write.ts'
 import { settleStale } from './cleanup.ts'
 import { owing } from './enqueue.ts'
-import { type Door, door } from './door.ts'
+import { type Door, door, type Lag } from './door.ts'
 import { type Times, times } from './times.ts'
 import { type Hired, type Ringer, ringer } from './ring.ts'
 import {
@@ -1212,6 +1212,7 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
   let spans: Times | undefined
   // The workers that have asked for runs, kept across those doors too.
   let seen = new Set<string>()
+  let lag: Lag = {}
 
   // The workers' bell: heard after a commit here, and after another process's
   // where the host can hear those.
@@ -1335,6 +1336,7 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
         realtime,
         times: spans,
         seen,
+        lag,
       })
       return {
         ...own,

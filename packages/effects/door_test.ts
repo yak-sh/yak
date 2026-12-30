@@ -226,6 +226,49 @@ for (let [kind, kept] of Object.entries(stores)) {
     ok(got.some((c) => c.effect.handler == 'print'))
   })
 
+  test(`a page of runs is claimed in one write and one read (${kind})`, async () => {
+    let { g, fx } = made()
+    let writes = 0, gets = 0
+    let door = fx.door({
+      ...g,
+      book: (...said) => (writes++, g.book(...said)),
+      outside: {
+        ...g.outside,
+        get: (...said) => (gets++, g.outside.get(...said)),
+      },
+    })
+    let eids = Array.from({ length: 8 }, (_, i) => `post${i}`)
+    await g.apply(
+      eids.map((eid) => ({ entity: { eid }, post: { title: eid } })),
+    )
+    let got = await door.claim({ ...ask('a'), n: 8 })
+    equal(got.map((c) => title(c.target)).sort(), eids)
+    equal(new Set(got.map((c) => c.token)).size, 8)
+    equal([writes, gets], [1, 1])
+  })
+
+  test(`a run another worker took costs the page only that run (${kind})`, async () => {
+    let { g, fx, store } = made()
+    let eids = ['p1', 'p2', 'p3']
+    await g.apply(
+      eids.map((eid) => ({ entity: { eid }, post: { title: eid } })),
+    )
+    let theirs: Claimed[] = []
+    let door = fx.door({
+      ...g,
+      book: async (...said) => {
+        // Another worker gets in between this one's read and its write.
+        if (!theirs.length) {
+          theirs = [one(await store.claim(ask('b')))]
+        }
+        return await g.book(...said)
+      },
+    })
+    let ours = await door.claim({ ...ask('a'), n: 3 })
+    equal(ours.length, 2)
+    equal([...ours, ...theirs].map((c) => title(c.target)).sort(), eids)
+  })
+
   test(`two workers claim one run and one gets it (${kind})`, async () => {
     let { g, store } = made()
     await g.apply([post])

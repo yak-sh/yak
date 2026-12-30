@@ -140,6 +140,25 @@ export let dormant = (err: unknown): boolean =>
 // of spent ones is several claims' work.
 let PAGE = 32
 
+// How long no run may start late before a late one is a new wait (ms).
+let QUIET = 60_000
+
+// A ready run as a claim picks it, with the resource it needs a slot of.
+type Picked = { b: Bundle; room?: { key: string; left: number; below?: Below } }
+
+// The claim one is to be written under.
+type Held = {
+  run: Eid
+  row: Comp
+  token: string
+  was: Comp
+  patch: Comp
+  room?: Picked['room']
+}
+
+/** When a run a person waits on last started late, by the store's clock. */
+export type Lag = { at?: number }
+
 type Opts = Partial<PoolOpts> & {
   slots: () => Slot[]
   report: Report
@@ -150,6 +169,8 @@ type Opts = Partial<PoolOpts> & {
   times?: Times
   /** the workers that have asked for runs, kept likewise */
   seen?: Set<string>
+  /** the last late start, kept likewise */
+  lag?: Lag
 }
 
 /** The door over one graph, whose declared effects `slots` lists. */
@@ -174,35 +195,41 @@ export let door = (g: Access, opts: Opts): Door => {
       slot: slotOf(row.handler),
     })
 
-  // A patch, or the erasure, of a run under its claim: whether it landed.
+  // A patch, or the erasure, of a run under its claim.
+  let guarded = (run: Eid, was: Comp, write: Partial<Bundle>): Bundle => ({
+    ...write,
+    entity: { eid: run },
+    $was: {
+      effect: Object.fromEntries(
+        Object.entries(was).map(([k, v]) => [k, tokenOf(v ?? null)]),
+      ),
+    },
+  })
+  // The runs these wrote, in one transaction; none where a claim has moved on.
+  let swapped = async (
+    writes: Bundle[],
+    below?: Below,
+  ): Promise<Set<Eid> | undefined> => {
+    try {
+      return new Set(await g.book(writes, undefined, below))
+    } catch (err) {
+      if (err instanceof Stale) return
+      throw err
+    }
+  }
   let swap = async (
     run: Eid,
     was: Comp,
     write: Partial<Bundle>,
     below?: Below,
-  ) => {
-    let $was = {
-      effect: Object.fromEntries(
-        Object.entries(was).map(([k, v]) => [k, tokenOf(v ?? null)]),
-      ),
-    }
-    try {
-      let done = await g.book(
-        [{ ...write, entity: { eid: run }, $was }],
-        undefined,
-        below,
-      )
-      return done.includes(run)
-    } catch (err) {
-      if (err instanceof Stale) return false
-      throw err
-    }
-  }
+  ): Promise<boolean> =>
+    !!(await swapped([guarded(run, was, write)], below))?.has(run)
 
   // A worker asking for the first time may replace one that died, whose claims
   // would otherwise stand until they expire. What it held is let go, and judged
   // as any interrupted run is.
   let seen = opts.seen ?? new Set<string>()
+  let lag = opts.lag ?? {}
   let inherit = async ({ owner, handlers }: Ask) => {
     if (!opts.gone || seen.has(owner) || !handlers.length) return
     let held = await g.read(and(
@@ -301,13 +328,11 @@ export let door = (g: Access, opts: Opts): Door => {
     return last ? 'failed' : 'pending'
   }
 
-  // One ready run, claimed for this worker, or what stops it written down.
-  let take = async (
-    b: Bundle,
+  // The claim one ready run is to be held under, or what stops it written down.
+  let judge = async (
+    { b, room }: Picked,
     ask: Ask,
-    room?: { key: string; left: number; below?: Below },
-    spent?: () => string,
-  ): Promise<Claimed | undefined> => {
+  ): Promise<Held | undefined> => {
     let run = b.entity.eid, row = b.effect as Comp
     // A due time on a held claim is a deliberate handoff, good once its
     // process has gone.
@@ -350,7 +375,7 @@ export let door = (g: Access, opts: Opts): Door => {
       return
     }
     let token = mint()
-    let held = {
+    let patch = {
       ...verdict,
       ...row.next ? { next: null } : {},
       ...row.resource || room ? { resource: room?.key ?? null } : {},
@@ -359,42 +384,104 @@ export let door = (g: Access, opts: Opts): Door => {
       lease_token: token,
       lease_expiry: stamp(clock() + hold),
     }
-    if (!await swap(run, was, { effect: held }, room?.below)) return
-    let effect: Comp = { ...row, ...held }
-    try {
-      let tx = g.outside
-      let eid = String(row.target)
-      let match = (row.invocation as { match?: string } | undefined)?.match
-      let chosen = match
-        ? opts.slots().find((x) => x.id == s?.id && x.declaration == match)
-        : s
-      if (!chosen || chosen.eligible && !await chosen.eligible(eid, tx)) {
-        await swap(run, { lease_token: token }, ending(run, row))
-        return
-      }
-      let [target] = await tx.get([eid])
-      let waited = late(row, clock()), handler = String(row.handler)
-      spans.count('waited', handler, waited)
-      if (waited > LONG && opts.realtime?.has(handler)) {
-        tell(
-          new Error(
-            `${handler} waited ${Math.round(waited / 1000)} s to start, ` +
-              'and a person waits on it',
-            // Whether its worker asked late, or its claim was slow.
-            {
-              cause: new Error(
-                `due ${row.next ?? row.at}; ${spent?.() ?? 'no claim timing'}`,
-              ),
-            },
-          ),
-          run,
-          row,
-        )
-      }
-      return { run, token, hold, tries: limit(s), effect, target }
-    } catch (err) {
-      await fail(run, token, effect, [], err)
+    return { run, row, token, was, patch, room }
+  }
+
+  // Those of these claims that landed. They are one write, for each write
+  // waits its turn on the store's thread; where another worker took one of
+  // them the write is refused whole, and each is tried alone. A resource's
+  // slots are counted in the transaction that takes one, so those go alone.
+  let secure = async (held: Held[]): Promise<Held[]> => {
+    let free = held.filter((h) => !h.room)
+    let all = free.length > 1 &&
+      await swapped(
+        free.map(({ run, was, patch }) => guarded(run, was, { effect: patch })),
+      )
+    let out: Held[] = []
+    for (let h of held) {
+      let { run, was, patch, room } = h
+      let mine = all && !room
+        ? all.has(run)
+        : await swap(run, was, { effect: patch }, room?.below)
+      if (mine) out.push(h)
     }
+    return out
+  }
+
+  // Claim these ready runs for a worker, and read what each is about.
+  let take = async (
+    picks: Picked[],
+    ask: Ask,
+    spent: () => string,
+  ): Promise<Claimed[]> => {
+    let held: Held[] = []
+    for (let pick of picks) {
+      let one = await judge(pick, ask)
+      if (one) held.push(one)
+    }
+    held = await secure(held)
+    if (!held.length) return []
+    let tx = g.outside
+    let read = async () => {
+      let found = await tx.get([
+        ...new Set(held.map(({ row }) => String(row.target))),
+      ])
+      return new Map(found.map((b) => [b.entity.eid, b]))
+    }
+    let targets = read()
+    // Each run that needs its target hears a failed read for itself.
+    targets.catch(() => {})
+    let slow: { run: Eid; row: Comp; waited: number } | undefined
+    let took = await Promise.all(held.map(async (h) => {
+      let { run, row, token } = h
+      let effect: Comp = { ...row, ...h.patch }
+      let s = slotOf(row.handler)
+      try {
+        let eid = String(row.target)
+        let match = (row.invocation as { match?: string } | undefined)?.match
+        let chosen = match
+          ? opts.slots().find((x) => x.id == s?.id && x.declaration == match)
+          : s
+        if (!chosen || chosen.eligible && !await chosen.eligible(eid, tx)) {
+          await swap(run, { lease_token: token }, ending(run, row))
+          return
+        }
+        let target = (await targets).get(eid)
+        let waited = late(row, clock()), handler = String(row.handler)
+        spans.count('waited', handler, waited)
+        if (
+          waited > LONG && opts.realtime?.has(handler) &&
+          waited > (slow?.waited ?? 0)
+        ) slow = { run, row, waited }
+        return { run, token, hold, tries: limit(s), effect, target }
+      } catch (err) {
+        await fail(run, token, effect, [], err)
+      }
+    }))
+    if (slow) behind(slow, spent())
+    return took.filter((c) => !!c)
+  }
+
+  // A queue that is behind makes every run in it late, so the wait is said
+  // once, of the longest late run in the claim that found it, and again only
+  // after QUIET with none late.
+  let behind = (
+    { run, row, waited }: { run: Eid; row: Comp; waited: number },
+    spent: string,
+  ) => {
+    let now = clock(), last = lag.at
+    lag.at = now
+    if (last != null && now - last < QUIET) return
+    tell(
+      new Error(
+        `${row.handler} waited ${Math.round(waited / 1000)} s to start, ` +
+          'and a person waits on it',
+        // Whether its worker asked late, or its claim was slow.
+        { cause: new Error(`due ${row.next ?? row.at}; ${spent}`) },
+      ),
+      run,
+      row,
+    )
   }
 
   return {
@@ -475,19 +562,29 @@ export let door = (g: Access, opts: Opts): Door => {
           if (!queues.some((q) => q.length)) break
           // A run from each handler in turn, so no backlog starves another.
           while (left > 0 && looks > 0 && queues.some((q) => q.length)) {
-            for (let [i, q] of queues.entries()) {
-              let room = rooms?.get(peers[i].id)
-              if (left <= 0 || looks <= 0) break
-              if (room && room.left <= 0) q.length = 0
-              let b = q.shift()
-              if (!b) continue
-              looks--
-              seen.push(b.entity.eid)
-              let run = await take(b, ask, room, spent)
-              if (!run) continue
-              left--
-              if (room) room.left--
-              out.push(run)
+            let picks: Picked[] = []
+            let more = () => picks.length < Math.min(left, looks)
+            while (more() && queues.some((q) => q.length)) {
+              for (let [i, q] of queues.entries()) {
+                let room = rooms?.get(peers[i].id)
+                if (!more()) break
+                if (room && room.left <= 0) q.length = 0
+                let b = q.shift()
+                if (!b) continue
+                if (room) room.left--
+                picks.push({ b, room })
+              }
+            }
+            if (!picks.length) break
+            looks -= picks.length
+            seen.push(...picks.map(({ b }) => b.entity.eid))
+            let runs = await take(picks, ask, spent)
+            left -= runs.length
+            out.push(...runs)
+            // One not taken gives its slot back.
+            let got = new Set(runs.map((c) => c.run))
+            for (let { b, room } of picks) {
+              if (room && !got.has(b.entity.eid)) room.left++
             }
           }
         }

@@ -104,6 +104,33 @@ for (let [kind, kept] of Object.entries(stores)) {
     })
   }
 
+  let backed = store(['notes'])
+  backed.hire()
+  test(`a queue that is behind says so once a wait (${kind})`, async () => {
+    let { g, fx, time, errors } = backed
+    let door = fx.door(g)
+    let behind = async (from: number, seconds: number) => {
+      await g.apply([0, 1, 2, 3].map((i) => ({
+        entity: { eid: `b${from + i}` },
+        post: { title: 'Hello' },
+      })))
+      await time.advance(seconds * 1000)
+      for (let n of [2, 2]) {
+        for (
+          let c of await door.claim({ handlers: ['post_note'], owner: 'w', n })
+        ) await door.answer(c.run, c.token, {})
+      }
+    }
+    let said = (n: number) =>
+      `post_note waited ${n} s to start, and a person waits on it`
+    await behind(0, 6)
+    await behind(4, 30)
+    equal(errors, [said(6)])
+    await time.advance(60_000)
+    await behind(8, 7)
+    equal(errors, [said(6), said(7)])
+  })
+
   let shared = store()
   test(`two processes add to one hour, and old hours go (${kind})`, async () => {
     let { g, time, errors, hours } = shared
