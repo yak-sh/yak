@@ -8,7 +8,7 @@ import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
 import { idDoc } from '@yaks/id/vocab'
-import { toolEid } from '@yaks/tools'
+import { CallError, runner, toolEid } from '@yaks/tools'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { wakeDoc } from '@yaks/wake/vocab'
 import { executionComputed } from '@yaks/tools/state'
@@ -1059,6 +1059,33 @@ test('a pricing step that fails unexpectedly ends the studio quote with words to
     output: { source: (print_quoting as { call: string }).call },
     exception: { type: 'Error', value: 'Worker exceeded CPU time limit.' },
   }], { trusted: true })
+  await assertRejects(
+    () => ask('quote_status', { request: asked.id }, who),
+    InputError,
+    'This could not be priced just now. Request the quote again.',
+  )
+})
+
+test('a refused pricing step ends the studio quote with words to retry', async () => {
+  let { ask, g, document } = await fixture(() => Promise.resolve(1))
+  let asked = await ask('quote_request', order(document), who) as {
+    id: string
+  }
+  let [{ print_quoting }] = await g.read(whole(`.entity.eid=${asked.id}`))
+  let native = runner(g, {
+    tools: [{
+      name: 'print_quote_step',
+      description: 'Fixture refusal',
+      inputSchema: { type: 'object', properties: {} },
+      run: () => {
+        throw new CallError('Denied', 'someone signed out may not read the app')
+      },
+    }],
+  })
+  await native.call({
+    entity: { eid: (print_quoting as { call: string }).call },
+    call: { to: toolEid('print_quote_step'), source: asked.id, args: {} },
+  })
   await assertRejects(
     () => ask('quote_status', { request: asked.id }, who),
     InputError,
