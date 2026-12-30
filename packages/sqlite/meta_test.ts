@@ -3,7 +3,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertNotEquals } from '@std/assert'
 import { META, schema } from './ddl.ts'
-import { added, EPOCH, epoch, epochAt, meta, under } from './meta.ts'
+import { added, eids, EPOCH, epoch, epochAt, meta, under } from './meta.ts'
 import { objects, storage } from './mod.ts'
 import {
   col,
@@ -35,6 +35,25 @@ test('the meta table is raised with the spine', () => {
     'no meta table in the schema',
   )
   assert(master(installed()), 'the installed database has no meta table')
+})
+
+// A store of 93,000 eids ran out of memory reading them all at once (bug
+// bc056c72): no statement answers more than a page of them.
+test('the spine is walked a page at a time, each eid once', () => {
+  let d = installed()
+  assertEquals([...eids(d)], [])
+  let held = Array.from({ length: 4000 }, (_, i) => `e${i}`)
+  d.query(insert('entity', ...held.map((eid) => ({ eid }))))
+  let most = 0
+  let query: Driver['query'] = (s) => {
+    let rows = d.query(s)
+    most = Math.max(most, rows.length)
+    return rows
+  }
+  assertEquals([...eids({ ...d, query })], held)
+  d.query(insert('entity', { eid: 'last' }))
+  assertEquals([...eids({ ...d, query })], [...held, 'last'])
+  assertEquals(most, 2000)
 })
 
 test('meta: set, get, overwrite, delete', () => {

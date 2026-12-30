@@ -25,8 +25,8 @@ type Pending = { at: number; failures: number }
 export type Keeping = {
   /** how many eids the spine has ever gained (@yaks/sqlite `added`) */
   added: () => number
-  /** every eid on the spine */
-  eids: () => string[]
+  /** every eid on the spine, each once */
+  eids: () => Iterable<string>
   kept: () => Kept | null
   keep: (k: Kept) => void
   /** the bytes, kept under their key */

@@ -66,13 +66,10 @@ let bitOf = ({ a, b }: Probe, head: number, m: number, i: number): number => {
   return ((a + i * b) >>> 0) % m
 }
 
-let bitsOf = (eid: string, head: number, m: number): number[] => {
-  let p = probe(eid)
-  return Array.from({ length: head & ~MIXED }, (_, i) => bitOf(p, head, m, i))
-}
-
 /**
- * The filter over these eids.
+ * The filter over these eids, each given once. They are walked once and only
+ * their hashes kept, 8 bytes an eid: a store of 93,000 eids held them all
+ * several times over to make its filter, and ran out of memory (bug bc056c72).
  *
  * ```ts
  * import { eidFilter, mayHold } from '@yaks/reach/filter'
@@ -83,13 +80,30 @@ let bitsOf = (eid: string, head: number, m: number): number[] => {
  * ```
  */
 export let eidFilter = (eids: Iterable<string>): Uint8Array => {
-  let all = [...new Set(eids)]
-  let bytes = Math.max(LEAST, Math.ceil(all.length * BITS / 8))
+  // Each eid's two hashes, side by side: the filter's size, which its bits
+  // are drawn from, is known only once every eid is counted.
+  let hashes = new Uint32Array(1024), n = 0
+  for (let eid of eids) {
+    if (2 * n == hashes.length) {
+      let wider = new Uint32Array(2 * hashes.length)
+      wider.set(hashes)
+      hashes = wider
+    }
+    let { a, b } = probe(eid)
+    hashes[2 * n] = a
+    hashes[2 * n + 1] = b
+    n++
+  }
+  let bytes = Math.max(LEAST, Math.ceil(n * BITS / 8))
   let f = new Uint8Array(1 + bytes)
   f[0] = K | MIXED
   let m = bytes * 8
-  for (let eid of all) {
-    for (let bit of bitsOf(eid, f[0], m)) f[1 + (bit >> 3)] |= 1 << (bit & 7)
+  for (let at = 0; at < n; at++) {
+    let p = { a: hashes[2 * at], b: hashes[2 * at + 1] }
+    for (let i = 0; i < K; i++) {
+      let bit = bitOf(p, f[0], m, i)
+      f[1 + (bit >> 3)] |= 1 << (bit & 7)
+    }
   }
   return f
 }

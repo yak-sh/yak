@@ -16,6 +16,8 @@ import {
   col,
   type Driver,
   effect,
+  gt,
+  lit,
   revision,
   select,
   table,
@@ -85,10 +87,26 @@ export const ADDED = 'eids_added'
  * no statement a connection sees names it. */
 export let added = (driver: Driver): number => Number(read(driver, ADDED) ?? 0)
 
-/** Every eid on the spine. */
-export let eids = (driver: Driver): string[] =>
-  driver.query(select({ cols: [col('eid')], from: table('entity') }))
-    .map((r) => String(r.eid))
+// How many eids a page of the spine reads.
+let PAGE = 2000
+
+/** Every eid on the spine, read a page at a time as it is walked, so a reader
+ * that keeps none holds one page however many there are. Walk it without
+ * waiting between eids: a write made meanwhile may or may not be in it. */
+export let eids = function* (driver: Driver): Generator<string> {
+  for (let after = 0;;) {
+    let page = driver.query(select({
+      cols: [col('id'), col('eid')],
+      from: table('entity'),
+      where: gt(col('id'), val(after)),
+      order: [col('id')],
+      limit: lit(PAGE),
+    }))
+    for (let r of page) yield String(r.eid)
+    if (page.length < PAGE) return
+    after = Number(page[page.length - 1].id)
+  }
+}
 
 /** The key/value table alone, for a host that keeps its own facts before its
  * store is installed. */
