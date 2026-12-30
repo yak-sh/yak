@@ -284,7 +284,7 @@ test('a person who only belongs to a space is given their own when none is named
 // A name no space holds, asked for by a person who holds one free space of
 // their own. The refusal says how to make the space while they have room for
 // another, and leaves that out at the limit, where space_new would refuse.
-let unheld = (canCreate: boolean) =>
+let unheld = (canCreate: boolean, slug = 'garden') =>
   seatIn(
     {
       person: 'ada',
@@ -301,8 +301,13 @@ let unheld = (canCreate: boolean) =>
           }),
       },
     } as unknown as Admitting,
-    'garden',
+    slug,
   ).then(() => '', (error: Error) => error.message)
+
+test('query syntax in a space name is refused as no name at all', async () => {
+  let said = await unheld(true, 'help)|(.member.person=ada')
+  ok(said.startsWith('space: pass a space slug or eid, not '))
+})
 
 test('a name no space holds says how to make it while the caller has room', async () => {
   let said = await unheld(true)

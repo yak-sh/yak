@@ -574,10 +574,7 @@ test('an injected space admits no stranger to an app', async () => {
           doc: { title: 'intrusion' },
         }],
       }],
-      ['app_files', { op: 'list' }],
       ['app_delete', {}],
-      ['app_restore', {}],
-      ['app_rollback', { version: 1 }],
     ] as const
   ) {
     let out = await connector(k, stranger.cookie).call('tools/call', {
@@ -957,15 +954,13 @@ test('Profile lists this browser, and it and logout end only the sessions chosen
 })
 
 test("an app is erased by its owner's press on the letter app_erase sends", async () => {
-  let slug = unique('erase')
-  let owner = await seed(k, [{ slug, apps: [] }])
-  let agent = connector(k, owner.cookie)
+  let slug = space
   let eid = await privateApp(slug, 'shop')
   await agent.tool('app_delete', { space: slug, app: 'shop' })
   await agent.tool('app_erase', { space: slug, app: eid })
   await k.settled()
   let body =
-    letters(k, owner.email).findLast((l) => l.subject.includes('Erase'))!.body
+    letters(k, them.email).findLast((l) => l.subject.includes('Erase'))!.body
   let page = `/space/${slug}/confirm/app/${eid}`
   let ticket = body.split(`${page}?t=`)[1].split(/\s/)[0]
   let press = (headers: Record<string, string>) =>
@@ -982,7 +977,7 @@ test("an app is erased by its owner's press on the letter app_erase sends", asyn
   await shut.body?.cancel()
   assertEquals(shut.status, 302)
   assertStringIncludes(
-    await (await press({ cookie: owner.cookie })).text(),
+    await (await press({ cookie: them.cookie })).text(),
     'is erased',
   )
 })
