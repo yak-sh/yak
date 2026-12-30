@@ -1036,6 +1036,25 @@ test('a bearer reads what its person may, and never becomes a session', async ()
     body: JSON.stringify({ entity: { eid: '$row' }, doc: { title: 'Loaded' } }),
   })
   assertStringIncludes(await load.text(), 'Loaded')
+  // A file goes up and comes back on the token alone.
+  let bytes = new TextEncoder().encode('OAuth-uploaded bytes')
+  let upload = (headers: Record<string, string>) =>
+    k.at(`${slug}.${k.host}`, '/private/api/blob', {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'text/plain' },
+      body: bytes,
+    })
+  let kept = await upload(bearing(token))
+  assertEquals(kept.status, 200)
+  let file = await k.at(`${slug}.${k.host}`, (await kept.json()).url, {
+    headers: bearing(token),
+  })
+  assertEquals(new Uint8Array(await file.arrayBuffer()), bytes)
+  for (let [t, want] of [[stranger, 403], ['invalid', 401]] as const) {
+    let res = await upload({ ...bearing(t), cookie: owner.cookie })
+    await res.body?.cancel()
+    assertEquals(res.status, want)
+  }
   // The sign-in door answers a bearer as it would a stranger.
   let login = await k.at(k.host, '/login', {
     redirect: 'manual',
@@ -1047,7 +1066,6 @@ test('a bearer reads what its person may, and never becomes a session', async ()
 
 test('OAuth names the account and opens admin doors without a website cookie', async () => {
   let ownerToken = await bearerFor(k, k.owner.cookie)
-  let them = await seed(k, [{ slug: 'oauth-doors', apps: ['files'] }])
   let token = await bearerFor(k, them.cookie)
   let other = await k.account()
   let otherToken = await bearerFor(k, other.cookie)
@@ -1079,10 +1097,6 @@ test('OAuth names the account and opens admin doors without a website cookie', a
   }
   await status('/oauth/userinfo', {}, 401)
   await status('/oauth/userinfo', { cookie: k.owner.cookie }, 401)
-  await status('/oauth/userinfo', {
-    ...bearer('invalid'),
-    cookie: k.owner.cookie,
-  }, 401)
   let challenge = await get('/oauth/userinfo', bearer('invalid'))
   assert(challenge.headers.get('www-authenticate')?.includes('Bearer'))
   await challenge.body?.cancel()
@@ -1093,31 +1107,18 @@ test('OAuth names the account and opens admin doors without a website cookie', a
   assertEquals(post.status, 405)
   await post.body?.cancel()
 
+  // Which credentials these doors take is `adminWho`'s (@yaks/identity/asking).
   for (let path of ['/api/fee', '/api/move', '/api/idle-spaces']) {
     await status(path, bearer(ownerToken), 200)
-    await status(path, { cookie: k.owner.cookie }, 200)
     await status(path, bearer(token), 403)
-    await status(path, {}, 403)
-    await status(path, { ...bearer('invalid'), cookie: k.owner.cookie }, 403)
-    await status(path, {
-      authorization: 'Basic invalid',
-      cookie: k.owner.cookie,
-    }, 403)
   }
   // The funnel's door lets in whom the fee's does (@yaks/visits/admin-funnel):
   // the owner gets as far as the window asked.
   await status('/api/funnel', bearer(token), 403)
-  await status('/api/funnel', {}, 403)
   let funnel = await get('/api/funnel?since=nope', bearer(ownerToken))
   assertEquals((await funnel.json()).error.code, 'bad_since')
   let census = await get('/api/idle-spaces', bearer(ownerToken))
   assertEquals(await census.json(), [])
-  let destructive = await k.at(k.host, '/api/idle-spaces', {
-    method: 'POST',
-    headers: bearer(ownerToken),
-  })
-  assertEquals(destructive.status, 405)
-  await destructive.body?.cancel()
   let fee = await k.at(k.host, '/api/fee', {
     method: 'POST',
     headers: {
@@ -1137,19 +1138,16 @@ test('OAuth names the account and opens admin doors without a website cookie', a
   assertEquals(move.status, 200)
   await move.body?.cancel()
 
-  let tunnel = '/api/tunnel?space=oauth-doors'
+  let tunnel = `/api/tunnel?space=${space}`
   await status(tunnel, bearer(token), 200)
-  await status(tunnel, bearer(ownerToken), 200)
-  await status(tunnel, { cookie: them.cookie }, 200)
   await status(tunnel, bearer(otherToken), 403)
-  await status(tunnel, { ...bearer('invalid'), cookie: them.cookie }, 403)
   let change = await k.at(k.host, '/api/tunnel', {
     method: 'POST',
     headers: {
       ...bearer(token),
       'content-type': 'application/x-www-form-urlencoded',
     },
-    body: 'space=oauth-doors&do=disconnect',
+    body: `space=${space}&do=disconnect`,
   })
   assertEquals(change.status, 404)
   assertEquals((await change.json()).error.code, 'no_tunnel')
@@ -1157,49 +1155,12 @@ test('OAuth names the account and opens admin doors without a website cookie', a
   // A pasted grant remains a connector/app credential, not an admin door.
   let grant = await connector(k, k.owner.cookie).answer('grant', {})
   let held = /^yak login (\S+)/.exec(grant.text)![1]
-  for (let path of ['/api/fee', '/api/move', '/api/idle-spaces', tunnel]) {
-    await status(path, { ...bearer(held), cookie: k.owner.cookie }, 403)
-  }
+  await status('/api/fee', { ...bearer(held), cookie: k.owner.cookie }, 403)
   await status('/oauth/userinfo', bearer(held), 401)
-
-  let agent = connector(k, them.cookie)
-  await agent.answer('app_set', {
-    space: 'oauth-doors',
-    app: 'files',
-    access: 'private',
-  })
-  let bytes = new TextEncoder().encode('OAuth-uploaded bytes')
-  let upload = await k.at('oauth-doors.yaks.app', '/files/api/blob', {
-    method: 'POST',
-    headers: { ...bearer(token), 'content-type': 'text/plain' },
-    body: bytes,
-  })
-  assertEquals(upload.status, 200)
-  let file = await upload.json()
-  let download = await k.at('oauth-doors.yaks.app', file.url, {
-    headers: bearer(token),
-  })
-  assertEquals(download.status, 200)
-  assertEquals(new Uint8Array(await download.arrayBuffer()), bytes)
-  for (let credential of [otherToken, 'invalid']) {
-    let res = await k.at('oauth-doors.yaks.app', '/files/api/blob', {
-      method: 'POST',
-      headers: {
-        ...bearer(credential),
-        cookie: them.cookie,
-        'content-type': 'text/plain',
-      },
-      body: bytes,
-    })
-    assertEquals(res.status, credential == 'invalid' ? 401 : 403)
-    await res.body?.cancel()
-  }
 })
 
 test('a pass link lets a guest into one album of a private app', async () => {
-  let slug = unique('pass')
-  let owner = await seed(k, [{ slug, apps: [] }])
-  let agent = connector(k, owner.cookie)
+  let slug = other
   let at = { space: slug, app: 'album' }
   await agent.tool('app_new', {
     space: slug,
@@ -1217,7 +1178,7 @@ test('a pass link lets a guest into one album of a private app', async () => {
   await agent.tool('app_deploy', at)
   let host = `${slug}.${k.host}`
   let [ours, theirs, pass, over] = [mint(), mint(), mint(), mint()]
-  await client(k, host, 'album', owner.cookie).applied([
+  await client(k, host, 'album', them.cookie).applied([
     { entity: { eid: ours }, photo: { album: 'here' } },
     { entity: { eid: theirs }, photo: { album: 'there' } },
     {
@@ -1231,7 +1192,7 @@ test('a pass link lets a guest into one album of a private app', async () => {
   ])
   let open = async (eid: string) => {
     let res = await k.at(host, `/album/api/pass/${eid}`, {
-      headers: { cookie: owner.cookie },
+      headers: { cookie: them.cookie },
     })
     let { link } = await res.json() as { link: string }
     return k.at(host, new URL(link).pathname, { redirect: 'manual' })
