@@ -25,7 +25,7 @@ let page = (origin: string) => {
   return { Native, Worker: globals.Worker }
 }
 
-test("a walled page starts its app's workers from a blob that loads them", async () => {
+test("a walled page starts its app's workers from a line that loads them", async () => {
   let { Native, Worker } = page('null')
   let source = async (script: string | URL, options?: WorkerOptions) => {
     let worker = new Worker(script, options)
@@ -37,6 +37,9 @@ test("a walled page starts its app's workers from a blob that loads them", async
     await source(new URL('grow.ts?v=1', mount), { type: 'module' }),
     `import "${mount}grow.ts?v=1"`,
   )
+  // Chrome starts no module worker from an opaque origin's blob (T-10338).
+  let grow = new Worker(new URL('grow.ts', mount), { type: 'module' })
+  equal(new URL(grow.script).protocol, 'data:')
   equal(await source('./old.js'), `importScripts("${mount}old.js")`)
   // One the app made itself, or another host's, is the browser's to answer.
   for (
@@ -50,15 +53,13 @@ test('a module worker started so runs its script before its messages', async () 
   let script = 'data:text/javascript,' + encodeURIComponent(
     'await 0; onmessage = (e) => postMessage(e.data + 1)',
   )
-  let at = URL.createObjectURL(
-    new Blob([`import ${JSON.stringify(script)}`], { type: 'text/javascript' }),
-  )
+  let at = 'data:text/javascript,' +
+    encodeURIComponent(`import ${JSON.stringify(script)}`)
   let worker = new Worker(at, { type: 'module' })
   let answer = new Promise((done) => worker.onmessage = (e) => done(e.data))
   worker.postMessage(1)
   equal(await answer, 2)
   worker.terminate()
-  URL.revokeObjectURL(at)
 })
 
 test('a page with an origin of its own keeps the browser’s Worker', () => {

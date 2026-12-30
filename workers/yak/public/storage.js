@@ -135,12 +135,14 @@
   give('localStorage', area(said.keys, !!said.saves))
   give('sessionStorage', area({}, false))
 
-  // A worker starts from a script of the page's own origin only, and a walled
-  // page's own are the blobs it makes. So a script at the app's host starts
-  // from a blob that loads it: a static import, which the worker's messages
-  // wait for as they do for its own script, or `importScripts` for a classic
-  // one. The worker stays in the page's opaque origin, and its `location` is
-  // the blob's, so it finds its files by `import.meta.url`.
+  // A walled page may start a worker only from a script it holds itself, so a
+  // script at the app's host starts from a line that loads it. A module's is a
+  // `data:` address, because Chrome refuses a module worker from a `blob:` of
+  // an opaque origin, even one that imports nothing. It is a static import,
+  // which the worker's messages wait for as they do for its own script. A
+  // classic one's is a blob calling `importScripts`. Either worker's origin is
+  // opaque, and its `location` is the starter's, so a module finds its files by
+  // `import.meta.url`.
   let Native = globalThis.Worker
   if (globalThis.origin != 'null' || !Native) return
   let host = new URL(src).origin
@@ -154,7 +156,10 @@
     }
     if (at.origin != host || at.protocol == 'blob:') return script
     let url = JSON.stringify(at.href)
-    let code = type == 'module' ? `import ${url}` : `importScripts(${url})`
+    if (type == 'module') {
+      return 'data:text/javascript,' + encodeURIComponent(`import ${url}`)
+    }
+    let code = `importScripts(${url})`
     if (!blobs.has(code)) {
       let blob = new Blob([code], { type: 'text/javascript' })
       blobs.set(code, URL.createObjectURL(blob))
