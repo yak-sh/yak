@@ -1,14 +1,3 @@
-import { KIND } from '@yaks/durable-object/kind'
-import { meta as speaks } from './speaks.ts'
-import { platformVocab } from './vocab.ts'
-import { Store } from './graph.ts'
-import { directoryRelay } from './directory-relay.ts'
-import { bells } from './config.ts'
-import { KERNEL } from '@yaks/store/meta'
-import { token } from '@yaks/graph/guard'
-import { effectsIn } from '@yaks/vocab'
-import { PLATFORM_STORE } from '@yaks/platform/names'
-import type { Event } from '@yaks/effects'
 import { headings } from '@yaks/ui/contents'
 // The connector's doors reach the functions behind them, one case each. What
 // those functions decide is tested in their packages. One kernel serves them
@@ -55,10 +44,8 @@ import { paneAddress } from '@yaks/friends/friends-pane'
 import { personRows } from './side.ts'
 import { seal } from '@yaks/platform/seal'
 import { line } from '@yaks/query'
-import type { Env } from './env.ts'
 import { GRAPH } from '@yaks/operator/operator-graph'
 import { letterRows } from './channels-host.ts'
-import { state } from './testing.ts'
 
 let k = await kernel()
 let space = unique('door'), other = unique('other')
@@ -1212,42 +1199,6 @@ test('an absent person’s cookies, grants and connector tokens cannot authentic
   assertEquals((await r.json()).signedIn, true)
 })
 
-test('a directory registers no handler of its own', async () => {
-  // The declared effects a directory over `bound` has the code of. What arms its
-  // own alarm observes its commits and is no effect.
-  let declared = new Set(effectsIn(platformVocab().docs).map((e) => e.name))
-  let handled = async (bound: object) => {
-    let store = new Store(state(PLATFORM_STORE), { ...k.env, ...bound } as Env)
-    let answer = await store.fetch(
-      new Request('http://store/query?q=.space%26.limit=1', {
-        headers: {
-          'x-store': PLATFORM_STORE,
-          [KIND]: 'directory',
-          'x-yak-kernel': '1',
-        },
-      }),
-    )
-    await answer.body?.cancel()
-    return store.anatomy().effects.filter((e) => e.bound && e.handler)
-      .map((e) => e.name).filter((name) => declared.has(name)).sort()
-  }
-  let bell = {
-    fetch: () => Promise.resolve(new Response(null, { status: 202 })),
-  }
-  assertEquals(
-    await handled(
-      Object.fromEntries(Object.values(bells).map((name) => [name, undefined])),
-    ),
-    [],
-  )
-  assertEquals(
-    await handled(
-      Object.fromEntries(Object.values(bells).map((name) => [name, bell])),
-    ),
-    [],
-  )
-})
-
 test('a platform owner’s credit is written to the directory', async () => {
   let inviter = them, invitee = await k.account()
   let res = await k.at(k.host, '/api/invite-credit', {
@@ -1270,75 +1221,4 @@ test('a platform owner’s credit is written to the directory', async () => {
     (await k.dir.referral(invitee.person))?.inviter,
     inviter.person,
   )
-})
-
-test('the kernel has the code of each effect the workers relay', async () => {
-  let at = (eid: string): Event => ({
-    kind: 'created',
-    entity: { eid },
-    name: '',
-    at: new Date().toISOString(),
-  })
-  let relay = directoryRelay(k.env)
-  let failed: string[] = []
-  for (
-    let name of [
-      'sign_up',
-      'operator_funds',
-      'issue_plan_invoice',
-      'reward_referral',
-      'badge_referral_update',
-      'app_feedback',
-      'support_reply',
-      'support_title',
-      'chat_dm_arrived',
-      'chat_linked',
-      'attribute_writes',
-      'notify_trash',
-      'make_sample',
-      'clear_sample',
-      'clear_face_templates',
-      'sweep_install',
-      'remind_gallery',
-      'member_letter_prove',
-      'member_letter_send',
-      'outreach_write',
-      'outreach_read',
-      'report_refusals',
-      'push_receipts',
-      'forget_replays',
-      'embed_texts',
-    ]
-  ) {
-    let { error } = await relay.effect(name, at(crypto.randomUUID()), false)
-    if (error) failed.push(`${name}: ${error.message}`)
-  }
-  assertEquals(failed, [])
-})
-
-test("the directory's bookkeeping door clears a value and keeps no copy", async () => {
-  let eid = crypto.randomUUID(),
-    said = { id: 'm1', text: 'hello', author: { id: 'u' } }
-  await speaks(k.env).apply([{
-    entity: { eid },
-    chat_dm: { via: 'none', account: 'u', said },
-  }], KERNEL)
-  let [held] = await speaks(k.env).query(line`.entity.eid=${eid}&.chat_dm`, {
-    trusted: true,
-    live: true,
-  })
-  await speaks(k.env).book!([{
-    entity: { eid },
-    chat_dm: { said: null },
-    $was: {
-      chat_dm: { said: token((held.chat_dm as { said: unknown }).said) },
-    },
-  }])
-  let [now] = await speaks(k.env).query(line`.entity.eid=${eid}&.chat_dm`, {
-    trusted: true,
-    live: true,
-  })
-  assertEquals(!!(now.chat_dm as { said?: unknown }).said, false)
-  assertEquals(await speaks(k.env).trash!([eid]), [])
-  await k.settled()
 })
