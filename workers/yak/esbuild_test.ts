@@ -16,7 +16,7 @@ import {
 } from '@std/assert'
 import type { Answer, Ask } from '@yaks/esbuild'
 import { compile as compiler } from '@yaks/esbuild/compile'
-import { catalogKey, toolkits } from '@yaks/esbuild/plan'
+import { catalogFor, catalogKey, toolkits } from '@yaks/esbuild/plan'
 import { compiled, compiled as compiledFile, strip } from '@yaks/esbuild/strip'
 import {
   APP_MODULES,
@@ -142,7 +142,7 @@ let scenario = async (
         shared: boolean
         origin: string
       }
-      assertEquals(job.catalog, catalog)
+      assertEquals(job.catalog, catalogFor(job.ask, catalog))
       assertEquals(job.shared, true)
       assertEquals(job.origin, 'https://yaks.app')
       let ask = job.ask

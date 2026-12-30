@@ -200,6 +200,48 @@ export let toolkitOf = (
   return out
 }
 
+let KIT = /@yaks\/[\w.-]+/g
+
+/** The part of a catalog a compile of `ask` can read: the toolkit packages its
+ * package.json reaches, those its files name, which a refusal looks up, and
+ * any that supplies a renderer, which npm dependencies select. A host sends
+ * this rather than the whole, which it would hold as text while it waits.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let kit = (dependencies = {}) => ({ files: {}, dependencies, version: 'v' })
+ * let catalog = {
+ *   '@yaks/a': kit({ '@yaks/b': 'platform' }),
+ *   '@yaks/b': kit(),
+ *   '@yaks/named': kit(),
+ *   '@yaks/unused': kit(),
+ * }
+ * let files = {
+ *   'package.json': '{"dependencies": {"@yaks/a": "platform"}}',
+ *   'main.ts': "import '@yaks/named/x'",
+ * }
+ * assertEquals(
+ *   Object.keys(catalogFor({ files, pages: ['main.ts'] }, catalog)),
+ *   ['@yaks/a', '@yaks/b', '@yaks/named'],
+ * )
+ * ```
+ */
+export let catalogFor = (ask: Ask, catalog: Catalog): Catalog => {
+  let names = new Set(
+    Object.keys(
+      toolkitOf(ask.files['package.json'] ?? null, toolkits(catalog)),
+    ),
+  )
+  for (let source of Object.values(ask.files)) {
+    for (let [name] of source.matchAll(KIT)) names.add(name)
+  }
+  return Object.fromEntries(
+    Object.entries(catalog).filter(([name, pkg]) =>
+      names.has(name) || pkg.renderer
+    ),
+  )
+}
+
 let TAG = /<script\b[^>]*>/gi
 let SRC = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i
 let MODULE = /\btype\s*=\s*(?:"module"|'module'|module\b)/i

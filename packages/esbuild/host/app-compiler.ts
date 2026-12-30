@@ -41,7 +41,7 @@ import { keptPack, pagePacks, Unpacked } from './packs.ts'
 import { type Catalog, pins, plan, Unplanned } from '../mod.ts'
 import { resolved } from '../resolve.ts'
 import { asked as registered } from './registry.ts'
-import { catalogKey, type Toolkits, toolkits } from '../plan.ts'
+import { catalogFor, catalogKey, type Toolkits, toolkits } from '../plan.ts'
 import type { CompiledPackage, Toolkit } from '../compile.ts'
 import { type Compile, type KeptPackage, PACKER, Unexported } from '../file.ts'
 import {
@@ -173,8 +173,9 @@ let MODULE = `${BUILT}.worker.js`
 // Only the parsed catalog is kept, and one of them: a compile shares its
 // isolate's 128 MB with every other request there. Its text beside it was at
 // least 7.7 MB more, and the catalog before stood until the next was read (bug
-// 27e2aa3e). A compile that sends the catalog writes it out again, in about
-// 100 ms.
+// 27e2aa3e). A compile sends only the packages it can read (`catalogFor`): the
+// whole catalog written out is 19 MB in memory, two bytes a character, held for
+// as long as the compiler takes (bug 00881102).
 let catalogs = new Map<string, Catalog>()
 // The two kernels of a deploy answer the assets side by side, each path from
 // a kernel of its own for 17 s and more (bugs 4116e0b6, 8e64e994). A toolkit
@@ -439,7 +440,7 @@ let asked = async (
       env,
       JSON.stringify({
         ask,
-        catalog: await serving(host, env),
+        catalog: catalogFor(ask, await serving(host, env)),
         shared: true,
         origin: host.origin(env),
       }),

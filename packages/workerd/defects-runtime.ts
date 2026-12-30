@@ -159,13 +159,14 @@ export let holding = (work: {
     .join('; ') || undefined
 }
 
-// What a kill's report says ran, with the statements that loaded the most of
-// it logged beside it: their SQL is longer than the tracker keeps of a tag.
-// What ended just before is logged too, since it may be what filled memory.
+// What a kill's report says ran, logged beside it with the statements that
+// loaded the most of it: their SQL is longer than the tracker keeps of a tag.
+// Work that loaded little is logged too: a tool compiling an app fills memory
+// with no statement of its own (bug 00881102). So is what ended just before,
+// since it may be what filled memory.
 let killed = (): string | undefined => {
   let work = running()
-  let loads = work.filter((w) => w.loads)
-  if (loads.length) console.warn('yak isolate loads', { work: loads })
+  if (work.length) console.warn('yak isolate running', { work })
   let over = ended()
   if (over.length) console.warn('yak isolate ended', { work: over })
   return holding(work)
