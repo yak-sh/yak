@@ -45,15 +45,23 @@
 // it wrote under `.created.via=<session>` and the knocks it took under
 // `.notified.via=<session>`.
 
-import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { mint } from '@yaks/graph'
-import { after } from '@yaks/fp'
 import { filing, mailTasks, said as markSaid, send } from './help-mail.ts'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { signed } from '@yaks/graph/provenance'
 import { human } from '@yaks/id'
-import { absent, and, eq, every, fields, line, present } from '@yaks/query'
+import {
+  absent,
+  and,
+  eq,
+  every,
+  fields,
+  line,
+  parse,
+  present,
+} from '@yaks/query'
 import { SESSION } from './comp.ts'
 import { ended as over, type Owed, owing, worksFor } from './listen.ts'
 import { HELPER, HELPING, ROUTINE } from './routine.ts'
@@ -488,14 +496,16 @@ let rest = (g: G, helper: Eid, exited: boolean) =>
   g.apply([{ entity: { eid: helper }, [SESSION]: { ended: true } }], {
     trusted: true,
     stamp: false,
+    // As data, so a runner over its store's door can send it.
     ...exited ? {} : {
-      when: (tx: ReadTx) =>
-        after(
-          tx.read(
-            line`.entity.eid=${helper}&.session.status=settled,failed,stopped&.fields=entity.eid`,
+      below: {
+        query: parse(
+          String(
+            line`.entity.eid=${helper}&.session.status!=settled,failed,stopped`,
           ),
-          (rows) => !!rows.length,
         ),
+        count: 1,
+      },
     },
   })
 

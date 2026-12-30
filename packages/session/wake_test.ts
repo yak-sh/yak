@@ -16,7 +16,7 @@ import {
 } from '@yaks/graph'
 import { dead } from '@yaks/graph/bundle'
 import { ram } from '@yaks/ram'
-import { effectDoc, type Event } from '@yaks/effects'
+import { effectDoc, effects, type Event } from '@yaks/effects'
 import { loadVocab } from '@yaks/vocab'
 import { edgeDoc, edgeEid, edgeKeywords, link } from '@yaks/edge'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
@@ -36,6 +36,7 @@ import { runs } from './tools.ts'
 import { rouse, waits, wake } from './wake.ts'
 import { readyToEnd } from './task-session.ts'
 import { transcript } from './react.ts'
+import { overDoor } from './testing.ts'
 import { test } from '@yaks/testing'
 import { durable } from '../durable-object/testing.ts'
 
@@ -690,6 +691,25 @@ test('a dependency wakes a native transcript inside a Durable Object transaction
   await rouse(g, 's1')
   assert(await entries() > before)
   assertEquals(told, [])
+})
+
+let distant = await image(native)
+let beside = await image(native, finished('x'))
+test('a worker over its store’s door wakes a native transcript as its store does', async () => {
+  let fx = effects(vocab, { owes: 'declared' })
+  let own = graph({
+    storage: distant.g.storage,
+    vocab,
+    plugins: [sessions(), fx],
+  })
+  let said = async (g: ReturnType<typeof graph>) =>
+    (await g.read('.entry.session=s1&.woken&.order=entry.seq&*')).map(textOf)
+  await own.apply(finished('x'), { trusted: true })
+  await rouse(await overDoor(own, fx, 'session_wake'), 's1')
+  await rouse(beside.g, 's1')
+  let told = await said(own)
+  assert(told.some((t) => t.includes('#x')), told.join())
+  assertEquals(told, await said(beside.g))
 })
 
 let stoppedDuringWake = await image(native, OUTSIDE)

@@ -10,7 +10,7 @@ import { identityEid } from '@yaks/graph/identity'
 import { signed } from '@yaks/graph/provenance'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
-import { effectDoc, effects } from '@yaks/effects'
+import { effectDoc, effects, type Event } from '@yaks/effects'
 import { work as mailWork } from '@yaks/mail/work'
 import { idDoc } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
@@ -35,6 +35,7 @@ import { help, LIMIT, MOST, QUIET, ROOM } from './help.ts'
 import { hear } from './listen.ts'
 import { reported, targets, watch } from './watch.ts'
 import { runs } from './tools.ts'
+import { overDoor } from './testing.ts'
 
 let vocab = loadVocab([
   kernelDoc,
@@ -180,13 +181,15 @@ let reports = [
   'The workaround gave two signed-out browsers separate seats and live flips.',
 ]
 
-let support = async () => {
+// `away` leaves `session_help` to a worker over the store's door.
+let support = async (away = false) => {
   let v = loadVocab([...vocab.docs, effectDoc, {
     $defs: {
       lands: { component: true, type: 'object', properties: {} },
     },
   }], [kernelKeywords, edgeKeywords])
   let fx = effects(v, {
+    ...away ? { owes: 'declared' as const } : {},
     write: {
       get graph() {
         return g
@@ -201,7 +204,7 @@ let support = async () => {
   let work = mailWork(v)
   fx.handle({
     mail_task: work.mail_task,
-    session_help: (e) => help(g, e.entity.eid),
+    ...away ? {} : { session_help: (e: Event) => help(g, e.entity.eid) },
   })
   let subject = mint()
   await g.apply([
@@ -237,7 +240,7 @@ let support = async () => {
       .map((b) => (b.notified as Comp).via)
   let inputs = (s: string) =>
     g.read(line`.entry.session=${s}&?content&.order=entry.seq`)
-  return { g, subject, letter, write, drain, helpers, delivered, inputs }
+  return { g, fx, subject, letter, write, drain, helpers, delivered, inputs }
 }
 
 let replay = await support()
@@ -309,6 +312,74 @@ test('a helper that ended without a lander is replaced once for all waiting foll
   ) => id != s)
   equal(helpers.length, 1)
   equal(await replacement.delivered(), [s, ...Array(4).fill(helpers[0])])
+})
+
+// A declared worker runs `session_help` over its store's door, which carries a
+// write's conditions only as data.
+let hired = await support(true)
+test('a worker over its store’s door ends a helper and delivers the letters behind it', async () => {
+  let { g: own, fx, write, letter, drain, helpers, delivered } = hired
+  let arrive = async (i: number) => {
+    await write(letter(i))
+    await drain()
+  }
+  await arrive(0)
+  let g = await overDoor(own, fx, 'session_help')
+  await help(g, 'letter0')
+  let [first] = await helpers()
+  let s = first.entity.eid
+  await arrive(1)
+  await help(g, 'letter1')
+  equal(await delivered(), [s, s])
+  await write({
+    entity: { eid: 'last' },
+    entry: { session: s },
+    output: {},
+    content: { body: 'Done.' },
+  })
+  await arrive(2)
+  await arrive(3)
+  await help(g, s)
+  let [row] = await own.get([s], ['session'])
+  equal((row.session as Comp).ended, true)
+  let next = (await helpers()).map((b) => b.entity.eid).filter((id) => id != s)
+  equal(next.length, 1)
+  equal(await delivered(), [s, s, next[0], next[0]])
+})
+
+let overtaken = await support(true)
+test('a handoff that lands as a letter is being delivered takes the letter', async () => {
+  let { g, write, letter, drain, helpers, delivered } = overtaken
+  await write(letter(0))
+  await drain()
+  await help(g, 'letter0')
+  let [first] = await helpers()
+  let [task] = await g.read('.task .fields=entity.eid')
+  await write(letter(1))
+  await drain()
+  let handed = false
+  let apply = (async (rows, opts) => {
+    if (!handed) {
+      handed = true
+      await write(
+        {
+          entity: { eid: 'lander' },
+          native: {},
+          lands: {},
+          session: { task: task.entity.eid },
+        },
+        {
+          entity: { eid: 'landing' },
+          entry: { session: 'lander' },
+          content: { body: 'Take over' },
+          using: { provider: CLAUDE },
+        },
+      )
+    }
+    return await g.apply(rows, opts)
+  }) as typeof g.apply
+  await help({ ...g, apply }, 'letter1')
+  equal(await delivered(), [first.entity.eid, 'lander'])
 })
 
 test('a knock at a helped project starts its helper, not its operator', async () => {

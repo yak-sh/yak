@@ -11,6 +11,11 @@ import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 import type { Bundle, Comp, Query } from '@yaks/graph'
 import { type And, parse } from '@yaks/query'
 import { type Graph, graph, type Storage } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
+import { doors, type Effects } from '@yaks/effects'
+import { graphDoor, remoteGraph } from '@yaks/effects/remote-graph'
+import { remote } from '@yaks/effects/work'
+import { stringify } from '@yaks/vocab/wire'
 import { ram } from '@yaks/ram'
 import { executionComputed } from '@yaks/tools'
 import { attemptComputed } from './attempt.ts'
@@ -230,3 +235,37 @@ export let filler = (session: string, n: number, seq = 1): Bundle[] =>
     entry: { session, seq: seq + i },
     content: { body: 'a line' },
   }))
+
+/** `own` as a declared worker holds it: over its store's door, under the claim
+ * of a run of `handler` that `own` owes. The door carries a write's conditions
+ * only as data. */
+export let overDoor = async (
+  own: Graph,
+  fx: Effects,
+  handler: string,
+): Promise<Graph> => {
+  let { vocab } = own
+  let served = { ...doors(() => fx), ...graphDoor }
+  let go = async (path: string, init?: RequestInit) => {
+    let request = new Request(`http://store${path}`, init)
+    let url = new URL(request.url)
+    try {
+      return url.pathname == '/query'
+        ? new Response(
+          stringify(await own.read(url.searchParams.get('q')! as '.session')),
+        )
+        : await served[url.pathname](request, own)
+    } catch (e) {
+      let { name, message } = e as Error
+      return Response.json({ ...e as Error, error: name, message }, {
+        status: e instanceof Stale ? 409 : 400,
+      })
+    }
+  }
+  let [claim] = await remote(go, { vocab }).claim({
+    handlers: [handler],
+    owner: 'w',
+  })
+  if (!claim) throw new Error(`no run of ${handler} is owed`)
+  return remoteGraph(go, { vocab, claim })
+}

@@ -1,15 +1,16 @@
 // Routine mail follows its filed task. The task's claim, a lander's assignment,
 // or the delivery marks of its earlier letters identify the current recipient.
 import { after, together } from '@yaks/fp'
-import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { line, sub } from '@yaks/query'
+import { type And, and, line, or, parse, sub } from '@yaks/query'
 import { input } from './bus.ts'
 import type { Owed } from './listen.ts'
 import { ROUTINE } from './routine.ts'
 import { UNFINISHED } from './state.ts'
 
-type Read = Pick<ReadTx, 'read' | 'get'>
+type Read = Pick<Graph, 'read' | 'get'>
 
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
@@ -57,8 +58,8 @@ let recipients = (tx: Read, task: Eid, project: Eid) =>
     )
   })
 
-/** Pick the recipient inside the same transaction that delivers the input.
- * A handoff committed before that write takes precedence over the helper. */
+/** Who hears a task's letters now: its lander, else its claim's holder, else a
+ * helper that took earlier ones. */
 let recipient = (
   tx: Read,
   vocab: Graph['vocab'],
@@ -132,7 +133,7 @@ let follow = (to: Bundle, owed: Owed[]): Bundle[] => {
   ])
 }
 
-let unread = (tx: ReadTx, owed: Owed[], project: Eid) =>
+let unread = (tx: Read, owed: Owed[], project: Eid) =>
   after(
     tx.get(owed.map(({ item }) => item.entity.eid), [ROUTINE, 'notified']),
     (rows) => {
@@ -144,32 +145,87 @@ let unread = (tx: ReadTx, owed: Owed[], project: Eid) =>
     },
   )
 
+// Everything that could give a task another recipient, as one query: a letter
+// of it delivered, another lander put on it, its claim moved, or `to`, the
+// recipient chosen, finished. A write made only while this matches no more
+// than it did reaches the recipient that still holds.
+let moves = (
+  vocab: Graph['vocab'],
+  task: Eid,
+  project: Eid,
+  holder: string,
+  to?: Eid,
+): And => {
+  let any = [
+    line`.about&.edge.from=${task}&.edge.to.mail&.edge.to.routine.project=${project}&.edge.to.notified.via`,
+  ]
+  let lands = !!vocab.comp('lands')
+  if (lands) {
+    any.push(
+      to
+        ? line`.session.task=${task}&.lands&.entity.eid!=${to}`
+        : line`.session.task=${task}&.lands`,
+    )
+  }
+  if (vocab.comp('claim')) {
+    any.push(
+      holder
+        ? line`.entity.eid=${task}&(!claim|.claim.session!=${holder})`
+        : line`.entity.eid=${task}&.claim`,
+    )
+  }
+  if (to) {
+    let over = line`.entity.eid=${to}&.session.status!=${UNFINISHED}`
+    any.push(
+      line`.entity.eid=${to}&.session.ended`,
+      // A lander holding the task still hears once it has settled.
+      lands && to == holder
+        ? line`${sub(over)}&(!lands|.session.status!=settled)`
+        : over,
+    )
+    if (vocab.comp('stop')) any.push(line`.entity.eid=${to}&.stop`)
+  }
+  return and(or(...any.map((q) => parse(String(q)))))
+}
+
+// How often a delivery another writer overtook is decided again before its
+// run fails and is tried later.
+let TRIES = 5
+
 /** Deliver a task's waiting letters, or open its next helper, in one write.
- * A second worker observes the first one's delivery even when they read
- * different letters before opening their transactions. */
+ * Its conditions are data (`below`, `$was`), so a worker over its store's door
+ * can send them. A write that another delivery or a handoff overtook lands
+ * nothing, and is decided again from what stands. */
 export let send = async (
-  g: Pick<Graph, 'vocab' | 'apply'>,
+  g: Pick<Graph, 'vocab' | 'read' | 'get' | 'apply'>,
   project: Eid,
   task: Eid,
   owed: Owed[],
   open?: (due: Owed[]) => Bundle[],
 ): Promise<boolean> => {
-  let started = false
-  await g.apply([], {
-    trusted: true,
-    expand: (tx) =>
-      after(
-        unread(tx, owed, project),
-        (due) =>
-          !due.length
-            ? []
-            : after(recipient(tx, g.vocab, task, project), (to) => {
-              if (to) return follow(to, due)
-              if (!open) return []
-              started = true
-              return open(due)
-            }),
-      ),
-  })
-  return started
+  for (let n = 0; n < TRIES; n++) {
+    let due = await unread(g, owed, project)
+    if (!due.length) return false
+    let [row] = g.vocab.comp('claim') ? await g.get([task], ['claim']) : []
+    let holder = str(comp(row, 'claim').session)
+    // Read before the recipient is, so a move between the two is seen.
+    let before = await g.read(moves(g.vocab, task, project, holder))
+    let to = await recipient(g, g.vocab, task, project)
+    if (!to && !open) return false
+    let eid = to?.entity.eid
+    try {
+      let wrote = await g.apply(to ? follow(to, due) : open!(due), {
+        trusted: true,
+        below: {
+          query: moves(g.vocab, task, project, holder, eid),
+          count: before.filter((b) => b.entity.eid != eid).length + 1,
+        },
+      })
+      if (wrote.length) return !to
+    } catch (error) {
+      // Another worker took one of these letters first.
+      if (!(error instanceof Stale)) throw error
+    }
+  }
+  throw new Error(`the letters about ${task} kept changing hands`)
 }

@@ -20,13 +20,12 @@
 // task finds the run already on it even after its claim was let go
 // ({@link carrying}), and gives that run the instruction.
 
-import { after } from '@yaks/fp'
-import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
+import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { human } from '@yaks/id'
-import { type Built, line, sub } from '@yaks/query'
+import { type Built, line, parse, sub } from '@yaks/query'
 import { dependents, settled, statusOf as taskStatus } from '@yaks/task'
 import { CLAIM, SESSION } from './comp.ts'
 import { STOP_ENTRY } from './native.ts'
@@ -502,13 +501,22 @@ let dependencyNotice = async (
   return notices.filter((b) => !sent.has(b.entity.eid))
 }
 
-let lastStop = (tx: Pick<ReadTx, 'read'>, session: Eid) =>
-  after(
-    tx.read(
-      line`.entry.session=${session}&.${STOP_ENTRY}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
-    ),
-    ([last]) => last?.entity.eid,
+// Where a transcript's newest stop stands; 0 where it has none.
+let lastStop = async (g: Graph, session: Eid): Promise<number> => {
+  let [last] = await g.read(
+    line`.entry.session=${session}&.${STOP_ENTRY}&.order=-entry.seq&.limit=1&.fields=entry.seq`,
   )
+  return Number(comp(last, 'entry')?.seq ?? 0)
+}
+
+// The condition that no stop has landed since the one at `seq`. As data, so a
+// worker over its store's door can send it.
+let unstopped = (session: Eid, seq: number) => ({
+  query: parse(
+    String(line`.entry.session=${session}&.${STOP_ENTRY}&.entry.seq>${seq}`),
+  ),
+  count: 1,
+})
 
 /**
  * Wake a transcript for news of the tasks it holds: where its run is over,
@@ -530,7 +538,7 @@ export let rouse = async (
 ): Promise<void> => {
   if (!holds(g)) return
   let row = await one(g, session, SEEN)
-  let stop = row?.process ? undefined : await lastStop(g, session)
+  let stop = row?.process ? 0 : await lastStop(g, session)
   if (!await resting(g, session, row)) return
   let held = await g.read(line`.task&.${CLAIM}.session=${session}&*`)
   let open = held.filter((task) => !settled(taskStatus(g.vocab, task)))
@@ -639,9 +647,7 @@ export let rouse = async (
     await g.apply([...wakes, ...underEnding(session, row)], {
       trusted: true,
       // Do not let a wake prepared before a native stop reopen it.
-      when: row?.process
-        ? undefined
-        : (tx) => after(lastStop(tx, session), (last) => last == stop),
+      ...row?.process ? {} : { below: unstopped(session, stop) },
     })
   } catch (err) {
     // Told already, or a run started under it, which reads the news itself
