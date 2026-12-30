@@ -160,7 +160,7 @@
 /* What the world costs this device, beside the tray's button that shows it. */
 .Hud_Gauge {
   position: absolute;
-  top: calc(var(--safe-t) + 8rem);
+  top: calc(var(--safe-t) + 12.5rem);
   left: var(--safe-l);
   padding: 0.5rem 0.8rem;
   border-radius: var(--radius-small);
@@ -181,6 +181,7 @@
 .Hud-willow > .Talk {
   --ink: #fff1cf;
   --muted: #d5cba6;
+  --amber: #ffd98a;
   --paper: #1b3127;
   --glass: linear-gradient(#142a21, #20382f 60%, #12241c);
   --rim: #c99a55;

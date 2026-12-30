@@ -182,8 +182,12 @@ let lift = (fall: Fall, box: THREE.Box3, at: THREE.Vector3) => {
   )
 }
 
+// The first figure knitted from each rig, whose shape the rest share.
+let knitted = new WeakMap<Rig, ReturnType<typeof knit>>()
+
 /** A figure made up to be drawn and moved: its parts knitted into one
- * skinned mesh, posed every frame from what it is doing.
+ * skinned mesh, posed every frame from what it is doing. Every figure made
+ * from one `Rig` value shares that mesh's geometry.
  */
 export let puppet = (f: Rig): Puppet => {
   let m = soft({ speckle: f.speckle ?? 0.1 })
@@ -209,7 +213,9 @@ export let puppet = (f: Rig): Puppet => {
     bones.set(p.name, bone)
     return { bone, boxes: p.boxes }
   })
-  knit(root, m)
+  let mesh = knit(root, m, knitted.get(f))
+  mesh.geometry.userData.shared = true
+  if (!knitted.has(f)) knitted.set(f, mesh)
   root.updateMatrixWorld(true)
   let box = bounds(made)
   let grounded = f.gait != 'hover' && f.gait != 'drift'

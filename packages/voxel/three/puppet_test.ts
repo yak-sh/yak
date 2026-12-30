@@ -1,5 +1,7 @@
 // A rig's rest pose is restored each frame, its named roles move, and falling
 // places its lowest point on the ground without changing the app's input.
+// @ts-types="npm:@types/three@^0.186.0"
+import type * as THREE from 'three'
 import { equal, test } from '@yaks/testing'
 import type { Box } from '../boxes.ts'
 import { puppet, type Rig } from './puppet.ts'
@@ -74,4 +76,17 @@ test('fallen, it lies on its side with its flank on the ground', () => {
   let trunk = walker.root.children[0]
   equal(trunk.rotation.z, Math.PI / 2)
   equal(Math.abs(trunk.position.y - 0.2) < 1e-9, true)
+})
+
+let twin = puppet(rig)
+let shape = (f: typeof p) =>
+  f.root.getObjectByProperty('type', 'SkinnedMesh') as THREE.SkinnedMesh
+
+test('figures of one rig share a shape and move apart', () => {
+  equal(shape(p).geometry == shape(twin).geometry, true)
+  equal(shape(walker).geometry == shape(p).geometry, false)
+  p.animate({ ...idle, down: true }, 0)
+  twin.animate(idle, 0)
+  equal(p.root.children[0].rotation.z, Math.PI / 2)
+  equal(twin.root.children[0].rotation.z, 0)
 })

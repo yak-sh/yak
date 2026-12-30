@@ -365,10 +365,20 @@ export let cast = (
   }
   // Small things are lost in the haze sooner than big ones.
   let hazed = (near: number, f: Figure) => near > Math.min(75, 30 + 25 * f.size)
+  // Take a figure off the stage, freeing what was its alone: creatures of a
+  // kind share a shape (@yaks/voxel/three `puppet`).
+  let gone = (fig: Puppet) => {
+    scene.remove(fig.root)
+    fig.root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return
+      if (!o.geometry.userData.shared) o.geometry.dispose()
+      if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose()
+    })
+  }
   let actor = (key: string, make: () => Puppet, look = ''): Actor => {
     let a = actors.get(key)
     if (a && a.look != look) {
-      scene.remove(a.fig.root)
+      gone(a.fig)
       a = undefined
     }
     if (!a) {
@@ -833,7 +843,7 @@ export let cast = (
 
       for (let [key, a] of actors) {
         if (a.seen) continue
-        scene.remove(a.fig.root)
+        gone(a.fig)
         actors.delete(key)
         let w = warns.get(key)
         if (w) scene.remove(w.zone, w.fill)

@@ -66,16 +66,42 @@ let square = (from: THREE.Object3D, to: THREE.Object3D) => {
  * them wherever the part is turned, so a pose is set on the parts as before.
  * Each part is worn over the parts before it that lie square to it, and what
  * it is drawn as is kept on its bone (`userData.part`).
+ *
+ * A figure built of the same parts as one already knitted is drawn `like` it:
+ * the two share a geometry, marked `userData.shared`, and each keeps its own
+ * bones. Whoever lets one go leaves a shared geometry alone.
  */
 export let knit = (
   root: THREE.Object3D,
   material: THREE.Material,
+  like?: THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material>,
 ): THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material> => {
   let bones: THREE.Bone[] = []
   root.traverse((o) => {
     if (o instanceof THREE.Bone && o.userData.boxes) bones.push(o)
   })
   root.updateMatrixWorld(true)
+  let bind = (g: THREE.BufferGeometry) => {
+    let mesh = new THREE.SkinnedMesh(g, material)
+    mesh.castShadow = true
+    // Each bone's inverse is the identity: a part's vertices are already in
+    // its bone's space, so the bone's place in the world is the part's.
+    mesh.bind(
+      new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())),
+      new THREE.Matrix4(),
+    )
+    root.add(mesh)
+    return mesh
+  }
+  if (like) {
+    like.geometry.userData.shared = true
+    bones.forEach((b, i) =>
+      b.userData.part = like.skeleton.bones[i].userData.part
+    )
+    let mesh = bind(like.geometry)
+    mesh.boundingSphere = like.boundingSphere!.clone()
+    return mesh
+  }
   let solids: Solid[][] = []
   let all = out(), index: number[] = [], weight: number[] = []
   for (let [i, b] of bones.entries()) {
@@ -95,15 +121,7 @@ export let knit = (
   let g = geometry(pack(all))
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(index, 4))
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4))
-  let mesh = new THREE.SkinnedMesh(g, material)
-  mesh.castShadow = true
-  // Each bone's inverse is the identity: a part's vertices are already in its
-  // bone's space, so the bone's place in the world is the part's.
-  mesh.bind(
-    new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())),
-    new THREE.Matrix4(),
-  )
-  root.add(mesh)
+  let mesh = bind(g)
   // Its bounds, from the pose it is built in, with room for a limb flung out
   // or a lunge: what the camera judges whether to draw it by.
   root.updateMatrixWorld(true)
