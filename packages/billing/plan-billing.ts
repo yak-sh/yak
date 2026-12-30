@@ -73,6 +73,7 @@ import {
   DUE,
   elsewhere,
   freeThrough,
+  heldPlus,
   holds,
   INVOICED,
   lost,
@@ -189,12 +190,15 @@ export let checkout = async (
     )
   }
   // One subscription per space: a second would charge twice. A change of
-  // plan is the portal's, where the provider prorates it. A space on the
-  // Plus plan free, or trying it, subscribes for after it, the
-  // provider's trial lasting as long as the free time.
-  let free = freeThrough(space, want.tier)
+  // plan is the portal's, where the provider prorates it. For a new plan,
+  // pass on the end of held time so Checkout can keep it.
+  let held = want.tier == 'plus' && want.per == 'year'
+    ? heldPlus(space.plan)
+    : null
+  let free = held ?? freeThrough(space, want.tier)
   if (awaiting(lent, space)) return json(409, 'awaiting', waitingOn(space))
-  if (alreadyPaid(space, free)) {
+  let status = space.plan?.subscription && lent.standing(space.plan.status)
+  if (status && holds(status) || !held && alreadyPaid(space, free)) {
     return json(
       409,
       'already_paid',
@@ -487,6 +491,7 @@ export let portal = async (
     let url = await lent.portal(
       customer,
       planSettings(space.slug, host),
+      space.plan?.subscription || undefined,
     )
     return Response.json({ url })
   } catch (e) {

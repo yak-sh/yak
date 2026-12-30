@@ -98,6 +98,35 @@ let invoiced = (over: Partial<Sub> = {}): Sub =>
     ...over,
   })
 
+test('only a new prepaid year gets the portal that cannot end its covered term early', async () => {
+  using s = stripe((path) =>
+    Response.json(
+      path.startsWith('/v1/subscriptions/')
+        ? sub({
+          status: 'trialing',
+          metadata: path.includes('sub_prepaid') ? { prepaid_year: 'yes' } : {},
+        })
+        : path.startsWith('/v1/billing_portal/configurations?')
+        ? {
+          data: [{
+            id: 'bpc_cancel',
+            metadata: { yaks: 'yaks.app subscriptions' },
+          }],
+          has_more: false,
+        }
+        : { url: 'https://portal' },
+    )
+  )
+  await lent.portal('cus_1', 'https://back', 'sub_prepaid')
+  await lent.portal('cus_1', 'https://back', 'sub_legacy')
+  equal(
+    s.asked.filter((call) => call.path == '/v1/billing_portal/sessions').map(
+      (call) => call.body.get('configuration'),
+    ),
+    ['bpc_cancel', null],
+  )
+})
+
 test('an invoiced plan holds once its first period is paid, and stops once an invoice is past due', () => {
   let paid = { status: 'paid', total: 49000 }
   let cases: [string, Partial<Sub>, string][] = [
@@ -219,7 +248,7 @@ test('checkout is a Managed Payments subscription carrying the tags and the tria
   let url = await lent.checkout({
     payer: 'cus_1',
     tier: 'pro',
-    per: 'year',
+    per: 'month',
     done: 'https://yes',
     cancel: 'https://no',
     reference: 'space-eid',
@@ -235,7 +264,7 @@ test('checkout is a Managed Payments subscription carrying the tags and the tria
   equal(body, {
     mode: 'subscription',
     customer: 'cus_1',
-    'line_items[0][price]': PRO[1],
+    'line_items[0][price]': PRO[0],
     'line_items[0][quantity]': '1',
     success_url: 'https://yes',
     cancel_url: 'https://no',
@@ -250,6 +279,61 @@ test('checkout is a Managed Payments subscription carrying the tags and the tria
     'managed_payments[enabled]': 'true',
     allow_promotion_codes: 'true',
   })
+})
+
+let yearly = (trial?: string) =>
+  lent.checkout({
+    payer: 'cus_1',
+    tier: 'pro',
+    per: 'year',
+    done: 'https://yes',
+    cancel: 'https://no',
+    reference: 'space-eid',
+    tags: { space: 'space-eid' },
+    trial,
+  })
+
+let annualStripe = () =>
+  stripe((path) =>
+    Response.json(
+      path.startsWith('/v1/prices/')
+        ? {
+          currency: 'usd',
+          unit_amount: 49000,
+          product: 'prod_pro',
+          tax_behavior: 'inclusive',
+        }
+        : path.includes('?')
+        ? { data: [], has_more: false }
+        : { url: 'https://checkout' },
+    )
+  )
+
+test('yearly without held time charges through the ordinary recurring line', async () => {
+  using s = annualStripe()
+  await yearly()
+  let made = s.asked.find((call) => call.method == 'POST')!
+  equal(made.body.get('line_items[0][price]'), PRO[1])
+  equal(made.body.has('line_items[1][quantity]'), false)
+  equal(made.body.has('subscription_data[trial_end]'), false)
+})
+
+test('yearly with held time charges the full price at checkout and renews a calendar year later', async () => {
+  using s = annualStripe()
+  await yearly('2028-02-29T15:00:00.000Z')
+  let made = s.asked.find((call) => call.method == 'POST')!
+  equal(made.body.get('line_items[0][price]'), PRO[1])
+  equal(made.body.get('line_items[1][price_data][unit_amount]'), '49000')
+  equal(made.body.get('line_items[1][price_data][product]'), 'prod_pro')
+  equal(made.body.get('line_items[1][price_data][tax_behavior]'), 'inclusive')
+  equal(
+    made.body.get('subscription_data[trial_end]'),
+    String(Date.parse('2029-02-28T15:00:00.000Z') / 1000),
+  )
+  equal(
+    s.asked.filter((call) => call.method == 'POST').map((call) => call.path),
+    ['/v1/checkout/sessions'],
+  )
 })
 
 test('an invoiced plan is a subscription sent its invoices, to the address asked, under the key asked', async () => {

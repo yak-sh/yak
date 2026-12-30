@@ -29,7 +29,7 @@ let profiles = {
 
 let configuration = async (
   options: Keyed,
-  account: string,
+  account: string | undefined,
   { name, key, features }: (typeof profiles)[keyof typeof profiles],
 ) => {
   let next: string | undefined
@@ -60,6 +60,10 @@ let configuration = async (
   if (!made.id) throw new Error('stripe made a portal configuration with no id')
   return String(made.id)
 }
+
+/** A portal that can cancel at period end but cannot invoice a plan change. */
+export let renewalPortal = (options: Keyed): Promise<string> =>
+  configuration(options, undefined, profiles.subscription)
 
 export let shopPortal = async (
   options: Keyed,

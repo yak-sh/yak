@@ -34,6 +34,7 @@
 import type {
   Bought,
   Changed,
+  Checkout,
   Per,
   Plans,
   Standing,
@@ -46,6 +47,7 @@ import { checkout } from './checkout.ts'
 import { addOnPrice, invoiceMethods, invoiceOnce } from './invoices.ts'
 import { planPayment, refundedBill, subscriptionOf } from './plan-payments.ts'
 import { refund } from './refunds.ts'
+import { renewalPortal } from './shop-portal.ts'
 
 /** What a config gives the plans: the key and clock every call is made with
  * (`Keyed`), each tier's price ids by how often it is paid for, in the order
@@ -263,6 +265,38 @@ export let trialFor = (
     }
     : {}
 
+// Checkout can charge a one-time line on the opening invoice of a trialing
+// subscription. The trial here is the whole interval before *renewal*, not
+// just the free time: that first invoice already pays for the following year.
+let prepaidYear = async (
+  options: Keyed,
+  price: string,
+  asked: Checkout,
+  now: number,
+) => {
+  let through = Date.parse(asked.trial ?? '')
+  if (asked.per != 'year' || !(through > now)) return null
+  let at = new Date(through)
+  let month = at.getUTCMonth()
+  at.setUTCFullYear(at.getUTCFullYear() + 1)
+  if (at.getUTCMonth() != month) at.setUTCDate(0) // Feb 29 → Feb 28
+  let { currency, unit_amount, product, tax_behavior } = await ask(
+    options,
+    `/v1/prices/${encodeURIComponent(price)}`,
+  )
+  if (
+    typeof currency != 'string' || typeof unit_amount != 'number' ||
+    typeof product != 'string'
+  ) throw new Error('Stripe has no fixed yearly price to charge at checkout')
+  return {
+    renewal: { trial_end: Math.ceil(at.getTime() / 1000) },
+    today: {
+      quantity: 1,
+      price_data: { currency, unit_amount, product, tax_behavior },
+    },
+  }
+}
+
 // What a Stripe object was tagged with: its own metadata, over the copy of
 // its subscription's an invoice carries under `parent`.
 let tagsOf = (o: Record<string, unknown>): Tags => {
@@ -366,21 +400,29 @@ export let plans = (options: Options): Plans => {
       // A plan by the month carries its metered line from the start; one by
       // the year is given it by `meter`, since a checkout makes no mixed
       // intervals.
+      let prepaid = await prepaidYear(options, bought, asked, now())
       let past = asked.per == 'month' && options.past?.month
       return await checkout(options, asked, {
         mode: 'subscription',
         customer: asked.payer,
         line_items: {
           0: { price: bought, quantity: 1 },
-          ...past ? { 1: { price: past } } : {},
+          ...prepaid
+            ? { 1: prepaid.today }
+            : past
+            ? { 1: { price: past } }
+            : {},
         },
         success_url: asked.done,
         cancel_url: asked.cancel,
         client_reference_id: asked.reference,
         metadata: asked.tags,
         subscription_data: {
-          metadata: asked.tags,
-          ...trialFor(asked.trial, now()),
+          metadata: prepaid
+            ? { ...asked.tags, prepaid_year: 'yes' }
+            : asked.tags,
+          ...prepaid?.renewal ??
+            (asked.per == 'month' ? trialFor(asked.trial, now()) : {}),
         },
         managed_payments: { enabled: true },
         allow_promotion_codes: true,
@@ -535,10 +577,18 @@ export let plans = (options: Options): Plans => {
     },
     // The portal needs a configuration on the account; without one Stripe
     // refuses, and the refusal throws.
-    portal: async (payer, back) => {
+    portal: async (payer, back, id) => {
+      let sub = id ? await subscription(id) : null
+      // A plan change in the default portal ends a trial and invoices now.
+      // Keep cancellation and receipts available without cutting a paid year short.
+      let protectedYear = sub?.status == 'trialing' &&
+        sub.tags.prepaid_year == 'yes'
       let made = await ask(options, '/v1/billing_portal/sessions', {
         customer: payer,
         return_url: back,
+        ...(protectedYear
+          ? { configuration: await renewalPortal(options) }
+          : {}),
       })
       let url = String(made.url ?? '')
       if (!url) throw new Error('stripe made a portal session with no url')

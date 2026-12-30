@@ -102,8 +102,8 @@ export type Checkout = {
   reference: string
   /** carried on the checkout and the subscription it makes */
   tags: Tags
-  /** the day time already given free runs through, which the subscription
-   * starts with as a trial so its first charge falls after it */
+  /** when time already held runs out. A monthly checkout starts charging
+   * then; a yearly checkout charges now and adds a year after that time. */
   trial?: string | null
 }
 
@@ -269,7 +269,11 @@ export type Plans = {
   ) => Promise<Refunded>
   /** the address of the hosted portal where a payer manages what it pays,
    * handing them back to `back` */
-  portal: (payer: string, back: string) => Promise<string>
+  portal: (
+    payer: string,
+    back: string,
+    subscription?: string,
+  ) => Promise<string>
   /** a subscription, or null where the provider holds none by that id */
   subscription: (id: string) => Promise<Subscription | null>
   /** Every subscription this payer currently holds. */

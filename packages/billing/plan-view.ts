@@ -139,8 +139,13 @@ let canBuy = (plan: PlanCard) =>
 let portal = () => leaving('portal', 'Manage billing')
 
 let planAction = (plan: PlanCard, tier: Tier, per: Per, space: string) => {
-  if (tier != 'free' && canBuy(plan) && plan.sold[tier].includes(per)) {
-    let verb = plan.free && tier == 'plus' ? 'Keep' : 'Get'
+  let extend = per == 'year' && tier == 'plus' && plan.tier == 'plus' &&
+    !!plan.through &&
+    !plan.awaiting && !plan.invoicing
+  if (
+    tier != 'free' && (canBuy(plan) || extend) && plan.sold[tier].includes(per)
+  ) {
+    let verb = (plan.free || extend) && tier == 'plus' ? 'Keep' : 'Get'
     return leaving('checkout', `${verb} ${planName(tier)}`, {
       tier,
       per,
@@ -207,6 +212,17 @@ let offer = (plan: PlanCard, tier: Tier, per: Per, space: string) => {
     h(
       Stack,
       null,
+      per == 'year' && action.props['data-door'] == 'checkout'
+        ? h(
+          Form.Hint,
+          null,
+          `Pay ${amount(planAmount(tier, per))} at checkout. ${
+            plan.free || tier == 'plus' && plan.tier == 'plus' && plan.through
+              ? 'The 12 paid months start when your current time ends.'
+              : 'Your paid year starts right away.'
+          }`,
+        )
+        : null,
       action.props.disabled ? action : withFeedback(action),
       tier == 'pro' && plan.invoice && canBuy(plan)
         ? byInvoice(plan.invoice, per != 'year')
@@ -249,7 +265,8 @@ let planCard = (
   let space = view.space.title || host
   let sold = Object.values(plan.sold).flat()
   let per = period ??
-    (canBuy(plan) && !sold.includes('month') && sold.includes('year')
+    (plan.tier == 'plus' && plan.through && plan.sold.plus.includes('year') ||
+        canBuy(plan) && !sold.includes('month') && sold.includes('year')
       ? 'year'
       : 'month')
   return h(
@@ -276,9 +293,11 @@ let planCard = (
       ? h(
         'p',
         null,
-        `You have ${planName('plus')} free through ${
-          day(plan.free, 'UTC')
-        }. Subscribe to keep it after that. Nothing is charged before then.`,
+        `You have ${planName('plus')} free through ${day(plan.free, 'UTC')}. ${
+          per == 'month'
+            ? 'Monthly billing starts when your free time ends.'
+            : 'A yearly purchase keeps all of that time.'
+        }`,
       )
       : null,
     plan.invoicing && !plan.awaiting

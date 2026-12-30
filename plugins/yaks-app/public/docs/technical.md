@@ -183,6 +183,10 @@ fifths of the cap and again at the cap. At the cap, models, voices and texts
 stop and photos and files stop growing until the 1st, and nothing is deleted. A
 plan whose payment is late spends nothing past its budget until it is paid.
 
+Buying a yearly plan at checkout charges the yearly price immediately. The 12
+paid months start after any remaining free plan time. A free month earned after
+subscribing moves the next charge one month later.
+
 Every page an app serves at a yaks.app address wears a small "Made with
 yaks.app" badge in a corner. On a published app it opens the app's own page on
 yaks.app, where a visitor can open the app and make their own copy; on any other

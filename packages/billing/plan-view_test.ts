@@ -235,3 +235,28 @@ test('billing shows each allowance and whom it bills', () => {
   )
   has(said(view, { plan: paying }), 'Billed through Paybox.')
 })
+
+test('yearly checkout explains upfront payment and adds the year after held time', () => {
+  for (
+    let held of [
+      { free: '2027-01-24T12:44:05.000Z' },
+      { through: '2027-01-24T12:44:05.000Z' },
+    ]
+  ) {
+    let at = billing({
+      tier: 'plus',
+      sold: { plus: ['year'], pro: [] },
+      ...held,
+    })
+    let card = at.querySelector('#plan-plus')!
+    has(
+      card.textContent!,
+      'Pay $120 at checkout.',
+      'The 12 paid months start when your current time ends.',
+    )
+    equal(
+      card.querySelector('[data-door="checkout"]')?.getAttribute('data-per'),
+      'year',
+    )
+  }
+})

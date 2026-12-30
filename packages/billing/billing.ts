@@ -231,12 +231,20 @@ let heldThrough = (plan: Plan | null, now: number) =>
     ? { through: plan.until }
     : {}
 
+/** A dated Plus plan can be extended at yearly checkout. A revocable comp
+ * with no end has no time to add, and other plans stay on their own terms. */
+export let heldPlus = (
+  plan: Plan | null,
+  now: number = Date.now(),
+): string | null =>
+  plan?.tier == 'plus' ? heldThrough(plan, now).through ?? null : null
+
 export let planCard = (
   lent: Plans,
   space: Space,
   now: Date = new Date(),
 ): PlanCard => {
-  let free = freeThrough(space)
+  let free = freeThrough(space, 'plus', now.getTime())
   let overs = OVERAGE.includes(space.tier ?? 'free') &&
       lent.metered(space.plan?.per ?? 'month') || !!space.overage
   return {

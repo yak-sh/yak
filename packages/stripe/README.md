@@ -96,6 +96,7 @@ package adds its resource here.
 | Customers           | Write  | a plan's payer (./plans.ts)                              |
 | Subscriptions       | Write  | a plan's term, and a house sale's renewing term          |
 | Invoices            | Read   | how far a term is paid (./shop-term.ts)                  |
+| Prices              | Read   | the amount and tax treatment of a prepaid yearly plan    |
 | Checkout Sessions   | Write  | buying a plan, and a house sale                          |
 | Customer portal     | Write  | a payer's portal and its configuration                   |
 | Charges and Refunds | Write  | a house sale's refund, and the charge a dispute is about |
@@ -127,29 +128,33 @@ key derived from the preceding session. Other references and one-off purchases
 are left alone. Checkout is a subscription session under Managed Payments, which
 Stripe sells as merchant of record, so it sends none of the parameters Stripe
 controls there; the tags ride the session's and the subscription's `metadata`,
-the reference its `client_reference_id`, and time given free a `trial_end` no
-sooner than two days away. A plan paid by invoice is a subscription made
-directly with `collection_method: send_invoice` and `days_until_due`, under the
-caller's idempotency key, after the customer's email and name are set to where
-the invoices go. Managed Payments covers no subscription made outside Checkout,
-so on these the account is the seller, and the invoice offers the payment
-methods the account's invoice settings allow. The portal is a billing portal
-session. A subscription reads its tier off its item's price (the first tier
-listing it, else the first tier keeping it, else the first tier), its period end
-off the item or the subscription, whichever the API version sends, and its
-standing off its status: `active` and `trialing` pay, `past_due` owes,
-`incomplete` awaits its first payment, `canceled` and `incomplete_expired` have
-ended, and the rest have lapsed. An invoiced subscription's status is read with
-its latest invoice (`statusOf`), since Stripe calls it `active` before anything
-is paid: its first billed period is `incomplete` until that period's invoice is
-paid, and `past_due` is `unpaid`, since nothing retries a check. Postponing sets
-the trial to end later, prorating nothing. `refunded` refunds a paid one-off
-checkout's payment whole, its key carried as the idempotency key and in the
-refund's metadata, so a request asked again refunds once.
-`changed(options)(event)` reads a verified event as a subscription changed: a
-`customer.subscription.*` event carries its subscription, save an invoiced one,
-which is asked for with its latest invoice, and a checkout session or an invoice
-names one, read on asking; one Stripe does not hold reads as `null`.
+and the reference its `client_reference_id`. Held time delays the first monthly
+charge. A yearly checkout with held time charges the full yearly price as a
+one-time line on the opening invoice; the recurring line starts charging one
+calendar year after the held time ends (`prepaidYear`). Without held time,
+Checkout charges the recurring line immediately. A plan paid by invoice is a
+subscription made directly with `collection_method: send_invoice` and
+`days_until_due`, under the caller's idempotency key, after the customer's email
+and name are set to where the invoices go. Managed Payments covers no
+subscription made outside Checkout, so on these the account is the seller, and
+the invoice offers the payment methods the account's invoice settings allow. The
+portal is a billing portal session. A subscription reads its tier off its item's
+price (the first tier listing it, else the first tier keeping it, else the first
+tier), its period end off the item or the subscription, whichever the API
+version sends, and its standing off its status: `active` and `trialing` pay,
+`past_due` owes, `incomplete` awaits its first payment, `canceled` and
+`incomplete_expired` have ended, and the rest have lapsed. An invoiced
+subscription's status is read with its latest invoice (`statusOf`), since Stripe
+calls it `active` before anything is paid: its first billed period is
+`incomplete` until that period's invoice is paid, and `past_due` is `unpaid`,
+since nothing retries a check. Postponing sets the trial to end later, prorating
+nothing. `refunded` refunds a paid one-off checkout's payment whole, its key
+carried as the idempotency key and in the refund's metadata, so a request asked
+again refunds once. `changed(options)(event)` reads a verified event as a
+subscription changed: a `customer.subscription.*` event carries its
+subscription, save an invoiced one, which is asked for with its latest invoice,
+and a checkout session or an invoice names one, read on asking; one Stripe does
+not hold reads as `null`.
 
 ## Shops
 
