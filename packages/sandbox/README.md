@@ -308,14 +308,16 @@ own PID, IPC, UTS, user, network and cgroup namespaces. They do not see the
 host's home, `/etc`, other workspaces, the control socket or the user manager.
 Files read and written through Workspace use the same restricted filesystem;
 absolute paths are guest paths, not host paths. Export resolves symlinks in that
-filesystem, so a symlink cannot expose a host file.
+filesystem, so a symlink cannot expose a host file. A layer at `/workspace` is
+mounted once, around the supervisor, and every command and file operation binds
+that mount, so overlapping ones see each other's writes.
 
 The provider requires Linux, `/usr/bin/bwrap`, `/usr/bin/python3`, bash,
-`flock`, `choom`, a systemd user manager, usable unprivileged namespaces and
-delegated cgroup v2 CPU, memory and pids controllers. It refuses to lend a
-sandbox if bubblewrap cannot execute or the scope's limits are absent. It never
-falls back to the unrestricted process provider. No Docker daemon, image, or
-installation by this package is involved.
+`flock`, `choom`, `unshare`, `mount`, a systemd user manager, usable
+unprivileged namespaces and delegated cgroup v2 CPU, memory and pids
+controllers. It refuses to lend a sandbox if bubblewrap cannot execute or the
+scope's limits are absent. It never falls back to the unrestricted process
+provider. No Docker daemon, image, or installation by this package is involved.
 
 The host supplies these **sandbox limits** for the whole sandbox:
 

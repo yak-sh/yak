@@ -1,4 +1,8 @@
-import { connect, isConnectionRefused } from '@yaks/process/socket'
+import {
+  connect,
+  isConnectionRefused,
+  isConnectionReset,
+} from '@yaks/process/socket'
 import * as io from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 import { command as processCommand } from '@yaks/process/command'
@@ -81,6 +85,8 @@ let quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`
 // names the process, comes first. A file operation the supervisor ends itself;
 // this also covers its turn behind others.
 let ANSWER_WAIT = FILE_SECONDS * 2000
+// How long a killed supervisor has to unmount, in milliseconds.
+let STOP_WAIT = 60_000
 let delay = () => new Promise((go) => setTimeout(go, 10))
 let exists = async (path: string) => {
   try {
@@ -126,6 +132,56 @@ export let layersUsed = async (dir: string): Promise<string[]> => {
   return [...used]
 }
 
+// Mounts the overlay in namespaces of the supervisor's own, then gives up the
+// capabilities that took: the supervisor runs as the user who started it. Not
+// bwrap, whose children AppArmor may refuse the namespaces each command needs.
+let MOUNT = 'uid=$1 gid=$2 options=$3 merged=$4; shift 4; ' +
+  '/usr/bin/mount -t overlay overlay -o "$options" "$merged" && ' +
+  'exec /usr/bin/unshare --user --map-user="$uid" --map-group="$gid" -- "$@"'
+// A path as overlay mount options spell it.
+let escaped = (path: string) => path.replace(/[\\,:]/g, '\\$&')
+
+/** A sandbox's bwrap command as two: `around` its supervisor, mounting the
+ * workspace overlay once at `overlay`/merged, and `each` command's, binding
+ * that mount. Overlay mounts sharing the directory they write to do not see
+ * each other's writes, and writes through them fail. Without an overlay there
+ * is nothing to mount around the supervisor. */
+export let mountOnce = (
+  bwrap: string[],
+  overlay: string,
+  user: { uid: number; gid: number },
+): { around: string[]; each: string[] } => {
+  let at = bwrap.indexOf('--overlay-src')
+  if (at < 0) return { around: [], each: bwrap }
+  // --overlay-src SOURCE --overlay WRITES WORK TARGET
+  let [, source, , writes, , target] = bwrap.slice(at, at + 6)
+  let merged = `${overlay}/merged`
+  let options = [
+    `lowerdir=${escaped(source)}`,
+    `upperdir=${escaped(writes)}`,
+    `workdir=${escaped(`${overlay}/work`)}`,
+    'userxattr',
+  ].join()
+  return {
+    around: [
+      '/usr/bin/unshare',
+      '--user',
+      '--map-root-user',
+      '--mount',
+      '--',
+      '/bin/sh',
+      '-c',
+      MOUNT,
+      'sh',
+      `${user.uid}`,
+      `${user.gid}`,
+      options,
+      merged,
+    ],
+    each: bwrap.toSpliced(at, 6, '--bind', merged, target),
+  }
+}
+
 /** Local isolated sandboxes; every command in a sandbox shares its limits.
  * Reconstruct this provider with the same data to connect sandboxes or recover
  * command receipts. Release stops the whole scope and retains its files until restored. */
@@ -155,7 +211,8 @@ export let sandboxProvider = (
       )
     }
     let unit = `yak-sandbox-${derivedEid(dir)}.scope`
-    // overlayfs's own scratch, beside the writes it keeps in `workspace`
+    // overlayfs's own scratch and where it is mounted, beside the writes it
+    // keeps in `workspace`
     let overlay = `${dir}/overlay`
     return {
       dir,
@@ -247,7 +304,7 @@ export let sandboxProvider = (
       conn.close()
     }
   }
-  let stop = async (ref: SandboxRef) => {
+  let halt = async (ref: SandboxRef) => {
     let { unit } = location(ref)
     let state = await systemctl([
       'show',
@@ -273,6 +330,44 @@ export let sandboxProvider = (
       if (after.text != 'not-found') {
         throw new Error(`sandbox: cannot stop scope: ${result.error}`)
       }
+    }
+  }
+  // systemd calls a scope stopped while its killed supervisor is still
+  // unmounting the overlay, which writes it to disk. The supervisor's socket
+  // takes connections until that is over, then refuses them. Only then may its
+  // files move or another supervisor mount them.
+  let stop = async (ref: SandboxRef) => {
+    await halt(ref)
+    let cause: unknown
+    for (let end = Date.now() + STOP_WAIT; Date.now() < end;) {
+      try {
+        let conn = await connect({
+          transport: 'unix',
+          path: location(ref).socket,
+        })
+        conn.close()
+      } catch (e) {
+        if (io.isNotFound(e) || isConnectionRefused(e)) return
+        // Reset, or a queue our own asking filled: it is still there.
+        cause = e
+      }
+      await delay()
+    }
+    throw new Error(
+      `sandbox: ${ref.id} was still stopping after ${STOP_WAIT / 1000} s`,
+      { cause },
+    )
+  }
+  // A supervisor dying as it is asked resets the connection: ask until one
+  // answers or the socket refuses.
+  let hello = async (ref: SandboxRef) => {
+    for (let end = Date.now() + STOP_WAIT;;) {
+      try {
+        return await rpc<Hello>(ref, { op: 'hello' })
+      } catch (e) {
+        if (!isConnectionReset(e) || Date.now() > end) throw e
+      }
+      await delay()
     }
   }
   // A filesystem lock, not a module Map: request/wake/release by independent
@@ -331,7 +426,7 @@ export let sandboxProvider = (
   let ensure = async (ref: SandboxRef) => {
     let { control, socket, unit, overlay } = location(ref)
     try {
-      await rpc<Hello>(ref, { op: 'hello' })
+      await hello(ref)
       return
     } catch (e) {
       if (
@@ -351,8 +446,14 @@ export let sandboxProvider = (
     await io.writeTextFile(`${control}/runner.py`, sandboxRunner, {
       mode: 0o600,
     })
-    if (bwrap.includes('--overlay')) {
-      await io.mkdir(overlay, { recursive: true, mode: 0o700 })
+    let { around, each } = mountOnce(bwrap, overlay, {
+      uid: system.uid() ?? 0,
+      gid: system.gid() ?? 0,
+    })
+    if (around.length) {
+      for (let name of ['work', 'merged']) {
+        await io.mkdir(`${overlay}/${name}`, { recursive: true, mode: 0o700 })
+      }
     }
     let argv = [
       '/usr/bin/systemd-run',
@@ -377,9 +478,11 @@ export let sandboxProvider = (
       'OOMPolicy=continue',
       '-p',
       'TimeoutStopSec=5s',
+      ...around,
       '/usr/bin/python3',
       `${control}/runner.py`,
       control,
+      ...each,
     ]
     // The launcher's redirections must happen before backgrounding. Nothing
     // inherits the calling host's output pipes or lifetime after it exits.

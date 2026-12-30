@@ -3,7 +3,7 @@
 import { clock, equal, ok, test, throws } from '@yaks/testing'
 import { CallError } from '@yaks/tools/errors'
 import * as io from '@yaks/file/io'
-import { layersUsed, sandboxProvider } from './bubblewrap.ts'
+import { layersUsed, mountOnce, sandboxProvider } from './bubblewrap.ts'
 import { SandboxReleased } from './provider.ts'
 
 let limits = { cpuQuota: 100, memoryMax: 64 * 1024 * 1024, tasksMax: 64 }
@@ -131,6 +131,59 @@ test('a slow supervisor is waited for, and an unanswered request says it timed o
     await time.advance(120_000)
     await looking
     hung.close()
+  } finally {
+    server.close()
+    await io.remove(dir, { recursive: true })
+  }
+})
+
+let user = { uid: 7, gid: 8 }
+
+test('the workspace overlay is mounted around the supervisor, and each command binds that mount', () => {
+  let bwrap = ['bwrap', '--proc', '/proc', '--overlay-src', '/ba,se:1']
+    .concat('--overlay', '/s/w', '/s/o', '/workspace', '--clearenv')
+  let { around, each } = mountOnce(bwrap, '/s/o', user)
+  equal(around.slice(-4), [
+    '7',
+    '8',
+    'lowerdir=/ba\\,se\\:1,upperdir=/s/w,workdir=/s/o/work,userxattr',
+    '/s/o/merged',
+  ])
+  equal(each, [
+    ...['bwrap', '--proc', '/proc'],
+    ...['--bind', '/s/o/merged', '/workspace', '--clearenv'],
+  ])
+})
+
+test('a workspace with no layer under it is mounted by each command', () => {
+  let bwrap = ['bwrap', '--bind', '/s/w', '/workspace']
+  equal(mountOnce(bwrap, '/s/o', user), { around: [], each: bwrap })
+})
+
+test('connect asks again when the supervisor it met resets the connection', async () => {
+  let dir = await io.makeTempDir({ prefix: 'sbx' })
+  let control = `${dir}/w/control`
+  await io.mkdir(control, { recursive: true })
+  await io.writeTextFile(
+    `${control}/config.json`,
+    JSON.stringify({ limits, network: false, from: null, bwrap: [] }),
+  )
+  await io.writeTextFile(`${control}/ready`, '')
+  let server = Deno.listen({
+    transport: 'unix',
+    path: `${control}/control.sock`,
+  })
+  try {
+    let connecting = sandboxProvider({ dir, limits }).connect({ id: 'w' })
+    // Closed with the rest of its request unread, a socket resets.
+    let dying = await server.accept()
+    await dying.read(new Uint8Array(1))
+    dying.close()
+    let next = await server.accept()
+    await next.read(new Uint8Array(65536))
+    await next.write(new TextEncoder().encode('{"value":null}'))
+    next.close()
+    equal((await connecting).root, '/workspace')
   } finally {
     server.close()
     await io.remove(dir, { recursive: true })

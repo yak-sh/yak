@@ -12,6 +12,12 @@ export let isConnectionRefused = (error: unknown): boolean => {
   return e?.code == 'ECONNREFUSED' || e?.name == 'ConnectionRefused'
 }
 
+/** Whether the other end went away with the connection open. */
+export let isConnectionReset = (error: unknown): boolean => {
+  let e = error as { code?: string; name?: string } | undefined
+  return e?.code == 'ECONNRESET' || e?.name == 'ConnectionReset'
+}
+
 /** Connect to an operating-system socket; protocols stay with the caller. */
 export let connect = async (
   options: { transport: 'unix'; path: string },

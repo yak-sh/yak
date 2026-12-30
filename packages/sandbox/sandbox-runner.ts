@@ -11,9 +11,10 @@ export let fileOps = ['read', 'export', 'stat', 'write']
 export let FILE_SECONDS = 60
 
 export let sandboxRunner = String.raw`
-import base64, errno, json, os, queue, signal, socket, subprocess, sys, tempfile, threading, time
+import base64, errno, json, os, queue, signal, socket, subprocess, sys, threading, time
 
-root = sys.argv[1]
+# The control directory, then the bwrap command every guest starts with.
+root, bwrap = sys.argv[1], sys.argv[2:]
 with open(root + '/config.json') as f:
     config = json.load(f)
 commands = root + '/commands'
@@ -66,21 +67,10 @@ if (quota == 'max' or int(quota) / int(period) > limits['cpuQuota'] / 100 + 0.00
         or tasks == 'max' or int(tasks) > limits['tasksMax']):
     raise RuntimeError('sandbox scope did not apply its CPU, memory and task limits')
 
-# Each bwrap mounts the workspace overlay anew, and a mount empties the workdir
-# it is given: one shared with a command still running takes that command's
-# copy-up away (every first write under an untouched directory fails ENOENT).
-# So every mount gets a workdir of its own, inside the sandbox's.
-def mounting():
-    bwrap = list(config['bwrap'])
-    if '--overlay' in bwrap:
-        work = bwrap.index('--overlay') + 2
-        bwrap[work] = tempfile.mkdtemp(dir=bwrap[work])
-    return bwrap
-
 # Every guest process is the kernel's first choice when the scope runs out of
 # memory, so an out-of-memory kill takes the command, never this supervisor.
 def argv(args, cwd='/workspace', env=None):
-    result = ['/usr/bin/choom', '-n', '1000', '--'] + mounting()
+    result = ['/usr/bin/choom', '-n', '1000', '--'] + bwrap
     for key, value in (env or {}).items():
         result += ['--setenv', key, value]
     return result + ['--chdir', cwd, '--'] + args

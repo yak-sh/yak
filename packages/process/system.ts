@@ -80,6 +80,9 @@ export let runtimeName = process.versions.deno ? 'deno' : 'node'
 export let runtimeVersion = process.versions.deno ?? process.versions.node
 export let osRelease = release
 export let uid = (): number | null => process.getuid?.() ?? null
+
+/** The group this process runs as, or null where the system has none. */
+export let gid = (): number | null => process.getgid?.() ?? null
 /** When this machine last started, in milliseconds since the epoch. */
 export let booted = (): number => Date.now() - uptime() * 1000
 /** What this machine calls itself. */
