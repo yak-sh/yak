@@ -264,6 +264,29 @@ test('the WAL is looked at once a write ends, and not after a read', () => {
   assertEquals(ran({ t: 'begin' }, read, { t: 'commit' }), [0, false])
 })
 
+test('a WAL another connection filled is cut back when this one asks whether it is full', async () => {
+  let dir = Deno.makeTempDirSync()
+  let sql = open(`${dir}/graph.db`, { wal: 40_000 })
+  let other = open(`${dir}/graph.db`)
+  try {
+    sql.query({ t: 'create table', name: 't', cols: [{ name: 'x' }] })
+    assert(!sql.full!())
+    for (let i = 0; i < 50; i++) {
+      other.query(insert('t', { x: 'x'.repeat(3000) }))
+    }
+    assert(sql.full!())
+    let until = performance.now() + 5000
+    while (sql.full!() && performance.now() < until) {
+      await new Promise((r) => setTimeout(r, 5))
+    }
+    assert(!sql.full!(), 'the WAL was never checkpointed')
+  } finally {
+    other.close()
+    sql.close()
+    Deno.removeSync(dir, { recursive: true })
+  }
+})
+
 test('a WAL past its mark, and a hold on upkeep, are seen through a symlink to the file', () => {
   let dir = Deno.makeTempDirSync()
   Deno.mkdirSync(`${dir}/disk`)

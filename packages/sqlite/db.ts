@@ -26,6 +26,10 @@ export type Opened = Driver & {
   scalar?: Scalars
   /** what ./read-db.ts `interrupt` stops it by, where it can be */
   address?: bigint
+  /** Whether a file's WAL holds more than it is kept to. One that does is asked
+   * to be checkpointed, whichever connection filled it: this one's commits ask
+   * only after writes of its own. */
+  full?: () => boolean
   close: () => void
 }
 
@@ -227,12 +231,18 @@ let logged = (d: Opened, path: string, wal: number, report?: Report) => {
   // size, read after a statement that committed.
   set('wal_autocheckpoint', 0)
   let checkpoints = checkpoint(path, report)
-  let asks = due(filled(d, wal))
+  let full = filled(d, wal)
+  let asks = due(full)
   let query = d.query
   d.query = (s) => {
     let rows = query(s)
     if (asks(s, !!d.inTransaction?.())) checkpoints.run()
     return rows
+  }
+  d.full = () => {
+    let past = full()
+    if (past) checkpoints.run()
+    return past
   }
   let close = d.close
   d.close = () => checkpoints.close(close)

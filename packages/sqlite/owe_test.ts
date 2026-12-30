@@ -825,25 +825,19 @@ test('a window that fails to give pages back waits an hour', () => {
 })
 
 // Tend a file whose WAL is full for the first `looks` looks at it, until a
-// chore runs: how often the WAL was looked at by then, and how many commits
-// had asked for a checkpoint.
+// chore runs: how often the WAL was looked at by then. Each look asks for a
+// checkpoint (./db.ts `Opened`).
 let waited = async (looks: number, idle: number) => {
   let db = copy(files), stop = new AbortController()
-  let looked = 0, commits = 0, ran: number[] = []
-  await tend({
-    ...db,
-    query: (s) => {
-      if (s.t == 'commit' && !ran.length) commits++
-      return db.query(s)
-    },
-  }, {
+  let looked = 0, ran = 0
+  await tend(db, {
     signal: stop.signal,
     idle,
     full: () => looked++ < looks,
     chores: [{
       name: 'pieces',
       run: () => {
-        ran.push(looked, commits)
+        ran = looked
         stop.abort()
         return false
       },
@@ -852,13 +846,12 @@ let waited = async (looks: number, idle: number) => {
   return ran
 }
 
-test('a window waits for a full WAL to be cut back, asking for a checkpoint as it waits', async () => {
-  assertEquals(await waited(2, 200), [3, 2])
+test('a window waits for a full WAL to be cut back', async () => {
+  assertEquals(await waited(2, 200), 3)
 })
 
 test('a WAL that stays full holds a window up no longer than the idle wait', async () => {
-  let [looked, commits] = await waited(Infinity, 20)
-  assertEquals(looked > 1 && commits > 0, true)
+  assertEquals(await waited(Infinity, 20) > 1, true)
 })
 
 // Tend a file with free pages to give back and a chore that never runs out of

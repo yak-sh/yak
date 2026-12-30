@@ -892,7 +892,8 @@ let sleep = (ms: number, signal: AbortSignal) =>
  * reported and left until the next look. The owners of a word the vocabulary
  * retired are classified here too (./archetype.ts `restray`).
  *
- * `full` says the WAL holds more than it is kept to. Windows one after another
+ * `full` says the WAL holds more than it is kept to, and asks for the
+ * checkpoint that cuts it back (./db.ts `Opened`). Windows one after another
  * can write faster than checkpoints move the WAL into the file, and it then
  * grows for as long as they go on: a merge of the box's substring index took
  * it past 3 GB (T-11628). So a window waits for the WAL to be cut back, but no
@@ -928,15 +929,11 @@ export let tend = async (
     { name: 'strays', run: (d) => restray(d) },
   ]
   let going = chores.filter((c) => !c.waits)
-  // Once a write here has left the WAL full, every commit asks for a checkpoint
-  // until it is cut back (./db.ts `due`), so one that wrote nothing does, and
-  // takes no write lock.
   let drained = async () => {
     let until = performance.now() + idle
     while (
       opts.full?.() && !opts.signal.aborted && performance.now() < until
     ) {
-      unit(driver, () => {}, 'read')
       await sleep(Math.min(250, idle / 4), opts.signal)
     }
   }

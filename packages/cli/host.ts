@@ -1329,10 +1329,10 @@ let composed = async (
     // Beside that it moves deletions nobody is likely to ask for again to packs
     // in the byte store (@yaks/sqlite/archive).
     let upkeep: Served['upkeep'] = async (signal, report) => {
-      let { filled, held, WAL } = await import('@yaks/sqlite/db')
+      let { held } = await import('@yaks/sqlite/db')
       let tended = tend(sql, {
         signal,
-        full: sql.file ? filled(sql, WAL) : undefined,
+        full: sql.full,
         held: sql.file ? held(sql) : undefined,
         daily: text.length
           ? [{
