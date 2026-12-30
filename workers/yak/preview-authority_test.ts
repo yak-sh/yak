@@ -281,3 +281,55 @@ test('a preview with no time left for its worker says it is preparing, and never
   equal(await ask(5_000), [200, null, 'pong'])
   equal(calls, 1)
 })
+
+// The page's own queries need more than the second or two a slow preparation
+// leaves, and the next ask finds the preview prepared (bug a3aabb6b).
+test('a preview whose preparation took most of its wait is asked for again, and a prepared one runs in the time it has', async () => {
+  let calls = 0, slow = 0
+  let time = clock(Date.now())
+  let blobs = p.env.BLOBS
+  let env = {
+    ...p.env,
+    CLOCK: time,
+    BLOBS: new Proxy(blobs, {
+      get: (of, key) => {
+        let had = Reflect.get(of, key)
+        if (typeof had != 'function') return had
+        return async (...args: unknown[]) => {
+          let ms = slow
+          slow = 0
+          if (ms) await time.advance(ms)
+          return had.apply(of, args)
+        }
+      },
+    }),
+    DISPATCH: {
+      get: () => ({
+        fetch: () => {
+          calls++
+          return Promise.resolve(new Response('pong'))
+        },
+      }),
+    },
+  }
+  let ask = async (left: number, preparing = 0) => {
+    slow = preparing
+    let res = await watching(
+      () => handler.fetch(new Request(new URL('ping', url)), env),
+      left,
+      () => new Response('late', { status: 504 }),
+      time,
+    )
+    await res.body?.cancel()
+    return [res.status, slow, calls]
+  }
+  // A write leaves a state no preview has prepared yet.
+  let edit = (content: string) =>
+    tool('app_files', { app: 'authority', path: 'note.txt', content })
+  await edit('one')
+  equal(await ask(11_000, 7_400), [202, 0, 0])
+  equal(await ask(11_000), [200, 0, 1])
+  equal(await ask(3_000), [200, 0, 2])
+  await edit('two')
+  equal(await ask(11_000, 1_000), [200, 0, 3])
+})

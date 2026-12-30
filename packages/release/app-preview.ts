@@ -572,6 +572,13 @@ let ANSWER = 500
 // would time out on the platform's time, filed as its app's break.
 let WORKER = 1_000
 
+// The least it is given when preparing took longer than what is left. The next
+// ask finds the preview prepared and has the whole wait, so it is worth asking
+// again: a page whose own queries took 1.1 s each was started with 2 s left,
+// and they ran out of time (bug a3aabb6b, 2026-12-30). A preview that was
+// already prepared gains nothing by it, so it keeps the shorter least.
+let PREPARED = 4_000
+
 // A preview read an app's worker makes (its FILES door) is answered before
 // the request carrying it gives up (`left`, which the worker's own deadline
 // sets through the shim): a preview still preparing then says so to the app,
@@ -1701,6 +1708,8 @@ export let appPreviews = <E extends PreviewEnv>(
       return privateResponse(to.door == '/line' ? cors(page) : page)
     }
     let app: Awaited<ReturnType<typeof following>>
+    let time = env.CLOCK ?? system
+    let began = time.now()
     try {
       app = await waiting('preview_target', () =>
         following(
@@ -1733,6 +1742,7 @@ export let appPreviews = <E extends PreviewEnv>(
       )
     }
     if (!app) return privateResponse(cors(previewWaiting(req, true)))
+    let took = time.now() - began
     signal?.throwIfAborted()
     // A script the page loads by its compiled module's name (the draft's
     // modules, as its release will serve them: @yaks/esbuild/app-compiler `hashedRelease`).
@@ -1756,10 +1766,12 @@ export let appPreviews = <E extends PreviewEnv>(
         asset,
       )
     let works = !internal && !guide && !app.frontend && app.worker !== ''
-    if (
-      works && deadline != null &&
-      deadline - ANSWER - (env.CLOCK ?? system).now() < WORKER
-    ) return privateResponse(cors(previewWaiting(req, true)))
+    if (works && deadline != null) {
+      let room = deadline - ANSWER - time.now()
+      if (room < (took > room ? PREPARED : WORKER)) {
+        return privateResponse(cors(previewWaiting(req, true)))
+      }
+    }
     let worker = !works ? null : await host.ran(env, space, app, req, who, {
       preview: true,
       // The worker's own timeout files a stalled worker on its app; it has
