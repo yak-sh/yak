@@ -113,6 +113,9 @@ began.
   `wire` is strung across the way the hero faces, and the same move's `stun`
   takes each creature that crosses it, once. The wire stays, still a trap to
   spring.
+- A move that plants and reclaims the same mark needs no partner. Fade leaves a
+  decoy the first time, then trades places with it: the old one is used before
+  the new one is left.
 - `guard` with a `counter` readies one counter when it turns a bite aside. The
   next cast that asks for it and hits spends it, for everyone that cast hit.
 - Any block also makes the hero's next damaging cast or blow a great one, for a

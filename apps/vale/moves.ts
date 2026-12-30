@@ -54,11 +54,13 @@ let all = (a?: Ability): Effect[] =>
   )
 
 /** Whether an ability does nothing without an anchor to use: it runs back to
- * one, or strikes only from them. */
+ * one, or strikes only from them. One that leaves the same kind is never
+ * stuck: with none standing it leaves its first. */
 export let bound = (a: Ability): boolean => {
   let r = effect(a.effects, 'reclaim')
-  return !!r && (!!r.return || a.shape == 'self' ||
-    a.shape == 'path' && !effect(a.effects, 'dash'))
+  return !!r && effect(a.effects, 'plant')?.mark != r.mark &&
+    (!!r.return || a.shape == 'self' ||
+      a.shape == 'path' && !effect(a.effects, 'dash'))
 }
 
 let uses = (a?: Ability): Need[] =>

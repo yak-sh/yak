@@ -845,7 +845,7 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
     flourish(e.id, a, foot, e.yaw)
     if (a.element) {
       magic.cast(a.element, foot, a.far)
-      if (e.from) magic.travel(a.element, p(e.from), foot)
+      if (e.from) magic.travel(a.element, p(e.from), p(e.to ?? e.at))
     }
     if (a.shape == 'self' || a.shape == 'ally') sound.heal(e.by)
     else if (e.id == 'blaze' || e.id == 'scorch') sound.fire(e.by)

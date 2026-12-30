@@ -402,6 +402,133 @@
   },
   {
     "entity": {
+      "eid": "9064e266-f579-4644-83d7-b9ed298fbeb0"
+    },
+    "ability_design": {
+      "kind": "slip",
+      "element": "shadow",
+      "name": "Slip",
+      "icon": "footprints",
+      "shape": "path",
+      "pose": "swing",
+      "far": 1,
+      "cool": 4000,
+      "tint": 13807615,
+      "description": "Cut through the pack and leave a thread where you began",
+      "weapon": "dagger",
+      "effects": [
+        {
+          "kind": "damage",
+          "scale": 1.2
+        },
+        {
+          "kind": "dash",
+          "metres": 6
+        },
+        {
+          "kind": "plant",
+          "mark": "thread",
+          "ms": 8000
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "a9cf3007-22a7-48eb-9b62-aa8625702041"
+    },
+    "ability_design": {
+      "kind": "recall",
+      "element": "shadow",
+      "name": "Recall",
+      "icon": "refresh",
+      "shape": "path",
+      "pose": "swing",
+      "far": 1.2,
+      "cool": 4000,
+      "tint": 13807615,
+      "description": "Run back along your thread and cut everything on it",
+      "weapon": "dagger",
+      "effects": [
+        {
+          "kind": "damage",
+          "scale": 1.8
+        },
+        {
+          "kind": "reclaim",
+          "mark": "thread",
+          "return": true
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "be204ef3-969b-4161-8546-cec0789203db"
+    },
+    "ability_design": {
+      "kind": "fade",
+      "element": "shadow",
+      "name": "Fade",
+      "icon": "moon",
+      "shape": "self",
+      "pose": "cast",
+      "time": 400,
+      "cool": 5000,
+      "tint": 13807615,
+      "description": "Leave a decoy, and trade places with it when you fade again",
+      "weapon": "dagger",
+      "skill": "nimble",
+      "effects": [
+        {
+          "kind": "plant",
+          "mark": "decoy",
+          "ms": 12000,
+          "lure": 9
+        },
+        {
+          "kind": "reclaim",
+          "mark": "decoy",
+          "return": true
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "589375d2-ee25-4b37-b5ea-14af6b5f4adf"
+    },
+    "ability_design": {
+      "kind": "seam",
+      "element": "shadow",
+      "name": "Seam",
+      "icon": "slice",
+      "shape": "path",
+      "pose": "swing",
+      "far": 1.2,
+      "cool": 5000,
+      "tint": 13807615,
+      "description": "Pull your thread tight and open every foe it crosses",
+      "weapon": "dagger",
+      "skill": "cuts",
+      "effects": [
+        {
+          "kind": "damage",
+          "scale": 0.8
+        },
+        {
+          "kind": "bleed",
+          "scale": 2
+        },
+        {
+          "kind": "reclaim",
+          "mark": "thread"
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
       "eid": "95bb1226-be6b-8065-8495-e15e496f99e1"
     },
     "ability_design": {

@@ -177,10 +177,16 @@ export let SKILLS: Record<string, Skill> = {
   fleet: {
     name: 'Fleet',
     icon: 'wind',
-    says: 'Run 8% faster.',
+    says:
+      'Run 8% faster. Shed Skin: Slip leaves a skin on your thread that draws the pack.',
     discipline: 'finesse',
     row: 1,
     boon: { speed: 0.08 },
+    ability: 'slip',
+    // The skin is the thread itself, so Recall or Seam uses it up.
+    form: {
+      effects: [{ kind: 'plant', mark: 'thread', ms: 8000, lure: 9 }],
+    },
   },
   keen: {
     name: 'Keen edge',

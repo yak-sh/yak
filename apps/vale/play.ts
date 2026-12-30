@@ -200,6 +200,8 @@ export type Event =
     by: string
     at: Vec3
     from?: Vec3
+    /** where a dash or a run back that is under way will stop */
+    to?: Vec3
     yaw: number
   }
   /** an ability of mine lands over `r` metres about `at`, in `ms` */
@@ -1898,7 +1900,14 @@ export let game = (
             id,
             by: me,
             at: at(body, 0),
-            ...dashEffect && { from },
+            ...(dashEffect || dash) && { from },
+            ...dash && {
+              to: at({
+                x: body.x + dash.x * dash.left,
+                y: body.y,
+                z: body.z + dash.z * dash.left,
+              }, 0),
+            },
             yaw: body.yaw,
           })
         }
