@@ -80,6 +80,10 @@ export let branchStorage = (
     let plan = said ? host.plan(shape) : main.plan
     let { vocab, derived, searchable } = shape
     let loan = host.lend(id)
+    let status = derived['session.status']
+    let branchDerived = status
+      ? { ...derived, 'session.status': { ...status, whole: false } }
+      : derived
     let quiet = () =>
       effects(vocab, {
         write: () => Promise.reject(new Error('a branch runs no effects')),
@@ -94,6 +98,7 @@ export let branchStorage = (
           ...opened(shape, host.report),
           over: (layout) => shape.overFor(layout),
           history: history!,
+          derived: branchDerived,
           local: ['effect', 'effect_hour'],
           extend,
         }, mode),

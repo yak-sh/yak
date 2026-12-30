@@ -1795,7 +1795,25 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
       now: this.#now,
     })
     return {
-      ...doors(() => made.fx, saying),
+      ...doors(() => ({
+        look: made.fx.look,
+        door: (access) =>
+          made.fx.door({
+            ...access,
+            // Branch versions retain their shared identity. Remove the effect
+            // component rather than erasing the entity and its version history.
+            book: (rows, reader, below) =>
+              access.book(
+                rows.map((row) => {
+                  if (!row.$delete || !row.$was?.effect) return row
+                  let { $delete: _, ...patch } = row
+                  return { ...patch, effect: null }
+                }),
+                reader,
+                below,
+              ),
+          }),
+      }), saying),
       ...standDoor(() => ({
         stand: async (tool) => {
           if (tool != modelToolEid()) {
