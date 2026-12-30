@@ -131,11 +131,16 @@ export let requested = (
 ): Bundle => {
   let url = new URL(request.url)
   let ua = request.headers.get('user-agent')
+  // Deno's Unix-socket requests have an opaque origin. Keep their scheme
+  // and host, not the string 'null' or credentials from the original URL.
+  let origin = url.origin == 'null'
+    ? `${url.protocol}//${url.host}`
+    : url.origin
   return {
     entity: { eid: id },
     request: {
       method: request.method,
-      url: url.origin + (a.redact ? a.route ?? '/' : url.pathname),
+      url: origin + (a.redact ? a.route ?? '/' : url.pathname),
       ...a.route ? { route: a.route } : {},
       status: a.status,
       ms: a.ms,

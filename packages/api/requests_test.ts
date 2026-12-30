@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 // Request owners end before their reader closes; admitted writes keep going.
-import { equal, test } from '@yaks/testing'
-import { served } from './request.ts'
+import { equal, ok, test } from '@yaks/testing'
+import { requested, served } from './request.ts'
 import { cutOf, reads, requests } from './requests.ts'
 import { faults, refuse } from './refuse.ts'
 
@@ -78,6 +78,44 @@ test('a failure refuse answers under a watch is reported once, with its error', 
   equal(hosted.told, [hosted.error])
   let bare = await refused(false)
   equal(bare.told, [[bare.error, `GET /blob/x (request ${bare.id})`]])
+})
+
+test('a failure on a Unix socket reports the original error', async () => {
+  let request = new Request('http+unix://store/effects/write?private=value', {
+    method: 'POST',
+  })
+  let error = new Error('disk gone'), told: unknown[] = []
+  let remove = faults((e, where) => told.push([e, where]))
+  try {
+    let answer = await served(() => Promise.reject(error))(request)
+    let id = answer.headers.get('x-request-id')
+    equal(answer.status, 500)
+    ok(id)
+    equal(told, [[error, `POST /effects/write (request ${id})`]])
+  } finally {
+    remove()
+  }
+})
+
+test('a Unix socket request record keeps only the redacted address', () => {
+  let request = new Request(
+    'http+unix://user:password@store/secret/token?private=value#fragment',
+  )
+  equal(
+    requested('r1', request, {
+      status: 503,
+      ms: 2,
+      route: '/secret/*',
+      redact: true,
+    }).request,
+    {
+      method: 'GET',
+      url: 'http+unix://store/secret/*',
+      status: 503,
+      ms: 2,
+      route: '/secret/*',
+    },
+  )
 })
 
 let write = (() => {
