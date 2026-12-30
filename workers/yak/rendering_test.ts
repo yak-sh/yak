@@ -2317,11 +2317,7 @@ let holding = (answers: (time: number) => boolean) => {
   let p = page()
   let time = clock()
   let loads = 0
-  p.p.goto = async () => {
-    loads++
-    // Each ask waits on the build before it answers.
-    await time.advance(7_000)
-    let ready = answers(loads)
+  let load = (ready: boolean) => {
     let request = {
       url: () => 'https://x.invalid/site/~private/',
       isNavigationRequest: () => true,
@@ -2337,6 +2333,13 @@ let holding = (answers: (time: number) => boolean) => {
       headers: () => ready ? {} : { 'retry-after': '2' },
     })
     p.hear.get('domcontentloaded')?.(undefined)
+  }
+  p.p.goto = async () => {
+    loads++
+    // Each ask waits on the build before it answers.
+    await time.advance(7_000)
+    let ready = answers(loads)
+    load(ready)
     return { status: () => ready ? 200 : 202 }
   }
   // The wait between visits passes as soon as it is asked for.
@@ -2348,14 +2351,19 @@ let holding = (answers: (time: number) => boolean) => {
       return cancel
     },
   }
-  return { p, loads: () => loads, time: passing }
+  return { p, loads: () => loads, load, time: passing }
 }
 
-test('a preview of a page still being prepared loads it again and takes its steps on the page', async () => {
+let drafted = {
+  url: 'https://x.invalid/site/~private/',
+  view,
+  repeatable: true,
+}
+
+test('a preview of a draft still being built loads it again and takes its steps on the page', async () => {
   let { p, loads, time } = holding((load) => load > 1)
   let result = await render(bound(p.browsing, time), {
-    url: 'https://x.invalid/site/~private/',
-    view,
+    ...drafted,
     steps: [{ tap: '#map' }],
   })
   assertEquals([result.status, loads()], [200, 2])
@@ -2364,15 +2372,43 @@ test('a preview of a page still being prepared loads it again and takes its step
   assertEquals(p.released, ['session', 'session'])
 })
 
-test('a preview of a page that is never prepared ends, saying so, with no step taken', async () => {
+test('a preview whose open page reloads into the holding page starts again', async () => {
+  // Met at the picture, and once the picture is taken, while the page is read.
+  for (let late of [false, true]) {
+    let { p, loads, time, load } = holding(() => true)
+    let shoot = p.p.screenshot
+    p.p.screenshot = async (...args) => {
+      let image = await shoot(...args)
+      if (late && loads() == 1) {
+        load(false)
+        // The holding page refreshes into the app before the visit ends.
+        load(true)
+      }
+      return image
+    }
+    let find = p.p.waitForSelector
+    p.p.waitForSelector = (...args) => {
+      if (!late && loads() == 1) load(false)
+      return find(...args)
+    }
+    let result = await render(bound(p.browsing, time), {
+      ...drafted,
+      steps: [{ tap: '#map' }],
+    })
+    assertEquals([result.status, loads()], [200, 2])
+    assertEquals(p.released, ['session', 'session'])
+  }
+})
+
+test('a preview of a draft that is never built is refused, with no picture and no step taken', async () => {
   let { p, loads, time } = holding(() => false)
-  let result = await render(bound(p.browsing, time), {
-    url: 'https://x.invalid/site/~private/',
-    view,
-    steps: [{ tap: '#map' }],
-  })
-  assertEquals([result.status, loads()], [202, 4])
-  assertStringIncludes(result.errors.join('\n'), 'still being prepared')
+  await assertRejects(
+    () =>
+      render(bound(p.browsing, time), { ...drafted, steps: [{ tap: '#map' }] }),
+    Error,
+    'The draft was still being built',
+  )
+  assertEquals(loads(), 4)
   assertEquals(p.log.some((line) => line.includes('#map')), false)
 })
 

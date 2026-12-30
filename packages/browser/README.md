@@ -237,9 +237,10 @@ live page with.
 - `./render`: `render`, `seen` and `browseStream` ask the browser Worker behind
   the `BROWSER` binding for a page. `./visit` is that Worker's side, and what a
   visit and its steps are.
-- A preview whose page answers 202 with a `Retry-After`, as a draft's link does
-  while it builds, is loaded again for up to 30 seconds before any step runs.
-  One still not ready says so in its errors.
+- A draft's link answers 202 with a `Retry-After` while it builds. A preview
+  that meets that page, on its first load or when a write reloads the open page,
+  starts again from its first step for up to 30 seconds. One still not ready is
+  refused, so the holding page is never shown or checked as the app.
 - `./visit-wire` frames a visit's answer between the two, `./mockup` serves a
   directory of files as the page under check, and `./testing` has the page
   actions a test's fake browser needs.

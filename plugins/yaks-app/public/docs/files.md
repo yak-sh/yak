@@ -167,6 +167,13 @@ A preview link opened while its draft is still building shows a page that says
 so and tries again until the preview is ready. Scripts, stylesheets and other
 files that an open preview page loads during a build wait for that build.
 
+`app_preview` never returns that page as the app. If it meets it, when it opens
+the draft or because a file changed while it was looking, it starts again from
+its first step, for up to 30 seconds after it first met it. Steps that write to
+the draft's data can then run twice. A draft still building after that gets a
+refusal that says so, with no screenshot or page check: preview it again once
+nothing is changing its files.
+
 `app_preview` waits and retries browser allocation when the browser service is
 rate-limited. If the browser still cannot open within the preview's time limit,
 the preview returns `browser_timeout`; retry the preview.

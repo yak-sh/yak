@@ -1069,11 +1069,11 @@ export let previewTime = (visit: Visit, lab?: boolean): number =>
   (visit.scroll ? 2 * SCROLL_READ : 0)
 
 /** Allow time for the binding, opening a browser, and cleanup too, and for
- * the second visit a page that draws WebGL takes, and for a page that was
- * still being prepared. */
+ * the second visit a page that draws WebGL takes, and for one of them taken
+ * again because its draft was being built. */
 export let previewReply = (visit: Visit): number =>
   PREPARING + OPEN + previewTime(visit) + RELEASE +
-  OPEN + previewTime(visit, true) + RELEASE + 2_500
+  2 * (OPEN + previewTime(visit, true) + RELEASE) + 2_500
 
 // How long a push waits for DevTools to name the site's service workers.
 let REGISTERED = 2_000
@@ -1098,10 +1098,11 @@ let WEBGL_PROBE = `for (let Canvas of [HTMLCanvasElement, OffscreenCanvas]) {
 }`
 class NoWebGL extends Error {}
 
-// How long a preview goes on asking for a page that answers 202 with a
-// Retry-After: a draft's link while its build runs, as when a deploy lands
-// between the build app_preview waited for and the browser's request. The
-// visit that starts within it is given its whole time.
+// How long a preview goes on asking for a draft that answers 202 with a
+// Retry-After, from the first such answer: its link while a build runs. A
+// deploy can land between the build app_preview waited for and the browser's
+// request, and a write to the draft reloads the open page into the new build.
+// The visit that starts within it is given its whole time.
 let PREPARING = 30_000
 
 // The page is not there yet, and says to ask again in `after` ms.
@@ -1897,6 +1898,8 @@ type Loaded =
   >
   & {
     page: Page
+    /** Throws {@link Preparing} once a holding page has been seen. */
+    prepared: () => void
     traced?: Timing[]
     /** The document runs no script ({@link scriptless}). */
     inert: boolean
@@ -1921,12 +1924,12 @@ let navigating = (page: Page) => {
       loaded?: boolean
       status?: number
       inert?: boolean
-      retry?: number
     }
     | undefined
   let pending: PromiseWithResolvers<void> | undefined
   let drawn: ((status: number) => void) | undefined
   let inert = false
+  let retry: number | undefined
   let arrived = () => {
     pending?.resolve()
     pending = undefined
@@ -1948,7 +1951,7 @@ let navigating = (page: Page) => {
       let headers = response.headers?.() ?? {}
       main.inert = scriptless(headers['content-security-policy'])
       let after = Number(headers['retry-after'] || NaN)
-      if (main.status == 202 && after >= 0) main.retry = after * 1000
+      if (main.status == 202 && after >= 0) retry = after * 1000
       ready()
     }
   })
@@ -1966,9 +1969,10 @@ let navigating = (page: Page) => {
   return {
     pending: () => pending?.promise,
     status: () => main?.status,
-    /** How long the document said to wait before asking for it again, in ms,
-     * when it answered that it is not ready. */
-    retry: () => main?.retry,
+    /** How long a document said to wait before asking for it again, in ms,
+     * when one has answered that it is not ready. Kept once the holding page
+     * reloads into the app: what was seen until then may be of either. */
+    retry: () => retry,
     // A move that brought no document leaves the one before it.
     inert: () => main?.inert ?? inert,
     go: async (move: () => Promise<PageResponse | null>) => {
@@ -2026,10 +2030,9 @@ let loaded = async (
     screenshot,
     repeatable,
   }: Visit,
-  /** Whether the session is a lab one, whether to watch for a page refused
-   * WebGL, which ends this visit for one in a lab session, and the longest a
-   * page still being prepared may ask to be left, which ends it too. */
-  { lab, probe, patience }: { lab: boolean; probe: boolean; patience: number },
+  /** Whether the session is a lab one, and whether to watch for a page refused
+   * WebGL, which ends this visit for one in a lab session. */
+  { lab, probe }: { lab: boolean; probe: boolean },
   ms: number,
   time: Clock,
   report: (error: unknown) => void,
@@ -2047,6 +2050,15 @@ let loaded = async (
   waitingFor(stage)
   let finding: Finding | undefined
   let openingDocument = false
+  // A draft whose holding page came at any point ends the visit: its steps
+  // write to the draft's own branch, so they can be taken again.
+  let navigation: ReturnType<typeof navigating> | undefined
+  let unready = () =>
+    repeatable && audit !== false ? navigation?.retry() : undefined
+  let prepared = () => {
+    let after = unready()
+    if (after != null) throw new Preparing(after)
+  }
   let deadline = time.now() + ms
   let loading = bounded(
     time,
@@ -2141,14 +2153,14 @@ let loaded = async (
       if (files) await serveMockup(page, files, error)
       else if (html != null) await answered(page, html, error)
       signal.throwIfAborted()
-      let navigation = navigating(page)
+      let moves = navigation = navigating(page)
       waitingFor('waiting for the page to reach DOMContentLoaded')
       let status = 0
       let partial = false
       let path = sameOriginPath(origin, url) ?? '/'
       openingDocument = true
       try {
-        status = await navigation.go(() =>
+        status = await moves.go(() =>
           page.goto(url, {
             waitUntil: 'domcontentloaded',
             timeout: loadTime(lab),
@@ -2161,7 +2173,7 @@ let loaded = async (
           e.message ===
             `Navigation timeout of ${loadTime(lab)} ms exceeded`
         ) {
-          let response = navigation.status()
+          let response = moves.status()
           if (audit === false || response == null) {
             throw new NavigationTimeout(
               `The main document did not reach DOMContentLoaded within ${
@@ -2176,19 +2188,19 @@ let loaded = async (
       }
       openingDocument = false
       signal.throwIfAborted()
-      let unready = audit === false ? undefined : navigation.retry()
-      if (unready != null && unready <= patience) throw new Preparing(unready)
+      prepared()
       let ready = async () => {
         for (
-          let loading = navigation.pending();
+          let loading = moves.pending();
           loading;
-          loading = navigation.pending()
+          loading = moves.pending()
         ) {
           waitingFor('waiting for DOMContentLoaded after navigation')
           await loading
           signal.throwIfAborted()
         }
         signal.throwIfAborted()
+        prepared()
       }
       if (view.wait && !partial) {
         waitingFor(
@@ -2250,15 +2262,9 @@ let loaded = async (
       let filming = view.record
         ? await recording(await page.createCDPSession(), view)
         : undefined
-      let canAct = !partial && unready == null &&
+      let canAct = !partial &&
         (audit === false || status > 0 && status < 400)
-      if (unready != null) {
-        errors.push(
-          `The page was still being prepared (HTTP ${status}), so this is not the finished page. Preview it again.${
-            steps.length ? ' Browser steps did not run.' : ''
-          }`,
-        )
-      } else if (!canAct && steps.length) {
+      if (!canAct && steps.length) {
         errors.push(
           partial
             ? 'The document was still loading. Browser steps did not run.'
@@ -2298,7 +2304,7 @@ let loaded = async (
           waitingFor(`opening ${step.open}`)
           let address = new URL(step.open, url).href
           try {
-            status = await navigation.go(() =>
+            status = await moves.go(() =>
               page.goto(address, {
                 waitUntil: 'domcontentloaded',
                 timeout: loadTime(lab),
@@ -2396,7 +2402,7 @@ let loaded = async (
               return el
             },
             signal,
-            navigation.go,
+            moves.go,
           )
         } catch (e) {
           // What a step waits for may be what a refused WebGL never drew.
@@ -2421,7 +2427,7 @@ let loaded = async (
         }
       }
       signal.throwIfAborted()
-      if (!partial && audit !== false && navigation.pending()) {
+      if (!partial && audit !== false && moves.pending()) {
         // Leave time to capture the current document if a redirect stalls.
         try {
           await bounded(
@@ -2463,7 +2469,8 @@ let loaded = async (
       }
       return {
         page,
-        inert: navigation.inert(),
+        prepared,
+        inert: moves.inert(),
         image: screens ? '' : image,
         shots,
         console,
@@ -2519,6 +2526,8 @@ let loaded = async (
   try {
     return await loading
   } catch (e) {
+    // The holding page is why the step or read failed.
+    prepared()
     if (
       finding &&
       (e instanceof BrowserTimeout || e instanceof ElementWaitExpired)
@@ -2591,10 +2600,10 @@ export let capture = async (
         browserTiming.opening += time.now() - began
         let pageAt = time.now()
         await screens?.reset()
-        let { page, inert, traced = [], ...shot } = await loaded(
+        let { page, prepared, inert, traced = [], ...shot } = await loaded(
           browser,
           visit,
-          { lab, probe, patience: start + PREPARING - time.now() },
+          { lab, probe },
           Math.min(render, left()),
           time,
           report,
@@ -2628,6 +2637,7 @@ export let capture = async (
           inert,
         )
         browserTiming.diagnostics += time.now() - readingAt
+        prepared()
         return {
           ...shot,
           // Chrome says the same of the browser's own scripts and the page's.
@@ -2661,14 +2671,22 @@ export let capture = async (
       return await attempt(Math.min(end, time.now() + OPEN))
     }
   }
-  // The visit again, in a fresh session with its whole time, for as long as the
-  // page says it is still being prepared. None of its steps have run.
+  // The visit again from its start, in a fresh session with its whole time, for
+  // as long as the draft is being built. The holding page is never the answer.
+  let unready: number | undefined
   let prepared: typeof visited = async (lab, probe) => {
     while (true) {
       try {
         return await visited(lab, probe)
       } catch (e) {
         if (!(e instanceof Preparing)) throw e
+        unready ??= time.now()
+        if (time.now() + e.after - unready > PREPARING) {
+          throw waitExpired(
+            'The draft was still being built when this preview gave up, so there is no screenshot or page check.',
+            'Preview it again in a minute, once nothing is changing its files.',
+          )
+        }
         await sleep(e.after, undefined, time)
       }
     }
