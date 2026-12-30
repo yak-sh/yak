@@ -41,7 +41,9 @@ let start = (kind: string, item: Thing): Drawing => {
   if (had?.item == item) return had
   let entry: Drawing = { item, url: had?.url }
   drawn.set(kind, entry)
-  let drawing = workerFailed ? onPage(item) : painted(item).catch((error) => {
+  // An opaque-origin preview cannot start a same-origin module worker.
+  // Use the existing canvas painter without first trying a blocked worker.
+  let drawing = workerFailed || self.origin == 'null' ? onPage(item) : painted(item).catch((error) => {
     if (!workerFailed) reportError(error)
     workerFailed = true
     return onPage(item)

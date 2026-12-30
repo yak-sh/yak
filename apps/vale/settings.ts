@@ -20,8 +20,9 @@ export type Kept = {
     effects: number
     voice: number
   }
-  /** `voxel` is absent until the player picks one */
-  graphics: { frames: number; voxel?: number }
+  /** `voxel` is absent until the player picks one; `look` is 'willow' for
+   * Willow Row (willow-row.ts), and anything else the look everyone has */
+  graphics: { frames: number; voxel?: number; look?: string }
 }
 type Kind = keyof Kept
 

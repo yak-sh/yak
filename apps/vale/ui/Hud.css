@@ -157,6 +157,42 @@
   }
 }
 
+/* What the world costs this device, beside the tray's button that shows it. */
+.Hud_Gauge {
+  position: absolute;
+  top: calc(var(--safe-t) + 8rem);
+  left: var(--safe-l);
+  padding: 0.5rem 0.8rem;
+  border-radius: var(--radius-small);
+  background: var(--glass);
+  box-shadow: var(--flat);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* Willow Row's dialogue: dark carved wood edged in gold (willow-row.ts). */
+.Hud-willow > .Talk {
+  --ink: #fff1cf;
+  --muted: #d5cba6;
+  --paper: #1b3127;
+  --glass: linear-gradient(#142a21, #20382f 60%, #12241c);
+  --rim: #c99a55;
+  --flat: 0 0 0 2px #46301b, 0 0 0 5px #d6a75f, 0 0 0 7px #46301b,
+    0 10px 24px rgba(10, 20, 12, 0.45);
+  color: var(--ink);
+
+  & > .Talk_Who {
+    color: #fff1cf;
+  }
+}
+
 /* The toasts, newest last (@yaks/ui Toast): each comes up into its place,
    and rises as it fades away. */
 .Hud_Toasts {

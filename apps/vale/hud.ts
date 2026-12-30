@@ -830,6 +830,28 @@ export let hud = (
     /** the strike and the abilities' pads, for the action bar (bar.ts) */
     acts: [pads.querySelector<HTMLElement>('.Pad-strike')!, ...abilities],
     toast,
+    /** a button in the tray that shows what `read` says, a line each, until
+     * it is pressed again */
+    gauge: (read: () => string[]) => {
+      let box = el('Hud_Gauge', 'output')
+      box.hidden = true
+      root.append(box)
+      let timer: ReturnType<typeof setInterval> | undefined
+      let say = () => box.textContent = read().join('\n')
+      let o = tray('gauge', 'activity', {
+        name: 'Performance',
+        key: '',
+        says: 'Frame times, and the memory the world takes.',
+      }, () => {
+        box.hidden = !box.hidden
+        marked(o, { selected: !box.hidden })
+        clearInterval(timer)
+        if (box.hidden) return
+        say()
+        timer = setInterval(say, 750)
+      })
+      drawTray()
+    },
     /** someone's words, or none */
     talk: (t: Talk | null, answers: Answers = {}) => {
       shown(!!t)

@@ -71,6 +71,8 @@ import type { ControlsState } from '@yaks/game/controls'
 import { loading } from '@yaks/game/loading'
 import { idb } from '@yaks/client'
 import { preferences } from './settings.ts'
+import { rooted } from './willow-row.ts'
+import { meter, shapeBytes } from '@yaks/stage/meter'
 import { nodes } from './nodes.ts'
 import { friendlyKey, interaction, prompted, workTarget } from './interact.ts'
 import { type Board, noticeboard, notices } from './notices.ts'
@@ -234,13 +236,26 @@ let VOX = [
   prefs.get('graphics').voxel ?? 0,
 ].find((n) => n >= 0.125 && n <= 2 && Number.isInteger(CHUNK / n)) ?? VOXEL
 let v = vale(VOX)
+// Willow Row (willow-row.ts) is on for whoever opened `?look=willow`, on every
+// visit after, until they open `?look=plain`.
+let asked = new URLSearchParams(location.search).get('look')
+let chosen = asked == 'willow' || asked == 'plain' ? asked : undefined
+if (chosen && chosen != prefs.get('graphics').look) {
+  void prefs.set('graphics', { look: chosen })
+}
+let fine = (chosen ?? prefs.get('graphics').look) == 'willow'
 // Kick off the actual spawn terrain before building the HUD and other panels.
 let hearth = (): Spot => hearthOf(HOME) ?? arriveOf(HOME)
-let w = world(v, {
-  capacity,
-  chunk: (ci, ck, lod) => meshed(VOX * COARSER[lod], ci, ck, lod == 0),
-  template,
-}, phone)
+let w = world(
+  v,
+  {
+    capacity,
+    chunk: (ci, ck, lod) => meshed(VOX * COARSER[lod], ci, ck, lod == 0),
+    template,
+  },
+  phone,
+  fine,
+)
 redraw = (affects, kinds) => w.refresh(affects, kinds)
 depth(camera, w.fog)
 if (phone) w.sun.shadow.mapSize.set(1024, 1024)
@@ -264,7 +279,10 @@ if (link.searchParams.has(LINK)) {
 }
 let g = game(net, folk.at)
 let toil = working(net)
-let walking = withoutSpent(v, (p) => toil.spent(p, net.now()))
+let walking = withoutSpent(
+  fine ? rooted(v) : v,
+  (p) => toil.spent(p, net.now()),
+)
 let helper = companion(net)
 let typing = false
 // The keyboard is someone else's while a name or a line is written, or while
@@ -293,6 +311,26 @@ let hands = listen(canvas, glass, elsewhere, {
   },
 })
 let h = hud(glass, hands.press, elsewhere, uiState)
+// What the look costs this device, one tap away in the tray.
+let frames = meter(), painted = 0
+if (fine) {
+  glass.classList.add('Hud-willow')
+  document.addEventListener('visibilitychange', () => {
+    frames.clear()
+    painted = 0
+  })
+  h.gauge(() => {
+    let p = frames.read()
+    return p
+      ? [
+        `${p.fps.toFixed(1)} fps`,
+        `${p.mean.toFixed(1)} ms a frame`,
+        `95% under ${p.slow.toFixed(1)} ms`,
+        `${(shapeBytes(w.scene) / 1e6).toFixed(1)} MB of shapes`,
+      ]
+      : ['Measuring…']
+  })
+}
 let marks = overlay(h.layer, camera, h.under)
 let chat = chatbox(
   glass,
@@ -1412,6 +1450,10 @@ let loop = frameLoop((t, dt, elapsed) => {
   marks.tick()
   if (paint(t, playing ? frameRate : 30)) {
     renderer.render(w.scene, camera)
+    if (fine) {
+      if (painted) frames.frame(t - painted)
+      painted = t
+    }
     if (playing && firstFrame && !firstPaint) {
       firstPaint = true
       performance.mark('mossvale:first-play-paint')

@@ -2007,6 +2007,10 @@
         "voxel": {
           "type": "number",
           "description": "The edge of the ground's voxels, in metres; absent until the player picks one."
+        },
+        "look": {
+          "type": "string",
+          "description": "The look the world is drawn in: willow for Willow Row; absent or plain for the one everyone has."
         }
       }
     },

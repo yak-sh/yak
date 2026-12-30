@@ -33,7 +33,17 @@ import { lerp } from '@yaks/game'
 import { blend } from './regions.ts'
 import type { Cut } from './solid.ts'
 import { canopies, cutaway } from './stand.ts'
-import { cut, CUTS, geometry, night, sight, soft } from '@yaks/voxel/three'
+import {
+  breeze,
+  cut,
+  CUTS,
+  geometry,
+  leaves,
+  night,
+  sight,
+  soft,
+} from '@yaks/voxel/three'
+import { willowRow } from './willow-row.ts'
 import { day } from './day.ts'
 import { streamer } from '@yaks/voxel/stream'
 import {
@@ -100,6 +110,11 @@ export type World = {
   /** let the GPU go of everything the world drew */
   dispose: () => void
 }
+
+// The willow square's air, its walls' warmth and its sun (willow-row.ts).
+let MIST = new THREE.Color(0x9fd0d6)
+let WARM = new THREE.Color(0xf6e2b4)
+let GOLD = new THREE.Color(0xffc772)
 
 // How near a chunk's middle must be for its flowers and grass to be drawn.
 let NEAR = 52
@@ -168,7 +183,12 @@ void main() {
 
 /** Build the world's scene, its chunks meshed by `mesh` as the focus comes
  * near them; the ground they were grown from kept in `v`, the page's own. */
-export let world = (v: Vale, mesh: Mesher, phone = false): World => {
+export let world = (
+  v: Vale,
+  mesh: Mesher,
+  phone = false,
+  fine = false,
+): World => {
   let scene = new THREE.Scene()
   // The look of the region the focus is in, blended with the next near a
   // border (`looks`): its haze, its water, the colour its sky leans to, and
@@ -180,7 +200,12 @@ export let world = (v: Vale, mesh: Mesher, phone = false): World => {
   // cast shadows, and the flowers and grass, which are drawn only at the
   // finest detail and only near the player; and what glows in it at dusk.
   // Past the fog, nothing is drawn.
-  let ground = soft({ speckle: 0.1, see: true })
+  let ground = soft({
+    speckle: fine ? 0.2 : 0.1,
+    see: true,
+    dapple: fine,
+  })
+  let row = fine ? willowRow(scene, v, phone) : null
   let caveRoof = soft({ speckle: 0.1, see: true })
   type Render = {
     buildings: ReturnType<typeof instances>
@@ -443,13 +468,19 @@ export let world = (v: Vale, mesh: Mesher, phone = false): World => {
   let looks = () => {
     let b = blend(focus.x, focus.z)
     let la = levelOf(b.a)?.look ?? {}, lb = levelOf(b.b)?.look ?? la
+    let under = row?.under(focus.x, focus.z) ?? 0
     let haze = lerp(lb.haze ?? 1, la.haze ?? 1, b.t)
+    haze = lerp(haze, Math.max(haze, phone ? 1.25 : 1.9), under)
     sky.haze(phone ? Math.max(1, haze) : haze)
     leans.set(lb.sky ?? 0xffffff).lerp(
       new THREE.Color(la.sky ?? 0xffffff),
       b.t,
     )
     lean = lerp(lb.tint ?? 0, la.tint ?? 0, b.t)
+    // Under the willow the air is cool and the sun through it warm.
+    leans.lerp(MIST, under)
+    lean = lerp(lean, 0.45, under)
+    ground.color.setRGB(1, 1, 1).lerp(WARM, under)
     let wa = paletteOf(levelOf(b.a) ?? LEVELS.mossvale).water
     let wb = paletteOf(levelOf(b.b) ?? LEVELS.mossvale).water
     ;(['deep', 'shallow', 'sheen'] as const).forEach((u, i) =>
@@ -498,16 +529,16 @@ export let world = (v: Vale, mesh: Mesher, phone = false): World => {
         f.k = Math.min(1, Math.max(0, f.k + (on ? dt : -dt) * 5))
         if (!on && !f.k) fades.delete(id)
       }
-      cut(
-        ground,
-        [...fades.values()].sort((a, b) => b.k - a.k).slice(0, CUTS).map((
+      let boxes = [...fades.values()].sort((a, b) => b.k - a.k).slice(0, CUTS)
+        .map((
           { cut: { box, from, top }, k },
         ) => ({
-          lo: [box[0], from, box[1]],
-          hi: [box[2], top, box[3]],
+          lo: [box[0], from, box[1]] as Vec,
+          hi: [box[2], top, box[3]] as Vec,
           fade: k,
-        })),
-      )
+        }))
+      cut(ground, boxes)
+      row?.see(from, feet, tall, foes, boxes)
     },
     swing: (near, dt) => {
       for (let d of chunks.drawn()) d.doors.swing(near, dt)
@@ -519,9 +550,11 @@ export let world = (v: Vale, mesh: Mesher, phone = false): World => {
     refresh: (affects, kinds) => {
       if (gone) return
       if (affects) {
+        row?.refresh()
         render.buildings.invalidate(kinds ?? new Set())
         chunks.refresh((ci, ck, d) => affects(ci, ck, d?.regions))
       } else {
+        row?.refresh()
         let old = render
         render = makeRender()
         retire(old)
@@ -531,6 +564,7 @@ export let world = (v: Vale, mesh: Mesher, phone = false): World => {
     dispose: () => {
       if (gone) return
       gone = true
+      row?.dispose()
       chunks.dispose()
       sky.dispose()
       render.hanging.dispose()
@@ -561,8 +595,19 @@ export let world = (v: Vale, mesh: Mesher, phone = false): World => {
         color: leans,
         k: lean,
       })
+      if (row) {
+        let under = row.under(focus.x, focus.z) * (1 - dark)
+        sky.sun.color.lerp(GOLD, under * 0.6)
+        sky.sun.intensity *= 1 + under * 0.35
+      }
       night(ground, dark)
       night(caveRoof, dark)
+      if (row) {
+        row.tick(t, focus, dark)
+        let crown = row.crown()
+        breeze(ground, t)
+        leaves(ground, crown?.at ?? [0, 0], crown?.reach ?? 0, crown ? 0.85 : 0)
+      }
       // Lamps unlit by day are left undrawn.
       for (let c of chunks.drawn()) {
         for (let l of c.lamps) {
