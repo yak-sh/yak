@@ -130,6 +130,7 @@ never writes its own scrolling, draft keeping or Enter handling:
 | a modal with its own address, closed by Back                       | `navigable` from `@yaks/ui/navigable`                   |
 | several values picked by typing                                    | `TokenPicker` from `@yaks/ux/token-picker`              |
 | files dropped, picked or pasted, uploaded with resume              | [`bindUploads`](./files.md#uploading-files-from-a-page) |
+| a person signed in where they are, by a code sent to them          | `SignIn`, given the `door` it calls                     |
 
 The
 [@yaks/ux behavior lookup](https://github.com/yak-sh/yak/blob/main/packages/ux/README.md#behavior-lookup)
