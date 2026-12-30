@@ -72,6 +72,8 @@ import { handler } from './kernel.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
 import { answering, ask, remade, type Remake } from './remake.ts'
+import { releaseHost } from './release-host.ts'
+import { recompileRelease } from '@yaks/release/app-rerelease'
 import { effects as releasing } from '@yaks/release/effects'
 import type { Ended } from '@yaks/workerd/ended'
 import { drawn, fenced, unfenced } from '@yaks/release/release-record'
@@ -2048,6 +2050,48 @@ test('a hashed page refreshes once when its toolkit moves on, and one importing 
   assertStringIncludes(await mapped(), file)
   assertEquals((await app())!.version, 1)
   assertEquals(await s.seconds(), paid)
+})
+
+test('a live version made again serves its first page packed', async () => {
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+    ESBUILD: {
+      fetch: async (req: Request) => {
+        let { roots } = (await req.json()).pack
+        return Response.json({
+          entries: Object.fromEntries(
+            roots.map((root: string) => [root, 'pack-0.js']),
+          ),
+          files: { 'pack-0.js': 'export {}' },
+          links: { 'pack-0.js': [] },
+        }, { headers: packer })
+      },
+      strip,
+      compiled,
+    },
+  } as Partial<Env>)
+  // One of the page's two scripts is its partial's.
+  let script = (name: string) =>
+    `<script type="module" src="../${name}.ts"></script>`
+  await s.write({
+    'index.html': '<h1>Cookbook</h1>',
+    'menu/index.html': '<head></head><template data-include="app"></template>' +
+      script('menu'),
+    '_partials/app.html': script('main'),
+    'main.ts': 'let m: number = 1',
+    'menu.ts': 'let n: number = 2',
+  })
+  await s.tool('app_deploy')
+  let space = (await s.dir.space('ada'))!
+  await recompileRelease(
+    releaseHost({ env: s.env, dir: s.dir, person: ADA }),
+    space,
+    (await s.dir.app(space, 'cookbook'))!,
+  )
+  assertStringIncludes(
+    (await s.served('menu/')).body,
+    'src="/cookbook/pack-0.js?v=',
+  )
 })
 
 test('a copy keeps the toolkit its publication was compiled with', async () => {

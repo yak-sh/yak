@@ -64,9 +64,9 @@ export type PagePacks = (
 
 /** A host's pages' packs, as one process remembers them: each record read
  * once (a record never changes), and a page whose pack is not kept yet
- * loads its modules while `start` makes one behind it (`hold`), asked again
- * no sooner than `again` after, by when a pack begun anywhere is usually
- * kept.
+ * loads its modules while `start` makes one behind it (`hold`), started again
+ * no sooner than `again` after. Each page until then still looks for the
+ * record, which another process may have kept.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -105,6 +105,11 @@ export type PagePacks = (
  * let look = () => none(['main.ts'], { 'main.ts': a }, missing)
  * assertEquals(await Promise.all([look(), look()]), [null, null])
  * assertEquals(starts, 1)
+ * // One another process keeps meanwhile is the next page's.
+ * let found = { ...missing, read: async () => ({ refused: 'elsewhere' }) }
+ * assertEquals(await none(['main.ts'], { 'main.ts': a }, found), {
+ *   refused: 'elsewhere',
+ * })
  * ```
  */
 export let pagePacks = (again = 30_000, most = 512): PagePacks => {
@@ -134,10 +139,8 @@ export let pagePacks = (again = 30_000, most = 512): PagePacks => {
     let key = await packKey(roots, assets)
     let kept = packs.get(key)
     if (kept) return kept
-    let began = asked.get(key)
-    if (began != null && Date.now() - began < again) return null
     // Each request reads for itself: a Worker's request can't wait on another's
-    // read, and only a pack found missing holds the next ones off.
+    // read, and a pack this process found missing may be kept by now.
     let got = await how.read(key)
     if (got) {
       keep(key, got)
@@ -145,7 +148,7 @@ export let pagePacks = (again = 30_000, most = 512): PagePacks => {
     }
     // Another request may have started it, or finished it, during the read.
     if (packs.has(key)) return packs.get(key)!
-    began = asked.get(key)
+    let began = asked.get(key)
     if (began != null && Date.now() - began < again) return null
     asked.set(key, Date.now())
     bounded(asked)

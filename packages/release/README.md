@@ -153,7 +153,9 @@ pin every package it names loads its scripts as written, as does one naming a
 writes. An npm package's own files (its home under `__packages/`) are not served
 here. A page's own modules are packed (`packFor`) the first time the page is
 asked for, which it waits for, and it loads the pack from then on; on yaks.app
-the page loads its modules until the pack made behind it is kept.
+the page of a new release loads its modules until the pack made behind it is
+kept. A live version made again (`recompileRelease`) has its pages packed before
+it goes live, so its visitors go from one pack to the next.
 
 ```ts
 import { release } from '@yaks/release/released'

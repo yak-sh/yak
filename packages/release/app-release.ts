@@ -10,7 +10,13 @@ import { bindings } from '@yaks/directory/app-bindings'
 import { commandsOf } from '@yaks/connector/app-commands'
 import { type Compiled, hashing } from '@yaks/esbuild/app-compiler'
 import { maker } from '@yaks/esbuild/compiler-toolkit'
-import { type compiled, hashedRelease, leftover } from '@yaks/release/compiler'
+import {
+  type compiled,
+  hashedRelease,
+  leftover,
+  packedPages,
+} from '@yaks/release/compiler'
+import { pagesPacked } from '@yaks/serving/page-packs'
 import {
   gated,
   type OnFail,
@@ -808,7 +814,10 @@ let published = async (
   // nothing selects it until `record` moves the pointers, so it goes to the
   // bucket now, beside everything below rather than after it (T-124005). The
   // release it replaces is the one serving now, whose assets it no longer
-  // serves are kept for the pages open on it (release.ts `departed`).
+  // serves are kept for the pages open on it (release.ts `departed`). A live
+  // version made again replaces one whose pages are packed, and its modules
+  // name other packs, so those are made before it goes live: its next visitor
+  // would load every module on its own.
   let snapshot = c.time(
     'snapshot',
     () =>
@@ -817,6 +826,20 @@ let published = async (
         standing.source,
         undefined,
         hashed ?? undefined,
+        recompile && hashed
+          ? (assets) =>
+            pagesPacked(
+              host.compiler,
+              release,
+              parsed.config,
+              keys,
+              bytesAt,
+              assets,
+              packedPages,
+              (stage, work, of) =>
+                c.time(stage, work, of ? () => JSON.stringify(of) : undefined),
+            )
+          : undefined,
       ),
   )
   snapshot.catch(() => {})
