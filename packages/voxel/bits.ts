@@ -380,3 +380,98 @@ export let reeds = (
       bend: tall * .1,
     }
   })
+
+let carving = (at: Vec, size: Vec, hex: number, tilt = 0): Bit => ({
+  at,
+  size,
+  hex,
+  turn: [0, 0, tilt],
+})
+
+// Both surrounds stand at the bottom centre of the opening, facing +z.
+// Keep the full rectangular passage clear, even under the spring of the arch.
+export let portal = (
+  wide: number,
+  tall: number,
+  timber: number,
+  stone: number,
+): Bit[] => {
+  let half = wide / 2, span = half + .13, rise = Math.min(.38, span * .38)
+  let bits = [carving([0, tall + .083, .068], [wide + .54, .166, .159], timber)]
+  for (let a of [-1, 1]) {
+    let x = a * span
+    bits.push(
+      carving([x, tall / 2, .05], [.21, tall, .14], timber),
+      carving([x, tall / 2, .129], [.084, tall, .036], tinted(timber, 1.32)),
+      carving([x, .145, .09], [.255, .29, .22], stone),
+      carving([x, .32, .109], [.252, .06, .242], tinted(stone, 1.18)),
+      carving([x, tall - .057, .099], [.255, .114, .232], stone),
+      carving([x, tall - .172, .15], [.108, .108, .05], 0xf0ad53, Math.PI / 4),
+    )
+  }
+  let n = Math.min(8, Math.ceil(span / .24)), step = span / (n + .5)
+  for (let i = -n; i <= n; i++) {
+    let t = i * step / span, slope = -2 * rise * t / span
+    bits.push(
+      carving(
+        [t * span, tall + .137 + rise * (1 - t * t), .132],
+        [step * Math.hypot(1, slope) * .965, i ? .204 : .297, i ? .164 : .23],
+        tinted(stone, i ? 1 - .09 * (Math.abs(i) % 3) : 1.22),
+        Math.atan(slope),
+      ),
+    )
+  }
+  return bits
+}
+
+export let casement = (
+  wide: number,
+  tall: number,
+  timber: number,
+  trim: number,
+  r: Roll,
+): Bit[] => {
+  let bits = [
+    carving([0, tall + .064, .07], [wide + .34, .128, .16], timber),
+    carving([0, -.156, .261], [wide + .27, .175, .139], timber),
+    carving([0, -.088, .32], [wide + .31, .049, .067], tinted(trim, 1.36)),
+  ]
+  for (let a of [-1, 1]) {
+    let x = a * (wide / 2 + .25)
+    for (let i of [-1, 0, 1]) {
+      bits.push(
+        carving(
+          [x + i * .155, tall / 2, .255],
+          [.148, tall, .055],
+          vary(r, trim),
+        ),
+      )
+    }
+    for (let y of [.16, .84]) {
+      bits.push(
+        carving([x, tall * y, .298], [.49, .082, .055], timber),
+        carving([x - a * .16, tall * y, .339], [.05, .05, .033], 0xe8ab59),
+      )
+    }
+    let run = Math.min(.35, tall * .52)
+    bits.push(
+      carving(
+        [x, tall / 2, .295],
+        [.063, Math.hypot(run, tall * .68), .051],
+        tinted(timber, 1.28),
+        a * Math.atan(run / (tall * .68)),
+      ),
+    )
+  }
+  let n = Math.min(8, Math.ceil(wide / .23)),
+    bloom = pick(r, [0xff6858, 0xffaf45, 0xe94f89])
+  for (let i = 0; i < n; i++) {
+    let x = wide * ((i + .5) / n - .5), y = .018 + r() * .114
+    bits.push(
+      ...tuft(r, [x, .008, .279], .206, [0x578446, 0x86b646, 0xb5cd50], 3),
+      carving([x, y, .335], [.113, .098, .103], vary(r, bloom), r()),
+      carving([x, y + .024, .391], [.046, .046, .036], 0xffef95),
+    )
+  }
+  return bits
+}
