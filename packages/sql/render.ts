@@ -1449,9 +1449,13 @@ let named = (
     if (p.kind != 'name' || p.text != d.name) continue
     let before = t[k - 1], after = t[k + 1]
     if (isColumn(t, k)) continue
-    // Its own body naming it is a recursion.
-    if (k < d.to) return undefined
     if (after?.kind == 'other' && after.text == '.') continue
+    // Its own body naming it is a recursion, unless it only calls a source of
+    // its own by that name.
+    if (k < d.to) {
+      if (before.kind == 'word' && before.text == 'as') continue
+      return undefined
+    }
     let source = before.kind == 'word' &&
       (before.text == 'from' || before.text == 'join')
     if (source && after?.kind != 'open') {

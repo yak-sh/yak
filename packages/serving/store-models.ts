@@ -280,6 +280,10 @@ export let storeModelsOf = <E extends InferenceEnv>(
         outside: outside(env.CLOCK),
         scope: async () => {
           let found = await place()
+          return found ? blobPrefix(found.space, found.app) : undefined
+        },
+        photos: async () => {
+          let found = await place()
           return found ? referencePrefix(found.space, found.app) : undefined
         },
       }),

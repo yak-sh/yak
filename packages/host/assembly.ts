@@ -835,7 +835,7 @@ export let assemble = (
         observed.effects(by, true)
       }
       // A process that runs no effects still rings the workers its machine lends
-      // for what its commits owe. A branch owes no runs, so it rings nobody.
+      // for what its commits owe. A branch rings only those lent it (`staffing`).
       if (
         Object.values(staff).some((names) => names.length) &&
         (!binding.unobserved || binding.staffing) && (effecting || host.workers)

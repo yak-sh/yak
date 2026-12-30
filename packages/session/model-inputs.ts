@@ -35,6 +35,9 @@ type Source = {
   /** what a call to the image codec is made with */
   outside?: Outside
   scope: () => Promise<string | undefined>
+  /** where private order photos are kept, when not in `scope`: a draft keeps
+   * its own */
+  photos?: () => Promise<string | undefined>
 }
 
 // The largest original read. What a request holds of them is their cost
@@ -165,6 +168,7 @@ export let modelInputs =
     let reads = await modelReads(current.model, current.name)
     let scope = await at.scope()
     if (!scope || !at.blobs) throw new Error('This app has no blob store')
+    let photos = await at.photos?.() ?? scope
     let rows = await at.graph.get(
       wanted.map((row) =>
         String(
@@ -187,8 +191,13 @@ export let modelInputs =
     // Reserve room for every image that can't be made smaller, even last.
     let share = spare / Math.max(1, inputs.length - fixed.length)
     let used = 0
-    for (let { entry, label, id, artifact, scalable } of inputs) {
-      let bytes = await original(at.blobs, scope, id, artifact)
+    for (let { entry, label, id, artifact, photo, scalable } of inputs) {
+      let bytes = await original(
+        at.blobs,
+        photo ? photos : scope,
+        id,
+        artifact,
+      )
       let fit: number | undefined
       if (!bytes) {
         throw new Refused('Reference image is unavailable in this app')

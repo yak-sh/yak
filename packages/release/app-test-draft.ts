@@ -2,7 +2,7 @@
 // branch: made-up people holding the app's roles, the doors its worker reaches
 // as each of them, and a made-up letter its immediate builders answer. The
 // worker itself runs in the test's isolate (app-tests.ts `testProgram`), which
-// has no network, so all it reaches is here. A branch runs no effects, so
+// has no network, so all it reaches is here. This branch is lent no workers, so
 // nothing is sent, and uploaded bytes are held in memory and end with the run.
 import { type Accepts, type Blobs, memoryBlobs, mimeOf } from '@yaks/blob'
 import { routes } from '@yaks/blob/routes'

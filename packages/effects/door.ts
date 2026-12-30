@@ -650,7 +650,7 @@ let booked = async (request: Request, graph: Access) => {
   return told(await graph.book(decode(graph.vocab, bundles)))
 }
 
-/** The reads alone, for a graph that owes no runs, such as a branch's: served,
+/** The reads alone, for a graph that owes no runs, such as a branch lent no workers: served,
  * like {@link doors}, only to requests the host trusts. */
 export let readDoors: Record<
   string,

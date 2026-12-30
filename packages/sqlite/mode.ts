@@ -27,6 +27,7 @@ import {
   as,
   type Cte,
   type Derived,
+  type DerivedScope,
   type Driver,
   lit,
   render,
@@ -91,6 +92,38 @@ let relations = (
     s.t == 'create view' ? [{ name: s.name, materialized: false, q: s.q }] : []
   ),
 ]
+
+// A mode reads no archetypes, so each derived property is told they are masked
+// and reads the component tables an archetype stands in for. One registry is
+// made for each it is given: the statements compiled for it are kept by it.
+let shapelessly = new WeakMap<Derived, Derived>()
+let shapeless = (derived: Derived): Derived => {
+  let made = shapelessly.get(derived)
+  if (made) return made
+  let masked = (scope?: DerivedScope): DerivedScope => ({
+    masked: [...scope?.masked ?? [], 'archetype'],
+  })
+  made = Object.fromEntries(
+    Object.entries(derived).map(([path, prop]) => [
+      path,
+      {
+        ...prop,
+        expr: (owner, scope) => prop.expr(owner, masked(scope)),
+        ...prop.select
+          ? { select: (values, scope) => prop.select!(values, masked(scope)) }
+          : {},
+        ...prop.test
+          ? {
+            test: (owner, values, scope) =>
+              prop.test!(owner, values, masked(scope)),
+          }
+          : {},
+      } satisfies Derived[string],
+    ]),
+  )
+  shapelessly.set(derived, made)
+  return made
+}
 
 // The components `mode` reads as a compound (./history.ts `seen`): on a
 // branch, each one keeping no versions.
@@ -203,7 +236,8 @@ export let moded = (
   mode: Mode,
 ): Store => {
   vocab = bindStorage(driver, vocab)
-  let derived = base.derived ?? {}
+  let derived = shapeless(base.derived ?? {})
+  base = { ...base, derived }
   // A first write on any connection raises tables (./raise.ts), so what the
   // mode reads is worked out again where the schema has moved.
   let at: number | undefined, known: Cte[] = []

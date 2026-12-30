@@ -476,6 +476,13 @@ test('a statement past SQLite’s cursor limit returns its rows after expanding 
   }
 })
 
+test('a relation whose body calls a source by its own name is written out past the depth', () => {
+  let sql = 'with "page" as not materialized (select "id" from "item" ' +
+    'as "page" where 0) select 1 from "page" join ' +
+    Array.from({ length: DEPTH }, (_, i) => `"t${i}"`).join(' join ')
+  equal(render(raw(sql), VARIABLES, DEPTH).sql.includes('with'), false)
+})
+
 test('a recursive relation past the depth stays as it was written', () => {
   let sql = 'with recursive "up"("id") as (select 1 union all select "id" ' +
     'from "up" join ' +

@@ -6,7 +6,7 @@ import { sha256 } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { referenceProbe } from '@yaks/selling/reference-probe'
 import { equal, test } from '@yaks/testing'
-import { blobPrefix } from '@yaks/blob/blob-prefix'
+import { blobPrefix, referencePrefix } from '@yaks/blob/blob-prefix'
 import { app, space } from '../../packages/directory/testing.ts'
 import type { Images } from './env.ts'
 import { modelInputs, reread } from '@yaks/session/model-inputs'
@@ -127,4 +127,48 @@ test('each input is read again from its source as it was sent, until its origina
     Error,
     'unavailable',
   )
+})
+
+test("a draft's model reads its own photos beside the app's shared artwork", async () => {
+  let photos = referencePrefix(context.space, { ...context.app, branch: 7 })
+  let draft = referenceProbe(photos)
+  let { attachment } = await uploading(async (path, init) =>
+    (await draft.fetch(
+      '/pay/references/' + sha256('draft') + '/' + path,
+      init,
+    )).json()
+  )(new Blob([photo], { type: 'image/png' }), { parts: true })
+  await objectBlobs(draft.bucket, scope).put(address, art)
+  let model = Object.assign(() => Promise.reject(), {
+    reads: { 'image/png': 1024 },
+  })
+  privateImages({
+    provider: identityEid('provider', ['openai']),
+    model,
+    name: 'vision',
+  })
+  let rows = [address, attachment].map((artifact) => ({
+    entity: { eid: artifact },
+    attachment: { artifact, audience: 'model' },
+  }))
+  let reading = (photos?: string) =>
+    modelInputs({
+      scope: () => Promise.resolve(scope),
+      photos: () => Promise.resolve(photos),
+      graph: {
+        get: (ids: string[]) =>
+          Promise.resolve(ids.map((eid) => ({
+            entity: { eid },
+            artifact: (draft.artifacts.get(eid) ?? artifacts.get(eid))!,
+          }))),
+      },
+      blobs: draft.bucket,
+    })(rows, [], { session: 'proof', model, name: 'vision' })
+  equal(
+    [...(await reading(photos)).values()].map(([item]) =>
+      item.kind == 'image' && item.bytes
+    ),
+    [art, photo],
+  )
+  await assertRejects(() => reading(), Error, 'unavailable')
 })

@@ -2,9 +2,12 @@
 // store's door: each asked of the model once, whoever else is asked to run it
 // and wherever an earlier run was cut.
 import type { Event } from '@yaks/effects'
+import { effectEid } from '@yaks/effects/invocation'
 import type { Bundle, Comp } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
+import { modelToolEid } from '@yaks/builders/model'
 import type { AppAbout } from '@yaks/platform/app-letters'
+import { consentEid } from '@yaks/phone'
 import { cleanup, equal, test, until } from '@yaks/testing'
 import { d1 } from '../../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
@@ -102,6 +105,48 @@ test('a turn cut off after it was sent is not asked of the model again', async (
   )
 })
 
+// A draft's branch of Vale's store, registered as its preview registers it.
+let drafted = async (v: Awaited<ReturnType<typeof vale>>) => {
+  let made = await v.kernel('/branches', {})
+  equal(made.status, 201, made.ok ? '' : await made.text())
+  let { branch: { id } } = await made.json()
+  let request = (path: string, body?: unknown) =>
+    v.socket.fetch(
+      new Request(`http://store${path}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: {
+          'x-store': 'ada/vale',
+          'x-yak-app': v.app.eid,
+          'x-yak-access': 'public',
+          'x-yak-branch': String(id),
+          'x-yak-policy': String(v.app.policy),
+          'x-yak-kernel': '1',
+        },
+      }),
+    )
+  let send = async (path: string, body: unknown) => {
+    let res = await request(path, body)
+    equal(res.status, 200, await res.text())
+  }
+  let read = async (q: string): Promise<Bundle[]> => {
+    let res = await request(`/query?q=${encodeURIComponent(q)}&trusted=1`)
+    let said = await res.text()
+    equal(res.status, 200, said)
+    return JSON.parse(said)
+  }
+  await send('/draft-runtime', {
+    ...v.app,
+    branch: id,
+    shows: { draft: crypto.randomUUID() },
+    scope: 'store',
+    mount: '/vale/~draft/',
+    worker: 'draft-script',
+    script: 'draft-script',
+  })
+  return { id, request, send, read }
+}
+
 test('a signed-out draft model calls its preview worker and writes only to its branch', async () => {
   let worker: string[] = []
   let v = await vale(
@@ -136,54 +181,161 @@ test('a signed-out draft model calls its preview worker and writes only to its b
     },
   )
   cleanup(v.close)
-  let made = await v.kernel('/branches', {})
-  equal(made.status, 201, made.ok ? '' : await made.text())
-  let { branch: { id } } = await made.json()
-  let request = (path: string, body?: unknown, trusted = true) =>
-    v.socket.fetch(
-      new Request(`http://store${path}`, {
-        method: body === undefined ? 'GET' : 'POST',
-        body: body === undefined ? undefined : JSON.stringify(body),
-        headers: {
-          'x-store': 'ada/vale',
-          'x-yak-app': v.app.eid,
-          'x-yak-access': 'public',
-          'x-yak-branch': String(id),
-          'x-yak-policy': String(v.app.policy),
-          ...trusted ? { 'x-yak-kernel': '1' } : { 'x-yak-via': visitor },
-        },
-      }),
-    )
-  let visitor = crypto.randomUUID()
-  let view = {
-    ...v.app,
-    branch: id,
-    shows: { draft: crypto.randomUUID() },
-    scope: 'store',
-    mount: '/vale/~draft/',
-    worker: 'draft-script',
-    script: 'draft-script',
-  }
-  let registered = await request('/draft-runtime', view)
-  equal(registered.status, 200, await registered.text())
+  let draft = await drafted(v)
   let s = crypto.randomUUID()
-  let sent = await request('/apply', [
+  await draft.send('/apply', [
     { entity: { eid: s }, session: {} },
     line(s, { using, sending: { tools: ['spark'] } }),
   ])
-  equal(sent.status, 200, await sent.text())
   await v.settled()
   let q = `.entry.session=${s}&.output&*`
-  let debug = await request(
-    `/query?q=${
-      encodeURIComponent(`(.effect|.entry.session=${s})&*`)
-    }&trusted=1`,
-  ).then((r) => r.json())
-  let replies = await request(`/query?q=${encodeURIComponent(q)}&trusted=1`)
-    .then((r) => r.json())
-  equal(replies.map((row: Bundle) => (row.content as Comp).body), [
+  equal((await draft.read(q)).map((row) => (row.content as Comp).body), [
     'The draft answered.',
-  ], JSON.stringify(debug).slice(-6500))
+  ])
   equal(worker, ['draft-script', '/vale/~draft/service/spark'])
   equal(await v.read(q), [])
+  let [session] = await draft.read(`.entity.eid=${s}&.fields=session.status`)
+  equal((session.session as Comp).status, 'settled')
+  let [whole] = await draft.read(`.entity.eid=${s}&.session`)
+  equal((whole.session as Comp).status, 'settled')
+})
+
+test('a draft runs a chain of model builders on its branch, charged to the space', async () => {
+  let v = await vale(
+    ({ input }) => {
+      let said = JSON.stringify(input)
+      let slot = said.includes('Second') ? 'two' : 'one'
+      let source = /Inputs: (@\d+)/.exec(said)![1]
+      return {
+        response: JSON.stringify({
+          outputs: [{
+            slot,
+            inputs: [source],
+            components: { doc: { body: `drawn ${slot}` } },
+          }],
+        }),
+        usage: { prompt_tokens: 1_000, completion_tokens: 100 },
+      }
+    },
+    { steps: () => {} },
+  )
+  cleanup(v.close)
+  let builder = (body: string, query: string) => ({
+    entity: { eid: crypto.randomUUID() },
+    content: { body },
+    builder: { query, to: modelToolEid(), immediate: true },
+    using,
+  })
+  // The released app's own builders, which the draft's branch begins with.
+  equal(
+    (await v.send('/apply', [
+      builder('First $body', '$t .doc.title=Source, doc.body=$body'),
+      builder(
+        'Second $body',
+        '$o .built.slot=one, built.current=true, doc.body=$body',
+      ),
+    ])).status,
+    200,
+  )
+  await v.settled()
+  let draft = await drafted(v)
+  let paid = (await v.spent()).meter?.models ?? 0
+  await draft.send('/apply', [{
+    entity: { eid: crypto.randomUUID() },
+    doc: { title: 'Source', body: 'go' },
+  }])
+  await v.settled()
+  let q = '.built.slot=two, built.current=true&*'
+  equal(
+    (await draft.read(q)).map((row) => (row.doc as Comp).body),
+    ['drawn two'],
+  )
+  equal(v.asked.length, 2)
+  equal(((await v.spent()).meter?.models ?? 0) > paid, true)
+  equal(await v.read('.built|.build|.call|.session|.entry'), [])
+})
+
+test('a draft sends no letter, text or request, and leaves the live app’s queue alone', async () => {
+  let rung: string[] = [], heard: string[] = []
+  // A worker that hears its ring and never comes for the run.
+  let bell = (name: string) => ({
+    fetch: () => {
+      rung.push(name)
+      return Promise.resolve(Response.json(null))
+    },
+  })
+  let v = await vale(() => ({ response: 'Made.' }), {
+    steps: (effect) => void heard.push(effect),
+    env: {
+      LETTERS: bell('letters'),
+      UPKEEP: bell('upkeep'),
+    } as unknown as Parameters<typeof vale>[1] extends
+      { env?: infer E } | undefined ? E : never,
+  })
+  cleanup(v.close)
+  let reaching = (): Bundle[] => {
+    let person = crypto.randomUUID()
+    return [
+      {
+        entity: { eid: person },
+        email: { address: `${person}@example.com` },
+        phone: { number: '+12695550142' },
+      },
+      {
+        entity: { eid: consentEid(person) },
+        sms_consent: { person, consent: 'Yes.', at: '2026-12-01T00:00:00Z' },
+      },
+      {
+        entity: { eid: crypto.randomUUID() },
+        doc: { title: 'Your book', body: 'It is ready.' },
+        mail: {},
+        deliver: { to: person },
+      },
+      {
+        entity: { eid: crypto.randomUUID() },
+        doc: { body: 'It is ready.' },
+        text: {},
+        deliver: { to: person },
+      },
+      {
+        entity: { eid: crypto.randomUUID() },
+        call: {
+          to: effectEid('fetch'),
+          args: {
+            url: 'https://ada.yaks.app/vale/api/ai/run',
+            method: 'POST',
+            body: { model: 'typesafe/jev', input: { prompt: 'once' } },
+          },
+        },
+      },
+    ]
+  }
+  let live = await v.kernel('/apply', reaching())
+  equal(live.status, 200, await live.text())
+  await v.settled()
+  // The live app owes each of them.
+  equal([rung.includes('letters'), heard.includes('fetch')], [true, true])
+  let queue = async () =>
+    (await v.read('.effect.state=pending&*')).map((row) => [
+      row.entity.eid,
+      (row.effect as Comp).handler,
+      (row.effect as Comp).attempts,
+    ]).sort()
+  let owed = await queue()
+  equal(owed.length > 0, true)
+
+  let draft = await drafted(v)
+  await v.settled()
+  rung.length = heard.length = 0
+  await draft.send('/apply', reaching())
+  await v.settled()
+  equal([rung, heard.filter((e) => e == 'fetch')], [[], []])
+  let handlers = [...new Set(owed.map(([, handler]) => String(handler)))]
+  let taken = await draft.request('/effects/claim', {
+    handlers,
+    n: 10,
+    owner: crypto.randomUUID(),
+  })
+  equal([taken.status, await taken.json()], [200, []])
+  equal(await queue(), owed)
 })

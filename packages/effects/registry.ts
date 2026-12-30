@@ -219,6 +219,9 @@ export type Report = (err: unknown, ctx: Job) => void
 
 /** How a registry is built. */
 export type Opts = Partial<PoolOpts> & {
+  /** Ask the store which entities an effect's `target` matches, even where the
+   * rows alone could answer: on a branch, a row in hand may lack components
+   * the branch reads from main. */
   queryTargets?: boolean
   /** where a failing handler is reported (default: `console.warn`) */
   report?: Report
