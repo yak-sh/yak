@@ -11,7 +11,9 @@
 // The shapes: `one` lands on the creature it was aimed at, and waits for one
 // in reach; an `arc` sweeps everything before the hero; a `ring` takes
 // everything about them; a `burst` lands on the creature aimed at and
-// everything about it; `self` takes nothing, and does its work on the hero.
+// everything about it; `self` takes nothing, and does its work on the hero; a
+// `path` takes what it crosses, where the hero dashed or about the anchors it
+// uses (strike.ts `zonesOf`); `ally` helps another hero near, or else the hero.
 //
 // Its short description comes from the row; its effects are named from the
 // current numbers (`does`), including what a skill changed.
@@ -23,7 +25,7 @@ import { ITEMS } from './items.ts'
 import type { Worn } from './gear.ts'
 import type { Bundle } from './net.ts'
 
-export type Shape = 'one' | 'arc' | 'ring' | 'burst' | 'self'
+export type Shape = 'one' | 'arc' | 'ring' | 'burst' | 'self' | 'path' | 'ally'
 
 /** How a hero moves as they do it: their weapon's own blow, a turn all the
  * way round, the other hand raised, both hands up, or both blades across the
@@ -46,7 +48,7 @@ export type Ability = {
   shape: Shape
   pose: Pose
   /** metres past the weapon's reach for `one` and `arc`; the radius of a
-   * `ring` or a `burst` */
+   * `ring` or a `burst`, half the width of a `path`, how near an `ally` is */
   far?: number
   /** how far either side of ahead an `arc` takes, in radians */
   arc?: number
@@ -132,6 +134,8 @@ export type AbilityNumber = {
 /** One effect's words and calculated numbers, shared by descriptions and previews. */
 export type AbilityLine = { key: string; parts: (string | AbilityNumber)[] }
 
+let WHEN = { bleeding: 'bleeding', slowed: 'slowed', held: 'stunned' }
+
 /** Named effects with their numbers intact, so previews can compare the values
  * that combat uses without interpreting their displayed words. */
 export let abilityLines = (a: Ability, d: Doer): AbilityLine[] => {
@@ -171,9 +175,19 @@ export let abilityLines = (a: Ability, d: Doer): AbilityLine[] => {
   if (a.far) {
     if (a.shape == 'ring' || a.shape == 'burst') {
       add('far', num('far', a.far), ' m radius')
+    } else if (a.shape == 'path') {
+      add('far', 'Cuts ', num('far', a.far), ' m either side')
+    } else if (a.shape == 'ally') {
+      add('far', 'An ally within ', num('far', a.far), ' m, or yourself')
     } else add('far', 'Extends reach by ', num('far', a.far), ' m')
   }
-  if (dash) add('dash', num('metres', dash.metres), ' m dash')
+  if (dash) {
+    add(
+      'dash',
+      num('metres', dash.metres),
+      dash.away ? ' m leap away' : ' m dash',
+    )
+  }
   if (stun) add('stun', span(stun.ms), ' Stun')
   if (bleed) {
     add(
@@ -184,6 +198,54 @@ export let abilityLines = (a: Ability, d: Doer): AbilityLine[] => {
     )
   }
   if (guard) add('guard', span(guard.ms), ' Guard')
+  if (guard?.counter) {
+    add('counter', 'A blocked bite readies a counter for ', span(guard.counter))
+  }
+  let plant = effect(a.effects, 'plant')
+  let reclaim = effect(a.effects, 'reclaim')
+  let bonus = effect(a.effects, 'bonus')
+  if (plant) {
+    add('plant', `Leaves a ${plant.mark} for `, span(plant.ms))
+    if ((plant.most ?? 1) > 1) {
+      add('most', 'Up to ', num('most', plant.most!), ` ${plant.mark}s`)
+    }
+    if (plant.ends) add('ends', `Leaves a second ${plant.mark} where you land`)
+    if (plant.lure) {
+      add('lure', 'Draws creatures within ', num('lure', plant.lure), ' m')
+    }
+  }
+  if (reclaim) {
+    add(
+      'reclaim',
+      reclaim.return
+        ? `Returns to your ${reclaim.mark}`
+        : `Strikes from your ${reclaim.mark}`,
+      ...(reclaim.radius
+        ? [', ', num('radius', reclaim.radius), ' m around it']
+        : []),
+    )
+  }
+  for (let kind of ['pull', 'push'] as const) {
+    let e = effect(a.effects, kind)
+    if (!e) continue
+    add(
+      kind,
+      kind == 'pull' ? 'Pulls ' : 'Pushes ',
+      e.when && e.when != 'countered' ? `${WHEN[e.when]} foes ` : 'foes ',
+      num('metres', e.metres),
+      ` m${e.when == 'countered' ? ' after a block' : ''}`,
+    )
+  }
+  if (bonus) {
+    add(
+      'bonus',
+      '+',
+      num('damage', Math.round(d.blow * bonus.scale)),
+      bonus.when == 'countered'
+        ? ' Damage after a block'
+        : ` Damage to ${WHEN[bonus.when]} foes`,
+    )
+  }
   if (ward) {
     add(
       'ward',

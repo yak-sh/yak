@@ -7,7 +7,16 @@
 // any caves (terrain.ts). A building is solid as it is drawn (solid.ts): its
 // walls stop a walker, its floors and stairs carry it, and its doors open for
 // it unless it is a creature.
-import { type Body, type Ground, RADIUS, turn, walk } from '@yaks/voxel/walker'
+import { slid } from '@yaks/game'
+import {
+  type Body,
+  fits,
+  floorAt,
+  type Ground,
+  RADIUS,
+  turn,
+  walk,
+} from '@yaks/voxel/walker'
 import type { Combat } from './beasts.ts'
 import { wander } from './rules.ts'
 import { beforeFoot, hits, over, shut, standOn } from './solid.ts'
@@ -68,6 +77,34 @@ export let footing = (v: Vale): Ground => {
     )
   }
   return g
+}
+
+type Foot = { x: number; y: number; z: number }
+
+/** One short stride of a dash, a pull or a push: on over the ground, or null
+ * at a wall, deep water, or, for a creature, the edge of shelter. */
+export let striding = (v: Vale, creature = false) =>
+<P extends Foot>(
+  at: P,
+  to: { x: number; z: number },
+): P | null =>
+  !fits(footing(v), to.x, to.z, at.y, RADIUS, !creature) ||
+    creature && sheltered(v, to.x, to.z) && !sheltered(v, at.x, at.z)
+    ? null
+    : { ...at, ...to, y: floorAt(footing(v), to.x, to.z, at.y) }
+
+/** Whether nothing solid stands between two places on the ground. */
+export let clear = (v: Vale, from: Foot, to: { x: number; z: number }) => {
+  let g = footing(v)
+  let end = slid(
+    { x: from.x, y: from.y, z: from.z },
+    to,
+    (at, to) =>
+      fits(g, to.x, to.z, at.y, 0.05, false)
+        ? { ...to, y: floorAt(g, to.x, to.z, at.y) }
+        : null,
+  )
+  return Math.hypot(end.x - to.x, end.z - to.z) < 0.01
 }
 
 /** Where a creature is when nothing is after it: where its wandering puts it

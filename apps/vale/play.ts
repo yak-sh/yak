@@ -31,8 +31,23 @@
 import { type Body, stepPush, stride, turn, walk } from '@yaks/voxel/walker'
 import { nearby } from './interact.ts'
 import { landing as castLanding, type Point } from '@yaks/stage/aim'
-import { abilitiesOf, again, BLEEDS, WARD, type Went } from './abilities.ts'
-import { effect } from './ability-effects.ts'
+import {
+  ABILITIES,
+  abilitiesOf,
+  type Ability,
+  again,
+  BLEEDS,
+  WARD,
+  type Went,
+} from './abilities.ts'
+import {
+  type AnchorKind,
+  effect,
+  type Help,
+  helps,
+  type When,
+} from './ability-effects.ts'
+import { type Aid, aids, HEARD, type Move, moves } from './sent.ts'
 import {
   applied,
   carries,
@@ -42,8 +57,25 @@ import {
   refreshed,
   type Status,
 } from './status.ts'
-import { following, pulse, received, within } from '@yaks/game'
-import { type Area, areas, planted } from './areas.ts'
+import {
+  anchored,
+  countered,
+  crossed,
+  dashed,
+  following,
+  type Guard,
+  guarded,
+  lureOf,
+  pulled,
+  pulse,
+  received,
+  reclaimed,
+  slid,
+  spent as redeemed,
+  type Token,
+  within,
+} from '@yaks/game'
+import { type Anchor, anchors, type Area, areas, planted } from './areas.ts'
 import { type Slot, SLOTS } from './arms.ts'
 import { sizeOf } from './figure.ts'
 import { fighter, foeOf } from './danger.ts'
@@ -94,10 +126,26 @@ import {
 import { itemLevel, type Rarity, rarityOf } from './rarity.ts'
 import { destination } from './fires.ts'
 import type { Place } from './place.ts'
-import { footing, inVillage, prowl, rest, sheltered } from './sim.ts'
+import {
+  clear,
+  footing,
+  inVillage,
+  prowl,
+  rest,
+  sheltered,
+  striding,
+} from './sim.ts'
 import { canLearn, formOf, learnedOf, pointsOf, skilled } from './skills.ts'
 import { arrivals, ownerOf, shotFlight } from '@yaks/game'
-import { aimFor, aimOf, aims, LAND, landOf, takenBy } from './strike.ts'
+import {
+  aimFor,
+  aimOf,
+  aims,
+  LAND,
+  landOf,
+  takenBy,
+  zonesOf,
+} from './strike.ts'
 import { regionOf, spotOf } from './regions.ts'
 import { destinationOf, nextTeleport, resumed } from './teleport.ts'
 import { placeOf } from './area.ts'
@@ -360,6 +408,12 @@ let DASH = 24
 // What a fight says of a creature is kept this long after it falls, so every
 // page has the fall's row before its health comes back.
 let KEPT = 15_000
+// An anchor further off than this is out of its owner's reach, in metres. The
+// lands share one set of coordinates, so crossing a border loses none.
+let TETHER = 30
+let WORLD = 'vale'
+// How near an `ally` ability finds one when its row does not say.
+let BESIDE = 8
 let DOWN = 5000
 let LEASH = 26
 let PICK = 1.3
@@ -428,6 +482,9 @@ let fight = (b: Bundle | undefined) => {
     events: pulses(f.events),
     statuses: carries(f.statuses),
     areas: areas(f.areas),
+    anchors: anchors(f.anchors),
+    moves: moves(f.moves),
+    aid: aids(f.aid),
     ticks: rec(f.ticks),
     level: str(f.level),
   }
@@ -534,7 +591,22 @@ export let game = (
   let asked = { slot: 0, at: -1e9 }
   // When each ability can be done again.
   let ready = new Map<string, number>()
-  let guardUntil = -1e9
+  // The guard raised, and how long a bite it turns aside leaves a counter.
+  let guard: Guard & { counter: number } | null = null
+  let lower = (now: number) => {
+    if (guard) guard = { ...guard, until: Math.min(guard.until, now) }
+  }
+  let tokens: Token<'counter'>[] = []
+  // The cast under way: the ability as it was when begun, so an edit to its row
+  // waits for the next cast; where the hero began it and where its dash
+  // stopped; and the anchors it uses.
+  let cast: {
+    id: string
+    ability?: Ability
+    from: { x: number; z: number }
+    stopped: { x: number; z: number } | null
+    used: Anchor[]
+  } = { id: '', from: { x: 0, z: 0 }, stopped: null, used: [] }
   let ward = { left: 0, of: 1, until: -1e9 }
   // When a legendary's rally can ward me again (rarity.ts).
   let rallies = -1e9
@@ -617,6 +689,7 @@ export let game = (
       learning,
       respecs,
       name,
+      ABILITIES,
     ]
     if (sheet && key.every((k, i) => k == sheetKey[i])) return sheet
     sheetKey = key
@@ -730,6 +803,7 @@ export let game = (
     great: boolean
     held: number
     by?: string
+    bleed?: boolean
   }[] = []
 
   let spend = (me: string, eid: string, now: number) =>
@@ -884,7 +958,43 @@ export let game = (
         dealt: mine.dealt.map((d) => ({ ...d })),
         statuses: mine.statuses.map((s) => ({ ...s })),
         areas: mine.areas.map((a) => ({ ...a })),
+        anchors: [...mine.anchors],
+        moves: [...mine.moves],
+        aid: [...mine.aid],
         ticks: { ...mine.ticks },
+      }
+      // What helps a hero, done to me: by my own ability, or sent by an ally's.
+      let help = (effects: Help[], name: string, id: string) => {
+        for (let e of effects) {
+          if (e.kind == 'hot' || e.kind == 'buff') {
+            fought.statuses.push(applied(
+              e,
+              me,
+              0,
+              name,
+              now,
+              blowOf(s.lvl, s.kit, s.kit.dmg),
+              s.max,
+              `${id}:${e.kind}`,
+            ))
+          } else if (e.kind == 'guard') {
+            guard = {
+              id,
+              holder: me,
+              life: 0,
+              from: now,
+              until: now + e.ms,
+              counter: e.counter ?? 0,
+            }
+          } else if (e.kind == 'ward') {
+            let n = Math.round(s.max * e.share)
+            ward = { left: n, of: n, until: now + WARD }
+          } else {
+            let n = Math.min(s.max - hp, Math.round(s.max * e.share))
+            hp += n
+            if (n) events.push({ type: 'heal', n, at: at(body, 2) })
+          }
+        }
       }
       if (lvlWas && s.lvl > lvlWas) {
         events.push({ type: 'level', lvl: s.lvl })
@@ -917,7 +1027,7 @@ export let game = (
           struck = true
           doing = ''
           dash = null
-          guardUntil = -1e9
+          lower(now)
           events.push({ type: 'roll', at: at(body, 0.2) })
         }
         if (now - rollAt < ROLL) {
@@ -947,7 +1057,10 @@ export let game = (
           dash.left -= step
           if (
             dash.left <= 0 || Math.hypot(n.x - body.x, n.z - body.z) < step / 2
-          ) dash = null
+          ) {
+            dash = null
+            cast.stopped = { x: n.x, z: n.z }
+          }
           body = { ...n, yaw: body.yaw }
         } else {
           body = stride(
@@ -992,6 +1105,7 @@ export let game = (
         travelTo = null
         if (to && !down) {
           body = arrival(v, to.at)
+          fought.anchors = []
           dash = null
           busy = 0
           doing = ''
@@ -1010,6 +1124,7 @@ export let game = (
             let landed = resumed(v, { x: to.x, z: to.z, yaw: body.yaw })
             if (landed) {
               body = landed
+              fought.anchors = []
               dash = null
               busy = 0
               doing = ''
@@ -1084,6 +1199,26 @@ export let game = (
         o.statuses = [...peerStatuses, ...fought.statuses]
           .filter((s) => s.target == o.eid && s.until > now)
       }
+      // Help an ally sent me, taken once.
+      for (let a of otherFights.flatMap((f) => f.aid)) {
+        if (down || a.to != me || now >= a.until || fought.ticks[a.id]) continue
+        fought.ticks[a.id] = now
+        help(a.effects, a.name, a.id)
+      }
+      // What draws creatures: anyone's, but for a hero who fell or sleeps.
+      let decoys = [
+        ...fought.anchors,
+        ...otherFights.filter((f) => spots.get(f.by)?.prey != false)
+          .flatMap((f) => f.anchors),
+      ].filter((a) => a.lure)
+      // Where casts send creatures, less those some page has already done.
+      let sent: Move[] = [
+        ...fought.moves,
+        ...otherFights.flatMap((f) => f.moves),
+      ].filter((m) =>
+        now >= m.at && now < m.until && !fought.ticks[m.id] &&
+        !otherFights.some((f) => f.ticks[m.id])
+      )
       let falls = fallsBy()
       // Everyone's dealings: the others', and mine as they stand.
       let dealing = (): Dealing[] => [
@@ -1170,7 +1305,20 @@ export let game = (
               if (d < best) [best, quarry] = [d, w]
             }
           }
-          let qs = quarry ? spots.get(quarry) ?? null : null
+          // A decoy in sight draws one on the hunt from its quarry.
+          let decoy = quarry && decoys.length
+            ? lureOf(
+              decoys.filter((a) =>
+                dist(a, mb) <= a.lure && !safe(a.x, a.z) &&
+                dist(a, home) < h.roam + LEASH
+              ),
+              { x: mb.x, z: mb.z, level: WORLD },
+              Infinity,
+              now,
+              (a) => clear(v, mb, a),
+            )
+            : null
+          let qs = decoy ?? (quarry ? spots.get(quarry) ?? null : null)
           // Struck: knocked back from whoever is nearest. Held, it stays
           // where it is.
           let knocked = false
@@ -1197,7 +1345,15 @@ export let game = (
               knocked = true
             }
           }
-          if (stuck && !moving) say(eid, h.level, mb, bundles)
+          // Pulled or pushed by a cast, mine or another's.
+          let hauled = false
+          for (let m of sent) {
+            if (m.foe != eid || m.life != life) continue
+            fought.ticks[m.id] = now
+            mb = slid(mb, m, striding(v, true))
+            knocked = hauled = true
+          }
+          if (stuck && (!moving || hauled)) say(eid, h.level, mb, bundles)
           if (!stuck && (quarry || moving || knocked)) {
             let next = prowl(
               v,
@@ -1267,8 +1423,19 @@ export let game = (
                   at: at(body, 2),
                 })
               }
-            } else if (now < guardUntil) {
+            } else if (
+              guard && guarded(guard, { holder: me, life: 0, at: hu.bite })
+            ) {
               riposte = now
+              if (guard.counter) {
+                tokens = countered(
+                  tokens,
+                  guard,
+                  { holder: me, life: 0, at: hu.bite },
+                  'counter',
+                  guard.counter,
+                )
+              }
               events.push({ type: 'block', at: at(body, 2) })
             } else {
               let dmg = biteOf(
@@ -1447,6 +1614,59 @@ export let game = (
         )
       let facePoint = (point: Point) =>
         body.yaw = Math.atan2(point.x - body.x, point.z - body.z)
+      // Why an ability was not done, said now and then.
+      let grumble = (text: string) => {
+        if (now - said <= 2000) return
+        said = now
+        events.push({ type: 'say', text })
+      }
+      let lifeOf = (m: Mob) =>
+        fallOf(falls.get(m.eid) ?? [], m.respawn ?? Infinity, now).fell
+      let leave = (a: Ability, spot: { x: number; z: number }) => {
+        let e = effect(a.effects, 'plant')
+        if (!e) return
+        fought.anchors = anchored(fought.anchors, {
+          id: crypto.randomUUID(),
+          owner: me,
+          life: 0,
+          level: WORLD,
+          kind: e.mark,
+          x: spot.x,
+          y: body.y,
+          z: spot.z,
+          from: now,
+          until: now + e.ms,
+          lure: e.lure ?? 0,
+        }, Math.max(e.most ?? 1, e.ends ? 2 : 1))
+      }
+      // My standing anchors of a kind that are near enough to use.
+      let mineOf = (kind: AnchorKind) =>
+        reclaimed(
+          fought.anchors.filter((a) => dist(a, body) <= TETHER),
+          { owner: me, life: 0, level: WORLD, kind },
+          now,
+        ).used
+      // Whom an `ally` ability helps: the hero chosen or pointed at, or else
+      // the nearest; none, for myself, when I point at my own feet.
+      let friendOf = (a: Ability): Other | null => {
+        let near = others.filter((o) =>
+          spots.get(o.eid)?.prey &&
+          dist(o.body, body) <= (a.far ?? BESIDE)
+        )
+        let p = intent.point
+        if (
+          p && !intent.friendly && dist(p, body) < 1.5 &&
+          near.every((o) => dist(p, o.body) > dist(p, body))
+        ) return null
+        return nearby(
+          near,
+          p,
+          intent.friendly,
+          (o) => o.eid,
+          (o) => o.body,
+          (o) => dist(o.body, body),
+        )
+      }
       // How an ability's blow went: ready again at once, if its row says so
       // for how it went (abilities.ts `again`).
       let went = (id: string, how: Went) => {
@@ -1482,23 +1702,37 @@ export let game = (
         let a = formOf(id, s.learned)
         asked = { slot: 0, at: -1e9 }
         let target = a ? aimFor(aim, k, a) : null
+        let reclaim = a && effect(a.effects, 'reclaim')
+        let used = reclaim ? mineOf(reclaim.mark) : []
         if (!a || (ready.get(id) ?? 0) > now) {
           // Nothing in that slot, or not ready: the bar shows which.
         } else if (!target && aims(a) && !intent.point) {
-          if (now - said > 2000) {
-            said = now
-            events.push({
-              type: 'say',
-              text: `${a.name}: nothing in reach.`,
-            })
-          }
+          grumble(`${a.name}: nothing in reach.`)
+        } else if (
+          reclaim && !used.length &&
+          (reclaim.return || a.shape == 'self' ||
+            a.shape == 'path' && !effect(a.effects, 'dash'))
+        ) {
+          grumble(`${a.name}: no ${reclaim.mark} near.`)
         } else {
           let from = at(body)
+          cast = {
+            id: crypto.randomUUID(),
+            ability: a,
+            from: { x: body.x, z: body.z },
+            stopped: null,
+            used,
+          }
+          if (!reclaim?.keep) {
+            fought.anchors = fought.anchors.filter((x) => !used.includes(x))
+          }
+          leave(a, body)
+          let friend = a.shape == 'ally' ? friendOf(a) : null
           swingAt = now
           busy = a.time ?? k.pace
           doing = id
           struck = false
-          guardUntil = -1e9
+          lower(now)
           askedAt = -1e9
           aimed = target?.eid ?? ''
           castPoint = !target && intent.point
@@ -1515,18 +1749,60 @@ export let game = (
           if (target) face(target)
           else if (castPoint) facePoint(castPoint)
           let dashEffect = effect(a.effects, 'dash')
-          if (target && dashEffect) {
+          // A dash that is not at a foe: back to an anchor, to an ally, away,
+          // or right through. Where it stops is settled now, short of walls.
+          let guided = a.shape == 'path' || a.shape == 'ally' ||
+            !!dashEffect?.away || !!reclaim?.return
+          if (guided) {
+            let go = striding(v)
+            let newest = used.at(-1)
+            let metres = dashEffect?.metres ?? 0
+            let toward = target
+              ? Math.atan2(target.body.x - body.x, target.body.z - body.z)
+              : body.yaw
+            let goal = friend
+              ? pulled(body, friend.body, 1, metres, go)
+              : reclaim?.return && newest
+              ? slid(body, newest, go)
+              : a.shape == 'ally'
+              ? newest ? slid(body, newest, go, metres) : body
+              : dashEffect?.away
+              ? dashed({ ...body, yaw: toward + Math.PI }, metres, go)
+              : dashEffect
+              ? dashed(
+                { ...body, yaw: toward },
+                metres,
+                go,
+                target ? undefined : castPoint,
+              )
+              : body
+            let left = dist(goal, body)
+            if (left > 0.01) {
+              dash = {
+                x: (goal.x - body.x) / left,
+                z: (goal.z - body.z) / left,
+                left,
+              }
+              if (!dashEffect?.away) body.yaw = Math.atan2(dash.x, dash.z)
+            }
+          }
+          if (target && dashEffect && !guided) {
             let gap = sizeOf(target.beast) * 0.5 + 0.9
             let ang = Math.atan2(
               target.body.x - body.x,
               target.body.z - body.z,
             )
             if (dashEffect.behind) {
-              // Behind it, facing it.
-              body.x = target.body.x + Math.sin(ang) * gap
-              body.z = target.body.z + Math.cos(ang) * gap
-              body.y = groundAt(v, body.x, body.z)
-              body.yaw = ang + Math.PI
+              // Behind it, facing it, or as far behind as there is room.
+              let { x, y, z } = slid(
+                { x: target.body.x, y: target.body.y, z: target.body.z },
+                {
+                  x: target.body.x + Math.sin(ang) * gap,
+                  z: target.body.z + Math.cos(ang) * gap,
+                },
+                striding(v),
+              )
+              body = { ...body, x, y, z, yaw: ang + Math.PI }
             } else {
               body.yaw = ang
               dash = {
@@ -1536,7 +1812,7 @@ export let game = (
               }
             }
           }
-          if (!target && castPoint && dashEffect) {
+          if (!target && castPoint && dashEffect && !guided) {
             let ang = body.yaw
             dash = {
               x: Math.sin(ang),
@@ -1550,9 +1826,6 @@ export let game = (
               ),
             }
           }
-          let guardEffect = effect(a.effects, 'guard')
-          let wardEffect = effect(a.effects, 'ward')
-          let healEffect = effect(a.effects, 'heal')
           let groundEffect = effect(a.effects, 'area')
           if (groundEffect) {
             let center = a.shape == 'burst'
@@ -1572,31 +1845,16 @@ export let game = (
               ),
             )
           }
-          for (let e of a.effects.filter(lasting)) {
-            if (e.kind == 'hot' || e.kind == 'buff') {
-              fought.statuses.push(
-                applied(
-                  e,
-                  me,
-                  0,
-                  a.name,
-                  now,
-                  blowOf(s.lvl, s.kit, s.kit.dmg),
-                  s.max,
-                ),
-              )
+          if (friend) {
+            let aid: Aid = {
+              id: cast.id,
+              to: friend.eid,
+              name: a.name,
+              until: now + HEARD,
+              effects: a.effects.filter(helps),
             }
-          }
-          if (guardEffect) guardUntil = now + guardEffect.ms
-          if (wardEffect) {
-            let n = Math.round(s.max * wardEffect.share)
-            ward = { left: n, of: n, until: now + WARD }
-          }
-          if (healEffect) {
-            let n = Math.min(s.max - hp, Math.round(s.max * healEffect.share))
-            hp += n
-            if (n) events.push({ type: 'heal', n, at: at(body, 2) })
-          }
+            if (aid.effects.length) fought.aid.push(aid)
+          } else help(a.effects.filter(helps), a.name, cast.id)
           events.push({
             type: 'ability',
             id,
@@ -1615,8 +1873,14 @@ export let game = (
         swingAt = now
         busy = k.pace
         doing = ''
+        cast = {
+          id: crypto.randomUUID(),
+          from: { x: body.x, z: body.z },
+          stopped: null,
+          used: [],
+        }
         struck = false
-        guardUntil = -1e9
+        lower(now)
         fought.swing++
         hand = handOf(k, fought.swing)
         let target = aimFor(aim, k)
@@ -1629,15 +1893,40 @@ export let game = (
       }
       if (!struck && !dash && now - swingAt >= k.pace * LAND) {
         struck = true
-        let a = formOf(doing, s.learned)
+        let a = cast.ability
         let target = mobs.find((m) => m.eid == aimed) ?? null
+        let end = cast.stopped ?? { x: body.x, z: body.z }
+        if (a && effect(a.effects, 'plant')?.ends) leave(a, end)
+        let ranged = a && (effect(a.effects, 'dash') ||
+          effect(a.effects, 'reclaim')?.return)
+        let zones = a
+          ? zonesOf(
+            a,
+            body,
+            a.shape == 'path' && ranged ? { from: cast.from, to: end } : null,
+            cast.used,
+          )
+          : []
+        // Each creature once, however many ways the cast reaches it.
         let taken = a
-          ? takenBy(a, mobs, body, k, target, castPoint)
+          ? [
+            ...new Set([
+              ...takenBy(a, mobs, body, k, target, castPoint),
+              ...crossed(
+                zones,
+                mobs,
+                (m) => sizeOf(m.beast),
+                (p, m) => clear(v, m.body, p),
+              ),
+            ]),
+          ]
           : [landOf(mobs, body, k, aimed)].flatMap((m) => m ? [m] : [])
+        let strikes = a?.shape != 'self' && a?.shape != 'ally'
         // An ability that took nothing it was aimed at, stopped short by the
         // world or with its foe gone, went wide.
         if (
-          a && a.shape != 'self' && !taken.some((m) => !aimed || m.eid == aimed)
+          a && strikes &&
+          !taken.some((m) => !aimed || a.shape == 'path' || m.eid == aimed)
         ) {
           went(doing, 'miss')
         }
@@ -1674,7 +1963,17 @@ export let game = (
         if (a?.shape == 'burst') {
           events.push({ type: 'burst', id: doing, at: to, r: a.far ?? 0, ms })
         }
-        if (!taken.length && a?.shape != 'self') {
+        let blast = a && effect(a.effects, 'reclaim')?.radius
+        for (let u of blast ? cast.used : []) {
+          events.push({
+            type: 'burst',
+            id: doing,
+            at: at(u, 0.2),
+            r: blast!,
+            ms: 0,
+          })
+        }
+        if (!taken.length && strikes) {
           events.push({ type: 'whiff', family: k.family })
         }
         let might = blowOf(s.lvl, k, !a && hand == 'off' ? k.twin : k.dmg) *
@@ -1682,7 +1981,76 @@ export let game = (
         let damage = a && effect(a.effects, 'damage')
         let stun = a && effect(a.effects, 'stun')
         let bleeding = a && effect(a.effects, 'bleed')
+        let bonus = a && effect(a.effects, 'bonus')
+        let pull = a && effect(a.effects, 'pull')
+        let push = a && effect(a.effects, 'push')
+        // A counter is spent by a cast that uses one and hits, and then serves
+        // everyone it hit.
+        let counter = false
+        if (
+          taken.length &&
+          [bonus, pull, push].some((e) => e?.when == 'countered')
+        ) {
+          let paid = redeemed(tokens, {
+            holder: me,
+            life: 0,
+            kind: 'counter',
+            cast: cast.id,
+            at: now,
+          })
+          tokens = paid.held
+          counter = !!paid.token
+        }
+        // How each creature stood before this cast touched it.
+        let holds = (m: Mob, when?: When) => {
+          let on = statuses.filter((st) =>
+            st.target == m.eid && st.life == lifeOf(m) && st.until > now
+          )
+          return !when ||
+            (when == 'countered'
+              ? counter
+              : when == 'held'
+              ? m.held
+              : when == 'slowed'
+              ? on.some((st) => st.kind == 'debuff' && st.stat == 'speed')
+              : on.some((st) => st.kind == 'dot') ||
+                blows.some((b) => b.bleed && b.eid == m.eid))
+        }
+        let hub = cast.used.at(-1) ?? body
         for (let [j, m] of taken.entries()) {
+          let extra = bonus && holds(m, bonus.when) ? bonus.scale : 0
+          let haul = pull && holds(m, pull.when)
+            ? pull.metres
+            : push && holds(m, push.when)
+            ? -push.metres
+            : 0
+          if (haul) {
+            if (fighter(m.beast, m.lvl)?.boss) haul *= BOSS_HELD
+            let d = dist(m.body, hub)
+            let go = striding(v, true)
+            // Away from the hub, or the way I face from right on top of it.
+            let [ox, oz] = d > 0.01
+              ? [(m.body.x - hub.x) / d, (m.body.z - hub.z) / d]
+              : [Math.sin(body.yaw), Math.cos(body.yaw)]
+            let to = haul > 0
+              ? pulled(m.body, hub, sizeOf(m.beast) * 0.5 + 0.9, haul, go)
+              : slid(m.body, {
+                x: m.body.x - ox * haul,
+                z: m.body.z - oz * haul,
+              }, go)
+            fought.moves = [
+              ...fought.moves.filter((x) => x.foe != m.eid),
+              {
+                id: crypto.randomUUID(),
+                foe: m.eid,
+                life: lifeOf(m),
+                x: to.x,
+                z: to.z,
+                at: now + ms,
+                until: now + ms + HEARD,
+              },
+            ]
+          }
           for (let e of a?.effects.filter(lasting) ?? []) {
             if (e.kind == 'dot' || e.kind == 'debuff') {
               fought.statuses.push(
@@ -1721,6 +2089,15 @@ export let game = (
               by: doing,
             })
           }
+          if (extra) {
+            blows.push({
+              eid: m.eid,
+              lands: now + ms,
+              ...blow(might * extra, Math.random(), false, k.luck),
+              held: 0,
+              by: doing,
+            })
+          }
           if (a && !damage && stun) {
             blows.push({
               eid: m.eid,
@@ -1741,6 +2118,7 @@ export let game = (
               dmg: bleed,
               great: false,
               held: 0,
+              bleed: true,
             })
           }
         }
@@ -1829,10 +2207,19 @@ export let game = (
         if (area.source == me && due) area.next = following(area, now)
       }
       fought.areas = fought.areas.filter((a) => a.until > now)
+      fought.anchors = fought.anchors.filter((a) => a.until > now)
+      fought.moves = fought.moves.filter((m) => m.until > now)
+      fought.aid = fought.aid.filter((a) => a.until > now)
+      let sentIds = new Set(
+        [fought, ...otherFights].flatMap((f) => [...f.moves, ...f.aid])
+          .filter((m) => m.until > now).map((m) => m.id),
+      )
       ground = ground.filter((a) => a.until > now)
       fought.ticks = Object.fromEntries(
         Object.entries(fought.ticks)
-          .filter(([id]) => ground.some((a) => id.startsWith(a.id))),
+          .filter(([id]) =>
+            ground.some((a) => id.startsWith(a.id)) || sentIds.has(id)
+          ),
       )
       statuses = [...peerStatuses, ...fought.statuses]
       for (let st of fought.statuses) {
@@ -1907,6 +2294,13 @@ export let game = (
         hp = 0
         down = true
         downAt = now
+        // What I left standing, readied or had begun falls with me.
+        fought.anchors = []
+        tokens = []
+        dash = null
+        doing = ''
+        struck = true
+        lower(now)
         events.push({ type: 'faint' })
       }
 
@@ -2096,7 +2490,7 @@ export let game = (
             Math.max(0, (ready.get(id) ?? 0) - now),
           ]),
         ),
-        guard: now < guardUntil,
+        guard: !!guard && now < guard.until,
         ward: now < ward.until ? ward.left / ward.of : 0,
         statuses: statuses.filter((st) => st.target == me && st.until > now),
         areas: ground,

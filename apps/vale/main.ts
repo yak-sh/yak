@@ -592,7 +592,7 @@ let flourish = (id: string, a: Ability, at: THREE.Vector3, yaw: number) => {
     })
   }
   if (a.shape == 'ring' && a.element != 'earth') ring(at, a.far ?? 2, tint)
-  if (a.shape == 'self' && !a.element) {
+  if ((a.shape == 'self' || a.shape == 'ally') && !a.element) {
     glow.emit(at.clone().setY(at.y + 1), tint, 26, {
       speed: 1.6,
       up: 1.5,
@@ -805,7 +805,7 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
       magic.cast(a.element, foot, a.far)
       if (e.from) magic.travel(a.element, p(e.from), foot)
     }
-    if (a.shape == 'self') sound.heal(e.by)
+    if (a.shape == 'self' || a.shape == 'ally') sound.heal(e.by)
     else if (e.id == 'blaze' || e.id == 'scorch') sound.fire(e.by)
     else sound.whiff(e.by)
   } else if (e.type == 'burst') {

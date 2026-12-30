@@ -3,12 +3,43 @@
 
 import type { AreaEffect as GroundEffect } from '@yaks/game'
 
+/** What a hero can leave on the ground and use again. */
+export type AnchorKind = 'trap' | 'thread' | 'decoy' | 'banner'
+
+/** What must be true of a foe struck, or, for `countered`, of the hero: that
+ * a bite they turned aside left them a counter, which the cast then spends. */
+export type When = 'countered' | 'bleeding' | 'slowed' | 'held'
+
 type Direct =
   | { kind: 'damage'; scale: number; hits?: number; sure?: boolean }
   | { kind: 'bleed'; scale: number }
   | { kind: 'stun'; ms: number }
-  | { kind: 'dash'; metres: number; behind?: boolean }
-  | { kind: 'guard'; ms: number }
+  | { kind: 'dash'; metres: number; behind?: boolean; away?: boolean }
+  /** `counter` is how long a bite turned aside leaves a counter ready, in ms */
+  | { kind: 'guard'; ms: number; counter?: number }
+  /** Leaves an anchor where the hero stands, keeping the newest `most`; `ends`
+   * leaves another where the dash stops, and `lure` draws creatures that near */
+  | {
+    kind: 'plant'
+    mark: AnchorKind
+    ms: number
+    most?: number
+    lure?: number
+    ends?: boolean
+  }
+  /** Uses the hero's own anchors: a blow `radius` about each, or along the line
+   * to each without one; `return` runs back to the newest, `keep` leaves them */
+  | {
+    kind: 'reclaim'
+    mark: AnchorKind
+    radius?: number
+    return?: boolean
+    keep?: boolean
+  }
+  | { kind: 'pull'; metres: number; when?: When }
+  | { kind: 'push'; metres: number; when?: When }
+  /** a further blow's worth of damage, when it holds */
+  | { kind: 'bonus'; when: When; scale: number }
   | { kind: 'ward'; share: number }
   | { kind: 'heal'; share: number }
   | { kind: 'renew' }
@@ -36,6 +67,14 @@ export type AreaEffect = GroundEffect<Ground> & { kind: 'area' }
 export type Effect = Direct | AreaEffect
 
 export type Kind = Effect['kind']
+
+/** The effects that help a hero: the caster, or the ally they chose. */
+export type Help = Extract<
+  Direct,
+  { kind: 'heal' | 'hot' | 'buff' | 'ward' | 'guard' }
+>
+export let helps = (e: Effect): e is Help =>
+  ['heal', 'hot', 'buff', 'ward', 'guard'].includes(e.kind)
 
 /** At most one effect of each kind; a skill replaces that kind's whole value. */
 export let changed = (effects: Effect[], edits: Effect[]): Effect[] => {

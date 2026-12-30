@@ -31,7 +31,7 @@
         "offhand": { "type": "string", "minLength": 1, "validate": true },
         "shape": {
           "type": "string",
-          "enum": ["one", "arc", "ring", "burst", "self"],
+          "enum": ["one", "arc", "ring", "burst", "self", "path", "ally"],
           "validate": true
         },
         "pose": {
@@ -66,9 +66,160 @@
           "type": "array",
           "validate": true,
           "minItems": 1,
-          "maxItems": 14,
+          "maxItems": 19,
           "items": {
             "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "plant"
+                  },
+                  "mark": {
+                    "enum": [
+                      "trap",
+                      "thread",
+                      "decoy",
+                      "banner"
+                    ]
+                  },
+                  "ms": {
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 60000
+                  },
+                  "most": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                  },
+                  "lure": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 15
+                  },
+                  "ends": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "mark",
+                  "ms"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "reclaim"
+                  },
+                  "mark": {
+                    "enum": [
+                      "trap",
+                      "thread",
+                      "decoy",
+                      "banner"
+                    ]
+                  },
+                  "radius": {
+                    "type": "number",
+                    "minimum": 0.5,
+                    "maximum": 8
+                  },
+                  "return": {
+                    "type": "boolean"
+                  },
+                  "keep": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "mark"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "pull"
+                  },
+                  "metres": {
+                    "type": "number",
+                    "minimum": 0.5,
+                    "maximum": 12
+                  },
+                  "when": {
+                    "enum": [
+                      "countered",
+                      "bleeding",
+                      "slowed",
+                      "held"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "metres"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "push"
+                  },
+                  "metres": {
+                    "type": "number",
+                    "minimum": 0.5,
+                    "maximum": 12
+                  },
+                  "when": {
+                    "enum": [
+                      "countered",
+                      "bleeding",
+                      "slowed",
+                      "held"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "metres"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "bonus"
+                  },
+                  "when": {
+                    "enum": [
+                      "countered",
+                      "bleeding",
+                      "slowed",
+                      "held"
+                    ]
+                  },
+                  "scale": {
+                    "type": "number",
+                    "minimum": 0.01,
+                    "maximum": 10
+                  }
+                },
+                "required": [
+                  "kind",
+                  "when",
+                  "scale"
+                ],
+                "additionalProperties": false
+              },
               {
                 "type": "object",
                 "properties": {
@@ -142,6 +293,7 @@
                     "minimum": 0.01,
                     "maximum": 12
                   },
+                  "away": { "type": "boolean" },
                   "behind": {
                     "type": "boolean"
                   }
@@ -157,6 +309,11 @@
                 "properties": {
                   "kind": {
                     "const": "guard"
+                  },
+                  "counter": {
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 10000
                   },
                   "ms": {
                     "type": "number",
@@ -539,6 +696,61 @@
               "contains": {
                 "properties": {
                   "kind": {
+                    "const": "plant"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "kind": {
+                    "const": "reclaim"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "kind": {
+                    "const": "pull"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "kind": {
+                    "const": "push"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "kind": {
+                    "const": "bonus"
+                  }
+                }
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "kind": {
                     "const": "damage"
                   }
                 }
@@ -724,6 +936,142 @@
         "name": "cost",
         "value": {
           "sum": [
+            {
+              "each": "effects",
+              "where": {
+                "kind": "guard"
+              },
+              "product": [
+                0.0001,
+                {
+                  "field": "counter",
+                  "default": 0
+                }
+              ]
+            },
+            {
+              "each": "effects",
+              "where": {
+                "kind": "plant"
+              },
+              "product": [
+                0.1,
+                {
+                  "field": "most",
+                  "default": 1
+                }
+              ]
+            },
+            {
+              "each": "effects",
+              "where": {
+                "kind": "plant"
+              },
+              "product": [
+                0.04,
+                {
+                  "field": "lure",
+                  "default": 0
+                }
+              ]
+            },
+            {
+              "each": "effects",
+              "where": {
+                "kind": "plant",
+                "ends": true
+              },
+              "product": [
+                0.3
+              ]
+            },
+            {
+              "each": "effects",
+              "where": {
+                "kind": "reclaim"
+              },
+              "product": [
+                0.15,
+                {
+                  "field": "radius",
+                  "default": 0
+                }
+              ]
+            },
+            {
+              "each": "effects",
+              "where": {
+                "kind": "reclaim",
+                "return": true
+              },
+              "product": [
+                0.3
+              ]
+            },
+            {
+              "each": "effects",
+              "where": {
+                "kind": "pull"
+              },
+              "product": [
+                0.08,
+                {
+                  "field": "metres"
+                }
+              ]
+            },
+            {
+              "each": "effects",
+              "where": {
+                "kind": "push"
+              },
+              "product": [
+                0.06,
+                {
+                  "field": "metres"
+                }
+              ]
+            },
+            {
+              "each": "effects",
+              "where": {
+                "kind": "bonus"
+              },
+              "product": [
+                0.25,
+                {
+                  "field": "scale"
+                }
+              ]
+            },
+            {
+              "where": {
+                "shape": "path"
+              },
+              "product": [
+                0.35
+              ]
+            },
+            {
+              "where": {
+                "shape": "path"
+              },
+              "product": [
+                0.2,
+                {
+                  "field": "far",
+                  "default": 1
+                }
+              ]
+            },
+            {
+              "where": {
+                "shape": "ally"
+              },
+              "product": [
+                0.2
+              ]
+            },
             {
               "each": "effects",
               "where": { "kind": "damage" },
@@ -2012,12 +2360,111 @@
           },
           "description": "Ground areas left by this hero, with their fixed positions, lifetime, next pulse and authored effects."
         },
+        "anchors": {
+          "type": "array",
+          "description": "The traps, thread ends, decoys and banners this hero has left standing. One with a lure draws creatures that many metres off, whichever page moves them.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "life": {
+                "type": "number"
+              },
+              "level": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              },
+              "until": {
+                "type": "number"
+              },
+              "lure": {
+                "type": "number"
+              },
+              "from": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "moves": {
+          "type": "array",
+          "description": "Where this hero's pulls and pushes send creatures, for the page moving each to do once.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "foe": {
+                "type": "string"
+              },
+              "life": {
+                "type": "number"
+              },
+              "x": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              },
+              "at": {
+                "type": "number"
+              },
+              "until": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "aid": {
+          "type": "array",
+          "description": "Help given to other heroes, for each one's own page to take once.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "until": {
+                "type": "number"
+              },
+              "effects": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
         "ticks": {
           "type": "object",
           "additionalProperties": {
             "type": "number"
           },
-          "description": "The last friendly-area pulse this hero received, by area id, preventing repeat healing between frames."
+          "description": "The last area pulse taken, by area id, and when each move or aid was done, by its id, so none is done twice."
         },
         "swing": {
           "type": "number",

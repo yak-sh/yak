@@ -6,7 +6,11 @@
 // is in its reach and arc, or else on the nearest that is (gear.ts `Kit`); a
 // shot is loosed then at the creature it was aimed at, and lands when it gets
 // there (play.ts `FLIGHT`). An ability takes what its shape covers (`takenBy`).
-import { aimOf as chooseAim, takenBy as coverTargets } from '@yaks/game'
+import {
+  aimOf as chooseAim,
+  takenBy as coverTargets,
+  type Zone,
+} from '@yaks/game'
 import type { Point } from '@yaks/stage/aim'
 import type { Ability } from './abilities.ts'
 import { effect } from './ability-effects.ts'
@@ -24,6 +28,7 @@ export type Mark = {
   body: { x: number; z: number }
 }
 
+type Point2 = { x: number; z: number }
 type Me = { x: number; z: number; yaw: number }
 
 /** How far through a swing it lands, or is loosed. */
@@ -44,6 +49,9 @@ let reach = (kit: Kit, far: number, m: Mark) =>
 /** Whether an ability goes to one creature, and so needs one to aim at. */
 export let aims = (a: Ability): boolean =>
   a.shape == 'one' || a.shape == 'burst'
+
+// Whether an ability runs through what it is aimed at.
+let runs = (a: Ability) => a.shape == 'path' && !!effect(a.effects, 'dash')
 
 /** How far past the weapon's reach an ability goes to what it is aimed at:
  * a dash's length, or its own `far` for `one` or an `arc`. A `burst`'s `far`
@@ -119,7 +127,7 @@ export let aimOf = <M extends Mark>(
     kit,
     size,
     held,
-    acts.filter(aims).map(farOf),
+    acts.filter((a) => aims(a) || runs(a)).map(farOf),
     point,
     chosen,
   )
@@ -214,4 +222,57 @@ export let takenBy = <M extends Mark>(
   kit: Kit,
   aimed: M | null,
   point?: Point,
-): M[] => coverTargets(a, mobs, me, kit, size, aimed, point)
+): M[] =>
+  a.shape == 'path' || a.shape == 'ally' ? [] : coverTargets(
+    { shape: a.shape, far: a.far, arc: a.arc },
+    mobs,
+    me,
+    kit,
+    size,
+    aimed,
+    point,
+  )
+
+/** The ground a `path` strikes: along the way the hero really went, and about
+ * each anchor it used, or along the line to it when it has no radius and the
+ * hero did not run back.
+ *
+ * ```ts
+ * import { seedAbilities } from './abilities_fixture.ts'
+ * seedAbilities()
+ * import { assertEquals } from '@std/assert'
+ * import { ABILITIES } from './abilities.ts'
+ * let me = { x: 0, z: 0 }, trap = { x: 5, z: 0 }
+ * let spring = {
+ *   ...ABILITIES.lunge,
+ *   shape: 'path' as const,
+ *   far: 1,
+ *   effects: [{ kind: 'reclaim' as const, mark: 'trap' as const, radius: 3 }],
+ * }
+ * assertEquals(zonesOf(spring, me, null, [trap]), [{ from: trap, to: trap, wide: 3 }])
+ * // A dash cuts where it went.
+ * assertEquals(
+ *   zonesOf({ ...spring, effects: [] }, trap, { from: me, to: trap }, []),
+ *   [{ from: me, to: trap, wide: 1 }],
+ * )
+ * ```
+ */
+export let zonesOf = (
+  a: Ability,
+  me: { x: number; z: number },
+  route: { from: Point2; to: Point2 } | null,
+  used: Point2[],
+): Zone[] => {
+  let e = effect(a.effects, 'reclaim')
+  let wide = a.far ?? 1
+  return [
+    ...(route ? [{ ...route, wide }] : []),
+    ...used.flatMap((at) =>
+      e?.radius
+        ? [{ from: at, to: at, wide: e.radius }]
+        : e?.return
+        ? []
+        : [{ from: me, to: at, wide }]
+    ),
+  ]
+}

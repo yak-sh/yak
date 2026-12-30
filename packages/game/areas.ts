@@ -112,12 +112,12 @@ export let anchors = (value: unknown): Anchor[] =>
 
 /** Plant an anchor, keeping its owner's newest `most` of that kind. Expired
  * ones and those of an earlier life go first; other owners' are untouched. */
-export let anchored = <K extends string>(
-  held: Anchor<K>[],
-  next: Anchor<K>,
+export let anchored = <A extends Anchor>(
+  held: A[],
+  next: A,
   most: number,
-): Anchor<K>[] => {
-  let own = (a: Anchor<K>) => a.owner == next.owner && a.kind == next.kind
+): A[] => {
+  let own = (a: A) => a.owner == next.owner && a.kind == next.kind
   let mine = held.filter((a) =>
     own(a) && a.id != next.id && a.life == next.life && next.from < a.until
   )
@@ -130,11 +130,11 @@ export let anchored = <K extends string>(
 
 /** Take up every standing anchor of a kind that its owner planted in this life
  * and level, oldest first. Nobody else's can be used. */
-export let reclaimed = <K extends string>(
-  held: Anchor<K>[],
-  by: AnchorOwner<K>,
+export let reclaimed = <A extends Anchor>(
+  held: A[],
+  by: AnchorOwner<A['kind']>,
   now: number,
-): { held: Anchor<K>[]; used: Anchor<K>[] } => {
+): { held: A[]; used: A[] } => {
   let used = held.filter((a) =>
     a.owner == by.owner && a.life == by.life && a.level == by.level &&
     a.kind == by.kind && standing(a, now)

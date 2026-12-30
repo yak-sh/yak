@@ -98,6 +98,29 @@ keep the submitted command text in `content.body` and return their answer
 through the store's `result` rows. Browser-vault drafts move to the app store
 before their exact source snapshots are removed.
 
+## Abilities are effects
+
+An ability is an `ability_design` row: a shape, which says what it takes, and a
+list of effects, which say what it does. vocab.json checks both and prices them.
+play.ts reads the effects and never an ability's name, so a new move is a new
+row. An edited row takes hold at the next cast; one under way finishes as it
+began.
+
+- `plant` leaves a trap, thread, decoy or banner, and `reclaim` uses the hero's
+  own: a blow about each, a line to it, or a run back to it. They stay across a
+  region border, and go when they expire, when their owner faints or teleports.
+- `guard` with a `counter` readies one counter when it turns a bite aside. The
+  next cast that asks for it and hits spends it, for everyone that cast hit.
+- `bonus`, `pull` and `push` can wait on a condition: `countered`, `bleeding`,
+  `slowed` or `held`, read as the creature stood before the cast.
+- A `path` strikes what the hero crossed, as far as they really got. An `ally`
+  ability helps the hero chosen, pointed at or nearest, or else the caster.
+
+A page writes only the bodies it owns. A cast that moves a creature or helps
+another hero says so in its own `fight{moves, aid, anchors}` (sent.ts), and the
+page owning that body does it once and marks it in `fight{ticks}`. A page that
+takes a creature over reads those marks first.
+
 ## Deployment
 
 Vale ships source files and `package.json`; the map has no shipped images. The
