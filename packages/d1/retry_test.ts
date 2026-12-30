@@ -50,3 +50,44 @@ test('a late first D1 failure gets a recovery window without a caller deadline',
   assertEquals(await answer, 'recovered')
   assertEquals(sent, 2)
 })
+
+let refused = () =>
+  new Error('D1_ERROR: D1 DB is overloaded. Requests queued for too long.')
+
+test('a read D1 drops from a stalled queue outlasts the stall in a few resends', async () => {
+  let time = clock()
+  let sent = 0
+  let stalled = time.now() + 6_000
+  let answer = retry(
+    () => {
+      sent++
+      return time.now() < stalled
+        ? Promise.reject(refused())
+        : Promise.resolve('answered')
+    },
+    undefined,
+    time,
+  )
+  for (let span of [2_000, 4_000, 8_000]) await time.advance(span)
+  assertEquals(await answer, 'answered')
+  assert(sent <= 4)
+  assertEquals(time.pending(), 0)
+})
+
+test('a queue that stays stalled surfaces its refusal, within a caller deadline', async () => {
+  let time = clock()
+  let sent = 0
+  let send = () => {
+    sent++
+    return Promise.reject(refused())
+  }
+  let answer = retry(send, undefined, time).catch((e) => e)
+  for (let span of [2_000, 4_000, 8_000]) await time.advance(span)
+  assertEquals((await answer).message, refused().message)
+  assertEquals(sent, 4)
+
+  sent = 0
+  let bounded = await retry(send, time.now() + 500, time).catch((e) => e)
+  assertEquals(bounded.message, refused().message)
+  assertEquals(sent, 1)
+})

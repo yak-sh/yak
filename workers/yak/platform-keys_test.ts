@@ -161,7 +161,7 @@ test('a cold key read that fails is shared by those waiting on it, and the next 
       reads++
       if (down) {
         throw Error(
-          'D1_ERROR: D1 DB is overloaded. Requests queued for too long.',
+          'D1_ERROR: D1 DB exceeded its CPU time limit and was reset.',
         )
       }
     }),
