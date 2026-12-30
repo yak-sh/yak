@@ -762,6 +762,25 @@ await build({
 })
 ```
 
+## Regrouping a split build
+
+`regroup(dir, entry, output, options)` (`@yaks/esbuild/regroup`) rewrites what a
+split esbuild build wrote. esbuild cuts a chunk for each set of `import()`ed
+modules that share code, so a large program's entry loads dozens. `regroup`
+makes one module of the chunks only ever loaded together. esbuild merges those,
+and every other chunk keeps its code: only the text of its imports changes, and
+its source map moves with it. `begins` is a script the entry runs first, and
+`opens` an expression each `import()` evaluates before it loads.
+
+```ts ignore
+import { regroup } from '@yaks/esbuild/regroup'
+
+await regroup('split', 'index.js', 'out', { external: ['node:*'] })
+```
+
+`groups(links, entry)` says which modules load together, and `edited` and
+`shifted` make the same edits in a text and its source map.
+
 ## What a host runs
 
 The files under `host/` are the other side of the compiler: what a platform that
@@ -833,5 +852,6 @@ overlap cannot be compiled together.
 | `@yaks/esbuild/dependencies` | `dependencies`, `Unplanned`                                         |
 | `@yaks/esbuild/inline`       | `inline`, `compactStyle`                                            |
 | `@yaks/esbuild/scripts`      | `scripts`, `compiled`                                               |
+| `@yaks/esbuild/regroup`      | `regroup`, `groups`, `edited`, `shifted`                            |
 
 A host's side is listed under [What a host runs](#what-a-host-runs).

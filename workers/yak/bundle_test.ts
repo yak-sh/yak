@@ -5,7 +5,7 @@ import { assertEquals } from '@std/assert'
 import { build, stop } from 'esbuild'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { carried, lacking, options, regroup } from './bundle.ts'
+import { carried, lacking, lent, options } from './bundle.ts'
 import { drawingAt } from '../../plugins/yaks-app/docs.ts'
 
 cleanup(stop)
@@ -80,7 +80,7 @@ test('a split bundle draws randomness before each module it opens', async () => 
       join(root, 'late.ts'),
       `export let id = crypto.randomUUID()`,
     )
-    let made = await build({
+    await build({
       absWorkingDir: root,
       entryPoints: ['entry.ts'],
       bundle: true,
@@ -88,20 +88,18 @@ test('a split bundle draws randomness before each module it opens', async () => 
       format: 'esm',
       minify: true,
       sourcemap: true,
-      metafile: true,
-      write: false,
       outdir: join(root, 'out'),
     })
-    let files = new Map(made.outputFiles.map((f) => [f.path, f.text]))
-    let modules = await regroup(
-      root,
-      made.metafile,
-      'entry.ts',
+    let modules = await lent(
+      join(root, 'out'),
+      'entry.js',
       join(root, 'grouped'),
-      (file) => files.get(file)!,
     )
     let entry = modules.find((m) => m.entry)!
-    assertEquals(entry.dynamicImports.length, 1)
+    let loaded = modules.filter((m) =>
+      m.entry || entry.imports.includes('./' + m.file)
+    )
+    assertEquals(loaded.flatMap((m) => m.dynamicImports).length, 1)
     let code = await Promise.all(
       [entry.file, ...entry.imports].map((file) =>
         Deno.readTextFile(join(root, 'grouped', file))

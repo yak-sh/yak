@@ -12,6 +12,7 @@
     "./link": "./link.ts",
     "./inline": "./inline.ts",
     "./scripts": "./scripts.ts",
+    "./regroup": "./regroup.ts",
     "./pack": "./pack.ts",
     "./resolve": "./resolve.ts",
     "./dependencies": "./dependencies.ts",

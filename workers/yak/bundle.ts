@@ -4,13 +4,13 @@
 import * as io from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 import { build, type BuildOptions, type Metafile, stop } from 'esbuild'
-import { rollup } from 'rollup'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { builtinModules } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { planned, scriptImports } from './assets.ts'
 import type { ObjectHost } from '@yaks/directory/object-hosts'
 import { inline } from '@yaks/esbuild/inline'
+import { regroup } from '@yaks/esbuild/regroup'
 import { scripts } from '@yaks/esbuild/scripts'
 import { openProgram } from '@yaks/serving/open-script'
 import { openingProgram } from '@yaks/web/opening'
@@ -94,9 +94,6 @@ export let lacking = (meta: Metafile): Record<string, string[]> => {
 let bareBuiltin = new RegExp(
   `^(${builtinModules.filter((name) => !name.startsWith('node:')).join('|')})$`,
 )
-
-let native = (name: string) =>
-  name.startsWith('node:') || name.startsWith('cloudflare:')
 
 let available = (source: Metafile) => {
   let missing = lacking(source)
@@ -213,84 +210,14 @@ globalThis.yakLend = lending(crypto)`,
   return outputFiles[0].text.trim()
 }
 
-/** Group a split build's eager modules into one, and have every `import()`
- * draw the random values its module may ask for while it loads. `read` answers
- * a file esbuild made, its source map beside it. */
-export let regroup = async (
-  root: string,
-  source: Metafile,
-  entryPoint: string,
-  output: string,
-  read: (file: string) => string,
-) => {
-  let entry = Object.keys(source.outputs).find((file) =>
-    source.outputs[file].entryPoint == entryPoint
-  )!
-  let first = resolve(root, entry)
-  let eager = new Set(
-    [...closure(source, entry)].map((file) => resolve(root, file)),
-  )
-  let lending = await lender()
-  let grouped = await rollup({
-    input: first,
-    external: native,
-    // esbuild already dropped what nothing uses; shaking its output again
-    // was half of this pass's CPU and kept only 1% fewer bytes.
-    treeshake: false,
-    plugins: [{
-      name: 'esbuild-output',
-      // esbuild just wrote every chunk a chunk imports. Rollup's own
-      // resolver reads the chunk's whole directory for each import to check
-      // its case, which was most of this pass.
-      resolveId: (source, importer) =>
-        !importer
-          ? source
-          : source.startsWith('.')
-          ? resolve(dirname(importer), source)
-          : null,
-      load(id) {
-        let code = read(id)
-        let map = JSON.parse(read(id + '.map'))
-        if (id != first) return { code, map }
-        // One line more, which `;` says in a source map.
-        return {
-          code: `${lending}\n${code}`,
-          map: { ...map, mappings: ';' + map.mappings },
-        }
-      },
-      renderDynamicImport: () => ({
-        left: '(globalThis.yakLend?.(),import(',
-        right: '))',
-      }),
-    }],
-    onwarn(warning) {
-      if (warning.code != 'CIRCULAR_DEPENDENCY') console.warn(warning.message)
-    },
+/** Regroup the split build in `dir` into `output`, and have every `import()`
+ * draw the random values its module may ask for while it loads. */
+export let lent = async (dir: string, entry: string, output: string) =>
+  await regroup(dir, entry, output, {
+    begins: await lender(),
+    opens: 'globalThis.yakLend?.()',
+    external: ['node:*', 'cloudflare:*'],
   })
-  try {
-    let written = await grouped.write({
-      dir: output,
-      format: 'es',
-      sourcemap: true,
-      sourcemapExcludeSources: true,
-      compact: true,
-      footer: '\n',
-      chunkFileNames: '[name]-[hash].js',
-      manualChunks: (id) => eager.has(id) ? 'entry' : undefined,
-      onlyExplicitManualChunks: true,
-    })
-    return written.output.filter((part) => part.type == 'chunk')
-      .map((part) => ({
-        file: part.fileName,
-        bytes: new TextEncoder().encode(part.code).byteLength,
-        entry: part.isEntry,
-        imports: part.imports,
-        dynamicImports: part.dynamicImports,
-      }))
-  } finally {
-    await grouped.close()
-  }
-}
 
 /** The query Worker has one entry and no asset manifest. A single module
  * lets esbuild discard unused exports across its shared app-serving code. */
@@ -325,16 +252,20 @@ export let bundleServing = async (
     })
     let source = available(result.metafile!)
     if (site) {
-      let made = new Map(
-        result.outputFiles!.map((file) => [file.path, file.text]),
-      )
-      await regroup(
-        root,
-        source,
-        `${entry}/index.ts`,
-        output,
-        (file) => made.get(file)!,
-      )
+      // Beside `output`, so its source maps name their sources as they would
+      // from there. The metafile names the entry where it ends up.
+      let split = io.makeTempDirSync({
+        dir: dirname(output),
+        prefix: '.modules-',
+      })
+      try {
+        for (let { path, contents } of result.outputFiles!) {
+          io.writeFileSync(join(split, relative(output, path)), contents)
+        }
+        await lent(split, 'index.js', output)
+      } finally {
+        io.removeSync(split, { recursive: true })
+      }
     }
     io.writeTextFileSync(meta, JSON.stringify(source))
   } finally {
@@ -376,12 +307,10 @@ export let bundle = async (
     })
     let source = available(built.metafile!)
     if (entryPoint == 'builder-entry.ts') operatorRead(source)
-    let modules = await regroup(
-      root,
-      source,
-      entryPoint,
+    let modules = await lent(
+      scratch,
+      entryPoint.replace(/\.ts$/, '.js'),
       output,
-      io.readTextFileSync,
     )
     io.writeTextFileSync(
       meta + '.modules.json',
