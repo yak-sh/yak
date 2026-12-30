@@ -191,11 +191,14 @@ export let SKILLS: Record<string, Skill> = {
   keen: {
     name: 'Keen edge',
     icon: 'slice',
-    says: 'Swords and daggers hit 12% harder.',
+    says:
+      'Swords and daggers hit 12% harder. Rally Point: Intercept also plants your banner, for Escort to run back to.',
     discipline: 'finesse',
     row: 1,
     boon: { force: 0.12 },
     with: ['sword', 'dagger'],
+    ability: 'intercept',
+    form: { effects: [{ kind: 'plant', mark: 'banner', ms: 12_000 }] },
   },
   steady: {
     name: 'Steady hand',

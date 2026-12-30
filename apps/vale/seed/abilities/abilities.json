@@ -92,6 +92,133 @@
   },
   {
     "entity": {
+      "eid": "28139a37-0f6b-4a72-b07b-3f85a537c55b"
+    },
+    "ability_design": {
+      "kind": "escort",
+      "name": "Escort",
+      "icon": "footprints",
+      "shape": "ally",
+      "pose": "guard",
+      "far": 10,
+      "time": 400,
+      "cool": 5000,
+      "tint": 16769162,
+      "description": "Dash to a friend or your banner and shield them, or straight ahead with neither",
+      "weapon": "sword",
+      "effects": [
+        {
+          "kind": "dash",
+          "metres": 9
+        },
+        {
+          "kind": "reclaim",
+          "mark": "banner",
+          "keep": true
+        },
+        {
+          "kind": "ward",
+          "share": 0.1
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "d731174a-7ddd-4491-9b02-a4a2c205af06"
+    },
+    "ability_design": {
+      "kind": "intercept",
+      "name": "Intercept",
+      "icon": "shieldCheck",
+      "shape": "ally",
+      "pose": "guard",
+      "far": 3,
+      "time": 400,
+      "cool": 4000,
+      "tint": 16769162,
+      "description": "Step in just before a bite to turn it from you and a friend beside you",
+      "weapon": "sword",
+      "effects": [
+        {
+          "kind": "guard",
+          "ms": 450,
+          "counter": 3000
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "f4a1fd65-71b9-4ace-88ab-177909f0e49b"
+    },
+    "ability_design": {
+      "kind": "standard",
+      "name": "Standard",
+      "icon": "flag",
+      "shape": "self",
+      "pose": "cast",
+      "time": 400,
+      "cool": 12000,
+      "tint": 16769162,
+      "description": "Plant your banner, and strike harder on the ground around it",
+      "weapon": "sword",
+      "skill": "sweep",
+      "effects": [
+        {
+          "kind": "plant",
+          "mark": "banner",
+          "ms": 12000
+        },
+        {
+          "kind": "area",
+          "ms": 12000,
+          "radius": 4,
+          "effects": [
+            {
+              "kind": "buff",
+              "stat": "damage",
+              "share": 0.2,
+              "ms": 1500
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "c42da3bf-5cf2-4e41-811c-55f4b4a7a79d"
+    },
+    "ability_design": {
+      "kind": "reprisal",
+      "name": "Reprisal",
+      "icon": "strike",
+      "shape": "one",
+      "pose": "swing",
+      "cool": 5000,
+      "description": "Lunge at one foe with the force of a blocked blow",
+      "weapon": "sword",
+      "skill": "charge",
+      "effects": [
+        {
+          "kind": "damage",
+          "scale": 1.2
+        },
+        {
+          "kind": "dash",
+          "metres": 6
+        },
+        {
+          "kind": "bonus",
+          "when": "countered",
+          "scale": 2
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
       "eid": "6367ad8a-5199-8d1e-be8e-8b0ab2162ddd"
     },
     "ability_design": {

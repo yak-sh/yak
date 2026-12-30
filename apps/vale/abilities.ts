@@ -182,7 +182,12 @@ export let abilityLines = (a: Ability, d: Doer): AbilityLine[] => {
     } else if (a.shape == 'path') {
       add('far', 'Cuts ', num('far', a.far), ' m either side')
     } else if (a.shape == 'ally') {
-      add('far', 'An ally within ', num('far', a.far), ' m, or yourself')
+      add(
+        'far',
+        'An ally within ',
+        num('far', a.far),
+        guard ? ' m, and yourself' : ' m, or yourself',
+      )
     } else add('far', 'Extends reach by ', num('far', a.far), ' m')
   }
   if (dash) {
@@ -230,6 +235,8 @@ export let abilityLines = (a: Ability, d: Doer): AbilityLine[] => {
       'reclaim',
       reclaim.return
         ? `Returns to your ${reclaim.mark}`
+        : a.shape == 'ally'
+        ? `Runs to your ${reclaim.mark} with no ally near`
         : `Strikes from your ${reclaim.mark}`,
       ...(reclaim.radius
         ? [', ', num('radius', reclaim.radius), ' m around it']

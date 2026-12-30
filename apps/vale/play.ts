@@ -1805,7 +1805,9 @@ export let game = (
               : reclaim?.return && newest
               ? slid(body, newest, go)
               : a.shape == 'ally'
-              ? newest ? slid(body, newest, go, metres) : body
+              ? newest
+                ? slid(body, newest, go, metres)
+                : dashed({ ...body, yaw: toward }, metres, go, castPoint)
               : dashEffect?.away
               ? dashed({ ...body, yaw: toward + Math.PI }, metres, go)
               : dashEffect
@@ -1894,6 +1896,8 @@ export let game = (
               effects: a.effects.filter(helps),
             }
             if (aid.effects.length) fought.aid.push(aid)
+            // A guard raised over a friend covers me too: I stand in the way.
+            help(aid.effects.filter((e) => e.kind == 'guard'), a.name, cast.id)
           } else help(a.effects.filter(helps), a.name, cast.id)
           events.push({
             type: 'ability',
@@ -1946,7 +1950,7 @@ export let game = (
         if (a && effect(a.effects, 'plant')?.ends) leave(a, end)
         let ranged = a && (effect(a.effects, 'dash') ||
           effect(a.effects, 'reclaim')?.return)
-        let zones = a
+        let zones = a && a.shape != 'ally'
           ? zonesOf(
             a,
             body,

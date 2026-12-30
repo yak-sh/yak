@@ -131,7 +131,9 @@ began.
 - A skill's `form` can add an effect and change the shape: Heft makes Brace a
   `ring` that pulls, since a `self` move takes no creatures.
 - A `path` strikes what the hero crossed, as far as they really got. An `ally`
-  ability helps the hero chosen, pointed at or nearest, or else the caster.
+  ability helps the hero chosen, pointed at or nearest, or else the caster. Its
+  `dash` goes to that hero, or else to the caster's anchor, or else ahead, so
+  Escort needs no partner. Its `guard` covers the caster as well as the friend.
 
 A page writes only the bodies it owns. A cast that moves a creature or helps
 another hero says so in its own `fight{moves, aid, anchors}` (sent.ts), and the
