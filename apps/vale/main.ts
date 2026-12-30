@@ -1575,6 +1575,5 @@ if (!me.reads) {
   else if (!played && directPlay) {
     openingVillagers = 0
     await enterNew()
-  }
-  else make(me, null)
+  } else make(me, null)
 }

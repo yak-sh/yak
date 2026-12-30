@@ -7,8 +7,19 @@ import { paint, turnOf } from './kit.ts'
 
 type Roll = ReturnType<typeof stream>
 type Pieces = {
-  portal?: (wide: number, tall: number, timber: number, stone: number) => bits.Bit[]
-  casement?: (wide: number, tall: number, timber: number, trim: number, r: Roll) => bits.Bit[]
+  portal?: (
+    wide: number,
+    tall: number,
+    timber: number,
+    stone: number,
+  ) => bits.Bit[]
+  casement?: (
+    wide: number,
+    tall: number,
+    timber: number,
+    trim: number,
+    r: Roll,
+  ) => bits.Bit[]
 }
 // Namespace lookup tolerates staggered toolkit rollouts. The release test
 // requires both functions; until then plain voxel shutters stay visible.
@@ -24,17 +35,35 @@ const openingSeed = ({ at, side, storey }: CutOpening, seed: number) =>
   seed ^ Math.imul(Math.round(at[0] * 4), 73856093) ^
   Math.imul(Math.round(at[2] * 4), 19349663) ^ (storey * 17 + turnOf(side))
 
-export const willowBits = (raised: Raised, dress: Dress, seed: number, phone: boolean) => {
-  const roof = bits.shingles(raised.roofing, raised.size, raised.at, () => true, {
-    hexes: willowPalette.tiles, moss: willowPalette.leaves,
-    leafy: phone ? 0.028 : 0.07, r: stream(seed),
-  })
+export const willowBits = (
+  raised: Raised,
+  dress: Dress,
+  seed: number,
+  phone: boolean,
+) => {
+  const roof = bits.shingles(
+    raised.roofing,
+    raised.size,
+    raised.at,
+    () => true,
+    {
+      hexes: willowPalette.tiles,
+      moss: willowPalette.leaves,
+      leafy: phone ? 0.028 : 0.07,
+      r: stream(seed),
+    },
+  )
   const walls: bits.Bit[] = []
   for (const opening of raised.openings) {
     const { at, kind, side, wide, tall } = opening
     const salt = openingSeed(opening, seed)
-    const stone = paint(dress.stone, Math.floor(at[0] / raised.size), 0,
-      Math.floor(at[2] / raised.size), seed)
+    const stone = paint(
+      dress.stone,
+      Math.floor(at[0] / raised.size),
+      0,
+      Math.floor(at[2] / raised.size),
+      seed,
+    )
     const detail = kind === 'door'
       ? pieces.portal?.(wide, tall, dress.timber, stone)
       : pieces.casement?.(wide, tall, dress.timber, dress.trim, stream(salt))
@@ -46,6 +75,11 @@ export const willowBits = (raised: Raised, dress: Dress, seed: number, phone: bo
   return { roof, walls }
 }
 
-export const moveDressing = (d: ReturnType<typeof willowBits>, at: Vec, turn: number) => ({
-  roof: bits.moveBits(d.roof, at, turn), walls: bits.moveBits(d.walls, at, turn),
+export const moveDressing = (
+  d: ReturnType<typeof willowBits>,
+  at: Vec,
+  turn: number,
+) => ({
+  roof: bits.moveBits(d.roof, at, turn),
+  walls: bits.moveBits(d.walls, at, turn),
 })

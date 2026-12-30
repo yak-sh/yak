@@ -131,10 +131,16 @@ let makeModel = (
   let { vox, size, at = [-size / 2, 0, -size / 2] } = m
   let raised = KINDS[kind].raise ? raisedOf(kind, seed) : null
   if (raised && !near) vox = raised.shell
-  if (raised && willow && (raised.awningCells.length || (fineCasements() && raised.shutterCells.length))) {
+  if (
+    raised && willow &&
+    (raised.awningCells.length ||
+      (fineCasements() && raised.shutterCells.length))
+  ) {
     vox = new Map(vox)
     for (const cell of raised.awningCells) vox.delete(cell)
-    if (fineCasements()) for (const cell of raised.shutterCells) vox.delete(cell)
+    if (fineCasements()) {
+      for (const cell of raised.shutterCells) vox.delete(cell)
+    }
   }
   let o = blob(
     out(),

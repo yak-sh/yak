@@ -248,8 +248,12 @@ export let world = (
     buildings: instances(
       scene,
       ground,
-      (kind, seed, turn, near) => mesh.template(kind, seed, turn, near, fine).then((p) => uploaded(p, fine)),
-      (kind, seed, turn, near) => modelKey(kind, seed, turn, near, Infinity, fine),
+      (kind, seed, turn, near) =>
+        mesh.template(kind, seed, turn, near, fine).then((p) =>
+          uploaded(p, fine)
+        ),
+      (kind, seed, turn, near) =>
+        modelKey(kind, seed, turn, near, Infinity, fine),
       (kind) => kind.split('.')[0],
     ),
     hanging: doors(scene, ground),

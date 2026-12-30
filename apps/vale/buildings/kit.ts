@@ -257,8 +257,10 @@ export let raise = (plan: Plan, dress: Dress, seed: number): Raised => {
     vox.set(k, c)
     if (outer) shell?.set(k, c)
     own.set(k, who)
-    if (who == 'the awning' || who == 'the awning fringe' ||
-      who == 'an awning bracket' || who == 'a shutter') facadeCells.add(k)
+    if (
+      who == 'the awning' || who == 'the awning fringe' ||
+      who == 'an awning bracket' || who == 'a shutter'
+    ) facadeCells.add(k)
   }
   let box = (a: Vec, b: Vec, p: Paint, who?: string) => {
     for (let x = Math.min(a[0], b[0]); x <= Math.max(a[0], b[0]); x++) {
@@ -380,12 +382,21 @@ export let raise = (plan: Plan, dress: Dress, seed: number): Raised => {
       }
     }
   }
-  let opening = (kind: CutOpening['kind'], side: Side, a: number, b: number,
-    low: number, high: number, storey: number) => {
+  let opening = (
+    kind: CutOpening['kind'],
+    side: Side,
+    a: number,
+    b: number,
+    low: number,
+    high: number,
+    storey: number,
+  ) => {
     let [x0, z0] = cell(side, a, 0), [x1, z1] = cell(side, b, 0)
     let [ix, iz] = inward(side)
     openings.push({
-      kind, side, storey,
+      kind,
+      side,
+      storey,
       at: [(x0 + x1 + 1 - ix) * S / 2, low * S, (z0 + z1 + 1 - iz) * S / 2],
       wide: (b - a + 1) * S,
       tall: (high - low + 1) * S,
@@ -740,8 +751,10 @@ export let raise = (plan: Plan, dress: Dress, seed: number): Raised => {
   for (let k of facadeCells) {
     let who = own.get(k)
     if (who == 'a shutter') shutterCells.push(k)
-    else if (who == 'the awning' || who == 'the awning fringe' ||
-      who == 'an awning bracket') awningCells.push(k)
+    else if (
+      who == 'the awning' || who == 'the awning fringe' ||
+      who == 'an awning bracket'
+    ) awningCells.push(k)
   }
   return {
     vox,

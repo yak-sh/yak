@@ -17,7 +17,8 @@ export const willowBuildings = (scene: THREE.Scene, phone: boolean) => {
     draw: (buildings: Chunk['buildings']) => {
       const roof: Bit[] = [], walls: Bit[] = []
       for (const b of buildings) {
-        const r = raisedOf(b.kind, b.seed), dress = DRESSES[b.kind.split('.')[1]]
+        const r = raisedOf(b.kind, b.seed),
+          dress = DRESSES[b.kind.split('.')[1]]
         if (!r || !dress) continue
         let local = cache.get(r)
         if (!local) {
@@ -29,12 +30,14 @@ export const willowBuildings = (scene: THREE.Scene, phone: boolean) => {
         for (const bit of moved.roof) roof.push(bit)
         for (const bit of moved.walls) walls.push(bit)
       }
-      const meshes = [roof, walls].filter((group) => group.length).map((group) => {
-        const mesh = scatter(group, material)
-        mesh.receiveShadow = true
-        scene.add(mesh)
-        return mesh
-      })
+      const meshes = [roof, walls].filter((group) => group.length).map(
+        (group) => {
+          const mesh = scatter(group, material)
+          mesh.receiveShadow = true
+          scene.add(mesh)
+          return mesh
+        },
+      )
       return () => {
         for (const mesh of meshes) {
           scene.remove(mesh)
@@ -43,16 +46,24 @@ export const willowBuildings = (scene: THREE.Scene, phone: boolean) => {
         }
       }
     },
-    see: (from: THREE.Vector3, feet: THREE.Vector3, tall: number,
-      foes: THREE.Vector4[], boxes: Parameters<typeof cut>[1]) => {
+    see: (
+      from: THREE.Vector3,
+      feet: THREE.Vector3,
+      tall: number,
+      foes: THREE.Vector4[],
+      boxes: Parameters<typeof cut>[1],
+    ) => {
       sight(material, from, feet, tall, foes)
-      cut(material, boxes.map(({ lo, hi, fade }) => ({
-        // The trim projects past the structural cut box. Keep the bottom
-        // plane exact so the storey the hero occupies does not disappear.
-        lo: [lo[0] - 1.5, lo[1], lo[2] - 1.5] as Vec,
-        hi: [hi[0] + 1.5, hi[1] + 0.5, hi[2] + 1.5] as Vec,
-        fade,
-      })))
+      cut(
+        material,
+        boxes.map(({ lo, hi, fade }) => ({
+          // The trim projects past the structural cut box. Keep the bottom
+          // plane exact so the storey the hero occupies does not disappear.
+          lo: [lo[0] - 1.5, lo[1], lo[2] - 1.5] as Vec,
+          hi: [hi[0] + 1.5, hi[1] + 0.5, hi[2] + 1.5] as Vec,
+          fade,
+        })),
+      )
     },
     tick: (dark: number) => night(material, dark),
     dispose: () => material.dispose(),

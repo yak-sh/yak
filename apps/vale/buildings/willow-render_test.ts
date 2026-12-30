@@ -6,22 +6,43 @@ import { pack } from '@yaks/voxel/mesh'
 
 test('Placed shapes reuse a fine template, preserve plain, and refresh after a saved edit', () => {
   const kind = 'road-workroom.plaster'
-  const design = (turnDoor: boolean) => ({ building_design: {
-    kind: 'road-workroom', size: [8, 8], storeys: [{ height: 3,
-      doors: [{ side: turnDoor ? 'west' : 'south', at: 0, wide: turnDoor ? 1 : 1.5 }],
-      windows: [{ side: 'north', at: turnDoor ? 1.5 : -1.5 }],
-    }], details: turnDoor ? [] : [{ kind: 'facade', front: { awning: {
-      at: 0, wide: 2.5, colors: [0x997755, 0xccbb88],
-    } } }],
-  } })
+  const design = (turnDoor: boolean) => ({
+    building_design: {
+      kind: 'road-workroom',
+      size: [8, 8],
+      storeys: [{
+        height: 3,
+        doors: [{
+          side: turnDoor ? 'west' : 'south',
+          at: 0,
+          wide: turnDoor ? 1 : 1.5,
+        }],
+        windows: [{ side: 'north', at: turnDoor ? 1.5 : -1.5 }],
+      }],
+      details: turnDoor ? [] : [{
+        kind: 'facade',
+        front: {
+          awning: {
+            at: 0,
+            wide: 2.5,
+            colors: [0x997755, 0xccbb88],
+          },
+        },
+      }],
+    },
+  })
   const plain = () => model(kind, 0, 0, false)
   useBuildingKinds([design(false)])
   const r = raisedOf(kind, 0)!
-  if (r !== raisedOf(kind, 4)) throw new Error('Equivalent seeds did not share the shape')
+  if (r !== raisedOf(kind, 4)) {
+    throw new Error('Equivalent seeds did not share the shape')
+  }
   const savedPlain = plain()
   const fine = model(kind, 0, 0, false, Infinity, true)
-  if (savedPlain === fine || savedPlain !== plain() ||
-    modelKey(kind, 0, 0, false) === modelKey(kind, 0, 0, false, Infinity, true)) {
+  if (
+    savedPlain === fine || savedPlain !== plain() ||
+    modelKey(kind, 0, 0, false) === modelKey(kind, 0, 0, false, Infinity, true)
+  ) {
     throw new Error('Plain and Willow model caches are not independent')
   }
   const bytes = (mesh: ReturnType<typeof model>) =>
@@ -32,8 +53,11 @@ test('Placed shapes reuse a fine template, preserve plain, and refresh after a s
   const at: [number, number, number] = [320, 10, 430], turn = 1
   const local = willowBits(r, DRESSES.plaster, 0, false)
   const details = moveDressing(local, at, turn)
-  if (!details.roof.length || !details.walls.length ||
-    details.roof.length !== local.roof.length || details.walls.length !== local.walls.length) {
+  if (
+    !details.roof.length || !details.walls.length ||
+    details.roof.length !== local.roof.length ||
+    details.walls.length !== local.walls.length
+  ) {
     throw new Error('World placement did not move one copy of each detail')
   }
   const b = placed({ kind, seed: 0 }, r, at, turn)
@@ -42,10 +66,18 @@ test('Placed shapes reuse a fine template, preserve plain, and refresh after a s
   }
   useBuildingKinds([design(true)], new Set(['road-workroom']))
   const revised = raisedOf(kind, 0)!
-  if (r === revised || savedPlain === plain() || revised.canopies.length ||
-    revised.openings[0].side !== 'west' || revised.openings[0].wide !== 1) {
+  if (
+    r === revised || savedPlain === plain() || revised.canopies.length ||
+    revised.openings[0].side !== 'west' || revised.openings[0].wide !== 1
+  ) {
     throw new Error('The edited building kept an old shape, awning, or door')
   }
-  const revisit = moveDressing(willowBits(revised, DRESSES.plaster, 0, false), at, turn)
-  if (revisit.walls.length >= details.walls.length) throw new Error('An old awning was kept')
+  const revisit = moveDressing(
+    willowBits(revised, DRESSES.plaster, 0, false),
+    at,
+    turn,
+  )
+  if (revisit.walls.length >= details.walls.length) {
+    throw new Error('An old awning was kept')
+  }
 })
