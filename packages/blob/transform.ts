@@ -67,7 +67,8 @@ export let faultCode = (failure: unknown): number => {
 }
 
 /** The numbers of Cloudflare's own failures, which may pass: an internal
- * error, an origin it could not reach, a processing limit or a timeout. */
+ * error, an origin it could not reach, a processing limit, a timeout or a
+ * data center too busy for a large picture (9531). */
 export let PASSING: number[] = [
   9424,
   9504,
@@ -78,12 +79,14 @@ export let PASSING: number[] = [
   9518,
   9522,
   9529,
+  9531,
 ]
 
 /** Whether a service failed on its own side: one of the numbers in `codes`,
  * else a 5xx, a 429 or a lost connection. Any other number refuses the
  * picture or video itself. */
 /// passing(PASSING)({ error: { code: 9522 } }) -> true
+/// passing(PASSING)({ error: new Error('IMAGES_TRANSFORM_ERROR 9531: busy') }) -> true
 /// passing(PASSING)({ error: { code: 9520, status: 500 } }) -> false
 /// passing([])({ error: { statusCode: 429 } }) -> true
 /// passing([])({ error: new Error('Network connection lost.') }) -> true
