@@ -1646,10 +1646,29 @@ export let pageRequest = (req: Request): boolean => {
     : !!req.headers.get('accept')?.includes('text/html')
 }
 
+// A script, stylesheet, picture or fetch a browser's page asks for. A Worker's
+// own read of its files carries a grant and hears the status itself.
+let pagePart = (req: Request): boolean =>
+  !!req.headers.get('sec-fetch-dest') && !pageRequest(req) && !bearing(req)
+
 /** A preview that cannot answer yet says so and when to ask again. A page
  * asks again on its own, so a person who opened the link while it was being
- * built, or while a store restarted, sees it arrive without reloading. */
+ * built, or while a store restarted, sees it arrive without reloading. What a
+ * page loads cannot ask again, and text in place of a script stops the page,
+ * so while the preview is preparing it is sent back to its own address: the
+ * browser follows up to 20 redirects, each waiting as long as this one did. */
 export let previewWaiting = (req: Request, preparing = false): Response => {
+  if (preparing && pagePart(req)) {
+    let { pathname, search } = new URL(req.url)
+    return new Response(null, {
+      status: 307,
+      headers: {
+        'cache-control': 'private, no-store',
+        location: `./${pathname.slice(pathname.lastIndexOf('/') + 1)}${search}`,
+        'referrer-policy': 'no-referrer',
+      },
+    })
+  }
   let said = preparing
     ? 'This preview is still preparing.'
     : 'This preview is temporarily unavailable.'

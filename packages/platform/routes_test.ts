@@ -8,6 +8,7 @@ import {
   askable,
   enabling,
   foreign,
+  GRANT,
   guarded,
   hostOf,
   managed,
@@ -504,6 +505,24 @@ for (let [who, headers, preparing, said] of waits) {
     assertEquals(await waitingFor(headers, preparing), said)
   })
 }
+
+test('what a page loads from a preparing preview asks its own address again', () => {
+  let asked = (dest: string, more: Record<string, string> = {}) => {
+    let at = `https://ada.yaks.app/vale/~k3f9x2ab7q1z/ui/Hud.css?v=1`
+    let res = previewWaiting(
+      new Request(at, { headers: { 'sec-fetch-dest': dest, ...more } }),
+      true,
+    )
+    let to = res.headers.get('location')
+    return [res.status, to && new URL(to, at).href == at]
+  }
+  assertEquals(['style', 'script', 'empty'].map((dest) => asked(dest)), [
+    [307, true],
+    [307, true],
+    [307, true],
+  ])
+  assertEquals(asked('style', { [GRANT]: 'g' }), [202, null])
+})
 
 test("a draft's link keeps the sign-in only for the tab that opens it", () => {
   let asked = (path: string, dest: string, mode = 'navigate') =>
