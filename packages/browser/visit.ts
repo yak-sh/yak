@@ -25,6 +25,8 @@ import {
   PREVIEW_WAIT_SPAN,
   QUIET,
   RENDER,
+  REVEAL,
+  REVEAL_POLL,
   STEP,
   watches,
 } from '@yaks/browser/limits'
@@ -1693,6 +1695,49 @@ let SCRIPTED = `!!document.querySelector('script') ||
   Array.from(document.querySelectorAll('*')).some((el) =>
     el.getAttributeNames().some((name) => name.startsWith('on')))`
 
+// Whether the whole document is out of sight, as a page is while it holds its
+// first paint for its stylesheets and first rows (@yaks/serving/hold). A
+// picture of it then is blank, and it has no visible text or controls.
+let UNSEEN = `getComputedStyle(document.documentElement).visibility == 'hidden'`
+
+// Wait until the document shows, `most` ms at most: one that stays hidden, or
+// that cannot be asked, is seen as it is. What broke the asking breaks the
+// reads after it too, which report it. Asked from outside, since a sandboxed
+// page runs no timer.
+let revealed = async (
+  page: Page,
+  most: number,
+  signal: AbortSignal,
+  time: Clock,
+) => {
+  if (most <= 0) return
+  try {
+    await bounded(
+      time,
+      most,
+      () => 'Waiting for the page to show',
+      async (late) => {
+        let stop = AbortSignal.any([signal, late])
+        let context: Awaited<ReturnType<typeof isolated>> | undefined
+        while (true) {
+          try {
+            context ??= await isolated(page, stop)
+            if (await context.evaluate(UNSEEN) !== true) return
+          } catch (e) {
+            // The page navigated: ask the document that replaced it.
+            if (interruption(e) != 'document') throw e
+            context = undefined
+          }
+          await sleep(REVEAL_POLL, stop, time)
+          stop.throwIfAborted()
+        }
+      },
+    )
+  } catch {
+    signal.throwIfAborted()
+  }
+}
+
 // The audit and page diagnostics have their own deadlines. A stalled
 // diagnostic retains the completed audit and any earlier reads.
 let checked = async (
@@ -2151,12 +2196,26 @@ let loaded = async (
           encoding: 'base64',
           optimizeForSpeed: audit === false,
         })
-      let shoot = async (stage: string) => {
+      // Without a picture, only the wait for the page to show, which what is
+      // read of it afterwards needs too.
+      let shoot = async (stage: string, picture = true) => {
         let take = async () => {
           if (!partial) await ready()
           signal.throwIfAborted()
+          // A browse visit names its own waits, and may want the page as it
+          // loads.
+          if (audit !== false) {
+            waitingFor('waiting for the page to show')
+            await revealed(
+              page,
+              Math.min(REVEAL, deadline - time.now() - READ),
+              signal,
+              time,
+            )
+            signal.throwIfAborted()
+          }
           waitingFor(stage)
-          return await photograph()
+          return picture ? await photograph() : ''
         }
         try {
           return await take()
@@ -2374,9 +2433,9 @@ let loaded = async (
         if (screens) await screens.shot(frame.name, frame.image)
         else shots.push(frame)
       }
-      let image = screenshot === false
+      let image = screenshot === false && audit === false
         ? ''
-        : await shoot('taking the final screenshot')
+        : await shoot('taking the final screenshot', screenshot !== false)
       signal.throwIfAborted()
       if (screens && image) {
         waitingFor('sending the final screenshot')

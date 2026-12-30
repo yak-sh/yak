@@ -34,6 +34,7 @@ import {
   STEP,
   type Step,
 } from '@yaks/browser/visit'
+import { REVEAL } from '@yaks/browser/limits'
 import { render, seen } from '@yaks/browser/render'
 import { actions } from '@yaks/browser/testing'
 import { type Audit, report } from '@yaks/browser/preview-audit'
@@ -1047,6 +1048,59 @@ test('a settling wait ends once what the page draws has loaded for a while', asy
   assertEquals(await waitedOut(false), 1000)
 })
 
+// A preview of a page that stays out of sight until `at` ms: when its picture
+// was taken, and when its text was read.
+let unseenUntil = async (at: number, screenshot?: boolean) => {
+  let time = clock()
+  let start = time.now()
+  let took: number | undefined
+  let read: number | undefined
+  let p = page({
+    world: (expression) => {
+      if (expression.includes('documentElement).visibility')) {
+        return time.now() - start < at
+      }
+      if (expression.includes('body?.innerText')) read ??= time.now() - start
+      return axe(expression)
+    },
+  })
+  let photograph = p.p.screenshot
+  p.p.screenshot = (options) => {
+    took = time.now() - start
+    return photograph(options)
+  }
+  let running = capture(
+    p.browsing,
+    {
+      url: 'https://x.invalid/',
+      view: { ...view, wait: 1000, settle: true },
+      screenshot,
+    },
+    undefined,
+    time,
+  )
+  // Each look at the page sets the timer for the next.
+  for (let i = 0; i < 100; i++) await time.advance(50)
+  let { image } = await running
+  return { image, took, read }
+}
+
+test('a page still holding its first paint is pictured and read once it shows', async () => {
+  assertEquals(await unseenUntil(1700), {
+    image: 'png-bytes',
+    took: 1700,
+    read: 1700,
+  })
+  assertEquals(await unseenUntil(1700, false), {
+    image: '',
+    took: undefined,
+    read: 1700,
+  })
+  assertEquals((await unseenUntil(0)).took, QUIET)
+  // One that never shows is pictured as it is.
+  assertEquals((await unseenUntil(Infinity)).took, QUIET + REVEAL)
+})
+
 test('a slow first navigation retries before running the requested steps', async () => {
   let first = page()
   let next = page()
@@ -1247,7 +1301,7 @@ test('the audit runs the script it is given in its own world', async () => {
     },
     { url: 'https://x.invalid/', view },
   )
-  assertEquals(ran[0], 'S')
+  assert(ran.includes('S'))
   assertEquals((result.accessibility as Audit).engine, 'axe-core 9')
 })
 

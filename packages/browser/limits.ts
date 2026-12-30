@@ -51,3 +51,10 @@ export let watches = (step: object): boolean =>
 /** How long a settling wait goes with nothing the page draws loading before
  * it ends: room for the script a response ran to ask for what comes next. */
 export let QUIET = 200
+
+/** The most a visit waits for a page that is still out of sight to show,
+ * before it takes its picture: past the three seconds an app page may hold its
+ * first paint (@yaks/serving/hold). */
+export let REVEAL = 3_500
+/** How often it asks whether the page shows yet. */
+export let REVEAL_POLL = 50
