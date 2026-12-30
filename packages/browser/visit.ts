@@ -1064,9 +1064,10 @@ export let previewTime = (visit: Visit, lab?: boolean): number =>
   (visit.scroll ? 2 * SCROLL_READ : 0)
 
 /** Allow time for the binding, opening a browser, and cleanup too, and for
- * the second visit a page that draws WebGL takes. */
+ * the second visit a page that draws WebGL takes, and for a page that was
+ * still being prepared. */
 export let previewReply = (visit: Visit): number =>
-  OPEN + previewTime(visit) + RELEASE +
+  PREPARING + OPEN + previewTime(visit) + RELEASE +
   OPEN + previewTime(visit, true) + RELEASE + 2_500
 
 // How long a push waits for DevTools to name the site's service workers.
@@ -1091,6 +1092,19 @@ let WEBGL_PROBE = `for (let Canvas of [HTMLCanvasElement, OffscreenCanvas]) {
   }
 }`
 class NoWebGL extends Error {}
+
+// How long a preview goes on asking for a page that answers 202 with a
+// Retry-After: a draft's link while its build runs, as when a deploy lands
+// between the build app_preview waited for and the browser's request. The
+// visit that starts within it is given its whole time.
+let PREPARING = 30_000
+
+// The page is not there yet, and says to ask again in `after` ms.
+class Preparing extends Error {
+  constructor(readonly after: number) {
+    super('The page is still being prepared')
+  }
+}
 
 let waitExpired = (summary: string, detail?: string) =>
   new CallError('browser_wait_expired', summary, detail)
@@ -1842,6 +1856,7 @@ let navigating = (page: Page) => {
       loaded?: boolean
       status?: number
       inert?: boolean
+      retry?: number
     }
     | undefined
   let pending: PromiseWithResolvers<void> | undefined
@@ -1865,7 +1880,10 @@ let navigating = (page: Page) => {
   page.on('response', (response) => {
     if (main && response.request?.() === main.request) {
       main.status = response.status()
-      main.inert = scriptless(response.headers?.()['content-security-policy'])
+      let headers = response.headers?.() ?? {}
+      main.inert = scriptless(headers['content-security-policy'])
+      let after = Number(headers['retry-after'] || NaN)
+      if (main.status == 202 && after >= 0) main.retry = after * 1000
       ready()
     }
   })
@@ -1883,6 +1901,9 @@ let navigating = (page: Page) => {
   return {
     pending: () => pending?.promise,
     status: () => main?.status,
+    /** How long the document said to wait before asking for it again, in ms,
+     * when it answered that it is not ready. */
+    retry: () => main?.retry,
     // A move that brought no document leaves the one before it.
     inert: () => main?.inert ?? inert,
     go: async (move: () => Promise<PageResponse | null>) => {
@@ -1940,9 +1961,10 @@ let loaded = async (
     screenshot,
     repeatable,
   }: Visit,
-  /** Whether the session is a lab one, and whether to watch for a page
-   * refused WebGL, which ends this visit for one in a lab session. */
-  { lab, probe }: { lab: boolean; probe: boolean },
+  /** Whether the session is a lab one, whether to watch for a page refused
+   * WebGL, which ends this visit for one in a lab session, and the longest a
+   * page still being prepared may ask to be left, which ends it too. */
+  { lab, probe, patience }: { lab: boolean; probe: boolean; patience: number },
   ms: number,
   time: Clock,
   report: (error: unknown) => void,
@@ -2089,6 +2111,8 @@ let loaded = async (
       }
       openingDocument = false
       signal.throwIfAborted()
+      let unready = audit === false ? undefined : navigation.retry()
+      if (unready != null && unready <= patience) throw new Preparing(unready)
       let ready = async () => {
         for (
           let loading = navigation.pending();
@@ -2147,8 +2171,15 @@ let loaded = async (
       let filming = view.record
         ? await recording(await page.createCDPSession(), view)
         : undefined
-      let canAct = !partial && (audit === false || status > 0 && status < 400)
-      if (!canAct && steps.length) {
+      let canAct = !partial && unready == null &&
+        (audit === false || status > 0 && status < 400)
+      if (unready != null) {
+        errors.push(
+          `The page was still being prepared (HTTP ${status}), so this is not the finished page. Preview it again.${
+            steps.length ? ' Browser steps did not run.' : ''
+          }`,
+        )
+      } else if (!canAct && steps.length) {
         errors.push(
           partial
             ? 'The document was still loading. Browser steps did not run.'
@@ -2484,7 +2515,7 @@ export let capture = async (
         let { page, inert, traced = [], ...shot } = await loaded(
           browser,
           visit,
-          { lab, probe },
+          { lab, probe, patience: start + PREPARING - time.now() },
           Math.min(render, left()),
           time,
           report,
@@ -2551,15 +2582,27 @@ export let capture = async (
       return await attempt(Math.min(end, time.now() + OPEN))
     }
   }
+  // The visit again, in a fresh session with its whole time, for as long as the
+  // page says it is still being prepared. None of its steps have run.
+  let prepared: typeof visited = async (lab, probe) => {
+    while (true) {
+      try {
+        return await visited(lab, probe)
+      } catch (e) {
+        if (!(e instanceof Preparing)) throw e
+        await sleep(e.after, undefined, time)
+      }
+    }
+  }
   // The visit again for a page refused WebGL, in a lab session. That browser
   // is experimental: one that won't open leaves the page seen without it.
   let drawn = async (): Promise<Omit<Rendered, 'duration'>> => {
     try {
-      return { ...await visited(true, false), softwareGL: true }
+      return { ...await prepared(true, false), softwareGL: true }
     } catch (e) {
       if (opened) throw e
       report(e)
-      let seen = await visited(false, false)
+      let seen = await prepared(false, false)
       seen.errors.push(
         "Cloudflare's browser that draws WebGL did not open, so the page's 3D is not drawn here. Preview again later.",
       )
@@ -2570,7 +2613,7 @@ export let capture = async (
   let duration: number
   try {
     try {
-      result = await visited(!preview, preview)
+      result = await prepared(!preview, preview)
     } catch (e) {
       if (!(e instanceof NoWebGL)) throw e
       result = await drawn()

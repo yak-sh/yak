@@ -2251,6 +2251,71 @@ test('a preview of an HTTP error captures it without attempting clicks', async (
   assertEquals(p.log.some((line) => line.includes('#map')), false)
 })
 
+// A deploy between the draft's build and the browser's request leaves the link
+// building again, and it answers with its holding page meanwhile.
+let holding = (answers: (time: number) => boolean) => {
+  let p = page()
+  let time = clock()
+  let loads = 0
+  p.p.goto = async () => {
+    loads++
+    // Each ask waits on the build before it answers.
+    await time.advance(7_000)
+    let ready = answers(loads)
+    let request = {
+      url: () => 'https://x.invalid/site/~private/',
+      isNavigationRequest: () => true,
+      frame: () => p.p.mainFrame(),
+      respond: () => Promise.resolve(),
+      continue: () => Promise.resolve(),
+    }
+    p.hear.get('request')?.(request)
+    p.hear.get('response')?.({
+      url: request.url,
+      request: () => request,
+      status: () => ready ? 200 : 202,
+      headers: () => ready ? {} : { 'retry-after': '2' },
+    })
+    p.hear.get('domcontentloaded')?.(undefined)
+    return { status: () => ready ? 200 : 202 }
+  }
+  // The wait between visits passes as soon as it is asked for.
+  let passing = {
+    ...time,
+    after: (ms: number, run: () => void) => {
+      let cancel = time.after(ms, run)
+      if (ms == 2_000) queueMicrotask(() => void time.advance(ms))
+      return cancel
+    },
+  }
+  return { p, loads: () => loads, time: passing }
+}
+
+test('a preview of a page still being prepared loads it again and takes its steps on the page', async () => {
+  let { p, loads, time } = holding((load) => load > 1)
+  let result = await render(bound(p.browsing, time), {
+    url: 'https://x.invalid/site/~private/',
+    view,
+    steps: [{ tap: '#map' }],
+  })
+  assertEquals([result.status, loads()], [200, 2])
+  assertEquals(result.errors, [])
+  assertEquals(p.log.filter((line) => line == 'find #map').length, 1)
+  assertEquals(p.released, ['session', 'session'])
+})
+
+test('a preview of a page that is never prepared ends, saying so, with no step taken', async () => {
+  let { p, loads, time } = holding(() => false)
+  let result = await render(bound(p.browsing, time), {
+    url: 'https://x.invalid/site/~private/',
+    view,
+    steps: [{ tap: '#map' }],
+  })
+  assertEquals([result.status, loads()], [202, 4])
+  assertStringIncludes(result.errors.join('\n'), 'still being prepared')
+  assertEquals(p.log.some((line) => line.includes('#map')), false)
+})
+
 test('the kernel bounds even a browser binding that never replies', async () => {
   let time = clock()
   let signal: AbortSignal | undefined
