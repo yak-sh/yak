@@ -415,13 +415,14 @@ test('an object says which work and statement wrote its rows', async () => {
   }])
 })
 
-test('a store waits for the previous snapshot without blocking its ACK', async () => {
+test('a socket yet to acknowledge its snapshot holds up only its own watches', async () => {
   let { promise: held, resolve: ack } = Promise.withResolvers<void>()
   let { promise: waiting, resolve: entered } = Promise.withResolvers<void>()
   let messages: string[] = []
+  let { ws } = socket()
   let live = {
     ...heard([]),
-    drained: () => (entered(), held),
+    drained: (from: unknown) => from == ws ? (entered(), held) : undefined,
     message: (_ws: unknown, data: unknown) => {
       messages.push(JSON.parse(String(data)).id)
       if (JSON.parse(String(data)).ack) ack()
@@ -431,7 +432,6 @@ test('a store waits for the previous snapshot without blocking its ACK', async (
     socketOpenings: 1,
     open: () => Promise.resolve({ live: () => live }),
   })
-  let { ws } = socket()
   let first = made.webSocketMessage(ws, '{"subscribe":".book","id":"open"}')
   await waiting
   let second = made.webSocketMessage(ws, '{"unsubscribe":"open","id":"close"}')
@@ -439,9 +439,13 @@ test('a store waits for the previous snapshot without blocking its ACK', async (
     socket().ws,
     '{"subscribe":".book","id":"other"}',
   )
+  // The other page is answered while the first still owes its ACK.
+  await new Promise((done) => setTimeout(done, 0))
+  let early = [...messages]
   await made.webSocketMessage(ws, '{"ack":"snapshot","id":"ack"}')
   await Promise.all([first, second, other])
-  assertEquals(messages, ['ack', 'open', 'close', 'other'])
+  assertEquals(early, ['other'])
+  assertEquals(messages, ['other', 'ack', 'open', 'close'])
 })
 
 test('a front answers unopened, and opens only when it asks to', async () => {

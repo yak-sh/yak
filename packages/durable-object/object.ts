@@ -698,7 +698,6 @@ export class Durable {
           let take = async () => {
             let live = await this.#sockets(opened, ws)
             if (!live) return hangUp(ws)
-            if (kind == 'subscribe') await live.drained?.(ws)
             await live.message(
               ws,
               data,
@@ -714,7 +713,14 @@ export class Durable {
       })
     if (most && (kind == 'subscribe' || kind == 'unsubscribe')) {
       this.#opening ??= openingRoom(most)
-      return this.#opening(ws, work)
+      // The socket's earlier frames are waited for before it takes room. A
+      // failure here is met again, and reported, by the work itself.
+      let ready = () =>
+        this.#around('socket', async () => {
+          let opened = await this.#admitted(ws)
+          if (opened) await (await this.#sockets(opened, ws))?.drained?.(ws)
+        }).catch(() => {})
+      return this.#opening(ws, kind == 'subscribe' ? ready : () => {}, work)
     }
     return work()
   }
