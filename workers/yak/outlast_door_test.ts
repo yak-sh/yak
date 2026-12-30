@@ -14,8 +14,6 @@ import { outlasts, reset } from './outlast-testing.ts'
 import { PATIENCE } from '@yaks/tools/outlast'
 import { previewWait } from '@yaks/platform/routes'
 import { resultTools } from './result-tools.ts'
-import { recompileRelease } from '@yaks/release/app-rerelease'
-import { releaseHost } from './release-host.ts'
 import { TOOLS } from './tools.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import type { Env } from './env.ts'
@@ -696,14 +694,12 @@ test('a burst of writes builds its draft once, after the last, and the preview a
   assertEquals(asks.filter((a) => a == 'branch').length, 1)
 })
 
-test('a draft preview keeps the state it built when its serving release is made again', async () => {
+test('an unedited draft rebuilds once after a toolkit change', async () => {
   let asks: string[] = []
+  let toolkit = 'before'
   let compiles = 0
-  let remake: (() => Promise<void>) | undefined
   let written = Promise.withResolvers<void>()
-  let bindings!: Env
   await lend({}, (env) => {
-    bindings = env
     outlasts(env)
     let outlast = env.OUTLAST!
     env.OUTLAST = {
@@ -712,16 +708,11 @@ test('a draft preview keeps the state it built when its serving release is made 
         ...outlast.get(id),
         preparePreview: async (work, wait) => {
           if (!wait) {
-            let out = await apart(() => buildPreview(env, work))
+            let out = await outlast.get(id).preparePreview(work, PATIENCE)
             written.resolve()
             return out
           }
           asks.push('branch' in work ? 'branch' : 'files')
-          // The remake a page of the live app asked for lands under the
-          // preview, after the write built the draft's state.
-          let made = remake
-          remake = undefined
-          await made?.()
           return outlast.get(id).preparePreview(work, wait)
         },
       }),
@@ -731,6 +722,10 @@ test('a draft preview keeps the state it built when its serving release is made 
       fetch: (req) =>
         new URL(req.url).pathname == '/_compiler/packages.json'
           ? Promise.resolve(Response.json({}))
+          : new URL(req.url).pathname == '/_compiler/toolkit.json'
+          ? Promise.resolve(Response.json({
+            '@yaks/esbuild': { version: toolkit, uses: [] },
+          }))
           : assets.fetch(req),
     }
     env.ESBUILD = {
@@ -772,37 +767,26 @@ test('a draft preview keeps the state it built when its serving release is made 
     content: 'let n: number = 2',
   })
   await written.promise
-  let at = (await k.dir.space(space))!
-  let app = (await k.dir.app(at, 'site'))!
-  // A deploy of the platform brings a new toolkit, and the release is
-  // compiled again by it as itself (remake.ts).
-  remake = async () => {
-    let assets = bindings.ASSETS
-    bindings.ASSETS = {
-      fetch: (req) =>
-        new URL(req.url).pathname == '/_compiler/toolkit.json'
-          ? Promise.resolve(Response.json({
-            '@yaks/esbuild': { version: 'sha256:new', uses: [] },
-          }))
-          : assets.fetch(req),
-    }
-    await recompileRelease(
-      releaseHost({ env: bindings, dir: k.dir, person: '' }),
-      at,
-      app,
-    )
-  }
-  let built = compiles
-  let preview = await agent.answer('app_preview', {
-    ...scope,
-    draft: wrote.value?.draft,
-    screenshot: false,
-  })
-  assertEquals(remake, undefined, preview.text)
-  k.dir.reread()
-  assertEquals((await k.dir.app(at, 'site'))?.source == app.source, false)
-  // The state the write built stands: only the remake compiled.
+  let preview = () =>
+    agent.answer('app_preview', {
+      ...scope,
+      draft: wrote.value?.draft,
+      screenshot: false,
+    })
+  let original = await preview()
+  assertEquals(original.value?.draft, wrote.value?.draft, original.text)
   assertEquals(asks, ['branch'])
+  asks.length = 0
+  let built = compiles
+
+  toolkit = 'after'
+  let updated = await preview()
+  assertEquals(updated.value?.draft, original.value?.draft, updated.text)
+  assertEquals(asks, ['files'])
+  assertEquals(compiles, built + 1)
+  let again = await preview()
+  assertEquals(again.value?.draft, original.value?.draft, again.text)
+  assertEquals(asks, ['files'])
   assertEquals(compiles, built + 1)
 })
 

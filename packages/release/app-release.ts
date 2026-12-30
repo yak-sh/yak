@@ -9,6 +9,7 @@ import { prefixOf } from '@yaks/blob/file-root'
 import { bindings } from '@yaks/directory/app-bindings'
 import { commandsOf } from '@yaks/connector/app-commands'
 import { type Compiled, hashing } from '@yaks/esbuild/app-compiler'
+import { maker } from '@yaks/esbuild/compiler-toolkit'
 import { type compiled, hashedRelease, leftover } from '@yaks/release/compiler'
 import {
   gated,
@@ -1778,8 +1779,16 @@ export let released = async (
       shown && drafted
         ? c.time(
           'previewed',
-          () =>
-            fromPreview(blobs, space, standing, taken!, drafted.files, files),
+          async () =>
+            fromPreview(
+              blobs,
+              space,
+              standing,
+              taken!,
+              drafted.files,
+              files,
+              await maker(host.compiler),
+            ),
         )
         : Promise.resolve({ files, built: null })
     let start = kept

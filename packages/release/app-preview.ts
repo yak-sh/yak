@@ -9,7 +9,7 @@
 // serves what was released, over the live rows. Discarding the draft drops its
 // branch. Nothing here selects a release in the directory.
 //
-// Each state of the draft is served as a release named for the source it holds,
+// Each state of the draft is served as a release named for its source and toolkit,
 // built by the first request that finds it missing (`following`) and found
 // again by any isolate after. A state starts from the one before the newest
 // write: what that one compiled carries over, so a page script is compiled
@@ -62,6 +62,7 @@ import { newest } from './draft-choice.ts'
 import { writes } from '@yaks/member'
 import { ours } from '@yaks/identity/authorization'
 import { type Compiled, hashing, pageInputs } from '@yaks/esbuild/app-compiler'
+import { maker } from '@yaks/esbuild/compiler-toolkit'
 import { hashedRelease, packedPages } from './compiler.ts'
 import { pagesPacked } from '@yaks/serving/page-packs'
 import { configured, sourceOf } from '@yaks/store/app-worker-config'
@@ -87,6 +88,7 @@ import { loaded, pinned } from '@yaks/store/seed'
 import {
   admits,
   aimed,
+  buildOf,
   type Built,
   codeOf,
   door,
@@ -707,10 +709,12 @@ export let appPreviews = <E extends PreviewEnv>(
     d: Pick<Draft, 'files' | 'rows'>,
     source: string,
     draft: boolean,
+    toolkit?: string,
   ): Promise<Built> => {
+    let output = buildOf(source, toolkit)
     let raw = r2RawObjects(ctx.env.BLOBS)
     let inputs = ctx.clock?.since()
-    let had = await recorded(ctx.env, source)
+    let had = await recorded(ctx.env, output)
     if (had) return had
     let { files: beforeFiles, previous } = await priorOf(
       raw,
@@ -720,9 +724,16 @@ export let appPreviews = <E extends PreviewEnv>(
       d,
       source,
     )
-    let before = previous ? await atRelease(raw, previous) : null
+    let prior = previous && buildOf(previous, toolkit)
+    let before = prior ? await atRelease(raw, prior) : null
+    // A rollout can reuse the old index's source texts and lock, but the
+    // compiler still validates its outputs against the serving toolkit.
+    if (!before && previous && prior != previous) {
+      prior = previous
+      before = await atRelease(raw, previous)
+    }
     let prev = before && filesOf(before)
-    let was = prev && previous ? await recorded(ctx.env, previous) : null
+    let was = prev && prior ? await recorded(ctx.env, prior) : null
     let start = starting(
       d.files,
       prev,
@@ -735,8 +746,8 @@ export let appPreviews = <E extends PreviewEnv>(
     // and file of the app twice over, most of 12 to 18 s of a preview (bug
     // 8afb4151).
     let release = app.source ? await atRelease(raw, app.source) : null
-    let files = staged(raw, start, source, undefined, before, release)
-    let read = (path: string) => files.files.read(`${source}/${path}`)
+    let files = staged(raw, start, output, undefined, before, release)
+    let read = (path: string) => files.files.read(`${output}/${path}`)
     let parsed = await configured(read)
     if (parsed.refused.length) {
       throw refuse('arguments', parsed.refused.join('\n'))
@@ -772,7 +783,7 @@ export let appPreviews = <E extends PreviewEnv>(
         hashedRelease(
           ctx.env,
           files.files,
-          `${source}/`,
+          `${output}/`,
           frontend
             ? () => {
               let pages = files.manifest()
@@ -781,7 +792,7 @@ export let appPreviews = <E extends PreviewEnv>(
             }
             : files.manifest,
           !frontend && keys.includes(main) ? main : null,
-          prev ? previous : app.source,
+          prev ? prior : app.source,
           (stage, work, of) =>
             previewStage(ctx, `preview_${STAGES[stage] ?? stage}`, work, of),
         ))
@@ -792,12 +803,14 @@ export let appPreviews = <E extends PreviewEnv>(
         host.compiled(
           ctx,
           space,
-          { ...app, source },
+          { ...app, source: output },
           frontend ? { ...parsed.config, frontend } : parsed.config,
           keys,
           files.files,
           files.manifest,
         ))
+    // The compiler can reread the toolkit if its catalog changed mid-build.
+    if (toolkit && toolkit != await maker(ctx.env)) throw new PreviewMoved()
     let carrying = ctx.clock?.since()
     let modules = frontend ? null : made.worker?.modules ??
       (keys.includes(main) ? await carried(read, main) : null)
@@ -845,7 +858,7 @@ export let appPreviews = <E extends PreviewEnv>(
       ...frontend ? { frontend: bound } : {},
     }
     let text = JSON.stringify(record)
-    await files.files.put(`${source}/${RECORD}`, encode(text))
+    await files.files.put(`${output}/${RECORD}`, encode(text))
     // The index contains RECORD, which tells other preview requests they
     // can skip this build. Do not expose it while the packs are still being
     // made: a concurrent preview would load all the loose modules instead.
@@ -860,7 +873,7 @@ export let appPreviews = <E extends PreviewEnv>(
             previewStage(ctx, 'preview_packs', () =>
               pagesPacked(
                 ctx.env,
-                source,
+                output,
                 parsed.config,
                 keys,
                 read,
@@ -870,7 +883,7 @@ export let appPreviews = <E extends PreviewEnv>(
                   previewStage(ctx, `preview_${stage}`, work, of),
               )
                 .catch((e) =>
-                  caught(e, { request: 'preview page packs', source })
+                  caught(e, { request: 'preview page packs', source: output })
                 ))
           : undefined,
       ))
@@ -878,9 +891,9 @@ export let appPreviews = <E extends PreviewEnv>(
   }
 
   let stood = async (env: E, raw: Objects, source: string, branch: number) => {
-    let record = await recorded(env, source)
-    return record && (record.previous === undefined ||
-      await raw.has(readyAt(source, branch)))
+    if (await raw.has(readyAt(source, branch))) return true
+    let old = await recorded(env, source)
+    return !!old && old.previous === undefined
   }
 
   // The preview branch takes the words and seed rows of the file state before
@@ -894,15 +907,15 @@ export let appPreviews = <E extends PreviewEnv>(
     candidate: App,
     link: string,
     files: Draft['files'],
-    before: string | null | undefined,
+    before: Awaited<ReturnType<typeof priorOf>>,
     branch: number,
     who: Who,
   ) => {
     let raw = r2RawObjects(env.BLOBS)
     let source = candidate.source!
     if (await raw.has(readyAt(source, branch))) return
-    let prev = before && await stood(env, raw, before, branch)
-      ? await filesIn(raw, before)
+    let prev = before.previous && await stood(env, raw, before.previous, branch)
+      ? before.files
       : null
     let read = (path: string) =>
       files[path] ? raw.read(addressed(files[path])) : Promise.resolve(null)
@@ -986,12 +999,28 @@ export let appPreviews = <E extends PreviewEnv>(
     let ctx = { env, dir, person: work.person, clock: timing }
     let { source, link } = work
     if (!('branch' in work) || work.branch == null) {
-      let state = await built(ctx, space, app, link, d, source, 'draft' in work)
-      return { built: state, timing: timing.stages() }
+      let toolkit = 'draft' in work ? work.toolkit : undefined
+      if (toolkit && toolkit != await maker(env)) return { moved: true }
+      try {
+        let state = await built(
+          ctx,
+          space,
+          app,
+          link,
+          d,
+          source,
+          'draft' in work,
+          toolkit,
+        )
+        return { built: state, timing: timing.stages() }
+      } catch (e) {
+        if (e instanceof PreviewMoved) return { moved: true }
+        throw e
+      }
     }
     let branch = work.branch
     if (!draft || draft.branch != branch) return { moved: true }
-    let { previous } = await priorOf(raw, space, app, link, d, source)
+    let before = await priorOf(raw, space, app, link, d, source)
     await previewStage(ctx, 'preview_branch_setup', () =>
       standing(
         env,
@@ -1000,7 +1029,7 @@ export let appPreviews = <E extends PreviewEnv>(
         previewing(space, app, link, source, '', branch, { draft: draft.eid }),
         link,
         d.files,
-        previous,
+        before,
         branch,
         {
           person: work.person,
@@ -1054,19 +1083,23 @@ export let appPreviews = <E extends PreviewEnv>(
     work: PreviewWork,
     deadline?: number,
   ): Promise<Built | null> => {
-    let state = states.get(work.source)
+    let output = buildOf(
+      work.source,
+      'draft' in work ? work.toolkit : undefined,
+    )
+    let state = states.get(output)
     if (state) return Promise.resolve(state)
     // One call asking for a state twice at once (a preview's early build and
     // its `following`) shares the one build, with or without an invocation
     // scope for `sharing` to share it in.
     let mine = asking.get(ctx) ?? new Map<string, Promise<Built | null>>()
     asking.set(ctx, mine)
-    let had = mine.get(work.source)
+    let had = mine.get(output)
     if (had) return had
-    let build = filesFor(ctx, space, app, d, work, deadline)
-    let forget = () => void mine.delete(work.source)
+    let build = filesFor(ctx, space, app, d, work, output, deadline)
+    let forget = () => void mine.delete(output)
     build.then(forget, forget)
-    mine.set(work.source, build)
+    mine.set(output, build)
     return build
   }
 
@@ -1076,20 +1109,31 @@ export let appPreviews = <E extends PreviewEnv>(
     app: App,
     d: Pick<Draft, 'files' | 'rows'>,
     work: PreviewWork,
+    output: string,
     deadline?: number,
   ): Promise<Built | null> => {
     let { source, link } = work
     if (!ctx.env.OUTLAST) {
       return sharing(
         states,
-        source,
-        () => built(ctx, space, app, link, d, source, 'draft' in work),
+        output,
+        () =>
+          built(
+            ctx,
+            space,
+            app,
+            link,
+            d,
+            source,
+            'draft' in work,
+            'draft' in work ? work.toolkit : undefined,
+          ),
         HELD,
       )
     }
     let found = async () => {
       let finding = ctx.clock?.since()
-      let state = await recorded(ctx.env, source)
+      let state = await recorded(ctx.env, output)
       finding?.('preview_recorded')
       if (state) return state
       let out = await prepare(ctx, work, deadline)
@@ -1098,7 +1142,7 @@ export let appPreviews = <E extends PreviewEnv>(
       return out.built
     }
     let had = await found()
-    return had && sharing(states, source, () => Promise.resolve(had), HELD)
+    return had && sharing(states, output, () => Promise.resolve(had), HELD)
   }
 
   /** A draft as it stands now, and the job that builds that state for its
@@ -1115,7 +1159,7 @@ export let appPreviews = <E extends PreviewEnv>(
     // A new write can restore an earlier file hash. Its preparation must not
     // reuse the moved result of a job that observed the intervening edit.
     let revision = `${app.version ?? 0}:${newest(d.rows)[0]?.eid ?? ''}`
-    let work: PreviewWork = {
+    let work = {
       space: space.eid,
       app: app.eid,
       person: ctx.person,
@@ -1123,6 +1167,7 @@ export let appPreviews = <E extends PreviewEnv>(
       source,
       draft: of.eid,
       revision,
+      toolkit: await maker(ctx.env),
     }
     return { d, work }
   }
@@ -1146,7 +1191,7 @@ export let appPreviews = <E extends PreviewEnv>(
     let of = await openDraft(dir, app, draft)
     let ctx = { env, dir, person }
     let { work } = await draftWork(ctx, space, app, of, link)
-    if (await recorded(env, work.source)) return
+    if (await recorded(env, buildOf(work.source, work.toolkit))) return
     // The build compiles once the writes settle, and a compiler idle for two
     // minutes has slept: it wakes while they settle, not once the build asks
     // (bug 8afb4151).
@@ -1257,7 +1302,7 @@ export let appPreviews = <E extends PreviewEnv>(
               }),
               link,
               d.files,
-              (await priorOf(raw, space, app, link, d, source)).previous,
+              await priorOf(raw, space, app, link, d, source),
               branch,
               who,
             )),
@@ -1274,12 +1319,14 @@ export let appPreviews = <E extends PreviewEnv>(
       space,
       app,
       link,
-      source,
+      buildOf(source, work.toolkit),
       mount,
       branch,
       { draft: of.eid },
       state,
     )
+    // Private data paths are tied to the draft source, not its build.
+    candidate.files = `${source}/private`
     let after = !beside && branch != null && state.previous !== undefined &&
       !!state.worker
     if (after || beside) ctx.doing?.('the draft data branch is being prepared')
@@ -1305,10 +1352,14 @@ export let appPreviews = <E extends PreviewEnv>(
     if (!before) return news
     let raw = r2RawObjects(env.BLOBS)
     let plan = async () => {
+      let toolkit = await maker(env)
       let index = await firstFound(
         undone(before.files, newest(before.rows)),
-        (files) =>
-          filesIn(raw, stateOf(space.store, app.eid, news.link, files)),
+        async (files) => {
+          let source = stateOf(space.store, app.eid, news.link, files)
+          return await filesIn(raw, buildOf(source, toolkit)) ??
+            await filesIn(raw, source)
+        },
       )
       if (index) {
         return pageInputs((path) =>

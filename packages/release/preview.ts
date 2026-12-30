@@ -5,7 +5,7 @@
  * reads as a {@link Ticket}. It shows one of the app's drafts as it
  * stands at each request, or once a release takes the draft, what was
  * released. Each state of the draft is served as a release of its own, named
- * for the source it holds, so whichever process built it, the next request
+ * for its source and toolkit, so whichever process built it, the next request
  * finds it.
  *
  * Its host does the reading and the building: yaks.app reads the link,
@@ -280,7 +280,7 @@ export let PRIVATE = {
  * under: a release of `app` named for the link and the source it holds
  * (`owned`). What a compile made of that source (`BUILT`), the serving
  * release's included, names nothing: a release compiled again as itself
- * (remake.ts) leaves every state of its drafts standing. */
+ * (remake.ts) does not change the draft's source or data branch. */
 /// stateOf('s', 'a', 'l', { 'a.ts': '1', 'esbuild/a.ts': '2' }) == stateOf('s', 'a', 'l', { 'a.ts': '1', 'esbuild/a.ts': '3' }) -> true
 /// stateOf('s', 'a', 'l', { 'a.ts': '1' }) == stateOf('s', 'a', 'l', { 'a.ts': '2' }) -> false
 export let stateOf = (
@@ -298,6 +298,15 @@ export let stateOf = (
       }`,
     )
   }`
+
+/** A draft's compiled files are immutable for one source and toolkit. Branch
+ * setup, which only depends on the draft's files, keeps the source's own key. */
+export let buildOf = (source: string, toolkit?: string): string =>
+  toolkit
+    ? `${source.slice(0, source.lastIndexOf('/') + 1)}${
+      derivedEid(`preview-build|${source}|${toolkit}`)
+    }`
+    : source
 
 /** How long, in milliseconds, a write's build of the state it left waits for
  * the next write to its draft before compiling. A script's writes land a
@@ -351,7 +360,7 @@ export type PreviewWork =
   }
   & (
     | { version: number }
-    | { draft: string; branch?: number; revision?: string }
+    | { draft: string; branch?: number; revision?: string; toolkit?: string }
   )
 
 export type PreparedPreview =
@@ -488,6 +497,10 @@ export let previewHome = (work: Pick<PreviewWork, 'app'>): string =>
 
 export let previewJob = (work: PreviewWork): string =>
   // Draft builds no longer share old job receipts that refused release-only bindings.
-  `${work.source}:${
+  `${
+    'draft' in work && work.branch == null
+      ? buildOf(work.source, work.toolkit)
+      : work.source
+  }:${
     'branch' in work ? work.branch : 'draft' in work ? 'draft-files' : 'files'
   }${'draft' in work && work.revision ? `:${work.revision}` : ''}`

@@ -23,6 +23,7 @@ import { JOINED, joinedSheets } from '@yaks/platform/joined-sheets'
 import { type Hashed, ownAddress } from '@yaks/esbuild/hashed'
 import { rootOf, script, type Serving } from '@yaks/platform/file-rules'
 import {
+  buildOf,
   type Drafting,
   linkFor,
   RECORD as PREVIEW_RECORD,
@@ -532,10 +533,10 @@ export let fromPreview = async (
   of: Drafting,
   drafted: Files,
   files: Files,
+  toolkit: string,
 ): Promise<{ files: Files; built: Index | null }> => {
-  let built = await atRelease(
-    raw,
-    stateOf(space.store, app.eid, linkFor(app, of), drafted),
-  )
+  let source = stateOf(space.store, app.eid, linkFor(app, of), drafted)
+  let built = await atRelease(raw, buildOf(source, toolkit)) ??
+    await atRelease(raw, source)
   return { files: starting(files, built && filesOf(built), drafted), built }
 }

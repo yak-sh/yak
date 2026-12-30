@@ -157,6 +157,10 @@ checkout, shell or computer is needed:
    and preview again. Each problem names its rule, element and one-line fix.
 4. Release with `app_deploy` and share the released app's URL.
 
+Opening a draft preview after the platform compiler toolkit changes rebuilds the
+preview on demand, even if the draft was not edited. The preview link and its
+data branch stay the same.
+
 `app_preview` waits and retries browser allocation when the browser service is
 rate-limited. If the browser still cannot open within the preview's time limit,
 the preview returns `browser_timeout`; retry the preview.
