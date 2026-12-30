@@ -12,6 +12,7 @@
 import { decode as fromWire, stringify, unpack } from '@yaks/vocab/wire'
 import { fault, refusal } from './refuse.ts'
 import { isPromise } from '@yaks/fp'
+import { counted } from '@yaks/fp/census'
 import { during, peek, scope } from '@yaks/trace'
 import { mask } from '@yaks/query/core'
 import type { Bundle, ReadOpts } from '@yaks/graph'
@@ -177,6 +178,15 @@ let gate = (subs: Listening, to: Sink, now?: () => number) => {
 let peerOnly = (frame: Frame): frame is Frame & { relay: Bundle[] } =>
   !!frame.relay && Object.keys(frame).every((k) => k == 'id' || k == 'relay')
 
+// The frames a queue holds back, for a census of the process.
+let queued = (waiting: () => Frame[]) => {
+  let rows = 0
+  for (let f of waiting()) {
+    rows += (f.bundles?.length ?? 0) + (f.relay?.length ?? 0)
+  }
+  return { frames: waiting().length, rows }
+}
+
 /** A replaceable frame queue for a socket, including hibernatable sockets
  * whose incoming messages are delivered by a Durable Object method. */
 export let queue = (
@@ -215,6 +225,8 @@ export let queue = (
   // When the frame `owed` names left, or the queue woke owing it.
   let since = now()
   let relays = new WeakMap<Frame, ReturnType<typeof coalescer>>()
+  // Counted by `relays`, which lives as long as the queue's own functions.
+  counted('socket queues', relays, () => waiting, queued)
   let size = (text: string) =>
     text.length > BATCH_BYTES ? Infinity : utf8.encode(text).byteLength
   let grouped = (frame: Frame, token: string) => {

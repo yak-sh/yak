@@ -58,6 +58,7 @@ import {
   type Value,
 } from '@yaks/query/core'
 import type { Presence, Vocab } from '@yaks/vocab'
+import { counted } from '@yaks/fp/census'
 import { type Expr, type Param, type Raw, raw, type Stmt } from './ast.ts'
 import {
   type BindOpts,
@@ -150,6 +151,19 @@ let VARIANTS = 8
 // lowered on every call rather than push the common shapes off the shelf.
 let MOVED = 16
 let shelves = new Map<Vocab, Shelf>()
+counted('statements', shelves, shelves, (all) => {
+  let shapes = 0, statements = 0, chars = 0
+  for (let one of all.values()) {
+    shapes += one.size
+    for (let shape of one.values()) {
+      for (let s of shape ?? []) {
+        statements++
+        chars += ('first' in s ? s.first : s).sql.length
+      }
+    }
+  }
+  return { shapes, statements, chars }
+})
 // Text written with the names `v` stores its words under (./render.ts).
 let render = (n: Stmt | Expr, v: Vocab): Raw => renderIn(n, undefined, v)
 

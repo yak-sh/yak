@@ -3,6 +3,7 @@ import { type Bindings, defect, entered, within } from './defects.ts'
 import { instrument as tracked } from '@yaks/tracker/instrument'
 import { disconnected, origin } from '@yaks/tracker/report'
 import type { Clock } from '@yaks/fp'
+import { census } from '@yaks/fp/census'
 import type { WindowClock } from '@yaks/tracker/report'
 import { learn, restarting } from './worker-version.ts'
 import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
@@ -163,12 +164,15 @@ export let holding = (work: {
 // loaded the most of it: their SQL is longer than the tracker keeps of a tag.
 // Work that loaded little is logged too: a tool compiling an app fills memory
 // with no statement of its own (bug 00881102). So is what ended just before,
-// since it may be what filled memory.
+// since it may be what filled memory. The census says what the isolate still
+// held, which no work's loads tell: a store killed while nothing it ran had
+// loaded much (bug a8f19cc8).
 let killed = (): string | undefined => {
   let work = running()
   if (work.length) console.warn('yak isolate running', { work })
   let over = ended()
   if (over.length) console.warn('yak isolate ended', { work: over })
+  console.warn('yak isolate held', { held: census() })
   return holding(work)
 }
 

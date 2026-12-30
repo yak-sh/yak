@@ -47,6 +47,7 @@ import { type Asker, asker, asking } from '@yaks/graph/asker'
 import { namesBetween } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
 import { after, groupBy, isPromise, over } from '@yaks/fp'
+import { counted } from '@yaks/fp/census'
 import { during, link, parent, peek, scope, unlink } from '@yaks/trace'
 import type { TransientFrame } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
@@ -357,6 +358,43 @@ type Sub = {
 // 22 listings and their neighbours, about 40,000 rows).
 type Shared = { key: string; rows: Map<Eid, Bundle>; users: Set<Sub> }
 const HELD = 512, KEPT = 8192, KEEP = 256, OPENED = 512
+
+// What a registry holds, for a census of the process (@yaks/fp/census). `noted`
+// is the rows its watches remember, notes several share counted once.
+let holds = (r: {
+  held: Map<Sink, Map<string, Sub>>
+  shared: Map<string, Shared>
+  kept: Map<string, Sub>
+  opened: Map<string, { rows: number }>
+  peerRows: Map<Eid, Bundle | null>
+  backlinks: Map<string, { rows: Bundle[] }>
+  durableCandidates: Map<string, { rows: Bundle[] | Promise<Bundle[]> }>
+}) => {
+  let watches = 0, notes = new Set<Notes>()
+  for (let mine of r.held.values()) {
+    watches += mine.size
+    for (let sub of mine.values()) notes.add(sub.notes)
+  }
+  let sum = <T>(all: Iterable<T>, n: (one: T) => number) => {
+    let total = 0
+    for (let one of all) total += n(one)
+    return total
+  }
+  return {
+    sinks: r.held.size,
+    watches,
+    noted: sum(notes, (n) => n.fields.size),
+    kept: r.kept.size,
+    shared: sum(r.shared.values(), (s) => s.rows.size),
+    opened: sum(r.opened.values(), (o) => o.rows),
+    peers: r.peerRows.size,
+    backlinks: sum(r.backlinks.values(), (b) => b.rows.length),
+    candidates: sum(
+      r.durableCandidates.values(),
+      (c) => isPromise(c.rows) ? 0 : c.rows.length,
+    ),
+  }
+}
 
 // Membership and projection use storage's vocabulary; delivery uses the caller's.
 // A subscriber's line is its own whole query (@yaks/query `whole`).
@@ -1097,6 +1135,15 @@ export let subscriptions = (graph: Graph, opts: {
   }>()
   // The closed subscriptions keeping a shared answer, longest unasked first.
   let kept = new Map<string, Sub>()
+  counted('watches', held, {
+    held,
+    shared,
+    kept,
+    opened,
+    peerRows,
+    backlinks,
+    durableCandidates,
+  }, holds)
   let keyOf = (sub: Sub) => JSON.stringify([sub.query, sub.opts ?? null])
   let unshare = (share: Shared) => {
     if (shared.get(share.key) === share) shared.delete(share.key)

@@ -3,6 +3,7 @@
 // moves under it, and — just as much the point — what it is never told.
 
 import { equal, test, tick, until } from '@yaks/testing'
+import { census } from '@yaks/fp/census'
 import { map as queryMap, parse } from '@yaks/query'
 import { assert, assertEquals } from '@std/assert'
 import { type Bundle, derivedEid, type Graph, graph } from '@yaks/graph'
@@ -1631,4 +1632,19 @@ test('a declared ranking says what an ordered query reads', () => {
   assertEquals([...queue.far], ['requires'])
   // A ranking nobody declared may read anything.
   assertEquals(reads('.job&.order=hot'), null)
+})
+
+test('a census counts what the watches of a registry hold', () => {
+  let g = marked()
+  let was = census().watches
+  let more = ear()
+  g.subs.open(more.to, 'again', '.job.status=open')
+  let now = census().watches
+  equal([now.of, now.sinks - was.sinks, now.watches - was.watches], [
+    was.of,
+    1,
+    1,
+  ])
+  g.subs.drop(more.to)
+  equal(census().watches.watches, was.watches)
 })

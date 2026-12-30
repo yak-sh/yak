@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
+    "./census": "./census.ts",
     "./imports": "./imports.ts",
     "./fills": "./fills.ts",
     "./lens": "./lens.ts",
@@ -11,6 +12,9 @@
   },
   "runs": {
     ".": [
+      "browser"
+    ],
+    "./census": [
       "browser"
     ],
     "./fills": [

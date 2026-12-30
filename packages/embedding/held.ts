@@ -70,6 +70,7 @@ import {
   tally,
   val,
 } from '@yaks/sql'
+import { counted } from '@yaks/fp/census'
 import { BUILD, DIRTY, JOURNAL, TABLE } from './ddl.ts'
 import { scores, simd } from './scan.ts'
 import { admitted, current, few, installed } from './native.ts'
@@ -142,6 +143,14 @@ let listed = (): Held[] =>
     if (!h) lru.delete(r)
     return h ? [h] : []
   })
+
+counted('vectors', lru, lru, () => {
+  let held = listed()
+  return {
+    copies: held.length,
+    bytes: held.reduce((sum, h) => sum + bytes(h), 0),
+  }
+})
 
 let drop = (h: Held) => {
   let r = refs.get(h)
