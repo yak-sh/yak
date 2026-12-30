@@ -5,8 +5,7 @@ import { Button } from '@yaks/ui/parts'
 import { custom, extra, money, pricing } from '../offer.ts'
 import { Head } from './frame.ts'
 import { SendForm } from './send.ts'
-import { Band, Bookshot, Copy, Hero } from './parts.ts'
-import { SHOTS } from './shots.ts'
+import { Band, Copy, Hero } from './parts.ts'
 import garden from '../look/garden.css' with { type: 'text' }
 
 let HARDCOVER = money(pricing.hardcover), SOFTCOVER = money(pricing.softcover)
@@ -204,7 +203,7 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
     { id: 'main', class: 'Moon' },
     h(
       Hero,
-      { 'aria-labelledby': 'garden-title' },
+      { 'aria-labelledby': 'garden-title', class: 'PhotoHero' },
       h(
         'picture',
         { class: 'Grove', 'aria-hidden': true },
@@ -226,77 +225,68 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
         h(
           Hero.Copy,
           {},
-          h(Band.Eyebrow, {}, 'Custom picture books'),
           h(
             Hero.Title,
             { id: 'garden-title' },
-            'We make ',
-            h(Hero.Spark, {}, 'your book.'),
+            'Turn a photo into ',
+            h(Hero.Spark, {}, 'a picture book.'),
           ),
           h(
             Hero.Sub,
             {},
-            photos
-              ? `Add a photo of your child, pet or grandparent. We’ll draw them as the star of a ${custom.pages}-page hardcover picture book.`
-              : `Make your child, pet or grandparent the star of a ${custom.pages}-page hardcover picture book.`,
-            ' Write the story with our AI.',
+            'Give your family, pet, or favorite toy an adventure of their own, in an illustrated hardcover you can read together.',
           ),
           h(
             Hero.Note,
             {},
             h('strong', {}, CUSTOM),
-            ` plus shipping and any sales tax. Extra copies ${EXTRA} each, to give to grandparents. No AI account needed.`,
-            h(
-              'span',
-              {},
-              'Includes a full preview and one round of small fixes. A person checks every page before printing.',
-            ),
+            ' plus shipping and any sales tax.',
           ),
           h(Hero.Actions, {}, make, pdf),
-          h(
-            Hero.Note,
-            {},
-            'Using ChatGPT or Claude? ',
-            h('a', { href: to('#chat') }, 'Print from chat'),
-          ),
         ),
         h(
-          Bookshot,
-          {},
+          'figure',
+          { class: 'PhotoProof' },
           h(
-            'a',
-            {
-              class: 'Peek',
-              href: to('#proof'),
-              'aria-label': 'Look inside Maya & the Moon Garden',
-              'data-open-book': '',
-            },
+            'div',
+            { class: 'PhotoProof_Pair' },
+            h('img', {
+              class: 'PhotoProof_Original',
+              src: to('img/maya-photo.webp'),
+              width: 560,
+              height: 840,
+              alt: 'Maya in a yellow raincoat and red boots by a backyard gate',
+              fetchpriority: 'high',
+            }),
             h(
-              'span',
-              { class: 'Float' },
-              h(
-                Bookshot.Book,
-                { as: 'span' },
-                h('span', { class: 'Ribbon' }),
-                h(Bookshot.Cover, {
-                  src: to('img/cover.webp'),
-                  width: 1120,
-                  height: 860,
-                  fetchpriority: 'high',
-                  alt:
-                    'Maya & the Moon Garden. A girl in a yellow raincoat discovers a glowing gate among blue flowers.',
-                }),
-                h(Bookshot.Spine, { 'aria-hidden': true }),
-                h('span', { class: 'Foil' }),
-              ),
+              'svg',
+              {
+                class: 'PhotoProof_Arrow',
+                viewBox: '0 0 48 32',
+                fill: 'none',
+                'aria-hidden': 'true',
+              },
+              h('path', {
+                d: 'M4 16h37M29 5l12 11-12 11',
+                stroke: 'currentColor',
+                'stroke-width': 2.5,
+                'stroke-linecap': 'round',
+                'stroke-linejoin': 'round',
+              }),
             ),
-            h(
-              'span',
-              { class: 'Look' },
-              glyph('book'),
-              'Look inside',
-              glyph('right'),
-            ),
+            h('img', {
+              class: 'PhotoProof_Book',
+              src: to('img/maya-book.webp'),
+              width: 351,
+              height: 392,
+              alt: 'Maya & the Moon Garden book cover, with Maya in the same yellow raincoat and red boots by a moonlit gate',
+              fetchpriority: 'high',
+            }),
+          ),
+          h(
+            'figcaption',
+            { class: 'PhotoProof_Caption' },
+            'Example: Maya & the Moon Garden',
           ),
         ),
       ),
@@ -554,7 +544,6 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             `${CUSTOM} includes your first copy. Extra copies are ${EXTRA} each.`,
             'make-your-book',
             'Start my book',
-            SHOTS.hardcover,
           ], [
             HARDCOVER,
             'Print your hardcover.',
@@ -563,7 +552,6 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             `Extra copies from ${EXTRA} each.`,
             '#pdf',
             'Upload a PDF',
-            SHOTS.hardcover,
           ], [
             SOFTCOVER,
             'Print your softcover picture book.',
@@ -572,7 +560,6 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             'Extra-copy prices depend on the book.',
             '#pdf',
             'Upload a PDF',
-            undefined,
           ], [
             PAPERBACK,
             'Print your paperback.',
@@ -581,20 +568,12 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             `Extra copies from ${EXTRA_PAPERBACK} each.`,
             '#chat',
             'Print from chat',
-            undefined,
           ]] as const).map((
-            [price, kind, size, note, more, path, link, shot],
+            [price, kind, size, note, more, path, link],
           ) =>
             h(
               'article',
               { key: kind },
-              shot && h('img', {
-                src: to(shot.file),
-                width: shot.width,
-                height: shot.width,
-                loading: 'lazy',
-                alt: 'Maya & the Moon Garden as a 9 × 7 hardcover.',
-              }),
               h('h3', {}, kind),
               h(
                 'p',

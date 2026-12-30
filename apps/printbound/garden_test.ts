@@ -18,7 +18,8 @@ for (
           'studio#new',
           'print-from-chatgpt-or-claude#chatgpt',
           'print-from-chatgpt-or-claude#claude',
-          'img/cover.webp',
+          'img/maya-photo.webp',
+          'img/maya-book.webp',
           'img/garden.webp',
           'img/garden-tall.webp',
           'img/spread.webp',
@@ -36,6 +37,10 @@ for (
       }
       if (!html.includes('data-send') || !html.includes('application/pdf')) {
         throw new Error('Missing PDF submission form')
+      }
+      const photoHome = draw(base, h(Home, { base, photos: true }))
+      if (!photoHome.includes('Start with a photo') || !html.includes('Start my book') || !photoHome.includes('Example: Maya')) {
+        throw new Error('Missing photo action or sample caption')
       }
       const head = draw(base, h(HomeHead, { base }))
       if (

@@ -1194,3 +1194,96 @@ html:has(.Reader[open]) {
     min-height: 47px;
   }
 }
+
+/* An example from source photo to hardcover, not a testimonial. */
+.Moon .PhotoHero {
+  padding-block: clamp(45px, 6vw, 93px) clamp(72px, 8vw, 128px);
+}
+.PhotoHero .Hero_Title {
+  max-width: 13ch;
+}
+@media (min-width: 801px) {
+  .Moon .PhotoHero .Hero_Inner {
+    width: min(94%, 1660px);
+    max-width: none;
+    grid-template-columns: minmax(17rem, .80fr) minmax(0, 1.78fr);
+    gap: clamp(24px, 3vw, 57px);
+    padding-inline: 0;
+  }
+  .PhotoHero .Hero_Title {
+    font-size: clamp(2.5rem, 4.15vw, 4.85rem);
+    line-height: 1.04;
+    max-width: 17ch;
+  }
+  .PhotoHero .Hero_Actions {
+    column-gap: 10px;
+  }
+}
+.PhotoHero .Hero_Spark {
+  white-space: normal;
+}
+.PhotoProof {
+  margin: 0;
+  min-width: 0;
+}
+.PhotoProof_Pair {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) auto minmax(0, 1.2fr);
+  align-items: center;
+  gap: clamp(6px, 1vw, 16px);
+}
+.PhotoProof_Original,
+.PhotoProof_Book {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.PhotoProof_Original {
+  background: #fff4df;
+  padding: 4px;
+  border-radius: 4px;
+  transform: rotate(-6deg);
+  box-shadow: 0 12px 32px #040818a0;
+}
+.PhotoProof_Arrow {
+  display: block;
+  color: #ffda91;
+  width: clamp(22px, 3vw, 45px);
+  overflow: visible;
+}
+.PhotoProof_Book {
+  filter: drop-shadow(0 8px 12px #03091f7a);
+}
+.PhotoProof_Caption {
+  text-align: center;
+  margin-top: 10px;
+  font-size: .875rem;
+  color: #fff2d6;
+  text-shadow: 0 1px 6px #0b1230;
+}
+@media (max-width: 800px) {
+  .Moon .PhotoHero {
+    padding-block: 27px 61px;
+  }
+  .Moon .PhotoHero .Hero_Inner {
+    gap: 14px;
+  }
+  .PhotoHero .Hero_Title {
+    font-size: clamp(1.86rem, 9vw, 3.2rem);
+    margin-inline: auto;
+    margin-bottom: .65rem;
+  }
+  .PhotoHero .Hero_Sub {
+    margin-bottom: .65rem;
+  }
+  .PhotoHero .Hero_Actions {
+    margin-top: .75rem;
+    margin-bottom: 0;
+  }
+  .PhotoProof {
+    width: min(100%, 445px);
+  }
+  .PhotoProof_Caption {
+    margin-top: 4px;
+  }
+}

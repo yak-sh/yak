@@ -90,6 +90,7 @@ function gild() {
       face.classList.add('Lit')
     }
     const reset = () => face.classList.remove('Lit')
+    if (!panel || !face) continue
     panel.addEventListener('pointermove', tilt, { passive: true })
     panel.addEventListener('pointerdown', tilt, { passive: true })
     for (
