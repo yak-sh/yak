@@ -45,6 +45,9 @@ let WARM = 120_000
 let PORT = 8080
 let READY = 20_000
 let POLL = 300
+// What the runtime says while it has no instance to give, as in the seconds
+// after a deploy replaces the last container (bug ad2532ee).
+let NO_INSTANCE = 'There is no container instance that can be provided'
 
 /** Where the container reaches its shelf (./shelf.ts): a name no DNS
  * answers, which the host intercepts. */
@@ -96,7 +99,9 @@ let failure = async (container: Container, error: unknown) => {
  * starting or using the compiler holds its Durable Object awake. A `shelf`
  * answers what the container keeps beyond its life, at {@link SHELF}. Its
  * `warm` starts the container without a job, for a caller that knows one is
- * coming: a job sent while it starts waits for the same start. */
+ * coming: a job sent while it starts waits for the same start. While the
+ * runtime has no instance to give, `warm` asks again; a job is refused at once,
+ * since its sender has another container to try (./forward.ts). */
 export let compiler = (
   container: Container,
   now: () => number = Date.now,
@@ -186,11 +191,16 @@ export let compiler = (
     })
   }
   let warm = async (): Promise<void> => {
-    try {
-      await ready()
-    } catch (error) {
-      prepared = false
-      throw error
+    let until = now() + READY
+    for (;;) {
+      try {
+        await ready()
+        return
+      } catch (error) {
+        prepared = false
+        if (!message(error).includes(NO_INSTANCE) || now() >= until) throw error
+        await wait(POLL)
+      }
     }
   }
   return Object.assign(compile, { warm })

@@ -95,6 +95,39 @@ test('a warmed compiler starts its container once, and the job after it finds it
   equal(machine.seen().starts, 1)
 })
 
+test('warming asks again while the runtime has no instance, and a job is refused at once', async () => {
+  let none =
+    'There is no container instance that can be provided to this Durable Object, try again later'
+  let refusals = 2
+  let machine = host((req) => {
+    if (req.method == 'HEAD' && refusals-- > 0) {
+      machine.stop()
+      return Promise.reject(new Error(none))
+    }
+    return Promise.resolve(new Response(null))
+  })
+  let now = 0
+  let compile = compiler(machine.container, () => now, (ms) => {
+    now += ms
+    return Promise.resolve()
+  })
+  await compile.warm()
+  equal(machine.seen().starts, 3)
+  equal((await compile(job())).status, 200)
+
+  machine.stop()
+  refusals = Infinity
+  let began = now
+  let refused = await compile(job())
+  equal([refused.status, await refused.text()], [REPLACED, none])
+  equal(now - began < 1_000, true)
+
+  // A shortage that lasts is still said.
+  let said = await compile.warm().catch((e) => e.message)
+  equal(said, none)
+  equal(now - began >= 20_000, true)
+})
+
 test('the compiler distinguishes a stopped subprocess or container from a killed container', async () => {
   let machine = host((req) => {
     if (req.method == 'HEAD') return Promise.resolve(new Response(null))
