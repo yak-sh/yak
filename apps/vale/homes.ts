@@ -15,7 +15,8 @@ import { isA } from './features.ts'
 import { hopsOf, type Level, levelOf, type Place } from './levels.ts'
 import { hashOf, rand, uuidOf } from '@yaks/game'
 import { memos } from './memos.ts'
-import { nearby, originOf, regionOf } from './regions.ts'
+import { levelsNear, originOf, regionOf } from './regions.ts'
+import { denCanReach, HOME_SHIFT } from './den-reach.ts'
 import { sheltered } from './sim.ts'
 import { onFoot } from './solid.ts'
 import { rise, SHORE, type Spot, steep, vale, wallsNear } from './terrain.ts'
@@ -187,14 +188,14 @@ export let homesOf = (id: string): Home[] => {
     if (!sheltered(v, ...h.home)) continue
     let den = origin.get(h.eid)!, found: Spot | null = null
     let [px, pz] = [ox + den.place.at[0], oz + den.place.at[1]]
-    for (let r = 4; r <= 24 && !found; r += 4) {
+    for (let r = 4; r <= HOME_SHIFT && !found; r += 4) {
       for (let j = 0; j < 16; j++) {
         let a = (j + rand(h.seed, 9)) * Math.PI / 8
         let x = h.home[0] + Math.cos(a) * r
         let z = h.home[1] + Math.sin(a) * r
         let d = Math.hypot(x - px, z - pz)
         if (
-          d > den.within + 24 || d < (den.beyond ?? 0) ||
+          d > den.within + HOME_SHIFT || d < (den.beyond ?? 0) ||
           regionOf(x, z) != id
         ) continue
         if (sheltered(v, x, z) || rise(x, z) <= SHORE) continue
@@ -228,13 +229,22 @@ export let homesOf = (id: string): Home[] => {
 // region reaches past its cell.
 let PAST = 48
 
-let near = nearby(held, homesOf)
-
-/** The creatures that live within `r` metres of (x, z), as far as they are
- * found yet: the levels near are looked at one a call, nearest first. */
+/** Homes within sight, warming at most one level that could contribute a home.
+ * A level's border can be close even when every den is out of sight. */
 export let homesNear = (x: number, z: number, r: number): Home[] => {
   refresh()
-  return near(x, z, r + PAST).filter((h) =>
-    Math.hypot(h.home[0] - x, h.home[1] - z) < r
-  )
+  let fresh = false
+  return levelsNear(x, z, r + PAST).flatMap((id) => {
+    let got = held(id)
+    if (!got && !fresh) {
+      let lv = levelOf(id)!, [ox, oz] = originOf(id)
+      if (dens(lv).some((d) =>
+        denCanReach(x, z, r, ox + d.place.at[0], oz + d.place.at[1], d.within)
+      )) {
+        fresh = true
+        got = homesOf(id)
+      }
+    }
+    return (got ?? []).filter((h) => Math.hypot(h.home[0] - x, h.home[1] - z) < r)
+  })
 }
