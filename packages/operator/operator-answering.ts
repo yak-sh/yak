@@ -9,9 +9,11 @@ import {
   type Answer,
   answerEid,
   answerOf,
+  children,
   forkAnswer,
   forkReceipt,
   inputOf,
+  seqOf,
   textOf,
 } from '@yaks/session'
 import { passes } from '@yaks/session/turn'
@@ -83,6 +85,44 @@ let quoted = (words: string) => {
     cut.lastIndexOf(' ') > 40 ? cut.lastIndexOf(' ') : SUBJECT,
   )
     .trimEnd() + '…'
+}
+
+// The words among `words` whose answer is still to come though the turn that
+// read them passed: a fork took them and answers them itself, or a helper
+// started since has not reported to `session` by `mark`, and its report wakes
+// the turn that answers.
+let awaited = async (
+  g: OperatorStore['g'],
+  session: string,
+  words: Bundle[],
+  mark: Bundle,
+): Promise<Set<string>> => {
+  let at = (b: Bundle) => String(comp(b, 'created')?.at ?? '')
+  // Only what was started since the words came, never all a long conversation
+  // ever did.
+  let since = words.map(at).toSorted()[0]
+  let started = (await children(g, session, since || undefined)).filter((b) =>
+    comp(b, 'spawned')?.quiet == null
+  )
+  if (!started.length) return new Set()
+  let told = new Set(
+    (await g.read(
+      line`.entry.session=${session}&.delivery.child=${
+        started.map((b) => b.entity.eid)
+      }&.fields=delivery.child,entry.seq,notice`,
+    )).filter((b) => b.notice || seqOf(b) <= seqOf(mark))
+      .map((b) => String(comp(b, 'delivery')!.child)),
+  )
+  return new Set(
+    words.filter((w) =>
+      started.some((b) => {
+        let request = comp(b, 'fork')?.request
+        return request
+          ? request == w.entity.eid
+          : at(b) >= at(w) && !told.has(b.entity.eid)
+      })
+    ).map((w) => w.entity.eid),
+  )
 }
 
 /** How answers go back from the Operator whose store is lent. */
@@ -185,6 +225,21 @@ export let answeringOf = ({
         ),
     ]
     let text = direct?.mark.stop ? '(listening)' : reply.text
+    // A handoff takes one report, its outcome: neither a fork's progress nor
+    // a turn that passed while the work goes on is one.
+    let handed = requests.filter((r) => askedOf(r)?.channel == HANDOFF)
+    if (handed.length && (draft || passes(text) && !mark.stop)) {
+      let later = draft ? undefined : await awaited(g, session, words, mark)
+      let items = new Set(
+        words.filter((b) => later?.has(b.entity.eid))
+          .map((b) => comp(b, 'intake')?.item ?? b.entity.eid),
+      )
+      requests = requests.filter((r) =>
+        !handed.includes(r) ||
+        !!later && !items.has(r.entity.eid) &&
+          !later.has(inputOf(r.entity.eid))
+      )
+    }
     let threaded = direct &&
       requests.some((r) => askedOf(r)?.threaded === true)
     if (direct?.earlier && !threaded && !passes(text) && text.trim()) {

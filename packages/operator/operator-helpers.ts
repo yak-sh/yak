@@ -22,9 +22,11 @@ import {
 } from '@yaks/session'
 import { defect } from '@yaks/workerd/defects'
 import { owns } from './operator-access.ts'
+import { HANDOFF } from './operator-handoff.ts'
 import { helperFamily, usingFamily } from './operator-model.ts'
 import { appRecap } from './operator-replies.ts'
 import { rootAt } from './operator-root.ts'
+import { cameBy } from './operator-source.ts'
 import type { OperatorStore } from './operator-store.ts'
 import type { Lent } from '@yaks/spawn/chat'
 import { refuse } from '@yaks/tools/arguments'
@@ -251,6 +253,8 @@ export let consultingOf = (
     forkLatest: true,
     // Its people are never shown dollars.
     spendAlerts: false,
+    // A handoff's report goes back to the Operator that asked.
+    owed: (input) => cameBy(input).name == HANDOFF,
     forkRecap: (request, visible) =>
       appRecap(g, request, visible).catch((error) => {
         defect(error, {

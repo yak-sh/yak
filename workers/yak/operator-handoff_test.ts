@@ -189,3 +189,83 @@ test('a reply between Operators is the asking Operator’s, never a notice in it
   assertMatch(outgoing, /The space is now Handoff result/)
   assertEquals(told.includes('The space is now Handoff result'), false)
 })
+
+// A handoff whose Operator starts the work with `start` and passes: every
+// report the asking Operator is sent.
+let delegated = async (start: Item[]) => {
+  let result = 'The page is added.'
+  let reports: Handoff[] = []
+  let from = operatorMemory(), to = operatorMemory()
+  let held = {
+    ...env,
+    BUILDER: {
+      idFromName: (name: string) => name,
+      get: () => ({
+        fetch: async (request: globalThis.Request) => {
+          let { kind, ...message } = await request.json() as Handoff & {
+            kind: string
+          }
+          if (kind == 'request') {
+            await acceptHandoff(acrossSpaces(env), to, away, message)
+          } else {
+            reports.push(message)
+            await acceptHandoffReport(acrossSpaces(env), from, home, message)
+          }
+          return Response.json({ ok: true })
+        },
+      }),
+    },
+  } as typeof env
+  let asking = operating(
+    from,
+    held,
+    model((r) =>
+      r.items.some((i) => i.kind == 'call')
+        ? say('Got it.')
+        : call('session_send', { space: away, say: 'Add a page.' })
+    ),
+  )
+  let steps = 0
+  let working = operating(
+    to,
+    held,
+    model((r) => {
+      let words = JSON.stringify(r.items)
+      let parent = words.includes('Handed off by') &&
+        !/fork of (?:the|this) conversation/.test(words)
+      if (parent) {
+        return words.includes(result)
+          ? say(result)
+          : r.items.at(-1)?.kind == 'result'
+          ? say('(listening)')
+          : start
+      }
+      // Progress, beside a call, is no report.
+      return steps++ == 0
+        ? [...say('Adding it.'), ...call('graph_query', { q: '.task' })]
+        : say(result)
+    }),
+  )
+  handleChannels(asking, held)
+  handleChannels(working, held)
+  await askOperator(asking, { person }, (await dir.at(home))!, {
+    say: 'Hand off the page.',
+  })
+  await drain(from)
+  await drain(to)
+  return reports.map((r) => [r.text, !!r.failed])
+}
+let byFork = await delegated(call('fork', { title: 'Add the page' }))
+let byHelper = await delegated(
+  call('spawn', { title: 'Add the page', prompt: 'Add the page.' }),
+)
+let bySilence = await delegated(say('(listening)'))
+
+test('a handoff worked by a fork or a helper is reported once, by its result', () => {
+  assertEquals(byFork, [['The page is added.', false]])
+  assertEquals(byHelper, [['The page is added.', false]])
+})
+
+test('a handoff nobody works on and nobody answers is reported as failed', () => {
+  assertEquals(bySilence, [['The Operator gave no reply.', true]])
+})

@@ -65,6 +65,10 @@ export type ChildLimits = {
   spendAlerts?: boolean
   /** Fork the current request with a harness-written instruction. */
   forkLatest?: boolean
+  /** Whether the platform's own words (`system`) are owed an answer, as work
+   * another conversation handed over is: a fork started for them then answers
+   * them itself, as it does a person's. */
+  owed?: (input: Bundle) => boolean
   /** Return a historical recap for a cold fork, scoped to its request. */
   forkRecap?: (
     request: Bundle,
@@ -403,7 +407,13 @@ let delegation = (
     let eid = childOf(ctx.call.entity.eid)
     let at = latest ? calledFrom(ctx).anchor : undefined
     let request = at &&
-      forkRequest(ctx.session, at, ctx.entries, args.ask as string | undefined)
+      forkRequest(
+        ctx.session,
+        at,
+        ctx.entries,
+        args.ask as string | undefined,
+        limits.owed,
+      )
     let started = at ? forkStarted(eid, request ?? at, args.title) : eid
     // The words a fresh helper was started for, whose files it can copy
     // (yaks.app's operator_attachment): the parent's latest request.

@@ -40,7 +40,9 @@ let plain = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim()
 /** The request a fork takes inside its frozen prefix: the latest, or where
  * the person's `ask` is quoted, the latest of their messages that holds it.
  * Two asks given before the parent answered either are both in the prefix,
- * so a fork for the earlier one names its words.
+ * so a fork for the earlier one names its words. The platform's own words
+ * (`system`) are no one's request, unless the host owes them an answer
+ * (`owed`).
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -53,6 +55,9 @@ let plain = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim()
  * equal(forkRequest('c', piper, entries), piper)
  * equal(forkRequest('c', piper, entries, 'rename card box'), rename)
  * equal(forkRequest('c', piper, entries, 'words nobody said'), piper)
+ * let handed = { ...said('handed', 3, 'Add a page.'), system: {} }
+ * equal(forkRequest('c', handed, [handed]), undefined)
+ * equal(forkRequest('c', handed, [handed], undefined, () => true), handed)
  * ```
  */
 export let forkRequest = (
@@ -60,17 +65,18 @@ export let forkRequest = (
   anchor: Bundle,
   entries: Bundle[],
   ask?: string,
+  owed: (input: Bundle) => boolean = () => false,
 ) => {
+  let asks = (b: Bundle) => !b.delivery && (!b.system || owed(b))
   let requests = entries.filter((b) =>
     seqOf(b) <= seqOf(anchor) && part(b, 'entry')?.session == parent &&
     given(b) && !b.prompt
   )
   let quoted = ask && plain(ask)
   let request = (quoted &&
-    requests.findLast((b) =>
-      !b.system && !b.delivery && plain(textOf(b)).includes(quoted)
-    )) || requests.at(-1)
-  return request?.system || request?.delivery ? undefined : request
+    requests.findLast((b) => asks(b) && plain(textOf(b)).includes(quoted))) ||
+    requests.at(-1)
+  return request && asks(request) ? request : undefined
 }
 
 /** The inherited prompt for a fork that began on a confirmed cold turn.
