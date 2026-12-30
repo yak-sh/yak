@@ -76,7 +76,7 @@ export let inviteView = ({ link, share }: Link): ReactNode =>
     h(
       'p',
       { className: 'Invite_Benefit' },
-      `Friends get a free space and $${STARTER} to build apps. Their first app earns you a free month of the Plus plan.`,
+      `Friends get a free space and $${STARTER} to build apps. Their first app earns you a free month of the Plus plan, and the months add up. If you already pay monthly or yearly, each one moves your next charge a month later.`,
     ),
     inviteScan(link, 'Have a friend scan this.'),
   )

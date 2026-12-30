@@ -35,6 +35,11 @@ export type PlanCard = {
   known: boolean
   /** the day the Plus plan given free runs through, while it does */
   free?: string
+  /** the day a paying subscription next charges its card */
+  charges?: string
+  /** free months its invites earned: all of them, and how many of those moved
+   * the charge still to come */
+  earned?: { months: number; moved: number }
   /** a trial grant, possibly alongside a subscription to a lower tier */
   trial?: boolean
   subscribed?: boolean
@@ -239,10 +244,34 @@ export let heldPlus = (
 ): string | null =>
   plan?.tier == 'plus' ? heldThrough(plan, now).through ?? null : null
 
+/** A free month an invite gave a space: the day it ran the space's time
+ * through, and the subscription whose charge it moved, if one paid. */
+export type Reward = { until: string; subscription?: string | null }
+
+let charging = (lent: Plans, { plan }: Space) =>
+  plan?.subscription && plan.until && !plan.ending &&
+    plan.method != 'invoice' && lent.standing(plan.status) == 'paying'
+    ? { charges: plan.until }
+    : {}
+
+let earnedOf = (rewards: Reward[], plan: Plan | null, now: number) =>
+  rewards.length
+    ? {
+      earned: {
+        months: rewards.length,
+        moved: rewards.filter((r) =>
+          r.subscription && r.subscription == plan?.subscription &&
+          Date.parse(r.until) > now
+        ).length,
+      },
+    }
+    : {}
+
 export let planCard = (
   lent: Plans,
   space: Space,
   now: Date = new Date(),
+  rewards: Reward[] = [],
 ): PlanCard => {
   let free = freeThrough(space, 'plus', now.getTime())
   let overs = OVERAGE.includes(space.tier ?? 'free') &&
@@ -253,6 +282,8 @@ export let planCard = (
     ...heldThrough(space.plan, now.getTime()),
     known: !!space.plan?.customer,
     ...(free ? { free } : {}),
+    ...charging(lent, space),
+    ...earnedOf(rewards, space.plan, now.getTime()),
     ...(space.comp?.trial
       ? { trial: true, subscribed: alreadyPaid(space, free) }
       : {}),

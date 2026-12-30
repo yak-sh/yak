@@ -80,6 +80,26 @@ test('a space on the Plus plan free says through when, and offers to keep it aft
   equal(at.querySelector('[data-door="portal"]')?.textContent, 'Manage billing')
 })
 
+test('months earned from invites are said with the free time or the charge they moved', () => {
+  let free = billing({
+    tier: 'plus',
+    free: '2027-02-05T15:00:00.000Z',
+    earned: { months: 2, moved: 0 },
+  }).textContent!
+  has(free, 'You’ve earned 2 free months from invites.', 'Feb 5th, 2027')
+  let yearly = { tier: 'plus', known: true, charges: '2028-01-18T15:00:00Z' }
+  has(
+    billing({ ...yearly, earned: { months: 3, moved: 1 } } as PlanCard)
+      .textContent!,
+    'next charge is on Jan 18th, 2028, after 1 free month you earned',
+  )
+  has(
+    billing({ ...yearly, earned: { months: 3, moved: 0 } } as PlanCard)
+      .textContent!,
+    'next charge is on Jan 18th, 2028. You’ve earned 3 free months',
+  )
+})
+
 test('each plan has one action and checkout uses an available price', () => {
   let all = billing({})
   equal(

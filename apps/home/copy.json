@@ -1005,7 +1005,11 @@
       },
       "stop": {
         "term": "If you stop paying, the space goes back to free.",
-        "detail": "A paid plan runs to the end of the month you paid for. Then the space has the free plan's limits again and stops taking payments. Its apps and data stay."
+        "detail": "A paid plan runs to the end of the month or year you paid for. Then the space has the free plan's limits again and stops taking payments. Its apps and data stay."
+      },
+      "invites": {
+        "term": "A friend's first app earns you a free month.",
+        "detail": "When a friend signs up with your invite and builds their first app, your space gets a free month of the Plus plan, and the months add up. If you buy a yearly plan while you have free months, you pay that day, and your 12 months start when the free ones end. If you already pay, monthly or yearly, each free month moves your next charge a month later."
       },
       "assistant": {
         "term": "Your Claude or ChatGPT plan pays for your assistant, and yaks.app keeps what it makes online.",

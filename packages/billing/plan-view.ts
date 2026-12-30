@@ -253,6 +253,23 @@ let periods = (per: Per) =>
     ),
   )
 
+let months = (n: number) => `${n} free ${n == 1 ? 'month' : 'months'}`
+
+// The next charge, and the free months invites earned: those that moved the
+// charge are said with it.
+let earned = ({ charges, earned: got }: PlanCard) => {
+  let moved = charges && got?.moved
+  let says = [
+    charges
+      ? `Your next charge is on ${day(charges, 'UTC')}${
+        moved ? `, after ${months(moved)} you earned from invites` : ''
+      }.`
+      : '',
+    got && !moved ? `You’ve earned ${months(got.months)} from invites.` : '',
+  ].filter(Boolean)
+  return says.length ? h('p', null, says.join(' ')) : null
+}
+
 // Someone the provider has met can still read receipts after cancelling.
 let planCard = (
   view: BillingView,
@@ -289,6 +306,7 @@ let planCard = (
     plan.through
       ? h('p', null, `Your plan runs through ${day(plan.through, 'UTC')}.`)
       : null,
+    earned(plan),
     plan.free
       ? h(
         'p',

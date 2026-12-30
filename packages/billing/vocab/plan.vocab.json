@@ -57,6 +57,14 @@
         "invoicing": {
           "$id": "urn:uuid:2bea0cdf-9386-4540-8937-505e0888b663",
           "type": "object"
+        },
+        "charges": {
+          "$id": "urn:uuid:4c6e6603-c83a-414c-9efc-ce20c1da7001",
+          "type": "string"
+        },
+        "earned": {
+          "$id": "urn:uuid:bdcc587b-8c10-43f2-9685-030e8df7813a",
+          "type": "object"
         }
       },
       "required": [

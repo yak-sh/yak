@@ -300,7 +300,7 @@ let annualStripe = () =>
         ? {
           currency: 'usd',
           unit_amount: 49000,
-          product: 'prod_pro',
+          product: { name: 'Pro', tax_code: 'txcd_1' },
           tax_behavior: 'inclusive',
         }
         : path.includes('?')
@@ -324,7 +324,11 @@ test('yearly with held time charges the full price at checkout and renews a cale
   let made = s.asked.find((call) => call.method == 'POST')!
   equal(made.body.get('line_items[0][price]'), PRO[1])
   equal(made.body.get('line_items[1][price_data][unit_amount]'), '49000')
-  equal(made.body.get('line_items[1][price_data][product]'), 'prod_pro')
+  let line = (field: string) =>
+    made.body.get(`line_items[1][price_data][product_data][${field}]`)
+  equal(line('name'), 'Pro, 12 months')
+  equal(line('tax_code'), 'txcd_1')
+  ok(line('description')?.includes('next charge is on February 28, 2029'))
   equal(made.body.get('line_items[1][price_data][tax_behavior]'), 'inclusive')
   equal(
     made.body.get('subscription_data[trial_end]'),

@@ -10,6 +10,7 @@
  */
 import { part as readPart, type Progress } from '@yaks/effects/progress'
 import type { Bundle } from '@yaks/graph'
+import { line, sub } from '@yaks/query'
 import type { Payments } from '@yaks/host/payments'
 import { sentence } from '@yaks/dashboard/page-parts'
 import type { Directory } from '@yaks/platform/directory-client'
@@ -18,7 +19,7 @@ import { walkTo } from '@yaks/platform/platform-helpers'
 import { CallError } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
 import type { Billing } from './billing-host.ts'
-import { billedTo, planCard } from './billing.ts'
+import { billedTo, planCard, type Reward } from './billing.ts'
 import { split } from './budget.ts'
 import { budget, monthOf, spent } from './meter.ts'
 import {
@@ -38,8 +39,12 @@ import {
 } from './plan-rows.ts'
 import { gauges } from './standing.ts'
 
-/** A space, and where its asked-for invoice stands when that was read. */
-export type PlanSpace = Space & { invoicing?: Progress | null }
+/** A space, with where its asked-for invoice stands and the free months its
+ * invites earned, when those were read. */
+export type PlanSpace = Space & {
+  invoicing?: Progress | null
+  rewards?: Reward[]
+}
 
 /** What a host lends the page's reads and writes. */
 export type PlanHost = {
@@ -78,6 +83,20 @@ export let invoiceProgress = async (
   }
 }
 
+/** The free months invites earned `space`; none where they can't be read,
+ * since the rest of its Billing page stands without them. */
+export let rewardsOf = async (
+  dir: Pick<Directory, 'read'>,
+  space: Pick<Space, 'slug'> & Partial<Pick<Space, 'eid'>>,
+): Promise<Reward[]> => {
+  let at = space.eid ? line`=${space.eid}` : line`.space.slug=${space.slug}`
+  let read = await readPart(
+    () => dir.read(line`.rewarded.space${sub(at)}&.fields=rewarded`),
+    report(space, 'read earned months'),
+  )
+  return read.ok ? read.value.map((r) => r.rewarded as Reward) : []
+}
+
 /** The rows of `space` its plan card or its payer's line holds. */
 export let planRead = async (
   host: Pick<PlanHost, 'payments'>,
@@ -87,12 +106,15 @@ export let planRead = async (
 ): Promise<Bundle[]> => {
   let pay = await host.payments()
   if (part == 'planCard') {
-    let pending = space.invoicing === undefined
-      ? await invoiceProgress(dir, space)
-      : space.invoicing
+    let [pending, rewards] = await Promise.all([
+      space.invoicing === undefined
+        ? invoiceProgress(dir, space)
+        : space.invoicing,
+      space.rewards ?? rewardsOf(dir, space),
+    ])
     return [planRow(space.eid, {
       ...pending ? { invoicing: pending } : {},
-      ...planCard(pay.plans, space),
+      ...planCard(pay.plans, space, new Date(), rewards),
       provider: pay.name,
     })]
   }

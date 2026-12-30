@@ -265,9 +265,15 @@ export let trialFor = (
     }
     : {}
 
+let dated = (at: Date) =>
+  at.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })
+
 // Checkout can charge a one-time line on the opening invoice of a trialing
 // subscription. The trial here is the whole interval before *renewal*, not
 // just the free time: that first invoice already pays for the following year.
+// Stripe's page calls that interval free days, and Managed Payments refuses
+// `custom_text`, so the line charged today says what it buys. It names no
+// amount: the page shows the price in the buyer's own currency.
 let prepaidYear = async (
   options: Keyed,
   price: string,
@@ -282,17 +288,30 @@ let prepaidYear = async (
   if (at.getUTCMonth() != month) at.setUTCDate(0) // Feb 29 → Feb 28
   let { currency, unit_amount, product, tax_behavior } = await ask(
     options,
-    `/v1/prices/${encodeURIComponent(price)}`,
+    `/v1/prices/${encodeURIComponent(price)}?expand[]=product`,
   )
+  let { name, tax_code } = (product ?? {}) as Record<string, unknown>
   if (
     typeof currency != 'string' || typeof unit_amount != 'number' ||
-    typeof product != 'string'
+    typeof name != 'string'
   ) throw new Error('Stripe has no fixed yearly price to charge at checkout')
   return {
     renewal: { trial_end: Math.ceil(at.getTime() / 1000) },
     today: {
       quantity: 1,
-      price_data: { currency, unit_amount, product, tax_behavior },
+      price_data: {
+        currency,
+        unit_amount,
+        tax_behavior,
+        product_data: {
+          name: `${name}, 12 months`,
+          description:
+            `Charged today. These 12 months start when the time you already have ends. Your next charge is on ${
+              dated(at)
+            }.`,
+          tax_code,
+        },
+      },
     },
   }
 }

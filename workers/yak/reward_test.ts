@@ -9,6 +9,7 @@ import type { Env } from './env.ts'
 import { codeOf, credit } from '@yaks/member/referral'
 import { invitation } from './referral.ts'
 import { monthOn } from '@yaks/billing/referral-reward'
+import { rewardsOf } from '@yaks/billing/plan-reads'
 import { friendsOf } from '@yaks/friends/friend-reads'
 
 let NOW = Date.now()
@@ -106,6 +107,11 @@ let eve = await invited(dee, 'Eve')
 await build(eve.space)
 let paying = await dir.at(dee.space)
 let eves = await dir.referral(eve.person)
+let months = [
+  await rewardsOf(dir, { eid: jeff.space, slug: '' }),
+  await rewardsOf(dir, { slug: free!.slug }),
+  await rewardsOf(dir, { eid: dee.space, slug: '' }),
+]
 fetch.restore()
 
 // Fay's own code, Fay's code for Eve, whom Dee brought in, Fay's code for
@@ -138,6 +144,11 @@ test("each friend who builds their first app gives the inviter's free space one 
     [ana.person, bo.person].sort(),
   )
   equal([page.joined, page.built], [3, 2])
+})
+
+test('a space reads the months its invites earned, by its id or its address', () => {
+  equal(months.map((m) => m.length), [2, 2, 1])
+  equal(months[2][0].subscription, 'sub_paid')
 })
 
 test('a copy of somebody else’s app is no app of theirs', () => {

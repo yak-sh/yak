@@ -20,6 +20,7 @@ import {
   type PlanHost,
   planRead,
   type PlanSpace,
+  rewardsOf,
 } from '@yaks/billing/plan-reads'
 import { part as readPart } from '@yaks/effects/progress'
 import type { Bundle } from '@yaks/graph'
@@ -193,8 +194,17 @@ export let paymentDrawn = async (
       ]
       : [
         // By its address, so the read travels with the page's admission.
-        invoiceProgress(dir, { slug: space.slug }).then((invoicing) =>
-          paymentRead(host, dir, { ...space, invoicing }, 'planCard', person)
+        Promise.all([
+          invoiceProgress(dir, { slug: space.slug }),
+          rewardsOf(dir, { slug: space.slug }),
+        ]).then(([invoicing, rewards]) =>
+          paymentRead(
+            host,
+            dir,
+            { ...space, invoicing, rewards },
+            'planCard',
+            person,
+          )
         ),
         paymentRows(host, dir, person, {
           part: 'allowances',

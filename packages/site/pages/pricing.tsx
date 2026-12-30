@@ -91,6 +91,7 @@ export let Pricing = () => (
           owner: {},
           limit: {},
           stop: {},
+          invites: {},
           assistant: {},
           tax: {},
           // The rate sell.ts `quoted` splices in as the page is served.

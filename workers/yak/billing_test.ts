@@ -298,3 +298,20 @@ test('a subscription no space holds is lost in live mode, and in the sandbox onl
   // A probe's, bought in the shared sandbox before the apex was stamped.
   assert(!lost(bought(), false, 'yaks.fyi'))
 })
+
+test('the plan card says the next charge and which earned months moved it', () => {
+  let now = new Date('2026-12-30T00:00:00.000Z')
+  let until = '2028-01-18T15:34:57.000Z'
+  let plan = { tier: 'plus', subscription: 'sub_1', status: 'active', until }
+  let rewards = [
+    { until, subscription: 'sub_1' },
+    { until: '2026-11-01T00:00:00.000Z', subscription: null },
+  ]
+  let card = planCard(lent, { tier: 'plus', plan } as never, now, rewards)
+  assertEquals([card.charges, card.earned], [until, { months: 2, moved: 1 }])
+  let leaving = { ...plan, ending: until }
+  assertEquals(
+    planCard(lent, { tier: 'plus', plan: leaving } as never, now).charges,
+    undefined,
+  )
+})
