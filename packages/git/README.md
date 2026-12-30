@@ -1096,22 +1096,23 @@ when Git refuses. Ignored files other than dependency/build caches and declared
 scratch move to private filesystem trash before a checkout is removed, including
 `.env` files. Their records retain the original path for restoration with
 `@yaks/process/trash`. Reclaiming an unused checkout clears its ignored
-`.scratch/` directory even when uncommitted changes or unlanded commits keep the
-checkout itself. Pass a full local branch ref as the second argument to `holds`
-or `reclaim` to require landing there: `reclaim(path, "refs/heads/main")`. The
-branch reflog must also prove the branch committed work still contained in HEAD;
-a fresh branch, a branch only fast-forwarded from main, or missing evidence
-keeps the checkout. Pass the commit it was cut from as the third argument and no
-such proof is needed: a clean checkout whose HEAD is on that branch holds
-nothing. A worktree whose gitdir Git has lost (`lost(path)`) is always kept,
-because neither its cleanliness nor its landing can be proved. `readable(path)`
-says whether Git reads the checkout at all: its `.git` is there, and so is the
-Git directory it names. `restore(g, row)` creates a worktree again at the path,
-branch and commit its row recorded, so run `discover` on it before taking it
-back. `linked(common)` names a repository's linked worktrees, and
-`idleFor(path)` says how long since Git last moved one's HEAD, read from its
-reflog's last entry rather than the file's mtime, which `git gc` rewrites in
-every worktree whenever it expires reflogs.
+`.cache/`, `.scratch/` and `node_modules/` directories even when uncommitted
+changes or unlanded commits keep the checkout itself. Pass a full local branch
+ref as the second argument to `holds` or `reclaim` to require landing there:
+`reclaim(path, "refs/heads/main")`. The branch reflog must also prove the branch
+committed work still contained in HEAD; a fresh branch, a branch only
+fast-forwarded from main, or missing evidence keeps the checkout. Pass the
+commit it was cut from as the third argument and no such proof is needed: a
+clean checkout whose HEAD is on that branch holds nothing. A worktree whose
+gitdir Git has lost (`lost(path)`) is always kept, because neither its
+cleanliness nor its landing can be proved. `readable(path)` says whether Git
+reads the checkout at all: its `.git` is there, and so is the Git directory it
+names. `restore(g, row)` creates a worktree again at the path, branch and commit
+its row recorded, so run `discover` on it before taking it back.
+`linked(common)` names a repository's linked worktrees, and `idleFor(path)` says
+how long since Git last moved one's HEAD, read from its reflog's last entry
+rather than the file's mtime, which `git gc` rewrites in every worktree whenever
+it expires reflogs.
 
 `holds` also returns `busy` for a worktree with a Git lock or an unfinished Git
 operation. The collector checks it again on a later pass, even when it is old
@@ -1151,19 +1152,19 @@ while the session is active or waiting for capacity. A stop, failure or
 `session.ended` releases it even if a capacity-wait record remains. The same
 retention applies to a checkout named by one of the session's commands,
 including a checkout it created by hand with `git worktree add`. A checkout kept
-this way keeps its `.scratch/` and `node_modules/` too. A home change alone does
-not remove files. A worktree that still holds work (uncommitted files or
-unlanded commits) once Git has left it alone for `stale` (three days) is shelved
-by `shelve`: its uncommitted files are committed onto its branch, a detached
-HEAD gets a `shelf/<name>` branch, and the checkout is removed while the branch
-stays. One holding an untracked file of a megabyte or more is kept. Managed
-observations remain available to `restore`, which cuts a shelved checkout again
-from its branch. The CLI host calls it when a session's command or file call
-next enters a collected checkout, so a session that settled and works on finds
-its home where it was. The `idle`, `stale` and `every` options set the idle
-threshold, the shelving threshold and the pass interval. Each pass starts at a
-random checkout, so passes a restart cuts short still reach every checkout over
-time.
+this way keeps its `.cache/`, `.scratch/` and `node_modules/` too. A home change
+alone does not remove files. A worktree that still holds work (uncommitted files
+or unlanded commits) once Git has left it alone for `stale` (three days) is
+shelved by `shelve`: its uncommitted files are committed onto its branch, a
+detached HEAD gets a `shelf/<name>` branch, and the checkout is removed while
+the branch stays. One holding an untracked file of a megabyte or more is kept.
+Managed observations remain available to `restore`, which cuts a shelved
+checkout again from its branch. The CLI host calls it when a session's command
+or file call next enters a collected checkout, so a session that settled and
+works on finds its home where it was. The `idle`, `stale` and `every` options
+set the idle threshold, the shelving threshold and the pass interval. Each pass
+starts at a random checkout, so passes a restart cuts short still reach every
+checkout over time.
 
 `locate(cwd)` reads the canonical checkout root, common Git directory and
 worktree Git directory without writing to the graph. It returns no observation

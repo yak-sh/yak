@@ -223,8 +223,11 @@ test('an idle dirty worktree releases ignored dependencies and scratch', async (
       branch: 'session-S1',
       base: 'refs/heads/main',
     })
-    Deno.writeTextFileSync(`${path}/.gitignore`, 'node_modules/\n.scratch/\n')
-    for (let name of ['node_modules', '.scratch']) {
+    Deno.writeTextFileSync(
+      `${path}/.gitignore`,
+      'node_modules/\n.scratch/\n.cache/\n',
+    )
+    for (let name of ['node_modules', '.scratch', '.cache']) {
       Deno.mkdirSync(`${path}/${name}`)
       Deno.writeTextFileSync(`${path}/${name}/cache`, 'reproducible')
     }

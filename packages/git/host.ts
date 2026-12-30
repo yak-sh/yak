@@ -955,7 +955,7 @@ export let reclaim = async (
   return locked(common, await canonical(path), async () => {
     let { held, branch } = await holding(path, landed, base)
     if (held == 'busy') return held
-    let caches = ['.scratch', 'node_modules']
+    let caches = ['.cache', '.scratch', 'node_modules']
     let ignored = (await quiet(path, [
       'ls-files',
       '--others',

@@ -166,6 +166,13 @@ if (import.meta.main && Deno.build.os == 'linux') {
     GiB,
     before,
   ))
+  // Claude Code keeps a log directory for each working directory, and every
+  // model step runs in a new one.
+  await purge(excess(
+    await usage([join(cache, 'claude-cli-nodejs')]),
+    GiB / 4,
+    before,
+  ))
   // These directories contain downloaded packages or generated artifacts.
   // Deno's open SQLite indexes and yak's runtime pin stay outside this walk.
   // So do its npm and remote caches: sandboxes install and import from them
