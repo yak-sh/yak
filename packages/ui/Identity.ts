@@ -4,7 +4,7 @@ import { createElement as h, type FunctionComponent } from 'react'
 import { block, el, type Part, type Props } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 
-type AvatarProps = Props & { person?: string }
+type AvatarProps = Props & { person?: string; picture?: string }
 
 const TONES = ['tone-0', 'tone-1', 'tone-2', 'tone-3', 'tone-4', 'tone-5']
 
@@ -16,8 +16,25 @@ let tone = (person: string): string => {
   return TONES[(hash >>> 0) % TONES.length]
 }
 
-let Avatar: FunctionComponent<AvatarProps> = ({ person, mod, ...props }) =>
-  h(avatar, { ...props, mod: [mod].flat().concat(person && tone(person)) })
+let Avatar: FunctionComponent<AvatarProps> = (
+  { person, picture, mod, children, ...props },
+) => {
+  let face = {
+    ...props,
+    mod: [mod].flat().concat(person && tone(person), picture && 'photo'),
+  }
+  return !picture ? h(avatar, { ...face, children }) : h(
+    avatar,
+    face,
+    children,
+    h('img', {
+      className: 'Identity_Photo',
+      src: picture,
+      alt: '',
+      decoding: 'async',
+    }),
+  )
+}
 
 /** An image or initial, a name and a short description. */
 export let Identity:
@@ -54,7 +71,12 @@ export let specimens = (): Specimen[] => [
     h(
       Identity,
       {},
-      h(Identity.Avatar, { mod: 'large', person: 'ada' }, 'A'),
+      h(Identity.Avatar, {
+        mod: 'large',
+        person: 'ada',
+        picture:
+          'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath fill=%22%23495d89%22 d=%22M0 0h64v64H0z%22/%3E%3Ccircle fill=%22%23ead5b6%22 cx=%2232%22 cy=%2225%22 r=%2213%22/%3E%3Ccircle fill=%22%23ead5b6%22 cx=%2232%22 cy=%2265%22 r=%2225%22/%3E%3C/svg%3E',
+      }, 'A'),
       h(Identity.Image, {
         alt: '',
         src:

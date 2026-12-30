@@ -28,6 +28,20 @@
   },
   "title": "directory",
   "$defs": {
+    "profile_picture": {
+      "$id": "urn:uuid:e6b2e5b1-1c8a-40ac-a18c-4ffefd041439",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "The current cropped profile picture kept in this person's account blob storage.",
+      "properties": {
+        "version": {
+          "$id": "urn:uuid:828cb75d-a26c-4ca4-b7f6-c564a3b60403",
+          "type": "string",
+          "description": "The random version identifying the current crop."
+        }
+      }
+    },
     "app_role_review": {
       "$id": "urn:uuid:fcf70148-036a-4bab-a937-a2e60f7b9651",
       "description": "Who reviews code proposals from one app role in this space.",

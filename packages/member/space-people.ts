@@ -20,6 +20,7 @@ import { joinLink } from './referral.ts'
 /** One person here: where they stand, what to call them, and where
  * their letters go. */
 export type Person = Held & {
+  picture?: string
   name: string
   email: string | null
   phone?: string
@@ -57,6 +58,9 @@ export let ranked = (
       : persons.get(h.person)?.name ?? '',
     email: persons.get(h.person)?.email || null,
     ...phoned(h, persons),
+    ...!h.link && persons.get(h.person)?.picture
+      ? { picture: persons.get(h.person)?.picture }
+      : {},
   })).sort((a, b) =>
     RANK.indexOf(a.role) - RANK.indexOf(b.role) ||
     a.name.localeCompare(b.name)

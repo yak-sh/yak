@@ -29,13 +29,14 @@ export let friendsStatus = (
 })
 
 export let appFriendRow = (
-  { person, name }: { person: string; name: string },
+  { person, name, picture }: { person: string; name: string; picture?: string },
   presence: Presence,
 ): Bundle => ({
   entity: { eid: person },
   app_friend: {
     name,
-    avatar: `data:image/svg+xml,${encodeURIComponent(monogram(name, person))}`,
+    avatar: picture ??
+      `data:image/svg+xml,${encodeURIComponent(monogram(name, person))}`,
     presence,
   },
 })

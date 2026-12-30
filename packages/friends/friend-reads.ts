@@ -5,6 +5,7 @@ import {
   standings,
 } from '@yaks/directory/friend-relationship'
 import type { Row } from '@yaks/notify/whereabouts'
+import { pictureAt } from '@yaks/platform/profile-picture'
 import { logoPath } from '@yaks/platform/routes'
 import type { SpaceChoice } from '@yaks/ui/space-pick'
 import type { Directory } from '@yaks/directory/directory'
@@ -15,7 +16,7 @@ import { sidesRead } from '@yaks/directory/friend-standing'
 export { standingsOf } from '@yaks/directory/friend-standing'
 
 /** Another person, where they stand with the reader, and since when. */
-export type Friend = Stand & { person: string; name: string }
+export type Friend = Stand & { person: string; name: string; picture?: string }
 
 /** Everyone who stands somewhere with `person`, named, friends first and
  * then by name. */
@@ -32,9 +33,20 @@ export let friendsOf = async (
       (r.email as { address?: string } | undefined)?.address ?? '',
     ),
   ]))
+  let pictures = new Map(
+    rows.map((
+      r,
+    ) => [
+      r.entity.eid,
+      (r.profile_picture as { version?: string } | undefined)?.version,
+    ]),
+  )
   return [...standings(person, rows)].map(([other, stand]) => ({
     person: other,
     name: named.get(other) || 'Someone on yaks.app',
+    ...pictures.get(other)
+      ? { picture: pictureAt(other, pictures.get(other)) }
+      : {},
     ...stand,
   })).sort((a, b) =>
     order.indexOf(a.standing) - order.indexOf(b.standing) ||

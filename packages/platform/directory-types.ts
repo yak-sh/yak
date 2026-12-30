@@ -828,6 +828,7 @@ export type RecordedReferral = {
  * a seat in the space, a grant on an app, or an invitation to either, and
  * for an invitation when its latest letter went. */
 export type Holder = {
+  picture?: string
   place: string
   held: 'seat' | 'grant' | 'invite' | 'link'
   on: string

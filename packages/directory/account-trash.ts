@@ -3,6 +3,8 @@
 import type { Kind } from '@yaks/dashboard/confirm-kind'
 import { type Bundle, minted } from '@yaks/graph'
 import { isTestAddress, isTestNumber } from '@yaks/platform/bots'
+import { r2RawObjects } from '@yaks/platform/bucket'
+import { picturesOf } from '@yaks/platform/profile-picture'
 import { vouched, type Who } from '@yaks/platform/caller'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { Row as DirRow } from '@yaks/platform/directory-row'
@@ -201,6 +203,9 @@ export let buried = async (
   )
   let earlier = await dir.read(line`.signin_email&.key.of=${person}`)
   await host.signedOut(person)
+  let files = r2RawObjects(host.BLOBS)
+  let pictures = await files.list(picturesOf(person))
+  if (pictures.length) await files.delete(pictures)
   let gone = await dir.stamp({
     entities: [person, ...earlier.map((b) => b.entity.eid)]
       .map((eid) => ({ entity: { eid }, tombstone: {} })),

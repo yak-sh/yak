@@ -178,7 +178,9 @@ export type DeskPage = {
   operator?: string
   /** what the side says of the person and the space it is in, beside what
    * the page holds (@yaks/dashboard/side-tree) */
-  side?: Pick<SideFacts, 'apps' | 'name' | 'admin'> & { eid?: string }
+  side?: Pick<SideFacts, 'apps' | 'name' | 'picture' | 'admin'> & {
+    eid?: string
+  }
   /** a member of the space who does not own it: of its pages they may open
    * only the Operator, so the side links only that */
   member?: boolean

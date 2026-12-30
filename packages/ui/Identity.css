@@ -120,3 +120,16 @@ img.Identity_Avatar {
   height: 1.5rem;
   font-size: var(--small);
 }
+
+.Identity_Avatar-photo {
+  position: relative;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.Identity_Photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

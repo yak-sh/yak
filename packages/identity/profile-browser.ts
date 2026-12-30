@@ -35,6 +35,7 @@ import {
   SIGNS_IN,
   signsInOf,
 } from '@yaks/dashboard/account-rows'
+import { bindPicture } from './profile-picture-browser.ts'
 import { savesAccount } from './account-browser.ts'
 import { refusal, tell } from '@yaks/dashboard/page-feedback'
 import { pageGraph } from '@yaks/dashboard/page-graph'
@@ -145,9 +146,11 @@ export let bindProfile = (
   root.addEventListener('submit', submit)
   let unbind = bind(root)
   draw()
+  let unbindPicture = bindPicture(root)
   return () => {
     root.removeEventListener('submit', submit)
     unbind()
+    unbindPicture()
     for (let stop of off) stop()
     for (let w of watched) w.close()
   }

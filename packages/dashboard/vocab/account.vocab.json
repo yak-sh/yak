@@ -6,6 +6,11 @@
       "component": true,
       "type": "object",
       "properties": {
+        "picture": {
+          "$id": "urn:uuid:d3d3589a-6182-4876-8d3f-ae7aacd5adb7",
+          "type": "string",
+          "description": "The current profile picture address, if set."
+        },
         "name": {
           "$id": "urn:uuid:75b30ac4-14e7-4485-9670-a41d22c355ed",
           "type": "string"
@@ -114,6 +119,11 @@
       "component": true,
       "type": "object",
       "properties": {
+        "picture": {
+          "$id": "urn:uuid:6ae0db19-fd64-44d4-814b-e6fe0e607814",
+          "type": "string",
+          "description": "The current profile picture address, if set."
+        },
         "person": {
           "$id": "urn:uuid:3bdad448-d822-42f5-9bdb-b5c2831b6bd6",
           "type": "string"

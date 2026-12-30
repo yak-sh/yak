@@ -19,6 +19,8 @@ import type { Payments } from '@yaks/host/payments'
 import { admin } from '@yaks/identity/admission'
 import type { AgentRows } from '@yaks/identity/agent-rows'
 import { codeAhead } from '@yaks/member/referral'
+import { pictureVersion } from '@yaks/identity/profile-picture'
+import { pictureAt } from '@yaks/platform/profile-picture'
 import type { Who } from '@yaks/platform/caller'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { Seat } from '@yaks/platform/directory-decisions'
@@ -66,6 +68,7 @@ export let sideReads = (
     dir.nameAt(person),
     dir.panes(person),
     administrative ?? admin({ dir, person }),
+    profilePicture(dir, person),
   ] as const
 
 /** The apps that side may list, read before the person's seats say which space
@@ -91,7 +94,20 @@ export type SideReads = readonly [
   ReturnType<Directory['nameAt']>,
   ReturnType<Directory['panes']>,
   boolean | Promise<boolean>,
+  Promise<string | undefined>,
 ]
+
+/** The optional picture never holds up the rest of the dashboard if unavailable. */
+export let profilePicture = async (
+  dir: Directory,
+  person: string,
+): Promise<string | undefined> => {
+  try {
+    return pictureAt(person, await pictureVersion(dir, person))
+  } catch (error) {
+    caught(error, { request: 'profile picture lookup' })
+  }
+}
 
 /** The space the side holds on a page of the person's own. */
 export type SideHeld = {
@@ -357,7 +373,7 @@ export let manageReads = <E>(host: ManageReadsHost<E>): ManageReads<E> => {
     counted = false,
   ): Promise<Beside> => {
     let [
-      [spaces, name, panes, platformAdmin],
+      [spaces, name, panes, platformAdmin, picture],
       apps,
       ways,
       waiting,
@@ -388,6 +404,7 @@ export let manageReads = <E>(host: ManageReadsHost<E>): ManageReads<E> => {
       spaces,
       apps,
       name,
+      picture,
       admin: platformAdmin,
       panes,
       ways,

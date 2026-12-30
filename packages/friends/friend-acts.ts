@@ -146,6 +146,7 @@ export let friendList = async (
     return {
       person: f.person,
       name: f.name,
+      ...f.picture ? { picture: f.picture } : {},
       seen: seen.get(f.person),
       shared: theirs.filter((a) => spaces.has(a.space)),
     }

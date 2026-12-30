@@ -91,7 +91,7 @@ export let spaceDesk = <E extends ManageEnv>(
       deskPage,
       { here, all, mine },
       drawn,
-      [picks, name, panes, platformAdmin],
+      [picks, name, panes, platformAdmin, picture],
       operator,
       provider,
       lines,
@@ -206,7 +206,7 @@ export let spaceDesk = <E extends ManageEnv>(
         hosts.filter((h) => h.trashed).length +
         lines.filter((l) => l.trashed).length,
       shops: provider.shops.on(),
-      side: { apps: sideApps(mine), name, admin: platformAdmin },
+      side: { apps: sideApps(mine), name, picture, admin: platformAdmin },
       paying: paid(space.tier),
       ...held && {
         spaceView: {

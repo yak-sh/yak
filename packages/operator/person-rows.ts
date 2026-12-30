@@ -20,6 +20,7 @@ import { routeOf } from '@yaks/notify/alerts'
 import { targetEid } from '@yaks/push'
 import { type Level, writes } from '@yaks/member'
 import { appCodes, appStanding } from '@yaks/member/app-authority'
+import { profilePicture } from './manage-reads.ts'
 import type { Bundle } from '@yaks/graph'
 import { logoPath } from '@yaks/platform/routes'
 import {
@@ -388,17 +389,19 @@ export let personReads = <E extends Host & ViewsEnv>(
     opening?: { inviteApp?: string; recall?: Recall },
   ): Promise<Bundle[]> => {
     if (line == ACCOUNT) {
-      let [name, email, hidden, panes] = await Promise.all([
+      let [name, email, hidden, panes, picture] = await Promise.all([
         dir.nameAt(person),
         dir.emailAt(person),
         dir.presenceHidden(person),
         dir.panes(person),
+        profilePicture(dir, person),
       ])
       return [accountRow(person, {
         name: name ?? '',
         email: email ?? '',
         hidden,
         skin: skin(panes.skin),
+        ...picture ? { picture } : {},
       })]
     }
     if (line == SIGNED_IN) {

@@ -103,6 +103,7 @@ export type StoreApiHost<E extends StoreApiEnv> =
       app: App,
       person: string | null,
       line: string,
+      env?: Host,
     ) => Promise<Response | undefined>
     inviteFriend: (
       env: E,
@@ -329,6 +330,7 @@ export let storeApis = <E extends StoreApiEnv>(
         app,
         friendPage ? who.person : null,
         line,
+        env,
       )
       if (friends) return friends
       let live = url.searchParams.get('live') == '1'

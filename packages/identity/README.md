@@ -85,3 +85,8 @@ Each name is `@yaks/identity/<name>`.
 - Account and profile pages: `account-view`, `account-browser`, `customer-view`,
   `profile-view`, `profile-browser`, `skins` and `skin-assets`. Their rows are
   `@yaks/dashboard/account-rows`.
+
+Profile picture editing is in `profile-picture-view` and
+`profile-picture-browser`. The browser crops the photo before sending it.
+`profile-picture` stores that crop in the person's account blob prefix and
+serves it only at the current picture address.

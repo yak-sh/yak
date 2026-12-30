@@ -17,6 +17,9 @@ import { updateFilter } from '@yaks/dashboard/update-rows'
 import { updatesAnswer } from '@yaks/dashboard/updates-across'
 import type { Roster } from '@yaks/directory/directory-route'
 import { type Bundle, mint } from '@yaks/graph'
+import { changePicture, showPicture } from '@yaks/identity/profile-picture'
+import { r2RawObjects } from '@yaks/platform/bucket'
+import { PICTURE } from '@yaks/platform/profile-picture'
 import { bearerIn } from '@yaks/identity/asking'
 import { writes } from '@yaks/member'
 import type { Directory } from '@yaks/platform/directory-client'
@@ -219,6 +222,30 @@ export let manageDoor = <E extends ManageEnv>(
   ): Promise<Response> => {
     let url = new URL(req.url)
     let dirOf = () => host.directoryAt(env)
+    if (url.pathname == PICTURE && url.searchParams.has('picture')) {
+      let dir = dirOf()
+      let files = r2RawObjects(env.BLOBS)
+      if (req.method == 'GET' || req.method == 'HEAD') {
+        return showPicture(req, dir, files, url.searchParams.get('picture')!)
+      }
+      if (req.method == 'PUT' || req.method == 'DELETE') {
+        let who = await host.whoIs(
+          req,
+          env,
+          () => Promise.resolve(null),
+          null,
+          dir,
+        )
+        return changePicture(
+          req,
+          dir,
+          files,
+          who.session ? who.person : null,
+          new URL(hostUrl(env)).origin,
+        )
+      }
+      return nothingHere(env)
+    }
     if (url.pathname == ACCOUNT_SIDECAR_FOLD) {
       let dir = dirOf()
       let who = await host.whoIs(
@@ -804,14 +831,15 @@ export let manageDoor = <E extends ManageEnv>(
       who.role != 'owner'
     ) {
       let reads = sideReads(dir, who)
-      let [support, deskPage, mine, spaces, name, panes, staff] = await Promise
-        .all([
-          host.supportFor(env, walkTo(space.slug, space.eid), dir),
-          host.desk(),
-          // Answered from the page's own read, which held every app here.
-          apps(),
-          ...reads,
-        ])
+      let [support, deskPage, mine, spaces, name, panes, staff, picture] =
+        await Promise
+          .all([
+            host.supportFor(env, walkTo(space.slug, space.eid), dir),
+            host.desk(),
+            // Answered from the page's own read, which held every app here.
+            apps(),
+            ...reads,
+          ])
       if (support) {
         return deskPage({
           person,
@@ -821,7 +849,7 @@ export let manageDoor = <E extends ManageEnv>(
           member: true,
           spaces,
           panes,
-          side: { apps: sideApps(mine), name, admin: staff },
+          side: { apps: sideApps(mine), name, picture, admin: staff },
           supportAvailable: true,
           view: 'billing',
           support: contactCard(space.slug, support, {

@@ -521,7 +521,13 @@ let holding = (p: Holder, roles?: string[], app?: PeopleApp) => {
   return [
     h(
       Identity.Avatar,
-      { key: 'mark', as: Rows.Mark, person: p.person, 'aria-hidden': true },
+      {
+        key: 'mark',
+        as: Rows.Mark,
+        person: p.person,
+        picture: p.picture,
+        'aria-hidden': true,
+      },
       (name.trim()[0] ?? '?').toUpperCase(),
     ),
     h(

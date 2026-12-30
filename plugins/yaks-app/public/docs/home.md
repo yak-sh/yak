@@ -68,6 +68,12 @@ yaks.app. Save that address to a phone's home screen and each app opens in the
 same window. An app opened that way has a **Dashboard** button in its yaks.app
 corner that goes back to the tiles.
 
+**Profile picture.** Open [Profile](https://yaks.app/manage/account/profile) to
+upload a photo or take one on a device with camera capture. Adjust the circular
+crop, then choose **Save picture**. Friends and space owners who see your
+profile picture in People can open it. **Remove picture** replaces it with your
+initial on those lists and in friend conversations.
+
 **Sign-in addresses.** [Profile](https://yaks.app/manage/account/profile) lists
 every email address and mobile number that signs you in. Choose **Remove**
 beside one you no longer use. The last one can't be removed. Codes, sign-in

@@ -73,6 +73,7 @@ export type SideFacts = {
   person?: string
   /** What the person is called, whose initial leads Your account. */
   name?: string | null
+  picture?: string
   admin?: boolean
   spaces?: Picked[]
   /** The apps here the person may open. */
@@ -212,7 +213,11 @@ export let sideTree = (
           names: viewTitles.account,
           icon: icons.user,
           avatar: facts.person && facts.name?.trim()
-            ? { person: facts.person, name: facts.name.trim() }
+            ? {
+              person: facts.person,
+              name: facts.name.trim(),
+              picture: facts.picture,
+            }
             : undefined,
           current: mine,
         }),

@@ -1015,15 +1015,15 @@ The complete list of reserved names:
     phone_slow photo_copy photo_indexed photo_scanned photo_signature
     place_domains plan plan_invoice plan_payment platform_news play_invite
     pool_pair portrait preview price price_refresh pro_grant process product
-    project proposed provider provisional public_file published purge_pages
-    push_device push_loss push_receipts push_subscription push_ticket
-    quarantined question questions rating read read_meter reads recalled
-    recipient reconnecting recovery recovery_next ref referenced
-    refund_failed refund_request refund_retry refund_sale refund_sent
-    refusal refusal_report refused register_domain register_writes
-    registration relationship release_remake release_view remake_release
-    renew_domain_order renew_domains renew_transferred_domain replay
-    replay_click report report_kills report_refusals repository
+    profile_picture project proposed provider provisional public_file
+    published purge_pages push_device push_loss push_receipts
+    push_subscription push_ticket quarantined question questions rating read
+    read_meter reads recalled recipient reconnecting recovery recovery_next
+    ref referenced refund_failed refund_request refund_retry refund_sale
+    refund_sent refusal refusal_report refused register_domain
+    register_writes registration relationship release_remake release_view
+    remake_release renew_domain_order renew_domains renew_transferred_domain
+    replay replay_click report report_kills report_refusals repository
     representation requires restored result resurfaced retired returned
     revision revoke_softphones role_free_spaces rtc rtc_lapse run_backup
     runtime sale_access sale_artifact satisfies screen screenshot

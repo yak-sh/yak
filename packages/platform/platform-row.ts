@@ -390,6 +390,7 @@ export type Row = MeteredRow & {
   desk_sidecar?: SidecarFold
   desk_aside?: { shut?: boolean | null; width?: number | null }
   dismissed_suggestions?: { keys?: string[] | null }
+  profile_picture?: { version?: string }
   presence?: { hidden?: boolean | null }
   free_spaces?: { count?: number | null }
   role_free_spaces?: Partial<Record<Role, Allowance>>

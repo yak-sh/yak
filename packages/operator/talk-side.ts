@@ -27,6 +27,7 @@ export type Beside = {
   spaces?: (Picked & { eid: string })[]
   apps?: MarkedApp[]
   name?: string | null
+  picture?: string
   admin?: boolean
   /** how the person keeps the panes: the side folded to its icons, the
    * aside put away (directory.ts `Panes`) */

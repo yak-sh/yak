@@ -65,6 +65,7 @@ export let HELD_MESSAGES = 200
 
 /** The person's account as their pages say it. */
 export type Account = {
+  picture?: string
   name: string
   email: string
   hidden: boolean
@@ -133,6 +134,7 @@ export type Seen = {
 /** A friend as the Friends page lists them, or someone the person asked
  * to be one, waiting on their yes (`asking`). */
 export type Befriended = {
+  picture?: string
   person: string
   name: string
   seen?: Seen

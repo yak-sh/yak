@@ -136,7 +136,13 @@ export let accountPages = <E extends ManageEnv>(
       session: who.session,
       shops: provider.shops.on(),
       supportAvailable: side.support,
-      side: { eid: side.eid, apps: side.apps, name, admin: await reads[3] },
+      side: {
+        eid: side.eid,
+        apps: side.apps,
+        name,
+        picture: await reads[4],
+        admin: await reads[3],
+      },
       spaces: !own || picks.some((s) => s.slug == own.slug) ? picks : [
         {
           slug: own.slug,

@@ -6,6 +6,11 @@
       "component": true,
       "type": "object",
       "properties": {
+        "picture": {
+          "$id": "urn:uuid:dd8ebd13-7c0f-42ee-a93d-840260cca4b6",
+          "type": "string",
+          "description": "The current profile picture address, if set."
+        },
         "space": {
           "$id": "urn:uuid:69d8a8c1-c801-4369-beea-7c83473c63cd",
           "type": "string"

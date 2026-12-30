@@ -59,7 +59,7 @@ export type Item = Line & {
    * too, hidden. */
   tally?: string
   /** The person whose initial stands in the icon's place. */
-  avatar?: { person: string; name: string }
+  avatar?: { person: string; name: string; picture?: string }
   /** The pages listed under it, its `SideNav.Group`. */
   items?: Item[]
   /** How many of the person's Updates wait on them in the space `slug`, or
@@ -123,6 +123,7 @@ let mark = (at: Item) =>
         mod: 'small',
         className: 'Sidebar_Person',
         person: at.avatar.person,
+        picture: at.avatar.picture,
         'aria-hidden': 'true',
       },
       [...at.avatar.name][0].toUpperCase(),

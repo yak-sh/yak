@@ -13,7 +13,7 @@ import {
 } from './app-friends.ts'
 import { appLink } from '@yaks/dashboard/app-link'
 import type { Directory } from '@yaks/platform/directory-client'
-import { appUrl, type Host } from '@yaks/platform/host'
+import { appUrl, type Host, url as apexUrl } from '@yaks/platform/host'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Who } from '@yaks/platform/caller'
 import { EID, refuse } from '@yaks/tools/arguments'
@@ -28,6 +28,7 @@ export let queryFriends = async (
   app: App,
   person: string | null,
   line: string,
+  env?: Host,
 ): Promise<Response | undefined> => {
   if (line != APP_FRIEND && line != APP_FRIENDS) return
   let allowed = await friendsAllowed(dir, app, person)
@@ -45,7 +46,10 @@ export let queryFriends = async (
     )
     rows = friends.map((f) => {
       let seen = visible.get(f.person)
-      return appFriendRow(f, seen ? presence(seen)?.state ?? 'away' : 'unknown')
+      return appFriendRow(
+        f.picture ? { ...f, picture: apexUrl(env, f.picture) } : f,
+        seen ? presence(seen)?.state ?? 'away' : 'unknown',
+      )
     })
   }
   return Response.json(rows, {

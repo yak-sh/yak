@@ -44,6 +44,7 @@
     "./vocab/app-proposal.vocab.json": "./vocab/app-proposal.vocab.json",
     "./vocab/preview.vocab.json": "./vocab/preview.vocab.json",
     "./vocab/person-presence.vocab.json": "./vocab/person-presence.vocab.json",
+    "./profile-picture": "./profile-picture.ts",
     "./platform-helpers": "./platform-helpers.ts",
     "./answers": "./answers.ts",
     "./css-urls": "./css-urls.ts",

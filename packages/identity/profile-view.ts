@@ -51,6 +51,7 @@ import {
   SIGNIN_ADDRESS_REMOVE,
 } from '@yaks/platform/routes'
 import type { Picked } from '@yaks/dashboard/side-rows'
+import { pictureCard } from './profile-picture-view.ts'
 import { browserName } from './signed-in.ts'
 import { skin, SKINS } from './skins.ts'
 
@@ -136,6 +137,7 @@ export let profileView = (
         ),
       ),
     ),
+    pictureCard(view.person, account.name, account.picture),
     addressCard(addresses, view.spaceless),
     passkeyCard(passkeys),
     ...view.spaceless ? [] : links.map(linkCard),

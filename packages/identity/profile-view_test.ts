@@ -1,4 +1,4 @@
-import { ok, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
 import { pageDestinations } from '@yaks/dashboard/jump-pages'
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -37,4 +37,25 @@ test("site search's Profile sections land on visible anchors", () => {
     let section = document.getElementById(hash.slice(1))
     ok(section && !section.closest('[hidden]'), href)
   }
+})
+
+test('Profile picture uses the shared avatar and keeps the initial as a fallback', () => {
+  let picture = '/manage/account/profile?picture=example'
+  let draw = (at?: string) =>
+    parseHTML(`<body>${
+      renderToStaticMarkup(profileView(
+        { person: 'ada', apex: 'yaks.app' },
+        { name: 'Ada', email: '', hidden: false, picture: at },
+        [],
+        [],
+        [],
+      ))
+    }</body>`).document.querySelector('[data-picture-card]')!
+  equal(
+    draw(picture).querySelector('.Identity_Photo')?.getAttribute('src'),
+    picture,
+  )
+  equal(draw(picture).querySelector('.Identity_Avatar')?.textContent, 'A')
+  equal(draw().querySelector('.Identity_Avatar')?.textContent, 'A')
+  ok(draw().querySelector('[data-picture-remove]')?.hasAttribute('hidden'))
 })

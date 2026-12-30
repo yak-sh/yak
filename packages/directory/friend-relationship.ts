@@ -81,7 +81,7 @@ export let suggestion = (a: string, b: string): Bundle[] => [
  * each person at either end as a row of their own (their `doc{title}` and
  * `email{address}`), so the people it names come back with it. */
 export let sidesOf = (person: string): Line =>
-  line`.relationship.role=${FRIEND}&(.edge.from=${person}|.edge.to=${person})&.fields=edge,relationship,decided,proposed,created,updated,edge.from.doc.title,edge.from.email.address,edge.to.doc.title,edge.to.email.address`
+  line`.relationship.role=${FRIEND}&(.edge.from=${person}|.edge.to=${person})&.fields=edge,relationship,decided,proposed,created,updated,edge.from.doc.title,edge.from.email.address,edge.to.doc.title,edge.to.email.address,edge.from.profile_picture.version,edge.to.profile_picture.version`
 
 /** Everyone at the far end of the sides `sidesOf` read for `person`. */
 export let othersOf = (person: string, rows: Bundle[]): string[] => [

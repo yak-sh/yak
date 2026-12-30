@@ -146,6 +146,7 @@ export type Stepper = { who: string | null; campaign: string; test: boolean }
  * whether they are a bot (./bots `testIs`), whom people never
  * see (`seenIn`). */
 export type Known = {
+  picture?: string
   name: string
   email: string
   phone: string | null

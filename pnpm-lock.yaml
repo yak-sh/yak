@@ -4729,6 +4729,9 @@ importers:
       '@yaks/billing':
         specifier: 0.2.43
         version: link:../billing
+      '@yaks/blob':
+        specifier: 0.2.43
+        version: link:../blob
       '@yaks/client':
         specifier: 0.2.43
         version: link:../client

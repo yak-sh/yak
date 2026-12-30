@@ -56,6 +56,7 @@ export {
   trashAdvice,
   walkTo,
 } from '@yaks/platform/platform-helpers'
+import { pictureAt } from '@yaks/platform/profile-picture'
 import { newcomerIs, type Row } from '@yaks/platform/directory-row'
 import {
   addresses,
@@ -1306,6 +1307,11 @@ let personsOf = (rows: Row[], phones = false): Map<string, Known> =>
             email: row.email?.address ?? '',
             phone: row.phone?.number ?? null,
             bot: testIs(row),
+            ...row.profile_picture?.version
+              ? {
+                picture: pictureAt(row.entity.eid, row.profile_picture.version),
+              }
+              : {},
           }] as const,
         ]
         : []
@@ -1349,7 +1355,7 @@ let placed = (at: Built, offers = true) => {
     ...places.map(([held, to]) =>
       line`(.${held}s_person.${held}.${
         sub(to)
-      }&?person&?email&?doc&?phone&?test&?newcomer)`
+      }&?person&?email&?doc&?phone&?test&?newcomer&?profile_picture)`
     ),
     ...offers
       ? [

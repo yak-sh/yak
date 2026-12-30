@@ -133,7 +133,12 @@ export let dockTab = (
           here.slice(0, FACES).map((f) =>
             h(
               Identity.Avatar,
-              { key: f.person, person: f.person, 'data-tip': f.name },
+              {
+                key: f.person,
+                person: f.person,
+                picture: f.picture,
+                'data-tip': f.name,
+              },
               initial(f.name),
             )
           ),
@@ -200,7 +205,7 @@ let face = (f: Befriended, mod?: 'small') => {
   let activity = activityOf(f.seen)
   return h(
     Identity.Avatar,
-    { mod, className: 'Friend_Avatar', person: f.person },
+    { mod, className: 'Friend_Avatar', person: f.person, picture: f.picture },
     initial(f.name),
     activity
       ? h(Dot, {
