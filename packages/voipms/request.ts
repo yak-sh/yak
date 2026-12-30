@@ -84,6 +84,29 @@ let LASTING = 6 * 60 * 60_000
 export let REPEATABLE =
   /^(get|search)[A-Z]|^(setSMS|setDIDRouting|setSubAccount)$/
 
+/** `error` as a fetch threw it, without `url`'s query: voip.ms takes the
+ * account's username and API password only there, and a fetch that fails to
+ * send (DNS, TLS, a reset) names its whole URL in its message, which an
+ * observer and the tracker keep. One that names none is given back as is. */
+export let unsigned = (error: unknown, url: URL): unknown => {
+  if (!(error instanceof Error)) return error
+  let said = [
+    error.message,
+    String(error.stack ?? ''),
+    String(error.cause ?? ''),
+  ]
+  if (!said.some((s) => s.includes(url.search) || /api_password=/.test(s))) {
+    return error
+  }
+  let message = error.message.split(url.search).join('')
+    .replace(/([?&])api_(username|password)=[^&\s)]*/g, '$1api_$2=…')
+  let bare = error instanceof TypeError
+    ? new TypeError(message)
+    : new Error(message)
+  bare.name = error.name
+  return bare
+}
+
 /**
  * voip.ms's API, called as the account: each method a GET carrying its
  * username and API password, its answer's status read the same way for all.
@@ -131,10 +154,15 @@ async (method, params = {}) => {
     },
     async (signal) => {
       // The global fetch as it is at the call, not as it was when this was made.
-      let response = await (given ?? globalThis.fetch)(url, {
-        headers: { accept: 'application/json' },
-        signal,
-      })
+      let response: Response
+      try {
+        response = await (given ?? globalThis.fetch)(url, {
+          headers: { accept: 'application/json' },
+          signal,
+        })
+      } catch (error) {
+        throw unsigned(error, url)
+      }
       let code = response.status
       if (quiet(code)) {
         await response.body?.cancel()

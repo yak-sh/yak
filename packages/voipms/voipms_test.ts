@@ -3,7 +3,7 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { Unsent, Unsure } from '@yaks/host/senders'
 import { Blocked, Denied } from '@yaks/phone'
 import { called, connected, numbers, TEXTING, voipms } from './mod.ts'
-import { client } from './request.ts'
+import { client, unsigned } from './request.ts'
 
 // An account whose API answers every call with `said`, keeping what it was
 // asked.
@@ -787,4 +787,40 @@ test('a carrier failure is observed with the status it answered', async () => {
   })
   await assertRejects(() => line.lines(), Unsent)
   assertEquals(heard, [502, 502])
+})
+
+test('a request that fails to send reaches the observer and the caller without the API password', async () => {
+  let heard: unknown[] = []
+  let call = client(
+    {
+      user: 'jeff@example.com',
+      key: 'secret-key',
+      fetch: (url) =>
+        Promise.reject(
+          new TypeError(
+            `error sending request for url (${url}): client error (Connect)`,
+          ),
+        ),
+      observe: (event) => void heard.push(event),
+    },
+    clock(),
+    Infinity,
+    true,
+  )
+  let error = await assertRejects(() => call('sendSMS', { message: 'hi' }))
+  assertEquals(heard.length > 0, true)
+  for (
+    let said of [...heard, error].map((x) => Deno.inspect(x, { depth: 20 }))
+  ) {
+    assertEquals(said.includes('secret-key'), false, said)
+    assertEquals(said.includes('jeff%40example.com'), false, said)
+  }
+})
+
+test('a thrown value naming no voip.ms query is given back as it was', () => {
+  let reason = new DOMException('late', 'TimeoutError')
+  assertEquals(
+    unsigned(reason, new URL('https://voip.ms/api/v1/rest.php?api_password=k')),
+    reason,
+  )
 })
