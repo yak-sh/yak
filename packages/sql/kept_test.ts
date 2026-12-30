@@ -29,6 +29,8 @@ import {
   val,
 } from './mod.ts'
 import { render } from './render.ts'
+import { cardinality, statement, writing } from './statement.ts'
+import { vacant } from './vacant.ts'
 
 let vocab = loadVocab({
   $defs: {
@@ -55,10 +57,17 @@ let query = (a: string, b = a) =>
     eq('link.right', list(b)),
     eq('mark.owner', list(a)),
   ))
-// A kept statement's answer is the binder's, and its origin renders to it.
+// A kept statement's answer is the binder's, and observers read the same of it.
+let counted = [{ n: 7, count: 7, value: 7 }]
+let observed = (q: Compiled) => [
+  statement(q),
+  writing(q),
+  cardinality(q, counted),
+  vacant(q),
+]
 let agrees = (actual: Compiled, expected: Compiled) => {
   equal([actual.sql, actual.params], [expected.sql, expected.params])
-  if (actual.origin) equal(render(actual.origin).sql, actual.sql)
+  equal(observed(actual), observed(expected))
 }
 let same = (
   q: ReturnType<typeof and>,

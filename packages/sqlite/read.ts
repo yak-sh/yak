@@ -328,6 +328,20 @@ let kept = new WeakMap<
   object,
   WeakMap<object, WeakMap<object, Map<string, Projection>>>
 >()
+// The registry the reads of `comps` are kept under: `derived`, or one shared by
+// every caller where no property of theirs is derived. Each reader's scope makes
+// a registry of its own (@yaks/sql `visibleDerived`), and a component read
+// straight off its row reads the same under them all.
+let registry = (
+  v: Vocab,
+  comps: string[],
+  derived: Derived = NONE,
+): Derived => {
+  let all = derivedOf(v, derived)
+  return comps.some((c) => v.props(c).some((p) => all[`${c}.${p}`]))
+    ? derived
+    : NONE
+}
 // A status a vocabulary's ladder computes is read like any registered one
 // (@yaks/sql `derivedOf`).
 // The tags are each store's own, so only which components carry one keys it.
@@ -339,7 +353,7 @@ let project = (
   tags: Tags = NONE,
   named = false,
 ): Projection => {
-  let all = derivedOf(v, derived)
+  let all = derivedOf(v, registry(v, [comp], derived))
   return at(
     at(
       at(at(kept, v, () => new WeakMap()), all, () => new WeakMap()),
@@ -860,7 +874,7 @@ let joinedPlan = (
   let cache = at(
     at(
       at(joined, vocab, () => new WeakMap()),
-      opts.derived ?? NONE,
+      registry(vocab, names, opts.derived),
       () => new WeakMap(),
     ),
     opts.backed ?? NONE,

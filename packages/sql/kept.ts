@@ -36,8 +36,9 @@
 // call's statement back.
 //
 // Every answer for a shape carries the statement its first call lowered to as
-// its `origin`: the observers that read it read structure (tables, verbs),
-// never the values (./ast.ts `Raw`), and the structure is the shape's.
+// its `origin`, a kept one only in outline (./statement.ts `outline`): the
+// observers that read it read structure (tables, verbs), never the values
+// (./ast.ts `Raw`), and the structure is the shape's.
 //
 // The catalog, the census and the file's schema are asked again on each call,
 // every question in the order the lowering asked it: a statement is kept only
@@ -46,6 +47,7 @@
 // for the tables it reads, however many others each has raised; and a shape
 // keeps a statement for each way its stores answer (`VARIANTS`).
 
+import { outline } from './statement.ts'
 import { vacant } from './vacant.ts'
 import {
   type And,
@@ -668,6 +670,20 @@ let iso = (x: Param): number | undefined => {
 
 type Probe = { out: Raw; call: Call }
 
+// The binds a kept statement holds. Each is made out here, where it closes over
+// its place alone: one made in `slot` would keep that call's probes, and with
+// them both statements' whole trees, as long as the statement is kept.
+let later = (by: number): Bind => (c) => c.now + by
+let laterText = (by: number): Bind => (c) => new Date(c.now + by).toISOString()
+let operand = (k: number): Bind => (c) => c.operands[k]
+let numeral = (k: number): Bind => (c) => Number(c.operands[k])
+let root = (k: number): Bind => (c) => c.roots[k]
+let ref = (k: number): Bind => (c) => c.refs[k] ?? null
+let mover = (k: number): Bind => (c) => c.moved[k]
+let tagAt = (k: number): Bind => (c) => c.tags[k]
+let listed = (binds: Bind[]): Bind => (c) =>
+  JSON.stringify(binds.map((b) => b(c)))
+
 // What a parameter is, from its value in each probe: a constant, the clock
 // plus an offset, an input, or a JSON array of inputs; undefined when it is
 // none of these. From one probe alone it is an input, or a constant the first
@@ -682,30 +698,30 @@ let slot = (
   if (!alone && values.every((v) => typeof v == 'number')) {
     let offsets = values.map((v, i) => (v as number) - probes[i].call.now)
     if (offsets.every((o) => o === offsets[0])) {
-      return (call) => call.now + offsets[0]
+      return later(offsets[0])
     }
   }
   let times = alone ? [] : values.map(iso)
   if (!alone && times.every((t) => t != null)) {
     let offsets = times.map((t, i) => t! - probes[i].call.now)
     if (offsets.every((o) => o === offsets[0])) {
-      return (call) => new Date(call.now + offsets[0]).toISOString()
+      return laterText(offsets[0])
     }
   }
   let input = (i: number) => (v: unknown): Bind | undefined => {
     let { call } = probes[i]
     let k = firsts(call.operands).get(v) ?? -1
-    if (k >= 0 && typeof v == 'string') return (c) => c.operands[k]
+    if (k >= 0 && typeof v == 'string') return operand(k)
     k = typeof v == 'number' ? firsts(call.operands).get(String(v)) ?? -1 : -1
-    if (k >= 0) return (c) => Number(c.operands[k])
+    if (k >= 0) return numeral(k)
     k = firsts(call.roots).get(v) ?? -1
-    if (k >= 0 && typeof v == 'string') return (c) => c.roots[k]
+    if (k >= 0 && typeof v == 'string') return root(k)
     k = firsts(call.refs).get(v) ?? -1
-    if (k >= 0 && typeof v == 'number') return (c) => c.refs[k] ?? null
+    if (k >= 0 && typeof v == 'number') return ref(k)
     k = firsts(call.moved).get(v) ?? -1
-    if (k >= 0) return (c) => c.moved[k]
+    if (k >= 0) return mover(k)
     k = firsts(call.tags).get(v) ?? -1
-    if (k >= 0 && typeof v == 'string') return (c) => c.tags[k]
+    if (k >= 0 && typeof v == 'string') return tagAt(k)
   }
   let reads = (v: Param, i: number): string | undefined => {
     let one = input(i)(v)
@@ -730,7 +746,7 @@ let slot = (
   let one = input(0)(values[0])
   if (one) return one
   let binds = (JSON.parse(values[0] as string) as unknown[]).map(input(0))
-  return (call) => JSON.stringify(binds.map((b) => b!(call)))
+  return listed(binds.map((b) => b!))
 }
 
 let same = (a: Raw, b: Raw) =>
@@ -820,7 +836,7 @@ let proven = (
     sql: first.sql,
     params,
     table: first.table,
-    origin: probes[0].out.origin,
+    origin: probes[0].out.origin && outline(probes[0].out.origin),
     asked: seen.asked,
   }
   // The first call again, from the kept statement.

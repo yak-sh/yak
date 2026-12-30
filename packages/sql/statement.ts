@@ -1,7 +1,16 @@
 // Structural SQL observations. Lowered SQL retains its origin, so observers
 // inspect the statement's nodes without parsing its text.
-import type { Expr, Query, Source, Stmt } from './ast.ts'
+import {
+  type Expr,
+  lit,
+  type Query,
+  raw,
+  type Select,
+  type Source,
+  type Stmt,
+} from './ast.ts'
 import type { Row } from './driver.ts'
+import { vacant } from './vacant.ts'
 
 let source = (s?: Source | Source[]): string => {
   if (!s) return ''
@@ -78,6 +87,15 @@ let measures = (e: Expr): boolean =>
     e.arms.every(([, then]) => measures(then)) &&
     measures(e.else)
 
+let alone = (s: Select): boolean =>
+  s.from == null || Array.isArray(s.from) && !s.from.length
+
+// The columns of a select that count the rows it matched.
+let counting = (s: Select): string[] =>
+  (s.cols ?? []).flatMap((c) =>
+    c.t == 'as' && (alone(s) ? measures(c.e) : tally(c.e)) ? [c.name] : []
+  )
+
 /** Rows represented by an answer, including each group's COUNT(*) inputs.
  * Only a direct, named COUNT(*) qualifies: nullable/distinct counts, windows
  * and scalar subqueries do not measure the outer selection's cardinality. A
@@ -92,10 +110,7 @@ export let cardinality = (s: Stmt, rows: Row[], read = 0): number => {
     return Math.max(rows.length, read)
   }
   if (s.t != 'select') return rows.length
-  let alone = s.from == null || Array.isArray(s.from) && !s.from.length
-  let counts = (s.cols ?? []).flatMap((c) =>
-    c.t == 'as' && (alone ? measures(c.e) : tally(c.e)) ? [c.name] : []
-  )
+  let counts = counting(s)
   return Math.max(
     rows.length,
     ...counts.map((name) =>
@@ -105,4 +120,29 @@ export let cardinality = (s: Stmt, rows: Row[], read = 0): number => {
       }, 0)
     ),
   )
+}
+
+/** What the observers here and `vacant` read of a query, without its tree: its
+ * verb, its table, the columns that count rows, and whether it is vacant. A
+ * statement kept for its next call (./kept.ts) keeps this as its origin, since
+ * the whole tree weighs many times its text. */
+export let outline = (s: Stmt): Stmt => {
+  if (s.t != 'select' && s.t != 'compound') return s
+  let name = relation(s)
+  let slim: Select = {
+    t: 'select',
+    cols: s.t == 'select'
+      ? counting(s).map((name) => ({
+        t: 'as',
+        e: { t: 'fn', name: 'count', args: [{ t: 'star' }] },
+        name,
+      }))
+      : [],
+    from: s.t == 'select' && alone(s) ? undefined : raw(name, [], name),
+  }
+  // Nothing is selected of a vacant query, so no fold answers a row over it.
+  if (vacant(s)) slim = { ...slim, cols: [], where: lit(0) }
+  return s.t == 'select'
+    ? slim
+    : { t: 'compound', op: 'union all', parts: [slim] }
 }
