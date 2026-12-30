@@ -107,8 +107,10 @@ Good help here looks like this:
 1. `domain_connect(app?, hostname)` prepares the domain. With `app`, the domain
    will serve that app; without it, the space.
 2. If DNSSEC is on, the person turns it off at their registrar, and you wait
-   until `domain_status` sees it off.
-3. If any record could not be copied, settle it before the switch.
+   until `domain_status` sees it off, and a day more.
+3. You go over the records found with the person, settle any that could not be
+   copied, and call `domain_connect` again with `confirmed: true`. That answer
+   gives the two nameservers.
 4. The person replaces the domain's nameservers at their registrar with the two
    `domain_connect` gave.
 5. `domain_status(hostname)` until it says the domain is live.
@@ -126,7 +128,8 @@ and answers:
   Namecheap"). Ask only when the answer says the registrar is not known, and
   then in their words: where they bought the domain, or who bills them for it
   each year.
-- **The two nameservers** to set there.
+- **The records found**, for the person to go over. **The two nameservers** to
+  set at the registrar come once they have.
 - **Whether DNSSEC is on.**
 - **Whether the domain has email.**
 - **Any live record it could not copy**, and any lookup DNS did not answer,
@@ -142,6 +145,9 @@ domain, in their words: a newsletter, a store, a calendar, a booking page, a
 door or phone system. If something does, look for its record at their present
 DNS provider and settle it as you would one that could not be copied.
 
+Once they agree nothing is missing, call `domain_connect` again with
+`confirmed: true`.
+
 Once the nameservers have switched, the old site stays up until yaks.app is
 ready at both names. Then `www.<domain>` serves the space or app and the bare
 domain sends its visitors there, or the other way round where the old site sent
@@ -155,8 +161,10 @@ everybody once they change, site and email both.
 
 Tell the person where the DNSSEC setting is at their registrar and have them
 turn it off. Then call `domain_status` until it no longer says "Waiting for
-DNSSEC to be turned off", which can take an hour after they change it. Give them
-the nameservers only after that.
+DNSSEC to be turned off", which can take an hour after they change it. DNS
+servers elsewhere can hold the old setting for a day more, so the nameservers
+are given a day after it is seen off. `domain_status` says when; set a wake for
+then.
 
 ### Their email keeps working
 

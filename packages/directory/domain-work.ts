@@ -271,6 +271,8 @@ let working = (env: DomainsHost): Work => {
           name: string
           space: unknown
           switched?: string
+          signed?: string
+          unsigned?: string | null
         }
         let space = typeof zone.space == 'string'
           ? zone.space
@@ -285,6 +287,8 @@ let working = (env: DomainsHost): Work => {
             since,
             trashed,
             switched: zone.switched,
+            signed: zone.signed,
+            unsigned: zone.unsigned,
           }
           await kept(
             { ...zonePorts(env, graph, space, zone.name), tell },

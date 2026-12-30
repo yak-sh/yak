@@ -56,9 +56,11 @@ await agent.tool('domain_attach', { space: slug, hostname: domain })
 let reserved = (await k.dir.hosts({ eid: eids[slug] })).find((h) =>
   h.name == domain
 )!
+await agent.tool('domain_connect', { space: slug, hostname: domain })
 let connect = await agent.tool('domain_connect', {
   space: slug,
   hostname: domain,
+  confirmed: true,
 })
 let waiting = await agent.tool('domain_status', {
   space: slug,
@@ -668,9 +670,15 @@ test('a domain at Bunny keeps its mail, serves at www, is sent on from its bare 
       return r.ok ? (await r.json())[name] ?? null : r.status
     }
 
+    let found = await ours.tool('domain_connect', {
+      space: mine,
+      hostname: name,
+    })
+    ok(!found.includes('ns1.dns.test'), found)
     let asked = await ours.tool('domain_connect', {
       space: mine,
       hostname: name,
+      confirmed: true,
     })
     ok(asked.includes('  ns1.dns.test\n  ns2.dns.test'), asked)
     equal(k.cloudflare.zone(name), null)

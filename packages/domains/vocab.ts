@@ -11,7 +11,7 @@ import manifest from './package.json' with { type: 'json' }
  * `domain_refused{at, why}` and `domain_refunded{at, refund}`,
  * `domain_unplaced{person, at}` for an order whose space was erased, the
  * effects `register_domain`, `place_domains` and `renew_domains`, and `domain_zone{name, space,
- * account, provider, records, switched}`, the zone yaks.app made for a space's
+ * account, provider, records, switched, confirmed, signed, unsigned}`, the zone yaks.app made for a space's
  * domain. */
 export let domainsDoc: VocabDoc = doc as VocabDoc
 

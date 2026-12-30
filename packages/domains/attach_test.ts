@@ -526,8 +526,22 @@ let w = cloud(ada)
 let adaRows: Attached[] = []
 let adaWrote: Bundle[][] = []
 let site = opened(adaRows, adaWrote, w)
-let connect = await tools(site.p).domain_connect({ hostname: 'www.Ada.com' })
+let listed = await tools(site.p).domain_connect({ hostname: 'www.Ada.com' })
+let unasked = await tools(site.p).domain_status({ hostname: 'ada.com' })
+let connect = await tools(site.p).domain_connect({
+  hostname: 'www.Ada.com',
+  confirmed: true,
+})
 let waiting = await tools(site.p).domain_status({ hostname: 'ada.com' })
+
+test('the records found are listed first, and no nameserver is given until they are agreed to', () => {
+  assert(listed.text.includes('mx.fastmail.com'), listed.text)
+  assert(listed.text.includes('confirmed: true'), listed.text)
+  for (let { text } of [listed, unasked]) {
+    assert(!text.includes('ns.cloudflare.com'), text)
+  }
+  assert(!connect.text.includes('confirmed: true'), connect.text)
+})
 
 test('connecting says the registrar, the nameservers, and that email is kept', () => {
   let { text } = connect
@@ -550,11 +564,14 @@ test('connecting copies the mail records, and keeps www serving with the bare na
     adaRows.map((r) => [r.name, r.serves, r.to ?? null]),
     [['www.ada.com', 'space', null], ['ada.com', 'space', 'www.ada.com']],
   )
-  equal(w.rows.map((b) => b.domain_zone), [{
+  equal(w.rows.length, 1)
+  let { confirmed, ...claim } = w.rows[0].domain_zone as Record<string, unknown>
+  equal(claim, {
     name: 'ada.com',
     space: 'space',
     records: w.held.get('ada.com')!.records,
-  }])
+  })
+  equal(typeof confirmed, 'string')
   // Its own entity, so a hostname that goes leaves it saying whose zone it is.
   equal(adaRows.some((r) => r.eid == w.rows[0].entity.eid), false)
 })

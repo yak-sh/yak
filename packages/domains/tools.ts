@@ -248,9 +248,25 @@ let arrival = (r: Line) => `${r.arrived ? '✓' : '…'}${recordLine(r).slice(1)
 // A record of a zone as a line, a `Rec` holding its value as `content`.
 let recLine = (r: Rec) => recordLine({ ...r, value: r.content })
 
+// What the nameservers of a domain wait on before they are given.
+let held = (
+  domain: string,
+  c: { stands: Checked['stands']; until?: string },
+): string =>
+  c.stands == 'dnssec'
+    ? 'The nameservers are given a day after DNSSEC is seen off.'
+    : c.stands == 'clearing'
+    ? 'Other DNS servers can hold the old setting for a day, and the domain ' +
+      'would stop answering for them. The nameservers are given ' +
+      (c.until ? `after ${c.until}.` : 'a day after it is seen off.')
+    : 'Once they agree nothing is missing, ' +
+      `domain_connect(hostname: '${domain}', confirmed: true) gives the ` +
+      'nameservers.'
+
 /** What domain_connect answers for a prepared domain, as lines the Operator
  * reads out: where it will open, the registrar, DNSSEC first where it is on,
- * the nameservers to set, its email, and what could not be copied. */
+ * the records found for its owner to go over, the nameservers to set once they
+ * have, its email, and what could not be copied. */
 export let connectedText = (
   domain: string,
   where: string,
@@ -277,16 +293,30 @@ export let connectedText = (
         `First, DNSSEC is on for ${domain} and must be turned off${at} ` +
         'before the nameservers change: left on, the domain stops ' +
         `answering. domain_status(hostname: '${domain}') says once it is ` +
-        'seen off, which can take an hour.',
+        'seen off. The nameservers wait a day after that, since other DNS ' +
+        'servers can hold the old setting that long.',
       ]
       : [],
-    switched
-      ? `The nameservers have already changed. domain_status(hostname: ` +
-        `'${domain}') finishes the setup and says when it is live.`
-      : `${
-        c.stands == 'dnssec' ? 'Then the' : 'The'
-      } one thing to do${at}: replace every nameserver ${domain} has with ` +
-        `these two.\n\n${c.nameservers.map((n) => `  ${n}`).join('\n')}`,
+    ...c.stands == 'clearing' ? [`DNSSEC is off. ${held(domain, c)}`] : [],
+    ...switched || c.confirmed ? [] : [
+      `These are the records ${domain} will have here` +
+      (c.records.length
+        ? `:\n\n${c.records.map(recLine).join('\n')}`
+        : ': none.') +
+      '\n\nGo over them with the person in plain words, by what each is for, ' +
+      `and ask what else uses ${domain}: a newsletter, a store, a calendar, a ` +
+      'door or phone system. A name of its own that nothing points at cannot ' +
+      `be found. ${held(domain, c)}`,
+    ],
+    ...switched || c.stands == 'switch'
+      ? [
+        switched
+          ? `The nameservers have already changed. domain_status(hostname: ` +
+            `'${domain}') finishes the setup and says when it is live.`
+          : `The one thing to do${at}: replace every nameserver ${domain} has with ` +
+            `these two.\n\n${c.nameservers.map((n) => `  ${n}`).join('\n')}`,
+      ]
+      : [],
     c.email
       ? `${domain} has email. Its mail records were copied, so its email ` +
         `keeps working as it is. Mail the site sends goes at mail.${domain}.`
@@ -320,9 +350,12 @@ export let checkedText = (
   [
     `${domain} → ${where}. ${sentence(c.said)}`,
     c.nameservers.length
-      ? `Nameservers to set: ${c.nameservers.join(', ')}. Seen now: ${
-        c.seen.join(', ') || 'none'
-      }.`
+      ? (['switch', 'finishing', 'live'].includes(c.stands)
+        ? `Nameservers to set: ${c.nameservers.join(', ')}.`
+        : c.stands == 'confirm' || c.stands == 'prepare'
+        ? `domain_connect(hostname: '${domain}') lists the records found, to ` +
+          `go over with the person. ${held(domain, c)}`
+        : held(domain, c)) + ` Seen now: ${c.seen.join(', ') || 'none'}.`
       : 'It is no longer set up here. ' +
         `domain_connect(hostname: '${domain}') sets it up again.`,
     ...c.site.map((s) =>
@@ -408,7 +441,11 @@ export let runs = <
     let zones = p.zones(domain)
     let c = await connected(
       { ...p.connecting, zones, resolve: p.resolve },
-      { name: domain, space: space.eid },
+      {
+        name: domain,
+        space: space.eid,
+        confirmed: args.confirmed === true,
+      },
     ).catch((e) => {
       failing(p, 'domain_connect')(e)
       throw refuse(

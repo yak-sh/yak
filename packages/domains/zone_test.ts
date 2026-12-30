@@ -214,7 +214,10 @@ test('where a connection stands follows what was read', () => {
   equal(stands({ ...read, lacking: [mx] }), 'prepare')
   equal(stands({ ...read, zone: { held: true } }), 'held')
   equal(stands({ ...read, dnssec: true }), 'dnssec')
-  equal(stands(read), 'switch')
+  equal(stands(read), 'confirm')
+  equal(stands({ ...read, clearing: true, confirmed: true }), 'clearing')
+  equal(stands({ ...read, confirmed: true }), 'switch')
+  equal(stands({ ...read, lacking: [mx], confirmed: true }), 'switch')
   equal(stands({ ...read, live: ['Bob.ns.cloudflare.com.'] }), 'finishing')
   equal(stands({ ...read, zone: { ...zone, active: true } }), 'finishing')
   equal(
@@ -237,11 +240,16 @@ test('a person reads where it stands in one plain sentence', () => {
 })
 
 test('a glance says where a domain stands and the one thing its owner does next', async () => {
+  let claim: Record<string, unknown> = { confirmed: '2026-12-22T00:00:00Z' }
+  let graph = {
+    read: () =>
+      Promise.resolve([{ entity: { eid: 'row' }, domain_zone: claim }]),
+  }
   let zones = (z?: Standing) =>
     ({ standing: () => Promise.resolve(z) }) as unknown as ZonePorts['zones']
   let named = { ...zone, registrar: 'Namecheap' }
   let waiting = await glanced(
-    { resolve: dns(...ada), zones: zones(named) },
+    { resolve: dns(...ada), zones: zones(named), graph },
     'Ada.com.',
   )
   equal(waiting, {
@@ -264,21 +272,31 @@ test('a glance says where a domain stands and the one thing its owner does next'
   )
   equal(/apex|CNAME|flatten|ALIAS/i.test(step), false)
   let locked = await glanced(
-    { resolve: dns(...ada, signed), zones: zones(zone) },
+    { resolve: dns(...ada, signed), zones: zones(zone), graph },
     'ada.com',
   )
   equal(
     nextStep(locked, 'ada.com').split('\n\n')[1],
     'Sign in where ada.com was bought and turn DNSSEC off for ada.com. Left on, ada.com stops answering once its nameservers change.',
   )
-  let none = await glanced({ resolve: dns(...ada), zones: zones() }, 'ada.com')
+  let none = await glanced(
+    { resolve: dns(...ada), zones: zones(), graph },
+    'ada.com',
+  )
   equal(nextStep(none, 'ada.com'), 'Getting ada.com ready.')
   let done = await glanced(
-    { resolve: dns(...ada), zones: zones({ ...zone, active: true }) },
+    { resolve: dns(...ada), zones: zones({ ...zone, active: true }), graph },
     'ada.com',
     true,
   )
   equal(nextStep(done, 'ada.com'), 'Live.')
+  claim = {}
+  let unasked = await glanced(
+    { resolve: dns(...ada), zones: zones(zone), graph },
+    'ada.com',
+  )
+  equal(unasked.stands, 'confirm')
+  equal(nextStep(unasked, 'ada.com').includes('ns.cloudflare'), false)
 })
 
 // The directory's words a connected domain is kept in, and the trash.
@@ -390,11 +408,13 @@ test('preparing makes the zone, scans and writes what it lacks', () => {
     'write ada.com _dmarc.ada.com google._domainkey.ada.com s1._domainkey.ada.com ada.com www.ada.com',
   ])
   equal(first, {
-    stands: 'switch',
+    stands: 'confirm',
     nameservers: zone.nameservers,
     registrar: 'Namecheap',
     email: true,
     lacking: [],
+    records: w.zones.get('ada.com')!.records,
+    confirmed: false,
   })
   equal(w.rows.map((b) => b.domain_zone), [{
     name: 'ada.com',
@@ -415,6 +435,61 @@ test('DNSSEC on is answered before the switch', async () => {
     (await connected(p, { name: 'ada.com', space: 'space-a' })).stands,
     'dnssec',
   )
+})
+
+test('the switch waits for the records to be gone over, which a first call only lists', async () => {
+  let { p } = world(dns(...ada))
+  let asked = { name: 'ada.com', space: 'space-a', confirmed: true }
+  let first = await connected(p, asked)
+  equal([first.stands, first.confirmed], ['confirm', false])
+  equal(lacking(mail, first.records, 'ada.com'), [])
+  equal((await connected(p, asked)).stands, 'switch')
+  equal(
+    (await connected(p, { name: 'ada.com', space: 'space-a' })).stands,
+    'switch',
+  )
+})
+
+test('the switch waits a day after DNSSEC is seen off, and a failed lookup is not off', async () => {
+  let ds: 'on' | 'off' | 'failing' = 'on'
+  let { p, rows } = world((name, type) =>
+    type == 'DS' && ds == 'failing'
+      ? Promise.resolve({ Status: 2 })
+      : dns(...ada, ...ds == 'on' ? [signed] : [])(name, type)
+  )
+  let run = async () => {
+    let c = await connected(p, {
+      name: 'ada.com',
+      space: 'space-a',
+      confirmed: true,
+    })
+    return [c.stands, !!c.until]
+  }
+  await run()
+  equal(await run(), ['dnssec', false])
+  ds = 'failing'
+  equal(await run(), ['clearing', false])
+  ds = 'off'
+  equal(await run(), ['clearing', true])
+  let claim = rows[0].domain_zone as { unsigned: string }
+  claim.unsigned = new Date(Date.now() - DAY - 1000).toISOString()
+  equal(await run(), ['switch', false])
+  ds = 'on'
+  equal(await run(), ['dnssec', false])
+  ds = 'off'
+  equal(await run(), ['clearing', true])
+})
+
+test('DNSSEC gone off is noticed with nobody looking', async () => {
+  let k = keeping({ ...zone, made: made(2) })
+  let row = { ...about, signed: made(1) }
+  k.rows[0].domain_zone = { name: 'ada.com', signed: row.signed }
+  let kept_ = () => k.rows[0].domain_zone as { unsigned?: string }
+  let on = { ...k.p, resolve: dns(...ada, signed) }
+  equal(await kept(on, row, now), 'waiting')
+  equal(kept_().unsigned, undefined)
+  equal(await kept(k.p, row, now), 'waiting')
+  equal(!!kept_().unsigned, true)
 })
 
 test('a domain another account holds is held, and gets no row', async () => {

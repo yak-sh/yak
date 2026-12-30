@@ -80,21 +80,21 @@ equal(await fulfil(ports, 'o1'), { done: 'nothing' })
 
 ## Vocabulary (`./vocab`)
 
-| Component                                                                                   | What it records                                                                                                                          |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `domain_order{name, space, serves, checkout, cents, renews, renewalTerms, live, bought_by}` | a domain a space paid for, written once per checkout; `live` is false for a sandbox payment, which registers nothing                     |
-| `domain_registered{at, expires}`                                                            | the registry holds it and it is attached                                                                                                 |
-| `domain_refused{at, why}`                                                                   | it could not be registered: a sandbox payment, a name another checkout bought first, or the registry's refusal; the payment is owed back |
-| `domain_refunded{at, refund}`                                                               | the payment was returned whole                                                                                                           |
-| `domain_unplaced{person, at}`                                                               | an order whose space was erased, kept for the person who confirmed it                                                                    |
-| `domain_zone{name, space, account, provider, records, switched}`                            | the platform answers this domain's DNS, for the space that connected it ([`./zone`](#connecting-a-domain-by-its-nameservers-zone))       |
-| `domain_choice{order}`                                                                      | the order a space chooses for its renewal allowance                                                                                      |
-| `domain_credit_used{expires, order}`                                                        | the renewal year a space last spent its allowance on                                                                                     |
-| `domain_renewal{expires, cents, credit, checkout}`                                          | the current yearly renewal and its quoted price                                                                                          |
-| `domain_renewal_paid{expires, order}`                                                       | a checkout that paid one renewal                                                                                                         |
-| `domain_renewal_refused{at}`                                                                | a checkout whose renewal payment goes back, so it never counts as paid                                                                   |
-| `domain_renewal_failing{since, told}`                                                       | renewal work that has been throwing, and whether its owner was told                                                                      |
-| `domain_courtesy{expires, space}`                                                           | a renewal the platform covers                                                                                                            |
+| Component                                                                                     | What it records                                                                                                                          |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain_order{name, space, serves, checkout, cents, renews, renewalTerms, live, bought_by}`   | a domain a space paid for, written once per checkout; `live` is false for a sandbox payment, which registers nothing                     |
+| `domain_registered{at, expires}`                                                              | the registry holds it and it is attached                                                                                                 |
+| `domain_refused{at, why}`                                                                     | it could not be registered: a sandbox payment, a name another checkout bought first, or the registry's refusal; the payment is owed back |
+| `domain_refunded{at, refund}`                                                                 | the payment was returned whole                                                                                                           |
+| `domain_unplaced{person, at}`                                                                 | an order whose space was erased, kept for the person who confirmed it                                                                    |
+| `domain_zone{name, space, account, provider, records, switched, confirmed, signed, unsigned}` | the platform answers this domain's DNS, for the space that connected it ([`./zone`](#connecting-a-domain-by-its-nameservers-zone))       |
+| `domain_choice{order}`                                                                        | the order a space chooses for its renewal allowance                                                                                      |
+| `domain_credit_used{expires, order}`                                                          | the renewal year a space last spent its allowance on                                                                                     |
+| `domain_renewal{expires, cents, credit, checkout}`                                            | the current yearly renewal and its quoted price                                                                                          |
+| `domain_renewal_paid{expires, order}`                                                         | a checkout that paid one renewal                                                                                                         |
+| `domain_renewal_refused{at}`                                                                  | a checkout whose renewal payment goes back, so it never counts as paid                                                                   |
+| `domain_renewal_failing{since, told}`                                                         | renewal work that has been throwing, and whether its owner was told                                                                      |
+| `domain_courtesy{expires, space}`                                                             | a renewal the platform covers                                                                                                            |
 
 The effects the vocabulary declares, which a host implements, are
 `register_domain`, `renew_domains`, `renew_transferred_domain`, `place_domains`,
@@ -412,11 +412,15 @@ fills.
   compared as DNS compares them (names by `plain`, TXT without its quotes). The
   addresses and alias at the bare name and `www` are left out, because the site
   moves to yaks.app; `connected` carries those across itself.
-- `stands({ zone, live, lacking, dnssec, host })`: `prepare`, `dnssec`,
-  `switch`, `finishing`, `live` or `held`. `live` is the nameservers DNS answers
-  now, and `host` whether the site answers at the domain.
+- `stands({ zone, live, lacking, dnssec, host, clearing, confirmed })`:
+  `prepare`, `dnssec`, `clearing`, `confirm`, `switch`, `finishing`, `live` or
+  `held`. The nameservers are given from `switch` on: once the owner has gone
+  over the records found (`confirmed`), and a day after DNSSEC, where it was on,
+  is first seen off, since DNS servers can hold its record that long. `live` is
+  the nameservers DNS answers now, and `host` whether the site answers at the
+  domain.
 - `said(stands, { domain, registrar })`: that as one sentence for a person.
-- `connected(ports, { name, space })`: the whole prepare step: write
+- `connected(ports, { name, space, confirmed })`: the whole prepare step: write
   `domain_zone`, find or make the zone, scan, survey, and write what is lacking.
   While the zone is pending it copies the addresses and alias at the bare name
   and `www` too, unproxied, so the old site still answers after the nameservers
@@ -478,7 +482,13 @@ let mx = { type: 'MX', name: 'ada.com', content: 'mx.ada.com', priority: 10 }
 let site = { type: 'A', name: 'ada.com', content: '203.0.113.7' }
 equal(lacking([mx, site], [], 'ada.com'), [mx])
 
-let read = { zone, live: ['ns1.old.example'], lacking: [], host: false }
+let read = {
+  zone,
+  live: ['ns1.old.example'],
+  lacking: [],
+  host: false,
+  confirmed: true,
+}
 equal(stands({ ...read, dnssec: true }), 'dnssec')
 equal(stands({ ...read, dnssec: false }), 'switch')
 equal(

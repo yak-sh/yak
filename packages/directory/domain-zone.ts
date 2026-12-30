@@ -527,6 +527,7 @@ export let zonedOf = async (
 ): Promise<Map<string, Glanced>> => {
   let names = await dir.zoned(walkTo(space.slug, space.eid))
   let ports = {
+    graph: graphOf(env),
     resolve: (name: string, type: Parameters<SettlePorts['resolve']>[1]) =>
       lookup(env, name, type),
   }
