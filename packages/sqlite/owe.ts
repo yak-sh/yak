@@ -66,7 +66,9 @@ import {
 } from './ddl.ts'
 import { BUILDING, META } from './layout.ts'
 import { analyzedAt, installation, meta, under } from './meta.ts'
-import { unit } from './unit.ts'
+import { restray } from './archetype.ts'
+import { unit, unwaiting } from './unit.ts'
+import { enter, retryable as refused } from '@yaks/graph/enter'
 
 /** The prefix of an owed piece of work's `server_meta` key. */
 export let OWED = 'owed:'
@@ -299,10 +301,6 @@ export type Chore = {
 }
 
 let CHORE = 'chore:'
-
-// Whether a unit was refused the write lock before it began (./unit.ts).
-let refused = (error: unknown): boolean =>
-  error instanceof Error && 'retryable' in error && error.retryable === true
 
 // A window that failed, put off by `mark`. One refused the write lock did
 // nothing and is not at fault, and its mark would wait for that same lock
@@ -889,7 +887,10 @@ let sleep = (ms: number, signal: AbortSignal) =>
  * their turn, and a look every `idle` milliseconds while nothing is due.
  * `daily` is the host's upkeep beside the statistics, and `chores` the work
  * its rows owe. A failed window is `report`ed and waits its hour, or, refused
- * the write lock, until the next look.
+ * the write lock, is asked again for as long as any writer waits
+ * (@yaks/graph `enter`), between which the thread serves everything else, then
+ * reported and left until the next look. The owners of a word the vocabulary
+ * retired are classified here too (./archetype.ts `restray`).
  *
  * `full` says the WAL holds more than it is kept to. Windows one after another
  * can write faster than checkpoints move the WAL into the file, and it then
@@ -915,7 +916,13 @@ export let tend = async (
 ): Promise<void> => {
   let idle = opts.idle ?? 60_000
   let daily = [statistics, ...opts.daily ?? []]
-  let going = opts.chores?.filter((c) => !c.waits)
+  // The host's first: a pointer at a retired set reads the same until its
+  // window comes, and looking for one takes a turn of the write lock.
+  let chores: Chore[] = [
+    ...opts.chores ?? [],
+    { name: 'strays', run: (d) => restray(d) },
+  ]
+  let going = chores.filter((c) => !c.waits)
   // Once a write here has left the WAL full, every commit asks for a checkpoint
   // until it is cut back (./db.ts `due`), so one that wrote nothing does, and
   // takes no write lock.
@@ -928,15 +935,39 @@ export let tend = async (
       await sleep(Math.min(250, idle / 4), opts.signal)
     }
   }
+  // One window, and how long its last try took.
+  let window = async (): Promise<{ did?: Worked; held: number }> => {
+    let last: { did?: Worked; held: number } = { held: 0 }
+    let once = () => {
+      if (opts.signal.aborted) return
+      let at = performance.now(), held = opts.held?.()
+      last.did = unwaiting(driver, () =>
+        work(
+          driver,
+          Date.now(),
+          daily,
+          held ? { ...SIZES, slack: Infinity } : SIZES,
+          held ? going : chores,
+        ))
+      last.held = performance.now() - at
+      let { did } = last
+      if (did && 'error' in did && refused(did.error)) throw did.error
+    }
+    try {
+      await enter(once, (ms) => sleep(ms, opts.signal))
+    } catch (error) {
+      if (!refused(error)) throw error
+    }
+    return last
+  }
   while (!opts.signal.aborted) {
     await drained()
     if (opts.signal.aborted) return
-    let at = performance.now()
-    let did = opts.held?.()
-      ? work(driver, Date.now(), daily, { ...SIZES, slack: Infinity }, going)
-      : work(driver, Date.now(), daily, SIZES, opts.chores)
-    if (did && 'error' in did) opts.report?.(did.error, did.name)
-    let held = performance.now() - at
+    let { did, held } = await window()
+    if (did && 'error' in did) {
+      if (opts.signal.aborted && refused(did.error)) return
+      opts.report?.(did.error, did.name)
+    }
     let more = did && !('error' in did)
     await sleep(more ? Math.max(10, held) : idle, opts.signal)
   }

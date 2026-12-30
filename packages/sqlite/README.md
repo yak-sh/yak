@@ -1271,8 +1271,8 @@ so any process can finish it. `work(driver, now?, daily?, sizes?, chores?)` does
 one window of the first that is due (indexes, then fills, then refits, then
 clearing); a window that throws is kept with its error and tried again an hour
 later. A window of any kind refused the write lock is not at fault: it returns
-that error at once, unmarked, and `tend` tries it again at its next look, a
-minute on.
+that error, unmarked, and `tend` asks again for up to a minute without holding
+its thread, then reports it and leaves it until its next look, a minute on.
 
 With none due, a window does the first **chore** (`Chore`, `{name, run}`) in
 `chores` that finds work: work the rows owe rather than the schema, found in
@@ -1297,6 +1297,11 @@ that throws is tried again an hour later; `server_meta` keeps when each is next
 due as `daily:<name>`. `statistics` is one: it owes the analyses the tables
 lack, and is due again as soon as an owed index or a rebuilt table is in place.
 Opening a file whose print is recorded does neither.
+
+When the vocabulary retires a word, the install classifies the entities whose
+archetype named it, up to `STRAYS` (128) of them. More are left pointing where
+they did, which reads the same, and `tend` classifies them `STRAYS` a window
+(`restray`).
 
 `tend(driver, {signal, daily?, chores?})` works windows and the statistics, with
 the host's `daily` and `chores` beside them, until the signal aborts; on yak.sh

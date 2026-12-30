@@ -899,3 +899,46 @@ let holding = async () => {
 test('a hold stops chores that wait and giving pages back at the next window, and the rest goes on', async () => {
   assertEquals(await holding(), { ran: 2, kept: 3, gave: 0, checked: 1 })
 })
+
+// Tend a file whose write lock is held for the first `refusals` asks, with the
+// connection's own wait as each ask found it.
+let refusing = async (refusals: number) => {
+  let db = copy(files), stop = new AbortController()
+  let asks = 0, ran = 0, wait = 60_000
+  let waits: number[] = [], told: unknown[] = []
+  await tend({
+    ...db,
+    query: (s) => {
+      if (s.t == 'pragma' && s.name == 'busy_timeout') {
+        if (s.value != null) wait = Number(s.value)
+        return [{ timeout: wait }]
+      }
+      if (s.t == 'begin' && s.mode == 'immediate' && asks++ < refusals) {
+        waits.push(wait)
+        throw new Error('database is locked')
+      }
+      return db.query(s)
+    },
+  }, {
+    signal: stop.signal,
+    report: (e) => told.push(e),
+    chores: [{
+      name: 'pieces',
+      run: () => {
+        ran++
+        stop.abort()
+        return false
+      },
+    }],
+  })
+  return { ran, waits, told, wait }
+}
+
+test('upkeep refused the write lock asks again soon, off its thread, and reports nothing', async () => {
+  assertEquals(await refusing(3), {
+    ran: 1,
+    waits: [0, 0, 0],
+    told: [],
+    wait: 60_000,
+  })
+})

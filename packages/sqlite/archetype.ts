@@ -413,8 +413,19 @@ export function backfill(
       return counts
     }
     // Spelled out a list at a time, each member a seek on the pointer index.
+    // A file other processes write leaves more than a page of owners where
+    // they point, for windows to classify ({@link restray}): the pointer still
+    // names every table they hold, and a reader passes over the one gone.
     for (let i = 0; i < stale.length; i += 512) {
-      run(point(null, oneOf(col('archetype'), stale.slice(i, i + 512))))
+      let which = oneOf(col('archetype'), stale.slice(i, i + 512))
+      let many = driver.file && run(select({
+        cols: [lit(1)],
+        from: table('entity'),
+        where: which,
+        limit: lit(1),
+        offset: lit(STRAYS),
+      })).length
+      if (!many) run(point(null, which))
     }
 
     // Snapshot the incomplete owners before minting descriptors. New descriptors
@@ -523,6 +534,21 @@ export let strays = (driver: Driver, limit: number): Row[] => {
     )
   }
   return rows
+}
+
+/** The owners one window of {@link restray} classifies. Each is sought in
+ * every component table the file holds: 128 took 45 to 83 ms over the 376 of
+ * a copy of the box's graph, and 512 up to 219 ms. */
+export let STRAYS = 128
+
+/** Classify up to `limit` of a file's {@link strays} from the rows they hold,
+ * in one unit: a window of what a retired word's owners are owed
+ * ({@link backfill}). Answers whether it found any. */
+export let restray = (driver: Driver, limit = STRAYS): boolean => {
+  if (!pointable(driver)) return false
+  let eids = strays(driver, limit).map((r) => String(r.eid))
+  if (eids.length) classify(driver, eids, () => undefined)
+  return eids.length > 0
 }
 
 /** An audit's tally: owners read, pointers that disagree, and a few names. */

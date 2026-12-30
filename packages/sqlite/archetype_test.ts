@@ -35,6 +35,7 @@ import {
   schema,
   storage,
 } from './mod.ts'
+import { restray, STRAYS, strays } from './archetype.ts'
 import { mem, seedIdentities, spy } from './testing.ts'
 
 // A table as a file an older install, or a writer outside the vocabulary,
@@ -559,6 +560,36 @@ test('archetype: additive boot, physical hidden table, idempotent backfill, reti
   assert(tally(d, 'archetype') >= count)
   assertEquals(backfill(d), { entities: 0, archetypes: 0, retired: 0 })
   assert(indexes(d, 'entity').includes('entity_archetype'))
+})
+
+test('archetype: a file leaves the many owners of a retired word to windows, and they read and write the same meanwhile', async () => {
+  let d = Object.assign(mem(), { file: true })
+  let s = storage(d, vocab)
+  s.install()
+  d.query(HIDDEN)
+  let eids = Array.from({ length: STRAYS + 40 }, (_, i) => `e${i}`)
+  let g = graph({ storage: s, vocab, plugins: [archetypes()] })
+  await g.apply(eids.map((eid) => ({ entity: { eid }, doc: { title: eid } })))
+  for (let eid of eids) d.query(insert('hidden', { entity: idOf(d, eid) }))
+  reclassify(d, eids)
+  d.query({ t: 'drop', kind: 'table', name: 'hidden' })
+  backfill(d)
+  assertEquals(strays(d, 1000).length, eids.length)
+  let titled = async () => (await g.read('.doc.title')).length
+  assertEquals(await titled(), eids.length)
+  await g.apply([
+    { entity: { eid: 'e0' }, doc: { title: 'new' }, task: {} },
+    { entity: { eid: 'e1' }, $delete: true },
+  ])
+  let [e0] = await g.get(['e0'])
+  assertEquals([e0.doc, e0.task], [{ title: 'new' }, {}])
+  assertEquals(await titled(), eids.length - 1)
+  let windows = 0
+  while (restray(d)) windows++
+  assert(windows > 1 && windows < 4, `${windows} windows`)
+  assertEquals(strays(d, 1000).length, 0)
+  assertEquals(drift(d).drifted, 0)
+  assertEquals(await titled(), eids.length - 1)
 })
 
 test('archetype: a table rekeyed away from entity leaves every set that named it', async () => {

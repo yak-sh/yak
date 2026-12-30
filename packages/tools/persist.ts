@@ -2,9 +2,7 @@
 // Only storage's explicit assurance that nothing committed permits a retry.
 
 import { backoff, type Clock, sleep, system } from '@yaks/fp'
-
-let retryable = (e: unknown): boolean =>
-  !!e && typeof e == 'object' && 'retryable' in e && e.retryable === true
+import { retryable } from '@yaks/graph/enter'
 
 /** Retry a write only when storage certifies that nothing committed. Report
  * the first refusal, then wait with backoff, on `clock`, until it can be
