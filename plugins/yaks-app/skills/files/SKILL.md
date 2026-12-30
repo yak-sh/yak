@@ -138,6 +138,12 @@ checkout, shell or computer is needed:
    and preview again. Each problem names its rule, element and one-line fix.
 4. Release with `app_deploy` and share the released app's URL.
 
+A preview shows the draft's copy of each file it changed beside the live copy of
+every other file, as releasing it would. When a release since the draft opened
+changed one of the draft's files too, `app_preview` names those files. An error
+in that preview may come from the draft's older copy calling code the release
+changed, so bring the live changes into the draft before releasing it.
+
 Opening a draft preview after the platform compiler toolkit changes rebuilds the
 preview on demand, even if the draft was not edited. The preview link and its
 data branch stay the same.

@@ -6,6 +6,8 @@ import {
   type RefusalText,
   refusalWords,
 } from '@yaks/tools/errors'
+import type { App as Standing } from '@yaks/platform/directory-types'
+import type { Directory } from '@yaks/platform/directory-client'
 import type { Version } from '@yaks/platform/versions'
 
 import { type AppDraft, namedDraft } from '@yaks/platform/draft-row'
@@ -76,6 +78,25 @@ export let crossedPaths = (
   let before = base ? versions.find((v) => v.version == base)?.files : {}
   let after = versions.find((v) => v.version == live)?.files
   return before && after ? paths.filter((p) => before[p] != after[p]) : []
+}
+
+/** The paths a draft wrote that a release since its base changed too. The
+ * draft's whole copy of each is laid over the live files, so beside files
+ * only the release changed it can call code that is no longer there. */
+export let crossedSince = async (
+  dir: Pick<Directory, 'deployAt'>,
+  app: Standing,
+  draft: Pick<AppDraft, 'base'>,
+  paths: string[],
+): Promise<string[]> => {
+  let { base } = draft
+  let live = app.version
+  if (!paths.length || !live || (base ?? 0) >= live) return []
+  let versions = await Promise.all([
+    base ? dir.deployAt(app, base) : null,
+    dir.deployAt(app, live),
+  ])
+  return crossedPaths(paths, base, live, versions.filter((v) => v != null))
 }
 
 /** The drafts a call that names none may land in: every open draft but

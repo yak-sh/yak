@@ -8,7 +8,13 @@ import { report } from '@yaks/browser/preview-audit'
 import { fitted } from '@yaks/browser/preview-fit'
 import { WAITED } from '@yaks/tools/outlast'
 import { BROWSED } from './stages.ts'
-import { firstPreview, namedDraft, toolDraft } from './draft-choice.ts'
+import {
+  crossedSince,
+  draftPaths,
+  firstPreview,
+  namedDraft,
+  toolDraft,
+} from './draft-choice.ts'
 import { mode, reads, writes } from '@yaks/member'
 import { appUrl, type Host } from '@yaks/platform/host'
 import { COOKIE } from '@yaks/platform/cookie'
@@ -641,9 +647,22 @@ let opened = async (ctx: Showing, args: Comp): Promise<Answer> => {
   space = readySpace
   app = readyApp
   let url = at + path
+  let crossed = await crossedSince(
+    ctx.directory,
+    app,
+    of,
+    draftPaths(await ctx.directory.written(app, of.eid)),
+  )
+  // Said first: an error on the page may come from the mix.
+  let mixed = crossed.length
+    ? `A release since this draft's base v${of.base ?? 0} changed ${
+      crossed.join(', ')
+    }, which this draft changed too. The preview runs the draft's copy of each beside the live v${app.version} copy of every file the draft did not change, as a release of it would. Unless the draft already has them, bring the live changes into its copy before trusting an error here or releasing.\n`
+    : ''
   let value: Record<string, unknown> = {
     url,
     draft: draft.eid,
+    ...crossed.length ? { crossed } : {},
     ...view,
     isolated: true,
     ...frontend ? { frontend_only: true, inactive_bindings: frontend } : {},
@@ -666,7 +685,7 @@ let opened = async (ctx: Showing, args: Comp): Promise<Answer> => {
   if (!browser) {
     return {
       text:
-        `Private draft preview: ${url}\n${follows} ${limits} app_preview with screenshot: true renders it in a browser.`,
+        `Private draft preview: ${url}\n${mixed}${follows} ${limits} app_preview with screenshot: true renders it in a browser.`,
       space,
       value,
     }
@@ -688,7 +707,7 @@ let opened = async (ctx: Showing, args: Comp): Promise<Answer> => {
   Object.assign(value, shot.diagnostics, { cost: shot.cost })
   return {
     text: shot.said(
-      `Private draft preview: ${url}\n${follows} ${limits} app_preview with released: true opens the released app.`,
+      `Private draft preview: ${url}\n${mixed}${follows} ${limits} app_preview with released: true opens the released app.`,
     ),
     space,
     value,

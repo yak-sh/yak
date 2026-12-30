@@ -53,7 +53,7 @@ import {
   type Version,
 } from '@yaks/platform/versions'
 import {
-  crossedPaths,
+  crossedSince,
   draftDeleted,
   draftPaths,
   draftWords,
@@ -860,18 +860,7 @@ let operated = async (
     let base = of?.base ?? version
     // A release since the draft opened that touched a path it changed
     // too: what the draft would put back over, said before it does.
-    let crossed = of && ours.length && app.version &&
-        (of.base ?? 0) < app.version
-      ? crossedPaths(
-        ours,
-        of.base,
-        app.version,
-        (await Promise.all([
-          of.base ? lent.directory.deployAt(app, of.base) : null,
-          lent.directory.deployAt(app, app.version),
-        ])).filter((v) => v != null),
-      )
-      : []
+    let crossed = of ? await crossedSince(lent.directory, app, of, ours) : []
     // Every fact in the value said in the words too: claude.ai's model
     // reads only the words, and app_deploy's base is the draft's.
     return {

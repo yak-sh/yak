@@ -1,6 +1,10 @@
 import { equal, test, throws } from '@yaks/testing'
 import { commandRef } from '@yaks/tools/errors'
-import { deployDraftRefusal, memberRelease } from './draft-choice.ts'
+import {
+  crossedSince,
+  deployDraftRefusal,
+  memberRelease,
+} from './draft-choice.ts'
 
 let app: { slug: string; version: number | null } = {
   slug: 'notes',
@@ -77,4 +81,27 @@ test('a rollback shows the live version and leaves reporting to the release', as
     'Version 2 is serving visitors.',
   )
   equal(reports, 0)
+})
+
+type Crossing = Parameters<typeof crossedSince>
+let releases: Record<number, Record<string, string>> = {
+  1: { 'main.ts': 'm1', 'net.ts': 'n1', 'style.css': 's1' },
+  2: { 'main.ts': 'm2', 'net.ts': 'n2', 'style.css': 's1' },
+}
+let crossing = (base: number | null, paths: string[]) =>
+  crossedSince(
+    {
+      deployAt: (_: unknown, version: number) =>
+        Promise.resolve({ version, files: releases[version] }),
+    } as unknown as Crossing[0],
+    { version: 2 } as Crossing[1],
+    { base },
+    paths,
+  )
+
+test('a draft is told which of its files a release since its base changed too', async () => {
+  equal(await crossing(1, ['main.ts', 'style.css']), ['main.ts'])
+})
+test('a draft of the live version crosses no release', async () => {
+  equal(await crossing(2, ['main.ts']), [])
 })

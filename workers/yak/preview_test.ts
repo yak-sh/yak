@@ -784,6 +784,27 @@ test('two drafts of one app preview side by side, each at its own link on its ow
   ok(branches[0] != branches[1], branches.join(' '))
 })
 
+test('a preview names the files its draft and a release since its base both changed', async () => {
+  let files = (title: string) => [{
+    path: 'index.html',
+    content: `<html><body>${title}</body></html>`,
+  }]
+  await run('app_new', { slug: 'mixed', title: 'Mixed', access: 'public' })
+  await run('app_files', { app: 'mixed', files: files('First') })
+  await run('app_deploy', { app: 'mixed' })
+  let [ours, theirs] = [
+    await run('app_files', { app: 'mixed', draft: 'new', files: files('A') }),
+    await run('app_files', { app: 'mixed', draft: 'new', files: files('B') }),
+  ].map((out) => out.value!.draft)
+  let shown = () =>
+    tools[0].run(ctx, { app: 'mixed', draft: ours, screenshot: false })
+  equal((await shown()).value!.crossed, undefined)
+  await run('app_deploy', { app: 'mixed', draft: theirs })
+  let after = await shown()
+  equal(after.value!.crossed, ['index.html'])
+  ok(after.text.includes('changed index.html'), after.text)
+})
+
 // The platform declares `event` (@yaks/events). An app that declared it first
 // keeps it (vocab.ts `unsaid`), in its draft's link as in its deploys.
 test('a draft keeps a platform word its app held before the platform declared it, and a new app may not take it', async () => {
