@@ -23,18 +23,6 @@ let answered = async (response: Response) => {
       rest.current,
     )
   }
-  if (error == 'CallError' && typeof rest.code == 'string') {
-    let { code, summary, detail, ask, commands } = rest
-    throw Object.assign(
-      new CallError(
-        code as string,
-        String(summary ?? message),
-        detail == null ? undefined : String(detail),
-      ),
-      ask == null ? {} : { ask },
-      commands == null ? {} : { commands },
-    )
-  }
   // A runner puts off the one, and ends a call as cut off for the other.
   if (error == 'Busy') throw new Busy(String(message), Number(rest.after))
   if (error == 'Interrupted') {
@@ -46,6 +34,24 @@ let answered = async (response: Response) => {
     throw Object.assign(new Refused(String(message ?? body)), at, {
       status: response.status,
     })
+  }
+  // A subclass goes by its own name (LandError), so a CallError is told by the
+  // code and summary every one of them carries, and keeps that name.
+  if (
+    typeof rest.code == 'string' &&
+    (error == 'CallError' || typeof rest.summary == 'string')
+  ) {
+    let { code, summary, detail, ask, commands } = rest
+    throw Object.assign(
+      new CallError(
+        code as string,
+        String(summary ?? message),
+        detail == null ? undefined : String(detail),
+      ),
+      { name: String(error) },
+      ask == null ? {} : { ask },
+      commands == null ? {} : { commands },
+    )
   }
   throw Object.assign(new Error(String(message ?? body)), rest, {
     name: String(error ?? 'Error'),

@@ -24,6 +24,10 @@ let tool = (name: string, run: NamedTool['run']): NamedTool => ({
 })
 let throwing = (name: string, error: Error) =>
   tool(name, () => Promise.reject(error))
+// A refusal of its own kind, under its own name.
+class Unready extends CallError {
+  override name = 'Unready'
+}
 let ran = 0
 let tools = [
   tool('note_new', () => {
@@ -31,6 +35,7 @@ let tools = [
     return Promise.resolve([{ entity: { eid: 'n1' }, note: { body: 'hi' } }])
   }),
   throwing('no', new CallError('missing', 'No such note', 'Look again')),
+  throwing('unready', new Unready('land', 'Commit first')),
   throwing('later', new Busy('full', 250)),
   throwing('cut', new Interrupted('stopped', 'withdrawn')),
   throwing('broken', new TypeError('x is undefined')),
@@ -85,6 +90,13 @@ test('what a tool throws keeps its kind', async () => {
     'missing',
     'No such note',
     'Look again',
+  ])
+  let unready = await thrown('unready')
+  ok(unready instanceof CallError)
+  equal([unready.name, unready.code, unready.summary], [
+    'Unready',
+    'land',
+    'Commit first',
   ])
   let later = await thrown('later')
   ok(later instanceof Busy)
