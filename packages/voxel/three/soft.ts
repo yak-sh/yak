@@ -59,6 +59,10 @@ export let geometry = (p: Packed): THREE.BufferGeometry => {
 let VERTEX_PARS = /* glsl */ `
 attribute vec4 edge;
 attribute vec3 bw;
+#ifdef SWAY
+attribute vec4 sway;
+uniform float clock;
+#endif
 // The colours come as sRGB bytes (mesh.ts), and light blends in linear.
 vec3 unsrgb(vec3 c) {
   return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c));
@@ -79,6 +83,10 @@ let VERTEX = /* glsl */ `
 vec4 worldAt = vec4(transformed, 1.);
 #ifdef USE_INSTANCING
   worldAt = instanceMatrix * worldAt;
+#endif
+#ifdef SWAY
+  vec3 blown = vec3(sway.x * sin(clock * 1.7 + worldAt.x * .9 + worldAt.z), 0., 0.);
+  worldAt.xyz += blown;
 #endif
 vAt = (modelMatrix * worldAt).xyz;
 vFace = edge.xy;
@@ -109,6 +117,9 @@ let PROJECT = /* glsl */ `
 vec4 mvPosition = vec4(transformed, 1.);
 #ifdef USE_INSTANCING
   mvPosition = instanceMatrix * mvPosition;
+#endif
+#ifdef SWAY
+  mvPosition.xyz += blown;
 #endif
 mvPosition = viewMatrix * (modelMatrix * mvPosition);
 gl_Position = projectionMatrix * mvPosition;
@@ -212,6 +223,25 @@ let NORMAL = /* glsl */ `
 normal = normalize(normal + (vTu * (r1 - r0) + vTv * (r3 - r2)) * .95);
 `
 
+// Sun through leaves: warm patches moving over the shade of a crown, within
+// `leafy.z` metres of its middle, fading out at the rim. Only the sun is
+// broken up so; a lamp under the tree is not.
+let DAPPLE = /* glsl */ `
+#ifdef DAPPLE
+uniform vec4 leafy;
+uniform float clock;
+float through() {
+  float k = leafy.w * (1. - smoothstep(leafy.z * .6, leafy.z, distance(vAt.xz, leafy.xy)));
+  if (k <= 0.) return 1.;
+  float s = vAt.x - .67 * vAt.y + sin(clock * .5 + vAt.z) * .16;
+  float t = vAt.z - .52 * vAt.y;
+  float leaf = sin(s * 2.1 + sin(t * 3.4)) + sin(t * 2.6 + s) + sin(s * 5. - t * 4.3) * .5;
+  return mix(1., mix(.3, 1.35, smoothstep(-.1, 1.1, leaf)), k);
+}
+#endif
+`
+let SUN = 'getDirectionalLightInfo( directionalLight, directLight );'
+
 // Each light as Lambert has it, and on metal its highlight too: a tight core
 // going white in a wider glow of the metal's colour.
 let LIGHT = /* glsl */ `
@@ -262,13 +292,18 @@ outgoingLight += vec3(1., .32, .08) * vWarmth * (.18 + .82 * night);
 
 /** A soft material: `speckle` is how much each voxel's shade wobbles, and a
  * material that can `see` through (the ground's) thins away between the
- * camera and the subject once `sight` says where both are. */
+ * camera and the subject once `sight` says where both are. One that can `sway`
+ * carries scattered blocks the wind moves (scatter.ts), and one that can
+ * `dapple` breaks the sun up under a crown of leaves (`leaves`); both move by
+ * the clock `breeze` sets. */
 export let soft = (
   opts: {
     speckle?: number
     transparent?: boolean
     opacity?: number
     see?: boolean
+    sway?: boolean
+    dapple?: boolean
   } = {},
 ): THREE.MeshLambertMaterial => {
   let m = new THREE.MeshLambertMaterial({
@@ -279,6 +314,8 @@ export let soft = (
   let uniforms = {
     speckle: { value: opts.speckle ?? 0.1 },
     night: { value: 0 },
+    clock: { value: 0 },
+    leafy: { value: new THREE.Vector4() },
     flash: { value: new THREE.Color(1, 0.35, 0.3) },
     flashing: { value: 0 },
     seeFrom: { value: new THREE.Vector3() },
@@ -291,7 +328,13 @@ export let soft = (
     cutHi: { value: Array.from({ length: CUTS }, () => new THREE.Vector3()) },
   }
   m.userData.soft = uniforms
-  m.defines = { CUTS, FOES, ...opts.see ? { SEE: '' } : {} }
+  m.defines = {
+    CUTS,
+    FOES,
+    ...opts.see ? { SEE: '' } : {},
+    ...opts.sway ? { SWAY: '' } : {},
+    ...opts.dapple ? { DAPPLE: '' } : {},
+  }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms)
     s.vertexShader = s.vertexShader
@@ -318,14 +361,25 @@ export let soft = (
       )
       .replace(
         '#include <lights_lambert_pars_fragment>',
-        `#include <lights_lambert_pars_fragment>\n${LIGHT}`,
+        `#include <lights_lambert_pars_fragment>\n${LIGHT}\n${DAPPLE}`,
+      )
+      .replace(
+        '#include <lights_fragment_begin>',
+        opts.dapple
+          ? THREE.ShaderChunk.lights_fragment_begin.replace(
+            SUN,
+            `${SUN}\ndirectLight.color *= through();`,
+          )
+          : '#include <lights_fragment_begin>',
       )
       .replace(
         '#include <envmap_fragment>',
         `#include <envmap_fragment>\n${MIRROR}`,
       )
   }
-  m.customProgramCacheKey = () => opts.see ? 'soft-see' : 'soft'
+  m.customProgramCacheKey = () =>
+    ['soft', opts.see && 'see', opts.sway && 'sway', opts.dapple && 'dapple']
+      .filter(Boolean).join('-')
   return m
 }
 
@@ -380,4 +434,22 @@ export let flash = (
 export let night = (m: THREE.Material, amount: number): void => {
   let u = m.userData.soft
   if (u) u.night.value = amount
+}
+
+/** Move what the wind moves in a soft material to `seconds`. */
+export let breeze = (m: THREE.Material, seconds: number): void => {
+  let u = m.userData.soft
+  if (u) u.clock.value = seconds
+}
+
+/** The crown of leaves the sun comes through on a `dapple` material: its
+ * middle, how far it reaches in metres, and how much it shades, 0 to 1. */
+export let leaves = (
+  m: THREE.Material,
+  [x, z]: [number, number],
+  reach: number,
+  shade = 1,
+): void => {
+  let u = m.userData.soft
+  if (u) u.leafy.value.set(x, z, reach, shade)
 }

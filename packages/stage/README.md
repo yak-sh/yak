@@ -69,6 +69,13 @@ leave()
 equal(done, 1)
 ```
 
+### What frames cost
+
+`meter()` from `@yaks/stage/meter` keeps the latest frames' lengths: hand
+`frame` each painted frame's milliseconds, and `read` answers the mean rate, the
+mean length and the length 95 in 100 come in under. `shapeBytes(scene)` adds up
+the geometry a scene holds. Clear the meter when the page is hidden.
+
 ## A followed scene
 
 `followScene(canvas, world, actor, { blocked, sky })`, from `/scene`, is a lit

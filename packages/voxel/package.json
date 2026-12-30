@@ -14,7 +14,8 @@
     "./ground": "./ground.ts",
     "./surface": "./surface.ts",
     "./pool": "./pool.ts",
-    "./three": "./three/mod.ts"
+    "./three": "./three/mod.ts",
+    "./bits": "./bits.ts"
   },
   "runs": {
     ".": [
@@ -51,6 +52,9 @@
       "browser"
     ],
     "./three": [
+      "browser"
+    ],
+    "./bits": [
       "browser"
     ]
   },

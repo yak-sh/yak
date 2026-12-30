@@ -63,7 +63,8 @@ let HEAD = 1.75
 
 /** Whether a walker whose feet are at `y` fits at (x, z): nothing over a
  * step above its feet and under its head is in the way, and, for one that
- * `opens` none, no shut door.
+ * `opens` none, no shut door. A walker coming `from` inside a wall, one that
+ * grew where it stood, fits wherever is further out of it.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -77,6 +78,10 @@ let HEAD = 1.75
  * assertEquals(fits(g, 20, 20, 5), true)
  * assertEquals(fits(g, 10.3, 10, 5), false) // in the trunk
  * assertEquals(fits(g, 20, 20, 4), false) // land over a step above its feet
+ * // Caught in the trunk, it may leave but go no deeper.
+ * let caught = { x: 10.3, z: 10 }
+ * assertEquals(fits(g, 10.4, 10, 5, 0.3, true, caught), true)
+ * assertEquals(fits(g, 10.2, 10, 5, 0.3, true, caught), false)
  * ```
  */
 export let fits = (
@@ -86,13 +91,17 @@ export let fits = (
   y: number,
   r = RADIUS,
   opens = true,
+  from?: { x: number; z: number },
 ): boolean => {
   let [floor, roof] = g.space(x, y + STEP, z)
   if (floor > y + STEP || roof < y + HEAD) return false
   if (roof == Infinity && floor < g.water - 0.7) return false
   for (let w of g.walls(x, z)) {
     let dx = w.x - x, dz = w.z - z, reach = w.r + r
-    if (dx * dx + dz * dz < reach * reach && w.top > y + STEP) return false
+    if (dx * dx + dz * dz >= reach * reach || w.top <= y + STEP) continue
+    if (!from) return false
+    let was = Math.hypot(w.x - from.x, w.z - from.z)
+    if (was >= w.r + RADIUS - 1e-6 || Math.hypot(dx, dz) <= was) return false
   }
   if (g.built?.hits(x, z, y + STEP, y + HEAD, r)) return false
   return opens || !g.built?.shut(x, z, y + STEP, y + HEAD, r)
@@ -173,10 +182,10 @@ export let walk = (
   // stops it a body's width short rather than halfway in.
   let ok = (x: number, z: number) => {
     if (keepOut?.(x, z) && !keepOut(b.x, b.z)) return false
-    if (!fits(g, x, z, b.y, RADIUS, opens)) return false
+    if (!fits(g, x, z, b.y, RADIUS, opens, b)) return false
     let mx = x - b.x, mz = z - b.z, m = Math.hypot(mx, mz)
     return !m ||
-      fits(g, x + (mx / m) * RADIUS, z + (mz / m) * RADIUS, b.y, 0.05, opens)
+      fits(g, x + (mx / m) * RADIUS, z + (mz / m) * RADIUS, b.y, 0.05, opens, b)
   }
   let x = b.x, z = b.z
   if (len > 1e-5) {

@@ -133,6 +133,11 @@ worker-safe root:
 - `geometry` makes a `BufferGeometry` from a packed mesh without copying it.
 - `soft`, `sight`, `cut`, `flash` and `night` provide the voxel material and its
   cutaway, lighting and flash uniforms.
+- `scatter` draws small blocks, the `Bit` rows `@yaks/voxel/bits` makes, as one
+  instanced mesh: `willow`, `shingles` over any stepped voxel roof, `foxglove`,
+  `toadstool`, `tuft` and `awning`. Give it a `soft({ sway: true })` material
+  and move the wind with `breeze`. `soft({ dapple: true })` breaks the sun up
+  under a crown placed with `leaves`.
 - `partOf`, `limb`, `knit` and the other box-part helpers assemble jointed box
   models.
 - `puppet` animates a caller-supplied rig from `Act` values. Creature designs,

@@ -19,7 +19,8 @@
     "./fx": "./fx.ts",
     "./air": "./air.ts",
     "./scene": "./scene.ts",
-    "./sky": "./sky.ts"
+    "./sky": "./sky.ts",
+    "./meter": "./meter.ts"
   },
   "runs": {
     ".": [
@@ -71,6 +72,9 @@
       "browser"
     ],
     "./sky": [
+      "browser"
+    ],
+    "./meter": [
       "browser"
     ]
   },

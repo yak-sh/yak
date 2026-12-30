@@ -1,6 +1,7 @@
 /** Voxel geometry, chunk charts and walking over plain values, without a renderer or a graph. */
 export * from './mesh.ts'
 export * from './boxes.ts'
+export * from './bits.ts'
 export * from './light.ts'
 export * from './ground.ts'
 export * from './surface.ts'
