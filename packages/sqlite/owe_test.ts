@@ -942,3 +942,29 @@ test('upkeep refused the write lock asks again soon, off its thread, and reports
     wait: 60_000,
   })
 })
+
+// How long after its first window a chore's second one begins.
+let paused = async (waits: boolean) => {
+  let stop = new AbortController(), at: number[] = []
+  await tend(copy(files), {
+    signal: stop.signal,
+    rest: 200,
+    chores: [{
+      name: 'merge',
+      waits,
+      run: () => {
+        if (at.push(performance.now()) == 2) stop.abort()
+        return true
+      },
+    }],
+  })
+  return at[1] - at[0]
+}
+
+test('work that can wait rests longer between windows', async () => {
+  assertEquals(await paused(true) >= 190, true)
+})
+
+test('work that cannot wait keeps its pace', async () => {
+  assertEquals(await paused(false) < 190, true)
+})

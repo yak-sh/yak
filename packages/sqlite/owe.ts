@@ -255,7 +255,7 @@ export let build = (
 /** What one call to {@link work} did: the work it finished or advanced, or
  * the window that failed. */
 export type Worked =
-  | { name: string; done: boolean }
+  | { name: string; done: boolean; waits?: boolean }
   | { name: string; error: unknown }
 
 /**
@@ -338,7 +338,7 @@ let chore = (
         if (at) m.del(name)
         return c.run(driver)
       })
-      if (did) return { name, done: false }
+      if (did) return { name, done: false, waits: c.waits }
     } catch (error) {
       return failed(
         driver,
@@ -492,7 +492,7 @@ export let reclaim = (
       driver,
       () => driver.query({ t: 'pragma', name: 'incremental_vacuum', arg: n }),
     )
-    return { name: RECLAIMING, done: n == past }
+    return { name: RECLAIMING, done: n == past, waits: true }
   } catch (error) {
     return failed(
       driver,
@@ -901,6 +901,10 @@ let sleep = (ms: number, signal: AbortSignal) =>
  * `held` is looked at before each window (./db.ts `held`). While it says so, no
  * chore that `waits` runs and no free pages are given back, the work that can
  * be put off for as long as anyone likes; everything else goes on.
+ *
+ * `rest` is the least pause, in milliseconds, after a window of that same work.
+ * Its windows are short but many, and one after another they can write more than
+ * the disk under the file keeps up with.
  */
 export let tend = async (
   driver: Driver,
@@ -912,6 +916,7 @@ export let tend = async (
     chores?: Chore[]
     full?: () => boolean
     held?: () => boolean
+    rest?: number
   },
 ): Promise<void> => {
   let idle = opts.idle ?? 60_000
@@ -969,6 +974,7 @@ export let tend = async (
       opts.report?.(did.error, did.name)
     }
     let more = did && !('error' in did)
-    await sleep(more ? Math.max(10, held) : idle, opts.signal)
+    let least = did && 'waits' in did && did.waits ? opts.rest ?? 10 : 10
+    await sleep(more ? Math.max(least, held) : idle, opts.signal)
   }
 }
