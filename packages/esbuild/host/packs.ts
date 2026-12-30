@@ -87,6 +87,24 @@ export type PagePacks = (
  *   refused: 'no',
  * })
  * assertEquals(started, [['main.ts']])
+ * // Visitors who arrive together all get a pack that is already kept.
+ * let fresh = pagePacks()
+ * let held = { ...how, read: async () => ({ refused: 'kept' }) }
+ * let ask = () => fresh(['main.ts'], { 'main.ts': a }, held)
+ * assertEquals(await Promise.all([ask(), ask()]), [
+ *   { refused: 'kept' },
+ *   { refused: 'kept' },
+ * ])
+ * // Arriving together where none is kept starts one, not two.
+ * let none = pagePacks(), starts = 0
+ * let missing = {
+ *   ...how,
+ *   read: async () => null,
+ *   start: async () => (starts++, null),
+ * }
+ * let look = () => none(['main.ts'], { 'main.ts': a }, missing)
+ * assertEquals(await Promise.all([look(), look()]), [null, null])
+ * assertEquals(starts, 1)
  * ```
  */
 export let pagePacks = (again = 30_000, most = 512): PagePacks => {
@@ -118,13 +136,19 @@ export let pagePacks = (again = 30_000, most = 512): PagePacks => {
     if (kept) return kept
     let began = asked.get(key)
     if (began != null && Date.now() - began < again) return null
-    asked.set(key, Date.now())
-    bounded(asked)
+    // Each request reads for itself: a Worker's request can't wait on another's
+    // read, and only a pack found missing holds the next ones off.
     let got = await how.read(key)
     if (got) {
       keep(key, got)
       return got
     }
+    // Another request may have started it, or finished it, during the read.
+    if (packs.has(key)) return packs.get(key)!
+    began = asked.get(key)
+    if (began != null && Date.now() - began < again) return null
+    asked.set(key, Date.now())
+    bounded(asked)
     how.hold(how.start(roots, assets).then((pack) => keep(key, pack)))
     return null
   }
