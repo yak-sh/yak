@@ -34,3 +34,35 @@ test('a failed suite compile reports one cause and keeps all diagnostics for app
   match(detail, /needs no test package: call test\(name, callback\)/)
   equal(report.includes('needs no test package'), false)
 })
+
+test('a test file that cannot load leaves the others to run and says what stopped it', async () => {
+  let files = ['a_test.ts', 'blocked_test.ts', 'c_test.ts']
+  let run = await runSuite(files, {
+    compile: (entry) =>
+      entry.includes('blocked_test.ts')
+        ? Promise.reject(
+          Error(`${ENTRY} imports ../gone.ts, which names no file`),
+        )
+        : Promise.resolve(entry),
+    fatal: () => false,
+    branch: () =>
+      Promise.resolve({
+        call: () => Promise.reject(Error('unused')),
+        drop: () => Promise.resolve(),
+      }),
+    run: (modules) => {
+      let path = files.find((f) => modules['script.js'].includes(f))!
+      return Promise.resolve(JSON.stringify([{ path, name: 'works' }]))
+    },
+  })
+  equal(run.tests.map((t) => [t.path, !t.error]), [
+    ['a_test.ts', true],
+    ['blocked_test.ts', false],
+    ['c_test.ts', true],
+  ])
+  equal([run.passed, run.failed], [2, 1])
+  match(
+    ranSaid(run),
+    /Fail blocked_test\.ts\nThis file could not load.*\nblocked_test\.ts imports \.\.\/gone\.ts/,
+  )
+})

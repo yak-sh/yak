@@ -157,7 +157,9 @@ select live files even when a draft is open. Use `app_files` with `op: 'list'`
 and the same draft ID or `'new'` to find test paths, then pass `paths` to run
 specific files. The files compile together once, then each runs in its own
 isolate against its own temporary branch of the app store, all at the same time;
-a file's tests run in order. The branches are dropped afterward
+a file's tests run in order. If a file can't load, for example because it
+imports a file the app doesn't have, the others still run and the answer names
+that file and the import that stopped it. The branches are dropped afterward
 (packages/release/app-tests.ts `runSuite`).
 
 The tests in one file share its branch. A test sees the rows, emails, builders

@@ -307,10 +307,41 @@ let hinted = (error: string) =>
       'it from the app.'
     : error
 
-/** Every file of `suite` compiled once and run, each in its own Worker on
+type Loaded = { path: string; code: string } | { path: string; error: string }
+
+// The files of a suite that did not compile whole, each with its code or what
+// stopped it. Halving keeps the files that load in few compiles.
+let split = async (
+  files: string[],
+  doors: Doors,
+  worker?: string,
+): Promise<Loaded[]> => {
+  let half = Math.ceil(files.length / 2)
+  let parts = await Promise.all(
+    [files.slice(0, half), files.slice(half)].map(async (part) => {
+      try {
+        let code = await doors.compile(testEntry(part, worker))
+        return part.map((path) => ({ path, code }))
+      } catch (error) {
+        if (doors.fatal(error)) throw error
+        if (part.length > 1) return split(part, doors, worker)
+        let [path] = part
+        let why = hinted(message(error).replaceAll(ENTRY, path))
+        return [{
+          path,
+          error: `This file could not load, so none of its tests ran.\n${why}`,
+        }]
+      }
+    }),
+  )
+  return parts.flat()
+}
+
+/** Every file of `suite` compiled together and run, each in its own Worker on
  * its own branch of the app's store, all at once; the branches are dropped
- * afterward. A file's tests run in order, so what each has the store do is
- * the same on every run. Results keep the suite's order. */
+ * afterward. When a file can't load, the others still run and that file's
+ * result says what stopped it. A file's tests run in order, so what each has
+ * the store do is the same on every run. Results keep the suite's order. */
 export let runSuite = async (
   suite: string[],
   doors: Doors,
@@ -350,19 +381,26 @@ export let runSuite = async (
     },
   })
   try {
-    let code: string
+    let loaded: Loaded[]
     try {
-      code = await compiled
+      let code = await compiled
+      loaded = suite.map((path) => ({ path, code }))
     } catch (error) {
       if (doors.fatal(error)) throw error
-      // Compilation belongs to the whole suite. No file ran or failed on its own.
-      return summary([{
-        path: ENTRY,
-        name: 'Tests could not compile',
-        error: hinted(message(error).replaceAll(ENTRY, 'The test suite')),
-      }])
+      loaded = suite.length > 1 ? await split(suite, doors, worker?.main) : []
+      // No file loads: one cause for the whole suite, such as the app's worker.
+      if (loaded.every((file) => 'error' in file)) {
+        return summary([{
+          path: ENTRY,
+          name: 'Tests could not compile',
+          error: hinted(message(error).replaceAll(ENTRY, 'The test suite')),
+        }])
+      }
     }
-    let results = await Promise.all(suite.map(async (path, i) => {
+    let results = await Promise.all(loaded.map(async (file, i) => {
+      let { path } = file
+      if ('error' in file) return [{ path, name: path, error: file.error }]
+      let { code } = file
       let store = await branched[i]
       doors.doing?.(path)
       try {
