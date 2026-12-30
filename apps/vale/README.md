@@ -111,6 +111,8 @@ began.
   region border, and go when they expire, when their owner faints or teleports.
 - `guard` with a `counter` readies one counter when it turns a bite aside. The
   next cast that asks for it and hits spends it, for everyone that cast hit.
+- Any block also makes the hero's next damaging cast or blow a great one, for a
+  moment. A cast that deals no damage leaves it waiting.
 - `bonus`, `pull` and `push` can wait on a condition: `countered`, `bleeding`,
   `slowed` or `held`, read as the creature stood before the cast.
 - An ability with a `weapon` and a `slot` is in that weapon's first pair. One
@@ -119,6 +121,8 @@ began.
 - A move that uses an anchor or waits on a condition can be chosen only beside
   one that sets it up. Both are read from the effects, so a new finisher needs
   no list.
+- A skill's `form` can add an effect and change the shape: Heft makes Brace a
+  `ring` that pulls, since a `self` move takes no creatures.
 - A `path` strikes what the hero crossed, as far as they really got. An `ally`
   ability helps the hero chosen, pointed at or nearest, or else the caster.
 

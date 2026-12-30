@@ -83,11 +83,15 @@ export let SKILLS: Record<string, Skill> = {
   heft: {
     name: 'Heft',
     icon: 'hammer',
-    says: 'Hammers and axes hit 12% harder.',
+    says:
+      'Hammers and axes hit 12% harder. Undertow: Brace drags in the foes around you.',
     discipline: 'might',
     row: 1,
     boon: { force: 0.12 },
     with: HEAVY,
+    // A `ring` so that Brace takes the foes it drags in.
+    ability: 'brace',
+    form: { shape: 'ring', far: 6, effects: [{ kind: 'pull', metres: 4 }] },
   },
   hide: {
     name: 'Iron hide',

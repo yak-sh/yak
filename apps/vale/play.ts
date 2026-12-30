@@ -1963,7 +1963,9 @@ export let game = (
         ) {
           went(doing, 'miss')
         }
-        let sure = taken.length > 0 && now - riposte < RIPOSTE
+        // The great blow a block earns waits for a cast that deals damage.
+        let sure = taken.length > 0 && now - riposte < RIPOSTE &&
+          (!a || !!effect(a.effects, 'damage'))
         if (sure) riposte = -1e9
         let lead = taken.find((m) => m.eid == aimed) ?? taken[0]
         if (lead) fought.foe = lead.eid

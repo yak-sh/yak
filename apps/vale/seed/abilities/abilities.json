@@ -205,6 +205,114 @@
   },
   {
     "entity": {
+      "eid": "45748793-0cf5-4d6c-9c7e-5f18db7869bb"
+    },
+    "ability_design": {
+      "kind": "brace",
+      "name": "Brace",
+      "icon": "shieldCheck",
+      "shape": "self",
+      "pose": "guard",
+      "time": 400,
+      "cool": 4000,
+      "tint": 16769162,
+      "description": "Set your feet just before a bite to turn it aside",
+      "weapon": "hammer",
+      "effects": [
+        {
+          "kind": "guard",
+          "ms": 450,
+          "counter": 3000
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "eba22cc3-e1ad-4cde-b4f2-c889530238f0"
+    },
+    "ability_design": {
+      "kind": "bell",
+      "name": "Bell",
+      "icon": "sound",
+      "shape": "ring",
+      "pose": "swing",
+      "far": 3,
+      "cool": 5000,
+      "tint": 16766590,
+      "description": "Ring the hammer and send a blocked blow back at everyone near",
+      "weapon": "hammer",
+      "effects": [
+        {
+          "kind": "damage",
+          "scale": 1
+        },
+        {
+          "kind": "bonus",
+          "when": "countered",
+          "scale": 2.5
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "1ed3b237-aee9-4f71-b348-573c22fe778f"
+    },
+    "ability_design": {
+      "kind": "hook",
+      "name": "Hook",
+      "icon": "reach",
+      "shape": "one",
+      "pose": "swing",
+      "far": 5,
+      "cool": 7000,
+      "description": "Catch one foe from afar and drag it to you",
+      "weapon": "hammer",
+      "skill": "aftershock",
+      "effects": [
+        {
+          "kind": "damage",
+          "scale": 0.8
+        },
+        {
+          "kind": "pull",
+          "metres": 6
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "9ea6d825-1984-47d1-b39e-7fa2496b5b89"
+    },
+    "ability_design": {
+      "kind": "rebound",
+      "name": "Rebound",
+      "icon": "expand",
+      "shape": "ring",
+      "pose": "spin",
+      "far": 3,
+      "cool": 5000,
+      "tint": 16766590,
+      "description": "Throw attackers back with the force of a blocked blow",
+      "weapon": "hammer",
+      "skill": "momentum",
+      "effects": [
+        {
+          "kind": "damage",
+          "scale": 1.2
+        },
+        {
+          "kind": "push",
+          "metres": 5,
+          "when": "countered"
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
       "eid": "d5529dbf-622e-8f4e-ad26-d5324b987696"
     },
     "ability_design": {
