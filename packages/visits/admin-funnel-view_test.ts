@@ -16,7 +16,7 @@ let f: Funnel = {
   since: '2026-12-22T00:00:00.000Z',
   stages: [
     step('first_app', 2),
-    step('back', 3, 'first_app', 1.5),
+    step('back', 3),
   ],
   steps: [
     step('home_loaded', 40),
@@ -25,7 +25,7 @@ let f: Funnel = {
     step('first_app', 2),
     step('signup', 1),
     step('returned', 3),
-    step('first_deploy', 13, 'first_app', 6.5),
+    step('first_deploy', 13),
   ],
   apart: [{ client: 'test', step: 'signup', n: 2 }, {
     client: 'bot',

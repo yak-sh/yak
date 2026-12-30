@@ -574,6 +574,24 @@ test("visits from before the owner's network was told apart are never strangers'
   assertEquals(since.stages![1].share, 2 / 3)
 })
 
+test('no step says more than all of the one it follows, and coming back none', () => {
+  let f = shaped(new Date(0), [
+    { step: 'signup', n: 2 },
+    { step: 'first_app', n: 4 },
+    { step: 'first_deploy', n: 4 },
+    { step: 'returned', n: 1 },
+  ])
+  let share = (all: typeof f.steps, name: string) =>
+    all.find((s) => s.name == name)?.share
+  assertEquals(share(f.stages!, 'first_app'), undefined)
+  assertEquals(share(f.stages!, 'back'), undefined)
+  assertEquals(share(f.steps, 'first_app'), undefined)
+  assertEquals(share(f.steps, 'first_deploy'), 1)
+  assertEquals(funnelLines(f).filter((l) => /\d{3,}% of/.test(l)), [
+    "  Apps' first deploys: 4 (100% of first_app)",
+  ])
+})
+
 test('Play taps and results from the game are counted separately', async () => {
   let views = dataset()
   let env = { VIEWS: views }

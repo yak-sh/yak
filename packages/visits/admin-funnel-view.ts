@@ -59,12 +59,9 @@ let pct = (share: number) => `${Math.round(share * 100)}%`
 // How far strangers got, a line a stage, and where most of them stop.
 let way = (f: Funnel): [string, string][] => {
   let early = untold(f)
-  // A stage counted more often than the one it follows says no share.
-  let stop = early ? undefined : stopped(
-    (f.stages ?? []).filter((s) => s.share == null || s.share <= 1),
-  )
+  let stop = early ? undefined : stopped(f.stages)
   let share = (s: NonNullable<Funnel['stages']>[number]) =>
-    s.share == null || s.share > 1
+    s.share == null
       ? ''
       : ` · ${pct(s.share)} of ${
         f.stages!.find((o) => o.name == s.of)?.say.toLowerCase()
@@ -109,11 +106,7 @@ let counts = (f: Funnel) =>
       'Each step',
       f.steps.map((s) => [
         s.say,
-        `${s.n}${
-          s.share == null || s.share > 1
-            ? ''
-            : ` · ${pct(s.share)} of ${of(s.name)}`
-        }`,
+        `${s.n}${s.share == null ? '' : ` · ${pct(s.share)} of ${of(s.name)}`}`,
       ]),
     ),
     section(

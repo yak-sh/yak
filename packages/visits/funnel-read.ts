@@ -208,7 +208,8 @@ let split = <S extends string>(
 let testCampaign = (r: Record<string, unknown>) => Number(r.test) == 1
 
 /** The funnel from `since`, from the counts as the SQL API answers them: a
- * step nobody took is a zero, not a gap, and a share of one is no share. */
+ * step nobody took is a zero, not a gap, and a share of one is no share. A
+ * step counted more often than the one it follows says no share either. */
 export let shaped = (
   since: Date,
   rows: Record<string, unknown>[],
@@ -235,7 +236,7 @@ export let shaped = (
         name: s.name,
         say: s.say,
         n: n(step(s)),
-        ...of && !part && n(step(of))
+        ...of && !part && n(step(of)) && n(step(s)) <= n(step(of))
           ? { share: n(step(s)) / n(step(of)), of: s.of }
           : {},
       }

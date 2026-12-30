@@ -535,8 +535,9 @@ export let waitOf = (w: FunnelWait): string =>
  * (`started_signed_in`), or a connector's sign-in begun from an
  * assistant, which no visit leads to; a sign-up, somebody's first space, by
  * whichever door, so a share of neither; a space's first app, and coming back a
- * day or more later. The steps join nobody to anybody, so a stage counts the
- * times it was reached, not who reached it. */
+ * day or more later, which counts anybody with an account, so it is a share of
+ * none. The steps join nobody to anybody, so a stage counts the times it was
+ * reached, not who reached it. */
 export let STAGES = [
   {
     name: 'visit',
@@ -560,7 +561,6 @@ export let STAGES = [
     name: 'back',
     say: 'Back a day or more later',
     step: 'returned',
-    of: 'first_app',
   },
 ] as const satisfies readonly {
   name: string
