@@ -33,6 +33,7 @@ import {
   connector,
   kernel,
   meta,
+  owned,
   seed,
   txt,
   unique,
@@ -592,8 +593,8 @@ test('an injected space admits no stranger to an app', async () => {
 test('a grant follows its space through a rename, at every door', async () => {
   let slug = unique('grant-rename')
   let moved = `${slug}-moved`, spare = `${slug}-other`
-  let owner = await seed(k, [{ slug, apps: [] }, { slug: spare, apps: [] }])
-  let person = connector(k, owner.cookie)
+  for (let s of [slug, spare]) await owned(k, them.person, s)
+  let person = agent
   await Promise.all([slug, spare].map((s) => privateApp(s)))
   let said = await person.tool('grant', { space: slug })
   let token = /^yak login (\S+)$/m.exec(said)![1]
