@@ -66,14 +66,14 @@ export let printbound: Venture = {
       'assumed: near the average US state and local rate; Lulu charges each address its state’s rate, on shipping too where that state taxes it',
   },
   fee: {
-    rate: 0.029,
-    fixed: 30,
+    rate: pricing.coverage.rate,
+    fixed: pricing.coverage.fixed,
     bps: 0,
     source:
       'Stripe on the platform’s own account, read from the 2026-12-11 charge’s fee; printbound is a house space, so no platform fee (`yak admin house printbound`)',
   },
   reserve: {
-    rate: pricing.extra.reserve,
+    rate: pricing.coverage.reserve,
     source:
       'assumed: 1 paid order so far, no refund, dispute or reprint (Stripe and the printbound store, 2026-12-12)',
   },

@@ -6,6 +6,7 @@ import { shipping } from './layout.ts'
 import type { Arrival, Level, Print } from './lulu.ts'
 import { InputError } from './refusal.ts'
 import type { Prepared, ServicePorts } from './service.ts'
+import { minimum, type Pricing } from './pricing.ts'
 import { salesTax } from './tax.ts'
 
 let words = (level: string) => shipping[level] ?? level
@@ -48,7 +49,13 @@ export type Sold = {
   receipt: QuoteReceipt
   /** What the copies sell for, from what Lulu charges to print them, its
    * tax included, `fee` of it Lulu's once an order. */
-  books: (cost: number, fee: number) => Pick<Quote, 'subtotal' | 'copies'>
+  pricing: Pricing
+  books: (
+    cost: number,
+    fee: number,
+    shipping: number,
+    taxRate: number,
+  ) => Pick<Quote, 'subtotal' | 'copies'>
   expires: string
   /** The shared checkout its quotes are bought through. */
   checkout?: string
@@ -82,14 +89,22 @@ export let levelQuotes = async (
     // The printer's tax is part of what printing costs (./tax.ts).
     let printCost = cost.subtotal - cost.shipping + cost.tax
     let fee = cost.fee ?? 0
-    let books = sold.books(printCost, fee)
+    let taxFor = (subtotal: number) =>
+      salesTax(
+        ports.registrations,
+        a.state_code ?? '',
+        ports.now(),
+        subtotal,
+      )
+    let taxRate = taxFor(10_000) / 10_000
+    let books = sold.books(printCost, fee, cost.shipping, taxRate)
     let { subtotal } = books
-    let tax = salesTax(
-      ports.registrations,
-      a.state_code ?? '',
-      ports.now(),
-      subtotal,
-    )
+    if (subtotal < minimum(sold.pricing, printCost, cost.shipping, taxRate)) {
+      throw new InputError(
+        'This book cannot be sold at its quoted price for that shipping option. Choose a different shipping option or request a new price.',
+      )
+    }
+    let tax = taxFor(subtotal)
     let quote: Fixed = {
       id: crypto.randomUUID(),
       buyer: sold.buyer,

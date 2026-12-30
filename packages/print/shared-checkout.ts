@@ -510,6 +510,7 @@ export let priceCheckout = async (
       manifest: offer.manifest,
       print,
       receipt: ports.receipt(offer.manifest, offer),
+      pricing: ports.pricing,
       books: (cost, fee) => ({
         subtotal: price(
           ports.pricing,

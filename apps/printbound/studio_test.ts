@@ -276,7 +276,7 @@ studio(
       row(String(id), {
         book_priced: {
           format: '6×9 standard hardcover, black and white',
-          price: 4900,
+          price: 3400,
           extra: 2500,
           from: true,
         },
@@ -288,7 +288,7 @@ studio(
     equal(d.posts.length, 1)
     match(
       d.root.textContent!,
-      /6×9 standard hardcover, black and white: from \$49, and \$25 each extra copy/,
+      /6×9 standard hardcover, black and white: from \$34, and \$25 each extra copy/,
     )
   },
 )

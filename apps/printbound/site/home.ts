@@ -9,7 +9,8 @@ import { Band, Bookshot, Copy, Hero } from './parts.ts'
 import { SHOTS } from './shots.ts'
 import garden from '../look/garden.css' with { type: 'text' }
 
-let HARDCOVER = money(pricing.hardcover), SOFTCOVER = money(pricing.paperback)
+let HARDCOVER = money(pricing.hardcover), SOFTCOVER = money(pricing.softcover)
+let PAPERBACK = money(pricing.paperback)
 let CUSTOM = money(custom.subtotal)
 let EXTRA = money(extra('hardcover')), EXTRA_PAPERBACK = money(extra('text'))
 
@@ -35,10 +36,10 @@ let data = (home: string) => ({
   'image': home + 'og.png',
   'offers': {
     '@type': 'AggregateOffer',
-    'lowPrice': SOFTCOVER.slice(1),
+    'lowPrice': PAPERBACK.slice(1),
     'priceCurrency': 'USD',
     'description':
-      `Custom picture books ${CUSTOM}. Print your own hardcover from ${HARDCOVER} or paperback from ${SOFTCOVER}. Extra copies from ${EXTRA} for a hardcover or ${EXTRA_PAPERBACK} for a paperback. Shipping and applicable tax are extra.`,
+      `Custom picture books ${CUSTOM}. Print your own hardcover from ${HARDCOVER}, a softcover picture book from ${SOFTCOVER}, or a paperback from ${PAPERBACK}. Extra copies from ${EXTRA} for a hardcover or ${EXTRA_PAPERBACK} for a paperback. Shipping and applicable tax are extra.`,
     'availableDeliveryMethod': 'https://schema.org/ParcelService',
     'eligibleRegion': { '@type': 'Country', 'name': 'US' },
   },
@@ -558,13 +559,22 @@ export let Home: FunctionComponent<{ base: string; photos?: boolean }> = (
             HARDCOVER,
             'Print your hardcover.',
             '9 × 7 in',
-            'We print your finished pages in full color on coated paper. Up to about 80 pages at this price.',
+            'We print your finished pages in full color on coated paper.',
             `Extra copies from ${EXTRA} each.`,
             '#pdf',
             'Upload a PDF',
             SHOTS.hardcover,
           ], [
             SOFTCOVER,
+            'Print your softcover picture book.',
+            '9 × 7 in',
+            'We print your illustrated pages in full color with a flexible cover.',
+            `Extra copies from ${EXTRA_PAPERBACK} each.`,
+            '#pdf',
+            'Upload a PDF',
+            undefined,
+          ], [
+            PAPERBACK,
             'Print your paperback.',
             '6 × 9 in',
             'We print your own stories, memoir or family recipes in black and white.',

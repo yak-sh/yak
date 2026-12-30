@@ -20,7 +20,7 @@ let manifest = {
 }
 
 let setup = (commission = false) => {
-  let subtotal = commission ? custom.subtotal : 4900
+  let subtotal = commission ? custom.subtotal : 3400
   let [app, book, document, owner, share, quote, preview, paidQuote] = Array
     .from(
       { length: 8 },
@@ -306,7 +306,7 @@ test('the checkout link gives a guest the selected edition and previews only', a
   ok(res.headers.get('x-robots-tag')?.includes('noindex'))
   let dom = parseHTML(await res.text()).document
   equal(dom.querySelector('h1')?.textContent, manifest.title)
-  ok(dom.body.textContent?.includes('$49'))
+  ok(dom.body.textContent?.includes('$34'))
   equal(
     [...dom.querySelectorAll<HTMLInputElement>('form input')].map((i) =>
       i.name
@@ -329,7 +329,7 @@ test('the checkout link gives a guest the selected edition and previews only', a
     'where',
   )
   ok(dom.querySelector('form#where .Desk_Act button[type=submit]'))
-  equal(dom.querySelector('[data-bar-total]')?.textContent, '$49')
+  equal(dom.querySelector('[data-bar-total]')?.textContent, '$34')
   let images = [...dom.querySelectorAll<HTMLImageElement>('.Proof_Image')]
   equal(images.map((image) => image.alt), ['Cover', 'Page 1'])
   equal((await ask(images[0].src)).headers.get('content-type'), 'image/png')
@@ -385,9 +385,9 @@ test('the buyer’s address is priced live, and Stripe opens at the level chosen
   ok(
     text.includes('Shipping to Neal Reader, 800 Lincoln St, Denver, CO 80203'),
   )
-  ok(text.includes('Standard · $56.19'))
+  ok(text.includes('Standard · $41.19'))
   ok(text.includes('Estimated delivery Fri, Dec 18 to Tue, Dec 22'))
-  ok(text.includes('Express (fastest) · $86.24'))
+  ok(text.includes('Express (fastest) · $71.24'))
   ok(text.includes('not a promise'))
   equal(
     [...dom.querySelectorAll<HTMLInputElement>('input[name=quote]')].map((
@@ -402,7 +402,7 @@ test('the buyer’s address is priced live, and Stripe opens at the level chosen
       dom.querySelector('.Desk_Bar button')?.getAttribute('form'),
       dom.querySelector('form#levels')?.querySelectorAll('.Desk_Act').length,
     ],
-    ['$56.19', 'levels', 1],
+    ['$41.19', 'levels', 1],
   )
   let paying = await ask(here.href, posted({ quote: levels[1].id }))
   equal(paying.status, 303)

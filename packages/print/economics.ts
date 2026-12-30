@@ -101,6 +101,7 @@ export let order = (
       )
       : offer.first,
     offer.print.order,
+    shipping,
   )
   let making = later ? 0 : offer.making.cents
   let card = fee(venture.fee, sale + shipping)

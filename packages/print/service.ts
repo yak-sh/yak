@@ -272,7 +272,8 @@ let priced = async (
     receipt: ports.receipt(manifest),
     // Keep the unit prices on the quote so Stripe and the studio show exactly
     // what was priced, even if the catalog changes before this quote expires.
-    books: (cost, fee) => {
+    pricing: terms,
+    books: (cost, fee, shipping, taxRate) => {
       let extra = each(terms, unit(cost, fee, print.quantity), product)
       let subtotal = price(
         terms,
@@ -281,6 +282,8 @@ let priced = async (
         print.quantity,
         again ? extra : undefined,
         fee,
+        shipping,
+        taxRate,
       )
       return {
         subtotal,

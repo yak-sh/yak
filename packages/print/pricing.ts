@@ -1,9 +1,12 @@
 // What a book sells for, from what Lulu charges to print it.
+import { book } from './catalog.ts'
 import { catalogued } from './layout.ts'
 
 /** The seller's terms, in cents. `margin` is added to an order's print
  * cost, and the `hardcover` floor (a casewrap or linen book) or the `paperback` one
- * (any other) is its first copy's least price. `extra` prices each further copy of the same book: at least
+ * (any other) is its first copy's least price unless a color perfect-bound
+ * book sets a `softcover` floor. Optional `coverage` also makes stock prices
+ * cover printing, fees and refunds. `extra` prices each further copy of the same book: at least
  * its binding's floor, and never below Lulu's cost for that copy plus
  * `extra.margin` after Stripe's fee. Without `extra` the floors are per
  * copy. An extra copy priced above its floor also holds back `extra.reserve`
@@ -14,11 +17,14 @@ export type Pricing = {
   margin: number
   hardcover?: number
   paperback?: number
+  softcover?: number
+  coverage?: { rate: number; fixed: number; reserve: number }
   extra?: {
     margin: number
     reserve?: number
     hardcover?: number
     paperback?: number
+    paperbackMargin?: number
   }
   wholeDollars?: boolean
   exact?: boolean
@@ -30,12 +36,39 @@ let ninetyNine = (cents: number) => Math.ceil((cents - 99) / 100) * 100 + 99
 let hardcovers = new Set(['casewrap', 'linen'])
 
 let floor = (
-  terms: { hardcover?: number; paperback?: number },
+  terms: Pick<Pricing, 'hardcover' | 'paperback' | 'softcover'>,
   product: string,
-) =>
-  (hardcovers.has(catalogued(product)?.binding ?? '')
-    ? terms.hardcover
-    : terms.paperback) ?? 0
+) => {
+  let spec = catalogued(product)
+  if (hardcovers.has(spec?.binding ?? '')) return terms.hardcover ?? 0
+  if (spec?.binding === 'perfect' && book(spec.sku)?.ink === 'FC') {
+    return terms.softcover ?? terms.paperback ?? 0
+  }
+  return terms.paperback ?? 0
+}
+
+/** The least book subtotal covering printing, card fees on the whole
+ * payment, and the refund reserve. Shipping and sales tax pass through. */
+export let minimum = (
+  terms: Pricing,
+  cost: number,
+  shipping: number,
+  taxRate = 0,
+): number => {
+  if (!terms.coverage) return 0
+  let { rate, fixed, reserve } = terms.coverage
+  // Allow for rounding the card fee and reserve to cents, and sales tax
+  // to the next half cent on the card payment.
+  let cents = Math.ceil(
+    (cost + fixed + rate * (shipping + (taxRate ? 0.5 : 0)) + 1) /
+      (1 - rate * (1 + taxRate) - reserve),
+  )
+  return terms.exact
+    ? cents
+    : terms.wholeDollars
+    ? Math.ceil(cents / 100) * 100
+    : ninetyNine(cents)
+}
 
 /** One more copy of a book that costs `unit` to print: the least whole
  * price, in the seller's rounding, that leaves `extra.margin` once Lulu and
@@ -49,7 +82,10 @@ export let each = (terms: Pricing, unit: number, product: string): number => {
   // when every copy is an extra one, out of the margin. What the floor
   // leaves short is grossed up by the fee and the reserve both.
   let least = floor(extra, product)
-  let short = unit + extra.margin - least * (1 - 0.029)
+  let margin = hardcovers.has(catalogued(product)?.binding ?? '')
+    ? extra.margin
+    : extra.paperbackMargin ?? extra.margin
+  let short = unit + margin - least * (1 - 0.029)
   if (short > 0) {
     least += Math.ceil(short / (1 - 0.029 - (extra.reserve ?? 0)))
   }
@@ -81,7 +117,10 @@ export let price = (
   quantity: number,
   first?: number,
   fee = 0,
+  shipping = 0,
+  taxRate = 0,
 ): number => {
+  let least = minimum(terms, cost, shipping, taxRate)
   if (!terms.extra && first === undefined) {
     let sum = cost + terms.margin
     let rounded = terms.exact
@@ -89,10 +128,16 @@ export let price = (
       : terms.wholeDollars
       ? Math.floor(sum / 100) * 100
       : ninetyNine(sum)
-    return Math.max(rounded, floor(terms, product) * quantity)
+    return Math.max(least, rounded, floor(terms, product) * quantity)
   }
   let one = unit(cost, fee, quantity)
-  return (first ??
-    price({ ...terms, extra: undefined }, one + fee, product, 1)) +
+  let subtotal = (first ??
+    price(
+      { ...terms, extra: undefined, coverage: undefined },
+      one + fee,
+      product,
+      1,
+    )) +
     (quantity - 1) * each(terms, one, product)
+  return first === undefined ? Math.max(least, subtotal) : subtotal
 }

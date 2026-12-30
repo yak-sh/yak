@@ -59,3 +59,27 @@ test('a first copy carries Lulu’s once-an-order fee, whatever the number of co
     alone + 2 * each(terms, 449, 'text'),
   )
 })
+
+test('a stock quote covers printing and the fee on shipping and tax as well as the refund reserve', () => {
+  let insured = {
+    ...terms,
+    margin: 600,
+    coverage: { rate: 0.029, fixed: 30, reserve: 0.05 },
+  }
+  let printing = 40000, shipping = 4000, taxRate = 0.06
+  let subtotal = price(
+    insured,
+    printing,
+    'hardcover',
+    1,
+    undefined,
+    75,
+    shipping,
+    taxRate,
+  )
+  let fees = 30 +
+    Math.round((subtotal + shipping + Math.round(subtotal * taxRate)) * 0.029)
+  let reserve = Math.round(subtotal * 0.05)
+  ok(subtotal - printing - fees - reserve >= 0)
+  equal(subtotal % 100, 0)
+})

@@ -286,20 +286,24 @@ test('files that name the app say the address it is opened at', async () => {
 
 test('the storefront, guides and assistant listing show the same starting prices', async () => {
   let prices = (text: string) =>
-    [...new Set(text.match(/\$(?:23|49)(?:\.\d+)?\b/g))].sort()
+    [...new Set(text.match(/\$(?:12|19|23|24|30|34|49)(?:\.\d+)?\b/g))].sort()
   for (
-    let path of ['', 'print-your-chatgpt-book', 'llms.txt']
+    let [path, expected] of [
+      ['', ['$12', '$19', '$34']],
+      ['print-your-chatgpt-book', ['$12', '$34']],
+      ['llms.txt', ['$12', '$19', '$34']],
+    ] as const
   ) {
     let response = await ask(path)
-    equal(prices(await response!.text()), ['$23', '$49'], path)
+    equal(prices(await response!.text()), [...expected], path)
   }
   equal(
     prices((await page('make-a-picture-book-in-chatgpt')).body.textContent!),
-    ['$49'],
+    ['$34'],
   )
   equal(
     prices((await page('print-from-chatgpt-or-claude')).body.textContent!),
-    ['$23'],
+    ['$12'],
   )
 })
 
