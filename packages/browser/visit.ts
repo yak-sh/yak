@@ -1642,7 +1642,10 @@ let missing = async (
       },
     ) || seen
   } catch (e) {
-    if (!(e instanceof BrowserTimeout)) report(e)
+    // A page that navigated during the read is no fault of the browser's.
+    if (!(e instanceof BrowserTimeout || interruption(e) == 'document')) {
+      report(e)
+    }
   }
   let later = skipped(steps, at)
   return waitExpired(
@@ -1748,46 +1751,58 @@ let checked = async (
     }
   }
   let stage = 'opening the diagnostics context'
+  let diagnose = async (
+    signal: AbortSignal,
+    context: Awaited<ReturnType<typeof isolated>>,
+  ) => {
+    let evaluate = async (name: string, expression: string) => {
+      signal.throwIfAborted()
+      stage = name
+      let value = await context.evaluate(expression)
+      signal.throwIfAborted()
+      return value
+    }
+    if (axe) {
+      read.fit = await evaluate(
+        'measuring the page fit',
+        `${FIT}(document, window)`,
+      ) as Fit
+    }
+    read.text = String(
+      await evaluate('reading visible text', pageText(TEXT)),
+    )
+    if (inert) {
+      read.scripted = await evaluate(
+        'looking for scripts',
+        SCRIPTED,
+      ) as boolean
+    }
+    if (preview) {
+      let elements = await evaluate(
+        'reading visible controls',
+        pageElements(),
+      )
+      if (Array.isArray(elements)) read.elements = elements
+    }
+    read.timings = await evaluate(
+      'reading page timings',
+      timeline(!inert),
+    ) as Timing[]
+  }
   try {
     await bounded(
       time,
       drawn ? DRAWN_READ : READ,
       () => `Not a page error: the browser's own read, while ${stage},`,
       async (signal) => {
-        let context = world ?? await isolated(page, signal)
-        let evaluate = async (name: string, expression: string) => {
-          signal.throwIfAborted()
-          stage = name
-          let value = await context.evaluate(expression)
-          signal.throwIfAborted()
-          return value
+        try {
+          await diagnose(signal, world ?? await isolated(page, signal))
+        } catch (e) {
+          // The page navigated, which took this world with its document. Read
+          // the document that replaced it, once.
+          if (signal.aborted || interruption(e) != 'document') throw e
+          await diagnose(signal, await isolated(page, signal))
         }
-        if (axe) {
-          read.fit = await evaluate(
-            'measuring the page fit',
-            `${FIT}(document, window)`,
-          ) as Fit
-        }
-        read.text = String(
-          await evaluate('reading visible text', pageText(TEXT)),
-        )
-        if (inert) {
-          read.scripted = await evaluate(
-            'looking for scripts',
-            SCRIPTED,
-          ) as boolean
-        }
-        if (preview) {
-          let elements = await evaluate(
-            'reading visible controls',
-            pageElements(),
-          )
-          if (Array.isArray(elements)) read.elements = elements
-        }
-        read.timings = await evaluate(
-          'reading page timings',
-          timeline(!inert),
-        ) as Timing[]
       },
     )
   } catch (e) {
@@ -2486,10 +2501,13 @@ export let capture = async (
           time,
           // A read past its deadline is the visited page holding its thread
           // or Cloudflare's browser answering late, and the caller is told on
-          // the answer's errors. Only a read that broke is a fault of ours.
+          // the answer's errors. So is a page that navigated during the read.
+          // Only a read that broke is a fault of ours.
           (e) => {
+            let gone = interruption(e)
             if (
-              !(e instanceof BrowserTimeout || preview && interruption(e))
+              !(e instanceof BrowserTimeout || gone == 'document' ||
+                preview && gone)
             ) report(e)
             if (shot.errors.length < 100) shot.errors.push(message(e))
           },

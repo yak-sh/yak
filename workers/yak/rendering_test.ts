@@ -1398,6 +1398,36 @@ test('a preview drawn on the CPU gives its page reads longer', async () => {
   assert(DRAWN_READ > READ + 1000)
 })
 
+for (let gone of [1, 2]) {
+  test(`a browse whose page navigates under ${gone} of its reads files no fault`, async () => {
+    let p = page()
+    let cdp = await p.p.createCDPSession()
+    let send = cdp.send
+    let reads = 0
+    cdp.send = (method, params) =>
+      method == 'Runtime.evaluate' &&
+        String(params?.expression).includes('innerText') && ++reads <= gone
+        ? Promise.reject(protocol('Cannot find context with specified id'))
+        : send(method, params)
+    let faults: unknown[] = []
+    let result = await capture(
+      p.browsing,
+      { url: 'https://checks.yaks.app/', view, audit: false },
+      undefined,
+      undefined,
+      { report: (e) => faults.push(e) },
+    )
+    assertEquals(faults, [])
+    assertEquals(reads, 2)
+    assertEquals(result.image, 'png-bytes')
+    assertEquals(result.text, gone == 1 ? 'Meetings\nAgenda' : '')
+    assertEquals(
+      result.errors.some((e) => e.includes('Cannot find context')),
+      gone == 2,
+    )
+  })
+}
+
 test('a browse whose timing read stalls answers its text and tells only the caller', async () => {
   let p = page({
     world: (expression) =>
