@@ -13,7 +13,7 @@ import { type StoreTools, storeTools } from '@yaks/host/tool-door'
 import { LATE } from '@yaks/effects'
 import { filled } from '@yaks/effects/work'
 import { gone as over, selfEid, store as rows } from '@yaks/process'
-import { socketClient } from '@yaks/process/http'
+import { socketClient, unreachable } from '@yaks/process/http'
 import { answering, rung } from '@yaks/process/rung'
 import { type Wind, wind } from '@yaks/process/wind'
 import { runner } from '@yaks/tools'
@@ -83,9 +83,31 @@ export let worker = async (
       return gone.promise
     },
   })
-  let store = socketClient(door)
+  let socket_ = socketClient(door)
+  // A store that died took its door with it, and its successor opens another
+  // (./hires.ts), so this worker can reach no store again: it ends, as it does
+  // for a store gone dormant, and the runs it held wait for their claims to
+  // lapse. The store's own death is reported by its unit, once, so the
+  // requests that find the door shut report nothing.
+  let shut = false
+  let store = {
+    fetch: (async (input, init) => {
+      try {
+        return await socket_.fetch(input, init)
+      } catch (error) {
+        if (!unreachable(error)) throw error
+        shut = true
+        stop.abort()
+        throw Object.assign(
+          new Error(`the store's door at ${door} is gone`, { cause: error }),
+          { dormant: true },
+        )
+      }
+    }) as typeof fetch,
+    close: () => socket_.close(),
+  }
   let failed = (error: unknown, handler?: string) =>
-    void report(error, { tags: handler ? { handler } : {} })
+    void (shut || report(error, { tags: handler ? { handler } : {} }))
   try {
     let host: Host | undefined
     let tools = await storeTools(

@@ -126,6 +126,20 @@ export let httpClient = (given?: Dispatcher): Client => {
   }
 }
 
+// How a connection says nobody is at its other end.
+let GONE = ['ECONNREFUSED', 'ENOENT', 'ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET']
+
+/// unreachable(new TypeError('fetch failed', { cause: Object.assign(new Error('connect'), { code: 'ECONNREFUSED' }) })) -> true
+/// unreachable(new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) })) -> true
+/// unreachable(new Error('no route')) -> false
+/** Whether a request failed because nobody is at the other end: the
+ * connection was refused, its socket is gone, or the other side closed it. */
+export let unreachable = (err: unknown): boolean => {
+  let code = err instanceof Error &&
+    (err.cause as { code?: unknown } | undefined)?.code
+  return typeof code == 'string' && GONE.includes(code)
+}
+
 /** A pool whose every connection is to one Unix socket, whatever host a URL
  * names. An answer may stay open and silent as long as its server likes. */
 export let socketClient = (path: string): Client => {
