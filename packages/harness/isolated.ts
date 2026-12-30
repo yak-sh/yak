@@ -112,6 +112,9 @@ export type Isolation = {
   /** Additional host tools for a helper assigned verified mail on a route.
    * The tools still decide which records that mail authorizes. */
   mailTools?: { to: string; from: string; tools: string[] }[]
+  /** Hears an unexpected failure to save a session's changes, which the
+   * session is told of after its command's answer. */
+  report?: (error: unknown) => unknown
 }
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -659,7 +662,7 @@ export let isolate = (
       ...box && saved
         ? [
           ...sandboxTools(g, box, session).map((tool) =>
-            checkpointed(saved, tool)
+            checkpointed(saved, tool, isolation.report)
           ),
           submitPatch(
             g,

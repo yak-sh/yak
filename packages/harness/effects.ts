@@ -164,7 +164,9 @@ export let effects = (
       },
     }
   }
-  let isolated = isolationOf.then((i) => isolate(g, i))
+  let unsaved = (error: unknown) =>
+    made.then((h) => h.report(error, { phase: 'sandbox-patch' }), () => {})
+  let isolated = isolationOf.then((i) => isolate(g, { ...i, report: unsaved }))
   let scoped = async (session: string, runner: Runner) =>
     (await isolated)(session, runner)
   let entries = (session: string, q: Built) =>

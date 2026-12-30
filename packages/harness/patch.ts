@@ -1,5 +1,5 @@
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import { Stale } from '@yaks/graph/errors'
+import { Refused, Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/guard'
 import { human } from '@yaks/id'
@@ -12,6 +12,7 @@ import {
   type Told,
   type Tool,
   underway,
+  wordsOf,
   workedOn,
 } from '@yaks/session'
 import { defaultUsing } from '@yaks/session/default'
@@ -49,6 +50,15 @@ let filed = async (g: Graph, session: Eid): Promise<Bundle[]> => {
   return open.length == 1 ? open : []
 }
 
+// The most a saved diff may hold, in bytes. Each save reads the one before it,
+// so a diff past what one read may answer (@yaks/sqlite) could be neither read
+// nor replaced: build output left unignored once made one of 297 MB, and every
+// command after it lost its answer. The largest fix handed over is near 50 KB.
+let MOST = 1024 * 1024
+
+// What the script below exits with when the diff is over MOST.
+let OVER = 3
+
 // Stage into a private index. The fixer's index stays available for its own
 // commits, and the diff includes commits it made since the sandbox opened.
 // Another call's command may still be writing: a file it removes between git's
@@ -81,13 +91,28 @@ for try in 1 2 3 4 5 6 7 8 9 10; do
   fi
   sleep 0.2
 done
-git diff --cached --binary --no-ext-diff --no-textconv --color=never "$base" |
-  base64 -w0
+git diff --cached --binary --no-ext-diff --no-textconv --color=never "$base" \
+  >"$scratch/diff"
+if [ "$(wc -c <"$scratch/diff")" -gt ${MOST} ]; then
+  git diff --cached --raw --no-renames --no-abbrev "$base" |
+    while read -r _ _ _ sha _ path; do printf '%s %s\\n' "$sha" "$path"; done |
+    git cat-file --batch-check='%(objectsize) %(rest)' |
+    sed '/ missing$/d' | sort -rn | sed -n 1,5p
+  exit ${OVER}
+fi
+base64 -w0 <"$scratch/diff"
 `,
     '/workspace',
   )
   let proc = await settle(workspace, id)
   let text = (await workspace.tail(id, Number.MAX_SAFE_INTEGER)).join('\n')
+  if (proc?.exit?.code === OVER) {
+    throw new Refused(
+      `the diff of /workspace is over ${MOST / 1024 / 1024} MiB. Delete the ` +
+        'files that are not part of your change, or have git ignore them. ' +
+        `The largest changed files, in bytes:\n${text}`,
+    )
+  }
   if (proc?.exit?.code !== 0) {
     throw new Error('Cannot save sandbox patch: ' + text)
   }
@@ -169,25 +194,33 @@ export let patches = (g: Graph, box: Box, session: Eid) => {
 }
 
 // This wraps the durable machine effect too. Its deferred call only reaches
-// this point once the effect has returned its answer.
+// this point once the effect has returned its answer. The command has run by
+// then, so a save that fails is told after that answer, never in its place.
 export let checkpointed = (
-  saved: ReturnType<typeof patches>,
+  saved: Pick<ReturnType<typeof patches>, 'save'>,
   tool: Tool,
+  report?: (error: unknown) => unknown,
 ): Tool => {
+  let after = async (answer: Told): Promise<Told> => {
+    try {
+      await saved.save()
+      return answer
+    } catch (error) {
+      if (!(error instanceof Refused)) await report?.(error)
+      let text = `${wordsOf(answer)}\n\nThe command ran, but your changes in ` +
+        `/workspace were not saved after it: ${(error as Error).message}`
+      return typeof answer == 'object' ? { ...answer, text } : text
+    }
+  }
   if (!['shell', 'write', 'wait', 'stop'].includes(tool.name)) return tool
   return {
     ...tool,
-    run: async (args, ctx) => {
-      let answer = await tool.run(args, ctx)
-      await saved.save()
-      return answer
-    },
+    run: async (args, ctx) => after(await tool.run(args, ctx)),
     ...tool.recover
       ? {
         recover: async (args, ctx) => {
           let answer = await tool.recover!(args, ctx)
-          if (answer !== undefined) await saved.save()
-          return answer
+          return answer === undefined ? answer : after(answer)
         },
       }
       : {},

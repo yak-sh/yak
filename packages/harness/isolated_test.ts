@@ -1,7 +1,7 @@
 // A session outside words started is answered with its own registry: its
 // sandbox's machine, submit_patch and the host tools the isolation names.
 import { memory as files } from '@yaks/file/memory'
-import { equal, ok, test } from '@yaks/testing'
+import { equal, ok, test, throws } from '@yaks/testing'
 import { compose } from '@yaks/cli/host'
 import { type Comp, type Graph, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
@@ -760,6 +760,66 @@ test('a saved fixer patch survives a reset and goes once to the new claim holder
     equal((task.claim as Comp).session, 'landing')
     equal(await o.g.read('.lands.from=fixer'), [])
     equal(await o.g.read('.sandbox_patch'), [])
+  } finally {
+    await o.host.close()
+  }
+})
+
+test('a diff too large to save leaves a command its answer, and saving resumes once it shrinks', async () => {
+  let o = await office()
+  let fault: 'large' | 'broken' | undefined = 'large'
+  let reported: unknown[] = []
+  try {
+    let scope = isolate(o.g, {
+      sandbox: {
+        ...o.sandbox,
+        request: async (r) => {
+          let { workspace } = await o.sandbox.request!(r)
+          let code = () => fault == 'large' ? 3 : 1
+          return {
+            workspace: {
+              ...workspace,
+              look: (id) =>
+                id == 'diff' && fault
+                  ? Promise.resolve({ exit: { code: code() } } as Proc)
+                  : workspace.look(id),
+              tail: (id, n) =>
+                id == 'diff' && fault
+                  ? Promise.resolve(['1069629 out/big.js'])
+                  : workspace.tail(id, n),
+            },
+          }
+        },
+      },
+      report: (error) => reported.push(error),
+    })
+    let r = await scope('fixer', o.runner)
+    let run = async (name: string, eid: string) =>
+      wordsOf(
+        await r.tools.find((t) => t.name == name)!.run(
+          { command: 'build', summary: 'Fix' },
+          {
+            session: 'fixer',
+            call: { entity: { eid } },
+            entries: () => Promise.resolve([]),
+          },
+        ),
+      )
+    let large = await run('shell', 'c1')
+    ok(large.includes('exited 0'))
+    ok(large.includes('1069629 out/big.js'))
+    equal(await o.g.read('.sandbox_patch'), [])
+    equal(reported, [])
+    await throws(() => run('submit_patch', 'edit'), /out\/big\.js/)
+
+    fault = 'broken'
+    ok((await run('shell', 'c3')).includes('exited 0'))
+    equal(reported.length, 1)
+
+    fault = undefined
+    ok(!(await run('shell', 'c4')).includes('not saved'))
+    let [saved] = await o.g.read('.sandbox_patch')
+    equal((saved.sandbox_patch as Comp).diff, PATCH)
   } finally {
     await o.host.close()
   }

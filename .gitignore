@@ -19,6 +19,9 @@ node_modules
 # wrangler dev's bundle scratch beside a Worker's config (workers/*)
 .wrangler/
 
+# The Worker bundler's scratch (workers/yak/bundle.ts), left by a killed build.
+.modules-*/
+
 # agent worktrees parked inside the repo
 .claude/worktrees/
 .worktrees/
