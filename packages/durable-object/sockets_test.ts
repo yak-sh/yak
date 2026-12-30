@@ -593,6 +593,51 @@ test('an oversized batch preserves its snapshot proofs across hibernation', () =
   assertEquals(checkpoints(ctx.storage).read(group.ack!), undefined)
 })
 
+// A socket's openings, acknowledged and grouped, and an answer of `kb` rows.
+let opened = (live: Sockets, ws: Wire, id: string, subscribe: string) =>
+  send(live, ws, { subscribe, id, acks: true, frames: true })
+let heavy = (g: Graph, kb: number) =>
+  g.apply([{ entity: { eid: 'd1' }, doc: { title: 'x'.repeat(kb * 1024) } }])
+
+test('a page reads small answers ahead of its ACK, and waits once enough are owed', async () => {
+  let ctx = hibernation(), ws = wire()
+  ctx.live.push(ws)
+  let [g, live] = instance(store(), ctx)
+  heavy(g, 70)
+  opened(live, ws, 'first', '.kind=product')
+  assertEquals(live.drained!(ws), undefined)
+  opened(live, ws, 'small', '.kind=product')
+  assertEquals(live.drained!(ws), undefined)
+  opened(live, ws, 'large', '.doc')
+  let room = live.drained!(ws)
+  assert(room instanceof Promise)
+  assertEquals(ws.sent.length, 1)
+  // The ACK sends all that waited in one message, and makes room.
+  send(live, ws, { ack: ws.sent[0].ack })
+  await room
+  assertEquals(ws.sent[1].frames?.map((f) => f.id), ['small', 'large'])
+  assertEquals(live.drained!(ws), undefined)
+  assertEquals(ws.closed, [])
+})
+
+test('what every page of an object has waiting bounds how far each reads ahead', async () => {
+  let ctx = hibernation(), pages = [wire(), wire(), wire()]
+  ctx.live.push(...pages)
+  let [g, live] = instance(store(), ctx)
+  heavy(g, 1100)
+  let [one, two, last] = pages
+  for (let ws of pages) opened(live, ws, 'first', '.kind=product')
+  opened(live, one, 'large', '.doc')
+  assertEquals(live.drained!(last), undefined)
+  opened(live, two, 'large', '.doc')
+  let room = live.drained!(last)
+  assert(room instanceof Promise)
+  // Its own ACK is enough: a page that owes none always has room.
+  send(live, last, { ack: last.sent[0].ack })
+  await room
+  assertEquals(last.closed, [])
+})
+
 test('an idle area subscriber hears a mover after hibernation', async () => {
   let vocab = loadVocab({
     $defs: {

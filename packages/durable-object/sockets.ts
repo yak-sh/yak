@@ -88,7 +88,9 @@ export type Sockets = {
     writer?: PeerWriter,
     socket?: { tags: string[]; opened: (ws: Wire) => void },
   ): Response
-  /** Wait for the last acknowledged frame before reading another opening. */
+  /** Wait for room before reading another opening: a page's answers go out
+   * together when it acknowledges the one before, so a few may be read ahead
+   * (`AHEAD`), within what the whole object holds (`AHEAD_ALL`). */
   drained?(ws: Wire): void | Promise<void>
   /** a frame arrived — the object's `webSocketMessage` */
   message(
@@ -340,6 +342,13 @@ let answered = (
   input: ReturnType<typeof decode>,
   received: number,
 ) => clockReply(ws, 'value' in input ? input.value : null, received)
+
+// How many bytes of answers one socket may have read and waiting behind an
+// unacknowledged one before its next opening is read, and how many every
+// socket of an object may have between them. An object has 128 MB for
+// everything (T-10462), so past either a page's openings go one at a time.
+let AHEAD = 64 * 1024
+let AHEAD_ALL = 2 * 1024 * 1024
 
 /**
  * Wire a Durable Object's sockets to a subscription registry. The object keeps
@@ -742,6 +751,13 @@ export let sockets = (
       idle?.resolve()
       idle = undefined
     }
+    let roomy = () => {
+      if (!fresh.busy()) return true
+      if (fresh.ahead() >= AHEAD) return false
+      let all = 0
+      for (let one of sinks.values()) all += one.ahead()
+      return all < AHEAD_ALL
+    }
     let fresh = queue(transport, timer, () => open(ws), {
       owed: held?.owed,
       sent: (frames, token) => {
@@ -754,8 +770,8 @@ export let sockets = (
       },
       // An ACK that let the next frame out was recorded by `sent` already.
       acked: (owed) => {
+        if (roomy()) ready()
         if (owed) return
-        ready()
         seen.clear()
         delivery(ws)
       },
@@ -790,7 +806,7 @@ export let sockets = (
       fresh.send(frame)
     }
     let sent = () => {
-      if (!fresh.busy()) return
+      if (roomy()) return
       if (!idle) {
         idle = resolvers<void>()
         cancelIdle = timer(() => close(BEHIND, 'fell behind'), PATIENCE)

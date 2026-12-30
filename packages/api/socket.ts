@@ -200,6 +200,8 @@ export let queue = (
   /** whether the queue closed, by its owner or because its page fell behind */
   closed: () => boolean
   busy: () => boolean
+  /** how many bytes of answers wait behind the unacknowledged one */
+  ahead: () => number
   enable: (frames?: boolean) => void
   ack: (token: string) => void
 } => {
@@ -237,6 +239,18 @@ export let queue = (
     }
     return { group, text: head + parts.join(',') + tail }
   }
+  // Each waiting answer is measured once; peer positions take no part, as they
+  // never wait for an acknowledgement.
+  let sizes = new WeakMap<Frame, number>()
+  let ahead = () =>
+    waiting.reduce((sum, frame) => {
+      if (peerOnly(frame)) return sum
+      let bytes = sizes.get(frame)
+      if (bytes === undefined) {
+        sizes.set(frame, bytes = utf8.encode(stringify(frame)).byteLength)
+      }
+      return sum + bytes
+    }, 0)
   let schedule = () => {
     if (draining || closed) return
     draining = true
@@ -323,6 +337,7 @@ export let queue = (
     close,
     closed: () => closed,
     busy: () => !!owed,
+    ahead,
   }
 }
 
