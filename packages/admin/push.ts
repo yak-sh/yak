@@ -7,9 +7,12 @@
 // A change made on the platform is carried into git, never pushed over: the
 // space's Operator fixing the app, or its copy edited on the app's page
 // (@yaks/copy). A file the app holds that matches no text git has of it, and
-// no text a push from this box sent (`sentTexts`), is such a change: bytes a
+// none a push from this box sent to that path (`sentTexts`), is such a change: bytes a
 // manual push sent from an uncommitted or unlanded checkout are the app's own
-// source, not the platform's. The push merges the change over the checkout's
+// source, not the platform's. A file the checkout lacks is its own only where
+// git held it or a push sent it at that same path of that app; any other was
+// added on the platform, so it is carried into git, or left in the app when it
+// is not text. The push merges the change over the checkout's
 // file, against the newest text the app held that git has or a push sent
 // (./merge.ts): copy.json by key, where a key edited on the page keeps the
 // page's text, any other JSON file key by key, so no key is written twice,
@@ -55,7 +58,7 @@ import { dirname } from 'node:path'
 
 import { CallError } from '@yaks/tools/errors'
 import { type Reply, saidBy, valueOf } from './api.ts'
-import { merge } from './merge.ts'
+import { merge, type Merged } from './merge.ts'
 import { decodeBase64, encodeBase64, type Making } from './make.ts'
 
 /** Where an app keeps what it makes as it is released (./make.ts). */
@@ -384,7 +387,7 @@ let listed = async (
 
 // The file at `path` the app holds as `sha`, as the platform changed it and
 // merged over the checkout's (`ours`, empty where git no longer has it), or
-// nothing when the app holds a text git has had or a push from this box sent.
+// nothing when the app holds a text git has had at that path.
 // The merge's base is the newest text the app held that either knows.
 let carried = async (
   ask: Ask,
@@ -395,7 +398,6 @@ let carried = async (
   checkout: Checkout,
   sent?: Sent,
 ) => {
-  if (await sent?.text(sha) != null) return
   let texts = [ours]
   for await (let prior of checkout.earlier(path)) {
     if (typeof prior == 'string') texts.push(prior)
@@ -434,7 +436,7 @@ let carriedBytes = async (
   checkout: Checkout,
   sent?: Sent,
 ) => {
-  if (await sent?.has(sha)) return
+  if (await sent?.to(sha, at, path)) return
   for await (let prior of checkout.earlier(path)) {
     let had = typeof prior == 'string'
       ? await shaOf({ path, content: prior })
@@ -444,9 +446,39 @@ let carriedBytes = async (
   return await heldBytes(ask, at, path)
 }
 
+// What becomes of a file the app holds as `sha` and the checkout lacks. It is
+// deleted when git held those bytes at that path, or a push from this box sent
+// them there: the source dropped it. Equal bytes sent to another path or app
+// say nothing about this one. Any other file was added on the platform: its
+// text is carried into git, and a file with no text to carry is left in the
+// app. A release from git also leaves a file git never held at that path.
+let lacked = async (
+  ask: Ask,
+  at: Record<string, string>,
+  path: string,
+  sha: string,
+  checkout: Checkout,
+  sent: Sent | undefined,
+  release: boolean,
+): Promise<Merged | 'delete' | 'leave'> => {
+  let known = false
+  for await (let prior of checkout.earlier(path)) {
+    known = true
+    let had = typeof prior == 'string'
+      ? await shaOf({ path, content: prior })
+      : prior.sha
+    if (had == sha) return 'delete'
+  }
+  if (await sent?.to(sha, at, path)) {
+    return release && !known ? 'leave' : 'delete'
+  }
+  let merged = await carried(ask, at, path, sha, '', checkout, sent)
+  return merged?.content ? merged : 'leave'
+}
+
 // Each file the app holds as the platform changed it, merged over the
-// checkout's: one `local` holds with other bytes, or one it lacks that the
-// push would delete.
+// checkout's: one `local` holds with other bytes, or one it lacks. `left` are
+// the files it lacks that stay in the app without being carried.
 let changes = async (
   ask: Ask,
   at: Record<string, string>,
@@ -454,12 +486,16 @@ let changes = async (
   hashes: string[],
   held: Map<string, string>,
   checkout: Checkout,
-  { keep: kept = [], sent }: Pick<PushOptions, 'keep' | 'sent'>,
+  { keep: kept = [], sent, review }: Pick<
+    PushOptions,
+    'keep' | 'sent' | 'review'
+  >,
 ) => {
   let keep = new Set([...local.map((f) => f.path), ...kept])
   let ours = new Map(local.map((f, i) => [f.path, { f, sha: hashes[i] }]))
   let compiled = ours.has(PACKAGE) || held.has(PACKAGE)
   let out: Carried[] = []
+  let left: string[] = []
   let relock = false
   for (let [path, sha] of held) {
     let mine = ours.get(path)
@@ -473,7 +509,25 @@ let changes = async (
       if (bytes) out.push({ ...fileOf(path, bytes), from: sha })
       continue
     }
-    let text = mine && 'content' in mine.f ? mine.f.content : ''
+    if (!mine) {
+      let fate = await lacked(
+        ask,
+        at,
+        path,
+        sha,
+        checkout,
+        sent,
+        review === false,
+      )
+      if (fate == 'leave') left.push(path)
+      else if (fate != 'delete') {
+        if (path == LOCK && compiled && fate.conflict) relock = true
+        else out.push({ path, content: fate.content, from: sha })
+      }
+      continue
+    }
+    if (await sent?.to(sha, at, path)) continue
+    let text = 'content' in mine.f ? mine.f.content : ''
     let merged = await carried(ask, at, path, sha, text, checkout, sent)
     if (path == LOCK && compiled && merged?.conflict) {
       relock = true
@@ -481,7 +535,7 @@ let changes = async (
       out.push({ path, content: merged.content, from: sha })
     }
   }
-  return { carry: out, relock }
+  return { carry: out, left, relock }
 }
 
 // The compiler writes the regenerated lock into its release. Keep those
@@ -680,9 +734,9 @@ let pushing = async (
   opts.progress?.({ phase: 'hash', state: 'start', count: local.length })
   let hashes = await Promise.all(local.map(shaOf))
   let checkout = opts.checkout
-  let { carry, relock } = checkout
+  let { carry, left, relock } = checkout
     ? await changes(ask, staged, local, hashes, held.held, checkout, opts)
-    : { carry: [], relock: false }
+    : { carry: [], left: [], relock: false }
   if (carry.length) {
     await loaded.check?.()
     let written = await checkout?.write?.(carry)
@@ -714,7 +768,11 @@ let pushing = async (
   local = local.filter((f) => !repoFile(f))
   // A retry may find the deletion already staged in its draft.
   relock ||= held.lockRemoved && local.some((f) => f.path == LOCK)
-  let keep = new Set([...local.map((f) => f.path), ...opts.keep ?? []])
+  let keep = new Set([
+    ...local.map((f) => f.path),
+    ...opts.keep ?? [],
+    ...left,
+  ])
   let changed = local.filter((f) =>
     !(relock && f.path == LOCK) && held.held.get(f.path) != shas.get(f.path)
   )
@@ -730,9 +788,7 @@ let pushing = async (
   })
   // Recorded before any is written, so a push that stops part way still
   // knows the bytes it left as its own.
-  await opts.sent?.keep(
-    changed.map((f) => 'content' in f ? f.content : bytesOf(f)),
-  )
+  await opts.sent?.keep(changed, at)
   let done = 0
   for (let batch of batches(changed)) {
     opts.progress?.({
@@ -878,13 +934,15 @@ export let versions = async (
   }
 }
 
+type At = { app?: string; space?: string }
+
 /** What pushes sent, by its sha256: a text, or bytes that are not UTF-8. */
 export type Sent = {
   /** The text a push sent, or nothing. */
   text: (sha: string) => Promise<string | undefined>
-  /** Whether a push sent these bytes, text or not. */
-  has: (sha: string) => Promise<boolean>
-  keep: (sent: (string | Uint8Array<ArrayBuffer>)[]) => Promise<void>
+  /** Whether a push sent these bytes to this path of this app. */
+  to: (sha: string, app: At, path: string) => Promise<boolean>
+  keep: (files: File[], app: At) => Promise<void>
 }
 
 /** How long a sent text is kept since a push last sent it: as long as the
@@ -892,13 +950,24 @@ export type Sent = {
 let SENT_AGE = 30 * 24 * 60 * 60_000
 
 /** The texts any push from this box sent, beside its push bases. A text the
- * app holds that one of them sent is the app's own source, whichever checkout,
- * account or release of main sent it, so no push carries it into git as a
+ * app holds at a path one of them sent it to is the app's own source, whichever
+ * checkout, account or release of main sent it, so no push carries it into git as a
  * change made on the platform: a manual push of uncommitted or unlanded work
  * is not merged back by the next push, nor by the deploy catch-up. A text
  * sent again is kept again, and one not sent for {@link SENT_AGE} is let go. */
 export let sentTexts = (home: string): Sent => {
   let dir = `${home}/push/sent`
+  let exists = (path: string) =>
+    fs.stat(path).then(() => true, (e) => {
+      if (fs.isNotFound(e)) return false
+      throw e
+    })
+  // An empty file beside the bytes, naming where they were sent.
+  let mark = async (sha: string, { space, app }: At, path: string) =>
+    `${dir}/${sha}-${await shaOf({
+      path: '',
+      content: JSON.stringify([space ?? null, app, path]),
+    })}`
   return {
     text: async (sha) => {
       if (!/^[0-9a-f]{64}$/.test(sha)) return
@@ -908,32 +977,22 @@ export let sentTexts = (home: string): Sent => {
         if (!fs.isNotFound(e)) throw e
       }
     },
-    has: async (sha) => {
-      if (!/^[0-9a-f]{64}$/.test(sha)) return false
-      return await fs.stat(`${dir}/${sha}`).then(() => true, (e) => {
-        if (fs.isNotFound(e)) return false
-        throw e
-      })
-    },
-    keep: async (sent) => {
-      if (!sent.length) return
+    to: async (sha, app, path) => await exists(await mark(sha, app, path)),
+    keep: async (files, app) => {
+      if (!files.length) return
       await fs.mkdir(dir, { recursive: true })
-      for (let content of sent) {
-        let path = `${dir}/${
-          typeof content == 'string'
-            ? await shaOf({ path: '', content })
-            : await sha256(content)
-        }`
+      for (let file of files) {
+        let sha = await shaOf(file)
+        let path = `${dir}/${sha}`
         let temporary = await fs.makeTempFile({ dir, prefix: '.sending' })
         try {
-          if (typeof content == 'string') {
-            await fs.writeTextFile(temporary, content)
-          } else await fs.writeFile(temporary, content)
+          await fs.writeFile(temporary, bytesOf(file))
           await fs.rename(temporary, path)
         } catch (e) {
           await fs.remove(temporary)
           throw e
         }
+        await fs.writeTextFile(await mark(sha, app, file.path), '')
       }
       let old = Date.now() - SENT_AGE
       for await (let entry of fs.readDir(dir)) {

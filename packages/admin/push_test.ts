@@ -115,7 +115,9 @@ let platform = (
       return ok('bytes', { base64, offset: a.offset, next_offset: null })
     } else if (a.op == 'read') {
       let f = files.get(String(a.path))
-      if (!f || !('content' in f)) return no(`no file ${a.path}`)
+      if (!f) return no(`no file ${a.path}`)
+      // Bytes that are not text are named by their sha, with no content.
+      if (!('content' in f)) return ok('not text', { sha: await hash(f) })
       return ok(f.content, {
         version: versions.get(app) ?? 0,
         sha: await hash(f),
@@ -1342,4 +1344,87 @@ test('a release over an icon git had replaces it and hands git nothing', async (
   let r = await released(crescent, moth, [crescent])
   equal(r.wrote, [])
   equal(r.writes, [['icon.png']])
+})
+
+// A release from git, on a box whose pushes `sent` files before it, of an app
+// that holds `live` beside the one file git has.
+let releasing = async (
+  live: File[],
+  { before = [], git = {}, review = false }: {
+    before?: { app: string; files: File[] }[]
+    git?: Record<string, string[]>
+    review?: boolean
+  } = {},
+) => {
+  let home = await Deno.makeTempDir()
+  try {
+    let page = file('index.html')
+    let p = platform({
+      app: new Map([page, ...live].map((f) => [f.path, f])),
+    })
+    let sent = sentTexts(home)
+    for (let { app, files } of before) await sent.keep(files, { app })
+    let wrote: string[] = []
+    await push(p.ask, [page], { app: 'app' }, {
+      sent,
+      review,
+      checkout: {
+        earlier: async function* (path) {
+          yield* git[path] ?? []
+        },
+        write: (files) =>
+          Promise.resolve(void wrote.push(...files.map((f) => f.path))),
+      },
+    })
+    return { held: p.held('app'), wrote }
+  } finally {
+    await Deno.remove(home, { recursive: true })
+  }
+}
+
+test('a release carries a file added live whose bytes a push sent to another path or app', async () => {
+  let svg = '<svg/>'
+  let logo = { path: 'art/logo.svg', content: svg }
+  for (
+    let before of [
+      { app: 'app', files: [{ path: 'icon.svg', content: svg }] },
+      { app: 'other', files: [logo] },
+    ]
+  ) {
+    equal(await releasing([logo], { before: [before] }), {
+      held: ['art/logo.svg', 'index.html'],
+      wrote: ['art/logo.svg'],
+    })
+  }
+})
+
+test('a release leaves a live file git never held that it cannot carry', async () => {
+  let unlanded = { path: 'draft.ts', content: 'draft' }
+  let live = [
+    { path: 'model.glb', base64: '/w==' },
+    { path: 'empty.txt', content: '' },
+    unlanded,
+  ]
+  let before = [{ app: 'app', files: [unlanded] }]
+  equal(await releasing(live, { before }), {
+    held: ['draft.ts', 'empty.txt', 'index.html', 'model.glb'],
+    wrote: [],
+  })
+})
+
+test('a file the source dropped is deleted', async () => {
+  let old = { path: 'old.ts', content: 'old' }
+  let gone = { held: ['index.html'], wrote: [] }
+  equal(await releasing([old], { git: { 'old.ts': ['old'] } }), gone)
+  let before = [{ app: 'app', files: [old] }]
+  equal(await releasing([old], { before, review: true }), gone)
+})
+
+test('a release carries a live change whose bytes a push sent to another path', async () => {
+  let live = { path: 'index.html', content: 'shared' }
+  let before = [{ app: 'app', files: [{ path: 'b.html', content: 'shared' }] }]
+  equal(await releasing([live], { before, git: { 'index.html': [] } }), {
+    held: ['index.html'],
+    wrote: ['index.html'],
+  })
 })
