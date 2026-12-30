@@ -61,6 +61,15 @@ let holds = (run: Run, t: string, owner: number) =>
     where: eq(col('entity'), val(owner)),
   })).length > 0
 
+// Whether `t` holds more than `n` rows, reading no further than that.
+let outnumbers = (run: Run, t: string, n: number) =>
+  run(select({
+    cols: [lit(1)],
+    from: table(t),
+    limit: lit(1),
+    offset: lit(n),
+  })).length > 0
+
 // Point entities at an archetype.
 let point = (target: number | null, which: Expr): Stmt => ({
   t: 'update',
@@ -417,13 +426,24 @@ export function backfill(
         where: isNull(col('archetype')),
       })).map((r) => [Number(r.id), []]),
     )
-    if (owners.size) {
-      presence(run, tables(), owners, (c) => ({
-        // A backfill reads each component once, looking up its owner. Without
-        // statistics a join may walk every missing spine for each empty table.
-        joins: [cross(table('entity', 'e'))],
-        where: and(eq(col('id', 'e'), c), isNull(col('archetype', 'e'))),
-      }))
+    // A component holding more rows than there are owners is sought by owner:
+    // one stray entity would otherwise read every row of every component, all
+    // under the write lock. A smaller one is read once, looking up its owner,
+    // since without statistics a join may walk every missing spine for each
+    // empty table.
+    let missing = [...owners.keys()]
+    for (let name of missing.length ? tables() : []) {
+      if (!outnumbers(run, name, missing.length)) {
+        presence(run, [name], owners, (c) => ({
+          joins: [cross(table('entity', 'e'))],
+          where: and(eq(col('id', 'e'), c), isNull(col('archetype', 'e'))),
+        }))
+        continue
+      }
+      for (let i = 0; i < missing.length; i += 2048) {
+        let some = missing.slice(i, i + 2048)
+        presence(run, [name], owners, (c) => ({ where: oneOf(c, some) }))
+      }
     }
     minter(run, driver, cache, ids, counts).assign(owners)
     return counts

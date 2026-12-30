@@ -135,6 +135,7 @@ import { declarations } from './declarations.ts'
 import { ROLES } from './roles.ts'
 export { ROLES } from './roles.ts'
 import { drain } from './drain.ts'
+import { timedPass } from './schema_pass.ts'
 import { lookup, vaultOf } from './vault.ts'
 import type { Command, Ctx } from './run.ts'
 import { roles as serveRoles, type Thread } from '@yaks/threads'
@@ -1080,7 +1081,9 @@ let composed = async (
         // A graph in memory this process already made with this print is a
         // copy of the first: hundreds of statements become a page copy.
         let key = JSON.stringify([print, needs])
-        sql.template ? sql.template(key, pass) : pass()
+        if (sql.template) sql.template(key, pass)
+        else if (sql.file) timedPass(sql, pass, told)
+        else pass()
       },
       effects: (built, disabled) => {
         let step: string | undefined

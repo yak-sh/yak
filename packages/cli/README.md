@@ -858,7 +858,8 @@ the columns a standing table lacks, indexes, full-text tables, filled), records
 the print, and goes on. There is no installing step: a landing that grows the
 vocabulary is on the file the first time a writer with the new code opens it,
 `yak init`'s included. A pass only adds, so a process still running the older
-code keeps its own print and finds nothing to change.
+code keeps its own print and finds nothing to change. A pass of five seconds or
+more is reported as `SlowSchema`, with the statements that took the time.
 
 A local read-only command opens SQLite with `readOnly: true`, records no
 process, tool, call, claim or result, and invokes no write reply. Failed reads
