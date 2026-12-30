@@ -259,8 +259,13 @@ export let handleChannels = (
                 ? await host.directory().role(at, request.person)
                 : null,
             ),
-            at ? linkIn(hostUrl(host.env), at.slug) : undefined,
+            // A text reads no Markdown, and a sign-in link a row would cut
+            // it short: its rows are plain words.
+            at && !TEXTED.has(request.channel)
+              ? linkIn(hostUrl(host.env), at.slug)
+              : undefined,
             operator.appRows,
+            TEXTED.has(request.channel) ? 'plain' : 'markdown',
           ),
         }
       }

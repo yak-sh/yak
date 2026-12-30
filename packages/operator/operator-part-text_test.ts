@@ -139,3 +139,16 @@ test('a short handle written without its # is a part, not a raw block', async ()
   let said = await partsSaid(g, 'A\n```show\n6f1d2c3a00\n```', { person: 'p' })
   assert(!said.includes('```') && said.includes('Pack the tent'), said)
 })
+
+test('a text message gets its rows as plain words', async () => {
+  let said = await partsSaid(
+    g,
+    'A\n```show\n.doc\n```',
+    { person: 'p' },
+    undefined,
+    undefined,
+    'plain',
+  )
+  assert(!/[\\\[\]`]/.test(said), said)
+  assert(said.includes('Pack the tent') && said.includes('Buy fuel'), said)
+})

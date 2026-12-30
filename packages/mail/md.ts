@@ -48,14 +48,20 @@ export type Names = (eid: string) => Named | undefined
 
 let EID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-// Links first (their text may hold anything), then code (which consumes its
+// An escaped character first, then links (their text may hold anything), then code (which consumes its
 // content whole), then the two emphases, then an eid standing as a word of its
 // own, then an address written bare. An underscore inside a word is never
 // emphasis, so `session_token=nango_connect` keeps its underscores, and a bare
 // address is one run of text, so a token in it keeps every character (a
 // base64url `-_x_-` is not emphasis).
 let INLINE =
-  /\[([^\]]*)\]\(([^)\s]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|\*([^*\n]+)\*|(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])|(?<![\w#\/-])([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![\w-])|(https?:\/\/\S+)/giu
+  /(\\[!-\/:-@[-`{-~]|&amp;)|\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|\*([^*\n]+)\*|(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])|(?<![\w#\/-])([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![\w-])|(https?:\/\/\S+)/giu
+
+// A backslash before punctuation says that character as itself, and `&amp;`
+// says `&`: a part drawn as Markdown (@yaks/text) escapes its words so.
+let ESCAPED = /\\([!-\/:-@[-`{-~])|&amp;/g
+let unescaped = (s: string): string =>
+  s.replace(ESCAPED, (_all, char?: string) => char ?? '&')
 
 /** A line of markdown → the tokens it is made of, in order. */
 export let tokens = (line: string): Token[] => {
@@ -63,12 +69,14 @@ export let tokens = (line: string): Token[] => {
   let at = 0
   for (let m of line.matchAll(INLINE)) {
     if (m.index > at) out.push({ kind: 'text', text: line.slice(at, m.index) })
-    if (m[2] != null) out.push({ kind: 'link', text: m[1], href: m[2] })
-    else if (m[3] != null) out.push({ kind: 'code', text: m[3] })
-    else if (m[4] != null) out.push({ kind: 'strong', text: m[4] })
-    else if (m[7] != null) out.push({ kind: 'ref', text: m[7] })
-    else if (m[8] != null) out.push({ kind: 'text', text: m[8] })
-    else out.push({ kind: 'em', text: m[5] ?? m[6] })
+    if (m[1] != null) out.push({ kind: 'text', text: unescaped(m[1]) })
+    else if (m[3] != null) {
+      out.push({ kind: 'link', text: unescaped(m[2]), href: unescaped(m[3]) })
+    } else if (m[4] != null) out.push({ kind: 'code', text: m[4] })
+    else if (m[5] != null) out.push({ kind: 'strong', text: m[5] })
+    else if (m[8] != null) out.push({ kind: 'ref', text: m[8] })
+    else if (m[9] != null) out.push({ kind: 'text', text: m[9] })
+    else out.push({ kind: 'em', text: m[6] ?? m[7] })
     at = m.index + m[0].length
   }
   if (at < line.length) out.push({ kind: 'text', text: line.slice(at) })

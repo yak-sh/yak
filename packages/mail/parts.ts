@@ -12,7 +12,7 @@ import { whole } from '@yaks/query'
 import { parse as asked, windowOf } from '@yaks/query/core'
 import type { Registry } from '@yaks/render'
 import type { Vocab } from '@yaks/vocab'
-import { drawPart, markdown, tree } from '@yaks/text'
+import { drawPart, markdown, type Mode, plain, tree } from '@yaks/text'
 import type { Part as Drawn } from './md.ts'
 
 /** The store a part is read from. */
@@ -59,13 +59,14 @@ let lineOf = (part: Part): string | undefined => {
     : `${part.query}&.limit=${MOST}&*`
 }
 
-// Each part as Markdown, in the order given.
+// Each part as Markdown, or as plain words, in the order given.
 let drawn = async (
   g: Shown,
   found: Part[],
   read?: ReadOpts,
   link?: (eid: string) => string | undefined,
   app?: AppRows,
+  mode: Mode = 'markdown',
 ): Promise<string[]> => {
   type Read = { rows: Bundle[]; vocab?: Vocab }
   let reads = await Promise.all(found.map(async (part): Promise<Read> => {
@@ -98,7 +99,7 @@ let drawn = async (
   }
   return found.map((part, i) => {
     let vocab = reads[i].vocab ?? g.vocab
-    return markdown(
+    return (mode == 'plain' ? plain : markdown)(
       drawPart(
         reg,
         { ...part, view: 'Part' },
@@ -116,18 +117,21 @@ let partsIn = (text: string): Part[] => {
   return found
 }
 
-/** `text` with each part it shows said in words. Nothing is read without a
- * person to read as, and a part nothing answers is the words that name it. */
+/** `text` with each part it shows said in words: as Markdown, or as `plain`
+ * words where nothing reads Markdown, such as a text message. Nothing is read
+ * without a person to read as, and a part nothing answers is the words that
+ * name it. */
 export let partsSaid = async (
   g: Shown,
   text: string,
   read?: ReadOpts,
   link?: (eid: string) => string | undefined,
   app?: AppRows,
+  mode: Mode = 'markdown',
 ): Promise<string> => {
   let found = partsIn(text)
   if (!found.length) return text
-  let said = await drawn(g, found, read, link, app)
+  let said = await drawn(g, found, read, link, app, mode)
   return partsAs(text, (_part, i) => said[i])
 }
 

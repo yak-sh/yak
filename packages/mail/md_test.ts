@@ -128,3 +128,17 @@ test("a show fence is the caller's drawing, or left out", () => {
   )
   assertEquals(html(body), '<p>Before</p>\n<p>After</p>')
 })
+
+test('a part drawn as Markdown reads without its escapes', () => {
+  let part = () =>
+    '- [T\\-643 Add wide@bot\\.yak\\.sh \\[x\\] &amp; \\*y\\* done](https://yaks.app/checks/tasks?item=1)'
+  let body = '```show\nT-643\n```'
+  assertEquals(
+    text(body, undefined, part),
+    '- T-643 Add wide@bot.yak.sh [x] & *y* done (https://yaks.app/checks/tasks?item=1)',
+  )
+  assertEquals(
+    html(body, undefined, part),
+    '<ul><li><a href="https://yaks.app/checks/tasks?item=1">T-643 Add wide@bot.yak.sh [x] &amp; *y* done</a></li></ul>',
+  )
+})
