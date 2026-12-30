@@ -5,7 +5,7 @@ import { outputView } from '@yaks/context'
 import { keepResult } from '@yaks/context/kept-result'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { type Tool, topOf, transcript } from '@yaks/session'
+import { reach, type Tool, topOf } from '@yaks/session'
 import { CallError, runner as toolRunner } from '@yaks/tools'
 import { refuse } from '@yaks/tools/arguments'
 import { caught } from '@yaks/workerd/defects'
@@ -108,7 +108,8 @@ export let offeringOf = ({
             {
               session: occurrence,
               call: asked,
-              entries: () => transcript(g, occurrence),
+              // What a turn's own call is given, never the whole transcript.
+              entries: () => reach(g, occurrence, { call: true, bodies: true }),
             },
           )
           let call = asked.entity.eid

@@ -4,25 +4,48 @@
 // its own cold moment through `session_drop` (./tools.ts) and leaves out the
 // calls and the summarized stretches it answers (plugins/drop).
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import {
-  absent,
-  and,
-  eq,
-  fields,
-  limit,
-  lt,
-  or,
-  order,
-  present,
-} from '@yaks/query'
+import { absent, and, eq, fields, limit, lt, order, present } from '@yaks/query'
 import { ASK, CALL, ENTRY, OUTPUT } from './native.ts'
 import { answered } from './pruning.ts'
 import { kinded, seqOf, sourceOf } from './state.ts'
 import { speaking } from './who.ts'
 
 // What a session that drops may leave out is among its own lines of these
-// kinds (./pruning.ts `answered`).
-let DROPPED = [CALL, 'result', 'tool_progress', 'delivery', 'attention']
+// kinds, each with the properties that choose it (./pruning.ts `answered`).
+let DROPPED: Record<string, string[]> = {
+  [CALL]: [],
+  result: ['result.call'],
+  tool_progress: ['tool_progress.call'],
+  delivery: [],
+  attention: ['attention.worker'],
+}
+
+// The lines of those kinds among `own`, without what they say: a long
+// session's results run to tens of megabytes, more than a Durable Object can
+// hold beside its work (bug 39d70e26). Each kind is a read of its own, since a
+// row brings no component whose selected properties are all empty.
+let droppable = async (g: Graph, own: Parameters<typeof and>[0]) => {
+  let lines = new Map<Eid, Bundle>()
+  for (let [kind, props] of Object.entries(DROPPED)) {
+    if (!g.vocab.comp(kind)) continue
+    let found = await g.read(
+      and(
+        own,
+        absent('archived'),
+        present(kind),
+        fields(`${ENTRY}.seq`, ...props),
+      ),
+    )
+    for (let b of found) {
+      lines.set(b.entity.eid, {
+        ...lines.get(b.entity.eid),
+        ...b,
+        [kind]: b[kind] ?? {},
+      })
+    }
+  }
+  return [...lines.values()]
+}
 
 /** Whether a session drops: `drops` on its own row, else on the persona it
  * wears. Data, so every runner turns it on one way; a host whose personas
@@ -67,11 +90,17 @@ export let leaving = async (
   if (!g.vocab.comp('archived')) return []
   let own = eq(`${ENTRY}.session`, session)
   let marked = g.vocab.comp('droppable')
-    ? await g.read(and(own, present('droppable'), absent('archived')))
+    ? await g.read(
+      and(
+        own,
+        present('droppable'),
+        absent('archived'),
+        fields('entity.eid'),
+      ),
+    )
     : []
-  let kinds = DROPPED.filter((n) => g.vocab.comp(n)).map((n) => present(n))
   let past = before != null && await drops(session)
-    ? answered(await g.read(and(own, absent('archived'), or(...kinds))), before)
+    ? answered(await droppable(g, own), before)
     : []
   return [...new Set([...marked, ...past].map((b) => b.entity.eid))]
 }

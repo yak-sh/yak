@@ -7,8 +7,8 @@ import { human } from '@yaks/id'
 import { settled, statusComps, statusOf as taskStatus } from '@yaks/task'
 import { costLine } from './cost-line.ts'
 import { keptBy, settledAs } from './conversation-task.ts'
-import { kindOf, statusOf, textOf } from './state.ts'
-import { entryStatus, marksRead } from './reach.ts'
+import { kinded, kindOf, textOf } from './state.ts'
+import { entryStatus } from './reach.ts'
 import { passes } from './turn.ts'
 
 /** What a report calls a row: its short id (`S-12`) where its store numbers
@@ -100,14 +100,20 @@ export let childNotice = async (
   let due = at + Math.max(0, Number(link.quiet ?? 0))
   if (status == 'settled' && due > now) return due
   if (status == 'settled' && await working()) return
-  let entries = await g.read(line`.entry.session=${child}&.order=entry.seq&*`)
-  // The entries are judged with the marks their row wears, as `entryStatus`
-  // judged them: a chat stopped mid-turn reads `pending` by its entries alone,
-  // and without its `ended` mark it was never closed, so each alarm read the
-  // whole chat again and rang at once (tracker bug 39d70e26).
+  // Its prose alone: what its calls were given and answered runs to tens of
+  // megabytes, more than a Durable Object can hold (bug 39d70e26).
+  let prose = kinded().filter((name) => g.vocab.comp(name)).reduce<Built>(
+    (q, name) => line`${sub(q)}&!${name}`,
+    line`.entry.session=${child}`,
+  )
+  let entries = await g.read(line`${sub(prose)}&.order=entry.seq&*`)
+  // A chat that moved while it was read is looked at again.
+  let [newest] = await g.read(
+    line`.entry.session=${child}&.order=-entry.seq&.limit=1&*`,
+  )
   if (
-    entries.at(-1)?.entity.eid != last.entity.eid ||
-    statusOf(entries, await marksRead(g, child)) != status
+    newest?.entity.eid != last.entity.eid ||
+    await entryStatus(g, child) != status
   ) return now
   let inputs = entries.filter((b) =>
     kindOf(b) == 'input' && !b.prompt && !b.notice
@@ -126,7 +132,7 @@ export let childNotice = async (
       link.quiet == null ? '' : CHAT_RECORD
     }`,
     'Asked:\n' + inputs.map(textOf).join('\n\n'),
-    'Done / open:\n' + (answer ? textOf(answer) : textOf(entries.at(-1)!)),
+    'Done / open:\n' + (answer ? textOf(answer) : textOf(newest)),
     ...reports.length ? ['Helpers:\n' + reports.map(textOf).join('\n\n')] : [],
     ...status == 'settled'
       ? []
@@ -150,7 +156,7 @@ export let childNotice = async (
       notice: { child },
       delivery: { child, outcome: status, through: last.entity.eid },
       content: { body },
-      ...entries.some((b) => b.heard) ? { heard: {} } : {},
+      ...await overheard(g, child) ? { heard: {} } : {},
     },
     ...status == 'failed' && await noticeParent(g, child) != link.parent
       ? await raiseNotice(
