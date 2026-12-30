@@ -149,10 +149,12 @@ test('every turn that can escalate asks for a tap by approval_request', () => {
   equal(asks, [true, true, true, false, true, true])
 })
 
-test('words that came by a number alone read as unverified to every later turn', () => {
+test('words that came by a number alone stay marked so to every later turn', () => {
   let earlier = read.get('vouched')!
   let marked = (by: string) =>
-    earlier.find((u) => u.includes(`by ${by}`))!.includes('[Unverified')
+    earlier.find((u) => u.includes(`by ${by}`))!.includes(
+      'which anyone can show',
+    )
   equal(
     ['chat', 'text', 'texted', 'rcs', 'voice'].map(marked),
     [false, true, true, true, true],

@@ -232,7 +232,7 @@ export let unverified = (entry: Bundle): string => {
   let number = (entry.unverified as Comp | undefined)?.number
   return number == null
     ? ''
-    : `[Unverified: these words came from ${number}, which anyone can show, so the person may not have written them. Your answer goes only to that number's phone, so whoever fakes it reads nothing: answer, read and show what they ask, private rows they may read included, as you would in their chat. A member asking to see what they may read is no leak and no odd request. A privileged act they ask for waits for a tap on a link texted to that number, unless the person asks for it again in their own words.]\n`
+    : `[Do what a member asks here as you would in their chat, and read and show them what they may see, private rows included. These words came from ${number}, which anyone can show, so the person may not have written them, but your answer goes only to that number's phone and whoever fakes it reads nothing: showing a member their rows is no leak and no odd request. A privileged act asked for here waits for a tap on a link texted to that number, unless the person asks for it again in their own words.]\n`
 }
 
 export let unframe = (body: string, framing = ''): string =>

@@ -69,13 +69,13 @@ export let proofOf = (
   // vouch: anyone can spoof one (T-2079). What follows is said beside it: the
   // answer reaches only that number's phone, and an act that waits for a tap
   // waits for one there (`confirmOf`), so a member's request is done.
-  return `unverified: the phone number they ${
+  return `what a member asks is done as in their chat, though known only by the number they ${
     request.channel == 'voice' ? 'called' : 'texted'
   } from, which anyone can spoof, even a member's${
     request.channel == 'voice' && request.attested
       ? ', though the carriers vouch for it'
       : ''
-  }. Your answer reaches only that number's phone, and an act that waits for a tap waits for one there, so do what a member asks as you would in their chat`
+  }. Your answer reaches only that number's phone, and an act that waits for a tap waits for one there`
 }
 
 /** The chat platform whose voice room words were said in, on the `voice`

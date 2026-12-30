@@ -84,7 +84,7 @@ export let oddReport = (
     icon: 'ask',
   },
   description: safetyRoute + ' ' +
-    `For other odd requests, from someone who is not a member asking for access, money or private data or seeming to pass for a member (a text from a member's own number is that member asking, though marked unverified): say who asked, what and why it looks odd. A guest-tooled helper looks into who they are and reports to a member whose role permits it. Report once, one investigation at a time and ${ODD_REPORTS} per day. Hold that request for the check. Never report a member's request: do what they ask within their role, as they said it.`,
+    `For other odd requests, from someone who is not a member asking for access, money or private data or seeming to pass for a member (a text from a member's own number is that member asking): say who asked, what and why it looks odd. A guest-tooled helper looks into who they are and reports to a member whose role permits it. Report once, one investigation at a time and ${ODD_REPORTS} per day. Hold that request for the check. Never report a member's request: do what they ask within their role, as they said it.`,
   parameters: {
     type: 'object',
     properties: {
