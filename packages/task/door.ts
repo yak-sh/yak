@@ -16,7 +16,7 @@ import {
   type TaskPaths,
   tasksView,
 } from './page.ts'
-import { type TaskGroup, taskItem } from './rows.ts'
+import { docItem, type TaskGroup, taskItem } from './rows.ts'
 
 /** What a host puts in its frame. */
 export type TasksDrawn = {
@@ -96,7 +96,8 @@ export let tasksAt = async (
     })
   }
   let found = await host.detail(item)
-  let shown = found && taskItem(found.row, host.person)
+  let shown = found &&
+    (taskItem(found.row, host.person) ?? docItem(found.row))
   if (!found || !shown) return host.missing()
   let { title } = shown
   let content = taskDetail(host.paths, found.row, shown, found)

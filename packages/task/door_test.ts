@@ -72,3 +72,14 @@ test('someone who may add no task has no form to post', async () => {
   let { ask } = host({ add: undefined })
   equal((await ask('', { id: mint(), title: 'Buy flour' })).status, 404)
 })
+
+test('an entity that is no work opens by its link, as its title and body', async () => {
+  let note = {
+    entity: { eid: mint() },
+    doc: { title: 'Oven notes', body: 'It runs hot.' },
+  }
+  let { ask } = host({ detail: () => Promise.resolve({ row: note }) })
+  let item = `?item=${note.entity.eid}`
+  equal((await ask(item)).body, 'Oven notes')
+  equal((await ask(item + '&popup')).body.includes('It runs hot.'), true)
+})

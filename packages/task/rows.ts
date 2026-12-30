@@ -21,7 +21,14 @@ export type TaskGroup = {
 export type TaskItem = {
   eid: string
   title: string
-  kind: 'task' | 'goal' | 'decision' | 'memory' | 'message' | 'comment'
+  kind:
+    | 'task'
+    | 'goal'
+    | 'decision'
+    | 'memory'
+    | 'message'
+    | 'comment'
+    | 'doc'
   state?: string
   domains?: string[]
   needs?: boolean
@@ -82,6 +89,16 @@ export let taskItem = (row: Bundle, person: string): TaskItem | undefined => {
     needs,
     ...(proposed ? { proposed } : {}),
   }
+}
+
+/** What a row that is no work reads as where its own link opens it (a part
+ * said in words links any entity): its title alone. A question is only ever
+ * what `taskItem` makes of it. */
+export let docItem = (row: Bundle): TaskItem | undefined => {
+  let title = taskWord(taskPart(row, 'doc')?.title)
+  return row.decision || !title
+    ? undefined
+    : { eid: row.entity.eid, title, kind: 'doc' }
 }
 
 /** Tasks under the group each is filed in, in the groups' order, then the rest
