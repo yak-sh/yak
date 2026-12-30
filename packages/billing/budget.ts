@@ -235,7 +235,7 @@ export let budgetLines = (b: SpaceBudget): string[] => [
   ...b.compute
     ? [
       `compute  ${b.compute.used} / ${b.compute.seconds} seconds this month`,
-      `machine  ${b.compute.coder ? 'standard-4' : 'standard-2'}, ${
+      `machine  ${b.compute.coder ? 'standard-4' : 'standard-3'}, ${
         b.compute.awake ?? 'plan default'
       } awake, ${b.compute.command ?? 240} seconds per command`,
     ]

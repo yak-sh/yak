@@ -70,9 +70,10 @@
           "type": "string",
           "enum": [
             "standard-2",
+            "standard-3",
             "standard-4"
           ],
-          "description": "size of new linked sandboxes, with --compute"
+          "description": "size of new linked sandboxes, with --compute: standard-3, or standard-4 for coders. standard-2 now means standard-3"
         },
         "as": {
           "type": "string",

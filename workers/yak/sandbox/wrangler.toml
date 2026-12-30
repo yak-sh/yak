@@ -71,12 +71,13 @@ new_sqlite_classes = ["Coder"]
 # Dockerfile's hash (base.ts); ../sandbox_test.ts checks its SDK against
 # ../package.json. A Worker deploy builds no sandbox image.
 #
-# `standard-2` — 1 vCPU, 6 GiB, 12 GB of disk — is chosen for rustc: `lite`'s
-# sixteenth of a core would spend the whole ten-minute budget (../sandbox.ts
-# BUDGET) on one crate, and the image plus a `target/` directory does not fit
-# in `lite`'s 2 GB (an image may be as large as the instance's disk). At
-# Cloudflare's rates that is about $0.000035 a second, so a build that spends
-# its whole budget costs about two cents.
+# `standard-3` — 2 vCPU, 8 GiB, 16 GB of disk — is chosen for its disk, which
+# the image and a person's kept files share. The image unpacks to 4.9 GB, and
+# on `standard-2`'s 12 GB a 7.4 GB archive (@yaks/sandbox/recovery) no longer
+# restored. Weigh a larger image against the archives people already have. At
+# Cloudflare's rates it is at most about $0.00006 a second, so a build that
+# spends its whole ten-minute budget (../sandbox.ts BUDGET) costs under four
+# cents.
 #
 # `max_instances` bounds what can be running at once. Linked machines share at
 # most five of them (@yaks/platform/plans `MACHINES_AWAKE`), so five are always
@@ -89,7 +90,7 @@ new_sqlite_classes = ["Coder"]
 [[containers]]
 class_name = "Workbench"
 image = "registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/yak-sandbox:base-08603aebbe811132"
-instance_type = "standard-2"
+instance_type = "standard-3"
 max_instances = 10
 
 # A linked machine's coders run in a container of their own size, from an image
@@ -148,7 +149,7 @@ new_sqlite_classes = ["Coder"]
 [[env.staging.containers]]
 class_name = "Workbench"
 image = "registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/yak-sandbox:base-08603aebbe811132"
-instance_type = "standard-2"
+instance_type = "standard-3"
 max_instances = 10
 
 [[env.staging.containers]]

@@ -744,9 +744,8 @@ test('the deploy names the container, and the image is the SDK version', () => {
   ])
   let [box] = conf.containers
   assert(box.image.startsWith('registry.cloudflare.com/'))
-  // rustc on a sixteenth of a core would spend the whole budget on one crate,
-  // and the image does not fit in `lite`'s disk.
-  assertEquals(box.instance_type, 'standard-2')
+  // The image and a person's kept files share its disk.
+  assertEquals(box.instance_type, 'standard-3')
 
   // The migration that creates each, and the kernel's binding it is reached
   // through.

@@ -127,8 +127,11 @@ let compute = (form: FormData): Compute | null | undefined => {
   let seconds = Number(given)
   let awake = Number(form.get('awake') ?? 0),
     command = Number(form.get('command') ?? 0)
-  let image = form.get('image') ?? 'standard-2'
-  if (image != 'standard-2' && image != 'standard-4') return undefined
+  // `standard-2` is what the ordinary size was called before it grew.
+  let image = String(form.get('image') ?? 'standard-3')
+  if (!['standard-2', 'standard-3', 'standard-4'].includes(image)) {
+    return undefined
+  }
   let coder = image == 'standard-4'
   if (
     !Number.isSafeInteger(seconds) || !Number.isSafeInteger(awake) ||
@@ -184,7 +187,7 @@ export let budgetDoor = async (
       return json(
         400,
         'bad_compute',
-        'give monthly compute seconds, an optional awake count and command seconds (up to 3600), and standard-2 or standard-4',
+        'give monthly compute seconds, an optional awake count and command seconds (up to 3600), and standard-3 or standard-4',
       )
     }
     await write(space)({ compute_allowance: given })

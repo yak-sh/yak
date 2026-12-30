@@ -1026,7 +1026,7 @@ yak admin faces ada/family --untagged
   `budget <space> --compute <seconds|plan>` sets or clears a space’s monthly
   compute allowance. With `--compute`, specify `--awake` for linked sandbox
   concurrency, `--command` for the command timeout in seconds, and `--image`
-  (`standard-2` or `standard-4`) for new linked sandboxes. Read usage and the
+  (`standard-3` or `standard-4`) for new linked sandboxes. Read usage and the
   override with `budget <space>`.
 
 - `refund <space> <dollars> <why>` takes dollars off what a space's models and
