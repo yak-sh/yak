@@ -99,6 +99,16 @@ export let breaks = (hits: Hit[]): number => new Set(hits.map(same)).size
 let often = (fold: Seen[]) =>
   fold.reduce((n, s) => n + (broke(s.hit).hits ?? 1), 0)
 
+// Where a line says a break happened: its place, and for one a transcript
+// keeps, the conversation it stopped.
+let place = (hit: Hit) => {
+  let session = hit.tracked ? undefined : hit.entry?.session
+  // An app may declare an `entry` of its own, whose `session` is anything.
+  let held = typeof session == 'string' && session
+  return [where(hit), held && `session ${short(held)}`]
+    .filter(Boolean).join(' in ')
+}
+
 // One line a break: the newest occurrence's id and moment, the facet, the
 // deploy, the place to open and the message, then how often it happened. An
 // item written before exceptions carried their own request still reads: its
@@ -112,7 +122,7 @@ export let line = (fold: Seen[]): string => {
   let first = broke(fold.at(-1)!.hit).at
   return `- ${idOf(hit)} ${e.at ?? ''} ${
     hit.exception ? 'exception' : 'error'
-  } ${[app.slug, served(hit)].filter(Boolean).join(' ')}: ${where(hit)} — ${
+  } ${[app.slug, served(hit)].filter(Boolean).join(' ')}: ${place(hit)} — ${
     said(hit)
   }${e.file ? ` (file: ${JSON.stringify(e.file)})` : ''}${
     times > 1 ? ` (${times} times${first ? ` since ${first}` : ''})` : ''

@@ -26,7 +26,17 @@ export type Hit = {
   content?: { body?: string }
   exception?: Broke
   error?: Broke
+  // The conversation whose transcript holds it, where an app's store does.
+  entry?: { session?: string }
 }
+/** A row an app's own store keeps, in the shape a line reads. A transcript's
+ * failure carries no time of its own, so it is dated by when it was written. */
+export let storedHit = (kind: 'exception' | 'error', row: Bundle): Hit => {
+  let hit = { kind, ...row } as unknown as Hit
+  let at = (row.created as { at?: string } | undefined)?.at
+  return at && !hit[kind]?.at ? { ...hit, [kind]: { ...hit[kind], at } } : hit
+}
+
 // A tracker occurrence in the shape a line and an archive read.
 export let trackedHit = (row: Bundle): Hit => {
   let error = row.error as Record<string, unknown>

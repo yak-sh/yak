@@ -1665,7 +1665,7 @@ export let runtime = <
         error: {
           type: 'string',
           description:
-            'The id of the app error this is about, as app_errors lists it (#13dea90f50).',
+            'The id of the app error this is about, as app_errors lists it (#13dea90f50). Give its app too.',
         },
         thread: {
           type: 'string',
@@ -1685,15 +1685,16 @@ export let runtime = <
           space,
           (await inSpace(ctx, { space: space.slug })).who,
           word,
+          typeof args.app == 'string' ? args.app.split('/').at(-1) : undefined,
         )
         : undefined
       if (word && !about) {
         throw refuse(
           'missing',
           refusalWords(
-            `no error ${word} in ${space.slug}; give an id `,
+            `no error ${word} in ${space.slug}; give its app and an id `,
             commandRef('app_errors'),
-            ` lists, or none`,
+            ` lists there, or none`,
           ),
         )
       }
@@ -1736,7 +1737,10 @@ export let runtime = <
           waiting: 'operator',
           space: space.slug,
           ...typeof args.app == 'string' ? { app: args.app } : {},
-          ...about ? { scope: space.eid, occurrence: about.occurrence } : {},
+          ...about?.occurrence
+            ? { scope: space.eid, occurrence: about.occurrence }
+            : {},
+          ...about?.stored ? { stored: about.stored } : {},
         },
         about
           ? { fault: about.fault, at: about.at, commit: about.commit, ...made }

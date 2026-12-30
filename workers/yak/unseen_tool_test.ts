@@ -2,7 +2,7 @@
 // stored report left empty.
 import { sendAsked } from '@yaks/operator/operator-send'
 import { test } from '@yaks/testing'
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
 import { appStore } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -371,8 +371,10 @@ test('app_errors shows a session error from its content', async () => {
   )
   assertStringIncludes(
     listed.text,
-    'http_400 — OpenRouter speech request failed (400)',
+    'http_400 in session #session1 — OpenRouter speech request failed (400)',
   )
+  // The row has no time of its own, so its line says when it was written.
+  assertMatch(listed.text, /^- #\S+ \d{4}-\d{2}-\d{2}T\S+ error cookbook/)
 })
 
 // An app past the rows it may write keeps the platform's `notified` stamp

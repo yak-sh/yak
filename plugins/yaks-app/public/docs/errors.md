@@ -281,8 +281,10 @@ and HTTP server errors still report.
 
 `app_errors` reads these occurrences. Reports from before the tracker keep their
 existing ids and archive arguments; the tool translates those ids through their
-original app store. No letter goes out for each error: the space's Operator
-hears of it as it happens (below).
+original app store. It also lists the failures the app's own sessions keep in
+their transcripts, dated by when they were written and naming the session. No
+letter goes out for each error: the space's Operator hears of it as it happens
+(below).
 
 The tracker starts the space's Operator on each distinct error in a release. A
 failed handoff retries automatically. The Operator uses the space's model budget

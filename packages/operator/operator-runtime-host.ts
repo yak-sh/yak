@@ -421,10 +421,8 @@ export type Host<
     space: Space,
     who: import('@yaks/platform/caller').Who,
     word: string,
-  ) => Promise<
-    | { occurrence: string; fault: string; at?: string; commit: string | null }
-    | undefined
-  >
+    app?: string,
+  ) => Promise<import('@yaks/tracker/app-breaks').Named | undefined>
   meta: (env: Env) => Meta
   needed: (
     name: string,

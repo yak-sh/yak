@@ -19,7 +19,9 @@ import { platformBug } from './operator-lent.ts'
 import { letterEid } from '@yaks/feedback/support'
 import { subjects } from '@yaks/mail'
 import { line } from '@yaks/query'
-import { KERNEL } from '@yaks/store/meta'
+import { KERNEL, metaOf } from '@yaks/store/meta'
+import { short } from '@yaks/id'
+import { appStore } from './directory.ts'
 import { meta } from './speaks.ts'
 
 let platform = (secret: string, vars: Partial<Env> = {}) =>
@@ -123,6 +125,52 @@ test('a report about an answered worker 5xx joins the app-specific platform grou
   assertEquals((report.error as { message: string }).message, text)
   assertEquals(faultOf(report), faultOf(copy))
   assertEquals(tags(report).occurrence, tags(copy).occurrence)
+})
+
+test("platform_bug takes the id of a failure the app's own store keeps", async () => {
+  await using p = platform('unseen-secret')
+  let { env } = p
+  let { dir, space, app } = await seeded(env)
+  let session = crypto.randomUUID()
+  let value = 'unknown prop: .native (closest declared: .notice)'
+  await metaOf(appStore(env.STORE, space, app)).apply([
+    { entity: { eid: session }, session: { id: session } },
+    {
+      entity: { eid: '$fault' },
+      entry: { session, seq: 1 },
+      exception: { type: 'Unknown', value },
+      content: { body: `Unknown: ${value}` },
+    },
+  ], KERNEL)
+  let ctx = { env, dir, person: ADA }
+  let listed = await call(ctx, 'app_errors', { space: 'ada', app: 'cookbook' })
+  let [, id, at] = listed.text.split(' ')
+  assertEquals(listed.text.includes(`: session ${short(session)} — `), true)
+  let sent: Bundle[] = []
+  let send = env.ERRORS!.send.bind(env.ERRORS)
+  env.ERRORS = { send: (rows) => (sent.push(...rows), send(rows)) }
+  let report = async (args: Record<string, unknown>) =>
+    await within(
+      { ...env, CF_VERSION_METADATA: { id: crypto.randomUUID() } },
+      {},
+      () =>
+        platformBug(ctx, space).run(
+          {
+            text: 'A session read a name its store lacks.',
+            error: id,
+            ...args,
+          },
+          {} as never,
+        ),
+      { now: Date.now, after: () => () => {} },
+    )
+  await report({ app: 'ada/cookbook' })
+  let row = sent.find((r) => r.error)!
+  assertEquals((row.error as { at: string }).at, at)
+  assertEquals(short(tags(row).stored), id)
+  assertEquals(tags(row).occurrence, undefined)
+  assertEquals(faultOf(row), ':unknown: unknown prop: .#')
+  await assertRejects(() => report({ app: 'elsewhere' }))
 })
 
 test('platform_bug opens a support thread its answer comes back to', async () => {

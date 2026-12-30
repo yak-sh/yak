@@ -3,7 +3,7 @@ import type { Bundle } from '@yaks/graph'
 import { type Clock, within } from '@yaks/fp'
 import { type Line, line as ql, sub } from '@yaks/query'
 import { refuse } from '@yaks/tools/arguments'
-import { type Hit, same, trackedHit } from './app-hit.ts'
+import { type Hit, same, storedHit, trackedHit } from './app-hit.ts'
 import { byId, closing, past, type Seen } from './unseen.ts'
 
 type App = {
@@ -28,6 +28,30 @@ export type Door = {
  * holds every break since, answers in tens of milliseconds. */
 export let STORE_PATIENCE: number = 1_500
 
+/** The open failures an app's own store keeps, unseen only unless `all`.
+ * Published ids still name pre-tracker rows there. New reports never write
+ * there; this translation preserves old handles. The app's own sessions write
+ * their errors there too, as transcript entries. A failed command's answer
+ * (@yaks/effects invocation.ts) also carries `exception`, beside its `output`:
+ * that is the call's result, and the tracker occurrence its worker break filed
+ * is the one report of it. */
+export let storedIn = async (
+  at: Pick<Door, 'query'>,
+  all = false,
+): Promise<Hit[]> => {
+  let seen = all ? ql`` : ql`&!notified`
+  let found = await Promise.all(
+    (['exception', 'error'] as const).map(async (facet) =>
+      (await at.query(
+        ql`.${facet}&!output&?doc&?content&?created&?entry&!archived${
+          sub(seen)
+        }`,
+      )).map((row) => storedHit(facet, row))
+    ),
+  )
+  return found.flat()
+}
+
 // Open tracker occurrences, plus the translation for pre-tracker published
 // ids. Unseen only unless `all`; all independent doors are read together.
 // With `late`, the app's own store is waited on for {@link STORE_PATIENCE}
@@ -46,21 +70,7 @@ export let openIn = async (
 ): Promise<Hit[]> => {
   // A trashed store is dormant; its errors return with the app on restore.
   if (app.trashed || space.trashed) return []
-  let seen = all ? ql`` : ql`&!notified`
-  // Published ids still name pre-tracker rows in their original app store.
-  // New reports never write there; this translation preserves old handles.
-  // The app's own sessions write their errors there too, as transcript
-  // entries. A failed command's answer (@yaks/effects invocation.ts) also
-  // carries `exception`, beside its `output`: that is the call's result, and
-  // the tracker occurrence its worker break filed is the one report of it.
-  let own = Promise.all(
-    ['exception', 'error'].map(async (facet) =>
-      (await at.query(
-        ql`.${facet}&!output&?doc&?content&!archived${sub(seen)}`,
-      ))
-        .map((b) => ({ kind: facet, ...b }) as unknown as Hit)
-    ),
-  ).then((found) => found.flat())
+  let own = storedIn(at, all)
   let kept = late
     ? within(own, STORE_PATIENCE, clock).then((rows) => {
       if (rows) return rows

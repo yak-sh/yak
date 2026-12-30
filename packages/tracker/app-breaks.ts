@@ -10,7 +10,7 @@
 // never SQL; the apps of a space come from the directory part. The same
 // rows are the `app_errors` answer, one line each.
 import { previewTags, repair, shownVersion } from './app-recovery.ts'
-import { broke, type Hit, trackedHit } from './app-hit.ts'
+import { broke, type Hit, said, trackedHit, where } from './app-hit.ts'
 import {
   type Failure,
   mirrorFault,
@@ -22,12 +22,14 @@ import {
   archive as archiveHits,
   offered,
   openIn as open,
+  storedIn,
 } from './app-errors.ts'
 import type { Line } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { addressId } from '@yaks/id'
 import type { Door } from '@yaks/durable-object/door'
 import { Pending } from '@yaks/api/log'
+import { faultKey } from './fault.ts'
 import { faultOf, queue } from './report.ts'
 import type { Send, SpaceTracker, Tracking } from './space-tracker.ts'
 
@@ -117,6 +119,17 @@ export type BreaksHost<
   reopen: (env: E, space: S, app: A) => Promise<unknown>
 }
 
+/** A listed failure a report is about, and the fault it files under. */
+export type Named = {
+  /** its occurrence in the space's tracker, where that holds it */
+  occurrence?: string
+  /** its row in the app's own store, where that holds it instead */
+  stored?: string
+  fault: string
+  at?: string
+  commit: string | null
+}
+
 /** An app's breaks as one host reports, reads and says them. */
 export type Breaks<
   E extends Watched,
@@ -125,15 +138,13 @@ export type Breaks<
   W extends Who,
 > = {
   serving: (env: E, space: S, app: A) => Promise<number | null>
-  platformFault: (env: E, space: S, who: W, word: string) => Promise<
-    | {
-      occurrence: string
-      fault: string
-      at?: string
-      commit: string | null
-    }
-    | undefined
-  >
+  platformFault: (
+    env: E,
+    space: S,
+    who: W,
+    word: string,
+    app?: string,
+  ) => Promise<Named | undefined>
   noted: (
     failure: Failure,
     at: Omit<ReportAt, 'space' | 'app'> & { env: E; space: S; app: A },
@@ -240,23 +251,20 @@ export let appBreaks = <
     }
   }
 
-  /** The occurrence in a space's tracker a word names (its handle as its line
-   * says it, or its eid), and the fault its platform copy ({@link
-   * seenByPlatform}) groups by there: what a report about the same failure
-   * files under to join that bug. Undefined where the word names nothing. */
+  /** The failure a word names (its handle as its `app_errors` line says it, or
+   * its eid), and the fault a report about it files under. One in the space's
+   * tracker answers the fault its platform copy ({@link seenByPlatform}) groups
+   * by, so the report joins that bug. `app_errors` also lists what the app's
+   * own store keeps ({@link storedIn}), so where the tracker has no such
+   * occurrence the store of `app`, a slug, is asked. Undefined where the word
+   * names nothing. */
   let platformFault = async (
     env: E,
     space: S,
     who: W,
     word: string,
-  ): Promise<
-    {
-      occurrence: string
-      fault: string
-      at?: string
-      commit: string | null
-    } | undefined
-  > => {
+    app?: string,
+  ): Promise<Named | undefined> => {
     // A tracked occurrence answers only to its eid or its handle ({@link
     // names}), both the start of its eid, so the tracker is asked for those
     // eids alone.
@@ -264,19 +272,38 @@ export let appBreaks = <
     if (!/^[0-9a-f]{6,64}$/i.test(hex)) return undefined
     let rows = await errorsIn(env, space, who).starting(hex)
     let row = rows.find((r) => names(word, trackedHit(r)))
-    if (!row) return undefined
+    if (!row) return await storedFault(env, space, who, word, app)
     let { tags = {}, at, commit } = row.error as {
       tags?: Record<string, string>
       at?: string
       commit?: string
     }
     let { message } = broke(trackedHit(row))
-    let app = (row.during as { app?: string } | undefined)?.app
+    let broken = (row.during as { app?: string } | undefined)?.app
     return {
       occurrence: row.entity.eid,
-      fault: mirrorFault(message ?? '', tags, app) ?? faultOf(row),
+      fault: mirrorFault(message ?? '', tags, broken) ?? faultOf(row),
       at,
       commit: commit ?? null,
+    }
+  }
+
+  let storedFault = async (
+    env: E,
+    space: S,
+    who: W,
+    word: string,
+    slug?: string,
+  ): Promise<Named | undefined> => {
+    let app = slug ? await dirOf(env).app(space, slug) : null
+    if (!app || app.trashed || space.trashed) return undefined
+    let hit = (await storedIn(graphAt(env, space, app, who), true))
+      .find((h) => names(word, h))
+    return hit && {
+      stored: hit.entity.eid,
+      fault: faultKey('', said(hit) || where(hit)),
+      at: broke(hit).at,
+      commit: null,
     }
   }
 
