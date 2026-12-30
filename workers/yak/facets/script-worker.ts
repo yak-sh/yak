@@ -56,6 +56,31 @@ export let agentEnv = (env: Env): Env => {
   }
 }
 
+// Record that a script's attempt is about to do what may change state: in its
+// space's store for an Operator's, else in the object that outlasts it. It
+// throws where another attempt has taken the call up.
+let recorded = async (env: Env, attempt: ScriptAttempt, what: string) => {
+  if (!attempt.space) {
+    let objects = env.OUTLAST!
+    return await objects.get(objects.idFromName(homeOf(attempt.object)))
+      .effect(attempt.id)
+  }
+  let [{ builderOf }, { graphOver }, { changing, marking }] = await Promise.all(
+    [
+      import('../build-door.ts'),
+      import('@yaks/operator/operator-graph'),
+      import('@yaks/code-mode/script-runs'),
+    ],
+  )
+  marking(attempt.object, what)
+  await changing(
+    { store: graphOver(builderOf(env, attempt.space)), by: attempt.space },
+    attempt.object,
+    attempt.id,
+    env.CLOCK?.now() ?? Date.now(),
+  )
+}
+
 export let scriptClasses = (): Record<string, Deferred> => ({
   ScriptOutbound: entered(WorkerEntrypoint, ['fetch'], async (ctx, env) => {
     let { scriptOutbound } = await import('../outbound.ts')
@@ -63,31 +88,10 @@ export let scriptClasses = (): Record<string, Deferred> => ({
       (ctx as { props: { caller?: Caller; attempt?: ScriptAttempt } }).props
     return {
       fetch: async (req: Request) => {
-        // An Operator's script is recorded in its space's store, and a read
-        // changes nothing there; any other in the object that outlasts it.
-        if (attempt?.space) {
-          if (!readable(req)) {
-            let [{ builderOf }, { graphOver }, { changing }] = await Promise
-              .all([
-                import('../build-door.ts'),
-                import('@yaks/operator/operator-graph'),
-                import('@yaks/code-mode/script-runs'),
-              ])
-            await changing(
-              {
-                store: graphOver(builderOf(env, attempt.space)),
-                by: attempt.space,
-              },
-              attempt.object,
-              attempt.id,
-              env.CLOCK?.now() ?? Date.now(),
-            )
-          }
-        } else if (attempt) {
-          let objects = env.OUTLAST!
-          await objects.get(objects.idFromName(homeOf(attempt.object))).effect(
-            attempt.id,
-          )
+        // A read changes nothing in an Operator's own record; the object that
+        // outlasts a script records every request.
+        if (attempt && !(attempt.space && readable(req))) {
+          await recorded(env, attempt, `fetch ${req.method}`)
         }
         return scriptOutbound(req, env, caller)
       },
@@ -95,8 +99,16 @@ export let scriptClasses = (): Record<string, Deferred> => ({
   }),
   ScriptBrowser: entered(WorkerEntrypoint, ['fetch'], async (ctx, env) => {
     let { scriptBrowserDoor } = await import('../script-browser.ts')
-    let { scope } = (ctx as { props: { scope: string } }).props
-    return { fetch: scriptBrowserDoor(env, scope) }
+    let { scope, attempt } =
+      (ctx as { props: { scope: string; attempt?: ScriptAttempt } }).props
+    let door = scriptBrowserDoor(env, scope)
+    let marked: Promise<void> | undefined
+    return {
+      fetch: async (req: Request) => {
+        if (attempt) await (marked ??= recorded(env, attempt, 'browser'))
+        return await door(req)
+      },
+    }
   }),
   ScriptTail: entered(WorkerEntrypoint, ['tail'], async (ctx, env) => {
     let { settleScript } = await import('../script-spend.ts')

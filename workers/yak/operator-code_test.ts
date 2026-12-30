@@ -10,6 +10,7 @@ import { evaluate } from '../../packages/code-mode/testing.ts'
 import { preparedPlatform as platform } from './testing.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
 import { directoryOf } from './directory.ts'
+import type { Env } from './env.ts'
 import { callable, operatorMemory, operatorModel } from '@yaks/operator/testing'
 import { operating } from './operator-lent.ts'
 import { drain } from '@yaks/operator/operator-drain'
@@ -90,7 +91,8 @@ await receive(store, {
   person: owner,
   channel: 'chat',
 }, 'Create an app and write its first note.')
-await drain(store)
+// Until its work is done: a slice of the clock ends a slow machine's turn early.
+await drain(store, Infinity)
 let root = rootOf(space.eid, owner)
 let [fork] = await store.g.read(line`.spawned.parent=${root}`)
 let calls = await store.g.read(line`.call.to=${toolEid('code_mode')} &*`)
@@ -212,7 +214,7 @@ await receive(halted, {
   person: owner,
   channel: 'chat',
 }, 'Write five notes.')
-await drain(halted)
+await drain(halted, Infinity)
 await scriptEnd
 let cut = await interruptedCall()
 
@@ -223,7 +225,8 @@ test('a stop between two writes of a script leaves the rest unwritten', () => {
 
 // A restart under a script: its first nested call answers and nothing after
 // it does, and the next incarnation of the Operator's object finds the call.
-let restarted = async (script: string) => {
+let lent = env
+let restarted = async (script: string, env: Env = lent) => {
   let first = operatorMemory()
   let reached = false
   let left = Promise.withResolvers<never>()
@@ -257,23 +260,37 @@ let restarted = async (script: string) => {
     person: owner,
     channel: 'chat',
   }, 'Look at the bulk app.')
-  void drain(first)
+  void drain(first, Infinity)
   await until(() => reached)
   let next = operatorMemory(first.storage)
   spacedAt(next, space.eid)
   let runs = 0
   let counted: Evaluate = (...args) => (runs++, evaluate(...args))
   handleChannels(operating(next, { ...env, CODE_MODE: counted }, asks()), env)
-  await drain(next)
+  await drain(next, Infinity)
   let [asked] = await next.g.read(
     line`.call.to=${toolEid('code_mode')}&.entry&*`,
   )
   return { runs, heard: heard.join(), asked, left }
 }
-let looked = await restarted(`
+// Its first call reads a history, and it is given a browser for a word it only
+// searches for, never launching one.
+let looked = await restarted(
+  `
+  let past = await tools.yaks.app_files({app:'bulk',op:'history',path:'vocab.json'});
   await tools.yaks.app_files({app:'bulk',path:'vocab.json'});
-  return 'looked ' + (await tools.yaks.graph_query({q:'.bulk_note'})).content.length;
-`)
+  let named = /browser/.test(JSON.stringify(past));
+  return 'looked ' + (await tools.yaks.graph_query({q:'.bulk_note'})).content.length + ' ' + named;
+`,
+  {
+    ...env,
+    BROWSER_SESSION: { fetch: () => Promise.reject(new Error('launched')) },
+    SESSION_SECRET: 'a secret',
+    ASSETS: {
+      fetch: () => Promise.resolve(new Response('export default {}')),
+    },
+  } as unknown as Env,
+)
 let noted = await restarted(`
   await tools.yaks.graph_apply({app:'bulk',bundles:[{bulk_note:{body:'once'}}]});
   return 'noted';
@@ -281,7 +298,7 @@ let noted = await restarted(`
 
 test('a script a restart cut off is run again when it had only read', () => {
   equal(looked.runs, 1)
-  ok(looked.heard.includes('looked 1'), looked.heard)
+  ok(looked.heard.includes('looked 1 false'), looked.heard)
   equal(looked.asked.interrupted, undefined)
 })
 

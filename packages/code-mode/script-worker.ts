@@ -13,7 +13,9 @@ export type ScriptServices = {
     opts: { props: { caller?: Caller; attempt?: ScriptAttempt } },
   ): Outbound
   ScriptTail(opts: { props: { call: string } }): Tail
-  ScriptBrowser(opts: { props: { scope: string } }): Outbound
+  ScriptBrowser(
+    opts: { props: { scope: string; attempt?: ScriptAttempt } },
+  ): Outbound
 }
 
 /** The same capabilities for a script run in a request and in a REPL cell:
@@ -25,7 +27,12 @@ export let lending = (services: ScriptServices, browses: boolean): Lend => ({
     }),
   tail: (call) => services.ScriptTail({ props: { call } }),
   ...browses
-    ? { browser: () => services.ScriptBrowser({ props: { scope: mint() } }) }
+    ? {
+      browser: (attempt) =>
+        services.ScriptBrowser({
+          props: { scope: mint(), ...attempt ? { attempt } : {} },
+        }),
+    }
     : {},
 })
 

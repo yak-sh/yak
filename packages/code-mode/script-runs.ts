@@ -41,18 +41,27 @@ export let changing = async (
   }], by)
 }
 
+/** Log that `call`'s script is about to do `what`, the first thing that may
+ * change state and so keeps it from being run again. */
+export let marking = (call: string, what: string): void =>
+  console.info('yak script may change', { call, what })
+
 /** Take up a cut-off call again: its new attempt, or nothing where its script
- * may have changed something, was already run again, or left no record. */
+ * may have changed something, was already run again, or left no record, which
+ * `declined` hears. */
 export let again = async (
   { store, by }: RunStore,
   call: Eid,
+  declined: (why: string) => void = () => {},
 ): Promise<string | undefined> => {
   let [row] = await store.read(line`.entity.eid=${call}&.script_run`) as (
     | Bundle
     | undefined
   )[]
   let run = row?.script_run as Run | undefined
-  if (run?.attempt != call || run.changed) return
+  if (!run?.attempt) return void declined('no record')
+  if (run.attempt != call) return void declined('already run again')
+  if (run.changed) return void declined(`may have changed at ${run.changed}`)
   let attempt = mint()
   try {
     await store.apply([{
@@ -61,7 +70,7 @@ export let again = async (
       $was: { script_run: { attempt: token(call), changed: null } },
     }], by)
   } catch (error) {
-    if (error instanceof Stale) return
+    if (error instanceof Stale) return void declined('taken up elsewhere')
     throw error
   }
   return attempt

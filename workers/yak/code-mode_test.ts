@@ -1027,7 +1027,39 @@ let egress = await (async () => {
     let next = await again(runs, taken)
     let refused = await send(taken, old, { method: 'POST', body: 'stale' })
       .then(() => false, () => true)
-    return { arrived, refused, next, rerun: await again(runs, call) }
+    // A browser is recorded as it is launched, before its provider hears.
+    let shown = mint(), launched: boolean[] = []
+    let begun = await began(runs, shown)
+    let browser = await (await scriptClasses().ScriptBrowser.load())(
+      {
+        props: {
+          scope: 'one',
+          attempt: { object: shown, id: begun, space: sourceSpace.eid },
+        },
+      } as never,
+      {
+        ...env!,
+        SESSION_SECRET: 'a secret',
+        BROWSER_SESSION: {
+          fetch: async () => {
+            launched.push(await changed(shown))
+            return Response.json({ sessionId: 'provider-id' })
+          },
+        },
+      } as never,
+    ) as { fetch(req: Request): Promise<Response> }
+    let idle = await changed(shown)
+    await browser.fetch(
+      new Request('https://fake.host/v1/devtools/browser', { method: 'POST' }),
+    )
+    return {
+      arrived,
+      refused,
+      next,
+      rerun: await again(runs, call),
+      idle,
+      launched,
+    }
   } finally {
     await remote.stop()
   }
@@ -1038,6 +1070,11 @@ test('a script’s own POST is recorded before it is sent, and one from an attem
   equal(egress.rerun, undefined)
   ok(egress.next)
   ok(egress.refused)
+})
+
+test('a script’s browser is recorded once it is launched, before its provider hears', () => {
+  equal(egress.idle, false)
+  equal(egress.launched, [true])
 })
 
 // The same text attached as a file, which a person meant to attach.

@@ -65,7 +65,7 @@ export type Loader = {
 export type Lend = {
   outbound?: (caller?: Caller, attempt?: ScriptAttempt) => Outbound
   tail?: (call: string) => Tail
-  browser?: () => Outbound
+  browser?: (attempt?: ScriptAttempt) => Outbound
 }
 
 /** A script's Worker, as `lend` lends it for this run. */
@@ -79,7 +79,7 @@ export let workerCode = (
   mainModule: 'script.js',
   modules,
   env: 'puppeteer.js' in modules && lend.browser
-    ? { BROWSER: lend.browser() }
+    ? { BROWSER: lend.browser(attempt) }
     : {},
   globalOutbound: isolated ? null : lend.outbound?.(caller, attempt) ?? null,
   limits: { cpuMs: HOSTED_LIMITS.cpuMs, subRequests: 128 },

@@ -16,7 +16,7 @@ import {
   tool as codeMode,
 } from '@yaks/code-mode'
 import { opened, ran, type ReplStore, storeIn } from '@yaks/code-mode/repl-rows'
-import { again, began, changing } from '@yaks/code-mode/script-runs'
+import { again, began, changing, marking } from '@yaks/code-mode/script-runs'
 import type {
   CodeEvaluate,
   ScriptAttempt,
@@ -60,7 +60,8 @@ export type ScriptRun = { attempt: ScriptAttempt; before(): Promise<void> }
 let reads = (set: string, tool: Tool, args: Args): boolean =>
   set == 'yaks' &&
   (toolName(tool) == 'app_files'
-    ? args.draft != 'new' && ['list', 'read'].includes(fileOperation(args))
+    ? args.draft != 'new' &&
+      ['list', 'read', 'history'].includes(fileOperation(args))
     : !!tool.readOnly && !tool.openWorld)
 
 // The cut-off scripts being run again here, by call: two recoveries of one
@@ -392,20 +393,25 @@ export let codeTools = <C extends CodeCtx>(host: CodeHost<C>): CodeTools<C> => {
         at?.space ?? (await host.inSpace(runCtx, args)).space
       let retry = opts.scriptRun ??
         (attempt ? attempted(call, attempt) : undefined)
-      if (args.repl != null) await retry?.before()
+      let marked = false
+      let mark = (what: string) => {
+        if (retry && !marked) marking(call, what)
+        marked = true
+        return retry?.before()
+      }
+      if (args.repl != null) await mark('repl')
       let repl = await replOf(args, spaced, at?.app.eid)
       let tool = codeMode(
         scripts(),
         scriptRunner(),
         async (modules, bridge, signal) => {
           // The host's work before the script runs is `prepare`, not the
-          // script's command: its space for the bill, and a browser's retry.
+          // script's command: its space for the bill. A script is given a
+          // browser for naming the word alone, so the host's `ScriptBrowser`
+          // (@yaks/code-mode/script-worker) marks it once it is launched.
           let paying = host.billed(ctx)
             ? await bridge.prepare(spaced)
             : undefined
-          if ('puppeteer.js' in modules) {
-            await bridge.prepare(async () => await retry?.before())
-          }
           return await evaluate(modules, bridge, signal, {
             caller,
             bill: paying
@@ -429,7 +435,9 @@ export let codeTools = <C extends CodeCtx>(host: CodeHost<C>): CodeTools<C> => {
           report: opts.report,
           refused: opts.refused,
           beforeCall: (set, tool, args) =>
-            reads(set, tool, args) ? undefined : retry?.before(),
+            reads(set, tool, args)
+              ? undefined
+              : mark(`${set}.${toolName(tool)}`),
           current: async (fileApp) => {
             let drafting = files.draft == 'new' && fileApp &&
               fileApp == files.app
@@ -617,7 +625,11 @@ export let codeTools = <C extends CodeCtx>(host: CodeHost<C>): CodeTools<C> => {
             if (argsOf(call).script === undefined) {
               return await running(call, graph, signal)
             }
-            let attempt = await again(runs, id)
+            let attempt = await again(
+              runs,
+              id,
+              (why) => console.info('yak script not rerun', { call: id, why }),
+            )
             return attempt ? await running(call, graph, signal, attempt) : []
           })().finally(() => rerunning.delete(id))
           rerunning.set(id, run)

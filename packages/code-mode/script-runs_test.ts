@@ -29,6 +29,22 @@ test('a script that may have changed something, or left no record, is not taken 
   equal(await again(runs, mint()), undefined)
 })
 
+test('a call not taken up again says why', async () => {
+  let runs = kept(), call = mint(), wrote = mint(), why: string[] = []
+  let asked = (eid: string) => again(runs, eid, (w) => why.push(w))
+  await began(runs, call)
+  await asked(call)
+  await asked(call)
+  await changing(runs, wrote, await began(runs, wrote), 0)
+  await asked(wrote)
+  await asked(mint())
+  equal(why, [
+    'already run again',
+    'may have changed at 1970-01-01T00:00:00.000Z',
+    'no record',
+  ])
+})
+
 test('two recoveries of one call take it up once', async () => {
   let runs = kept(), call = mint()
   await began(runs, call)

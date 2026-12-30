@@ -191,7 +191,9 @@ once. The old attempt, if it still runs somewhere, is refused at its next
 `changing`. A call with no record is not run again.
 
 The host decides what may change state. yaks.app's Operator counts every nested
-call but a read, every `fetch` but a GET or HEAD, a browser and a REPL cell.
+call but a read, every `fetch` but a GET or HEAD, a browser once the script
+launches it, and a REPL cell. Its Worker logs what marked a script (`marking`)
+and why a cut-off one was not run again (`again`'s `declined`).
 
 ## Limits
 
