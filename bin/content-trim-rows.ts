@@ -28,6 +28,8 @@ import { SHAPES } from '../packages/sqlite/history-shapes.ts'
 import { filled, VERSIONS } from '../packages/sqlite/trash-versions.ts'
 import { stringify } from '@yaks/vocab/wire'
 
+import { fieldsOf, type MissingField } from './content-trim-fields.ts'
+
 let main = (of: Expr) => and(of, eq(col('$branch'), lit(0)))
 
 export let historyOf = (
@@ -119,6 +121,7 @@ export let journalOf = (
   have: Set<string>,
   write: boolean,
   kinds: Kind[] = KINDS,
+  reportMissing?: (field: MissingField) => void,
 ) => {
   let words = [
     'content',
@@ -128,6 +131,7 @@ export let journalOf = (
       where: eq(col('label'), val('content')),
     })).map((r) => String(r.recorded)),
   ]
+  let fields = fieldsOf(db, have)
   let wears = (name: string) =>
     exists(select({
       cols: [lit(1)],
@@ -206,16 +210,24 @@ export let journalOf = (
         })).map((r) => Number(r.tx))
         : [],
     )
-    let whole = txs.filter((t) => !mixed.has(t) && !graves.has(t))
-    let all = whole.length
+    let { recorded, missing, rows } = fields(unmixed)
+    let whole = unmixed.filter((t) => !graves.has(t) && !recorded.has(t))
+    let all = unmixed.length
       ? few(db.query(select({
         cols: [col('id'), col('tx'), col('entity')],
         from: table('journal_change', undefined, 'journal_change_tx'),
-        where: among(col('tx'), array(whole)),
+        where: among(col('tx'), array(unmixed)),
         limit: lit(5001),
       })))
       : []
-    let owners = [...new Set(all.map((r) => Number(r.entity)))]
+    let own = new Map<number, number>()
+    for (let r of all) {
+      let tx = Number(r.tx), id = Number(r.entity)
+      own.set(tx, Math.min(id, own.get(tx) ?? id))
+    }
+    let allowed = new Set(whole)
+    let clear = all.filter((r) => allowed.has(Number(r.tx)))
+    let owners = [...new Set(clear.map((r) => Number(r.entity)))]
     let expired = new Set(holding('expired', owners))
     let tool = new Set([
       ...['result', 'context_output', 'tool_progress']
@@ -235,29 +247,29 @@ export let journalOf = (
       expired.has(id) ? 'expired' : tool.has(id) ? 'tool' : 'words'
     // One holding a kind not asked for stays whole too.
     let later = new Set(
-      all.filter((r) => !kinds.includes(kindOf(Number(r.entity))))
+      clear.filter((r) => !kinds.includes(kindOf(Number(r.entity))))
         .map((r) => Number(r.tx)),
     )
     // A transaction can reach past this page. A write takes all its rows; a
     // count takes this page's, and the others on theirs.
     let page = new Set(ids)
-    let going = all.filter((r) =>
+    let going = clear.filter((r) =>
       !later.has(Number(r.tx)) && (write || page.has(Number(r.entity)))
     )
     let changes = going.map((r) => Number(r.id))
     let count = (kind: Kind) =>
       going.filter((r) => kindOf(Number(r.entity)) == kind).length
-    let fields = 0
-    if (changes.length && have.has('journal_field')) {
-      let where = among(col('change'), array(changes))
-      fields = db.query(select({
-        cols: [col('id')],
-        from: table('journal_field', undefined, 'journal_field_change'),
-        where,
-      })).length
-      if (write && fields) {
-        db.query({ t: 'delete', from: 'journal_field', where })
-      }
+    let fieldIds = new Set(changes)
+    let gone = rows.filter((r) => fieldIds.has(Number(r.change)))
+      .map((r) => Number(r.id))
+    let absent = missing.filter((r) => page.has(r.entity) && !graves.has(r.tx))
+    for (let field of absent) reportMissing?.(field)
+    if (write && gone.length) {
+      db.query({
+        t: 'delete',
+        from: 'journal_field',
+        where: among(col('id'), array(gone)),
+      })
     }
     if (write && changes.length) {
       db.query({
@@ -268,7 +280,15 @@ export let journalOf = (
     }
     return {
       changes: changes.length,
-      fields,
+      fields: gone.length,
+      fieldsMissing: absent.length,
+      transactionsRecorded:
+        [...recorded].filter((tx) => page.has(own.get(tx)!)).length,
+      transactionsCleared: new Set(
+        going.filter((r) => write || page.has(own.get(Number(r.tx))!))
+          .map((r) => Number(r.tx)),
+      ).size,
+      changesRecorded: mine.filter((r) => recorded.has(Number(r.tx))).length,
       changesMixed: mine.length -
         mine.filter((r) => !mixed.has(Number(r.tx))).length,
       changesGraves: mine.filter((r) => graves.has(Number(r.tx))).length,

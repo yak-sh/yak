@@ -557,3 +557,174 @@ test('journal trim keeps whole transactions touching old tombstones with no reco
   equal(held(), 0)
   await now.store.branches!.restore(b.id)
 })
+
+test('journal trim keeps a value missing from versions and its whole transaction', async () => {
+  let [b] = await now.store.branches!.list()
+  await now.store.branches!.drop(b.id)
+  let text = (eid: string): Bundle => ({
+    entity: { eid },
+    content: { body: first },
+  })
+  await now.g.apply([text('field-owner'), text('field-peer')])
+  let linked = now.log.tip()
+  await now.g.apply([text('field-free')])
+  let free = now.log.tip()
+  let changes = (tx: number) =>
+    scan(db, 'journal_change', eq(col('tx'), val(tx)))
+  let was = changes(linked)
+  equal(was.length, 2)
+  db.query(insert('journal_field', {
+    change: Number(was[0].id),
+    ordinal: 0,
+    field: 'body',
+    present: 1,
+    value: JSON.stringify('earlier output only found by expiry here'),
+  }))
+  let fields = () =>
+    scan(db, 'journal_field', eq(col('change'), val(Number(was[0].id))))
+  let value = fields()
+  await now.g.apply(['field-owner', 'field-peer', 'field-free'].map((eid) => ({
+    entity: { eid },
+    result: {},
+  })))
+  let go = (write: boolean) =>
+    trim(input, db, {
+      write,
+      window: 1,
+      pause: 0,
+      journalOnly: true,
+      forks: [b.id],
+    })
+  for (let write of [false, true]) {
+    let counted = await go(write)
+    equal([
+      counted.changes,
+      counted.changesRecorded,
+      counted.fields,
+      counted.fieldsMissing,
+    ], [1, 2, 0, 1])
+    equal([changes(linked), fields()], [was, value])
+  }
+  equal(changes(free), [])
+  equal((await go(true)).changes, 0)
+  db.query({
+    t: 'delete',
+    from: 'journal_field',
+    where: eq(col('change'), val(Number(was[0].id))),
+  })
+  equal((await go(true)).changes, 2)
+  await now.store.branches!.restore(b.id)
+})
+
+test('journal trim sees repeat writes across recorded names and clears only proven copies', async () => {
+  let [b] = await now.store.branches!.list()
+  await now.store.branches!.drop(b.id)
+  let bodyWord = now.vocab.prop('content', 'body')?.id ?? 'recorded-body'
+  let contentWord = now.vocab.comp('content')?.id ?? 'recorded-content'
+  let synonyms = [[bodyWord, 'body'], [contentWord, 'content']]
+  for (let [recorded, label] of synonyms) {
+    db.query(insert('journal_word', { recorded, label }))
+  }
+  let fieldRows = (change: number) =>
+    scan(db, 'journal_field', eq(col('change'), val(change)))
+  let record = async (eid: string, specs: [string, string][]) => {
+    await now.g.apply([{ entity: { eid }, content: { body: first } }])
+    let tx = now.log.tip(), entity = id(eid)
+    let changes = () => scan(db, 'journal_change', eq(col('tx'), val(tx)))
+    let address = scan(
+      db,
+      'content$versions',
+      and(eq(col('entity'), val(entity)), eq(col('$branch'), val(0))),
+    )[0].body
+    ok(typeof address == 'string')
+    let before: number[] = []
+    for (let [i, [component, field]] of specs.entries()) {
+      let change = i == 0 && component == 'content'
+        ? Number(changes()[0].id)
+        : Number(
+          db.query({
+            ...insert('journal_change', {
+              tx,
+              ordinal: i + 1,
+              entity,
+              component,
+              operation: 'upsert',
+            }),
+            returning: [col('id')],
+          })[0].id,
+        )
+      before.push(change)
+      db.query(
+        insert('journal_field', {
+          change,
+          ordinal: 0,
+          field,
+          present: 1,
+          value: JSON.stringify(address),
+        }),
+      )
+    }
+    await now.g.apply([{ entity: { eid }, entry: {} }])
+    return { changes, fields: () => before.flatMap(fieldRows) }
+  }
+  let repeated = await record('field-twice', [['content', 'body'], [
+    contentWord,
+    bodyWord,
+  ]])
+  let foreign = await record('field-foreign', [['content', 'other']])
+  let proven = await record('field-proven', [['content', bodyWord]])
+  let kept = [
+    repeated.changes(),
+    repeated.fields(),
+    foreign.changes(),
+    foreign.fields(),
+  ]
+  let go = (write: boolean) =>
+    trim(input, db, {
+      write,
+      window: 1,
+      pause: 0,
+      journalOnly: true,
+      forks: [b.id],
+    })
+  for (let write of [false, true]) {
+    let counted = await go(write)
+    equal([
+      counted.changes,
+      counted.changesRecorded,
+      counted.fields,
+      counted.fieldsMissing,
+    ], [1, 3, 1, 0])
+    equal([
+      repeated.changes(),
+      repeated.fields(),
+      foreign.changes(),
+      foreign.fields(),
+    ], kept)
+  }
+  equal([proven.changes(), proven.fields()], [[], []])
+  equal((await go(true)).changes, 0)
+  await now.store.branches!.restore(b.id)
+})
+
+test('the live guard can stop the bounded journal writer before a window', async () => {
+  let [b] = await now.store.branches!.list()
+  await now.store.branches!.drop(b.id)
+  for (let eid of ['watched-a', 'watched-b']) {
+    await now.g.apply([{ entity: { eid }, content: { body: first } }])
+    await now.g.apply([{ entity: { eid }, entry: {} }])
+  }
+  let go = (guard?: () => Promise<boolean>) =>
+    trim(input, db, {
+      guard,
+      write: true,
+      window: 1,
+      pause: 0,
+      journalOnly: true,
+      forks: [b.id],
+    })
+  let out = await go(() => Promise.resolve(false))
+  equal([out.stopped, out.windows, out.changes], [true, 0, 0])
+  equal((await go()).changes, 2)
+  await now.store.branches!.restore(b.id)
+})

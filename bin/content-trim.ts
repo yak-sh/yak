@@ -24,6 +24,8 @@ import { BRANCH_TRASH, BRANCHES } from '../packages/sqlite/history.ts'
 import { mainTables } from '@yaks/sqlite/physical'
 import { unit } from '../packages/sqlite/unit.ts'
 import type { Vocab } from '@yaks/vocab'
+import type { MissingField } from './content-trim-fields.ts'
+import { LIVE, watch } from './content-trim-watch.ts'
 import {
   historyOf,
   journalOf,
@@ -158,6 +160,8 @@ export let trim = async (
     full,
     poll = 250,
     drainMs = 300_000,
+    guard,
+    reportMissing,
   }: {
     write?: boolean
     window?: number
@@ -175,6 +179,9 @@ export let trim = async (
     full?: () => boolean
     poll?: number
     drainMs?: number
+    /** true allows another window, false stops without another write. */
+    guard?: () => Promise<boolean>
+    reportMissing?: (field: MissingField) => void
   } = {},
 ) => {
   if (
@@ -189,7 +196,7 @@ export let trim = async (
   let times: number[] = []
   let present = markers.filter((m) => have.has(m))
   let history = historyOf(db, have, write)
-  let journal = journalOf(db, have, write, kinds)
+  let journal = journalOf(db, have, write, kinds, reportMissing)
   let peek = journalOf(db, have, false, kinds)
   let trash = trashOf(db, vocab, { derived: blobRead(vocab), kept }, write)
   let writers = writersOf(db, have)
@@ -204,12 +211,17 @@ export let trim = async (
     changesMixed: 0,
     /** left to preserve the scope evidence for an old deletion */
     changesGraves: 0,
+    /** left for archive and output expiry; may also be counted as graves */
+    changesRecorded: 0,
     /** left, since their transaction holds a kind not asked for */
     changesLater: 0,
     ofExpired: 0,
     ofTool: 0,
     ofWords: 0,
     fields: 0,
+    fieldsMissing: 0,
+    transactionsRecorded: 0,
+    transactionsCleared: 0,
     trashFilled: 0,
     spansCleared: 0,
     authorshipRemoved: 0,
@@ -257,9 +269,26 @@ export let trim = async (
     n.over100Ms = times.filter((t) => t > 100).length
     return n
   }
+  // Let the checkpoint catch up without adding frames of our own.
+  let drain = async () => {
+    if (!full?.()) return true
+    let since = clock.now()
+    n.logWaits++
+    while (full() && clock.now() - since < drainMs) {
+      if (guard && !await guard()) return false
+      unit(db, () => {}, 'read')
+      await sleep(poll, undefined, clock)
+    }
+    n.logWaitMs += clock.now() - since
+    return !full()
+  }
   for (let [i, marker] of present.entries()) {
     let skip = [...present.slice(0, i), ...have.has('memory') ? ['memory'] : []]
     for (let after = 0;;) {
+      if (write && guard && !await guard()) {
+        n.stopped = true
+        return done()
+      }
       let page = pageOf(db, marker, after, window)
       if (!page.length) break
       after = page.at(-1)!
@@ -280,8 +309,23 @@ export let trim = async (
           continue
         }
       }
+      if (write && guard && (!await guard() || !await drain())) {
+        n.stopped = true
+        return done()
+      }
       let locked = 0
-      if (write) {
+      if (write && journalOnly) {
+        unit(
+          db,
+          () => {
+            locked = clock.now()
+            unread()
+            step(eligible(db, page, marker, skip), storage.get)
+          },
+          'write',
+          { wait: !guard },
+        )
+      } else if (write) {
         await storage.tx((tx) => {
           locked = clock.now()
           unread()
@@ -309,21 +353,9 @@ export let trim = async (
       if (write && Math.max(pause, held) > 0) {
         await sleep(Math.max(pause, held), undefined, clock)
       }
-      // A checkpoint cuts the log back only once it has moved every frame, which
-      // it never does while windows keep adding them. So let it catch up: the
-      // end of an empty read asks for another until the log is short again.
-      if (write && full?.()) {
-        let since = clock.now()
-        n.logWaits++
-        while (full() && clock.now() - since < drainMs) {
-          unit(db, () => {}, 'read')
-          await sleep(poll, undefined, clock)
-        }
-        n.logWaitMs += clock.now() - since
-        if (full()) {
-          n.stopped = true
-          return done()
-        }
+      if (write && !await drain()) {
+        n.stopped = true
+        return done()
       }
     }
   }
@@ -338,12 +370,13 @@ if (import.meta.main) {
     : undefined
   if (kinds?.some((k) => !KINDS.includes(k))) throw new Error('unknown kind')
   let live = Deno.args.includes('--live')
+  let watched = Deno.args.includes('--watch') || live
   let [path, flag, size, ...forks] = Deno.args.filter((a) =>
-    a != asked && a != '--live'
+    a != asked && a != '--live' && a != '--watch'
   )
   if (!path || flag && flag != '--write') {
     throw new Error(
-      'usage: <scratch-config> [--journal[=expired,tool,words]] [--write [window [branch…]]] [--live]',
+      'usage: <scratch-config> [--journal[=expired,tool,words]] [--write [window [branch…]]] [--watch | --live]',
     )
   }
   if (Deno.env.get('YAK_AT') || Deno.env.get('YAK_BRANCH')) {
@@ -356,9 +389,8 @@ if (import.meta.main) {
   let file = Deno.realPathSync(dbOf(config))
   let write = flag == '--write'
   if (live) {
-    let data = Deno.env.get('YAK_DATA') ?? `${Deno.env.get('HOME')}/.yak`
     if (
-      file != Deno.realPathSync(`${data}/yak.db`) || asked != '--journal' ||
+      file != LIVE || asked != '--journal' ||
       (write && size != '50')
     ) {
       throw new Error(
@@ -373,21 +405,41 @@ if (import.meta.main) {
       'use a working copy from bin/copy-db, not the shared baseline',
     )
   }
-  let db = open(file, { readOnly: !write })
+  let guard = watched && write ? watch(file) : undefined
+  if (guard && !await guard()) Deno.exit(1)
+  let reader = open(file, { readOnly: journalOnly || !write })
+  let db = reader
   let host: Awaited<ReturnType<typeof compose>> | undefined
   let stopped = false
   try {
     host = await compose(config, ['graph'], undefined, {
-      db,
+      db: reader,
       process: false,
-      readOnly: !write,
+      readOnly: journalOnly || !write,
     })
+    if (journalOnly && write) {
+      checked(host.vocab, reader)
+      if (
+        catalogue(reader).some((o) =>
+          o.type == 'trigger' &&
+          ['journal_change', 'journal_field'].includes(o.tbl_name)
+        )
+      ) throw new Error('unexpected trigger on a journal table')
+      if (guard && !await guard()) {
+        throw new Error('live guard stopped before opening the writer')
+      }
+      db = open(file)
+    }
     let kept = host.storage.statements?.kept
     let result = await trim(host, db, {
       write,
       kept,
       forks: forks.map(Number),
       journalOnly,
+      guard,
+      reportMissing: !write
+        ? (field) => console.error(JSON.stringify({ keptField: field }))
+        : undefined,
       kinds,
       full: write ? filled(db, WAL) : undefined,
       window: size == null ? undefined : Number(size),
@@ -398,7 +450,8 @@ if (import.meta.main) {
     try {
       await host?.close()
     } finally {
-      db.close()
+      if (db != reader) db.close()
+      reader.close()
     }
   }
   if (stopped) Deno.exit(1)
