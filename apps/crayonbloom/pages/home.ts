@@ -201,35 +201,100 @@ const easel = (place: Place) =>
   )
 const exampleArt = 'https://public.yak.sh/photo-book-examples/crayonbloom/'
 
-const photoHero = (place: Place) => h('section', { class: 'photo-hero', 'aria-labelledby': 'photo-hero-heading' },
-  h('div', { class: 'photo-hero-inner' },
-    h('div', { class: 'photo-hero-copy' },
-      h('p', { class: 'byline' }, glyph('heart'), 'Made for your family'),
-      h('h1', { id: 'photo-hero-heading' }, h('span', {}, 'Turn your photos'), h('span', {}, 'into a ', h('em', {}, 'coloring book.'))),
-      h('p', { class: 'photo-hero-promise' }, 'Give your family, your pet, or a favorite toy a story of their own. Made to read and color together.'),
-      h('a', { class: 'sticker', href: place.at('/studio/new') }, 'Add a photo', glyph('next')),
-    ),
-    h('figure', { class: 'photo-hero-example' },
-      h('div', { class: 'photo-hero-pair' },
-        h('div', { class: 'photo-hero-source' },
-          h('img', { src: exampleArt + 'family-photo.jpg', width: 1000, height: 667, alt: 'Illustrative example photo of a family laughing together on their porch', fetchpriority: 'high' }),
-          h('span', {}, 'A family photo'),
+const photoHero = (place: Place) =>
+  h(
+    'section',
+    { class: 'photo-hero', 'aria-labelledby': 'photo-hero-heading' },
+    h(
+      'div',
+      { class: 'photo-hero-inner' },
+      h(
+        'div',
+        { class: 'photo-hero-copy' },
+        h('p', { class: 'byline' }, glyph('heart'), 'Made for your family'),
+        h(
+          'h1',
+          { id: 'photo-hero-heading' },
+          h('span', {}, 'Turn your photos'),
+          h('span', {}, 'into a ', h('em', {}, 'coloring book.')),
         ),
-        h('svg', { viewBox: '0 0 72 52', class: 'photo-hero-arrow', 'aria-hidden': true, fill: 'none' },
-          h('path', { d: 'M5 12C23 37 44 39 64 24M48 19l17 4-5 16', stroke: 'currentColor', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+        h(
+          'p',
+          { class: 'photo-hero-promise' },
+          'Give your family, your pet, or a favorite toy a story of their own. Made to read and color together.',
         ),
-        h('div', { class: 'photo-hero-result' },
-          h('div', { class: 'photo-hero-spread' },
-            h('img', { class: 'photo-hero-cover', src: place.at('/art/photo-book/roar-cover.webp'), width: 620, height: 802, alt: 'Cover of Nora, Theo and the Littlest Roar' }),
-            h('img', { class: 'photo-hero-interior', src: place.at('/art/photo-book/roar-inside.webp'), width: 660, height: 825, alt: 'Inside the coloring book: Nora and Theo find a dinosaur in their wagon, with red crayon on the wagon and most of the outlines left to color', fetchpriority: 'high' }),
-          ),
-          h('span', {}, 'Their book, ready to color'),
+        h(
+          'a',
+          { class: 'sticker', href: place.at('/studio/new') },
+          'Add a photo',
+          glyph('next'),
         ),
       ),
-      h('figcaption', {}, 'Example book · AI-generated family photo'),
+      h(
+        'figure',
+        { class: 'photo-hero-example' },
+        h(
+          'div',
+          { class: 'photo-hero-pair' },
+          h(
+            'div',
+            { class: 'photo-hero-source' },
+            h('img', {
+              src: exampleArt + 'family-photo.jpg',
+              width: 1000,
+              height: 667,
+              alt:
+                'Illustrative example photo of a family laughing together on their porch',
+              fetchpriority: 'high',
+            }),
+            h('span', {}, 'A family photo'),
+          ),
+          h(
+            'svg',
+            {
+              viewBox: '0 0 72 52',
+              class: 'photo-hero-arrow',
+              'aria-hidden': true,
+              fill: 'none',
+            },
+            h('path', {
+              d: 'M5 12C23 37 44 39 64 24M48 19l17 4-5 16',
+              stroke: 'currentColor',
+              'stroke-width': 5,
+              'stroke-linecap': 'round',
+              'stroke-linejoin': 'round',
+            }),
+          ),
+          h(
+            'div',
+            { class: 'photo-hero-result' },
+            h(
+              'div',
+              { class: 'photo-hero-spread' },
+              h('img', {
+                class: 'photo-hero-cover',
+                src: place.at('/art/photo-book/roar-cover.webp'),
+                width: 620,
+                height: 802,
+                alt: 'Cover of Nora, Theo and the Littlest Roar',
+              }),
+              h('img', {
+                class: 'photo-hero-interior',
+                src: place.at('/art/photo-book/roar-inside.webp'),
+                width: 660,
+                height: 825,
+                alt:
+                  'Inside the coloring book: Nora and Theo find a dinosaur in their wagon, with red crayon on the wagon and most of the outlines left to color',
+                fetchpriority: 'high',
+              }),
+            ),
+            h('span', {}, 'Their book, ready to color'),
+          ),
+        ),
+        h('figcaption', {}, 'Example book · AI-generated family photo'),
+      ),
     ),
-  ),
-)
+  )
 
 const top = (place: Place, photos: boolean) =>
   h(
