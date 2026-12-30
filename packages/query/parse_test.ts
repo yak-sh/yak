@@ -279,6 +279,11 @@ for (
     ['doc.title~copy', '.doc.title~=copy'],
     ['.doc.title~a,b', '.doc.title~=a,b'],
     ['.comments!.doc.title~x', '.comments!.doc.title~=x'],
+    // `==` is `=`, and `=~` is contains: what the writer meant
+    ['.doc.title==cake', '.doc.title=cake'],
+    ['.tag==a,b', '.tag=a,b'],
+    ['.doc.title=~cake', '.doc.title~=cake'],
+    ['.title=~"two words"', '.title~="two words"'],
   ]
 ) {
   test(`${q} reads as ${means}`, () => assertEquals(parse(q), parse(means)))
@@ -317,6 +322,8 @@ refused([
   ['!task.n<3', 'Try q: ".task.n>=3"'],
   ['!task.status=open,done', 'Try q: ".task.status!=open,done"'],
   ['!doc.title~=cake', 'a ! marks a name alone, as in !doc.title'],
+  ['!doc.title==cake', 'Try q: ".doc.title!=cake"'],
+  ['!doc.title=~cake', 'a ! marks a name alone, as in !doc.title'],
   ['.app{name:', 'a property is queried as .app.<prop>=<value>'],
   [
     '$photo .wedding_photo; $face .face.photo=$photo.wedding_photo.blob .limit=2',

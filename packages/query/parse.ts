@@ -161,7 +161,7 @@ let SIGIL = new RegExp(`^(\\+!|[-!+*#$?])(${WORD})$`)
 let DOTTED = new RegExp(`^(\\+!|[-!+*#$?])\\.(?=${NAME})(.*)$`, 's')
 // An absence with a value, `!entry.session=x`: a `!` marks a component or a
 // property alone, so the value is said by the operator, `.entry.session!=x`.
-let NEGATED = new RegExp(`^!(${WORD})(!=|~=|<=|>=|<|>|=)(.*)$`, 's')
+let NEGATED = new RegExp(`^!(${WORD})(!=|~=|<=|>=|<|>|==|=~|=)(.*)$`, 's')
 // The operator saying the opposite of each, where one does.
 let OPPOSITE: Record<string, string> = {
   '=': '!=',
@@ -179,7 +179,10 @@ let PLAIN = new RegExp(`^\\.(${WORD})$`)
 let HEAD = new RegExp(`^\\.?(${WORD})(?:\\[([^\\]]*)\\])?`)
 let BOUND = new RegExp(`^\\$(${SEG})=(.*)$`, 's')
 // The operators, longest first so `<=` is not read as `<`, `<-` not as `<`.
-let OPS = /^(!=|~=|<=|>=|->|<-|<|>|=)/
+let OPS = /^(!=|~=|<=|>=|->|<-|<|>|==|=~|=)/
+// The spellings the writer meant: `==` is `=`, and `=~` is the contains
+// operator `~=`, the match the grammar already has.
+let WRITTEN_AS: Record<string, string> = { '==': '=', '=~': '~=' }
 
 // The spine every entity carries, and the id it holds there.
 let SPINE = 'entity'
@@ -509,7 +512,8 @@ let sigil = (token: string, opts: ParseOpts): Clause[] | null => {
   // box's transcripts took 12 s to rank `entry session` and an id (T-5564).
   let negated = token.match(NEGATED)
   if (negated) {
-    let [, path, op, value] = negated
+    let [, path, written, value] = negated
+    let op = WRITTEN_AS[written] ?? written
     if (OPPOSITE[op]) {
       throw spelled(
         token,
@@ -767,7 +771,7 @@ export let parseDot = (
     if (dotted && bracket == null) orderSpelling(token)
     throw unknown(token, head, rest, segs.length > 1 || pathStr == 'fields')
   }
-  let op: string = o[1]
+  let op: string = WRITTEN_AS[o[1]] ?? o[1]
   if (aliases && dotted && op == '=') {
     if (pathStr == 'sort') pathStr = 'order'
     if (pathStr == 'take') pathStr = 'limit'
@@ -784,7 +788,7 @@ export let parseDot = (
       )
     }
   }
-  let rawValue = rest.slice(op.length)
+  let rawValue = rest.slice(o[1].length)
   // `.p<-1` is less-than a negative number, not a walk to the entity `1`.
   if (op == '<-' && /^\d+(\.\d+)?$/.test(rawValue)) {
     op = '<'
@@ -1021,7 +1025,7 @@ let lexed = (q: string, commas = false): Token[] => {
     } else if (depth) {
       if (
         (c == '"' || c == "'") &&
-        (/[=<>,(\s&|]$|\.\.$/.test(cur) || SHORT_CONTAINS.test(cur))
+        (/[=<>,(\s&|]$|\.\.$|=~$/.test(cur) || SHORT_CONTAINS.test(cur))
       ) quote = c
       else if (c == '(') depth++
       else if (c == ')') depth--
@@ -1031,7 +1035,7 @@ let lexed = (q: string, commas = false): Token[] => {
       if (c == ']') bracket = false
     } else if (
       (c == '"' || c == "'") &&
-      (/^$|[=<>,]$|\.\.$/.test(cur) || SHORT_CONTAINS.test(cur))
+      (/^$|[=<>,]$|\.\.$|=~$/.test(cur) || SHORT_CONTAINS.test(cur))
     ) {
       quote = c
       cur += c
