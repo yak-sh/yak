@@ -47,7 +47,7 @@ export let gateCard = (card: HTMLElement) => {
     )
   let Heroes = (
     { heroes, pick }: { heroes: Hero[]; pick: (o: Hero) => void },
-  ) =>
+  ) => [
     h(
       'div',
       {
@@ -69,7 +69,11 @@ export let gateCard = (card: HTMLElement) => {
           h('b', { class: 'Hero_Name' }, o.name),
         )
       ),
-    )
+    ),
+    // A hero's saved rows can take seconds to arrive: the press shows.
+    entering.value &&
+    h('p', { class: 'Gate_Busy', role: 'status' }, 'Entering the vale…'),
+  ]
   let show = (...kids: ComponentChildren[]) => render(kids, card)
   return {
     graphicsUnavailable: () =>

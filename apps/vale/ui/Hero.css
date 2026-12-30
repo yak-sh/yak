@@ -18,6 +18,11 @@
     box-shadow: 0 1px 0 var(--rim);
   }
 
+  &:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
+
   & .Hero_Name {
     max-width: 100%;
     overflow: hidden;
