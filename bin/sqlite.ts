@@ -123,6 +123,31 @@ let run = async (cmd: string, args: string[], cwd: string) => {
   }
 }
 
+/** Compile with the machine's C compiler, or, where there is none, as in an
+ * Operator's sandbox, with Zig's. Zig compiles for the very CPU it runs on
+ * unless told otherwise, and a sandbox's files may wake on another. */
+export let compile = async (
+  args: string[],
+  cwd: string,
+  start = run,
+): Promise<void> => {
+  try {
+    await start('cc', args, cwd)
+  } catch (error) {
+    if (!(error instanceof Deno.errors.NotFound)) throw error
+    try {
+      await start('zig', ['cc', '-mcpu=baseline', ...args], cwd)
+    } catch (failure) {
+      if (!(failure instanceof Deno.errors.NotFound)) throw failure
+      throw new Error(
+        `building SQLite ${VERSION} needs a C compiler, and neither cc nor ` +
+          'zig is on PATH',
+        { cause: error },
+      )
+    }
+  }
+}
+
 // The pinned tarball from the first source that gives it, each given 20 s.
 let source = async () => {
   let failed = []
@@ -158,7 +183,7 @@ let make = async (build: Build, dir: string) => {
       ],
       work,
     )
-    await run('cc', ['-O2', '-o', build.file, ...build.cc], work)
+    await compile(['-O2', '-o', build.file, ...build.cc], work)
     await Deno.mkdir(dir, { recursive: true })
     await Deno.rename(`${work}/${build.file}`, `${dir}/${build.file}`)
   } finally {

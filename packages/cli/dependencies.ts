@@ -1,7 +1,7 @@
 // The workspace's members and install, shared by the CLI, its hooks, runtime
 // copies, builds and probes. pnpm shares both package contents and resolved
 // package trees across checkouts (pnpm-workspace.yaml).
-import { AttemptFailure, call, CallFailed } from '@yaks/outside'
+import { AttemptFailure, call, original } from '@yaks/outside'
 import * as io from '@yaks/file/io'
 import * as platform from '@yaks/process/system'
 import {
@@ -106,8 +106,52 @@ let linkWorkspace = async (source: string, root: string): Promise<boolean> => {
   return true
 }
 
+type Run = (
+  program: string,
+  args: string[],
+  cwd: string,
+  signal?: AbortSignal,
+) => Promise<CommandOutput>
+
+let run: Run = (program, args, cwd, signal) =>
+  spawnCommand(program, { args, cwd, stdin: 'null', signal }).output()
+
+/** Run pnpm in root. A computer without it, such as an Operator's sandbox, has
+ * npm run the version root's package.json pins. */
+export let runPnpm = async (
+  args: string[],
+  root: string,
+  signal?: AbortSignal,
+  start: Run = run,
+): Promise<CommandOutput> => {
+  try {
+    return await start('pnpm', args, root, signal)
+  } catch (error) {
+    if ((error as { code?: unknown }).code != 'ENOENT') throw error
+    let { pnpmVersion } = JSON.parse(read(`${root}/package.json`) ?? '{}')
+    if (!pnpmVersion) throw error
+    let named = `--package=pnpm@${pnpmVersion}`
+    try {
+      return await start(
+        'npm',
+        ['exec', '--yes', named, '--', 'pnpm', ...args],
+        root,
+        signal,
+      )
+    } catch (failure) {
+      if ((failure as { code?: unknown }).code != 'ENOENT') throw failure
+      throw new Error(
+        `Installing ${root} needs pnpm ${pnpmVersion}, or npm to fetch it, ` +
+          'and neither is on PATH',
+        { cause: error },
+      )
+    }
+  }
+}
+
 // A package manager may have changed the workspace or run a lifecycle script
 // before failing. Do not launch it again, and retain its exit status/output.
+// One that never ran, or ran out of time, has neither: its error is thrown.
 let pnpm = async (name: string, args: string[], cwd: string) => {
   try {
     return await call({
@@ -116,19 +160,14 @@ let pnpm = async (name: string, args: string[], cwd: string) => {
       replay: { kind: 'never' },
       totalTimeout: 10 * 60_000,
     }, async (signal) => {
-      let out = await spawnCommand('pnpm', { args, cwd, stdin: 'null', signal })
-        .output()
+      let out = await runPnpm(args, cwd, signal)
       if (!out.success) throw new AttemptFailure({ response: out })
       return out
     })
   } catch (error) {
-    if (
-      error instanceof CallFailed && error.raw &&
-      typeof error.raw == 'object' && 'code' in error.raw
-    ) {
-      return error.raw as CommandOutput
-    }
-    throw error
+    let raw = original(error)
+    if (raw instanceof Error) throw raw
+    return raw as CommandOutput
   }
 }
 
