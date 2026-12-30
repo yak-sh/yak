@@ -1,4 +1,5 @@
 // Graph refusals and their public status, shared by readers and writers.
+import { json } from '@yaks/fp'
 import type { Eid } from './bundle.ts'
 import { token } from './sha256.ts'
 export { SHOW_MISSING, STATUS, status, unheard } from './status.ts'
@@ -88,8 +89,22 @@ export class Misfit extends Refused {
 export let misfit = (refusal: unknown): boolean =>
   (refusal as { misfit?: unknown } | null)?.misfit === true
 
+// A value longer than this is told by its length: a refusal crosses a store's
+// door as JSON with the value whole in `current`, so its words need not carry
+// a second copy.
+let SHOWN = 1 << 20
+let shown = (value: unknown): string => {
+  let text = typeof value == 'string' && value.length > SHOWN
+    ? value
+    : json(value)
+  return text?.length > SHOWN
+    ? `${text.length} characters, too long to repeat here`
+    : text
+}
+
 /** A refused precondition: which property changed, and what it holds now. The
- * committed value is included so the caller can merge onto it. */
+ * committed value is included so the caller can merge onto it: whole in
+ * `current`, and in the message unless it is over a million characters. */
 export class Stale extends Error {
   /** The token for the current value, ready for a merged replacement. */
   was: string | null
@@ -109,7 +124,7 @@ export class Stale extends Error {
     let was = token(current)
     super(
       `${comp}.${prop} of ${eid} has moved since it was read\n` +
-        `current: ${JSON.stringify(current)}\ncurrent token: ${was}`,
+        `current: ${shown(current)}\ncurrent token: ${was}`,
     )
     this.was = was
     this.name = 'Stale'

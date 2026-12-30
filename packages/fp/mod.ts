@@ -15,6 +15,23 @@ export type Table = { [tag: string]: Fn }
 /** The value itself. */
 export let id = <T>(x: T): T => x
 
+// Past this many characters a string is written the slower way.
+let LONG = 1 << 24
+let long = (v: unknown): boolean =>
+  typeof v == 'string'
+    ? v.length > LONG
+    : !!v && typeof v == 'object' && Object.values(v).some(long)
+
+/// json(['a', 1, null]) -> '["a",1,null]'
+/** `JSON.stringify`, for a plain value that may hold a very long string. V8's
+ * fast path ends the whole process ('Fatal process out of memory: Zone') on
+ * one string past 256 million characters: clearing a row that held a 297 MB
+ * text killed yak-work and every run it held (bug 0775675f). Given a replacer
+ * it takes its other path, which writes the string or throws. That path is
+ * slower, so only a value holding a long string takes it. */
+export let json = (value: unknown): string =>
+  long(value) ? JSON.stringify(value, (_key, v) => v) : JSON.stringify(value)
+
 /// let n = 0
 /// let one = once(() => ++n)
 /// [one(), one(), n] -> [1, 1, 1]

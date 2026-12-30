@@ -70,6 +70,10 @@ promises, maps and sets from the other `typeof` results. `once(f)` calls `f` the
 first time it is asked and answers that first answer every time after; a promise
 is kept as itself, so callers waiting at once share one wait.
 
+`json(value)` is `JSON.stringify` for a plain value that may hold a very long
+string. V8 ends the whole process, rather than throwing, when its fast path
+meets a string past 256 million characters; `json` keeps such a value off it.
+
 ```ts
 import {
   always,

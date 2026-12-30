@@ -57,6 +57,46 @@ let equipped = (
   host.registry = host.runner.registry
 }
 
+type Report = NonNullable<Host['report']>
+
+/** The store behind `door`, and the worker's reports. A store that died took
+ * its door with it, and its successor opens another (./hires.ts), so a worker
+ * can reach no store again: `stop` ends it, as it ends for a store gone
+ * dormant, and the runs it held wait for their claims to lapse. The store's
+ * own death is reported by its unit, once, so from then on nothing `told`
+ * is reported, whichever part of the worker tells it: leases it could not
+ * give back once made one death 313 reports (bug 20dd8801). */
+export let attached = (
+  door: string,
+  stop: AbortController,
+  report: Report,
+): {
+  store: { fetch: typeof fetch; close: () => unknown }
+  told: Report
+} => {
+  let socket = socketClient(door)
+  let shut = false
+  return {
+    store: {
+      fetch: (async (input, init) => {
+        try {
+          return await socket.fetch(input, init)
+        } catch (error) {
+          if (!unreachable(error)) throw error
+          shut = true
+          stop.abort()
+          throw Object.assign(
+            new Error(`the store's door at ${door} is gone`, { cause: error }),
+            { dormant: true },
+          )
+        }
+      }) as typeof fetch,
+      close: () => socket.close(),
+    },
+    told: (error, context) => shut ? undefined : report(error, context),
+  }
+}
+
 /** Run the worker `name` of the config at `path`: rung on `socket`, taking
  * its runs through the store's `door`. One started `beside` others that are
  * full ends once idle, `realtime` or not. */
@@ -83,31 +123,9 @@ export let worker = async (
       return gone.promise
     },
   })
-  let socket_ = socketClient(door)
-  // A store that died took its door with it, and its successor opens another
-  // (./hires.ts), so this worker can reach no store again: it ends, as it does
-  // for a store gone dormant, and the runs it held wait for their claims to
-  // lapse. The store's own death is reported by its unit, once, so the
-  // requests that find the door shut report nothing.
-  let shut = false
-  let store = {
-    fetch: (async (input, init) => {
-      try {
-        return await socket_.fetch(input, init)
-      } catch (error) {
-        if (!unreachable(error)) throw error
-        shut = true
-        stop.abort()
-        throw Object.assign(
-          new Error(`the store's door at ${door} is gone`, { cause: error }),
-          { dormant: true },
-        )
-      }
-    }) as typeof fetch,
-    close: () => socket_.close(),
-  }
+  let { store, told } = attached(door, stop, report)
   let failed = (error: unknown, handler?: string) =>
-    void (shut || report(error, { tags: handler ? { handler } : {} }))
+    void told(error, { tags: handler ? { handler } : {} })
   try {
     let host: Host | undefined
     let tools = await storeTools(
@@ -128,7 +146,7 @@ export let worker = async (
         grace: GRACE,
         artifacts: artifactsAt(dbOf(config)),
         observed: report.observe,
-        report: (error, context) => report(error, context),
+        report: told,
         secret,
         stopping: stop.signal,
         vault,
@@ -139,7 +157,7 @@ export let worker = async (
           made,
           sandboxSecrets(config, { secret }),
           tools,
-          (error, context) => report(error, context),
+          told,
         )
       },
       speaks: config.plugins,

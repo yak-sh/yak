@@ -29,6 +29,8 @@
 // makes. A rendered statement can therefore sit inside another (a compiled
 // query as a subquery), and nothing else can.
 
+import { json } from '@yaks/fp'
+
 /** A value bound to a statement: what a driver hands the engine. */
 export type Param = string | number | bigint | boolean | null | Uint8Array
 
@@ -608,7 +610,7 @@ export let unionAll = (...parts: Query[]): Compound => ({
 export let array = (list: readonly Param[]): Query =>
   select({
     cols: [col('value')],
-    from: call('json_each', [val(JSON.stringify(list))]),
+    from: call('json_each', [val(json(list))]),
   })
 
 // The most text one JSON array of rows holds: well inside the largest string
@@ -641,7 +643,7 @@ export let parts = (rows: readonly (readonly Param[])[]): string[] => {
     size = 0
   }
   for (let row of rows) {
-    let text = JSON.stringify(row.map(formed))
+    let text = json(row.map(formed))
     if (size + text.length > PART) close()
     held.push(text)
     size += text.length + 1
