@@ -160,7 +160,6 @@ let draw = (
     ...buffers(drawn.solid),
     ...(drawn.roof ? buffers(drawn.roof) : []),
     ...(drawn.small ? buffers(drawn.small) : []),
-    ...(drawn.nature ? buffers(drawn.nature) : []),
   ]]
 }
 

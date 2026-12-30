@@ -16,7 +16,7 @@ import {
   wildNodes,
   yieldOf,
 } from './gather.ts'
-import { natureMesh } from './nature_mesh.ts'
+import { natureMarks, standing, standingShape } from './nature_mesh.ts'
 import type { Natural } from './nature.ts'
 import { flat, type Prop, propsIn } from './terrain.ts'
 import { comp } from './bundle.ts'
@@ -190,33 +190,22 @@ test('a natural resource changes shape when spent and shines when rare', () => {
     prop: { kind: 'oak', x: 5, z: 7, seed: 1, natural: true },
     at: [5, 5, 7],
   }
-  let whole = natureMesh(
-    0,
-    0,
-    [{ ...entry, spent: false, rarity: 'common' }],
-    0.25,
-  )!
-  let spent = natureMesh(
-    0,
-    0,
-    [{ ...entry, spent: true, rarity: 'common' }],
-    0.25,
-  )!
-  let rare = natureMesh(
-    0,
-    0,
-    [{ ...entry, spent: false, rarity: 'rare' }],
-    0.25,
-  )!
-  let finer = natureMesh(
-    0,
-    0,
-    [{ ...entry, spent: false, rarity: 'common' }],
-    0.125,
-  )!
-  assert(whole.pos.length > spent.pos.length)
-  assert(rare.pos.length > whole.pos.length)
-  assert(finer.pos.length > whole.pos.length)
+  let as = (spent: boolean, rarity: 'common' | 'rare') => [
+    { ...entry, spent, rarity },
+  ]
+  let marks = (n: ReturnType<typeof as>) => natureMarks(0, 0, n)
+  assertEquals(standing(as(false, 'common'), 0.25).map((p) => p.at), [entry.at])
+  assertEquals(marks(as(false, 'common')), null)
+  // Spent, its tree goes and a stump is left.
+  assertEquals(standing(as(true, 'common'), 0.25), [])
+  assert(marks(as(true, 'common')))
+  assertEquals(standing(as(false, 'rare'), 0.25).length, 1)
+  assert(marks(as(false, 'rare')))
+  let quads = (voxel: number) => {
+    let [p] = standing(as(false, 'common'), voxel)
+    return standingShape(p.kind, p.seed, p.turn).pos.length
+  }
+  assert(quads(0.125) > quads(0.25))
 })
 
 test('the E prompt gathers once beside a peer, instead of talking', () => {

@@ -10,7 +10,6 @@ import { cuboids } from '@yaks/voxel/boxes'
 import { out, pack, type Packed, place, type Vec } from '@yaks/voxel/mesh'
 import { KINDS, model } from './props.ts'
 import { type Natural, naturalAt } from './nature.ts'
-import { baseline, natureMesh } from './nature_mesh.ts'
 import { off, propAt, spacer, step, type Stood, thingAt } from './stand.ts'
 import { CHUNK, decor, foundation, standAt, type Vale } from './terrain.ts'
 
@@ -25,7 +24,6 @@ export type Chunk = {
   small: Packed | null
   buildings: { kind: string; seed: number; turn: number; at: Vec }[]
   natural?: Natural[]
-  nature?: Packed | null
   stood?: Stood[]
   patch: Patch
 }
@@ -113,7 +111,6 @@ export let chunk = (v: Vale, ci: number, ck: number, small: boolean): Chunk => {
     small: bits.idx.length ? pack(bits) : null,
     buildings,
     natural,
-    nature: natureMesh(ci, ck, natural.map(baseline), v.voxel),
     stood,
     patch,
   }

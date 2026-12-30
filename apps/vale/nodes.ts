@@ -20,7 +20,15 @@ import { ITEMS, meshed, type Thing } from './items.ts'
 import { LIFT } from './laid.ts'
 import { nodeGlow } from './node_glow.ts'
 import { type Box, cuboids } from '@yaks/voxel/boxes'
-import { baseline, type ChunkProps, natureMesh } from './nature_mesh.ts'
+import {
+  baseline,
+  type ChunkProps,
+  natureMarks,
+  standing,
+  standingKey,
+  standingShape,
+} from './nature_mesh.ts'
+import { instances } from '@yaks/stage/instances'
 import {
   ball,
   blob,
@@ -287,8 +295,21 @@ export let nodes = (
   let naturalWas = new Map<string, boolean>()
   let wild = new Map<
     string,
-    { mesh: THREE.Mesh; state: string; source: ChunkProps }
+    { marks: THREE.Mesh | null; state: string; source: ChunkProps }
   >()
+  // Trees and rocks of one look share one shape, wherever they stand.
+  let shapes = instances(
+    scene,
+    mat,
+    (kind, seed, turn) =>
+      Promise.resolve(geometry(standingShape(kind, seed, turn))),
+    standingKey,
+    (kind) => kind,
+  )
+  let unmark = (marks: THREE.Mesh | null) => {
+    marks?.removeFromParent()
+    marks?.geometry.dispose()
+  }
   let next = among(v), stepped = new Map<string, number>()
   let shown: ChunkProps[] | null = null, stands: Stood[] = []
   let stepOf = (n: Seen) => {
@@ -563,47 +584,44 @@ export let nodes = (
         }
         plate(n, job)
       }
-      // The worker gives each chunk its whole mesh. Only a harvest or
-      // respawn rebuilds that one chunk on the page's thread.
+      // A chunk's resources are placed as it arrives, and again when a harvest
+      // or a respawn changes them.
       for (let [id, group] of natural) {
         let chunk = byChunk.get(id)
-        if (!chunk?.nature) continue
-        let changed = group.filter((n) =>
+        if (!chunk?.natural.length) continue
+        let state = group.filter((n) =>
           n.spent || n.rarity != nodeRarity(n.eid, 0)
-        )
-        let state = changed.map((n) =>
-          `${n.eid}:${n.spent}:${n.rarity}`
-        ).join('|') || 'base'
+        ).map((n) => `${n.eid}:${n.spent}:${n.rarity}`).join('|')
         let old = wild.get(id)
         if (old?.state == state && old.source == chunk) continue
         let seen = new Map(group.map((n) => [n.eid, n]))
-        let packed = state == 'base' ? chunk.nature : natureMesh(
-          chunk.ci,
-          chunk.ck,
-          chunk.natural.map((entry) => {
-            let n = seen.get(naturalEid(entry.prop))
-            return n
-              ? { ...entry, spent: n.spent, rarity: n.rarity }
-              : baseline(entry)
-          }),
-          chunk.voxel,
-        )
-        if (!packed) continue
-        let mesh = new THREE.Mesh(geometry(packed), mat)
-        mesh.position.set(chunk.ci * CHUNK, 0, chunk.ck * CHUNK)
-        mesh.castShadow = true
-        mesh.receiveShadow = true
-        if (old) {
-          old.mesh.removeFromParent()
-          old.mesh.geometry.dispose()
+        let entries = chunk.natural.map((entry) => {
+          let n = seen.get(naturalEid(entry.prop))
+          return n
+            ? { ...entry, spent: n.spent, rarity: n.rarity }
+            : baseline(entry)
+        })
+        let packed = natureMarks(chunk.ci, chunk.ck, entries)
+        let marks = packed && new THREE.Mesh(geometry(packed), mat)
+        if (marks) {
+          marks.position.set(chunk.ci * CHUNK, 0, chunk.ck * CHUNK)
+          marks.castShadow = marks.receiveShadow = true
+          scene.add(marks)
         }
-        scene.add(mesh)
-        wild.set(id, { mesh, state, source: chunk })
+        unmark(old?.marks ?? null)
+        let now = { marks, state, source: chunk }
+        wild.set(id, now)
+        let prepared = shapes.prepare(standing(entries, chunk.voxel), true)
+        void prepared.ready.then(() => {
+          if (wild.get(id) != now) return
+          shapes.drop(id)
+          prepared.draw(id)
+        }).catch(reportError).finally(prepared.release)
       }
-      for (let [id, batch] of wild) {
+      for (let [id, { marks }] of wild) {
         if (natural.has(id)) continue
-        batch.mesh.removeFromParent()
-        batch.mesh.geometry.dispose()
+        unmark(marks)
+        shapes.drop(id)
         wild.delete(id)
       }
       bench(job)
@@ -657,10 +675,9 @@ export let nodes = (
     /** let the GPU go of what the nodes drew */
     dispose: () => {
       light.dispose()
-      for (let batch of wild.values()) {
-        batch.mesh.removeFromParent()
-        batch.mesh.geometry.dispose()
-      }
+      for (let { marks } of wild.values()) unmark(marks)
+      wild.clear()
+      shapes.dispose()
       for (let d of drawn.values()) {
         drop(d.whole)
         scene.remove(d.group)

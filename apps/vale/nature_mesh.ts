@@ -1,11 +1,12 @@
-// Worker-built geometry for natural resources, rebuilt one chunk at a time
-// when gathering changes their visible state. It uses the chunk's voxel edge
-// so a spent or rare resource has the same detail as its first mesh.
+// How natural resources are drawn: the ones standing as placements of shapes
+// shared across chunks, at the chunk's voxel edge, and what gathering or
+// rarity adds as a small mesh of the chunk's own.
+import type { Place } from '@yaks/stage/instances'
 import { cuboids } from '@yaks/voxel/boxes'
 import { LODES, naturalEid, nodeRarity } from './gather.ts'
-import { type Out, out, pack, type Packed, place } from '@yaks/voxel/mesh'
+import { type Out, out, pack, type Packed } from '@yaks/voxel/mesh'
 import { type Natural, NATURE } from './nature.ts'
-import { model } from './props.ts'
+import { model, modelKey } from './props.ts'
 import { GRADES, type Rarity } from './rarity.ts'
 import type { Stood } from './stand.ts'
 import { CHUNK } from './terrain.ts'
@@ -16,7 +17,6 @@ export type ChunkProps = {
   ck: number
   voxel: number
   natural: Natural[]
-  nature: Packed | null
   stood: Stood[]
 }
 
@@ -26,14 +26,45 @@ export let baseline = (n: Natural): NatureState => ({
   rarity: nodeRarity(naturalEid(n.prop), 0),
 })
 
-/** One mesh per chunk, including the spent shape and a rare find's color. */
-export let natureMesh = (
+/** Where the resources still standing are drawn, each a placement of its
+ * look's one shape (@yaks/stage/instances). The voxel edge rides in `kind`, so
+ * the same tree at two details is two shapes. */
+export let standing = (entries: NatureState[], voxel: number): Place[] =>
+  entries.filter((n) => !n.spent).map(({ prop: p, at }) => ({
+    kind: `${voxel} ${p.kind}`,
+    seed: p.seed,
+    turn: p.turn ?? 0,
+    at,
+  }))
+
+let lookOf = (kind: string): [string, number] => {
+  let cut = kind.indexOf(' ')
+  return [kind.slice(cut + 1), Number(kind.slice(0, cut))]
+}
+
+/** Which shape a standing resource shares. */
+export let standingKey = (kind: string, seed: number, turn: number) => {
+  let [name, voxel] = lookOf(kind)
+  return modelKey(name, seed, turn, true, voxel)
+}
+
+/** The shape itself. */
+export let standingShape = (
+  kind: string,
+  seed: number,
+  turn: number,
+): Packed => {
+  let [name, voxel] = lookOf(kind)
+  return pack(model(name, seed, turn, true, voxel))
+}
+
+/** What is a chunk's own: the stumps and rubble of spent resources and the
+ * coloured posts round a rare find, or null with neither. */
+export let natureMarks = (
   ci: number,
   ck: number,
   entries: NatureState[],
-  voxel: number,
 ): Packed | null => {
-  if (!entries.length) return null
   let o: Out = out()
   for (let { prop: p, at, spent, rarity } of entries) {
     let [x, y, z] = [at[0] - ci * CHUNK, at[1], at[2] - ck * CHUNK]
@@ -52,7 +83,6 @@ export let natureMesh = (
       )
       continue
     }
-    place(o, model(p.kind, p.seed, p.turn, true, voxel), [x, y, z])
     if (rarity == 'common') continue
     let color = GRADES[rarity].light
     cuboids(o, [
@@ -62,5 +92,5 @@ export let natureMesh = (
       [[x + 0.36, y + 0.04, z + 0.36], [0.12, 0.28, 0.12], color],
     ])
   }
-  return pack(o)
+  return o.idx.length ? pack(o) : null
 }

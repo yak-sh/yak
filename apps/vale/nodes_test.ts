@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { LODES, naturalEid } from './gather.ts'
-import { type ChunkProps, natureMesh } from './nature_mesh.ts'
+import type { ChunkProps } from './nature_mesh.ts'
 import { nodes } from './nodes.ts'
 import { flat, type Prop } from './terrain.ts'
 import { tradesOf } from './trades.ts'
@@ -19,12 +19,6 @@ test('gathered trees topple, lose their plates, and return on respawn', () => {
     ck: 0,
     voxel: 0.25,
     natural: [entry],
-    nature: natureMesh(
-      0,
-      0,
-      [{ ...entry, spent: false, rarity: 'common' }],
-      0.25,
-    ),
     stood: [],
   }
   let n: Seen = {
@@ -215,4 +209,69 @@ test('resource light stays bounded on phones', () => {
   assert(!lights.some((o) => o.position.x == 24))
   view.dispose()
   assertEquals(scene.children, [])
+})
+
+test('trees of one look share a shape across chunks, and a felled one goes', async () => {
+  let tree = (x: number): Prop => ({
+    kind: 'oak',
+    x,
+    z: 7,
+    seed: 1,
+    natural: true,
+  })
+  let chunkOf = (ci: number, prop: Prop): ChunkProps => ({
+    ci,
+    ck: 0,
+    voxel: 0.25,
+    natural: [{ prop, at: [prop.x, 5, prop.z] }],
+    stood: [],
+  })
+  let seen = (prop: Prop): Seen => ({
+    eid: naturalEid(prop),
+    kind: 'oak',
+    lode: LODES.oak,
+    name: 'Oak',
+    at: [prop.x, 5, prop.z],
+    life: 0,
+    spent: false,
+    near: 18,
+    rarity: 'common',
+    prop,
+  })
+  let props = [tree(5), tree(21)], chunks = props.map((p, i) => chunkOf(i, p))
+  let near = props.map(seen)
+  let job: Job = {
+    nodes: near,
+    near: null,
+    bench: null,
+    board: null,
+    doing: null,
+    trades: tradesOf([]),
+    events: [],
+  }
+  let scene = new THREE.Scene()
+  let view = nodes(
+    scene,
+    flat(5, [], props),
+    { plate: () => {} },
+    { emit: () => {} },
+    false,
+  )
+  let standing = async () => {
+    view.tick(job, [0, 5, 0], 0, chunks)
+    await new Promise((done) => setTimeout(done))
+    return scene.children.filter((o): o is THREE.InstancedMesh =>
+      o instanceof THREE.InstancedMesh && o.count > 0
+    ).map((m) => m.count)
+  }
+  assertEquals(await standing(), [2])
+  near[0].spent = true
+  assertEquals(await standing(), [1])
+  near[0].spent = false
+  assertEquals(await standing(), [2])
+  view.dispose()
+  assertEquals(
+    scene.children.filter((o) => o instanceof THREE.InstancedMesh).length,
+    0,
+  )
 })
