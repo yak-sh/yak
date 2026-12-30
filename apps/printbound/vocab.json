@@ -657,6 +657,23 @@
       },
       "worker": "/service/step"
     },
+    "refund_offer": {
+      "tool": true,
+      "floor": "editor",
+      "description": "Offer the buyer of a paid order that is with the printer, or shipped, a full refund they may take or leave. Answers the private link to send them: anyone who has it can take the refund, so keep it out of public places. The buyer keeps the book. `withdraw: true` ends an offer nobody has taken.",
+      "input": {
+        "order": {
+          "type": "string"
+        },
+        "withdraw": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "order"
+      ],
+      "worker": "/service/refund_offer"
+    },
     "print_reconcile": {
       "tool": true,
       "discoverable": false,

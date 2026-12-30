@@ -6,6 +6,7 @@ import { checked, type Story, story } from './story.ts'
 import { printable, printableRequest, sheet } from './printable.ts'
 import { photoDoor, photoScope, referenceReady } from '@yaks/print/photos'
 import { sparkDoor } from '@yaks/print/spark'
+import { REFUND } from '@yaks/print/refund-offer'
 import {
   changePhotos,
   checkPhotos,
@@ -111,7 +112,9 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
   if (url.pathname === '/service/spark') return sparkDoor(request, env.APP)
   // The print steps the platform runs for this app (@yaks/print/rules.json).
   if (
-    /^\/service\/(step|quote_step|prepare_step|reconcile)$/.test(url.pathname)
+    /^\/service\/(step|quote_step|prepare_step|reconcile|refund_offer)$/.test(
+      url.pathname,
+    )
   ) {
     let [{ printService }, { runtime }] = await Promise.all([
       import('@yaks/print/service'),
@@ -121,6 +124,10 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       request,
       await runtime(env, seller(root(request), '')),
     ) ?? new Response('Not found', { status: 404 })
+  }
+  if (url.pathname === '/' + REFUND) {
+    let { refund } = await import('./refund.ts')
+    return await refund(request, env)
   }
   let db = store(env.APP), caller = who(request)
   let requirePhotos = async () => {

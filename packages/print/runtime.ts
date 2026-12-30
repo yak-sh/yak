@@ -5,7 +5,8 @@
 import { derivedEid } from '@yaks/graph/identity'
 import type { Options } from '@yaks/outside'
 import { type Quote, type QuoteReceipt } from '@yaks/host/payments'
-import { type Order, type Review } from './fulfillment.ts'
+import { type Order, RefundFailed, type Review } from './fulfillment.ts'
+import { letter } from './letter.ts'
 import { shipment } from './shipment.ts'
 import {
   type Arrival,
@@ -841,7 +842,9 @@ export let runtime = async (
       await json(seller.name, env.APP, '/pay/refunds', {
         request: reference,
         order: paid.entity.eid,
-        reason: 'Printing cancelled or rejected',
+        reason: order.print_refund_taken
+          ? 'Refund offer taken'
+          : 'Printing cancelled or rejected',
       })
       let result = await json<
         {
@@ -850,8 +853,13 @@ export let runtime = async (
           refund_failed?: object
         }
       >(seller.name, env.APP, `/pay/refunds/${reference}`)
-      if (result.refund_failed) {
-        throw new Error(
+      // A request the provider turns away is retried and never marked failed,
+      // so one it has not accepted in an hour counts as refused.
+      let taken = order.print_refund_taken?.at
+      let refused = !result.refund_sent && taken &&
+        Date.parse(now()) - Date.parse(taken) > 3_600_000
+      if (result.refund_failed || refused) {
+        throw new RefundFailed(
           'The payment provider could not complete the print refund',
         )
       }
@@ -859,6 +867,17 @@ export let runtime = async (
         ? { id: result.refund_sent.reference }
         : null
     },
+    // A record gives a no-reply address, so it opens no task (./shipment.ts).
+    record: (order, { title, body, act }) =>
+      letter({
+        about: order.entity.eid,
+        from: settings.contact,
+        to: settings.contact,
+        ...!act && { reply: `noreply@${settings.contact.split('@').pop()}` },
+        title,
+        body,
+        send: !preview && !settings.sandbox,
+      }),
     report: reporter(env),
   }
   return ports

@@ -3,6 +3,7 @@ import { SERVICE } from '@yaks/print/service'
 import { InputError } from '@yaks/print/refusal'
 import { DocumentInputError } from '@yaks/print/document'
 import { sparkDoor } from '@yaks/print/spark'
+import { REFUND } from '@yaks/print/refund-offer'
 import { storybook } from './storybook.ts'
 import { site } from './site.ts'
 import { seller } from './request.ts'
@@ -83,6 +84,10 @@ let answer = async (request: Request, env: Environment) => {
         import('@yaks/print/runtime'),
       ])
       return await printService(request, await runtime(env, seller(request)))
+    }
+    if (path === '/' + REFUND) {
+      let { refund } = await import('./refund.ts')
+      return await refund(request, env)
     }
     if (path == '/receipt') {
       let { receiptPage } = await import('./receipt.ts')

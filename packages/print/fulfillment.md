@@ -98,6 +98,18 @@ merchant refund API; a pending refund keeps its work without being reported as a
 failed payment. Unexpected provider failures are reported through the platform's
 report endpoint and remain recoverable.
 
+The seller can offer a full refund on an order the printer has, shipped or not:
+the `refund_offer` command (`refund-offer.ts`) keeps `print_refund_offer{key}`
+on the order and answers a private link to `your-refund`. Opening it changes
+nothing. Its button records `print_refund_taken` once, writes the seller a
+record and restarts `print_step`, which refunds under the order's one stable
+reference and then records `print_refunded`. The buyer keeps the book: the print
+job and its receipt are left alone, and one still printing is followed until it
+ships. If the provider can't send the refund, or hasn't accepted it within an
+hour, `print_refund_failed` is recorded, the page says so and the seller gets a
+letter that opens a task. Run the command with `withdraw: true` to end an offer
+nobody has taken.
+
 A new preview space is configured with
 `print_service{preview:true,font:<private licensed font SHA>,product:"text",margin:0,contact:<merchant email>}`.
 Preview purchases and printer receipts are simulated and clearly identified in

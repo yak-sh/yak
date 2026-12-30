@@ -1,6 +1,8 @@
 // App commands share this interface with the storefront and connected callers.
 // The worker constructs Who from vouched headers; arguments carry no identity.
 import { AccessError, InputError } from './refusal.ts'
+import { offerRefund, refundLink } from './refund-offer.ts'
+import { root } from '@yaks/store/request'
 import { DocumentInputError, type Preparation } from './document.ts'
 import {
   documentStatus,
@@ -12,6 +14,7 @@ import type { Dates } from './lulu.ts'
 import {
   cadence,
   CADENCE_MS,
+  ended,
   fulfill,
   type Fulfillment,
   type Manifest,
@@ -502,16 +505,7 @@ export let step = async (
     }
   }
   order = await fulfill(ports, orderId, order)
-  if (
-    [
-      'refunded',
-      'shipped',
-      'delivered',
-      'payment_refunded',
-      'payment_lost',
-    ].includes(progress(order)) ||
-    (progress(order) === 'cancelled' && !order.print_paid)
-  ) {
+  if (ended(order)) {
     await ports.store.apply([{
       entity: { eid: orderId },
       call: null,
@@ -563,7 +557,7 @@ async (
 
 /** The print service's own doors, `/service/<name>`. */
 export let SERVICE: RegExp =
-  /^\/service\/(prepare|quote|quote_request|quote_status|quote_step|purchase|order_status|cancel|step|reconcile|document_file|document_status|prepare_step)$/
+  /^\/service\/(prepare|quote|quote_request|quote_status|quote_step|purchase|order_status|cancel|step|reconcile|document_file|document_status|prepare_step|refund_offer)$/
 
 export let caller = (request: Request): Who => {
   let seller = request.headers.get('x-yak-app-eid') ?? ''
@@ -611,6 +605,22 @@ export let printService = async (
       await retryAbsent(ports, order)
       await schedule(ports, order)
       return Response.json(summary(await ports.orders.read(order)))
+    }
+    if (match[1] === 'refund_offer') {
+      if (
+        !['owner', 'editor'].includes(
+          request.headers.get('x-yak-role') ?? '',
+        ) || request.headers.has('x-yak-visit')
+      ) return new Response('Only the seller offers a refund', { status: 403 })
+      let offer = await offerRefund(
+        ports,
+        id(args.order),
+        args.withdraw === true,
+      )
+      return Response.json(
+        'key' in offer ? { url: refundLink(root(request), offer.key) } : offer,
+        { headers: { 'cache-control': 'private, no-store' } },
+      )
     }
     if (match[1] === 'prepare_step') {
       if (!request.headers.get('x-yak-command-call')) {

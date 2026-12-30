@@ -62,8 +62,9 @@ let setup = () => {
     review: () => Promise.resolve({ verdict: 'approved', decision: 'review' }),
     orders: {
       read: () => Promise.resolve(structuredClone(order)),
-      patch: (_, patch) => {
+      patch: (_, patch, also = []) => {
         Object.assign(order, patch)
+        told.push(...also.map((row) => (row.doc as { title: string }).title))
         return Promise.resolve()
       },
       receipt: (_, receipt, previous, also = []) => {
@@ -124,6 +125,10 @@ let setup = () => {
       refunds++
       return Promise.resolve({ id: 'refund' })
     },
+    record: (_, { title, body }) => [{
+      entity: { eid: 'record' },
+      doc: { title, body },
+    }],
     report: () => {
       reports++
       return Promise.resolve()

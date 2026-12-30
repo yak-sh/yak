@@ -43,6 +43,9 @@ export type Order = {
   print_cancelled?: { at: string }
   print_cancel_denied?: { at: string; status: string }
   print_refunded?: { at: string; id: string }
+  print_refund_offer?: { key: string; at: string }
+  print_refund_taken?: { at: string }
+  print_refund_failed?: { at: string }
   print_absent?: { at: string }
 }
 export type Patch = {
@@ -50,7 +53,8 @@ export type Patch = {
 }
 export type Repository = {
   read: (id: string) => Promise<Order>
-  patch: (id: string, patch: Patch) => Promise<void>
+  /** `also` are rows written with it, or not at all. */
+  patch: (id: string, patch: Patch, also?: Bundle[]) => Promise<void>
   receipt: (
     id: string,
     receipt: NonNullable<Order['print_receipt']>,
@@ -81,12 +85,45 @@ export type Fulfillment = {
   /** The rows that tell the buyer and the seller this order's books shipped. */
   shipped: (order: Order, receipt: Receipt) => Promise<Bundle[]>
   assets: (document: Manifest) => Promise<Files>
+  /** The refund's id once the platform confirms it, null while it is on its
+   * way; a {@link RefundFailed} when the provider could not send it. */
   refund: (order: Order, reference: string) => Promise<{ id: string } | null>
+  /** The rows of a letter to the seller about `order`: a record, or with
+   * `act` one that asks something of them. */
+  record: (
+    order: Order,
+    letter: { title: string; body: string; act?: boolean },
+  ) => Bundle[]
   report: (
     error: unknown,
     tags: { order: string; location: string },
   ) => Promise<void>
   now: () => string
+}
+
+/** The payment provider refused a refund, and trying again won't change it. */
+export class RefundFailed extends Error {}
+
+// A refund the buyer took that is neither confirmed nor failed.
+let owed = (order: Order) =>
+  !!order.print_refund_taken && !order.print_refunded &&
+  !order.print_refund_failed
+
+// A buyer who took a refund keeps the book, so an order still printing is
+// followed until it ships.
+let following = (order: Order) =>
+  !!order.print_refund_taken && !order.print_cancelled &&
+  !['SHIPPED', 'DELIVERED', 'REJECTED', 'CANCELED']
+    .includes(order.print_receipt?.status ?? '')
+
+/** Whether an order's steps are over: nothing is left to print, follow or
+ * pay back. */
+export let ended = (order: Order): boolean => {
+  if (owed(order)) return false
+  let status = progress(order)
+  if (status === 'refunded') return !following(order)
+  return ['shipped', 'delivered', 'payment_refunded', 'payment_lost']
+    .includes(status) || (status === 'cancelled' && !order.print_paid)
 }
 
 export let progress = (order: Order): string => {
@@ -115,6 +152,7 @@ export let progress = (order: Order): string => {
  * payment starts the step again at once, whatever the cadence. */
 export let cadence = (order: Order): string => {
   let status = order.print_receipt?.status
+  if (owed(order)) return '1m'
   if (status && PRINTING.includes(status)) return '1h'
   if (status || progress(order) === 'awaiting_review') return '10m'
   return '1m'
@@ -175,6 +213,29 @@ let refund = async (ports: Fulfillment, order: Order) => {
     print_refunded: { at: ports.now(), id: result.id },
   })
   return ports.orders.read(order.entity.eid)
+}
+
+// The refund a buyer took from the seller's offer (./refund-offer.ts). One the
+// provider can't send is the seller's to put right, and they are told once.
+let repay = async (ports: Fulfillment, order: Order): Promise<Order> => {
+  try {
+    return await refund(ports, order)
+  } catch (error) {
+    if (!(error instanceof RefundFailed)) throw error
+    if (order.print_refund_failed) return order
+    let id = order.entity.eid, { title, address } = order.print_order.print
+    await ports.orders.patch(
+      id,
+      { print_refund_failed: { at: ports.now() } },
+      ports.record(order, {
+        title: `Refund failed: “${title}” for ${address.name}`,
+        body:
+          `The buyer took the refund you offered, and the payment provider could not send it. Their page says it didn’t go through and that you will put it right.\n\nRefund payment ${order.print_paid?.payment} in Stripe, or pay them back another way, then write to them.\n\nOrder ${id}.`,
+        act: true,
+      }),
+    )
+    return ports.orders.read(id)
+  }
 }
 
 let reconcile = async (ports: Fulfillment, order: Order): Promise<Order> => {
@@ -263,7 +324,7 @@ export let fulfill = async (
 ): Promise<Order> => {
   try {
     let order = current ?? await ports.orders.read(id)
-    if (order.print_refunded) return order
+    if (order.print_refunded && !following(order)) return order
     if (!order.print_paid) {
       if (order.print_cancel && !order.print_cancelled) {
         await ports.orders.patch(id, { print_cancelled: { at: ports.now() } })
@@ -273,6 +334,10 @@ export let fulfill = async (
     }
     if (!await ports.authorize(order)) return ports.orders.read(id)
     if (order.print_cancelled) return refund(ports, order)
+    if (order.print_refund_taken) {
+      order = await repay(ports, order)
+      if (!following(order)) return order
+    }
     if (order.print_cancel && !order.print_cancel_denied) {
       return cancel(ports, order)
     }

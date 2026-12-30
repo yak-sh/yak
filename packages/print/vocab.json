@@ -250,6 +250,54 @@
       "component": true,
       "type": "object"
     },
+    "print_refund_offer": {
+      "$id": "urn:uuid:cffced38-aea0-470d-9851-7c26fc4a674f",
+      "description": "The seller's offer of a full refund on this order, which its buyer may take or leave. Remove it to withdraw the offer.",
+      "properties": {
+        "key": {
+          "$id": "urn:uuid:c8201427-3a2e-40a3-9b37-ae74eafe60e5",
+          "type": "string",
+          "index": true,
+          "description": "The secret in the link sent to the buyer."
+        },
+        "at": {
+          "$id": "urn:uuid:0e7f3363-46c2-4415-90c9-3aa804b76d12",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_refund_taken": {
+      "$id": "urn:uuid:9ace6c7a-4006-4400-a375-7a7f84732417",
+      "description": "The buyer took the refund offered. They keep the book.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:b9103f72-1c70-4517-b07f-1a396c0535f8",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
+    "print_refund_failed": {
+      "$id": "urn:uuid:3333f458-72ca-4d87-8228-8952908e40ae",
+      "description": "The payment provider could not send a refund the buyer took, and the seller was told.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:7ac39b91-708f-4ce6-9187-3b369791b646",
+          "type": "string"
+        }
+      },
+      "readers": "editor",
+      "writers": "editor",
+      "component": true,
+      "type": "object"
+    },
     "print_refunded": {
       "$id": "urn:uuid:964df0fb-a784-4953-8eb3-dea1275d6087",
       "description": "The platform confirmed the buyer's refund.",

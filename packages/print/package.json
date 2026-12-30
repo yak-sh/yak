@@ -21,6 +21,7 @@
     "./letter": "./letter.ts",
     "./pricing": "./pricing.ts",
     "./refusal": "./refusal.ts",
+    "./refund-offer": "./refund-offer.ts",
     "./composition": "./composition.ts",
     "./inspection": "./inspection.ts",
     "./illustration": "./illustration.ts",
@@ -73,6 +74,9 @@
       "browser"
     ],
     "./refusal": [
+      "browser"
+    ],
+    "./refund-offer": [
       "browser"
     ],
     "./composition": [
