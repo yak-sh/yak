@@ -7490,6 +7490,16 @@ importers:
         specifier: 0.28.0
         version: 0.28.0
 
+  packages/redirect:
+    dependencies:
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
+    devDependencies:
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
+
   packages/release:
     dependencies:
       '@yaks/api':

@@ -1,0 +1,60 @@
+// The redirect host's process, behind Caddy (./Caddyfile), which holds the
+// certificates. Run it with `deno run -A packages/redirect/serve.ts`, given
+// REDIRECT_LIST, the URL of the list; REDIRECT_KEY, the bearer it is fetched
+// with; REDIRECT_COPY, the file the copy is kept in; PORT (8080), for visitors;
+// and ASK_PORT (9123), for Caddy's questions.
+import { pause } from '@yaks/fp'
+import { allowed, held, type Names, sent } from './mod.ts'
+
+let EVERY = 60_000
+
+if (import.meta.main) {
+  let set = (name: string) => {
+    let value = Deno.env.get(name)
+    if (!value) throw new Error(`${name} is not set`)
+    return value
+  }
+  let list = set('REDIRECT_LIST')
+  let key = set('REDIRECT_KEY')
+  let copy = set('REDIRECT_COPY')
+  let names = held({
+    fetch: async () => {
+      let r = await fetch(list, {
+        headers: { authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(10_000),
+      })
+      if (!r.ok) {
+        await r.body?.cancel()
+        throw new Error(`redirect: the list answered ${r.status}`)
+      }
+      return await r.json()
+    },
+    read: async () => {
+      try {
+        return JSON.parse(await Deno.readTextFile(copy))
+      } catch (e) {
+        if (e instanceof Deno.errors.NotFound) return undefined
+        throw e
+      }
+    },
+    // Moved into place, so a copy is never half written.
+    keep: async (all: Names) => {
+      await Deno.writeTextFile(`${copy}.next`, JSON.stringify(all))
+      await Deno.rename(`${copy}.next`, copy)
+    },
+    failed: (error) => console.error(error),
+  })
+  await names.load()
+  Deno.serve(
+    { port: Number(Deno.env.get('PORT') ?? 8080), hostname: '127.0.0.1' },
+    (req) => sent(req, names.to),
+  )
+  Deno.serve(
+    { port: Number(Deno.env.get('ASK_PORT') ?? 9123), hostname: '127.0.0.1' },
+    (req) => allowed(req, names.to),
+  )
+  for (;;) {
+    await names.refresh()
+    await pause(EVERY)
+  }
+}

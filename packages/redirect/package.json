@@ -1,0 +1,17 @@
+{
+  "name": "@yaks/redirect",
+  "version": "0.2.43",
+  "type": "module",
+  "exports": {
+    ".": "./mod.ts",
+    "./serve": "./serve.ts"
+  },
+  "license": "Apache-2.0",
+  "description": "A small host that sends each bare domain it is given on to another name, from its own copy of the list, with a certificate for each.",
+  "dependencies": {
+    "@yaks/fp": "0.2.43"
+  },
+  "devDependencies": {
+    "@yaks/testing": "0.2.43"
+  }
+}

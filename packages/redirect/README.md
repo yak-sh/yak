@@ -1,0 +1,44 @@
+# @yaks/redirect
+
+A small host that sends bare domains on to another name, `example.com` to
+`www.example.com`, with the path and query kept. A bare domain's DNS then needs
+only an A record (and an AAAA) at this host's address, which any DNS provider
+takes.
+
+- `held(ports)`: the names sent on. `load()` takes the kept copy and `refresh()`
+  fetches the list, `{ "example.com": "www.example.com" }`, from the host the
+  names belong to. A list that cannot be had, is malformed, goes round or is
+  suddenly empty changes nothing, so visitors are still sent on while that host
+  is down.
+- `sent(req, to)`: what a visitor is answered, a 301 browsers keep for an hour,
+  or a 404 for a name not on the list.
+- `allowed(req, to)`: whether a certificate may be asked for, as Caddy's `ask`
+  puts it.
+
+```ts
+import { equal } from '@yaks/testing'
+import { sent } from '@yaks/redirect'
+
+let to = (name: string) => name == 'ada.com' ? 'www.ada.com' : undefined
+let went = sent(new Request('https://ada.com/menu?day=2'), to)
+equal(went.headers.get('location'), 'https://www.ada.com/menu?day=2')
+```
+
+## Running it
+
+`./serve` is the process, and `Caddyfile` the [Caddy](https://caddyserver.com)
+in front of it. Caddy answers ports 80 and 443 and gets each name's certificate
+at its first visit, once `./serve` says the name is on the list
+([on-demand TLS](https://caddyserver.com/docs/automatic-https#on-demand-tls)).
+Nothing here depends on whose machine it is.
+
+| Setting         | What it is                         |
+| --------------- | ---------------------------------- |
+| `REDIRECT_LIST` | the URL the list is fetched from   |
+| `REDIRECT_KEY`  | the bearer it is fetched with      |
+| `REDIRECT_COPY` | the file the copy is kept in       |
+| `PORT`          | the port visitors come in on, 8080 |
+| `ASK_PORT`      | the port Caddy asks at, 9123       |
+
+Several machines behind one address must share Caddy's certificate storage,
+since the check for a certificate can reach any of them.
