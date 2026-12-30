@@ -1,7 +1,8 @@
 // The two sides of an on-release.ts run, joined by pipes in this process as the
 // runner's process joins them by stdin and stdout.
-import { assertEquals, assertRejects } from '@std/assert'
+import { assert, assertEquals, assertRejects } from '@std/assert'
 import { test } from '@yaks/testing'
+import { CallError } from '@yaks/tools/errors'
 import { drive, lines, type Make, serve } from './make.ts'
 
 let pipe = () => {
@@ -15,7 +16,11 @@ let pipe = () => {
   }
 }
 
-let run = async (make: Make, files: Record<string, number[]>) => {
+let run = async (
+  make: Make,
+  files: Record<string, number[]>,
+  missing: (path: string) => Error = (path) => new Error(`no ${path}`),
+) => {
   let down = pipe(), up = pipe()
   let child = serve(make, down.lines, up.send)
   try {
@@ -25,7 +30,7 @@ let run = async (make: Make, files: Record<string, number[]>) => {
       (path) =>
         path in files
           ? Promise.resolve(new Uint8Array(files[path]))
-          : Promise.reject(new Error(`no ${path}`)),
+          : Promise.reject(missing(path)),
     )
   } finally {
     await child
@@ -48,4 +53,25 @@ test('a file the release lacks fails the make with its reason', async () => {
     Error,
     'no gone.png',
   )
+})
+
+test('a refused file fails the make as that refusal, and its own fault as a fault', async () => {
+  let refused = await assertRejects(
+    () =>
+      run(
+        async (have) => [{ path: 'x', bytes: await have('gone.png') }],
+        {},
+        (path) => new CallError('missing', `no file ${path}`),
+      ),
+  )
+  assert(refused instanceof CallError)
+  assertEquals(refused.code, 'missing')
+  assertEquals(refused.message, 'on-release.ts: no file gone.png')
+
+  let fault = await assertRejects(
+    () => run(() => Promise.reject(new Error('bad picture')), {}),
+    Error,
+    'bad picture',
+  )
+  assert(!(fault instanceof CallError))
 })

@@ -10,10 +10,12 @@
 // on-release.ts named. The two speak in lines of JSON: the child asks for a file it
 // needs ({id, need}) and is answered with its bytes ({id, base64}) or why not
 // ({id, error}), and ends with the files it made ({made}) or its failure
-// ({error}).
+// ({error}). A refusal crosses with its code ({error, code}), so a file the app
+// does not hold is still a refusal to whoever asked for the release.
 import * as fs from '@yaks/file/io'
 import { checkout } from './checkout.ts'
 import { command } from '@yaks/process/command'
+import { CallError } from '@yaks/tools/errors'
 import * as systemProcess from '@yaks/process/system'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -55,6 +57,14 @@ export let encodeBase64 = (bytes: Uint8Array): string => {
 export let decodeBase64 = (text: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
 
+// Why something failed, as a line carries it, and the error that line names.
+let failure = (e: unknown): { error: string; code?: string } =>
+  e instanceof CallError
+    ? { error: e.message, code: e.code }
+    : { error: e instanceof Error ? e.message : String(e) }
+let failed = (error: string, code?: string) =>
+  code == null ? new Error(error) : new CallError(code, error)
+
 let encoded = (m: unknown) => new TextEncoder().encode(JSON.stringify(m) + '\n')
 
 /** Lines of text from a stream of bytes. */
@@ -80,10 +90,10 @@ export let serve = async (
   let next = 0
   void (async () => {
     for await (let line of input) {
-      let { id, base64, error } = JSON.parse(line)
+      let { id, base64, error, code } = JSON.parse(line)
       let wait = waiting.get(id)
       waiting.delete(id)
-      if (error != null) wait?.reject(new Error(error))
+      if (error != null) wait?.reject(failed(error, code))
       else wait?.resolve(decodeBase64(base64))
     }
     for (let wait of waiting.values()) wait.reject(new Error('parent left'))
@@ -100,8 +110,12 @@ export let serve = async (
       made: made.map((f) => ({ path: f.path, base64: encodeBase64(f.bytes) })),
     })
   } catch (e) {
+    // A failure of the make's own code says where; a refusal says what to do.
     await send({
-      error: e instanceof Error ? e.stack ?? e.message : String(e),
+      ...failure(e),
+      ...!(e instanceof CallError) && e instanceof Error && e.stack
+        ? { error: e.stack }
+        : {},
     })
   }
 }
@@ -118,12 +132,14 @@ export let drive = async (
     if (m.need != null) {
       have(m.need).then(
         (bytes) => send({ id: m.id, base64: encodeBase64(bytes) }),
-        (e) => send({ id: m.id, error: String(e?.message ?? e) }),
+        (e) => send({ id: m.id, ...failure(e) }),
       )
     } else if (m.made) {
       return (m.made as { path: string; base64: string }[])
         .map((f) => ({ path: f.path, bytes: decodeBase64(f.base64) }))
-    } else if (m.error != null) throw new Error(`on-release.ts: ${m.error}`)
+    } else if (m.error != null) {
+      throw failed(`on-release.ts: ${m.error}`, m.code)
+    }
   }
   throw new Error('on-release.ts ended without saying what it made')
 }
