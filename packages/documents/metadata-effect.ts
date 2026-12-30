@@ -1,11 +1,10 @@
 // The post-commit scan belongs to the content address, shared by every attachment.
 import { fault } from '@yaks/api'
 import { type Blobs, holding, type Opened } from '@yaks/blob'
-import { effectInvocation, type Handler } from '@yaks/effects'
-import type { Bundle, Comp } from '@yaks/graph'
+import type { Handler } from '@yaks/effects'
+import type { Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
-import { type Line, line } from '@yaks/query'
 import type { PdfMetadata } from './pdf-metadata.ts'
 
 /** Parse a PDF's metadata outside the process that owns the graph. */
@@ -65,24 +64,4 @@ async (event, tx, write) => {
   } catch (error) {
     if (!(error instanceof Stale)) throw error
   }
-}
-
-// Existing content goes through the same durable scan as newly added blobs.
-export let metadataBackfill: {
-  mark: 'yak/store/upload-metadata/2'
-  stores: 'app'
-  live: 'apps'
-  core: string[]
-  find: Line
-  move: (row: Bundle) => Bundle[]
-} = {
-  mark: 'yak/store/upload-metadata/2',
-  stores: 'app',
-  live: 'apps',
-  core: ['metadata'],
-  find: line`.blob !metadata`,
-  move: ({ entity }: Bundle) =>
-    /^[a-f0-9]{64}$/.test(entity.eid)
-      ? [effectInvocation('metadata_extract', entity.eid)]
-      : [],
 }

@@ -11,22 +11,13 @@ import { kernelDoc } from '@yaks/platform/app-vocab'
 import { ram } from '@yaks/ram'
 import { loadVocab, metaDoc } from '@yaks/vocab'
 import { effects } from './effects.ts'
-import { metadataBackfill } from './metadata-effect.ts'
 
-// A row written before the scan existed. Replaying backfill after the scan
-// should see the completed empty component and skip it. A row naming bytes
-// the store lacks settles too, and is reported.
-test('backfill scans existing upload bytes through the durable effect pool', async () => {
+test('new uploads are scanned through the durable effect pool', async () => {
   let vocab = loadVocab([metaDoc, kernelDoc, effectDoc])
   let storage = ram(vocab)
-  let before = graph({ storage, vocab })
   let data = new TextEncoder().encode('A file with no embedded tags')
   let eid = await addressOf(data)
   let gone = await addressOf(new TextEncoder().encode('A missing file'))
-  await before.apply([
-    { entity: { eid }, blob: { bytes: data.length } },
-    { entity: { eid: gone }, blob: { bytes: 14 } },
-  ])
   let blobs = memoryBlobs()
   await blobs.put(eid, data)
   let fx = pool(vocab, {
@@ -39,9 +30,10 @@ test('backfill scans existing upload bytes through the durable effect pool', asy
     { graph: g, artifacts: blobs } as Host,
   )
   fx.handle({ metadata_extract })
-  let missing = await g.read(metadataBackfill.find)
-  equal(missing.map((row) => row.entity.eid).sort(), [eid, gone].sort())
-  await g.apply(missing.flatMap(metadataBackfill.move), { trusted: true })
+  await g.apply([
+    { entity: { eid }, blob: { bytes: data.length } },
+    { entity: { eid: gone }, blob: { bytes: 14 } },
+  ])
   let reported: string[] = []
   let quiet = faults((err) => reported.push((err as Error).message))
   await fx.work(g).finally(quiet)
@@ -50,6 +42,5 @@ test('backfill scans existing upload bytes through the durable effect pool', asy
     {},
   ])
   equal(reported, [`missing blob ${gone}`])
-  equal(await g.read(metadataBackfill.find), [])
   await fx.stop()
 })

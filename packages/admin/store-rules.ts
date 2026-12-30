@@ -1,7 +1,6 @@
 // The rules this release's stores move by (@yaks/store/mover).
 import { line as ql } from '@yaks/query'
 import type { Rule } from '@yaks/store/mover'
-import { metadataBackfill } from '@yaks/documents/metadata-effect'
 import { trialCompMove } from '@yaks/billing/plan-trial-graph'
 import { journalRule } from '@yaks/directory/journal-move'
 import { returnedRule } from '@yaks/tools/returned'
@@ -10,7 +9,6 @@ import { notifiedRule } from './notified-move.ts'
 /** Every rule a release carries. A rule leaves in the release after the sweep
  * reports every store done with it, with the old words it moved out of. */
 export let RULES: Rule[] = [
-  metadataBackfill,
   returnedRule,
   journalRule,
   trialCompMove,
