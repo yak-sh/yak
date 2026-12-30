@@ -10,6 +10,7 @@
 // is some other caller's to read. Any other refusal stays the caller's; a
 // failure of ours was already reported (@yaks/api `fault`).
 import { status } from '@yaks/graph/errors'
+import { type Shown, shownVersion } from './app-recovery.ts'
 
 /** A refused watch as the app's break log takes it. */
 export type RefusedWatch = {
@@ -28,6 +29,8 @@ export type RefusedWatchHost<At extends { app: { version?: number | null } }> =
     original: (line: string) => string
     /** where an app stands in the directory */
     at: (app: string) => Promise<At | null | undefined>
+    /** what the preview on a branch shows: its draft */
+    shown: (branch: number) => Shown | undefined
     /** files a break */
     noted: (failure: RefusedWatch, at: At) => Promise<void>
     /** keeps the object running until work ends */
@@ -58,12 +61,14 @@ export let refusedWatch = <At extends { app: { version?: number | null } }>(
         filed.delete(key)
         return
       }
+      // A preview's page is its draft's, not the live release's.
+      let shows = branch == null ? undefined : host.shown(branch)
       await host.noted({
         request: `subscribe ${query}`,
-        version: at.app.version ?? null,
+        version: shows ? shownVersion(shows) : at.app.version ?? null,
         message,
         mistake: true,
-      }, at)
+      }, shows ? { ...at, app: { ...at.app, shows } } : at)
     }
     host.keep(file().catch(host.failed))
   }

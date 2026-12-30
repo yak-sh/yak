@@ -2670,6 +2670,9 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
     app: () => this.#memory.said('app'),
     original: (line) => this.#rowNames.original(line),
     at: (app) => this.#directory().appAt(app),
+    shown: (branch) =>
+      (JSON.parse(this.#get(`preview@${branch}`) ?? 'null') as App | null)
+        ?.shows,
     noted: (failure, at) => this.#lent.noted(this.#bind, failure, at),
     keep: (work) => this.#ctx.waitUntil?.(work),
     failed: (error) =>

@@ -149,6 +149,7 @@ test('a Store answers queries, writes and reconnects while a socket restores', a
 // A watch the app's store cannot read is the page's code wrong: the store
 // files it as the app's break, once however often the page asks it again, and
 // the page still hears the refusal (graph.ts `#mistook`).
+let DRAFT = crypto.randomUUID()
 let mistaking = async (at: { version: number; draft?: boolean }) => {
   let filed: Bundle[] = []
   await using scenario = platform({
@@ -170,10 +171,20 @@ let mistaking = async (at: { version: number; draft?: boolean }) => {
         KERNEL,
       )
       let { branch } = await forked.json() as { branch: { id: number } }
-      res = await storeOf(env.STORE, app.store!, {
+      let preview = storeOf(env.STORE, app.store!, {
         ...served,
         branch: branch.id,
-      })(
+      })
+      let told = await preview('/draft-runtime', {
+        method: 'POST',
+        body: JSON.stringify({
+          eid: app.eid,
+          branch: branch.id,
+          shows: { draft: DRAFT },
+        }),
+      }, KERNEL)
+      equal(told.status, 200)
+      res = await preview(
         '/ws',
         { headers: { upgrade: 'websocket' } },
         vouched({ person: ADA, role: 'owner' }),
@@ -204,6 +215,13 @@ let mistaking = async (at: { version: number; draft?: boolean }) => {
         (row.error as { tags: { request: string } }).tags.request,
         (row.during as { app: string }).app == app.eid,
       ]),
+      from: broke.map((row) => {
+        let { version, tags } = row.error as {
+          version?: number
+          tags: { draft?: string }
+        }
+        return [version, tags.draft]
+      }),
     }
   } finally {
     undo()
@@ -212,22 +230,26 @@ let mistaking = async (at: { version: number; draft?: boolean }) => {
 let mistook = await mistaking({ version: 1 })
 let unreleased = await mistaking({ version: 0 })
 let drafted = await mistaking({ version: 0, draft: true })
+let redrafted = await mistaking({ version: 1, draft: true })
 test("a page's watch its store refuses in its own words is filed once as the app's break", () => {
   let said = String(mistook.refused[0]?.[1])
   assert(said.startsWith('no component called nope'), said)
   equal(mistook, {
     refused: [['a', said], ['b', said]],
     breaks: [[said, 'subscribe .nope', true]],
+    from: [[1, undefined]],
   })
 })
 test('a watch refused before the first release files no break, for no page asked it', () => {
-  equal(unreleased, { refused: mistook.refused, breaks: [] })
+  equal(unreleased, { refused: mistook.refused, breaks: [], from: [] })
 })
 test("a draft's preview files its page's refused watch before the first release", () => {
   let said = String(drafted.refused[0]?.[1])
   assert(said.startsWith('no component called nope'), said)
   equal(drafted.breaks, [[said, 'subscribe .nope', true]])
 })
+test("a refused watch of a released app's draft is filed as the draft's, not the live version's", () =>
+  equal(redrafted.from, [[undefined, DRAFT]]))
 
 // The directory holds no app, so no caller has standing on its own `/ws`, and
 // every frame on one is refused: its person's reads are `/person/ws`. A

@@ -6,7 +6,7 @@ import { short } from '@yaks/id'
 type Space = { eid: string; slug: string; trashed?: unknown }
 type App = { eid: string; slug: string; trashed?: unknown }
 /** What a preview link showed: a draft, or a release by version. */
-type Shown = { draft: string } | { version: number | null }
+export type Shown = { draft: string } | { version: number | null }
 
 /** The tags a break records of a preview link that served it
  * (`AppInfo.shows`): `served: preview`, and the draft it showed. A break
