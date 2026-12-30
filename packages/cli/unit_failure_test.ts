@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { others } from './restart.ts'
+import { others, recovering } from './restart.ts'
 import { reportUnit, sentExit, unitFailure } from './unit_failure.ts'
 
 // What `yak-web@a.service` stopping cleanly leaves: user systemd lists the
@@ -60,6 +60,47 @@ for (
   test(`a clean stop reports ${expected ?? 'nothing'} for ${name}`, async () => {
     equal(
       await stop('yak-web@a.service', [...active], [...ready], state),
+      expected,
+    )
+  })
+}
+
+for (
+  let [name, state, restarts, result, expected] of [
+    ['a failed replacement systemd restarted', 'active', 1, 'success', null],
+    ['one waiting to be restarted', 'activating', 1, 'success', null],
+    ['one in its stop hooks after failing', 'deactivating', 0, 'signal', null],
+    [
+      'a first start not yet ready',
+      'active',
+      0,
+      'success',
+      'SystemdUnitAlone',
+    ],
+    [
+      'one leaving cleanly after an old restart',
+      'deactivating',
+      1,
+      'success',
+      'SystemdUnitAlone',
+    ],
+  ] as const
+) {
+  test(`a clean stop beside ${name} reports ${expected ?? 'nothing'}`, async () => {
+    let unit = 'yak-work@old.service'
+    let back = await recovering(unit, (_, args) =>
+      Promise.resolve({
+        code: 0,
+        // The stopping unit's own restarts never excuse it.
+        stdout: args.includes('list-units')
+          ? `${unit} loaded deactivating stop-post\nyak-work@new.service loaded ${state}\n`
+          : args.includes(unit)
+          ? 'ActiveState=active\nNRestarts=3\nResult=signal\n'
+          : `ActiveState=${state}\nNRestarts=${restarts}\nResult=${result}\n`,
+      }))
+    equal(
+      unitFailure({ unit, result: 'success', others: 0, recovering: back })
+        ?.name ?? null,
       expected,
     )
   })

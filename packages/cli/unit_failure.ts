@@ -9,7 +9,9 @@ import { command as launchCommand } from '@yaks/process/command'
 // connection until the new one listens, and an MCP client that retries for
 // seconds gives up for good. `yak restart` stops old units only once their
 // replacements are ready (./restart.ts), so a handover reports nothing; its
-// `--replace` hands over a role that already runs current code.
+// `--replace` hands over a role that already runs current code. Nor does a
+// stop whose replacement failed while this unit drained and is coming back:
+// the gap is that failure's, which its own hook reports.
 import type { Command } from './run.ts'
 import { names, read } from './config.ts'
 import { instanceOf } from './unit-name.ts'
@@ -23,12 +25,14 @@ export type UnitExit = {
   /** how many other instances of the unit's template are ready, when asked
    * (`others`) */
   others?: number
+  /** systemd is bringing one of them back from a failure (`recovering`) */
+  recovering?: boolean
   /** the machine the unit ran on, when it was not this one */
   machine?: string
 }
 
 export let unitFailure = (exit: UnitExit): Error | undefined => {
-  if (exit.result == 'success' && exit.others === 0) {
+  if (exit.result == 'success' && exit.others === 0 && !exit.recovering) {
     return Object.assign(
       new Error(
         `systemd unit ${exit.unit} stopped with no other ${
@@ -237,8 +241,9 @@ export let unitFailureCommand: Command = {
     }
     let runtimeDir = system.env.get('XDG_RUNTIME_DIR')
     if (!sent && exit.result == 'success' && runtimeDir) {
-      let { others } = await import('./restart.ts')
+      let { others, recovering } = await import('./restart.ts')
       exit.others = await others(exit.unit, runtimeDir)
+      if (exit.others === 0) exit.recovering = await recovering(exit.unit)
     }
     if (!unitFailure(exit)) return 0
     if (!context.config) throw new Error('unit failure needs --config')

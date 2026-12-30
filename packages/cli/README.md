@@ -1812,7 +1812,9 @@ its template with no other active instance ready (its
 only web in place with `systemctl` is that: every connection is refused until
 another listens. A `yak restart` handover stops old units only once their
 replacements are ready, and a user manager that is stopping stops everything, so
-neither reports. `yak restart` keeps a role whose units already run its code;
+neither reports. Nor does a stop beside an instance systemd is bringing back
+from a failure: a replacement that crashes while the old unit drains has its own
+report. `yak restart` keeps a role whose units already run its code;
 `yak restart --replace yak-work` hands that role over anyway, the ready-first
 way to restart one role.
 

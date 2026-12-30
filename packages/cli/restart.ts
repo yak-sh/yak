@@ -256,6 +256,47 @@ export let others = async (
   return found.filter(Boolean).length
 }
 
+/** Whether systemd is bringing another instance of `unit`'s template back from
+ * a failure: one it restarted on its own, or one still in its stop hooks after
+ * failing. That failure has its own report (./unit_failure.ts). */
+export let recovering = async (
+  unit: string,
+  execute: (
+    command: string,
+    args: string[],
+  ) => Promise<{ code: number; stdout: string }> = run,
+  command = 'systemctl',
+): Promise<boolean> => {
+  let template = instanceOf(unit)?.[0]
+  if (!template) return false
+  let listed = await execute(command, [
+    '--user',
+    'list-units',
+    '--state=active,activating,deactivating',
+    '--plain',
+    '--no-legend',
+    '--no-pager',
+    `${template}@*.service`,
+  ])
+  if (listed.code) throw new Error(`systemctl could not list ${template}@`)
+  let peers = listedUnits(listed.stdout).filter((peer) => peer != unit)
+  let states = await Promise.all(peers.map(async (peer) => {
+    let shown = await execute(command, [
+      '--user',
+      'show',
+      peer,
+      '--property=ActiveState,NRestarts,Result',
+    ])
+    if (shown.code) throw new Error(`systemctl could not show ${peer}`)
+    let said = new Set(shown.stdout.trim().split('\n'))
+    // systemd counts the restart only once the stop hooks have run.
+    return said.has('ActiveState=deactivating')
+      ? !said.has('Result=success')
+      : !said.has('NRestarts=0')
+  }))
+  return states.includes(true)
+}
+
 let matches = (pattern: string, unit: string) => {
   let [before, after] = pattern.split('*')
   return after == null
