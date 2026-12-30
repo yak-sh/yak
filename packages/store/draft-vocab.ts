@@ -21,7 +21,7 @@ export type DraftVocab = {
 /** The unreleased vocabulary a call over some apps means. */
 export type Unreleased = Partial<Pick<DraftVocab, 'doc' | 'release'>> & {
   /** why the live vocabulary lacks a word */
-  summary: string
+  summary: (said: DraftSays) => string
   says: (word: string) => DraftSays | undefined
 }
 
@@ -40,7 +40,7 @@ export let unreleased = async (
     app.store != PLATFORM_STORE && !who.guest && writes(who.role) &&
     (where.length == 1 || !app.version)
   )
-  let absent = 'The query word is absent from live vocabulary.'
+  let absent = () => 'The query word is absent from live vocabulary.'
   if (drafts.length > 1) {
     return {
       summary: absent,
@@ -56,8 +56,15 @@ export let unreleased = async (
   if (!draft) return
   let { doc, release, says } = draft
   if (!target.app.version) {
-    let summary = 'The app has no deployed vocabulary for this query.'
-    return { doc, release, says, summary }
+    return {
+      doc,
+      release,
+      says,
+      summary: (said) =>
+        said.declared
+          ? 'The query names a draft-only word. Release the draft with app_deploy, then retry.'
+          : 'The app has no deployed vocabulary for this query. Check the draft vocabulary before deploying.',
+    }
   }
   return {
     doc,

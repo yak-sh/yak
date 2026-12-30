@@ -463,7 +463,7 @@ export let compositionOf = <E extends ComposingEnv, C extends Composing<E>>(
             throw new CallError('Unknown', noComponent(word), elsewhere)
           }
           if (draft && detail) {
-            throw new CallError('Unknown', draft.summary, detail)
+            throw new CallError('Unknown', draft.summary(detail), detail)
           }
         }
         if (

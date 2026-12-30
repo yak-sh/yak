@@ -39,3 +39,18 @@ test('a reader or a guest is told nothing of a draft', async () => {
   equal(await meant(app('new', null, 'viewer')), [[], [false, false]])
   equal(await meant(app('new', null, 'owner', true)), [[], [false, false]])
 })
+
+// The refusal report keeps the summary, not the word or the recovery detail.
+test('first-release query summaries distinguish draft words from words to check', async () => {
+  let found = await unreleased([app('new', null)], () => Promise.resolve(draft))
+  equal(
+    ['gift', 'typo'].map((word) => {
+      let said = found?.says(word)
+      return said && found?.summary(said)
+    }),
+    [
+      'The query names a draft-only word. Release the draft with app_deploy, then retry.',
+      'The app has no deployed vocabulary for this query. Check the draft vocabulary before deploying.',
+    ],
+  )
+})
