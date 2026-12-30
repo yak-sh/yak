@@ -1,7 +1,8 @@
 // A deploy after a preview releases the build the preview made of the same
 // files: the compiler is asked once, by the preview (tools.ts `released`,
 // preview.ts `fromPreview`).
-import { equal, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
+import { outlasts } from './outlast-testing.ts'
 import { connector, fresh } from './probe.ts'
 import { compiler } from '../../packages/esbuild/testing.ts'
 import type { PackJob } from '@yaks/esbuild/pack'
@@ -29,7 +30,7 @@ let pkg = (range: string) => ({
 // An app whose compiler answers each package.json with a lock of its own, as
 // an install that resolves its ranges does; `asked` is the pages each
 // compile was asked for.
-let app = async () => {
+let app = async (prepare?: Parameters<typeof fresh>[1]) => {
   let asked: string[][] = []
   let k = await fresh({
     ESBUILD: compiler(async (req) => {
@@ -47,7 +48,7 @@ let app = async () => {
         ...manifest ? { lock: JSON.stringify({ manifest }) } : {},
       })
     }),
-  })
+  }, prepare)
   let agent = connector(k, k.owner.cookie)
   let at = { space: k.owner.name, app: 'built' }
   await agent.tool('app_new', {
@@ -63,6 +64,44 @@ let app = async () => {
     deploy: () => agent.tool('app_deploy', at),
   }
 }
+
+// For a while after a deploy, a preview's asker and the object that builds it
+// run different versions, and so name different toolkits.
+test('a preview asked for by another version shows what its job built', async () => {
+  let a = await app((env) => {
+    // The job runs a later version: its catalog names one more package.
+    let assets = env.ASSETS
+    let later = {
+      ...env,
+      ASSETS: {
+        ...assets,
+        fetch: async (req: Request) => {
+          let res = await assets.fetch(req)
+          return req.url.endsWith('/_compiler/toolkit.json')
+            ? Response.json({
+              ...await res.json(),
+              '@yaks/next': { version: 'sha256:next', uses: [] },
+            })
+            : res
+        },
+      },
+    }
+    outlasts(later)
+    outlasts(env)
+    let mine = env.OUTLAST!, theirs = later.OUTLAST!
+    env.OUTLAST = {
+      idFromName: (name) => mine.idFromName(name),
+      get: (id) => ({
+        ...mine.get(id),
+        preparePreview: (...asked) => theirs.get(id).preparePreview(...asked),
+      }),
+    }
+  })
+  await a.write(PAGE)
+  let { text } = await a.preview()
+  ok(!text.includes('kept changing'), text)
+  equal(a.asked.length, 1)
+})
 
 // The compiles a preview and then a deploy of `files` asked for.
 let shown = async (files: typeof PAGE) => {

@@ -1013,8 +1013,11 @@ export let appPreviews = <E extends PreviewEnv>(
     let ctx = { env, dir, person: work.person, clock: timing }
     let { source, link } = work
     if (!('branch' in work) || work.branch == null) {
-      let toolkit = 'draft' in work ? work.toolkit : undefined
-      if (toolkit && toolkit != await maker(env)) return outdated('toolkit')
+      // For a while after a deploy the asker and this job can run different
+      // versions. This one compiles with its own toolkit and says where that
+      // put the files: answering "moved" refused every ask until they agreed.
+      let asked = 'draft' in work ? work.toolkit : undefined
+      let toolkit = asked && await maker(env)
       try {
         let state = await built(
           ctx,
@@ -1026,7 +1029,12 @@ export let appPreviews = <E extends PreviewEnv>(
           'draft' in work,
           toolkit,
         )
-        return { built: state, timing: timing.stages() }
+        return {
+          built: toolkit == asked
+            ? state
+            : { ...state, output: buildOf(source, toolkit) },
+          timing: timing.stages(),
+        }
       } catch (e) {
         if (e instanceof PreviewMoved) return outdated('build')
         throw e
@@ -1333,7 +1341,7 @@ export let appPreviews = <E extends PreviewEnv>(
       space,
       app,
       link,
-      buildOf(source, work.toolkit),
+      state.output ?? buildOf(source, work.toolkit),
       mount,
       branch,
       { draft: of.eid },

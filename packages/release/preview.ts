@@ -342,6 +342,9 @@ export type Built = {
   previous?: string | null
   /** Release-only config sections skipped by a frontend-only draft. */
   frontend?: string[]
+  /** Where the files are, when the job that built them compiles with another
+   * toolkit than its asker named ({@link buildOf}). Never recorded. */
+  output?: string
 }
 export let RECORD = `${BUILT}.preview.json`
 
