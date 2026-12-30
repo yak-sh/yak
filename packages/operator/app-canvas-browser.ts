@@ -377,8 +377,6 @@ export let chooseCanvas = (
     bind(old, root)
     introduce(doc, scope.operator, app)
   }
-  let back = doc.querySelector<HTMLInputElement>('.Talk_Keep [name=return]')
-  if (back) back.value = app ? at : here
   for (
     let input of doc.querySelectorAll<HTMLInputElement>(
       'form[data-side] input[name=back]',

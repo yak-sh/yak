@@ -51,7 +51,6 @@ import { preloads } from '@yaks/site/sheets'
 import { Ways as Reaching } from './operator-ways.ts'
 import { ConnectedAgents } from '@yaks/connector/connected-activity-view'
 import { SLUG } from '@yaks/platform/names'
-import { keepCard } from '@yaks/dashboard/page-parts'
 import { VoiceControls } from './operator-voice-view.ts'
 import { caught } from '@yaks/workerd/defects'
 
@@ -633,18 +632,6 @@ let chatParts = async <E extends ChatEnv>(
       find?.results,
       // The conversation is drawn by the Builder object (operator-view.ts
       // `talk`).
-      // Their address, which signs them in by a code and keeps the space,
-      // its apps and this chat as theirs, back on this page (identity.ts
-      // `landed`, @yaks/directory/newcomer `keep`).
-      standing?.newcomer
-        ? keepCard({
-          title: 'Open this build on any device',
-          says:
-            "Add your email and we'll send you a sign-in code for this app and chat.",
-          back: here,
-          className: 'Talk_Keep',
-        })
-        : null,
       talked.html ? column(talked.html) : column('', greeting),
       // Pending until the chat script mounts the conversation, which marks
       // how far it came: a page whose script never starts says so and is

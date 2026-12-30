@@ -106,16 +106,6 @@ let empty = await build('   ', { ip: '203.0.113.8' })
 
 let space = (await k.dir.space(spaceOf(first)))!
 let [owner] = await k.dir.owners(space)
-let chat = parseHTML(
-  await (await k.at(
-    'yaks.app',
-    new URL(first.headers.get('location')!).pathname,
-    {
-      headers: { cookie },
-    },
-  )).text(),
-).document
-let card = chat.querySelector('form.Talk_Keep')
 // The person's words as their bubble draws them, Markdown: an address is a
 // link to it.
 let sitedSaid = parseHTML(
@@ -496,16 +486,6 @@ test('a retained newcomer can build again with their existing identity', async (
   assertEquals(anewSpace.budget, PER_BUILD)
 })
 
-test("a newcomer's chat asks for their email, to come back to it", () => {
-  assert(card, 'the card is there')
-  assertEquals(card!.getAttribute('action'), '/login')
-  assert(card!.querySelector('input[name="address"][type="email"][required]'))
-  assertEquals(
-    card!.querySelector('input[name="return"]')?.getAttribute('value'),
-    new URL(first.headers.get('location')!).pathname,
-  )
-})
-
 test("an address new here keeps the newcomer's identity and chat with fresh credentials", () => {
   assertEquals(signedIn.status, 303)
   assertEquals(
@@ -521,7 +501,6 @@ test("an address new here keeps the newcomer's identity and chat with fresh cred
   assertEquals(danaRow.newcomer, undefined)
   assertEquals(chatAfter.status, 200)
   assert(!chatAfterSaid.includes('Conversation unavailable'), chatAfterSaid)
-  assert(!chatAfterSaid.includes('Open this build on any device'))
 })
 
 test('a wrong code keeps the newcomer signed in to retry', () => {
@@ -573,7 +552,6 @@ test("an address with an account takes the newcomer's chat, signed in", () => {
   assertEquals(anaChat.status, 200)
   assert(!anaChatSaid.includes('Conversation unavailable'), anaChatSaid)
   assert(anaChatSaid.includes('A chore chart'), anaChatSaid)
-  assert(!anaChatSaid.includes('Open this build on any device'))
 })
 
 test('an address new here keeps the space as its own, at its plan', async () => {
