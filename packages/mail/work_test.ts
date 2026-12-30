@@ -38,6 +38,19 @@ let vocab = loadVocab([
   pick(projectDoc, 'project', 'filed'),
   pick(notifyDoc, 'knock'),
   mailDoc,
+  {
+    $defs: {
+      created: {
+        component: true,
+        type: 'object',
+        properties: {
+          at: { type: 'string', format: 'date-time', stamped: true },
+          by: { type: 'string', ref: 'entity', death: 'keep', stamped: true },
+          via: { type: 'string', ref: 'entity', death: 'keep', stamped: true },
+        },
+      },
+    },
+  },
 ], [kernelKeywords, edgeKeywords])
 
 // A box: the platform's project, its address filed under it, a project that
@@ -219,4 +232,30 @@ test('a letter joining a task tells its holder the thread to answer', async () =
   let naming = said.filter((c) => String(comp(c, 'doc').body).includes(thread))
   equal(naming.length, 1)
   equal(comp(naming[0], 'knock').target, 'fix')
+})
+
+await g.apply([
+  { entity: { eid: 'writer' }, doc: { title: 'a session' } },
+  {
+    entity: { eid: 'k1' },
+    doc: { title: 'Hello', body: 'Hi.' },
+    mail: { from: 'hello@books.example', to: 'ana@else.example' },
+    deliver: { to: 'ana', accepted: '2026-12-30T15:00:00.000Z' },
+    $actor: { by: 'platform', via: 'writer' },
+  },
+], { trusted: true })
+await g.apply([{
+  entity: { eid: 'k1' },
+  delivered: null,
+  bounced: { at: '2026-12-30T15:01:00.000Z', reason: 'Refused.' },
+}], { trusted: true })
+
+test('whoever wrote a letter that bounced is knocked with why', async () => {
+  let knocks = await g.read(line`.knock.about=k1&*`)
+  equal(knocks.map((k) => comp(k, 'knock').target), ['writer'])
+  let body = String(comp(knocks[0], 'doc').body)
+  equal(
+    body,
+    'Your letter to ana@else.example, “Hello”, did not arrive. Refused.',
+  )
 })

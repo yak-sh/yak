@@ -24,7 +24,10 @@
 //                  copied from the cancel), which takes it off the unanswered
 //                  list (`yak admin errors`)
 //
-// All three are declared under the `local` option: a graph whose addresses are
+//   mail_bounced   a letter written here that did not arrive knocks the session
+//                  that wrote it, which otherwise believes it was read
+//
+// All four are declared under the `local` option: a graph whose addresses are
 // entities that read it (an agent, a project) is one where a letter is work
 // for whoever works here; where a person reads the mail in a mail client, the
 // mailbox is the destination and files nothing.
@@ -47,7 +50,7 @@ import type { Handlers } from '@yaks/effects'
 import type { Vocab } from '@yaks/vocab'
 import { identityEid } from '@yaks/graph/identity'
 import { link } from '@yaks/edge'
-import { DELIVER, DELIVERED, EMAIL, MAIL } from './comp.ts'
+import { BOUNCED, DELIVER, DELIVERED, EMAIL, MAIL } from './comp.ts'
 import { parts } from './addr.ts'
 import { answering, automated, sender } from './answers.ts'
 
@@ -208,7 +211,7 @@ let joining = (
   },
 })
 
-/** `mail_task`, `mail_answered` and `mail_dismissed`, for a graph whose vocabulary has tasks
+/** `mail_task`, `mail_answered`, `mail_dismissed` and `mail_bounced`, for a graph whose vocabulary has tasks
  * filed under projects; under any other, neither does anything. */
 export let work = (vocab?: Vocab): Handlers => ({
   mail_task: async (event, tx, write) => {
@@ -254,6 +257,25 @@ export let work = (vocab?: Vocab): Handlers => ({
     if (open.length) {
       await write(open.map((t) => ({ entity: t!.entity, completed: {} })))
     }
+  },
+  mail_bounced: async (event, tx, write) => {
+    if (!vocab?.comp('knock')) return
+    let letter = await one(tx, event.entity.eid)
+    if (!letter?.[DELIVER] || !letter[BOUNCED]) return
+    let writer = str(comp(letter, 'created').via)
+    let eid = identityEid('mail_bounced', [letter.entity.eid])
+    if (!await one(tx, writer) || await one(tx, eid)) return
+    let to = str(comp(letter, MAIL).to) || 'its recipient'
+    let subject = str(comp(letter, 'doc').title).split('\n')[0]
+    await write([{
+      entity: { eid },
+      knock: { target: writer, about: letter.entity.eid },
+      doc: {
+        title: '',
+        body: `Your letter to ${to}${subject ? `, “${subject}”,` : ''} ` +
+          `did not arrive. ${str(comp(letter, BOUNCED).reason)}`.trim(),
+      },
+    }])
   },
   mail_dismissed: async (event, tx, write) => {
     if (!vocab?.comp('archived') || !vocab.comp('about')) return

@@ -186,7 +186,7 @@
           "$id": "urn:uuid:6880c202-c715-4b46-b7d9-dd155e357c00",
           "type": "string",
           "stamped": true,
-          "description": "why an outbound letter cannot reach a sender yet; cleared before it is handed over"
+          "description": "why an outbound letter has not gone yet: it cannot reach a sender, or the other side is not taking it yet; cleared when it goes"
         },
         "tried": {
           "$id": "urn:uuid:ca94c1b1-b5f7-4c27-8956-baa61fcd3b08",
@@ -220,6 +220,13 @@
           "format": "date-time",
           "stamped": true,
           "description": "when nothing could say whether the sender took the message, as when its answer timed out or its send was cut off. It is never handed over again. A text is looked for among what its sender lists as sent; with `stopped`, nothing more happens and whether it left stays unknown"
+        },
+        "accepted": {
+          "$id": "urn:uuid:d6cd37d5-0a50-4443-81bc-401a570afa71",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the sender took a letter whose arrival it reports later; until delivered or bounced follows, nobody knows whether it arrived"
         }
       }
     },
@@ -229,14 +236,14 @@
       "fence": "keep",
       "journal": false,
       "type": "object",
-      "description": "the letter left: half of the outcome pair",
+      "description": "the letter arrived: the other side's mail server took it, or, from a sender that never hears that, the sender did",
       "properties": {
         "at": {
           "$id": "urn:uuid:e222c090-615a-4c81-aaed-381aeb26f2da",
           "type": "string",
           "format": "date-time",
           "stamped": true,
-          "description": "when it went"
+          "description": "when it was taken"
         },
         "channel": {
           "$id": "urn:uuid:816bd91c-2607-4b85-a5d8-79f60c3ff76a",
@@ -250,14 +257,14 @@
       "component": true,
       "journal": false,
       "type": "object",
-      "description": "the letter did not leave: the other half",
+      "description": "the letter did not arrive: it never left, or the other side refused it later, which takes delivered off",
       "properties": {
         "at": {
           "$id": "urn:uuid:dac2a8aa-1dec-47e9-8d30-9871eb34258d",
           "type": "string",
           "format": "date-time",
           "stamped": true,
-          "description": "when the attempt failed"
+          "description": "when it failed"
         },
         "reason": {
           "$id": "urn:uuid:3eb6a446-a0c2-4988-bf5c-6925991e7d2a",
@@ -270,6 +277,22 @@
           "type": "boolean",
           "stamped": true,
           "description": "the provider refused an address on the letter: the address is the writer's to fix, and nothing failed"
+        }
+      }
+    },
+    "complained": {
+      "$id": "urn:uuid:f1f062e3-7b95-45f4-af29-661c40eee9a1",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "the reader marked the letter as spam, so their address takes no more of our mail",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:ffd077ec-ad17-4df1-a289-76046a023ec6",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when they did"
         }
       }
     },
@@ -484,7 +507,9 @@
     },
     "mail_copy": {
       "effect": true,
-      "created": ["mail"],
+      "created": [
+        "mail"
+      ],
       "target": ".mail !deliver",
       "option": "bcc",
       "description": "Send the first bcc address a copy of a letter that arrived answering one this graph sent somebody else, outside its internal domains, threaded on the letter it answers, so the owner Bcc'd on what goes out also holds what comes back."
@@ -506,6 +531,15 @@
       "target": ".task",
       "option": "local",
       "description": "Archive the letter whose task was cancelled, with the cancel's time and actor: cancelling a letter's task says it needs no answer, so it leaves the unanswered list."
+    },
+    "mail_bounced": {
+      "effect": true,
+      "created": [
+        "bounced"
+      ],
+      "target": ".mail .deliver",
+      "option": "local",
+      "description": "Tell the session that wrote a letter that it did not arrive, with a knock naming the letter and why."
     }
   },
   "kinds": {

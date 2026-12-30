@@ -183,3 +183,26 @@ test('a received event is read in full only where the host takes mail in', async
     'receiving key is not configured',
   )
 })
+
+for (
+  let [type, outcome, refused] of [
+    ['email.sent', undefined, undefined],
+    ['email.delivered', 'delivered', undefined],
+    ['email.delivery_delayed', 'delayed', undefined],
+    ['email.bounced', 'bounced', true],
+    ['email.suppressed', 'bounced', undefined],
+    ['email.failed', 'bounced', undefined],
+    ['email.complained', 'complained', undefined],
+  ] as const
+) {
+  test(`${type} says what became of the letter`, () => {
+    let found = receipt({
+      type,
+      data: { tags: { yak_letter: letter }, to: ['ana@example.com'] },
+    })
+    equal(
+      [found?.letter, found?.outcome, found?.refused, found?.to],
+      [letter, outcome, refused, ['ana@example.com']],
+    )
+  })
+}

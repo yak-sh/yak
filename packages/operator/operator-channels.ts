@@ -98,6 +98,26 @@ export let handleChannels = (
       let left = await tellEvent(operator.store, event.entity.eid, give, now)
       if (left) await attempt?.defer?.(left)
     },
+    // A letter written for someone did not arrive. One that carries an alert
+    // starts no turn: telling them again could email the same dead address.
+    operator_letter_bounced: async (event) => {
+      let [row] = await g.get([event.entity.eid])
+      let person = part<Comp | undefined>(row, 'operator_letter')?.person
+      let bounced = part<Comp | undefined>(row, 'bounced')
+      let space = await spaceOf(operator.store)
+      if (!person || !bounced || !space) return
+      let mail = part<Comp | undefined>(row, 'mail')
+      let subject = String(part<Comp | undefined>(row, 'doc')?.title ?? '')
+      await told(operator.store, host, space, {
+        to: String(person),
+        words: `The email to ${mail?.to ?? 'its recipient'}${
+          subject ? `, “${subject}”,` : ''
+        } did not arrive. ${bounced.reason ?? ''}`.trim(),
+        about: row.entity.eid,
+        id: `bounced|${row.entity.eid}`,
+        ...mail?.target ? {} : { needs: true },
+      }, () => Promise.resolve(operator))
+    },
     // An approval answered from the person's Updates or an alert is
     // pressed as theirs (@yaks/operator/operator-approval-answer `answered`).
     operator_approval_answer: async (event) => {

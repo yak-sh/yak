@@ -63,10 +63,16 @@ verified custom domain. There is no fixed platform domain.
 
 `Message.id` is the caller's letter UUID. It travels as the `yak_letter` tag;
 `event(request, webhookSecret)` verifies Resend's signed, fresh webhook, and
-`receipt(event)` returns that UUID and the RFC Message-ID. The send response's
-API email id is never returned as a thread id. A host can route the same
-verified receipt into its own graph door. Receipt writes are idempotent and
-retry when their letter has not yet committed.
+`receipt(event)` returns that UUID, the RFC Message-ID and what became of the
+letter: `delivered`, `delayed`, `bounced` (refused by the reader's mail server,
+blocked by Resend's suppression list, or failed) or `complained`. Subscribe the
+webhook to `email.sent`, `email.delivered`, `email.delivery_delayed`,
+`email.bounced`, `email.suppressed`, `email.failed` and `email.complained`: with
+`receipts` configured, a letter Resend took is `deliver.accepted` and becomes
+`delivered` only when the reader's mail server takes it. The send response's API
+email id is never returned as a thread id. A host can route the same verified
+receipt into its own graph door. Receipt writes are idempotent and retry when
+their letter has not yet committed.
 
 An endpoint verifies the request before reading it:
 
@@ -109,7 +115,11 @@ let request = new Request('https://books.example/mail/resend', {
   },
 })
 let verified = await event(request, 'whsec_' + toBase64(signing))
-equal(receipt(verified), { letter, id: 'thread@example.com' })
+equal(receipt(verified), {
+  letter,
+  id: 'thread@example.com',
+  outcome: 'delivered',
+})
 ```
 
 ## As a plugin

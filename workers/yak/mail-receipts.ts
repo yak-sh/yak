@@ -4,6 +4,7 @@
 // only when a call brings one: most are delivery receipts.
 import type { Incoming } from '@yaks/host/senders'
 import { noticed } from '@yaks/mail/noticed'
+import { DIRECTORY, PLATFORM_STORE } from '@yaks/platform/names'
 import { and, eq, every, list, stringify } from '@yaks/query'
 import { door } from '@yaks/resend/box-door'
 import { queue } from '@yaks/resend/box-queue'
@@ -42,7 +43,10 @@ export let receipts = async (
     received: (mail) => received(mail, env),
     operator: (space) => spaceGraph(env, space),
     store: (name) => {
-      let graph = metaOf(storeOf(env.STORE, name), KERNEL)
+      let graph = metaOf(
+        storeOf(env.STORE, name == PLATFORM_STORE ? DIRECTORY : name),
+        KERNEL,
+      )
       return {
         get: (eids) => graph.query(holding(eids), whole),
         apply: (rows) => graph.apply(rows, KERNEL),

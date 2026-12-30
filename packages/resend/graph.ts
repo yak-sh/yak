@@ -21,7 +21,13 @@ export let senders = (
   host: Pick<Host, 'observed'> | null,
   options: Options = {},
 ): Record<string, Sender> => ({
-  resend: afresh(() => configured({ ...options, observe: host?.observed })),
+  resend: afresh(() =>
+    configured({
+      ...options,
+      confirms: !!options.receipts?.secret,
+      observe: host?.observed,
+    })
+  ),
 })
 
 /** The `resend` notices, verified with `receipts.secret` as it reads then,

@@ -224,3 +224,13 @@ test('a letter carries its key, and one still being taken under it is unsure', a
   equal(error instanceof Unsure, true)
   equal(keys, ['letter:1', 'letter:1'])
 })
+
+test('Resend confirms later only where its webhook reaches the host', async () => {
+  let options = {
+    token: 'sending-only',
+    fetch: () => Promise.resolve(Response.json({ id: 'api-id' })),
+  }
+  let heard = { ...options, receipts: { secret: 'whsec_x' } }
+  equal(await senders(null, options).resend.send(message), {})
+  equal(await senders(null, heard).resend.send(message), { pending: true })
+})

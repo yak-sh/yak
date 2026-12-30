@@ -52,8 +52,8 @@ async (request: Request): Promise<Response> => {
     if (!access.admin || access.ingest !== true) {
       return json({ error: 'mail receipt denied' }, 403)
     }
-    await receipted(tracker.graph, await request.json())
-    return json({ ok: true })
+    let changed = await receipted(tracker.graph, await request.json())
+    return json({ ok: true, changed })
   }
   if (request.method == 'POST' && path == '/regroup') {
     if (!access.admin || access.mark !== true) {

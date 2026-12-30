@@ -340,6 +340,7 @@ let superseded = async (
     lt('mail.at', now),
     absent('delivered'),
     absent('bounced'),
+    absent('deliver.accepted'),
     fields('mail.at'),
   ))
   return waiting.filter((b) => {

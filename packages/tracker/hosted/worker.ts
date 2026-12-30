@@ -6,6 +6,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { minted } from '@yaks/graph/identity'
 import { sha256 } from '@yaks/graph/sha256'
 import { Unsigned } from '@yaks/host/senders'
+import { unsent } from '@yaks/mail'
 import { authorize, sign } from './auth.ts'
 import { capture, caught, origin, queue, type Sink } from '../report.ts'
 import { jittered, stopped } from '@yaks/durable-object'
@@ -348,7 +349,7 @@ export let worker = (
             exp: Math.floor(now() / 1000) + 60,
           }, env.TRACKER_SECRET)
           let raw = new TextEncoder().encode(JSON.stringify(found)).buffer
-          return await send(
+          let answer = await send(
             target,
             new Request('https://tracker.internal/mail/receipt', {
               method: 'POST',
@@ -360,6 +361,14 @@ export let worker = (
             }),
             raw,
           )
+          let failure = unsent(found)
+          if (failure && answer.ok) {
+            let { changed } = await answer.clone().json() as {
+              changed?: boolean
+            }
+            if (changed) await report(failure, 'mail receipt')
+          }
+          return answer
         }
         if (url.pathname == '/canary' || url.pathname == '/canary/missing') {
           if (scope != platform) return json({ error: 'platform only' }, 403)

@@ -16,6 +16,9 @@ export type Resend = {
   base?: string
   fetch?: Fetch
   tags?: Record<string, string>
+  /** whether Resend's webhook reaches this host, so a letter it took counts as
+   * delivered only once the other side takes it */
+  confirms?: boolean
   /** hears how Resend fares (@yaks/outside) */
   observe?: Observe
 }
@@ -74,7 +77,7 @@ let idOf = (raw: string): unknown => {
  * A message's `key` goes as Resend's `Idempotency-Key`, which it keeps for 24
  * hours (https://resend.com/docs/dashboard/emails/idempotency-keys). */
 export let resend = (
-  { token, base, fetch: go = fetch, tags = {}, observe }: Resend,
+  { token, base, fetch: go = fetch, tags = {}, confirms, observe }: Resend,
 ): Sender => ({
   once: () => true,
   send: async (m) => {
@@ -159,7 +162,7 @@ export let resend = (
         1000,
       )
     }
-    return {}
+    return confirms ? { pending: true } : {}
   },
 })
 

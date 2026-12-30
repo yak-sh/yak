@@ -467,6 +467,38 @@ test('mail Full section shows its envelope and delivery receipt', () => {
   cache.value = {}
 })
 
+test('mail Full section says a letter did not arrive, and why', () => {
+  cache.value = {
+    mail: {
+      entity: { eid: 'mail', num: 1, prefix: 'E' },
+      doc: { eid: 'mail', title: 'Hello', body: '' },
+      mail: {
+        eid: 'mail',
+        from: 'sender@x.test',
+        to: 'desk@x.test',
+        message_id: 'sent@x.test',
+      },
+      deliver: { eid: 'mail', to: 'P-2' },
+      bounced: {
+        eid: 'mail',
+        at: '2026-07-30T12:00:00Z',
+        reason: 'Their mail server refused the letter.',
+      },
+    },
+  }
+  let a = mount(h(resolve(ent('mail'), 'Mail').Render, { e: ent('mail') }))
+  assertEquals(
+    [...a.root.querySelectorAll('.Show_MailKey')].map((x) => x.textContent),
+    ['from', 'requested', 'to', 'not delivered', 'why'],
+  )
+  assertEquals(
+    a.root.textContent?.includes('Their mail server refused the letter.'),
+    true,
+  )
+  a.free()
+  cache.value = {}
+})
+
 test('mail Full section lists the files the letter carries', () => {
   let bytes = 'a'.repeat(64)
   cache.value = {

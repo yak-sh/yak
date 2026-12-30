@@ -19,6 +19,7 @@ export let mail: Plug = {
     'deliver',
     'delivered',
     'bounced',
+    'complained',
     'mail_post',
   ],
   with: { sender: { via: 'platform' } },

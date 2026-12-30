@@ -8,6 +8,7 @@ import { platformLetters } from '@yaks/mail/platform-letter'
 import { sending } from '@yaks/mail/sending'
 import { BOT } from '@yaks/platform/bots'
 import { apex, replyTo } from '@yaks/platform/host'
+import { PLATFORM_STORE } from '@yaks/platform/names'
 import { KERNEL } from '@yaks/store/meta'
 import { type Post, posts } from './config.ts'
 import { directoryOf } from './directory.ts'
@@ -42,6 +43,7 @@ export let {
   via: (env) => env.MAIL_VIA,
   vault: (env) => vaulted(env) ? vaultOf(env) : undefined,
   kinds: posts,
+  store: PLATFORM_STORE,
   senders: async (env, kind, add) =>
     (await import('./lent.ts')).lent(await keyed(env), 'senders', kind, add),
   directory: (env) => env.STORE && directoryOf(env.STORE),

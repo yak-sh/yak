@@ -687,14 +687,15 @@ The box opts in and waits for the final `{"ok":true}` before discarding its
 pending sending key. Older boxes still get a response only after the completion
 is stored. Only the box uses the full-access Resend credential. A verified
 domain's sending-only key is restricted to that domain and sealed in the Worker
-vault. Delivery receipts fill Message-IDs in app and Operator mail. `RESEND_API`
-and `MAIL_FETCH` replace only the HTTP boundary in probes. Staging's `MAIL_SINK`
-redirects every recipient and removes copies for either provider. Missing Resend
-credentials never fall back to Cloudflare. Every platform letter (a sign-in
-code, an invitation, a review request) is a letter row in the directory, one for
-each reader (`mail-host.ts`), which the directory's `mail_post` sends as an
-app's letter is sent; the sign-in door reads the letter's bounce back for a few
-seconds to say it on the card.
+vault. Delivery receipts fill Message-IDs and record what became of each letter
+(arrived, held up, bounced, marked as spam) in app, Operator and platform mail.
+`RESEND_API` and `MAIL_FETCH` replace only the HTTP boundary in probes.
+Staging's `MAIL_SINK` redirects every recipient and removes copies for either
+provider. Missing Resend credentials never fall back to Cloudflare. Every
+platform letter (a sign-in code, an invitation, a review request) is a letter
+row in the directory, one for each reader (`mail-host.ts`), which the
+directory's `mail_post` sends as an app's letter is sent; the sign-in door reads
+the letter's bounce back for a few seconds to say it on the card.
 
 Production selects Resend (`MAIL_VIA = "resend"` in wrangler.toml); staging
 leaves it unset. Both `bot.yak.sh` and `yaks.app` are verified sending domains

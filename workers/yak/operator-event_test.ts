@@ -4,7 +4,7 @@ import { receive } from '@yaks/operator/operator-receive'
 import { equal, ok, test } from '@yaks/testing'
 import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { rootOf } from '@yaks/operator/operator-root'
+import { rootOf, spacedAt } from '@yaks/operator/operator-root'
 import type { Happened } from '@yaks/platform/directory-types'
 import type { Request } from '@yaks/model'
 import { platform } from './testing.ts'
@@ -46,6 +46,8 @@ let operator = operating(
   }),
 )
 handleChannels(operator, p.env)
+// As a request to the space's object names it.
+spacedAt(store, space)
 let tell = async (event: Happened) => {
   await told(store, p.env, space, event, () => Promise.resolve(operator))
   await drain(store)
@@ -168,4 +170,39 @@ test('an event kept for its person is read by nobody else', async () => {
       .some((b) => JSON.stringify(b.doc).includes('Only for Ada.'))
   equal([await sees(ada), await sees(bo)], [true, false])
   await drain(store)
+})
+
+test("a letter that did not arrive is told to its person's Operator once, and an alert's starts no turn", async () => {
+  let at = '2026-12-30T15:00:00.000Z'
+  let before = asks.length
+  let letter = (target?: string) => ({
+    entity: { eid: crypto.randomUUID() },
+    doc: { title: 'Lunch', body: 'Noon?' },
+    mail: {
+      from: 'club@yaks.app',
+      to: 'dee@example.com',
+      ...target ? { target } : {},
+    },
+    delivered: { at },
+    operator_letter: { person: cy },
+  })
+  let written = letter(), alert = letter(crypto.randomUUID())
+  await store.g.apply([written, alert], { trusted: true })
+  let bounce = async ({ entity }: typeof written) => {
+    await store.g.apply([{
+      entity,
+      delivered: null,
+      bounced: { at, reason: 'Refused.' },
+    }], { trusted: true })
+    await drain(store)
+  }
+  await bounce(alert)
+  equal(asks.length, before)
+  await bounce(written)
+  equal(asks.length, before + 1)
+  ok(
+    JSON.stringify(asks.at(-1)!.items).includes(
+      'The email to dee@example.com, “Lunch”, did not arrive. Refused.',
+    ),
+  )
 })

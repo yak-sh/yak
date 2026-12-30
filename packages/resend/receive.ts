@@ -1,6 +1,7 @@
 // Resend's signed events and receiving API. Provider ids remain in this file;
 // callers receive a neutral letter, or a correlation id and RFC Message-ID.
 import {
+  type Delivery,
   type Incoming,
   type MailSource,
   type Notice,
@@ -12,8 +13,10 @@ export { Unsigned }
 
 export type Event = {
   type: string
+  created_at?: string
   data: {
     email_id?: string
+    failed?: { reason?: string }
     message_id?: string
     to?: string[]
     cc?: string[]
@@ -99,16 +102,48 @@ export let event = async (
   throw new Unsigned('Resend webhook signature does not match')
 }
 
-/** A signed acceptance's RFC Message-ID, correlated to the caller's letter. */
-export let receipt = (
-  event: Event,
-): { letter: string; id: string } | undefined => {
-  let letter = event.data.tags?.yak_letter
-  let id = event.data.message_id ??
-    event.data.headers?.find((h) => h.name.toLowerCase() == 'message-id')?.value
-  return ['email.sent', 'email.delivered'].includes(event.type) && letter && id
-    ? { letter, id: id.replace(/[<>]/g, '') }
-    : undefined
+// What each event says became of the letter. The words are ours: a server's
+// own can quote the letter.
+let outcomes: Record<string, (data: Event['data']) => Partial<Delivery>> = {
+  'email.sent': () => ({}),
+  'email.delivered': () => ({ outcome: 'delivered' }),
+  'email.delivery_delayed': () => ({
+    outcome: 'delayed',
+    reason: 'Their mail server is not taking it yet. We keep trying.',
+  }),
+  'email.bounced': () => ({
+    outcome: 'bounced',
+    reason: 'Their mail server refused the letter.',
+    refused: true,
+  }),
+  'email.suppressed': () => ({
+    outcome: 'bounced',
+    reason:
+      'The mail service blocks this address after an earlier bounce or complaint, so the letter was never sent.',
+  }),
+  'email.failed': ({ failed }) => ({
+    outcome: 'bounced',
+    reason: 'The mail service could not send the letter' +
+      (/^[a-z_]+$/.test(failed?.reason ?? '') ? ` (${failed!.reason}).` : '.'),
+  }),
+  'email.complained': () => ({ outcome: 'complained' }),
+}
+
+/** What a signed event says of the caller's letter: its RFC Message-ID, and
+ * what became of it. None for an event about anything else. */
+export let receipt = (event: Event): Delivery | undefined => {
+  let { tags, message_id, headers, to } = event.data
+  let letter = tags?.yak_letter
+  if (!letter || !Object.hasOwn(outcomes, event.type)) return
+  let id = message_id ??
+    headers?.find((h) => h.name.toLowerCase() == 'message-id')?.value
+  return {
+    letter,
+    ...id ? { id: id.replace(/[<>]/g, '') } : {},
+    ...to ? { to } : {},
+    ...event.created_at ? { at: event.created_at } : {},
+    ...outcomes[event.type](event.data),
+  }
 }
 
 // One address out of either shape, `Ann <ann@example.com>` or bare.
@@ -270,7 +305,7 @@ export let notification = async (
   }
   let found = receipt(arrived)
   if (
-    !found && arrived.data.tags?.yak_letter &&
+    found && !found.id &&
     ['email.sent', 'email.delivered'].includes(arrived.type)
   ) throw new Error('Resend receipt has no RFC Message-ID')
   return { tags: arrived.data.tags, receipt: found }

@@ -39,7 +39,7 @@ async (req) => {
     read: () => [],
     messages: async () =>
       await graph.read(
-        line`.mail.to=${address}&.delivered&.fields=mail.from,mail.to,mail.at,mail.sign_in,doc,delivered.at,created.at`,
+        line`.mail.to=${address}&(.delivered|.deliver.accepted)&.fields=mail.from,mail.to,mail.at,mail.sign_in,doc,delivered.at,created.at`,
       ),
   }
   let { rows } = await sentTo(snapshot, [address])

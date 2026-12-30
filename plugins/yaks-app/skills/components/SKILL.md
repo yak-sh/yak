@@ -949,67 +949,69 @@ The complete list of reserved names:
     cancel cancelled charge_number_month chat_account chat_hears
     chat_message chat_post chat_private chat_room chat_serves check_alarms
     checkout chosen cites clear_face_templates cli_grant code_review
-    collect_trash comment commit comp compat completed compute_allowance
-    connection connection_binding connection_given connection_gone
-    connection_hold_lapse connection_holds connection_limited
-    connection_linked connection_owner_gone connection_sealed contains
-    content conversation cost counted created credential_purge
-    credential_purged decided decision decision_ask delegates delete_upload
-    deliver delivered demo deploy desk_aside desk_sidebar desk_sidecar
-    desk_skin directions directory_indexed directory_order
-    dismissed_suggestions dispatch doc document_extract document_page
-    document_text domain_choice domain_courtesy domain_credit_used
-    domain_order domain_refunded domain_refused domain_registered
-    domain_renewal domain_renewal_failing domain_renewal_paid
-    domain_renewal_refused domain_renewals_due domain_transfer
-    domain_transfer_answer domain_unplaced domain_zone donation_loan done
-    draft draft_rows draft_writer drops durable_retirement edge effect
-    effect_hour email embed_texts entity entry erasure error event exception
-    execution exit face face_copy face_embed_request face_embed_work
-    face_embedded face_group face_import face_index_batch face_index_expand
-    face_index_request face_index_work face_merged face_name_request
-    face_name_suggestion face_note face_recognition face_rejection
-    face_review face_scan_request face_scan_work faces_set_aside failed
-    favorite featured fee feed feedback feedback_page fetch file
-    file_retirement filed files_extra finding finish_phone_release fired
-    forget_replays form form_guest form_held form_mail form_phone form_post
-    former forms free_ai_budget free_spaces friend_invite fund fund_receipt
-    fundraiser_confirmed fundraiser_offer fundraiser_page
-    fundraiser_published fundraiser_purchase fundraiser_released
-    fundraiser_revision gallery geocode gift git_retirement gitobj
-    gmail_cursor gmail_mailbox gmail_outbox gmail_poll grant grants_listed
-    handoff_spent heard heard_turn hearing held history_pruned holds home
-    hook hostname identified image inference install installed integration
+    collect_trash comment commit comp compat complained completed
+    compute_allowance connection connection_binding connection_given
+    connection_gone connection_hold_lapse connection_holds
+    connection_limited connection_linked connection_owner_gone
+    connection_sealed contains content conversation cost counted created
+    credential_purge credential_purged decided decision decision_ask
+    delegates delete_upload deliver delivered demo deploy desk_aside
+    desk_sidebar desk_sidecar desk_skin directions directory_indexed
+    directory_order dismissed_suggestions dispatch doc document_extract
+    document_page document_text domain_choice domain_courtesy
+    domain_credit_used domain_order domain_refunded domain_refused
+    domain_registered domain_renewal domain_renewal_failing
+    domain_renewal_paid domain_renewal_refused domain_renewals_due
+    domain_transfer domain_transfer_answer domain_unplaced domain_zone
+    donation_loan done draft draft_rows draft_writer drops
+    durable_retirement edge effect effect_hour email embed_texts entity
+    entry erasure error event exception execution exit face face_copy
+    face_embed_request face_embed_work face_embedded face_group face_import
+    face_index_batch face_index_expand face_index_request face_index_work
+    face_merged face_name_request face_name_suggestion face_note
+    face_recognition face_rejection face_review face_scan_request
+    face_scan_work faces_set_aside failed favorite featured fee feed
+    feedback feedback_page fetch file file_retirement filed files_extra
+    finding finish_phone_release fired forget_replays form form_guest
+    form_held form_mail form_phone form_post former forms free_ai_budget
+    free_spaces friend_invite fund fund_receipt fundraiser_confirmed
+    fundraiser_offer fundraiser_page fundraiser_published
+    fundraiser_purchase fundraiser_released fundraiser_revision gallery
+    geocode gift git_retirement gitobj gmail_cursor gmail_mailbox
+    gmail_outbox gmail_poll grant grants_listed handoff_spent heard
+    heard_turn hearing held history_pruned holds home hook hostname
+    identified image inference install installed integration
     integration_install interrupted invite invite_link invite_used inviting
     invoice_attempt issue_plan_invoice keep_domain_zones keep_toolkit
     keep_trials key keyword_replies knock last_deploy lease lent lent_turn
     limited limits_told lines listed_price located machine_link made mail
-    mail_answered mail_copy mail_dismissed mail_domain mail_post mail_task
-    mcp_list mcp_server member member_letter member_letter_proof
-    member_letter_prove member_letter_send member_letter_sent memory
-    mentions metadata metadata_extract meter minted minting miss model
-    model_estimate model_prices_refresh model_prices_seed model_reservation
-    model_result need newcomer newcomer_builds notice notice_confirmed
-    notice_letter notice_posted notice_subscription notified notify_deaths
-    notify_trash oauth_grant occupancy occurrence offer openai opened
-    openrouter operator operator_alerts operator_funds operator_reach order
-    output output_of outreach_batch outreach_letter outreach_read
-    outreach_trial outreach_write outreach_written overage own_number
-    owner_network page_purge parent pass passkey path_landed path_watch
-    payment_counted pending pending_upload pending_upload_failed person
-    person_name persona phone phone_line phone_login phone_release
-    phone_slow photo_copy photo_indexed photo_scanned photo_signature
-    place_domains plan plan_invoice plan_payment platform_news play_invite
-    pool_pair portrait preview price price_refresh pro_grant process product
-    profile_picture project proposed provider provisional public_file
-    published purge_pages push_device push_loss push_receipts
-    push_subscription push_ticket quarantined question questions rating read
-    read_meter reads recalled recipient reconnecting recovery recovery_next
-    ref referenced refund_failed refund_request refund_retry refund_sale
-    refund_sent refusal refusal_report refused register_domain
-    register_writes registration relationship release_remake release_view
-    remake_release renew_domain_order renew_domains renew_transferred_domain
-    replay replay_click report report_kills report_refusals repository
+    mail_answered mail_bounced mail_copy mail_dismissed mail_domain
+    mail_post mail_task mcp_list mcp_server member member_letter
+    member_letter_proof member_letter_prove member_letter_send
+    member_letter_sent memory mentions metadata metadata_extract meter
+    minted minting miss model model_estimate model_prices_refresh
+    model_prices_seed model_reservation model_result need newcomer
+    newcomer_builds notice notice_confirmed notice_letter notice_posted
+    notice_subscription notified notify_deaths notify_trash oauth_grant
+    occupancy occurrence offer openai opened openrouter operator
+    operator_alerts operator_funds operator_reach order output output_of
+    outreach_batch outreach_letter outreach_read outreach_trial
+    outreach_write outreach_written overage own_number owner_network
+    page_purge parent pass passkey path_landed path_watch payment_counted
+    pending pending_upload pending_upload_failed person person_name persona
+    phone phone_line phone_login phone_release phone_slow photo_copy
+    photo_indexed photo_scanned photo_signature place_domains plan
+    plan_invoice plan_payment platform_news play_invite pool_pair portrait
+    preview price price_refresh pro_grant process product profile_picture
+    project proposed provider provisional public_file published purge_pages
+    push_device push_loss push_receipts push_subscription push_ticket
+    quarantined question questions rating read read_meter reads recalled
+    recipient reconnecting recovery recovery_next ref referenced
+    refund_failed refund_request refund_retry refund_sale refund_sent
+    refusal refusal_report refused register_domain register_writes
+    registration relationship release_remake release_view remake_release
+    renew_domain_order renew_domains renew_transferred_domain replay
+    replay_click report report_kills report_refusals repository
     representation requires restored result resurfaced retired returned
     revision revoke_softphones role_free_spaces rtc rtc_lapse run_backup
     runtime sale_access sale_artifact satisfies screen screenshot

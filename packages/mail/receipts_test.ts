@@ -5,7 +5,9 @@ import { docDoc } from '@yaks/doc'
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import { mailDoc } from './vocab.ts'
-import { receipted } from './receipts.ts'
+import type { Delivery } from '@yaks/host/senders'
+import type { Bundle } from '@yaks/graph'
+import { receipted, unsent } from './receipts.ts'
 
 let vocab = loadVocab([docDoc, mailDoc])
 let g = graph({ vocab, storage: ram(vocab) })
@@ -71,4 +73,81 @@ test('a receipt racing a letter deletion leaves the letter deleted', async () =>
   let [row] = await g.get([raced])
   equal(row.tombstone, {})
   equal(row.mail, undefined)
+})
+
+let at = '2026-12-30T15:00:00.000Z'
+let to = 'ana@example.com'
+let reads = async (eid: string): Promise<Bundle> => (await g.get([eid]))[0]
+let mailed = async (more: Partial<Bundle> = {}): Promise<string> => {
+  let eid = crypto.randomUUID()
+  await g.apply([{
+    entity: { eid },
+    mail: { from: 'hello@example.com', to },
+    deliver: { to: crypto.randomUUID(), accepted: at },
+    ...more,
+  }], { trusted: true })
+  return eid
+}
+let said = (letter: string, more: Partial<Delivery>): Delivery => ({
+  letter,
+  to: [to],
+  at,
+  ...more,
+})
+let refused = { outcome: 'bounced', reason: 'No.', refused: true } as const
+let [arrives, late, copied, held, spam, quick] = await Promise.all([
+  mailed(),
+  mailed({ delivered: { at } }),
+  mailed(),
+  mailed(),
+  mailed({ delivered: { at } }),
+  mailed({ mail: { from: 'hello@example.com' } }),
+])
+
+test('a letter is delivered once the other side takes it', async () => {
+  equal(await receipted(g, said(arrives, {})), false)
+  equal((await reads(arrives)).delivered, undefined)
+  equal(await receipted(g, said(arrives, { outcome: 'delivered' })), true)
+  equal((await reads(arrives)).delivered, { at })
+})
+
+test('a later bounce replaces delivered, and nothing after it does', async () => {
+  equal(await receipted(g, said(late, refused)), true)
+  equal(await receipted(g, said(late, refused)), false)
+  equal(await receipted(g, said(late, { outcome: 'delivered' })), false)
+  let row = await reads(late)
+  equal([row.delivered, row.bounced], [undefined, {
+    at,
+    reason: 'No.',
+    refused: true,
+  }])
+})
+
+test("a copy's bounce says nothing of the letter", async () => {
+  let copy = said(copied, { ...refused, to: ['owner@example.com'] })
+  equal(await receipted(g, copy), false)
+  equal((await reads(copied)).bounced, undefined)
+})
+
+test('a delay is said on the letter until it arrives', async () => {
+  let waiting = async () => (await reads(held)).deliver as { waiting?: string }
+  await receipted(g, said(held, { outcome: 'delayed', reason: 'Not yet.' }))
+  equal((await waiting()).waiting, 'Not yet.')
+  await receipted(g, said(held, { outcome: 'delivered' }))
+  equal((await waiting()).waiting, undefined)
+})
+
+test('a spam report is kept beside delivered', async () => {
+  await receipted(g, said(spam, { outcome: 'complained' }))
+  let row = await reads(spam)
+  equal([row.delivered, row.complained], [{ at }, { at }])
+})
+
+test('a bounce quicker than the send still lands', async () => {
+  equal(await receipted(g, said(quick, refused)), true)
+})
+
+test('only a letter the provider never sent is a failure to report', () => {
+  equal(unsent(said(late, refused)), undefined)
+  equal(!!unsent(said(late, { outcome: 'bounced', reason: 'Blocked.' })), true)
 })

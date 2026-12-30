@@ -605,3 +605,20 @@ test('a missing connection defers even on the last attempt and sends once after 
   await deliver(event, tx, write)
   assertEquals(post.sent.length, 1)
 })
+
+test('a letter whose arrival is told later is accepted, not delivered', async () => {
+  let post = stash()
+  let sender = {
+    send: async (m: Parameters<typeof post.send>[0]) => {
+      await post.send(m)
+      return { pending: true }
+    },
+  }
+  let { go, row } = posting({ sender, now: noon }, { deliver: { to: ana } })
+  await go()
+  await go()
+  let sent = await row()
+  assertEquals(comp(sent, 'delivered'), undefined)
+  assertEquals(comp(sent, 'deliver')?.accepted, noon())
+  assertEquals(post.sent.length, 1)
+})

@@ -63,6 +63,9 @@ export type SendingHost<E, K extends Kind> = {
   /** where scoped sending keys are kept, when it can keep any */
   vault: (env: E) => Vault | undefined
   kinds: { platform: K; apps: K }
+  /** the store that writes the host's own letters, which a provider's notice
+   * about one comes back to */
+  store?: string
   /** the senders the providers of `kind` lend */
   senders: (
     env: E,
@@ -307,7 +310,8 @@ export let sending = <E, K extends Kind>(
     customFrom,
     mailSenderToken,
     platformPost: (env) => {
-      let ours = outgoing(env, {}, platform), theirs = outgoing(env)
+      let tags = host.store ? mailTags(host.store) : {}
+      let ours = outgoing(env, tags, platform), theirs = outgoing(env, tags)
       let at = '@' + host.apex(env)
       let by = (m: Message) => m.from.toLowerCase().endsWith(at) ? theirs : ours
       return {

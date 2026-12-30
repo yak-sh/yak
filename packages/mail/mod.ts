@@ -110,4 +110,4 @@ export * from './pull.ts'
 export * from './capture.ts'
 export { subjects } from './work.ts'
 
-export { deliveryField, receipted } from './receipts.ts'
+export { deliveryField, handed, receipted, unsent } from './receipts.ts'

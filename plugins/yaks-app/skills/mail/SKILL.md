@@ -326,11 +326,16 @@ The email row is written first and sent afterwards, so a mail server that is
 down cannot cause the write to be refused. The outcome is patched onto the same
 entity as one of two components:
 
-- `delivered{at}`: it was sent. The email's `mail.message_id` is then the
-  Message-ID it was sent with, which other emails reference to reply in the same
-  thread.
-- `bounced{at, reason}`: it did not go, or the send failed. Keep provider
-  diagnostics out of the message you show the person.
+- `delivered{at}`: the recipient's mail server took it. The email's
+  `mail.message_id` is then the Message-ID it was sent with, which other emails
+  reference to reply in the same thread.
+- `bounced{at, reason}`: it did not arrive: the send failed, or the recipient's
+  mail server refused it. That can come after `delivered`, which it replaces.
+  Keep provider diagnostics out of the message you show the person.
+
+Until one of them lands, `deliver.accepted` says the mail service has the email,
+and `deliver.waiting` says why it is held up. `complained{at}` is added when the
+recipient marks it as spam: do not email them again.
 
 An email can also end with neither: its send was cut off, or the provider never
 answered, and sending it again could deliver it twice. `deliver` then carries

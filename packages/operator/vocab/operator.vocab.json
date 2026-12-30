@@ -1801,6 +1801,15 @@
       "tries": 5,
       "description": "Give an event that may need its person to their conversation, with the others of its kind that wait (operator-event.ts `tellEvent`)."
     },
+    "operator_letter_bounced": {
+      "effect": true,
+      "target": ".operator_letter .mail",
+      "created": [
+        "bounced"
+      ],
+      "tries": 5,
+      "description": "Tell the Operator of the person a letter was written for that it did not arrive, and why, for it to decide whether they need to hear (operator-event.ts `happened`)."
+    },
     "operator_watch_tell": {
       "effect": true,
       "target": ".operator_watch !completed",

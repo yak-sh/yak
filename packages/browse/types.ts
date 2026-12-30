@@ -827,7 +827,12 @@ export type Email = { eid: string; address: string }
 // entity — the recipient a knock/wake/outbound-mail is aimed at. Shared
 // across the deliverable kinds, the intent half of the deliver/delivered/
 // failed triad.
-export type Deliver = { eid: string; to: string }
+export type Deliver = {
+  eid: string
+  to: string
+  waiting?: string | null
+  accepted?: string | null
+}
 
 // A knock: the request column is the ask (what to look at); WHO looks is
 // the `deliver {to}` facet, and the outcome the shared `delivered`/`failed`
@@ -1263,6 +1268,7 @@ export type EntCore = {
   decided?: Decided
   proposed?: Stamp
   delivered?: Delivered
+  bounced?: { eid: string; at?: string | null; reason?: string | null }
   failed?: Failure
   exception?: Exception
   bug?: Bug

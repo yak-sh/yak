@@ -258,10 +258,9 @@ let MailFiles = ({ eid }: { eid: string }) => {
 export let Mail = ({ e }: { e: Ent }) => {
   let m = e.mail
   if (!m) return null
-  let inbound = !!m.message_id
-  // The send outcome is the shared delivered/failed facet (D-14945), not a
-  // mail column: delivered = sent, failed = attempted-and-failed, neither =
-  // pending. `at` stays on the row as the arrival DATA.
+  let inbound = !!m.message_id && !e.deliver
+  // What became of a letter we sent is its own component, never a column of
+  // `mail`: it arrived, it did not, or its sender has it and will say.
   let sent = e.delivered?.at
   return (
     <MailEl>
@@ -287,13 +286,27 @@ export let Mail = ({ e }: { e: Ent }) => {
             <Stamp at={sent} />
           </MailField>
         )
+        : e.bounced
+        ? (
+          <>
+            <MailField name='not delivered'>
+              <Stamp at={e.bounced.at} />
+            </MailField>
+            <MailField name='why'>{e.bounced.reason || 'unknown'}</MailField>
+          </>
+        )
         : e.failed
         ? (
           <MailField name='attempted'>
             <Stamp at={e.failed.at} />
           </MailField>
         )
-        : <MailField name='status'>pending</MailField>}
+        : (
+          <MailField name='status'>
+            {e.deliver?.waiting ||
+              (e.deliver?.accepted ? 'sent, not yet delivered' : 'pending')}
+          </MailField>
+        )}
       <MailFiles eid={e.eid} />
     </MailEl>
   )

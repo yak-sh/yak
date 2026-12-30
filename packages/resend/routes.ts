@@ -4,7 +4,7 @@
 // still be committing it. Only the endpoint's signing secret authorizes this.
 import type { Route } from '@yaks/api'
 import type { Graph } from '@yaks/graph'
-import { receipted } from '@yaks/mail'
+import { receipted, unsent } from '@yaks/mail'
 import type { Options } from './options.ts'
 import { notification, Unsigned } from './receive.ts'
 
@@ -28,7 +28,9 @@ export let routes = (
           arrived.tags?.[key] == value
         )
         if (ours && arrived.receipt) {
-          await receipted(host.graph, arrived.receipt)
+          let changed = await receipted(host.graph, arrived.receipt)
+          let failure = changed && unsent(arrived.receipt)
+          if (failure) await host.report?.(failure)
         }
         return Response.json({ ok: true })
       } catch (error) {

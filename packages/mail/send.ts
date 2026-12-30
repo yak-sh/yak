@@ -131,6 +131,7 @@ export let cutOff = (
   let ask = comp(letter, DELIVER)
   let tried = str(ask, 'tried')
   return tried && run && str(ask, 'run') == run && !ask?.unsure &&
+      !ask?.accepted &&
       comp(letter, MAIL) && !comp(letter, 'text') &&
       !comp(letter, DELIVERED) && !comp(letter, BOUNCED)
     ? tried
@@ -448,7 +449,9 @@ export let sending = (
             return record(write, {
               entity: event.entity,
               [MAIL]: { to, ...(receipt.id ? { message_id: receipt.id } : {}) },
-              [DELIVERED]: { at: now() },
+              ...receipt.pending
+                ? { [DELIVER]: { accepted: now() } }
+                : { [DELIVERED]: { at: now() } },
             }, attempt)
           },
         )

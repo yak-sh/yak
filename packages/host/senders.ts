@@ -65,6 +65,29 @@ export let mailHeaders = (m: Message): Record<string, string> | undefined => {
 export type Receipt = {
   /** the Message-ID the sender gave the letter, unbracketed, if any */
   id?: string
+  /** the provider took the letter, and says later, in a {@link Notice},
+   * whether the other side did */
+  pending?: boolean
+}
+
+/** What a provider said later of a letter it took: its Message-ID, and what
+ * became of it at one reader's mail server. */
+export type Delivery = {
+  /** the caller's letter UUID */
+  letter: string
+  /** the RFC Message-ID, unbracketed; a letter never sent has none */
+  id?: string
+  /** the addresses it speaks of: a letter's copies are told of apart */
+  to?: string[]
+  /** when it happened */
+  at?: string
+  /** the other side took it, has not yet, never will, or its reader called it
+   * spam; absent, the provider only sent it on */
+  outcome?: 'delivered' | 'delayed' | 'bounced' | 'complained'
+  /** why, for a delay or a bounce, in words the letter may show */
+  reason?: string
+  /** the other side refused the address: nothing of ours failed */
+  refused?: boolean
 }
 
 /** A sender resolves when the message is away and rejects when it is not.
@@ -302,7 +325,7 @@ export type Incoming = {
  * with, which say whose letter it was. Or the letters it received, for a
  * provider that takes mail in by webhook. */
 export type Notice = {
-  receipt?: { letter: string; id: string }
+  receipt?: Delivery
   tags?: Record<string, string>
   /** the letters it received, one for each recipient, read in full */
   letters?: Incoming[]

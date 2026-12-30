@@ -5,7 +5,7 @@
 // throws, so the provider tries again.
 import type { Graph } from '@yaks/graph'
 import { type Incoming, type Notices, Unsigned } from '@yaks/host/senders'
-import { receipted } from './receipts.ts'
+import { receipted, unsent } from './receipts.ts'
 import { taggedStore } from './sending.ts'
 
 type Letters = Pick<Graph, 'get' | 'apply'>
@@ -69,14 +69,16 @@ export let noticed = async (
   }
   if (!receipt) return ok()
   let store = taggedStore(tags)
+  let about = { request: 'mail receipt', letter: receipt.letter }
+  let changed: boolean | undefined
   if (tags?.yak_operator) {
-    await receipted(host.operator(tags.yak_operator), receipt)
+    changed = await receipted(host.operator(tags.yak_operator), receipt)
   } else if (store) {
-    await telling(() => receipted(host.store(store), receipt), {
-      request: 'mail receipt',
-      store,
-      letter: receipt.letter,
-    })
+    await telling(async () => {
+      changed = await receipted(host.store(store), receipt)
+    }, { ...about, store })
   }
+  let failure = changed && unsent(receipt)
+  if (failure) host.caught(failure, { ...about, store, provider: via })
   return ok()
 }

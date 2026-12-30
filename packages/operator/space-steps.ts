@@ -21,6 +21,7 @@ export let relayed: Record<string, string[]> = {
     'operator_event_tell',
     'operator_handoff_reply',
     'operator_handoff_send',
+    'operator_letter_bounced',
     'operator_line_point',
     'operator_machine_stop',
     'operator_machine_tell',

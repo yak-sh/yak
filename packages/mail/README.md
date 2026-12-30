@@ -274,6 +274,14 @@ can take the provider's signed delivery receipt on a route of its own and fill
 `mail.message_id` on the same letter with `receipted(graph, {letter, id})`. A
 receipt arriving before its letter is retried rather than discarded.
 
+Such a sender answers `{pending: true}`, and the letter gets `deliver.accepted`
+rather than `delivered`. The receipt's `outcome` then settles it: `delivered`
+once the reader's mail server takes it, `bounced` when it is refused, blocked or
+fails, even after `delivered`, which the bounce removes. A delay is said in
+`deliver.waiting`, and a spam report adds `complained{at}`. What a receipt says
+of a `cc` or `bcc` address leaves the letter's outcome alone. `unsent(receipt)`
+is the failure to report where the provider took a letter and never sent it.
+
 Selecting another sender retains the same durable delivery requests. Owed
 letters use the selected sender; `delivered`, `bounced` and `deliver.tried` keep
 preventing repeated handovers. No sending failure selects another provider. A
@@ -548,12 +556,14 @@ the project hears the letter once on its bus (@yaks/session) and marks it
   reply) or its `mail.target` does (one sent `about` it); `answering` in
   @yaks/mail/answers is that one definition, and `yak admin errors` lists
   unanswered letters by it too.
+- `mail_bounced`: a letter that did not arrive knocks the session that wrote it
+  (`created.via`), naming the letter and why.
 - `mail_dismissed`: a letter that needs no answer has its task cancelled by
   whoever reads it, and cancelling archives the letter (`archived{at, by, via}`,
   copied from `cancelled`), so `yak admin errors` stops listing it as
   unanswered.
 
-All three are declared with `"option": "local"`, so a graph whose mail a person
+All four are declared with `"option": "local"`, so a graph whose mail a person
 reads in a mail client files nothing, and a graph without `task` or
 `filed.project` does nothing.
 
@@ -1003,7 +1013,7 @@ The root import `@yaks/mail` provides:
 | `mailDoc`, `MAIL`, `EMAIL`, `DELIVER`, `DELIVERED`, `BOUNCED`, `NOTIFIED`                            | Vocabulary and component names.                                         |
 | `mailbox`, `Mailbox`                                                                                 | Graph plugin and its options.                                           |
 | `sending`, `message`, `addressOf`, `Post`, `Sender`, `Message`, `Receipt`, `Unsent`, `Undeliverable` | Sending handler, message composition, address lookup, and sender types. |
-| `post`, `receipted`                                                                                  | Sender selection by name, and a provider's delivery receipt.            |
+| `post`, `receipted`, `unsent`                                                                        | Sender selection by name, and a provider's delivery receipt.            |
 | `stash`, `Stash`, `Kept`                                                                             | In-memory transport.                                                    |
 | `inbound`, `author`, `messageId`, `verdict`, `Received`, `Arrival`, `Head`                           | Incoming-message conversion and header interpretation.                  |
 | `arrived`, `wearer`, `named`, `routed`, `known`, `Arrivals`, `Book`                                  | Graph lookups used when receiving.                                      |

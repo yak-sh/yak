@@ -163,7 +163,7 @@ export let bounce = async (
     let [row] = await store.query(
       line`.entity.eid=${eid}&.mail ?deliver ?delivered ?bounced`,
     ) as {
-      deliver?: { unsure?: string; stopped?: string }
+      deliver?: { unsure?: string; stopped?: string; accepted?: string }
       delivered?: object
       bounced?: Partial<Bounce>
     }[]
@@ -173,7 +173,7 @@ export let bounce = async (
         refused: !!row.bounced.refused,
       }
     }
-    if (!row || row.delivered) return null
+    if (!row || row.delivered || row.deliver?.accepted) return null
     if (row.deliver?.unsure && row.deliver.stopped) {
       return { reason: '', refused: false }
     }

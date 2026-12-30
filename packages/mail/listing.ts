@@ -5,7 +5,7 @@ import { type Built, line, sub } from '@yaks/query'
 // The components a letter is made of, asked for by name: a row carries only
 // what its filter names, and what a reader wants off a letter is the words,
 // the envelope, who it was for, and what became of it.
-let LETTER = line`.mail&?doc&?deliver&?delivered&?bounced`
+let LETTER = line`.mail&?doc&?deliver&?delivered&?bounced&?complained`
 
 // Sent is the ask to send, which is what makes a letter outbound. Received is
 // neither that nor written here: a letter of the app's own carries its address

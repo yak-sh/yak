@@ -2,7 +2,7 @@
 // stamp can stand for a member who later claimed it.
 import { type Bundle, type Comp, type Graph, isAlias } from '@yaks/graph'
 import { type Built, conjoin, line, sub, whole } from '@yaks/query'
-import { deliveryField } from '@yaks/mail'
+import { deliveryField, handed } from '@yaks/mail'
 import { authors } from '@yaks/provenance/authorship'
 import { idOf } from '@yaks/platform/listing'
 import { askedOf } from './operator-arrival.ts'
@@ -30,8 +30,9 @@ let answering = (out: Bundle[]) =>
 // What a row's writers are read with: their stamps, and the writers its store
 // reads out of its spans or, for a delivered row, the spans themselves.
 let WRITERS =
-  line`created,updated,authorship.writers,delivered,mail.to,mail.message_id`
-let SPANS = line`created,updated,authorship,delivered,mail.to,mail.message_id`
+  line`created,updated,authorship.writers,deliver,delivered,mail.to,mail.message_id`
+let SPANS =
+  line`created,updated,authorship,deliver,delivered,mail.to,mail.message_id`
 
 let unsigned = (s?: Stamp | null) => !s?.by && !s?.via
 
@@ -41,7 +42,7 @@ let unsigned = (s?: Stamp | null) => !s?.by && !s?.via
 // delivery wrote, so those rows read their spans.
 let writersOf = (row: Bundle): Stamp[] => {
   let held = row.authorship as { writers?: Stamp[] } | undefined
-  if (row.delivered) {
+  if (handed(row)) {
     return authors(
       row,
       (path, span) => !unsigned(span) || !deliveryField(row, path),
@@ -97,7 +98,7 @@ export let unvouched = async (
     return await g.read(within ? whole(conjoin(asked, `.in=${within}`)) : asked)
   }
   let rows = await read(eids, WRITERS)
-  let delivered = rows.filter((b) => b.delivered).map((b) => b.entity.eid)
+  let delivered = rows.filter(handed).map((b) => b.entity.eid)
   if (delivered.length) {
     let spanned = new Map(
       (await read(delivered, SPANS)).map((b) => [b.entity.eid, b]),
