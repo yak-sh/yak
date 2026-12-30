@@ -335,7 +335,10 @@ import { storeUses } from './store-uses.ts'
 import { storeStall } from '@yaks/store/store-stall'
 import { storeKernel } from './store-kernel.ts'
 import { writeLog } from '@yaks/sqlite/writes'
-import { graphCommands } from '@yaks/connector/graph-commands'
+import {
+  type GraphCommandHost,
+  graphCommands,
+} from '@yaks/connector/graph-commands'
 import { storeDraftMove } from '@yaks/connections/store-draft-move'
 import { ramVault } from '@yaks/secrets/vault'
 import { vaultOf } from '@yaks/connections/vault'
@@ -1089,7 +1092,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
           generic: false,
           revision: () => this.#branchTools(id),
           offer: (made) =>
-            this.#appCommands.offered(
+            this.#draftCommands.offered(
               made.graph,
               readTools(this.#branchTools(id)),
             ),
@@ -1760,7 +1763,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
     }
   }
 
-  #appCommands = graphCommands({
+  #commandHost: GraphCommandHost = {
     app: () => this.#get('app'),
     name: () => this.#get('name') ?? '',
     directory: () => {
@@ -1781,7 +1784,9 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
     commandAt: (...args) => this.#lent.commandAt(this.#bind, ...args),
     used: () => this.#usage.used(true),
     turn: this.#ownTurn,
-  })
+  }
+  #appCommands = graphCommands(this.#commandHost)
+  #draftCommands = graphCommands({ ...this.#commandHost, draft: true })
 
   // The commands a branch declares, or main's where it declares none.
   #branchTools = (id: number): string =>
@@ -1859,7 +1864,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
             ? commands()[name]
             : undefined
           if (!def) throw new Refused(`no command ${name} on this draft`)
-          return this.#appCommands.turn(g, name, def, call, input)
+          return this.#draftCommands.turn(g, name, def, call, input)
         },
       })),
     }

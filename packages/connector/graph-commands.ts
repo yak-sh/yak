@@ -48,6 +48,10 @@ export type GraphCommandHost = {
   ) => ReturnType<AppCommands<unknown>['commandAt']>
   used: () => void
   turn: () => Promise<void>
+  /** whether the graph is a draft's branch, whose link holds the app's own
+   * standing there: a call recorded through it runs as the app, and a model's
+   * turn still runs as whoever asked it */
+  draft?: boolean
 }
 
 type Tail<T> = T extends [unknown, ...infer Rest] ? Rest : never
@@ -101,7 +105,8 @@ export let graphCommands = (host: GraphCommandHost): GraphCommands => {
       }
     }
     let actor = instrumentActor(who(input ?? call))
-    let person = runsAs(appId, actor, host.authority(actor)?.person, !!input)
+    let signer = host.draft && !input && !actor?.by ? null : actor
+    let person = runsAs(appId, signer, host.authority(signer)?.person, !!input)
     let local = policy(g.storage, { ignore: host.ignore })
     let access = held ? mode(held.app.access) : await local.modeOf(appId)
     let standing = person == appId

@@ -111,6 +111,7 @@ let drafted = async (v: Awaited<ReturnType<typeof vale>>) => {
   let made = await v.kernel('/branches', {})
   equal(made.status, 201, made.ok ? '' : await made.text())
   let { branch: { id } } = await made.json()
+  let link = crypto.randomUUID()
   let request = (path: string, body?: unknown, person?: string) =>
     v.socket.fetch(
       new Request(`http://store${path}`, {
@@ -122,6 +123,9 @@ let drafted = async (v: Awaited<ReturnType<typeof vale>>) => {
           'x-yak-access': 'public',
           'x-yak-branch': String(id),
           'x-yak-policy': String(v.app.policy),
+          // As its link signs it: the app's standing and no person.
+          'x-yak-role': 'editor',
+          'x-yak-via': link,
           'x-yak-kernel': '1',
           ...person ? { 'x-yak-person': person } : {},
         },
@@ -267,6 +271,7 @@ test('a draft runs its stored steps and recorded calls through its preview worke
         keep: {
           tool: true,
           worker: '/studio/keep',
+          floor: 'editor',
           description: 'Keep a drawing.',
           input: { sketch: { type: 'string' } },
         },
