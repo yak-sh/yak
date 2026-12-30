@@ -39,6 +39,10 @@ import { answering, hexOf, LETTERED, parse, type Parsed, SHORT } from './id.ts'
 import type { Vocab } from '@yaks/vocab'
 import { groupBy } from '@yaks/fp'
 
+// What an id is resolved from: which entity it is, and whether it is deleted.
+// Naming an entity never reads what it holds, however much that is.
+let NAMED = ['tombstone']
+
 /** A handle's hex with a uuid's dashes put back where they fall. */
 let dashed = (hex: string): string =>
   [...hex].map((c, i) => ([8, 12, 16, 20].includes(i) ? '-' : '') + c)
@@ -58,7 +62,7 @@ export let starting = (
   let reads = [...new Set([dashed(hex), hex])].map((p) =>
     tx.read(`.entity.eid=${p}${/^\d+$/.test(p) ? '-' : ''}..${p}g`, {
       graves: true,
-    })
+    }, NAMED)
   )
   let held = (found: Bundle[][]) => {
     let fit = found.flat()
@@ -106,7 +110,11 @@ export let ids = (vocab: Vocab): Plugin => ({
     for (let id of typed.values()) at.set(id, null)
     // A deleted entity keeps its number, so the number still names it.
     let numbered = want.size
-      ? tx.read(`.entity.num=${[...want.keys()].join(',')}`, { graves: true })
+      ? tx.read(
+        `.entity.num=${[...want.keys()].join(',')}`,
+        { graves: true },
+        NAMED,
+      )
       : []
     let held = handles.map((id) => starting(tx, hexOf(id)))
     let done = (found: Bundle[], starts: Eid[][]) => {

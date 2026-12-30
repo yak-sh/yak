@@ -39,8 +39,10 @@ let rows: Bundle[] = [
 ]
 let asked: string[] = []
 let tx = {
-  read: (q: string) => {
+  read: (q: string, _opts?: unknown, comps?: string[]) => {
     asked.push(String(q))
+    // As a store refuses a read of an entity holding more than one read may.
+    if (!comps || comps.includes('doc')) throw new Error('read whole')
     let range = String(q).match(/^\.entity\.eid=(.+)\.\.(.+)$/)
     if (range) {
       let [, lo, hi] = range
@@ -131,6 +133,13 @@ test('a deleted entity keeps its handle, unless a live one shares it', async () 
   })
   assertEquals(await at('#47e9678bdf12'), {
     '#47e9678bdf12': '47e9678b-df12-4000-8000-000000000001',
+  })
+})
+
+test('naming an entity never reads what it holds', async () => {
+  assertEquals(await at('T-7', '#c0ffee01'), {
+    'T-7': 'a',
+    '#c0ffee01': 'c0ffee0123456789',
   })
 })
 
