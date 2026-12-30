@@ -920,7 +920,7 @@ test('Profile lists this browser, and it and logout end only the sessions chosen
 test("an app is erased by its owner's press on the letter app_erase sends", async () => {
   let slug = space
   let eid = await privateApp(slug, 'shop')
-  await agent.tool('app_delete', { space: slug, app: 'shop' })
+  await k.dir.stamp({ entities: [{ entity: { eid }, trashed: {} }] })
   await agent.tool('app_erase', { space: slug, app: eid })
   await k.settled()
   let body =
