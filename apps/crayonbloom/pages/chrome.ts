@@ -39,7 +39,7 @@ let Brand = ({ place }: { place: Place }) =>
     Mast.Brand,
     { href: place.at('/'), 'aria-label': 'CrayonBloom, home' },
     h(Mast.Mark, {
-      src: place.at('/icon.svg'),
+      src: place.at('/art/crayonbloom-flower.svg'),
       alt: '',
       width: 48,
       height: 48,

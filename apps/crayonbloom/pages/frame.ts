@@ -69,7 +69,7 @@ export let page = (
         h('link', {
           rel: 'icon',
           type: 'image/svg+xml',
-          href: place.at('/favicon.svg'),
+          href: place.at('/art/crayonbloom-flower.svg'),
         }),
         // The two faces every page opens in, asked for before the stylesheet
         // that names them is read.

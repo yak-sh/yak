@@ -85,7 +85,7 @@ let leaf = (page: Page) => ({
 let file = (env: Env, name: string) => env.FILES.fetch('/' + name)
 // The fonts, home page art, marks and browser scripts a visitor may read.
 let STATIC =
-  /^\/(look\/fonts\/[\w-]+\.ttf|art\/[\w/-]+\.(png|webp)|(icon|favicon|wordmark)\.svg|bloom\.js|(studio|zoom)\.ts)$/
+  /^\/(look\/fonts\/[\w-]+\.ttf|art\/[\w/-]+\.(png|webp)|(icon|favicon|wordmark|art\/crayonbloom-flower)\.svg|bloom\.js|(studio|zoom)\.ts)$/
 
 // The shell says whether a person is signed in, so the studio offers the
 // sign-in only to a visitor who is not.
