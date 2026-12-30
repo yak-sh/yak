@@ -6,6 +6,7 @@ import { fileOperation, writesFiles } from './file-operation.ts'
 import type { Bundle, Eid, Tool } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { ToolDefinition } from '@yaks/vocab/tools'
+import { readsThread } from '@yaks/feedback/hosted'
 import { followsApp, type Target } from '@yaks/feedback/session'
 import { unseenBlock } from '@yaks/tracker/unseen'
 import { type Clock, clock } from '@yaks/workerd/timing'
@@ -110,14 +111,17 @@ let inputOf = (schema: unknown, env: Host): unknown => {
   )
 }
 
-/** Whether a call of `t` only looks: every call of a `readOnly` tool, and an
- * app_files call that writes nothing. A look-up's answer leaves the space's
- * news for a write, and reading that news costs a seat and a tracker read. */
+/** Whether a call of `t` only looks: every call of a `readOnly` tool, an
+ * app_files call that writes nothing, and a feedback call that reads a thread.
+ * A look-up's answer leaves the space's news for a write, and reading that news
+ * costs a seat and a tracker read. One a restart cut off is run again. */
 export let looks = (
   t: Pick<ToolDefinition, 'name' | 'readOnly'>,
   args: Record<string, unknown>,
 ): boolean =>
-  !!t.readOnly || t.name == 'app_files' && !writesFiles(fileOperation(args))
+  !!t.readOnly ||
+  t.name == 'app_files' && !writesFiles(fileOperation(args)) ||
+  t.name == 'feedback' && readsThread(args)
 
 // What one of the platform's tools says about itself: the same for every
 // caller of one deployment, so it is built once per tool per apex and not on
@@ -338,18 +342,16 @@ export let callsOf = <C extends Calling>(host: CallingHost<C>): Calls<C> => {
           recover: (call) =>
             running(ctx, t, !!t.recover)(argsOf(call), call.entity.eid),
         }
-        : t.recover && {
+        : {
+          // A tool that can write may still have been asked only to look, and
+          // a look is safe to run again. Any other call's outcome is unknown
+          // unless the tool can say it.
           recover: async (call) => {
-            let invocation = { ...ctx, call: call.entity.eid }
-            let out = await t.recover!(invocation, argsOf(call))
-            return out
-              ? answered(
-                invocation,
-                out,
-                call.entity.eid,
-                looks(t, argsOf(call)),
-              )
-              : []
+            let args = argsOf(call), id = call.entity.eid
+            if (looks(t, args)) return await running(ctx, t)(args, id)
+            let invocation = { ...ctx, call: id }
+            let out = await t.recover?.(invocation, args)
+            return out ? await answered(invocation, out, id) : []
           },
         },
     }

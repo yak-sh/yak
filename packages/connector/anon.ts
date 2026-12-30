@@ -76,6 +76,7 @@ export let barred = (t: Tool, env: Host = {}): Tool => ({
   ...t,
   meta: { ...t.meta, securitySchemes: SIGNIN },
   run: () => Promise.reject(refuse('access', says(env))),
+  recover: undefined,
 })
 
 /**
