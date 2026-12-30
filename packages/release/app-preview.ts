@@ -551,6 +551,11 @@ let ticketOf = (l: PreviewLink | null): Ticket | null =>
 // has timed out.
 let ANSWER = 500
 
+// The least a preview's worker is given to answer in. A link whose
+// preparation left less says it is still preparing: a worker called then
+// would time out on the platform's time, filed as its app's break.
+let WORKER = 1_000
+
 // A preview read an app's worker makes (its FILES door) is answered before
 // the request carrying it gives up (`left`, which the worker's own deadline
 // sets through the shim): a preview still preparing then says so to the app,
@@ -1708,14 +1713,17 @@ export let appPreviews = <E extends PreviewEnv>(
         req.method,
         asset,
       )
-    let worker = internal || guide || app.frontend
-      ? null
-      : await host.ran(env, space, app, req, who, {
-        preview: true,
-        // The worker's own timeout files a stalled worker on its app; it has
-        // to end before the link's deadline does, with time left to answer.
-        deadline: deadline == null ? undefined : deadline - ANSWER,
-      })
+    let works = !internal && !guide && !app.frontend && app.worker !== ''
+    if (
+      works && deadline != null &&
+      deadline - ANSWER - (env.CLOCK ?? system).now() < WORKER
+    ) return privateResponse(cors(previewWaiting(req, true)))
+    let worker = !works ? null : await host.ran(env, space, app, req, who, {
+      preview: true,
+      // The worker's own timeout files a stalled worker on its app; it has
+      // to end before the link's deadline does, with time left to answer.
+      deadline: deadline == null ? undefined : deadline - ANSWER,
+    })
     // The worker's 404 is its pass, as on the released app (apps.ts): the
     // draft's files answer behind it, and where they hold nothing either, that
     // 404 is the app's answer.

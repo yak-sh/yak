@@ -1,5 +1,5 @@
 // The production store requires the directory revision on every app request.
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { appStore, directory, fetch as directoryFetch } from './directory.ts'
 import { copyOf, type ServingCopyDoor } from '@yaks/directory/directory-copy'
 import { handler } from './kernel.ts'
@@ -10,6 +10,7 @@ import {
 import { seeded } from './testing.ts'
 import { ADA, ADA_OWNS, SECRET } from '../../packages/identity/testing.ts'
 import { preparedPlatform as platform } from './testing.ts'
+import { watching } from '@yaks/workerd/waits'
 import { operators } from '../../packages/operator/testing-kernel.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 
@@ -244,4 +245,39 @@ test("a page a draft's worker serves from its files wears the platform's scripts
     equal([mark, worn(front[1], mark)], [mark, 1])
     equal([mark, worn(room[1], mark)], [mark, 1])
   }
+})
+
+// Preparing a preview can use up nearly all the time its link has. A worker
+// called with what is left would time out, and be filed as the app's break.
+test('a preview with no time left for its worker says it is preparing, and never calls it', async () => {
+  let calls = 0
+  let env = {
+    ...p.env,
+    CLOCK: clock(Date.now()),
+    DISPATCH: {
+      get: () => ({
+        fetch: () => {
+          calls++
+          return Promise.resolve(new Response('pong'))
+        },
+      }),
+    },
+  }
+  let ask = async (left: number) => {
+    let res = await watching(
+      () => handler.fetch(new Request(new URL('ping', url)), env),
+      left,
+      () => new Response('late', { status: 504 }),
+      env.CLOCK,
+    )
+    return [res.status, res.headers.get('retry-after'), await res.text()]
+  }
+  equal(await ask(1_000), [
+    202,
+    '2',
+    'This preview is still preparing. Try again shortly.',
+  ])
+  equal(calls, 0)
+  equal(await ask(5_000), [200, null, 'pong'])
+  equal(calls, 1)
 })
