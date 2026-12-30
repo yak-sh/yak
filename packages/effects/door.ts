@@ -156,6 +156,9 @@ type Held = {
   room?: Picked['room']
 }
 
+// The longest a kind of run waited in one claim, and which run that was.
+type Slow = { run: Eid; row: Comp; waited: number }
+
 /** When a run a person waits on last started late, by the store's clock. */
 export type Lag = { at?: number }
 
@@ -431,7 +434,7 @@ export let door = (g: Access, opts: Opts): Door => {
     let targets = read()
     // Each run that needs its target hears a failed read for itself.
     targets.catch(() => {})
-    let slow: { run: Eid; row: Comp; waited: number } | undefined
+    let slow = new Map<string, Slow>()
     let took = await Promise.all(held.map(async (h) => {
       let { run, row, token } = h
       let effect: Comp = { ...row, ...h.patch }
@@ -451,34 +454,37 @@ export let door = (g: Access, opts: Opts): Door => {
         spans.count('waited', handler, waited)
         if (
           waited > LONG && opts.realtime?.has(handler) &&
-          waited > (slow?.waited ?? 0)
-        ) slow = { run, row, waited }
+          waited > (slow.get(handler)?.waited ?? 0)
+        ) slow.set(handler, { run, row, waited })
         return { run, token, hold, tries: limit(s), effect, target }
       } catch (err) {
         await fail(run, token, effect, [], err)
       }
     }))
-    if (slow) behind(slow, spent())
+    if (slow.size) behind([...slow.values()], spent())
     return took.filter((c) => !!c)
   }
 
   // A queue that is behind makes every run in it late, so the wait is said
-  // once, of the longest late run in the claim that found it, and again only
-  // after QUIET with none late.
-  let behind = (
-    { run, row, waited }: { run: Eid; row: Comp; waited: number },
-    spent: string,
-  ) => {
+  // once, by the claim that found it, and again only after QUIET with none
+  // late. The message is the same whichever kinds are late, for a tracker
+  // groups by it: its cause names each kind, the longest wait first.
+  let behind = (slow: Slow[], spent: string) => {
     let now = clock(), last = lag.at
     lag.at = now
     if (last != null && now - last < QUIET) return
+    slow.sort((a, b) => b.waited - a.waited)
+    let [{ run, row }] = slow
+    let kinds = slow.map(({ row, waited }) =>
+      `${row.handler} waited ${Math.round(waited / 1000)} s`
+    )
     tell(
-      new Error(
-        `${row.handler} waited ${Math.round(waited / 1000)} s to start, ` +
-          'and a person waits on it',
-        // Whether its worker asked late, or its claim was slow.
-        { cause: new Error(`due ${row.next ?? row.at}; ${spent}`) },
-      ),
+      new Error('runs a person waits on are starting late', {
+        // Whether their worker asked late, or its claim was slow.
+        cause: new Error(
+          `${kinds.join(', ')}; the first due ${row.next ?? row.at}; ${spent}`,
+        ),
+      }),
       run,
       row,
     )

@@ -659,8 +659,8 @@ machine can start one.
 `realtime` names the workers a person waits on. A run of theirs that a worker
 claims over five seconds after it fell due is reported, with when the worker
 asked and where its claim spent the time. A queue that is behind is reported
-once, by the longest late run of the claim that found it, and again only after a
-minute in which none started late.
+once, as one error whose cause names each kind of run the claim found late and
+how long it waited, and again only after a minute in which none started late.
 
 ### Progress for a page
 

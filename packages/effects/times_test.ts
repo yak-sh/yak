@@ -86,9 +86,7 @@ for (let [kind, kept] of Object.entries(stores)) {
       }])
       equal(
         errors,
-        realtime.length
-          ? ['post_note waited 6 s to start, and a person waits on it']
-          : [],
+        realtime.length ? ['runs a person waits on are starting late'] : [],
       )
       let due = new Date(hour).toISOString()
       let asked = new Date(hour + 6_000).toISOString()
@@ -96,7 +94,7 @@ for (let [kind, kept] of Object.entries(stores)) {
         causes,
         realtime.length
           ? [
-            `due ${due}; its worker asked ${asked}; claims left by dead ` +
+            `post_note waited 6 s; the first due ${due}; its worker asked ${asked}; claims left by dead ` +
             'workers took 0 ms, reading what is owed 0 ms, taking runs 0 ms',
           ]
           : [],
@@ -107,7 +105,7 @@ for (let [kind, kept] of Object.entries(stores)) {
   let backed = store(['notes'])
   backed.hire()
   test(`a queue that is behind says so once a wait (${kind})`, async () => {
-    let { g, fx, time, errors } = backed
+    let { g, fx, time, errors, causes } = backed
     let door = fx.door(g)
     let behind = async (from: number, seconds: number) => {
       await g.apply([0, 1, 2, 3].map((i) => ({
@@ -121,14 +119,35 @@ for (let [kind, kept] of Object.entries(stores)) {
         ) await door.answer(c.run, c.token, {})
       }
     }
-    let said = (n: number) =>
-      `post_note waited ${n} s to start, and a person waits on it`
+    let waits = () => causes.map((c) => c.split(';')[0])
     await behind(0, 6)
     await behind(4, 30)
-    equal(errors, [said(6)])
+    equal(waits(), ['post_note waited 6 s'])
     await time.advance(60_000)
     await behind(8, 7)
-    equal(errors, [said(6), said(7)])
+    equal(waits(), ['post_note waited 6 s', 'post_note waited 7 s'])
+    // One message whatever was late, so a tracker keeps one bug.
+    equal(new Set(errors).size, 1)
+  })
+
+  let mixed = store(['notes'])
+  test(`kinds of run late together are one report naming each (${kind})`, async () => {
+    let { g, fx, time, errors, causes } = mixed
+    let handlers = ['post_note', 'post_swept']
+    fx.hire({
+      workers: { notes: handlers },
+      realtime: ['notes'],
+      ring: () => {},
+      graph: () => g,
+    })
+    await g.apply([post])
+    await time.advance(6_000)
+    let got = await fx.door(g).claim({ handlers, owner: 'w', n: 2 })
+    equal(got.length, 2)
+    equal(errors, ['runs a person waits on are starting late'])
+    equal(causes.map((c) => c.split(';')[0].split(', ').sort()), [
+      handlers.map((name) => `${name} waited 6 s`),
+    ])
   })
 
   let shared = store()
