@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Mossvale",
   "rtc": "open",
-  "description": "A voxel world to adventure in together. What a player is and has done, where they last stood and where they have explored, is kept in this app's store (player, look, position, explored, fire, slain, item, gathered, crafted, used, upgraded, equip, learned, respec, journal), and so is what they said (chat), the villagers, each person's own conversations with them and what they hand over (villager, talk, deal, agreed, handed); what moves (where each player and creature is, how they move, how they fare in a fight, what they wear) is relayed between the players in a level; only hero positions are saved. Levels' geography and quests are authored data; creature, item, ability, building and region theme designs are store rows seeded from files and watched by every page.",
+  "description": "A voxel world to adventure in together. What a player is and has done, where they last stood and where they have explored, is kept in this app's store (player, look, position, explored, fire, slain, item, gathered, crafted, used, upgraded, equip, learned, loadout, respec, journal), and so is what they said (chat), the villagers, each person's own conversations with them and what they hand over (villager, talk, deal, agreed, handed); what moves (where each player and creature is, how they move, how they fare in a fight, what they wear) is relayed between the players in a level; only hero positions are saved. Levels' geography and quests are authored data; creature, item, ability, building and region theme designs are store rows seeded from files and watched by every page.",
   "models": "open",
   "$defs": {
     "ability_design": {
@@ -27,6 +27,12 @@
           "minimum": 1,
           "maximum": 2,
           "validate": true
+        },
+        "skill": {
+          "type": "string",
+          "minLength": 1,
+          "validate": true,
+          "description": "The skill a hero must know to choose this move, by the board's id for it; none when it is free."
         },
         "offhand": { "type": "string", "minLength": 1, "validate": true },
         "shape": {
@@ -2679,6 +2685,32 @@
         "skill": {
           "type": "string",
           "description": "The skill, by the board's id for it."
+        },
+        "at": {
+          "type": "number"
+        }
+      }
+    },
+    "loadout": {
+      "component": true,
+      "type": "object",
+      "description": "A player choosing, by a village's fire, the two main moves they fight with while holding a family of weapon (moves.ts). The newest row for a weapon counts while the hero can use both moves; otherwise the weapon's first pair does.",
+      "properties": {
+        "player": {
+          "type": "string",
+          "index": true
+        },
+        "weapon": {
+          "type": "string",
+          "description": "The family of weapon, as an ability's weapon names it."
+        },
+        "first": {
+          "type": "string",
+          "description": "The ability on the bar's first slot, by its kind."
+        },
+        "second": {
+          "type": "string",
+          "description": "The ability on the bar's second slot, by its kind."
         },
         "at": {
           "type": "number"

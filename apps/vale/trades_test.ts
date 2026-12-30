@@ -28,6 +28,7 @@ let sheet = (): Sheet => ({
   learned: [],
   points: 0,
   quests: [],
+  loadouts: [],
   unpinned: new Set(),
 })
 let job = (works: Parameters<typeof tradesOf>[0] = []): Job => ({

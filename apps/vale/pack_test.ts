@@ -47,6 +47,7 @@ test('worn slots stay above the detail outside the scrolling bag list', () =>
     let view = pack({ body, open: true, show() {}, close() {}, toggle() {} }, {
       wear: (...args) => actions.push(args),
       take() {},
+      choose() {},
     })
     let sword = { eid: 'sword', kind: 'sword1', n: 1 }
     let frame: Parameters<typeof view.show>[0] = {
@@ -63,6 +64,7 @@ test('worn slots stay above the detail outside the scrolling bag list', () =>
         abilities: [],
         points: 0,
         quests: [],
+        loadouts: [],
         unpinned: new Set(),
       },
       rack: false,
@@ -113,11 +115,13 @@ let withPack = (
       abilities: [],
       points: 0,
       quests: [],
+      loadouts: [],
       unpinned: new Set<string>(),
     }
     let view = pack({ body, open: true, show() {}, close() {}, toggle() {} }, {
       wear: (...args) => actions.push(args),
       take: () => actions.push(['take']),
+      choose: (...args) => actions.push(['choose', ...args]),
     })
     let show = () => view.show({ sheet, rack: true })
     show()

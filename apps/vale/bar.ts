@@ -1,5 +1,5 @@
 // The action bar: the hero's strike and the three abilities what they carry
-// gives them (abilities.ts), each on its key, F, 1, 2 and 3, painted on the
+// gives them, the first two theirs to choose (moves.ts), each on its key, F, 1, 2 and 3, painted on the
 // glass's pads (hud.ts), which on a phone sit under the right thumb about the
 // strike. What is left of an ability's cooldown is swept over it, with the
 // seconds, and it flashes when it is ready again; one a skill made stronger

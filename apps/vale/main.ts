@@ -344,7 +344,11 @@ addEventListener('pagehide', (e) => {
   if (!e.persisted) chat.close()
 })
 let m = map(h.panels.map, (to) => g.travel(to, camp.known()))
-let p = pack(h.panels.bag, { wear: g.wear, take: g.take })
+let p = pack(h.panels.bag, {
+  wear: g.wear,
+  take: g.take,
+  choose: g.choose,
+})
 let you = character(h.panels.character, {
   restyle: (l) => {
     net.restyle(l)

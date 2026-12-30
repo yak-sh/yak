@@ -113,6 +113,12 @@ began.
   next cast that asks for it and hits spends it, for everyone that cast hit.
 - `bonus`, `pull` and `push` can wait on a condition: `countered`, `bleeding`,
   `slowed` or `held`, read as the creature stood before the cast.
+- An ability with a `weapon` and a `slot` is in that weapon's first pair. One
+  with no `slot` is offered in place of either, free or once its `skill` is
+  known. A `loadout` row keeps the pair chosen for a weapon (moves.ts).
+- A move that uses an anchor or waits on a condition can be chosen only beside
+  one that sets it up. Both are read from the effects, so a new finisher needs
+  no list.
 - A `path` strikes what the hero crossed, as far as they really got. An `ally`
   ability helps the hero chosen, pointed at or nearest, or else the caster.
 

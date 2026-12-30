@@ -33,10 +33,10 @@ import { nearby } from './interact.ts'
 import { landing as castLanding, type Point } from '@yaks/stage/aim'
 import {
   ABILITIES,
-  abilitiesOf,
   type Ability,
   again,
   BLEEDS,
+  familyOf,
   WARD,
   type Went,
 } from './abilities.ts'
@@ -135,6 +135,7 @@ import {
   sheltered,
   striding,
 } from './sim.ts'
+import { barred, bound, type Loadout, movesOf, paired } from './moves.ts'
 import { canLearn, formOf, learnedOf, pointsOf, skilled } from './skills.ts'
 import { arrivals, ownerOf, shotFlight } from '@yaks/game'
 import {
@@ -233,6 +234,8 @@ export type Sheet = {
   /** the skills they know, in the order learned (skills.ts), and the points
    * they have still to spend */
   learned: string[]
+  /** the main moves they chose, for each weapon (moves.ts) */
+  loadouts: Loadout[]
   points: number
   quests: Standing[]
   /** the quests and deals they unpinned, by id (journal.ts) */
@@ -673,11 +676,14 @@ export let game = (
   // The sheet, worked out again only when one of its rows changed.
   let sheetKey: unknown[] = []
   let sheet: Sheet | null = null
+  // Whether the hero stood by a village's fire in the last frame.
+  let camped = false
   let sheetOf = (): Sheet => {
     let slain = net.mine('slain'), items = net.mine('item')
     let used = net.mine('used'), journal = net.mine('journal')
     let equip = net.mine('equip'), upgraded = net.mine('upgraded')
     let learning = net.mine('learned'), respecs = net.mine('respec')
+    let choices = net.mine('loadout')
     let name = net.who(net.hero ?? '')?.name ?? 'Wanderer'
     let key = [
       slain,
@@ -688,6 +694,7 @@ export let game = (
       upgraded,
       learning,
       respecs,
+      choices,
       name,
       ABILITIES,
     ]
@@ -733,6 +740,14 @@ export let game = (
     let learned = known.map((k) => k.skill)
     let worn = wornOf(rows, bag, lvl, known)
     let kit = skilled(kitOf(worn), learned, maxHp(lvl))
+    let loadouts = choices.map((b): Loadout => {
+      let l = comp(b, 'loadout')
+      return {
+        weapon: str(l.weapon),
+        pair: [str(l.first), str(l.second)],
+        at: num(l.at),
+      }
+    })
     sheet = {
       name,
       xp,
@@ -742,8 +757,9 @@ export let game = (
       worn,
       kit,
       firsts: firsts(rows, bag, lvl),
-      abilities: abilitiesOf(worn),
+      abilities: movesOf(worn, loadouts, learned),
       learned,
+      loadouts,
       points: pointsOf(lvl) - learned.length,
       quests: questsOf(QUESTS, entries, kills, bag),
       unpinned: unpinnedOf(entries),
@@ -846,6 +862,25 @@ export let game = (
       net.keep({
         entity: { eid: crypto.randomUUID() },
         learned: { player: me, skill, at: net.now() },
+      })
+    },
+    /** put a move the weapon in hand offers on the bar's slot 1 or 2, by a
+     * village's fire, when the hero can fight with the pair it makes */
+    choose: (slot: number, ability: string) => {
+      let me = net.hero, s = sheetOf()
+      if (!me || !camped) return
+      let weapon = familyOf(s.worn), [a, b, off] = s.abilities
+      let pair = paired([a, b], slot, ability)
+      if (barred(weapon, pair, off, s.learned)) return
+      net.keep({
+        entity: { eid: crypto.randomUUID() },
+        loadout: {
+          player: me,
+          weapon,
+          first: pair[0],
+          second: pair[1],
+          at: net.now(),
+        },
       })
     },
     /** forget every skill, to spend the points again: by a village's fire */
@@ -1709,9 +1744,7 @@ export let game = (
         } else if (!target && aims(a) && !intent.point) {
           grumble(`${a.name}: nothing in reach.`)
         } else if (
-          reclaim && !used.length &&
-          (reclaim.return || a.shape == 'self' ||
-            a.shape == 'path' && !effect(a.effects, 'dash'))
+          reclaim && !used.length && bound(a)
         ) {
           grumble(`${a.name}: no ${reclaim.mark} near.`)
         } else {
@@ -2462,6 +2495,7 @@ export let game = (
         mobs.find((m) =>
           m.eid == fought.foe && !m.down && now - (hitAt.get(m.eid) ?? 0) < 8000
         ) ?? null
+      camped = !down && inVillage(body.x, body.z)
       return {
         level,
         body,
@@ -2480,7 +2514,7 @@ export let game = (
         aim,
         point: intent.point,
         friendly: intent.friendly,
-        rack: !down && inVillage(body.x, body.z),
+        rack: camped,
         swing: now - swingAt < busy ? (now - swingAt) / busy : -1,
         hand,
         doing: now - swingAt < busy ? doing : '',

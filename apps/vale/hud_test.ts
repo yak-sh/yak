@@ -180,6 +180,7 @@ let sheet = {
     have: i,
     pinned: i == 0,
   })),
+  loadouts: [],
   unpinned: new Set(),
 } as unknown as Sheet
 let frame = ({ hp = 80, foe = null as number | null, x = 0 } = {}) =>

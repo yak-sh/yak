@@ -246,6 +246,7 @@ export let connect = (
       journal: c.watch(`.journal.player=${q}`),
       equip: c.watch(`.equip.player=${q}`),
       learned: c.watch(`.learned.player=${q}`),
+      loadout: c.watch(`.loadout.player=${q}`),
       respec: c.watch(`.respec.player=${q}`),
       fire: c.watch(`.fire.player=${q}`),
       explored: c.watch(`.explored.player=${q}`),

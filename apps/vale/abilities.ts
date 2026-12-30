@@ -1,12 +1,13 @@
 // What a hero can do beyond a plain blow. Each family of weapon gives two
-// abilities and what is held in the other hand one more, so a hero's
-// abilities are what they carry: sword and shield cleave, lunge and block;
-// staff and tome blaze, ward and mend; a dagger in each hand flurry,
-// shadowstep and crosscut. An ability is a row: the shape of
-// what it takes, how hard it lands, what else it does, and how soon it can
-// be done again. The authored rows live in seed/abilities/ and each page
-// watches them in the store. strike.ts finds what an ability takes; play.ts
-// does it, on the hero's own page, the way it does a blow.
+// abilities, which a hero may change for others it offers (moves.ts), and
+// what is held in the other hand one more, so a hero's abilities are what
+// they carry: sword and shield cleave, lunge and block; staff and tome blaze,
+// ward and mend; a dagger in each hand flurry, shadowstep and crosscut. An
+// ability is a row: the shape of what it takes, how hard it lands, what else
+// it does, and how soon it can be done again. The authored rows live in
+// seed/abilities/ and each page watches them in the store. strike.ts finds
+// what an ability takes; play.ts does it, on the hero's own page, the way it
+// does a blow.
 //
 // The shapes: `one` lands on the creature it was aimed at, and waits for one
 // in reach; an `arc` sweeps everything before the hero; a `ring` takes
@@ -41,9 +42,12 @@ export type Ability = {
   icon: Glyph
   /** A short description of the move, without stats; `does` adds its effects. */
   description: string
-  /** Which held item grants it, and its position on that item's bar. */
+  /** Which held item grants it, and its position in that weapon's first
+   * pair; one with no position is offered in place of either (moves.ts). */
   weapon?: string
   slot?: number
+  /** the skill a hero must know to choose it, when not free */
+  skill?: string
   offhand?: string
   shape: Shape
   pose: Pose
@@ -389,8 +393,16 @@ export let useAbilities = (rows: Bundle[]) => {
   }
 }
 
-/** The abilities what a hero wears gives them, on the bar's three slots: the
- * weapon's two, then the other hand's; empty where nothing gives one.
+/** The family of weapon whose moves a hero wearing `worn` has: their fists',
+ * with none in hand. */
+export let familyOf = (worn: Worn): string => {
+  let family = ITEMS[worn.main?.kind ?? '']?.family ?? ''
+  return GIVES[family] ? family : 'fists'
+}
+
+/** The abilities what a hero wears gives them, on the bar's three slots,
+ * before they choose others (moves.ts `movesOf`): the weapon's two, then the
+ * other hand's; empty where nothing gives one.
  *
  * ```ts
  * import { seedItems } from './items_fixture.ts'
@@ -419,7 +431,6 @@ export let useAbilities = (rows: Bundle[]) => {
  * ```
  */
 export let abilitiesOf = (worn: Worn): string[] => {
-  let main = ITEMS[worn.main?.kind ?? '']?.family ?? ''
-  let [a = '', b = ''] = GIVES[main] ?? GIVES.fists
+  let [a = '', b = ''] = GIVES[familyOf(worn)] ?? []
   return [a, b, OFF[ITEMS[worn.off?.kind ?? '']?.family ?? ''] ?? '']
 }

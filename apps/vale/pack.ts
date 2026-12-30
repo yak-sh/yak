@@ -1,20 +1,29 @@
 // The hero's pack, drawn into their panel's Bag tab: what they wear in each
 // slot (how they fight in it is the Character tab's), everything else they
-// carry, and by a village's fire, the rack of plain arms anyone may take
-// to try, each a grid of squares (@yaks/game/hud), as a bag in a good game
-// is. Each piece of gear is its own, its picture framed in its rarity's
-// colour (rarity.ts) with its tier in a corner, or in red the level it needs,
-// faded until the hero has it; everything else is a stack of its kind, how
-// many in a corner. A piece's tip sets it beside what is worn in its place
+// carry, and by a village's fire, the rack of plain arms anyone may take to
+// try, each a grid of squares (@yaks/game/hud), as a bag in a good game is.
+// Each piece of gear is its own, its picture framed in its rarity's colour
+// (rarity.ts) with its tier in a corner, or in red the level it needs, faded
+// until the hero has it; everything else is a stack of its kind, how many in
+// a corner. A piece's tip sets it beside what is worn in its place
 // (compare.ts `versus`). Tap a thing to see, below the worn slots in the
 // right pane, its stats, abilities, and what wearing it would change, then
 // wear it, take it off, or take it from the rack, or double-tap a piece to
-// wear it; a second dagger, for a hero who knows how, shows what it would
-// change in the other hand. B or the tray's bag opens it. It is written
-// again only when what it shows changed.
+// wear it; the weapon in hand shows every move it offers, and by the fire two
+// of them are chosen for the bar (moves.ts); a second dagger, for a hero who
+// knows how, shows what it would change in the other hand. B or the tray's
+// bag opens it. It is written again only when what it shows changed.
 import { type ComponentChildren, h as el } from 'preact'
-import { Button, heard, type Hint as Tip, Rows, Tile, tipProps } from '@yaks/ui'
-import { type Doer, does, GIVES, OFF } from './abilities.ts'
+import {
+  Button,
+  heard,
+  type Hint as Tip,
+  Keycap,
+  Rows,
+  Tile,
+  tipProps,
+} from '@yaks/ui'
+import { type Doer, does, familyOf, OFF } from './abilities.ts'
 import { HANDLES, type Slot, SLOT_NAMES, SLOTS, tierName } from './arms.ts'
 import {
   bare,
@@ -30,7 +39,7 @@ import {
   trying,
   versus,
 } from './compare.ts'
-import { canWear, rack as rackKinds } from './gear.ts'
+import { canWear, rack as rackKinds, type Worn } from './gear.ts'
 import { glyph } from './glyphs.ts'
 import { ITEMS, type Thing } from './items.ts'
 import { Grid } from '@yaks/game/hud'
@@ -40,6 +49,7 @@ import { keysOf } from './input.ts'
 import { byKey, type Page } from './panel.ts'
 import type { Frame, Sheet } from './play.ts'
 import type { Held } from './rules.ts'
+import { barred, movesOf, offered, type Pair, paired, waits } from './moves.ts'
 import { formOf } from './skills.ts'
 import { cards } from './tip.ts'
 import { hint, mark, part, picture } from './tile.ts'
@@ -50,30 +60,70 @@ let { Cell, Picture, Label, Name, Tier, Need, Count } = Grid
 export type Acts = {
   wear: (slot: Slot, item?: string) => void
   take: (kind: string) => void
+  /** put a main move on the bar's slot 1 or 2 */
+  choose: (slot: number, ability: string) => void
 }
 
-// The abilities a weapon or a thing for the other hand gives, held in `slot`,
-// and what each does, as the hero would do it holding it: with the skills
-// they know (`learned`), and the blow and health it would give them.
-let gives = (t: Thing, slot: Slot | undefined, learned: string[], d: Doer) => {
+// The abilities a thing gives, held in `slot` with the rest of `worn`, and
+// what each does, as the hero would do it holding it: with the skills they
+// know, and the blow and health it would give them. A weapon shows every move
+// it offers, the two on the bar by their keys, and what each of the rest waits
+// on; `fire` lets the hero choose between them.
+let gives = (
+  s: Sheet,
+  t: Thing,
+  slot: Slot | undefined,
+  worn: Worn,
+  fire: boolean,
+) => {
+  let d: Doer = doer(s, worn)
+  let family = familyOf(worn)
+  let [a, b, off] = movesOf(worn, s.loadouts, s.learned)
+  let pair: Pair = [a, b]
   let ids = slot == 'main'
-    ? GIVES[t.family ?? ''] ?? []
+    ? offered(family)
     : slot == 'off'
     ? [OFF[t.family ?? '']].filter((id) => id)
     : []
   return ids.flatMap((id) => {
-    let a = formOf(id, learned)
-    return a
-      ? [
-        el(
-          Tile,
-          { key: id },
-          picture(glyph(a.icon)),
-          el(Tile.Title, {}, a.name),
-          el(Tile.Sub, {}, does(a, d)),
-        ),
-      ]
+    let form = formOf(id, s.learned)
+    if (!form) return []
+    let on = slot == 'main' ? pair.indexOf(id) + 1 : 0
+    let tries = slot == 'main'
+      ? [1, 2].filter((n) => n != on).map((n) => ({
+        n,
+        why: barred(family, paired(pair, n, id), off, s.learned),
+      }))
       : []
+    let open = tries.filter((x) => !x.why)
+    let why = on || open.length ? [] : [...new Set(tries.map((x) => x.why))]
+    return [
+      el(
+        Tile,
+        { key: id, mod: !!waits(id, s.learned) && 'dim', 'data-move': id },
+        picture(glyph(form.icon)),
+        el(Tile.Title, {}, on ? [el(Keycap, {}, on), ' '] : null, form.name),
+        el(Tile.Sub, {}, does(form, d)),
+        why.map((w) => el(Tile.Sub, { key: w, mod: 'negative' }, w)),
+        fire && open.length > 0 && el(
+          Tile.End,
+          {},
+          open.map(({ n }) =>
+            el(
+              Button,
+              {
+                key: n,
+                'data-do': 'choose',
+                'data-slot': n,
+                'data-move': id,
+                'aria-label': `Use ${form.name} as move ${n}`,
+              },
+              `Use as ${n}`,
+            )
+          ),
+        ),
+      ),
+    ]
   })
 }
 
@@ -168,6 +218,10 @@ export let pack = (panel: Page, acts: Acts) => {
     let act = t?.closest<HTMLElement>('[data-do]')?.dataset.do
     if (act && s && picked) {
       let { from, key } = picked
+      if (act == 'choose') {
+        let { slot, move } = t!.closest<HTMLElement>('[data-do]')!.dataset
+        acts.choose(Number(slot), move!)
+      }
       if (act == 'off') acts.wear(key as Slot)
       if (act == 'wear' || act == 'twin') {
         let h = s.bag.find((h) => h.eid == key)
@@ -306,11 +360,13 @@ export let pack = (panel: Page, acts: Acts) => {
         t.slot == 'main' || t.slot == 'off' ? 'Hold it' : 'Wear it',
       )
       : null
+    let main = from == 'worn' && slot == 'main'
     let can = gives(
+      s,
       t,
       slot,
-      s.learned,
-      doer(s, from == 'worn' ? s.worn : trying(s.worn, h, slot)),
+      from == 'worn' ? s.worn : trying(s.worn, h, slot),
+      main && f.rack,
     )
     return [
       pieceTile(
@@ -322,7 +378,12 @@ export let pack = (panel: Page, acts: Acts) => {
         act && el(Tile.End, {}, act),
       ),
       t.slot && part('Item stats', stats(itemStats(t))),
-      can.length > 0 && part('Abilities', el(Rows, {}, can)),
+      can.length > 0 && part(
+        'Abilities',
+        el(Rows, {}, can),
+        main && !f.rack &&
+          hint("By a village's fire you can change your two main moves."),
+      ),
       // The hero before and after what this card offers.
       t.slot && changes(
         from == 'worn' ? 'If removed' : 'If equipped',

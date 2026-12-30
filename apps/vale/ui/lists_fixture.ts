@@ -59,6 +59,7 @@ let hero = (more: Partial<Sheet> = {}): Sheet => ({
   learned: ['brawn'],
   points: 3,
   quests: [],
+  loadouts: [],
   unpinned: new Set(),
   ...more,
 })
@@ -189,7 +190,11 @@ export let LISTS: [string, Tab | Own, Draw][] = [
     view.show(frame)
   }],
   ['bag', 'bag', (p, pick) => {
-    let view = pack(p, { wear: () => {}, take: () => {} })
+    let view = pack(p, {
+      wear: () => {},
+      take: () => {},
+      choose: () => {},
+    })
     let frame = { sheet: hero(), rack: true }
     view.show(frame)
     pick('[data-pick="bag:heavy"]')

@@ -37,6 +37,7 @@ let selected = (
       learned,
       points: lvl - learned.length,
       quests: [],
+      loadouts: [],
       unpinned: new Set(),
     }
     let frame = { sheet, rack: false } as Parameters<typeof view.show>[0]
