@@ -141,6 +141,7 @@ await agent.tool('app_files', {
     serverSource,
     { path: 'wrangler.jsonc', content: '{"assets":{"public":["theme/"]}}' },
     { path: 'theme/kit.css', content: '.kit{}' },
+    { path: 'theme/favicon.svg', content: '<svg>listed icon</svg>' },
     { path: 'owner.css', content: '.owner{}' },
     { path: 'theme/room.js', content: 'export let room = import.meta.url' },
     { path: 'owner.js', content: 'export let owner = import.meta.url' },
@@ -465,6 +466,19 @@ test("a private app's worker hands a stranger its icon at its own address", asyn
   })
   equal(icon.status, 200)
   equal(await icon.text(), '<svg>gated icon</svg>')
+  let own = await at('/gated/icon.svg')
+  equal([own.status, await own.text()], [200, '<svg>gated icon</svg>'])
+  equal(own.headers.get('cache-control'), 'private, no-store')
+})
+
+test("a private app's listed icon loads for a stranger at its path", async () => {
+  let asked = await at('/gated/theme/favicon.svg', {
+    headers: { 'sec-fetch-dest': 'image' },
+  })
+  equal(asked.status, 307)
+  await asked.body?.cancel()
+  let icon = await at(asked.headers.get('location')!)
+  equal([icon.status, await icon.text()], [200, '<svg>listed icon</svg>'])
 })
 
 test('a passcode-gated worker can replace headers and still serve fingerprinted images', async () => {
@@ -516,6 +530,10 @@ test("a private app's icon stays its people's where no worker hands it out", asy
     })
     await response.body?.cancel()
     return response.status
+  }
+  // At its path, a refused icon is nothing there, not a sign-in page.
+  for (let path of ['/bare/icon.svg', '/picky/hidden/icon.svg']) {
+    equal(await status(path), 404)
   }
   for (
     let path of [

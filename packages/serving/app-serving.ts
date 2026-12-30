@@ -1556,10 +1556,12 @@ export let appServing = <E extends ServingEnv>(
       if (found) return json(found, 'not_found')
     }
     let mayRead = to.seen == 'page'
-    if (!mayRead && iconPath(fileRules.decoded(path) ?? '')) {
-      if (path == '/favicon.ico') return platformIcon(env)
-      return host.nothingAt(path, env)
-    }
+    // `/icon.png` and `/favicon.ico` are the platform's to answer a visitor who
+    // may not read the app. Another icon file is a release file like any: the
+    // app's worker or `assets.public` may give it.
+    let named = fileRules.decoded(path) ?? ''
+    if (!mayRead && named == '/favicon.ico') return platformIcon(env)
+    if (!mayRead && named == '/icon.png') return host.nothingAt(path, env)
     // A compiled module or a page's pack, named by its content (`?v=`), is the
     // same bytes at every app's address (@yaks/serving/kept `moduleAt`), so
     // neither the app's access nor its worker has anything to decide about it:
@@ -1733,9 +1735,8 @@ export let appServing = <E extends ServingEnv>(
       ) {
         return (await index(req, env, space, routing.roster, seatOf, dir)).page
       }
-      // A browser asks for /favicon.ico whether or not the app is open to it,
-      // and a sign-in page is no icon: the platform's icon answers (T-4422).
-      if (url.pathname == '/favicon.ico') return platformIcon(env)
+      // A sign-in page is no icon.
+      if (iconPath(named)) return host.nothingAt(path, env)
       if (!itself && (req.method == 'GET' || req.method == 'HEAD')) {
         if (path == `/${MANIFEST}`) {
           return installOut(req, env, space, app, bare, MANIFEST)
