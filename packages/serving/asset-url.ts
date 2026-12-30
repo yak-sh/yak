@@ -778,6 +778,12 @@ export let assetLoads = (
         let rel = el.getAttribute('rel') ?? ''
         if (!linked(rel, el.getAttribute('as') ?? '')) return
         let rels = rel.toLowerCase().split(/\s+/)
+        // A JSON module is imported at its own path, which no map moves: a
+        // preload of it elsewhere would fetch it twice.
+        if (
+          rels.includes('modulepreload') &&
+          el.getAttribute('as')?.toLowerCase() == 'json'
+        ) return
         let whole = !based && rels.includes('stylesheet')
           ? joined(decode(el.getAttribute('href')!))
           : null

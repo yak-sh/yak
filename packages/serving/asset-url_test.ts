@@ -398,3 +398,16 @@ test('a page preloads the JSON its pack imports, at the address the import asks 
   )
   equal(html.includes('gone.json'), false)
 })
+
+test('a preload of JSON stays where the import asks for it when the page moves to its release', async () => {
+  let move = (ref: string) => `/box/api/assets/r/${ref}`
+  let sent = (html: string) =>
+    assetLoads(new HTMLRewriter(), move, (s) => s, false)
+      .transform(new Response(html)).text()
+  let json = '<link rel="modulepreload" as="json" href="/box/data.json">'
+  equal(await sent(json), json)
+  equal(
+    await sent('<link rel="modulepreload" href="n.js">'),
+    '<link rel="modulepreload" href="/box/api/assets/r/n.js">',
+  )
+})
