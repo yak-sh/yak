@@ -3,6 +3,7 @@
 import '../../workers/yak/runtime-resolve.ts'
 import { evaluator } from '@yaks/code-mode/deno'
 import { type Model, ModelError } from '@yaks/model'
+import { familyProvider, modelFamilies } from '@yaks/model/app-models'
 import { operatorMemory } from '@yaks/operator/testing'
 import { drain } from '@yaks/operator/operator-drain'
 import { receive } from '@yaks/operator/operator-receive'
@@ -132,6 +133,11 @@ export let operator = (): OperatorDoor => ({
         name: o.name,
         price: { input: 0, output: 0 },
         model: reply,
+        // A helper sent to another model family is answered by this one too:
+        // the trial holds no other, and unanswered it would never start.
+        providers: Object.fromEntries(
+          modelFamilies.map((family) => [familyProvider(family), reply]),
+        ),
         machine: () => Promise.resolve(null),
       }, store)
       env.BUILDER = service.binding as typeof env.BUILDER
