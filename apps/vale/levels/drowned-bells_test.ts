@@ -15,7 +15,6 @@ import {
   DROWNED_BELLS,
 } from './drowned-bells.ts'
 
-declare function test(name: string, run: () => void): void
 let check = (ok: unknown, note: string) => {
   if (!ok) throw new Error(note)
 }
@@ -69,7 +68,7 @@ let legs = (stops: readonly BellsStop[]) => {
 
 seedThemes()
 
-test('every stop resolves to its existing land and place', () => {
+Deno.test('every stop resolves to its existing land and place', () => {
   check(SIZE == 256, 'Cell size changed')
   let stops = [...loop, ...branches.flatMap((b) => b.via)]
   check(
@@ -102,7 +101,7 @@ test('every stop resolves to its existing land and place', () => {
   )
 })
 
-test('the full round trip and shortcut follow existing roads in both directions', () => {
+Deno.test('the full round trip and shortcut follow existing roads in both directions', () => {
   check(loop[0].land == loop.at(-1)?.land, 'Loop does not return home')
   legs(loop)
   for (let b of branches) {
@@ -120,7 +119,7 @@ test('the full round trip and shortcut follow existing roads in both directions'
   )
 })
 
-test('fire returns use actual discovered fires and do not unlock new ones', () => {
+Deno.test('fire returns use actual discovered fires and do not unlock new ones', () => {
   seedBuildings()
   let v = vale()
   for (let link of fireReturns) {
@@ -147,7 +146,7 @@ test('fire returns use actual discovered fires and do not unlock new ones', () =
   )
 })
 
-test('the near arch cue stands beside the existing road beyond the saddle', () => {
+Deno.test('the near arch cue stands beside the existing road beyond the saddle', () => {
   seedBuildings()
   let cue = bellsCue(cues[0])
   if (!cue) throw new Error('Near arch has no road anchor')

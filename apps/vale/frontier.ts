@@ -62,7 +62,7 @@ let ENDS = [
 export let frontierId = (gx: number, gz: number) => `frontier_${gx}_${gz}`
 /** Existing frontier cells visited, in order, by the Drowned Bells loop.
  * Itinerary only: frontier growth never reads this list. */
-export const DROWNED_BELLS_CELLS = [
+export const DROWNED_BELLS_CELLS: readonly (readonly [number, number])[] = [
   [2, 0],
   [2, 1],
   [2, 2],
@@ -78,7 +78,7 @@ export const DROWNED_BELLS_CELLS = [
   [2, 4],
   [1, 4],
   [0, 4],
-] as const
+]
 
 export let frontierCell = (id: string): [number, number] | null => {
   let match = /^frontier_(-?\d+)_(-?\d+)$/.exec(id)
