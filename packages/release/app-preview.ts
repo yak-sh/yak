@@ -489,6 +489,13 @@ export let retryPreview = (error: unknown): number | undefined =>
     ? 1_000
     : undefined
 
+/** A state that moved while it was being prepared is not the state's answer:
+ * the next ask prepares it again. A draft nobody edited can read as moved for
+ * a moment, as during a deploy, and that answer, kept, left its preview
+ * "still preparing" for every later ask. */
+export let movedPreview = (answer: PreparedPreview): boolean =>
+  'moved' in answer
+
 export let failedPreview = (
   work: PreviewWork,
   reason: string,
@@ -964,6 +971,12 @@ export let appPreviews = <E extends PreviewEnv>(
   ): Promise<PreparedPreview> => {
     let timing = clock()
     let opening = timing.since()
+    // The log says which check found the state moved, so an edit can be told
+    // from two kernels disagreeing during a deploy.
+    let outdated = (why: string): PreparedPreview => {
+      console.log('preview moved', why)
+      return { moved: true }
+    }
     let dir = host.directory(env)
     let { space, app, role } = await targetOf(
       dir,
@@ -981,7 +994,7 @@ export let appPreviews = <E extends PreviewEnv>(
         throw e
       })
       : null
-    if ('draft' in work && !draft) return { moved: true }
+    if ('draft' in work && !draft) return outdated('draft closed')
     let d = 'version' in work
       ? await dir.deployAt(app, work.version).then((release) =>
         release && { files: release.files, rows: [] }
@@ -990,7 +1003,7 @@ export let appPreviews = <E extends PreviewEnv>(
     if (
       !d || stateOf(space.store, app.eid, work.link, d.files) != work.source
     ) {
-      if (draft) return { moved: true }
+      if (draft) return outdated('state')
       throw refuse(
         'conflict',
         'The preview changed while preparing. Open the link again.',
@@ -1001,7 +1014,7 @@ export let appPreviews = <E extends PreviewEnv>(
     let { source, link } = work
     if (!('branch' in work) || work.branch == null) {
       let toolkit = 'draft' in work ? work.toolkit : undefined
-      if (toolkit && toolkit != await maker(env)) return { moved: true }
+      if (toolkit && toolkit != await maker(env)) return outdated('toolkit')
       try {
         let state = await built(
           ctx,
@@ -1015,12 +1028,12 @@ export let appPreviews = <E extends PreviewEnv>(
         )
         return { built: state, timing: timing.stages() }
       } catch (e) {
-        if (e instanceof PreviewMoved) return { moved: true }
+        if (e instanceof PreviewMoved) return outdated('build')
         throw e
       }
     }
     let branch = work.branch
-    if (!draft || draft.branch != branch) return { moved: true }
+    if (!draft || draft.branch != branch) return outdated('branch')
     let before = await priorOf(raw, space, app, link, d, source)
     await previewStage(ctx, 'preview_branch_setup', () =>
       standing(

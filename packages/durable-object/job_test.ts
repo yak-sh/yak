@@ -138,6 +138,25 @@ test('a job asked to start later waits for its alarm, unless a caller waits on i
   equal(alarms, [3000, 6000])
 })
 
+test('a passing answer reaches who asked for it, and the next ask runs again', async () => {
+  let time = clock()
+  let runs = 0
+  let preview = jobs<string, { moved: true } | { built: string }>(
+    kept(),
+    'jobs',
+    () => Promise.resolve(),
+    (input) =>
+      Promise.resolve(++runs == 1 ? { moved: true } : { built: input }),
+    () => ({ moved: true }),
+    () => undefined,
+    { time, keep: 5000, passing: (answer) => 'moved' in answer },
+  )
+  equal(await preview.ask('a', 'draft', 1000), { moved: true })
+  equal(await preview.ask('a', 'draft', 1000), { built: 'draft' })
+  equal(await preview.ask('a', 'draft', 1000), { built: 'draft' })
+  equal(runs, 2)
+})
+
 test('jobs keep each input by its name in one object, and drop those whose answers expired', async () => {
   let time = clock()
   let rows = new Map<string, unknown>()

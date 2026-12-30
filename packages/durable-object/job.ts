@@ -15,7 +15,15 @@ type Job<I, O> = {
   work(): Promise<number | null>
 }
 
-type Options = { time?: Clock; attempts?: number; keep: number }
+type Options<O> = {
+  time?: Clock
+  attempts?: number
+  keep: number
+  /** An answer true only when it was made, such as one saying its input has
+   * moved on: the callers already asking hear it, and the next ask runs the
+   * job again. */
+  passing?: (answer: O) => boolean
+}
 
 /** Named {@link Job}s: each asked for by its name, worked by one alarm. */
 export type Jobs<I, O> = {
@@ -30,7 +38,7 @@ export let job = <I, O extends object>(
   run: (input: I) => Promise<O>,
   failed: (input: I, reason: string, error?: unknown) => O,
   retry: (error: unknown) => number | undefined,
-  { time = system, attempts = 3, keep }: Options,
+  { time = system, attempts = 3, keep, passing }: Options<O>,
 ): Job<I, O> => {
   let current = keys.get(key) as State<I, O> | undefined
   let save = (state: State<I, O>) => {
@@ -97,13 +105,17 @@ export let job = <I, O extends object>(
 
   let result = () => current && 'answer' in current ? current.answer : undefined
 
+  // No job to answer with: none recorded, or its answer has passed.
+  let spent = () =>
+    !current || 'answer' in current && !!passing?.(current.answer)
+
   let ask = async (input: I, wait: number, after = 0): Promise<O | null> => {
-    if (!current) {
+    if (spent()) {
       // Arm before recording. Once the alarm write answers, no other await
       // separates the check from the write of the job it will pick up.
       let at = time.now() + after
       await arm(at)
-      if (!current) save({ input, attempts: 0, next: at })
+      if (spent()) save({ input, attempts: 0, next: at })
     }
     if (!wait) return result() ?? null
     // A caller that waits runs what is due itself, rather than waiting for
@@ -132,7 +144,7 @@ export let jobs = <I, O extends object>(
   run: (input: I) => Promise<O>,
   failed: (input: I, reason: string, error?: unknown) => O,
   retry: (error: unknown) => number | undefined,
-  options: Options,
+  options: Options<O>,
 ): Jobs<I, O> => {
   let held = new Map<string, Job<I, O>>()
   let at = (name: string) => `${key}:${name}`

@@ -65,6 +65,8 @@ export type PreviewJobs<I, O> = {
   build: (input: I) => Promise<O>
   failed: (input: I, reason: string, error?: unknown) => O
   retry: (error: unknown) => number | undefined
+  /** an answer the next ask does not hear (@yaks/durable-object `job`) */
+  passing: (answer: O) => boolean
 }
 
 /** Host capabilities used to re-enter a tool as the caller who asked for it. */
@@ -280,7 +282,7 @@ export class Outlast<C extends OutlastContext, I, O extends object>
     this.#host = host
     let preparing = async () => {
       if (this.#preview) return this.#preview
-      let { name, build, failed, retry } = await host.preview()
+      let { name, build, failed, retry, passing } = await host.preview()
       return this.#preview ??= {
         name,
         ...jobs(
@@ -290,7 +292,7 @@ export class Outlast<C extends OutlastContext, I, O extends object>
           build,
           failed,
           retry,
-          { time, keep: KEPT },
+          { time, keep: KEPT, passing },
         ),
       }
     }

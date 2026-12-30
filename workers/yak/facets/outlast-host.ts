@@ -53,7 +53,7 @@ export let outlastObject = (
     scripted: async (...args) =>
       await (await import('../agent-code.ts')).scripted(...args),
     preview: async () => {
-      let [{ buildPreview }, { failedPreview, retryPreview }] = await Promise
+      let [{ buildPreview }, release] = await Promise
         .all([
           import('../preview.ts'),
           import('@yaks/release/app-preview'),
@@ -61,8 +61,9 @@ export let outlastObject = (
       return {
         name: previewJob,
         build: (work) => buildPreview(env, work),
-        failed: failedPreview,
-        retry: retryPreview,
+        failed: release.failedPreview,
+        retry: release.retryPreview,
+        passing: release.movedPreview,
       }
     },
     wire: env,

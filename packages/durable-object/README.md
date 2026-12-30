@@ -553,8 +553,10 @@ replayable piece of work kept under `key` in the object's key-value storage.
 running it in the call; `work()` is its alarm work, which takes up a job an
 instance was cut off in. `run` is tried up to `attempts` times (3) while
 `retry(error)` answers a delay, then `failed` makes the answer. An answer is
-kept `keep` ms. `jobs`, over the same arguments, holds many jobs, each asked by
-name.
+kept `keep` ms, unless `passing(answer)` says it was true only when made, such
+as one saying the input moved on: the callers then asking hear it, and the next
+ask runs the job again. `jobs`, over the same arguments, holds many jobs, each
+asked by name.
 
 ```ts
 import { job } from '@yaks/durable-object'
