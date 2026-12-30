@@ -721,21 +721,18 @@ test('a run whose provider could not be reached is retried once, and the retry e
   let dir = Deno.makeTempDirSync({ prefix: 'spawn-' })
   let told: string[] = []
   let runs = 0
+  let settled = () => Promise.resolve()
+  let detach = detached((release) => settled = release)
   try {
     await g.apply(standing('S1', 'E1', 'unreachable'))
     await start(g, 'S1', {
       cwd: dir,
       dir,
-      poll: 5,
+      detach,
       launch: (store, spec, o) => (runs++, playing(store, spec, o)),
       report: heard(told),
     })
-    await until(
-      async () =>
-        runs == 2 &&
-        await Deno.stat(`${dir}/S1.out`).then(() => false, () => true),
-      'the retry to end',
-    )
+    await settled()
     let ending = (await entries(g)).filter((e) => e.stop)
       .map((e) => comp(e, 'failed')?.reason)
     assertEquals([runs, ending, told], [2, [
@@ -1115,20 +1112,19 @@ let standin = async (ending: string, recorded = false) => {
   let { g } = tracked()
   let dir = Deno.makeTempDirSync({ prefix: 'spawn-' })
   let told: string[] = []
+  let settled = () => Promise.resolve()
+  let detach = detached((release) => settled = release)
   try {
     await g.apply(standing('S1', 'E1', ending, recorded))
     await start(g, 'S1', {
       cwd: dir,
       dir,
-      poll: 5,
+      detach,
       launch: playing,
       report: heard(told),
     })
-    // A finished run's log is cleaned last, after its ending is written.
-    await until(
-      () => Deno.stat(`${dir}/S1.out`).then(() => false, () => true),
-      'the run to finish',
-    )
+    // The follower still trashes other files after stdout is gone.
+    await settled()
     let last = (await entries(g)).at(-1)
     let read = (await g.read('.rate_limit *') as Bundle[])
       .map((r) => comp(r, 'rate_limit').provider)
