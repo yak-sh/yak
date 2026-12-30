@@ -2591,10 +2591,11 @@
       ],
       "removed": [
         "edge",
-        "claim"
+        "claim",
+        "blocked"
       ],
       "target": ".task|.requires|.contains",
-      "description": "resume a resting transcript on its provider when a dependency finishes, loses its worker or changes its links. Unattended runnable dependencies are claimed by the waiting transcript; external decisions and blockers remain waits. A dependency that cannot run is told to the transcript and its parent. Removed links are read by the ends they had"
+      "description": "resume a resting transcript on its provider when a dependency finishes, loses its worker or changes its links. Unattended runnable dependencies are claimed by the waiting transcript; external decisions and blockers remain waits, and a blocker cleared starts its step. A dependency that cannot run is told to the transcript and its parent. Removed links are read by the ends they had"
     },
     "session_watch": {
       "effect": true,
