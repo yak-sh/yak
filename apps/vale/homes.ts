@@ -238,13 +238,17 @@ export let homesNear = (x: number, z: number, r: number): Home[] => {
     let got = held(id)
     if (!got && !fresh) {
       let lv = levelOf(id)!, [ox, oz] = originOf(id)
-      if (dens(lv).some((d) =>
-        denCanReach(x, z, r, ox + d.place.at[0], oz + d.place.at[1], d.within)
-      )) {
+      if (
+        dens(lv).some((d) =>
+          denCanReach(x, z, r, ox + d.place.at[0], oz + d.place.at[1], d.within)
+        )
+      ) {
         fresh = true
         got = homesOf(id)
       }
     }
-    return (got ?? []).filter((h) => Math.hypot(h.home[0] - x, h.home[1] - z) < r)
+    return (got ?? []).filter((h) =>
+      Math.hypot(h.home[0] - x, h.home[1] - z) < r
+    )
   })
 }
