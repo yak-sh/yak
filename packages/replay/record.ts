@@ -8,7 +8,8 @@
 // scripts, comments and head metadata are left out; canvases, fonts and
 // images are not copied (an image is its address). A page brought in place
 // (@yaks/ui/navigate's `yak-page`) starts a new page view in the same
-// session, from a new snapshot. The post carries no cookie.
+// session, from a new snapshot. The post carries the site's own cookies, by
+// which its door may say what brought the browser (mod.ts `answer`).
 import { record as rrweb } from '@rrweb/record'
 import type { eventWithTime } from '@rrweb/types'
 import {
@@ -20,6 +21,7 @@ import {
   type Recorded,
   scrub,
   shows,
+  siteOf,
   skipped,
   withoutCredentials,
 } from './privacy.ts'
@@ -48,7 +50,9 @@ export let record = (r: Recording): void => {
   let root = document.documentElement
   let events: Chunk['events'] = []
   let clicks: Click[] = []
-  let view = { id: '', at: 0, path: '', seq: 0, n: 0 }
+  let view = { id: '', at: 0, path: '', from: '', seq: 0, n: 0 }
+  // The site that linked to this document, said by its first page view alone.
+  let from = siteOf(document.referrer, location.host)
   let depth = 0
   let stop: (() => void) | undefined
   let on = false
@@ -59,9 +63,11 @@ export let record = (r: Recording): void => {
       id: crypto.randomUUID(),
       at: Date.now(),
       path: location.pathname.slice(0, 200),
+      from,
       seq: 0,
       n: 0,
     }
+    from = ''
     depth = 0
     seen()
   }
@@ -76,6 +82,7 @@ export let record = (r: Recording): void => {
       view: view.id,
       seq: view.seq++,
       path: view.path,
+      ...view.from ? { from: view.from } : {},
       at: view.at,
       width: px(innerWidth),
       height: px(innerHeight),
@@ -89,7 +96,7 @@ export let record = (r: Recording): void => {
       method: 'POST',
       body,
       headers: { 'content-type': 'application/gzip' },
-      credentials: 'omit',
+      credentials: 'same-origin',
       referrerPolicy: 'no-referrer',
       keepalive: body.size < KEPT,
     }).catch(() => {})

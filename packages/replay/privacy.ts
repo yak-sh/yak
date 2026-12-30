@@ -10,6 +10,27 @@ export let DOOR = '/api/replay'
 export let PAUSE = 'data-replay-paused'
 export let PRIVACY = 'yak-replay-privacy'
 
+/**
+ * The other site an address is on, as a host without its `www.` and nothing
+ * more: no path and no query, so a search's terms are never kept. The page's
+ * own `host`, and what is no address, is ''.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * equal(siteOf('https://www.google.com/search?q=cake', 'a.test'), 'google.com')
+ * equal(siteOf('https://a.test/pricing', 'a.test'), '')
+ * equal(siteOf('', 'a.test'), '')
+ * ```
+ */
+export let siteOf = (address: string, host: string): string => {
+  try {
+    let from = new URL(address).host
+    return from == host ? '' : from.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
+
 /** What a site tells its pages' recorder about privacy. */
 export type Privacy = {
   /** where text is shown as written, a selector; nowhere when absent */

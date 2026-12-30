@@ -110,8 +110,10 @@ equal(await recent(rows, since), [])
   one a program drives (`navigator.webdriver`), a page shown in a frame, and a
   path in `skip`.
 - Who it was. A session is a random id the tab keeps in its session storage
-  until it closes; the recorder's post carries no cookie, and no row names a
-  person.
+  until it closes, and no row names a person. The recorder's post carries the
+  site's own cookies, which this package never reads: a host's door may read
+  from them what brought the browser, and hands it to `answer`.
+- The address of the page that linked here, past its site's name (`siteOf`).
 
 The rules are pure functions (`@yaks/replay/privacy`):
 
@@ -144,10 +146,15 @@ view in the same session.
 
 ## Stored data
 
-- `replay{view, session, path, at, until, width, height, page, depth}` is one
-  page view: its path, when it began and its latest event, the window, the
-  page's height and the furthest share of it that was on screen. Its eid is
-  derived from `view` (`viewEid`).
+- `replay{view, session, path, at, until, width, height, page, depth, campaign,
+  content, from, app}`
+  is one page view: its path, when it began and its latest event, the window,
+  the page's height and the furthest share of it that was on screen. Its eid is
+  derived from `view` (`viewEid`). `campaign`, `content` and `app` are what the
+  host said brought its browser (`answer`'s `brought`): a campaign, which of its
+  links, and the app whose badge was followed. `from` is the other site that
+  linked to the page, which the recorder says. They are written with a page
+  view's first chunk.
 - `replay_click{view, n, path, x, y, width, at}` is one click in it, at the
   page's coordinates. Deleting its page view deletes it.
 - A page view's chunks are blobs at `replay/<session>/<view>/<seq>` (`keyOf`),
@@ -158,11 +165,12 @@ view in the same session.
 
 ## Reading
 
-`recent`, `session` and `heat` read page views and clicks; `sessionsOf` groups
-page views by tab and `lasted` says how long one ran; `reached` gives the shares
-of views that saw each quarter of a page; `eventsOf` reads a page view's events
-back from its chunks. The viewer (`@yaks/replay/view`) plays the events at
-`data-replay-events` in each `[data-replay-player]` with rrweb-player, and in
+`recent`, `session` and `heat` read page views and clicks; `broughtBy` finds the
+sessions a campaign, one of its links, a site or a badge brought; `sessionsOf`
+groups page views by tab and `lasted` says how long one ran; `reached` gives the
+shares of views that saw each quarter of a page; `eventsOf` reads a page view's
+events back from its chunks. The viewer (`@yaks/replay/view`) plays the events
+at `data-replay-events` in each `[data-replay-player]` with rrweb-player, and in
 each `[data-replay-heat]` draws the clicks in `data-replay-spots` over the
 recording's first snapshot, as far from its middle as from the middle of the
 window each was clicked in (`placed`). Both play the events without what their

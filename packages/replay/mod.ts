@@ -15,9 +15,9 @@
 import type { Bundle } from '@yaks/graph'
 import type { Objects } from '@yaks/blob'
 import { eidOf } from '@yaks/graph/identity'
-import { type Built, line } from '@yaks/query'
+import { type Built, joined, line, sub } from '@yaks/query'
 import { replayDoc } from './vocab.ts'
-import type { Spot, View } from './heat.ts'
+import type { Brought, Spot, View } from './heat.ts'
 import { privateMeta, skipped, withoutCredentials } from './privacy.ts'
 
 /** How long a page view's rows and events are kept. */
@@ -47,6 +47,8 @@ export type Chunk = {
   view: string
   seq: number
   path: string
+  /** the other site that linked to the page, as a host */
+  from?: string
   /** when the page view began, in epoch milliseconds */
   at: number
   width: number
@@ -59,6 +61,7 @@ export type Chunk = {
 
 let ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 let PATH = /^\/[^?#\s]{0,199}$/
+let SITE = /^[\w.:[\]-]{1,253}$/
 // A page view's chunks and clicks, at most.
 let CHUNKS = 10_000
 let CLICKS = 1_000
@@ -85,6 +88,9 @@ export let admit = (raw: unknown, skip: string[] = []): Chunk | string => {
   if (typeof c.path != 'string' || !PATH.test(c.path)) {
     return 'path is not a path'
   }
+  if (c.from != null && !(typeof c.from == 'string' && SITE.test(c.from))) {
+    return 'from is not a site'
+  }
   if (skipped(c.path, skip)) return 'path is never recorded'
   if (!whole(c.at, 1e13)) return 'at is not a time'
   for (let k of ['width', 'height', 'page'] as const) {
@@ -109,19 +115,19 @@ export let admit = (raw: unknown, skip: string[] = []): Chunk | string => {
     return 'path is never recorded'
   }
   let chunk = c as Chunk
-  let { session, view, seq, path, at, width, height, page, depth, clicks } =
-    chunk
+  let { session, view, seq, path, from, at, width, height, page, depth } = chunk
   return {
     session,
     view,
     seq,
     path,
+    ...from ? { from } : {},
     at,
     width,
     height,
     page,
     depth,
-    clicks: clicks.map(({ n, x, y }) => ({ n, x, y })),
+    clicks: chunk.clicks.map(({ n, x, y }) => ({ n, x, y })),
     events: chunk.events.map(withoutCredentials),
   }
 }
@@ -142,9 +148,14 @@ export let keyOf = (c: Pick<Chunk, 'session' | 'view' | 'seq'>): string =>
 export let viewPrefix = (session: string, view: string): string =>
   `${PREFIX}${session}/${view}/`
 
-/** The rows a chunk writes: its page view's, whole each time, and one for
- * each click in it. */
-export let rowsOf = (c: Chunk): Bundle[] => {
+// The words of `b` that say something.
+let said = (b: Brought): Brought =>
+  Object.fromEntries(Object.entries(b).filter(([, v]) => v))
+
+/** The rows a chunk writes: its page view's and one for each click in it.
+ * What `brought` its browser is written with the page view's first chunk, so
+ * a link followed later in another tab does not move it. */
+export let rowsOf = (c: Chunk, brought: Brought = {}): Bundle[] => {
   let view = viewEid(c.view)
   let until = Math.max(c.at, ...c.events.map((e) => e.timestamp))
   return [
@@ -160,6 +171,7 @@ export let rowsOf = (c: Chunk): Bundle[] => {
         height: c.height,
         page: c.page,
         depth: c.depth,
+        ...c.seq ? {} : said({ ...brought, from: c.from }),
       },
     },
     ...c.clicks.map((k) => ({
@@ -178,6 +190,7 @@ export let rowsOf = (c: Chunk): Bundle[] => {
 }
 
 export {
+  type Brought,
   PHONE,
   placed,
   reached,
@@ -223,9 +236,10 @@ export let keep = async (
   at: Keeping,
   c: Chunk,
   bytes: Uint8Array<ArrayBuffer>,
+  brought?: Brought,
 ): Promise<void> => {
   await at.objects.put(keyOf(c), bytes)
-  await at.rows.apply(rowsOf(c))
+  await at.rows.apply(rowsOf(c, brought))
 }
 
 /** The most a chunk's post may carry, gzipped. */
@@ -238,12 +252,14 @@ let refused = (status: number, message: string) =>
  * The door a recorder posts to: one chunk, gzipped (`application/gzip`) or
  * not, admitted and kept, answered 204. What is not a chunk is refused with
  * what is wrong with it. The site asks first whether the post is one of its
- * own pages' and a person's browser's; `skip` names paths never recorded.
+ * own pages' and a person's browser's; `skip` names paths never recorded,
+ * and `brought` is what the site knows of how the post's browser arrived.
  */
 export let answer = async (
   req: Request,
   at: Keeping,
   skip: string[] = [],
+  brought?: Brought,
 ): Promise<Response> => {
   if (req.method != 'POST') return refused(405, 'a chunk is posted')
   if (Number(req.headers.get('content-length') ?? 0) > MOST) {
@@ -263,7 +279,7 @@ export let answer = async (
   let chunk = admit(raw, skip)
   if (typeof chunk == 'string') return refused(400, chunk)
   let clean = new TextEncoder().encode(JSON.stringify(chunk))
-  await keep(at, chunk, await gzip(clean))
+  await keep(at, chunk, await gzip(clean), brought)
   return new Response(null, { status: 204 })
 }
 
@@ -281,6 +297,48 @@ export let recent = async (
       line`.replay.at>=${since.toISOString()} .order=-replay.at .limit=${limit} .fields=replay`,
     ),
   )
+
+// Sessions read in one query, at most.
+let BATCH = 50
+
+/** What sessions are found by: any of `app`'s apps, and each other word as a
+ * page view keeps it. */
+export type By = Omit<Brought, 'app'> & { app?: string[] }
+
+/** The sessions since `since` with a page view brought by what `by` says,
+ * each with all its page views, newest first, at most `limit`. */
+export let broughtBy = async (
+  rows: Pick<Rows, 'query'>,
+  since: Date,
+  by: By,
+  limit = 200,
+): Promise<Session[]> => {
+  let asked = joined([
+    line`.replay.at>=${since.toISOString()}`,
+    ...by.campaign ? [line`.replay.campaign=${by.campaign}`] : [],
+    ...by.content ? [line`.replay.content=${by.content}`] : [],
+    ...by.from ? [line`.replay.from=${by.from}`] : [],
+    ...by.app?.length ? [line`.replay.app=${by.app}`] : [],
+  ], '&')
+  let found = viewsOf(
+    await rows.query(
+      line`${sub(asked)} .order=-replay.at .limit=2000 .fields=replay`,
+    ),
+  )
+  let ids = [...new Set(found.map((v) => v.session))].slice(0, limit)
+  let batches = Array.from(
+    { length: Math.ceil(ids.length / BATCH) },
+    (_, i) => ids.slice(i * BATCH, (i + 1) * BATCH),
+  )
+  let all = await Promise.all(
+    batches.map((some) =>
+      rows.query(
+        line`.replay.session=${some} .order=-replay.at .limit=5000 .fields=replay`,
+      )
+    ),
+  )
+  return sessionsOf(viewsOf(all.flat()))
+}
 
 /** One session's page views, in order. */
 export let session = async (

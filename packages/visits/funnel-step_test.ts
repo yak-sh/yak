@@ -244,10 +244,10 @@ test('the funnel reads each step, a share of the one it follows, and where visit
     let f = (await funnel(env, since, (app) =>
       Promise.resolve(spaces[app] ?? null)))!
     // A badge's follows are added up by the space its app is in, by their
-    // requests and by their landings' scripts.
+    // requests and by their landings' scripts, with the apps they were on.
     assertEquals(f.badges, [
-      { space: 'church', n: 5, loaded: 1 },
-      { space: 'app c', n: 4, loaded: 0 },
+      { space: 'church', n: 5, loaded: 1, apps: ['a', 'b'] },
+      { space: 'app c', n: 4, loaded: 0, apps: ['c'] },
     ])
     assertEquals(f.since, since.toISOString())
     // A stage counts its step, and is a share of the stage it follows: a

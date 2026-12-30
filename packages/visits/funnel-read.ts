@@ -106,9 +106,9 @@ export type SpaceOfApp = (app: string) => Promise<string | null>
  *   { app: 'd', step: 'badge', n: 1 },
  * ]
  * assertEquals(await bySpace(rows, (app) => Promise.resolve(spaces[app] ?? null)), [
- *   { space: 'church', n: 5, loaded: 1 },
- *   { space: 'garden', n: 4, loaded: 0 },
- *   { space: 'app d', n: 1, loaded: 0 },
+ *   { space: 'church', n: 5, loaded: 1, apps: ['a', 'b'] },
+ *   { space: 'garden', n: 4, loaded: 0, apps: ['c'] },
+ *   { space: 'app d', n: 1, loaded: 0, apps: ['d'] },
  * ])
  * ```
  */
@@ -128,6 +128,7 @@ export let bySpace = async (
     let app = String(r.app ?? ''), n = Number(r.n) || 0
     let script = r.step == 'badge_loaded'
     return {
+      app,
       space: spaces.get(app) ?? `app ${app}`,
       n: script ? 0 : n,
       loaded: script ? n : 0,
@@ -140,6 +141,7 @@ export let bySpace = async (
       space,
       n: sum(all, 'n'),
       loaded: sum(all, 'loaded'),
+      apps: [...new Set(all.map((r) => r.app))].filter(Boolean),
     }))
     .filter((r) => r.n || r.loaded)
     .sort((a, b) => b.n - a.n || b.loaded - a.loaded)

@@ -108,7 +108,10 @@ test('a page is recorded only as it says, and the admin plays and maps it', asyn
   equal(await blobs.read(key), null)
   equal(await (await read(events)).json(), [])
   equal(
-    await post({ 'user-agent': BROWSER, 'sec-fetch-site': 'same-origin' }),
+    await post({
+      ...same,
+      cookie: 'yak_came=utm_source=x&utm_campaign=games&utm_content=build&at=5',
+    }),
     204,
   )
 
@@ -120,6 +123,9 @@ test('a page is recorded only as it says, and the admin plays and maps it', asyn
 
   let list = await (await read('/admin/replays')).text()
   ok(list.includes(`/admin/replays/${session}`))
+  let ad = '/admin/replays?campaign=x%2F%2Fgames&content='
+  ok((await (await read(ad + 'build')).text()).includes(session))
+  ok(!(await (await read(ad + 'play')).text()).includes(session))
   let played = parseHTML(await (await read(`/admin/replays/${session}`)).text())
   equal(
     played.document.querySelector('[data-replay-player]')?.getAttribute(

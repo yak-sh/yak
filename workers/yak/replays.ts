@@ -7,6 +7,7 @@
 // platform store and its chunks are blobs under `replay/` in the platform's
 // bucket, forgotten 90 days on (@yaks/replay/effects).
 import { answer, type Keeping, type Rows } from '@yaks/replay'
+import { broughtBy } from '@yaks/visits/platform-arrival'
 import { isPerson } from '@yaks/visits/visitor'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/store/meta'
@@ -26,8 +27,9 @@ export let keepingOf = (env: Env): Keeping & {
   objects: ReturnType<typeof r2RawObjects>
 } => ({ rows: rowsOf(env), objects: r2RawObjects(env.BLOBS) })
 
-/** The door a page's recorder posts to. */
+/** The door a page's recorder posts to. Of the post's cookies it reads only
+ * the arrival's (`broughtBy`), never whose session it is. */
 export let door = (req: Request, env: Env): Promise<Response> | Response =>
   req.method == 'POST' && !(fromOurs(req, env) && isPerson(req))
     ? new Response(null, { status: 204 })
-    : answer(req, keepingOf(env), REPLAY.skip)
+    : answer(req, keepingOf(env), REPLAY.skip, broughtBy(req))

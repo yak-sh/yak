@@ -34,6 +34,7 @@ import { empty, facts, linkedRow, listCard } from '@yaks/dashboard/page-parts'
 import {
   badgeReferralSays,
   cameSays,
+  campaignSays,
   CHANGES,
   followedSays,
   type Funnel,
@@ -157,6 +158,19 @@ export type FunnelMore = {
 }
 
 let DAY = 86_400_000
+
+// The recorded sessions something brought over the last `days`, on the
+// Replays page.
+let replaysOf = (
+  days: number,
+  by: { campaign?: string; content?: string; from?: string; app?: string[] },
+) => {
+  let q = new URLSearchParams({ days: String(days) })
+  for (let [k, v] of Object.entries(by)) {
+    for (let one of [v ?? []].flat()) q.append(k, one)
+  }
+  return `${ADMIN}/replays?${q}`
+}
 
 // A stranger's way as the page draws it, each a step the funnel counts.
 let WAY = [
@@ -343,7 +357,7 @@ let figure = (value: string, label: string) =>
 let per = (spend: number, of: number) => of ? dollars(spend / of) : '–'
 
 // One ad as itself: its picture and its words, then what it cost.
-let adCard = (ad: Ad, since: string) => {
+let adCard = (ad: Ad, since: string, window: number) => {
   let t = adTotals(ad, since)
   return h(
     Card,
@@ -353,6 +367,14 @@ let adCard = (ad: Ad, since: string) => {
       title: ad.content ?? ad.group,
       titleAs: 'h3',
       status: ad.running ? 'Running' : 'Stopped',
+      actions: ad.campaign
+        ? h(Card.Action, {
+          href: replaysOf(window, {
+            campaign: ad.campaign,
+            content: ad.content,
+          }),
+        }, 'Replays')
+        : undefined,
     },
     ad.picture
       ? h('img', {
@@ -376,7 +398,7 @@ let adCard = (ad: Ad, since: string) => {
 
 // A network's ads, campaign by campaign: what the campaign's visitors did
 // here beside what it cost, then each of its ads.
-let network = (f: Funnel, r: AdReport) => {
+let network = (f: Funnel, r: AdReport, window: number) => {
   let by = [...Map.groupBy(r.ads, (a) => a.campaign)]
   return h(
     Stack,
@@ -412,7 +434,7 @@ let network = (f: Funnel, r: AdReport) => {
         h(
           'div',
           { className: 'Funnel_Ads' },
-          ads.map((a) => adCard(a, f.since)),
+          ads.map((a) => adCard(a, f.since, window)),
         ),
       )
     }),
@@ -445,6 +467,8 @@ let network = (f: Funnel, r: AdReport) => {
 type Source = {
   name: string
   kind: string
+  /** its recorded sessions */
+  href: string
   came: number
   started?: number
   signup?: number
@@ -453,18 +477,12 @@ type Source = {
   days?: number[]
 }
 
-// A campaign as a person says it: its source, then what else it names.
-let named = (campaign: string) => {
-  let [source, , name] = campaign.split('/')
-  return [source, name].filter(Boolean).join(' · ')
-}
-
 let SEARCH = /(^|\.)(google|bing|duckduckgo|yahoo|ecosia|brave)\./
 
 // Every source in one list, most visits first: the campaigns, with every
 // step counted under them; the sites that linked here, and the spaces whose
 // badges were followed, which say how many came and no more.
-let sources = (f: Funnel, ads: AdReport[]): Source[] => {
+let sources = (f: Funnel, ads: AdReport[], window: number): Source[] => {
   let spent = new Map<string, number>()
   for (let r of ads) {
     for (let a of r.ads) {
@@ -481,7 +499,8 @@ let sources = (f: Funnel, ads: AdReport[]): Source[] => {
   }
   return [
     ...f.campaigns.map((c): Source => ({
-      name: named(c.name),
+      name: campaignSays(c.name),
+      href: replaysOf(window, { campaign: c.name }),
       kind: spent.has(c.name) ? 'Ad' : 'Campaign',
       came: c.home_loaded ?? 0,
       started: c.started ?? 0,
@@ -493,11 +512,13 @@ let sources = (f: Funnel, ads: AdReport[]): Source[] => {
     ...[...sites].map(([name, came]): Source => ({
       name,
       kind: SEARCH.test(name) ? 'Search' : 'Link',
+      href: replaysOf(window, { from: name }),
       came,
     })),
     ...(f.badges ?? []).map((b): Source => ({
       name: b.space,
       kind: 'Badge',
+      href: replaysOf(window, { app: b.apps }),
       came: b.n,
     })),
   ].sort((a, b) => b.came - a.came)
@@ -510,8 +531,8 @@ let cell = (v?: number, money = false) =>
     v == null ? '–' : money ? dollars(v) : count(v),
   )
 
-let sourceTable = (f: Funnel, ads: AdReport[]) => {
-  let all = sources(f, ads)
+let sourceTable = (f: Funnel, ads: AdReport[], window: number) => {
+  let all = sources(f, ads, window)
   if (!all.length) return null
   return h(
     Report,
@@ -539,8 +560,8 @@ let sourceTable = (f: Funnel, ads: AdReport[]) => {
         all.map((s) =>
           h(
             Table.Row,
-            { key: `${s.kind} ${s.name}` },
-            h(Table.Cell, null, s.name),
+            { key: s.href },
+            h(Table.Cell, null, h('a', { href: s.href }, s.name)),
             h(Table.Cell, null, s.kind),
             cell(s.came),
             cell(s.started),
@@ -572,7 +593,7 @@ let sourceTable = (f: Funnel, ads: AdReport[]) => {
         h(
           'p',
           null,
-          'An ad or a campaign counts every step its tagged link led to. A search or a link counts requests for a home page that named the site, and a badge counts requests that followed an app\'s badge or its "Website by yaks.app" line.',
+          'An ad or a campaign counts every step its tagged link led to. A search or a link counts requests for a home page that named the site, and a badge counts requests that followed an app\'s badge or its "Website by yaks.app" line. A source opens the sessions recorded from it, fewer than it counts: a browser that asks not to be tracked is not recorded.',
         ),
       ),
     ),
@@ -645,8 +666,8 @@ let page = (f: Funnel, window: number, more: FunnelMore) =>
     drawn(f, window),
     back(f, window),
     days(f, more.ads ?? []),
-    (more.ads ?? []).map((r) => network(f, r)),
-    sourceTable(f, more.ads ?? []),
+    (more.ads ?? []).map((r) => network(f, r, window)),
+    sourceTable(f, more.ads ?? [], window),
     who(more),
     leftOut(f),
     h(

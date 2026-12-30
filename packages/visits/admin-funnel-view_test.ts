@@ -33,6 +33,7 @@ let f: Funnel = {
     n: 5,
   }],
   from: [{ site: 'www.google.com', n: 2 }],
+  badges: [{ space: 'church', n: 1, apps: ['a', 'b'] }],
   buttons: [],
   campaigns: [{
     name: 'x/cpc/games',
@@ -120,6 +121,17 @@ test('the funnel is drawn a step a bar, coming back apart, with each ad as itsel
     ]
   ) assertEquals(text.includes(said), true, said)
   assertEquals(document.querySelectorAll('.Chart_Mark').length, 1)
+  // Each source and each ad opens the sessions recorded from it.
+  let links = (s: string) =>
+    [...document.querySelectorAll(s)].map((a) => a.getAttribute('href'))
+  assertEquals(links('.Table_Cell a'), [
+    '/admin/replays?days=7&campaign=x%2Fcpc%2Fgames',
+    '/admin/replays?days=7&from=google.com',
+    '/admin/replays?days=7&app=a&app=b',
+  ])
+  assertEquals(links('.Funnel_Ads a'), [
+    '/admin/replays?days=7&campaign=x%2Fcpc%2Fgames&content=build',
+  ])
 })
 
 test('the funnel distinguishes a first ad refresh from a successful empty report', () => {

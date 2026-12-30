@@ -1,8 +1,18 @@
 // What a list of recordings and a heatmap say of their rows, as pure
 // functions the viewer (./view.ts) runs too.
 
+/** What brought a page view's browser: the campaign its link named and which
+ * of the campaign's links it was, the site that linked to the page, and the
+ * app whose badge it followed. */
+export type Brought = {
+  campaign?: string
+  content?: string
+  from?: string
+  app?: string
+}
+
 /** A `replay` row's own words. */
-export type View = {
+export type View = Brought & {
   view: string
   session: string
   path: string

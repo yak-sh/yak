@@ -13,7 +13,7 @@
       "journal": false,
       "type": "object",
       "identity": ["view"],
-      "description": "one page view a site recorded for replay: where and when, the window it was seen in and how far down it was scrolled. Its events are blobs under `replay/<session>/<view>/`, and it names no person. Deleted with its blobs and clicks 90 days after it began",
+      "description": "one page view a site recorded for replay: where and when, the window it was seen in and how far down it was scrolled, and what brought its browser. Its events are blobs under `replay/<session>/<view>/`, and it names no person. Deleted with its blobs and clicks 90 days after it began",
       "properties": {
         "view": {
           "$id": "urn:uuid:35c538d7-1f35-470d-9f79-8e651884e560",
@@ -64,6 +64,29 @@
           "$id": "urn:uuid:be2e6a94-655b-4ac1-8134-1df2f4acad99",
           "type": "number",
           "description": "the furthest share of the page's height that was on screen, from 0 to 1"
+        },
+        "campaign": {
+          "$id": "urn:uuid:779f582e-d1f9-4f17-8181-d5e2d4dfe4ab",
+          "type": "string",
+          "index": true,
+          "description": "the campaign whose link its browser arrived by, as the site's host names it"
+        },
+        "content": {
+          "$id": "urn:uuid:220b60f2-aaa6-4ac4-b57a-dfebe293eca7",
+          "type": "string",
+          "description": "which of that campaign's links it was, such as one ad among several: the link's `utm_content`"
+        },
+        "from": {
+          "$id": "urn:uuid:35b52ff1-97c8-4966-b781-004e8863723d",
+          "type": "string",
+          "index": true,
+          "description": "the other site that linked to this page view, as a host without its `www.`"
+        },
+        "app": {
+          "$id": "urn:uuid:02b5ec38-aaa3-452f-86b1-28a206750305",
+          "type": "string",
+          "index": true,
+          "description": "the app whose badge its browser arrived by: an eid as the link said it, which may name no app"
         }
       }
     },

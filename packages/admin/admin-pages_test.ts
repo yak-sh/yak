@@ -66,6 +66,8 @@ test('recorded pages and sessions are listed, and a session opens on its player'
         width: 1200,
         height: 800,
         depth: 0.5,
+        campaign: 'x/cpc/games',
+        content: 'build',
       },
     }],
   }
@@ -73,6 +75,25 @@ test('recorded pages and sessions are listed, and a session opens on its player'
   let list = drawn(await replaysAt(rows, '', none))
   assertEquals(texts(list, '.Rows_Name')[0], '/pricing')
   assertEquals(!!list.querySelector(`a[href$="/replays/${session}"]`), true)
+  let ad = 'campaign=x%2Fcpc%2Fgames&content=build'
+  assertEquals(
+    list.querySelector(`a[href$="/replays?${ad}"]`)?.textContent,
+    'x · games · build',
+  )
+  let asked: string[] = []
+  let heard = {
+    query: (q: string) => (asked.push(q), rows.query()),
+  } as unknown as typeof rows
+  let filtered = drawn(
+    await replaysAt(heard, '', new URLSearchParams(`${ad}&days=7`)),
+  )
+  assertEquals(asked[0].includes('.replay.content=build'), true)
+  assertEquals(
+    [...filtered.querySelectorAll('.Rows_Open')].map((a) =>
+      a.getAttribute('href')
+    ),
+    [`/admin/replays/${session}`],
+  )
   let page = await replaysAt(rows, session, none)
   assertEquals(
     drawn(page).querySelector('[data-replay-player]')

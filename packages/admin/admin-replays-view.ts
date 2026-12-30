@@ -9,14 +9,19 @@ import { createElement as h, Fragment } from 'react'
 import type { Objects } from '@yaks/blob'
 import { minted } from '@yaks/graph'
 import {
+  type Brought,
+  broughtBy,
+  type By,
   eventsOf,
   heat,
+  KEEP_DAYS,
   lasted,
   reached,
   recent,
   type Rows as Kept,
   type Screen,
   screenOf,
+  type Session,
   session as sessionViews,
   sessionsOf,
   type View,
@@ -26,6 +31,7 @@ import { day } from '@yaks/ui/relative'
 import { rowsSearch } from './admin-directory-view.ts'
 import { type AdminView, adminView } from '@yaks/dashboard/admin-nav'
 import { empty, facts, linkedRow, listCard } from '@yaks/dashboard/page-parts'
+import { campaignSays } from '@yaks/visits/funnel'
 import { ADMIN } from '@yaks/platform/routes'
 
 type Reads = Pick<Kept, 'query'>
@@ -38,7 +44,8 @@ let date = (at: string) => day(at, 'UTC')
 // opening on its player.
 let REPLAYS = `${ADMIN}/replays`
 let REPLAY_DAYS = 30
-let replaySince = () => new Date(Date.now() - REPLAY_DAYS * 86_400_000)
+let replaySince = (days = REPLAY_DAYS) =>
+  new Date(Date.now() - days * 86_400_000)
 let heatHref = (path: string, on: Screen) =>
   `${REPLAYS}/heatmap?path=${encodeURIComponent(path)}&on=${on}`
 let eventsHref = (session: string, view?: string) =>
@@ -49,13 +56,124 @@ let seconds = (ms: number) =>
     : `${Math.floor(ms / 60_000)} min ${Math.round(ms % 60_000 / 1000)} s`
 let when = (at: string) => `${date(at)} ${at.slice(11, 16)} UTC`
 
-/** Each page recorded and each session. */
+// What brought a page view's browser, in a few words, or '' where its
+// recording says nothing of it.
+let broughtSays = (b: Brought) =>
+  b.campaign
+    ? [campaignSays(b.campaign), b.content].filter(Boolean).join(' · ')
+    : b.from || (b.app ? "An app's badge" : '')
+
+// A session a row, opening on its player: when, how long and on what, then
+// what brought it, unless `told` above the list, and the pages it saw.
+let sessionRows = (sessions: Session[], told = false) =>
+  listCard(
+    sessions.slice(0, 200).map((s) => {
+      let from = told ? '' : s.views.map(broughtSays).find(Boolean)
+      let on = screenOf(s.views[0].width) == 'phone' ? 'Phone' : 'Desktop'
+      return h(
+        Rows.Item,
+        { as: 'li', key: s.session },
+        h(
+          Rows.Main,
+          null,
+          h(
+            Rows.Name,
+            null,
+            h(
+              Rows.Open,
+              { href: `${REPLAYS}/${s.session}` },
+              when(s.views[0].at),
+            ),
+          ),
+          h(Rows.Meta, null, `${seconds(lasted(s))} · ${on}`),
+        ),
+        h(
+          Rows.Detail,
+          { mod: 'plain' },
+          from ? h('div', null, from) : null,
+          h('div', null, s.views.map((v) => v.path).join(' → ')),
+        ),
+      )
+    }),
+  )
+
+// Each campaign and each of its links that brought a view, most views first,
+// opening the sessions it brought.
+let campaignRows = (views: View[]) =>
+  [...Map.groupBy(
+    views.filter((v) => v.campaign),
+    (v) =>
+      String(
+        new URLSearchParams({
+          campaign: v.campaign!,
+          ...v.content ? { content: v.content } : {},
+        }),
+      ),
+  )].toSorted((a, b) => b[1].length - a[1].length)
+    .map(([q, all]) =>
+      linkedRow(
+        `${REPLAYS}?${q}`,
+        broughtSays(all[0]),
+        `${all.length} ${all.length == 1 ? 'view' : 'views'}`,
+      )
+    )
+
+// What an address asks the list for, or null where it asks for every session.
+let askedBy = (asked: URLSearchParams): By | null => {
+  let word = (k: string) => asked.get(k) || undefined
+  let app = asked.getAll('app').filter(minted)
+  let by = {
+    campaign: word('campaign'),
+    content: word('content'),
+    from: word('from'),
+    ...app.length ? { app } : {},
+  }
+  return Object.values(by).some(Boolean) ? by : null
+}
+
+/** The sessions something brought: a campaign, one of its links, a site or
+ * an app's badge. */
+export let broughtPage = async (
+  rows: Reads,
+  by: By,
+  days: number,
+): Promise<AdminView> => {
+  let sessions = await broughtBy(rows, replaySince(days), by)
+  let over = days == 1 ? 'last day' : `last ${days} days`
+  return adminView(
+    {
+      title: 'Replays',
+      search: sessions.length > 0 && rowsSearch('Search sessions'),
+    },
+    h(
+      Fragment,
+      null,
+      h(
+        'div',
+        { className: 'Directory_Bar' },
+        h('a', { href: REPLAYS }, 'Every replay'),
+      ),
+      h(
+        Group,
+        null,
+        `From ${broughtSays({ ...by, app: by.app?.[0] })}, ${over}`,
+      ),
+      sessions.length ? sessionRows(sessions, true) : empty(
+        'No session from here has been recorded',
+        'Recordings say what brought a visitor since December 30, 2026.',
+      ),
+    ),
+  )
+}
+
+/** Each page recorded, each campaign that brought one, and each session. */
 export let replaysPage = async (rows: Reads): Promise<AdminView> => {
   let views = await recent(rows, replaySince(), 2000)
   let pages = Object.entries(Object.groupBy(views, (v) => v.path))
     .map(([path, all]) => [path, all!.length] as const)
     .toSorted((a, b) => b[1] - a[1])
   let sessions = sessionsOf(views)
+  let campaigns = campaignRows(views)
   let body = views.length
     ? h(
       Fragment,
@@ -80,17 +198,10 @@ export let replaysPage = async (rows: Reads): Promise<AdminView> => {
           ),
         )
       )),
+      campaigns.length ? h(Group, null, 'Campaigns') : null,
+      campaigns.length ? listCard(campaigns) : null,
       h(Group, null, 'Sessions'),
-      listCard(
-        sessions.slice(0, 200).map((s) =>
-          linkedRow(
-            `${REPLAYS}/${s.session}`,
-            when(s.views[0].at),
-            s.views.map((v) => v.path).join(' → '),
-            `${seconds(lasted(s))} · ${s.views[0].width} px wide`,
-          )
-        ),
-      ),
+      sessionRows(sessions),
     )
     : empty(`No page has been recorded in the last ${REPLAY_DAYS} days`)
   return adminView(
@@ -116,6 +227,7 @@ export let sessionPage = async (
     )
   }
   let [first] = views
+  let from = views.map(broughtSays).find(Boolean)
   return adminView(
     `Session of ${when(first.at)}`,
     h(
@@ -123,6 +235,7 @@ export let sessionPage = async (
       null,
       facts([
         ['Pages', views.map((v) => v.path).join(' → ')],
+        ...from ? [['Came from', from]] as [string, string][] : [],
         ['Lasted', seconds(lasted({ session: id, views }))],
         ['Window', `${first.width} × ${first.height}`],
         [
@@ -189,14 +302,25 @@ export let heatPage = async (
   )
 }
 
-/** The Replays page at `part` of its address: the pages and sessions at none,
+/** The Replays page at `part` of its address: at none, the pages and sessions,
+ * or only the sessions brought by what `asked` names over its `days`;
  * `heatmap`, or a session's id. */
 export let replaysAt = (
   rows: Reads,
   part: string,
   asked: URLSearchParams,
 ): Promise<AdminView> => {
-  if (!part) return replaysPage(rows)
+  if (!part) {
+    let by = askedBy(asked)
+    let days = Math.floor(Number(asked.get('days')))
+    return by
+      ? broughtPage(
+        rows,
+        by,
+        days > 0 ? Math.min(days, KEEP_DAYS) : REPLAY_DAYS,
+      )
+      : replaysPage(rows)
+  }
   if (part != 'heatmap') return sessionPage(rows, part)
   let path = asked.get('path') ?? '/'
   return heatPage(

@@ -34,7 +34,27 @@ export type FunnelSplit = {
  * request that opened their landing (`n`), and by the landing's own script
  * (`loaded`), which a crawler or a script that only fetched the link never
  * runs. A Worker older than the script's count has no `loaded`. */
-export type FunnelFollowed = { space: string; n: number; loaded?: number }
+export type FunnelFollowed = {
+  space: string
+  n: number
+  loaded?: number
+  /** the apps they were on, by eid */
+  apps?: string[]
+}
+
+/**
+ * A campaign as a person says it: its source, then what else it names.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(campaignSays('x/cpc/games'), 'x · games')
+ * assertEquals(campaignSays('meta//'), 'meta')
+ * ```
+ */
+export let campaignSays = (campaign: string): string => {
+  let [source, , name] = campaign.split('/')
+  return [source, name].filter(Boolean).join(' · ')
+}
 
 /**
  * A space's follows, in a line's words.

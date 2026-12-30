@@ -262,6 +262,29 @@ export let campaign = (came: Came | null): string => {
   return parts.some(Boolean) ? parts.map((p) => p ?? '').join('/') : ''
 }
 
+/**
+ * What brought a request's browser, as a page recorded for replay keeps it
+ * (@yaks/replay `Brought`): the {@link campaign} it is counted under, its
+ * link's `utm_content`, and the app whose badge it followed.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let cookie = 'yak_came=utm_source=x&utm_campaign=games&utm_content=build&at=5'
+ * let post = new Request('https://yaks.app/api/replay', { headers: { cookie } })
+ * assertEquals(broughtBy(post), { campaign: 'x//games', content: 'build', app: undefined })
+ * ```
+ */
+export let broughtBy = (
+  req: Request,
+): { campaign: string; content?: string; app?: string } => {
+  let came = arrival(req)
+  return {
+    campaign: campaign(came),
+    content: came?.said.utm_content,
+    app: came?.app,
+  }
+}
+
 /** Whether an arrival is an agent's check of a live page: its link names the
  * fleet's checks as its source (@yaks/browser/checking `CHECK`), whatever
  * browser, or script saying it is one, took it.

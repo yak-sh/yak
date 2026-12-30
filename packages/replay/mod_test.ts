@@ -6,6 +6,7 @@ import { parseHTML } from 'linkedom'
 import {
   answer,
   BLOCKED,
+  broughtBy,
   type Chunk,
   eventsOf,
   forget,
@@ -158,6 +159,47 @@ test('a session is its tab’s page views in order, and lasts first to last', as
   equal(views.map((v) => v.path), ['/', '/login'])
   let [one] = sessionsOf(await recent(s.rows, new Date(AT - 1)))
   equal(lasted(one), 90_000)
+})
+
+test('sessions are found by what brought them, whole, and a later chunk moves nothing', async () => {
+  let s = site()
+  let app = crypto.randomUUID()
+  let keep = async (over: Partial<Chunk>, brought = {}) =>
+    equal(
+      (await answer(await post(chunk(over)), s.at, [], brought)).status,
+      204,
+    )
+  let [ad, other, badge] = [1, 2, 3].map(() => crypto.randomUUID())
+  let build = { campaign: 'x/cpc/games', content: 'build' }
+  await keep({ session: ad, from: 't.co' }, build)
+  await keep({ session: ad, seq: 1 }, { campaign: 'meta//pilot' })
+  await keep({
+    session: ad,
+    view: crypto.randomUUID(),
+    path: '/pricing',
+    at: AT + 5,
+  })
+  await keep({ session: other, view: crypto.randomUUID() }, {
+    ...build,
+    content: 'play',
+  })
+  await keep({ session: badge, view: crypto.randomUUID() }, { app })
+  let found = async (by: Parameters<typeof broughtBy>[2]) =>
+    (await broughtBy(s.rows, new Date(AT - 1), by)).map((t) => t.session)
+  equal(await found(build), [ad])
+  equal(
+    (await found({ campaign: build.campaign })).sort(),
+    [ad, other].sort(),
+  )
+  equal(await found({ campaign: 'meta//pilot' }), [])
+  equal(await found({ from: 't.co' }), [ad])
+  equal(await found({ app: [app, crypto.randomUUID()] }), [badge])
+  let [tab] = await broughtBy(s.rows, new Date(AT - 1), build)
+  equal(tab.views.map((v) => v.path), ['/', '/pricing'])
+  equal(
+    (await answer(await post(chunk({ from: 'a.test/x?q=1' })), s.at)).status,
+    400,
+  )
 })
 
 test('page views are forgotten with their clicks and chunks 90 days on', async () => {
