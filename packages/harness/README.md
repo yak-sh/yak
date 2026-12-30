@@ -1325,7 +1325,12 @@ A native session written straight to the graph, as a workflow step writes one,
 is routed the same way: where the `using` on its entry names no provider, model
 or tier (`using{effort: "low"}`, or an empty `using{}`), the runner asks what
 the project in the session's `filed{project}` configures, else the harness's
-default, and the ask records what was chosen.
+default, and the ask records what was chosen and why.
+
+A project's routes are weighed by their plans' usage readings. Where none has a
+reading and none is pinned, the harness's default answers, and `using.why` says
+so: "the project routes astra, but no plan there has a usage reading, so the
+harness default answers".
 
 The runner picks a model in that tier from the Claude and Codex subscriptions
 using their recent plan readings. Automatic requests require verified room under

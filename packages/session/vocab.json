@@ -1625,7 +1625,7 @@
         "why": {
           "$id": "urn:uuid:7cbb8fe7-f931-4ec9-8233-6b87a7889862",
           "type": "string",
-          "description": "on the input a router answered (@yaks/model `route`), one line saying why it chose this model, as the plans read then; an ask and a later input record the selection without it"
+          "description": "on the input a router answered (@yaks/model `route`), one line saying why it chose this model, as the plans read then, and first, where the project's own routes could not be used, that the harness default answered instead; an ask records it only for a choice made as it was asked (a tier's account, or an input that named no model), and a later input records the selection without it"
         },
         "realtime": {
           "$id": "urn:uuid:b5f833a1-2949-4942-8316-afc908306712",

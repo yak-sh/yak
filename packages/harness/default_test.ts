@@ -6,7 +6,13 @@ import { assertRejects } from '@std/assert'
 import type { Model } from '@yaks/model'
 import { type Comp, identityEid } from '@yaks/graph'
 import { link } from '@yaks/edge'
-import { defaultUsing, HARNESS, pin, usingFor } from '@yaks/session/default'
+import {
+  defaultUsing,
+  filledUsing,
+  HARNESS,
+  pin,
+  usingFor,
+} from '@yaks/session/default'
 import { seed } from './agent.ts'
 import { local } from './local.ts'
 import { waiting } from './testing.ts'
@@ -227,6 +233,7 @@ test('an entry whose using names no model asks what its session’s project rout
     equal(await write('filed', { effort: 'low' }, 'p'), {
       provider: P('openai'),
       model: M('astra'),
+      why: 'astra has 90% of its week left',
       effort: 'low',
     })
     equal(await write('unfiled', {}), {
@@ -236,5 +243,43 @@ test('an entry whose using names no model asks what its session’s project rout
     equal(asked, ['openai astra low', 'openai sol undefined'])
   } finally {
     await a.close()
+  }
+})
+
+test('a project whose routes have no reading says the default answered', async () => {
+  let h = memory()
+  try {
+    await h.g.apply([
+      ...seed({ provider: 'openai', model: 'sol' }),
+      ...seed({ provider: 'claude', model: 'opus' }),
+      { entity: { eid: 'p' }, project: {}, doc: { title: 'Project' } },
+      {
+        entity: { eid: 's' },
+        session: {},
+        native: {},
+        filed: { project: 'p' },
+      },
+      link('p', 'routes', link(P('claude'), 'serves', M('opus')).entity.eid),
+      link(HARNESS, 'routes', link(P('openai'), 'serves', M('sol')).entity.eid),
+      { entity: { eid: HARNESS }, using: { grade: 'strong', work: 'code' } },
+    ], { trusted: true })
+    let why = 'the project routes opus, but no plan there has a usage ' +
+      'reading, so the harness default answers'
+    equal(await usingFor(h.g, 'p'), { grade: 'strong', work: 'code', why })
+    // A session whose entry names no model keeps the reason for its ask.
+    equal(await filledUsing(h.g, { effort: 'low' }, 's'), {
+      grade: 'strong',
+      work: 'code',
+      why,
+      effort: 'low',
+    })
+    // The default's own reason follows.
+    await pin(h.g, 'sol')
+    equal((await usingFor(h.g, 'p')).why, `${why}: sol is pinned`)
+    // The project's route answers once it can.
+    await pin(h.g, 'opus', { of: 'p' })
+    equal((await usingFor(h.g, 'p')).why, 'opus is pinned')
+  } finally {
+    await h.close()
   }
 })

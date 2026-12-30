@@ -535,8 +535,9 @@ export let modelsOf = <Directory>({
     { session, entries, input, prior },
   ) => {
     if (prior) {
-      let routed = comp(prior, 'using')
-      return routed?.model == DESIGN_MODEL ? routed : using
+      // Why the prior ask was routed was for that ask.
+      let { why: _, ...routed } = comp(prior, 'using') ?? {}
+      return routed.model == DESIGN_MODEL ? routed : using
     }
     if (!input || !classifier || using?.model == DESIGN_MODEL) return using
     if (!await designPreferred(session) && !await inheritsDesign(session)) {

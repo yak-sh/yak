@@ -132,7 +132,9 @@ export let defaultOffering = async (g: Graph): Promise<Comp | undefined> => {
 /** What a session opened on a piece of work asks: what the project a task is
  * filed in, or the project itself, routes or names (`using{provider, model}`),
  * so the session runs as that project's other work does; {@link defaultUsing}
- * where the project says neither. */
+ * where the project says neither. Where the project routes offerings and none
+ * can be chosen, since no plan of theirs has a usage reading, the default
+ * answers and its `why` says so first. */
 export let usingFor = async (g: Graph, work: string): Promise<Comp> => {
   let [row] = await g.get([work], ['project', 'filed', 'using'])
   let project = row?.project ? row : (await g.get(
@@ -144,14 +146,22 @@ export let usingFor = async (g: Graph, work: string): Promise<Comp> => {
     project.entity.eid,
     project.using as Comp | undefined,
   )
-  return using ?? await defaultUsing(g)
+  if (using) return using
+  let usual = await defaultUsing(g)
+  let missed = project ? await routing(g, project.entity.eid) : []
+  if (!missed.length) return usual
+  let names = missed.map((r) => r.name).join(', ')
+  let why = `the project routes ${names}, but no plan there has a usage ` +
+    'reading, so the harness default answers'
+  return { ...usual, why: usual.why ? `${why}: ${usual.why}` : why }
 }
 
 /** What a native session's turn asks where the `using` in force names no
  * provider, model or tier (an effort alone, or nothing), as a workflow step's
  * first entry may: what the project the session is filed in runs its work on
- * ({@link usingFor}), keeping what the entry did say. Any other `using` is
- * answered as it is, and so is that of a transcript run elsewhere. */
+ * ({@link usingFor}), keeping what the entry did say. No input holds why that
+ * was chosen, so the turn's ask records it. Any other `using` is answered as
+ * it is, and so is that of a transcript run elsewhere. */
 export let filledUsing = async (
   g: Graph,
   using: Comp | undefined,
@@ -162,7 +172,5 @@ export let filledUsing = async (
   }
   let [row] = await g.get([session], ['native'])
   if (!row?.native) return using
-  // Why a router chose stays off what an ask records (./state.ts `usingBefore`).
-  let { why: _, ...routed } = await usingFor(g, session)
-  return { ...routed, ...using }
+  return { ...await usingFor(g, session), ...using }
 }

@@ -2509,6 +2509,38 @@ test('a graded step with no subscription room waits in the pool, and refuses out
   ])
 })
 
+test('an ask says why its tier was chosen, then why its account was, and a later ask only its own', async () => {
+  let g = world()
+  let [first] = await g.get(['e1'], ['using'])
+  let { provider, model } = first!.using as Comp
+  await g.apply([{
+    entity: { eid: 'e1' },
+    using: { provider: null, model: null, effort: 'low' },
+  }])
+  let deps: Deps = {
+    model: scripted([says('r1', 'One.'), says('r2', 'Two.')], false).model,
+    tools: [],
+    mint,
+    selectUsing: (using) =>
+      Promise.resolve(
+        using?.grade ? using : { grade: 'mid', why: 'the default', ...using },
+      ),
+    account: (using) =>
+      Promise.resolve({
+        using: { ...using, provider, model, why: 'has room' },
+        home: '/h',
+      }),
+  }
+  let whys = async () =>
+    (await transcript(g, ids.s)).filter((b) => b.ask)
+      .map((b) => (b.using as Comp).why)
+  await rest(g, ids.s, deps)
+  assertEquals(await whys(), ['the default; has room'])
+  await appendEntry(g, ids.s, 'Again.')
+  await rest(g, ids.s, deps)
+  assertEquals(await whys(), ['the default; has room', 'has room'])
+})
+
 test('a wait for something outside stays owed on its last try, files nothing, and one turn answers what came meanwhile', async () => {
   let g = world(), reported: unknown[] = []
   let away = () =>

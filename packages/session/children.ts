@@ -484,6 +484,8 @@ let delegation = (
       let using = { ...inherited }
       // A child is new work. The parent's realtime request is not the child's.
       delete using.realtime
+      // Nor is why the parent's model was chosen.
+      delete using.why
       let models: Bundle[] = []
       // A tier is routed when the child's first step runs, as `--tier` is.
       let tier = GRADES.find((grade) => grade == args.model)

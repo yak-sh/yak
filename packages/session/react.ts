@@ -2130,6 +2130,11 @@ export let react = async (
     : open.length && asked
     ? comp(asked, USING) ?? usingBefore(entries)
     : usingBefore(entries)
+  // An earlier ask's reason was for that ask.
+  if (using?.why) {
+    let { why: _, ...selection } = using
+    using = selection
+  }
   let sending = unfinished && executor
     ? comp(unfinished, 'sending')
     : open.length
@@ -2663,7 +2668,12 @@ export let react = async (
         why,
       )])
     }
-    using = signed.using
+    // Why this tier was asked, then why the account was given.
+    let whys = [using?.why, signed.using.why].filter(Boolean)
+    using = {
+      ...signed.using,
+      ...whys.length ? { why: [...new Set(whys)].join('; ') } : {},
+    }
   }
   let requestedModel = using?.model == null ? undefined : String(using.model)
   if (requestedModel) signer = { by: requestedModel, via: session }
@@ -2688,7 +2698,7 @@ export let react = async (
     )
     if (waits) return waits
   }
-  if (signed) using = signed.using
+  if (signed && !subscription) using = signed.using
   let resolved: Served
   try {
     resolved = original ??
