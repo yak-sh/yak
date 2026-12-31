@@ -42,7 +42,7 @@ import {
   heldBoxes,
   strikeFamily,
   trimmedArmor,
-} from '@yaks/stage/held-gear'
+} from './willow-gear/held-gear.ts'
 
 /** Mossvale's hero poses extend the values consumed by a stage puppet. */
 export type Act = VoxelAct & {

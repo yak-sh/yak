@@ -6,8 +6,7 @@ export type PeerEvent = Extract<
   Event,
   { type: 'ability' | 'shot' | 'burst' | 'hit' | 'held' }
 >
-// The transport already knows the sender. Keep presentation provenance off
-// the wire and out of saved fight events, including for older clients.
+// Transport provenance for rendering only; never saved or sent on the wire.
 export let shotSource = new WeakMap<Event, string>()
 
 export type Pulse = { n: number; at: number; event: PeerEvent }
