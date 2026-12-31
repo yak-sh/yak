@@ -1,3 +1,4 @@
+import { test } from '@yaks/testing'
 import * as bits from '@yaks/voxel/bits'
 
 test('Willow buildings can use the shared voxel pieces', () => {

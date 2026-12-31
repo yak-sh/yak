@@ -1,3 +1,4 @@
+import { test } from '@yaks/testing'
 import { cutOf, placed } from '../solid.ts'
 import { model, modelKey, raisedOf, useBuildingKinds } from '../props.ts'
 import { DRESSES } from './dress.ts'
@@ -6,7 +7,9 @@ import { pack } from '@yaks/voxel/mesh'
 
 test('Placed shapes reuse a fine template, preserve plain, and refresh after a saved edit', () => {
   const kind = 'road-workroom.plaster'
+  const entity = { eid: crypto.randomUUID() }
   const design = (turnDoor: boolean) => ({
+    entity,
     building_design: {
       kind: 'road-workroom',
       size: [8, 8],

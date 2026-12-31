@@ -18,7 +18,9 @@ import { willowBuildings } from './willow-scene.ts'
 Deno.test('A remote custom building can be entered, edited and revisited without retaining scene shapes', () => {
   const kind = 'road-workroom', x = 320, z = 432
   const ci = Math.floor(x / CHUNK), ck = Math.floor(z / CHUNK)
+  const entity = { eid: crypto.randomUUID() }
   const row = (edited: boolean) => ({
+    entity,
     building_design: {
       kind,
       size: [8, 8],

@@ -12,6 +12,11 @@ let vox: Vox = new Map([[key(2, 0, 0), 1], [key(2, 1, 0), 1]])
 let raised: Raised = {
   vox,
   shell: vox,
+  roofing: new Map(),
+  openings: [],
+  canopies: [],
+  awningCells: [],
+  shutterCells: [],
   size: 1,
   at: [0, 0, 0],
   floors: [0],

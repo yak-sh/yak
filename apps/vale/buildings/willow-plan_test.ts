@@ -1,3 +1,4 @@
+import { test } from '@yaks/testing'
 import { facade } from './facade.ts'
 import { type Dress, type Plan, raise } from './kit.ts'
 import { key } from '@yaks/voxel/mesh'
