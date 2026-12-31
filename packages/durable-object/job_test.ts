@@ -184,3 +184,22 @@ test('jobs keep each input by its name in one object, and drop those whose answe
   await time.advance(2000)
   equal([await held.work(), rows.get('jobs'), alarms], [null, [], [0, 2000]])
 })
+
+test('a run that never ends fails at its limit, and its callers hear why', async () => {
+  let time = clock()
+  let build = job<string, Outcome>(
+    kept(),
+    'job',
+    () => Promise.resolve(),
+    () => new Promise<Outcome>(() => {}),
+    failed,
+    () => undefined,
+    { time, keep: 5000, limit: 2000 },
+  )
+  let asked = build.ask('stuck', 10_000)
+  await time.advance(2000)
+  equal(await asked, { failed: 'The job did not finish in 2000 ms.' })
+  equal(await build.ask('stuck', 0), {
+    failed: 'The job did not finish in 2000 ms.',
+  })
+})

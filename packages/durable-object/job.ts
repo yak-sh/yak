@@ -1,7 +1,7 @@
 /** A single, replayable job: run by a caller that waits for it, and by its
  * object's alarm, which takes it up after an interruption or, for one asked
  * to start later, once that time comes. @module */
-import { type Clock, resolvers, system, waitFor } from '@yaks/fp'
+import { type Clock, deadline, resolvers, system, waitFor } from '@yaks/fp'
 import type { Kv } from './ceiling.ts'
 
 type Pending<I> = { input: I; attempts: number; next: number; reason?: string }
@@ -19,6 +19,10 @@ type Options<O> = {
   time?: Clock
   attempts?: number
   keep: number
+  /** The most milliseconds one run may take. A run still going then ends as
+   * a failure with its own reason, before the runtime resets the object (an
+   * alarm has 15 minutes) and every caller hears only an internal error. */
+  limit?: number
   /** An answer true only when it was made, such as one saying its input has
    * moved on: the callers already asking hear it, and the next ask runs the
    * job again. */
@@ -38,7 +42,7 @@ export let job = <I, O extends object>(
   run: (input: I) => Promise<O>,
   failed: (input: I, reason: string, error?: unknown) => O,
   retry: (error: unknown) => number | undefined,
-  { time = system, attempts = 3, keep, passing }: Options<O>,
+  { time = system, attempts = 3, keep, limit, passing }: Options<O>,
 ): Job<I, O> => {
   let current = keys.get(key) as State<I, O> | undefined
   let save = (state: State<I, O>) => {
@@ -74,7 +78,14 @@ export let job = <I, O extends object>(
     save(trying)
     let answer: O
     try {
-      answer = await run(input)
+      let ran = await deadline<O | null>(
+        run(input),
+        { wait: limit, clock: time },
+        null,
+        key,
+      )
+      if (!ran) throw new Error(`The job did not finish in ${limit} ms.`)
+      answer = ran
     } catch (error) {
       let reason = error instanceof Error ? error.message : String(error)
       let delay = retry(error)

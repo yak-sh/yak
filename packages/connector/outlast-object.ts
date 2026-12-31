@@ -221,6 +221,9 @@ let handleEid = (handle: string) => derivedEid('outlast-handle:' + handle)
 
 // Preview receipts keep the same key across incarnations.
 let PREVIEWS = 'preview-jobs'
+// A preview build takes seconds. One still going after this is stuck, and is
+// told so well before the runtime ends its alarm at 15 minutes.
+let BUILDING = 5 * 60_000
 type Previews<I, O> = Jobs<I, O> & { name: (work: I) => string }
 
 /** The invocation host keeps issued handles in a private graph. It is one
@@ -303,7 +306,7 @@ export class Outlast<C extends OutlastContext, I, O extends object>
           build,
           failed,
           retry,
-          { time, keep: KEPT, passing },
+          { time, keep: KEPT, limit: BUILDING, passing },
         ),
       }
     }
