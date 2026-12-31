@@ -98,6 +98,7 @@ export {
 export * from './lease.ts'
 export type { Hired } from './ring.ts'
 export * from './provisional.ts'
+export { type Parking, parking } from './park.ts'
 export { type Buckets, HOURS } from './times.ts'
 export { type Listed, WORKER, type Worker } from './worker.ts'
 

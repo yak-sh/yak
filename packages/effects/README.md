@@ -653,6 +653,11 @@ doubling, up to a minute. A host that sleeps calls it each time it wakes, so a
 lost ring delays a run and never loses it. `keep` is given each look and ring,
 for a host that must be told what to stay up for (`waitUntil`).
 
+A worker a person waits on keeps claims parked at the door (`parks`,
+`@yaks/effects/work`). The store claims a commit's runs into it and sends them
+as its answer, so they start without a ring and without a second request for a
+busy store to read. A worker with none parked is rung.
+
 `fx.look()` looks again without waiting, as after a commit. A worker that has
 claimed all it can hold asks for it at the door (`filled`,
 `@yaks/effects/work`), so runs it left reach another worker at once where the

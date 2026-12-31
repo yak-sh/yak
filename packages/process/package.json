@@ -19,6 +19,7 @@
     "./command": "./command.ts",
     "./modules": "./modules.ts",
     "./socket": "./socket.ts",
+    "./eager": "./eager.ts",
     "./clock": "./clock.ts",
     "./trash": "./trash.ts"
   },
@@ -64,6 +65,9 @@
       "node"
     ],
     "./socket": [
+      "node"
+    ],
+    "./eager": [
       "node"
     ],
     "./trash": [

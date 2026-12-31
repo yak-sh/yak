@@ -250,8 +250,9 @@ a passing command never starts one.
 The first ring starts a worker, and rings that arrive meanwhile wait for it. The
 worker looks for ready runs as it starts and at each ring, taking them through
 its host's door on a Unix socket. After a minute without a ring it ends, and the
-next ring starts another. A `realtime` worker looks again instead of ending. It
-speaks every word of its stack, whichever plugins its entry names.
+next ring starts another. A `realtime` worker stays up, with a claim parked at
+the door for the next run to be sent to. It speaks every word of its stack,
+whichever plugins its entry names.
 
 A worker takes a bounded number of runs at once. One that holds them all answers
 a ring with that, and the host starts another process of it beside the first,
@@ -287,7 +288,9 @@ The main module exports:
   `watch()`, `vanished()`, `gone()`, `signal()`, and `supervise()`.
 
 Additional entry points are `@yaks/process/vocab`, `@yaks/process/graph`,
-`@yaks/process/effects` and `@yaks/process/wind`.
+`@yaks/process/effects` and `@yaks/process/wind`. `@yaks/process/eager` answers
+a request over a Unix socket as the answer is made, without waiting for the
+event loop's next turn (`eagerServe`, `eagerFetch`).
 
 ## Commands
 

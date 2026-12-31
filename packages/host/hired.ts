@@ -77,7 +77,7 @@ export type Hired = {
   work: (
     door: ChildDoor,
     signal?: AbortSignal,
-    more?: Pick<WorkerOpts, 'hear' | 'full'>,
+    more?: Pick<WorkerOpts, 'hear' | 'full' | 'parks'>,
   ) => Promise<number>
   /** Run what its plugins deferred (`Host.defer`), last first, while the doors
    * it worked still answer: once it takes no more runs. */

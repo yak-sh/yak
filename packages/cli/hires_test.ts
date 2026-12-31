@@ -4,8 +4,9 @@ import { effectDoc, effects } from '@yaks/effects'
 import { remoteGraph } from '@yaks/effects/remote-graph'
 import { filled, remote, worker } from '@yaks/effects/work'
 import { graph } from '@yaks/graph'
+import { resolvers } from '@yaks/fp'
 import { ram } from '@yaks/ram'
-import { clock, equal, ok, test } from '@yaks/testing'
+import { clock, equal, ok, test, tick } from '@yaks/testing'
 import { toolsDoc } from '@yaks/tools'
 import { Interrupted } from '@yaks/tools/errors'
 import { loadVocab } from '@yaks/vocab'
@@ -19,8 +20,9 @@ let vocab = loadVocab([effectDoc, toolsDoc, {
   },
 }])
 
-let opened = () => {
+let opened = (gone?: (holder: string) => boolean) => {
   let fx = effects(vocab, {
+    gone,
     owes: 'declared',
     write: (b) => g.apply(b, { trusted: true }),
   })
@@ -28,7 +30,7 @@ let opened = () => {
   let door = doorOf(() => ({ graph: g, fx }))
   let go = async (path: string, init?: RequestInit) =>
     await door(new Request(`http://store${path}`, init))
-  return { g, go, store: remote(go, { vocab }) }
+  return { g, fx, go, store: remote(go, { vocab }) }
 }
 
 test('a worker takes a run through the door and its write lands', async () => {
@@ -43,6 +45,51 @@ test('a worker takes a run through the door and its write lands', async () => {
   }).work()
   let [row] = await g.get(['l1'])
   equal([took, row.posted, await g.read('.effect')], [1, { to: 'ada' }, []])
+})
+
+test('a worker with claims parked is sent runs as they are written, and leaves', async () => {
+  let { g, fx, store } = opened()
+  // The worker hears no ring here, so what it runs was sent to it or found as
+  // another run ended.
+  fx.hire({
+    workers: { letters: ['letter_post'] },
+    ring: () => {},
+    graph: () => g,
+  })
+  let stop = new AbortController()
+  let ran: string[] = []
+  let both = resolvers<void>()
+  let done = worker(store, {
+    letter_post: ({ entity }) => {
+      if (ran.push(entity.eid) == 2) both.resolve()
+    },
+  }, { parks: true, max: Infinity }).work(stop.signal)
+  await tick()
+  await g.apply([{ entity: { eid: 'l1' }, letter: { to: 'ada' } }])
+  await g.apply([{ entity: { eid: 'l2' }, letter: { to: 'bo' } }])
+  await both.promise
+  stop.abort()
+  equal([await done, ran.sort()], [2, ['l1', 'l2']])
+})
+
+test('a run sent to a parked claim whose worker is gone is ready again', async () => {
+  let { g, fx, store } = opened((holder) => holder == 'killed')
+  fx.hire({
+    workers: { letters: ['letter_post'] },
+    ring: () => {},
+    graph: () => g,
+  })
+  let sent = store.claim({
+    handlers: ['letter_post'],
+    owner: 'killed',
+    park: 60_000,
+  })
+  await tick()
+  await g.apply([{ entity: { eid: 'l1' }, letter: { to: 'ada' } }])
+  equal((await sent).length, 1)
+  await tick()
+  let next = await store.claim({ handlers: ['letter_post'], owner: 'w' })
+  equal(next.map((c) => c.effect.attempts), [1])
 })
 
 test('a worker lands its tool result with a receipt of the committed write', async () => {

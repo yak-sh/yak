@@ -35,5 +35,9 @@ export let Worker = class {
 } as unknown as typeof node.Worker
 export { createHash } from 'node:crypto'
 export { createConnection } from 'node:net'
+/** No socket is listened on here. */
+export let createServer = (() => {
+  throw new Absent('node:net createServer')
+}) as unknown as typeof node.createServer
 export { Readable, Writable } from 'node:stream'
 export { format, inspect } from 'node:util'

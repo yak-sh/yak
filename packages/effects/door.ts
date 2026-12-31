@@ -49,6 +49,7 @@ import {
 } from './run.ts'
 import { type PoolOpts, TRIES } from './pool.ts'
 import { late, LONG, type Times, times } from './times.ts'
+import type { Parking } from './park.ts'
 import type { Report, Slot } from './registry.ts'
 import { marked } from './write.ts'
 
@@ -72,6 +73,12 @@ export type Ask = {
    * than a lease finds their claims lapsed, and the worker that asks must not
    * take its own run again beside itself: it renews them instead. */
   running?: Eid[]
+  /** with nothing to take, how long (ms) the store parks the claim for a run a
+   * commit leaves (./park.ts) */
+  park?: number
+  /** the worker is leaving: it takes nothing, and its parked claim is
+   * answered */
+  leaving?: boolean
 }
 
 /** A run a worker holds. */
@@ -191,7 +198,12 @@ type Opts = Partial<PoolOpts> & {
   seen?: Set<string>
   /** the last late start, kept likewise */
   lag?: Lag
+  /** where a claim waits for runs, for a store whose commits serve it */
+  parked?: Parking
 }
+
+// The longest one claim is parked (ms), whatever it asks.
+let PARKED = 60_000
 
 /** The door over one graph, whose declared effects `slots` lists. */
 export let door = (g: Access, opts: Opts): Door => {
@@ -522,126 +534,163 @@ export let door = (g: Access, opts: Opts): Door => {
     )
   }
 
-  return {
-    claim: async (ask) => {
-      let asked = clock(), thread = opts.thread?.()
-      await inherit(ask)
-      let inherited = clock()
-      let left = ask.n ?? 1, looks = left + PAGE
-      let known = [...new Set(ask.handlers)].filter((name) =>
-        !opts.disabled?.includes(name) && slotOf(name)
-      )
-      let { names } = await owing(g, known)
-      let owed = clock()
-      let cost: Cost = {
-        found: 0,
-        wrote: 0,
-        read: 0,
-        said: () =>
-          [
-            `its worker asked ${stamp(asked)}`,
-            `claims left by dead workers took ${inherited - asked} ms, ` +
-            `reading what is owed ${owed - inherited} ms, ` +
-            `taking runs ${clock() - owed} ms, ` +
-            `${cost.found} ms of it finding them, ` +
-            `${cost.wrote} ms writing their claims, ` +
-            `${cost.read} ms reading their targets`,
-            ...thread ? [thread()] : [],
-          ].join('; '),
-      }
-      if (!names.length) return []
-      let slots = names.flatMap((name) => slotOf(name) ?? [])
-      let rooms = slots.some((s) => s.effect?.resource)
-        ? await capacity(g, slots, clock())
-        : undefined
-      let waiting = new Map(Object.entries(ask.waiting ?? {}))
-      let seen: Eid[] = [...ask.running ?? []]
-      let out: Claimed[] = []
-      let ahead = async ({ id, effect }: Slot): Promise<Bundle[]> => {
-        if ((rooms?.get(id)?.left ?? 1) <= 0) return []
-        let now = clock()
-        let q = ready([id], { waiting })
-        if (!effect?.fifo) {
-          return await g.read(
-            except({ ...q, clauses: [...q.clauses, window(left)] }, seen),
-            { unordered: true, keyed: true, now },
-          )
-        }
-        // A fifo queue has one candidate, ready or not: the run its worker
-        // ranks first while nobody holds one, else its oldest.
-        let first = ask.first?.[id] ??
-          (await firstPending(g, id))?.entity.eid
-        if (!first || seen.includes(first)) return []
-        if (ask.first?.[id]) {
-          let [held] = await g.read(
-            line`.effect.handler=${id}&.effect.state=pending&.effect.lease_expiry>${
-              stamp(now)
-            }&.limit=1`,
-            { unordered: true, keyed: true },
-          )
-          if (held) return []
-        }
-        return await g.read(q, { eids: [first], keyed: true, now })
-      }
-      // Each handler's ready runs, asked for together: a worker names dozens of
-      // handlers and few have any. A short page holds every ready run, so only
-      // a full one, which a backlog may fill, is followed by a read for each.
-      let heads = async (peers: Slot[]): Promise<Bundle[][]> => {
-        let open = peers.filter(({ id }) => (rooms?.get(id)?.left ?? 1) > 0)
-        if (!open.length) return peers.map(() => [])
-        let q = ready(open.map((s) => s.id), { waiting })
-        let page = await g.read(
-          except({ ...q, clauses: [...q.clauses, window(PAGE)] }, seen),
-          { unordered: true, keyed: true, now: clock() },
+  // What is ready for this claim now, claimed.
+  let claimNow = async (ask: Ask) => {
+    let asked = clock(), thread = opts.thread?.()
+    await inherit(ask)
+    let inherited = clock()
+    let left = ask.n ?? 1, looks = left + PAGE
+    let known = [...new Set(ask.handlers)].filter((name) =>
+      !opts.disabled?.includes(name) && slotOf(name)
+    )
+    let { names } = await owing(g, known)
+    let owed = clock()
+    let cost: Cost = {
+      found: 0,
+      wrote: 0,
+      read: 0,
+      said: () =>
+        [
+          `its worker asked ${stamp(asked)}`,
+          `claims left by dead workers took ${inherited - asked} ms, ` +
+          `reading what is owed ${owed - inherited} ms, ` +
+          `taking runs ${clock() - owed} ms, ` +
+          `${cost.found} ms of it finding them, ` +
+          `${cost.wrote} ms writing their claims, ` +
+          `${cost.read} ms reading their targets`,
+          ...thread ? [thread()] : [],
+        ].join('; '),
+    }
+    if (!names.length) return []
+    let slots = names.flatMap((name) => slotOf(name) ?? [])
+    let rooms = slots.some((s) => s.effect?.resource)
+      ? await capacity(g, slots, clock())
+      : undefined
+    let waiting = new Map(Object.entries(ask.waiting ?? {}))
+    let seen: Eid[] = [...ask.running ?? []]
+    let out: Claimed[] = []
+    let ahead = async ({ id, effect }: Slot): Promise<Bundle[]> => {
+      if ((rooms?.get(id)?.left ?? 1) <= 0) return []
+      let now = clock()
+      let q = ready([id], { waiting })
+      if (!effect?.fifo) {
+        return await g.read(
+          except({ ...q, clauses: [...q.clauses, window(left)] }, seen),
+          { unordered: true, keyed: true, now },
         )
-        let by = groupBy(page, (b) => String((b.effect as Comp).handler))
-        let queues: Bundle[][] = []
-        for (let s of peers) {
-          let held = by.get(s.id) ?? []
-          let whole = page.length < PAGE && (!held.length || !s.effect?.fifo)
-          queues.push(whole ? held : await ahead(s))
-        }
-        return queues
       }
-      let levels = groupBy(slots, (s) => s.effect?.priority ?? 0)
-      for (let [, peers] of [...levels].sort(([a], [b]) => a - b)) {
-        // Another worker may take what this one read, so it reads again until
-        // it is full or nothing is ready.
-        while (left > 0 && looks > 0) {
-          let from = clock()
-          let queues = await heads(peers)
-          cost.found += clock() - from
-          if (!queues.some((q) => q.length)) break
-          // A run from each handler in turn, so no backlog starves another.
-          while (left > 0 && looks > 0 && queues.some((q) => q.length)) {
-            let picks: Picked[] = []
-            let more = () => picks.length < Math.min(left, looks)
-            while (more() && queues.some((q) => q.length)) {
-              for (let [i, q] of queues.entries()) {
-                let room = rooms?.get(peers[i].id)
-                if (!more()) break
-                if (room && room.left <= 0) q.length = 0
-                let b = q.shift()
-                if (!b) continue
-                if (room) room.left--
-                picks.push({ b, room })
-              }
+      // A fifo queue has one candidate, ready or not: the run its worker
+      // ranks first while nobody holds one, else its oldest.
+      let first = ask.first?.[id] ??
+        (await firstPending(g, id))?.entity.eid
+      if (!first || seen.includes(first)) return []
+      if (ask.first?.[id]) {
+        let [held] = await g.read(
+          line`.effect.handler=${id}&.effect.state=pending&.effect.lease_expiry>${
+            stamp(now)
+          }&.limit=1`,
+          { unordered: true, keyed: true },
+        )
+        if (held) return []
+      }
+      return await g.read(q, { eids: [first], keyed: true, now })
+    }
+    // Each handler's ready runs, asked for together: a worker names dozens of
+    // handlers and few have any. A short page holds every ready run, so only
+    // a full one, which a backlog may fill, is followed by a read for each.
+    let heads = async (peers: Slot[]): Promise<Bundle[][]> => {
+      let open = peers.filter(({ id }) => (rooms?.get(id)?.left ?? 1) > 0)
+      if (!open.length) return peers.map(() => [])
+      let q = ready(open.map((s) => s.id), { waiting })
+      let page = await g.read(
+        except({ ...q, clauses: [...q.clauses, window(PAGE)] }, seen),
+        { unordered: true, keyed: true, now: clock() },
+      )
+      let by = groupBy(page, (b) => String((b.effect as Comp).handler))
+      let queues: Bundle[][] = []
+      for (let s of peers) {
+        let held = by.get(s.id) ?? []
+        let whole = page.length < PAGE && (!held.length || !s.effect?.fifo)
+        queues.push(whole ? held : await ahead(s))
+      }
+      return queues
+    }
+    let levels = groupBy(slots, (s) => s.effect?.priority ?? 0)
+    for (let [, peers] of [...levels].sort(([a], [b]) => a - b)) {
+      // Another worker may take what this one read, so it reads again until
+      // it is full or nothing is ready.
+      while (left > 0 && looks > 0) {
+        let from = clock()
+        let queues = await heads(peers)
+        cost.found += clock() - from
+        if (!queues.some((q) => q.length)) break
+        // A run from each handler in turn, so no backlog starves another.
+        while (left > 0 && looks > 0 && queues.some((q) => q.length)) {
+          let picks: Picked[] = []
+          let more = () => picks.length < Math.min(left, looks)
+          while (more() && queues.some((q) => q.length)) {
+            for (let [i, q] of queues.entries()) {
+              let room = rooms?.get(peers[i].id)
+              if (!more()) break
+              if (room && room.left <= 0) q.length = 0
+              let b = q.shift()
+              if (!b) continue
+              if (room) room.left--
+              picks.push({ b, room })
             }
-            if (!picks.length) break
-            looks -= picks.length
-            seen.push(...picks.map(({ b }) => b.entity.eid))
-            let runs = await take(picks, ask, cost)
-            left -= runs.length
-            out.push(...runs)
-            // One not taken gives its slot back.
-            let got = new Set(runs.map((c) => c.run))
-            for (let { b, room } of picks) {
-              if (room && !got.has(b.entity.eid)) room.left++
-            }
+          }
+          if (!picks.length) break
+          looks -= picks.length
+          seen.push(...picks.map(({ b }) => b.entity.eid))
+          let runs = await take(picks, ask, cost)
+          left -= runs.length
+          out.push(...runs)
+          // One not taken gives its slot back.
+          let got = new Set(runs.map((c) => c.run))
+          for (let { b, room } of picks) {
+            if (room && !got.has(b.entity.eid)) room.left++
           }
         }
       }
-      return out
+    }
+    return out
+  }
+
+  // A store hears no hang-up from a worker that was killed, so it can answer a
+  // parked claim nobody waits on. The runs go first, and those sent to a worker
+  // that has gone are freed, as if never claimed.
+  let back = async (owner: Eid, sent: Claimed[]) => {
+    if (!await opts.gone?.(owner)) return
+    for (let { run, token, effect } of sent) {
+      await swap(run, { lease_token: token }, {
+        effect: { attempts: Number(effect.attempts) - 1, ...FREED },
+      })
+    }
+  }
+  let sent = async (ask: Ask) => {
+    let out = await claimNow(ask)
+    if (out.length) {
+      opts.parked?.took(ask.owner, out.map((c) => c.run))
+      void back(ask.owner, out).catch((err) =>
+        opts.report(err, { handler: 'parked_claim' })
+      )
+    }
+    return out
+  }
+
+  return {
+    claim: async (ask) => {
+      if (ask.leaving) {
+        opts.parked?.release(ask.owner)
+        return []
+      }
+      let out = await claimNow(ask)
+      if (out.length) {
+        opts.parked?.took(ask.owner, out.map((c) => c.run))
+        return out
+      }
+      if (!ask.park || !opts.parked) return out
+      return await opts.parked.park(ask, sent, Math.min(ask.park, PARKED))
     },
     renew: async (run, token, progressed) => {
       let row = await mine(run, token)
@@ -708,6 +757,9 @@ export let door = (g: Access, opts: Opts): Door => {
 export let PATHS = {
   full: '/effects/full',
   claim: '/effects/claim',
+  /** `claim` again, for one that waits (./park.ts): a host may carry its
+   * answer by a way that sends it at once */
+  park: '/effects/park',
   renew: '/effects/renew',
   land: '/effects/land',
   write: '/effects/write',
@@ -842,6 +894,7 @@ export let doors = (
     }
   return {
     [PATHS.claim]: serve((d, ask) => d.claim(ask)),
+    [PATHS.park]: serve((d, ask) => d.claim(ask)),
     [PATHS.renew]: serve((d, s) => d.renew(s.run, s.token, s.progressed)),
     [PATHS.land]: serve((d, s) => d.land(s.run, s.token, s.bundles)),
     [PATHS.write]: serve((d, s) => {

@@ -97,6 +97,7 @@ import { owing } from './enqueue.ts'
 import { type Door, door, type Lag } from './door.ts'
 import { type Times, times } from './times.ts'
 import { type Hired, type Ringer, ringer } from './ring.ts'
+import { parking } from './park.ts'
 import {
   describe,
   type Description,
@@ -1213,6 +1214,8 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
   // The workers that have asked for runs, kept across those doors too.
   let seen = new Set<string>()
   let lag: Lag = {}
+  // The claims those workers parked (./park.ts).
+  let parked = parking(opts.clock)
 
   // The workers' bell: heard after a commit here, and after another process's
   // where the host can hear those.
@@ -1337,6 +1340,9 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
         times: spans,
         seen,
         lag,
+        // Only a commit's look claims into one, so a store that rings no
+        // worker parks none.
+        ...bell ? { parked } : {},
       })
       return {
         ...own,
@@ -1382,7 +1388,11 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
         ...hired,
         // Kept by the host too: a ring goes on past the look that sent it.
         ring: (worker) => {
-          let told = Promise.resolve(hired.ring(worker))
+          // A claim it parked takes the runs; else it is rung.
+          let served = parked.serve(workers[worker])
+          let told = served
+            ? served.then((took) => took ? undefined : hired.ring(worker))
+            : Promise.resolve(hired.ring(worker))
           opts.keep?.(told.catch(() => {}))
           return told
         },
@@ -1391,7 +1401,10 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       unwatch()
       unwatch = opts.watch?.(heard) ?? (() => {})
       stopping = hired.signal
-      stopping?.addEventListener('abort', () => unwatch(), { once: true })
+      stopping?.addEventListener('abort', () => {
+        unwatch()
+        parked.close()
+      }, { once: true })
       return fx
     },
     ring: () => bell?.next() ?? Promise.resolve(null),

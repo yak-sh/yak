@@ -206,25 +206,26 @@ roles in `process{roles}`, so `.process.roles` shows who serves what.
 
 ### Workers beside a store
 
-A stack's config can leave some plugins' effects to a **worker**
-(`workers: {letters: {realtime: true, plugins: ['@yaks/mail']}}`,
-packages/host/README.md, "Workers"). The store owes those runs but loads none of
-their code. The worker opens no database: it is rung, claims runs through the
-store's door and answers each with bundles. Its `host.graph` is the store's own
+A stack's config can leave some plugins' effects to a **worker** (`workers:
+{letters: {realtime: true, plugins: ['@yaks/mail']}}`, packages/host/README.md,
+"Workers"). The store owes those runs but loads none of their code. The worker
+opens no database: it is rung, claims runs through the store's door and answers
+each with bundles. A `realtime` worker on yak.sh also keeps a claim parked at
+the door (packages/effects/park.ts), and the store claims a commit's runs into
+it and sends them at once, without a ring. Its `host.graph` is the store's own
 over that door, where the store serves `graphDoor` (yak.sh's does): each write
 lands under the claim of the run it is made in, and throws `Lapsed` once that
 claim is gone, also for work a run left going. Outside a run it is refused, and
 so are `storage.tx`, trash, branches and conditions that take a transaction. A
 handler lands what must be on record before it reaches outside with
-`attempt.land`. On Cloudflare a `realtime` worker is rung by
-a service call and has 30 seconds; any other is rung the same way and works in
-rooms, Durable Objects of its own with 15 minutes each, as many as there are runs
-for (packages/durable-object/README.md, "Workers beside an object"). Two runs
-of one handler may overlap in different isolates, so nothing kept in module scope
-takes turns between them. On yak.sh a worker is a process that the host serving
-`effects` starts when rung and that ends once idle; a full one gets another beside
-it while the machine has room (packages/process/README.md,
-"Workers").
+`attempt.land`. On Cloudflare a `realtime` worker is rung by a service call and
+has 30 seconds; any other is rung the same way and works in rooms, Durable
+Objects of its own with 15 minutes each, as many as there are runs for
+(packages/durable-object/README.md, "Workers beside an object"). Two runs of one
+handler may overlap in different isolates, so nothing kept in module scope takes
+turns between them. On yak.sh a worker is a process that the host serving
+`effects` starts when rung and that ends once idle; a full one gets another
+beside it while the machine has room (packages/process/README.md, "Workers").
 
 ### Where reads run
 

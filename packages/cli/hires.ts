@@ -15,6 +15,7 @@ import { admitter, managedRoom } from '@yaks/machine/room'
 import { saying } from '@yaks/tools/call-door'
 import { Interrupted } from '@yaks/tools/errors'
 import { standDoor, type Standing } from '@yaks/tools/stand'
+import { eagerServe } from '@yaks/process/eager'
 import { resolve } from 'node:path'
 import { yak } from './serves.ts'
 
@@ -63,13 +64,21 @@ export type Hiring = {
 /** How the config at `path` runs its workers. The door opens with the first
  * of them, on a socket in a directory only this user can enter. */
 export let hires = (path: string, store: () => Store): Hiring => {
-  let open: Promise<{ dir: string; at: string; server: Listener }> | undefined
+  type Open = {
+    dir: string
+    at: string
+    server: Listener
+    parked: Awaited<ReturnType<typeof eagerServe>>
+  }
+  let open: Promise<Open> | undefined
   let opened = () =>
     open ??= (async () => {
       let dir = await disk.makeTempDir({ prefix: 'yak-door-' })
       let at = `${dir}/store.sock`
-      let server = denoListen({ path: at, onListen: () => {} }, doorOf(store))
-      return { dir, at, server }
+      let door = doorOf(store)
+      let server = denoListen({ path: at, onListen: () => {} }, door)
+      let parked = await eagerServe(`${at}.park`, door)
+      return { dir, at, server, parked }
     })()
   return {
     room: admitter(managedRoom),
@@ -88,8 +97,8 @@ export let hires = (path: string, store: () => Store): Hiring => {
       ]),
     close: async () => {
       if (!open) return
-      let { dir, server } = await open
-      await server.shutdown()
+      let { dir, server, parked } = await open
+      await Promise.all([server.shutdown(), parked.close()])
       await disk.remove(dir, { recursive: true })
     },
   }

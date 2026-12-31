@@ -10,9 +10,10 @@ import type { Config, Host, Options } from '@yaks/host'
 import { configured, revealed } from '@yaks/host/config'
 import { hired } from '@yaks/host/hired'
 import { type StoreTools, storeTools } from '@yaks/host/tool-door'
-import { LATE } from '@yaks/effects'
+import { LATE, PATHS } from '@yaks/effects'
 import { filled } from '@yaks/effects/work'
 import { gone as over, selfEid, store as rows } from '@yaks/process'
+import { eagerFetch } from '@yaks/process/eager'
 import { socketClient, unreachable } from '@yaks/process/http'
 import { answering, rung } from '@yaks/process/rung'
 import { type Wind, wind } from '@yaks/process/wind'
@@ -75,12 +76,18 @@ export let attached = (
   told: Report
 } => {
   let socket = socketClient(door)
+  // A parked claim's answer comes over the socket that sends it at once
+  // (./hires.ts), so a busy store does not hold it for its next turn.
+  let parked = eagerFetch(`${door}.park`)
   let shut = false
   return {
     store: {
       fetch: (async (input, init) => {
         try {
-          return await socket.fetch(input, init)
+          return input instanceof Request &&
+              new URL(input.url).pathname == PATHS.park
+            ? await parked(input)
+            : await socket.fetch(input, init)
         } catch (error) {
           if (!unreachable(error)) throw error
           shut = true
@@ -182,16 +189,16 @@ export let worker = async (
       { path: socket, onListen: () => {} },
       () => new Response(null, { status: bell.answer() }),
     )
+    // One a person waits on stays up, with a claim parked at the door.
+    let stays = !beside && !!config.workers?.[name].realtime
     let going = rung(
       (hear) =>
         work({ fetch: (r) => store.fetch(r) }, stop.signal, {
           hear,
           full: bell.full,
+          parks: stays,
         }),
-      {
-        stays: !beside && config.workers?.[name].realtime,
-        signal: stop.signal,
-      },
+      { stays, signal: stop.signal },
     )
     ring = going.ring
     try {

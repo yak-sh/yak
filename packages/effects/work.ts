@@ -132,7 +132,10 @@ export let remote = (
   let among = (eids: readonly Eid[]) => eq('entity.eid', list(...eids))
   return {
     claim: async (asked) =>
-      (await post<Claimed[]>(PATHS.claim, asked)).map((c) => ({
+      (await post<Claimed[]>(
+        asked.park ? PATHS.park : PATHS.claim,
+        asked,
+      )).map((c) => ({
         ...c,
         ...c.target ? { target: rows([c.target])[0] } : {},
       })),
@@ -227,6 +230,11 @@ export type WorkerOpts = {
   /** It holds all it can, or takes no more, and more may be ready: for a
    * machine that can start another worker. */
   full?: () => void
+  /** Keep a claim parked at the store's door, so a run a commit leaves is sent
+   * to it at once (./park.ts): for a worker a person waits on, whose `max` is
+   * `Infinity`.
+   * `work` then ends only as its signal aborts, or the store goes dormant. */
+  parks?: boolean
   clock?: Clock
   /** What this worker could not say through the store: an answer that never
    * reached it, a renewal that failed. A run's own failure is the store's to
@@ -243,6 +251,15 @@ export type Worker = {
 
 // The most runs one claim asks for.
 let PAGE = 8
+
+// How long a claim is left parked before it is asked again (ms), and the
+// shortest a store that parks it takes to answer it with nothing.
+let PARK = 60_000
+let KEPT = 1_000
+
+// How many claims are kept parked. One answered leaves another for the next
+// commit while the store's thread has yet to read its replacement.
+let PARKS = 2
 
 // How long a worker whose thread is behind waits before it looks again (ms).
 let BREATH = 250
@@ -381,6 +398,50 @@ export let worker = (
       let took = 0
       // A ring heard while it claims is kept until it would wait.
       let rung = false, stir = () => {}
+      // Whether a run ended since the last claim, which may free a resource's
+      // slot or the next of a queue.
+      let ended = false
+      let start = (runs: Claimed[]) => {
+        took += runs.length
+        for (let c of runs) {
+          let one: Promise<void> = run(c, signal).finally(() => {
+            going.delete(one)
+            ended = true
+          })
+          going.set(one, c.run)
+        }
+      }
+      // The claims parked at the door, and what one failed with.
+      let parked = new Set<Promise<void>>()
+      let failed: { error: unknown } | undefined
+      // A store that answers one with nothing at once parks none.
+      let parks = !!opts.parks && max == Infinity
+      // It ranks nothing, so a ranked queue's runs are asked for by name.
+      let unranked = Object.keys(handlers).filter((name) =>
+        !ranks.some(([ranked]) => ranked == name)
+      )
+      let park = (waiting: Record<string, string>) => {
+        let since = time.now()
+        let one: Promise<void> = store.claim({
+          handlers: unranked,
+          n: PAGE,
+          owner,
+          version: opts.version,
+          waiting,
+          ...going.size ? { running: [...going.values()] } : {},
+          park: PARK,
+        }).then((runs) => {
+          if (!runs.length && time.now() - since < KEPT) parks = false
+          start(runs)
+          // A whole page came, so more may be ready.
+          if (runs.length == PAGE) rung = true
+        }, (error) => {
+          failed = { error }
+        }).finally(() => parked.delete(one))
+        parked.add(one)
+      }
+      let wake = () => stir()
+      signal?.addEventListener('abort', wake)
       // Whether its thread is behind, as of the last look.
       let behind = false
       let look = async () => {
@@ -398,7 +459,9 @@ export let worker = (
       })
       try {
         while (!signal?.aborted) {
-          rung = false
+          // A ring says no parked claim took what is ready.
+          let asked = rung || ended
+          rung = ended = false
           behind = await look()
           let n = behind ? 0 : Math.min(PAGE, max - going.size)
           let waiting: Record<string, string> = {}
@@ -418,7 +481,11 @@ export let worker = (
             )
             if (head) first[name] = head.entity.eid
           }
-          let runs = n > 0
+          // A parked claim takes what is ready as it arrives, so it is this
+          // turn's claim too.
+          let parking = parks && unranked.length > 0
+          while (parking && n > 0 && parked.size < PARKS) park(waiting)
+          let runs = n > 0 && (!parking || asked || ranks.length)
             ? await store.claim({
               handlers: Object.keys(handlers),
               n,
@@ -429,28 +496,40 @@ export let worker = (
               ...going.size ? { running: [...going.values()] } : {},
             })
             : []
-          took += runs.length
-          for (let c of runs) {
-            let one: Promise<void> = run(c, signal)
-              .finally(() => going.delete(one))
-            going.set(one, c.run)
-          }
-          if (!going.size) {
+          start(runs)
+          if (!going.size && !parked.size) {
+            if (failed) throw failed.error
             // Its last run ended as it looked at its thread: it asked for none.
-            if (rung || behind) continue
+            // One that parks claims parks the next.
+            if (rung || behind || parks && unranked.length) continue
             break
           }
           if (behind || runs.length && going.size >= max) opts.full?.()
           // A whole page came, so more may be ready.
           if (rung || runs.length == PAGE && going.size < max) continue
+          // Told to leave while it claimed, when nothing was waiting to hear.
+          if (signal?.aborted) break
           let heard = new Promise<void>((go) => stir = go)
           let cancel = behind ? time.after(BREATH, stir) : () => {}
-          await Promise.race([...going.keys(), heard])
+          await Promise.race([
+            ...going.keys(),
+            heard,
+            ...parked,
+          ])
           cancel()
+          if (failed) throw failed.error
         }
       } catch (err) {
         if (!dormant(err)) throw err
       } finally {
+        signal?.removeEventListener('abort', wake)
+        // The store answers a parked claim, rather than the request being cut:
+        // runs claimed into it would be lost until their claims lapsed.
+        if (parked.size) {
+          await store.claim({ handlers: [], owner, leaving: true })
+            .catch((err) => dormant(err) || report(err, { handler: 'leave' }))
+          await Promise.all(parked)
+        }
         await Promise.all(going.keys())
       }
       return took
