@@ -194,6 +194,10 @@ MAIL_VIA = "resend"
 # custom hostname (domains.ts, T-33038) — this zone, the one every route above
 # is on. Not a secret either: a zone id names a zone, it does not open one.
 CF_ZONE = "3b2518c3647029d687bb4f40bebf0f77"
+# The names of our nameservers, in the zone above. With Bunny's key they also
+# keep an hourly copy of that zone there (@yaks/directory/standby). No
+# customer's domain goes to Bunny until DOMAIN_DNS says so.
+DNS_NAMESERVERS = "ns1.yaks.app,ns2.yaks.app"
 
 # The recurring price a Plus plan subscription is for (billing.ts, T-37141),
 # tax-inclusive, live mode. A price id names a price, it does not open an
