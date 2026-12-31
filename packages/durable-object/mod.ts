@@ -153,6 +153,7 @@ export {
   STALLED,
   stalled,
   starved,
+  striking,
   vacating,
 } from './resets.ts'
 export { type Cost, profile, type Summary } from './profile.ts'

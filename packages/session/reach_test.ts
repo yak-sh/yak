@@ -593,6 +593,42 @@ test(
   },
 )
 
+// Who wrote each word of a line is nothing a step decides or sends, and it can
+// outweigh the line: no reading of a transcript asks for it (bug 00881102).
+let attributed = await (async () => {
+  let out: Bundle[] = [{ entity: { eid: 's' }, session: {} }]
+  for (let i = 1; i <= 200; i++) {
+    out.push({
+      entity: { eid: `line${i}` },
+      entry: { session: 's', seq: i },
+      content: { body: 'a line' },
+      using: { model: M },
+      authorship: {
+        fields: { '["content","body"]': [{ by: 'ann', from: 0, to: 6 }] },
+      },
+    })
+  }
+  let g = await world(out)
+  let stored = (await g.get(['line1']))[0]
+  let loaded = 0
+  for (let door of ['read', 'get'] as const) {
+    let through = g[door].bind(g) as (...a: unknown[]) => Promise<Bundle[]>
+    ;(g as unknown as Record<string, unknown>)[door] = async (
+      ...a: unknown[]
+    ) => {
+      let got = await through(...a)
+      loaded += got.filter((b) => b.authorship).length
+      return got
+    }
+  }
+  let entries = await reach(g, 's', { turn: true })
+  return { stored, loaded, read: entries.length }
+})()
+test('a turn reads its lines without who wrote each word of them', () => {
+  assertEquals(!!attributed.stored.authorship, true)
+  assertEquals([attributed.read, attributed.loaded], [200, 0])
+})
+
 // A turn of 44 hops, each reading its turn and then writing the ask, call and
 // result a runner writes before the next reading. Over a transcript with up to
 // three turn notes beside each input, as an Operator turn writes them, a hop

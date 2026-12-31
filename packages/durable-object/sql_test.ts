@@ -22,6 +22,7 @@ import {
 import { branchDriver, driver, type DurableStorage } from './sql.ts'
 import { loadVocab } from '@yaks/vocab'
 import { queryMemory } from './query-memory.ts'
+import { striking } from './resets.ts'
 import { durable } from './testing.ts'
 
 let calls = 0
@@ -227,6 +228,42 @@ test('an engine refusal names the statement it refused, without its values', () 
     equal(lines.length, 1)
     ok(!JSON.stringify(lines).includes('Dune'))
   } finally {
+    console.error = said
+  }
+})
+
+// The code that ran the statement may answer the kill itself, so it is told
+// where it is met (bug 00881102).
+test('a statement that meets a kill for memory tells of it, and no other refusal does', () => {
+  let words = ''
+  let refusing: DurableStorage = {
+    sql: {
+      exec: (sql) => {
+        if (sql.startsWith('pragma')) return durable().sql.exec(sql)
+        throw new Error(words)
+      },
+    },
+    transactionSync: (run) => run(),
+  }
+  let said = console.error, heard: string[] = []
+  console.error = () => {}
+  let stop = striking((e) => void heard.push(e.message))
+  let kill = "Durable Object's isolate exceeded its memory limit and was reset."
+  try {
+    let d = driver(refusing)
+    let meet = (message: string) => {
+      words = message
+      assertThrows(() => d.query(select({ from: table('book') })))
+    }
+    meet('nested too deep: SQLITE_ERROR')
+    equal(heard, [])
+    meet(kill)
+    equal(heard, [kill])
+    stop()
+    meet(kill)
+    equal(heard, [kill])
+  } finally {
+    stop()
     console.error = said
   }
 })

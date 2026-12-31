@@ -38,6 +38,7 @@ import {
 import { leaf, peek } from '@yaks/trace'
 import { bounded } from './ceiling.ts'
 import { QueryPage, queryRows, weigh } from './query-memory.ts'
+import { struck } from './resets.ts'
 import type { Vocab } from '@yaks/vocab'
 
 /** A value the engine will bind: everything else is converted first. */
@@ -256,6 +257,7 @@ export let driver = (
       return rows
     } catch (e) {
       if (e instanceof QueryPage) throw e
+      struck(e)
       throw refused(e, rendered)
     } finally {
       // A statement that failed still cost a call to the engine.

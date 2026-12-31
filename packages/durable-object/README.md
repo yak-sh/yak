@@ -1044,14 +1044,16 @@ a transaction; one killed for its CPU or memory limit is replaced as well.
 `replaced` turns true while `run` still waits, asked every `LOOK` ms: a request
 its instance was reset under can wait on what never settles, and its caller
 sends it again to the live instance. `evicted(error)` is a reset a caller should
-send again for, and `killed(error)` a kill for the CPU or memory limit, which no
-code of the object sees. `opaque(error)` is the runtime's own internal error,
-which names only a reference: the work is tried again, and reported if it keeps
-failing. `retried(send, replayable, retry, wait)` sends a call again while it
-fails in words `retry` knows (`evicted` by default), pausing before each resend
-as `backoff` says; `wait` waits a pause out, `jittered(clock)` by default (half
-of it or more, on the runtime's clock unless given one), and a test hands its
-own.
+send again for, and `killed(error)` a kill for the CPU or memory limit.
+`striking(hear)` tells `hear` of each such kill a statement of the object meets,
+as it is met, since the code that ran the statement may answer the failure
+itself; it answers what stops it. `opaque(error)` is the runtime's own internal
+error, which names only a reference: the work is tried again, and reported if it
+keeps failing. `retried(send, replayable, retry, wait)` sends a call again while
+it fails in words `retry` knows (`evicted` by default), pausing before each
+resend as `backoff` says; `wait` waits a pause out, `jittered(clock)` by default
+(half of it or more, on the runtime's clock unless given one), and a test hands
+its own.
 
 ```ts
 import { moved, replaced } from '@yaks/durable-object'
@@ -1311,6 +1313,7 @@ a bucket call or queue send may take), `/door` (the door to an object),
 | `reset(response)`, `thrown(response)`                   | A reset an object answered, read or thrown           |
 | `prohibited`, `reserved`                                | Identify internal runtime tables                     |
 | `moved`, `replaced`, `evicted`, `killed`, `opaque`      | Tell a reset of this instance from a failure         |
+| `striking(hear)`                                        | Hear of each kill a statement meets                  |
 | `vacating(run, ctx.storage, clock?, every?)`, `LOOK`    | Fail a request whose instance was replaced           |
 | `retried`, `backoff`, `jittered`                        | Send a call again when the object was reset or lost  |
 | `DurableStorage`, `DurableSql`, `SqlCursor`, `SqlValue` | Structural storage types                             |

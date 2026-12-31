@@ -6,7 +6,12 @@ import type { Clock } from '@yaks/fp'
 import { census } from '@yaks/fp/census'
 import type { WindowClock } from '@yaks/tracker/report'
 import { learn, restarting } from './worker-version.ts'
-import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
+import {
+  type Own,
+  replaced,
+  striking,
+  vacating,
+} from '@yaks/durable-object/resets'
 import { bounded, type Report } from '@yaks/durable-object/ceiling'
 import { ended, running } from '@yaks/durable-object/object'
 import { tagged, type Wait, watching } from './waits.ts'
@@ -175,6 +180,16 @@ let killed = (): string | undefined => {
   console.warn('yak isolate held', { held: census() })
   return holding(work)
 }
+
+// A kill a statement met is logged there, once an isolate: an alarm that
+// answered one itself ended well and filed nothing, so none of these lines
+// said what filled memory (bug 00881102, 2026-12-31 00:32 UTC).
+let logged = false
+striking(() => {
+  if (logged) return
+  logged = true
+  killed()
+})
 
 // An object's invocation can ask whether the runtime moved it off this
 // instance (@yaks/durable-object `replaced`).

@@ -262,6 +262,23 @@ export let untouched = (e: unknown): boolean =>
 export let killed = (e: unknown): boolean =>
   e instanceof Error && LIMITS.test(e.message)
 
+// Who hears of a kill a statement met.
+let strikes = new Set<(error: Error) => void>()
+
+/** Has `hear` told of each kill for its limits an object's own statement
+ * meets (./sql.ts), as it is met: the code that ran the statement may answer
+ * the failure itself, and then no report says what the isolate held (bug
+ * 00881102). Answers what stops it. */
+export let striking = (hear: (error: Error) => void): () => void => {
+  strikes.add(hear)
+  return () => void strikes.delete(hear)
+}
+
+/** Tell those {@link striking} of `e`, where it is a kill. */
+export let struck = (e: unknown): void => {
+  if (killed(e)) { for (let hear of strikes) hear(e as Error) }
+}
+
 /** What an object restarts itself with when a call its start waits on never
  * answers. A caller sends its call again on these words (`evicted`), to an
  * instance that asks afresh. */
