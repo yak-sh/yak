@@ -386,6 +386,16 @@ test('a query neither side can answer is declined by both', () => {
   }
 })
 
+test('a path past a value is refused by both with how to read it', () => {
+  let s = sql()
+  let q = '.review&.fields=review.stars.doc.title'
+  let said = '.review.stars holds number, not a reference, so ' +
+    '.review.stars.doc.title reaches no entity. Compare .review.stars ' +
+    'itself, or select it with .fields=review.stars'
+  assertThrows(() => s.rows(q), Error, said)
+  assertThrows(() => rows(q, shop)(bundles), Error, said)
+})
+
 // A component is worn or not, and only a property holds a value, so a value
 // compared with a component is refused by both sides with the forms that
 // compare one, rather than read as presence (`~=`) or absence (the rest).

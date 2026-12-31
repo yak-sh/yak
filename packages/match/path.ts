@@ -3,7 +3,7 @@
 // smallest set of bundles a query's matches lie inside.
 
 import { type Hop, jsonValued, type Vocab, wholeProps } from '@yaks/vocab'
-import { type Tag, Unsupported, whole } from '@yaks/sql/operands'
+import { deadEnd, type Tag, Unsupported, whole } from '@yaks/sql/operands'
 import type { Ctx, Need } from './clause.ts'
 import { type Bundle, type Eid, follow, type Index, reader } from './read.ts'
 
@@ -17,15 +17,9 @@ export let isRef = (v: Vocab, hop: Hop) =>
 /** Refuses a path that has a hop before its leaf that is not a reference
  * property, the one thing a path can follow. */
 export let chained = (v: Vocab, hops: Hop[]): void => {
-  for (let h of hops.slice(0, -1)) {
-    if (!isRef(v, h)) {
-      throw new Unsupported(
-        'a path',
-        `.${h.comp}.${h.prop} is not a reference`,
-        BY,
-      )
-    }
-  }
+  hops.slice(0, -1).forEach((h, i) => {
+    if (!isRef(v, h)) throw deadEnd(v, hops, i, BY)
+  })
 }
 
 // A directive's path (order, fields, distinct, tally) resolved to the one

@@ -1,7 +1,7 @@
 // Refusals: what the binder, and every other evaluator of the same grammar,
 // throws for a clause it cannot answer exactly.
 
-import type { Vocab } from '@yaks/vocab'
+import type { Hop, Vocab } from '@yaks/vocab'
 
 // Thrown for a clause the binder cannot express exactly. A caller catches it to
 // fall back to another evaluator, or to report the gap. `by` names the package
@@ -60,6 +60,42 @@ export let whole = (
   return new Unsupported(
     'a component where a property belongs',
     `${comp} is a component. ${properties}${presence}`,
+    by,
+  )
+}
+
+/** Refuse a path that goes on past a property holding a value: only a
+ * reference leads to another entity. Say what the property holds and how to
+ * read what the path was after. `by` is as for {@link Unsupported}.
+ *
+ * ```ts
+ * import { loadVocab } from '@yaks/vocab'
+ * let v = loadVocab({
+ *   $defs: {
+ *     link: { component: true, properties: { to: { type: 'string' } } },
+ *     doc: { component: true, properties: { title: { type: 'string' } } },
+ *   },
+ * })
+ * deadEnd(v, v.aim('link.to.doc.title'), 0).message
+ * // '@yaks/sql cannot compile a path: .link.to holds text, not a reference, so .link.to.doc.title reaches no entity. Compare .link.to itself, or select it with .fields=link.to and look up what it names in a second query'
+ * ```
+ */
+export let deadEnd = (
+  v: Vocab,
+  hops: Hop[],
+  at: number,
+  by = '@yaks/sql',
+): Unsupported => {
+  let name = (h: Hop) => h.prop ? `${h.comp}.${h.prop}` : h.comp
+  let held = v.prop(hops[at].comp, hops[at].prop)
+  let what = held?.types ? 'a JSON value' : held?.scalar ?? 'a value'
+  let path = hops.slice(0, at + 1).map(name).join('.')
+  return new Unsupported(
+    'a path',
+    `.${path} holds ${what}, not a reference, so .` +
+      `${hops.map(name).join('.')} reaches no entity. Compare .${path} ` +
+      `itself, or select it with .fields=${path} and look up what it names ` +
+      `in a second query`,
     by,
   )
 }

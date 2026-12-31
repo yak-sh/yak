@@ -186,7 +186,7 @@ import { type Identity, identity, literals } from './ident.ts'
 import type { Parsed } from '@yaks/id'
 import { groupBy } from '@yaks/fp'
 import { walk as walked } from './walk.ts'
-import { Unsupported, whole } from './unsupported.ts'
+import { deadEnd, Unsupported, whole } from './unsupported.ts'
 import { backedDialect, backingOf, computed, hasComputed } from './spine.ts'
 import {
   absentDialect,
@@ -1512,11 +1512,9 @@ let reachable = (ctx: Ctx, hops: Hop[]): boolean => {
 // Refuses a path that has a hop before its leaf that is not a reference
 // property, the one thing a path can follow.
 let chained = (v: Vocab, hops: Hop[]): void => {
-  for (let h of hops.slice(0, -1)) {
-    if (!isRef(v, h.comp, h.prop)) {
-      throw new Unsupported('a path', `.${h.comp}.${h.prop} is not a reference`)
-    }
-  }
+  hops.slice(0, -1).forEach((h, i) => {
+    if (!isRef(v, h.comp, h.prop)) throw deadEnd(v, hops, i)
+  })
 }
 
 // The integer id of the entity a path's leaf is read from: `start` is the id
