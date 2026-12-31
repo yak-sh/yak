@@ -562,6 +562,20 @@ let connection = failedRemote(
 )
 let dns = failedRemote('Could not resolve host: github.com')
 let auth = failedRemote('The requested URL returned error: 403')
+// What the box's git wrapper says of a connection that never opened.
+let stalls = [
+  'in the TLS handshake',
+  'waiting for the proxy to open a tunnel',
+  'connecting to 10.255.255.1:443',
+].map((stage) =>
+  new GitFailure('ls-remote', {
+    ok: false,
+    code: 128,
+    out: '',
+    err: `git: gave up after 10 s, stalled ${stage}\n` +
+      'error: git-remote-https died of signal 15\n',
+  })
+)
 
 // The deploy watch's looks, a minute apart, each failing as `looks` says or
 // answering: the look each report came after, its message, and its duty.
@@ -668,6 +682,15 @@ test('the deploy watch counts each failed origin look and lets the tracker decid
       ['head', 'answered', OUTAGE],
     ],
   )
+})
+
+test('a stalled connection to origin is counted as an outage, not reported', async () => {
+  let { reports, observed } = await remoteLooks([...stalls, undefined])
+  equal(reports, [])
+  equal(observed.map((event) => event.kind), [
+    ...stalls.map(() => 'attempt-failed'),
+    'answered',
+  ])
 })
 
 test('a Git refusal still reports on its first tick', async () => {
