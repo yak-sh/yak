@@ -428,21 +428,6 @@
           "description": "the rungs it adds to the component's status ladder, in order: each component to the status it gives"
         }
       }
-    },
-    "_vocab": {
-      "$id": "urn:uuid:5ce83a6e-586f-42ff-b825-c3f0796112ee",
-      "component": true,
-      "journal": false,
-      "type": "object",
-      "wire": false,
-      "description": "the mark a store that once stored its description rows still holds; nothing writes it",
-      "properties": {
-        "hash": {
-          "$id": "urn:uuid:8ddcc404-1fbe-4a23-8cfc-e6a7c077b102",
-          "type": "string",
-          "description": "the SHA-256 of every row as the vocabulary described them"
-        }
-      }
     }
   },
   "kinds": {

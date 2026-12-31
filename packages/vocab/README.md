@@ -1109,7 +1109,6 @@ lets a host compose it alongside [@yaks/doc](../doc/README.md) and
 | `_prop`      | A property, its component, order and namespace                  |
 | `_effect`    | A declared effect, its namespace and what owes it a run         |
 | `_before`    | An edge from a `_kind` to a `_kind` it sorts before             |
-| `_vocab`     | A mark left by stored descriptions; nothing writes it           |
 
 These components are `wire: false`. `_namespace`, `_comp`, `_kind`, `_extends`,
 `_prop` and `_effect` carry `doc` for their name and description; a `_kind`'s
@@ -1136,8 +1135,7 @@ repeat its `kind`, `prefix` or `before`. `fromBundles` reconstructs one
 vocabulary document per namespace, including extensions, kinds and effects, each
 with the `$id` its row gives. A kind that is only the component of its own name
 comes back on that component (`kind: true`), any other under `kinds`. A
-`_before` edge naming an absent kind is omitted. `_vocab` is not produced by
-`toBundles`.
+`_before` edge naming an absent kind is omitted.
 
 ```ts
 import { derivedEid } from '@yaks/graph/identity'

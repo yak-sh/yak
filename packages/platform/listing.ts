@@ -62,7 +62,6 @@ export let DESCRIBED = [
   '_prop',
   '_extends',
   '_before',
-  '_vocab',
 ]
 export let PLATFORM = [
   ...KERNEL,

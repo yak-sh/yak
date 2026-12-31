@@ -354,7 +354,6 @@ test('the queries that describe a vocabulary answer from its entities', async ()
     '_kind',
     '_namespace',
     '_prop',
-    '_vocab',
     'doc',
     'menu',
     'note',
