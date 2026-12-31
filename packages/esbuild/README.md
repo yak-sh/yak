@@ -253,8 +253,15 @@ host posts `{pack}` to the container's server, which answers the `Packed` or
 422, naming its packer in `PACKED_BY` (`./container`). `PACKER` (`./file`) is
 the packer's version, raised when the same modules would pack to other bytes; a
 host keeps only an answer of its own packer's, since containers roll out after
-it. @yaks/esbuild/hashed `packFor` keeps a pack, after the release is live,
-never before.
+it. @yaks/esbuild/hashed `packFor` keeps a pack: after a release is live, and
+before a draft's preview is published.
+
+An edit changes a few of the modules a page reaches, so the rest are not read or
+parsed again. `packsFor` keeps the package modules a release names together as
+one object, which the next pack of the same ones reads. `packModules` keeps
+esbuild's context for the last few sets of roots (`Options.keep` in `./bundle`),
+which parses only what changed and writes the same bytes as a first pack. A
+container that restarts starts with none.
 
 ```ts
 import { packModules } from '@yaks/esbuild/pack'

@@ -18,6 +18,7 @@ import {
   repairable,
   serverModules,
 } from './hashed.ts'
+import { IMPORTS } from './built.ts'
 import { Unpacked } from './packs.ts'
 
 let a = { sha: '', original: '', type: '' }
@@ -75,6 +76,50 @@ test('a release’s pages pack in one compile, and one that will not pack leaves
   equal(await packed([['main.ts'], ['odd.ts']]), {
     asked: [['main.ts', 'odd.ts'], ['main.ts'], ['odd.ts']],
     packs: [['main.ts'], { refused: 'odd.ts computes' }],
+  })
+})
+
+test('a page packed again after an edit reads its package modules in one read', async () => {
+  let file = (c: string) => `${c.repeat(64)}.js`
+  let kept = new Map<string, Uint8Array>(
+    [file('a'), file('b')].map((name) => [
+      MODULES + name,
+      new TextEncoder().encode(`// ${name}`),
+    ]),
+  )
+  for (let name of ['m', 'n']) {
+    kept.set(`app-modules/${name}.js`, new TextEncoder().encode(name))
+  }
+  let reads: string[] = []
+  let packages: (Record<string, string> | undefined)[] = []
+  let pack = async (module: string) => {
+    reads.length = 0
+    await packsFor(
+      {
+        store: {
+          read: (
+            key,
+          ) => (reads.push(key), Promise.resolve(kept.get(key) ?? null)),
+          put: (key, bytes) => Promise.resolve(void kept.set(key, bytes)),
+        },
+        bundle: (job) => (packages.push(job.packages), bundle(job)),
+      },
+      [['main.ts']],
+      {
+        'main.ts': { ...a, module },
+        [IMPORTS]: {
+          ...a,
+          graph: { [`/__m/${file('a')}`]: [], [`/__m/${file('b')}`]: [] },
+        },
+      },
+    )
+    return reads.filter((key) => key.startsWith(MODULES)).length
+  }
+  equal([await pack('m'), await pack('n')], [2, 0])
+  equal(packages[1], packages[0])
+  equal(packages[0], {
+    [`/__m/${file('a')}`]: `// ${file('a')}`,
+    [`/__m/${file('b')}`]: `// ${file('b')}`,
   })
 })
 

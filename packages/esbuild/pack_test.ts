@@ -1,5 +1,6 @@
 import { assertEquals, assertRejects } from '@std/assert'
 import { equal, test } from '@yaks/testing'
+import { stop } from './bundle.ts'
 import { packModules, Unpackable } from './pack.ts'
 
 // A pack of `modules` from `roots`, run: each file loads as the page would
@@ -255,4 +256,37 @@ test('a pack may load anything only where the app computes what it imports', asy
     ),
     ['*'],
   )
+})
+
+test('modules packed again after an edit make what a first pack of them makes', async () => {
+  let job = (n: number, more: Record<string, string> = {}) => ({
+    roots: ['main.ts', 'other.ts'],
+    modules: {
+      'main.ts': "import { n } from './n.ts'\nimport { k } from 'kit'\n" +
+        'console.log(n, k)',
+      'other.ts': "import { n } from './n.ts'\nconsole.log(n + 1)",
+      'n.ts': `export let n = { n: ${n} }`,
+      ...more,
+    },
+    packages: { [`/__m/k${n}.js`]: `export let k = 'kit ${n}'` },
+    imports: { kit: `/__m/k${n}.js` },
+  })
+  let jobs = [
+    job(1),
+    job(2),
+    job(3, { 'other.ts': "import './gone.ts'", 'gone.ts': 'gone()' }),
+  ]
+  let fresh = []
+  for (let one of jobs) {
+    await stop()
+    fresh.push(await packModules(one))
+  }
+  // Asked for together, each still gets its own; one refused spoils none.
+  let broken = job(4, { 'n.ts': 'export let n = 1\nexport let n = 2' })
+  let again = await Promise.all([
+    ...jobs.map((one) => packModules(one)),
+    packModules(broken).catch((e) => e instanceof Unpackable),
+    packModules(jobs[0]),
+  ])
+  equal(again, [...fresh, true, fresh[0]])
 })

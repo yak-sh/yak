@@ -27,6 +27,9 @@ export type Options = {
    * browser. */
   node?: boolean
   minify?: boolean
+  /** Keep what esbuild parsed for the next build of the same entries, which
+   * then parses only the files whose text changed. The output is the same. */
+  keep?: boolean
   define?: Record<string, string>
   /** An import kept outside the bundle, possibly with a new address. */
   external?: (
@@ -331,7 +334,7 @@ export let bundle = async (
     return await built(files, entry, options)
   } catch (e) {
     if (!GONE.test((e as Error)?.message)) throw e
-    await esbuild.stop()
+    await stop()
     throw new Stopped(`esbuild's process ended while building ${entry}`)
   }
 }
@@ -339,13 +342,13 @@ export let bundle = async (
 // An emitted file's name, as `Built.files` keys it.
 let named = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
-let built = async (
+let config = (
   files: Source,
   entry: string | Record<string, string>,
   options: Options,
-): Promise<Built> => {
+) => {
   let { node = false, minify = false, define, graph = false } = options
-  let out = await esbuild.build({
+  return {
     entryPoints: typeof entry == 'string' ? [entry] : entry,
     bundle: true,
     write: false,
@@ -371,10 +374,86 @@ let built = async (
     logLevel: 'silent',
     metafile: graph,
     ...define ? { define } : {},
-  }).catch((e) => {
-    for (let m of [...e?.errors ?? [], ...e?.warnings ?? []]) placed(files, m)
-    throw e
-  })
+  } satisfies esbuild.BuildOptions
+}
+
+type Out = esbuild.BuildResult<{ write: false }>
+type Keeping = {
+  build: (files: Source, options: Options) => Promise<Out>
+  drop: () => void
+}
+
+// One esbuild context, reading whatever files and options its build is given.
+// esbuild answers a rebuild asked for during another with that one's output,
+// so each waits for the one before.
+let keeping = (
+  entry: string | Record<string, string>,
+  first: Options,
+): Keeping => {
+  let files: Source
+  let options: Options
+  let context: Promise<esbuild.BuildContext<{ write: false }>> | undefined
+  let last: Promise<unknown> = Promise.resolve()
+  let turn = <T>(work: () => Promise<T>) => {
+    let next = last.then(work)
+    last = next.catch(() => {})
+    return next
+  }
+  let open = () =>
+    esbuild.context(config({ read: (path) => files.read(path) }, entry, {
+      ...first,
+      alias: (...asked) => options.alias?.(...asked),
+      external: (...asked) => options.external?.(...asked),
+    }))
+  return {
+    build: (f, o) =>
+      turn(async () => {
+        files = f
+        options = o
+        return await (await (context ??= open())).rebuild()
+      }),
+    drop: () => void turn(async () => (await context)?.dispose()),
+  }
+}
+
+// The contexts kept, the last used last.
+let KEPT = 4
+let contexts = new Map<string, Keeping>()
+let rebuilt = (
+  files: Source,
+  entry: string | Record<string, string>,
+  options: Options,
+): Promise<Out> => {
+  let { node, minify, define, graph, jsxImportSource, loader } = options
+  let key = JSON.stringify([
+    entry,
+    { node, minify, define, graph, jsxImportSource, loader },
+  ])
+  let one = contexts.get(key) ?? keeping(entry, options)
+  contexts.delete(key)
+  contexts.set(key, one)
+  for (let [old, { drop }] of contexts) {
+    if (contexts.size <= KEPT) break
+    contexts.delete(old)
+    drop()
+  }
+  return one.build(files, options)
+}
+
+let built = async (
+  files: Source,
+  entry: string | Record<string, string>,
+  options: Options,
+): Promise<Built> => {
+  let out =
+    await (options.keep
+      ? rebuilt(files, entry, options)
+      : esbuild.build(config(files, entry, options))).catch((e) => {
+        for (let m of [...e?.errors ?? [], ...e?.warnings ?? []]) {
+          placed(files, m)
+        }
+        throw e
+      })
   out.warnings.forEach((w) => placed(files, w))
   return {
     code: out.outputFiles[0].text,
@@ -418,4 +497,7 @@ let inputs = (files: Source, meta: esbuild.Metafile) =>
   )
 
 /** Stop esbuild's process, which otherwise outlives the last build. */
-export let stop = (): Promise<void> => esbuild.stop()
+export let stop = (): Promise<void> => {
+  contexts.clear()
+  return esbuild.stop()
+}

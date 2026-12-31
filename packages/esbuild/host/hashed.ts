@@ -262,9 +262,37 @@ let SOURCES = 'sources/'
 // read of it stands in for hundreds of reads of a module at a time, each a
 // round trip behind the module that imports it. One that cannot be read is
 // read past, a module at a time.
-let packAt = async (modules: Modules, key?: string) => {
+let packAt = async (modules: { store: Pick<Kept, 'read'> }, key?: string) => {
   let bytes = key ? await modules.store.read(key).catch(() => null) : null
   return bytes ? JSON.parse(decoded(bytes)) as Record<string, string> : {}
+}
+
+// The compiled text of each package module in `nodes`, by its address, read
+// from one object that keeps them together, named by the modules it holds. An
+// edit to an app's own scripts names the same ones, so its pack reads that
+// object where it read each of them (329 for Vale, 3.7 s; T-13039). The first
+// pack to name them reads each alone and keeps them.
+let packageTexts = async (
+  modules: { store: Kept },
+  nodes: string[],
+): Promise<Record<string, string>> => {
+  if (!nodes.length) return {}
+  let fileOf = (node: string) => node.slice(node.lastIndexOf('/') + 1)
+  let files = [...new Set(nodes.map(fileOf))].sort()
+  let key = `${PACKS}packages/${await addressOf(files.join('\n'))}.json`
+  let texts = await packAt(modules, key)
+  if (!files.every((file) => Object.hasOwn(texts, file))) {
+    texts = Object.fromEntries(
+      await Promise.all(
+        files.map(async (file) => [file, await packageText(modules, file)]),
+      ),
+    )
+    await modules.store.put(
+      key,
+      new TextEncoder().encode(JSON.stringify(texts)),
+    )
+  }
+  return Object.fromEntries(nodes.map((node) => [node, texts[fileOf(node)]]))
 }
 
 /** The modules an app's server source (`main`) reaches, from a release's
@@ -1171,11 +1199,10 @@ export let packsFor = async (
           module ? [text(`./${path}`, module).then((code) => [path, code])] : []
         ),
       ),
-      all(
-        Object.keys(assets[IMPORTS]?.graph ?? {}).flatMap((node) =>
+      packageTexts(
+        modules,
+        Object.keys(assets[IMPORTS]?.graph ?? {}).filter((node) =>
           node.includes(MODULES_AT)
-            ? [text(node, '').then((code) => [node, code])]
-            : []
         ),
       ),
     ])

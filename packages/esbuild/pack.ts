@@ -85,6 +85,38 @@ let beside = (address: string, spec: string) => {
     : url.href
 }
 
+// Modules read by an earlier pack, the last used last: an edit changes a few
+// of the hundreds a page reaches, and the rest are not parsed again.
+type Read = {
+  js: string
+  address?: string
+  lexed: ReturnType<typeof parse>[0]
+  text: string
+}
+let HELD = 4096
+let reads = new Map<string, Read>()
+let readOf = (path: string, js: string, address?: string): Read => {
+  let had = reads.get(path)
+  if (had?.js != js || had.address != address) {
+    let lexed
+    try {
+      lexed = parse(js)[0]
+    } catch {
+      throw new Unpackable(`${path} does not parse`)
+    }
+    had = {
+      js,
+      address,
+      lexed,
+      text: moved(js, () => urlOf(address ?? `./${encodeURI(path)}`)),
+    }
+  }
+  reads.delete(path)
+  reads.set(path, had)
+  if (reads.size > HELD) reads.delete(reads.keys().next().value!)
+  return had
+}
+
 // Every module the roots reach, by import or by `import()`, each with its
 // `import.meta.url` read as its own address: an app's module by its path,
 // and a package module by the address the map names.
@@ -110,12 +142,7 @@ let reached = (
     let path = next.pop()!
     let js = seen.has(path) ? null : textOf(path)
     if (js == null) continue
-    let lexed
-    try {
-      lexed = parse(js)[0]
-    } catch {
-      throw new Unpackable(`${path} does not parse`)
-    }
+    let { lexed, text } = readOf(path, js, addresses.get(path))
     for (let { n: spec, d, s, e } of lexed) {
       if (d == -2) {
         if (!metaURLAt(js, e)) {
@@ -137,11 +164,7 @@ let reached = (
         next.push(packageKey(imports[spec]))
       }
     }
-    let address = addresses.get(path)
-    seen.set(
-      path,
-      moved(js, () => urlOf(address ?? `./${encodeURI(path)}`)),
-    )
+    seen.set(path, text)
   }
   return { texts: seen, addresses, anything }
 }
@@ -238,6 +261,7 @@ export let packModules = async (
       loader: 'js',
       // As a page's bundle was built (./compile.ts).
       minify: true,
+      keep: true,
       define: { 'process.env.NODE_ENV': '"production"' },
       alias: (spec) => {
         let key = !RELATIVE.test(spec) && Object.hasOwn(imports, spec) &&

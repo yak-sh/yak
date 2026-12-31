@@ -1253,6 +1253,18 @@ export let appPreviews = <E extends PreviewEnv>(
     let target = { space: space.eid, app: app.eid, person: ctx.person, link }
     if (!of && release && release.version != app.version) {
       let { files } = release
+      // A version that shipped with no worker is its release's files, already
+      // built, so its link waits on no preparation (T-7836). One with a worker
+      // is built for the link: its released script holds the live app's
+      // bindings.
+      if (
+        release.source && !release.worker &&
+        await atRelease(r2RawObjects(ctx.env.BLOBS), release.source)
+      ) {
+        return previewing(space, app, link, release.source, mount, null, {
+          version: release.version,
+        })
+      }
       let source = stateOf(space.store, app.eid, link, files)
       let state = await previewFiles(ctx, space, app, { files, rows: [] }, {
         ...target,

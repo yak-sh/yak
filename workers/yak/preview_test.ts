@@ -719,7 +719,22 @@ test("a version's page says what its release changed and opens that version as i
   equal(open, 'https://ada.yaks.app/draft/')
   let at = (path = '', init?: RequestInit) =>
     kernel(new Request(new URL(path, view), init), env)
-  ok((await (await at()).text()).includes('Version A'))
+  // It shipped with no worker, so its release's files answer: nothing is built
+  // for the link.
+  let built: string[] = []
+  let put = env.BLOBS.put.bind(env.BLOBS)
+  {
+    using _ = stub(
+      env.BLOBS,
+      'put',
+      ((...args: Parameters<typeof put>) => {
+        if (args[0].includes('/.releases/')) built.push(args[0])
+        return put(...args)
+      }) as typeof put,
+    )
+    ok((await (await at()).text()).includes('Version A'))
+  }
+  equal(built, [])
   let wrote = await at('api/apply', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
