@@ -27,6 +27,7 @@ export let remotes = (
       (await storeQuery(bearer, PLATFORM_STORE, [query]) as Bundle[])[0]
         ?.entity.eid
     let space = await found(line`.space.slug=${slug}`) ??
+      await found(line`.space&.former.slugs~=${slug}`) ??
       await found(line`.space&.former.slug=${slug}`)
     if (!space) throw new CallError('where', `no space is ${slug}`)
     let spaceRow = (await storeQuery(bearer, PLATFORM_STORE, [
