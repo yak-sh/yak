@@ -172,8 +172,9 @@ type Held = {
 // The longest a kind of run waited in one claim, and which run that was.
 type Slow = { run: Eid; row: Comp; waited: number }
 
-// What a claim has cost so far: the ms its writes took, and all of it said.
-type Cost = { wrote: number; said: () => string }
+// What a claim has cost so far: the ms spent finding ready runs, writing their
+// claims and reading what they are about, and all of it said.
+type Cost = { found: number; wrote: number; read: number; said: () => string }
 
 /** When a run a person waits on last started late, by the store's clock. */
 export type Lag = { at?: number }
@@ -451,7 +452,8 @@ export let door = (g: Access, opts: Opts): Door => {
     }
     let from = clock()
     held = await secure(held)
-    cost.wrote += clock() - from
+    let wrote = clock()
+    cost.wrote += wrote - from
     if (!held.length) return []
     let tx = g.outside
     let read = async () => {
@@ -490,6 +492,7 @@ export let door = (g: Access, opts: Opts): Door => {
         await fail(run, token, effect, [], err)
       }
     }))
+    cost.read += clock() - wrote
     if (slow.size) behind([...slow.values()], cost.said())
     return took.filter((c) => !!c)
   }
@@ -531,14 +534,18 @@ export let door = (g: Access, opts: Opts): Door => {
       let { names } = await owing(g, known)
       let owed = clock()
       let cost: Cost = {
+        found: 0,
         wrote: 0,
+        read: 0,
         said: () =>
           [
             `its worker asked ${stamp(asked)}`,
             `claims left by dead workers took ${inherited - asked} ms, ` +
             `reading what is owed ${owed - inherited} ms, ` +
             `taking runs ${clock() - owed} ms, ` +
-            `${cost.wrote} ms of it writing their claims`,
+            `${cost.found} ms of it finding them, ` +
+            `${cost.wrote} ms writing their claims, ` +
+            `${cost.read} ms reading their targets`,
             ...thread ? [thread()] : [],
           ].join('; '),
       }
@@ -601,7 +608,9 @@ export let door = (g: Access, opts: Opts): Door => {
         // Another worker may take what this one read, so it reads again until
         // it is full or nothing is ready.
         while (left > 0 && looks > 0) {
+          let from = clock()
           let queues = await heads(peers)
+          cost.found += clock() - from
           if (!queues.some((q) => q.length)) break
           // A run from each handler in turn, so no backlog starves another.
           while (left > 0 && looks > 0 && queues.some((q) => q.length)) {

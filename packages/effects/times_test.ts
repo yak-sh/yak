@@ -100,7 +100,8 @@ for (let [kind, kept] of Object.entries(stores)) {
           ? [
             `post_note waited 6 s; the first due ${due}; its worker asked ${asked}; claims left by dead ` +
             'workers took 0 ms, reading what is owed 0 ms, taking runs 0 ms, ' +
-            '0 ms of it writing their claims; its thread spent 0 ms',
+            '0 ms of it finding them, 0 ms writing their claims, ' +
+            '0 ms reading their targets; its thread spent 0 ms',
           ]
           : [],
       )
