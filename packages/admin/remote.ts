@@ -26,23 +26,28 @@ export let remotes = (
     let found = async (query: string) =>
       (await storeQuery(bearer, PLATFORM_STORE, [query]) as Bundle[])[0]
         ?.entity.eid
-    let space = await found(line`.space.slug=${slug}`)
+    let space = await found(line`.space.slug=${slug}`) ??
+      await found(line`.space&.former.slug=${slug}`)
     if (!space) throw new CallError('where', `no space is ${slug}`)
+    let spaceRow = (await storeQuery(bearer, PLATFORM_STORE, [
+      line`.space&.entity.eid=${space}&.fields=space.slug`,
+    ]) as Bundle[])[0]?.space as { slug?: string } | undefined
+    let name = String(spaceRow?.slug ?? slug)
     if (app && !await found(line`.app.space=${space}&.app.slug=${app}`)) {
       throw new CallError('where', `no app is ${to}`)
     }
     return {
-      space: slug,
+      space: name,
       ...app ? { app } : {},
       // A space's store files its work on the space itself (@yaks/operator
       // /operator-filing).
       project: space,
       member: {
         at: 'yaks.app',
-        read: (q) => operatorGraph(bearer, slug, { q }),
-        apply: operatorCopies(bearer, slug, host.stopping),
+        read: (q) => operatorGraph(bearer, name, { q }),
+        apply: operatorCopies(bearer, name, host.stopping),
         vocab: async () => {
-          let said = await operatorGraph(bearer, slug, {
+          let said = await operatorGraph(bearer, name, {
             words: true,
           }) as unknown as VocabDoc
           // A store on older code reads rows for this, and would stamp what
@@ -50,7 +55,7 @@ export let remotes = (
           if (!said?.$defs) {
             throw new CallError(
               'remote',
-              `${slug}'s Operator store runs older code; try again once it ` +
+              `${name}'s Operator store runs older code; try again once it ` +
                 'has the deploy',
             )
           }
