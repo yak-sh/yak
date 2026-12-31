@@ -1,6 +1,9 @@
 {
   "expo": {
     "slug": "yaks-app",
+    "platforms": [
+      "ios"
+    ],
     "scheme": "yaks",
     "version": "0.1.0",
     "orientation": "portrait",
