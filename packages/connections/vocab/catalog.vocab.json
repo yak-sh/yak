@@ -1,0 +1,23 @@
+{
+  "$id": "urn:uuid:56d95f8e-73fc-43e9-a0a1-66b0b45f58db",
+  "reserved": false,
+  "$defs": {
+    "catalog_moved": {
+      "$id": "urn:uuid:57feb577-0015-4dde-b98b-fb693581272a",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "fence": "keep",
+      "description": "On the one entity that says when the host's integration catalog last changed: written in the transaction of every write to an integration no space or person owns, so a reader holding the catalog learns from one row whether it still stands.",
+      "properties": {
+        "mark": {
+          "$id": "urn:uuid:c56c2dcd-af25-400b-b004-b55be2927ed3",
+          "type": "string",
+          "stamped": true,
+          "description": "a new id for each change"
+        }
+      }
+    }
+  }
+}

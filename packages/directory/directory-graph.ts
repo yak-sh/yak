@@ -31,7 +31,7 @@ import { Refused } from '@yaks/graph/errors'
 import { dead, TOMBSTONE } from '@yaks/graph/bundle'
 import { after, each, together } from '@yaks/fp'
 import { line } from '@yaks/query'
-import { detachedBindings } from '@yaks/connections/graph'
+import { catalogMoves, detachedBindings } from '@yaks/connections/graph'
 import { sharing } from '@yaks/connections/mcp'
 import {
   type Notice,
@@ -417,6 +417,7 @@ let directSeat = (tx: Tx, { account }: Comp, user?: string) => {
 
 export let plugins = (_host: unknown, options: Options): Plugin[] => [
   detachedBindings(),
+  catalogMoves(),
   {
     name: '@yaks/directory/build-queue',
     requests: [BOOK_BUILD],

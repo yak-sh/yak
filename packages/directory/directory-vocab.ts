@@ -2,6 +2,9 @@
 import { type VocabDoc } from '@yaks/vocab'
 import { mcpRetirementDoc, sweepDoc } from './sweep-vocab.ts'
 import { appPermissionsWords } from '@yaks/member/app-friend-permissions'
+import catalogJson from '@yaks/connections/vocab/catalog.vocab.json' with {
+  type: 'json',
+}
 import bindingJson from '@yaks/connections/vocab/connection-binding.vocab.json' with {
   type: 'json',
 }
@@ -63,6 +66,7 @@ export let docs: VocabDoc[] = [
   directoryDoc,
   proposalJson as VocabDoc,
   bindingJson as VocabDoc,
+  catalogJson as VocabDoc,
   presenceDoc,
   gmailMailboxJson as VocabDoc,
   // What a space must set up, asked for by whoever needs it, and the

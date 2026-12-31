@@ -26,7 +26,14 @@ import { after } from '@yaks/fp'
 import type { Reply } from '@yaks/tools'
 import type { Integration, Read } from './integrations.ts'
 import { boundNames } from './answers.ts'
-import { CONNECTION, INTEGRATION, integrationEid, USES } from './identity.ts'
+import {
+  CATALOG_MOVED,
+  catalogEid,
+  CONNECTION,
+  INTEGRATION,
+  integrationEid,
+  USES,
+} from './identity.ts'
 
 /** What this needs of the host: a read of its graph. */
 export type Host = { graph: { read: Read } }
@@ -74,6 +81,44 @@ export let updateBindings = (eid: Eid, gone?: string[]): Bundle => ({
     count: 0,
     next: null,
     ...gone ? { gone } : {},
+  },
+})
+
+/** The patch that moves the catalog's mark. A host writes one as each release
+ * starts too: a graph gets its first mark so, and code from before the mark,
+ * which a deploy or a rollback runs beside this, changes the catalog without
+ * moving it. */
+export let catalogMove = (): Bundle => ({
+  entity: { eid: catalogEid },
+  [CATALOG_MOVED]: { mark: mint() },
+})
+
+/** Moves the catalog's mark in the transaction of any write to an integration
+ * nobody owns, before it or after, so `catalogHeld` learns from one row that
+ * the catalog changed. A custom integration is its owner's and no catalog's.
+ * Compose it wherever ./vocab/catalog.vocab.json is declared. */
+export let catalogMoves = (): Plugin => ({
+  name: 'connections/catalog',
+  admission: () => true,
+  hooks: {
+    rules: hook([INTEGRATION], (bundles, tx) => {
+      let written = bundles.filter((b) => b[INTEGRATION] !== undefined)
+      if (!written.length) return bundles
+      return after(
+        tx.get(written.map((b) => b.entity.eid), [INTEGRATION]),
+        (rows) => {
+          let held = new Map(
+            rows.map((b) => [b.entity.eid, b[INTEGRATION] as Comp | undefined]),
+          )
+          let moves = written.some((b) => {
+            let was = held.get(b.entity.eid)
+            let now = b[INTEGRATION] as Comp | null
+            return was && !was.owner || now && !({ ...was, ...now }).owner
+          })
+          return moves ? [...bundles, catalogMove()] : bundles
+        },
+      )
+    }),
   },
 })
 

@@ -207,7 +207,7 @@ let GLANCE = 500
 let keptCatalog = (): CatalogKept | undefined => {
   let deploy = running()?.id
   if (!deploy || typeof caches == 'undefined') return
-  let key = new Request('https://yaks.app/_catalog/2')
+  let key = new Request('https://yaks.app/_catalog/3')
   let shelf = () => caches.open('Catalog')
   return {
     get: () =>

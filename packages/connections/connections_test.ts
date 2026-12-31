@@ -77,7 +77,8 @@ import {
   through,
   using,
 } from './mod.ts'
-import { reply } from './graph.ts'
+import { catalogMove, catalogMoves, reply } from './graph.ts'
+import catalogJson from './vocab/catalog.vocab.json' with { type: 'json' }
 import { givenEid } from './limits.ts'
 import type { Read } from './integrations.ts'
 import { runs } from './tools.ts'
@@ -119,6 +120,7 @@ let vocab = loadVocab(
       },
     },
     connectionsDoc,
+    catalogJson as VocabDoc,
   ],
   [edgeKeywords],
 )
@@ -144,6 +146,7 @@ let setup = async (...replies: [number, unknown][]) => {
     plugins: [
       secrets(vault, (b) => g.apply(b, { trusted: true }), vocab),
       edges(vocab),
+      catalogMoves(),
     ],
   })
   await g.apply([
@@ -807,6 +810,45 @@ test('the catalog is read whole once, and again only once it changed', async () 
   // A space's own integration is no catalog's.
   await needs(ESV)
   assertEquals((await view())[0], 0)
+})
+
+test('a look at an unchanged catalog reads none of its rows, however many it holds', async () => {
+  let { g } = await setup()
+  let rows = 0
+  let read: Read = async (q) => {
+    let found = await g.read(q as Taken)
+    rows += found.filter((b) => b.integration).length
+    return found
+  }
+  let lines: string[] = []
+  let catalog = catalogHeld()
+  await catalog(read)
+  rows = 0
+  await catalog((q) => (lines.push(String(q)), read(q)))
+  assertEquals(rows, 0)
+  assert(lines.every((l) => !l.includes('.order=')), lines.join('\n'))
+})
+
+test('a store holding no catalog mark is asked its newest rows instead, until one is written', async () => {
+  let { g } = await setup()
+  let marked = false, whole = 0
+  let read: Read = async (q) => {
+    if (String(q).includes('.built=true')) whole++
+    let rows = await g.read(q as Taken)
+    return marked ? rows : rows.filter((b) => !b.catalog_moved)
+  }
+  let catalog = catalogHeld()
+  let view = async () => (whole = 0, await catalog(read), whole)
+  assertEquals([await view(), await view()], [1, 0])
+  await g.apply([{
+    entity: { eid: integrationEid('calendar') },
+    integration: { title: 'Calendar' },
+  }], { trusted: true })
+  assertEquals([await view(), await view()], [1, 0])
+  marked = true
+  assertEquals([await view(), await view()], [1, 0])
+  await g.apply([catalogMove()], { trusted: true })
+  assertEquals([await view(), await view()], [1, 0])
 })
 
 test('a fresh holder takes the kept catalog where its stamp still stands, and keeps the one it reads whole', async () => {

@@ -26,6 +26,11 @@ export let LIMITED = 'limited'
 export let ANSWERED = 'answered'
 export let REFUSED = 'refused'
 
+/** The mark every change to the host's catalog moves (./graph.ts
+ * `catalogMoves`), and the one entity that wears it. */
+export let CATALOG_MOVED = 'catalog_moved'
+export let catalogEid: Eid = identityEid(CATALOG_MOVED, [])
+
 /** An integration's entity: one name identifies one integration. */
 export let integrationEid = (name: string): Eid =>
   identityEid(INTEGRATION, [name])

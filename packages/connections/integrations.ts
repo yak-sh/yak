@@ -25,7 +25,12 @@ import type { ApiToken } from '@yaks/oauth'
 import { type Approval, spendsNothing } from './approval.ts'
 import type { Observe } from '@yaks/outside'
 import { CallError } from '@yaks/tools/errors'
-import { INTEGRATION, integrationEid } from './identity.ts'
+import {
+  CATALOG_MOVED,
+  catalogEid,
+  INTEGRATION,
+  integrationEid,
+} from './identity.ts'
 import { type Field, fieldsOf, KEY, loginFields } from './field.ts'
 
 export { type Field, fieldsOf, KEY }
@@ -503,17 +508,32 @@ export let catalogued = async (read: Read): Promise<Marked[]> => {
     .filter((i) => !i.owner && (i.built || Array.isArray(i.categories)))
 }
 
-// What moves whenever the catalog does: its newest integration, its newest
-// edit, and which ones are featured, a few dozen rows. A custom integration
-// is its owner's and no catalog's, and nothing deletes one (an owner's death
-// detaches it), so these see every change the catalog makes, while the rest
-// of the store moves none of them.
+// What moves whenever the catalog does: the mark each write to it moves
+// (./graph.ts `catalogMoves`) and which ones are featured, a few rows. Every
+// view asks this, so it never reads the catalog's own rows: its newest
+// integration and newest edit, which no index answers, read all 1,091 of them
+// twice, 10,910 rows of the directory for each view (bug 73244693, 2026-12-31
+// 18:49 UTC). The mark is asked for by its id alone, which a store a deploy has
+// yet to restart answers too, with no mark; until there is one, those two are
+// asked. A custom integration is its owner's and no catalog's, and nothing
+// deletes one (an owner's death detaches it).
 let SHOWN = line`.${INTEGRATION}&!${INTEGRATION}.owner`
-let STAMP = [
+let WORN = line`${sub(SHOWN)}&.${FEATURED}&.fields=${FEATURED}.at`
+let NEWEST = [
   line`${sub(SHOWN)}&.order=-created.at&.limit=1&.fields=created.at`,
   line`${sub(SHOWN)}&.order=-updated.at&.limit=1&.fields=updated.at`,
-  line`${sub(SHOWN)}&.${FEATURED}&.fields=${FEATURED}.at`,
 ]
+let stampOf = async (read: Read): Promise<string> => {
+  let [[row], worn] = await Promise.all([
+    read(line`.entity.eid=${catalogEid}`),
+    read(WORN),
+  ])
+  let mark = (row?.[CATALOG_MOVED] as { mark?: string } | undefined)?.mark
+  return JSON.stringify([
+    mark ?? await Promise.all(NEWEST.map((q) => read(q))),
+    worn,
+  ])
+}
 
 /** What reads the host catalog without its prose: `catalogued`, or one
  * `catalogHeld` keeps. */
@@ -540,11 +560,18 @@ export type CatalogKept = {
  * import { assertEquals } from '@std/assert'
  * import { catalogHeld } from '@yaks/connections'
  * let asked: string[] = []
- * let read = (q: unknown) => (asked.push(String(q)), Promise.resolve([]))
- * let stamp = '[[],[],[]]'
+ * let read = (q: unknown) => {
+ *   asked.push(String(q))
+ *   return Promise.resolve(
+ *     String(q).startsWith('.entity.eid=')
+ *       ? [{ entity: { eid: 'c' }, catalog_moved: { mark: 'm' } }]
+ *       : [],
+ *   )
+ * }
+ * let stamp = '["m",[]]'
  * let kept = { get: () => Promise.resolve({ stamp, rows: [] }), put() {} }
  * assertEquals(await catalogHeld(kept)(read), [])
- * assertEquals(asked.length, 3, 'the stamp alone')
+ * assertEquals(asked.length, 2, 'the stamp alone')
  * ```
  */
 export let catalogHeld = (
@@ -559,7 +586,7 @@ export let catalogHeld = (
     return held.rows
   }
   return async (read: Read): Promise<Marked[]> => {
-    let stamping = Promise.all(STAMP.map((q) => read(q))).then(JSON.stringify)
+    let stamping = stampOf(read)
     if (held) {
       let stamp = await stamping
       return held.stamp == stamp ? held.rows : await whole(read, stamp)

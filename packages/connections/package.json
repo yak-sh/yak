@@ -73,6 +73,7 @@
     "./vault": "./vault.ts",
     "./served": "./served.ts",
     "./*.css": "./*.css",
+    "./vocab/catalog.vocab.json": "./vocab/catalog.vocab.json",
     "./vocab/connection-binding.vocab.json": "./vocab/connection-binding.vocab.json",
     "./vocab/gmail-mailbox.vocab.json": "./vocab/gmail-mailbox.vocab.json",
     "./vocab/needs.vocab.json": "./vocab/needs.vocab.json",

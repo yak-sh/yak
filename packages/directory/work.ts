@@ -4,6 +4,7 @@
 // seeds are ./schedules.ts.
 import { issuingInvoices } from '@yaks/billing/plan-invoice'
 import { rewarding } from '@yaks/billing/referral-reward'
+import { catalogMove } from '@yaks/connections/graph'
 import { CLEAR_FACE_TEMPLATES } from '@yaks/dashboard/space-pages'
 import type { Door } from '@yaks/durable-object/door'
 import type { Handler, Handlers } from '@yaks/effects'
@@ -230,6 +231,8 @@ export let directoryWork = (host: WorkHost): Handlers => {
       await seeded(host.graph, schedules, now)
       let [wrap] = await host.graph.read(line`.entity.eid=${ROW} ?wake`)
       await host.graph.apply([...forward(wrap, now), toolkit(now)])
+      // The mark is the host's alone to write, so it is a trusted write.
+      await host.graph.apply([catalogMove()], { trusted: true })
     },
     remind_gallery: async () => {
       await host.remindGallery(dir())
