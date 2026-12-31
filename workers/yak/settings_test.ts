@@ -111,7 +111,6 @@ let operator = `<html><body>${
       at: '/manage/ada/operator',
       connections: '/manage/ada/connections',
       operator: 'Elihu',
-      pa: true,
       beyond: [],
       address: 'ada@yaks.app',
       offer: offered(() => false, {}),

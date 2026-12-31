@@ -36,8 +36,9 @@ test('Operator preferences open while the persona settings read waits', async ()
     let response = await page
     assertEquals(response.status, 200)
     let html = await response.text()
-    assertStringIncludes(html, 'id="alerts"')
-    assertStringIncludes(html, 'id="texts"')
+    for (let id of ['name', 'voice', 'alerts', 'texts']) {
+      assertStringIncludes(html, `id="${id}"`)
+    }
     assertStringIncludes(html, '?settings=full')
   } finally {
     release.resolve()

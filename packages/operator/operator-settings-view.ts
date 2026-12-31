@@ -30,7 +30,6 @@ import { CONSENT } from '@yaks/identity/consent'
 import { chatPath, enabling } from '@yaks/platform/routes'
 import { operatorSections, said } from '@yaks/dashboard/page-parts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
-import { Loading } from '@yaks/ui/Loading'
 import type { Alerting, ReadSettings, Texting } from './operator-settings.ts'
 
 /** A space the Operator also works in, and the role it has there. */
@@ -47,10 +46,8 @@ export type OperatorView = {
   at: string
   connections: string
   operator: string
-  pa: boolean
   beyond: Elsewhere[]
   address: string
-  sub?: string | null
   from?: string
   call?: string
   offer?: Offer
@@ -59,6 +56,11 @@ export type OperatorView = {
   languages?: string[]
   key: string | null
   chats: ChatOffer[]
+  /** a code was texted to a number this page agreed to, and waits to be
+   * entered */
+  coded?: boolean
+  /** the voice picked when the page opened, which stays in the short list */
+  listed?: string
 }
 
 /** The rows the page is drawn from. */
@@ -93,9 +95,8 @@ let setting = (
 
 /** Where else the Operator works and what it may do there, one sentence for
  * all of it: the spaces it changes things in, then those it only looks at.
- * Each space's owner sets that on its People page; on a person's own space
- * (`pa`) it follows their role in each. */
-export let elsewhere = (beyond: Elsewhere[], pa: boolean): ReactNode | null => {
+ * Each space's owner sets that on its People page. */
+export let elsewhere = (beyond: Elsewhere[]): ReactNode | null => {
   if (!beyond.length) return null
   let named = (rs: Elsewhere[]) =>
     rs.length
@@ -122,9 +123,6 @@ export let elsewhere = (beyond: Elsewhere[], pa: boolean): ReactNode | null => {
       : changes
       ? ['The Operator can also make changes in ', changes, '.']
       : ['The Operator can also read ', looks, ' with viewer access.'],
-    pa
-      ? null
-      : ' Space owners set Operator access on the People page of each space.',
   )
 }
 
@@ -138,56 +136,62 @@ let about = (view: OperatorView, operator: string) =>
       null,
       `${operator} is this space’s Operator. Ask ${operator} for a change in your apps, or send a PDF or a photo. Your space's plan covers its work.`,
     ),
-    view.pa
-      ? h(
-        'p',
-        null,
-        'This is your own space, so its Operator can also work in your other spaces, with your role in each.',
-      )
-      : null,
-    elsewhere(view.beyond, view.pa),
+    elsewhere(view.beyond),
     h(
       'p',
       null,
-      `You can also email ${operator} from any mail app: write to `,
+      `Email ${operator} at `,
       h('a', { href: `mailto:${view.address}` }, view.address),
-      view.sub
-        ? ` (or any other name at ${view.sub} that is not an app's, such as clerk@${view.sub})`
-        : '',
-      ` with what you want changed, and attach a PDF or a photo if you have one. Send it from the email address you sign in with; ${operator} answers by email.`,
+      '.',
     ),
   )
 
-// The voice card's choices, the ones picked now being the settings', where
-// offered: a voice the platform's model cannot speak in is not, and the one
-// it gave way to is picked. Nobody having picked one, a voice in their
-// language is, as their calls speak in. The voices in the person's language
-// are listed; the rest fold under "Other languages", grouped by language. The
-// one picked is always listed, so a save never changes it unasked.
-let voiceOffer = (
+// How many voices are listed before "More voices".
+let FEW = 5
+
+/** The voice picked now: the settings', where offered. A voice the platform's
+ * model cannot speak in is not, and the one it gave way to is picked. Nobody
+ * having picked one, a voice in their language is, as their calls speak in. */
+export let pickedVoice = (
   offer: Offer,
   s: ReadSettings,
   languages: readonly string[] = [],
-): Offer => {
+): string => {
   let now = offer.voices.find((v) => v.id == offer.setup.voice)
-  let picked = offer.voices.some((v) => v.id == s.voice)
+  return offer.voices.some((v) => v.id == s.voice)
     ? s.voice!
     : now && !s.voice
     ? inTheirLanguage(offer.voices, now, languages).id
     : offer.setup.voice
-  let ours = new Set(inLanguage(offer.voices, languages).map((v) => v.id))
-  let rest = offer.voices.filter((v) => !ours.has(v.id) && v.id != picked)
+}
+
+// The voice card's choices: the first few voices in the person's language and
+// the one `listed`, then the rest of their language, then the others grouped
+// by language. Until the settings are in, none is shown as picked.
+let voiceOffer = (
+  offer: Offer,
+  s: ReadSettings | undefined,
+  languages: readonly string[] = [],
+  listed?: string,
+): Offer => {
+  let picked = s ? pickedVoice(offer, s, languages) : ''
+  let first = listed ?? picked
+  let ours = byLanguage(inLanguage(offer.voices, languages), languages)
+  let few = ours.slice(0, FEW)
+  let short = (v: Offer['voices'][number]) => few.includes(v) || v.id == first
+  let rest = offer.voices.filter((v) => !ours.includes(v) && !short(v))
   return {
     ...offer,
-    voices: byLanguage(
-      offer.voices.filter((v) => !rest.includes(v)),
-      languages,
-    ),
+    voices: byLanguage(offer.voices.filter(short), languages),
+    more: ours.filter((v) => !short(v)),
     others: byLanguageTag(rest).map(([language, voices]) => ({
       language,
       voices,
     })),
-    setup: { voice: picked, pace: s.voice_speed ?? offer.setup.pace },
+    setup: {
+      voice: picked,
+      pace: s ? s.voice_speed ?? offer.setup.pace : '',
+    },
   }
 }
 
@@ -207,35 +211,28 @@ export let operatorSettingsView = (
   let operator = settings?.name || view.operator
   let offer = settings?.offer ?? view.offer
   let { at } = view
+  let voices = offer && h(VoiceCard, {
+    name: operator,
+    offer: voiceOffer(offer, settings, view.languages, view.listed),
+    sample: (id) => `${at}?sample=${id}`,
+  })
   return h(
     Fragment,
     null,
     h(ErrorNotice, { 'data-operator-status': '' }),
     about(view, operator),
-    settings
-      ? setting(at, operatorSections.name.id, h(NameCard, { name: operator }))
-      : h(
-        Fragment,
-        null,
-        h(Loading, { state: 'conversation' }, 'Loading name and voice…'),
-        h(
-          'noscript',
-          null,
-          h(
-            'a',
-            { href: `${at}?settings=full` },
-            'Open name and voice settings',
-          ),
-        ),
-      ),
-    settings && offer && setting(
+    setting(at, operatorSections.name.id, h(NameCard, { name: operator })),
+    settings ? null : h(
+      'noscript',
+      null,
+      h('a', { href: `${at}?settings=full` }, 'Open name and voice settings'),
+    ),
+    voices && setting(
       at,
       operatorSections.voice.id,
-      h(VoiceCard, {
-        name: operator,
-        offer: voiceOffer(offer, settings, view.languages),
-        sample: (id) => `${at}?sample=${id}`,
-      }),
+      // Its own element, so the fields are drawn anew once the settings are in
+      // and the Save bar takes the voice picked as saved, not as a change.
+      settings ? voices : h('div', { 'data-key': 'voices-waiting' }, voices),
       said('', false, 'reserved'),
     ),
     setting(
@@ -265,6 +262,7 @@ export let operatorSettingsView = (
           texting: rows.texting,
           from: view.from,
           call: view.call,
+          coded: view.coded,
         },
         ...said('', false, 'reserved'),
       ),

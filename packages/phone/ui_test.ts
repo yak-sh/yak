@@ -57,6 +57,13 @@ test('a number agreed to changes behind a button, beside Stop texts; without one
   equal(shown(fresh), true)
   equal(
     [...fresh.querySelectorAll('input')].map((i) => i.getAttribute('name')),
-    ['number', 'agreed', 'code'],
+    ['number', 'agreed'],
   )
+})
+
+test('once a code was texted the card asks for it, with the number still showing', () => {
+  for (let at of [card({ coded: true }), card({ texting, coded: true })]) {
+    let code = at.querySelector('#texts-code')
+    equal([!!code, !!code?.closest('[hidden]')], [true, false])
+  }
 })

@@ -15,7 +15,8 @@ export let shown = (number: string): string =>
 
 /** What the texts card shows: who answers at the numbers (`who`), the number
  * texts come `from` and the one that answers a `call`, the number the person
- * agreed to texts at and when, and the words they agree to (`consent`).
+ * agreed to texts at and when, the words they agree to (`consent`), and
+ * whether a code was texted to a new number (`coded`), which asks for it.
  * `children` go last on the card. */
 export type Texts = {
   title: string
@@ -25,12 +26,13 @@ export type Texts = {
   texting?: { number: string; at: string } | null
   from?: string
   call?: string
+  coded?: boolean
   children?: ReactNode
 }
 
-// The number to text, the words agreed to with it, and the code that proves
-// the number is theirs.
-let agreeing = (label: string, consent: ReactNode) => [
+// The number to text, the words agreed to with it, and, once one was texted,
+// the code that proves the number is theirs.
+let agreeing = (label: string, consent: ReactNode, coded?: boolean) => [
   h(
     Form.Field,
     { key: 'number' },
@@ -50,29 +52,26 @@ let agreeing = (label: string, consent: ReactNode) => [
     h(Check.Input, { type: 'checkbox', name: 'agreed', value: 'yes' }),
     h('span', null, consent),
   ),
-  h(
-    Form.Field,
-    { key: 'code' },
-    h(Form.Label, { htmlFor: 'texts-code' }, 'Verification code'),
-    h(Field, {
-      id: 'texts-code',
-      placeholder: '6 digits from your text',
-      name: 'code',
-      inputmode: 'numeric',
-      autocomplete: 'one-time-code',
-      pattern: '[0-9]{6}',
-      maxlength: 6,
-    }),
-  ),
-  h(
-    'p',
-    { key: 'how' },
-    'Save to receive a code, then enter it and save again to confirm a new number.',
-  ),
+  coded
+    ? h(
+      Form.Field,
+      { key: 'code' },
+      h(Form.Label, { htmlFor: 'texts-code' }, 'Verification code'),
+      h(Field, {
+        id: 'texts-code',
+        placeholder: '6 digits from your text',
+        name: 'code',
+        inputmode: 'numeric',
+        autocomplete: 'one-time-code',
+        pattern: '[0-9]{6}',
+        maxlength: 6,
+      }),
+    )
+    : null,
 ]
 
 // These actions share one row that wraps on a narrow card.
-let actions = () =>
+let actions = (changing?: boolean) =>
   h(
     Card.Actions,
     null,
@@ -81,7 +80,8 @@ let actions = () =>
       {
         type: 'button',
         className: 'DisclosureMark',
-        'aria-expanded': 'false',
+        'aria-expanded': String(!!changing),
+        hidden: !!changing,
         'aria-controls': 'texts-change',
         'data-reveal': '',
       },
@@ -114,11 +114,12 @@ let numbers = ({ from, call, texting, who }: Texts) =>
   )
 
 /** Where a person agrees to texts, changes their number or stops texts. It
- * holds the fields `number`, `agreed` and `code`; `[data-reveal]` opens them
- * for someone who already agreed, and `[data-stop-texts]` stops texts, both
- * for the page's script. */
+ * holds the fields `number` and `agreed`, and `code` once one was texted;
+ * `[data-reveal]` opens them for someone who already agreed, and
+ * `[data-stop-texts]` stops texts, both for the page's script. */
 export let TextsCard = (texts: Texts): JSX.Element => {
-  let { title, about, who, consent, texting, from, call, children } = texts
+  let { title, about, who, consent, texting, from, call, coded, children } =
+    texts
   return h(
     Card,
     { title },
@@ -141,11 +142,11 @@ export let TextsCard = (texts: Texts): JSX.Element => {
     texting
       ? h(
         Form,
-        { as: 'div', id: 'texts-change', hidden: true },
-        agreeing('Change your mobile number', consent),
+        { as: 'div', id: 'texts-change', hidden: !coded },
+        agreeing('Change your mobile number', consent, coded),
       )
-      : agreeing('Mobile number', consent),
-    texting ? actions() : null,
+      : agreeing('Mobile number', consent, coded),
+    texting ? actions(coded) : null,
     children,
   )
 }

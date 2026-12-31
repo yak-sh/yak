@@ -4,7 +4,7 @@ import type { Who } from '@yaks/platform/caller'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Directory } from '@yaks/platform/directory-client'
 import { walkTo } from '@yaks/directory/directory'
-import { type Host, mailFrom, subdomainMail } from '@yaks/platform/host'
+import { type Host, mailFrom } from '@yaks/platform/host'
 import { ALERTING, TEXTING } from '@yaks/platform/names'
 import { managePath } from '@yaks/platform/routes'
 import type { Offer } from '@yaks/chat/places'
@@ -16,6 +16,9 @@ import { createElement as h } from 'react'
 import type { AlertsEnv } from './operator-alerting.ts'
 import { pushKey } from './chat-page.ts'
 import { reachOf } from './operator-beyond.ts'
+import type { Reads } from '@yaks/persona'
+import { BASE } from '@yaks/model/app-models'
+import { speechFrom } from '@yaks/speech'
 import {
   alertingOf,
   type ReadSettings,
@@ -34,6 +37,8 @@ export type SettingsHost<E> = {
   settings: (env: E, space: Space, who: Who) => Promise<Space>
   /** those settings, and the choices they can be changed to */
   choices: (env: E, space: Space) => Promise<ReadSettings>
+  /** the directory's personas, as a turn reads the platform's base */
+  bases: (env: E) => Promise<Reads>
   rows: PersonRows<E>
   /** the number texts come from, the platform's where none is chosen */
   phone: (
@@ -42,6 +47,19 @@ export type SettingsHost<E> = {
   ) => Promise<{ number?: string; calling?: boolean } | undefined>
   /** the chat platforms the space may be added to, or is on */
   chats: (env: E, dir: Directory, space: Space) => Promise<Offer[]>
+}
+
+// The voices the page offers, read without the space's own persona: which the
+// platform's model speaks in is its base persona's to say, in the directory.
+// Where that cannot be read, they come with the settings.
+let offerOf = async <E>(host: SettingsHost<E>, env: E, space: Space) => {
+  try {
+    let [base] = await (await host.bases(env)).get([BASE])
+    let voice_model = speechFrom(base).model ?? null
+    return (await host.choices(env, { ...space, voice_model })).offer
+  } catch (e) {
+    caught(e, { request: 'operator settings voices' })
+  }
 }
 
 /** An Operator's settings, as markup. */
@@ -77,7 +95,8 @@ async (
   let [
     { operatorSettingsView },
     settings,
-    { pa, beyond },
+    offer,
+    { beyond },
     phone,
     platform,
     alerting,
@@ -87,6 +106,7 @@ async (
   ] = await Promise.all([
     import('./operator-settings-view.ts'),
     full ? host.settings(env, seen, who) : undefined,
+    full ? undefined : offerOf(host, env, seen),
     reachOf(dir, walkTo(seen.slug, seen.eid), person),
     host.phone(env, seen.sender),
     host.phone(env),
@@ -119,14 +139,13 @@ async (
     languages,
     connections: managePath('connections', seen.slug),
     operator: space.operator,
-    pa,
+    offer,
     beyond: beyond.map((r) => ({
       slug: r.space.slug,
       title: r.space.title,
       role: r.role,
     })),
     address: mailFrom(space.slug, null, env),
-    sub: subdomainMail(env, space),
     from: phone?.number,
     call: platform?.calling ? platform.number : undefined,
     key: pushKey(env),

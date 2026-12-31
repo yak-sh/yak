@@ -291,21 +291,10 @@ test('the same intake recovers a recorded interrupted effect after reopening its
 })
 
 let html = await operatorBody(f.env, f.space, f.held)
-let seatDir = directoryOf(f.env.STORE)
-let [seat] = await seatDir.seats(f.held.person, 'owner')
-await seatDir.apply({
-  entities: [{ entity: { eid: seat.seat }, member: { own: true } }],
-}, { 'x-yak-person': f.held.person, 'x-yak-role': 'owner' })
-let ownHtml = await operatorBody(f.env, f.space, f.held)
-test("the operator page on a person's own space says it works in their other spaces", () => {
-  assertEquals(html.includes('your other spaces'), false)
-  assertStringIncludes(ownHtml, 'your other spaces')
-})
 test('the operator page says once where else it works and what it may do there', () => {
   let said = (...roles: Role[]) => {
     let line = elsewhere(
       roles.map((role, i) => ({ role, slug: `s${i}`, title: `S${i}` })),
-      true,
     )
     return line
       ? parseHTML(renderToString(line)).document.querySelector('p')

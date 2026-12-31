@@ -70,7 +70,6 @@ test('directory preferences can be saved before the persona answers', async () =
     view: operatorView({ offer: undefined }),
     rows: operatorRows({ settings: undefined }),
   })
-  equal(root.querySelector('form#name'), null)
   equal(root.querySelector('form#voice'), null)
   await save('alerts', { channel: 'email' })
   equal(wrote(g), [[{
@@ -206,6 +205,43 @@ test('Settings explains how iPhone browser users can enable notifications', asyn
     ),
     true,
   )
+})
+
+test('this browser is spoken of only while Browser notification is chosen', async () => {
+  let { root } = bound({
+    view: operatorView({ key: 'vapid' }),
+    inspect: () => Promise.resolve({ state: 'blocked' } as Device),
+  })
+  await Promise.resolve()
+  let box = root.querySelector<HTMLElement>('[data-push-device]')!
+  let push = root.querySelector<HTMLInputElement>('[name=channel][value=push]')!
+  let turn = (on: boolean) => {
+    push.checked = on
+    push.dispatchEvent(
+      new root.ownerDocument.defaultView!.Event('change', { bubbles: true }),
+    )
+    return box.hidden
+  }
+  equal([box.hidden, turn(true), turn(false)], [true, false, true])
+})
+
+test('the code is asked for once one was texted, and no more once it is taken', async () => {
+  let answer = (b: Bundle[]) =>
+    (b[0].agreeTexts as { code: string }).code ? ok(b) : Promise.reject(
+      new WriteRefused(b, {
+        error: 'arguments',
+        message: 'We texted a six-digit code.',
+        ask: 'code',
+      }),
+    )
+  let { root, save } = bound({ answer })
+  let asked = () => !!root.querySelector('#texts-code')
+  equal(asked(), false)
+  let fields = { number: '269-555-0199', agreed: 'yes' }
+  let said = await save('texts', fields).catch((e) => e.message)
+  equal([said, asked()], ['We texted a six-digit code.', true])
+  await save('texts', { ...fields, code: '123456' })
+  equal(asked(), false)
 })
 
 test('a number is agreed to in the space, and Stop texts stops them', async () => {

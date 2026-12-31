@@ -16,5 +16,21 @@ export let choicesFor = async (
     await speechKeyed(env),
     space,
   )
-  return { ...wearing(space), offer: { setup: { voice, pace }, voices, paces } }
+  return {
+    ...wearing(space),
+    offer: {
+      setup: { voice, pace },
+      // Only what the card draws: a voice here holds its provider's whole
+      // record, every other voice of it included.
+      voices: voices.map(({ id, name, about, language, sounds, like }) => ({
+        id,
+        name,
+        about,
+        ...language ? { language } : {},
+        ...sounds ? { sounds } : {},
+        ...like ? { like } : {},
+      })),
+      paces,
+    },
+  }
 }

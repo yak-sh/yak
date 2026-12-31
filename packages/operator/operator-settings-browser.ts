@@ -19,7 +19,7 @@
 import { inPage } from '@yaks/ui/in-page'
 import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
-import type { Client } from '@yaks/client'
+import { type Client, WriteRefused } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { showError } from '@yaks/ui/ErrorNotice'
@@ -52,13 +52,19 @@ import {
   type OperatorRows,
   operatorSettingsView,
   type OperatorView,
+  pickedVoice,
 } from './operator-settings-view.ts'
 
 /** The Operator settings view. */
 export let VIEW = '[data-view="operator-settings"]'
 
-// The rows the page carried for its first paint stay as they are.
-let KEPT = { leave: (n: Node) => (n as Element).localName == 'script' }
+// The rows the page carried for its first paint stay as they are, and so does
+// a fold the person opened.
+let KEPT = {
+  leave: (n: Node) => (n as Element).localName == 'script',
+  keeps: (e: Element, name: string) =>
+    e.localName == 'details' && name == 'open',
+}
 
 /** The rows `root` is drawn from, once each is in. */
 export type Held = {
@@ -168,16 +174,29 @@ export let bindSettings = (
     name: (body) => write([setting(body)], lost),
     voice: (body) => write([setting(body)], lost),
     alerts: (body) => saveAlerts(String(body.get('channel') ?? '')),
-    texts: (body) =>
-      write([{
-        entity: { eid: mint() },
-        agreeTexts: {
-          space,
-          number: String(body.get('number') ?? ''),
-          agreed: body.get('agreed') == 'yes',
-          code: String(body.get('code') ?? '').trim(),
-        },
-      }], lost),
+    texts: async (body) => {
+      try {
+        await graph.mutate([{
+          entity: { eid: mint() },
+          agreeTexts: {
+            space,
+            number: String(body.get('number') ?? ''),
+            agreed: body.get('agreed') == 'yes',
+            code: String(body.get('code') ?? '').trim(),
+          },
+        }])
+      } catch (error) {
+        // A code was texted: the field for it is drawn.
+        if (error instanceof WriteRefused && error.refusal.ask == 'code') {
+          view = { ...view, coded: true }
+          draw()
+        }
+        throw new CallError('arguments', actionFailure(error, lost))
+      }
+      view = { ...view, coded: false }
+      draw()
+      return undefined
+    },
   }
   let here: Device | undefined
   let working = false, stopped = false, problem = '', reading = 0
@@ -201,7 +220,10 @@ export let bindSettings = (
     button.textContent = on && kept()?.channel == 'push'
       ? 'Reconnect notifications'
       : 'Turn on notifications'
-    box.hidden = false
+    // Said only of the way chosen, saved or not yet.
+    box.hidden = !root.querySelector<HTMLInputElement>(
+      '#alerts [name=channel][value=push]',
+    )?.checked
     showError(box, problem)
   }
   let readPush = async () => {
@@ -239,6 +261,13 @@ export let bindSettings = (
     await readPush()
   }
   let draw = () => {
+    let settings = settingsOf(watches.settings.value)
+    let offer = settings?.offer ?? view.offer
+    // Where the voice picked is listed stays put while the page is open, so
+    // picking another moves nothing under the pointer.
+    if (settings && offer && !view.listed) {
+      view = { ...view, listed: pickedVoice(offer, settings, view.languages) }
+    }
     drawSettings(root, view, {
       settings: watches.settings.value,
       alerting: watches.alerting.value,
@@ -337,6 +366,7 @@ export let bindSettings = (
   // A voice or a speed is saved as it is picked, as the page's other choices
   // are: its form's submit is the Save bar's save.
   let pick = (e: Event) => {
+    drawPush()
     let form = (e.target as Element).closest('form#voice')
     form?.dispatchEvent(
       new form.ownerDocument.defaultView!.Event('submit', {

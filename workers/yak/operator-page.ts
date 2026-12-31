@@ -83,6 +83,13 @@ export let operatorBody = settingsBody<Env>({
   directory: (env) => directoryOf(env.STORE),
   settings: (...asked) => settingsAt(...asked),
   choices: (...asked) => choicesFor(...asked),
+  bases: async (env) => {
+    let [{ heldBases }, { meta }] = await Promise.all([
+      import('@yaks/operator/operator-persona'),
+      import('./speaks.ts'),
+    ])
+    return heldBases(meta(env), env.CLOCK)
+  },
   rows: reads.rows,
   phone: (...asked) => phoneAddress(...asked),
   chats: async (env, dir, space) => {

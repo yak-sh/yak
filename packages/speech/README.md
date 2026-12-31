@@ -677,8 +677,9 @@ equal(speechFrom(own, base), { voice: 'ash', pace: 'brisk' })
 `@yaks/speech/ui` draws two cards of [@yaks/ui](../ui/README.md)'s parts.
 `VoiceCard` is where a persona's people pick how it sounds. Its host says what
 is offered (`Offer`): the voice picked now and each voice it may pick, with what
-it is like, and the paces, each list holding the one picked. `sample(id)` is
-where a voice's sample plays from. It posts `voice` and `voice_speed`.
+it is like, and the paces, each list holding the one picked. Voices in `more`,
+and those of other languages in `others`, fold under "More voices". `sample(id)`
+is where a voice's sample plays from. It posts `voice` and `voice_speed`.
 `CallsCard` is where the host's admin picks how every persona's calls are
 answered (`Calls`): the ways to answer, who takes a hard request, and the models
 that say answers where a provider has several, each named by its id over what

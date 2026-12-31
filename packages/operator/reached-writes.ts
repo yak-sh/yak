@@ -84,7 +84,12 @@ async (
         agreed,
         code,
       )
-      if (proof) throw new CallError('arguments', proof.message)
+      if (proof) {
+        // The page shows the field for the code just texted.
+        let coded = new CallError('arguments', proof.message)
+        coded.ask = 'code'
+        throw coded
+      }
       moved.add(TEXTING).add(ALERTING)
       answered.push(b)
     }

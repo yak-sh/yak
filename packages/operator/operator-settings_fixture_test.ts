@@ -35,7 +35,6 @@ export let operatorView = (over: Partial<OperatorView> = {}): OperatorView => ({
   at: AT,
   connections: '/manage/ada/connections',
   operator: 'Elihu',
-  pa: true,
   beyond: [],
   address: 'ada@yaks.app',
   offer: {

@@ -47,6 +47,31 @@ test('the Operator goes by the name its settings hold, and its voice card plays 
   equal(unnamed.textContent!.includes('Elihu is this space’s Operator.'), true)
 })
 
+test('a few voices are listed with the one picked, and the rest are folded', () => {
+  let voices = [...'abcdefgh'].map((id) => ({ id, name: id, about: '' }))
+  let offer = {
+    setup: { voice: 'a', pace: 'calm' },
+    voices,
+    paces: [{ id: 'calm', name: 'Calm', about: '' }],
+  }
+  let split = (at: HTMLElement) => {
+    let all = [...at.querySelectorAll('[name=voice]')]
+    let ids = (folded: boolean) =>
+      all.filter((i) => !!i.closest('details') == folded)
+        .map((i) => i.getAttribute('value')).join('')
+    return [ids(false), ids(true)]
+  }
+  let rows = operatorRows({ settings: { name: 'Elihu', voice: 'h' } })
+  equal(split(page(operatorView({ offer }), rows)), ['abcdeh', 'fg'])
+})
+
+test('the name and voices are drawn before the settings are in, none picked', () => {
+  let at = page(operatorView(), operatorRows({ settings: undefined }))
+  equal(at.querySelector('#name [name=name]')?.getAttribute('value'), 'Elihu')
+  equal(at.querySelectorAll('#voice [name=voice]').length, 2)
+  equal(at.querySelector('#voice [checked]'), null)
+})
+
 test("the alerts card is drawn from the person's rows and the page's key", () => {
   let at = page(
     operatorView({ key: 'vapid' }),

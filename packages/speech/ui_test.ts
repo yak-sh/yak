@@ -64,6 +64,27 @@ test('the voice card offers its voices in order, the one picked checked', () => 
   equal(picked('voice_speed'), 'brisk')
 })
 
+test('the rest of the voices and other languages fold under More voices', () => {
+  let voice = (id: string) => ({ id, name: id, about: '' })
+  let { document } = parseHTML(renderToString(h(VoiceCard, {
+    name: 'Elihu',
+    offer: {
+      ...offer,
+      more: [voice('sage')],
+      others: [{ language: 'es', voices: [voice('lino')] }],
+    },
+    sample: (id) => id,
+  })))
+  let [fold] = document.querySelectorAll('details')
+  equal(fold.querySelector('summary')!.textContent, 'More voices')
+  equal(
+    [...fold.querySelectorAll('[name=voice]')].map((i) =>
+      i.getAttribute('value')
+    ),
+    ['sage', 'lino'],
+  )
+})
+
 test('the calls card names each way, backend and speaker by its id, over what it means', () => {
   equal(names('voice_model'), ['talky', 'quick'])
   equal(names('voice_backend'), ['operator', 'big'])

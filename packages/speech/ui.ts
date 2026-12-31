@@ -27,7 +27,9 @@ export type Backend = { id: string; about: string }
 export type Offer = {
   setup: { voice: string; pace: string }
   voices: Offered[]
-  /** the voices of other languages, folded under one line, by language tag
+  /** the rest of the voices, folded under "More voices" */
+  more?: Offered[]
+  /** the voices of other languages, folded after those, by language tag
    * (`''` for the multilingual) */
   others?: { language: string; voices: Offered[] }[]
   paces: Choice[]
@@ -97,7 +99,7 @@ let voiceRow = (
 ) =>
   h(
     Rows.Item,
-    null,
+    { key: v.id, 'data-key': v.id },
     h(
       Rows.Main,
       null,
@@ -129,11 +131,11 @@ let languageName = (tag: string) =>
     : 'Multilingual'
 
 /** Where the people of `name` pick its voice from those offered, each played
- * from `sample(id)`, the voices of other languages folded under one line, and
- * how fast it speaks folded under another. It posts `voice` and
- * `voice_speed`. */
+ * from `sample(id)`, the rest and those of other languages folded under "More
+ * voices", and how fast it speaks folded under another line. It posts `voice`
+ * and `voice_speed`. */
 export let VoiceCard = (
-  { name, offer: { setup, voices, others = [], paces }, sample }: {
+  { name, offer: { setup, voices, more = [], others = [], paces }, sample }: {
     name: string
     offer: Offer
     sample: (voice: string) => string
@@ -147,14 +149,17 @@ export let VoiceCard = (
         `How ${name} sounds when you call. Play a few voices and pick one.`,
     },
     h(Rows, null, voices.map((v) => voiceRow(v, setup.voice, sample))),
-    others.length
+    more.length || others.length
       ? h(
         More,
         null,
-        h(More.Summary, null, 'Other languages'),
+        h(More.Summary, null, 'More voices'),
         h(
           More.Body,
           null,
+          more.length
+            ? h(Rows, null, more.map((v) => voiceRow(v, setup.voice, sample)))
+            : null,
           others.map(({ language, voices }) =>
             h(
               'div',
