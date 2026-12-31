@@ -570,6 +570,9 @@ let heldHerd = (land: string) => {
 // A land's herd, if this page has worked it out.
 let held = (land: string): Herd | null => heldHerd(land)?.herd ?? null
 
+// Read the route already prepared by nearby herding; never start land work.
+export let readyHerd = held
+
 /** A land's herd, worked out at once if it has not been. */
 export let herdOf = (land: string): Herd | null => {
   let { nodes, key } = fishOf(land)

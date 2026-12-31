@@ -51,7 +51,7 @@ import { glyphText } from './glyphs.ts'
 import { sunAt } from './day.ts'
 import { shoalAt } from './herd.ts'
 import { tracks } from './tracks.ts'
-import { visitOf } from './visit.ts'
+import { type Visit, visitOf } from './visit.ts'
 import {
   capacity,
   marked,
@@ -596,6 +596,7 @@ let dress = () => {
 }
 
 // Play a hero at their saved position, or a new one at Mossvale's fire.
+let reedVisit: Visit['reeds']
 let begin = async (
   eid: string,
   stored: Place | null = null,
@@ -609,6 +610,7 @@ let begin = async (
     await Promise.all([net.settle(), stylesReady])
     let visit = visitOf(new URL(location.href), net.now())
     if (visit) net.visit(visit.at)
+    reedVisit = visit?.reeds
     let place = visit?.place ?? stored
     if (place) g.resume(place)
     stage.prepare(eid, lookOf(eid), g.sheet())
@@ -1350,7 +1352,10 @@ let loop = frameLoop((t, dt, elapsed) => {
     if (f && firstPaint && openingVillagers < 6) openingVillagers++
     if (openingVillagers == 6) openingVillagers = Infinity
     last = f
-    if (f && trial) drawTrial(f, dt)
+    if (f && trial) {
+      w.reeds(Infinity, Infinity, f.now, false, dt)
+      drawTrial(f, dt)
+    }
     else if (f) {
       if (!firstFrame) {
         firstFrame = true
@@ -1403,6 +1408,8 @@ let loop = frameLoop((t, dt, elapsed) => {
         sunAt(net.now() / 1000),
       )
       prints.tick(f.body.x, f.body.z, net.now())
+      w.reeds(f.body.x, f.body.z, f.now,
+        reedVisit === 'clear' || (!reedVisit && !!f.reedLamps), dt)
       folk.tick(f)
       let found = camp.tick(f)
       explored.tick(f)

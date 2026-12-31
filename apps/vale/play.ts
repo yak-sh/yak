@@ -105,7 +105,9 @@ import {
   wornOf,
 } from './gear.ts'
 import { herding } from './herd.ts'
-import { homesNear } from './homes.ts'
+import { homesNear, homesOf } from './homes.ts'
+import { nearReeds, REEDMARSH } from './reed-lamps.ts'
+import { reedClear, reedPack } from './rules.ts'
 import { formingNear, lendFigures, spawnedNear } from './spawn.ts'
 import { publish, pulses, replay } from './combat.ts'
 import type { Intent } from './input.ts'
@@ -348,6 +350,7 @@ export type Giver = {
 }
 
 export type Frame = {
+  reedLamps?: boolean
   /** the level whose region the hero is in */
   level: string
   body: Body
@@ -824,6 +827,8 @@ export let game = (
   }
 
   // Each creature's falls, from everyone's rows and mine still waiting.
+  let packHomes: ReturnType<typeof homesOf> | undefined
+  let pack: ReturnType<typeof reedPack> = []
   let fallsBy = () => {
     let by = new Map<string, { at: number }[]>()
     for (let b of net.falls()) {
@@ -2702,6 +2707,11 @@ export let game = (
       return {
         level,
         body,
+        reedLamps: !practice && nearReeds(body.x, body.z) && (() => {
+          const homes = homesOf(REEDMARSH)
+          if (homes !== packHomes) pack = reedPack(packHomes = homes)
+          return reedClear(pack, falls, now)
+        })(),
         vitals: vitalsNow,
         down,
         teleported,

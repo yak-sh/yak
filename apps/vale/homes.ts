@@ -81,6 +81,9 @@ export type Home = {
   eid: string
   /** the creature it is (beasts.ts) */
   beast: string
+  /** the named den and landmark for generated wildlife */
+  den?: string
+  atPlace?: string
   /** the level it belongs to */
   level: string
   /** where it wanders from, in world metres */
@@ -178,6 +181,8 @@ export let homesOf = (id: string): Home[] => {
         beast,
         level: id,
         home: [x, z],
+        den: den.eid,
+        atPlace: name,
         roam: den.roam,
         seed: hashOf(eid),
         respawn: den.respawn,

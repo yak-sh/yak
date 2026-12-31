@@ -5,7 +5,8 @@
 // `spot=shoal` starts at the running shoal instead, `spot=trail` on the tracks
 // between the road and the water, and `dry=1` finds a spell
 // nothing runs in. The released game's address never does this.
-import { seasonAt, SEASONS, spellAt, spellStart } from './day.ts'
+import { DAY, day, seasonAt, SEASONS, spellAt, spellStart } from './day.ts'
+import { FISH_DEPART, REEDMARSH } from './reed-lamps.ts'
 import { nodesOf } from './gather.ts'
 import { arrivesAt, groundOf, herdOf, wayTo } from './herd.ts'
 import { levelOf } from './levels.ts'
@@ -16,12 +17,26 @@ export type Visit = {
   place: { level: string; x: number; z: number }
   /** which way the camera looks */
   yaw: number
+  reeds?: 'active' | 'clear' | 'fishers'
 }
 
 /** The visit a page's address asks for, after `now` in ms, or null. */
 export let visitOf = (url: URL, now: number): Visit | null => {
   if (!url.pathname.includes('/~')) return null
   let ask = url.searchParams, season = ask.get('season')
+  const reeds = ask.get('reeds')
+  if (reeds === 'active' || reeds === 'clear' || reeds === 'fishers') {
+    const at = now + ((FISH_DEPART - day(now / 1000) + 1) % 1) * DAY * 1000
+    if (reeds === 'fishers') {
+      nodesOf(REEDMARSH)
+      const h = herdOf(REEDMARSH)
+      if (!h) return null
+      const [x,z] = h.behind, [tx,tz] = h.crossing
+      return { at: at + 3500, reeds, place: { level: REEDMARSH, x, z },
+        yaw: Math.atan2(x-tx, z-tz) }
+    }
+    return { at: at + 24000, reeds, place: { level: REEDMARSH, x: 381.5, z: 166.5 }, yaw: 1.57 }
+  }
   let level = ask.get('land') ?? 'mossvale'
   if (!SEASONS.some((s) => s == season) || !levelOf(level)) return null
   nodesOf(level)

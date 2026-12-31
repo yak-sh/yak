@@ -48,7 +48,9 @@ import { willowRow } from './willow-row.ts'
 import { willowBuildings } from './buildings/willow-scene.ts'
 import { CUED, type Mark, wholly } from './wayside.ts'
 import { vista } from './vista.ts'
-import { day } from './day.ts'
+import { day, sunAt } from './day.ts'
+import { BUILD, person } from './figures.ts'
+import { fishers, nearReeds, reedPosts } from './reed-lamps.ts'
 import { streamer } from '@yaks/voxel/stream'
 import {
   adoptProps,
@@ -92,6 +94,7 @@ export type World = {
   /** 0 at midnight, 0.5 at noon */
   day: number
   tick: (t: number, dt: number) => void
+  reeds: (x: number, z: number, now: number, clear: boolean, dt: number) => void
   /** keep the camera's (`from`) sight of the hero clear: standing at
    * `feet`, `tall` metres tall; and fade the roofs and upper floors over
    * them, and between them and the camera */
@@ -354,6 +357,18 @@ export let world = (
       return { lantern, halo: glow, box, sprite }
     })
   let lampBox = new THREE.BoxGeometry(1, 1, 1)
+  // The same small glow as the village lights, with physical, non-blocking
+  // posts. Only the nearest glow gets the world's one local point light.
+  let reedLights: { glows: Glow[]; lamps: Lamp[]; posts: THREE.InstancedMesh } | null = null
+  let reedActors: { figure: ReturnType<typeof person>; lamp: Lamp; light: Glow }[] = []
+  let localGlows: Glow[] = []
+  let reedNear = false
+  let reedGlow = (at: Vec, size: number): Glow => ({ at, size, color: 0xffac53 })
+  let brightness = (l: Lamp, power: number) => {
+    l.lantern.opacity = power * 0.98
+    l.halo.opacity = power * 0.72
+    l.box.visible = l.sprite.visible = power > 0.01
+  }
   // The doors of the buildings standing in a chunk.
   let doorsOf = (r: Render, ci: number, ck: number) =>
     r.hanging.hang(v.plant(ci, ck).flatMap((p) => buildingOf(v, p) ?? []))
@@ -579,6 +594,61 @@ export let world = (
       return chunks.chunks
     },
     props: () => props ??= [...chunks.drawn()].map((d) => d.props),
+    reeds: (x, z, now, clear, dt) => {
+      if (!nearReeds(x, z)) {
+        if (reedNear) {
+          if (reedLights) {
+            reedLights.posts.visible = false
+            for (let l of reedLights.lamps) brightness(l, 0)
+          }
+          for (let a of reedActors) { a.figure.root.visible = false; brightness(a.lamp, 0) }
+          localGlows.length = 0
+        }
+        reedNear = false
+        return
+      }
+      reedNear = true
+      if (!reedLights) {
+        let feet = reedPosts(v)
+        const glows = feet.map(([x, y, z]) => reedGlow([x, y + 1.26, z], 2.4))
+        const posts = new THREE.InstancedMesh(lampBox, new THREE.MeshLambertMaterial({ color: 0x47382b }), feet.length)
+        const matrix = new THREE.Matrix4()
+        feet.forEach(([x,y,z], i) => posts.setMatrixAt(i,
+          matrix.makeScale(0.12, 1.25, 0.12).setPosition(x,y+0.62,z)))
+        scene.add(posts)
+        const lamps = lampsOf(glows)
+        for (const lamp of lamps) lamp.box.scale.setScalar(0.2)
+        reedLights = { glows, lamps, posts }
+      }
+      reedLights.posts.visible = true
+      const power = clear ? 0.25 + 0.75 * (1 - sunAt(now / 1000)) : 0
+      for (const l of reedLights.lamps) brightness(l, power)
+      localGlows.length = 0
+      if (power) for (const glow of reedLights.glows) localGlows.push(glow)
+      const walk = fishers(v, now)
+      for (let i = 0; i < Math.max(walk.length, reedActors.length); i++) {
+        let a = reedActors[i], f = walk[i]
+        if (!f) { a.figure.root.visible = false; brightness(a.lamp, 0); continue }
+        if (!a) {
+          const figure = person(BUILD, { tint: i ? '#8d6947' : '#4b7167', hair: '#523323', skin: i ? '#b7774d' : '#96583d' })
+          const light = reedGlow([0, 0, 0], 2.7)
+          const [lamp] = lampsOf([light])
+          scene.add(figure.root)
+          reedActors[i] = a = { figure, lamp, light }
+        }
+        a.figure.root.visible = true
+        a.figure.root.position.set(f.x,f.y,f.z)
+        a.figure.root.rotation.y = f.yaw
+        a.figure.animate({ speed: f.walking ? 1.45 : 0, swing: -1, roll: -1,
+          down: false, air: false, hurt: 0, t: now / 1000 }, dt)
+        const p = a.light.at
+        p[0] = f.x + Math.cos(f.yaw)*0.66; p[1] = f.y + 1.47; p[2] = f.z - Math.sin(f.yaw)*0.66
+        a.lamp.box.position.set(...p); a.lamp.sprite.position.set(...p)
+        a.lamp.box.scale.setScalar(0.18)
+        brightness(a.lamp, 1)
+        localGlows.push(a.light)
+      }
+    },
     see: (from, feet, tall, dt = 1 / 60, foes = []) => {
       sight(ground, from, feet, tall, foes)
       sight(caveRoof, from, feet, tall, foes)
@@ -715,6 +785,10 @@ export let world = (
           let worth = 12 - Math.hypot(g.at[0] - focus.x, g.at[2] - focus.z)
           if (worth > score) score = worth, lit = g
         }
+      }
+      for (let g of localGlows) {
+        let worth = 12 - Math.hypot(g.at[0] - focus.x, g.at[2] - focus.z)
+        if (worth > score) score = worth, lit = g
       }
       nearby.intensity = lit
         ? (0.2 + dark * 0.8) * 5 * Math.min(1, Math.max(0, score / 4))
