@@ -1,5 +1,6 @@
 import { call, original } from '@yaks/outside'
 import { trashIfNotEmpty } from '@yaks/process/trash'
+import { applicationSlice, scope } from '@yaks/process/isolate'
 import { toBase64 } from '@yaks/fp'
 import { READS, standing } from '@yaks/anthropic/reads'
 import * as io from '@yaks/file/io'
@@ -613,8 +614,28 @@ type Child = Pick<
   | 'unref'
   | 'kill'
 >
-let spawn = (program: string, options: CommandOptions) =>
-  command(program, options).spawn()
+// In a systemd worker, charge the CLI to the application slice, not the
+// worker. A scope execs the command in place, preserving its pipes and PID.
+let spawn = (program: string, options: CommandOptions, unit?: string) => {
+  if (!unit) return command(program, options).spawn()
+  let [run, ...args] = scope(`yak-claude-${crypto.randomUUID()}`, [
+    `BindsTo=${unit}`,
+    `Before=${unit}`,
+    'MemoryMax=1G',
+    'OOMPolicy=kill',
+  ])
+  return command(run, {
+    ...options,
+    args: [
+      ...args,
+      `--slice=${applicationSlice}`,
+      '--expand-environment=no',
+      '--',
+      program,
+      ...options.args ?? [],
+    ],
+  }).spawn()
+}
 /** A started CLI process and its empty working directory. */
 type Proc = { child: Child; cwd: string; ended: boolean; capture?: string }
 
@@ -666,6 +687,11 @@ let start = async (opts: Options, req: Request) => {
           ? {
             HOME: opts.env?.('HOME') ?? '',
             PATH: opts.env?.('PATH') ?? '/usr/bin:/bin',
+            ...opts.env?.('YAK_CLAUDE_SCOPE_OWNER') && {
+              XDG_RUNTIME_DIR: opts.env('XDG_RUNTIME_DIR') ?? '',
+              DBUS_SESSION_BUS_ADDRESS: opts.env('DBUS_SESSION_BUS_ADDRESS') ??
+                '',
+            },
             CLAUDE_CONFIG_DIR: req.account!,
             ...token ? { [ACCOUNTS.claude.token]: token } : {},
           }
@@ -683,7 +709,10 @@ let start = async (opts: Options, req: Request) => {
       name: 'start model process',
       replay: { kind: 'never' },
     }, async () => {
-      let child = (opts.spawn ?? spawn)(opts.command ?? 'claude', options)
+      let program = opts.command ?? 'claude'
+      let child = opts.spawn
+        ? opts.spawn(program, options)
+        : spawn(program, options, opts.env?.('YAK_CLAUDE_SCOPE_OWNER'))
       let proc: Proc = { child, cwd, ended: false, capture }
       let ended = () => {
         proc.ended = true

@@ -199,6 +199,9 @@ never reaches another's reply. A waiting process doesn't hold its host open
 190 MB while it waits, one for each model and effort asked for. The model is
 `AsyncDisposable`, which ends the waiting ones.
 
+A systemd worker configured with `YAK_CLAUDE_SCOPE_OWNER` starts each CLI in a
+capped `app.slice` scope, not the worker’s service cgroup.
+
 Each process leads its own process group, so a signal to the host's group (a
 stopped command that started the host) doesn't end a step the host is draining.
 One that ends without completing its turn, killed or crashed, is a retryable

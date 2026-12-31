@@ -1,6 +1,6 @@
 #!/bin/sh
 # Keep the servers answering whatever work runs beside them, by giving them
-# the CPU first and capping the memory and disk for everything but them
+# higher CPU weight and separate memory and disk budgets
 # (T-133694, T-142053, T-143585):
 #
 #   bin/limits
@@ -21,7 +21,10 @@
 # server's child (a wrangler deploy under yak-web) cannot hold another's main
 # thread.
 #
-# The memory. Two caps, as for the disk below, and a floor for the servers.
+# The memory. 12 GiB for yak.slice, 8 GiB for app.slice, and 2 GiB
+# for cron.service. That leaves 2 GiB of a 24 GiB guest for other services
+# and the kernel. The UID slice also caps its total at 21 GiB. Agent
+# commands and Claude model processes share app.slice, not yak.slice.
 # app.slice's cap bounds every session together. Each
 # session's is lower, so a few fit together and one cannot take the slice: one
 # session's 48 type-checking `deno test` runs at once reached 15 GB with 7 GB
@@ -36,9 +39,8 @@
 # High: over High the kernel throttles every process in the group, the agent's
 # own included, and a runaway sits there frozen instead of failing. They go on
 # those names, not scope.d, since a drop-in overrides a scope's own
-# properties and bin/capped's 512M must stand. cron.service has a session's
-# caps too: it is outside app.slice, so without them a scheduled job could take
-# the memory the servers and every session share.
+# properties and bin/capped's 512M must stand. cron.service is outside
+# app.slice and has its own cap, including CI's dependency reads.
 #
 # The tasks (processes and threads). Two git wrappers that called each other
 # filled the box with 51,000 tasks, at load 179 (T-10513). Each of the groups
@@ -169,10 +171,15 @@ job="IOWriteBandwidthMax=/ 30M
 IOReadBandwidthMax=/ 60M"
 copies="IOWriteBandwidthMax=/ 30M
 IOReadBandwidthMax=/ 40M"
-sessions="MemoryMax=13G
+sessions="MemoryMax=8G
 MemorySwapMax=2G"
 floor=8G
 servers="MemoryMin=$floor"
+server_max="MemoryMax=12G"
+cron="MemoryMax=2G
+MemorySwapMax=2G
+TasksMax=2048
+OOMPolicy=continue"
 user_max="MemoryMax=21G"
 session="MemoryMax=6G
 MemorySwapMax=2G
@@ -200,12 +207,12 @@ printf '[Slice]\n%s\n' "$servers" | sudo tee "$system/user.slice.d/memory.conf" 
 printf '[Service]\n%s\n' "$job" | sudo tee \
   "$system/cron.service.d/io.conf" \
   "$system/deno-cache-prune.service.d/io.conf" >/dev/null
-printf '[Service]\n%s\n' "$session" |
+printf '[Service]\n%s\n' "$cron" |
   sudo tee "$system/cron.service.d/memory.conf" >/dev/null
 sudo systemctl daemon-reload
 systemctl --user daemon-reexec
 
-mkdir -p "$user/app.slice.d" "$user/scope.d" "$user/yak-.service.d"
+mkdir -p "$user/app.slice.d" "$user/scope.d" "$user/yak-.service.d" "$user/yak-work@.service.d"
 printf '[Slice]\n%s\n' "$all" >"$user/app.slice.d/io.conf"
 printf '[Slice]\n%s\n' "$sessions" >"$user/app.slice.d/memory.conf"
 printf '[Unit]\nDescription=SQLite database copies\n\n[Slice]\n%s\n' "$copies" \
@@ -218,9 +225,10 @@ done
 mkdir -p "$user/process-.service.d"
 printf '[Service]\n%s\n' "$session" >"$user/process-.service.d/memory.conf"
 printf '[Service]\n%s\n' "$job" >"$user/process-.service.d/io.conf"
-printf '[Unit]\nDescription=the yak servers\n\n[Slice]\nCPUWeight=1000\n%s\n' "$servers" >"$user/yak.slice"
+printf '[Unit]\nDescription=the yak servers\n\n[Slice]\nCPUWeight=1000\n%s\n%s\n' "$servers" "$server_max" >"$user/yak.slice"
 printf '[Service]\nSlice=yak.slice\n' >"$user/yak-.service.d/slice.conf"
 printf '[Service]\nCPUWeight=100\n' >"$user/yak-.service.d/cpu.conf"
+printf '[Service]\nEnvironment=YAK_CLAUDE_SCOPE_OWNER=%%n\n' >"$user/yak-work@.service.d/claude-scope.conf"
 systemctl --user daemon-reload
 
 ssh "$host" sh -s "$volume" "$dirty" "$floor" "$backup_kib" <<'EOF'
