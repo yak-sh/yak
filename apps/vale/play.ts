@@ -75,7 +75,16 @@ import {
   type Token,
   within,
 } from '@yaks/game'
-import { type Anchor, anchors, type Area, areas, planted } from './areas.ts'
+import {
+  type Anchor,
+  anchors,
+  type Area,
+  areas,
+  planted,
+  type Raised,
+  raised,
+  TETHER,
+} from './areas.ts'
 import { type Slot, SLOTS } from './arms.ts'
 import { sizeOf } from './figure.ts'
 import { fighter, foeOf } from './danger.ts'
@@ -379,7 +388,10 @@ export type Frame = {
   ward: number
   statuses: Status[]
   areas: Area[]
-  anchors?: Anchor[]
+  /** what I and the heroes in sight have left standing */
+  anchors: Anchor[]
+  /** the guards up now, mine and theirs, by the hero holding each */
+  guards: (Raised & { eid: string })[]
   /** how far through a dodge, 0 to 1, or -1 */
   roll: number
   events: Event[]
@@ -420,9 +432,8 @@ let DASH = 24
 // What a fight says of a creature is kept this long after it falls, so every
 // page has the fall's row before its health comes back.
 let KEPT = 15_000
-// An anchor further off than this is out of its owner's reach, in metres. The
-// lands share one set of coordinates, so crossing a border loses none.
-let TETHER = 30
+// The lands share one set of coordinates, so an anchor left in one is still
+// in reach across a border (areas.ts `TETHER`).
 let WORLD = 'vale'
 // How near an `ally` ability finds one when its row does not say.
 let BESIDE = 8
@@ -495,6 +506,7 @@ let fight = (b: Bundle | undefined) => {
     statuses: carries(f.statuses),
     areas: areas(f.areas),
     anchors: anchors(f.anchors),
+    guard: raised(f.guard),
     moves: moves(f.moves),
     aid: aids(f.aid),
     ticks: rec(f.ticks),
@@ -1723,6 +1735,18 @@ export let game = (
       }
       let lifeOf = (m: Mob) =>
         fallOf(falls.get(m.eid) ?? [], m.respawn ?? Infinity, now).fell
+      // What my moves do with an anchor of a kind, for whoever sees it stand.
+      let usesOf = (mark: AnchorKind) => {
+        let radius = 0, tied = false
+        for (let id of s.abilities) {
+          let a = formOf(id, s.learned)
+          let e = a && effect(a.effects, 'reclaim')
+          if (e?.mark != mark) continue
+          radius = Math.max(radius, e.radius ?? 0)
+          tied ||= !!e.return || a?.shape == 'path' && !e.radius
+        }
+        return { radius, tied }
+      }
       let leave = (a: Ability, spot: { x: number; z: number }) => {
         let e = effect(a.effects, 'plant')
         if (!e) return
@@ -1742,6 +1766,7 @@ export let game = (
           yaw: body.yaw,
           wire: e.wire ?? 0,
           held: e.wire ? effect(a.effects, 'stun')?.ms ?? 0 : 0,
+          ...usesOf(e.mark),
         }, Math.max(e.most ?? 1, e.ends ? 2 : 1))
         return id
       }
@@ -2629,6 +2654,7 @@ export let game = (
       if (!same(vitalsNow, comp(row, 'vitals'))) {
         bundles.push({ entity: { eid: me }, vitals: vitalsNow })
       }
+      if (guard) fought.guard = { from: guard.from, until: guard.until }
       fought.level = level
       let next = publish(events, fought.events, fought.serial, now)
       fought.events = next.events
@@ -2675,7 +2701,20 @@ export let game = (
         ward: now < ward.until ? ward.left / ward.of : 0,
         statuses: statuses.filter((st) => st.target == me && st.until > now),
         areas: ground,
-        ...practice && { anchors: fought.anchors },
+        anchors: [
+          ...fought.anchors,
+          ...otherFights.filter((f) => spots.get(f.by)?.prey != false)
+            .flatMap((f) => f.anchors),
+        ].filter((a) => a.until > now && dist(a, body) <= SIGHT),
+        guards: [
+          { eid: me, guard: fought.guard },
+          ...otherFights.map((f) => ({
+            eid: f.by,
+            guard: f.guard,
+          })),
+        ].flatMap(({ eid, guard: g }) =>
+          g && now < g.until ? [{ eid, ...g }] : []
+        ),
         roll: rolling ? (now - rollAt) / ROLL : -1,
         events: [...heard, ...events],
         now,

@@ -150,6 +150,13 @@ another hero says so in its own `fight{moves, aid, anchors}` (sent.ts), and the
 page owning that body does it once and marks it in `fight{ticks}`. A page that
 takes a creature over reads those marks first.
 
+What a hero leaves standing is drawn from the same rows on every page
+(standing.ts). An anchor carries its `from` and `until` by the store's clock,
+and `radius` and `tied` from its owner's moves, so a viewer's page draws the
+reach of the next blow, the line to run back along and the time left without
+knowing the owner's skills. `fight{guard}` does the same for a raised guard. The
+drawing only reads the frame; hits are settled in play.ts.
+
 ## Deployment
 
 Vale ships source files and `package.json`; the map has no shipped images. The

@@ -1201,7 +1201,16 @@ let drawTrial = (f: Frame, dt: number) => {
   if (!trial || !net.hero) return
   followBody(f, dt)
   w.focus.set(f.body.x, f.body.y, f.body.z)
-  stage.tick(f, net.hero, lookOf(net.hero), dt, () => null, f.sheet.name, null)
+  // The practice hero owns what they leave standing, so they are who is drawn.
+  stage.tick(
+    f,
+    trial.hero,
+    lookOf(net.hero),
+    dt,
+    () => null,
+    f.sheet.name,
+    null,
+  )
   for (let e of f.events) react(e, target)
   h.show(f, 1, clockOf(w.day), bearing(cam.yaw), [], null)
   actions.show(f)

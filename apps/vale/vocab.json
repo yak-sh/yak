@@ -2439,9 +2439,17 @@
           },
           "description": "Ground areas left by this hero, with their fixed positions, lifetime, next pulse and authored effects."
         },
+        "guard": {
+          "type": "object",
+          "description": "The guard this hero last raised, by the store's clock, so every page shows it for the same time. The hero's own page decides what it turns aside.",
+          "properties": {
+            "from": { "type": "number" },
+            "until": { "type": "number" }
+          }
+        },
         "anchors": {
           "type": "array",
-          "description": "The traps, thread ends, decoys and banners this hero has left standing. One with a lure draws creatures that many metres off, whichever page moves them. One with a wire is that many metres wide, across yaw, and holds each creature that crosses it for held milliseconds.",
+          "description": "The traps, thread ends, decoys, banners, groves and faults this hero has left standing. One with a lure draws creatures that many metres off, whichever page moves them. One with a wire is that many metres wide, across yaw, and holds each creature that crosses it for held milliseconds. Radius is how far about it a move of the hero's strikes when they use it, and tied says a move cuts or runs back along the way to it; both are for drawing it.",
           "items": {
             "type": "object",
             "properties": {
@@ -2483,6 +2491,12 @@
               },
               "held": {
                 "type": "number"
+              },
+              "radius": {
+                "type": "number"
+              },
+              "tied": {
+                "type": "boolean"
               },
               "from": {
                 "type": "number"

@@ -26,6 +26,23 @@ export type Anchor = GroundAnchor & {
   yaw: number
   wire: number
   held: number
+  /** how far about it its owner's move strikes when they use it, or 0 */
+  radius: number
+  /** its owner has a move that cuts or runs back along the way to it */
+  tied: boolean
+}
+
+/** How near its owner an anchor must be to be used, in metres. */
+export let TETHER = 30
+
+/** A guard held up, by the store's clock: a bite in this time is turned aside. */
+export type Raised = { from: number; until: number }
+
+export let raised = (value: unknown): Raised | undefined => {
+  let { from, until } = (value ?? {}) as Record<string, unknown>
+  return typeof from == 'number' && typeof until == 'number'
+    ? { from, until }
+    : undefined
 }
 
 let amount = (a: object, key: string): number => {
@@ -40,6 +57,8 @@ export let anchors = (value: unknown): Anchor[] =>
     yaw: amount(a, 'yaw'),
     wire: amount(a, 'wire'),
     held: amount(a, 'held'),
+    radius: amount(a, 'radius'),
+    tied: (a as { tied?: unknown }).tied === true,
   }))
 
 export let areas = (value: unknown): Area[] => decode(value)

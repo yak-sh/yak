@@ -45,6 +45,7 @@ import { GRADES, type Rarity } from './rarity.ts'
 import { follow, type Remote } from '@yaks/game'
 import { geometry, soft } from '@yaks/voxel/three'
 import { groundAt, type Vale } from './terrain.ts'
+import { standing } from './standing.ts'
 import { signsNear } from './ways.ts'
 
 type Look = { tint: string; hair: string; skin: string }
@@ -185,7 +186,7 @@ export let cast = (
     { item: Thing | undefined; geo: THREE.BufferGeometry }
   >()
   let loot = new Map<string, THREE.Mesh>()
-  let grounds = new Map<string, THREE.Mesh>()
+  let ground = standing(scene, v, build)
   let glowing = new THREE.MeshBasicMaterial({
     vertexColors: true,
     transparent: true,
@@ -496,52 +497,7 @@ export let cast = (
       let t = performance.now() / 1000
       let now = performance.now()
       for (let a of actors.values()) a.seen = false
-      let areas = [
-        ...f.areas,
-        ...(f.anchors ?? []).flatMap((a) =>
-          a.until > f.now && (a.kind == 'trap' || a.kind == 'thread')
-            ? [{
-              ...a,
-              radius: a.kind == 'trap' ? 3 : 0.75,
-              element: a.kind == 'trap' ? 'life' : 'shadow',
-              name: a.kind == 'trap' ? 'Stake' : a.lure ? 'Decoy' : 'Thread',
-            }]
-            : []
-        ),
-      ]
-      let heldAreas = new Set(areas.map((a) => a.id))
-      for (let [id, mesh] of grounds) {
-        if (heldAreas.has(id)) continue
-        mesh.removeFromParent()
-        mesh.geometry.dispose()
-        if (mesh.material instanceof THREE.Material) mesh.material.dispose()
-        grounds.delete(id)
-      }
-      for (let area of areas) {
-        let mesh = grounds.get(area.id)
-        if (!mesh) {
-          let material = new THREE.MeshBasicMaterial({
-            color: area.element == 'fire'
-              ? 0xe69875
-              : area.element == 'life'
-              ? 0xa7c080
-              : area.element == 'shadow'
-              ? 0xcab2ff
-              : 0x7fbbb3,
-            transparent: true,
-            opacity: .35,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-          })
-          mesh = new THREE.Mesh(
-            new THREE.RingGeometry(0.05, area.radius, 48),
-            material,
-          )
-          mesh.rotation.x = -Math.PI / 2
-          grounds.set(area.id, mesh)
-          scene.add(mesh)
-        }
-        mesh.position.set(area.x, area.y + .08, area.z)
+      for (let area of f.areas) {
         plates.plate(
           `area:${area.id}`,
           new THREE.Vector3(area.x, area.y + .3, area.z),
@@ -661,6 +617,21 @@ export let cast = (
           'Plate Plate-friend',
         )
       }
+
+      // What we left standing and hold up, about where we are drawn.
+      ground.tick(f, (eid) => {
+        let a = actors.get(eid)
+        let o = eid == me ? { look, dress } : f.others.find((o) => o.eid == eid)
+        return a?.seen && o
+          ? {
+            x: a.x,
+            y: a.y,
+            z: a.z,
+            look: o.look,
+            dress: 'dress' in o ? o.dress : o.gear,
+          }
+          : null
+      })
 
       // The creatures.
       mark.visible = false
