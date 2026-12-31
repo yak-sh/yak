@@ -647,6 +647,28 @@ test('erasing a space names its connected domains, then frees them', async () =>
   equal((await claims(name, them.eids[neighbor])).length, 1)
 })
 
+// The redirect host reporting how a name's certificate stands.
+let certificate = async (name: string, ready: boolean) => {
+  let r = await k.at('yaks.app', '/api/redirects', {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer r-key',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      [name]: {
+        record: {
+          type: 'CNAME',
+          name: `_acme-challenge_x.${name}`,
+          content: 'proof.test',
+        },
+        ready,
+      },
+    }),
+  })
+  equal(r.status, 204)
+}
+
 // Connecting while new domains go to Bunny, under our own nameserver names.
 let atBunny = async (run: () => Promise<void>) => {
   let settings = {
@@ -706,6 +728,14 @@ test('a domain at Bunny keeps its mail, serves at www, is sent on from its bare 
     await ours.tool('domain_status', { space: mine, hostname: name })
     ok(held().includes('2 www origin.saas.yaks.app'), held().join('\n'))
     ok(held().includes('0  203.0.113.7'), held().join('\n'))
+    await certificate(name, false)
+    await ours.tool('domain_status', { space: mine, hostname: name })
+    ok(held().includes('0  203.0.113.7'), held().join('\n'))
+    ok(
+      held().includes('2 _acme-challenge_x proof.test'),
+      held().join('\n'),
+    )
+    await certificate(name, true)
     let live = await ours.tool('domain_status', { space: mine, hostname: name })
     ok(live.includes('Live.'), live)
     ok(held().includes('0  198.51.100.9'), held().join('\n'))
@@ -764,6 +794,7 @@ let atPorkbun = async (
   let at = porkbun({ account: 'ada-porkbun', scopes })
   let had = env.CONNECTION_FETCH
   env.REDIRECT_ADDRESSES = '198.51.100.9'
+  env.REDIRECT_KEY = 'r-key'
   env.CONNECTION_FETCH =
     ((input: RequestInfo | URL, init?: RequestInit) =>
       at.handle(new Request(input, init))) as typeof fetch
@@ -793,6 +824,7 @@ let atPorkbun = async (
     }
     env.CONNECTION_FETCH = had
     delete env.REDIRECT_ADDRESSES
+    delete env.REDIRECT_KEY
   }
 }
 
@@ -828,6 +860,15 @@ test('a domain on Porkbun is set up in its owner’s account once they agree, an
 
     await ask({ confirmed: true })
     ok(held().includes(`CNAME ${www} origin.saas.yaks.app`), held().join('\n'))
+    ok(held().includes(`ALIAS ${name} pixie.porkbun.com`), held().join('\n'))
+    await certificate(name, false)
+    await ours.tool('domain_status', { space: mine, hostname: name })
+    ok(held().includes(`ALIAS ${name} pixie.porkbun.com`), held().join('\n'))
+    ok(
+      held().includes(`CNAME _acme-challenge_x.${name} proof.test`),
+      held().join('\n'),
+    )
+    await certificate(name, true)
     await ours.tool('domain_status', { space: mine, hostname: name })
     ok(held().includes(`A ${name} 198.51.100.9`), held().join('\n'))
     ok(held().includes(`MX ${name} mx.b.net`), held().join('\n'))
@@ -856,6 +897,7 @@ test('email turned on for a domain at Porkbun writes only its own records there,
     let ask = (tool: string, more = {}) =>
       ours.tool(tool, { space: mine, hostname: name, ...more })
     await ask('domain_connect')
+    await certificate(name, true)
     await ask('domain_connect', { confirmed: true })
     await ask('domain_status')
     let site = held()

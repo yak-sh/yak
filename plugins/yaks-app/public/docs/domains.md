@@ -73,7 +73,9 @@ the person. They copy nothing and their nameservers stay as they are.
    be added and each one to be replaced. Nothing has changed yet. Show the
    person all of them, and say whose account it is.
 3. Once they agree, call it with `confirmed: true`. yaks.app writes the records.
-   The old site stays up until the new one is ready.
+   The old site stays up until the new one is ready. A little later yaks.app
+   adds one more, a `CNAME` starting `_acme-challenge` that the bare domain's
+   HTTPS certificate needs. The bare domain moves once that certificate works.
 4. `domain_status(hostname)` says when the domain is live. Until then it says
    "Waiting for you to agree to the records we add", or "Your records are being
    added. We are finishing up".

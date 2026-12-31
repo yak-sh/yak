@@ -446,7 +446,8 @@ fills.
   is the host's own copy of the zone, taken at each look, so it can be written
   at another provider. A provider whose bare names cannot be pointed at the site
   answers `redirects()`, the addresses of a host (@yaks/redirect) that sends
-  them on to `www`.
+  them on to `www`. A bare name is pointed there only once that host has a
+  certificate for it (`redirect_certificate{record, ready}` on its hostname).
 - `surveyed(resolve, domain)`: the live records worth keeping, as
   `{ records, email, dnssec, unread }`: at the bare name MX, TXT, A, AAAA and
   CAA; the names sites, mail programs and phones commonly use (`www`, `mail`,

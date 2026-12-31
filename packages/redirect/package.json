@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
+    "./certificates": "./certificates.ts",
     "./serve": "./serve.ts"
   },
   "license": "Apache-2.0",

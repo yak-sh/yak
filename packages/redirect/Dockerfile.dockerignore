@@ -4,3 +4,6 @@
 !redirect/mod.ts
 !redirect/serve.ts
 !redirect/storage.ts
+!redirect/google.ts
+!redirect/certificates.ts
+!redirect/reach.ts

@@ -27,6 +27,13 @@ let went = sent(new Request('https://ada.com/menu?day=2'), to)
 equal(went.headers.get('location'), 'https://www.ada.com/menu?day=2')
 ```
 
+- `./certificates`: `certificates(ports)` keeps a certificate at Google
+  Certificate Manager for each name, for a host behind Google's load balancer.
+  It is authorized by a DNS record, so it is issued while the name still points
+  at its old site. The list's host is told each name's record and when the load
+  balancer first serves it over HTTPS, and points the name here only then. A
+  name off the list for a day loses its certificate.
+
 ## Running it
 
 `./serve` is the process, and `Caddyfile` the [Caddy](https://caddyserver.com)
@@ -63,6 +70,13 @@ replaces it after fetching a changed, nonempty list. Give the runtime service
 account object read and write access to that bucket only. Inject `REDIRECT_KEY`
 from Secret Manager, and use instance-based billing so the list refresh can run
 between requests.
+
+Behind Google's load balancer, set `REDIRECT_CERTIFICATES` to its certificate
+map (`projects/<project>/locations/global/certificateMaps/<map>`) and
+`REDIRECT_FRONT` to its IPv4 address. The runtime service account then needs
+`roles/certificatemanager.editor` on the project. Without them, each name is
+reported ready as it is listed, since Caddy gets its certificate at the first
+visit. Reports are posted to `REDIRECT_LIST` with the same key.
 
 Set the Cloud Run HTTP readiness probe to `/.well-known/yak-redirect-ready` and
 keep at least one instance per region. Setting `REDIRECT_DRAIN=1` in one region

@@ -238,6 +238,26 @@
         }
       }
     },
+    "redirect_certificate": {
+      "$id": "urn:uuid:05a7e401-e102-40ee-8ae1-2b7f0d6d6655",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "the HTTPS certificate a bare domain has at the host that sends it on to its www name (@yaks/redirect), on that domain's hostname, as that host reported it",
+      "properties": {
+        "record": {
+          "$id": "urn:uuid:13ab3175-5127-4886-9857-d7af076039ec",
+          "type": "object",
+          "description": "the DNS record {type, name, content} that lets the certificate be issued and renewed; absent where the host needs none"
+        },
+        "ready": {
+          "$id": "urn:uuid:63f0f824-f0c6-4441-a1dd-6a0cc8a14b04",
+          "type": "string",
+          "format": "date-time",
+          "description": "when the host first served the domain over HTTPS; the domain's address records point at it only after this"
+        }
+      }
+    },
     "register_domain": {
       "effect": true,
       "created": [

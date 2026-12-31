@@ -201,7 +201,7 @@ export let proposed = async (
       h.to
         ? [
           ...sentTo(h.name, addresses ?? []),
-          ...await p.hold(h.name, h.serves!, space),
+          ...(await p.hold(h.name, h.serves!, space)).records,
         ]
         : [
           { type: 'CNAME', name: h.name, content: p.origin },

@@ -177,7 +177,7 @@ let opened = (
         apply: (bundles) => Promise.resolve(patched(world.rows, bundles)),
       },
       origin: 'origin.saas.yaks.app',
-      hold: () => Promise.resolve([]),
+      hold: () => Promise.resolve({ records: [], ready: true }),
       hosts: (domain) =>
         Promise.resolve(
           rows.filter((r) => [domain, `www.${domain}`].includes(r.name)),

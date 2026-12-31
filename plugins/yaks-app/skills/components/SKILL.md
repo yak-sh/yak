@@ -1006,12 +1006,12 @@ The complete list of reserved names:
     project proposed provider provisional public_file published purge_pages
     push_device push_loss push_receipts push_subscription push_ticket
     quarantined question questions rating read read_meter reads recalled
-    recipient reconnecting recovery recovery_next ref referenced
-    refund_failed refund_request refund_retry refund_sale refund_sent
-    refusal refusal_report refused register_domain register_writes
-    registration relationship release_remake release_view remake_release
-    renew_domain_order renew_domains renew_transferred_domain replay
-    replay_click report report_kills report_refusals repository
+    recipient reconnecting recovery recovery_next redirect_certificate ref
+    referenced refund_failed refund_request refund_retry refund_sale
+    refund_sent refusal refusal_report refused register_domain
+    register_writes registration relationship release_remake release_view
+    remake_release renew_domain_order renew_domains renew_transferred_domain
+    replay replay_click report report_kills report_refusals repository
     representation requires restored result resurfaced retired returned
     revision revoke_softphones role_free_spaces rtc rtc_lapse run_backup
     runtime sale_access sale_artifact satisfies screen screenshot

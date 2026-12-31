@@ -78,6 +78,9 @@ import {
 
 type Graph = SettlePorts['graph']
 
+// How a bare name's certificate stands at the host that sends it on.
+type Certificate = { record?: Rec | null; ready?: string | null }
+
 export let NEEDS_ZONES: RefusalText = refusalWords(
   'Connecting a domain by its nameservers is not available on this platform ' +
     'yet. ',
@@ -519,12 +522,16 @@ export let attachOwned =
   }
 
 // A name of a connected domain that a host of ours sends on: shown to be its
-// owner's, since we hold its DNS, with the records of the email turned on for it. Cloudflare is asked for no
-// hostname, since the name never reaches it.
+// owner's, since we hold its DNS, which puts it on that host's list
+// (./redirects.ts), with the record its certificate there needs and those of
+// the email turned on for it. Cloudflare is asked for no hostname, since the
+// name never reaches it.
 let holding =
   (env: DomainsHost, graph: Graph) =>
   async (name: string, serves: string | undefined, space: string) => {
-    let [held] = await graph.read(line`.hostname.name=${name}&?mail_domain`)
+    let [held] = await graph.read(
+      line`.hostname.name=${name}&?mail_domain&?redirect_certificate`,
+    )
     let row = held?.hostname as
       | { space?: unknown; serves?: unknown }
       | undefined
@@ -541,7 +548,14 @@ let holding =
       entity: { eid: held.entity.eid },
       verified: { at },
     }])
-    return mail ? mailRecords(await env.mail.setUp(mail)) : []
+    let certificate = (held.redirect_certificate ?? {}) as Certificate
+    return {
+      records: [
+        ...certificate.record ? [certificate.record] : [],
+        ...mail ? mailRecords(await env.mail.setUp(mail)) : [],
+      ],
+      ready: !!certificate.ready,
+    }
   }
 
 // While a name of a connected domain still shows its old site, it is pointed
@@ -699,6 +713,10 @@ export let releaseZone = async (
   let at = await zoneHeld(env, space, h.name)
   if (!at) return null
   let mail = h.mail ? await env.mail.read(h.mail) : { records: [] }
+  let [sent] = await env.read(
+    line`.hostname.name=${h.name}&.redirect_certificate&?trashed`,
+  )
+  let { record } = (sent?.redirect_certificate ?? {}) as Certificate
   let ports = zonePorts(env, graphOf(env), space, at.domain)
   // A standalone release can commit the zone removal alongside its hostname.
   if (released) {
@@ -713,6 +731,7 @@ export let releaseZone = async (
     space,
     records: [
       ...given(env, h.name, h.verification, mail),
+      ...record ? [record] : [],
       ...redirectsOf(env).map((content): Rec => ({
         type: content.includes(':') ? 'AAAA' : 'A',
         name: h.name,

@@ -46,6 +46,8 @@ export let listed = (given: unknown): Names => {
 /** The names sent on: `load` takes the kept copy, `refresh` the host's list. */
 export type Held = {
   to: (name: string) => string | undefined
+  /** every name sent on */
+  all: () => string[]
   load: () => Promise<void>
   refresh: () => Promise<void>
 }
@@ -60,6 +62,7 @@ export let held = (p: Ports): Held => {
       let at = plain(name)
       return Object.hasOwn(names, at) ? names[at] : undefined
     },
+    all: () => Object.keys(names),
     load: async () => {
       try {
         let copy = await p.read()

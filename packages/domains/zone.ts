@@ -780,12 +780,13 @@ export type SettlePorts = ZonePorts & {
     showing: boolean,
   ) => Promise<Rec[]>
   /** hold a name that another host sends on, and answer the records it needs
-   * beside its address: its mail */
+   * beside its address, its mail and its certificate's, and whether that host
+   * would serve it over HTTPS at once (`ready`) */
   hold: (
     name: string,
     serves: string | undefined,
     space: string,
-  ) => Promise<Rec[]>
+  ) => Promise<{ records: Rec[]; ready: boolean }>
   /** whether a site answers at a URL */
   answers: (url: string) => Promise<boolean>
   /** where a URL redirects, or null where it does not or gives no answer */
@@ -801,7 +802,8 @@ export type SettlePorts = ZonePorts & {
  * hostname whose site record already points at the origin is left alone, so
  * run again it goes on from where it was. Where the provider's bare names are
  * sent on by another host (`redirects`), a name that sends to another is
- * pointed at that host's addresses instead. Answers whether every hostname is in
+ * pointed at that host's addresses instead, once that host has a certificate
+ * for it. Answers whether every hostname is in
  * place. */
 export let settled = async (
   p: SettlePorts,
@@ -834,7 +836,12 @@ export let settled = async (
       let was = at.filter((r) => !ours.has(same(r)))
       if (!was.length && at.length == site.length) continue
       let beside = await p.hold(h.name, h.serves ?? undefined, space)
-      if (beside.length) await p.zones.write(zone.id, beside)
+      if (beside.records.length) await p.zones.write(zone.id, beside.records)
+      // Nothing is pointed at a host with no certificate for it yet.
+      if (!beside.ready) {
+        waits = true
+        continue
+      }
       // The old site stays until the name it is sent on to serves ours: that
       // one moves now with its certificate, or moved before and answers.
       let next = h.to

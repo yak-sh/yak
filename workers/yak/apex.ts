@@ -517,7 +517,6 @@ export let routes = (env: Env): Passing[] => {
     ...on(
       '/api/redirects',
       async (req) => (await import('./domains.ts')).redirectList(env, req),
-      'GET',
     ),
     ...on(
       [

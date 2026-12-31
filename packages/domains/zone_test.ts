@@ -596,7 +596,7 @@ let keeping = (zone?: Standing, www: Partial<Served> = {}) => {
         Promise.resolve([
           { type: 'CNAME', name, content: 'origin.saas.yaks.app' },
         ]),
-      hold: () => Promise.resolve([]),
+      hold: () => Promise.resolve({ records: [], ready: true }),
       answers: () => Promise.resolve(false),
       sends: () => Promise.resolve(null),
       tell: (space: string, note: { subject: string; body: string }) => {
@@ -864,6 +864,48 @@ test('a bare name another host sends on is pointed there once www is ready, besi
   ])
   equal(new Set(onward.attached), new Set(['www.ada.com']))
   equal([onward.again, onward.attached.length], [true, onward.asked])
+})
+
+test('a bare name is pointed nowhere until the host that sends it on has its certificate', async () => {
+  let k = keeping({ ...zone, active: true })
+  let proof = {
+    type: 'CNAME',
+    name: '_acme-challenge.ada.com',
+    content: 'p.test',
+  }
+  for (
+    let old of [[], [{ type: 'A', name: 'ada.com', content: '203.0.113.7' }]]
+  ) {
+    let held: Rec[] = [...old]
+    let ready = false
+    let p = {
+      ...k.p,
+      hosts: () =>
+        Promise.resolve([
+          { eid: 'row', name: 'ada.com', serves: 'app', to: 'www.ada.com' },
+          { eid: 'www', name: 'www.ada.com', serves: 'app' },
+        ]),
+      hold: () => Promise.resolve({ records: [proof], ready }),
+      answers: () => Promise.resolve(true),
+      zones: {
+        ...k.p.zones,
+        redirects: () => Promise.resolve(['198.51.100.9']),
+        write: (_: string, records: Rec[]) =>
+          Promise.resolve(void held.push(...records)),
+        unwrite: (_: string, gone: Rec[]) =>
+          Promise.resolve(void (held = held.filter((r) => !gone.includes(r)))),
+      },
+    }
+    let run = () =>
+      settled(p, { name: 'ada.com', space: 'space-a' }, zone, [...held])
+    let bare = () =>
+      held.filter((r) => r.name == 'ada.com').map((r) => r.content)
+    equal([await run(), bare()], [false, old.map((r) => r.content)])
+    equal(held.includes(proof), true)
+    ready = true
+    await run()
+    equal([await run(), bare()], [true, ['198.51.100.9']])
+  }
 })
 
 test('an old site at the bare name stays until www, just written, answers', async () => {
