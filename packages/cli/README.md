@@ -1937,6 +1937,11 @@ the journal, so this includes both. If the user's journal has no output, it
 tries `sudo -n journalctl` with the same unit, invocation and uid filters;
 unavailable journal access never suppresses the exit metadata report.
 
+systemd names the signal that ended a unit, never its sender. A unit that ended
+by one also reports `memory`, the machine's memory, swap and memory pressure
+just after, and `killer`, what earlyoom, systemd-oomd or the kernel logged about
+a kill in the two minutes before.
+
 A unit on a machine without yak sends its exit here instead:
 `yak unit failure
 <unit> --machine <name> --exit -` reads the hook's

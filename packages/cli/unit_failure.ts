@@ -1,3 +1,4 @@
+import * as disk from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 import { command as launchCommand } from '@yaks/process/command'
 // A systemd ExecStopPost reports outside the failed process, so a timeout or
@@ -151,16 +152,20 @@ export let unitOutput = async (
   run: Run = execute,
 ): Promise<string> => {
   if (!exit.invocation || !/^[a-f0-9]{32}$/i.test(exit.invocation)) return ''
-  let args = [
-    '--quiet',
-    '--no-pager',
+  return await journal([
     '--output=cat',
     '--lines=40',
     `_SYSTEMD_USER_UNIT=${exit.unit}`,
     `_SYSTEMD_INVOCATION_ID=${exit.invocation}`,
     `_UID=${system.uid()}`,
     '_TRANSPORT=stdout',
-  ]
+  ], run)
+}
+
+// What the journal answers, asked as this user and then with sudo; '' when
+// neither can read it.
+let journal = async (asked: string[], run: Run): Promise<string> => {
+  let args = ['--quiet', '--no-pager', ...asked]
   for (
     let [command, prefix] of [
       ['journalctl', []],
@@ -177,14 +182,50 @@ export let unitOutput = async (
   return ''
 }
 
+/** What may have killed a unit that ended by a signal. systemd names the signal
+ * and never its sender, so this reads the machine's memory just after
+ * (`memory`) and what an out-of-memory killer logged in the two minutes before
+ * (`killer`). Each is left out when it cannot be read or says nothing. */
+export let killEvidence = async (
+  exit: UnitExit,
+  run: Run = execute,
+  file: (path: string) => Promise<string> = disk.readTextFile,
+): Promise<Record<string, string>> => {
+  if (exit.result != 'signal') return {}
+  let read = (path: string) => file(path).catch(() => '')
+  let [info, pressure, killer] = await Promise.all([
+    read('/proc/meminfo'),
+    read('/proc/pressure/memory'),
+    journal([
+      '--output=short-iso',
+      '--since=-2min',
+      '--lines=20',
+      '--identifier=earlyoom',
+      '--identifier=earlyoom-notify',
+      '--identifier=systemd-oomd',
+      '--identifier=kernel',
+      '--grep=kill|oom|sigterm|out of memory',
+    ], run),
+  ])
+  let memory = [
+    ...info.split('\n').filter((line) =>
+      /^(MemTotal|MemAvailable|SwapTotal|SwapFree):/.test(line)
+    ),
+    pressure.trim(),
+  ].filter(Boolean).join('\n')
+  return { ...memory ? { memory } : {}, ...killer ? { killer } : {} }
+}
+
 export let reportUnit = async (
   exit: UnitExit,
   report: (error: Error, tags: Record<string, string>) => Promise<void>,
   output: (exit: UnitExit) => Promise<string> = unitOutput,
+  evidence: (exit: UnitExit) => Promise<Record<string, string>> = () =>
+    Promise.resolve({}),
 ): Promise<void> => {
   let error = unitFailure(exit)
   if (!error) return
-  let stderr = await output(exit)
+  let [stderr, found] = await Promise.all([output(exit), evidence(exit)])
   if (exit.result != 'success') {
     Object.assign(error, { fault: failureKey(exit, stderr) })
   }
@@ -196,6 +237,7 @@ export let reportUnit = async (
           .map(([key, value]) => [key, String(value)]),
       ),
       ...stderr ? { stderr } : {},
+      ...found,
     },
   )
 }
@@ -258,6 +300,8 @@ export let unitFailureCommand: Command = {
       exit,
       (error, tags) => report(error, { tags }),
       sent && (() => Promise.resolve(sent.output)),
+      // Another machine's kill left nothing to read on this one.
+      sent ? undefined : killEvidence,
     )
     await report.close()
     return 0

@@ -1,6 +1,11 @@
 import { equal, test } from '@yaks/testing'
 import { others, recovering } from './restart.ts'
-import { reportUnit, sentExit, unitFailure } from './unit_failure.ts'
+import {
+  killEvidence,
+  reportUnit,
+  sentExit,
+  unitFailure,
+} from './unit_failure.ts'
 
 // What `yak-web@a.service` stopping cleanly leaves: user systemd lists the
 // `active` units, of which `ready` hold their ready file, while the manager
@@ -224,6 +229,48 @@ test('unit failure report carries output without changing the error identity', a
     return Promise.resolve()
   }, () => Promise.resolve('Failed to start inspector: Address already in use'))
   equal(seen, true)
+})
+
+test('a unit killed by a signal reports the memory left and what an OOM killer logged', async () => {
+  let files: Record<string, string> = {
+    '/proc/meminfo': 'MemTotal: 24 kB\nMemFree: 1 kB\nMemAvailable: 2 kB\n',
+    '/proc/pressure/memory': 'some avg10=40.72\n',
+  }
+  let asked: string[] = []
+  let evidence = (exit: { unit: string; result?: string }) =>
+    killEvidence(exit, (command) => {
+      asked.push(command)
+      return Promise.resolve({
+        code: command == 'sudo' ? 0 : 1,
+        stdout: command == 'sudo' ? 'earlyoom: sending SIGKILL to 7\n' : '',
+      })
+    }, (path) => Promise.resolve(files[path]))
+  let said: Record<string, string> = {}
+  let exit = { unit: 'yak-work@a.service', result: 'signal', status: 'KILL' }
+  await reportUnit(
+    exit,
+    (_, tags) => {
+      said = tags
+      return Promise.resolve()
+    },
+    () => Promise.resolve(''),
+    evidence,
+  )
+  equal(said, {
+    ...exit,
+    memory: 'MemTotal: 24 kB\nMemAvailable: 2 kB\nsome avg10=40.72',
+    killer: 'earlyoom: sending SIGKILL to 7',
+  })
+  equal(asked, ['journalctl', 'sudo'])
+  equal(await evidence({ ...exit, result: 'exit-code' }), {})
+  equal(
+    await killEvidence(
+      exit,
+      () => Promise.reject(new Error('no journal')),
+      () => Promise.reject(new Error('no proc')),
+    ),
+    {},
+  )
 })
 
 test('worker reports keep the exit status and known cause across unit replacements', async () => {
