@@ -229,6 +229,7 @@ export type Event =
     type: 'shot'
     kind: 'arrow' | 'bolt'
     flame?: boolean
+    ability?: string
     from: Vec3
     to: Vec3
     /** how long it flies, in ms */
@@ -2155,6 +2156,7 @@ export let game = (
             type: 'shot',
             kind: flies!,
             flame: doing == 'blaze',
+            ...(a && { ability: doing }),
             ...shot,
           })
         }

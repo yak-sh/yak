@@ -98,6 +98,8 @@ import { formOf, SKILLS } from './skills.ts'
 import { walled, within } from './solid.ts'
 import { sound } from './sound.ts'
 import { spellFx } from './spell_fx.ts'
+import { burstOwnsImpact, damageLabel, spellLight } from './spell-light.ts'
+import { flares } from '@yaks/stage/flares'
 import { icon, refreshSprites } from './sprites.ts'
 import { station } from './station.ts'
 import { pageState } from './page-state.ts'
@@ -471,6 +473,16 @@ let roster = partybox(h.panels.party, party, h.toast)
 let dust = bits(w.scene, true, 400)
 let glow = bits(w.scene, false, 300)
 let magic = spellFx(dust, glow)
+// Willow Row draws abilities from their rows, with light of their own; its
+// lamps stand unlit from the start, so no spell compiles a shader.
+let calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+let spells = fine
+  ? spellLight(
+    bits(w.scene, false, phone ? 120 : 240, { solid: true }),
+    bits(w.scene, true, phone ? 80 : 120),
+    flares(w.scene, calm ? 0 : phone ? 1 : 2),
+  )
+  : null
 let stage = cast(w.scene, v, marks, BUILD, glow, fine)
 let helperView = companionView(w.scene, glass)
 let bounty = nodes(w.scene, v, marks, glow, phone)
@@ -757,6 +769,7 @@ let bursts: {
   tint: number
   when: number
   fire: boolean
+  id: string
 }[] = []
 
 // A thing come into the bag, found or made: its toast, named and coloured as
@@ -815,7 +828,7 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
   let float = (text: string, at: THREE.Vector3, kind: Kind) =>
     marks.float(text, at, kind)
   if (e.type == 'hit') {
-    float(String(e.dmg), p(e.at), e.great ? 'great' : 'hit')
+    float(damageLabel(e.dmg, fine), p(e.at), e.great ? 'great' : 'hit')
     let m = stage.headOf(e.eid)
     dust.emit(
       m ?? p(e.at),
@@ -827,13 +840,20 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
       },
     )
     let element = e.by && ABILITIES[e.by]?.element
-    if (element) {
+    if (spells) {
+      // The number floats 0.4 m over its head; the sparks fly off its middle.
+      let middle = p(e.at)
+      middle.y -= 0.4 + sizeOf(e.beast) / 2
+      spells.hit(ABILITIES[e.by ?? ''], middle, heroAt, !!e.great)
+    } else if (element) {
       let at = element == 'earth'
         ? p(e.at).setY(groundAt(v, e.at[0], e.at[2]))
         : m ?? p(e.at)
       magic.hit(element, at)
     }
-    if (ITEMS[last?.sheet.worn.main?.kind ?? '']?.family == 'sword') {
+    if (
+      !spells && ITEMS[last?.sheet.worn.main?.kind ?? '']?.family == 'sword'
+    ) {
       glow.emit(m ?? p(e.at), 0xffd040, e.great ? 16 : 9, {
         speed: 3.5,
         up: 1.2,
@@ -846,7 +866,7 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
     sound.hit(e.eid, e.great)
     cam.shake = Math.max(cam.shake, e.great ? 0.22 : 0.08)
   } else if (e.type == 'struck') {
-    float(String(e.dmg), p(e.at), 'ally')
+    float(damageLabel(e.dmg, fine), p(e.at), 'ally')
     sound.struck(e.eid)
   } else if (e.type == 'whiff') sound.whiff(net.hero, e.family)
   else if (e.type == 'roll') {
@@ -861,7 +881,7 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
     float('Dodged!', p(e.at), 'dodge')
     sound.dodge(net.hero)
   } else if (e.type == 'hurt') {
-    float(`-${e.dmg}`, p(e.at), 'hurt')
+    float(`-${damageLabel(e.dmg, fine)}`, p(e.at), 'hurt')
     sound.hurt(net.hero)
     cam.shake = Math.max(cam.shake, 0.18)
   } else if (e.type == 'fall') {
@@ -913,14 +933,18 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
       )
     }
   } else if (e.type == 'shot') {
+    let row = e.ability ? ABILITIES[e.ability] : undefined
+    let flame = spells && row ? row.element == 'fire' : e.flame
     stage.fly(
       e.kind,
       e.from,
       e.to,
       e.ms,
-      e.flame,
+      flame,
       shotSource.get(e) ?? trial?.hero ?? net.hero ?? undefined,
+      fine && burstOwnsImpact(row),
     )
+    if (e.kind == 'bolt') spells?.shot(p(e.from), p(e.to), e.ms, flame, row)
     sound.whiff(net.hero)
   } else if (e.type == 'ability') {
     // Mine as my skills make it; the others' as the row has it.
@@ -930,8 +954,11 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
     if (!mine) stage.doing(e.by, e.id)
     let foot = p(e.at)
     float(a.name, foot.clone().setY(foot.y + 2.5), 'ability')
-    flourish(e.id, a, foot, e.yaw)
-    if (a.element) {
+    if (spells) {
+      let from = e.from && p(e.from)
+      spells.cast(a, foot, e.yaw, from, e.to && p(e.to))
+    } else flourish(e.id, a, foot, e.yaw)
+    if (!spells && a.element) {
       magic.cast(a.element, foot, a.far)
       if (e.from) magic.travel(a.element, p(e.from), p(e.to ?? e.at))
     }
@@ -945,6 +972,7 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
       tint: ABILITIES[e.id]?.tint ?? 0xf4ecd8,
       when: performance.now() + e.ms,
       fire: ABILITIES[e.id]?.element == 'fire',
+      id: e.id,
     })
   } else if (e.type == 'held') float('Held!', p(e.at), 'dodge')
   else if (e.type == 'block') {
@@ -1195,6 +1223,7 @@ function finishPractice(result: Result) {
   if (result == 'clear') g.trialWin(stamp(trial.match))
   trial.close()
   bursts = []
+  spells?.clear()
   trial = null
   last = null
   cam.yaw = returnYaw
@@ -1217,6 +1246,11 @@ let paintBursts = () => {
   let t = performance.now()
   bursts = bursts.filter((b) => {
     if (b.when > t) return true
+    if (spells) {
+      spells.land(ABILITIES[b.id], b.at, b.r)
+      cam.shake = Math.max(cam.shake, 0.1)
+      return false
+    }
     if (b.fire) {
       for (let i = 0; i < 12; i++) {
         let a = i * Math.PI / 6
@@ -1667,6 +1701,7 @@ let loop = frameLoop((t, dt, elapsed) => {
   }
   dust.tick(dt)
   glow.tick(dt, camera)
+  spells?.tick(dt, camera)
   marks.tick()
   if (paint(t, playing ? frameRate : 30)) {
     likenesses.draw()

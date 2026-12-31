@@ -305,6 +305,7 @@ export let cast = (
     born: number
     ms: number
     flame: boolean
+    areaImpact: boolean
     trail: number
   }[] = []
   let fly = (
@@ -313,6 +314,7 @@ export let cast = (
     to: THREE.Vector3,
     ms: number,
     flame = false,
+    areaImpact = false,
   ) => {
     let mesh = new THREE.Group()
     if (kind == 'arrow') mesh.add(new THREE.Mesh(shaft, wood))
@@ -331,6 +333,7 @@ export let cast = (
       born: performance.now(),
       ms: Math.max(60, ms),
       flame,
+      areaImpact,
       trail: 0,
     })
   }
@@ -339,7 +342,7 @@ export let cast = (
       let k = (now - f.born) / f.ms
       if (k >= 1) {
         scene.remove(f.mesh)
-        if (f.mesh.children.length > 1) {
+        if (!f.areaImpact && f.mesh.children.length > 1) {
           glow.emit(f.to, f.flame ? 0xff9b35 : 0x9fd8ff, 8, {
             speed: f.flame ? 0.8 : 2,
             up: f.flame ? 2 : 1,
@@ -921,6 +924,7 @@ export let cast = (
       ms: number,
       flame = false,
       by?: string,
+      areaImpact = false,
     ) =>
       fly(
         kind,
@@ -931,6 +935,7 @@ export let cast = (
         new THREE.Vector3(...to),
         ms,
         flame,
+        areaImpact,
       ),
     /** where someone's head is, for what floats up from them */
     headOf: (eid: string): THREE.Vector3 | null => {
