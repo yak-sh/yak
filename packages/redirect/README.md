@@ -35,13 +35,24 @@ at its first visit, once `./serve` says the name is on the list
 ([on-demand TLS](https://caddyserver.com/docs/automatic-https#on-demand-tls)).
 Nothing here depends on whose machine it is.
 
-| Setting         | What it is                         |
-| --------------- | ---------------------------------- |
-| `REDIRECT_LIST` | the URL the list is fetched from   |
-| `REDIRECT_KEY`  | the bearer it is fetched with      |
-| `REDIRECT_COPY` | the file the copy is kept in       |
-| `PORT`          | the port visitors come in on, 8080 |
-| `ASK_PORT`      | the port Caddy asks at, 9123       |
+| Setting         | What it is                                                   |
+| --------------- | ------------------------------------------------------------ |
+| `REDIRECT_LIST` | the URL the list is fetched from                             |
+| `REDIRECT_KEY`  | the bearer it is fetched with                                |
+| `REDIRECT_COPY` | the file the copy is kept in                                 |
+| `HOST`          | the address it listens at, 127.0.0.1; `0.0.0.0` in the image |
+| `PORT`          | the port visitors come in on, 8080                           |
+| `ASK_PORT`      | the port Caddy asks at, 9123                                 |
 
 Several machines behind one address must share Caddy's certificate storage,
 since the check for a certificate can reach any of them.
+
+`Dockerfile` is the same process as an image, for a host that answers HTTPS
+itself. It is built from `packages/`:
+
+```sh
+docker build -f packages/redirect/Dockerfile -t redirect packages
+```
+
+Keep `REDIRECT_COPY` on storage that outlives the container, or one started
+while the list cannot be had sends nobody on.

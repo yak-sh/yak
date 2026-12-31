@@ -1,8 +1,8 @@
 // The redirect host's process, behind Caddy (./Caddyfile), which holds the
 // certificates. Run it with `deno run -A packages/redirect/serve.ts`, given
 // REDIRECT_LIST, the URL of the list; REDIRECT_KEY, the bearer it is fetched
-// with; REDIRECT_COPY, the file the copy is kept in; PORT (8080), for visitors;
-// and ASK_PORT (9123), for Caddy's questions.
+// with; REDIRECT_COPY, the file the copy is kept in; HOST (127.0.0.1) and PORT
+// (8080), for visitors; and ASK_PORT (9123), for Caddy's questions.
 import { pause } from '@yaks/fp'
 import { allowed, held, type Names, sent } from './mod.ts'
 
@@ -46,7 +46,10 @@ if (import.meta.main) {
   })
   await names.load()
   Deno.serve(
-    { port: Number(Deno.env.get('PORT') ?? 8080), hostname: '127.0.0.1' },
+    {
+      port: Number(Deno.env.get('PORT') ?? 8080),
+      hostname: Deno.env.get('HOST') ?? '127.0.0.1',
+    },
     (req) => sent(req, names.to),
   )
   Deno.serve(
