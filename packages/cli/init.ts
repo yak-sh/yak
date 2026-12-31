@@ -13,11 +13,11 @@
 // one line added to `plugins` later. Pure data: yak.ts writes it and opens the
 // graph it names.
 
-import { type Config, configFormat } from './config.ts'
+import { type Config, configFormat, used } from './config.ts'
 
-/** The plugins a new graph starts with, each a bare `@yaks/…` name the CLI
+/** The plugins a new graph starts with, each a `@yaks/…` name the CLI
  * resolves from its own release (./config.ts `located`). */
-export let STARTER = [
+export let STARTER: NonNullable<Config['plugins']> = [
   '@yaks/kernel',
   '@yaks/provenance',
   '@yaks/id',
@@ -29,7 +29,8 @@ export let STARTER = [
   '@yaks/markdown',
   '@yaks/draft',
   '@yaks/effects',
-  '@yaks/journal',
+  // Every version a write replaces is kept, with who wrote it.
+  { use: '@yaks/journal', with: { versions: true } },
   '@yaks/tools',
   '@yaks/task',
   '@yaks/project',
@@ -48,11 +49,18 @@ export let STARTER = [
 ]
 
 /** The config a new graph starts from, its database beside it on disk, and
- * `person` the one who works in it. */
-export let starter = (person: string): Config =>
+ * `person` the one who works in it. Written over a config that lists `was`, it
+ * keeps that one's journal line: a graph whose journal recorded values is moved
+ * to versions before it opens with them (bin/journal-upgrade.ts). */
+export let starter = (
+  person: string,
+  was: NonNullable<Config['plugins']> = [],
+): Config =>
   configFormat.write<Config>({
     db: 'yak.db',
-    plugins: [...STARTER],
+    plugins: STARTER.map((p) =>
+      used(p) == '@yaks/journal' ? was.find((q) => used(q) == used(p)) ?? p : p
+    ),
     numbers: true,
     person,
   })
@@ -74,7 +82,7 @@ export let refreshed = (
   old: Record<string, unknown>,
 ): { config: Config; replaced: string[] } => {
   let config = {
-    ...starter(String(old.person)),
+    ...starter(String(old.person), old.plugins as Config['plugins']),
     ...(old.db ? { db: old.db as string } : {}),
   }
   let fresh = config as Record<string, unknown>

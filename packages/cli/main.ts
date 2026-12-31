@@ -54,7 +54,14 @@ import { script, SHELLS, typed } from './complete.ts'
 import { commands, listed } from './platform.ts'
 import { cached } from './store.ts'
 import { accountName, closeAccounts, personal } from './accounts.ts'
-import { configFormat, configPath, names, ownConfig, read } from './config.ts'
+import {
+  type Config,
+  configFormat,
+  configPath,
+  names,
+  ownConfig,
+  read,
+} from './config.ts'
 import type { Served } from './host.ts'
 import { naming, personOf, refreshed, starter } from './init.ts'
 import { command as launchCommand } from '@yaks/process/command'
@@ -248,7 +255,11 @@ export let init = async (
   try {
     disk.writeTextFileSync(
       path,
-      JSON.stringify(starter(person), null, 2) + '\n',
+      JSON.stringify(
+        starter(person, old?.plugins as Config['plugins']),
+        null,
+        2,
+      ) + '\n',
       { createNew: !old },
     )
   } catch (error) {

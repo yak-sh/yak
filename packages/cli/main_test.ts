@@ -16,7 +16,7 @@ import { cli, GLOBALS } from './run.ts'
 import { cached, remember, tokenFor } from './store.ts'
 import { init, own, rename, TOOLS, YAK } from './main.ts'
 import { compose } from './host.ts'
-import { starter } from './init.ts'
+import { refreshed, starter } from './init.ts'
 import type { Schema } from './tool.ts'
 
 type Call = { name: string; arguments: Record<string, unknown> }
@@ -114,6 +114,19 @@ test('apply on a path that is not there says so, and applies nothing', async () 
     },
   })
   assertEquals([calls, said], [[], ['yak apply: no file at absent.ndjson']])
+})
+
+test('a new graph keeps versions, and a rewritten config keeps its own journal line', () => {
+  let journal = (plugins: unknown[] = []) =>
+    plugins.filter((p) => JSON.stringify(p).includes('@yaks/journal'))
+  let versions = { use: '@yaks/journal', with: { versions: true } }
+  assertEquals(journal(starter('p').plugins), [versions])
+  for (
+    let was of ['@yaks/journal', { use: '@yaks/journal', with: { every: 9 } }]
+  ) {
+    let { config } = refreshed({ db: 'g.db', person: 'p', plugins: [was] })
+    assertEquals(journal(config.plugins), [was])
+  }
 })
 
 // `init` starts a graph where there was none: a config that opens, naming a
