@@ -14,6 +14,7 @@ import {
   type Opened,
   running,
   type Spec,
+  type Start,
 } from './object.ts'
 import type { Bill } from './bill.ts'
 import { LOAD, Stopped } from './ceiling.ts'
@@ -345,6 +346,50 @@ test('what the isolate runs names each object’s entry until it ends', async ()
     { object: 'jeff', name: 'GET /', ms: 0, bytes: 0, ago: 2000 },
   ])
   assertEquals(over(60_000), [])
+})
+
+test('an instance says it started, and what the one before it left', async () => {
+  let said: Start[] = [], storage = durable()
+  let release = () => {}
+  let held = new Promise<void>((r) => release = r)
+  // An instance of the object `id` names, over the same storage.
+  let instance = (id: string, serve: Opened['serve'], now: number) =>
+    new Durable({
+      id: { name: 'pat', toString: () => id },
+      storage,
+      acceptWebSocket() {},
+      getWebSockets: () => [],
+    }, {
+      report: () => {},
+      open: () => Promise.resolve({ serve }),
+      alarm: { now: () => 1000 },
+      lag: { now: () => now },
+      started: (start) => void said.push(start),
+    })
+  let first = instance('one', async () => {
+    await held
+    return new Response('late')
+  }, 1000)
+  let cut = get(first)
+  await new Promise((r) => setTimeout(r, 0))
+  // Another object of the same name is not the one that was reset.
+  await get(instance('two', ok.serve, 2000))
+  let next = instance('one', ok.serve, 3000)
+  await get(next)
+  await get(next)
+  assertEquals(said.map((s) => [s.entry, s.cut]), [
+    ['GET /', []],
+    ['GET /', []],
+    ['GET /', [{ name: 'GET /', ms: 2000, bytes: 0 }]],
+  ])
+  assertEquals(said.map((s) => s.nth - said[0].nth), [0, 1, 2])
+  assertEquals(new Set(said.map((s) => s.isolate)).size, 1)
+  // A kill reported after the restart still names the work it cut off.
+  let left = () => running().filter((r) => r.object == 'pat').length
+  assertEquals(left(), 1)
+  release()
+  await cut
+  assertEquals(left(), 0)
 })
 
 test('what the isolate runs says what each work’s statements loaded', async () => {

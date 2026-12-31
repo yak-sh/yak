@@ -457,6 +457,11 @@ where the spec names the subclass's own members:
   the most, and the statements of each by shape, with no values. It is logged as
   "yak durable writes" by default. A subclass names work of its own with
   `this.billed(name, work)`; rows go to the innermost name.
+- `started(start)` hears each instance start, at its first entry, and is logged
+  as "yak durable start" by default. The runtime can restart an object and say
+  nothing, so the line gives the time its `isolate` began, which tells a new
+  isolate from an old one, and in `cut` the work an earlier instance in the same
+  isolate never finished.
 
 `measuring(() => object.ceiling)` (`./measured.ts`) runs a piece of work and
 logs it by name when it took half a second or read `HEAVY` rows, with the

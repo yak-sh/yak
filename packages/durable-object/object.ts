@@ -81,7 +81,7 @@ import { openingRoom } from './socket-openings.ts'
 
 /** The slice of `DurableObjectState` the class uses. */
 export type State = Hibernation & {
-  id?: { name?: string }
+  id?: { name?: string; toString(): string }
   storage: DurableStorage & Alarms & { kv?: Kv }
 }
 
@@ -171,6 +171,30 @@ export type Spec = {
   /** Hears what the object's written rows were spent on (`./bill.ts`);
    * logged as `yak durable writes` by default. */
   billed?(bill: Bill): unknown
+  /** Hears each instance of the object start, at its first entry; logged as
+   * `yak durable start` by default, for an object the runtime gave an id. */
+  started?(start: Start): unknown
+}
+
+/** An instance starting. The runtime restarts an object without always saying
+ * so: work it cut off was found only by a gap in the logs (bug 88594ed0). An
+ * `isolate` younger than the cut means the last instance's isolate was left
+ * behind or lost; `cut` work means the object was reset within this one. An
+ * idle object the runtime let go starts again too, with nothing cut. */
+export type Start = {
+  object?: string
+  /** The entry that started it. */
+  entry: string
+  /** The deploy it runs. */
+  version?: string
+  /** When the isolate started its first object, which tells isolates apart. */
+  isolate: string
+  /** Which start in the isolate this is, from 1. */
+  nth: number
+  /** The sockets it inherited. */
+  sockets: number
+  /** What an earlier instance in this isolate never finished. */
+  cut: { name: string; ms: number; bytes: number }[]
 }
 
 /** While an object runs an entry or an alarm work, a timer is set every
@@ -224,7 +248,17 @@ let ENDED = 8
 // kills the isolate, not the object, for its memory, and the report of the
 // kill names them all (`running`).
 let isolate = new Set<Doing>()
-type Doing = { object?: string; name: string; at: number; spent: Meter }
+type Doing = {
+  object?: string
+  id?: string
+  name: string
+  at: number
+  spent: Meter
+  // Its instance is gone, and the next one has said so.
+  cut?: boolean
+}
+// When this isolate started its first object, and how many it has started.
+let born: number | undefined, starts = 0
 
 /** What every object in this isolate runs now: its entries, alarm works and
  * whatever a subclass names through `timed`, each by how long it has run and
@@ -303,6 +337,7 @@ export class Durable {
   #live?: Sockets
   #opening?: ReturnType<typeof openingRoom>
   #restarted = false
+  #started = false
   // The kind the first request that named one opened it as.
   #said: string | null = null
   // Who waits for the alarm's next ring (`turn`).
@@ -483,9 +518,16 @@ export class Durable {
 
   // `work`, named as running while it runs, with the timer set meanwhile.
   async #timed<T>(name: string, work: () => Promise<T>): Promise<T> {
+    this.#start(name)
     this.#late()
     let spent = meter()
-    let doing = { object: this.ctx.id?.name, name, at: this.#now(), spent }
+    let doing: Doing = {
+      object: this.ctx.id?.name,
+      id: this.ctx.id && String(this.ctx.id),
+      name,
+      at: this.#now(),
+      spent,
+    }
     this.#running.add(doing)
     isolate.add(doing)
     this.#time()
@@ -512,6 +554,41 @@ export class Durable {
         this.#probe = this.#due = undefined
         this.#ended = []
       }
+    }
+  }
+
+  // The instance's first entry, said once, with what the instance before it
+  // left unfinished here. That work stays in `isolate`, for the report of a
+  // kill that comes after this start.
+  #start(entry: string) {
+    if (this.#started) return
+    this.#started = true
+    let now = this.#now(), { id } = this.ctx
+    born ??= now
+    starts++
+    let left = id
+      ? [...isolate].filter((d) => !d.cut && d.id == String(id))
+      : []
+    for (let d of left) d.cut = true
+    try {
+      let { started, version } = this.spec
+      if (!started && !id) return
+      let start: Start = {
+        object: id?.name,
+        entry,
+        version,
+        isolate: new Date(born).toISOString(),
+        nth: starts,
+        sockets: this.ctx.getWebSockets().length,
+        cut: left.map(({ name, at, spent }) => ({
+          name,
+          ms: now - at,
+          bytes: spent.bytes,
+        })),
+      }
+      started ? started(start) : console.info('yak durable start', start)
+    } catch (e) {
+      this.spec.report(e, 'start')
     }
   }
 
