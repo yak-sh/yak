@@ -66,6 +66,12 @@ test('a copy the domain now uses is left as it is', async () => {
   equal(held(), [])
 })
 
+test("a copy reached by the provider's own nameservers is in use too", async () => {
+  let { zones, held } = standby('kiki.bunny.net.')
+  equal((await mirrored(zones, 'ada.com', records)).live, true)
+  equal(held(), [])
+})
+
 test('an empty read of the source does not empty the copy', async () => {
   let { zones, held } = standby()
   await mirrored(zones, 'ada.com', records)

@@ -238,7 +238,9 @@ export let provider = (a: Account): Zones => {
       .map((r) => plain(r.data))
     return {
       id: String(zone.Id),
-      active: live.length > 0 && live.every((n) => set.includes(n)),
+      // Bunny's own names lead to the same zone as ours do.
+      active: live.length > 0 &&
+        live.every((n) => set.includes(n) || NAMESERVERS.includes(n)),
       nameservers,
       made: /Z$/.test(zone.DateCreated)
         ? zone.DateCreated
