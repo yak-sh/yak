@@ -134,8 +134,20 @@ export let spellLight = (
       let from = inward ? r : r * (openCenter ? 0.7 : 0.3)
       let to = inward ? r * 0.2 : r
       let push = round(new THREE.Vector3(), a, (to - from) / life, 0)
-      spark(round(at, a, from, openCenter ? 0.2 : 0.35), color, element, i, push,
-        openCenter ? { life, size: element == 'earth' ? 0.11 : 0.055, flame: false, halo: i % 8 == 0 } : { life },
+      spark(
+        round(at, a, from, openCenter ? 0.2 : 0.35),
+        color,
+        element,
+        i,
+        push,
+        openCenter
+          ? {
+            life,
+            size: element == 'earth' ? 0.11 : 0.055,
+            flame: false,
+            halo: i % 8 == 0,
+          }
+          : { life },
       )
     }
   }

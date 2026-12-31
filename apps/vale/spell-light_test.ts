@@ -6,10 +6,21 @@ import { bits } from '@yaks/stage/fx'
 import { flares } from '@yaks/stage/flares'
 import { ABILITIES } from './abilities.ts'
 import { seedAbilities } from './abilities_fixture.ts'
-import { burstOwnsImpact, damageLabel, lookOf, spellLight } from './spell-light.ts'
+import {
+  burstOwnsImpact,
+  damageLabel,
+  lookOf,
+  spellLight,
+} from './spell-light.ts'
 
-const assert = (ok: unknown, message = "Assertion failed") => { if (!ok) throw Error(message) }
-const assertEquals = (a: unknown, b: unknown, message?: string) => assert(JSON.stringify(a) === JSON.stringify(b), message ?? `${JSON.stringify(a)} != ${JSON.stringify(b)}`)
+const assert = (ok: unknown, message = 'Assertion failed') => {
+  if (!ok) throw Error(message)
+}
+const assertEquals = (a: unknown, b: unknown, message?: string) =>
+  assert(
+    JSON.stringify(a) === JSON.stringify(b),
+    message ?? `${JSON.stringify(a)} != ${JSON.stringify(b)}`,
+  )
 
 seedAbilities()
 let setting = () => {
@@ -21,7 +32,8 @@ let setting = () => {
   )
   let shown = () =>
     scene.children.reduce(
-      (n, o) => n + (o instanceof THREE.InstancedMesh && o.visible ? o.count : 0),
+      (n, o) =>
+        n + (o instanceof THREE.InstancedMesh && o.visible ? o.count : 0),
       0,
     )
   let lit = () =>
@@ -67,19 +79,30 @@ test('each row and a newly described one lights and moves', () => {
 
 test('only Willow labels compact fractional damage', () => {
   let n = 1.9799999999999998
-  assertEquals([damageLabel(n, true), damageLabel(n, false)], ['1.98', String(n)])
-  assertEquals([damageLabel(20, true), damageLabel(-0.002, true)], ['20', '-0.002'])
+  assertEquals([damageLabel(n, true), damageLabel(n, false)], [
+    '1.98',
+    String(n),
+  ])
+  assertEquals([damageLabel(20, true), damageLabel(-0.002, true)], [
+    '20',
+    '-0.002',
+  ])
 })
 
 test('a newly described burst owns a softer, open-center impact', () => {
   let burst = { ...ABILITIES.blaze, name: 'Amber wake', tint: 0x88ccff }
   let ring = { ...burst, shape: 'ring' as const }
-  assert(burstOwnsImpact(burst) && !burstOwnsImpact(ring) && !burstOwnsImpact(undefined))
+  assert(
+    burstOwnsImpact(burst) && !burstOwnsImpact(ring) &&
+      !burstOwnsImpact(undefined),
+  )
   let land = (a: typeof ring | typeof burst) => {
     let { scene, spells } = setting()
     spells.land(a, here, 4)
     spells.tick(0.05)
-    let light = scene.children.find((o) => o instanceof THREE.PointLight && o.intensity) as THREE.PointLight
+    let light = scene.children.find((o) =>
+      o instanceof THREE.PointLight && o.intensity
+    ) as THREE.PointLight
     let nearest = Infinity, n = 0
     for (let o of scene.children) {
       if (!(o instanceof THREE.InstancedMesh) || !o.visible) continue
@@ -94,7 +117,10 @@ test('a newly described burst owns a softer, open-center impact', () => {
     return { intensity: light.intensity, nearest, n }
   }
   let opening = land(burst), ordinary = land(ring)
-  assert(opening.n > 0 && opening.nearest > 2.4, `nearest spark: ${opening.nearest}`)
+  assert(
+    opening.n > 0 && opening.nearest > 2.4,
+    `nearest spark: ${opening.nearest}`,
+  )
   assert(ordinary.n > 0 && ordinary.nearest < 2.4)
   assert(opening.intensity > 0 && opening.intensity < ordinary.intensity)
 })
@@ -124,31 +150,38 @@ test('successive fights expire naturally without growing the warmed spell scene'
   let realClock = globalThis.performance
   let now = 0
   let clock = Object.getOwnPropertyDescriptor(globalThis, 'performance')
-  Object.defineProperty(globalThis, 'performance', { configurable: true, value: { now: () => now } })
+  Object.defineProperty(globalThis, 'performance', {
+    configurable: true,
+    value: { now: () => now },
+  })
   try {
-  let fight = () => {
-    for (let id of ['blaze', 'crook', 'mend', 'quake']) {
-      let a = ABILITIES[id]
-      spells.cast(a, here, 0)
-      spells.hit(a, there, here, true)
-      spells.land(a, there, a.far ?? 2)
+    let fight = () => {
+      for (let id of ['blaze', 'crook', 'mend', 'quake']) {
+        let a = ABILITIES[id]
+        spells.cast(a, here, 0)
+        spells.hit(a, there, here, true)
+        spells.land(a, there, a.far ?? 2)
+      }
+      spells.tick(0.05)
+      assert(shown() > 0 && lit() > 0)
+      for (let i = 0; i < 90; i++) {
+        now += 16
+        spells.tick(0.016, camera)
+      }
+      assertEquals([shown(), lit()], [0, 0])
     }
-    spells.tick(0.05)
-    assert(shown() > 0 && lit() > 0)
-    for (let i = 0; i < 90; i++) {
-      now += 16
-      spells.tick(0.016, camera)
-    }
-    assertEquals([shown(), lit()], [0, 0])
-  }
-  fight()
-  let baseline = [scene.children.length, shapeBytes()]
-  for (let i = 0; i < 10; i++) {
     fight()
-    assertEquals([scene.children.length, shapeBytes()], baseline)
-  }
+    let baseline = [scene.children.length, shapeBytes()]
+    for (let i = 0; i < 10; i++) {
+      fight()
+      assertEquals([scene.children.length, shapeBytes()], baseline)
+    }
   } finally {
-    Object.defineProperty(globalThis, 'performance', clock ?? { configurable: true, value: realClock })
+    Object.defineProperty(
+      globalThis,
+      'performance',
+      clock ?? { configurable: true, value: realClock },
+    )
   }
 })
 
