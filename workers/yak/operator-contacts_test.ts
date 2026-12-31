@@ -68,8 +68,13 @@ let setup = async (name: string, email?: string, time?: Clock) => {
   let letters: Parameters<Binding['send']>[0][] = []
   env.MAIL_VIA = 'binding'
   env.MAIL = {
+    // The directory sends by this binding too, such as its hourly report of
+    // refused tool calls: only the space's own letters are counted.
     send: (letter) => {
-      letters.push(letter)
+      let from = typeof letter.from == 'string'
+        ? letter.from
+        : letter.from.email
+      if (from.startsWith(`contacts-${name}@`)) letters.push(letter)
       return Promise.resolve({ messageId: crypto.randomUUID() })
     },
   } satisfies Binding
