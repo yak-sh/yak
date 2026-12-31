@@ -1997,17 +1997,20 @@ The native runner's file tools (@yaks/harness) and the hook door both add its
 answer to theirs.
 
 - Only a person's own words are said, whole, newest first, with the date and id.
-- Words count by how focused the commits made on them were. Those behind a
-  commit that changed more than 300 lines are left to `said_about`, and an
-  answer carries six at most, the most focused; the rest come with later calls.
+- Words rank by how near they are in meaning to the replaced lines and by how
+  few lines the commits made on them changed (`weigh.ts`). Words that share only
+  a large commit with the lines, and not their subject, are left out. Up to four
+  are kept for a file and an answer carries six at most; the rest of those come
+  with later calls.
 - Each is said once per context. A compacted context hears it again, and one
   that already holds the words does not.
 - It changes nothing and refuses nothing. A call waits 400 ms at most. A longer
   history is read on, and what it finds comes with a later call.
 
 `said_about` reads the same thing before a change is asked for. It takes a
-`path` with optional `lines`, a `name` in the code, or plain `words`, which also
-find what the config's person said nearest them in meaning:
+`path` with optional `lines`, a `name` in the code, or plain `words`. Words find
+the blocks of code they describe (`@yaks/git/blocks`), what was said behind
+those, and what the config's person said nearest them in meaning:
 
 ```sh
 yak said about --name STANDING

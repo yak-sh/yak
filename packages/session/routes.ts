@@ -107,6 +107,7 @@ let prior = async (
   if (!context || !changes && !fresh) return ''
   let { beforeIn } = await import('./before.ts')
   let before = beforeIn(host.graph, {
+    meaning: () => host.meaning,
     report: (error) =>
       host.report?.(error, { tags: { step: 'words before', door: PATH } }),
   })

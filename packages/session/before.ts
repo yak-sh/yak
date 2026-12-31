@@ -7,11 +7,13 @@
 // It only informs. A call waits WAIT ms at most: a longer walk goes on, and
 // what it finds is said with the next call.
 import { deadline } from '@yaks/fp'
-import { behind, replaced, sizes, type Span } from '@yaks/git/behind'
+import { each, type Gone, replaced, type Span } from '@yaks/git/behind'
 import { type Run, run } from '@yaks/git/land'
 import type { Bundle, Eid, Graph } from '@yaks/graph'
+import type { Meaning } from '@yaks/host'
 import { words } from '@yaks/memory'
-import { focus, newest, settled, settledSaid } from './settled.ts'
+import { newest, settledSaid } from './settled.ts'
+import { fits, likeliest, nearing, type Weighed, weighed } from './weigh.ts'
 
 /** How long a call's answer waits for what was said before (ms). */
 export let WAIT = 400
@@ -25,10 +27,12 @@ let ROOM = 9000
 let OPENING = 300
 let HEAD = 120
 
-// The most lines a commit changed for its words to be said unasked, and how
-// many are said at once, the most focused first: the rest come with later
-// calls. A rewrite of a page can have a hundred remarks behind it.
-let FOCUS = 300
+// How many of the words behind one file's changed lines are said, the likeliest
+// to be about them first, and how many one answer carries: the rest of those
+// come with later calls. A rewrite of a page can have a hundred remarks behind
+// it, most of them about other parts of the commits they share, and
+// `said_about` reads them all.
+let FILE = 4
 let MOST = 6
 
 // How many contexts are remembered; the oldest is forgotten first, which
@@ -39,7 +43,7 @@ let CONTEXTS = 500
 type Place = {
   base?: string
   walked: Set<string>
-  found: Map<Eid, { said: Bundle; size: number }>
+  found: Map<Eid, Bundle>
   looking: Promise<void>
 }
 
@@ -48,6 +52,8 @@ export type Looking = {
   git?: Run
   /** null waits for the whole history */
   wait?: number | null
+  /** ranks words by meaning, asked for at each lookup */
+  meaning?: () => Meaning | undefined
   report?: (error: unknown) => unknown
 }
 
@@ -90,7 +96,7 @@ export type Before = {
 /** Look up what was said before in `g`. */
 export let before = (
   g: Pick<Graph, 'vocab' | 'read' | 'get'>,
-  { git = run, wait = WAIT, report }: Looking = {},
+  { git = run, wait = WAIT, meaning, report }: Looking = {},
 ): Before => {
   let places = new Map<string, Place>()
   let told = new Map<string, Set<Eid>>()
@@ -106,6 +112,21 @@ export let before = (
     if (!root) roots.delete(cwd)
     return root
   }
+  // The words behind one file's changed lines that are about those lines.
+  let bearing = async (
+    { root, base }: { root: string; base: string },
+    path: string,
+    spans: Gone[],
+  ): Promise<Weighed[]> => {
+    let all = await weighed(g, git, root, base, [spans])
+    let texts = spans.map((s) => `${path}\n${s.text}`)
+    // Without their meaning, words still rank by the commits made on them.
+    let near = await nearing(all, texts, meaning?.()).catch(async (error) => {
+      await report?.(error)
+      return all
+    })
+    return likeliest(near).filter(fits).slice(0, FILE)
+  }
   let look = async (place: Place, cwd: string) => {
     let now = await replaced(git, cwd)
     if (!now) return
@@ -116,20 +137,15 @@ export let before = (
     }
     let fresh = now.spans.filter((s) => !place.walked.has(key(s)))
     if (!fresh.length) return
-    let shas = await behind(git, now.root, now.base, fresh)
-    let found = await settled(g, shas)
-    let sized = await sizes(
-      git,
-      now.root,
-      [...new Set(found.flatMap((f) => f.shas))],
-    )
-    for (let f of found) {
-      let eid = f.said.entity.eid
-      let size = Math.min(
-        focus(f, sized),
-        place.found.get(eid)?.size ?? Infinity,
-      )
-      if (size <= FOCUS) place.found.set(eid, { said: f.said, size })
+    let files = Map.groupBy(fresh, (s) => s.path)
+    let chosen = new Map<string, Weighed[]>()
+    await each([...files], async ([path, spans]) => {
+      chosen.set(path, await bearing(now, path, spans))
+    })
+    for (let path of files.keys()) {
+      for (let { said } of chosen.get(path)!) {
+        place.found.set(said.entity.eid, said)
+      }
     }
     for (let s of fresh) place.walked.add(key(s))
   }
@@ -151,11 +167,9 @@ export let before = (
       if (!place.found.size) return ''
       let { context, holds, room = ROOM } = await listener()
       let had = at(told, context, () => new Set<Eid>())
-      let sizeOf = (b: Bundle) => place.found.get(b.entity.eid)!.size
-      let fresh = newest(
-        [...place.found.values()].map((f) => f.said)
-          .filter((b) => !had.has(b.entity.eid)),
-      ).sort((a, b) => sizeOf(a) - sizeOf(b))
+      let fresh = [...place.found.values()].filter((b) =>
+        !had.has(b.entity.eid)
+      )
       let telling: Bundle[] = []
       room -= OPENING
       for (let b of fresh) {

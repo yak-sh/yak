@@ -13,7 +13,7 @@ let observed = await (async () => {
   let host = {
     ...h,
     person: 'person',
-    meaning: () => {
+    meaning: () => () => {
       recalled++
       return Promise.resolve([])
     },

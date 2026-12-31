@@ -36,6 +36,9 @@ export type Harness = {
   vault: Vault
   /** a secret's value by name, answered at once (@yaks/host `Host.secret`) */
   secret?: Host['secret']
+  /** the host's ranking by meaning (@yaks/host `Host.meaning`), asked at each
+   * use, since a host has it only once composed */
+  meaning?: () => Host['meaning']
   /** Explicitly lent workspace and sandbox bindings; no host disk is assumed. */
   sandboxes?: Host['sandboxes']
   resolveHome?: Host['resolveHome']
@@ -83,6 +86,7 @@ export let hosted = (
     gone: host.gone,
     vault: host.vault,
     secret: host.secret,
+    meaning: () => host.meaning,
     artifacts: host.artifacts,
     sandboxes: host.sandboxes,
     resolveHome: host.resolveHome,

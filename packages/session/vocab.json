@@ -2901,7 +2901,7 @@
       "noun": "said",
       "verb": "about",
       "title": "Read what was said about a part",
-      "description": "What people said before about a part of the code or a screen, in their own words, newest first. Read it before asking for a change to that part, drawing a mockup of it or editing it. Name the part one way: path, with lines for only those lines; name, a component, function, constant or CSS class; or words, such as the text on the screen or \"the connection card's status\". A path or name follows those lines' Git history, through moves, to its commits, their tasks and the words those cite. Words also finds what was said nearest them in meaning.",
+      "description": "What people said before about a part of the code or a screen, in their own words, newest first. Read it before asking for a change to that part, drawing a mockup of it or editing it. Name the part one way: path, with lines for only those lines; name, a component, function, constant or CSS class; or words, such as the text on the screen or \"the connection card's status\". A path or name follows those lines' Git history, through moves, to its commits, their tasks and the words those cite. Words finds the blocks of code they describe first, then reads those the same way, and adds what was said nearest them in meaning.",
       "input": {
         "cwd": {
           "type": "string",

@@ -9,7 +9,10 @@ export type Span = { path: string; from: number; to: number }
 
 /** What a checkout replaced: its root, the commit it left its base at, and the
  * lines as they stood there, each path from the root. */
-export type Replaced = { root: string; base: string; spans: Span[] }
+export type Replaced = { root: string; base: string; spans: Gone[] }
+
+/** Lines taken out or rewritten, and what they said. */
+export type Gone = Span & { text: string }
 
 let name = (said: string): string | undefined => {
   let path = said.replace(/\t$/, '')
@@ -24,11 +27,11 @@ let name = (said: string): string | undefined => {
  * ```ts
  * import { equal } from '@yaks/testing'
  * let diff = '--- a/x.ts\n+++ b/x.ts\n@@ -3,2 +3 @@\n-a\n--- b\n+c\n@@ -9,0 +9 @@\n+d\n'
- * equal(spansOf(diff), [{ path: 'x.ts', from: 3, to: 4 }])
+ * equal(spansOf(diff), [{ path: 'x.ts', from: 3, to: 4, text: 'a\n-- b' }])
  * ```
  */
-export let spansOf = (diff: string): Span[] => {
-  let out: Span[] = []
+export let spansOf = (diff: string): Gone[] => {
+  let out: Gone[] = []
   let path: string | undefined
   let lines = diff.split('\n')
   for (let i = 0; i < lines.length; i++) {
@@ -37,8 +40,10 @@ export let spansOf = (diff: string): Span[] => {
     let hunk = /^@@ -(\d+)(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line)
     if (!hunk) continue
     let from = Number(hunk[1]), gone = Number(hunk[2] ?? 1)
+    let text = lines.slice(i + 1, i + 1 + gone).map((l) => l.slice(1))
+      .join('\n')
     i += gone + Number(hunk[3] ?? 1)
-    if (path && gone) out.push({ path, from, to: from + gone - 1 })
+    if (path && gone) out.push({ path, from, to: from + gone - 1, text })
   }
   return out
 }
@@ -120,7 +125,11 @@ export let movedFrom = (
 // How many files or commits Git reads at once.
 let ATONCE = 4
 
-let each = async <T>(list: T[], act: (one: T) => Promise<void>) => {
+/** Act on every one of `list`, a few at once. */
+export let each = async <T>(
+  list: T[],
+  act: (one: T) => Promise<void>,
+): Promise<void> => {
   let rest = list.values()
   await Promise.all(Array.from({ length: ATONCE }, async () => {
     for (let one of rest) await act(one)

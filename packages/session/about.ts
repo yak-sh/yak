@@ -1,14 +1,17 @@
 // `said_about`: what people said before about a part of the code or a screen,
 // for whoever is about to ask for a change to it. A path or a name is followed
 // through its lines' history, as an edit to them is (./before.ts). Plain words
-// find the lines that show them, and what was said nearest them in meaning.
-import { behind, sizes, type Span } from '@yaks/git/behind'
+// find the blocks of code they describe (@yaks/git/blocks), then what was said
+// behind those, and what was said nearest the words in meaning.
+import { behind, type Span } from '@yaks/git/behind'
+import { type Block, blocksAbout } from '@yaks/git/blocks'
 import { type Run, run } from '@yaks/git/land'
 import type { Bundle, Graph } from '@yaks/graph'
 import type { Meaning } from '@yaks/host'
 import { QUOTED, screens } from '@yaks/memory/earlier'
 import { CallError } from '@yaks/tools/errors'
-import { focus, newest, settled, settledSaid } from './settled.ts'
+import { newest, settled, settledSaid } from './settled.ts'
+import { fits, likeliest, measured, nearing, weighed } from './weigh.ts'
 
 /** The part asked about, named one way. */
 export type Part = {
@@ -25,13 +28,15 @@ export type Asking = {
   meaning?: Meaning
 }
 
-// How many places a name or a text is followed from, and how many of the
-// person's words are added by meaning.
+// How many places a name is followed from.
 let PLACES = 12
-let NEAR = 6
 
-// How many words the history of a part answers with, the most focused first.
+// How many words the history of a part answers with, the likeliest first: a
+// part named exactly, and one only described. And how many of the person's
+// words are added to a description by meaning alone.
 let MOST = 20
+let DESCRIBED = 6
+let NEAR = 4
 
 type Hit = { path: string; line: number; text: string }
 
@@ -84,66 +89,72 @@ export let endOf = (lines: string[], from: number): number => {
   return end
 }
 
-let spansAt = async (git: Run, root: string, found: Hit[]): Promise<Span[]> =>
-  await Promise.all(
-    found.slice(0, PLACES).map(async ({ path, line }) => {
-      let file = await git(['show', `HEAD:${path}`], root)
-      return {
-        path,
-        from: line,
-        to: file.ok ? endOf(file.out.split('\n'), line) : line,
-      }
-    }),
-  )
+let textOf = (lines: string[], { from, to }: { from: number; to: number }) =>
+  lines.slice(from - 1, to).join('\n')
 
-let commitsOf = async (git: Run, root: string, part: Part) => {
-  let { path, lines, name, words } = part
+let read = async (git: Run, root: string, path: string) => {
+  let file = await git(['show', `HEAD:${path}`], root)
+  return file.ok ? file.out.split('\n') : []
+}
+
+let linesOf = (said: string): { from: number; to: number } => {
+  let m = /^(\d+)(?:\s*[-,:]\s*(\d+))?$/.exec(said.trim())
+  if (!m) throw new CallError('lines', 'Give lines as 280 or 280-300.')
+  return { from: Number(m[1]), to: Number(m[2] ?? m[1]) }
+}
+
+// The lines a part is: those given, or what defines the name.
+let blocksIn = async (git: Run, root: string, part: Part): Promise<Block[]> => {
+  let { path, lines, name } = part
   if (path && lines) {
-    let m = /^(\d+)(?:\s*[-,:]\s*(\d+))?$/.exec(lines.trim())
-    if (!m) throw new CallError('lines', 'Give lines as 280 or 280-300.')
-    let from = Number(m[1]), to = Number(m[2] ?? m[1])
-    return await behind(git, root, 'HEAD', [{ path, from, to }])
+    let span: Span = { path, ...linesOf(lines) }
+    return [{ ...span, text: textOf(await read(git, root, path), span) }]
   }
-  if (path) {
-    let log = await git(
-      ['log', '--follow', '--format=%H', 'HEAD', '--', path],
-      root,
-    )
-    return log.ok ? log.out.split('\n').filter(Boolean) : []
-  }
-  let grep = async (args: string[]) =>
-    hits((await git(['grep', '-n', '-I', ...args, 'HEAD', '--'], root)).out)
-  if (name) {
-    let found = (await grep(['-w', '-F', '-e', name]))
-      .filter((h) => defines(h.text, name))
-    return await behind(git, root, 'HEAD', await spansAt(git, root, found))
-  }
-  // Text on a screen is in the source as written; a description is not, and
-  // finds nothing here.
-  let shown = (await grep(['-F', '-e', words!])).slice(0, PLACES)
-  return await behind(
-    git,
+  let found = await git(
+    ['grep', '-n', '-I', '-w', '-F', '-e', name!, 'HEAD', '--'],
     root,
-    'HEAD',
-    shown.map(({ path, line }) => ({ path, from: line, to: line })),
+  )
+  return await Promise.all(
+    hits(found.out).filter((h) => defines(h.text, name!)).slice(0, PLACES)
+      .map(async ({ path, line }) => {
+        let all = await read(git, root, path)
+        let span = { from: line, to: Math.max(line, endOf(all, line)) }
+        return { path, ...span, text: textOf(all, span) }
+      }),
   )
 }
 
-// What was said behind a part's commits, the most focused first.
+// What was said behind a part, the likeliest to be about it first.
 let behindPart = async (
   g: Graph,
   git: Run,
   root: string,
   part: Part,
+  meaning?: Meaning,
 ): Promise<Bundle[]> => {
-  let found = await settled(g, await commitsOf(git, root, part))
-  let sized = await sizes(
-    git,
-    root,
-    [...new Set(found.flatMap((f) => f.shas))],
-  )
-  return found.sort((a, b) => focus(a, sized) - focus(b, sized))
-    .slice(0, MOST).map((f) => f.said)
+  let { path, lines, words } = part
+  let said = (all: { said: Bundle }[], most: number) =>
+    all.slice(0, most).map((w) => w.said)
+  if (words) {
+    let blocks = await blocksAbout(git, root, words)
+    let all = await weighed(g, git, root, 'HEAD', blocks.map((b) => [b]))
+    let near = await nearing(all, [words], meaning)
+    return said(likeliest(near, true).filter(fits), DESCRIBED)
+  }
+  if (path && !lines) {
+    let log = await git(
+      ['log', '--follow', '--format=%H', 'HEAD', '--', path],
+      root,
+    )
+    let shas = log.ok ? log.out.split('\n').filter(Boolean) : []
+    let all = await measured(git, root, await settled(g, shas))
+    return said(all.sort((a, b) => a.size - b.size), MOST)
+  }
+  let blocks = await blocksIn(git, root, part)
+  let found = await settled(g, await behind(git, root, 'HEAD', blocks))
+  let texts = blocks.map((b) => `${b.path}\n${b.text}`)
+  let all = await nearing(await measured(git, root, found), texts, meaning)
+  return said(likeliest(all), MOST)
 }
 
 // What the graph's person said nearest `words` in meaning.
@@ -180,7 +191,7 @@ export let about = async (
     throw new CallError('cwd', `${cwd || 'This call'} is in no checkout`)
   }
   let [lines, near] = await Promise.all([
-    top?.ok ? behindPart(g, git, top.out.trim(), part) : [],
+    top?.ok ? behindPart(g, git, top.out.trim(), part, asking.meaning) : [],
     words ? nearest(g, words, asking) : [],
   ])
   let said = [

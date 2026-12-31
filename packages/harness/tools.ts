@@ -1,3 +1,4 @@
+import type { Looking } from '@yaks/session/before'
 import { mint } from '@yaks/graph/identity'
 import { toolName } from '@yaks/graph/call'
 import type { Reply } from '@yaks/tools'
@@ -184,14 +185,14 @@ let priorTo = async (
   args: Comp,
   ctx: ToolContext,
   room: number,
-  report?: (error: unknown) => unknown,
+  { meaning, report }: Pick<Looking, 'meaning' | 'report'>,
 ): Promise<string> => {
   let cwd = typeof args.cwd == 'string'
     ? args.cwd
     : await placeOf(g, ctx.session)
   if (!cwd) return ''
   let { beforeIn } = await import('@yaks/session/before')
-  return await beforeIn(g, { report }).said(cwd, async () => {
+  return await beforeIn(g, { meaning, report }).said(cwd, async () => {
     let entries = await ctx.entries()
     let cut = entries.findLastIndex((b) => b.checkpoint)
     let standing = entries.slice(cut + 1)
@@ -234,6 +235,8 @@ export let harnessTools = (
       reply?: Reply
       /** how a graph tool's answer is drawn (the harness's `readable`) */
       readable?: Host['readable']
+      /** ranks what was said before by its nearness to a change */
+      meaning?: Looking['meaning']
       /** hears a failure to read what was said before */
       report?: (error: unknown) => unknown
     }
@@ -264,7 +267,7 @@ export let harnessTools = (
           new TextEncoder().encode(String(answer)).length
         if (room <= 0) return answer
         // It only informs: the call is done, and its answer stands without it.
-        let said = await priorTo(g, args, ctx, room, opts.report).catch(
+        let said = await priorTo(g, args, ctx, room, opts).catch(
           async (error) => {
             await opts.report?.(error)
             return ''

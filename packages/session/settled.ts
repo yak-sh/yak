@@ -54,12 +54,6 @@ export let settled = async (g: Reads, shas: string[]): Promise<Settled[]> => {
   ).map((b) => found.get(b.entity.eid)!)
 }
 
-/** How focused the commits made on some words were: the lines the smallest of
- * them changed. Words behind a sweeping commit are rarely about any one line
- * it changed. */
-export let focus = (s: Settled, sizes: Map<string, number>): number =>
-  Math.min(...s.shas.map((sha) => sizes.get(sha) ?? 0))
-
 /** Those words as an agent reads them: each whole, under who said it, when and
  * its id. '' for none. */
 export let settledSaid = async (
