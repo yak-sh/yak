@@ -326,7 +326,7 @@ let ahead = (url: string): Socket | undefined => {
 
 let global = (): Connect | undefined => {
   let W = (globalThis as { WebSocket?: new (url: string) => Socket }).WebSocket
-  return W && ((url) => ahead(url) ?? new W(url))
+  return W && ((url) => new W(url))
 }
 
 // The browser's say on whether this machine has a network: `navigator.onLine`
@@ -755,7 +755,8 @@ export let wire = (opts: WireOpts): Wire => {
       address = url.href
       down.recent = [...(down.recent ?? []).slice(-3), attempt]
     }
-    let s = connect(address)
+    let early = opts.connect ? undefined : ahead(address)
+    let s = early ?? connect(address)
     socket = s
     let opened: number | undefined
     let begin = () => {
@@ -941,14 +942,17 @@ export let wire = (opts: WireOpts): Wire => {
       lost(undefined, 'handshake timed out')
       s.close()
     }, later)
-    // One handed over already open says nothing more of opening.
-    if (s.readyState == OPEN) begin()
+    // One its page opened ahead may be open already, and says so no more.
+    if (early?.readyState == OPEN) begin()
   }
 
   return {
     open,
     subscribe: (query, id) => {
       if (closed) throw new Error('wire is closed')
+      // Opened before this is held: a socket its page opened ahead asks all
+      // that is held as it is taken, and this is asked once, below.
+      open()
       let key = id ?? `s${++n}`
       refused.delete(key)
       asks.set(key, query)
@@ -956,11 +960,7 @@ export let wire = (opts: WireOpts): Wire => {
       resetting.add(key)
       revised.asked(key)
       opts.pending?.(key)
-      // Opening asks everything held, this included, so it is said here only
-      // on a socket already open.
-      let live = socket?.readyState == OPEN
-      open()
-      if (live) send({ subscribe: query, id: key, ...asking() })
+      send({ subscribe: query, id: key, ...asking() })
       return key
     },
     ask,
