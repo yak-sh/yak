@@ -64,7 +64,9 @@
 // Nor does a reading bring a line's `authorship`, the spans saying who wrote
 // each of its words (@yaks/provenance): nothing a step decides or sends reads
 // it, and one turn loaded 8 MB of it for 1,282 lines just before its Builder
-// ran out of memory (bug 00881102).
+// ran out of memory (bug 00881102). Nor the provider's evidence for an ask,
+// `model_result`: a whole second copy of each reply, kept so an answer can be
+// recovered, which its recovery reads by name (@yaks/model `modelResults`).
 //
 // A fork reads through its segments (./window.ts): the parent up to the
 // anchor, then its own. A pending transcript with no checkpoint, no anchor and
@@ -104,7 +106,8 @@ import { past, type Segment, transcriptSegments, within } from './window.ts'
 
 const SENDING = 'sending'
 const PROGRESS = 'tool_progress'
-const AUTHORSHIP = 'authorship'
+// What no reading of a transcript brings.
+const UNREAD = ['authorship', 'model_result']
 // What the lines below a decision's are read without.
 const LIFECYCLES = ['attempt', 'execution']
 const FIRST = 64
@@ -191,7 +194,7 @@ let chain = async (g: Graph, session: Eid, o: Reach): Promise<Read> => {
     // wire-writable component list and omits inference recovery authority.
     : o.comps ??
       g.vocab.all.filter((n) =>
-        n != CONTENT && n != 'session' && n != AUTHORSHIP
+        n != CONTENT && n != 'session' && !UNREAD.includes(n)
       )
   return {
     g,
@@ -342,8 +345,8 @@ let pages = (r: Read) => {
     names: (r.names ?? r.g.vocab.all).filter((n) => !gone.includes(n)),
     valueless: true,
   })
-  let page = without(SENDING, AUTHORSHIP)
-  let below = without(SENDING, AUTHORSHIP, ...LIFECYCLES)
+  let page = without(SENDING, ...UNREAD)
+  let below = without(SENDING, ...UNREAD, ...LIFECYCLES)
   // What each segment was read down to, and its rows, newest first.
   let reached = segs.map(() => ({ from: Infinity, rows: [] as Bundle[] }))
   let took = (k: number, rows: Bundle[], from: number) => {

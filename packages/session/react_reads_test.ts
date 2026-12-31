@@ -15,7 +15,7 @@ import { taskDoc } from '@yaks/task/vocab'
 import { effectDoc } from '@yaks/effects'
 import { sessionDoc } from './comp.ts'
 import { sessionDerived } from './status.ts'
-import { currentStatus, react, transcript } from './react.ts'
+import { currentStatus, react, reading, transcript } from './react.ts'
 import { sessions } from './plugin.ts'
 import { toolEid } from '@yaks/tools'
 import { settle } from './run.ts'
@@ -338,6 +338,57 @@ for (let legacy of [false, true]) {
     ])
   })
 }
+
+// The runner that hands a step its reading holds it until the step ends, so a
+// step that kept its lines there held them beside the ones it read again.
+let handed = await (async () => {
+  let s = storage(mem(), vocab, { derived: sessionDerived(vocab) })
+  let g = graph({ vocab, storage: s, plugins: [sessions()] })
+  let m = identityEid('model', ['fake'])
+  await g.apply([
+    { entity: { eid: m }, model: { name: 'fake' } },
+    { entity: { eid: 'long' }, session: {} },
+    {
+      entity: { eid: 'words' },
+      entry: { session: 'long', seq: 1 },
+      content: { body: 'first' },
+      using: { model: m },
+    },
+  ])
+  let late = false, held = -1
+  let sent: unknown[] = []
+  let deps: Parameters<typeof reading>[2] = {
+    tools: [],
+    requestItems: async () => {
+      if (!late) {
+        late = true
+        await g.apply([{
+          entity: { eid: 'late' },
+          entry: { session: 'long' },
+          content: { body: 'second' },
+        }])
+      }
+      return []
+    },
+    model: (request) => {
+      held = read.entries.length
+      sent = request.items
+      return Promise.resolve({
+        id: 'r',
+        model: 'fake',
+        items: [{ kind: 'assistant', text: 'done' }],
+      })
+    },
+  }
+  let read = await reading(g, 'long', deps)
+  let before = read.entries.length
+  await react(g, 'long', deps, read)
+  return { before, held, sent: JSON.stringify(sent) }
+})()
+test('a step taken again for newer words lets go of the reading it was handed', () => {
+  assertEquals([handed.before, handed.held], [1, 0])
+  assert(handed.sent.includes('first') && handed.sent.includes('second'))
+})
 
 // `n` finished turns of `session`: an input, the ask it opened, its output.
 let oldTurns = (m: string, session: string, n: number) =>

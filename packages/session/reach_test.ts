@@ -594,7 +594,8 @@ test(
 )
 
 // Who wrote each word of a line is nothing a step decides or sends, and it can
-// outweigh the line: no reading of a transcript asks for it (bug 00881102).
+// outweigh the line, and an ask's `model_result` is a second copy of its reply:
+// no reading of a transcript asks for either (bug 00881102).
 let attributed = await (async () => {
   let out: Bundle[] = [{ entity: { eid: 's' }, session: {} }]
   for (let i = 1; i <= 200; i++) {
@@ -606,6 +607,7 @@ let attributed = await (async () => {
       authorship: {
         fields: { '["content","body"]': [{ by: 'ann', from: 0, to: 6 }] },
       },
+      model_result: { body: '{}' },
     })
   }
   let g = await world(out)
@@ -617,15 +619,16 @@ let attributed = await (async () => {
       ...a: unknown[]
     ) => {
       let got = await through(...a)
-      loaded += got.filter((b) => b.authorship).length
+      loaded += got.filter((b) => b.authorship || b.model_result).length
       return got
     }
   }
   let entries = await reach(g, 's', { turn: true })
   return { stored, loaded, read: entries.length }
 })()
-test('a turn reads its lines without who wrote each word of them', () => {
+test('a turn reads its lines without who wrote each word or what a provider answered', () => {
   assertEquals(!!attributed.stored.authorship, true)
+  assertEquals(!!attributed.stored.model_result, true)
   assertEquals([attributed.read, attributed.loaded], [200, 0])
 })
 

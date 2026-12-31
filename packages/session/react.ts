@@ -706,7 +706,8 @@ export let currentStatus = (
  * of its own (`bodies`), and is loaded for the lines a turn sends alone
  * otherwise. A model turn whose model continues from the newest answered ask
  * reads from that ask on (`anchored` names it), and is read whole (`whole`)
- * where the turn cannot continue from it after all. */
+ * where the turn cannot continue from it after all. The step it is handed to
+ * empties it ({@link react}). */
 export type Reading = {
   entries: Bundle[]
   bodies: boolean
@@ -1578,6 +1579,14 @@ export let react = async (
   // A step running one call asks whether it stopped just before it runs.
   let stands = read && (deps.runCall && read.status ||
     !await moved(g, session, ownNewest(read.entries, session)))
+  // The reading is this step's now. Whoever handed it over holds it until the
+  // step ends, and a step taken again reads another: left in it, a long
+  // transcript stood in memory twice while its model was asked (bug 00881102).
+  let taking = () => {
+    let taken = stands ? { ...read! } : undefined
+    if (read) read.entries = []
+    return taken ?? reading(g, session, deps)
+  }
   let {
     entries,
     bodies,
@@ -1588,7 +1597,7 @@ export let react = async (
     anchored,
     began: readAt,
     status: stood,
-  } = stands ? read! : await reading(g, session, deps)
+  } = await taking()
   // A turn that reached only from an ask it cannot continue from after all
   // is taken again on the whole transcript.
   let whole = async () =>
