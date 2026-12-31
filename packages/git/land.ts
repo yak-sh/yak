@@ -65,6 +65,7 @@ import { AttemptFailure, call, CallFailed, type Observe } from '@yaks/outside'
 import { unavailable } from './remote.ts'
 import { CallError } from '@yaks/tools/errors'
 import { hold } from './hold.ts'
+import { clearIndexLock } from './host.ts'
 
 /** One run of git. `out` and `err` are RAW, exactly as Git wrote them — a
  * caller that prints Git's own output must not have it trimmed out from under
@@ -210,7 +211,8 @@ export type LandOps = {
   /** files whose rewind is deliberate: warned about, then landed */
   allow?: string[]
   /** wait for the shared checkout to be this landing's alone, given its Git
-   * directory; the release ends that. {@link hold}, exclusive, by default */
+   * directory; the release ends that. By default {@link hold}, exclusive, then
+   * {@link clearIndexLock} */
   hold?: (gitdir: string) => Promise<() => void>
   /** Publish only this exact branch-tip commit, without rewriting it. */
   expectHead?: string
@@ -463,6 +465,20 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
       write(`land: time ${stage} ${Math.round(performance.now() - started)} ms`)
     }
   }
+  // A Git killed while it wrote the shared index leaves its lock behind, which
+  // would refuse every landing after it.
+  let take = ops.hold ?? (async (dir: string) => {
+    let release = await hold(dir, true)
+    try {
+      if (await clearIndexLock(dir)) {
+        write(`land: removed ${dir}/index.lock, left by a Git that was killed.`)
+      }
+      return release
+    } catch (error) {
+      release()
+      throw error
+    }
+  })
   let must = (label: string, r: Ran) => {
     if (r.code) throw new Error(message(label, r))
     return r.out.trim()
@@ -674,7 +690,7 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     }
     let release = await timed(
       'hold',
-      () => (ops.hold ?? ((dir) => hold(dir, true)))(gitdir),
+      () => take(gitdir),
     )
     let sha: string | undefined
     let landing: Commit[] = []
@@ -768,7 +784,7 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
   // The other machine rebases onto the upstream, so commits only this base
   // holds are published first: without them every rebase would be refused.
   let share = async (up: Upstream) => {
-    let release = await (ops.hold ?? ((dir) => hold(dir, true)))(gitdir)
+    let release = await take(gitdir)
     try {
       let strict = { ...ops, expectHead: undefined, strictPush: true }
       let to = await publish(git, write, strict, root, base, up)

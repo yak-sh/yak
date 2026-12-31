@@ -707,6 +707,42 @@ export let processPaths = async (procs = procfs): Promise<Set<string>> =>
     ]),
   )
 
+// How old an empty index lock is before it can be called abandoned: a guard for
+// a Git the process scan cannot read, such as another user's.
+let ABANDONED = 10_000
+
+/** Remove the `index.lock` a killed Git left in `gitdir`, and answer whether
+ * there was one. Git keeps the lock open from creating it until the new index
+ * is written, so an empty lock no process has open belongs to nobody. One with
+ * content stays: `git commit` closes its lock while an editor is open. The
+ * caller holds the checkout's land lock, so no landing replaces the file. */
+export let clearIndexLock = async (
+  gitdir: string,
+  processes: () => Promise<Set<string>> = processPaths,
+  now: number = Date.now(),
+): Promise<boolean> => {
+  let path = `${gitdir}/index.lock`
+  let empty = async () => {
+    let seen = await io.stat(path)
+    return seen.size ? undefined : seen
+  }
+  try {
+    let seen = await empty()
+    if (!seen?.mtime || now - seen.mtime.getTime() < ABANDONED) return false
+    if ((await processes()).has(await io.realPath(path))) return false
+    // Another Git may have taken the lock during the scan.
+    let still = await empty()
+    if (
+      still?.ino != seen.ino || still.mtime?.getTime() != seen.mtime.getTime()
+    ) return false
+    await io.remove(path)
+    return true
+  } catch (error) {
+    if (io.isNotFound(error)) return false
+    throw error
+  }
+}
+
 /** A process using any path inside a worktree keeps the whole checkout. */
 export let inUse = (path: string, cwds: Set<string>): boolean =>
   cwds.has(path) || cwds.values().some((cwd) => cwd.startsWith(path + '/'))

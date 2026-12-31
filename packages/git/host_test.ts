@@ -2,6 +2,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import {
+  clearIndexLock,
   createWorktree,
   discover,
   holds,
@@ -61,6 +62,33 @@ test('a process the scan cannot read holds nothing', async () => {
     [...await processCwds(procs)].slice(1).sort(),
     ['/cwd/1', '/cwd/6', '/hidden'],
   )
+})
+
+test('only an old, empty index lock no process has open is cleared', async () => {
+  let dir = await Deno.realPath(await Deno.makeTempDir({ prefix: 'lock-' }))
+  let path = `${dir}/index.lock`
+  let later = Date.now() + 60_000
+  let there = () => Deno.stat(path).then(() => true, () => false)
+  let clear = (open: string[] = [], now = later) =>
+    clearIndexLock(dir, () => is(new Set(open)), now)
+  try {
+    assertEquals(await clear(), false)
+    await Deno.writeTextFile(path, 'DIRC')
+    assertEquals([await clear(), await there()], [false, true])
+    await Deno.writeTextFile(path, '')
+    assertEquals([await clear([path]), await there()], [false, true])
+    assertEquals([await clear([], Date.now()), await there()], [false, true])
+    // The scan finds nobody, but a live Git took the lock meanwhile.
+    let taken = await clearIndexLock(dir, async () => {
+      await Deno.writeTextFile(path, 'DIRC')
+      return new Set()
+    }, later)
+    assertEquals([taken, await there()], [false, true])
+    await Deno.writeTextFile(path, '')
+    assertEquals([await clear(), await there()], [true, false])
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
 })
 
 test('a paused rebase keeps a linked worktree busy', async () => {

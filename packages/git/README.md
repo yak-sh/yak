@@ -908,6 +908,11 @@ refuses a second writer of the index rather than waiting for it;
 whole, such as the CLI's runtime snapshot, holds it shared. No test suite is run
 here, and this operation knows of none.
 
+A Git killed while it writes the shared index leaves `index.lock` behind, and
+Git then refuses every later write. Once landing holds the land lock, it removes
+an `index.lock` that is empty, at least 10 seconds old and open in no process it
+can see, and says so. It leaves any other lock alone.
+
 If publishing fails and the upstream has advanced, landing brings the base up to
 the fetched commit under the same lock. Unpublished base commits are rebased
 onto it, then the caller's branch rebases onto the base as above. Before a
