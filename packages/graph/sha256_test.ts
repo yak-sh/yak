@@ -33,6 +33,9 @@ let texts = [
   'x'.repeat(200),
   'æ'.repeat(300),
   'y'.repeat(1000),
+  // Past the length the runtime's own hash takes, in characters.
+  'x'.repeat(32 * 1024 + 1),
+  'æ'.repeat(32 * 1024 + 1),
   'z',
 ]
 let wants = await Promise.all(

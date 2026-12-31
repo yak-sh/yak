@@ -148,12 +148,45 @@ let IV = [
 let h = new Int32Array(8)
 let w = new Int32Array(64)
 
+type Hash = {
+  update: (bytes: Uint8Array) => Hash
+  digest: (as: 'hex') => string
+}
+type Builtins = { getBuiltinModule?: (id: string) => unknown }
+
+// Past this length a message goes to the runtime's own synchronous hash, where
+// it has one: `node:crypto`, which Deno, Node, Bun and workerd supply, reached
+// at run time so a browser bundle needs none. A shorter one costs less in
+// script than loading that module does in a process that has not yet. A host's
+// schema print is 140 KB, hashed at every start.
+let NATIVE = 32 * 1024
+let native: ((algorithm: string) => Hash) | null | undefined
+let hashing = () => {
+  if (native !== undefined) return native
+  let { process } = globalThis as { process?: Builtins }
+  let crypto = process?.getBuiltinModule?.('node:crypto') as
+    | { createHash?: (algorithm: string) => Hash }
+    | undefined
+  return native = crypto?.createHash ?? null
+}
+
 /**
  * The SHA-256 of bytes or a string's UTF-8 bytes, as lowercase hex. Synchronous by
  * design — the `$was` precondition hashes with it inside a transaction that
  * must not be forced to become a promise.
  */
 export let sha256 = (input: string | Uint8Array): string => {
+  let create = input.length > NATIVE ? hashing() : null
+  return create
+    ? create('sha256')
+      .update(typeof input == 'string' ? encoder.encode(input) : input)
+      .digest('hex')
+    : scripted(input)
+}
+
+// The digest in script, for a short message and for a runtime without
+// `node:crypto`.
+let scripted = (input: string | Uint8Array): string => {
   let msg = padded(input)
   h.set(IV)
   for (let at = 0; at < msg.length; at += 64) {
