@@ -258,7 +258,9 @@ export let readWithFallback = async (
 }
 
 /** Give a read one more route to an answer after its grace period. The first
- * answer wins, even if it is the original read finishing during the retry.
+ * answer wins, even if it is the original read finishing during the retry. When
+ * both fail, the first one's own error is thrown, so a caller can still tell a
+ * reset it may send again on.
  * Cancel the other hop and discard its response if the binding still sends it. */
 export let hedged = async (
   door: Bound,
@@ -289,7 +291,9 @@ export let hedged = async (
   try {
     let early = await Promise.race([first, elapsed.promise, left.promise])
     let kept = early ?? await Promise.race([
-      Promise.any([first, send()]),
+      Promise.any([first, send()]).catch((e: AggregateError) => {
+        throw e.errors[0]
+      }),
       left.promise,
     ])
     won = kept.stop

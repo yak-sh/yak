@@ -20,7 +20,7 @@ import type { Caller } from '@yaks/member/words'
 import { type Clock, heard as listened, system } from '@yaks/fp'
 import { sha256 } from '@yaks/graph/sha256'
 import { drifts, maskPath, parse } from '@yaks/query'
-import { answerBy } from '@yaks/workerd/fetch'
+import { answerBy, hedged } from '@yaks/workerd/fetch'
 import { kept as keptRead, noStore, type Stored } from '@yaks/workerd/cache'
 import {
   ambient,
@@ -508,6 +508,14 @@ export type QueryVocab = () => Promise<Vocab>
 
 export let GRAPH_WAIT = 10_000
 
+/** How long a read of the directory goes unanswered before it is sent once
+ * more beside the first. Now and then the runtime loses one read on its way to
+ * an object that answers those sent just before and after it in milliseconds
+ * (bug 98de4609, 2026-12-31 12:27 UTC), and a page's whole wait went on it. An
+ * app's store is not asked twice: its slow read may still be computing, and a
+ * second would queue behind it. */
+let DIRECTORY_GRACE = 2_000
+
 /** How long a write waits for its receipt. A write is never cancelled: its one
  * send commits whether or not anyone still listens. A Store that restarts onto
  * a deploy's code, or whose directory does, can hold a write's directory reads
@@ -904,8 +912,28 @@ export let storeOf = (
       ? routedWrite(children, req, () => reached(req))
       : reached(req)
   let reached = (req: Request): Promise<Response> => {
+    let sends = 0
+    let ask = (req: Request) =>
+      name == PLATFORM_STORE && read
+        ? hedged(
+          {
+            fetch: (req) => {
+              if (++sends == 2) {
+                console.info('yak store read sent again', {
+                  store: name,
+                  asked: maskPath(new URL(req.url)).slice(0, 512),
+                })
+              }
+              return send(req)
+            },
+          },
+          req,
+          DIRECTORY_GRACE,
+          hearing(clock),
+        )
+        : send(req)
     let answer = async (req: Request, received?: () => void) => {
-      let response = await send(req)
+      let response = await ask(req)
       received?.()
       return storeAnswer(name, req, response, vocab, uses)
     }
@@ -954,6 +982,7 @@ export let storeOf = (
             admission: admissionOf(req.headers),
             elapsed_ms: String(ms),
             headers_ms: headers == null ? undefined : String(headers),
+            sends: sends > 1 ? String(sends) : undefined,
           }
           let occurrence = filed(error, tags, { fault: STORE_TIMEOUT })
           if (occurrence) {

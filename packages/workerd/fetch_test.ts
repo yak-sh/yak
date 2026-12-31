@@ -3,6 +3,7 @@ import { assert, assertEquals, assertRejects } from '@std/assert'
 import {
   type Bound,
   budgeted,
+  hedged,
   readWithFallback,
   resending,
   retrying,
@@ -229,4 +230,20 @@ test('a write refused by the runtime is sent once and thrown to its caller', asy
   ).then(() => null, (e: unknown) => e)
   assertEquals(failed, refused)
   assertEquals([sent, paused.length, reported.length], [1, 0, 0])
+})
+
+test('a hedged read that fails both times throws its first error', async () => {
+  let time = clock()
+  let fails: ((e: Error) => void)[] = []
+  let door = {
+    fetch: () => new Promise<Response>((_, reject) => fails.push(reject)),
+  }
+  let answer = hedged(door, new Request('https://k/'), 2_000, time)
+  let refused = assertRejects(() => answer, Error, 'first')
+  await time.advance(2_000)
+  await time.advance(0)
+  assertEquals(fails.length, 2)
+  fails[1](Error('second'))
+  fails[0](Error('first'))
+  await refused
 })

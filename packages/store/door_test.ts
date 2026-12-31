@@ -162,3 +162,38 @@ test('a read of an app pinned to a base release no store answers is answered 504
   equal(answer.status, 504)
   equal(((await answer.json()) as { error: string }).error, 'StoreTimeout')
 })
+
+// The runtime can lose one read on its way to a directory that is answering
+// others (bug 98de4609). An app's slow store is not asked twice.
+test('a directory read lost on its way is sent again, an app read is not', async () => {
+  let ask = async (name: Parameters<typeof storeOf>[1], app?: Served) => {
+    let signals: AbortSignal[] = []
+    let ns = {
+      idFromName: (name: string) => name,
+      get: () => ({
+        fetch: (req: Request) => {
+          signals.push(req.signal)
+          return signals.length == 1
+            ? new Promise<Response>(() => {})
+            : Promise.resolve(new Response('[]'))
+        },
+      }),
+    } as unknown as Namespace
+    let time = clock()
+    let door = storeOf(
+      children({ binding: ns }),
+      name,
+      app,
+      undefined,
+      undefined,
+      time,
+    )
+    let answer = door('/query?q=.space')
+    // In steps, so a second send can answer before the deadline's timer.
+    for (let s = 0; s < 11; s++) await time.advance(1_000)
+    return [(await answer).status, signals.length, signals[0].aborted]
+  }
+  equal(await ask(DIRECTORY), [200, 2, true])
+  let app = { eid: 'printbound', access: 'member' } as unknown as Served
+  equal(await ask('checks/printbound.c0b772', app), [504, 1, true])
+})
