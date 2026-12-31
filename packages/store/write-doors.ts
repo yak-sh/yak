@@ -44,7 +44,10 @@ export type WriteDoorsHost =
     /** takes what a request says of the app the store holds */
     learn: (request: Request) => unknown
     vouches: () => Pick<ReturnType<typeof vouches>, 'during' | 'stale'>
-    callers: () => Pick<ReturnType<typeof callerStanding>, 'read' | 'vouchOf'>
+    callers: () => Pick<
+      ReturnType<typeof callerStanding>,
+      'read' | 'vouchOf' | 'passesWrite'
+    >
     authenticate: Authenticate
     write: NonNullable<Applying['write']>
     tags: NonNullable<Applying['tags']>
@@ -121,6 +124,7 @@ export let writeDoors = (host: WriteDoorsHost): WriteDoors => {
         host.app,
         host.authenticate,
         (req) => host.callers().vouchOf(req),
+        (v) => !!v.passes && host.callers().passesWrite(v.passes),
       )(request),
     log,
   }

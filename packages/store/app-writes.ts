@@ -18,7 +18,8 @@ export let staleGrant = (
   let app = grant?.app, person = grant?.person
   return typeof app == 'string' && typeof person == 'string' &&
     row.entity.eid == grantEid(app, person) &&
-    (held(person)?.level === null || !!held(person)?.roles?.length)
+    (held(person)?.level === null || !!held(person)?.roles?.length ||
+      !!held(person)?.passes?.length)
 }
 
 /** Mirror vouched authority before guards run; refusal rolls it back. */
@@ -67,7 +68,9 @@ export let vouching = ({ app, authority }: {
           person: {},
           ...(v.title ? { doc: { title: v.title } } : {}),
         }]
-        if (app && v.level && !v.roles?.length) {
+        // A pass is its own standing, checked at each request: a grant kept
+        // here would outlive it.
+        if (app && v.level && !v.roles?.length && !v.passes?.length) {
           out.push({
             entity: { eid: grantEid(app, who) },
             grant: { app, person: who, access: v.level },

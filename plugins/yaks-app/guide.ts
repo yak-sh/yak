@@ -77,6 +77,7 @@ export let PAGES: Page[] = [
   'clipping',
   'library',
   'sharing',
+  'guests',
   'show',
   'home',
   'mail',
@@ -306,7 +307,10 @@ page and its data and nothing else in the space, which is how a player joins
 one game.
 For teams or jobs that each see only their own rows and files, define app roles
 with role_set and give them with member_add or member_roles: the store enforces
-them, so the worker checks nobody (guide page sharing). Leave the app out and
+them, so the worker checks nobody (guide page sharing). To let an invited guest
+in without an account, as an RSVP or a guest album does, write a pass and send
+them its link with pass_link (guide page guests); never sign a cookie or keep a
+session in worker.js. Leave the app out and
 they are added to the space itself, which reaches every
 app in it. Either way the invitation is mailed to them, and nothing is theirs
 until they accept it with the one click in that letter, signed in with that

@@ -22,6 +22,7 @@
     "integration": "An integration is an outside service that yaks apps connect to.",
     "mcp": "An MCP server is a tool server that a space connects to.",
     "number": "A number is a phone number that a space holds.",
+    "pass": "A pass is a link that lets an invited guest into part of an app without an account.",
     "search": "The search console inspects an app's pages and sitemap.",
     "place": "A place is a point an app shows on its map.",
     "result": "A result is what a run leaves behind for a session to read."

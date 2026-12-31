@@ -11,7 +11,7 @@
 // own words declare. Only who it is asked about is the store's.
 import type { Actor, Bundle, Plugin } from '@yaks/graph'
 import { actorOf } from '@yaks/graph/provenance'
-import type { Level } from '@yaks/member'
+import { type Level, writes } from '@yaks/member'
 import { appGuard, type Vouch } from '@yaks/member/app-authority'
 import type { Vocab, VocabDoc } from '@yaks/vocab'
 
@@ -45,6 +45,8 @@ export let storeGuard = (
       let held = host.authority(writer)
       return held?.person && held.roles
         ? { person: held.person, roles: held.roles }
+        : held?.passes?.length && !writes(held.level)
+        ? { person: held.person, roles: [], passes: held.passes }
         : undefined
     },
     ignore: host.ignore,

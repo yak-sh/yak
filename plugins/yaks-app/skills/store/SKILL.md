@@ -840,7 +840,8 @@ plus a recovery code by email or text would prove, and the app never holds a
 secret to leak. A passcode kept in the app's store is readable by every editor
 and agent of the app, and a hand-written check is guessed until it opens. Never
 store a passcode, never mint a session token or cookie of the app's own, and
-never send sign-in codes from the app's worker.
+never send sign-in codes from the app's worker. An invited guest who should need
+no account at all gets a link instead (<https://yaks.app/docs/guests.md>).
 
 ## Author names on rows: `created.by`
 

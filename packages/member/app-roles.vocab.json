@@ -184,6 +184,45 @@
         "email",
         "roles"
       ]
+    },
+    "pass_link": {
+      "tool": true,
+      "asks": [
+        "Send each invited household its own link so they can answer our RSVP without making an account."
+      ],
+      "role": "owner",
+      "readOnly": true,
+      "title": "Guest links",
+      "step": {
+        "doing": "Getting guest links to %{app}…",
+        "done": "Got guest links to %{app}",
+        "icon": "link"
+      },
+      "description": "Get the links of an app's passes, one for each pass row. A pass lets an invited guest into part of an app without an account: write its row first with graph_apply (pass{read, write, uploads, from, until}), then send each guest their own link. Whoever holds a link has what its pass gives. The guide page guests explains passes.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string",
+          "description": "the app slug"
+        },
+        "passes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the eids of the pass rows"
+        },
+        "page": {
+          "type": "string",
+          "description": "the page each link opens, relative to the app's root; absent, its front page"
+        }
+      },
+      "required": [
+        "app",
+        "passes"
+      ]
     }
   }
 }

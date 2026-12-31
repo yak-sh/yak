@@ -79,7 +79,7 @@ test('a browser counts the uploads left on the passes that still work', async ()
       () => Promise.resolve(3),
       now,
     ),
-    [{ pass: 'p', uploads: 2, left: 0, until: null }],
+    [{ pass: 'p', writes: false, uploads: 2, left: 0, until: null }],
   ))
 
 test('a token names its passes to its own app and secret alone', async () => {

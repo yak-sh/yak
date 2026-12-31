@@ -749,9 +749,9 @@ HTTP route for opening a link.
 
 ## Passes
 
-A **pass** (`pass{read, uploads, from, until}`) opens part of a private app to
-whoever holds its link, with no account and no seat: a guest's way into one
-album, scanned from a QR code.
+A **pass** (`pass{read, write, uploads, from, until}`) opens part of a private
+app to whoever holds its link, with no account and no seat: a guest's way into
+one album, scanned from a QR code.
 
 ```ts
 import { loadVocab } from '@yaks/vocab'
@@ -790,17 +790,21 @@ equal(matcher(opened, vocab)(photos).map((b) => b.entity.eid), ['a'])
 
 - `read` is a query, as a role's read ability takes. A holder reads what it
   selects and nothing else. Absent, the pass opens no rows.
+- `write` is a query, as a role's write ability takes, and `appRoles` holds a
+  holder's writes to it by the same check: a row matches before the write and
+  after. Absent, the pass changes no rows.
 - `uploads` is how many files each browser holding the pass may add. Each file
   it adds is marked `attachment{pass}`, so `read` can open what came in through
   it.
 - `from` and `until` bound when it works. Deleting the row ends it at once.
 
-A holder has the `viewer` level: it writes no rows. Only an app's owners and
-editors write a pass. The host checks the link, keeps the passes a browser
-opened, and names them on each read (`ReadOpts.passes`). This package answers
-what they open (`passReads`), whether one works now (`passOpen`) and how many
-uploads one has left (`passLeft`). @yaks/member/pass-links is the yaks.app side:
-the sealed link, the cookie and the upload count.
+A holder has the `viewer` level, so a component with a higher `floor` stays
+closed to it whatever `write` names. Only an app's owners and editors write a
+pass. The host checks the link, keeps the passes a browser opened, and names
+them on each read (`ReadOpts.passes`). This package answers what they open
+(`passReads`) and change (`passWrites`), whether one works now (`passOpen`) and
+how many uploads one has left (`passLeft`). @yaks/member/pass-links is the
+yaks.app side: the sealed link, the cookie and the upload count.
 
 ## A letter when somebody joins
 
@@ -845,10 +849,10 @@ equal(recipient('bo@example.com'), { email: 'bo@example.com' })
 turns. `./app-friend-permissions` is the access a person gives their friends on
 an app.
 
-The app role tools (`app_roles`, `role_set`, `role_remove` and `member_roles`,
-`named` in `./vocab`) take `reach.roles` (`RoleReach` of `./app-role-tools`),
-one app's roles as its owner reads and changes them. `./app-roles` is the rows
-both they and the People page write.
+The app role tools (`app_roles`, `role_set`, `role_remove`, `member_roles` and
+`pass_link`, `named` in `./vocab`) take `reach.roles` (`RoleReach` of
+`./app-role-tools`), one app's roles as its owner reads and changes them.
+`./app-roles` is the rows both they and the People page write.
 
 `./pass-links` is a [pass](#passes) as a link: the address that hands it out,
 the cookie a browser keeps it in and the passes a request holds.
@@ -880,18 +884,18 @@ equal(referredBy(new URL(link)), { ref: 'abcde' })
 
 ## Exports
 
-| Import path              | Exports                                                                                            |
-| ------------------------ | -------------------------------------------------------------------------------------------------- |
-| `@yaks/member`           | Component definitions, access helpers, policy, write guard, plugin and error listed below.         |
-| `@yaks/member/vocab`     | `memberDoc` and `docs`, the array of vocabulary documents.                                         |
-| `@yaks/member/words`     | `role`, `level`, `mode` and the access rules over them, without the rest of the package.           |
-| `@yaks/member/seats`     | `seatRuns(host)`: `member_add` and `member_remove`, and the words they say.                        |
-| `@yaks/member/grant`     | `grantRuns(host)`: `grant`, a sign-in token as the person, and its revoke.                         |
-| `@yaks/member/tools`     | `runs`: those three and the app role tools, over the reach a host lends.                           |
-| `@yaks/member/passes`    | `passOpen`, `passLeft` and `passReads`: whether a pass works, its uploads left, and what it opens. |
-| `@yaks/member/directory` | `directoryMembership`: the roster, grant and invitation words of a directory.                      |
-| `@yaks/member/reach`     | `reachLine` and `appStanding`: what a person's seats and grants reach.                             |
-| `@yaks/member/ui`        | `kits`: the invite pane in the style guide.                                                        |
+| Import path              | Exports                                                                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/member`           | Component definitions, access helpers, policy, write guard, plugin and error listed below.                                   |
+| `@yaks/member/vocab`     | `memberDoc` and `docs`, the array of vocabulary documents.                                                                   |
+| `@yaks/member/words`     | `role`, `level`, `mode` and the access rules over them, without the rest of the package.                                     |
+| `@yaks/member/seats`     | `seatRuns(host)`: `member_add` and `member_remove`, and the words they say.                                                  |
+| `@yaks/member/grant`     | `grantRuns(host)`: `grant`, a sign-in token as the person, and its revoke.                                                   |
+| `@yaks/member/tools`     | `runs`: those three and the app role tools, over the reach a host lends.                                                     |
+| `@yaks/member/passes`    | `passOpen`, `passLeft`, `passReads` and `passWrites`: whether a pass works, its uploads left, and what it opens and changes. |
+| `@yaks/member/directory` | `directoryMembership`: the roster, grant and invitation words of a directory.                                                |
+| `@yaks/member/reach`     | `reachLine` and `appStanding`: what a person's seats and grants reach.                                                       |
+| `@yaks/member/ui`        | `kits`: the invite pane in the style guide.                                                                                  |
 
 The main export includes:
 

@@ -37,7 +37,7 @@ let made = async (learn: () => unknown = () => {}) => {
     serve: () => Promise.reject(new Error('every write here is kept')),
     learn: () => (learned++, learn()),
     vouches: () => held,
-    callers: () => ({ read: () => ({}), vouchOf }),
+    callers: () => ({ read: () => ({}), vouchOf, passesWrite: () => false }),
     authenticate: () => null,
     write: (_request, rows) => rows,
     tags: () => ({ store: 'recipes' }),

@@ -573,6 +573,7 @@ export let connector: Config = {
         'role_set',
         'role_remove',
         'member_roles',
+        'pass_link',
       ],
     },
     '@yaks/domains',

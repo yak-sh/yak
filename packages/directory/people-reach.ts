@@ -26,6 +26,7 @@ import {
   roleReview,
 } from '@yaks/member/app-roles'
 import type { Granting } from '@yaks/member/grant'
+import { passLink, passRows } from '@yaks/member/pass-links'
 import {
   type Invitations,
   inviteLinkFor,
@@ -36,9 +37,9 @@ import type { Reach as Seats } from '@yaks/member/space-tools'
 import { vouched, type Who } from '@yaks/platform/caller'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
-import type { Host } from '@yaks/platform/host'
+import { appUrl, type Host } from '@yaks/platform/host'
 import { APP_ROLES } from '@yaks/platform/names'
-import type { Meta } from '@yaks/store/meta'
+import { type Meta, metaOf } from '@yaks/store/meta'
 import { at } from '@yaks/store/store-reach'
 import { refuse, text } from '@yaks/tools/arguments'
 import { background, caught } from '@yaks/workerd/defects'
@@ -301,6 +302,24 @@ export let peopleReachOf = <C extends PeopleCtx>(
             { entities: [roleReview(app.eid, role, reviewer)] },
             vouched(who),
           ),
+        links: async (passes, page) => {
+          let secret = ctx.env.SESSION_SECRET
+          if (!secret) throw refuse('unavailable', 'Links cannot be made here')
+          let rows = await passRows(
+            (q) => metaOf(store).query(q, { trusted: true }),
+            passes,
+          )
+          let held = new Set(
+            rows.filter((r) => r.pass).map((r) => r.entity.eid),
+          )
+          let root = appUrl(space, app, ctx.env)
+          return await Promise.all(passes.map(async (pass) => ({
+            pass,
+            link: held.has(pass)
+              ? await passLink(secret, app.eid, root, pass, page)
+              : null,
+          })))
+        },
         select: (names) => selectedRoles(ctx, space, app, names),
         grants: (person) => ctx.dir.appGrants(app, person),
         assign: async (person, rows) => {

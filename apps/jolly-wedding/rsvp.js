@@ -15,7 +15,7 @@ export function greeting(rows) {
 }
 
 export function guestFilter(party) {
-  return `.guest.party=${encodeURIComponent(party)}&?rsvp`
+  return `.guest.party=${JSON.stringify(party)} ?rsvp`
 }
 
 export function replies(rows, forms, now = new Date().toISOString()) {

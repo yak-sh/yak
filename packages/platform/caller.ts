@@ -86,8 +86,15 @@ export type Who = {
   reads?: boolean
   /** The passes this browser holds on the app, working now, by their `pass`
    * rows' eids (@yaks/member/pass-links): what a caller who holds nothing else
-   * reads and uploads there. */
+   * reads, changes and uploads there. */
   passes?: string[]
+  /** One of those passes lets its holder change rows, which the store holds
+   * to the rows it names. */
+  passWrites?: boolean
+  /** The working passes of a caller who holds a role here already. They stand
+   * by that role; the passes are told to the app's worker, which may serve
+   * what a pass is for (a household's own replies), and change nothing. */
+  holds?: string[]
 }
 
 /** A signed-out caller. */

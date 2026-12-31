@@ -8,6 +8,7 @@ import {
   builtIn,
   type Level,
   PASS,
+  passesWrite,
   passOpen,
   policy,
   reads,
@@ -61,6 +62,8 @@ export type CallerStanding = {
   /** whether any of these passes works now, the standing a browser that holds
    * nothing else keeps (@yaks/member/passes) */
   passesOpen: (eids: string[]) => boolean
+  /** whether any of these passes lets its holder change rows now */
+  passesWrite: (eids: string[]) => boolean
   /** a person's standing in an app, where `enough` says what the act takes */
   standing: (
     dir: Directory,
@@ -102,15 +105,19 @@ export let callerStanding = (host: CallerStandingHost): CallerStanding => {
     return v.roles ? { ...v, level: level(v.roles) } : v
   }
 
+  let passRows = (eids: string[]): Bundle[] => {
+    let rows = host.graph()?.storage.get(eids, [PASS]) ?? []
+    return Array.isArray(rows) ? rows : []
+  }
+
   let self: CallerStanding = {
     onBranch: (branch, work) => branched.run(branch, work),
     level,
-    passesOpen: (eids) => {
-      let rows = host.graph()?.storage.get(eids, [PASS]) ?? []
-      let now = host.now()
-      return Array.isArray(rows) &&
-        rows.some((row) => passOpen(row[PASS] as Comp | undefined, now))
-    },
+    passesOpen: (eids) =>
+      passRows(eids).some((row) =>
+        passOpen(row[PASS] as Comp | undefined, host.now())
+      ),
+    passesWrite: (eids) => passesWrite(passRows(eids), host.now()),
     // Where the seat and grants fall short of `enough`, the platform's admin
     // stands as an owner, as at every tool door (@yaks/identity/admission
     // `admin`), so what it set going keeps running in a space where it holds no

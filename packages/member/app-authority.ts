@@ -217,7 +217,8 @@ export let writer = (req: Request): Actor | null => signer(vouchOf(req))
  * a durable outbox write before its kept answer is told (@yaks/api
  * `authorize`), since a cached acceptance is still a write answer: today's
  * authority, not the one held when the receipt was committed, controls its
- * disclosure. Every other write is refused, if it is, inside the transaction
+ * disclosure. `passing` says whether a caller's passes let them change rows
+ * now. Every other write is refused, if it is, inside the transaction
  * by @yaks/member's guard.
  */
 export let editing = (
@@ -225,6 +226,7 @@ export let editing = (
   app: () => string | null,
   read: Authenticate,
   vouch = vouchOf,
+  passing: (v: Vouch) => boolean = () => false,
 ): (req: Request) => Promise<void> =>
 async (req) => {
   await read(req)
@@ -233,7 +235,7 @@ async (req) => {
   let v = vouch(req)
   let m = await may.modeOf(held)
   let has = v.roles ? v.level : v.level ?? await may.levelOf(v.person, held)
-  if (edits(m, has)) return
+  if (edits(m, has) || passing(v)) return
   if (!v.person) throw new Unauthorized('sign in to write this app')
   throw new Denied(v.person, held, 'editor')
 }
@@ -257,8 +259,8 @@ async (req) => {
  *            write it.
  *   builder  an instruction that starts model turns at the account's expense.
  *            Only an editor may write its settings, even in an open app.
- *   pass     a link that opens the app's rows and uploads to whoever holds
- *            it (@yaks/member/passes): its writers' to hand out, never a
+ *   pass     a link that opens the app's rows, writes and uploads to whoever
+ *            holds it (@yaks/member/passes): its writers' to hand out, never a
  *            visitor's to make for themselves.
  */
 export let FLOORS: Floors = {
@@ -375,6 +377,7 @@ export let appGuard = (
     floors: floorsOf(manifest, visit),
     within: WITHIN,
     ...manifest.models == 'open' && !visit ? { asking: ASKING } : {},
+    named: (writer) => !!standing.holder?.(writer)?.passes?.length,
     ...standing,
   })
   let roles = standing.holder &&
@@ -402,8 +405,10 @@ export let appGuard = (
       reads: roles.reads,
       answer: roles.answer,
       authorize: roles.authorize,
-      admission: (bundles: Bundle[]) =>
-        !standing.holder!(writerOf(bundles))?.roles.length,
+      admission: (bundles: Bundle[]) => {
+        let held = standing.holder!(writerOf(bundles))
+        return !held?.roles.length && !held?.passes?.length
+      },
     }),
     hooks: {
       ...guard.hooks,

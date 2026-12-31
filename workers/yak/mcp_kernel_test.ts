@@ -1114,7 +1114,7 @@ test('a pass link lets a guest into one album of a private app', async () => {
   let slug = other
   await privateApp(slug, 'album')
   let host = `${slug}.${k.host}`
-  let [ours, theirs, pass, over] = [mint(), mint(), mint(), mint()]
+  let [ours, theirs, pass, over, reply] = Array.from({ length: 5 }, mint)
   await client(k, host, 'album', them.cookie).applied([
     { entity: { eid: ours }, doc: { title: 'here' } },
     { entity: { eid: theirs }, doc: { title: 'there' } },
@@ -1125,6 +1125,10 @@ test('a pass link lets a guest into one album of a private app', async () => {
     {
       entity: { eid: over },
       pass: { read: '.doc', until: '2000-01-01T00:00:00Z' },
+    },
+    {
+      entity: { eid: reply },
+      pass: { read: '.doc.title=here', write: '.doc.title=here' },
     },
   ])
   let open = async (eid: string) => {
@@ -1159,6 +1163,66 @@ test('a pass link lets a guest into one album of a private app', async () => {
   }
   // The count is the browser's, kept in the cookie the first upload sets.
   assertEquals([await upload(1), await upload(2)], [200, 403])
+
+  // A pass that names rows to write changes those and no others, signed out,
+  // and a resend of the write is answered as the first was.
+  let write = async (cookie: string, bundle: object, key = mint()) => {
+    let res = await k.at(host, '/album/api/apply', {
+      method: 'POST',
+      headers: {
+        cookie,
+        'content-type': 'application/json',
+        'idempotency-key': key,
+      },
+      body: JSON.stringify([bundle]),
+    })
+    await res.body?.cancel()
+    return res.status
+  }
+  let say = (eid: string, title: string, more = {}) => ({
+    entity: { eid },
+    doc: { title, body: 'yes' },
+    ...more,
+  })
+  assertEquals(await write(cookie, say(ours, 'here')), 401)
+  let replying = await open(reply)
+  await replying.body?.cancel()
+  let guest = replying.headers.getSetCookie()
+    .map((c) => c.split(';')[0]).join('; ')
+  let key = mint()
+  assertEquals(
+    [
+      await write(guest, say(ours, 'here'), key),
+      await write(guest, say(ours, 'here'), key),
+      await write(guest, say(mint(), 'here')),
+      await write(guest, say(theirs, 'there')),
+      await write(guest, say(theirs, 'here')),
+      await write(guest, say(ours, 'there')),
+      await write(guest, say(ours, 'here', { pass: { read: '.doc' } })),
+    ],
+    [200, 200, 200, 403, 403, 403, 403],
+  )
+
+  // The same link through the connector, for an Operator to send.
+  let sent = await agent.tool('pass_link', {
+    space: slug,
+    app: 'album',
+    passes: [reply],
+  })
+  let again = await k.at(host, new URL(sent.split(' ')[1]).pathname, {
+    redirect: 'manual',
+  })
+  await again.body?.cancel()
+  assertEquals(again.status, 303)
+
+  // The browser lets go of a pass, and is a stranger again.
+  let left = await k.at(host, `/album/api/pass/${reply}`, {
+    method: 'DELETE',
+    headers: { cookie: guest },
+  })
+  await left.body?.cancel()
+  let after = left.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ')
+  assertEquals(await write(after, say(ours, 'here')), 401)
 })
 
 test('an absent person’s cookies cannot authenticate or recreate them', async () => {

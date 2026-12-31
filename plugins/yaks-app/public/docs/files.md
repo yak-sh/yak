@@ -1500,6 +1500,9 @@ A pass is a row the app's owner or editor writes:
   Each file a guest adds through the pass is marked `attachment{pass}`, so
   `.attachment.pass=<the pass>` opens what came in through it. Leave `read` out
   for a link that only takes photos and shows none.
+- `write` is a query of the rows the link may change, for a guest who adds a
+  caption or answers an RSVP. [Guest Links Without an Account](guests.md) covers
+  it.
 - `uploads` is how many files each browser holding the link may add. Leave it
   out for a link that only views.
 - `from` and `until` bound when the link works. Without `until` it works until
@@ -1525,19 +1528,18 @@ Make separate passes for separate jobs. A capture pass at the door
 (`read: '.attachment.pass.capture.album=<album>'`, a week long, no uploads) are
 two rows and two links. A guest who opened both holds both.
 
-On the guest's page, `me()` says what their passes allow. A pass holder is a
-viewer, so `writes` is false, but `upload()` works while a pass has uploads
+On the guest's page, `me()` says what their passes allow. `writes` is false
+unless a pass has a `write` query, but `upload()` works while a pass has uploads
 left:
 
     let who = await me()
     let left = (who.passes ?? []).reduce((n, p) => n + p.left, 0)
     show(left ? `You can add ${left} more photos` : 'This link has added all it may')
 
-Each entry of `who.passes` is `{pass, uploads, left, until}`. An upload past the
-count is refused with `pass_used` and the message "This link has added all the
-files it may. Ask whoever shared it for a new one." A pass holder writes no rows
-of their own: a guest's name or caption has no row to go in, so an app that
-wants one asks the owner to invite that guest instead.
+Each entry of `who.passes` is `{pass, writes, uploads, left, until}`. An upload
+past the count is refused with `pass_used` and the message "This link has added
+all the files it may. Ask whoever shared it for a new one." A pass with no
+`write` changes no rows, so give it one for a guest's name or caption.
 
 Do not build your own guest tickets, session tokens or upload routes in
 `worker.js`. A token the app invents is checked only by the app's code. Its

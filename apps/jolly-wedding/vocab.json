@@ -17,7 +17,8 @@
         "party": {
           "type": "string"
         }
-      }
+      },
+      "floor": "editor"
     },
     "guest": {
       "component": true,
@@ -69,7 +70,7 @@
     },
     "rsvps": {
       "tool": true,
-      "description": "Read wedding guests and their attendance, dietary restrictions and children\u2019s meal choices.",
+      "description": "Read wedding guests and their attendance, dietary restrictions and children’s meal choices.",
       "query": ".guest&?rsvp"
     },
     "attending": {
@@ -91,7 +92,8 @@
           "type": "string",
           "description": "AES-256-GCM encrypted original Railway record; key kept in the protected local backup."
         }
-      }
+      },
+      "floor": "editor"
     },
     "wedding_photo": {
       "component": true,
@@ -132,7 +134,8 @@
         "height": {
           "type": "integer"
         }
-      }
+      },
+      "floor": "editor"
     },
     "photo_guest": {
       "component": true,
@@ -153,7 +156,35 @@
           "ref": "entity",
           "death": "cascade"
         }
-      }
+      },
+      "floor": "editor"
+    },
+    "household": {
+      "component": true,
+      "type": "object",
+      "description": "Whose replies a pass is for, beside its pass row.",
+      "required": [
+        "party",
+        "opens"
+      ],
+      "properties": {
+        "party": {
+          "type": "string",
+          "identity": true,
+          "index": true,
+          "description": "the household, as guest.party names it"
+        },
+        "opens": {
+          "type": "string",
+          "identity": true,
+          "enum": [
+            "replies",
+            "album"
+          ],
+          "description": "album: from the invitation link, the photos too. replies: from an email address alone, the RSVP only"
+        }
+      },
+      "floor": "editor"
     }
   }
 }

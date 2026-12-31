@@ -17,6 +17,8 @@ type Grant = {
   person: string | null
   role: Role | null
   roles?: string[]
+  // The passes the visitor stood by, which the door checks again.
+  passes?: string[]
   via?: string
   // On the app's own grant, the visitor its worker answers (`owning`).
   visitor?: Visitor
@@ -43,7 +45,9 @@ export let granting = (
       ...(policy == null ? {} : { policy }),
       ...(who.service ? { service: who.service } : {}),
       person: who.person,
-      role: who.role,
+      // A pass's standing is the pass's, never a role that outlives it.
+      role: who.passes?.length ? null : who.role,
+      ...(who.passes?.length ? { passes: who.passes } : {}),
       ...(who.roles ? { roles: who.roles } : {}),
       ...(who.via ? { via: who.via } : {}),
       ...(visitor ? { visitor } : {}),
@@ -148,6 +152,7 @@ export let granted = async (
     person: g.person ?? null,
     role,
     ...(g.roles ? { roles: g.roles } : {}),
+    ...(g.passes && !role ? { passes: g.passes } : {}),
     via: instrumentEid(
       typeof via == 'string' && via ? via : `visit:${sha256(sealed)}`,
     ),

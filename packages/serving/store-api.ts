@@ -34,8 +34,11 @@ import { mint, minted as generated } from '@yaks/graph/identity'
 import { edits, mode } from '@yaks/member'
 import { appReads, writer } from '@yaks/member/app-authority'
 import {
+  passCookie,
+  passesHeld,
   passLink,
   passRows,
+  passToken,
   type Rows,
   type Standing,
   standings,
@@ -437,6 +440,9 @@ export let storeApis = <E extends StoreApiEnv>(
     if (headers instanceof Response) return headers
     let mayRead = appReads(app.access, who)
     let mayPost = edits(mode(app.access), who.role)
+    // A pass writes the rows it names, which the store holds it to, and
+    // uploads by its own count.
+    let mayApply = mayPost || !!who.passWrites
     // Who is looking, before the first write (T-32679), as @yaks/api's `/who`
     // answers it: the actor the store signs this caller's writes as, and beside
     // it their standing here. A page could only learn this from a refusal,
@@ -487,7 +493,7 @@ export let storeApis = <E extends StoreApiEnv>(
             reads: mayRead,
             // A stranger reading the sample writes, and their first write gives
             // them a store of their own (visit.ts).
-            writes: mayPost || onSample(app),
+            writes: mayApply || onSample(app),
             writeOwner: true,
             signIn: person ? null : appSignIn(req, env, app, true),
             invited,
@@ -553,7 +559,22 @@ export let storeApis = <E extends StoreApiEnv>(
     // A pass's link (@yaks/member/pass-links), for whoever hands passes out: the
     // app's owners and editors, as its `pass` floor says. `page` is where the
     // link lands, relative to the app's root.
+    // A browser drops a pass it holds with DELETE, so a shared computer keeps
+    // no guest's way in.
     let passing = /^\/pass\/([\w-]+)$/.exec(path)
+    if (passing && req.method == 'DELETE') {
+      if (!env.SESSION_SECRET) return json(503, 'no_secret')
+      let held = await passesHeld(req, env.SESSION_SECRET, app.eid)
+      let kept = held.filter((p) => p != passing![1])
+      return Response.json({ ok: true }, {
+        headers: {
+          'set-cookie': passCookie(
+            await passToken(env.SESSION_SECRET, app.eid, kept),
+            mount,
+          ),
+        },
+      })
+    }
     if (passing) {
       if (req.method != 'GET') return json(405, 'method_not_allowed')
       if (!who.person || !['owner', 'editor'].includes(who.role ?? '')) {
@@ -642,7 +663,7 @@ export let storeApis = <E extends StoreApiEnv>(
       if (req.method != 'POST') return json(405, 'method_not_allowed')
       let changed = writeOwnerRefusal(req, who.person)
       if (changed) return changed
-      if (!first && !mayPost && (!mayRead || !who.person || !friendPage)) {
+      if (!first && !mayApply && (!mayRead || !who.person || !friendPage)) {
         return refused()
       }
       let type = req.headers.get('content-type')?.split(';')[0].trim()
@@ -676,7 +697,7 @@ export let storeApis = <E extends StoreApiEnv>(
         return answer
       }
       if (poured(req)) {
-        if (!mayPost && !first) return refused()
+        if (!mayApply && !first) return refused()
         let length = Number(req.headers.get('content-length'))
         let stopped = await host.full(
           env,
@@ -704,7 +725,7 @@ export let storeApis = <E extends StoreApiEnv>(
           : send(store, check, req.body)
       }
       if (type == BINARY) {
-        if (!mayPost && !first) return refused()
+        if (!mayApply && !first) return refused()
         let bytes = await writeBytes(req).catch((error) => {
           if (error instanceof Refused) return refusedOptions(error)
           throw error
@@ -742,13 +763,13 @@ export let storeApis = <E extends StoreApiEnv>(
           sent = JSON.parse(raw)
           bundles = batched(sent)
         } catch (e) {
-          if (!mayPost && !first) return refused()
+          if (!mayApply && !first) return refused()
           throw e
         }
         let invited = !first && mayRead && friendPage &&
           await host.inviteFriend(env, dir, space, app, who, bundles, check)
         if (invited) return Response.json(receipt(sent, invited))
-        if (!mayPost && !first) return refused()
+        if (!mayApply && !first) return refused()
         let title = await host.named(env, who, app)
         return await write(async (target, checking) => {
           let applied = await metaOf(target).apply(bundles, {

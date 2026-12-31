@@ -8,7 +8,7 @@ import { Busy } from '@yaks/tools/errors'
 import { before, resending, retrying, TIME_LEFT } from '@yaks/workerd/fetch'
 import { background, caught, defect, reported } from '@yaks/workerd/defects'
 import { elapsed } from '@yaks/workerd/hops'
-import { APP_ROLES } from '@yaks/platform/names'
+import { APP_ROLES, PASSES } from '@yaks/platform/names'
 import { granting, owning } from './app-worker-grant.ts'
 import { DISPATCH_TRACE, SELF, WARMING } from './app-worker-shim.ts'
 import {
@@ -54,6 +54,7 @@ let VOUCH = [
   'x-yak-browsers',
   'x-yak-role',
   APP_ROLES,
+  PASSES,
   'x-yak-via',
   'x-via',
   'x-yak-mount',
@@ -95,7 +96,11 @@ export let introduce = (
     headers.set('x-yak-person', who.person)
     headers.set('x-yak-browsers', (who.browsers ?? []).join(','))
   }
-  if (who.role) headers.set('x-yak-role', who.role)
+  // A pass is not a grant: a worker that serves the app's readers must not
+  // take its holder for one, so it hears the pass and no role.
+  let passes = who.passes?.length ? who.passes : who.holds
+  if (passes?.length) headers.set(PASSES, passes.join(','))
+  if (who.role && !who.passes?.length) headers.set('x-yak-role', who.role)
   if (who.roles) headers.set(APP_ROLES, who.roles.join(','))
   if (who.via) headers.set('x-yak-via', who.via)
   if (call) headers.set(COMMAND_CALL, call)

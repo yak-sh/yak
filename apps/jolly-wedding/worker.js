@@ -1,4 +1,5 @@
-import { cookie, hashed, household, signed } from './session.js'
+import { household, linkFor, read, write } from './household.js'
+import { dropOld } from './old-cookie.js'
 import { guestFilter, replies } from './rsvp.js'
 import { gallery } from './gallery-worker.js'
 import { legacyGuests } from './legacy-form.js'
@@ -33,16 +34,28 @@ let publicGuest = ({ entity, guest, rsvp }) => ({
     }),
 })
 
-async function read(env, filter) {
-  let answer = await env.APP.fetch('/query?' + filter)
-  if (!answer.ok) {
-    throw new Error(`Wedding store read failed (${answer.status})`)
-  }
-  return answer.json()
+let guests = (door, party) =>
+  read(door, guestFilter(party) + ' .order=guest.order .limit=1000')
+
+let hashed = async (value) => {
+  let bytes = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(value),
+  )
+  return [...new Uint8Array(bytes)].map((byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('')
 }
 
-let guests = (env, party) =>
-  read(env, guestFilter(party) + '&.order=guest.order&limit=1000')
+let moved = (location) =>
+  new Response(null, {
+    status: 303,
+    headers: {
+      location,
+      'cache-control': 'no-store',
+      'referrer-policy': 'no-referrer',
+    },
+  })
 
 async function invitation(env, sent) {
   let field = typeof sent.code === 'string' && sent.code ? 'code' : 'email'
@@ -51,27 +64,22 @@ async function invitation(env, sent) {
     : String(sent.email || '').trim().toLowerCase()
   if (!value || value.length > 1024) return null
   let found = await read(
-    env,
-    `.invitation.${field}=${await hashed(value)}&limit=2`,
+    env.APP,
+    `.invitation.${field}=${await hashed(value)} .limit=2`,
   )
   return found.length === 1 ? found[0].invitation.party : null
 }
 
-async function login(env, sent, location) {
-  let party = await invitation(env, sent)
-  if (!party) return no()
-  let headers = {
-    'set-cookie': cookie(await signed(party, env.RSVP_SESSION_KEY)),
-  }
-  return location
-    ? new Response(null, {
-      status: 303,
-      headers: { ...headers, location, 'cache-control': 'no-store' },
-    })
-    : json((await guests(env, party)).map(publicGuest), headers)
+// An email address opens the household's replies and nothing more.
+async function lookup(env, sent) {
+  let party = await invitation(env, { email: sent.email })
+  if (!party) return null
+  let link = await linkFor(env, party, 'replies')
+  link.hash = 'rsvp'
+  return link.href
 }
 
-async function save(env, rows, sent) {
+async function save(door, rows, sent) {
   if (
     !Array.isArray(sent.guests) || sent.guests.length !== rows.length ||
     sent.guests.some((item) =>
@@ -102,11 +110,7 @@ async function save(env, rows, sent) {
   } catch (error) {
     return json({ error: error.message }, {}, 400)
   }
-  let wrote = await env.APP.fetch('/apply', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ entities: patches }),
-  })
+  let wrote = await write(door, patches)
   if (!wrote.ok) {
     throw new Error(`Wedding reply write failed (${wrote.status})`)
   }
@@ -157,6 +161,27 @@ export default {
     let path = url.pathname.startsWith(mount)
       ? '/' + url.pathname.slice(mount.length)
       : url.pathname
+    let page = path === '/' || path === '/index.html' ||
+      /^\/photos\/(?:mine\/?|view\/[0-9a-f-]{36}\/?)?$/.test(path)
+    if (
+      page && req.method === 'GET' && !url.searchParams.has('invite') &&
+      /\bjolly_(?:rsvp|album)=/.test(req.headers.get('cookie') || '')
+    ) {
+      let who = await household(req, env)
+      if (who?.old) {
+        let party = who.album ?? who.party
+        let link = await linkFor(
+          env,
+          party,
+          who.album ? 'album' : 'replies',
+          path.slice(1),
+        )
+        link.search = url.search
+        let answer = moved(link.href)
+        dropOld(answer.headers)
+        return answer
+      }
+    }
     if (path === '/photos') {
       return new Response(null, {
         status: 308,
@@ -181,15 +206,15 @@ export default {
       }
       let location = mount + '#rsvp'
       if (req.method === 'POST' && fields.get('_method') !== 'put') {
-        return login(env, { email: fields.get('login[email]') }, location)
+        let link = await lookup(env, { email: fields.get('login[email]') })
+        return link ? moved(link) : no()
       }
-      let party = await household(
-        req.headers.get('cookie'),
-        env.RSVP_SESSION_KEY,
-      )
-      if (!party) return no()
-      let rows = await guests(env, party)
-      let wrote = await save(env, rows, { guests: legacyGuests(fields, rows) })
+      let who = await household(req, env)
+      if (!who) return no()
+      let rows = await guests(who.door, who.party)
+      let wrote = await save(who.door, rows, {
+        guests: legacyGuests(fields, rows),
+      })
       return wrote.ok
         ? new Response(null, {
           status: 303,
@@ -203,24 +228,10 @@ export default {
       })
       if (!party) return no()
       url.searchParams.delete('invite')
-      url.hash = 'rsvp'
-      let headers = new Headers({
-        location: url.href,
-        'cache-control': 'no-store',
-        'referrer-policy': 'no-referrer',
-      })
-      headers.append(
-        'set-cookie',
-        cookie(await signed(party, env.RSVP_SESSION_KEY)),
-      )
-      let album = await signed(
-        party,
-        env.RSVP_SESSION_KEY,
-        Date.now(),
-        'jolly_album',
-      )
-      headers.append('set-cookie', cookie(album, 'jolly_album'))
-      return new Response(null, { status: 303, headers })
+      let link = await linkFor(env, party, 'album')
+      link.search = url.search
+      link.hash = 'rsvp'
+      return moved(link.href)
     }
     if (path === '/rsvp') {
       if (!['GET', 'POST', 'PUT', 'DELETE'].includes(req.method)) {
@@ -231,26 +242,31 @@ export default {
       }
       if (req.method === 'POST') {
         let sent = await input(req)
-        return sent
-          ? login(env, sent)
-          : json({ error: 'Please send invitation details as JSON.' }, {}, 400)
+        if (!sent) {
+          return json(
+            { error: 'Please send invitation details as JSON.' },
+            {},
+            400,
+          )
+        }
+        let link = await lookup(env, sent)
+        return link ? json({ link }) : no()
       }
       if (req.method === 'DELETE') {
         let headers = new Headers({ 'cache-control': 'no-store' })
-        headers.append('set-cookie', cookie(''))
-        headers.append('set-cookie', cookie('', 'jolly_album'))
-        return Response.json({ ok: true }, { headers })
+        dropOld(headers)
+        // The page lets go of each pass at the platform's own door.
+        let passes = (req.headers.get('x-yak-passes') || '').split(',')
+          .filter(Boolean)
+        return Response.json({ passes }, { headers })
       }
-      let party = await household(
-        req.headers.get('cookie'),
-        env.RSVP_SESSION_KEY,
-      )
-      if (!party) return no()
-      let rows = await guests(env, party)
+      let who = await household(req, env)
+      if (!who) return no()
+      let rows = await guests(who.door, who.party)
       if (req.method === 'GET') return json(rows.map(publicGuest))
       let sent = await input(req)
       return sent
-        ? save(env, rows, sent)
+        ? save(who.door, rows, sent)
         : json({ error: 'Please send reply details as JSON.' }, {}, 400)
     }
     if (

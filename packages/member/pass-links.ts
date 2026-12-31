@@ -1,18 +1,19 @@
-// A pass is a link to one app that lets whoever holds it read some of its rows
-// or upload a number of files there, for a time: a guest's way into one album,
+// A pass is a link to one app that lets whoever holds it read some of its rows,
+// change some, or upload a number of files there, for a time: a guest's way into one album,
 // scanned from a QR code, without an account (@yaks/member/passes says what it
 // opens). The kernel checks it, never the app's own code:
 //
-//   1. The app's owner or editor writes a `pass{read, uploads, from, until}`
-//      row and asks for its link, `<app>/_pass/<token>/<page>`, the token
+//   1. The app's owner or editor writes a `pass{read, write, uploads, from,
+//      until}` row and asks for its link, `<app>/_pass/<token>/<page>`, the token
 //      sealed for this app and this pass alone.
 //   2. Opening the link keeps the pass in the browser's `yak_pass` cookie for
 //      the app's path, beside any it held, and sends it to the page.
 //   3. On every request after, the passes the cookie names that still work
 //      (their rows, read live, are the only truth) give a browser that holds
-//      nothing else on the app a viewer's standing, its reads held to what
-//      the passes open and its uploads to each pass's count.
+//      nothing else on the app a viewer's standing, its reads and writes
+//      held to what the passes name and its uploads to each pass's count.
 //
+// A browser drops a pass it holds with `DELETE <app>/api/pass/<pass>`.
 // Deleting the row ends the pass at once; changing `until` moves its end.
 import { type Bundle, type Comp } from '@yaks/graph'
 import { PASS, passLeft, passOpen } from './passes.ts'
@@ -139,6 +140,8 @@ export let working = (
  * uploads left, given how many it has uploaded with each already. */
 export type Standing = {
   pass: string
+  /** whether it lets its holder change any rows */
+  writes: boolean
   uploads: number
   left: number
   until: string | null
@@ -158,6 +161,7 @@ export let standings = (
       let uploads = typeof pass.uploads == 'number' ? pass.uploads : 0
       return {
         pass: eid,
+        writes: typeof pass.write == 'string',
         uploads,
         left: uploads ? passLeft(pass, await used(eid, uploads)) : 0,
         until: typeof pass.until == 'string' ? pass.until : null,

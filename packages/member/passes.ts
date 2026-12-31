@@ -1,8 +1,8 @@
 // A pass is a link to an app that its holder, a browser, carries on every
-// request: what rows it opens, how many files it uploads, and when it works
-// (`pass{read, uploads, from, until}`). The host checks the link and names the
-// passes a request holds (ReadOpts `passes`); what they open is answered here,
-// from the pass rows in the same store as the rows they open.
+// request: what rows it opens and changes, how many files it uploads, and when
+// it works (`pass{read, write, uploads, from, until}`). The host checks the
+// link and names the passes a request holds (ReadOpts `passes`); what they open
+// is answered here, from the pass rows in the same store as the rows they open.
 import type { Bundle, Comp } from '@yaks/graph'
 import { absent, and, or, type Query } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
@@ -38,10 +38,11 @@ export let passLeft = (pass: Comp | null | undefined, used: number): number =>
 
 let none = and(absent('entity.eid'))
 
-/** The rows the passes among `rows` open for reading at `now`: each working
- * pass's `read`, any of them. A pass that is over, opens nothing, or whose
- * query a later release no longer understands adds nothing. */
-export let passReads = (
+// The rows the working passes among `rows` name for one act, any of them. A
+// pass that is over, names none, or whose query a later release no longer
+// understands adds nothing.
+let naming = (act: 'read' | 'write') =>
+(
   vocab: Vocab,
   rows: readonly Bundle[],
   now: number,
@@ -49,12 +50,26 @@ export let passReads = (
   let arms: Query[] = []
   for (let row of rows) {
     let pass = row[PASS] as Comp | undefined
-    if (!passOpen(pass, now) || typeof pass!.read != 'string') continue
+    if (!passOpen(pass, now) || typeof pass![act] != 'string') continue
     try {
-      arms.push(abilityQuery(vocab, pass!.read))
+      arms.push(abilityQuery(vocab, pass![act] as string))
     } catch {
       // The query names a word the app's vocabulary retired: nothing.
     }
   }
   return arms.length ? and(or(...arms)) : none
 }
+
+/** The rows the passes among `rows` open for reading at `now`. */
+export let passReads: ReturnType<typeof naming> = naming('read')
+
+/** The rows the passes among `rows` let their holder change at `now`, as an
+ * app role's write ability does: a row is one before the write and after. */
+export let passWrites: ReturnType<typeof naming> = naming('write')
+
+/** Whether any pass among `rows` lets its holder change rows at `now`. */
+export let passesWrite = (rows: readonly Bundle[], now: number): boolean =>
+  rows.some((row) => {
+    let pass = row[PASS] as Comp | undefined
+    return passOpen(pass, now) && typeof pass!.write == 'string'
+  })

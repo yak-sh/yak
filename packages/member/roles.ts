@@ -17,7 +17,7 @@ import { absent, type And, and, eq, or, type Query } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import { abilityQuery, newAbility } from './ability.ts'
 import { Denied } from './deny.ts'
-import { PASS, passReads } from './passes.ts'
+import { PASS, passReads, passWrites } from './passes.ts'
 import { modeOn } from './policy.ts'
 import { PRIVACY } from './privacy.ts'
 import { type Level, LEVELS, writes } from './words.ts'
@@ -91,7 +91,14 @@ let fits = (
   return arms.length ? and(or(...arms)) : none
 }
 
-type Holder = { person: string; roles: readonly string[] }
+/** Who writes by the rows a query names: a person by their app roles, or a
+ * browser, with nobody signed in or somebody who holds nothing else, by its
+ * passes. */
+export type Holder = {
+  person: string | null
+  roles: readonly string[]
+  passes?: readonly string[]
+}
 type AppRoles = {
   app: string
   vocab: Vocab
@@ -130,7 +137,8 @@ let alone = (vocab: Vocab, component: string, optional: string[]) => {
 }
 
 /** Scope private reads, to a role's abilities or to what a pass opens
- * (./passes.ts), and check a role's writes in both transaction states. */
+ * (./passes.ts), and check a role's or a pass's writes in both transaction
+ * states. */
 export let appRoles = (
   { app, vocab, holder, personalRows = {}, readShape, now = Date.now }:
     AppRoles,
@@ -168,9 +176,24 @@ export let appRoles = (
     let owned = personal.flatMap((row) => row[act] ? [row[act](person)] : [])
     return owned.length ? and(or(query, ...owned)) : query
   }
+  // The rows a holder may change, or undefined for any: an `open` app is
+  // written by its mode, and a pass there narrows nothing.
+  let changes = (tx: Tx, { person, roles, passes }: Holder) =>
+    passes?.length
+      ? after(
+        modeOn(tx, app),
+        (mode) =>
+          mode == 'open' ? undefined : after(
+            tx.get([...passes!], [PASS]),
+            (rows) => passWrites(vocab, rows, now()),
+          ),
+      )
+      : after(
+        roleRows(tx),
+        (definitions) => forRole(person!, roles, definitions, 'write'),
+      )
   let checking = (tx: Tx, found: Holder, bundles: Bundle[], before: boolean) =>
-    after(roleRows(tx), (definitions) => {
-      let query = forRole(found.person, found.roles, definitions, 'write')
+    after(changes(tx, found), (query) => {
       if (!query) return bundles
       let ids = [
         ...new Set(
@@ -202,6 +225,7 @@ export let appRoles = (
 
   let held = (bundles: Bundle[]) => {
     let found = holder(actorOf(bundles) ?? {})
+    if (found?.passes?.length) return found
     return found?.roles.some((role) => !builtIn(role)) &&
         !found.roles.some((role) => role == 'owner' || role == 'editor')
       ? found

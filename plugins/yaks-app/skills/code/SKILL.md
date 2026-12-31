@@ -1,6 +1,6 @@
 ---
 name: code
-description: "Backend Code (yaks.app). Backend code for an app: worker.js, the server module that answers an app's requests before its static files. Which routes it receives (a 404 falls through to the files, /api/ is reserved, assets.run_worker_first declares them), what env holds (STORE, APP, FILES, the keys the person connected, and wrangler.jsonc bindings such as D1, R2, Vectorize, vpc_services and ai), API keys through sentinels and ./api/fetch, the request headers (x-yak-person, x-yak-role, x-yak-app, x-yak-mount), CPU and subrequest limits, error handling, and example workers (webhook, paid API, RSVP). TypeScript and npm packages: package.json, the package-lock.json app_deploy pins, and what the compile refuses. The platform's @yaks packages, named \"platform\", whose components the app's store also keeps. Shell jobs: a native command, such as a compiler, run for each row a builder matches. Workflow rules, recorded calls, scanned images read into rows. Deploying a Vite, Astro, Eleventy or SvelteKit site."
+description: "Backend Code (yaks.app). Backend code for an app: worker.js, the server module that answers an app's requests before its static files. Which routes it receives (a 404 falls through to the files, /api/ is reserved, assets.run_worker_first declares them), what env holds (STORE, APP, FILES, the keys the person connected, and wrangler.jsonc bindings such as D1, R2, Vectorize, vpc_services and ai), API keys through sentinels and ./api/fetch, the request headers (x-yak-person, x-yak-role, x-yak-passes, x-yak-app, x-yak-mount), CPU and subrequest limits, error handling, and example workers (webhook, paid API, RSVP). TypeScript and npm packages: package.json, the package-lock.json app_deploy pins, and what the compile refuses. The platform's @yaks packages, named \"platform\", whose components the app's store also keeps. Shell jobs: a native command, such as a compiler, run for each row a builder matches. Workflow rules, recorded calls, scanned images read into rows. Deploying a Vite, Astro, Eleventy or SvelteKit site."
 ---
 
 # Backend Code
@@ -637,10 +637,11 @@ on the released app. The upload's rows stay on the draft branch until merged.
 It exists for one kind of app: **one where the worker enforces the
 permissions.** `access` is one setting for the whole store. When each person
 signs in, a `personal` component keeps their rows to themselves with no code
-(<https://yaks.app/docs/components.md>). A rule for people who never sign in,
-such as "the household holding this invitation code edits its own row", has to
-be code, and the code needs access to the store that `access` does not already
-refuse. `env.APP` provides that access.
+(<https://yaks.app/docs/components.md>). A guest who never signs in, such as a
+household answering its own invitation, holds a pass, which the store enforces
+with no code ([Guest Links Without an Account](guests.md)). Any other rule has
+to be code, and the code needs access to the store that `access` does not
+already refuse. `env.APP` provides that access.
 
 **A private app's worker still runs.** `private` sends a stranger to sign in
 (`/_yaks/signin` on the app's own address), but only after your worker has
@@ -881,6 +882,10 @@ removes any headers with the same names that the client sent:
 - `x-yak-roles` — the app's own role names the visitor's grants carry, joined by
   commas, when a grant names a role the app defines or more than one
   ([Access, Publishing and Installing](sharing.md)).
+- `x-yak-passes` — the eids of the visitor's working passes, newest first,
+  joined by commas: a guest let in by a link, with no account
+  ([Guest Links Without an Account](guests.md)). Such a visitor has no
+  `x-yak-role`, and `env.STORE` is held to what the passes name.
 - `x-yak-app` — the app's own slug. It does not include the preview code or
   ticket and is not the request's mount.
 - `x-yak-mount` — the app's mount for this request, with a trailing slash. It

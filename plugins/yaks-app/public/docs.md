@@ -472,6 +472,16 @@ installing, pinning.
 Deeper: <https://yaks.app/docs/show.md> — the `show` block, which draws a task,
 decision or list inside an Operator's reply.
 
+## Guest Links Without an Account
+
+A `pass` row makes a link that lets an invited guest into part of an app with no
+account: the rows it opens, the rows it may change, and how many files it may
+upload, for a time. The platform checks it on every request, so an RSVP, a guest
+album or a client's page keeps no session or cookie of its own.
+
+Deeper: <https://yaks.app/docs/guests.md> — making passes, sending each guest
+their link, the page, `x-yak-passes` in a worker, and ending a link.
+
 ## Email
 
 Every app has a mailbox at `<space>.<app>@yaks.app`. Mail in both directions is

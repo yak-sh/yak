@@ -87,12 +87,17 @@
       "$id": "urn:uuid:af497563-913f-40b7-8140-e147d17775f2",
       "component": true,
       "type": "object",
-      "description": "A link to an app that lets whoever holds it read some of its rows, upload a number of files, or both, for a time. Its holder is a browser, not a person: the platform checks the pass on every request the browser makes with it.",
+      "description": "A link to an app that lets whoever holds it read some of its rows, change some, upload a number of files, or any of these, for a time. Its holder is a browser, not a person: the platform checks the pass on every request the browser makes with it.",
       "properties": {
         "read": {
           "$id": "urn:uuid:183301e2-c6fd-4d86-841d-d76130339b96",
           "type": "string",
           "description": "the rows its holder may read where the app's access would show them nothing: a query, as an app role's read ability takes. Absent, it opens no rows"
+        },
+        "write": {
+          "$id": "urn:uuid:0f176ef3-706d-4489-bea5-6b68ac32351b",
+          "type": "string",
+          "description": "the rows its holder may add, change or delete: a query, as an app role's write ability takes, which a row matches before the change and after. It opens nothing for reading, and a component with a `floor` stays closed to its holder. Absent, it changes no rows"
         },
         "uploads": {
           "$id": "urn:uuid:437c9b4b-c5f4-4cfe-9167-999c0cae1aec",

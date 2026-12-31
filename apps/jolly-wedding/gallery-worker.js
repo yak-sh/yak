@@ -1,4 +1,4 @@
-import { household } from './session.js'
+import { household, read as readAt } from './household.js'
 
 let eid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 let photoPath = /^\/photos\/file\/([0-9a-f-]+)\/([0-9a-f]{64})\/([0-9a-f]{64})$/
@@ -10,26 +10,13 @@ let reply = (data, status = 200) =>
     headers: { 'cache-control': 'private, no-store' },
   })
 
-let read = async (env, query) => {
-  let response = await env.APP.fetch(
-    '/query?' + new URLSearchParams({ q: query }),
-  )
-  if (!response.ok) {
-    throw new Error(`Wedding photo query failed (${response.status})`)
-  }
-  return await response.json()
-}
+let read = (env, query) => readAt(env.APP, query)
 
 let current = async (request, env) => {
   let person = request.headers.get('x-yak-person')
   if (!person || !eid.test(person)) return null
   let role = request.headers.get('x-yak-role')
-  let party = await household(
-    request.headers.get('cookie'),
-    env.RSVP_SESSION_KEY,
-    Date.now(),
-    'jolly_album',
-  )
+  let party = (await household(request, env))?.album ?? null
   if (!party && !['viewer', 'editor', 'owner'].includes(role)) return null
   return { person, party, owner: role === 'owner' }
 }

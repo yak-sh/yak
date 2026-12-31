@@ -242,6 +242,9 @@ and each app's guests in every space the caller owns. An owner sees them all on
 the People page of their dashboard (yaks.app/manage/people), where a waiting
 invitation has a button that sends its email again.
 
+To let an invited guest see or answer only their own rows without an account,
+send them a link instead (<https://yaks.app/docs/guests.md>).
+
 ## Inviting to one app or to the whole space
 
 The `app` argument decides what the invited person gets access to:

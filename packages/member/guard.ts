@@ -93,6 +93,10 @@ export type Guard = Where & {
   /** Canonical identity of a vouched instrument, including stored identities
    * retained while a host migrates its attribution. Defaults to exact eids. */
   instrument?: Instrument
+  /** whether a writer the mode refuses writes by rows a query names, which
+   * the roles plugin holds them to (a pass, ./passes.ts). Such a writer still
+   * stands on no floor above its own level. */
+  named?: (writer: Actor) => boolean
   /** the time pace is kept by, in ms (default: `Date.now`) */
   now?: () => number
 }
@@ -299,7 +303,8 @@ export let guarding = (where: Guard): Hook => {
         after(
           writes(level) ? null : modeOn(tx, where.app),
           (mode) => {
-            if (!writes(level) && !edits(mode!, level)) {
+            let named = !writes(level) && !edits(mode!, level)
+            if (named && !where.named?.(writer)) {
               throw new Denied(who, where.app, 'editor')
             }
             let principal = who ?? (where.instrumentFloor &&
@@ -337,7 +342,15 @@ export let guarding = (where: Guard): Hook => {
                     ),
                     (b) =>
                       after(
-                        adding(tx, who, where.app, b, via, permits, instrument),
+                        named ? b : adding(
+                          tx,
+                          who,
+                          where.app,
+                          b,
+                          via,
+                          permits,
+                          instrument,
+                        ),
                         (b) =>
                           where.asking
                             ? askingPace(

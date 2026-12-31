@@ -397,6 +397,9 @@ one.
   sign-ups email the person and the app's own people
 - [games](https://yaks.app/docs/games.md): game components for a 3D, voxel or 2D
   game, its page graph, fullscreen play and live rooms
+- [guests](https://yaks.app/docs/guests.md): letting an invited guest in without
+  an account, by a link that opens and changes only their own rows (RSVPs,
+  sign-up sheets, guest albums)
 - [home](https://yaks.app/docs/home.md): the app at a space's root address, and
   how a space routes requests
 - [kits](https://yaks.app/docs/kits.md): the interactive app starter and shared

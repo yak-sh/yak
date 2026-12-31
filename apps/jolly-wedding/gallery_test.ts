@@ -1,70 +1,68 @@
 import { mint } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
 import { gallery } from './gallery-worker.js'
-import { cookie, signed } from './session.js'
 
-let secret = 'test secret'
 let person = mint()
 let household = mint()
 let photo = mint()
+let pass = mint()
 let sha = 'a'.repeat(64)
 let rep = 'b'.repeat(64)
 
 let request = (path: string, headers?: HeadersInit) =>
   new Request('https://example.com/wedding' + path, { headers })
 
-test('the RSVP email cookie cannot open a photo, and the invitation cookie still requires sign-in', async () => {
+// The app's own door, answering for the household's pass before the rest.
+let passed = (opens: string, fetch: (url: string) => unknown = () => []) => ({
+  APP: {
+    fetch: (url: string) => {
+      let q = new URL(url, 'https://example.com').searchParams.get('q')
+      return q?.endsWith(' .household')
+        ? Response.json([{
+          entity: { eid: pass },
+          household: { party: household, opens },
+        }])
+        : fetch(url)
+    },
+  },
+})
+
+test('a pass from an email address opens no photo, and one from the invitation still requires sign-in', async () => {
   let path = '/photos/file/' + photo + '/' + sha + '/' + rep
-  let rsvp = cookie(await signed(household, secret))
-  let album = cookie(
-    await signed(household, secret, Date.now(), 'jolly_album'),
-    'jolly_album',
-  )
-  let env = { RSVP_SESSION_KEY: secret }
-  equal(
+  let status = async (opens: string, headers: Record<string, string>) =>
     (await gallery(
-      request(path, { cookie: rsvp, 'x-yak-person': person }),
-      env,
+      request(path, { 'x-yak-passes': pass, ...headers }),
+      passed(opens),
       path,
-    ))?.status,
-    403,
-  )
-  equal(
-    (await gallery(request(path, { cookie: album }), env, path))?.status,
-    401,
-  )
+    ))?.status
+  equal(await status('replies', { 'x-yak-person': person }), 403)
+  equal(await status('album', {}), 401)
 })
 
 test('a wedding guest downloads unmodified originals through the private store', async () => {
   let path = '/photos/file/' + photo + '/' + sha + '/' + rep
-  let album = cookie(
-    await signed(household, secret, Date.now(), 'jolly_album'),
-    'jolly_album',
-  )
-  let env = {
-    RSVP_SESSION_KEY: secret,
-    APP: {
-      fetch: (url: string) => {
-        if (url.startsWith('/query?')) {
-          equal(
-            new URL(url, 'https://example.com').searchParams.get('q'),
-            '.entity.eid=' + photo + ' .wedding_photo',
-          )
-          return Response.json([{
-            wedding_photo: {
-              blob: sha,
-              representation: rep,
-              path: 'original.jpg',
-            },
-          }])
-        }
-        equal(url, '/blob/' + sha + '/' + rep + '?download=')
-        return new Response('original bytes')
-      },
-    },
-  }
+  let env = passed('album', (url) => {
+    if (url.startsWith('/query?')) {
+      equal(
+        new URL(url, 'https://example.com').searchParams.get('q'),
+        '.entity.eid=' + photo + ' .wedding_photo',
+      )
+      return Response.json([{
+        wedding_photo: {
+          blob: sha,
+          representation: rep,
+          path: 'original.jpg',
+        },
+      }])
+    }
+    equal(url, '/blob/' + sha + '/' + rep + '?download=')
+    return new Response('original bytes')
+  })
   let result = await gallery(
-    request(path + '?download', { cookie: album, 'x-yak-person': person }),
+    request(path + '?download', {
+      'x-yak-passes': pass,
+      'x-yak-person': person,
+    }),
     env,
     path,
   )
@@ -95,7 +93,6 @@ test('the album picks and highlights only photos tagged with the linked guest', 
     },
   ]
   let env = {
-    RSVP_SESSION_KEY: secret,
     APP: {
       fetch: (path: string) => {
         let query = new URL(path, 'https://example.com').searchParams.get('q')!

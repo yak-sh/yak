@@ -43,6 +43,7 @@ import {
   passToken,
   working,
 } from '@yaks/member/pass-links'
+import { passesWrite } from '@yaks/member/passes'
 import { nobody, type ServiceAuthority, type Who } from '@yaks/platform/caller'
 import { type Directory } from '@yaks/platform/directory-client'
 import { type App, type Role, type Space } from '@yaks/platform/directory-types'
@@ -719,20 +720,35 @@ export let appAccesses = <E extends AccessEnv>(
     }
     // A browser that holds nothing on the app stands by the passes it holds
     // that work now: a viewer, whose reads the store holds to what they open
-    // and whose uploads each pass counts (@yaks/member/pass-links).
+    // and writes the store holds to what they name, and whose uploads each pass
+    // counts (@yaks/member/pass-links). The app's worker comes back holding the
+    // passes of the visitor it answers.
+    // Somebody who holds a role keeps to it, and only the worker is told their
+    // passes.
     if (
-      !itself && !bearer && !paper && !walls && !who.role && env.SESSION_SECRET
+      !bearer && !paper && !walls && env.SESSION_SECRET &&
+      (!who.role || !itself && !path.startsWith('/api/'))
     ) {
-      let held = await passesHeld(req, env.SESSION_SECRET, app.eid)
-      let passes = held.length
-        ? working(
-          await c.time('passes', () =>
-            passRows(host.appRows(env, space, app), held)),
-          held,
-          Date.now(),
+      let held = itself
+        ? itself.passes ?? []
+        : await passesHeld(req, env.SESSION_SECRET, app.eid)
+      let rows = held.length
+        ? await c.time(
+          'passes',
+          () => passRows(host.appRows(env, space, app), held),
         )
         : []
-      if (passes.length) who = { ...who, role: 'viewer', passes }
+      let now = Date.now()
+      let passes = working(rows, held, now)
+      who = { ...who, passes: undefined }
+      if (passes.length) {
+        who = who.role ? { ...who, holds: passes } : {
+          ...who,
+          role: 'viewer',
+          passes,
+          passWrites: passesWrite(rows, now),
+        }
+      }
     }
     if (app.access == 'friends' && !appReads(app.access, who)) {
       if (who.person && await dir.friendOfOwner(space.eid, who.person)) {

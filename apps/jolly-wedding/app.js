@@ -78,7 +78,16 @@ function showGuests(rows) {
   back.addEventListener('click', async () => {
     if (dirty && !confirm('Leave without saving your changes?')) return
     try {
-      await request('DELETE')
+      const { passes } = await request('DELETE')
+      await Promise.all(passes.map(async (pass) => {
+        const left = await fetch(
+          new URL('api/pass/' + pass, document.baseURI),
+          {
+            method: 'DELETE',
+          },
+        )
+        if (!left.ok) throw new Error('Please try again.')
+      }))
       say('')
       showLookup()
     } catch (error) {
@@ -178,14 +187,10 @@ async function openInvitation(key) {
     button.disabled = true
   }
   try {
-    const rows = await request('POST', key)
+    const { link } = await request('POST', key)
     if (turn !== generation) return
-    if (!rows.length) throw new Error('This invitation has no guests yet.')
-    opened = true
-    showGuests(rows)
-    say('')
-    content.querySelector('h3').setAttribute('tabindex', '-1')
-    content.querySelector('h3').focus({ preventScroll: true })
+    // The link keeps the invitation in this browser and comes back here.
+    location.assign(link)
   } catch (error) {
     if (turn === generation) say(error.message, true)
   } finally {

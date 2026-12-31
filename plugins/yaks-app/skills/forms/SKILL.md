@@ -21,6 +21,10 @@ page writes:
   read only by the app's owners and editors, whatever the app's `access`, so a
   public sign-up sheet never shows one visitor another's phone number.
 
+A form takes something once. To let people you invited come back to their own
+answers without an account, as an RSVP does, give each a link of their own
+(<https://yaks.app/docs/guests.md>).
+
 ## A form is rows
 
 A form is an entity with `form` and a `doc` for its title and introduction. Each

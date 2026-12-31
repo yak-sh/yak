@@ -42,6 +42,11 @@ export type Target = {
   reviewers: () => Promise<Map<string, string>>
   canReview: (person: string) => Promise<boolean>
   setReviewer: (role: string, reviewer: string | null) => Promise<unknown>
+  /** each pass's link, landing on `page`; none for an eid no pass has */
+  links: (
+    passes: string[],
+    page: string,
+  ) => Promise<{ pass: string; link: string | null }[]>
 }
 /** What a host lends these tools, as their `reach` option. */
 export type RoleReach = {
@@ -198,6 +203,26 @@ export let runs = (
     return saying(`Removed ${name}. Holders: ${JSON.stringify(holders)}`, {
       name,
       holders,
+    })
+  },
+  pass_link: async (call) => {
+    let args = argsOf(call)
+    let { slug, links } = await target(args)
+    let passes = args.passes
+    if (
+      !Array.isArray(passes) || !passes.length ||
+      passes.some((p) => typeof p != 'string')
+    ) throw refuse('arguments', 'passes: a list of pass row eids')
+    let made = await links(
+      [...new Set(passes as string[])],
+      args.page == null ? '' : text(args.page, 'page'),
+    )
+    let missing = made.filter((m) => !m.link).map((m) => m.pass)
+    if (missing.length) {
+      throw refuse('missing', `No pass on ${slug} has id ${missing.join(', ')}`)
+    }
+    return saying(made.map((m) => `${m.pass} ${m.link}`).join('\n'), {
+      links: made,
     })
   },
   member_roles: async (call) => {
