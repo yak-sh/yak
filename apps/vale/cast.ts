@@ -496,7 +496,20 @@ export let cast = (
       let t = performance.now() / 1000
       let now = performance.now()
       for (let a of actors.values()) a.seen = false
-      let heldAreas = new Set(f.areas.map((a) => a.id))
+      let areas = [
+        ...f.areas,
+        ...(f.anchors ?? []).flatMap((a) =>
+          a.until > f.now && (a.kind == 'trap' || a.kind == 'thread')
+            ? [{
+              ...a,
+              radius: a.kind == 'trap' ? 3 : 0.75,
+              element: a.kind == 'trap' ? 'life' : 'shadow',
+              name: a.kind == 'trap' ? 'Stake' : a.lure ? 'Decoy' : 'Thread',
+            }]
+            : []
+        ),
+      ]
+      let heldAreas = new Set(areas.map((a) => a.id))
       for (let [id, mesh] of grounds) {
         if (heldAreas.has(id)) continue
         mesh.removeFromParent()
@@ -504,7 +517,7 @@ export let cast = (
         if (mesh.material instanceof THREE.Material) mesh.material.dispose()
         grounds.delete(id)
       }
-      for (let area of f.areas) {
+      for (let area of areas) {
         let mesh = grounds.get(area.id)
         if (!mesh) {
           let material = new THREE.MeshBasicMaterial({
@@ -512,6 +525,8 @@ export let cast = (
               ? 0xe69875
               : area.element == 'life'
               ? 0xa7c080
+              : area.element == 'shadow'
+              ? 0xcab2ff
               : 0x7fbbb3,
             transparent: true,
             opacity: .35,

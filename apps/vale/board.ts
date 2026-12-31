@@ -15,8 +15,12 @@ import { canLearn, DISCIPLINES, SKILLS, teaches } from './skills.ts'
 import { skillDetail } from './skill-detail.ts'
 import { hint, mark, picture } from './tile.ts'
 import { split } from './ui/split.ts'
+import { lesson } from './trial-view.ts'
+import type { Match } from './trials.ts'
+import type { Outcome } from './trial-play.ts'
 
 export type Learning = {
+  practice?: (match: Match) => void
   learn: (skill: string) => void
   respec: () => void
 }
@@ -128,7 +132,7 @@ export let board = (panel: Page, acts: Learning) => {
     ]
   }
 
-  let draw = (s: Sheet, f: Frame) => {
+  let draw = (s: Sheet, f: Frame, outcome?: Outcome | null) => {
     let forget = !s.learned.length ? null : f.rack
       ? h(
         Button,
@@ -142,6 +146,10 @@ export let board = (panel: Page, acts: Learning) => {
       h(
         'div',
         { class: 'Pack Board' },
+        acts.practice && lesson(s, outcome, f.rack, acts.practice, (id) => {
+          picked = id
+          was = []
+        }),
         h(
           Badge,
           { class: 'Board_Points', mod: ['label', s.points > 0 && 'call'] },
@@ -166,16 +174,16 @@ export let board = (panel: Page, acts: Learning) => {
   return {
     /** show this frame's sheet, when the board is open and it changed; what
      * was picked is let go once it folds away */
-    show: (f: Frame) => {
+    show: (f: Frame, outcome?: Outcome | null) => {
       if (!panel.open) {
         picked = ''
         was = []
         return
       }
-      let key = [f.sheet, f.rack, picked]
+      let key = [f.sheet, f.rack, picked, outcome]
       if (key.every((k, i) => k === was[i])) return
       was = key
-      draw(f.sheet, f)
+      draw(f.sheet, f, outcome)
     },
   }
 }

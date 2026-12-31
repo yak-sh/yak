@@ -397,3 +397,26 @@
     max-width: calc(3 * var(--orb) + 2 * var(--gap));
   }
 }
+
+.Trial_Hud {
+  grid-area: track;
+  align-self: start;
+  min-width: 0;
+}
+
+.Trial_Hud:empty,
+.Hud:has(.Trial_Hud:not(:empty)) > .Track {
+  display: none;
+}
+
+.Trial_Coach {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius);
+  background: var(--glass);
+  color: var(--ink);
+  font-size: 0.85rem;
+  pointer-events: auto;
+}

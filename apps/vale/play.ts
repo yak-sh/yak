@@ -79,6 +79,9 @@ import { type Anchor, anchors, type Area, areas, planted } from './areas.ts'
 import { type Slot, SLOTS } from './arms.ts'
 import { sizeOf } from './figure.ts'
 import { fighter, foeOf } from './danger.ts'
+import type { Combat } from './beasts.ts'
+import type { Home } from './homes.ts'
+import { cleared, type Trials } from './trials.ts'
 import { heed } from './gaze.ts'
 import {
   canWear,
@@ -166,6 +169,7 @@ export type Event =
     dmg: number
     great: boolean
     by?: string
+    counter?: true
   }
   | { type: 'struck'; eid: string; at: Vec3; dmg: number }
   | { type: 'whiff'; family: string }
@@ -240,6 +244,7 @@ export type Sheet = {
   /** the main moves they chose, for each weapon (moves.ts) */
   loadouts: Loadout[]
   points: number
+  trials?: Trials
   quests: Standing[]
   /** the quests and deals they unpinned, by id (journal.ts) */
   unpinned: Set<string>
@@ -374,6 +379,7 @@ export type Frame = {
   ward: number
   statuses: Status[]
   areas: Area[]
+  anchors?: Anchor[]
   /** how far through a dodge, 0 to 1, or -1 */
   roll: number
   events: Event[]
@@ -565,19 +571,47 @@ export let arrival = (v: Vale, near?: Spot): Body => {
   }
 }
 
+export type PlayNet =
+  & Pick<
+    Net,
+    | 'hero'
+    | 'now'
+    | 'keep'
+    | 'move'
+    | 'mine'
+    | 'who'
+    | 'falls'
+    | 'players'
+    | 'follow'
+    | 'spawned'
+    | 'spawnFailures'
+    | 'settled'
+  >
+  & Partial<Pick<Net, 'fights'>>
+  & { client: Pick<Net['client'], 'ent' | 'watch'> }
+
+export type Practice = {
+  sheet: Sheet
+  homes: (now: number) => Home[]
+  beasts: ReadonlyMap<string, Partial<Combat>>
+  roll: () => number
+}
+
 /** The game over one store. Each frame is played round where the hero is.
  * `stand` says where a giver is at a moment, given where their home is: the
  * villagers walk (village.ts). */
 export let game = (
-  net: Net,
+  net: PlayNet,
   stand = (
     _id: string,
     home: [number, number],
     _now: number,
     v: Vale,
   ): [number, number, number] => [home[0], groundAt(v, ...home), home[1]],
+  practice?: Practice,
 ) => {
   let c = net.client
+  let roll = practice?.roll ?? Math.random
   let drops = c.watch('.drop', { remote: false })
   let swingAt = -1e9
   // How long the blow or ability begun at `swingAt` keeps the weapon busy,
@@ -682,6 +716,7 @@ export let game = (
   // Whether the hero stood by a village's fire in the last frame.
   let camped = false
   let sheetOf = (): Sheet => {
+    if (practice) return practice.sheet
     let slain = net.mine('slain'), items = net.mine('item')
     let used = net.mine('used'), journal = net.mine('journal')
     let equip = net.mine('equip'), upgraded = net.mine('upgraded')
@@ -764,6 +799,7 @@ export let game = (
       learned,
       loadouts,
       points: pointsOf(lvl) - learned.length,
+      trials: cleared(journal),
       quests: questsOf(QUESTS, entries, kills, bag),
       unpinned: unpinnedOf(entries),
     }
@@ -823,6 +859,7 @@ export let game = (
     held: number
     by?: string
     bleed?: boolean
+    counter?: true
   }[] = []
 
   let spend = (me: string, eid: string, now: number) =>
@@ -832,6 +869,14 @@ export let game = (
     })
 
   return {
+    trialWin: (quest: string) => {
+      let me = net.hero
+      if (!me || practice || sheetOf().trials?.has(quest)) return
+      net.keep({
+        entity: { eid: crypto.randomUUID() },
+        journal: { player: me, quest, step: 'done', at: net.now(), xp: 0 },
+      })
+    },
     /** the hero's current sheet, for the stage before its first frame */
     sheet: sheetOf,
     /** Bring the hero back to their saved position on the first frame. */
@@ -1270,7 +1315,7 @@ export let game = (
       // The creatures living within sight: the dens', and those spawned.
       let spawned = net.spawned()
       lendFigures(spawned)
-      let homes = [
+      let homes = practice?.homes(now) ?? [
         ...homesNear(body.x, body.z, SIGHT),
         ...spawnedNear(spawned, body.x, body.z, SIGHT),
       ]
@@ -1285,8 +1330,16 @@ export let game = (
         return { eid, name, body: at, near: dist(at, body) }
       })
       let mobs: Mob[] = []
+      let beastOf = (m: Pick<Mob, 'eid' | 'beast' | 'lvl'>) => {
+        let beast = fighter(m.beast, m.lvl)
+        return beast && practice
+          ? { ...beast, ...practice.beasts.get(m.eid) }
+          : beast
+      }
       for (let h of homes) {
-        let beast = h.lvl ? fighter(h.beast, h.lvl) : foeOf(h.beast, h.level)
+        let beast = h.lvl
+          ? beastOf({ ...h, lvl: h.lvl })
+          : foeOf(h.beast, h.level)
         if (!beast) continue
         let eid = h.eid
         let e = c.ent(eid)
@@ -1478,7 +1531,7 @@ export let game = (
               events.push({ type: 'block', at: at(body, 2) })
             } else {
               let dmg = biteOf(
-                Math.round(beast.dmg * (0.85 + Math.random() * 0.3)),
+                Math.round(beast.dmg * (0.85 + roll() * 0.3)),
                 beast.lvl,
                 s.lvl,
                 s.kit.armour * factor(statuses, me, 'armor', now),
@@ -1550,7 +1603,14 @@ export let game = (
         let key = `${m.eid}:${life}`
         if (shares.has(key)) return
         shares.add(key)
-        let beast = fighter(m.beast, m.lvl)
+        events.push({
+          type: 'fall',
+          eid: m.eid,
+          beast: m.beast,
+          at: at(m.body, 0.5),
+        })
+        if (practice) return
+        let beast = beastOf(m)
         if (!beast) return
         net.keep({
           entity: { eid: crypto.randomUUID() },
@@ -1564,12 +1624,6 @@ export let game = (
           },
           place: placeOf(...m.home),
         })
-        events.push({
-          type: 'fall',
-          eid: m.eid,
-          beast: m.beast,
-          at: at(m.body, 0.5),
-        })
         // What the kill is worth to me, at the level I am before it.
         events.push({
           type: 'xp',
@@ -1578,7 +1632,7 @@ export let game = (
         })
         let find = s.kit.powers.find ?? 0
         lootOf(beast, m.eid, when, me, s.kit.family, find).forEach((l, i) => {
-          let a = (i / 3) * Math.PI * 2 + Math.random()
+          let a = (i / 3) * Math.PI * 2 + roll()
           let x = m.body.x + Math.cos(a) * 0.9,
             z = m.body.z + Math.sin(a) * 0.9
           bundles.push({
@@ -1603,8 +1657,15 @@ export let game = (
 
       // A blow landing on a creature: what I have dealt it in this life of
       // it, and, when the blow holds it, until when.
-      let land = (m: Mob, dmg: number, great: boolean, held = 0, by = '') => {
-        let beast = fighter(m.beast, m.lvl)
+      let land = (
+        m: Mob,
+        dmg: number,
+        great: boolean,
+        held = 0,
+        by = '',
+        counter?: true,
+      ) => {
+        let beast = beastOf(m)
         if (!beast) return
         let life = fallOf(falls.get(m.eid) ?? [], m.respawn ?? Infinity, now)
           .fell
@@ -1625,6 +1686,7 @@ export let game = (
             dmg,
             great,
             by,
+            ...counter && { counter },
           })
         }
         if (m.hp <= 0) {
@@ -2156,13 +2218,13 @@ export let game = (
             }
           }
           let hits = !a || damage
-            ? (damage?.hits ?? 1) + +(Math.random() < (k.powers.echo ?? 0))
+            ? (damage?.hits ?? 1) + +(roll() < (k.powers.echo ?? 0))
             : 0
           for (let i = 0; i < hits; i++) {
             let last = i == hits - 1
             let { dmg, great } = blow(
               might * (damage?.scale ?? 1),
-              Math.random(),
+              roll(),
               (sure && !j && !i) || (!!damage?.sure && last),
               k.luck,
             )
@@ -2175,13 +2237,15 @@ export let game = (
                 ? 0
                 : Math.max(stun?.ms ?? 0, great ? k.powers.hold ?? 0 : 0),
               by: doing,
+              ...(practice && counter && bonus?.when == 'countered') &&
+                { counter: true },
             })
           }
           if (extra) {
             blows.push({
               eid: m.eid,
               lands: now + ms,
-              ...blow(might * extra, Math.random(), false, k.luck),
+              ...blow(might * extra, roll(), false, k.luck),
               held: 0,
               by: doing,
             })
@@ -2223,7 +2287,7 @@ export let game = (
       for (let b of arriving.due) {
         let m = mobs.find((m) => m.eid == b.eid)
         if (m && !m.down) {
-          land(m, b.dmg, b.great, b.held, b.by)
+          land(m, b.dmg, b.great, b.held, b.by, b.counter)
           if (m.down && b.by) went(b.by, 'kill')
         }
       }
@@ -2379,7 +2443,7 @@ export let game = (
       })
 
       // A tonic.
-      if (intent.drink && !down) {
+      if (!practice && intent.drink && !down) {
         let tonic = s.bag.find((h) => ITEMS[h.kind]?.heals)
         if (!tonic) {
           events.push({
@@ -2578,7 +2642,7 @@ export let game = (
         mobs.find((m) =>
           m.eid == fought.foe && !m.down && now - (hitAt.get(m.eid) ?? 0) < 8000
         ) ?? null
-      camped = !down && inVillage(body.x, body.z)
+      camped = !practice && !down && inVillage(body.x, body.z)
       return {
         level,
         body,
@@ -2611,6 +2675,7 @@ export let game = (
         ward: now < ward.until ? ward.left / ward.of : 0,
         statuses: statuses.filter((st) => st.target == me && st.until > now),
         areas: ground,
+        ...practice && { anchors: fought.anchors },
         roll: rolling ? (now - rollAt) / ROLL : -1,
         events: [...heard, ...events],
         now,

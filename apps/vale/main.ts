@@ -40,6 +40,9 @@ import { fires } from './fires.ts'
 import { exploration } from './explore.ts'
 import { map } from './map.ts'
 import { menu } from './menu.ts'
+import { type Outcome, practice, type Result } from './trial-play.ts'
+import { coach } from './trial-view.ts'
+import { type Match, stamp } from './trials.ts'
 import { dressVale } from './ui-style.ts'
 import { BUILD, hero, type Puppet, stature } from './figures.ts'
 import { type Kind } from './fx.ts'
@@ -402,6 +405,7 @@ let p = pack(h.panels.bag, {
   wear: g.wear,
   take: g.take,
   choose: g.choose,
+  practice: startPractice,
 })
 let you = character(h.panels.character, {
   restyle: (l) => {
@@ -417,6 +421,7 @@ let bench = station(h.panels.craft, {
 }, uiState)
 let actions = bar(h.acts)
 let skills = board(h.panels.skills, {
+  practice: startPractice,
   learn: (id) => {
     g.learn(id)
     h.toast(`${SKILLS[id].name} learned`, { tone: 'gain' })
@@ -898,7 +903,7 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
     sound.whiff(net.hero)
   } else if (e.type == 'ability') {
     // Mine as my skills make it; the others' as the row has it.
-    let mine = e.by == net.hero
+    let mine = e.by == (trial?.hero ?? net.hero)
     let a = (mine && last ? formOf(e.id, last.sheet.learned) : undefined) ??
       ABILITIES[e.id]
     if (!mine) stage.doing(e.by, e.id)
@@ -1106,6 +1111,104 @@ let talkToPeer = () => {
 }
 
 let last: Frame | null = null
+let trial: ReturnType<typeof practice> = null
+let outcome: Outcome | null = null
+let coachView = coach(glass, () => finishPractice(trial?.result ?? 'left'))
+let returnYaw = 0
+
+function startPractice(match: Match) {
+  if (!last || trial) return
+  trial = practice(net.client.vocab, net.now, walking, last, match)
+  if (!trial) {
+    h.toast('Practice needs clear ground at a village fire.')
+    return
+  }
+  returnYaw = cam.yaw
+  last = null
+  cam.yaw = trial.start.yaw + Math.PI
+  cam.x = NaN
+  h.panels.bag.close()
+  h.panels.skills.close()
+  h.talk(null)
+  h.work(null)
+  outcome = null
+  friendly = ''
+  job = null
+  coachView(match)
+}
+
+function finishPractice(result: Result) {
+  if (!trial) return
+  outcome = { match: trial.match, result }
+  if (result == 'clear') g.trialWin(stamp(trial.match))
+  trial.close()
+  bursts = []
+  trial = null
+  last = null
+  cam.yaw = returnYaw
+  cam.x = NaN
+  coachView(undefined)
+  h.panels.skills.show()
+}
+
+let followBody = (f: Frame, dt: number) => {
+  let k = Number.isNaN(cam.x) ? 1 : 1 - Math.exp(-dt * 10)
+  if (k == 1) [cam.x, cam.y, cam.z] = [f.body.x, f.body.y, f.body.z]
+  cam.x += (f.body.x - cam.x) * k
+  cam.y += (f.body.y - cam.y) * (1 - Math.exp(-dt * 6))
+  cam.z += (f.body.z - cam.z) * k
+  target.set(cam.x, cam.y + stature(BUILD) * 0.8, cam.z)
+}
+
+let paintBursts = () => {
+  let t = performance.now()
+  bursts = bursts.filter((b) => {
+    if (b.when > t) return true
+    if (b.fire) {
+      for (let i = 0; i < 12; i++) {
+        let a = i * Math.PI / 6
+        glow.emit(
+          new THREE.Vector3(
+            b.at.x + Math.cos(a) * b.r * 0.6,
+            b.at.y,
+            b.at.z + Math.sin(a) * b.r * 0.6,
+          ),
+          b.tint,
+          2,
+          {
+            speed: 0.7,
+            up: 2.8,
+            life: 0.7,
+            size: 0.17,
+            flame: true,
+          },
+        )
+      }
+    } else ring(b.at, b.r, b.tint)
+    glow.emit(b.at, b.tint, 12, {
+      speed: 3,
+      up: 2,
+      life: 0.5,
+      size: 0.09,
+      halo: true,
+    })
+    cam.shake = Math.max(cam.shake, 0.1)
+    return false
+  })
+}
+
+let drawTrial = (f: Frame, dt: number) => {
+  if (!trial || !net.hero) return
+  followBody(f, dt)
+  w.focus.set(f.body.x, f.body.y, f.body.z)
+  stage.tick(f, net.hero, lookOf(net.hero), dt, () => null, f.sheet.name, null)
+  for (let e of f.events) react(e, target)
+  h.show(f, 1, clockOf(w.day), bearing(cam.yaw), [], null)
+  actions.show(f)
+  coachView(trial.match, trial.taught)
+  let result = trial.result
+  if (result && f.now - (trial.ended ?? f.now) >= 700) finishPractice(result)
+}
 let job: Job | null = null
 let firstFrame = false
 let firstPaint = false
@@ -1174,8 +1277,8 @@ let loop = frameLoop((t, dt, elapsed) => {
       friendly = picked && !foe ? picked.eid : ''
       if (friendly) i.strike = false
     }
-    i.friendly = friendly
-    if (i.mic) void voice.toggle()
+    i.friendly = trial ? '' : friendly
+    if (i.mic && !trial) void voice.toggle()
     if (h.talking) {
       Object.assign(i, {
         move: [0, 0],
@@ -1188,11 +1291,15 @@ let loop = frameLoop((t, dt, elapsed) => {
     }
     let yaw = last?.body.yaw ?? cam.yaw + Math.PI
     steer(cam, i, yaw, dt)
-    let f = g.frame(walking, i, moveLook(cam, i, yaw, dt), dt, openingVillagers)
+    let heading = moveLook(cam, i, yaw, dt)
+    let f = trial
+      ? trial.frame(i, heading, dt)
+      : g.frame(walking, i, heading, dt, openingVillagers)
     if (f && firstPaint && openingVillagers < 6) openingVillagers++
     if (openingVillagers == 6) openingVillagers = Infinity
     last = f
-    if (f) {
+    if (f && trial) drawTrial(f, dt)
+    else if (f) {
       if (!firstFrame) {
         firstFrame = true
         performance.mark('mossvale:first-frame')
@@ -1267,14 +1374,7 @@ let loop = frameLoop((t, dt, elapsed) => {
       }
       h.partyBadge(party.invites.length)
       voice.tick(f, party.voices)
-      let k = 1 - Math.exp(-dt * 10)
-      if (Number.isNaN(cam.x)) {
-        ;[cam.x, cam.y, cam.z] = [f.body.x, f.body.y, f.body.z]
-      }
-      cam.x += (f.body.x - cam.x) * k
-      cam.y += (f.body.y - cam.y) * (1 - Math.exp(-dt * 6))
-      cam.z += (f.body.z - cam.z) * k
-      target.set(cam.x, cam.y + stature(BUILD) * 0.8, cam.z)
+      followBody(f, dt)
       // Doors open for whoever is near them.
       w.swing([
         [f.body.x, f.body.y, f.body.z],
@@ -1355,46 +1455,12 @@ let loop = frameLoop((t, dt, elapsed) => {
           { speed: 0.3, up: 0.6, life: 0.7, size: 0.06, fall: -0.3 },
         )
       }
-      let t = performance.now()
-      bursts = bursts.filter((b) => {
-        if (b.when > t) return true
-        if (b.fire) {
-          for (let i = 0; i < 12; i++) {
-            let a = i * Math.PI / 6
-            glow.emit(
-              new THREE.Vector3(
-                b.at.x + Math.cos(a) * b.r * 0.6,
-                b.at.y,
-                b.at.z + Math.sin(a) * b.r * 0.6,
-              ),
-              b.tint,
-              2,
-              {
-                speed: 0.7,
-                up: 2.8,
-                life: 0.7,
-                size: 0.17,
-                flame: true,
-              },
-            )
-          }
-        } else ring(b.at, b.r, b.tint)
-        glow.emit(b.at, b.tint, 12, {
-          speed: 3,
-          up: 2,
-          life: 0.5,
-          size: 0.09,
-          halo: true,
-        })
-        cam.shake = Math.max(cam.shake, 0.1)
-        return false
-      })
       h.work(job)
       roster.paint(f)
       m.show(f, job.nodes, way.marks, camp.known(), explored.known())
       p.show(f)
       you.show(f.sheet, mine)
-      skills.show(f)
+      skills.show(f, outcome)
       trades.show(f.sheet, job)
       // Walked off from the station its sheet is open at: it folds away.
       if (bench.at && !job.benches?.some((b) => b.craft == bench.at)) {
@@ -1504,6 +1570,7 @@ let loop = frameLoop((t, dt, elapsed) => {
       )
     }
   }
+  paintBursts()
   if ((w.day < 0.24 || w.day > 0.76) && Math.random() < 0.25) {
     let a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 14
     let x = target.x + Math.cos(a) * r, z = target.z + Math.sin(a) * r

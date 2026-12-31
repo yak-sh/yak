@@ -54,10 +54,13 @@ import { formOf } from './skills.ts'
 import { cards } from './tip.ts'
 import { hint, mark, part, picture } from './tile.ts'
 import { split } from './ui/split.ts'
+import { offers } from './trial-view.ts'
+import type { Match } from './trials.ts'
 
 let { Cell, Picture, Label, Name, Tier, Need, Count } = Grid
 
 export type Acts = {
+  practice?: (match: Match) => void
   wear: (slot: Slot, item?: string) => void
   take: (kind: string) => void
   /** put a main move on the bar's slot 1 or 2 */
@@ -404,6 +407,7 @@ export let pack = (panel: Page, acts: Acts) => {
       el(
         'div',
         { class: 'Pack' },
+        f.rack && acts.practice && offers(s, acts.practice),
         part(
           'In your bag',
           bag.length ? el(Grid, {}, bag) : hint('Your bag is empty.'),
