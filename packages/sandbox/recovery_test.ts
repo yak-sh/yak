@@ -273,6 +273,8 @@ test('a save leaves its archive and the one before it', async () => {
   let three = await save('three')
   equal(archives(), [two, three])
   equal(bench.objects.size, 4)
+  let held = await bench.held()
+  equal([held.head?.key, held.previous], [three, [two]])
   bench.stop()
   await bench.prepare()
   equal(bench.files.get('/workspace/report'), 'three')

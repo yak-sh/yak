@@ -79,6 +79,7 @@ export let OPERATOR_GRAPH_PATH = '/api/operator-graph'
 export let STORE_COPY_PATH = '/api/store-copy'
 export let GRAVES_PATH = '/api/graves'
 export let USES_PATH = '/api/uses'
+export let ARCHIVES_PATH = '/api/sandbox-archives'
 
 /** Every path {@link sweepDoor} answers. */
 export let SWEEP_PATHS: string[] = [
@@ -90,6 +91,7 @@ export let SWEEP_PATHS: string[] = [
   STORE_COPY_PATH,
   GRAVES_PATH,
   USES_PATH,
+  ARCHIVES_PATH,
   OPERATOR_GRAPH_PATH,
   ICONS,
   VIDEO_POSTERS,
@@ -129,6 +131,9 @@ export type SweepHost = Omit<SweepStores, 'meta'> & {
   /** the spaces nobody has used for a while */
   abandoned: () => Promise<string[]>
   icons: (req: Request, dir: Directory, who: Who) => Promise<Response>
+  /** the archives the sandbox object of this id names, or null for no such
+   * object */
+  archives: (id: string) => Promise<object | null>
   blobs: Parameters<typeof backfill>[0] & Parameters<typeof r2RawObjects>[0]
   posters: Parameters<typeof queuePoster>[0]
 }
@@ -498,6 +503,19 @@ let posters = async (req: Request, host: SweepHost): Promise<Response> => {
   )
 }
 
+// Which archives a sandbox's object names (@yaks/sandbox/held), by the id they
+// are kept under in the bucket.
+let archives = async (req: Request, host: SweepHost): Promise<Response> => {
+  if (req.method != 'GET') {
+    return json(405, 'method_not_allowed', "read a sandbox's archives")
+  }
+  let id = new URL(req.url).searchParams.get('id') ?? ''
+  let held = /^[0-9a-f]{64}$/.test(id) ? await host.archives(id) : null
+  return held
+    ? Response.json(held, { headers: { 'cache-control': 'private, no-store' } })
+    : json(404, 'no_sandbox', `no sandbox is ${id || '(nothing)'}`)
+}
+
 let idling = async (
   req: Request,
   host: SweepHost,
@@ -548,6 +566,8 @@ export let sweepDoor = async (
       return await storeCopying(req, host)
     case GRAVES_PATH:
       return await buried(req, host, who)
+    case ARCHIVES_PATH:
+      return await archives(req, host)
     case USES_PATH:
       return await using(req, host, dir, who)
   }

@@ -298,6 +298,10 @@ export let workbenchObject = (
     adopt(head: Head) {
       return this.files.adopt(head)
     }
+    /** The archives this object names, its container left as it is. */
+    held() {
+      return this.files.held()
+    }
     override async onStop(...args: Parameters<SdkSandbox['onStop']>) {
       this.files.reset()
       await this.meter.stopped()

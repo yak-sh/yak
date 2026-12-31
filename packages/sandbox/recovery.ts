@@ -5,6 +5,9 @@ import { script } from './recovery-script.ts'
 
 /** A container's current archive. */
 export type Head = { key: string; size: number; at: string }
+/** The archives a container's object names: its current one, and any kept from
+ * before it. */
+export type Held = { head?: Head; previous: string[] }
 type Part = { partNumber: number; etag: string }
 type Sent = { size: number; parts: Part[] }
 type State = {
@@ -61,6 +64,8 @@ type Recovery = {
   stop(act: () => Promise<unknown>, wait?: number): Promise<void>
   purge(stop: () => Promise<unknown>): Promise<void>
   adopt(head: Head): Promise<void>
+  /** Which archives the state names, read without waking the container. */
+  held(): Promise<Held>
   reset(): void
 }
 
@@ -449,6 +454,10 @@ export let recovery = (
         await state.put(HEAD, head)
         prepared = undefined
       }),
+    held: async () => ({
+      head: await state.get<Head>(HEAD),
+      previous: await state.get<string[]>(PREVIOUS) ?? [],
+    }),
     reset: () => {
       prepared = undefined
     },

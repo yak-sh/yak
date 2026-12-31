@@ -35,6 +35,8 @@ let hostOf = (env: Env): SweepHost => ({
   abandoned: async () => (await import('./erase.ts')).abandoned(env),
   icons: async (req, dir, who) =>
     (await import('./facets/app-icons.ts')).appIcons(req, env, dir, who),
+  archives: async (id) =>
+    (await import('@yaks/sandbox/held')).heldBy([env.WORKBENCH, env.CODER], id),
   blobs: env.BLOBS,
   posters: env.POSTERS,
 })

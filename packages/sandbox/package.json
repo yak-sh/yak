@@ -10,6 +10,7 @@
     "./space": "./space.ts",
     "./awake": "./awake.ts",
     "./recovery": "./recovery.ts",
+    "./held": "./held.ts",
     "./backup": "./backup.ts",
     "./bubblewrap": "./bubblewrap.ts",
     "./pve": "./pve.ts",
