@@ -8,6 +8,7 @@ import { idOf } from '@yaks/id'
 export type Moved = {
   host?: string
   space?: string
+  into?: string
   app?: string
   num?: number
 }

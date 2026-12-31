@@ -498,8 +498,8 @@ let away = async (
 ): Promise<Bundle[]> => {
   let places = new Map<string, Bundle[]>()
   for (let b of gone) {
-    let { host, space } = b.moved as Comp
-    let at = `${host}/${space}`
+    let { host, space, into } = b.moved as Comp
+    let at = `${host}/${into ?? space}`
     let held = places.get(at)
     if (held) held.push(b)
     else places.set(at, [b])
@@ -508,10 +508,11 @@ let away = async (
     [...places].map(([at, held]) => ({
       at,
       rows: async () => {
-        let { host, space } = held[0].moved as Comp
+        let { host, space, into } = held[0].moved as Comp
         let open = remotes?.[String(host)]
         if (!open) throw new Error(`no remote is lent for ${host}`)
-        let { member } = await open(String(space))
+        // By its entity, so a renamed space is still the one they went to.
+        let { member } = await open(String(into ?? space))
         let here = new Map(held.map((b) => [b.entity.eid, b]))
         let rows = await marks(async (q) => await member.read(q) as Bundle[])
         return rows.flatMap((b) => {
@@ -520,7 +521,11 @@ let away = async (
         })
       },
     })),
-    (error, at) => silent(error, at, places.get(at)!.length),
+    (error, at) => {
+      let held = places.get(at)!
+      let { host, space } = held[0].moved as Comp
+      silent(error, `${host}/${space}`, held.length)
+    },
   )
   return lists.flat()
 }

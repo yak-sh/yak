@@ -1,7 +1,7 @@
 // yaks.app as a remote rows are sent to (@yaks/host/remotes): a space's
 // Operator store, written through the platform admin's door onto it, which
 // keeps the stamps the rows carry.
-import type { Bundle } from '@yaks/graph'
+import { type Bundle, minted } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import type { Remote } from '@yaks/host/remotes'
 import { ADMIN } from '@yaks/platform/bots'
@@ -27,7 +27,10 @@ export let remotes = (
     let found = async (query: string) =>
       (await storeQuery(bearer, PLATFORM_STORE, [query]) as Bundle[])[0]
         ?.entity.eid
-    let space: string | undefined = await found(line`.space.slug=${slug}`)
+    // A space is named by its address or by its entity.
+    let space: string | undefined = minted(slug)
+      ? await found(line`.space&.entity.eid=${slug}`)
+      : await found(line`.space.slug=${slug}`)
     if (!space) {
       // A rename leaves the old address in `former`. `~=` matches part of a
       // value, so a candidate's addresses are compared whole.
@@ -48,6 +51,7 @@ export let remotes = (
     }
     return {
       space: name,
+      id: space,
       ...app ? { app } : {},
       // A space's store files its work on the space itself (@yaks/operator
       // /operator-filing).

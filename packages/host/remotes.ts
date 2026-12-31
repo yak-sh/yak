@@ -9,6 +9,9 @@ import type { Member } from '@yaks/reach'
  * a reach member, whose `apply` keeps the stamps its rows carry. */
 export type Place = {
   space: string
+  /** the space's own entity there, which a rename keeps and {@link Remote}
+   * also opens it by */
+  id: string
   app?: string
   project: string
   member: Member

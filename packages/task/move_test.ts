@@ -133,15 +133,19 @@ let world = async (extras = false) => {
         $defs: Object.assign({}, ...space.vocab.docs.map((d) => d.$defs)),
       }),
   }
+  let opened: string[] = []
   let tools = runs({
     remotes: {
-      'yaks.app': () =>
-        Promise.resolve({
+      'yaks.app': (to) => {
+        opened.push(to)
+        return Promise.resolve({
           space: 'jeff',
+          id: 'space',
           app: 'recipes',
           project: 'space',
           member,
-        }),
+        })
+      },
     },
   })
   // One call as the runner lands it: the rows it answers are applied here.
@@ -169,7 +173,7 @@ let world = async (extras = false) => {
     }, box) as Bundle[]
     return String((said.content as { body: string }).body)
   }
-  return { box, space, move, all, there, wrote, burn, member }
+  return { box, space, move, all, there, wrote, burn, member, opened }
 }
 
 let ABC = { tasks: ['a', 'b', 'c'] }
@@ -211,6 +215,7 @@ test('tasks go with their stamps, comments and links, and stay here as moved', a
   equal(left.moved, {
     host: 'yaks.app',
     space: 'jeff',
+    into: 'space',
     app: 'recipes',
     num: a.entity.num,
   })
@@ -343,6 +348,13 @@ test('moving tasks leaves the burn-down as it was, and it follows them there', a
   equal((await burn({ projects: ['other'] })).includes(' 0 filed'), true)
   await space.apply([{ entity: { eid: 'b' }, completed: {} }])
   equal((await burn()).includes('3 filed, 1 done'), true)
+})
+
+test('a burn-down opens a space by its entity, not its address', async () => {
+  let { move, burn, opened } = await world()
+  await move(ABC)
+  await burn()
+  equal(opened.at(-1), 'space')
 })
 
 test('a burn-down names a place that does not answer', async () => {

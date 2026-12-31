@@ -27,6 +27,11 @@
           "type": "string",
           "description": "the slug of the space it is filed under there"
         },
+        "into": {
+          "$id": "urn:uuid:d25ed435-10a1-429f-9ece-6847543eed42",
+          "type": "string",
+          "description": "that space's entity there, which a rename keeps: the space is opened by it"
+        },
         "app": {
           "$id": "urn:uuid:3689bba3-3f6b-46f5-b135-793efb8fa2c3",
           "type": "string",

@@ -11,6 +11,8 @@ import type { VocabDoc } from '@yaks/vocab'
 export type Destination = {
   host: string
   space: string
+  /** the space's entity there, which a rename keeps */
+  id: string
   app?: string
   project: string
 }
@@ -156,7 +158,8 @@ export let moving = (from: Moving): Move => {
     ...moved,
     ...[...left, ...ends].filter((b) => {
       let at = b.moved as Comp | undefined
-      return !b.task && at?.host == to.host && at?.space == to.space
+      return !b.task && at?.host == to.host &&
+        (at?.into ? at.into == to.id : at?.space == to.space)
     }).map((b) => b.entity.eid),
   ])
   let links = [...new Map(edges.map((b) => [b.entity.eid, b])).values()]
@@ -221,6 +224,7 @@ export let moving = (from: Moving): Move => {
         moved: {
           host: to.host,
           space: to.space,
+          into: to.id,
           ...to.app ? { app: to.app } : {},
         },
       })),
