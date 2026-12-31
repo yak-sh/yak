@@ -26,9 +26,9 @@ import { skull } from './danger.ts'
 import {
   type Act,
   type Build,
+  carryPose,
   CHILD,
   type Dress,
-  carryPose,
   freePerson,
   hero,
   person,
@@ -746,9 +746,21 @@ export let cast = (
       for (let g of f.givers) {
         let a = actor(
           g.id,
-          () => person(g.build == 'child' ? CHILD : build, g.look, g.staff, undefined,
-            g.id == 'pip' ? 'cheerful' : 'calm'),
-          JSON.stringify([g.look.tint, g.look.hair, g.look.skin, g.build, g.staff]),
+          () =>
+            person(
+              g.build == 'child' ? CHILD : build,
+              g.look,
+              g.staff,
+              undefined,
+              g.id == 'pip' ? 'cheerful' : 'calm',
+            ),
+          JSON.stringify([
+            g.look.tint,
+            g.look.hair,
+            g.look.skin,
+            g.build,
+            g.staff,
+          ]),
         )
         // A villager faces the way they walk, and turns their head to look
         // at the hero they heed.
@@ -767,7 +779,12 @@ export let cast = (
           { x: a.x, z: a.z, walk: g.walk, heed: g.heed },
           dt,
         )
-        play(a, { look: neck(a.gaze.eye, a.yaw), converse: !!g.heed?.talk }, t, dt)
+        play(
+          a,
+          { look: neck(a.gaze.eye, a.yaw), converse: !!g.heed?.talk },
+          t,
+          dt,
+        )
         let mark = g.mark == '!'
           ? '<span class=Mark>!</span>'
           : g.mark == '?'

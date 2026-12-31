@@ -1093,14 +1093,22 @@ let talkTo = async () => {
             if (!response.ok) throw new Error(awarded.error)
             if (net.hero != player) return
             sound.quest()
-            if (!h.talking) h.talk({
-              name: giver.name,
-              portrait: likenesses.of(giver),
-              awarded: awarded.goods,
-              xp: awarded.xp,
-              title: next.quest.title,
-            })
-          }).catch((error) => h.toast(error instanceof Error ? error.message : 'Pip’s reward could not be saved.'))
+            if (!h.talking) {
+              h.talk({
+                name: giver.name,
+                portrait: likenesses.of(giver),
+                awarded: awarded.goods,
+                xp: awarded.xp,
+                title: next.quest.title,
+              })
+            }
+          }).catch((error) =>
+            h.toast(
+              error instanceof Error
+                ? error.message
+                : 'Pip’s reward could not be saved.',
+            )
+          )
           return
         }
         for (let e of g.handIn(next.quest)) react(e, target)

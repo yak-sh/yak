@@ -90,7 +90,7 @@ import { type Rarity, tint } from './rarity.ts'
 import { icon } from './sprites.ts'
 import { labels } from '@yaks/game'
 import { questXp } from './quests.ts'
-import { said, type Goods } from './stock.ts'
+import { type Goods, said } from './stock.ts'
 import { mark, part } from './tile.ts'
 import { TRADES } from './trades.ts'
 import type { Mic } from './voicebox.ts'
@@ -147,11 +147,19 @@ export let talkView = (
   let aside = (words: string) =>
     h(Body, { mod: 'short' }, h(Body.Paragraph, {}, words))
   let reward = (goods: Goods, xp?: number) =>
-    h('div', { class: 'Talk_Reward' },
+    h(
+      'div',
+      { class: 'Talk_Reward' },
       h('span', {}, 'Reward:'),
       xp !== undefined && h('span', {}, `${xp} xp`),
-      ...goods.map((g) => h('span', { class: 'Talk_Gift', key: g.kind },
-        raw(icon(g.kind)), said([g]))),
+      ...goods.map((g) =>
+        h(
+          'span',
+          { class: 'Talk_Gift', key: g.kind },
+          raw(icon(g.kind)),
+          said([g]),
+        )
+      ),
     )
   let answer = (does: keyof Answers | 'close', words: string) =>
     h(Button, {
@@ -216,8 +224,15 @@ export let talkView = (
   }
   return [
     h(Badge, { mod: 'label', class: 'Talk_Who' }, t.name),
-    h('div', { class: 'Talk_Body' },
-      t.portrait && h('canvas', { class: 'Talk_Portrait', ref: t.portrait, 'aria-hidden': 'true' }),
+    h(
+      'div',
+      { class: 'Talk_Body' },
+      t.portrait &&
+        h('canvas', {
+          class: 'Talk_Portrait',
+          ref: t.portrait,
+          'aria-hidden': 'true',
+        }),
       words,
     ),
     h(

@@ -2,7 +2,15 @@
 // second WebGL context. Dialogue paints only when its canvas is mounted.
 import * as THREE from 'three'
 import { paintPortrait } from '@yaks/stage/render'
-import { CHILD, type Build, type Dress, hero, person, stature, type Puppet } from './figures.ts'
+import {
+  type Build,
+  CHILD,
+  type Dress,
+  hero,
+  person,
+  type Puppet,
+  stature,
+} from './figures.ts'
 import type { Look } from './make.ts'
 import type { Giver } from './quests.ts'
 
@@ -13,13 +21,27 @@ let studio = (renderer: THREE.WebGLRenderer) => {
   sun.position.set(2, 4, 3)
   scene.add(sun)
   let eye = new THREE.PerspectiveCamera(24, 1, 0.1, 20)
-  return (canvas: HTMLCanvasElement, fig: Puppet, tall: number, close: boolean) => {
+  return (
+    canvas: HTMLCanvasElement,
+    fig: Puppet,
+    tall: number,
+    close: boolean,
+  ) => {
     let y = tall * (close ? 0.85 : 0.5)
     eye.position.set(0, y + tall * 0.09, tall * (close ? 1.34 : 3))
     eye.lookAt(0, y, 0)
     scene.background = new THREE.Color(getComputedStyle(canvas).backgroundColor)
     fig.root.rotation.y = close ? -0.08 : -0.45
-    fig.animate({ speed: 0, air: false, swing: -1, hurt: 0, roll: -1, down: false, t: 0, look: 0 }, 0)
+    fig.animate({
+      speed: 0,
+      air: false,
+      swing: -1,
+      hurt: 0,
+      roll: -1,
+      down: false,
+      t: 0,
+      look: 0,
+    }, 0)
     scene.add(fig.root)
     try {
       return paintPortrait(renderer, scene, eye, canvas)
@@ -42,7 +64,10 @@ export let portrait = (renderer: THREE.WebGLRenderer, build: Build) => {
   }
 }
 
-export let dialoguePortraits = (renderer: THREE.WebGLRenderer, adult: Build) => {
+export let dialoguePortraits = (
+  renderer: THREE.WebGLRenderer,
+  adult: Build,
+) => {
   let paint = studio(renderer)
   let pending = new Map<HTMLCanvasElement, Giver>()
   return {
@@ -57,10 +82,22 @@ export let dialoguePortraits = (renderer: THREE.WebGLRenderer, adult: Build) => 
     draw: () => {
       for (let [canvas, giver] of pending) {
         pending.delete(canvas)
-        if (!canvas.isConnected || !canvas.clientWidth || !canvas.clientHeight) continue
+        if (
+          !canvas.isConnected || !canvas.clientWidth || !canvas.clientHeight
+        ) continue
         let build = giver.build == 'child' ? CHILD : adult
-        paint(canvas, person(build, giver.look, giver.staff, undefined,
-          giver.id == 'pip' ? 'cheerful' : 'calm'), stature(build), true)
+        paint(
+          canvas,
+          person(
+            build,
+            giver.look,
+            giver.staff,
+            undefined,
+            giver.id == 'pip' ? 'cheerful' : 'calm',
+          ),
+          stature(build),
+          true,
+        )
       }
     },
   }
