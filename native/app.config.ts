@@ -13,5 +13,18 @@ let commit = (() => {
   }
 })()
 
-export default ({ config }: ConfigContext): ExpoConfig =>
-  configOf(config as ExpoConfig, variantOf(process.env.YAKS_VARIANT), commit)
+// A build takes the updates made for its own native side (app.json's
+// `fingerprint`). Expo Go takes only those made for its SDK, so an update for
+// it is published with YAKS_EXPO_GO=1.
+let expoGo = process.env.YAKS_EXPO_GO
+  ? { runtimeVersion: { policy: 'sdkVersion' as const } }
+  : {}
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...configOf(
+    config as ExpoConfig,
+    variantOf(process.env.YAKS_VARIANT),
+    commit,
+  ),
+  ...expoGo,
+})

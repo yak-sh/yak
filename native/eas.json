@@ -1,6 +1,26 @@
 {
+  "cli": {
+    "appVersionSource": "remote",
+    "promptToConfigurePushNotifications": false
+  },
   "build": {
-    "yaks-app": { "env": { "YAKS_VARIANT": "yaks-app" } },
-    "checks": { "env": { "YAKS_VARIANT": "checks" } }
+    "yaks-app": {
+      "distribution": "store",
+      "credentialsSource": "local",
+      "autoIncrement": true,
+      "channel": "main",
+      "env": {
+        "YAKS_VARIANT": "yaks-app"
+      }
+    },
+    "checks": {
+      "distribution": "store",
+      "credentialsSource": "local",
+      "autoIncrement": true,
+      "channel": "checks",
+      "env": {
+        "YAKS_VARIANT": "checks"
+      }
+    }
   }
 }

@@ -9,7 +9,8 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Talk to your Operator."
+        "NSMicrophoneUsageDescription": "Talk to your Operator.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "plugins": [
@@ -32,10 +33,11 @@
     },
     "owner": "justyaks",
     "runtimeVersion": {
-      "policy": "sdkVersion"
+      "policy": "fingerprint"
     },
     "updates": {
       "url": "https://u.expo.dev/f87fef9c-5d1c-4fef-9f9c-f62d4872c6d6"
-    }
+    },
+    "icon": "./icon.png"
   }
 }

@@ -137,18 +137,31 @@ The shell is the EAS project @justyaks/yaks-app. Expo Go opens its channel
 with no dev server running. Publish a new shell to it with:
 
 ```sh
-npx eas-cli update --channel main --platform ios --environment preview --message '<what changed>'
+YAKS_EXPO_GO=1 npx eas-cli update --channel main --platform ios --environment preview --message '<what changed>'
 ```
 
 Every variant has its own channel in the same project. The checks variant, a
 test org over the checks space, is channel `checks`:
 
 ```sh
-YAKS_VARIANT=checks npx eas-cli update --channel checks --platform ios --environment preview --message '<what changed>'
+YAKS_EXPO_GO=1 YAKS_VARIANT=checks npx eas-cli update --channel checks --platform ios --environment preview --message '<what changed>'
 ```
 
 Expo Go opens it at
 `exp://u.expo.dev/f87fef9c-5d1c-4fef-9f9c-f62d4872c6d6?channel-name=checks&runtime-version=exposdk:58.0.0`.
+
+`YAKS_EXPO_GO=1` marks an update for Expo Go, which takes only those made for
+its SDK. Without it, an update is for the shell's own builds: its runtime
+version is the fingerprint of the native side, so a build takes only the updates
+made for it. `fingerprint.config.js` leaves out the commit `app.config.ts`
+stamps, so the fingerprint moves with a native module, a config plugin, the icon
+or the Expo SDK, and not with each landing. Print it with:
+
+```sh
+npx expo-updates runtimeversion:resolve --platform ios
+```
+
+A new binary is needed only when that value changes.
 
 ## A new variant
 
