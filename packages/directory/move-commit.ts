@@ -48,7 +48,7 @@ async (rule, write) => {
         if (revision != -1) fences.released(revision)
         // The last page and the switch are one transaction, so no change falls
         // between the values and the versions.
-        if (rule.work && stamp.done && !host.versioned()) host.version()
+        if (rule.versions && stamp.done && !host.versioned()) host.version()
         return stamp
       }))
   try {

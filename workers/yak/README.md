@@ -963,6 +963,11 @@ A rule whose move no patch can say gives `work` instead, the whole of a batch.
 and its last batch composes the store with versions in the same transaction. Its
 rehearsal goes on from page to page, each rolled back.
 
+`valuesRule` is another, and is only rehearsed. It removes the recorded values
+`journalRule` left in the directory's `journal_field` where a version says the
+same, and lists what it met by component and reason, never a value. In any other
+store it counts the table's rows and removes none.
+
 A rule can declare retired source properties for its migration reads. Those
 properties remain private to the mover and contract after the final batch; the
 serving vocabulary keeps one shape. A retired component a store holds no table

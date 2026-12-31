@@ -63,7 +63,10 @@ let standing = (s: Standing) =>
 export let line = (at: string, r: Rehearsal | Standing) =>
   `${at}  ${r.mark.replace(/^yak\/store\//, '')}  ${
     'rows' in r ? rehearsed(r) : standing(r)
-  }${r.forwarded == null ? '' : `, ${r.forwarded} forwarded`}`
+  }${r.forwarded == null ? '' : `, ${r.forwarded} forwarded`}${
+    Object.entries(r.found ?? {}).map(([what, n]) => `\n    ${n}  ${what}`)
+      .join('')
+  }`
 
 // A store's lines, and how long it took to answer.
 // Woken, a store says the alarm it then holds: the mover moves only from it,

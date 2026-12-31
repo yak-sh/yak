@@ -50,6 +50,7 @@ import {
   type Query,
 } from '@yaks/query'
 import type { Settled } from '@yaks/sql'
+import type { Shed } from '@yaks/journal'
 import { Unknown, type VocabDoc } from '@yaks/vocab'
 import type { StoreKind } from './store-words.ts'
 
@@ -75,6 +76,8 @@ export type Stamp = {
   done?: string
   unspoken?: string
   failed?: string
+  /** What a rule of `work` met, counted by its own names for it. */
+  found?: Record<string, number>
 }
 
 /** Where one rule stands in one store, as a wake answers it. */
@@ -92,6 +95,7 @@ export type Rehearsal = {
   failed?: string
   /** Where a rehearsal its bound cut short goes on from. */
   past?: string
+  found?: Record<string, number>
 }
 
 export type MoveContext = { store: string; app?: string; space?: string }
@@ -123,9 +127,13 @@ export type Rule = {
   purge?: boolean
   /** Where it runs for real. Absent, it is only rehearsed. */
   live?: 'apps' | 'all'
-  /** The whole of a batch, for a move no patch says; `find` then only counts.
-   * With its last batch the store composes versions (./moves.ts `commit`). */
+  /** The whole of a batch, for a move no patch says; `find` then only
+   * counts. */
   work?: (m: Moving, was: Stamp | null, n: number, now: string) => Stamp
+  /** With its last batch the store composes versions (./moves.ts `commit`). */
+  versions?: true
+  /** How many rows a rule of `work` is for, where no line can count them. */
+  count?: (m: Moving) => number
   /** Source properties to shed with the final batch, once the rule is drained. */
   drop?: string[]
 }
@@ -154,6 +162,13 @@ export type Moving = {
     after: number,
     n: number,
   ) => { after: number; changes: number; done: boolean }
+  /** The values a journal recorded before versions (@yaks/journal `shed`):
+   * how many there are, null for no such table, and a page of them removed
+   * where the versions say the same. */
+  values?: {
+    count: () => number | null
+    shed: (after: number, n: number) => Shed
+  }
   /** Whether the store's words declare this component, or its property. */
   speaks: (comp: string, prop?: string) => boolean
 }
@@ -194,6 +209,17 @@ export let BATCHES = 5
 export let PAUSE = 1_000
 export let REHEARSED = 20
 export let WORKED = 2
+
+/** Counts by name, added together. */
+/// tallied({ a: 1 }, { a: 2, b: 1 }) -> { a: 3, b: 1 }
+export let tallied = (
+  a: Record<string, number> = {},
+  b: Record<string, number> = {},
+): Record<string, number> =>
+  Object.entries(b).reduce(
+    (sum, [k, n]) => ({ ...sum, [k]: (sum[k] ?? 0) + n }),
+    a,
+  )
 
 /** The share of each of its store's windows (@yaks/durable-object `WINDOWS`)
  * a mover spends before it waits for the window to end, leaving the rest to
@@ -391,8 +417,9 @@ export let rehearse = (
     try {
       // A walk's rows are counted at its first page.
       if (!past) {
-        let [counted] = sync(m.rows(joined(rule.find, ql`.count`)))
-        r.rows = Number(counted?.n ?? 0)
+        r.rows = rule.count
+          ? rule.count(m)
+          : Number(sync(m.rows(joined(rule.find, ql`.count`)))[0]?.n ?? 0)
       }
       m.tx(() => {
         let s: Stamp | null = past && rule.work
@@ -407,6 +434,7 @@ export let rehearse = (
           r.batches++
         }
         r.moved = s?.moved ?? 0
+        if (s?.found) r.found = s.found
         if (rule.forward) r.forwarded = s?.forwarded ?? 0
         if (rule.work && !s?.done) r.past = s?.past
         throw back

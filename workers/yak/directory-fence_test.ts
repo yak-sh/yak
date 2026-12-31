@@ -56,7 +56,7 @@ import { storeWords } from './vocab.ts'
 import { Store } from './graph.ts'
 import { shapeOf } from './store-schema.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
-import { journalRule } from '@yaks/directory/journal-move'
+import { journalRule, valuesRule } from '@yaks/directory/journal-move'
 import { type Rule } from '@yaks/store/mover'
 import { graves } from '@yaks/admin/graves'
 import {
@@ -325,9 +325,10 @@ let fixture = async (
     },
     // `unconfirmed`: started for the first time on code that keeps the
     // revision its copy confirmed (directory-copy.ts `fenceTurns`).
-    restartPrimary: ({ unconfirmed = false } = {}) => {
+    // `moves`: the rules it wakes with, where not the fixture's.
+    restartPrimary: ({ unconfirmed = false, moves = rules } = {}) => {
       if (unconfirmed) keep(ctx, 'directory-confirmed', '0')
-      store = new Store(ctx, env, rules)
+      store = new Store(ctx, env, moves)
     },
     // The directory's storage as it stands.
     point: async () => {
@@ -1982,6 +1983,50 @@ await proof(
       ])
       equal(now, was)
       equal(f.rows('sqlite_master'), tables)
+    }
+  },
+)
+
+await proof(
+  'the values recorded before versions go, and history reads the same',
+  async () => {
+    let { f, own } = await journaling(journalRule)
+    let until = async (mark: string) => {
+      for (let i = 0; i < 50; i++) {
+        await f.move()
+        let { rules } = await (await f.ask('/move')).json() as {
+          rules: { mark: string; done?: string }[]
+        }
+        if (rules.find((r) => r.mark == mark)?.done) return
+      }
+      throw new Error(`${mark} never finished`)
+    }
+    await until(journalRule.mark)
+    await f.settle()
+    let was = await audited(f, own)
+    let had = f.rows('journal_field')
+    f.restartPrimary({ moves: [journalRule, valuesRule] })
+    let said = await walked(
+      async (past) =>
+        await (await rehearsal((path) => f.ask(path), valuesRule.mark, past))
+          .json() as { rules: Rehearsal[] },
+      () => Promise.resolve(),
+    )
+    let rehearsed = f.rows('journal_field')
+    f.restartPrimary({
+      moves: [journalRule, { ...valuesRule, live: 'all' }],
+    })
+    await until(valuesRule.mark)
+    await f.settle()
+    f.restartPrimary()
+    let now = await audited(f, own)
+    return () => {
+      let [r] = said.rules as Rehearsal[]
+      ok(had > 0)
+      equal([r.failed, r.rows, r.moved], [undefined, had, had])
+      equal(rehearsed, had)
+      equal(f.rows('journal_field'), 0)
+      equal(now, was)
     }
   },
 )

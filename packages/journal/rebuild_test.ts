@@ -25,6 +25,7 @@ import {
 import { backed } from './backed.ts'
 import { history, logFor, plugins, schema } from './graph.ts'
 import { rebuild } from './rebuild.ts'
+import { recordedValues, shed } from './shed.ts'
 import { actors, stopped, sync, wiki } from './testing.ts'
 import { journalDoc, revise } from './vocab.ts'
 
@@ -223,4 +224,57 @@ test('a component first written after versions began keeps its whole past', () =
     { title: 'One' },
     { title: 'Two' },
   ])
+})
+
+test('recorded values go once the versions say the same, and only then', () => {
+  let f = written()
+  beginVersions(f.db, vocab, kept)
+  turn(f.db)
+  first(f)
+  let now = open(f.db, versioned)
+  let rows = (s: Parameters<typeof f.db.query>[0]) => f.db.query(s)
+  // A value no version ever said.
+  let [odd] = rows(select({
+    cols: [col('id')],
+    from: table('journal_field'),
+    where: eq(col('value'), lit('"Two"')),
+  }))
+  rows({
+    t: 'update',
+    table: 'journal_field',
+    set: { value: lit('"Other"') },
+    where: eq(col('id'), lit(Number(odd.id))),
+  })
+  let had = recordedValues(rows)!
+  let was = now.told()
+  let removed = 0, found: Record<string, number> = {}
+  for (let after = 0, done = false; !done;) {
+    let page = shed(
+      {
+        rows,
+        vocab,
+        told: versions(f.db, vocab, () => ({ derived })),
+        stored: versions(f.db, vocab),
+      },
+      after,
+      3,
+    )
+    ;({ after, done } = page)
+    removed += page.removed
+    for (let [k, n] of Object.entries(page.found)) {
+      found[k] = (found[k] ?? 0) + n
+    }
+  }
+  equal(found['page: title said by no version'], 1)
+  equal([removed, recordedValues(rows)], [had - 1, 1])
+  equal(open(f.db, versioned).told(), was)
+})
+
+test('a reader that sees no versions lets go of no recorded value', () => {
+  let f = written()
+  let rows = (s: Parameters<typeof f.db.query>[0]) => f.db.query(s)
+  let had = recordedValues(rows)
+  let blind = { of: () => [] }
+  let page = shed({ rows, vocab, told: blind, stored: blind }, 0, 1000)
+  equal([page.removed, recordedValues(rows)], [0, had])
 })

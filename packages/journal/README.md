@@ -487,6 +487,11 @@ otherwise throws. An entity changed again later comes round at its newer change,
 so the transaction that takes the last page can open the store with versions. No
 recorded value is removed.
 
+`shed` (./shed.ts) removes those values afterwards, a page per transaction: each
+one the version standing after its transaction says too. A value no version
+agrees with stays, and the page counts it by component, property and reason. A
+page after which a change it touched would read differently throws.
+
 ## Daily size measurements
 
 Once a UTC day, the duty `@yaks/journal/service` measures the store's file and

@@ -66,7 +66,8 @@ export let moved = (was: Comp, now: Comp): Comp =>
       .map((p) => [p, now[p] ?? null]),
   )
 
-let grouped = <T>(all: T[], key: (t: T) => string): Map<string, T[]> => {
+/** These by what `key` calls each, in the order they came. */
+export let grouped = <T>(all: T[], key: (t: T) => string): Map<string, T[]> => {
   let out = new Map<string, T[]>()
   for (let t of all) {
     let k = key(t), held = out.get(k)

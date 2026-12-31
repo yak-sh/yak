@@ -2,7 +2,12 @@
 // the stores a sweep asks, where each rule stands in one, and what a
 // rehearsal of it found.
 
-import type { Mark, Rehearsal, Standing } from '@yaks/store/mover'
+import {
+  type Mark,
+  type Rehearsal,
+  type Standing,
+  tallied,
+} from '@yaks/store/mover'
 
 /** A store's rehearsal, of every rule or the one `rule` marks, through `ask`,
  * which posts a path to it. A store rehearses one rule a request and names the
@@ -52,6 +57,9 @@ export let walked = async <A extends { rules: (Rehearsal | Standing)[] }>(
       ...sum,
       moved: sum.moved + page.moved,
       batches: sum.batches + page.batches,
+      ...sum.found || page.found
+        ? { found: tallied(sum.found, page.found) }
+        : {},
       ...page.failed ? { failed: page.failed } : {},
       ...page.past && page.past != from ? { past: page.past } : {},
     }

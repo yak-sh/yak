@@ -7,8 +7,14 @@ import { type Graph, graph, type Taken } from '@yaks/graph'
 import { purgeEntities } from '@yaks/graph/trash'
 import { contractPaths } from '@yaks/lens'
 import { journalPage } from './journal-move.ts'
+import { recordedValues, shed } from '@yaks/journal'
 import type { Driver, Settled } from '@yaks/sql'
-import { storage as sqliteStorage, wordColumns } from '@yaks/sqlite'
+import {
+  bindStorage,
+  storage as sqliteStorage,
+  versions,
+  wordColumns,
+} from '@yaks/sqlite'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { defect } from '@yaks/workerd/defects'
 import type { Read, Write } from './app-declarations.ts'
@@ -170,6 +176,27 @@ export let movingOf = (
         after,
         n,
       ),
+    values: {
+      count: () => recordedValues((s) => sql.query(s)),
+      shed: (after, n) => {
+        if (!host.versioned()) {
+          throw new Error('these values are the only history the store has')
+        }
+        let vocab = host.vocab(), { derived } = host.shape()
+        // Unbound, a file named by identities shows no version at all.
+        let bound = bindStorage(sql, vocab)
+        return shed(
+          {
+            rows: (s) => sql.query(s),
+            vocab,
+            told: versions(sql, bound, () => ({ derived })),
+            stored: versions(sql, bound),
+          },
+          after,
+          n,
+        )
+      },
+    },
     drop: (paths) => {
       // A property its words no longer declare goes at once; a component,
       // or a property they still declare, leaves an app's declaration.
