@@ -5,7 +5,7 @@ import { type Bundle, graph } from '@yaks/graph'
 import { matcher } from '@yaks/match'
 import { ram } from '@yaks/ram'
 import { equal, test } from '@yaks/testing'
-import { ready } from './ready.ts'
+import { LOOK, owing, ready } from './ready.ts'
 import { effects } from './registry.ts'
 import { pooledBlog as vocab } from './testing.ts'
 
@@ -48,6 +48,22 @@ test('a single owner still respects retries while recovering recorded claims', (
 })
 test('shared startup work belongs to its target process before windowing', () => {
   equal(ids({ owner: 'worker' }), ['fresh', 'due', 'expired', 'our-start'])
+})
+
+test('behind a backlog, only the handlers that owe a run are named', async () => {
+  let g = graph({ storage: ram(vocab), vocab })
+  await g.apply([
+    { entity: { eid: 'target' }, post: {} },
+    ...Array.from({ length: LOOK + 8 }, (_, i) => run(`note${i}`)),
+    run('gone', {}, 'post_gone'),
+  ], { trusted: true })
+  let looks = 0
+  let rows = ((...said: Parameters<typeof g.rows>) => (
+    looks++, g.rows(...said)
+  )) as typeof g.rows
+  let owed = await owing({ rows }, ['post_swept', 'post_note', 'post_gone'])
+  equal(owed.names, ['post_note', 'post_gone'])
+  equal([owed.page.length, looks], [LOOK, 2])
 })
 
 let storage = ram(vocab)

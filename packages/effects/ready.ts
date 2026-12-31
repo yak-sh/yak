@@ -73,26 +73,35 @@ export let firstPending = async (
 export let LOOK = 32
 
 /** What these handlers owe, ready or not: a page of their pending runs, and
- * the handlers that may have one. A short page holds every run, so only its
- * handlers do. `ready` seeks each handler it names once for every way a run
- * can be ready, so asking this first makes an idle queue one short read. */
+ * the handlers that have one. A short page holds every run. Behind a full one
+ * the handlers it did not show are looked for again, a page at a time, so no
+ * look reads a whole backlog. `ready` seeks each handler it names once for
+ * every way a run can be ready, and a claim behind a backlog reads each
+ * handler's queue, so asking this first spares both for the idle ones. */
 export let owing = async (
   g: Pick<Access, 'rows'>,
   names: string[],
 ): Promise<{ page: Record<string, unknown>[]; names: string[] }> => {
-  if (!names.length) return { page: [], names }
-  let page = await g.rows(
-    and(
-      eq('effect.state', 'pending'),
-      eq('effect.handler', list(...names)),
-      limit(LOOK),
-      fields('effect.handler', 'effect.next', 'effect.lease_expiry'),
-    ),
-    { unordered: true, keyed: true },
-  )
-  if (page.length == LOOK) return { page, names }
-  let owed = new Set(page.map((row) => String(row['effect.handler'])))
-  return { page, names: names.filter((name) => owed.has(name)) }
+  let look = (left: string[]) =>
+    g.rows(
+      and(
+        eq('effect.state', 'pending'),
+        eq('effect.handler', list(...left)),
+        limit(LOOK),
+        fields('effect.handler', 'effect.next', 'effect.lease_expiry'),
+      ),
+      { unordered: true, keyed: true },
+    )
+  let owed = new Set<string>(), left = names
+  let first: Record<string, unknown>[] | undefined
+  while (left.length) {
+    let page = await look(left)
+    first ??= page
+    for (let row of page) owed.add(String(row['effect.handler']))
+    if (page.length < LOOK) break
+    left = left.filter((name) => !owed.has(name))
+  }
+  return { page: first ?? [], names: names.filter((name) => owed.has(name)) }
 }
 
 let due = or(absent('effect.next'), le('effect.next', time('now')))
