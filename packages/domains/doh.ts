@@ -109,7 +109,7 @@ export let GOOGLE = 'https://dns.google/resolve'
 
 // Google answers a TXT record as its bare text, Cloudflare as quoted strings.
 // Every reply is read in the quoted form.
-let quoted = (reply: Reply): Reply =>
+let textQuoted = (reply: Reply): Reply =>
   reply.Answer?.some((a) => a.type == 16)
     ? {
       ...reply,
@@ -190,7 +190,7 @@ async (name, type) => {
           unanswered.add(reply)
           throw new AttemptFailure({ response: reply })
         }
-        return quoted(reply)
+        return textQuoted(reply)
       },
       options,
     )
@@ -214,3 +214,24 @@ async (name, type) => {
 
 // An answer that would be the same if it were asked for again.
 class Mistaken extends Error {}
+
+/// unquoted('"v=spf1 " "-all"') -> 'v=spf1 -all'
+/// unquoted('"a \\"b\\" c"') -> 'a "b" c'
+/// unquoted('v=spf1 -all') -> 'v=spf1 -all'
+/** The text of a TXT record DNS answers as quoted strings. */
+export let unquoted = (content: string): string => {
+  let parts = content.match(/"(?:[^"\\]|\\.)*"/g)
+  if (!parts || parts.join('') != content.replace(/"\s+"/g, '""')) {
+    return content
+  }
+  return parts.map((p) =>
+    p.slice(1, -1).replace(
+      /\\(?:(\d{3})|(.))/g,
+      (_, code, char) => code ? String.fromCharCode(Number(code)) : char,
+    )
+  ).join('')
+}
+
+/** Text as a TXT record's one quoted string. */
+export let quoted = (text: string): string =>
+  `"${text.replace(/["\\]/g, '\\$&')}"`

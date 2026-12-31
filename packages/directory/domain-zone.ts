@@ -17,6 +17,16 @@ import {
 } from '@yaks/tools/errors'
 import { provider } from '@yaks/cloudflare/zones'
 import { provider as bunny } from '@yaks/bunny/zones'
+import {
+  atPorkbun,
+  NAMESERVERS,
+  type Porkbun,
+  provider as porkbun,
+  Refused,
+  remedy,
+} from '@yaks/porkbun/zones'
+import { type Ledger, theirs } from '@yaks/domains/theirs'
+import type { Their } from '@yaks/domains/attach'
 import { caught, observer } from '@yaks/workerd/defects'
 import { provisionAccount, type Tenant } from '@yaks/cloudflare/tenant'
 import { derivedEid } from '@yaks/graph/identity'
@@ -28,6 +38,7 @@ import {
   said,
   sentence,
   type SettlePorts,
+  type Unzoned,
   unzoned,
   zoneAt,
   type Zones,
@@ -95,6 +106,139 @@ let bunnyZones = async (env: DomainsHost): Promise<Zones> => {
   }
 }
 
+// A person's Porkbun account, through the connection `space` holds to it. What
+// it refuses that a person can settle is said in words they can follow.
+let porkbunAt = (
+  env: DomainsHost,
+  space: string,
+  connection: string,
+  domain: string,
+): Porkbun => {
+  let account = porkbun({
+    send: (req) => env.through(space, connection, req),
+    resolve: (name, type) => lookup(env, name, type),
+    note: `Added by ${hostApex(env)}`,
+    observe: observer(),
+    clock: env.CLOCK,
+  })
+  let plainly = (e: unknown): never => {
+    let words = e instanceof Refused && remedy(e, domain)
+    if (words) throw new CallError('access', words)
+    if (
+      e instanceof Refused && /^INVALID_API_KEY/.test(e.code) ||
+      e instanceof CallError && ['access', 'missing'].includes(e.code)
+    ) {
+      throw new CallError(
+        'access',
+        'The connected Porkbun account no longer answers. Connect it again.',
+      )
+    }
+    throw e
+  }
+  return Object.fromEntries(
+    Object.entries(account).map(([name, act]) => [
+      name,
+      (...args: unknown[]) =>
+        (act as (...args: unknown[]) => Promise<unknown>)(...args)
+          .catch(plainly),
+    ]),
+  ) as Porkbun
+}
+
+/** A domain's zone in its owner's own Porkbun account, held to what they agree
+ * to (@yaks/domains/theirs). */
+let theirZones = (
+  env: DomainsHost,
+  graph: Graph,
+  domain: string,
+  account: Porkbun,
+): Zones => {
+  let redirects = redirectsOf(env)
+  if (!redirects.length) throw unsetSetting('REDIRECT_ADDRESSES', NEEDS_ZONES)
+  let row = async () =>
+    (await graph.read(line`.domain_zone.name=${domain}&?trashed`))[0]
+  return {
+    ...theirs(account, {
+      read: async () => ((await row())?.domain_zone ?? {}) as Ledger,
+      keep: async (next) => {
+        let at = await row()
+        if (at) {
+          await graph.apply([{ entity: at.entity, domain_zone: next }])
+        }
+      },
+    }),
+    // DNS alone says whether a claimed domain is still there, so a page draws
+    // it without asking Porkbun, and one still serving outlives the key.
+    standing: async (name) => {
+      let reply = await lookup(env, name, 'NS')
+      return {
+        id: name,
+        active: atPorkbun(
+          (reply.Answer ?? []).filter((r) => r.type == 2).map((r) => r.data),
+        ),
+        nameservers: NAMESERVERS,
+        theirs: true,
+      }
+    },
+    redirects: () => Promise.resolve(redirects),
+  }
+}
+
+/** The account of a domain's owner that yaks.app can set it up in: whether its
+ * DNS is there, and through which of `space`'s connections it is reached. Null
+ * for a domain that neither uses Porkbun's DNS nor is in a connected account. */
+export let theirAccount = async (
+  env: DomainsHost,
+  graph: Graph,
+  space: Space,
+  domain: string,
+): Promise<Their | null> => {
+  // Until a host of ours can send a bare name on, there is nothing to offer.
+  if (!redirectsOf(env).length) return null
+  let [reply, connections] = await Promise.all([
+    lookup(env, domain, 'NS'),
+    env.accounts(space.eid, 'porkbun'),
+  ])
+  let here = atPorkbun(
+    (reply.Answer ?? []).filter((r) => r.type == 2).map((r) => r.data),
+  )
+  let none = here
+    ? { title: 'Porkbun', here, connect: env.connectAt(space, 'porkbun') }
+    : null
+  let problem: string | undefined
+  for (let connection of connections) {
+    let account = porkbunAt(env, space.eid, connection, domain)
+    try {
+      let owned = await account.owned(domain)
+      if (!owned) continue
+      let who = await account.who()
+      let may = (scope: string) =>
+        who.scopes.includes('full') || who.scopes.includes(scope)
+      let shut = (code: string) => remedy(new Refused('', 0, code), domain)
+      return {
+        title: 'Porkbun',
+        here,
+        connect: env.connectAt(space, 'porkbun'),
+        account: who.account,
+        where: { provider: 'porkbun', connection },
+        ...!owned.open
+          ? { problem: shut('API_ACCESS_DISABLED') }
+          : !may(here ? 'dns' : 'domains')
+          ? { problem: shut('INSUFFICIENT_SCOPE') }
+          : here
+          ? { zones: theirZones(env, graph, domain, account) }
+          : owned.registered
+          ? { point: (ns: string[]) => account.point(domain, ns) }
+          : {},
+      }
+    } catch (e) {
+      if (!(e instanceof CallError)) throw e
+      problem = e.message
+    }
+  }
+  return none && { ...none, ...problem ? { problem } : {} }
+}
+
 let platformZones = (env: DomainsHost) =>
   env.CF_ACCOUNT && env.CF_REGISTRAR_TOKEN
     ? zonesIn(env, env.CF_ACCOUNT, env.CF_REGISTRAR_TOKEN)
@@ -130,7 +274,12 @@ export let zonesOf = (
   let claim = async () => {
     let [row] = await graph.read(line`.domain_zone.name=${name}&?trashed`)
     return row?.domain_zone as
-      | { space: unknown; account?: string; provider?: string }
+      | {
+        space: unknown
+        account?: string
+        provider?: string
+        connection?: unknown
+      }
       | undefined
   }
   let account: string | undefined
@@ -146,6 +295,10 @@ export let zonesOf = (
         )
       }
       if (row?.provider == 'bunny') return await bunnyZones(env)
+      if (row?.provider == 'porkbun') {
+        let account = porkbunAt(env, space, idOf(row.connection) ?? '', name)
+        return theirZones(env, graph, name, account)
+      }
       if (row?.provider) {
         throw new Error(`no DNS provider here is called ${row.provider}`)
       }
@@ -216,6 +369,7 @@ export let zonesOf = (
     list: async (id) => (await ready()).list(id),
     write: async (id, records) => (await ready()).write(id, records),
     unwrite: async (id, records) => (await ready()).unwrite(id, records),
+    leave: async (id, name) => await (await ready()).leave?.(id, name),
   }
 }
 
@@ -474,7 +628,7 @@ export let releaseZone = async (
   space: string,
   h: Host,
   released?: (eid: string) => void,
-): Promise<{ domain: string; gone: boolean } | null> => {
+): Promise<Unzoned | null> => {
   let at = await zoneHeld(env, space, h.name)
   if (!at) return null
   let mail = h.mail ? await env.mail.read(h.mail) : { records: [] }

@@ -4457,6 +4457,7 @@
             "npm:@yaks/persona@0.2.43",
             "npm:@yaks/phone@0.2.43",
             "npm:@yaks/platform@0.2.43",
+            "npm:@yaks/porkbun@0.2.43",
             "npm:@yaks/provenance@0.2.43",
             "npm:@yaks/push@0.2.43",
             "npm:@yaks/query@0.2.43",
@@ -6248,6 +6249,15 @@
             "npm:es-module-lexer@2.3.2",
             "npm:linkedom@~0.18.12",
             "npm:react@19.3.0"
+          ]
+        }
+      },
+      "packages/porkbun": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@yaks/domains@0.2.43",
+            "npm:@yaks/outside@0.2.43",
+            "npm:@yaks/testing@0.2.43"
           ]
         }
       },

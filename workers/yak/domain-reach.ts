@@ -16,7 +16,12 @@ import { caught } from '@yaks/workerd/defects'
 import { requested } from './confirm.ts'
 import type { Host as Hostname } from './directory.ts'
 import { binnedDomain } from '@yaks/directory/domain-trash'
-import { connecting, graphOf, zonesOf } from '@yaks/directory/domain-zone'
+import {
+  connecting,
+  graphOf,
+  theirAccount,
+  zonesOf,
+} from '@yaks/directory/domain-zone'
 import {
   bareType,
   customOf,
@@ -98,6 +103,7 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
       offers: (query) => findDomains(registryOf(env), query),
       zones: (domain) =>
         zonesOf(env, space.eid, domain, graph, platformSpace(space)),
+      their: (domain) => theirAccount(env, graph, space, domain),
       resolve: (name, type) => lookupDns(env, name, type),
       connecting: connecting(env, graph),
       caught,

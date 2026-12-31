@@ -184,14 +184,15 @@ export let DNS_HOSTS: DnsHost[] = [
     ns: /[.]worldnic[.]com$/,
     page: () => 'https://www.networksolutions.com/manage-it/dns.jsp',
   },
-  // Porkbun. Nameservers: guessed (the research's ns.porkbun.com; porkbun.com's
-  // own zone is on awsdns names, which this pattern does not match). Bare:
-  // guessed (an ALIAS at the domain name, as the research has it; not read
-  // here). Page: guessed.
+  // Porkbun. Nameservers: verified in its API's own answers (2026-12-30): its
+  // documentation names maceio, curitiba, salvador and fortaleza under
+  // ns.porkbun.com, and its sandbox gives a zone the same four under
+  // porkbun.com. Bare: verified in the sandbox, an ALIAS at the domain name
+  // beside MX, TXT and CAA records. Page: guessed.
   {
     name: 'porkbun',
     title: 'Porkbun',
-    ns: /[.]ns[.]porkbun[.]com$/,
+    ns: /^(?:maceio|curitiba|salvador|fortaleza)(?:[.]ns)?[.]porkbun[.]com$/,
     page: () => 'https://porkbun.com/account/domainsSpeedy',
     bare: 'ALIAS',
   },

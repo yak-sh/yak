@@ -12,6 +12,7 @@
     "./setup": "./setup.ts",
     "./doh": "./doh.ts",
     "./zone": "./zone.ts",
+    "./theirs": "./theirs.ts",
     "./erasure": "./erasure.ts",
     "./pages": "./pages.ts",
     "./renewing": "./renewing.ts",

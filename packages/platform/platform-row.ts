@@ -219,7 +219,7 @@ export type Row = MeteredRow & {
   domain_choice?: { order: Id }
   domain_credit_used?: { order: Id; expires: string }
   domain_order?: Placed
-  domain_zone?: { name: string }
+  domain_zone?: { name: string; connection?: unknown }
   domain_courtesy?: { expires: string; space: string }
   domain_renewal?: Renewal
   domain_renewal_failing?: Stuck

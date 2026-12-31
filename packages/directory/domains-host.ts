@@ -67,6 +67,16 @@ export type DomainsHost = DomainSettings & {
   directory: () => Directory
   /** the key of the Bunny account zones are made in */
   bunnyKey: () => Promise<string | undefined>
+  /** the accounts a space connected at a service, ones it refused last */
+  accounts: (space: string, integration: string) => Promise<string[]>
+  /** send a request through a connection of `space`'s own */
+  through: (
+    space: string,
+    connection: string,
+    req: Request,
+  ) => Promise<Response>
+  /** where a space connects a service */
+  connectAt: (space: Space, integration: string) => string
   /** the mail of domains people attach */
   mail: Attached
   plans: () => Promise<Plans>

@@ -203,7 +203,7 @@ test('what a delete would destroy is named, not counted', () => {
   let lines = naming(doomed({
     apps: [app(), app({ eid: 'b', slug: 'notes', title: 'Notes' })],
     hosts: [host('herbusiness.com')],
-    zones: ['herbusiness.com'],
+    zones: [{ name: 'herbusiness.com', theirs: false }],
     lines: [line],
     members: [{ person: 'p1', name: 'Dana' }, { person: 'p2', name: 'Sam' }],
   }))

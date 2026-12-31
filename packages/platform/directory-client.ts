@@ -489,7 +489,9 @@ export type Directory = {
     refused: string | undefined
     refunded: boolean
   }[]>
-  zones: (space: Pick<Space, 'eid'>) => Promise<string[]>
+  zones: (
+    space: Pick<Space, 'eid'>,
+  ) => Promise<{ name: string; theirs: boolean }[]>
   zoned: (
     space: Pick<Space, 'eid'> | {
       path: Built

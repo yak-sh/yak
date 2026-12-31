@@ -24,6 +24,12 @@ import { trashed, trashSpace } from './erase.ts'
 import { previewed } from './newcomer.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Env } from './env.ts'
+import type { D1Like } from '@yaks/d1'
+import { d1 } from '../../packages/d1/testing.ts'
+import { connect as giveKey, need } from '@yaks/connections'
+import { install, seeds } from '@yaks/connections/integrations'
+import { ctxOf } from './connections.ts'
+import { porkbun } from '../../packages/porkbun/testing.ts'
 
 let env!: Env
 let k = await fresh({
@@ -31,6 +37,8 @@ let k = await fresh({
   CF_REGISTRAR_TOKEN: 'a-token',
   CF_TENANT_UNIT: 'unit',
   CF_TENANT_TOKEN: 'tenant-token',
+  VAULT: d1() as unknown as D1Like,
+  VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
 }, (e) => env = e)
 let slug = unique('zoned')
 let domain = `${slug}.com`
@@ -738,5 +746,125 @@ test('a zone at Bunny no space claims, as our nameserver domain is, cannot be co
       'not set up for this space',
     )
     ok(k.bunny.zone(name))
+    equal(await claims(name, us.eids[mine]), [])
+  }))
+
+// `mine` with a Porkbun account, and a host that sends bare names on.
+let atPorkbun = async (
+  run: (at: ReturnType<typeof porkbun>, join: () => Promise<void>) => Promise<
+    void
+  >,
+  scopes?: string[],
+) => {
+  let at = porkbun({ account: 'ada-porkbun', scopes })
+  let had = env.CONNECTION_FETCH
+  env.REDIRECT_ADDRESSES = '198.51.100.9'
+  env.CONNECTION_FETCH =
+    ((input: RequestInfo | URL, init?: RequestInit) =>
+      at.handle(new Request(input, init))) as typeof fetch
+  let made: string | undefined
+  let c = ctxOf(env, { person: us.person, role: 'owner' })
+  try {
+    await run(at, async () => {
+      let entities = await install(
+        c.graph.read,
+        seeds().filter((i) => i.name == 'porkbun'),
+      )
+      if (entities.length) await stamp(env, { entities })
+      let rows = await c.graph.apply(
+        await need(c.graph.read, {
+          owner: us.eids[mine],
+          integration: 'porkbun',
+        }),
+      )
+      made = rows.find((b) => b.connection)!.entity.eid
+      await giveKey(c, made, {
+        fields: { api_key: 'pk1_a', secret_key: 'sk1_a' },
+      })
+    })
+  } finally {
+    if (made) {
+      await stamp(env, { entities: [{ entity: { eid: made }, tombstone: {} }] })
+    }
+    env.CONNECTION_FETCH = had
+    delete env.REDIRECT_ADDRESSES
+  }
+}
+
+test('a domain on Porkbun is set up in its owner’s account once they agree, and left as it was', () =>
+  atPorkbun(async (at, join) => {
+    let name = `${unique('bun')}.com`
+    let www = `www.${name}`
+    k.dns.ns(name, 'maceio.ns.porkbun.com.', 'curitiba.ns.porkbun.com.')
+    k.dns.a(name, '203.0.113.7')
+    at.hold(name, [
+      { name, type: 'ALIAS', content: 'pixie.porkbun.com', prio: '0' },
+      { name, type: 'MX', content: 'mx.b.net', prio: '10' },
+      { name: `*.${name}`, type: 'CNAME', content: 'pixie.porkbun.com' },
+    ])
+    let held = () =>
+      at.domain(name)!.records.map((r) => `${r.type} ${r.name} ${r.content}`)
+        .sort()
+    let before = held()
+    let ask = (more = {}) =>
+      ours.tool('domain_connect', { space: mine, hostname: name, ...more })
+
+    let alone = await ask()
+    ok(alone.includes(`/manage/${mine}/connections#porkbun`), alone)
+    equal(await claims(name, us.eids[mine]), [])
+
+    await join()
+    let offered = await ask({ confirmed: true })
+    ok(offered.includes('ada-porkbun'), offered)
+    ok(offered.includes('origin.saas.yaks.app'), offered)
+    ok(offered.includes('198.51.100.9'), offered)
+    ok(offered.includes('pixie.porkbun.com'), offered)
+    equal(held(), before)
+
+    await ask({ confirmed: true })
+    ok(held().includes(`CNAME ${www} origin.saas.yaks.app`), held().join('\n'))
+    await ours.tool('domain_status', { space: mine, hostname: name })
+    ok(held().includes(`A ${name} 198.51.100.9`), held().join('\n'))
+    ok(held().includes(`MX ${name} mx.b.net`), held().join('\n'))
+    ok(!held().includes(`ALIAS ${name} pixie.porkbun.com`), held().join('\n'))
+    let live = await ours.tool('domain_status', { space: mine, hostname: name })
+    ok(live.includes('Live.'), live)
+
+    for (let host of [name, www]) {
+      await ours.tool('domain_detach', { space: mine, hostname: host })
+      await purged(host)
+    }
+    equal(held(), before)
+  }))
+
+test('a domain registered at Porkbun has its nameservers changed only when its owner agrees', () =>
+  atBunny(() =>
+    atPorkbun(async (at, join) => {
+      await join()
+      let name = `${unique('bun-reg')}.com`
+      k.dns.ns(name, 'dns1.elsewhere.test.')
+      at.hold(name)
+      let ask = (more = {}) =>
+        ours.tool('domain_connect', { space: mine, hostname: name, ...more })
+      await ask()
+      let told = await ask({ confirmed: true })
+      ok(told.includes('nameservers: true'), told)
+      equal(at.domain(name)!.ns, [])
+      await ask({ nameservers: true })
+      equal(at.domain(name)!.ns, ['ns1.dns.test', 'ns2.dns.test'])
+    }, ['read', 'dns', 'domains'])
+  ))
+
+test('a domain with Porkbun’s API Access off says where the switch is', () =>
+  atPorkbun(async (at, join) => {
+    await join()
+    let name = `${unique('bun-shut')}.com`
+    k.dns.ns(name, 'maceio.ns.porkbun.com.')
+    at.hold(name, [], { apiAccess: 0 })
+    let told = await ours.tool('domain_connect', {
+      space: mine,
+      hostname: name,
+    })
+    ok(told.includes('click Details beside'), told)
     equal(await claims(name, us.eids[mine]), [])
   }))

@@ -2721,6 +2721,9 @@ importers:
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform
+      '@yaks/porkbun':
+        specifier: 0.2.43
+        version: link:../porkbun
       '@yaks/provenance':
         specifier: 0.2.43
         version: link:../provenance
@@ -7038,6 +7041,19 @@ importers:
       react:
         specifier: 19.3.0
         version: 19.3.0
+
+  packages/porkbun:
+    dependencies:
+      '@yaks/domains':
+        specifier: 0.2.43
+        version: link:../domains
+      '@yaks/outside':
+        specifier: 0.2.43
+        version: link:../outside
+    devDependencies:
+      '@yaks/testing':
+        specifier: 0.2.43
+        version: link:../testing
 
   packages/preact:
     dependencies:

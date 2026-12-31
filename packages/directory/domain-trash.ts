@@ -5,7 +5,7 @@ import type { DomainsHost } from './domains-host.ts'
 import { release } from './domains.ts'
 import type { Who } from '@yaks/platform/caller'
 import { releaseZone, zoneHeld } from './domain-zone.ts'
-import { unanswered } from '@yaks/domains/zone'
+import { takenOut, unanswered } from '@yaks/domains/zone'
 import { vouched } from '@yaks/platform/caller'
 import { type Bundle, token } from '@yaks/graph'
 
@@ -44,7 +44,7 @@ export let trashedDomain: Kind<Releasing, DomainsHost> = {
     ...h.mail ? [`its mail at ${h.mail.name}`] : [],
     // Said while another name uses it too: that one may be released before
     // this page is pressed.
-    ...h.zone?.used
+    ...h.zone?.theirs ? [takenOut(h.name)] : h.zone?.used
       ? [
         `the DNS records ${h.name} has here. The rest of the DNS for ` +
         `${h.zone.domain}, its mail records included, stays until the last ` +
@@ -103,6 +103,12 @@ export let trashedDomain: Kind<Releasing, DomainsHost> = {
     return `${h.name} is permanently released. ` + (
       !dns
         ? 'Remove its DNS records wherever its DNS is managed.'
+        : dns.left
+        ? `We can no longer reach the account ${dns.domain}'s DNS is in, so ` +
+          'remove the records we added there.'
+        : dns.theirs
+        ? 'The records we added to its DNS are gone, and any they replaced ' +
+          'are back.'
         : dns.gone
         ? `The DNS we held for ${dns.domain} is gone too. To use it ` +
           'elsewhere, change its nameservers where it was bought.'

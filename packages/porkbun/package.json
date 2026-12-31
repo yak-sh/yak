@@ -1,0 +1,17 @@
+{
+  "name": "@yaks/porkbun",
+  "version": "0.2.43",
+  "type": "module",
+  "exports": {
+    "./zones": "./zones.ts"
+  },
+  "license": "Apache-2.0",
+  "description": "Porkbun as the provider that holds a connected domain's zone, in the account of the person whose domain it is.",
+  "dependencies": {
+    "@yaks/domains": "0.2.43",
+    "@yaks/outside": "0.2.43"
+  },
+  "devDependencies": {
+    "@yaks/testing": "0.2.43"
+  }
+}

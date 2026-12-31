@@ -1,5 +1,5 @@
 // Confirmation links, the directory inventory, and what trash or erasure retains.
-import { unanswered } from '@yaks/domains/zone'
+import { takenOut, unanswered } from '@yaks/domains/zone'
 import { shown } from '@yaks/phone'
 import type { Plans } from '@yaks/host/payments'
 import { isTestAddress } from '@yaks/platform/bots'
@@ -36,7 +36,7 @@ export type Directory = Owning<Space> & {
   emailAt: (person: string) => Promise<string | null>
   apps: (space: Space) => Promise<App[]>
   hosts: (space: Space) => Promise<Doomed['hosts']>
-  zones: (space: Space) => Promise<string[]>
+  zones: (space: Space) => Promise<Doomed['zones']>
   lines: (space: Space) => Promise<Doomed['lines']>
 }
 
@@ -101,8 +101,9 @@ export type Doomed = {
     space?: string
     mail: MailDomain | null
   }[]
-  /** the connected domains whose DNS goes with it (directory.ts `zones`) */
-  zones: string[]
+  /** the connected domains whose DNS goes with it (directory.ts `zones`), or
+   * only our records where the zone is its owner's own (`theirs`) */
+  zones: { name: string; theirs: boolean }[]
   lines: { eid: string; number: string; monthly: number }[]
   members: { person: string; name: string | null }[]
   /** domains the space bought, which erasing it keeps for `person` */
@@ -283,7 +284,8 @@ export let naming = (d: Doomed, env: HostEnv = {}): string[] => [
   ),
   ...going(d).map((h) => `${h.name} stops serving and is given back`),
   ...d.bought.map((b) => erasedLine(b, d.to, erasureHost(env))),
-  ...d.zones.filter((z) => !boughtName(z, d.bought)).map(unanswered),
+  ...d.zones.filter((z) => !boughtName(z.name, d.bought))
+    .map((z) => (z.theirs ? takenOut : unanswered)(z.name)),
   ...d.lines.map((l) =>
     `${shown(l.number)} will be returned to the phone company automatically`
   ),

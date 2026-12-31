@@ -28,9 +28,11 @@ import {
   others,
   type Reading,
   ready,
+  type Their,
 } from './attach.ts'
 import { offerLine, type Rec } from './mod.ts'
 import { foundWords, MAIL_TOO, type ToAdd, toAdd } from './setup.ts'
+import { claimed, type Proposed, proposed } from './theirs.ts'
 import {
   type Checked,
   checked,
@@ -341,6 +343,85 @@ export let connectedText = (
   ].join('\n\n')
 }
 
+/** What domain_connect answers where a domain's DNS is at a provider whose
+ * account cannot be used yet: what to do about it. */
+export let unreached = (domain: string, their: Their): string =>
+  [
+    `${domain}'s DNS is at ${their.title}. yaks.app can add its records there ` +
+    'for the person, with no copying and no change of nameservers.',
+    their.problem ??
+      `Connect the ${their.title} account that holds ${domain} at ` +
+        `${their.connect}.`,
+    ...their.account
+      ? [`The connected account is ${their.account}.`]
+      : their.problem
+      ? [`Connections: ${their.connect}`]
+      : [],
+    `Then call domain_connect(hostname: '${domain}') again. Nothing has ` +
+    'changed. domain_attach lists the records instead, for a person who would ' +
+    'rather add them by hand.',
+  ].join('\n\n')
+
+/** What domain_connect answers for a domain set up in its owner's own account:
+ * the changes to agree to, or where it stands once they are agreed. */
+export let theirsText = (
+  domain: string,
+  where: string,
+  their: Their,
+  { add, drop }: Proposed,
+  c?: Checked,
+): string => {
+  let lines = (records: Rec[]) => records.map(recLine).join('\n')
+  let at = `the ${their.title} account ${their.account}`
+  return [
+    `${domain} will open ${where}: www.${domain} will serve it and ${domain} ` +
+    'will send its visitors there.',
+    ...c
+      ? [
+        sentence(c.said),
+        ...add.length || drop.length
+          ? [
+            'Its last records go in once its certificate is ready. That ' +
+            'happens by itself, usually within the hour. ' +
+            `domain_status(hostname: '${domain}') says when it is live.`,
+          ]
+          : [],
+      ]
+      : [
+        add.length
+          ? `These records will be added in ${at}:\n\n${lines(add)}`
+          : `Every record is already in ${at}.`,
+        ...drop.length
+          ? [
+            'These will be replaced, once the new site is ready to take over, ' +
+            `and put back if ${domain} is released from here:\n\n${
+              lines(drop)
+            }`,
+          ]
+          : [],
+        'A TXT record that proves the certificate may be added as well. ' +
+        `Everything else in ${domain}'s DNS stays as it is, its email ` +
+        'included, and its nameservers do not change.',
+        'Show the person each record and whose account it is. Once they ' +
+        `agree, domain_connect(hostname: '${domain}', confirmed: true) makes ` +
+        'the changes. Nothing has been changed there yet.',
+      ],
+  ].join('\n\n')
+}
+
+// What the answer that gives the nameservers adds where the host can change
+// them in the registrar account the space connected.
+let pointing = (domain: string, their: Their, done: boolean): string =>
+  done
+    ? `The nameservers were changed in the ${their.title} account ` +
+      `${their.account}. The person has nothing to do. Seeing the change can ` +
+      'take a day.'
+    : their.problem ??
+      `${domain} is registered in the connected ${their.title} account ` +
+        `${their.account}, so the person need not do this themselves. If they ` +
+        `agree, domain_connect(hostname: '${domain}', nameservers: true) ` +
+        'changes them.'
+
 /** What domain_status answers for a connected domain. */
 export let checkedText = (
   domain: string,
@@ -349,7 +430,12 @@ export let checkedText = (
 ): string =>
   [
     `${domain} → ${where}. ${sentence(c.said)}`,
-    c.nameservers.length
+    c.theirs
+      ? c.stands == 'agree'
+        ? `domain_connect(hostname: '${domain}') lists the records to add, ` +
+          'for the person to agree to.'
+        : 'Its DNS stays with the provider its owner uses.'
+      : c.nameservers.length
       ? (['switch', 'finishing', 'live'].includes(c.stands)
         ? `Nameservers to set: ${c.nameservers.join(', ')}.`
         : c.stands == 'confirm' || c.stands == 'prepare'
@@ -437,6 +523,66 @@ export let runs = <
       }
     }
     p.reachable()
+    // The hostnames the domain will have, written now so the place it
+    // opens is kept: one serving, and the other sending to it.
+    let naming = async (bare: boolean) => {
+      let at = new Date().toISOString()
+      let mail = held[1]?.mail ?? await p.mail.place(domain)
+      let row = (name: string, to: string | null, had?: R): Bundle => ({
+        entity: { eid: had?.eid ?? mint() },
+        hostname: {
+          serves: aim,
+          to,
+          ...had ? {} : { name, stage: 'pending', verification: {}, at },
+        },
+        ...had?.trashed ? { trashed: null } : {},
+        ...name == domain && !had?.mail ? { mail_domain: mail } : {},
+      })
+      await p.apply(
+        bare
+          ? [row(domain, null, held[1]), row(www, domain, held[0])]
+          : [row(www, null, held[0]), row(domain, www, held[1])],
+      )
+    }
+    let unprepared = (e: unknown): never => {
+      failing(p, 'domain_connect')(e)
+      throw refuse(
+        'unavailable',
+        `${domain} could not be prepared right now. Try again in a few ` +
+          'minutes.',
+      )
+    }
+    let their = await p.their(domain).catch(unprepared)
+    let [claim] = await p.connecting.graph.read(
+      line`.domain_zone.name=${domain}&.domain_zone.space=${space.eid}&?trashed`,
+    )
+    let kept = (claim?.domain_zone as { connection?: unknown } | undefined)
+      ?.connection
+    if (kept && !their?.here) {
+      throw refuse(
+        'conflict',
+        refusalWords(
+          `${domain} was set up where its owner keeps its DNS, and its `,
+          'nameservers have changed since. Release it with ',
+          commandRef('domain_detach', { hostname: domain }),
+          ', then connect it again.',
+        ),
+      )
+    }
+    if (their?.here && (kept || !claim)) {
+      if (!their.zones) return saying(unreached(domain, their))
+      let ports = { ...p.connecting, zones: their.zones, resolve: p.resolve }
+      let of = { name: domain, space: space.eid }
+      let agreed = await claimed(ports, {
+        ...of,
+        where: their.where!,
+        confirmed: args.confirmed === true,
+      }).catch(unprepared)
+      await naming(false)
+      let c = agreed ? await checked(ports, of).catch(unprepared) : undefined
+      let change = await proposed(ports, of).catch(unprepared)
+      return saying(theirsText(domain, place(space, app), their, change, c))
+    }
     let serving = www
     let zones = p.zones(domain)
     let c = await connected(
@@ -464,20 +610,6 @@ export let runs = <
       )
     })
     if (c.stands != 'held') {
-      // The hostnames the domain will have, written now so the place it
-      // opens is kept: www serving, and the bare name sending to it.
-      let at = new Date().toISOString()
-      let mail = held[1]?.mail ?? await p.mail.place(domain)
-      let row = (name: string, to: string | null, had?: R): Bundle => ({
-        entity: { eid: had?.eid ?? mint() },
-        hostname: {
-          serves: aim,
-          to,
-          ...had ? {} : { name, stage: 'pending', verification: {}, at },
-        },
-        ...had?.trashed ? { trashed: null } : {},
-        ...name == domain && !had?.mail ? { mail_domain: mail } : {},
-      })
       // A domain that sends www to the bare name keeps that direction:
       // browsers remember the redirect, so the other one would loop.
       let base = `https://${www}/`
@@ -488,13 +620,15 @@ export let runs = <
           !!sent && URL.canParse(sent, base) &&
             new URL(sent, base).hostname == domain)
       serving = bare ? domain : www
-      await p.apply(
-        bare
-          ? [row(domain, null, held[1]), row(www, domain, held[0])]
-          : [row(www, null, held[0]), row(domain, www, held[1])],
-      )
+      await naming(bare)
     }
-    return saying(connectedText(domain, place(space, app), c, serving))
+    let text = connectedText(domain, place(space, app), c, serving)
+    if (c.stands != 'switch' || !their?.point && !their?.problem) {
+      return saying(text)
+    }
+    let point = args.nameservers === true ? their.point : undefined
+    if (point) await point(c.nameservers).catch(unprepared)
+    return saying(`${text}\n\n${pointing(domain, their, !!point)}`)
   },
   domain_attach: async (call) => {
     let args = argsOf(call)
@@ -875,7 +1009,16 @@ export let runs = <
         let c = await checked(
           { ...p.connecting, zones: p.zones(domain), resolve: p.resolve },
           { name: domain, space: space.eid },
-        ).catch(failing(p, 'domain_status'))
+        ).catch((e) => {
+          // An owner who took back the use of their account is told so, and
+          // the space's other domains are still read.
+          if (!(e instanceof CallError) || e.code != 'access') {
+            return failing(p, 'domain_status')(e)
+          }
+          lines.push(`${domain} → ${place(space, app)}. ${e.message}`)
+          return undefined
+        })
+        if (c === undefined) continue
         let switched = c?.stands == 'finishing' || c?.stands == 'live'
         lines.push(
           [

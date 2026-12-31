@@ -200,6 +200,35 @@
           "type": "string",
           "format": "date-time",
           "description": "when DNSSEC was first seen off after being on; DNS servers can hold the old record for a day after it"
+        },
+        "connection": {
+          "$id": "urn:uuid:1f8b862d-a0fd-4f49-8393-3d94df0a0a78",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the space's connection to the account the zone is in, where that account and the zone are the domain owner's own; absent for a zone the platform made"
+        },
+        "wrote": {
+          "$id": "urn:uuid:a70411f7-0fb4-4911-81ff-921df2d6f1ff",
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "in an owner's own zone, the records the platform wrote, each {type, name, content, priority}: the only ones it ever removes"
+        },
+        "replaced": {
+          "$id": "urn:uuid:d7a63569-8814-4699-bf6a-226853c65535",
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "in an owner's own zone, the owner's records taken out to make way, put back when the domain is released"
+        },
+        "placed": {
+          "$id": "urn:uuid:e7a34de8-8714-4a04-a728-defd24d52350",
+          "type": "string",
+          "format": "date-time",
+          "description": "when every record was first in place in an owner's own zone; nothing is written there after it unless the owner agrees again"
         }
       }
     },
@@ -430,7 +459,7 @@
         "done": "Got %{hostname} ready",
         "icon": "edit"
       },
-      "description": "Creates a Cloudflare zone. Use domain_attach for customer domains on yaks.app until managed Cloudflare accounts are available. It gets the whole domain ready to have its nameservers switched to ours and changes nothing the domain does today: it finds the registrar, sets up the domain's DNS here and copies its live mail, site and verification records into it. The first answer lists the records found. Go over them with the person in plain words and ask what else uses the domain; once they agree nothing is missing, call it again with confirmed: true, and the answer gives the two nameservers. The answer also says the registrar, whether DNSSEC must be turned off first (the nameservers then wait a day after it is seen off), whether the domain has email (which is kept as it is), and any live record that could not be copied. Then walk the person through the one thing they do: at their registrar, replace the domain's nameservers with the two given. If the answer says DNSSEC is on, they turn it off there first, and the nameservers wait until domain_status sees it off. Settle any record that could not be copied before they switch. Say where each setting is on their registrar's screens in your own words, and ask which registrar only when the answer does not name it. They add no records, and their email keeps working. Check with domain_status until it is live, and set a wake to look again if they stop partway. Once the switch is seen, yaks.app writes the site and mail records itself: www.<domain> serves the place and the bare domain sends visitors to it, or the other way round where the old site did that. The old site stays up until ours is ready at both names. Calling it again is safe and answers where things stand. A setup left waiting 25 days is put away and the owners are told; connecting again remakes it. Use domain_attach for one name below a domain or to keep the current DNS provider. Only space owners can connect a domain, and the space needs the Plus plan or an exemption. Documentation: https://yaks.app/docs/domains.",
+      "description": "Use it for a customer's domain whose DNS is at Porkbun (below); for any other customer domain on yaks.app use domain_attach until managed DNS is available. Otherwise it creates a DNS zone. It gets the whole domain ready to have its nameservers switched to ours and changes nothing the domain does today: it finds the registrar, sets up the domain's DNS here and copies its live mail, site and verification records into it. The first answer lists the records found. Go over them with the person in plain words and ask what else uses the domain; once they agree nothing is missing, call it again with confirmed: true, and the answer gives the two nameservers. The answer also says the registrar, whether DNSSEC must be turned off first (the nameservers then wait a day after it is seen off), whether the domain has email (which is kept as it is), and any live record that could not be copied. Then walk the person through the one thing they do: at their registrar, replace the domain's nameservers with the two given. If the answer says DNSSEC is on, they turn it off there first, and the nameservers wait until domain_status sees it off. Settle any record that could not be copied before they switch. Say where each setting is on their registrar's screens in your own words, and ask which registrar only when the answer does not name it. They add no records, and their email keeps working. Check with domain_status until it is live, and set a wake to look again if they stop partway. Once the switch is seen, yaks.app writes the site and mail records itself: www.<domain> serves the place and the bare domain sends visitors to it, or the other way round where the old site did that. The old site stays up until ours is ready at both names. Calling it again is safe and answers where things stand. A setup left waiting 25 days is put away and the owners are told; connecting again remakes it. Where the domain's DNS is at Porkbun, no nameserver changes: with the person's Porkbun account connected to the space, the first answer lists the records yaks.app would add there and any it would replace. Show the person every one, and once they agree call it again with confirmed: true, which writes them. Everything else in their DNS stays. Without that account connected, the answer says where to connect it. For a domain registered in a connected Porkbun account whose DNS is somewhere else, the answer that gives the nameservers offers to change them for the person: call again with nameservers: true once they agree. Use domain_attach for one name below a domain or to keep the current DNS provider. Only space owners can connect a domain, and the space needs the Plus plan or an exemption. Documentation: https://yaks.app/docs/domains.",
       "input": {
         "space": {
           "type": "string"
@@ -438,9 +467,13 @@
         "app": {
           "type": "string"
         },
+        "nameservers": {
+          "type": "boolean",
+          "description": "the person agrees to have the nameservers changed for them, in the registrar account the space has connected. Only after an answer offers it"
+        },
         "confirmed": {
           "type": "boolean",
-          "description": "the person has gone over the records an earlier call listed and agrees nothing is missing"
+          "description": "the person has gone over the records an earlier call listed and agrees to them"
         },
         "hostname": {
           "type": "string",

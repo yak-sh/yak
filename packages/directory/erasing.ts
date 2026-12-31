@@ -298,7 +298,7 @@ export let erase = async (
   }
   // Their zones too, before the rows that say whose they are die with the
   // space: a zone no row names is one nobody can connect again.
-  for (let name of d.zones) await dropZone(host, d.space.eid, name)
+  for (let { name } of d.zones) await dropZone(host, d.space.eid, name)
   await host.purgeTunnel(dir, d.space, who)
   // And the mail domains at its subdomains, each one of the plan's.
   await host.spaceMail(dir).remove(d.space)

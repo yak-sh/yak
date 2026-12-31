@@ -26,6 +26,7 @@ test('a provider is told from its nameservers', () => {
   equal(of('ns4.wixdns.net', 'ns5.wixdns.net'), 'wix')
   equal(of('ns51.worldnic.com'), 'network-solutions')
   equal(of('maceio.ns.porkbun.com'), 'porkbun')
+  equal(of('maceio.porkbun.com'), 'porkbun')
   equal(of('ns-199.awsdns-24.com'), 'route53')
   equal(of('ns1045.ui-dns.com'), 'ionos')
   equal(of('ns1.example.net'), undefined)

@@ -856,6 +856,9 @@ grouped approximately by function, **not** by dependency order.
   the Workers it is bound to.
 - **[@yaks/bunny](./bunny)** — Bunny DNS as the provider that holds a connected
   domain's zone for @yaks/domains, under nameserver names of the host's own.
+- **[@yaks/porkbun](./porkbun)** — Porkbun as the provider that holds a
+  connected domain's zone for @yaks/domains, in the account of the person whose
+  domain it is.
 - **[@yaks/redirect](./redirect)** — a small host that sends each bare domain on
   its list to another name, from its own copy of the list, with a certificate
   for each.

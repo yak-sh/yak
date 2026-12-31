@@ -38,6 +38,9 @@ export type Standing = {
   registrar?: string
   /** when the zone was made */
   made?: string
+  /** whether it was its owner's before the domain was connected (`./theirs`):
+   * no nameserver changes, and it is never removed */
+  theirs?: boolean
 }
 
 /** What making a zone answers for a domain another account holds and will not
@@ -73,6 +76,9 @@ export type Zones = {
   write: (id: string, records: Rec[]) => Promise<void>
   /** remove records from a zone, leaving the others */
   unwrite: (id: string, records: Rec[]) => Promise<void>
+  /** take what was written for `name` out of a zone that is its owner's, and
+   * put back what it replaced */
+  leave?: (id: string, name: string) => Promise<void>
 }
 
 // The DNS type number an answer of each type carries.
@@ -288,7 +294,7 @@ export let surveyed = async (
 // A record as DNS compares it: a TXT's text without its quotes, any other
 // content as a name. An MX's priority is not part of it: the same server at
 // another priority is the same server.
-let same = (r: Rec): string =>
+export let same = (r: Rec): string =>
   [
     r.type,
     plain(r.name),
@@ -318,6 +324,8 @@ export type Stands =
   | 'dnssec'
   | 'clearing'
   | 'confirm'
+  | 'agree'
+  | 'placing'
   | 'switch'
   | 'finishing'
   | 'live'
@@ -330,7 +338,9 @@ export type Stands =
  * domain stops answering once its nameservers change, and so it does for a DNS
  * server still holding the old DS record (`clearing`). The person agrees to the
  * records copied (`confirmed`) before the switch too, and one the zone still
- * lacks then is left behind knowingly. */
+ * lacks then is left behind knowingly. A zone that is its owner's waits only
+ * for them to `agree` to the records, and then for those to answer
+ * (`placing`). */
 export let stands = (
   { zone, live, lacking, dnssec, host, clearing, confirmed }: {
     zone?: Standing | Held
@@ -343,6 +353,15 @@ export let stands = (
   },
 ): Stands => {
   if (zone && 'held' in zone) return 'held'
+  if (zone?.theirs) {
+    return !zone.active
+      ? 'prepare'
+      : !confirmed
+      ? 'agree'
+      : host
+      ? 'live'
+      : 'placing'
+  }
   if (!zone?.nameservers.length || lacking.length && !confirmed) {
     return 'prepare'
   }
@@ -367,6 +386,8 @@ export let said = (
     dnssec: `Waiting for DNSSEC to be turned off${at}`,
     clearing: 'DNSSEC is off. Waiting a day for that to reach everyone',
     confirm: `Waiting for you to check the records found for ${domain}`,
+    agree: `Waiting for you to agree to the records we add for ${domain}`,
+    placing: 'Your records are being added. We are finishing up',
     switch: `Waiting for the nameservers to change${at}`,
     finishing: 'The nameservers have changed. We are finishing up',
     live: 'Live',
@@ -383,6 +404,7 @@ export let sentence = (words: string): string =>
 // What a domain's claim keeps of how far its setup has come.
 type Claim = {
   records?: Rec[]
+  placed?: string | null
   switched?: string | null
   confirmed?: string | null
   signed?: string | null
@@ -471,6 +493,10 @@ export let nextStep = (g: Glanced, name: string): string => {
     return `${line}\n\nYour Operator goes over them with you. Then you get ` +
       `the nameservers to set for ${domain}.`
   }
+  if (g.stands == 'agree') {
+    return `${line}\n\nYour Operator shows you each one, then adds them for ` +
+      `you. Everything else ${domain} has stays as it is.`
+  }
   if (g.stands != 'switch') return line
   return [
     line,
@@ -512,7 +538,8 @@ export type Connected = {
   unread?: Survey['unread']
 }
 
-let SITE = ['A', 'AAAA', 'CNAME']
+/** The types of record that say where a name's site is. */
+export let SITE: string[] = ['A', 'AAAA', 'CNAME', 'ALIAS']
 
 // Whether `records` hold anything a visitor to `name` reaches.
 let sited = (records: Rec[], name: string): boolean =>
@@ -523,7 +550,7 @@ let signing = (survey: Survey): boolean | undefined =>
   survey.unread.some((u) => u.type == 'DS') ? undefined : survey.dnssec
 
 // A name's records at the host that sends it on.
-let sentTo = (name: string, addresses: string[]): Rec[] =>
+export let sentTo = (name: string, addresses: string[]): Rec[] =>
   addresses.map((content) => ({
     type: content.includes(':') ? 'AAAA' : 'A',
     name,
@@ -534,7 +561,7 @@ let sentTo = (name: string, addresses: string[]): Rec[] =>
 // its zone holds, that the domain uses it, that DNSSEC is on or has gone off
 // (`dnssec`, undefined where DNS did not say), and that its owner agreed to the
 // records. A zone suddenly empty is not taken for its records.
-let noted = async (
+export let noted = async (
   graph: ZonePorts['graph'],
   domain: string,
   { records, active, dnssec, confirmed }: {
@@ -575,7 +602,10 @@ let idOf = (v: unknown): string | undefined =>
 
 // The orders for `domain` here that hold it or may yet: each one's space, and
 // whether the registry holds it, which is when its zone is made.
-let buyers = async (graph: ZonePorts['graph'], domain: string) =>
+export let buyers = async (
+  graph: ZonePorts['graph'],
+  domain: string,
+): Promise<{ space?: string; held: boolean }[]> =>
   (await graph.read(
     line`.domain_order.name=${domain}&!domain_refused&?domain_registered`,
   )).map((b) => ({
@@ -583,7 +613,7 @@ let buyers = async (graph: ZonePorts['graph'], domain: string) =>
     held: !!b.domain_registered,
   }))
 
-let elsewhere = (domain: string) =>
+export let elsewhere = (domain: string): CallError =>
   new CallError('conflict', `${domain} is already connected in another space`)
 
 /** Prepare `name` for its nameservers to be switched: write `domain_zone`,
@@ -824,6 +854,30 @@ export let settled = async (
   return hosts.length > 0 && !waits
 }
 
+// `settled`, where the zone may be written. One that is its owner's is written
+// only once they agree, and not again once every record was placed: what they
+// change after that is theirs to change.
+let placing = async (
+  p: SettlePorts,
+  of: { name: string; space: string },
+  zone: Standing,
+  records: Rec[],
+  claim: Claim,
+): Promise<boolean> => {
+  if (!zone.active) return false
+  if (!zone.theirs) return await settled(p, of, zone, records)
+  if (claim.placed) return true
+  if (!claim.confirmed || !await settled(p, of, zone, records)) return false
+  let [row] = await p.graph.read(line`.domain_zone.name=${plain(of.name)}`)
+  if (row) {
+    await p.graph.apply([{
+      entity: { eid: row.entity.eid },
+      domain_zone: { placed: new Date().toISOString() },
+    }])
+  }
+  return true
+}
+
 // How many of a zone's mail records a look asks DNS about.
 let ASKED = 30
 
@@ -840,6 +894,8 @@ export type Checked = {
   /** when the nameservers may change, while DNSSEC's old record is held */
   until?: string
   site: { name: string; answers: boolean }[]
+  /** whether the zone is its owner's, whose nameservers stay */
+  theirs?: boolean
   mail: { kept: number; gone: Rec[] }
 }
 
@@ -875,8 +931,7 @@ export let checked = async (
     active: zone.active,
     dnssec: signing(survey),
   })
-  let placed = zone.active &&
-    await settled(p, { name: domain, space }, zone, records)
+  let placed = await placing(p, { name: domain, space }, zone, records, claim)
   let site = await Promise.all(
     [domain, `www.${domain}`].map(async (name) => ({
       name,
@@ -907,6 +962,7 @@ export let checked = async (
     stands: now,
     said: said(now, { domain, registrar: zone.registrar }),
     nameservers: zone.nameservers,
+    ...zone.theirs ? { theirs: true } : {},
     seen,
     ...zone.registrar ? { registrar: zone.registrar } : {},
     site,
@@ -984,12 +1040,20 @@ export let kept = async (
     await p.graph.apply([{ entity: { eid }, domain_zone: null }])
     return 'removed'
   }
+  // An owner's own zone is read only while something is left to write there.
+  if (zone?.theirs) {
+    let [row] = await p.graph.read(line`.domain_zone.name=${domain}`)
+    let claim = (row?.domain_zone ?? {}) as Claim
+    if (claim.placed) return 'settled'
+    if (!claim.confirmed) return 'waiting'
+  }
   if (zone?.active) {
     let records = await p.zones.list(zone.id)
-    await noted(p.graph, domain, { records, active: true })
-    await settled(p, { name: domain, space }, zone, records)
+    let claim = await noted(p.graph, domain, { records, active: true })
+    await placing(p, { name: domain, space }, zone, records, claim)
     return 'settled'
   }
+  if (zone?.theirs) return 'waiting'
   // One that was live is no setup that never finished.
   if (zone && (zone.activated || switched)) return 'waiting'
   // The day after DNSSEC goes off starts with nobody looking.
@@ -1039,6 +1103,12 @@ export let unanswered = (domain: string): string =>
   `its nameservers are changed where it was bought, no site or email at ` +
   `${domain} works, even one hosted elsewhere`
 
+/** What an owner is told before our records are taken out of a zone that is its
+ * owner's own (`./theirs`). */
+export let takenOut = (name: string): string =>
+  `the DNS records we added for ${name} where its owner keeps its DNS. Any ` +
+  'they replaced are put back, and every other record stays'
+
 /** The zone made for `space` that `name` is in, and whether another hostname
  * still uses it (`used`): any other at the domain or below it, whichever space
  * holds it, and one in the trash too, since it can be restored. Null where no
@@ -1047,7 +1117,9 @@ export let unanswered = (domain: string): string =>
 export let zoneAt = async (
   graph: ZonePorts['graph'],
   { name, space }: { name: string; space: string },
-): Promise<{ eid: string; domain: string; used: boolean } | null> => {
+): Promise<
+  { eid: string; domain: string; used: boolean; theirs: boolean } | null
+> => {
   let host = plain(name)
   let labels = host.split('.')
   // The name and each one above it, down to two labels.
@@ -1057,6 +1129,7 @@ export let zoneAt = async (
   )).map((b) => ({
     eid: b.entity.eid,
     domain: plain((b.domain_zone as { name: string }).name),
+    theirs: !!(b.domain_zone as { connection?: unknown }).connection,
   })).sort((a, b) => b.domain.length - a.domain.length)
   if (!row || (await buyers(graph, row.domain)).length) return null
   let held = await graph.read(line`.hostname.name~=${row.domain}&?trashed`)
@@ -1066,6 +1139,16 @@ export let zoneAt = async (
       (other == row.domain || other.endsWith(`.${row.domain}`))
   })
   return { ...row, used }
+}
+
+/** What releasing a name came to: the domain, and whether its zone is let go.
+ * In a zone that is its owner's (`theirs`) only our records went, and they are
+ * still there (`left`) where its account could no longer be reached. */
+export type Unzoned = {
+  domain: string
+  gone: boolean
+  theirs?: boolean
+  left?: boolean
 }
 
 /** Take `name` out of the zone made for `space` as the space releases it for
@@ -1084,11 +1167,25 @@ export let unzoned = async (
     records: Rec[]
     closing?: boolean
   },
-): Promise<{ domain: string; gone: boolean } | null> => {
+): Promise<Unzoned | null> => {
   let at = await zoneAt(p.graph, { name, space })
   if (!at) return null
   let { domain, eid, used } = at
   let zone = await p.zones.standing(domain)
+  if (zone?.theirs) {
+    let gone = !used || !!closing
+    let left =
+      await (gone ? p.zones.remove(zone.id) : p.zones.leave!(zone.id, name))
+        .then(() => false, (e) => {
+          // An owner who took back the use of their account keeps what is there.
+          if (e instanceof CallError && e.code == 'access') return true
+          throw e
+        })
+    if (gone) {
+      await p.graph.apply([{ entity: { eid }, domain_zone: null }])
+    }
+    return { domain, gone, theirs: true, ...left ? { left } : {} }
+  }
   if (used && !closing) {
     let given = new Set(records.map(same))
     let old = zone

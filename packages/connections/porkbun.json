@@ -26,5 +26,5 @@
       "header": "X-Secret-API-Key"
     }
   ],
-  "instructions": "1. Sign in at [porkbun.com](https://porkbun.com) and open [API access](https://porkbun.com/account/api).\n2. Create an API key, and limit its permissions and domains to what you want done with it.\n3. Set the monthly API spend limit on that page. It starts at $100, and covers registrations, renewals and transfers.\n4. Paste the API key and the secret key here. The secret key is shown only once.\n5. For a domain already at Porkbun, open it there and turn on **API Access**."
+  "instructions": "1. Sign in at [porkbun.com](https://porkbun.com) and open [API access](https://porkbun.com/account/api).\n2. Create an API key. Under its permissions, choose a custom set and allow **DNS**, which is all it takes to add a domain's records. Allow **Domains** too only if you want its nameservers changed for you. Leave purchases and funding off.\n3. To limit the key further, choose the domains it may use.\n4. Paste the API key and the secret key here. The secret key is shown only once.\n5. Turn on **API Access** for each domain: open Domain Management, click **Details** beside the domain, and switch it on there."
 }

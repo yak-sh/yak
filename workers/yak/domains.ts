@@ -6,6 +6,10 @@ import * as zone from '@yaks/directory/domain-zone'
 import * as domains from '@yaks/directory/domains'
 import * as redirects from '@yaks/directory/redirects'
 import type { DomainSettings, DomainsHost } from '@yaks/directory/domains-host'
+import { call } from '@yaks/connections'
+import { pageOf } from '@yaks/connections/connection-reads'
+import { line } from '@yaks/query'
+import { CallError } from '@yaks/tools/errors'
 import { directory, fetch, stamp } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { domainMail } from './mail-domains.ts'
@@ -19,6 +23,20 @@ let lent = (env: Env): Omit<DomainsHost, keyof DomainSettings> => ({
   stamp: (mutation) => stamp(env, mutation),
   directory: () => directory(bound(env.DIRECTORY, fetch, env)),
   bunnyKey: async () => (await keyed(env)).BUNNY_DNS_KEY,
+  accounts: async (space, integration) =>
+    (await (await import('./connections.ts')).ctxOf(env).graph.read(
+      line`.connection.owner=${space}&.connection.integration=${integration}&.secret.value&?refused`,
+    )).sort((a, b) => Number(!!a.refused) - Number(!!b.refused))
+      .map((b) => b.entity.eid),
+  through: async (space, connection, req) => {
+    let { ctxOf, spaceKeeps } = await import('./connections.ts')
+    if (!await spaceKeeps(env, space, connection)) {
+      throw new CallError('access', 'This space has no such connection.')
+    }
+    return await call(ctxOf(env), connection, req)
+  },
+  connectAt: (space, integration) =>
+    `${pageOf(env, space.slug)}#${encodeURIComponent(integration)}`,
   mail: domainMail(env),
   plans: () => plans(env),
   recordEvent: async (space, telling) =>

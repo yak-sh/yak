@@ -13,7 +13,7 @@
  */
 
 import type { Rec } from '@yaks/domains'
-import { plain, type Resolve } from '@yaks/domains/doh'
+import { plain, quoted, type Resolve, unquoted } from '@yaks/domains/doh'
 import { Full, type Held, type Standing, type Zones } from '@yaks/domains/zone'
 import type { Options } from '@yaks/outside'
 import { backoff, http } from '@yaks/outside/http'
@@ -80,25 +80,6 @@ let NAMES = new Map(Object.entries(TYPES).map(([name, n]) => [n, name]))
 
 let TTL = 300
 
-/// said('"v=spf1 " "-all"') -> 'v=spf1 -all'
-/// said('"a \\"b\\" c"') -> 'a "b" c'
-/// said('v=spf1 -all') -> 'v=spf1 -all'
-/** The text of a TXT record DNS answers as quoted strings. */
-export let said = (content: string): string => {
-  let parts = content.match(/"(?:[^"\\]|\\.)*"/g)
-  if (!parts || parts.join('') != content.replace(/"\s+"/g, '""')) {
-    return content
-  }
-  return parts.map((p) =>
-    p.slice(1, -1).replace(
-      /\\(?:(\d{3})|(.))/g,
-      (_, code, char) => code ? String.fromCharCode(Number(code)) : char,
-    )
-  ).join('')
-}
-
-let quoted = (text: string) => `"${text.replace(/["\\]/g, '\\$&')}"`
-
 /** A record as Bunny takes it, in the zone of `domain`. */
 export let rowOf = (r: Rec, domain: string): Omit<Row, 'Id'> => {
   let name = plain(r.name)
@@ -109,7 +90,7 @@ export let rowOf = (r: Rec, domain: string): Omit<Row, 'Id'> => {
   if (base.Type == null || name != domain && !name.endsWith(`.${domain}`)) {
     throw new Error(`bunny: no ${r.type} record at ${name} in ${domain}`)
   }
-  if (r.type == 'TXT') return { ...base, Value: said(r.content) }
+  if (r.type == 'TXT') return { ...base, Value: unquoted(r.content) }
   if (r.type == 'MX') {
     return { ...base, Value: plain(r.content), Priority: r.priority ?? 0 }
   }

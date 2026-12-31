@@ -49,6 +49,7 @@ import {
 import { attachOwned, graphOf, zonePorts } from './domain-zone.ts'
 import { sweeping, type Swept } from '@yaks/domains/sweep'
 import { kept } from '@yaks/domains/zone'
+import { CallError } from '@yaks/tools/errors'
 import { isFleetAddress, isTestAddress } from '@yaks/platform/bots'
 import { written } from '@yaks/cloudflare/zones'
 import { caught, defect } from '@yaks/workerd/defects'
@@ -296,6 +297,8 @@ let working = (env: DomainsHost): Work => {
             now,
           )
         } catch (error) {
+          // An owner may take back the use of their own account.
+          if (error instanceof CallError && error.code == 'access') continue
           caught(error, { request: 'keep domain zones', domain: zone.name })
         }
       }

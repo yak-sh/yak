@@ -158,6 +158,27 @@ export type Reading = {
   held?: boolean
 }
 
+/** The account a domain's owner keeps it in at another provider, as the host
+ * can use it for them. */
+export type Their = {
+  /** the provider, as a person knows it */
+  title: string
+  /** whether the domain's DNS is answered there */
+  here: boolean
+  /** where the space connects such an account */
+  connect: string
+  /** whose account it is, once one that holds the domain is connected */
+  account?: string
+  /** what the domain's claim records of it */
+  where?: { provider: string; connection: string }
+  /** why it cannot be used yet, and what a person does about it */
+  problem?: string
+  /** its zone, where the DNS is there */
+  zones?: Zones
+  /** change the domain's nameservers, where only its registration is there */
+  point?: (nameservers: string[]) => Promise<void>
+}
+
 /** What one call reaches, opened for the space (and app) it names at the
  * standing it asked for. `K` is the provider's custom hostname. */
 export type Opened<
@@ -213,6 +234,9 @@ export type Opened<
   offers: (query: string) => Promise<Offer[]>
   /** the DNS provider for a domain, scoped to its account */
   zones: (domain: string) => Zones
+  /** the account its owner keeps a domain in, where the host can set it up
+   * there for them */
+  their: (domain: string) => Promise<Their | null>
   /** what DNS answers for a name and type */
   resolve: Resolve
   /** the rest of what connecting a domain by its nameservers reaches: the
