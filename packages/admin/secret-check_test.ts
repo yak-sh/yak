@@ -37,7 +37,7 @@ let peerFetch =
 test('a prefix says the kind and mode, and nothing else is answered', () => {
   equal(kindOf('sk_live_x'), { kind: 'Stripe secret key', mode: 'live' })
   equal(kindOf('rk_test_x'), { kind: 'Stripe restricted key', mode: 'test' })
-  equal(kindOf('whsec_x'), { kind: 'Stripe webhook secret' })
+  equal(kindOf('whsec_x'), { kind: 'webhook secret' })
   equal(kindOf('anything'), { kind: 'other' })
 })
 

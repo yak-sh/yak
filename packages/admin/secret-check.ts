@@ -53,11 +53,12 @@ let PREFIXES: [string, string, Kind['mode']][] = [
   ['rk_test_', 'Stripe restricted key', 'test'],
   ['pk_live_', 'Stripe publishable key', 'live'],
   ['pk_test_', 'Stripe publishable key', 'test'],
-  ['whsec_', 'Stripe webhook secret', undefined],
+  // Stripe and Svix (Resend's webhooks) both use this prefix.
+  ['whsec_', 'webhook secret', undefined],
 ]
 
 /** What a value is, by its prefix alone. A webhook secret's prefix carries
- * no mode. */
+ * no mode, nor whose it is. */
 export let kindOf = (value: string): Kind => {
   let hit = PREFIXES.find(([prefix]) => value.startsWith(prefix))
   if (!hit) return { kind: 'other' }
@@ -272,7 +273,8 @@ export let checkAnswer = async (
     await checked(
       env,
       names,
-      at ? { at, fetch: host.fetch ?? fetch } : undefined,
+      // Called unbound: the runtime's fetch refuses any other `this`.
+      at ? { at, fetch: (...a) => (host.fetch ?? fetch)(...a) } : undefined,
     ),
   )
 }
