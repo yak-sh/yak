@@ -390,6 +390,35 @@ let systemctl = (options: RestartOptions) => {
   }
 }
 
+// Include draining workers and pending auto-restarts, not just active units.
+let workersAt = (options: RestartOptions) =>
+  systemctl(options)(
+    'list-units',
+    '--state=active,activating,deactivating',
+    '--plain',
+    '--no-legend',
+    '--no-pager',
+    'yak-work@*.service',
+  )
+
+let workerSlot = async (options: RestartOptions): Promise<string[]> => {
+  let now = options.now ?? (() => performance.now())
+  let sleep = options.sleep ??
+    ((ms: number) => new Promise((done) => setTimeout(done, ms)))
+  let deadline = now() + PATIENCE
+  while (true) {
+    let listed = await workersAt(options)
+    let units = listedUnits(listed)
+    if (units.length < 2 && !/\.service\s+\S+\s+deactivating\s/m.test(listed)) {
+      return units
+    }
+    if (now() >= deadline) {
+      throw new Error('Previous yak-work handover is still draining')
+    }
+    await sleep(250)
+  }
+}
+
 let warm = async (
   template: string,
   options: RestartOptions,
@@ -453,6 +482,10 @@ export let beforeStop = async (
   let held = await holdRestart(options)
   try {
     if (!await uncovered()) return
+    if (
+      template == 'yak-work' &&
+      listedUnits(await workersAt(options)).some((u) => u != unit)
+    ) return
     let peer = await warm(template, options)
     return `${peer.unit} ready in ${
       (peer.took / 1000).toFixed(1)
@@ -502,8 +535,8 @@ export let replaced = (roles: Role[], replace: string[] = []): Set<string> => {
 
 /** Hand every role whose code changed over through user systemd, and say
  * what was done: each replacement, how long it took to be ready, the units it
- * replaces and why, and the units kept. A failure rejects; optional roles are
- * rolled only when active. */
+ * replaces and why, and the units kept. Optional roles are restored when
+ * enabled at boot or explicitly selected, even if not active. */
 let handover = async (options: RestartOptions): Promise<string> => {
   let call = systemctl(options)
   let roles = rolesOf(options)
@@ -520,10 +553,24 @@ let handover = async (options: RestartOptions): Promise<string> => {
     ...roles.flatMap((r) => r.old),
   )
   let active = listedUnits(listed)
+  let missingOptional = roles.filter((r) =>
+    r.optional && !active.some((unit) => r.old.some((p) => matches(p, unit)))
+  )
+  // list-unit-files reports an enabled template rather than the concrete
+  // instance it enables. The boot target's Wants names those instances even
+  // when their services are failed or unloaded.
+  let wanted = missingOptional.length
+    ? (await call('show', 'default.target', '--property=Wants', '--value'))
+      .trim().split(/\s+/)
+    : []
   let running = roles.map((r) => ({
     ...r,
     old: active.filter((unit) => r.old.some((p) => matches(p, unit))),
-  })).filter((r) => !r.optional || r.old.length)
+  })).filter((r) =>
+    !r.optional || r.old.length || asked.has(r.unit) ||
+    only.has(r.unit) ||
+    wanted.some((unit) => matches(`${r.unit}@*.service`, unit))
+  )
   // A role whose every unit runs what a replacement would keeps running: a
   // landing that touched one package interrupts only what loads it.
   let judge = options.stale ??
@@ -548,12 +595,13 @@ let handover = async (options: RestartOptions): Promise<string> => {
     ),
   )
   let roll = async (role: Role): Promise<string> => {
+    let old = role.unit == 'yak-work' ? await workerSlot(options) : role.old
     let { unit, took } = await warm(role.unit, options)
-    if (role.old.length) await call('--no-block', 'stop', ...role.old)
+    if (old.length) await call('--no-block', 'stop', ...old)
     return `${unit} ready in ${(took / 1000).toFixed(1)}s` +
-      (role.old.length
+      (old.length
         ? `; stopping ${
-          role.old.map((u) => reasons.get(u) ? `${u} (${reasons.get(u)})` : u)
+          old.map((u) => reasons.get(u) ? `${u} (${reasons.get(u)})` : u)
             .join(', ')
         }`
         : '')

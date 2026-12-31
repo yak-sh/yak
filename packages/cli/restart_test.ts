@@ -17,6 +17,7 @@ let fixture = (extra: string[] = []) => {
   let paths: string[] = []
   let events: string[] = []
   let elapsed = 0
+  let workers = ['yak-work@old.service']
   let options: RestartOptions = {
     runtimeDir: '/runtime/',
     lock: () =>
@@ -28,6 +29,20 @@ let fixture = (extra: string[] = []) => {
     systemctl: '/fake/systemctl',
     run: (command, args) => {
       assertEquals(command, '/fake/systemctl')
+      if (args.includes('--state=active,activating,deactivating')) {
+        return Promise.resolve({
+          code: 0,
+          stdout: workers.join('\n'),
+          stderr: '',
+        })
+      }
+      if (args.includes('--property=Wants')) {
+        return Promise.resolve({
+          code: 0,
+          stdout: wanted.join(' '),
+          stderr: '',
+        })
+      }
       calls.push(args.slice(1))
       events.push(args.includes('list-units') ? 'list' : args[2])
       return Promise.resolve({
@@ -35,7 +50,6 @@ let fixture = (extra: string[] = []) => {
         stdout: args.includes('list-units')
           ? [
             'yak-work@old',
-            'yak-work@older',
             'other',
             'yak-web@old',
             ...extra,
@@ -57,7 +71,16 @@ let fixture = (extra: string[] = []) => {
       return Promise.resolve()
     },
   }
-  return { calls, paths, events, options, elapsed: () => elapsed }
+  let wanted: string[] = []
+  return {
+    calls,
+    paths,
+    events,
+    options,
+    workers,
+    wanted,
+    elapsed: () => elapsed,
+  }
 }
 
 type Fixture = ReturnType<typeof fixture>
@@ -84,10 +107,9 @@ let drain = (peers: string[] = [], state = 'running') => {
 }
 
 test('a systemd stop of the only ready worker waits for another to be ready', async () => {
-  let f = drain(['starting'])
+  let f = drain()
   f.options.ready = (path) => {
     if (path.endsWith('-old.ready')) return Promise.resolve(true)
-    if (path.endsWith('-starting.ready')) return Promise.resolve(false)
     f.events.push('ready')
     return Promise.resolve(f.elapsed() >= 100)
   }
@@ -164,7 +186,7 @@ test('restart warms one role while its old units serve before starting the next 
     'stop',
   ])
   assertEquals(stopped(f), [
-    ['yak-work@old.service', 'yak-work@older.service'],
+    ['yak-work@old.service'],
     ['yak-web@old.service'],
   ])
   let file = (unit: string) =>
@@ -172,7 +194,7 @@ test('restart warms one role while its old units serve before starting the next 
   assertEquals(f.paths, [file(work), file(work), file(web)])
   assertEquals(
     said,
-    `${work} ready in 0.1s; stopping yak-work@old.service (a.ts differs), yak-work@older.service (a.ts differs)\n` +
+    `${work} ready in 0.1s; stopping yak-work@old.service (a.ts differs)\n` +
       `${web} ready in 0.0s; stopping yak-web@old.service (a.ts differs)`,
   )
 })
@@ -180,18 +202,17 @@ test('restart warms one role while its old units serve before starting the next 
 test('restart keeps a role whose every unit runs the code a replacement would', async () => {
   let f = fixture()
   let differs: Record<string, string | undefined> = {
-    'yak-work@old.service': undefined,
-    'yak-work@older.service': 'packages/effects/pool.ts differs',
+    'yak-work@old.service': 'packages/effects/pool.ts differs',
   }
   f.options.stale = (unit) => Promise.resolve(differs[unit])
   let said = await restart(f.options)
   let [work, ...rest] = started(f)
   assertMatch(work, /^yak-work@/)
   assertEquals(rest, [])
-  assertEquals(stopped(f), [['yak-work@old.service', 'yak-work@older.service']])
+  assertEquals(stopped(f), [['yak-work@old.service']])
   assertEquals(
     said,
-    `${work} ready in 0.0s; stopping yak-work@old.service, yak-work@older.service (packages/effects/pool.ts differs)\n` +
+    `${work} ready in 0.0s; stopping yak-work@old.service (packages/effects/pool.ts differs)\n` +
       'yak-web@old.service runs this code; kept',
   )
   f = fixture()
@@ -200,7 +221,6 @@ test('restart keeps a role whose every unit runs the code a replacement would', 
     await restart(f.options),
     [
       'yak-work@old.service runs this code; kept',
-      'yak-work@older.service runs this code; kept',
       'yak-web@old.service runs this code; kept',
     ].join('\n'),
   )
@@ -215,10 +235,10 @@ test('restart replaces a role it is asked to even when it runs this code', async
   let [work, ...rest] = started(f)
   assertMatch(work, /^yak-work@/)
   assertEquals(rest, [])
-  assertEquals(stopped(f), [['yak-work@old.service', 'yak-work@older.service']])
+  assertEquals(stopped(f), [['yak-work@old.service']])
   assertEquals(
     said,
-    `${work} ready in 0.0s; stopping yak-work@old.service (asked to replace), yak-work@older.service (asked to replace)\n` +
+    `${work} ready in 0.0s; stopping yak-work@old.service (asked to replace)\n` +
       'yak-web@old.service runs this code; kept',
   )
   f = fixture()
@@ -268,7 +288,9 @@ test('restart replaces a unit whose code it cannot judge', async () => {
 test('restart starts unique replacements and stops nothing on a bare box', async () => {
   let f = fixture()
   f.options.run = (_command, args) => {
-    f.calls.push(args.slice(1))
+    if (!args.includes('--state=active,activating,deactivating')) {
+      f.calls.push(args.slice(1))
+    }
     return Promise.resolve({ code: 0, stdout: '', stderr: '' })
   }
   let first = await restart(f.options)
@@ -338,7 +360,7 @@ test('restart keeps the ready replacements when stopping the old fails', async (
   fail(f, 'stop', 'yak-work@old')
   await assertRejects(() => restart(f.options), Error, 'failed stop')
   assertEquals(stopped(f), [
-    ['yak-work@old.service', 'yak-work@older.service'],
+    ['yak-work@old.service'],
     ['yak-web@old.service'],
   ])
 })
@@ -380,7 +402,7 @@ test('a replacement that never readies leaves its old unit serving through other
   assertMatch(unreadyError.message, /Timed out/)
   let [work, tracker, web] = started(unready)
   assertEquals(stopped(unready), [
-    ['yak-work@old.service', 'yak-work@older.service'],
+    ['yak-work@old.service'],
     ['yak-tracker@old.service'],
     [web],
   ])
@@ -397,7 +419,7 @@ test('each role has its full readiness deadline from its own start', async () =>
   assertMatch(await restart(f.options), /ready in 60\.0s/)
   assertEquals(f.elapsed(), PATIENCE)
   assertEquals(stopped(f), [
-    ['yak-work@old.service', 'yak-work@older.service'],
+    ['yak-work@old.service'],
     ['yak-web@old.service'],
   ])
 })
@@ -415,7 +437,7 @@ test('judging the old units leaves the replacements their whole patience', async
   }
   let said = await restart(f.options)
   assertMatch(said, /ready in/)
-  assertEquals(stopped(f).flat().length, 3)
+  assertEquals(stopped(f).flat().length, 2)
 })
 
 let evidence = fixture()
@@ -456,7 +478,7 @@ test('restart rolls configured mail even on its first installation', async () =>
     'yak-web',
   ])
   assertEquals(stopped(f), [
-    ['yak-work@old.service', 'yak-work@older.service'],
+    ['yak-work@old.service'],
     ['yak-mail@old.service'],
     ['yak-web@old.service'],
   ])
@@ -590,4 +612,35 @@ test('a rejected background restart is reported to its caller', async () => {
     Error,
     'Could not queue restart: job already exists',
   )
+})
+
+test('restart restores the enabled tracker when no tracker is active', async () => {
+  let f = fixture()
+  f.wanted.push('yak-tracker@boot.service')
+  f.options.stale = () => Promise.resolve(undefined)
+  await restart(f.options)
+  assertEquals(started(f).map((u) => u.split('@')[0]), ['yak-tracker'])
+  assertEquals(stopped(f), [])
+})
+
+test('restart does not start another worker while the previous worker drains', async () => {
+  let f = fixture()
+  f.options.only = ['work']
+  f.workers.push('yak-work@draining.service loaded deactivating stop')
+  let sleep = f.options.sleep!
+  f.options.sleep = async (ms) => {
+    assertEquals(started(f), [])
+    f.workers.pop()
+    await sleep(ms)
+  }
+  await restart(f.options)
+  assertEquals(started(f).length, 1)
+  assertEquals(stopped(f), [['yak-work@old.service']])
+})
+
+test('a worker stop does not create a third worker when a peer is activating', async () => {
+  let f = drain(['starting'])
+  f.options.ready = (path) => Promise.resolve(path.endsWith('-old.ready'))
+  assertEquals(await beforeStop('yak-work@old.service', f.options), undefined)
+  assertEquals(started(f), [])
 })
