@@ -593,7 +593,11 @@ let attachCard = (at: DomainHost, page: DomainPage) =>
         h(
           Form.Field,
           null,
-          h(Form.Label, { for: 'attach-domain' }, 'Domain'),
+          h(
+            Form.Label,
+            { for: 'attach-domain' },
+            page.accounts?.length ? 'Another domain' : 'Domain',
+          ),
           h(
             Form.Line,
             null,

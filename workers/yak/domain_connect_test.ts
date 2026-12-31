@@ -5,7 +5,12 @@
 import { assertRejects } from '@std/assert'
 import { equal, ok, test } from '@yaks/testing'
 import { blockers, blockersHeld } from '@yaks/connections/blockers'
-import { domainsOf, spaceDomains } from '@yaks/dashboard/space-pages'
+import {
+  accountsOf,
+  domainAccounts,
+  domainsOf,
+  spaceDomains,
+} from '@yaks/dashboard/space-pages'
 import {
   connector,
   fresh,
@@ -867,4 +872,29 @@ test('a domain with Porkbun’s API Access off says where the switch is', () =>
     })
     ok(told.includes('click Details beside'), told)
     equal(await claims(name, us.eids[mine]), [])
+  }))
+
+test('the domains of a connected Porkbun account are listed for the space’s owner alone', () =>
+  atPorkbun(async (at, join) => {
+    at.hold('oak.test')
+    at.hold('elm.test', [], { apiAccess: 0 })
+    let listed = async (who: typeof us) =>
+      accountsOf(
+        await (await reach(
+          k,
+          who,
+          `/query?q=${encodeURIComponent(domainAccounts(us.eids[mine]))}`,
+        )).json(),
+      )
+    equal(await listed(us), [])
+    await join()
+    equal(await listed(us), [{
+      title: 'Porkbun',
+      account: 'ada-porkbun',
+      domains: [
+        { name: 'elm.test', open: false },
+        { name: 'oak.test', open: true },
+      ],
+    }])
+    equal(await listed(them), [])
   }))
