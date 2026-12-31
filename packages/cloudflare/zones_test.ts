@@ -352,6 +352,7 @@ let connect = async (
     apply: () => Promise.resolve(),
     mail: { place: () => Promise.resolve({ name: 'ada.com', via: 'resend' }) },
     zones: () => provider(cf.account, () => Promise.resolve()),
+    their: () => Promise.resolve(null),
     resolve: () => Promise.resolve({ Status: 0, Answer: [] }),
     connecting: {
       graph: {
