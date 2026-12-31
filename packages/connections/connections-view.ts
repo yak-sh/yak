@@ -283,7 +283,7 @@ let STANDING: Record<
 > = {
   connected: ['Connected', 'positive'],
   connecting: ['Checking…'],
-  untried: ['Saved, not tried yet'],
+  untried: ['Saved', 'positive'],
 }
 
 let standsAs = (c: Shown) => {

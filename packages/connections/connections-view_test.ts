@@ -363,7 +363,7 @@ test('a card says Connected only once a call through it worked, and the serviceâ
   equal(list.map((one) => state(one.integration)), [
     'Connected',
     'Checkingâ€¦',
-    'Saved, not tried yet',
+    'Saved',
     'Needs a new API key',
     'Waiting for you',
   ])
