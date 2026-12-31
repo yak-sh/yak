@@ -35,6 +35,14 @@ export type Host = {
   chat: (operator: Operator, held: Held, args: Args) => Promise<unknown>
 }
 
+// Acts that wait for their person's yes, which another assistant may ask for:
+// run through the Operator's own tools, whose approvals file the question.
+let ASKED = new Set([
+  'connection_attach',
+  'connection_limit',
+  'integration_set',
+  'integration_publish',
+])
 let READS = new Set(['conversation_read', 'conversation_recent'])
 let TALKS = new Set(['conversation_start', 'conversation_send'])
 
@@ -204,6 +212,9 @@ export let calledIn = async (
       args: helperAsked(args),
     })
     return { ...valueIn(rows), text: worded(rows) }
+  }
+  if (ASKED.has(to)) {
+    return (await (await host.work()).tools(held, space)).run(to, args)
   }
   if (READS.has(to)) return reading(host, held, to, args)
   if (TALKS.has(to)) {

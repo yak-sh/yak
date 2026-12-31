@@ -11,7 +11,7 @@ import { fieldsOf } from './field.ts'
 import { loginFields } from './form.ts'
 import { integrationEid } from './identity.ts'
 import { ABOUT, known, PUBLISHED, type Read, set } from './integrations.ts'
-import { type Found, type Reach, saying } from './reach.ts'
+import { asking, type Found, type Reach, saying } from './reach.ts'
 import { publishService } from './services.ts'
 
 /** A browser sign-in an owner enrolls on their integration, read as the
@@ -139,10 +139,12 @@ export let integrationRuns = (reach: Reach): Runs => ({
       throw refuse('access', 'Only an owner publishes a service')
     }
     if (args.listed === true && !reach.connections.approved) {
-      throw refuse(
-        'approval',
-        "Listing a service publicly waits for its owner's yes: ask the " +
-          "space's Operator, which asks them to approve it.",
+      return await asking(
+        reach,
+        space,
+        'integration_publish',
+        args,
+        'Listing a service publicly',
       )
     }
     if (args.listed && !await at.offersService()) {
@@ -180,10 +182,12 @@ export let integrationRuns = (reach: Reach): Runs => ({
       )
     }
     if (args.listed === true && !reach.connections.approved) {
-      throw refuse(
-        'approval',
-        "Listing an integration publicly waits for its owner's yes: ask the " +
-          "space's Operator, which asks them to approve it.",
+      return await asking(
+        reach,
+        space,
+        'integration_set',
+        args,
+        'Listing an integration publicly',
       )
     }
     let { icons, page } = reach.integrations

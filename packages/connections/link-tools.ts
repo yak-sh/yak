@@ -26,7 +26,7 @@ import {
   visitorPolicy,
   visitorsAllowed,
 } from './integrations.ts'
-import { type AppAt, type Reach, saying } from './reach.ts'
+import { type AppAt, asking, type Reach, saying } from './reach.ts'
 
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
@@ -74,10 +74,12 @@ export let linkRuns = (reach: Reach): Runs => ({
       if (had && (args.anyone !== true || comp(had, USES).anyone === true)) {
         return
       }
-      throw refuse(
-        'approval',
-        "Letting an app use a connection waits for its owner's yes: ask the " +
-          "space's Operator, which asks them to approve it.",
+      return await asking(
+        reach,
+        space,
+        'connection_attach',
+        args,
+        'Letting an app use a connection',
       )
     }
     // A copy's borrowed link is its own space's to open or close to visitors,
@@ -89,7 +91,8 @@ export let linkRuns = (reach: Reach): Runs => ({
       : []
     if (borrowed) {
       await allow('open', at, b)
-      await approved()
+      let asked = await approved()
+      if (asked) return asked
       let i = await known(graph.read, String(comp(b, CONNECTION).integration))
       let anyone = visitorsAllowed(visitorPolicy(i), args.anyone === true)
       await graph.apply([{ entity: borrowed.entity, [USES]: { anyone } }])
@@ -102,7 +105,8 @@ export let linkRuns = (reach: Reach): Runs => ({
     // Attaching makes the link, so who may call out through it is this
     // space's to say once the attach itself is allowed.
     await allow('attach', at, b)
-    await approved()
+    let asked = await approved()
+    if (asked) return asked
     let bundles = await attach(graph.read, {
       owner: space.eid,
       app: app.eid,
@@ -151,10 +155,12 @@ export let linkRuns = (reach: Reach): Runs => ({
     // Only a list within the one that stands narrows it.
     let narrows = !!calls && (!had || calls.every((c) => had.includes(c)))
     if (!narrows && !reach.connections.approved) {
-      throw refuse(
-        'approval',
-        "Letting a connection do more waits for its owner's yes: ask the " +
-          "space's Operator, which asks them to approve it.",
+      return await asking(
+        reach,
+        space,
+        'connection_limit',
+        args,
+        'Letting a connection do more',
       )
     }
     if (calls) await limitCalls(host, connection, calls)

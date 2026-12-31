@@ -982,10 +982,10 @@ path segment that varies. Every other call through it is refused, for each app
 using it. The query and body are not checked. While a limit stands, a `direct`
 connection hands the app a sentinel instead of the key, so a worker that signs
 with the key stops working. The space's Operator asks the owner to approve each
-change first. Another assistant can narrow a limit at once, and is refused a
-change that allows more, `calls: null` included. The connections page says in a
-sentence that a connection is limited. If a call is refused as outside the
-limit, ask to add the method and address the app needs.
+change first. Another assistant can narrow a limit at once; a change that allows
+more, `calls: null` included, is filed for the owner to approve. The connections
+page says in a sentence that a connection is limited. If a call is refused as
+outside the limit, ask to add the method and address the app needs.
 
 An owner can keep a copy of the space's saved credentials outside yaks.app:
 **Recovery keys** on the connections page makes a key in their browser, shown

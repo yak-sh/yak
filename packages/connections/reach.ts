@@ -5,6 +5,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import type { Standing } from './answers.ts'
 import type { Ctx, Owners } from './connections.ts'
 import type { Integration, Listed } from './integrations.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /** A space a call named, once its caller was admitted. */
 export type SpaceAt = { eid: string; slug: string }
@@ -96,6 +97,9 @@ export type Reach = {
     /** the call is an Operator's, which runs what widens a connection's use
      * only once its person approved it */
     approved: boolean
+    /** file the call with the space's Operator, which asks its person to
+     * approve it, and answer what it said; absent where no Operator asks */
+    ask?: (space: SpaceAt, tool: string, args: Comp) => Promise<string>
     /** the caller's own connected connection through an integration, theirs or
      * a space's they own */
     own: (space: SpaceAt, integration: string) => Promise<Bundle | undefined>
@@ -122,6 +126,19 @@ export type Reach = {
       discover: (integration: Integration) => Promise<unknown>
     }
   }
+}
+
+/** Ask for a call that waits for its owner's yes: filed with the space's
+ * Operator where the host has one, else refused, saying what `waits`. */
+export let asking = async (
+  { connections: { ask } }: Reach,
+  space: SpaceAt,
+  tool: string,
+  args: Comp,
+  waits: string,
+): Promise<Bundle[]> => {
+  if (ask) return saying(await ask(space, tool, args))
+  throw refuse('approval', `${waits} waits for its owner's yes.`)
 }
 
 /** A tool's answer: words for a person, and the same answer as data. `heard`

@@ -1704,11 +1704,12 @@ limit and `unlimitCalls(ctx, connection)` takes it off. Both are the owner's
 act, as `allowMinting` is: a host calls them only once it knows it is them.
 
 On yaks.app `connection_limit` sets the calls. Narrowing them runs at once.
-Allowing more, or taking the limit off, runs only from the space's Operator,
-which asks the owner to approve it first. The Connections page says in a
-sentence that a connection is limited and has no control for it. Every app using
-the connection is bound again, so a `direct` one holds a sentinel while the
-limit stands.
+Allowing more, or taking the limit off, waits for the owner's approval: the
+space's Operator asks for it, and another assistant's call is filed there as the
+same request (`reach.connections.ask`). The Connections page says in a sentence
+that a connection is limited and has no control for it. Every app using the
+connection is bound again, so a `direct` one holds a sentinel while the limit
+stands.
 
 ## Terminal sign-in
 

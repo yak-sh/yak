@@ -249,6 +249,18 @@ export let reachOf = (
     keeps: vaulted(ctx.env),
     owners: ownersOf(ctx.env),
     approved: ctx.surface == 'operator',
+    // Asked for here, as `call` is: the Operator's doors load this file.
+    ...ctx.person && !ctx.app
+      ? {
+        ask: async (space, tool, args) => {
+          let at = await inSpace(ctx, { space: space.slug }, true)
+          let { operatorsHost } = await import('./operator-tools.ts')
+          return String(
+            await operatorsHost(ctx).call(at.space, at.who, tool, args),
+          )
+        },
+      }
+      : {},
     own: (space, integration) =>
       ownConnection(ctx.env, ctx, space, integration),
     adding: (space, integration) => addingAt(ctx.env, space.slug, integration),

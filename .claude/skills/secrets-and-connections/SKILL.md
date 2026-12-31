@@ -525,7 +525,8 @@ no graph write widens it; the connection's `limited{calls}` is a copy to read.
 Query and body are not checked, so this does not narrow a GraphQL service
 (packages/connections/README.md, "Limits"). On yaks.app `connection_limit` sets the
 calls: the space's Operator asks its owner to approve each change,
-and another assistant can only narrow the list. The Connections page only says the connection is
+and another assistant's call narrows the list at once or files the same
+request. The Connections page only says the connection is
 limited. Trusted
 code that reads a key whole (`keysOf`, `credential`) is not held by a limit.
 
