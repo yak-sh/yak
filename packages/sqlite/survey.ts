@@ -100,15 +100,21 @@ let version = (driver: Driver) =>
 
 // Per driver and print, the survey read while the schema stood at a revision
 // (@yaks/sql `revision`): a reader and memory both ask, and one read of the
-// row answers both.
+// row answers both. Another connection records a survey without moving the
+// schema, so finding none stands only until one commits (`outside`).
 let seen = new WeakMap<
   Driver,
-  Map<string, { schema: number; survey?: Survey }>
+  Map<string, { schema: number; survey?: Survey; outside?: number }>
 >()
-let hold = (driver: Driver, print: string, survey?: Survey) => {
+let hold = (
+  driver: Driver,
+  print: string,
+  survey?: Survey,
+  outside?: number,
+) => {
   let by = seen.get(driver) ?? new Map()
   seen.set(driver, by)
-  by.set(print, { schema: revision(driver, 'schema'), survey })
+  by.set(print, { schema: revision(driver, 'schema'), survey, outside })
   return survey
 }
 
@@ -123,13 +129,19 @@ export let surveyed = (
   if (!driver.file) return
   let print = printed(vocab, derived, true)
   let held = seen.get(driver)?.get(print)
-  if (held && held.schema === revision(driver, 'schema')) return held.survey
+  if (
+    held && held.schema === revision(driver, 'schema') &&
+    (held.survey || held.outside === revision(driver, 'outside'))
+  ) return held.survey
+  // Taken before the row is read: a commit between the two is then noticed.
+  let outside = revision(driver, 'outside')
   let row = surveyedAt(driver, print)
   let { at, ...survey } = row ? JSON.parse(row) as Survey & { at: number } : {}
   return hold(
     driver,
     print,
     at === version(driver) ? survey as Survey : undefined,
+    outside,
   )
 }
 

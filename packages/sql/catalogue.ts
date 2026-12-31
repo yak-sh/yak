@@ -11,7 +11,7 @@
 // nothing with, so a pass that makes what is missing (`erect`) leaves out what
 // already stands, and reads the list again only after it changed something.
 import type { Vocab } from '@yaks/vocab'
-import { col, lit, select, type Stmt, table } from './ast.ts'
+import { col, lit, op, select, type Stmt, table, val } from './ast.ts'
 import type { Driver, Row } from './driver.ts'
 import { related, relatedNames, stored } from './layout.ts'
 import { revision } from './revision.ts'
@@ -34,6 +34,9 @@ export let populated = (db: Pick<Driver, 'query'>, name: string): boolean =>
 
 type Held = {
   at: number
+  /** the `dropped` revision it was read at, and the last row it holds */
+  dropped: number
+  last: number
   v?: Vocab
   entries: readonly SchemaObject[]
   kinds: ReadonlyMap<string, string>
@@ -55,18 +58,39 @@ let read = (driver: Driver): Held => {
   let kept = held.get(driver)
   if (kept?.at === at && kept.v === v) return kept
   let label = labels(v)
-  // Sorted here: SQLite would read every row twice to sort them.
-  let entries = driver.query(select({
-    cols: [col('type'), col('name'), col('tbl_name'), col('sql')],
+  // SQLite appends what a statement makes, so where nothing went since the last
+  // read, only the rows after its last are new. A first write makes its tables
+  // a component at a time and asks after each. Only a file asks so: a Durable
+  // Object reads the list whole.
+  let dropped = driver.file ? revision(driver, 'dropped') : 0
+  let grown = driver.file && kept?.v === v && kept?.dropped === dropped
+    ? kept
+    : undefined
+  let rows = driver.query(select({
+    cols: [
+      col('type'),
+      col('name'),
+      col('tbl_name'),
+      col('sql'),
+      ...driver.file ? [col('rowid')] : [],
+    ],
     from: table('sqlite_schema'),
-  })).map((r): SchemaObject => ({
-    type: String(r.type),
-    name: r.type == 'table' ? label(String(r.name)) : String(r.name),
-    tbl_name: label(String(r.tbl_name)),
-    sql: r.sql == null ? null : String(r.sql),
-  })).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+    where: grown && op('>', col('rowid'), val(grown.last)),
+  }))
+  // Sorted here: SQLite would read every row twice to sort them.
+  let entries = [
+    ...grown?.entries ?? [],
+    ...rows.map((r): SchemaObject => ({
+      type: String(r.type),
+      name: r.type == 'table' ? label(String(r.name)) : String(r.name),
+      tbl_name: label(String(r.tbl_name)),
+      sql: r.sql == null ? null : String(r.sql),
+    })),
+  ].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
   kept = {
     at,
+    dropped,
+    last: rows.reduce((n, r) => Math.max(n, Number(r.rowid)), grown?.last ?? 0),
     v,
     entries,
     kinds: new Map(entries.map((o) => [o.name, kind(o.type)])),

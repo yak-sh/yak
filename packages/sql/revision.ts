@@ -20,6 +20,7 @@ type Tokens = {
 type State = Tokens & {
   outside: number
   columns: number
+  dropped: number
   /** writes by this connection's statements to each table, by its name */
   tables: Map<string, number>
   /** what moves every table's token: data changed in a way no table names */
@@ -30,6 +31,9 @@ type State = Tokens & {
   scopes: (Tokens & { name?: string })[]
   /** which version pragmas the open transaction has read */
   seen: { schema: boolean; data: boolean }
+  /** whether every schema change of the open transaction is one its statements
+   * told, made after it read the schema's version; undefined for none */
+  mine?: boolean
   /** who hears every statement and transaction on the connection */
   ears: Ear[]
 }
@@ -74,6 +78,9 @@ let wrapped = new WeakSet<Driver>()
 // or gone: an `alter` or a `drop` of a table, a rollback over a schema
 // change, and whatever moves the schema from outside. Making a table, index,
 // trigger or view leaves every other table's columns as they were.
+// `dropped` moves where an object the schema listed may be gone or listed
+// otherwise: with `columns`, and for a `drop` of anything. While it stands, the
+// schema's list has only grown.
 type Scope =
   | 'schema'
   | 'catalog'
@@ -81,6 +88,7 @@ type Scope =
   | 'descriptors'
   | 'outside'
   | 'columns'
+  | 'dropped'
 
 // Whether a statement moves a descriptor, an `archetype` row: one on that
 // table's rows, or on the table itself. No reference cascades, so an entity
@@ -109,6 +117,7 @@ let stateOf = (driver: Driver): State => {
       descriptors: 0,
       outside: 0,
       columns: 0,
+      dropped: 0,
       tables: new Map(),
       wrote: 0,
       scopes: [],
@@ -139,6 +148,7 @@ export let tracked = <D extends Driver>(driver: D): D => {
     if (described) current.descriptors++
     current.outside++
     current.columns++
+    current.dropped++
     current.wrote++
   }
   // Making a table, index, trigger or view moves no table's rows, nor does
@@ -151,7 +161,11 @@ export let tracked = <D extends Driver>(driver: D): D => {
     current.data++
   }
   let undo = (at: Tokens) => {
-    if (current.schema != at.schema) current.schema++, current.columns++
+    if (current.schema != at.schema) {
+      current.schema++
+      current.columns++
+      current.dropped++
+    }
     if (current.catalog != at.catalog) current.catalog++
     if (current.data != at.data) current.data++, current.wrote++
     if (current.descriptors != at.descriptors) current.descriptors++
@@ -172,6 +186,14 @@ export let tracked = <D extends Driver>(driver: D): D => {
     else if (s.t == 'delete') wrote(s.from)
     if (describes(s)) current.descriptors++
     let { scopes } = current
+    if (
+      s.t.startsWith('create ') || s.t == 'drop' || s.t == 'alter table' ||
+      s.t == 'analyze'
+    ) {
+      // An `analyze` may make its own tables, which no token hears of.
+      current.mine = current.mine !== false && current.seen.schema &&
+        s.t != 'analyze'
+    }
     if (s.t == 'begin' || s.t == 'savepoint') {
       let { schema, catalog, data, descriptors } = current
       scopes.push({
@@ -187,12 +209,20 @@ export let tracked = <D extends Driver>(driver: D): D => {
       if (was) undo(was)
       else invalidate()
       scopes.splice(s.to ? at + 1 : 0)
-    } else if (s.t == 'commit') scopes.length = 0
-    else if (s.t == 'release') {
+    } else if (s.t == 'commit') {
+      // What this transaction made has moved the tokens already. The version it
+      // leaves is read while its lock keeps every other writer out, so the next
+      // transaction does not take it for another connection's change and forget
+      // all it holds.
+      if (driver.file && current.mine) {
+        current.schemaVersion = versionsOf(driver, true, false)?.schema_version
+      }
+      scopes.length = 0
+    } else if (s.t == 'release') {
       let at = scopes.findLastIndex((v) => v.name == s.name)
       if (at >= 0) scopes.splice(at)
     } else if (s.t.startsWith('create ')) reshaped()
-    else if (s.t == 'drop' && s.kind != 'table') reshaped()
+    else if (s.t == 'drop' && s.kind != 'table') reshaped(), current.dropped++
     else if (s.t == 'alter table' || s.t == 'drop') invalidate(false)
     else if (
       s.t == 'insert' && s.into == 'archetype' ||
@@ -203,6 +233,7 @@ export let tracked = <D extends Driver>(driver: D): D => {
     // A transaction's snapshot ends with it, and `begin` always opens one.
     if (!scopes.length || s.t == 'begin') {
       current.seen.schema = current.seen.data = false
+      current.mine = undefined
     }
   }
   let said = (s: Stmt) => {
@@ -296,6 +327,7 @@ export function revision(
         state.descriptors++
         state.outside++
         state.columns++
+        state.dropped++
         state.wrote++
       }
       if (inside) state.seen.schema = true

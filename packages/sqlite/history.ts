@@ -624,7 +624,7 @@ let target = (w: W): string =>
  * rows instead (`branched`). A write to a table history does not cover, or on
  * main to an exempt component, is itself alone.
  */
-let keep1 = (driver: Driver, w: W): Kept => {
+let keep1 = (driver: Driver, w: W, born: boolean): Kept => {
   let k = keeping.get(driver)
   let alone = { before: [], write: w }
   if (!k) return alone
@@ -644,7 +644,10 @@ let keep1 = (driver: Driver, w: W): Kept => {
     return {
       before: [],
       write: w,
-      after: (owners) => synced(comp, cols, owners.map((o) => val(o)), tx),
+      after: (owners) => {
+        let ids = owners.map((o) => val(o))
+        return born ? [begun(comp, cols, ids, tx)] : synced(comp, cols, ids, tx)
+      },
     }
   }
   let where = w.where ?? lit(true)
@@ -664,9 +667,17 @@ let keep1 = (driver: Driver, w: W): Kept => {
   }
 }
 
-export let kept = (driver: Driver, w: W, unrecorded = false): Kept => {
+/** A write as {@link Kept} runs it. `unrecorded` keeps no versions of it on
+ * main; `born` says every row it inserts is the first its entity ever had of
+ * the component, so main has no version of one to end. */
+export let kept = (
+  driver: Driver,
+  w: W,
+  unrecorded = false,
+  born = false,
+): Kept => {
   if (unrecorded && !keeping.get(driver)?.mode) return { before: [], write: w }
-  let result = keep1(driver, w)
+  let result = keep1(driver, w, born)
   let k = keeping.get(driver)
   let comp = target(w)
   if (!k || !covered(k.vocab).has(comp) || !k.mode && !keeps(k.vocab, comp)) {
@@ -755,20 +766,25 @@ let synced = (
     ),
   }))
   let stale = and(MAIN_OPEN, among(col('entity'), owners), not(same))
+  return [
+    { t: 'delete', from: to, where: and(stale, eq(col(FROM), val(tx))) },
+    { t: 'update', table: to, set: { [TO]: val(tx) }, where: stale },
+    begun(comp, cols, owners, tx),
+  ]
+}
+
+// A version opened for each live row of `owners` that main has none open for.
+let begun = (comp: string, cols: string[], owners: Expr[], tx: number): W => {
   let none = not(exists(select({
     cols: [lit(1)],
-    from: table(to, '__open'),
+    from: table(beside(comp), '__open'),
     where: and(
       eq(col('entity', '__open'), col('entity', comp)),
       eq(col(BRANCH, '__open'), lit(0)),
       eq(col(TO, '__open'), lit(0)),
     ),
   })))
-  return [
-    { t: 'delete', from: to, where: and(stale, eq(col(FROM), val(tx))) },
-    { t: 'update', table: to, set: { [TO]: val(tx) }, where: stale },
-    opened(comp, cols, and(among(col('entity'), owners), none), tx),
-  ]
+  return opened(comp, cols, and(among(col('entity'), owners), none), tx)
 }
 
 // ---- what a mode reads ----

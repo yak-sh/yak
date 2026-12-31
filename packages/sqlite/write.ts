@@ -850,6 +850,7 @@ let wholes = (
     rows: Param[][]
     done: (() => void)[]
     skip: boolean
+    born: boolean
     at: number
   }
   type Layer = { groups: Map<string, Group>; after: (() => void)[] }
@@ -860,9 +861,9 @@ let wholes = (
   let layer = (i: number) => layers[i] ??= { groups: new Map(), after: [] }
   let flush = () => {
     for (let { groups, after } of layers) {
-      for (let { name, cols, rows, done, skip } of groups.values()) {
+      for (let { name, cols, rows, done, skip, born } of groups.values()) {
         for (let part of sources(rows)) {
-          write(driver, rowsSql(vocab, name, cols, part), skip)
+          write(driver, rowsSql(vocab, name, cols, part), skip, born)
         }
         for (let then of done) then()
       }
@@ -883,6 +884,7 @@ let wholes = (
     comp: Comp,
     done: () => void,
     skip: boolean,
+    born: boolean,
   ): boolean => {
     let id = ids.get(eid)
     if (id == null) return false
@@ -900,7 +902,7 @@ let wholes = (
       if (value === undefined && raw != null || !jsonable(value)) return false
       row.push(value ?? null)
     }
-    let shape = `${skip}\0${name}\0${cols.join('\0')}`
+    let shape = `${skip}\0${born}\0${name}\0${cols.join('\0')}`
     let was = last.get(eid)
     let i = was?.layer ?? 0
     let { groups } = layer(i)
@@ -911,7 +913,10 @@ let wholes = (
     }
     let group = groups.get(shape)
     if (!group) {
-      groups.set(shape, group = { name, cols, rows: [], done: [], skip, at })
+      groups.set(
+        shape,
+        group = { name, cols, rows: [], done: [], skip, born, at },
+      )
     }
     group.rows.push(row)
     group.done.push(done)
@@ -1078,6 +1083,8 @@ export let patch = (
   let pointers = new Map<string, number>()
   let made: Entity[] = []
   let seen = new Set(known.keys())
+  // The spines this patch minted, which `made` lists beside those it numbered.
+  let births = new Set<string>()
   // A mint the store learns of: its id, and the class it opened in.
   let took = (row: Row, tables: string[], pointer?: number) => {
     let id = Number(row.id)
@@ -1090,6 +1097,7 @@ export let patch = (
     })
     if (pointer != null) pointers.set(String(row.eid), pointer)
     born?.born(String(row.eid), tables, pointer)
+    births.add(String(row.eid))
     made.push(minted([row])!)
   }
   // The eids minted wait to be minted together, a statement a part
@@ -1194,10 +1202,13 @@ export let patch = (
     for (let [name, given] of comps(b)) {
       let comp = given && news(eid, name, given)
       let skip = skipHistory(eid, name)
+      // The first row a spine minted here takes of a component: it has no
+      // version to end.
+      let born = births.has(eid) && !wrote.has(`${eid}\0${name}`)
       wrote.add(`${eid}\0${name}`)
       if (given != null && lacks(eid, name) && full(name, given)) {
         let came = () => moved?.(eid, name, true)
-        if (!whole.add(eid, name, given, came, skip)) {
+        if (!whole.add(eid, name, given, came, skip, born)) {
           whole.later(eid, () => {
             write(
               driver,
@@ -1300,9 +1311,14 @@ let ran = (
 }
 
 // A write whose count nobody reads, kept the same way.
-let write = (driver: Driver, w: Write, skip = false): void => {
+let write = (
+  driver: Driver,
+  w: Write,
+  skip = false,
+  born = false,
+): void => {
   if (w.t == 'select') return void effect(driver, w)
-  let { before, write: one, after } = kept(driver, w, skip)
+  let { before, write: one, after } = kept(driver, w, skip, born)
   for (let s of before) effect(driver, s)
   if (after) owned(driver, one, after)
   else effect(driver, one)
