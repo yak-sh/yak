@@ -578,7 +578,9 @@ export let cast = (
         'Plate Plate-friend',
       )
       mine.speed = f.body.speed
-      let shot = willow ? f.events.find((e) => e.type === 'shot' && !shotSource.has(e)) : undefined
+      let shot = willow
+        ? f.events.find((e) => e.type === 'shot' && !shotSource.has(e))
+        : undefined
       let hurt = f.events.some((e) => e.type == 'hurt')
       if (hurt) mine.hurtAt = now
       play(
@@ -586,7 +588,13 @@ export let cast = (
         {
           air: f.body.gait == 'jump',
           roll: f.roll,
-          swing: f.swing >= 0 ? f.swing : shot ? LAND : f.guard ? 0.5 : work?.swing ?? -1,
+          swing: f.swing >= 0
+            ? f.swing
+            : shot
+            ? LAND
+            : f.guard
+            ? 0.5
+            : work?.swing ?? -1,
           pose: f.swing < 0 && f.guard ? 'guard' : ABILITIES[f.doing]?.pose,
           hand: f.swing >= 0 ? f.hand : 'main',
           hurt: Math.max(0, 1 - (now - mine.hurtAt) / 250),
