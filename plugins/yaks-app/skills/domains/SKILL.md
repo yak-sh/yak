@@ -49,8 +49,11 @@ When a domain uses Porkbun's nameservers, yaks.app can add its records there for
 the person. They copy nothing and their nameservers stay as they are.
 
 1. Call `domain_connect(app?, hostname)`. If the space has no Porkbun account
-   connected, the answer links to where the person connects one. The key needs
-   Porkbun's **DNS** permission and nothing that spends money.
+   connected, the answer links to where the person connects one. They choose
+   **Approve on Porkbun** and approve it on Porkbun's site, with no key to copy.
+   That access changes DNS records and nothing else. They can paste a key
+   instead: it needs Porkbun's **DNS** permission and nothing that spends money,
+   and **Domains** too only for changing nameservers.
 2. Call it again. The answer names the Porkbun account and lists each record to
    be added and each one to be replaced. Nothing has changed yet. Show the
    person all of them, and say whose account it is.
