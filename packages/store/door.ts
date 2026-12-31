@@ -17,7 +17,7 @@ import { APP_ROLES, FRIEND_READER, MADE_UP, PASSES } from '@yaks/platform/names'
 import { ARRIVED_HEADER } from '@yaks/platform/names'
 import { STORE_TIMEOUT, STORE_WAIT } from '@yaks/workerd/defects-runtime'
 import type { Caller } from '@yaks/member/words'
-import { type Clock, system } from '@yaks/fp'
+import { type Clock, heard as listened, system } from '@yaks/fp'
 import { sha256 } from '@yaks/graph/sha256'
 import { drifts, maskPath, parse } from '@yaks/query'
 import { answerBy } from '@yaks/workerd/fetch'
@@ -522,6 +522,14 @@ let WRITE_WAIT = 30_000
  * `observed`), so a call past this met an object that is not running. */
 let CALL_WAIT = 60_000
 
+// A clock whose waits leave out this isolate's own stalls (@yaks/fp `heard`).
+// An app test's runner stood still for 9.9 s with a read just sent, and a plain
+// timer then blamed the store, which the read had not reached (bug 434c8029).
+let hearing = (clock: Clock = system): Clock => ({
+  ...clock,
+  after: (ms, run) => listened(ms, run, clock),
+})
+
 /** The fault a Store that restarted itself, because a call it waited on never
  * answered, is filed under: by the Store, which knows the call, and by the
  * door that met the restart, since the Store's own report can be stuck too. */
@@ -982,7 +990,7 @@ export let storeOf = (
             },
           })
         },
-        clock,
+        hearing(clock),
         write ? undefined : req.signal,
       )
     let protectedQuery = !write && signed ? signedQuery(name, req) : undefined

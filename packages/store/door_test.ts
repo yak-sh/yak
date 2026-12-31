@@ -2,7 +2,7 @@
 // of an Operator step, and a stalled request's pending waits.
 import { children } from '@yaks/durable-object/children'
 import { DIRECTORY } from '@yaks/platform/names'
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { spansOf, type Tally, tallying, traced } from '@yaks/workerd/hops'
 import { doorOf, type Served, storeOf } from './door.ts'
 import { DEADLINE } from '../directory/store-wake.ts'
@@ -45,6 +45,33 @@ test('a read no store answers is answered 504, not held', async () => {
   let answer = await door('/uses')
   equal(answer.status, 504)
   equal(((await answer.json()) as { error: string }).error, 'StoreTimeout')
+})
+
+// The caller's own stall is not the store's: an app test's runner stood still
+// for 9.9 s and its read was answered 504 before it had left (bug 434c8029).
+test('a read outlasts a stall of its own caller', async () => {
+  let reply = (_: Response) => {}
+  let ns = {
+    idFromName: (name: string) => name,
+    get: () => ({
+      fetch: () => new Promise<Response>((resolve) => reply = resolve),
+    }),
+  } as unknown as Namespace
+  let time = clock()
+  let app = { eid: 'printbound', access: 'public' } as unknown as Served
+  let door = storeOf(
+    children({ binding: ns }),
+    'checks/printbound.c0b772',
+    app,
+    undefined,
+    undefined,
+    time,
+  )
+  let answer = door('/uses')
+  await time.advance(0)
+  time.stall(20_000)
+  reply(new Response('{}'))
+  equal((await answer).status, 200)
 })
 
 // The directory's own reads are bounded too: the reach asks it /eids as a query
