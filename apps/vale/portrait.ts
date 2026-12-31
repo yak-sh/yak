@@ -14,6 +14,9 @@ import {
 import type { Look } from './make.ts'
 import type { Giver } from './quests.ts'
 
+/** What a likeness is drawn from: a giver as written, or as a frame shows it. */
+type Sitter = Pick<Giver, 'id' | 'look' | 'build' | 'staff'>
+
 let studio = (renderer: THREE.WebGLRenderer) => {
   let scene = new THREE.Scene()
   scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x6b7f4a, 1.05))
@@ -69,9 +72,9 @@ export let dialoguePortraits = (
   adult: Build,
 ) => {
   let paint = studio(renderer)
-  let pending = new Map<HTMLCanvasElement, Giver>()
+  let pending = new Map<HTMLCanvasElement, Sitter>()
   return {
-    of: (giver: Giver) => {
+    of: (giver: Sitter) => {
       let mounted: HTMLCanvasElement | null = null
       return (canvas: HTMLCanvasElement | null) => {
         if (mounted) pending.delete(mounted)
