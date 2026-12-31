@@ -531,9 +531,17 @@ export let spaceObject = (host: SpaceHost) => (object: Durable): Spec => {
       ctx.storage,
       {
         version: host.version,
-        // A run given up on says which call it was, and the claim it held.
-        report: (e, { handler, tags }) =>
-          caught(e, { ...tags, request: 'operator effects', handler }),
+        // A run given up on names the store that holds its row and target.
+        // A wake can have no space in its request tags, and single-owner
+        // claims don't record a lease owner.
+        report: (e, { handler, event, tags }) =>
+          caught(e, {
+            ...tags,
+            ...name ? { space: name } : {},
+            request: 'operator effects',
+            handler,
+            effect_run: tags ? event?.entity.eid : undefined,
+          }),
         // A running Operator takes new words beside its step. When a cold
         // write starts the Operator, the caller wakes it after receiving the
         // receipt. Keep a durable alarm in case that caller disappears.
