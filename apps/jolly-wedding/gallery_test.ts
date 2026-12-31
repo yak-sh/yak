@@ -13,35 +13,33 @@ let request = (path: string, headers?: HeadersInit) =>
   new Request('https://example.com/wedding' + path, { headers })
 
 // The app's own door, answering for the household's pass before the rest.
-let passed = (opens: string, fetch: (url: string) => unknown = () => []) => ({
+let passed = (fetch: (url: string) => unknown = () => []) => ({
   APP: {
     fetch: (url: string) => {
       let q = new URL(url, 'https://example.com').searchParams.get('q')
       return q?.endsWith(' .household')
         ? Response.json([{
           entity: { eid: pass },
-          household: { party: household, opens },
+          household: { party: household },
         }])
         : fetch(url)
     },
   },
 })
 
-test('a pass from an email address opens no photo, and one from the invitation still requires sign-in', async () => {
+test("a household's pass opens a photo to somebody signed in", async () => {
   let path = '/photos/file/' + photo + '/' + sha + '/' + rep
-  let status = async (opens: string, headers: Record<string, string>) =>
-    (await gallery(
-      request(path, { 'x-yak-passes': pass, ...headers }),
-      passed(opens),
-      path,
-    ))?.status
-  equal(await status('replies', { 'x-yak-person': person }), 403)
-  equal(await status('album', {}), 401)
+  let answer = await gallery(
+    request(path, { 'x-yak-passes': pass }),
+    passed(),
+    path,
+  )
+  equal(answer?.status, 401)
 })
 
 test('a wedding guest downloads unmodified originals through the private store', async () => {
   let path = '/photos/file/' + photo + '/' + sha + '/' + rep
-  let env = passed('album', (url) => {
+  let env = passed((url) => {
     if (url.startsWith('/query?')) {
       equal(
         new URL(url, 'https://example.com').searchParams.get('q'),

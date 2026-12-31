@@ -1,6 +1,7 @@
 // The cookies this app signed for itself before households had passes. The last
-// of them ends 30 days after that release; until then a page trades one for
-// the household's pass (worker.js). After that, delete this file, its uses and
+// of them ends 30 days after that release; until then a page trades one that
+// came from an invitation link for the household's pass (worker.js), and one that
+// came from a typed address answers for the replies alone. After that, delete this file, its uses and
 // the RSVP_SESSION_KEY connection (T-12994).
 let NAMES = ['jolly_album', 'jolly_rsvp']
 let bytes = (value) =>

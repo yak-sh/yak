@@ -164,8 +164,7 @@
       "type": "object",
       "description": "Whose replies a pass is for, beside its pass row.",
       "required": [
-        "party",
-        "opens"
+        "party"
       ],
       "properties": {
         "party": {
@@ -173,18 +172,45 @@
           "identity": true,
           "index": true,
           "description": "the household, as guest.party names it"
-        },
-        "opens": {
-          "type": "string",
-          "identity": true,
-          "enum": [
-            "replies",
-            "album"
-          ],
-          "description": "album: from the invitation link, the photos too. replies: from an email address alone, the RSVP only"
         }
       },
       "floor": "editor"
+    },
+    "link_asks": {
+      "component": true,
+      "type": "object",
+      "floor": "editor",
+      "description": "How many times an invitation link was asked for in a day: on an invitation, for its address; beside link_asker, by that browser.",
+      "required": [
+        "day",
+        "count"
+      ],
+      "properties": {
+        "day": {
+          "type": "string",
+          "description": "the day, UTC"
+        },
+        "count": {
+          "type": "integer"
+        }
+      }
+    },
+    "link_asker": {
+      "component": true,
+      "type": "object",
+      "floor": "editor",
+      "description": "A browser that asked for an invitation link by email.",
+      "required": [
+        "browser"
+      ],
+      "properties": {
+        "browser": {
+          "type": "string",
+          "identity": true,
+          "index": true,
+          "description": "the browser, as yaks.app names it"
+        }
+      }
     }
   }
 }

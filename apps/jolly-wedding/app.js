@@ -36,7 +36,7 @@ function showLookup() {
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
     const email = new FormData(form).get('email').trim().toLowerCase()
-    await openInvitation({ email })
+    await askLink(email)
   })
 }
 
@@ -180,19 +180,20 @@ function refresh(rows) {
   showGuests(rows)
 }
 
-async function openInvitation(key) {
-  const turn = ++generation
-  say('Finding your invitation…')
+const asked =
+  'If that address is on our guest list, your invitation link is on its way to it. ' +
+  'It can take a few minutes, and we send at most three a day to one address.'
+
+async function askLink(email) {
+  say('Asking for your link…')
   for (const button of content.querySelectorAll('button')) {
     button.disabled = true
   }
   try {
-    const { link } = await request('POST', key)
-    if (turn !== generation) return
-    // The link keeps the invitation in this browser and comes back here.
-    location.assign(link)
+    await request('POST', { email })
+    say(asked)
   } catch (error) {
-    if (turn === generation) say(error.message, true)
+    say(error.message, true)
   } finally {
     for (const button of content.querySelectorAll('button')) {
       button.disabled = false
@@ -231,6 +232,7 @@ async function start() {
     showGuests(rows)
   } catch (error) {
     if (error.status !== 403) say(error.message, true)
+    else if (new URLSearchParams(location.search).has('asked')) say(asked)
   }
 }
 

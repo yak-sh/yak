@@ -1,4 +1,5 @@
-import { household, linkFor, read, write } from './household.js'
+import { household, invitation, linkFor, read, write } from './household.js'
+import { mailLink, mayAsk } from './link-mail.js'
 import { dropOld } from './old-cookie.js'
 import { guestFilter, replies } from './rsvp.js'
 import { gallery } from './gallery-worker.js'
@@ -11,7 +12,7 @@ let json = (value, headers = {}, status = 200) =>
   })
 let no = () =>
   json(
-    { error: 'No invitation found with that email address or link.' },
+    { error: 'Open your invitation link to see your RSVP.' },
     {},
     403,
   )
@@ -37,16 +38,6 @@ let publicGuest = ({ entity, guest, rsvp }) => ({
 let guests = (door, party) =>
   read(door, guestFilter(party) + ' .order=guest.order .limit=1000')
 
-let hashed = async (value) => {
-  let bytes = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(value),
-  )
-  return [...new Uint8Array(bytes)].map((byte) =>
-    byte.toString(16).padStart(2, '0')
-  ).join('')
-}
-
 let moved = (location) =>
   new Response(null, {
     status: 303,
@@ -57,26 +48,19 @@ let moved = (location) =>
     },
   })
 
-async function invitation(env, sent) {
-  let field = typeof sent.code === 'string' && sent.code ? 'code' : 'email'
-  let value = field === 'code'
-    ? sent.code
-    : String(sent.email || '').trim().toLowerCase()
-  if (!value || value.length > 1024) return null
-  let found = await read(
-    env.APP,
-    `.invitation.${field}=${await hashed(value)} .limit=2`,
-  )
-  return found.length === 1 ? found[0].invitation.party : null
-}
-
-// An email address opens the household's replies and nothing more.
-async function lookup(env, sent) {
-  let party = await invitation(env, { email: sent.email })
-  if (!party) return null
-  let link = await linkFor(env, party, 'replies')
-  link.hash = 'rsvp'
-  return link.href
+// The same answer for every address (link-mail.js).
+async function askLink(req, env, ctx, email) {
+  if (!await mayAsk(req, env)) {
+    return json(
+      {
+        error: 'You’ve asked for a link many times today. Try again tomorrow.',
+      },
+      {},
+      429,
+    )
+  }
+  ctx.waitUntil(mailLink(env, email.trim().toLowerCase()))
+  return json({ sent: true })
 }
 
 async function save(door, rows, sent) {
@@ -152,7 +136,7 @@ let input = async (req) => {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     let url = new URL(req.url)
     let mount = req.headers.get('x-yak-mount') ||
       (req.headers.get('x-yak-app')
@@ -168,14 +152,10 @@ export default {
       /\bjolly_(?:rsvp|album)=/.test(req.headers.get('cookie') || '')
     ) {
       let who = await household(req, env)
-      if (who?.old) {
-        let party = who.album ?? who.party
-        let link = await linkFor(
-          env,
-          party,
-          who.album ? 'album' : 'replies',
-          path.slice(1),
-        )
+      // A cookie from an address typed before links were mailed is never traded:
+      // it answers for the replies until it expires.
+      if (who?.old && who.album) {
+        let link = await linkFor(env, who.album, path.slice(1))
         link.search = url.search
         let answer = moved(link.href)
         dropOld(answer.headers)
@@ -206,8 +186,10 @@ export default {
       }
       let location = mount + '#rsvp'
       if (req.method === 'POST' && fields.get('_method') !== 'put') {
-        let link = await lookup(env, { email: fields.get('login[email]') })
-        return link ? moved(link) : no()
+        let email = fields.get('login[email]')
+        if (typeof email !== 'string') return no()
+        let asked = await askLink(req, env, ctx, email)
+        return asked.ok ? moved(mount + '?asked#rsvp') : asked
       }
       let who = await household(req, env)
       if (!who) return no()
@@ -223,12 +205,10 @@ export default {
         : wrote
     }
     if (req.method === 'GET' && url.searchParams.has('invite')) {
-      let party = await invitation(env, {
-        code: url.searchParams.get('invite'),
-      })
-      if (!party) return no()
+      let found = await invitation(env, 'code', url.searchParams.get('invite'))
+      if (!found) return no()
       url.searchParams.delete('invite')
-      let link = await linkFor(env, party, 'album')
+      let link = await linkFor(env, found.invitation.party)
       link.search = url.search
       link.hash = 'rsvp'
       return moved(link.href)
@@ -242,15 +222,14 @@ export default {
       }
       if (req.method === 'POST') {
         let sent = await input(req)
-        if (!sent) {
+        if (typeof sent?.email !== 'string') {
           return json(
             { error: 'Please send invitation details as JSON.' },
             {},
             400,
           )
         }
-        let link = await lookup(env, sent)
-        return link ? json({ link }) : no()
+        return askLink(req, env, ctx, sent.email)
       }
       if (req.method === 'DELETE') {
         let headers = new Headers({ 'cache-control': 'no-store' })
