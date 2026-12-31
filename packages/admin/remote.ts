@@ -5,6 +5,7 @@ import type { Bundle } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import type { Remote } from '@yaks/host/remotes'
 import { ADMIN } from '@yaks/platform/bots'
+import { slugsOf } from '@yaks/platform/directory-names'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
@@ -26,9 +27,17 @@ export let remotes = (
     let found = async (query: string) =>
       (await storeQuery(bearer, PLATFORM_STORE, [query]) as Bundle[])[0]
         ?.entity.eid
-    let space = await found(line`.space.slug=${slug}`) ??
-      await found(line`.space&.former.slugs~=${slug}`) ??
-      await found(line`.space&.former.slug=${slug}`)
+    let space: string | undefined = await found(line`.space.slug=${slug}`)
+    if (!space) {
+      // A rename leaves the old address in `former`. `~=` matches part of a
+      // value, so a candidate's addresses are compared whole.
+      let left = await storeQuery(bearer, PLATFORM_STORE, [
+        line`.space&(.former.slug=${slug}|.former.slugs~=${slug})&.fields=former`,
+      ]) as Bundle[]
+      space = left.find((b) =>
+        slugsOf(b.former as Parameters<typeof slugsOf>[0]).includes(slug)
+      )?.entity.eid
+    }
     if (!space) throw new CallError('where', `no space is ${slug}`)
     let spaceRow = (await storeQuery(bearer, PLATFORM_STORE, [
       line`.space&.entity.eid=${space}&.fields=space.slug`,
