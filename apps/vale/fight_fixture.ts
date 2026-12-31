@@ -1,5 +1,6 @@
 // Heroes and creatures on flat ground, and a page for each hero: what a move
 // does, played through the real game over rows both pages share.
+import { hashOf, stream } from '@yaks/game'
 import { useBeasts, useDens } from './beasts.ts'
 import { rows as beasts } from './beasts_fixture.ts'
 import { comp } from './bundle.ts'
@@ -33,6 +34,9 @@ export let still: Intent = {
 
 export let KIND = 'recipe-beast'
 export let install = (over = {}) => {
+  // A herd follows the fish a land was found to have. An earlier test file may
+  // have looked, and its deer would walk into these fights.
+  memos.forage.drop()
   seedDesigns()
   // Only the creatures a test places: no dens, and no fishing grounds another
   // file worked out, which would bring a herd (herd.ts) into the fight.
@@ -134,7 +138,8 @@ export let world = (
           }
         },
       } as unknown as Net
-      return [hero, game(net)]
+      // The same rolls every run, so a fight ends the same way each time.
+      return [hero, game(net, undefined, undefined, stream(hashOf(hero)))]
     }),
   )
   let step = (who: string, act: Partial<Intent> = {}, dt = 0): Frame =>

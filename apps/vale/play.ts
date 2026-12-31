@@ -615,7 +615,8 @@ export type Practice = {
 
 /** The game over one store. Each frame is played round where the hero is.
  * `stand` says where a giver is at a moment, given where their home is: the
- * villagers walk (village.ts). */
+ * villagers walk (village.ts). `roll` answers each chance in [0, 1): how hard
+ * a blow or a bite lands. */
 export let game = (
   net: PlayNet,
   stand = (
@@ -625,9 +626,9 @@ export let game = (
     v: Vale,
   ): [number, number, number] => [home[0], groundAt(v, ...home), home[1]],
   practice?: Practice,
+  roll: () => number = practice?.roll ?? Math.random,
 ) => {
   let c = net.client
-  let roll = practice?.roll ?? Math.random
   let drops = c.watch('.drop', { remote: false })
   let swingAt = -1e9
   // How long the blow or ability begun at `swingAt` keeps the weapon busy,
