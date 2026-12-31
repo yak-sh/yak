@@ -12043,7 +12043,7 @@ packages:
     resolution: {integrity: sha512-dHvaxHL7ENWnltgL653uo3KnKFse3ZbopZop2gqsT7yrscx7irZEClu5Cba7gMPPRk4Lg1FbriNcaBViM2RSBw==, tarball: https://npm.jsr.io/~/11/@jsr/std__media-types/1.1.0.tgz}
 
   '@jsr/std__path@1.1.2':
-    resolution: {integrity: sha512-5hkOR1s5M7am02Bn9KS+SNMNwUSivz7t7/w2HBhFIfO7Eh8+mWilaZ+1tdanV9aaSHr4c99Zo4Da+cCSuzUOdA==, tarball: https://npm.jsr.io/~/11/@jsr/std__path/1.1.2.tgz}
+    resolution: {integrity: sha512-vTg3F8SzZEHOVmdU+jNqhNn7LDpRWWR0L93ZnY8mpFnqpv97oWYDC3ZJ+Bq9q0B7GkZrP0Fm0lDrLw/xWXyAUw==, tarball: https://npm.jsr.io/@jsr/std__path/-/std__path-1.1.2.tgz}
 
   '@jsr/std__path@1.1.6':
     resolution: {integrity: sha512-H1Cmg6z8jFyIsQbVV+vZB4eOx4k6Qg8lyUM6l7nZysj5MZumg89kb0M1bsPBTGQis3fw6mJFkJELo5+AK6oCFA==, tarball: https://npm.jsr.io/~/11/@jsr/std__path/1.1.6.tgz}
