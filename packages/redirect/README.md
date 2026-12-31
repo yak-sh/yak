@@ -71,6 +71,10 @@ account object read and write access to that bucket only. Inject `REDIRECT_KEY`
 from Secret Manager, and use instance-based billing so the list refresh can run
 between requests.
 
+Google's load balancer needs forwarding rules for port 80 as well as 443, on its
+IPv4 and IPv6 addresses. Without the port 80 ones, `http://` visits to a bare
+name fail. Both ports use the same URL map.
+
 Behind Google's load balancer, set `REDIRECT_CERTIFICATES` to its certificate
 map (`projects/<project>/locations/global/certificateMaps/<map>`) and
 `REDIRECT_FRONT` to its IPv4 address. The runtime service account then needs
