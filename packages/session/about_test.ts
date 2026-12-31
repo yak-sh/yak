@@ -80,7 +80,9 @@ let git: Run = (args) => {
   } else if (args[0] != 'blame') out = 'base\n'
   return Promise.resolve({ ok: true, code: 0, out, err: '' })
 }
-let NEAR: Record<string, number> = { dot: .5, negative: .8, other: .4 }
+// The dot's words are too far for a large commit's, and near enough for a small
+// one's.
+let NEAR: Record<string, number> = { dot: .6, negative: .8, other: .4 }
 let meaning: Meaning = (_, { within } = {}) =>
   Promise.resolve(
     String(within).includes('.entity.eid')
