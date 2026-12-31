@@ -56,3 +56,15 @@ docker build -f packages/redirect/Dockerfile -t redirect packages
 
 Keep `REDIRECT_COPY` on storage that outlives the container, or one started
 while the list cannot be had sends nobody on.
+
+On Cloud Run, set `REDIRECT_BUCKET` to a private Cloud Storage bucket and
+`REDIRECT_COPY` to the object name. Each region reads that object at startup and
+replaces it after fetching a changed, nonempty list. Give the runtime service
+account object read and write access to that bucket only. Inject `REDIRECT_KEY`
+from Secret Manager, and use instance-based billing so the list refresh can run
+between requests.
+
+Set the Cloud Run HTTP readiness probe to `/.well-known/yak-redirect-ready` and
+keep at least one instance per region. Setting `REDIRECT_DRAIN=1` in one region
+makes that region reject readiness probes and redirect requests. This lets you
+test regional failover without deleting the Cloud Run service.
