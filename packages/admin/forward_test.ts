@@ -302,6 +302,11 @@ test('forwarding allows the door linking a space’s machine, and not what the m
   equal((await handler(fetched)).status, 403)
 })
 
+test("forwarding allows reading a sandbox's archives", async () => {
+  let archives = request('https://yaks.app/api/sandbox-archives?id=ab')
+  equal((await handler(archives)).status, 200)
+})
+
 test('forwarding allows the directory graves door', async () => {
   let graves = request('https://yaks.app/api/graves?since=2026-10-20')
   equal((await handler(graves)).status, 200)
