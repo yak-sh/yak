@@ -9,7 +9,7 @@
 import { type Air, airOf } from '@yaks/stage/air'
 import type * as THREE from 'three'
 import { lerp, smooth } from '@yaks/game'
-import { seasonAt, type Season } from './day.ts'
+import { type Season, seasonAt } from './day.ts'
 import { type Level, levelOf } from './levels.ts'
 import { blend } from './regions.ts'
 
@@ -200,16 +200,34 @@ export type LocalWeather = {
 }
 export type WeatherBlend = Record<WeatherKind, number>
 let kinds: WeatherKind[] = ['rain', 'snow', 'dust']
-let cold = new Set(['snowmoor', 'rimewood', 'snowpines', 'icefield', 'highsnow'])
+let cold = new Set([
+  'snowmoor',
+  'rimewood',
+  'snowpines',
+  'icefield',
+  'highsnow',
+])
 let dry = new Set([
-  'saltflat', 'dustpan', 'golddunes', 'greatdunes', 'buttes', 'tombdunes',
-  'emberash', 'cinderflats', 'ashfield', 'scorch',
+  'saltflat',
+  'dustpan',
+  'golddunes',
+  'greatdunes',
+  'buttes',
+  'tombdunes',
+  'emberash',
+  'cinderflats',
+  'ashfield',
+  'scorch',
 ])
 let climate = (lv?: Level) => {
   let wild = lv?.wild ?? '', air = lv?.look?.air
-  return air == 'snow' || air == 'blizzard' || cold.has(wild) ? 'cold'
-    : air == 'dust' || air == 'heat' || air == 'ash' || dry.has(wild) ? 'dry'
-    : air == 'rain' ? 'wet' : 'temperate'
+  return air == 'snow' || air == 'blizzard' || cold.has(wild)
+    ? 'cold'
+    : air == 'dust' || air == 'heat' || air == 'ash' || dry.has(wild)
+    ? 'dry'
+    : air == 'rain'
+    ? 'wet'
+    : 'temperate'
 }
 let ease = (d: number) => d * d * (3 - 2 * d)
 let corner = (x: number, z: number) => {
@@ -233,16 +251,26 @@ let shower = (seconds: number, x: number, z: number) => {
 let intensity = (front: number, c: ReturnType<typeof climate>) =>
   smooth(c == 'wet' ? 0.46 : c == 'dry' ? 0.58 : 0.52, 0.83, front)
 let kindOf = (c: ReturnType<typeof climate>, winter: boolean): WeatherKind =>
-  c == 'dry' ? 'dust' : c == 'cold' || c == 'temperate' && winter ? 'snow' : 'rain'
+  c == 'dry'
+    ? 'dust'
+    : c == 'cold' || c == 'temperate' && winter
+    ? 'snow'
+    : 'rain'
 
 /** Gameplay/T-12551: sample an actual site in world metres and an absolute
  * shared time in seconds. The site's own region decides its kind; strength
  * is 0 (clear) to 1. Use one timestamp for related samples. */
-export let weatherAt = (seconds: number, x: number, z: number): LocalWeather => {
+export let weatherAt = (
+  seconds: number,
+  x: number,
+  z: number,
+): LocalWeather => {
   let { a: land } = blend(x, z), c = climate(levelOf(land))
   let { season } = seasonAt(seconds)
   return {
-    land, season, kind: kindOf(c, season == 'winter'),
+    land,
+    season,
+    kind: kindOf(c, season == 'winter'),
     strength: intensity(shower(seconds, x, z), c),
   }
 }
@@ -258,8 +286,11 @@ export let weatherLook = (
   let { index, within } = seasonAt(seconds), front = shower(seconds, x, z)
   let flurry = index == 3
     ? smooth(-0.025, 0.025, within) * (1 - smooth(0.975, 1.025, within))
-    : index == 2 ? smooth(0.975, 1.025, within)
-    : index == 0 ? 1 - smooth(-0.025, 0.025, within) : 0
+    : index == 2
+    ? smooth(0.975, 1.025, within)
+    : index == 0
+    ? 1 - smooth(-0.025, 0.025, within)
+    : 0
   let out = { rain: 0, snow: 0, dust: 0 }
   let add = (land: string, weight: number) => {
     if (!land || weight <= 0) return
@@ -292,9 +323,18 @@ export let weatherAir = (scene: THREE.Scene) => {
       pool.tick(at, dt, kind)
     }
   })
-  return (at: THREE.Vector3, dt: number, ambient: string | undefined, mix: WeatherBlend) => {
+  return (
+    at: THREE.Vector3,
+    dt: number,
+    ambient: string | undefined,
+    mix: WeatherBlend,
+  ) => {
     if (!(dt > 0) || !Number.isFinite(dt)) return
-    old.tick(at, dt, ambient && !weatherNames.has(ambient) ? ambient : undefined)
+    old.tick(
+      at,
+      dt,
+      ambient && !weatherNames.has(ambient) ? ambient : undefined,
+    )
     for (let i = 0; i < kinds.length; i++) active[i](at, dt, mix[kinds[i]])
   }
 }

@@ -535,7 +535,8 @@ export let world = (
   let looks = (t?: number, dt = 0) => {
     let b = blend(focus.x, focus.z)
     // Prewarming terrain has no frame time: set the region look only.
-    let mix = t == undefined ? { rain: 0, snow: 0, dust: 0 }
+    let mix = t == undefined
+      ? { rain: 0, snow: 0, dust: 0 }
       : weatherLook(t, focus.x, focus.z, b)
     let wet = mix.rain + mix.snow
     let shade = 0.3 * wet + 0.16 * mix.dust
@@ -730,7 +731,9 @@ export let world = (
       )
       waterMat.uniforms.time.value = loop(t)
       waterMat.uniforms.sunDir.value.copy(dir)
-      waterMat.uniforms.sunColor.value.copy(color).multiplyScalar(lux * (1 - shade) / 2.7)
+      waterMat.uniforms.sunColor.value.copy(color).multiplyScalar(
+        lux * (1 - shade) / 2.7,
+      )
       fire.intensity = hearth
         ? 14 + 26 * dark +
           Math.sin(t * 9) * 2 + Math.sin(t * 23) * 1.2

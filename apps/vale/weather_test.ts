@@ -1,11 +1,16 @@
 import { weatherAt, weatherLook } from './air.ts'
-import { DAY, SEASONS, SEASON_DAYS, day, seasonAt } from './day.ts'
+import { DAY, day, SEASON_DAYS, seasonAt, SEASONS } from './day.ts'
 import { blend } from './regions.ts'
 import { seedThemes } from './themes_fixture.ts'
 
-let check = (ok: boolean, why: string) => { if (!ok) throw new Error(why) }
+let check = (ok: boolean, why: string) => {
+  if (!ok) throw new Error(why)
+}
 let same = (a: unknown, b: unknown) =>
-  check(JSON.stringify(a) === JSON.stringify(b), `${JSON.stringify(a)} != ${JSON.stringify(b)}`)
+  check(
+    JSON.stringify(a) === JSON.stringify(b),
+    `${JSON.stringify(a)} != ${JSON.stringify(b)}`,
+  )
 let midnight = (days: number) => (days - 0.36) * DAY
 let start = midnight(SEASON_DAYS * 4)
 
@@ -31,8 +36,13 @@ Deno.test('staggered joins and a suspended tab agree at the same shared instant'
   let beforeSleep = awake(0)
   let afterSleep = awake(late - early)
   same(afterSleep, joinedLater(0))
-  check(beforeSleep.strength !== afterSleep.strength ||
-    Array.from({ length: 80 }, (_, i) => awake(i * 8).strength).some((n) => n !== beforeSleep.strength), 'weather never moves')
+  check(
+    beforeSleep.strength !== afterSleep.strength ||
+      Array.from({ length: 80 }, (_, i) => awake(i * 8).strength).some((n) =>
+        n !== beforeSleep.strength
+      ),
+    'weather never moves',
+  )
   same(weatherAt(late, x, z), afterSleep)
 })
 
@@ -66,11 +76,17 @@ Deno.test('region blend is continuous when ownership swaps, but gameplay uses th
         let local = weatherAt(t, x, z)
         same(local.land, b.a)
         same(local.strength, a[local.kind])
-        same(weatherLook(t, x, z, { ...b, t: 0.5 }),
-          weatherLook(t, x, z, { a: b.b, b: b.a, t: 0.5 }))
+        same(
+          weatherLook(t, x, z, { ...b, t: 0.5 }),
+          weatherLook(t, x, z, { a: b.b, b: b.a, t: 0.5 }),
+        )
         let mix = weatherLook(t, x, z)
         for (let kind of ['rain', 'snow', 'dust'] as const) {
-          check(Math.abs(mix[kind] - (a[kind] * b.t + other[kind] * (1 - b.t))) < 1e-10, 'wrong visual weight')
+          check(
+            Math.abs(mix[kind] - (a[kind] * b.t + other[kind] * (1 - b.t))) <
+              1e-10,
+            'wrong visual weight',
+          )
         }
         found = true
       }
@@ -84,6 +100,9 @@ Deno.test('the visible winter transition is continuous at both ends', () => {
   for (let change of [midnight(24), midnight(32)]) {
     let a = weatherLook(change - 0.001, 128, 128)
     let b = weatherLook(change + 0.001, 128, 128)
-    check(Math.abs(a.snow - b.snow) < 0.001 && Math.abs(a.rain - b.rain) < 0.001, 'abrupt season crossfade')
+    check(
+      Math.abs(a.snow - b.snow) < 0.001 && Math.abs(a.rain - b.rain) < 0.001,
+      'abrupt season crossfade',
+    )
   }
 })
