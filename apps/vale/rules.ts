@@ -149,13 +149,20 @@ export type Slain = {
 
 /** The woods den beside the Reedmarsh trail, not the other pack farther east. */
 export const REED_WOLVES = '71950473-3584-4e40-bf2d-8c03ed4998b9'
-export const reedPack = (homes: Home[]) => homes.filter(h =>
-  h.level === 'reedmarsh' && h.den === REED_WOLVES && h.atPlace === 'woods' &&
-  h.respawn != null && h.respawn > 0)
+export const reedPack = (homes: Home[]) =>
+  homes.filter((h) =>
+    h.level === 'reedmarsh' && h.den === REED_WOLVES && h.atPlace === 'woods' &&
+    h.respawn != null && h.respawn > 0
+  )
 
 /** Closed by default, including before a fresh page has received its falls. */
-export function reedClear(pack: Home[], falls: Map<string, { at: number }[]>, now: number) {
-  return pack.length > 0 && pack.every(h => fallOf(falls.get(h.eid) ?? [], h.respawn!, now).down)
+export function reedClear(
+  pack: Home[],
+  falls: Map<string, { at: number }[]>,
+  now: number,
+) {
+  return pack.length > 0 &&
+    pack.every((h) => fallOf(falls.get(h.eid) ?? [], h.respawn!, now).down)
 }
 
 /** What one player has dealt one creature in one of its lives, and until

@@ -359,11 +359,21 @@ export let world = (
   let lampBox = new THREE.BoxGeometry(1, 1, 1)
   // The same small glow as the village lights, with physical, non-blocking
   // posts. Only the nearest glow gets the world's one local point light.
-  let reedLights: { glows: Glow[]; lamps: Lamp[]; posts: THREE.InstancedMesh } | null = null
-  let reedActors: { figure: ReturnType<typeof person>; lamp: Lamp; light: Glow }[] = []
+  let reedLights:
+    | { glows: Glow[]; lamps: Lamp[]; posts: THREE.InstancedMesh }
+    | null = null
+  let reedActors: {
+    figure: ReturnType<typeof person>
+    lamp: Lamp
+    light: Glow
+  }[] = []
   let localGlows: Glow[] = []
   let reedNear = false
-  let reedGlow = (at: Vec, size: number): Glow => ({ at, size, color: 0xffac53 })
+  let reedGlow = (at: Vec, size: number): Glow => ({
+    at,
+    size,
+    color: 0xffac53,
+  })
   let brightness = (l: Lamp, power: number) => {
     l.lantern.opacity = power * 0.98
     l.halo.opacity = power * 0.72
@@ -601,7 +611,10 @@ export let world = (
             reedLights.posts.visible = false
             for (let l of reedLights.lamps) brightness(l, 0)
           }
-          for (let a of reedActors) { a.figure.root.visible = false; brightness(a.lamp, 0) }
+          for (let a of reedActors) {
+            a.figure.root.visible = false
+            brightness(a.lamp, 0)
+          }
           localGlows.length = 0
         }
         reedNear = false
@@ -611,10 +624,18 @@ export let world = (
       if (!reedLights) {
         let feet = reedPosts(v)
         const glows = feet.map(([x, y, z]) => reedGlow([x, y + 1.26, z], 2.4))
-        const posts = new THREE.InstancedMesh(lampBox, new THREE.MeshLambertMaterial({ color: 0x47382b }), feet.length)
+        const posts = new THREE.InstancedMesh(
+          lampBox,
+          new THREE.MeshLambertMaterial({ color: 0x47382b }),
+          feet.length,
+        )
         const matrix = new THREE.Matrix4()
-        feet.forEach(([x,y,z], i) => posts.setMatrixAt(i,
-          matrix.makeScale(0.12, 1.25, 0.12).setPosition(x,y+0.62,z)))
+        feet.forEach(([x, y, z], i) =>
+          posts.setMatrixAt(
+            i,
+            matrix.makeScale(0.12, 1.25, 0.12).setPosition(x, y + 0.62, z),
+          )
+        )
         scene.add(posts)
         const lamps = lampsOf(glows)
         for (const lamp of lamps) lamp.box.scale.setScalar(0.2)
@@ -624,26 +645,44 @@ export let world = (
       const power = clear ? 0.25 + 0.75 * (1 - sunAt(now / 1000)) : 0
       for (const l of reedLights.lamps) brightness(l, power)
       localGlows.length = 0
-      if (power) for (const glow of reedLights.glows) localGlows.push(glow)
+      if (power) { for (const glow of reedLights.glows) localGlows.push(glow) }
       const walk = fishers(v, now)
       for (let i = 0; i < Math.max(walk.length, reedActors.length); i++) {
         let a = reedActors[i], f = walk[i]
-        if (!f) { a.figure.root.visible = false; brightness(a.lamp, 0); continue }
+        if (!f) {
+          a.figure.root.visible = false
+          brightness(a.lamp, 0)
+          continue
+        }
         if (!a) {
-          const figure = person(BUILD, { tint: i ? '#8d6947' : '#4b7167', hair: '#523323', skin: i ? '#b7774d' : '#96583d' })
+          const figure = person(BUILD, {
+            tint: i ? '#8d6947' : '#4b7167',
+            hair: '#523323',
+            skin: i ? '#b7774d' : '#96583d',
+          })
           const light = reedGlow([0, 0, 0], 2.7)
           const [lamp] = lampsOf([light])
           scene.add(figure.root)
           reedActors[i] = a = { figure, lamp, light }
         }
         a.figure.root.visible = true
-        a.figure.root.position.set(f.x,f.y,f.z)
+        a.figure.root.position.set(f.x, f.y, f.z)
         a.figure.root.rotation.y = f.yaw
-        a.figure.animate({ speed: f.walking ? 1.45 : 0, swing: -1, roll: -1,
-          down: false, air: false, hurt: 0, t: now / 1000 }, dt)
+        a.figure.animate({
+          speed: f.walking ? 1.45 : 0,
+          swing: -1,
+          roll: -1,
+          down: false,
+          air: false,
+          hurt: 0,
+          t: now / 1000,
+        }, dt)
         const p = a.light.at
-        p[0] = f.x + Math.cos(f.yaw)*0.66; p[1] = f.y + 1.47; p[2] = f.z - Math.sin(f.yaw)*0.66
-        a.lamp.box.position.set(...p); a.lamp.sprite.position.set(...p)
+        p[0] = f.x + Math.cos(f.yaw) * 0.66
+        p[1] = f.y + 1.47
+        p[2] = f.z - Math.sin(f.yaw) * 0.66
+        a.lamp.box.position.set(...p)
+        a.lamp.sprite.position.set(...p)
         a.lamp.box.scale.setScalar(0.18)
         brightness(a.lamp, 1)
         localGlows.push(a.light)

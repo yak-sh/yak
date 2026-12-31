@@ -1355,8 +1355,7 @@ let loop = frameLoop((t, dt, elapsed) => {
     if (f && trial) {
       w.reeds(Infinity, Infinity, f.now, false, dt)
       drawTrial(f, dt)
-    }
-    else if (f) {
+    } else if (f) {
       if (!firstFrame) {
         firstFrame = true
         performance.mark('mossvale:first-frame')
@@ -1408,8 +1407,13 @@ let loop = frameLoop((t, dt, elapsed) => {
         sunAt(net.now() / 1000),
       )
       prints.tick(f.body.x, f.body.z, net.now())
-      w.reeds(f.body.x, f.body.z, f.now,
-        reedVisit === 'clear' || (!reedVisit && !!f.reedLamps), dt)
+      w.reeds(
+        f.body.x,
+        f.body.z,
+        f.now,
+        reedVisit === 'clear' || (!reedVisit && !!f.reedLamps),
+        dt,
+      )
       folk.tick(f)
       let found = camp.tick(f)
       explored.tick(f)

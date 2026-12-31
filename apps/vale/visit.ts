@@ -31,11 +31,20 @@ export let visitOf = (url: URL, now: number): Visit | null => {
       nodesOf(REEDMARSH)
       const h = herdOf(REEDMARSH)
       if (!h) return null
-      const [x,z] = h.behind, [tx,tz] = h.crossing
-      return { at: at + 3500, reeds, place: { level: REEDMARSH, x, z },
-        yaw: Math.atan2(x-tx, z-tz) }
+      const [x, z] = h.behind, [tx, tz] = h.crossing
+      return {
+        at: at + 3500,
+        reeds,
+        place: { level: REEDMARSH, x, z },
+        yaw: Math.atan2(x - tx, z - tz),
+      }
     }
-    return { at: at + 24000, reeds, place: { level: REEDMARSH, x: 381.5, z: 166.5 }, yaw: 1.57 }
+    return {
+      at: at + 24000,
+      reeds,
+      place: { level: REEDMARSH, x: 381.5, z: 166.5 },
+      yaw: 1.57,
+    }
   }
   let level = ask.get('land') ?? 'mossvale'
   if (!SEASONS.some((s) => s == season) || !levelOf(level)) return null
