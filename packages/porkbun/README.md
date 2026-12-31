@@ -13,9 +13,15 @@ The zone is its owner's. `make` answers the one already there and `remove`
 always throws: a caller takes out the records it wrote, with `unwrite`.
 
 Beside the port it has `who()` (the account's username and what the key may do),
-`domains()` (each domain, and whether its API Access switch is on) and
+`domains()` (the name of each domain), `owned(domain)` (whether its API Access
+switch is on and whether it is registered at Porkbun), `delegated(domain)`
+(whether the registry names Porkbun's nameservers for it) and
 `point(domain, nameservers)`. A key needs `read` to look, `dns` to write records
 and `domains` only for `point`. Nothing here buys, renews or transfers a domain.
+
+After a move to Porkbun, DNS can answer the old nameservers for a day. So where
+DNS does not name Porkbun's, `standing` asks `delegated` before it calls a
+domain registered there inactive.
 
 What Porkbun does that a caller would not guess, seen in its sandbox on December
 30, 2026:

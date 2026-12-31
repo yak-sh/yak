@@ -5,10 +5,10 @@ import { porkbun } from './testing.ts'
 import { provider, Refused } from './zones.ts'
 
 let ns = 'maceio.ns.porkbun.com.'
-let resolve: Resolve = (name) =>
-  Promise.resolve({ Status: 0, Answer: [{ name, type: 2, data: ns }] })
 
-let world = (opts: Parameters<typeof porkbun>[0] = {}) => {
+let world = (opts: Parameters<typeof porkbun>[0] = {}, data = ns) => {
+  let resolve: Resolve = (name) =>
+    Promise.resolve({ Status: 0, Answer: [{ name, type: 2, data }] })
   let at = porkbun(opts)
   at.hold('ada.com', [
     { name: 'ada.com', type: 'MX', content: 'mx.b.net', prio: '10' },
@@ -74,6 +74,17 @@ test('a domain outside the account has no zone', async () => {
   equal(await zones.standing('other.com'), undefined)
   let zone = await zones.standing('Ada.com.')
   equal([zone?.id, zone?.active, zone?.registrar], ['ada.com', true, 'Porkbun'])
+})
+
+test('a domain just moved to Porkbun is active while DNS still answers its old nameservers', async () => {
+  let old = 'ada.ns.cloudflare.com.'
+  let { at, zones } = world({}, old)
+  equal((await zones.standing('ada.com'))?.active, false)
+  at.domain('ada.com')!.ns = [
+    'curitiba.ns.porkbun.com',
+    'maceio.ns.porkbun.com',
+  ]
+  equal((await zones.standing('ada.com'))?.active, true)
 })
 
 test('the account says whose it is, its domains, and which are closed to the API', async () => {

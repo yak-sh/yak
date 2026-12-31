@@ -969,6 +969,34 @@ test('a domain registered at Porkbun has its nameservers changed only when its o
     }, ['read', 'dns', 'domains'])
   ))
 
+test('a domain just moved to Porkbun is set up there while DNS still answers its old nameservers', () =>
+  atBunny(() =>
+    atPorkbun(async (at, join) => {
+      await join()
+      let name = `${unique('bun-moved')}.com`
+      k.dns.ns(name, 'ada.ns.cloudflare.com.', 'bob.ns.cloudflare.com.')
+      at.hold(name, [{ name, type: 'MX', content: 'mx.b.net', prio: '10' }], {
+        ns: ['curitiba.ns.porkbun.com', 'maceio.ns.porkbun.com'],
+      })
+      let held = () =>
+        at.domain(name)!.records.map((r) => `${r.type} ${r.name} ${r.content}`)
+      let ask = (tool: string, more = {}) =>
+        ours.tool(tool, { space: mine, hostname: name, ...more })
+      let offered = await ask('domain_connect')
+      ok(offered.includes('ada-porkbun'), offered)
+      ok(offered.includes('198.51.100.9'), offered)
+      await ask('domain_connect', { confirmed: true })
+      ok(
+        held().includes(`CNAME www.${name} origin.saas.yaks.app`),
+        held().join('\n'),
+      )
+      await certificate(name, true)
+      await ask('domain_status')
+      ok(held().includes(`A ${name} 198.51.100.9`), held().join('\n'))
+      ok(!k.bunny.zone(name))
+    })
+  ))
+
 test('a domain with Porkbun’s API Access off says where the switch is', () =>
   atPorkbun(async (at, join) => {
     await join()

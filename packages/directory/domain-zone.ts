@@ -185,15 +185,23 @@ let theirZones = (
         }
       },
     }),
-    // DNS alone says whether a claimed domain is still there, so a page draws
-    // it without asking Porkbun, and one still serving outlives the key.
+    // Where DNS says a claimed domain is still there, a page draws it without
+    // asking Porkbun, and one still serving outlives the key. DNS can answer
+    // the nameservers from before a move for a day, so any other answer is
+    // checked with the registry.
     standing: async (name) => {
       let reply = await lookup(env, name, 'NS')
       return {
         id: name,
         active: atPorkbun(
           (reply.Answer ?? []).filter((r) => r.type == 2).map((r) => r.data),
-        ),
+        ) || await account.delegated(name).catch((e) => {
+          // One not registered there, or whose key is gone, has only DNS.
+          if (!(e instanceof CallError || e instanceof Refused)) {
+            caught(e, { request: 'ask which nameservers a domain has' })
+          }
+          return false
+        }),
         nameservers: NAMESERVERS,
         theirs: true,
       }
@@ -218,11 +226,11 @@ export let theirAccount = async (
     lookup(env, domain, 'NS'),
     env.accounts(space.eid, 'porkbun'),
   ])
-  let here = atPorkbun(
+  let seen = atPorkbun(
     (reply.Answer ?? []).filter((r) => r.type == 2).map((r) => r.data),
   )
-  let none = here
-    ? { title: 'Porkbun', here, connect: env.connectAt(space, 'porkbun') }
+  let none = seen
+    ? { title: 'Porkbun', here: seen, connect: env.connectAt(space, 'porkbun') }
     : null
   let problem: string | undefined
   for (let connection of connections) {
@@ -230,6 +238,9 @@ export let theirAccount = async (
     try {
       let owned = await account.owned(domain)
       if (!owned) continue
+      // Nameservers changed there lately may not be what DNS answers yet.
+      let here = seen ||
+        owned.open && owned.registered && await account.delegated(domain)
       let who = await account.who()
       let may = (scope: string) =>
         who.scopes.includes('full') || who.scopes.includes(scope)

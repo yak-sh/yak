@@ -76,13 +76,14 @@ export let porkbun = (
     }
     let needs = verb == 'updateNs'
       ? 'domains'
-      : verb == 'retrieve'
+      : ['retrieve', 'getNs'].includes(verb)
       ? 'read'
       : 'dns'
     if (!scopes.includes(needs) && !scopes.includes('full')) {
       return no('INSUFFICIENT_SCOPE', `This key lacks ${needs}.`, 403)
     }
     if (verb == 'retrieve') return yes({ records: domain.records })
+    if (verb == 'getNs') return yes({ ns: domain.ns })
     if (verb == 'updateNs') {
       domain.ns = (await req.json()).ns
       return yes()

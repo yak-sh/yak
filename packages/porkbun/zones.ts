@@ -172,6 +172,9 @@ export type Porkbun = Zones & {
   owned: (domain: string) => Promise<Owned | undefined>
   /** the names of the account's domains the key may see */
   domains: () => Promise<string[]>
+  /** whether the registry names Porkbun's nameservers for a domain registered
+   * here. It says so at once, where DNS can answer the old ones for a day. */
+  delegated: (domain: string) => Promise<boolean>
   /** replace every nameserver of a domain registered here */
   point: (domain: string, nameservers: string[]) => Promise<void>
 }
@@ -248,6 +251,11 @@ export let provider = (a: Account): Porkbun => {
       throw e
     }
   }
+  let delegated = async (domain: string): Promise<boolean> =>
+    atPorkbun(
+      (await ask<{ ns?: string[] }>(at('/domain/getNs', plain(domain)))).ns ??
+        [],
+    )
   let standing = async (name: string): Promise<Standing | undefined> => {
     let domain = plain(name)
     let [row, reply] = await Promise.all([
@@ -258,7 +266,7 @@ export let provider = (a: Account): Porkbun => {
       id: domain,
       active: atPorkbun(
         (reply.Answer ?? []).filter((r) => r.type == 2).map((r) => r.data),
-      ),
+      ) || row.open && row.registered && await delegated(domain),
       nameservers: NAMESERVERS,
       ...row.registered ? { registrar: 'Porkbun' } : {},
     }
@@ -280,6 +288,7 @@ export let provider = (a: Account): Porkbun => {
         if (domains.length < PAGE) return all
       }
     },
+    delegated,
     point: async (domain, nameservers) => {
       await ask(at('/domain/updateNs', plain(domain)), {
         ns: nameservers.map(plain),
