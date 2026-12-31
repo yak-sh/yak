@@ -162,10 +162,10 @@ export let world = (
 let row = (eid: string, more: Record<string, unknown>) =>
   ({ entity: { eid }, ...more }) as Bundle
 
-/** Level 5 heroes with a plain `family` weapon and nothing in the other hand,
- * facing +z, who know `skills` and chose `pair`, among creatures of level
- * `lvl`. */
-export let wielding = (family: string) =>
+/** Level 5 heroes with a plain `family` weapon, and `off` or nothing in the
+ * other hand, facing +z, who know `skills` and chose `pair`, among creatures
+ * of level `lvl`. */
+export let wielding = (family: string, off = '') =>
 (
   foes: Spots,
   skills: string[] = [],
@@ -174,7 +174,7 @@ export let wielding = (family: string) =>
   heroes: Spots = { a: [70, 70] },
 ) =>
   world(heroes, foes, [], {
-    gear: { main: `${family}1` },
+    gear: { main: `${family}1`, ...off && { off } },
     lvl,
     rows: [
       row('xp', { journal: { quest: 'past', step: 'done', at: 1, xp: 3000 } }),

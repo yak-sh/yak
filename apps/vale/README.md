@@ -106,10 +106,10 @@ play.ts reads the effects and never an ability's name, so a new move is a new
 row. An edited row takes hold at the next cast; one under way finishes as it
 began.
 
-- `plant` leaves a trap, thread, decoy, banner or grove, and `reclaim` uses the
-  hero's own: a blow about each, a line to it, or a run back to it. They stay
-  across a region border, and go when they expire, when their owner faints or
-  teleports.
+- `plant` leaves a trap, thread, decoy, banner, grove or fault, and `reclaim`
+  uses the hero's own: a blow about each, a line to it, or a run back to it.
+  They stay across a region border, and go when they expire, when their owner
+  faints or teleports.
 - An `area` cast with a `plant` belongs to that anchor. Using up the anchor ends
   the area, and a `reclaim` with `carry` moves both to the hero with the time
   they have left: Cinder and Shelter spend a Grove, and Transplant moves it.
@@ -119,7 +119,8 @@ began.
   spring.
 - A move that plants and reclaims the same mark needs no partner. Fade leaves a
   decoy the first time, then trades places with it: the old one is used before
-  the new one is left.
+  the new one is left. Aftershock does the same to Quake, which shakes its last
+  fault again.
 - `guard` with a `counter` readies one counter when it turns a bite aside. The
   next cast that asks for it and hits spends it, for everyone that cast hit.
 - Any block also makes the hero's next damaging cast or blow a great one, for a
@@ -135,7 +136,10 @@ began.
   one that sets it up. Both are read from the effects, so a new finisher needs
   no list.
 - A skill's `form` can add an effect and change the shape: Heft makes Brace a
-  `ring` that pulls, since a `self` move takes no creatures.
+  `ring` that pulls, since a `self` move takes no creatures. Every skill adds
+  something to do, a changed move, a new one or a second blade; none is only a
+  bigger number. Two skills that change one move add different kinds of effect,
+  since a form replaces an effect by its kind.
 - A `path` strikes what the hero crossed, as far as they really got. An `ally`
   ability helps the hero chosen, pointed at or nearest, or else the caster. Its
   `dash` goes to that hero, or else to the caster's anchor, or else ahead, so

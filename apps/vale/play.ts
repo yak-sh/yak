@@ -2045,7 +2045,10 @@ export let game = (
             ms: 0,
           })
         }
-        if (!taken.length && strikes) {
+        // A help that also pulls or pushes, as Heft makes Brace, is no miss.
+        let swung = !a || effect(a.effects, 'damage') ||
+          effect(a.effects, 'bonus')
+        if (!taken.length && strikes && swung) {
           events.push({ type: 'whiff', family: k.family })
         }
         let might = blowOf(s.lvl, k, !a && hand == 'off' ? k.twin : k.dmg) *

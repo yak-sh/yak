@@ -4,7 +4,13 @@
 import type { AreaEffect as GroundEffect } from '@yaks/game'
 
 /** What a hero can leave on the ground and use again. */
-export type AnchorKind = 'trap' | 'thread' | 'decoy' | 'banner' | 'grove'
+export type AnchorKind =
+  | 'trap'
+  | 'thread'
+  | 'decoy'
+  | 'banner'
+  | 'grove'
+  | 'fault'
 
 /** What must be true of a foe struck, or, for `countered`, of the hero: that
  * a bite they turned aside left them a counter, which the cast then spends. */

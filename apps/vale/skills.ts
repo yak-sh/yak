@@ -2,9 +2,10 @@
 // rows of skills, a deeper one needing the one above it. A hero has a point
 // for every level and spends it on a skill: a passive, which makes them
 // better with what they carry (a family of weapon harder or quicker, more
-// health, armour, speed, great blows), a stronger form of one of their
-// abilities (abilities.ts), or a second blade in the other hand (`hand`,
-// gear.ts). There is no class: a point goes anywhere on the board, and what
+// health, armour, speed, great blows), a changed form of one of their
+// abilities (abilities.ts), a new move, or a second blade in the other hand
+// (`hand`, gear.ts). Every one gives a hero something new to do, never only
+// a bigger number. There is no class: a point goes anywhere on the board, and what
 // a hero is comes from what they carry and what they chose.
 //
 // Learning writes a `learned` row, and a `respec` row, written by a village
@@ -99,21 +100,33 @@ export let SKILLS: Record<string, Skill> = {
   hide: {
     name: 'Iron hide',
     icon: 'shieldPlus',
-    says: 'Your armour turns 25% more of every bite.',
+    says:
+      'Your armour turns 25% more of every bite. Give It Back: after Brace turns a bite, Crush lands a second blow.',
     discipline: 'might',
     row: 2,
     after: 'brawn',
     boon: { armour: 0.25 },
+    ability: 'crush',
+    form: { effects: [{ kind: 'bonus', when: 'countered', scale: 1.5 }] },
   },
   aftershock: {
     name: 'Aftershock',
     icon: 'activity',
-    says: 'Quake shakes further, and stuns for 3 s.',
+    says:
+      'Quake shakes further, stuns for 3 s and opens a fault. The next Quake shakes there too.',
     discipline: 'might',
     row: 2,
     after: 'heft',
     ability: 'quake',
-    form: { far: 4.2, effects: [{ kind: 'stun', ms: 3000 }] },
+    // It uses the last fault before it opens the next.
+    form: {
+      far: 4.2,
+      effects: [
+        { kind: 'stun', ms: 3000 },
+        { kind: 'plant', mark: 'fault', ms: 20_000 },
+        { kind: 'reclaim', mark: 'fault', radius: 4.2 },
+      ],
+    },
   },
   butcher: {
     name: "Butcher's cut",
@@ -128,12 +141,19 @@ export let SKILLS: Record<string, Skill> = {
   bulwark: {
     name: 'Bulwark',
     icon: 'shield',
-    says: 'Block holds for 2.5 s, and is ready again sooner.',
+    says:
+      'Block holds for 2.5 s, is ready again sooner, and drags in the foes around you to bite your shield.',
     discipline: 'might',
     row: 3,
     after: 'hide',
     ability: 'block',
-    form: { cool: 4500, effects: [{ kind: 'guard', ms: 2500 }] },
+    // A `ring` so that Block takes the foes it drags in.
+    form: {
+      shape: 'ring',
+      far: 6,
+      cool: 4500,
+      effects: [{ kind: 'guard', ms: 2500 }, { kind: 'pull', metres: 4 }],
+    },
   },
   momentum: {
     name: 'Momentum',
@@ -158,22 +178,37 @@ export let SKILLS: Record<string, Skill> = {
   titan: {
     name: 'Titan',
     icon: 'mountain',
-    says: '15% more health, and armour turns 15% more.',
+    says:
+      '15% more health, and armour turns 15% more. Ringing Ground: Bell leaves the ground shaking, slowing foes that stay on it.',
     discipline: 'might',
     row: 4,
     after: 'bulwark',
     boon: { health: 0.15, armour: 0.15 },
+    ability: 'bell',
+    form: {
+      effects: [{
+        kind: 'area',
+        ms: 5000,
+        radius: 4,
+        effects: [{ kind: 'debuff', stat: 'speed', share: 0.4, ms: 1500 }],
+      }],
+    },
   },
   earthbreaker: {
     name: 'Earthbreaker',
     icon: 'pickaxe',
-    says: 'Crush lands harder still, and leaves the foe senseless.',
+    says:
+      'Crush lands harder still, leaves the foe senseless, and opens a second fault for Quake.',
     discipline: 'might',
     row: 4,
     after: 'momentum',
     ability: 'crush',
     form: {
-      effects: [{ kind: 'damage', scale: 3.2 }, { kind: 'stun', ms: 1500 }],
+      effects: [
+        { kind: 'damage', scale: 3.2 },
+        { kind: 'stun', ms: 1500 },
+        { kind: 'plant', mark: 'fault', ms: 20_000, most: 2 },
+      ],
     },
   },
 
@@ -287,12 +322,19 @@ export let SKILLS: Record<string, Skill> = {
   assassin: {
     name: 'Assassin',
     icon: 'mask',
-    says: 'Shadowstep stabs harder, and is ready sooner.',
+    says:
+      'Shadowstep stabs harder, is ready sooner, and leaves a decoy where you stood.',
     discipline: 'finesse',
     row: 4,
     after: 'nimble',
     ability: 'shadowstep',
-    form: { cool: 7000, effects: [{ kind: 'damage', scale: 1.6, sure: true }] },
+    form: {
+      cool: 7000,
+      effects: [
+        { kind: 'damage', scale: 1.6, sure: true },
+        { kind: 'plant', mark: 'decoy', ms: 5000, lure: 9 },
+      ],
+    },
   },
   twin: {
     name: 'Twin daggers',
@@ -307,14 +349,19 @@ export let SKILLS: Record<string, Skill> = {
   pinpoint: {
     name: 'Pinpoint',
     icon: 'locateFixed',
-    says: 'Pinning shot holds for 4.5 s, harder, and is ready sooner.',
+    says:
+      'Pinning shot holds for 4.5 s, harder, and is ready sooner. A foe already stunned, as by a Tripwire, takes a second blow.',
     discipline: 'finesse',
     row: 4,
     after: 'rain',
     ability: 'pin',
     form: {
       cool: 7000,
-      effects: [{ kind: 'damage', scale: 1.5 }, { kind: 'stun', ms: 4500 }],
+      effects: [
+        { kind: 'damage', scale: 1.5 },
+        { kind: 'stun', ms: 4500 },
+        { kind: 'bonus', when: 'held', scale: 1.5 },
+      ],
     },
   },
   relentless: {
@@ -354,16 +401,23 @@ export let SKILLS: Record<string, Skill> = {
   kindness: {
     name: 'Kindness',
     icon: 'handHeart',
-    says: 'Mend gives back almost half your health.',
+    says:
+      'Mend gives back almost half your health, and drives back the foes around you.',
     discipline: 'arcana',
     row: 1,
     ability: 'mend',
-    form: { effects: [{ kind: 'heal', share: 0.45 }] },
+    // A `ring` so that Mend takes the foes it drives back.
+    form: {
+      shape: 'ring',
+      far: 4,
+      effects: [{ kind: 'heal', share: 0.45 }, { kind: 'push', metres: 4 }],
+    },
   },
   inferno: {
     name: 'Inferno',
     icon: 'flame',
-    says: 'Blaze bursts wider and burns harder.',
+    says:
+      'Blaze bursts wider and burns harder, and strikes slowed foes twice, such as those in your Grove.',
     discipline: 'arcana',
     row: 2,
     after: 'focus',
@@ -375,18 +429,27 @@ export let SKILLS: Record<string, Skill> = {
         radius: 3.5,
         ms: 6000,
         effects: [{ kind: 'damage', scale: .4 }],
-      }],
+      }, { kind: 'bonus', when: 'slowed', scale: 0.9 }],
     },
   },
   wildfire: {
     name: 'Wildfire',
     icon: 'flameKindling',
-    says: 'Scorch reaches further, and what it catches burns twice as hard.',
+    says:
+      'Scorch reaches further, and what it catches burns twice as hard. The ground you stand on burns too: step back and foes follow through it.',
     discipline: 'arcana',
     row: 2,
     after: 'focus',
     ability: 'scorch',
-    form: { far: 1.8, effects: [{ kind: 'bleed', scale: 2.4 }] },
+    form: {
+      far: 1.8,
+      effects: [{ kind: 'bleed', scale: 2.4 }, {
+        kind: 'area',
+        ms: 4000,
+        radius: 2.5,
+        effects: [{ kind: 'damage', scale: 0.3 }],
+      }],
+    },
   },
   aegis: {
     name: 'Aegis',
@@ -411,32 +474,51 @@ export let SKILLS: Record<string, Skill> = {
   vigil: {
     name: 'Vigil',
     icon: 'lamp',
-    says: '10% more health, and armour turns 10% more.',
+    says:
+      '10% more health, and armour turns 10% more. Evergreen: Shelter leaves your grove standing.',
     discipline: 'arcana',
     row: 3,
     after: 'aegis',
     boon: { health: 0.1, armour: 0.1 },
+    ability: 'shelter',
+    form: { effects: [{ kind: 'reclaim', mark: 'grove', keep: true }] },
   },
   archmage: {
     name: 'Archmage',
     icon: 'star',
-    says: 'Every blow lands 10% harder.',
+    says:
+      'Every blow lands 10% harder. Deep Roots: Transplant reaches further and drags foes into the grove with you.',
     discipline: 'arcana',
     row: 4,
     after: 'flow',
     boon: { force: 0.1 },
+    ability: 'transplant',
+    form: { far: 7, effects: [{ kind: 'pull', metres: 5 }] },
   },
   sanctuary: {
     name: 'Sanctuary',
     icon: 'heartPulse',
-    says: 'Mend gives back more still, and is ready sooner.',
+    says:
+      'Mend gives back more still, is ready sooner, and hallows the ground, healing you and your friends while you stand on it.',
     discipline: 'arcana',
     row: 4,
     after: 'vigil',
     ability: 'mend',
-    form: { cool: 12000, effects: [{ kind: 'heal', share: 0.6 }] },
+    form: {
+      cool: 12000,
+      effects: [{ kind: 'heal', share: 0.6 }, {
+        kind: 'area',
+        ms: 6000,
+        radius: 4,
+        effects: [{ kind: 'heal', share: 0.02 }],
+      }],
+    },
   },
 }
+
+/** The moves a skill teaches, for a hero to choose at a fire (moves.ts). */
+export let teaches = (id: string): Ability[] =>
+  Object.values(ABILITIES).filter((a) => a.skill == id && !a.slot && a.weapon)
 
 /** How many points a hero of level `lvl` has: one for every level. */
 export let pointsOf = (lvl: number): number => lvl

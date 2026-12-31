@@ -5,7 +5,6 @@
 import { h, type JSX } from 'preact'
 import { Section } from '@yaks/ui'
 import {
-  ABILITIES,
   type Ability,
   type AbilityLine,
   abilityLines,
@@ -27,7 +26,7 @@ import {
 import type { Glyph } from './glyphs.ts'
 import type { Sheet } from './play.ts'
 import type { Stat } from './rarity.ts'
-import { type Boon, formOf, SKILLS } from './skills.ts'
+import { type Boon, formOf, SKILLS, teaches } from './skills.ts'
 import { Stats } from '@yaks/game/hud'
 import { mark, part } from './tile.ts'
 
@@ -144,9 +143,8 @@ export let skillDetail = (s: Hero, id: string): JSX.Element[] => {
       ]
       : []),
   ]
-  for (let a of Object.values(ABILITIES)) {
-    if (a.skill != id || a.slot || !a.weapon) continue
-    let held = HANDLES[a.weapon as keyof typeof HANDLES]?.name ?? a.weapon
+  for (let a of teaches(id)) {
+    let held = HANDLES[a.weapon!]?.name ?? a.weapon
     own.push(stat(a.icon, `Teaches ${a.name}, a move with ${held}`))
   }
   let named = skill.ability ?? (skill.hand ? OFF[skill.hand] : undefined)

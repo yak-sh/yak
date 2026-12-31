@@ -96,17 +96,17 @@ export let secs = (ms: number): string => `${+(ms / 1000).toFixed(1)} s`
  * seedAbilities()
  * let d = { blow: 20, max: 120 }
  * assertEquals(does(ABILITIES.mend, d), 'Read a word of healing. Restores 36 Health · 18 Healing over 5 s.')
- * // Kindness mends nearer half, and Mend says so.
- * assertEquals(does(formOf('mend', ['kindness'])!, d), 'Read a word of healing. Restores 54 Health · 18 Healing over 5 s.')
+ * // Kindness mends nearer half and drives foes back, and Mend says so.
+ * assertEquals(does(formOf('mend', ['kindness'])!, d), 'Read a word of healing. 4 m radius · Pushes foes 4 m · Restores 54 Health · 18 Healing over 5 s.')
  * assertEquals(
  *   does(ABILITIES.rend, d),
  *   'A deep cut. 28 Damage · 32 Bleed Damage over 4 s.',
  * )
- * // Earthbreaker's Crush leaves the foe senseless; the plain one does not.
+ * // Earthbreaker's Crush leaves the foe senseless and opens a fault; the plain one does neither.
  * assertEquals(does(ABILITIES.crush, d), 'An enormous overhead blow. 52 Damage.')
  * assertEquals(
  *   does(formOf('crush', ['earthbreaker'])!, d),
- *   'An enormous overhead blow. 64 Damage · 1.5 s Stun.',
+ *   'An enormous overhead blow. 64 Damage · 1.5 s Stun · Leaves a fault for 20 s · Up to 2 faults.',
  * )
  * // A Lunge that misses is given back, and Relentless readies one that
  * // kills; Lunge says so.
@@ -238,6 +238,8 @@ export let abilityLines = (a: Ability, d: Doer): AbilityLine[] => {
         ? `Returns to your ${reclaim.mark}`
         : reclaim.carry
         ? `Moves your ${reclaim.mark} to you`
+        : !dash && reclaim.keep
+        ? `Needs your ${reclaim.mark}, and leaves it standing`
         : !dash && (a.shape == 'ally' || a.shape == 'self')
         ? `Uses up your ${reclaim.mark}`
         : a.shape == 'ally'

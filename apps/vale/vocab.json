@@ -87,7 +87,8 @@
                       "thread",
                       "decoy",
                       "banner",
-                      "grove"
+                      "grove",
+                      "fault"
                     ]
                   },
                   "ms": {
@@ -133,7 +134,8 @@
                       "thread",
                       "decoy",
                       "banner",
-                      "grove"
+                      "grove",
+                      "fault"
                     ]
                   },
                   "radius": {

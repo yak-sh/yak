@@ -22,7 +22,7 @@ import {
 } from '@yaks/stage/render'
 import { conversations } from './conversations.ts'
 import { ABILITIES, type Ability, useAbilities } from './abilities.ts'
-import { effect } from './ability-effects.ts'
+import { effect, helps } from './ability-effects.ts'
 import { bar } from './bar.ts'
 import { board } from './board.ts'
 import { useBeasts, useDens } from './beasts.ts'
@@ -656,7 +656,7 @@ let flourish = (id: string, a: Ability, at: THREE.Vector3, yaw: number) => {
     })
   }
   if (a.shape == 'ring' && a.element != 'earth') ring(at, a.far ?? 2, tint)
-  if ((a.shape == 'self' || a.shape == 'ally') && !a.element) {
+  if (aids(a) && !a.element) {
     glow.emit(at.clone().setY(at.y + 1), tint, 26, {
       speed: 1.6,
       up: 1.5,
@@ -675,6 +675,10 @@ let flourish = (id: string, a: Ability, at: THREE.Vector3, yaw: number) => {
     })
   }
 }
+// Whether a move looks and sounds like help, whatever shape a skill gives it.
+let aids = (a: Ability) =>
+  a.shape == 'self' || a.shape == 'ally' ||
+  !effect(a.effects, 'damage') && a.effects.some(helps)
 // Dust thrown up in a ring `r` about `at`.
 let ring = (at: THREE.Vector3, r: number, tint: number) => {
   for (let i = 0; i < 18; i++) {
@@ -869,7 +873,7 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
       magic.cast(a.element, foot, a.far)
       if (e.from) magic.travel(a.element, p(e.from), p(e.to ?? e.at))
     }
-    if (a.shape == 'self' || a.shape == 'ally') sound.heal(e.by)
+    if (aids(a)) sound.heal(e.by)
     else if (a.element == 'fire') sound.fire(e.by)
     else sound.whiff(e.by)
   } else if (e.type == 'burst') {

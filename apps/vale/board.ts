@@ -11,7 +11,7 @@ import { ABILITIES, OFF } from './abilities.ts'
 import { glyph } from './glyphs.ts'
 import type { Page } from './panel.ts'
 import type { Frame, Sheet } from './play.ts'
-import { canLearn, DISCIPLINES, SKILLS } from './skills.ts'
+import { canLearn, DISCIPLINES, SKILLS, teaches } from './skills.ts'
 import { skillDetail } from './skill-detail.ts'
 import { hint, mark, picture } from './tile.ts'
 import { split } from './ui/split.ts'
@@ -64,7 +64,13 @@ export let board = (panel: Page, acts: Learning) => {
       },
       picture(glyph(k.icon), { mod: known && 'positive' }),
       h(Tile.Title, {}, k.name),
-      h(Tile.Sub, {}, waits ? `Needs ${SKILLS[k.after!].name} first` : k.says),
+      h(
+        Tile.Sub,
+        {},
+        waits
+          ? `Needs ${SKILLS[k.after!].name} first`
+          : [k.says, ...teaches(id).map((a) => `Teaches ${a.name}.`)].join(' '),
+      ),
       known
         ? h(Tile.End, {
           'aria-label': 'Learned',
@@ -86,7 +92,7 @@ export let board = (panel: Page, acts: Learning) => {
     let a = k.ability ? ABILITIES[k.ability] : undefined
     let second = k.hand ? ABILITIES[OFF[k.hand]] : undefined
     let what = a
-      ? `${a.name}, made stronger`
+      ? `Changes ${a.name}`
       : second
       ? `The second gives ${second.name}`
       : 'Always on'

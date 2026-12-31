@@ -43,6 +43,7 @@ let SETS: Record<Need, string> = {
   decoy: 'leaves a decoy',
   banner: 'leaves a banner',
   grove: 'leaves a grove',
+  fault: 'opens a fault',
   countered: 'readies a counter',
   bleeding: 'makes foes bleed',
   slowed: 'slows foes',

@@ -18,7 +18,7 @@ export type Area = GroundArea<Ground, {
   anchor?: string
 }>
 
-/** A trap, thread end, decoy, banner or grove; one with a `lure` draws creatures that
+/** A trap, thread end, decoy, banner, grove or fault; one with a `lure` draws creatures that
  * many metres off. One with a `wire` is that many metres wide, across `yaw`,
  * and holds each creature that crosses it for `held` ms. */
 export type Anchor = GroundAnchor & {
