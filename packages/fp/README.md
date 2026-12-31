@@ -139,6 +139,8 @@ promise before testing for nil or applying its next function.
 
 `lanes(n)` is `over` with `n` items in flight: each lane takes the next item
 when its last one settles, and the first failure stops them all and is thrown.
+`gated(n)` bounds work that is not one list: it runs at most `n` of whatever its
+callers hand it, and the rest wait in the order they came.
 
 ```ts
 import {

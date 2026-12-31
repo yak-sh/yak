@@ -25,6 +25,7 @@ import {
   type PageAsk,
   type Plan,
 } from '@yaks/durable-object'
+import { gated } from '@yaks/fp'
 import type { Driver } from '@yaks/sql'
 import { Interrupted } from '@yaks/tools/errors'
 
@@ -76,23 +77,6 @@ let thrown = (ended: PromiseSettledResult<unknown>[]) => {
       e.status == 'rejected' && !(e.reason instanceof Interrupted)
     ) ?? ended.find((e) => e.status == 'rejected')
   if (first) throw (first as PromiseRejectedResult).reason
-}
-
-// At most `n` of what is handed it run at once; the rest wait their turn.
-let gated = (n: number) => {
-  let free = n
-  let waiting: (() => void)[] = []
-  return async <T>(run: () => Promise<T>): Promise<T> => {
-    if (free) free--
-    else await new Promise<void>((turn) => waiting.push(turn))
-    try {
-      return await run()
-    } finally {
-      let next = waiting.shift()
-      if (next) next()
-      else free++
-    }
-  }
 }
 
 type Waiting = { ask: PageAsk } & PromiseWithResolvers<CopyPage>

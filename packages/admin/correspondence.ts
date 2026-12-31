@@ -1,3 +1,4 @@
+import { gated } from '@yaks/fp'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Host } from '@yaks/host'
 import type { Correspondence } from '@yaks/host/senders'
@@ -7,6 +8,13 @@ import { alertsTo } from '@yaks/notify/sent'
 import { joined, line, sub } from '@yaks/query'
 import { account } from './account.ts'
 import { operatorGraph, storeQuery } from './api.ts'
+
+// How many Operator reads are out at once. Each is a request of its own that
+// reads the directory several times to admit the caller and find the space, and
+// a person can sit in dozens of spaces, read five times each. Live, one support
+// reply sent over a hundred of them together, and the directory's writers waited
+// 1.2 s behind (bug 73244693, 2026-12-31 22:27 UTC).
+let READS = 6
 
 /** Directory identity and current seats, followed by the member spaces'
  * Operator graphs. The directory is never a message source here. */
@@ -44,10 +52,11 @@ async (addresses) => {
       return typeof slug == 'string' ? [slug] : []
     })),
   ]
+  let few = gated(READS)
   return {
     handles,
     sources: slugs.flatMap((slug) => {
-      let read = (q: unknown) => operator(slug, String(q))
+      let read = (q: unknown) => few(() => operator(slug, String(q)))
       return [{ read }, {
         read: () => [],
         messages: () =>

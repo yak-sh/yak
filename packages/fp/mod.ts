@@ -257,6 +257,35 @@ export let lanes =
     return null
   }
 
+/// let inside = 0, peak = 0
+/// let enter = () =>
+///   (peak = Math.max(peak, ++inside), Promise.resolve().then(() => inside--))
+/// let two = gated(2)
+/// Promise.all([1, 2, 3, 4].map(() => two(enter))).then(() => peak) ~> 2
+/**
+ * At most `n` of what is handed it run at once; the rest wait their turn, in
+ * the order they came. {@link lanes} for work that is not one list: callers
+ * that know nothing of each other share the one gate. One that fails passes
+ * its turn on, and its failure is its own caller's.
+ */
+export let gated = (
+  n: number,
+): <T>(run: () => Promise<T>) => Promise<T> => {
+  let free = n
+  let waiting: (() => void)[] = []
+  return async <T>(run: () => Promise<T>): Promise<T> => {
+    if (free) free--
+    else await new Promise<void>((turn) => waiting.push(turn))
+    try {
+      return await run()
+    } finally {
+      let next = waiting.shift()
+      if (next) next()
+      else free++
+    }
+  }
+}
+
 /// firstFound([1, 2, 3, 4], (n) => Promise.resolve(n > 2 ? n * 10 : null)) ~> 30
 /// firstFound([], () => Promise.resolve(1)) ~> null
 /// let asked: number[] = []

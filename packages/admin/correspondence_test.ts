@@ -66,6 +66,30 @@ test('the directory supplies the email and one Operator history per member space
   )
 })
 
+test('a person in many spaces is read a few requests at a time', async () => {
+  let slugs = Array.from({ length: 20 }, (_, i) => `space-${i}`)
+  let out = 0, most = 0, asked = new Set<string>()
+  let many = operatorSources(
+    (q) =>
+      Promise.resolve(
+        q.includes('.member.person=ana')
+          ? slugs.map((slug) => ({ entity: { eid: slug }, space: { slug } }))
+          : directoryRows(q),
+      ),
+    async (slug) => {
+      asked.add(slug)
+      most = Math.max(most, ++out)
+      await new Promise((r) => setTimeout(r, 0))
+      out--
+      return []
+    },
+  )
+  let { handles, sources } = await many([phone])
+  await sentTo([box, ...sources], handles)
+  equal(asked.size, slugs.length)
+  equal(most, 6)
+})
+
 test('support needs the correspondence mark and preserves the separate thread mark', async () => {
   let host = { correspondence: { platform: open } }
   let first = await supportHistory(host, box, [email], 'Support answer')
