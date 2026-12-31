@@ -169,6 +169,7 @@ test('a restored browser declaration is bound and billed by the REPL exactly onc
       Promise.resolve({
         release: () => (events.push('CPU released'), Promise.resolve(true)),
         estimate: () => Promise.resolve(true),
+        stopped: () => Promise.resolve(true),
       }),
   })
   let cell = async (script: string, explicit = false) =>

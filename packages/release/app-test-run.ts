@@ -1,6 +1,7 @@
 // An app's tests over the deploy compiler and one private branch of the app's
 // store. The Dynamic Worker gets the branch's query and apply operations.
 import type { Ran, Source } from './app-tests.ts'
+import { mint } from '@yaks/graph'
 import { HOSTED_LIMITS, type Result } from '@yaks/code-mode'
 import type { Door } from '@yaks/durable-object/door'
 import type { Directory } from '@yaks/directory/directory'
@@ -71,6 +72,8 @@ export type Testing = {
       read(id: string): Promise<unknown>
     },
     signal: AbortSignal,
+    /** the run each file's Worker is part of, and what it is in words */
+    part: { run: string; label: string },
   ) => Promise<string>
   /** time the app's own code running, which the call's budget leaves out */
   ran: <T>(work: () => Promise<T>) => Promise<T>
@@ -226,6 +229,7 @@ export let suiteRan = async (
   let began = Date.now()
   let { paths, read } = source
   let fork = host.branches(space, app)
+  let part = { run: mint(), label: `tests of ${app.slug}` }
   try {
     let run = await runSuite(suite, {
       compile: async (entry) =>
@@ -272,6 +276,7 @@ export let suiteRan = async (
             modules,
             bridge as Parameters<typeof evaluate>[2],
             signal,
+            part,
           )
         ),
       fatal: (error) => signal.aborted || !failing(error),

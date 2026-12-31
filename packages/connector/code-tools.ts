@@ -95,7 +95,11 @@ export type CodeHost<C extends CodeCtx> =
     /** runs a script's modules, where this host can */
     evaluate: (
       ctx: C,
-    ) => CodeEvaluate<ScriptBill & { space: Space; person: string }> | undefined
+    ) =>
+      | CodeEvaluate<
+        ScriptBill & { space: Space; person: string; label?: string }
+      >
+      | undefined
     /** whether a script's run is billed to its space */
     billed: (ctx: C) => boolean
     strip: (ctx: C) => Strip | undefined
@@ -419,6 +423,7 @@ export let codeTools = <C extends CodeCtx>(host: CodeHost<C>): CodeTools<C> => {
                 space: paying,
                 person: ctx.person,
                 call: retry?.attempt.id ?? call,
+                label: at ? `code_mode in ${at.app.slug}` : 'code_mode',
               }
               : undefined,
             ...repl ? { repl: repl.eid } : {},

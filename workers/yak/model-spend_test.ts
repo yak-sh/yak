@@ -91,10 +91,10 @@ test('a script reserves, settles once from CPU telemetry, and shares the space b
   )
 })
 
-test('a space runs four scripts at once, and a fifth waits for one to settle', async () => {
+test('a space at its limit of scripts refuses another until one settles', async () => {
   let { space } = await fixture()
   let bill = () => ({ space, person: mint(), call: mint() })
-  let bills = Array.from({ length: RUNS }, bill)
+  let bills = Array.from({ length: RUNS.free }, bill)
   for (let b of bills) await reserveScript(p.env, b)
   let busy = await assertRejects(() => reserveScript(p.env, bill()))
   assertEquals((busy as { code?: string }).code, 'limit')
@@ -102,10 +102,68 @@ test('a space runs four scripts at once, and a fifth waits for one to settle', a
   await reserveScript(p.env, bill())
 })
 
+test('a script whose result returned frees its place, and its tail still charges it', async () => {
+  let { space, used } = await fixture()
+  let bill = () => ({ space, person: mint(), call: mint() })
+  let bills = Array.from({ length: RUNS.free }, bill)
+  let holds = []
+  for (let b of bills) holds.push(await reserveScript(p.env, b))
+  await holds[0].stopped()
+  let next = await reserveScript(p.env, bill())
+  await next.release()
+  for (let hold of holds.slice(1)) await hold.release()
+  assertAlmostEquals(await used(), 0.0026003, 1e-10)
+  await settleScript(p.env, bills[0].call, [{ cpuTime: 500 }])
+  assertAlmostEquals(await used(), 0.0020103, 1e-10)
+  // A tail that settled first keeps its charge, and holds nothing again.
+  assertEquals(await holds[0].stopped(), false)
+  assertAlmostEquals(await used(), 0.0020103, 1e-10)
+})
+
+test("a refused script hears its person's runs by name, and no other member's", async () => {
+  let { space } = await fixture()
+  let person = mint()
+  for (let n = 1; n < RUNS.free; n++) {
+    await reserveScript(p.env, {
+      space,
+      person,
+      call: mint(),
+      label: `code_mode in app${n}`,
+    })
+  }
+  await reserveScript(p.env, {
+    space,
+    person: mint(),
+    call: mint(),
+    label: 'code_mode in secret',
+  })
+  let no = await assertRejects(
+    () => reserveScript(p.env, { space, person, call: mint() }),
+    Error,
+  )
+  assertStringIncludes(no.message, 'code_mode in app1, running for')
+  assertStringIncludes(no.message, "another member's script, running for")
+  assertEquals(no.message.includes('secret'), false)
+})
+
+test("an app's test files count as one script", async () => {
+  let { space } = await fixture()
+  let person = mint(), run = mint()
+  let file = () => ({ space, person, call: mint(), run })
+  for (let n = 0; n < RUNS.free + 2; n++) await reserveScript(p.env, file())
+  for (let n = 1; n < RUNS.free; n++) {
+    await reserveScript(p.env, { space, person, call: mint() })
+  }
+  await assertRejects(() =>
+    reserveScript(p.env, { space, person, call: mint() })
+  )
+  await reserveScript(p.env, file())
+})
+
 test('a script a restart cut off frees its place, and a late tail still charges it', async () => {
   let { space, used } = await fixture()
   let bill = () => ({ space, person: mint(), call: mint() })
-  let bills = Array.from({ length: RUNS }, bill)
+  let bills = Array.from({ length: RUNS.free }, bill)
   let holds = []
   for (let b of bills) holds.push(await reserveScript(p.env, b))
   for (let hold of holds) await hold.estimate()

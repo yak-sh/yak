@@ -65,6 +65,10 @@ export type Paying = {
    * `until` the hold is its owner's to settle, however long that takes. */
   likely?: number
   until?: Date
+  /** what the call is, in words for the person whose work it is */
+  label?: string
+  /** the run it is one part of, where a run makes several calls */
+  run?: string
 }
 
 /** Whose key an app transcript's call goes on. */

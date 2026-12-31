@@ -118,6 +118,16 @@
           "format": "date-time",
           "description": "The moment past which the call can no longer be running."
         },
+        "label": {
+          "$id": "urn:uuid:793010e5-f913-4510-9c7c-16e00bb76086",
+          "type": "string",
+          "description": "What the call is, in words for the person whose work it is, such as `code_mode in recipes`."
+        },
+        "run": {
+          "$id": "urn:uuid:84f131f1-00a4-483b-82eb-b865ea8e633e",
+          "type": "string",
+          "description": "The run this call is one part of, where a run makes several: an app's tests hold for each test file, and count as one script."
+        },
         "person": {
           "$id": "urn:uuid:0a0d3836-b3cc-4de2-9cd3-2ea557172750",
           "type": "string",

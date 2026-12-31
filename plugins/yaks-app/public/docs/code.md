@@ -98,8 +98,12 @@ return { checked }
   with `files: [{path, sha}]`, which sends no bytes. The answer includes the
   return value and receipts for the calls the script started. If the connector
   returns a `result_handle` after 40 seconds, pass it to `result_wait` for the
-  answer. Script execution spends from the space budget, and a space runs four
-  scripts at once.
+  answer. Script execution spends from the space budget.
+- A space runs 4 scripts at once on the Free plan, 8 on the Plus plan and 16 on
+  the Pro plan, shared by its members and their Operator conversations. One
+  `app_test` counts as one script, however many test files it runs. A script
+  stops counting when its result returns. A refusal lists the runs still going
+  and when each started.
 
 A browser script opens any address, including a draft's private address from
 `app_preview({app, screenshot: false})`:

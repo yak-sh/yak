@@ -18,6 +18,7 @@ let bridge: Bridge = {
 let kept: ScriptHold = {
   release: () => Promise.resolve(true),
   estimate: () => Promise.resolve(true),
+  stopped: () => Promise.resolve(true),
 }
 let fixture = (run: (bridge: Bridge) => Promise<string>) => {
   let disposed = 0
@@ -96,7 +97,7 @@ test('evaluator tells the caller a run a reset cut off may have changed state, a
   equal(runs, 1)
 })
 
-test('evaluator ends the hold of a run a reset cut off, and leaves one that ran to its tail', async () => {
+test('evaluator ends the hold of a run a reset cut off, and says one that ran has stopped', async () => {
   let ended: string[] = []
   let running = (run: () => Promise<string>) =>
     evaluator(
@@ -110,6 +111,7 @@ test('evaluator ends the hold of a run a reset cut off, and leaves one that ran 
           Promise.resolve({
             release: () => (ended.push('release'), Promise.resolve(true)),
             estimate: () => (ended.push('estimate'), Promise.resolve(true)),
+            stopped: () => (ended.push('stopped'), Promise.resolve(true)),
           }),
       },
     )({}, bridge, new AbortController().signal, {
@@ -121,12 +123,12 @@ test('evaluator ends the hold of a run a reset cut off, and leaves one that ran 
     () => running(() => Promise.reject(new Error('memory limit'))),
     'memory limit',
   )
-  equal(ended, [])
+  equal(ended, ['stopped', 'stopped'])
   await throws(
     () => running(() => Promise.reject(reset({ remote: true }))),
     CUT,
   )
-  equal(ended, ['estimate'])
+  equal(ended, ['stopped', 'stopped', 'estimate'])
 })
 
 test("evaluator holds a run's budget as the host's work, before the script runs", async () => {

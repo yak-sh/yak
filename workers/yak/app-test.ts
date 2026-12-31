@@ -28,9 +28,9 @@ export let testHost = (ctx: Ctx): Testing => {
     branchWords: (...words) => branchWords(env, ...words),
     compile: (space, app, entry) => compileEntry(ctx, space, app, entry),
     evaluate: run &&
-      ((space, modules, bridge, signal) =>
+      ((space, modules, bridge, signal, part) =>
         run(modules, { ...bridge, prepare: (work) => work() }, signal, {
-          bill: { space, person: ctx.person, call: mint() },
+          bill: { space, person: ctx.person, call: mint(), ...part },
           isolated: true,
         })),
     // The app's own test code running, as sandbox_shell's command is: its

@@ -236,6 +236,31 @@ export let estimated = (
   dollars: number,
 ): Promise<boolean> => finish(ledger, receiptEid(call), dollars, false, true)
 
+/** Say a held call has stopped running at `now`: what it held stays held for
+ * its measured cost to settle, or for {@link expired} to release. `dollars`
+ * is what it held, so a call already settled is left as it is. */
+export let stopped = async (
+  ledger: Ledger,
+  call: string,
+  dollars: number,
+  now: Date,
+): Promise<boolean> => {
+  try {
+    await valuesOnly(PLATFORM_STORE, () =>
+      ledger.write({
+        entities: [{
+          entity: { eid: receiptEid(call) },
+          $was: { model_reservation: { dollars: token(dollars) } },
+          model_reservation: { until: now.toISOString() },
+        }],
+      }))
+    return true
+  } catch (error) {
+    if (error instanceof Stale) return false
+    throw error
+  }
+}
+
 /** How many expired holds one sweep releases at most. */
 let SWEPT = 1000
 
@@ -284,6 +309,8 @@ export let reserved = async <T extends { dollars: number }>(
     now = new Date(),
     likely,
     until,
+    label,
+    run,
   }: Paying = {},
 ): Promise<
   {
@@ -350,6 +377,8 @@ export let reserved = async <T extends { dollars: number }>(
               ...visitor ? { visitor: true } : {},
               ...own ? { own: true } : {},
               ...person ? { person } : {},
+              ...label ? { label } : {},
+              ...run ? { run } : {},
               ...until
                 ? {
                   likely: Math.min(likely ?? value!.dollars, value!.dollars),

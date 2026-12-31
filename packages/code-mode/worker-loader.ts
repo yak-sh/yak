@@ -19,6 +19,9 @@ export type ScriptHold = {
   /** end it unmeasured: the run was cut off, and one still queued in its REPL
    * has no tail to settle it. A tail that does arrive is still charged. */
   estimate(): Promise<boolean>
+  /** the run is over and no longer counts as running. What it held waits for
+   * its tail, which can arrive well after the result does. */
+  stopped(): Promise<boolean>
 }
 export type ScriptTrace = { readonly cpuTime: number }
 /** Where a script's attempt is recorded: the outlasting object's key, or, with
@@ -205,8 +208,9 @@ async (modules, bridge, signal, running = {}) => {
     report?.(error, { where: 'code mode evaluator' })
     throw error
   } finally {
-    if (hold && (!sent || cut)) {
-      await (sent ? hold.estimate() : hold.release()).catch((error) =>
+    if (hold) {
+      let end = !sent ? hold.release : cut ? hold.estimate : hold.stopped
+      await end().catch((error) =>
         report?.(error, { where: 'release script reservation' })
       )
     }
