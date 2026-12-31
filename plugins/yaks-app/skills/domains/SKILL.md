@@ -59,7 +59,9 @@ the person. They copy nothing and their nameservers stay as they are.
    person all of them, and say whose account it is.
 3. Once they agree, call it with `confirmed: true`. yaks.app writes the records.
    The old site stays up until the new one is ready.
-4. `domain_status(hostname)` says when the domain is live.
+4. `domain_status(hostname)` says when the domain is live. Until then it says
+   "Waiting for you to agree to the records we add", or "Your records are being
+   added. We are finishing up".
 
 Every other record in their DNS stays, their email's included. Releasing the
 domain removes only the records yaks.app added and puts back the ones it
@@ -441,7 +443,8 @@ use the address that received the original letter.
 Email the domain has with another service is never changed. Receiving is refused
 at a name whose email already goes elsewhere.
 
-On a domain whose nameservers are ours, or one bought on yaks.app, turning one
+On a domain whose nameservers are ours, one bought on yaks.app, or one set up in
+the person's Porkbun account once they have agreed to its records, turning one
 on writes its records and turning it off removes them. Anywhere else
 `domain_mail` lists only the records that choice needs, for the person to add.
 If they are still being prepared, `domain_status` lists them when they're ready
@@ -468,9 +471,12 @@ takes one there. A domain bought on yaks.app has no step, since its records are
 written for the buyer, and neither does a name under one, whose DNS yaks.app
 holds.
 
-On Domains, **Use a domain you own** is one field. What the person types arrives
-in your conversation as a request to set up the domain. For a customer domain,
-answer with the `domain_attach` records path.
+On Domains, **Use a domain you own** has a field for a domain's name and, once a
+Porkbun account is connected, a list of the domains in it. What the person types
+or picks arrives in your conversation as a request to set up the domain. For a
+customer domain at Porkbun, answer with `domain_connect`
+([A domain at Porkbun](#a-domain-at-porkbun)). For any other, answer with the
+`domain_attach` records path.
 
 ## Adding the records at their DNS provider
 
