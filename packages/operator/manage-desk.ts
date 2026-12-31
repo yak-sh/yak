@@ -73,10 +73,23 @@ export let spaceDesk = <E extends ManageEnv>(
     }
     // Everything a page shows, asked at once: nothing here waits on anything but
     // the apps it says something about.
-    let appSpace = view == 'connections' ? walkTo(space.slug, space.eid) : space
-    let shelved = dir.apps(appSpace).then((apps) =>
-      shelf(apps.filter((app) => app.space == space.eid), who)
-    )
+    // Connections names no app in the trash, so it reads the live ones, by the
+    // walk its rows ask them by, and how many there are in all: a trash only
+    // grows, and read whole on each view it held the directory past a second
+    // (bug 73244693).
+    let shelved = (async () => {
+      if (view != 'connections') {
+        let shelves = shelf(await dir.apps(space), who)
+        return {
+          ...shelves,
+          gone: shelves.here.filter((a) => a.trashed).length,
+        }
+      }
+      let walk = walkTo(space.slug, space.eid)
+      let [apps, held] = await Promise.all([dir.live(walk), dir.appCount(walk)])
+      let ours = apps.filter((app) => app.space == space.eid)
+      return { ...shelf(ours, who), gone: Math.max(0, held - apps.length) }
+    })()
     // The agents the person connected, for the pages that say how to make an
     // app with one: Apps and New app. They are drawn with them only if their
     // row is in hand once everything else is, since a person whose grants are
@@ -89,7 +102,7 @@ export let spaceDesk = <E extends ManageEnv>(
       : undefined
     let [
       deskPage,
-      { here, all, mine },
+      { all, mine, gone },
       drawn,
       [picks, name, panes, platformAdmin, picture],
       operator,
@@ -205,7 +218,7 @@ export let spaceDesk = <E extends ManageEnv>(
       })),
       sift: { q: q.get('q') ?? '', sort: q.get('sort') ?? '' },
       bots: q.has('bots'),
-      binned: here.filter((a) => a.trashed).length +
+      binned: gone +
         hosts.filter((h) => h.trashed).length +
         lines.filter((l) => l.trashed).length,
       shops: provider.shops.on(),

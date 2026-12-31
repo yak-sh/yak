@@ -4,7 +4,7 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { type Bundle, mint } from '@yaks/graph'
 import { within } from '@yaks/workerd/defects'
-import { connectionsOf, setup } from './desk_fixture_test.ts'
+import { connectionsOf, liveApp, setup } from './desk_fixture_test.ts'
 
 test(
   'the page tells a key being saved from one that could not be',
@@ -83,4 +83,33 @@ test('an unfinished connection shows only where something says what it is for, o
   assertEquals((await s.shown()).list.map((c) => c.eid), [wanted])
   let opened = await connectionsOf(s.p.env, s.space, s.person, { open: left })
   assertEquals(opened.list.map((c) => c.eid).sort(), [left, wanted].sort())
+})
+
+test('an app in the trash is named by the connection it still uses, and offered none', async () => {
+  let s = await setup()
+  await s.post({
+    do: 'add',
+    integration: 'Weather',
+    hosts: 'api.weather.test',
+    key: 'kept',
+  })
+  let app = await liveApp(s)
+  let [{ eid }] = (await s.shown()).list
+  await s.at.apply([{
+    entity: { eid: mint() },
+    edge: { from: app.eid, to: eid },
+    uses: { binding: 'WEATHER' },
+  }] as Bundle[])
+  let using = async () => {
+    let [one] = (await s.shown()).list
+    return [one.apps.map((a) => [a.title, a.slug]), one.available]
+  }
+  assertEquals(await using(), [[['Notes', 'notes']], []])
+  await s.at.apply([{
+    entity: { eid: app.eid },
+    app: { slug: null },
+    former: { slug: 'notes' },
+    trashed: {},
+  }] as Bundle[])
+  assertEquals(await using(), [[['Notes', 'notes']], []])
 })

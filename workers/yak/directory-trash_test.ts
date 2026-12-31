@@ -27,6 +27,7 @@ let space = async (trashed: number) => {
         ...row,
         policy: { revision: 0 },
       })),
+    count: async (q) => Number((await g.rows(q))[0].n),
     apply: () => Promise.resolve([]),
   })
   let stamp = (n: number) => ({ at: at(n), by: SPACE })
@@ -60,6 +61,9 @@ let space = async (trashed: number) => {
   return {
     provenance: () => cost(() => dir.provenance(walk)),
     work: () => cost(() => dir.agentWork(walk, 'Op')),
+    // What the Connections page asks of the space's apps
+    // (@yaks/operator/manage-desk).
+    desk: () => cost(() => Promise.all([dir.live(walk), dir.appCount(walk)])),
   }
 }
 
@@ -83,4 +87,16 @@ test("a space's provenance and agents' work read its live apps", async () => {
     work.map((r) => `${r.app}@${r.version}`),
     LIVE.toReversed().flatMap((app) => [`${app}@2`, `${app}@1`]),
   )
+})
+
+test("a space's Connections page reads its live apps and counts the rest", async () => {
+  let some = await space(100), kept = await space(400)
+  let a = await some.desk(), b = await kept.desk()
+  let [live, held] = b.got
+  equal(live.map((app) => app.eid).sort(), LIVE)
+  equal(held, 403)
+  // Reading the trash whole cost about 90 steps for each app in it, its
+  // components among them.
+  let each = (b.steps - a.steps) / 300
+  ok(each < 40, `${a.steps} -> ${b.steps} steps, ${each} a trash`)
 })

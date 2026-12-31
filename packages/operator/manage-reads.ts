@@ -317,6 +317,7 @@ export let manageReads = <E>(host: ManageReadsHost<E>): ManageReads<E> => {
     }
     if (view != 'connections') return []
     return [
+      dir.appCount(walk),
       // The outside services holding a grant from the person, shown only on
       // their own space, asked before the page knows whether it is.
       host.services(at.env, person, dir),

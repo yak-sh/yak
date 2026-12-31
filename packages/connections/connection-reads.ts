@@ -57,6 +57,7 @@ export type Directory = Pick<
   | 'findApp'
   | 'home'
   | 'known'
+  | 'live'
   | 'nameAt'
   | 'narrowedTo'
   | 'owners'

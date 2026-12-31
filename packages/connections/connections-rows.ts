@@ -229,11 +229,13 @@ export let chatRows = (
   owner: string | Path,
 ): ReturnType<typeof chatConnections> => chatConnections(readOn(dir), owner)
 
-// The space's apps, connections and the links out of its apps, by its eid
-// or the walk to it.
+// The space's live apps, its connections and the links out of its apps, by its
+// eid or the walk to it. A space's trash only grows, and reading it whole for
+// each view of the page kept the directory busy past a second (bug 73244693):
+// an app in it is read only where a link names it (`away`).
 let ownedBy = (dir: Directory, owner: string | Path) =>
   Promise.all([
-    dir.apps(typeof owner == 'string' ? { eid: owner } : owner),
+    dir.live(typeof owner == 'string' ? { eid: owner } : owner),
     list(readOn(dir), owner),
     dir.read(
       typeof owner == 'string'
@@ -485,12 +487,13 @@ export let connectionRows = <
         ? ahead
         : await ownedBy(dir, here.eid)
     let roster = apps.filter((app) => app.space == here.eid)
-    let ours = new Set(roster.map((app) => app.eid))
-    let loansRead = optional('borrowed connections', () =>
-      borrowed(
-        read,
-        out.filter((l) => ours.has(String(comp(l, 'edge').from))),
-      ).then((loans) => reached('connections_loans', loans)))
+    let loansRead = optional(
+      'borrowed connections',
+      () =>
+        borrowed(read, out).then((loans) =>
+          reached('connections_loans', loans)
+        ),
+    )
     let recoveryRead = optional(
       'recovery keys',
       async () => {
@@ -503,7 +506,7 @@ export let connectionRows = <
       },
     )
     // The live apps of this space, which a connection of its own may be given.
-    let available = roster.filter((app) => !app.trashed)
+    let available = roster
       .map((app) => ({ app: app.eid, title: app.title || app.slug }))
     let listed = new Set(listing.map((b) => b.entity.eid))
     let standIns = Object.fromEntries(built.flatMap((i) => {
@@ -629,18 +632,27 @@ export let connectionRows = <
     )
     let loans = await loansRead ?? []
     let links = all.filter((b) => b[USES])
-    // Each app's space and name: this space's from its roster, and an app
-    // elsewhere borrowing from it, or lending to it, from the directory.
+    let chosen = gmailMailboxOf(
+      boxes.find((b) => gmailMailboxOf(b)?.space == here.eid),
+    )
+    // Each app's space and name: this space's live ones from its roster, and
+    // from the directory one in its trash that a link or the mailbox names, or
+    // one elsewhere borrowing from it or lending to it.
     let named = new Map(
       roster.map((app) => [app.eid, app.title || app.slug]),
     )
     let owners: Record<string, string> = Object.fromEntries(
       roster.map((app) => [app.eid, here.eid]),
     )
+    // The address of each app of this space, which a trashed one left.
+    let slugs = new Map(roster.map((app) => [app.eid, app.slug]))
     let away = [
       ...new Set(
-        [...links, ...loans.filter((b) => b[USES])]
-          .map((l) => String(comp(l, 'edge').from))
+        [
+          ...[...links, ...loans.filter((b) => b[USES])]
+            .map((l) => String(comp(l, 'edge').from)),
+          ...chosen?.app ? [chosen.app] : [],
+        ]
           .filter((app) => !named.has(app)),
       ),
     ]
@@ -649,18 +661,17 @@ export let connectionRows = <
     let box = machineOf(here)
     if (away.length || box) {
       let [apps, boxes] = await Promise.all([
-        away.length ? read(line`.entity.eid=${away}&.app&?doc`) : [],
+        away.length ? read(line`.entity.eid=${away}&.app&?doc&?former`) : [],
         read(
           line`.entity.eid=${[...away, ...box ? [box] : []]}&.${MACHINE_LINK}`,
         ),
       ])
       for (let b of boxes) machines.add(b.entity.eid)
       for (let b of apps) {
-        named.set(
-          b.entity.eid,
-          String(comp(b, 'doc').title || comp(b, 'app').slug),
-        )
+        let slug = String(comp(b, 'app').slug ?? comp(b, 'former').slug ?? '')
+        named.set(b.entity.eid, String(comp(b, 'doc').title || slug))
         owners[b.entity.eid] = String(comp(b, 'app').space)
+        if (owners[b.entity.eid] == here.eid) slugs.set(b.entity.eid, slug)
       }
     }
     let linkable = box && machines.has(box)
@@ -677,7 +688,7 @@ export let connectionRows = <
       return {
         app,
         title: named.get(app) ?? 'another app',
-        slug: roster.find((one) => one.eid == app)?.slug ?? '',
+        slug: slugs.get(app) ?? '',
         binding: String(u.binding ?? ''),
         direct: u.direct == true,
         anyone: visitorsAllowed(visitorPolicy(i), u.anyone),
@@ -692,9 +703,6 @@ export let connectionRows = <
           : names.get(owners[app]) ?? 'another space',
       }
     }
-    let chosen = gmailMailboxOf(
-      boxes.find((b) => gmailMailboxOf(b)?.space == here.eid),
-    )
     let shown = await Promise.all(
       all.filter((b) => b[CONNECTION] && !left.has(b.entity.eid)).map(async (
         b,
@@ -814,7 +822,7 @@ export let connectionRows = <
       : undefined
     reached('connections_asked', asked)
     let updates = bindings.flatMap((b) => {
-      let app = roster.find((a) => !a.trashed && b.entity.eid == a.eid)
+      let app = roster.find((a) => b.entity.eid == a.eid)
       return app && b.connection_binding
         ? [bindingProgress(
           app.title || app.slug,

@@ -2663,6 +2663,15 @@ export let directoryRows = (rows: {
       return (await query(line`.app.space=${eids}&${sub(LIVE)}&${sub(ABOUT)}`))
         .map(appOf)
     },
+    // How many apps a space has, those in its trash among them, counted where
+    // they are kept: a page that says how many are in the trash takes the live
+    // ones it read from this, and reads none of the trash.
+    appCount: (space: Pick<Space, 'eid'> | { path: Built }): Promise<number> =>
+      self.count(
+        line`.app.space${
+          sub('path' in space ? space.path : line`=${space.eid}`)
+        }`,
+      ),
     // The space that pays as this customer of the payment provider
     // (billing.ts). It is how a
     // subscription event is attributed when its metadata does not say — a

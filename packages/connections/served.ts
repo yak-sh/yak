@@ -204,6 +204,7 @@ export let servedPage = (
     known: none,
     narrowedTo: none,
     apps: () => Promise.resolve([]),
+    live: () => Promise.resolve([]),
     appAt: none,
     findApp: none,
     home: none,

@@ -402,6 +402,11 @@ export type Directory = {
       path: Built
     },
   ) => Promise<App[]>
+  appCount: (
+    space: Pick<Space, 'eid'> | {
+      path: Built
+    },
+  ) => Promise<number>
   payer: (customer: string) => Promise<Space | null>
   seller: (via: string, account: string) => Promise<Space | null>
   at: (eid: string) => Promise<Space | null>
