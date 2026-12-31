@@ -516,7 +516,9 @@ export let wire = (opts: WireOpts): Wire => {
         return overdue(down)
       }
       if (down !== outage || closed) return
-      if (http !== undefined) return judged(outage, asked, http)
+      if (http !== undefined && outage.opened === undefined) {
+        return judged(outage, asked, http)
+      }
       // A socket that reopened only just now has had no time to be answered:
       // it gets `quiet` from its opening to resume before the outage is said.
       let since = outage.opened === undefined ? quiet : asked - outage.opened
@@ -529,30 +531,24 @@ export let wire = (opts: WireOpts): Wire => {
     })
 
   // The server answers over HTTP, so the socket is judged by an attempt made
-  // on a network that reaches it. An attempt that hung on its handshake says
-  // nothing of the server: the network this machine had then may have lost
-  // it, and the backoff grown on such attempts can hold the next one off for
-  // most of `most`, so a laptop whose network comes back late in an outage
-  // would be said dropped just before its next attempt opened. So when the
-  // last attempt hung and was made before the server was asked, it is given
-  // up, the backoff starts again, and a fresh attempt is made at once; the
-  // outage has `quiet` more to resume before it is said. Attempts that were
-  // closed are the server's answer, and are said as they stand.
+  // since it was asked. An earlier one says nothing of the server as it is
+  // now: one that hung may belong to a network this machine has left, and one
+  // that was refused may have met a server still starting. The backoff grown
+  // on such attempts can hold the next one off for most of `most`. So an
+  // earlier attempt is given up, the backoff starts again, and a fresh attempt
+  // is made at once; the outage has `quiet` more to resume before it is said.
   let judged = (outage: Outage, asked: number, http: string) => {
     let last = outage.recent?.at(-1)
-    let hung = last !== undefined && last.opened === undefined &&
-      (last.ended === undefined || last.ended == 'handshake timed out')
-    if (outage.opened !== undefined || !hung || last!.at >= asked) {
-      return dropped(outage, http)
+    if (!last || last.at < asked) {
+      let s = socket
+      socket = null
+      if (last && !last.ended) last.ended = 'given up for a fresh attempt'
+      s?.close()
+      turn++
+      retrying = false
+      wait = first
+      open()
     }
-    let s = socket
-    socket = null
-    if (s && !last!.ended) last!.ended = 'given up for a fresh attempt'
-    s?.close()
-    turn++
-    retrying = false
-    wait = first
-    open()
     within(quiet, () => down === outage && !closed, () => dropped(outage, http))
   }
 

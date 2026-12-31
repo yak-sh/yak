@@ -639,6 +639,13 @@ let drops = (attempt?: (address: string) => void) => {
       await pass(ms)
       cut = false
     },
+    // The server is not running: sockets and HTTP are both refused.
+    down: async (ms) => {
+      away = cut = true
+      fail()
+      await pass(ms)
+      away = cut = false
+    },
     back: async () => {
       while (last().client.readyState != 0) await fire()
       last().server.emit('open')
@@ -705,6 +712,10 @@ for (
     // The network comes back late in the outage, its hung handshake lost:
     // a fresh attempt opens before the outage is said.
     ['drop:1006 cut:28000 pass:3000 back answer', 0],
+    // The server starts after an attempt it refused, with the next one a long
+    // backoff away: a fresh attempt opens before the outage is said.
+    ['drop:1006 down:50000 pass:10500 back answer', 0],
+    ['drop:1006 down:50000 away:120000', 1], // it answers HTTP, never a socket
     // A socket that reopens just before `most` has `quiet` to be answered.
     ['drop:1006 back pass:29500 drop:1006 back pass:1000 answer', 0],
     ['drop:1006 back pass:29500 drop:1006 back', 1],
@@ -732,9 +743,9 @@ for (
   let [script, cause] of [
     [
       'drop:1006 away:120000',
-      'it has not reopened: 7 attempts; HTTP probe returned 200; ' +
-      'a4 at 1.8 s: handshake, closed (1006); a5 at 3.8 s: handshake, closed (1006); ' +
-      'a6 at 7.8 s: handshake, closed (1006); a7 at 15.8 s: handshake, closed (1006)',
+      'it has not reopened: 13 attempts; HTTP probe returned 200; ' +
+      'a10 at 31.8 s: handshake, closed (1006); a11 at 32.8 s: handshake, closed (1006); ' +
+      'a12 at 34.8 s: handshake, closed (1006); a13 at 38.8 s: handshake, closed (1006)',
     ],
     [
       'drop:1006 offline pass:60000 online',
@@ -760,7 +771,7 @@ test('a reconnect attempt is named on its address and in its outage', async () =
   let [error] = await drops((address) => {
     let id = new URL(address).searchParams.get('yak_socket')
     if (id) ids.add(id)
-  })('drop:1006 away:30000')
+  })('drop:1006 away:41000')
   assert(error instanceof Dropped)
   let cause = String(error.cause)
   assert(cause.includes([...ids].at(-1)!))

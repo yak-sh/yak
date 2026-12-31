@@ -417,11 +417,11 @@ then the outage's last four reconnect attempts. Each attempt is named
 (`identify`, a random UUID by default) and sends its name as `yak_socket`, so
 the server's trace of that handshake can be found from the report. It reaches
 the server whenever only the socket fails; a server that is away is seen by its
-own reporting. When the server answers over HTTP but the last attempt is still
-hanging on a handshake made before it was asked, that handshake may belong to a
-network this machine has since left: it is given up, the backoff starts again,
-and a fresh attempt gets `quiet` to resume before the outage is said. Attempts
-the server closed are said as they stand.
+own reporting. When the server answers over HTTP but the last attempt was made
+before it was asked, that attempt says nothing of the server as it is now: it
+may have hung on a network this machine has since left, or been refused by a
+server still starting. The backoff starts again, and a fresh attempt gets
+`quiet` to resume before the outage is said.
 
 A connection can die without closing: a laptop that sleeps or loses its network
 leaves a socket that reads as open and never hears another word. Every open
