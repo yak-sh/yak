@@ -1,0 +1,106 @@
+import { equal, test } from '@yaks/testing'
+import { type Apple, type Part, sending, signingFor } from './testflight.ts'
+
+// App Store Connect holding `rows` by collection: a POST is kept and answered.
+let store = (rows: Record<string, unknown[]>) => {
+  let wrote: string[] = []
+  let apple = ((method: string, path: string, data?: { type: string }) => {
+    let name = path.split('?')[0].split('/').at(-1)!
+    if (method == 'GET') return Promise.resolve(rows[name] ?? [])
+    wrote.push(`${method} ${path}`)
+    if (method == 'PATCH') return Promise.resolve(data)
+    let made = {
+      id: `new-${name}`,
+      ...data,
+      attributes: {
+        ...(data as unknown as { attributes: object }).attributes,
+        ...name == 'certificates' ? { certificateContent: 'cert' } : {},
+        ...name == 'profiles'
+          ? {
+            profileContent: 'profile',
+            profileState: 'ACTIVE',
+            expirationDate: '2999-01-01',
+          }
+          : {},
+        ...name == 'certificates' ? { expirationDate: '2999-01-01' } : {},
+        ...name == 'buildUploadFiles' ? { uploadOperations: PARTS } : {},
+      },
+    }
+    ;(rows[name] ??= []).push(made)
+    return Promise.resolve(made)
+  }) as unknown as Apple
+  return { apple, wrote }
+}
+let PARTS: Part[] = [
+  { method: 'PUT', url: 'https://up.example/1', offset: 0, length: 6 },
+  { method: 'PUT', url: 'https://up.example/2', offset: 6, length: 4 },
+]
+let asked = {
+  bundle: 'app.yaks',
+  name: 'yaks.app',
+  key: (c: string) => c == 'cert',
+  csr: () => Promise.resolve('csr'),
+}
+
+test('signing files are made once, then reused', async () => {
+  let s = store({
+    // Another app's identifier, and a certificate for a key kept elsewhere.
+    bundleIds: [{ id: 'b0', attributes: { identifier: 'app.yaks.checks' } }],
+    certificates: [{
+      id: 'c0',
+      attributes: {
+        certificateType: 'DISTRIBUTION',
+        expirationDate: '2999-01-01',
+        certificateContent: 'theirs',
+      },
+    }],
+  })
+  let first = await signingFor(s.apple, asked)
+  equal(first, { certificate: 'cert', profile: 'profile' })
+  equal(s.wrote, [
+    'POST /bundleIds',
+    'POST /bundleIdCapabilities',
+    'POST /certificates',
+    'POST /profiles',
+  ])
+  equal(await signingFor(s.apple, asked), first)
+  equal(s.wrote.length, 4)
+})
+
+let build = { app: 'a', version: '0.1.0', number: '2', size: 10 }
+
+test('a build goes up in the parts Apple names, then is committed', async () => {
+  let s = store({})
+  let put: number[] = []
+  equal(
+    await sending(s.apple, {
+      ...build,
+      put: (p) => (put.push(p.offset), Promise.resolve()),
+    }),
+    'new-buildUploads',
+  )
+  equal(put, [0, 6])
+  equal(s.wrote.at(-1), 'PATCH /buildUploadFiles/new-buildUploadFiles')
+})
+
+test('a build Apple took is not sent again, and one that failed is', async () => {
+  let held = (state: string) =>
+    store({
+      buildUploads: [{
+        id: 'u',
+        attributes: {
+          cfBundleVersion: '2',
+          cfBundleShortVersionString: '0.1.0',
+          state: { state },
+        },
+      }],
+    })
+  let put = () => Promise.resolve()
+  let took = held('COMPLETE')
+  equal(await sending(took.apple, { ...build, put }), undefined)
+  equal(took.wrote, [])
+  equal(
+    await sending(held('FAILED').apple, { ...build, put }),
+    'new-buildUploads',
+  )
+})
