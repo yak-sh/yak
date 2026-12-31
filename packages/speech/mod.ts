@@ -61,8 +61,6 @@ export type Voice = {
   /** how it sounds, in words we wrote: what an audio model said of it,
    * hearing its sample */
   sounds?: string
-  /** what a person said of it after hearing it, and who */
-  heard?: { said: string; by: string }
   sample?: string
   custom?: true
 }

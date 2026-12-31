@@ -82,13 +82,11 @@ let choices = (
     offers.map((o) => choice(name, o, o.id == picked)),
   )
 
-// What a voice is like: its provider's words, then how it sounds in our words,
-// then what someone said of it after hearing it.
+// What a voice is like: its provider's words, then how it sounds in our words.
 let described = (v: Offered) =>
   [
     v.about,
     v.sounds && `Sounds ${v.sounds}`,
-    v.heard && `${v.heard.by} heard it as ${v.heard.said}`,
   ].filter(Boolean).join('. ')
 
 // A voice's row: its choice beside a button that plays its sample.

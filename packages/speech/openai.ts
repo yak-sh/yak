@@ -32,20 +32,20 @@ import { base64, unbase64, wav } from './audio.ts'
 // best quality, and that they are optimized for English: `sounds` is what
 // gpt-realtime-2.1 said of each, hearing it say the sample line beside the
 // others (2026-12-18), leaving out the presentation where its listens
-// disagreed. `heard` is a person's word after hearing one.
+// disagreed.
 // https://developers.openai.com/api/docs/guides/text-to-speech#voice-options
 let VOICES: Voice[] = [
   {
     id: 'cedar',
     name: 'Cedar',
-    about: 'Recommended by OpenAI for the best quality',
+    about: '',
     language: 'en',
     sounds: 'masculine, low, gravelly, steady',
   },
   {
     id: 'marin',
     name: 'Marin',
-    about: 'GPT-Live’s default, recommended by OpenAI for the best quality',
+    about: '',
     language: 'en',
     sounds: 'feminine, medium, smooth, measured, reassuring',
   },
@@ -76,10 +76,6 @@ let VOICES: Voice[] = [
     about: '',
     language: 'en',
     sounds: 'feminine, bright, crisp, upbeat',
-    heard: {
-      said: 'more clear and straightforward than Marin, not really friendly',
-      by: 'Matt Yoder',
-    },
   },
   {
     id: 'echo',
