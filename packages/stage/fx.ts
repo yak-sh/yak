@@ -28,6 +28,8 @@ export type Emission = {
   fall?: number
   halo?: boolean
   flame?: boolean
+  /** a velocity every bit of the burst shares, over its own scatter */
+  push?: THREE.Vector3
 }
 
 export type Bits = {
@@ -38,6 +40,8 @@ export type Bits = {
     options?: Emission,
   ) => void
   tick: (dt: number, camera?: THREE.Camera) => void
+  /** drop every bit now in the air */
+  clear: () => void
 }
 
 /** A pool of little cubes: `lit` ones are shaded like the world, the others
@@ -102,6 +106,7 @@ export let bits = (scene: THREE.Scene, lit: boolean, most = 500): Bits => {
   let s = new THREE.Vector3()
   let spin = new THREE.Euler()
   let tint = new THREE.Color()
+  let none = new THREE.Vector3()
   return {
     /** `n` bits from `at`, flung up to `speed` metres a second */
     emit: (
@@ -133,7 +138,7 @@ export let bits = (scene: THREE.Scene, lit: boolean, most = 500): Bits => {
             (o.up ?? 3) *
               (flame ? 0.8 + Math.random() * 0.6 : 0.5 + Math.random()),
             Math.sin(a) * sp * (flame ? 0.15 : 1),
-          ),
+          ).add(o.push ?? none),
           born: performance.now(),
           life: (o.life ?? 0.7) * (0.7 + Math.random() * 0.6),
           size: (o.size ?? 0.12) * (0.7 + Math.random() * 0.6),
@@ -147,6 +152,12 @@ export let bits = (scene: THREE.Scene, lit: boolean, most = 500): Bits => {
           flame,
         })
       }
+    },
+    clear: () => {
+      live = []
+      mesh.count = 0
+      if (flames) flames.count = 0
+      if (halos) halos.count = 0
     },
     tick: (dt: number, camera?: THREE.Camera) => {
       let t = performance.now()

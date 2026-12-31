@@ -12,6 +12,7 @@
     "./render": "./render.ts",
     "./halo": "./halo.ts",
     "./flames": "./flames.ts",
+    "./flares": "./flares.ts",
     "./instances": "./instances.ts",
     "./ears": "./ears.ts",
     "./bus": "./bus.ts",
@@ -50,6 +51,9 @@
       "browser"
     ],
     "./flames": [
+      "browser"
+    ],
+    "./flares": [
       "browser"
     ],
     "./instances": [

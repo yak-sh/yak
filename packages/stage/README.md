@@ -15,19 +15,19 @@ point. A **voice** is one sound: how long, how loud, and how to play it. The
 **ears** (`Ear`) are where a sound is heard from, and a **bus** is one volume
 control.
 
-| Export                         | What it offers                                                |
-| ------------------------------ | ------------------------------------------------------------- |
-| `@yaks/stage`                  | `render`, `pace`, `cam` and `aim` together                    |
-| `/pace`                        | `pace`, `frameLoop`, `pageLoop`                               |
-| `/render`                      | `renderer`, `keepUp`, `quality`, `frameLoop`, `paintPortrait` |
-| `/scene`                       | `followScene`                                                 |
-| `/sky`                         | an open sky over a scene                                      |
-| `/cam`                         | the orbit camera                                              |
-| `/aim`                         | rays against a heightfield and spheres                        |
-| `/instances`                   | repeated geometry                                             |
-| `/fx` `/air` `/halo` `/flames` | particles, labels, weather, glow and fire                     |
-| `/ears` `/sound`               | positional sound                                              |
-| `/samples` `/bus`              | recorded clips and volume                                     |
+| Export                                   | What it offers                                                |
+| ---------------------------------------- | ------------------------------------------------------------- |
+| `@yaks/stage`                            | `render`, `pace`, `cam` and `aim` together                    |
+| `/pace`                                  | `pace`, `frameLoop`, `pageLoop`                               |
+| `/render`                                | `renderer`, `keepUp`, `quality`, `frameLoop`, `paintPortrait` |
+| `/scene`                                 | `followScene`                                                 |
+| `/sky`                                   | an open sky over a scene                                      |
+| `/cam`                                   | the orbit camera                                              |
+| `/aim`                                   | rays against a heightfield and spheres                        |
+| `/instances`                             | repeated geometry                                             |
+| `/fx` `/air` `/halo` `/flames` `/flares` | particles, labels, weather, glow, fire and brief light        |
+| `/ears` `/sound`                         | positional sound                                              |
+| `/samples` `/bus`                        | recorded clips and volume                                     |
 
 ## Frames
 
@@ -289,6 +289,31 @@ let weather = airOf(scene, {
 })
 weather.tick(here, 0.1, 'snow')
 equal(halo(), halo()) // one shared texture
+```
+
+`flares(scene, lamps)`, from `/flares`, lights what is around a spell or a blow
+for a moment. Its lamps stay in the scene unlit, so make it with the scene and
+no flare compiles a shader later. The brightest flares get the lamps.
+
+```ts
+import { flares } from '@yaks/stage/flares'
+import { equal } from '@yaks/testing'
+import * as THREE from 'three'
+
+let scene = new THREE.Scene()
+let spells = flares(scene, 1)
+spells.light({
+  at: new THREE.Vector3(0, 1, 0),
+  color: 0xff8a32,
+  radius: 4,
+  power: 10,
+  life: 0.4,
+})
+spells.tick(0.05)
+let lamp = scene.children[0] as THREE.PointLight
+equal(lamp.intensity, 10)
+spells.tick(0.4)
+equal(lamp.intensity, 0)
 ```
 
 `overlay(layer, camera, under?)`, from `/fx`, is the labels in the page's DOM
