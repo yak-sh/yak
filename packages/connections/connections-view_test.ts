@@ -552,3 +552,40 @@ test('a built service’s catalog link opens its saved connection by name, with 
   equal(body.querySelector('[value=mcp-add], [value=signin]'), null)
   equal(group('Available connections'), undefined)
 })
+
+test('a request nobody gave a reason for says so and links to the Operator, and unknown access has no row', () => {
+  let one = { ...shown('weather', 'unheld'), keyed: false }
+  let app = {
+    app: 'n',
+    title: 'Notes',
+    slug: 'notes',
+    binding: 'WEATHER',
+    direct: false,
+    anyone: false,
+    each: false,
+    calls: 0,
+    cap: null,
+    lends: null,
+    borrower: null,
+  }
+  let body = (why?: { does: string }) =>
+    page(
+      undefined,
+      connections({
+        open: 'c-weather',
+        list: [{ ...one, apps: [{ ...app, ...why ? { why } : {} }] }],
+      }),
+    ).querySelector('[data-connection=c-weather]')!
+  let bare = body()
+  equal(bare.textContent!.includes('The agent did not say why.'), true)
+  equal(
+    bare.querySelector('a[href*="say="]')?.getAttribute('href')?.endsWith(
+      `/operator?say=${encodeURIComponent('Why does Notes need weather?')}`,
+    ),
+    true,
+  )
+  equal(bare.textContent!.includes('What it can do'), false)
+  let told = body({ does: 'Shows the forecast.' }).textContent!
+  equal(told.includes('What forShows the forecast.'), true)
+  equal(told.includes('did not say why'), false)
+})

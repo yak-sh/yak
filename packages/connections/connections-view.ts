@@ -57,7 +57,7 @@ import {
 } from '@yaks/ux/context-menu'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { FRIENDS_ACCESS } from '@yaks/member/app-friend-permissions'
-import { enabling } from '@yaks/platform/routes'
+import { chatPath, enabling } from '@yaks/platform/routes'
 import { count } from '@yaks/text/money'
 import { aiUse, connectionsFull } from '@yaks/platform/plan-words'
 import {
@@ -598,8 +598,25 @@ let limitedTo = (c: Shown): Kids =>
 let askedBy = (a?: Asked): Kids =>
   a ? [`By ${a.by}, `, h(Time, { key: 'at', at: a.at, written: true })] : null
 
+// A request nobody gave a reason for says so, and where to ask: the space's
+// Operator, at `chat`, with the question typed for the person to send.
+let unsaid = (c: Shown, by: string, chat?: string): Kids => [
+  'The agent did not say why.',
+  chat
+    ? [
+      ' ',
+      h('a', {
+        key: 'ask',
+        href: `${chat}?say=${
+          encodeURIComponent(`Why does ${by} need ${c.face.title}?`)
+        }`,
+      }, 'Ask the Operator'),
+    ]
+    : null,
+]
+
 // Why a connection is wanted: each app's own reason, or the Operator's.
-let wantedFor = (c: Shown) => {
+let wantedFor = (c: Shown, chat?: string) => {
   let asks = c.apps.filter((a) => a.borrower == null)
   let all: { by: string; why?: Why; asked: Kids }[] = asks.length
     ? asks.map((a) => ({ by: a.title, why: a.why, asked: askedBy(a.asked) }))
@@ -615,14 +632,14 @@ let wantedFor = (c: Shown) => {
     ...all.map(({ by, why, asked }) =>
       facts(
         ['Wanted by', by],
-        ['What for', why?.does],
+        ['What for', why?.does ?? unsaid(c, by, chat)],
         ['Who connects it', why?.who],
         ['If you skip it', why?.skipped],
         ['Asked', asked],
       )
     ),
     c.keyed || !c.access.length ? null : facts([
-      'It could',
+      'What it can do',
       h('ul', null, c.access.map((a) => h('li', { key: a }, a))),
     ]),
   )
@@ -646,6 +663,7 @@ let connection = (
   actions: Actions,
   menu: string,
   space = 'the space',
+  chat?: string,
 ) => {
   let is = standing(c)
   let { ask } = is
@@ -793,7 +811,7 @@ let connection = (
       sending(mailbox, false),
       sending(unmailbox, false),
       requests,
-      wanted ? wantedFor(c) : null,
+      wanted ? wantedFor(c, chat) : null,
       notice,
       fix,
       section(
@@ -2028,6 +2046,7 @@ export let connectionsView = (
       ofConnection(one),
       menuId(keyOf(one)),
       spaceName,
+      solo(env) ? undefined : chatPath(at.space),
     )
   let serverTile = (s: McpPage['servers'][number]) =>
     card(

@@ -7,6 +7,7 @@
 // graph keeps as the text of a call. A host that lends a caller's reach across
 // their spaces gets the tools that work there too.
 
+import { line } from '@yaks/query'
 import { argsOf, who } from '@yaks/graph/call'
 import { signed } from '@yaks/graph/provenance'
 import type { Vault } from '@yaks/secrets'
@@ -15,7 +16,7 @@ import { CallError } from '@yaks/tools/errors'
 import { loadTools, type Runs } from '@yaks/graph/tools'
 import { type Ctx, list, need } from './connections.ts'
 import { ABOUT, type About } from './integrations.ts'
-import { whyFrom } from './why.ts'
+import { whyFrom, whyOf } from './why.ts'
 import { mintToken } from './minting.ts'
 import { CONNECTION, MINTED } from './identity.ts'
 import { named } from './vocab.ts'
@@ -89,7 +90,12 @@ export let runs = (host: Host = {}, options: Partial<Lent> = {}): Runs => ({
     }, true)
     // Whoever is asked to connect it reads what wants it; a task says that
     // itself, and one already asked for keeps the reason it has.
-    if (asked[0].secret && !why?.does && args.task == null) {
+    let bare = !why?.does && args.task == null
+    let link = bare ? asked.find((b) => b.edge) : undefined
+    let [had] = link
+      ? await graph.read(line`.entity.eid=${link.entity.eid}&*`)
+      : []
+    if (bare && (asked[0].secret || link && !whyOf(had)?.does)) {
       throw new CallError(
         'why',
         'Say in why.does what it is for, as the person asked to connect it ' +

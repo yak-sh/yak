@@ -387,3 +387,24 @@ test('a limit is narrowed at once, and widened only once its owner approved', as
   assertEquals((await s.shown()).list[0].calls, undefined)
   await ask('/keys')
 })
+
+test('an app joining a request already made says why it needs it', async () => {
+  let s = await modeFixture()
+  let ask = (more: Comp) =>
+    s.run(s.person, 'connection_need', {
+      integration: 'Weather',
+      hosts: ['api.weather.test'],
+      ...more,
+    })
+  await ask({ why: { does: 'Shows the forecast.' } })
+  let second = mint()
+  await s.at.apply([{
+    entity: { eid: second },
+    doc: { title: 'Trips' },
+    app: { slug: 'trips', space: s.space.eid, version: 0, store: 'ada/trips' },
+  }])
+  await assertRejects(() => ask({ app: 'trips' }), Error, 'why.does')
+  await ask({ app: 'trips', why: { does: 'Picks a dry day.' } })
+  // One that said why may be asked for again without it.
+  await ask({ binding: 'SKY' })
+})

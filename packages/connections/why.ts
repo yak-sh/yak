@@ -133,7 +133,8 @@ let requested = (
 /**
  * What access connecting asks for, in plain words, one item each. A scope its
  * integration has no words for is not left out in silence: the list says that
- * the service's own page names more.
+ * the service's own page names more. Where none has words, there is nothing to
+ * list.
  *
  * ```ts
  * import { accessOf } from './why.ts'
@@ -151,6 +152,7 @@ let requested = (
  *   'See your events',
  *   'More access, which Cal lists when you sign in',
  * ])
+ * equal(accessOf(cal, ['write']).length, 0)
  * equal(accessOf({ ...cal, token: undefined }, []), [
  *   'An API key, sent only to api.cal.test',
  * ])
@@ -187,10 +189,7 @@ export let accessOf = (
   let words = asks.map((s) => i.scope_labels?.[s] ?? IDENTIFIES[s])
   let known = [...new Set(words.filter((w): w is string => !!w))]
   if (words.every(Boolean) && known.length) return known
-  return [
-    ...known,
-    known.length
-      ? `More access, which ${service} lists when you sign in`
-      : `${service} lists the access when you sign in`,
-  ]
+  return known.length
+    ? [...known, `More access, which ${service} lists when you sign in`]
+    : []
 }

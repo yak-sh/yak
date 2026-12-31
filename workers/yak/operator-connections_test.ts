@@ -156,6 +156,7 @@ test('store_connection_need reuses an owner ask and links the named app with the
     integration,
     app: 'videos',
     fields: [{ name: 'username', label: 'Email' }, fields[1]],
+    why: { does: 'Lists your videos.' },
   })
   let again = await matching()
   assertEquals(again.map((c) => [c.eid, c.apps.map((a) => a.slug)]), [
