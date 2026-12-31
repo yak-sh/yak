@@ -33,8 +33,12 @@ export let appConnectionsOf = <C extends ConnectionsCtx>(
   ctx: C,
 ) => Required<Pick<Turn, 'ours' | 'named' | 'connections'>> =>
 (ctx) => ({
-  ours: async (connection, app, anyone) => {
-    let at = await host.inApp({ ...ctx }, { app })
+  ours: async (connection, app, anyone, space) => {
+    // An app's name can stand in several of their spaces.
+    let at = await host.inApp(
+      { ...ctx },
+      { app, ...space == null ? {} : { space } },
+    )
     return host.outsiders(ctx.env, at.space, connection, at.app.eid, anyone)
   },
   named: async (args) => {

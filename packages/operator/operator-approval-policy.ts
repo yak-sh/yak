@@ -54,6 +54,7 @@ export type Turn = {
     connection: string,
     app: string,
     anyone?: boolean,
+    space?: string,
   ) => Promise<string[] | null>
   /** how the person knows the app and the connection a connection_attach
    * names: the app's title, the connection's service and the account it
@@ -278,7 +279,12 @@ export let ESCALATING: Record<
   // never a slug or an id, with why the app wants it.
   connection_attach: async (a, { ours, named }) => {
     let anyone = typeof a.anyone == 'boolean' ? a.anyone : undefined
-    let outside = await ours?.(String(a.connection), String(a.app), anyone) ??
+    let outside = await ours?.(
+      String(a.connection),
+      String(a.app),
+      anyone,
+      a.space == null ? undefined : String(a.space),
+    ) ??
       (anyone ? ['anyone who opens the app'] : null)
     let n = await named?.(a)
     let app = n?.app ?? String(a.app)

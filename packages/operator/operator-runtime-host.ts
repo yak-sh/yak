@@ -162,6 +162,7 @@ type ApprovalTurn = {
     connection: string,
     app: string,
     anyone?: boolean,
+    space?: string,
   ) => Promise<string[] | null>
   named?: (
     args: Record<string, unknown>,

@@ -37,7 +37,15 @@ test('an app access another assistant asks for is filed for the owner to approve
   let [own] = (await k.dir.seats(ada.person)).filter((s) => s.own)
   let { slug } = own.space
   let agent = connector(k, ada.cookie)
-  await agent.tool('app_new', { space: slug, slug: 'notes', title: 'Notes' })
+  // Another space of theirs has an app of the same name.
+  let other = `${slug}-two`
+  await k.dir.stamp({
+    entities: [{ entity: { eid: own.space.eid }, plan: { tier: 'plus' } }],
+  })
+  await agent.tool('space_new', { slug: other, title: 'Two' })
+  for (let space of [slug, other]) {
+    await agent.tool('app_new', { space, slug: 'notes', title: 'Notes' })
+  }
   let form = new FormData()
   for (
     let [name, value] of Object.entries({
