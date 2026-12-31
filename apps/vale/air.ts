@@ -219,7 +219,8 @@ let dry = new Set([
   'ashfield',
   'scorch',
 ])
-let climate = (lv?: Level) => {
+type Climate = 'cold' | 'dry' | 'wet' | 'temperate'
+let climate = (lv?: Level): Climate => {
   let wild = lv?.wild ?? '', air = lv?.look?.air
   return air == 'snow' || air == 'blizzard' || cold.has(wild)
     ? 'cold'
@@ -248,9 +249,9 @@ let shower = (seconds: number, x: number, z: number) => {
     b,
   )
 }
-let intensity = (front: number, c: ReturnType<typeof climate>) =>
+let intensity = (front: number, c: Climate) =>
   smooth(c == 'wet' ? 0.46 : c == 'dry' ? 0.58 : 0.52, 0.83, front)
-let kindOf = (c: ReturnType<typeof climate>, winter: boolean): WeatherKind =>
+let kindOf = (c: Climate, winter: boolean): WeatherKind =>
   c == 'dry'
     ? 'dust'
     : c == 'cold' || c == 'temperate' && winter
