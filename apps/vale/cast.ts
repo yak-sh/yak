@@ -12,7 +12,6 @@
 // A figure is made when someone arrives and dropped when they go; each frame
 // moves it to where the frame says it is, smoothing what arrives in steps (a
 // peer's position comes when their page sends it, not on this page's beat).
-import { shotSource } from './combat.ts'
 import { floorAt } from '@yaks/voxel/walker'
 import { footing } from './sim.ts'
 import { shotSource } from './combat.ts'
