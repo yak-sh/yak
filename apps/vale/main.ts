@@ -31,7 +31,7 @@ import { pendingSpawns } from './spawn.ts'
 import { aim, bearing, type Cam, depth, moveLook, steer } from '@yaks/stage/cam'
 import { cast } from './cast.ts'
 import { groundRay, pickRay } from '@yaks/stage/aim'
-import { chatbox } from './chatbox.ts'
+import type { chatbox } from './chatbox.ts'
 import { companion } from './companion.ts'
 import { companionView } from './companion-view.ts'
 import { type Act, dealbox } from './dealbox.ts'
@@ -305,7 +305,7 @@ let helper = companion(net)
 let typing = false
 // The keyboard is someone else's while a name or a line is written, or while
 // someone is talked to.
-let elsewhere = () => typing || h.talking || chat.typing
+let elsewhere = () => typing || h.talking || !!chat?.typing
 let uiState = pageState(undefined, opening.client)
 let controlId = derivedEid(`Controls|${uiState.owner}`)
 let hands = listen(canvas, glass, elsewhere, {
@@ -350,16 +350,41 @@ if (fine) {
   })
 }
 let marks = overlay(h.layer, camera, h.under)
-let chat = chatbox(
-  glass,
-  h.orbs.chat,
-  net,
-  marks,
-  folk,
-  (cmd, submit) => net.command(cmd.name, cmd.args, submit),
-)
+let chat: ReturnType<typeof chatbox> | undefined
+let chatMe: Me | undefined
+let chatLoading: Promise<ReturnType<typeof chatbox> | undefined> | undefined
+let chatClosed = false
+let chatTriggers = new AbortController()
+let loadChat = () => chatLoading ??= import('./chatbox.ts').then(({ chatbox }) => {
+  if (chatClosed) return
+  chat = chatbox(glass, h.orbs.chat, net, marks, folk,
+    (cmd, submit) => net.command(cmd.name, cmd.args, submit))
+  chatTriggers.abort()
+  if (chatMe) chat.me(chatMe)
+  return chat
+}).catch((error) => {
+  chatLoading = undefined
+  reportError(error)
+  return undefined
+})
+let converse = (slash = false) => {
+  if (chat) chat.converse(slash)
+  else void loadChat().then((box) => box?.converse(slash))
+}
+h.orbs.chat.button.addEventListener('click', () => converse(), { signal: chatTriggers.signal })
+addEventListener('keydown', (e) => {
+  if (glass.hidden || (e.key != 'Enter' && e.key != '/')) return
+  if (e.target instanceof HTMLElement && (e.target.isContentEditable ||
+    ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName))) return
+  if (e.key == '/' && (e.altKey || e.ctrlKey || e.metaKey)) return
+  e.preventDefault()
+  converse(e.key == '/')
+}, { signal: chatTriggers.signal })
 addEventListener('pagehide', (e) => {
-  if (!e.persisted) chat.close()
+  if (e.persisted) return
+  chatClosed = true
+  chatTriggers.abort()
+  chat?.close()
 })
 let m = map(h.panels.map, (to) => g.travel(to, camp.known()))
 let p = pack(h.panels.bag, {
@@ -1002,7 +1027,7 @@ let talkTo = async () => {
   folk.engage(giver.id)
   if (offer) {
     offerTalk(giver, offer)
-    chat.converse()
+    converse()
     return
   }
   h.talk(
@@ -1040,7 +1065,7 @@ let talkTo = async () => {
     },
   )
   if (giver.id == 'pip' && player && done != null) greeted.set(player, done)
-  chat.converse()
+  converse()
 }
 let talkToPeer = () => {
   let peer = last?.peer
@@ -1221,7 +1246,7 @@ let loop = frameLoop((t, dt, elapsed) => {
         talk?.id ?? null,
         net.now(),
       )
-      chat.tick(f, stage.headOf)
+      chat?.tick(f, stage.headOf)
       for (let invite of party.tick(f)) {
         h.toast(
           `${party.name(invite.from)} invited you to a party. Open Party${
@@ -1496,6 +1521,8 @@ let loop = frameLoop((t, dt, elapsed) => {
     if (playing && firstFrame && !firstPaint) {
       firstPaint = true
       performance.mark('mossvale:first-play-paint')
+      // Keep chat off the first playable frame; it still opens on demand.
+      setTimeout(() => void loadChat(), 0)
       // The focus is on the hero by now, who may stand far from the fire.
       void w.near().then(() => grounded = true)
     } else if (grounded && playing && !playable) {
@@ -1548,7 +1575,8 @@ if (busy) busy.textContent = 'Finding the others…'
 let [{ me, heroes }] = await Promise.all([visitor, rulesReady, firstGround])
 performance.mark('mossvale:ready')
 requestAnimationFrame(loop)
-chat.me(me)
+chatMe = me
+chat?.me(me)
 talk.me(me)
 folk.me(me)
 party.me(me)

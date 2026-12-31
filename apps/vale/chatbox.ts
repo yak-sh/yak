@@ -527,7 +527,10 @@ export let chatbox = (
       box.remove()
     },
     /** E opens chat focused on the villager. */
-    converse: () => show(),
+    converse: (slash = false) => {
+      show()
+      if (slash && open && !input.disabled) fields.type(place, '/', 1)
+    },
     /** the keyboard is the chat's while a line is being written */
     get typing() {
       return open
