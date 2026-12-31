@@ -211,10 +211,10 @@ its own.
 
 `chartbook(chunkSize)` keeps completed and in-flight charts. `keep(cell, make)`
 stores one made as the world grows, `read(area, visible, load)` loads only the
-visible cells that are missing, and `clear()` retires every chart when the
-source designs change. A rejected load can be tried again.
-`cellsOf(area, chunkSize)` lists the cells a square intersects. A square is
-`[x, z, side]`.
+visible cells that are missing, `put(cell, image)` replaces one, and `clear()`
+retires every chart when the source designs change. A rejected load can be tried
+again. `cellsOf(area, chunkSize)` lists the cells a square intersects. A square
+is `[x, z, side]`.
 
 `chartsheet(side, make)` places chart pixels into sheets, each once. `make`
 returns `{ image, put(pixels, x, z) }`, so the package never creates a DOM
@@ -250,6 +250,11 @@ equal(
   [{ image: 1, box: [0, 0, 256] }],
 )
 ```
+
+`above(bits, box)` draws blocks as they look from overhead, a pixel a metre, so
+a chart shows the same roofs, trees and landmarks the world draws. What is
+highest shows, and the rest is clear. `overlay(pixels, box, picture)` lays that
+over a chart where their squares meet.
 
 ## In a yaks app
 

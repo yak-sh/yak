@@ -27,6 +27,8 @@ export let cellsOf = ([x, z, side]: ChartBox, chunkSize: number): Cell[] => {
 /** A cache of completed and concurrent chunk charts. */
 export type Chartbook<T> = {
   keep: (cell: Cell, make: () => T | Promise<T>) => Promise<T>
+  /** replace a chart already kept, as with one drawn in more detail */
+  put: (cell: Cell, image: T) => void
   clear: () => void
   read: (
     box: ChartBox,
@@ -61,6 +63,13 @@ export let chartbook = <T>(chunkSize: number): Chartbook<T> => {
   }
   return {
     keep,
+    put: ([ci, ck], image) => {
+      kept.set(`${ci},${ck}`, {
+        ready: true,
+        image,
+        pending: Promise.resolve(image),
+      })
+    },
     clear: () => kept.clear(),
     read: async (
       box: ChartBox,

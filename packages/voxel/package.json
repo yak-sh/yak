@@ -12,6 +12,7 @@
     "./walker": "./walker.ts",
     "./chartbook": "./chartbook.ts",
     "./chartsheet": "./chartsheet.ts",
+    "./above": "./above.ts",
     "./ground": "./ground.ts",
     "./surface": "./surface.ts",
     "./pool": "./pool.ts",
@@ -44,6 +45,9 @@
       "browser"
     ],
     "./chartsheet": [
+      "browser"
+    ],
+    "./above": [
       "browser"
     ],
     "./ground": [
