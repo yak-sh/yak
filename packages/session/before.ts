@@ -125,7 +125,7 @@ export let before = (
       await report?.(error)
       return all
     })
-    return likeliest(near).filter(fits).slice(0, FILE)
+    return likeliest(near).filter((w) => fits(w)).slice(0, FILE)
   }
   let look = async (place: Place, cwd: string) => {
     let now = await replaced(git, cwd)

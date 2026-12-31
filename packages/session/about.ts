@@ -38,6 +38,16 @@ let MOST = 20
 let DESCRIBED = 6
 let NEAR = 6
 
+// How many blocks of code a description is followed into. Over eleven
+// descriptions, 16 took about twice as long as 8 and what they added was mostly
+// about something else (T-13016).
+let BLOCKS = 8
+
+// How near a description its words must be: those behind a large commit, and
+// those behind one small enough to be about its lines. A description is short,
+// so unrelated words sit nearer it than they do to code.
+let FLOORS = { near: .7, small: .55 }
+
 type Hit = { path: string; line: number; text: string }
 
 let hits = (out: string): Hit[] =>
@@ -136,10 +146,10 @@ let behindPart = async (
   let said = (all: { said: Bundle }[], most: number) =>
     all.slice(0, most).map((w) => w.said)
   if (words) {
-    let blocks = await blocksAbout(git, root, words)
+    let blocks = await blocksAbout(git, root, words, BLOCKS)
     let all = await weighed(g, git, root, 'HEAD', blocks.map((b) => [b]))
     let near = await nearing(all, [words], meaning)
-    return said(likeliest(near, true).filter(fits), DESCRIBED)
+    return said(likeliest(near, true).filter((w) => fits(w, FLOORS)), DESCRIBED)
   }
   if (path && !lines) {
     let log = await git(

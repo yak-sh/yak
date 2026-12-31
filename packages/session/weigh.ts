@@ -36,10 +36,16 @@ let SMALL = 10
  * equal(fits({ said, size: 900, near: .8, part: 0 }), true)
  * equal(fits({ said, size: 2, near: .5, part: 0 }), true)
  * equal(fits({ said, size: 900, near: .5, part: 0 }), false)
+ * let floors = { near: .7, small: .55 }
+ * equal(fits({ said, size: 900, near: .68, part: 0 }, floors), false)
+ * equal(fits({ said, size: 2, near: .5, part: 0 }, floors), false)
  * ```
  */
-export let fits = ({ near, size }: Weighed): boolean =>
-  near == null || near >= QUOTED || size <= SMALL
+export let fits = (
+  { near, size }: Weighed,
+  floors: { near: number; small: number } = { near: QUOTED, small: 0 },
+): boolean =>
+  near == null || near >= (size <= SMALL ? floors.small : floors.near)
 
 let places = <T>(all: T[], by: (one: T) => number): Map<T, number> =>
   new Map(all.toSorted((a, b) => by(a) - by(b)).map((one, i) => [one, i]))
