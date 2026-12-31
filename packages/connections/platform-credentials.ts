@@ -193,13 +193,15 @@ export let importCredential = (
 
 // The calls the platform admin may send through each binding, and no others:
 // what registers an app's identifier, makes its signing files, registers a
-// phone a build may be installed on, and sends a build to TestFlight.
+// phone a build may be installed on, and sends a build to TestFlight and its
+// testers.
 let APPLE = 'https://api.appstoreconnect.apple.com/v1'
 let requests: Record<string, string[]> = {
   APP_STORE_CONNECT: [
     'GET /apps',
     'GET /apps/{id}/buildUploads',
     'GET /apps/{id}/betaGroups',
+    'GET /betaGroups/{id}/betaTesters',
     'GET /builds',
     'GET /buildUploads/{id}',
     'GET /buildUploadFiles/{id}',
@@ -208,6 +210,9 @@ let requests: Record<string, string[]> = {
     'GET /certificates',
     'GET /devices',
     'GET /profiles',
+    'GET /users',
+    'POST /betaGroups',
+    'POST /betaTesters',
     'POST /bundleIds',
     'POST /bundleIdCapabilities',
     'POST /certificates',

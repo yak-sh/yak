@@ -114,7 +114,7 @@ test('a call the platform does not make, or another binding, is never sent', asy
   for (
     let [binding, method, url] of [
       ['APP_STORE_CONNECT', 'DELETE', `${APPLE}/certificates/1`],
-      ['APP_STORE_CONNECT', 'GET', `${APPLE}/users`],
+      ['APP_STORE_CONNECT', 'POST', `${APPLE}/userInvitations`],
       ['APP_STORE_CONNECT', 'GET', 'https://elsewhere.example/v1/apps'],
       ['OPENAI_API_KEY', 'GET', 'https://api.openai.com/v1/models'],
     ]

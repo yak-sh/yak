@@ -176,12 +176,14 @@ deno run -A bin/testflight.ts checks    # another variant
 ```
 
 It builds on EAS only when no finished build has the current fingerprint, and
-sends a build only when Apple hasn't taken it. yaks.app signs each call to
-Apple, so the App Store Connect key stays in its vault. The distribution signing
-key is made on the box and kept in its vault as `APPLE_DISTRIBUTION_KEY`; EAS is
-given it, with its certificate and profile, for each build. `--sign` makes the
-signing files alone and registers the bundle id. Each variant's app is created
-once by hand in App Store Connect, after its bundle id is registered.
+sends a build only when Apple hasn't taken it. The account holder can install
+each one from TestFlight: the script keeps them in an internal testing group.
+yaks.app signs each call to Apple, so the App Store Connect key stays in its
+vault. The distribution signing key is made on the box and kept in its vault as
+`APPLE_DISTRIBUTION_KEY`; EAS is given it, with its certificate and profile, for
+each build. `--sign` makes the signing files alone and registers the bundle id.
+Each variant's app is created once by hand in App Store Connect, after its
+bundle id is registered.
 
 ## Install it without TestFlight
 

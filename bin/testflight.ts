@@ -189,6 +189,44 @@ export let sending = async (
   return upload.id
 }
 
+/** Let the account holder install every build of `app` from TestFlight: an
+ * internal group that takes each build, with them in it, made where missing. */
+export let testing = async (apple: Apple, app: string): Promise<void> => {
+  let groups = await apple('GET', `/apps/${app}/betaGroups?limit=200`)
+  let group =
+    groups.find(({ attributes: a }) =>
+      a.isInternalGroup && a.hasAccessToAllBuilds
+    ) ?? await apple<Row>('POST', '/betaGroups', {
+      type: 'betaGroups',
+      attributes: {
+        name: 'Team',
+        isInternalGroup: true,
+        hasAccessToAllBuilds: true,
+      },
+      relationships: { app: ref('apps', app) },
+    })
+  let users = await apple('GET', '/users?limit=200')
+  let holder = users.find((u) => u.attributes.roles.includes('ACCOUNT_HOLDER'))
+  if (!holder) throw Error('App Store Connect names no account holder')
+  let { username, firstName, lastName } = holder.attributes
+  let testers = await apple(
+    'GET',
+    `/betaGroups/${group.id}/betaTesters?limit=200`,
+  )
+  if (
+    testers.some((t) =>
+      t.attributes.email?.toLowerCase() == username.toLowerCase()
+    )
+  ) return
+  await apple('POST', '/betaTesters', {
+    type: 'betaTesters',
+    attributes: { email: username, firstName, lastName },
+    relationships: {
+      betaGroups: { data: [{ type: 'betaGroups', id: group.id }] },
+    },
+  })
+}
+
 // What follows touches the box, EAS and Apple.
 
 let NATIVE = new URL('../native/', import.meta.url).pathname
@@ -431,6 +469,7 @@ let release = async (key: Key, signOnly: boolean) => {
   if (!app) {
     throw Error(`App Store Connect has no app for ${variant.bundle} yet`)
   }
+  await testing(apple, app.id)
   let { built, build: make } = easFor(key)
   let build = await built(key)
   if (!build) {

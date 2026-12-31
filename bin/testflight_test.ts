@@ -1,5 +1,11 @@
 import { equal, test } from '@yaks/testing'
-import { type Apple, type Part, sending, signingFor } from './testflight.ts'
+import {
+  type Apple,
+  type Part,
+  sending,
+  signingFor,
+  testing,
+} from './testflight.ts'
 
 // App Store Connect holding `rows` by collection: a POST is kept and answered.
 let store = (rows: Record<string, unknown[]>) => {
@@ -85,6 +91,22 @@ test('a build for phones registers each once, and a new phone gets a new profile
   equal(s.wrote.length, 2)
   await signingFor(s.apple, { ...asked, phones: [...phones, phone('BBBB-2')] })
   equal(s.wrote.slice(2), ['POST /devices', 'POST /profiles'])
+})
+
+test('the account holder is put in one internal testing group, once', async () => {
+  let s = store({
+    users: [
+      { id: 'u1', attributes: { username: 'a@x.example', roles: ['ADMIN'] } },
+      {
+        id: 'u2',
+        attributes: { username: 'B@x.example', roles: ['ACCOUNT_HOLDER'] },
+      },
+    ],
+  })
+  await testing(s.apple, 'a')
+  equal(s.wrote, ['POST /betaGroups', 'POST /betaTesters'])
+  await testing(s.apple, 'a')
+  equal(s.wrote.length, 2)
 })
 
 let build = { app: 'a', version: '0.1.0', number: '2', size: 10 }

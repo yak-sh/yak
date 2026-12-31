@@ -330,8 +330,8 @@ sign-in's, and pasting stays under it. `app-store-connect` is built: an App
 Store Connect team key (`key_id`, `issuer_id`, `team_id`, `private_key`), whose
 signed tokens go to `api.appstoreconnect.apple.com` alone. The platform admin
 calls it with `platform_connection_request`, which takes only the calls that
-make signing files, register a phone and send a build to TestFlight
-(./platform-credentials.ts). `bunny` is built: a scoped API key, sent to
+make signing files, register a phone and send a build to TestFlight and its
+testers (./platform-credentials.ts). `bunny` is built: a scoped API key, sent to
 `api.bunny.net` alone in its `AccessKey` header, for DNS zones and records.
 `voipms` is built: a person's own phone number at voip.ms, its fields the
 account's sign-in email (`username`) and API password (`password`), sent to
