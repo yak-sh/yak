@@ -17,6 +17,7 @@ import type { Suite } from './test-budget.ts'
 import type { Survey } from '@yaks/testing/deps'
 import type { Examples } from '@yaks/testing/examples'
 import { backgroundCheck, onRunner } from './check-work.ts'
+import { appRun } from './app-only.ts'
 import { keepRenderers, preactImports, usesPreact } from './app-renderer.ts'
 
 /** Set in a run's environment, naming the run: every process it starts
@@ -120,22 +121,8 @@ export let ROOTS = [
   'workers',
 ]
 
-/// appOnly("test('a', async ({ as }) => {})") -> true
-/// appOnly("Deno.test('a', async ({ store }) => {})") -> true
-/// appOnly("Deno.test('a', () => {})") -> false
-/// appOnly("import { test } from '@yaks/testing'\ntest('a', () => {})") -> false
-/** Whether an app's test, by its source, runs only in the app's own runner
- * (@yaks/release `testProgram`): it calls the `test` global, or its callback
- * takes the app's branch or made-up people. A test written on the platform and
- * carried into git can be one. Every deploy of the app runs it. */
-export let appOnly = (source: string): boolean =>
-  !/\bfrom\s*['"]@yaks\/testing['"/]/.test(source) &&
-  (/^test\(/m.test(source) && !/\bimport\b[^'"]*\btest\b/.test(source) ||
-    /\btest\(\s*(['"`])(?:\\.|(?!\1)[^\\])*\1,\s*(?:async\s*)?\(\{[^}]*\b(?:store|as|mail|role)\b/
-      .test(source))
-
 /** The tests and pages under the paths that this suite runs: all but the
- * tests only an app's runner can (`appOnly`). */
+ * tests only an app's runner can (`appRun`). */
 export let suite = async (
   paths: string[],
   store?: string,
@@ -143,9 +130,7 @@ export let suite = async (
   let found = await discover(paths, store)
   return {
     ...found,
-    tests: found.tests.filter((f) =>
-      !/(^|\/)apps\//.test(f) || !appOnly(Deno.readTextFileSync(f))
-    ),
+    tests: found.tests.filter((f) => !appRun(f)),
   }
 }
 

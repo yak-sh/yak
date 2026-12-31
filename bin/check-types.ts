@@ -60,6 +60,7 @@ import { compiler, GO } from './check-compiler.ts'
 import { check as compiled, format, pooled } from './check-source.ts'
 import { diagnostic, unavailable } from './check-imports.ts'
 import { backgroundCheck, onRunner } from './check-work.ts'
+import { appRun } from './app-only.ts'
 import { preactImports, usesPreact } from './app-renderer.ts'
 
 /** Where the checked modules live. */
@@ -299,6 +300,11 @@ export let checked = (path: string) =>
   /\.[mc]?[jt]sx?$/.test(path) &&
   DIRS.some((d) => path.startsWith(`${d}/`)) && !excluded(path)
 
+// A test only its app's runner runs takes globals no program here declares.
+let ours = (path: string) =>
+  checked(path) &&
+  !appRun(path, (p) => Deno.readTextFileSync(`${CHECKOUT}/${p}`))
+
 /** Every module the check checks, listed once a process: a run's survey and
  * its check share the listing. Git's index still names a file deleted from
  * the working tree, which is no module to check. */
@@ -308,7 +314,7 @@ let every = once(async () => {
     git(['ls-files', '-d', ...DIRS]),
   ])
   let gone = new Set(deleted.split('\n'))
-  return listed.split('\n').filter((p) => checked(p) && !gone.has(p))
+  return listed.split('\n').filter((p) => !gone.has(p) && ours(p))
 })
 
 /** Where every checkout of this repository shares a platform's pool of build
@@ -572,7 +578,7 @@ let alone = async (
   snapshot?: Survey,
   added: string[] = [],
 ) => {
-  let roots = changed.filter(checked)
+  let roots = changed.filter(ours)
   let resolve = async (held?: Survey) => {
     let s = held ?? await survey(roots, undefined, FACTS)
     if (!s) throw new Error('Cannot say what these modules import')
