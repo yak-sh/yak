@@ -2,13 +2,44 @@
 name: ui-building
 description: >
   Use for any visible or interactive change, even a copy, CSS, layout, or
-  keyboard fix. Covers pages, entity renderers, UI/UX components, and terminal
-  views. Try to break the UI while building it, then look at it yourself in a
-  browser before landing. For @yaks/ui or @yaks/ux, include the affected style
-  guide specimens at phone and desktop widths. Hosted apps also use yaks-app.
+  keyboard fix, and when deciding whether a feature needs a screen, setting or
+  button at all or is an agent's tool. Covers pages, entity renderers, UI/UX
+  components, and terminal views. Try to break the UI while building it, then
+  look at it yourself in a browser before landing. For @yaks/ui or @yaks/ux,
+  include the affected style guide specimens at phone and desktop widths.
+  Hosted apps also use yaks-app.
 ---
 
 # Building UI
+
+## What belongs on a screen
+
+Before how a control looks, ask whether a person needs it at all. On yaks.app
+an agent does the work and the person says what they want, so most of what a
+feature can do never needs a control. Jeff, on a connection's dialog full of
+them: "even this is too complicated. *I* don't even know what to do with this
+stuff. why would a user ever click this stuff?" (M-753), and on its technical
+settings: "that's for agents. same for most of advanced" (M-752).
+
+Picture someone who has never heard of an API opening the screen. They come to
+see what this is and whether it works, to do the one thing they came for, or to
+answer a question. Draw that, and give the rest to an agent as a tool.
+
+- **The owner decides** means an approval, not a form. The agent asks when the
+  need comes up, in one plain sentence naming the thing and what will happen,
+  and the person approves it. Giving an app access, making something public and
+  limiting a key are all approvals.
+- **An Advanced fold** usually holds what nobody decided to leave out. A tool is
+  the place for it.
+- **What an agent wrote for the person** (instructions, a description) is there
+  to be read, so it isn't a field.
+- **One main action** is on the face. Rare or dangerous ones, such as
+  Disconnect or Delete, are in the ⋯ menu in the head and ask before they act.
+- **Each piece of text** says what it is by its place or its label, and parts
+  that differ look divided. Two lines that seem to disagree are one line.
+
+Something a person must still find is a sentence they can read, such as "Limited
+to reading receipts", with no control beside it.
 
 ## Looking at it
 
