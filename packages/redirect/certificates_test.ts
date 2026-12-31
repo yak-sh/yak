@@ -9,6 +9,7 @@ let google = () => {
   let held = new Map<string, Record<string, unknown>>()
   let dns = new Set<string>()
   let serving = new Set<string>()
+  let refusals: boolean[] = []
   let said: Record<string, Standing>[] = []
   let failed: string[] = []
   let send = (url: string, init?: RequestInit) => {
@@ -57,13 +58,13 @@ let google = () => {
     map: MAP,
     send,
     points: (r) => Promise.resolve(dns.has(r.name)),
-    serves: (name) => Promise.resolve(serving.has(name)),
+    serves: (name) => Promise.resolve(serving.has(name) && !refusals.shift()),
     report: (names) => Promise.resolve(void said.push(names)),
     failed: (e) => void failed.push((e as Error).message),
     clock: { ...time, pause: () => Promise.resolve() },
   })
   let kinds = () => [...held.keys()].map((k) => k.split('/').at(-2)!).sort()
-  return { time, held, dns, serving, said, failed, run, kinds }
+  return { time, held, dns, serving, refusals, said, failed, run, kinds }
 }
 let proof = {
   type: 'CNAME',
@@ -87,6 +88,17 @@ test('a name is ready only once its record answers and the balancer serves it', 
   await g.run(['ada.com'])
   equal(g.said.at(-1), { 'ada.com': { record: proof, ready: true } })
   equal(g.failed, [])
+})
+
+test('a name served only some of the time is not ready', async () => {
+  let g = google()
+  g.dns.add(proof.name)
+  g.serving.add('ada.com')
+  g.refusals.push(false, false, true)
+  await g.run(['ada.com'])
+  equal(g.said.at(-1), { 'ada.com': { record: proof, ready: false } })
+  await g.run(['ada.com'])
+  equal(g.said.at(-1), { 'ada.com': { record: proof, ready: true } })
 })
 
 test('a name off the list a day loses its certificate and keeps its record', async () => {

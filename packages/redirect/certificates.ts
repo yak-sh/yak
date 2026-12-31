@@ -6,7 +6,8 @@
  * Each name goes through three things of one id: an authorization, which says
  * the record its DNS needs; a certificate, asked for once that record answers;
  * and an entry in the load balancer's certificate map. The name is `ready` once
- * the load balancer answers HTTPS for it. The list's host is told both.
+ * the load balancer answers HTTPS for it ten times in a row. The list's host is
+ * told both.
  *
  * @module
  */
@@ -49,6 +50,12 @@ const AGAIN = 600_000
 // name put back needs no other DNS record.
 const TIDY = 3_600_000
 const GONE = 86_400_000
+
+// A new certificate reaches Google's servers one by one: HTTPS for a name came
+// and went for half a minute on 2026-12-31. So a name is ready after this many
+// handshakes in a row, this far apart.
+const STEADY = 10
+const APART = 3_000
 
 let idOf = async (name: string): Promise<string> => {
   let hash = new Uint8Array(
@@ -136,6 +143,14 @@ export let certificates = (
     throw new Error(`redirect: ${path} is still being removed`)
   }
 
+  let steady = async (name: string): Promise<boolean> => {
+    for (let i = 0; i < STEADY; i++) {
+      if (i) await pause(APART, clock)
+      if (!await p.serves(name)) return false
+    }
+    return true
+  }
+
   let brought = async (name: string): Promise<Standing> => {
     let id = await idOf(name)
     let record = standing.get(name)?.record
@@ -166,7 +181,7 @@ export let certificates = (
       id,
       { hostname: name, certificates: [`${parent}/certificates/${id}`] },
     )
-    return { record, ready: await p.serves(name) }
+    return { record, ready: await steady(name) }
   }
 
   // The certificate goes last, so a run cut off is taken up again.

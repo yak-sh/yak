@@ -82,6 +82,9 @@ map (`projects/<project>/locations/global/certificateMaps/<map>`) and
 reported ready as it is listed, since Caddy gets its certificate at the first
 visit. Reports are posted to `REDIRECT_LIST` with the same key.
 
+With them, a name is reported ready after ten trusted handshakes in a row, three
+seconds apart, since a new certificate reaches Google's servers one by one.
+
 Set the Cloud Run HTTP readiness probe to `/.well-known/yak-redirect-ready` and
 keep at least one instance per region. Setting `REDIRECT_DRAIN=1` in one region
 makes that region reject readiness probes and redirect requests. This lets you
