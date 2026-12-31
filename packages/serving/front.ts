@@ -596,10 +596,16 @@ let recoverModule = async (
 // not a decision either: it answers the write the press made, so it is held
 // to a save's budget (@yaks/serving/interaction `ANSWERS`). A Connections
 // save on staging took 2.6 s, nearly all of it the store's write, and filed a
-// bug against the 1 s a decision gets.
+// bug against the 1 s a decision gets. Nor is the 303 that answers a person's
+// return from an outside service (`/connections/callback`, `/selling/callback`,
+// `/login/<name>/callback`): it is a GET, but it exchanges what the service
+// gave and saves it first, so it has a save's budget too.
 export let REDIRECT_BUDGET: number = 1000
 let budgetFor = (req: Request) =>
-  req.method == 'GET' || req.method == 'HEAD' ? REDIRECT_BUDGET : ANSWERS.saved
+  (req.method == 'GET' || req.method == 'HEAD') &&
+    !new URL(req.url).pathname.endsWith('/callback')
+    ? REDIRECT_BUDGET
+    : ANSWERS.saved
 let REDIRECTS = new Set([301, 302, 303, 307, 308])
 
 export let slowRedirect = (

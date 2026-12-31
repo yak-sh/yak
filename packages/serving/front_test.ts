@@ -1520,4 +1520,18 @@ test("a platform page's redirect the server spends past its budget is filed by i
   assertEquals(await filed(3500, 303, connections, 'POST'), [
     ['warning', 'slow redirect|connections'],
   ])
+  // A service's return is a GET that saves what it brought before its 303.
+  for (
+    let [path, kind] of [
+      ['/connections/callback?requestToken=x', 'other'],
+      ['/selling/callback?code=x', 'other'],
+      ['/login/google/callback?code=x', 'login'],
+    ]
+  ) {
+    let at = `https://yaks.app${path}`
+    assertEquals(await filed(2932, 303, at), [])
+    assertEquals(await filed(3500, 303, at), [
+      ['warning', `slow redirect|${kind}`],
+    ])
+  }
 })
