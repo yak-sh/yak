@@ -16,13 +16,17 @@ let comp = (b: Bundle | undefined, name: string) =>
 /** Why a dependency cannot be worked, and the task it holds up. */
 export type Problem = { task: Bundle; text: string }
 
+/** A step its run left open or blocked: `text` says how it stands, for anyone,
+ * and `decide` goes on from it with what its holder can do. */
+export type Left = Problem & { decide: string }
+
 export type Work = {
   tasks: Bundle[]
   claims: Bundle[]
   /** ready steps nobody holds, each to be given a session of its own */
   start: Bundle[]
   /** steps a run was started for and left open: the holder's to decide */
-  ended: Problem[]
+  ended: Left[]
   problems: Problem[]
   resume: Map<Eid, Bundle[]>
   release: Bundle[]
@@ -88,11 +92,11 @@ export let unattended = async (
       if (!ran.length) return
       found.ended.push({
         task: row,
-        text:
-          `${id(row)} is still open, and ${
-            ran.map(id).join(', ')
-          } left it blocked on: ${on}\nIt is yours to decide: clear its ` +
-          'blocker once what it waits on is done, so it starts again, or ask',
+        text: `${id(row)} is still open, and ${
+          ran.map(id).join(', ')
+        } left it blocked on: ${on}`,
+        decide: '\nIt is yours to decide: clear its blocker once what it ' +
+          'waits on is done, so it starts again, or ask',
       })
       return
     }
@@ -147,11 +151,11 @@ export let unattended = async (
       if (ran.length) {
         found.ended.push({
           task: row,
-          text:
-            `${id(row)} is still open, and ${
-              ran.map(id).join(', ')
-            } ended without finishing it. It is yours to decide: start it ` +
-            'again, give it a stronger model, split it into steps, or ask',
+          text: `${id(row)} is still open, and ${
+            ran.map(id).join(', ')
+          } ended without finishing it`,
+          decide: '. It is yours to decide: start it again, give it a ' +
+            'stronger model, split it into steps, or ask',
         })
         return
       }

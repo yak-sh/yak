@@ -1703,6 +1703,10 @@ puts its tree in play, so a tree nobody holds starts nothing.
   tree goes on. A step its run left `blocked` is told the same way, with what it
   is blocked on, since clearing the blocker is what starts it again. A step with
   steps of its own is held by its helper, and the same holds there.
+- A holder that took its turn on such a step and settled with it as it was
+  leaves it stuck. Whoever started the holder is knocked `about` the step, once
+  for each way it stands: another run that ends, or a new blocker, goes to the
+  holder first again.
 - A managed run, which has no helpers, claims its ready leaves and is told to
   work them on its existing provider.
 - Stopping the holder stops every helper under it, started or still queued

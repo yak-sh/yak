@@ -549,6 +549,7 @@ export let rouse = async (
   let held = await g.read(line`.task&.${CLAIM}.session=${session}&*`)
   let open = held.filter((task) => !settled(taskStatus(g.vocab, task)))
   let work = await unattended(g, session, open, starts)
+  let left = work.ended.map(({ text, decide }) => text + decide)
   for (let task of work.release) {
     if (g.vocab.comp('effect')) {
       await enqueue(g, 'session_release', task.entity.eid)
@@ -606,14 +607,13 @@ export let rouse = async (
       ...work.problems.map(({ text }) =>
         `${text}. Repair this dependency so the run can progress.`
       ),
-      ...work.ended.map(({ text }) => `${text}.`),
+      ...left.map((text) => `${text}.`),
     ].filter(Boolean).join('\n')
     // A problem is told once for this topology, rather than asking a model
     // forever about a dependency it cannot run. Runnable work is owed each run.
     let eid = work.tasks.length ? crypto.randomUUID() : derivedEid(
       `session dependency problem ${session} ${
-        [...work.problems, ...work.ended].map((p) => p.text).toSorted()
-          .join('\n')
+        [...work.problems.map((p) => p.text), ...left].toSorted().join('\n')
       }`,
     )
     if (!(await g.get([eid], ['entry']))[0]?.entry) {
@@ -635,6 +635,22 @@ export let rouse = async (
           ...await dependencyNotice(g, session, work.problems),
         )
       }
+    } else if (work.ended.length) {
+      // The holder was told and has settled since, with the step as it was: it
+      // is stuck, and whoever started the holder hears. One nobody started has
+      // been told already.
+      let notices = await dependencyNotice(
+        g,
+        session,
+        work.ended.map(({ task, text }) => ({
+          task,
+          text: `${text}\n${id(row ?? { entity: { eid: session } })}, ` +
+            'which holds the work it is part of, was told and left it so.',
+        })),
+      )
+      wakes.push(
+        ...notices.filter((b) => comp(b, 'knock')?.target != session),
+      )
     }
   }
   for (let task of held) {

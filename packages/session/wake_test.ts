@@ -786,6 +786,68 @@ test('a step its run left blocked goes to the holder to decide, once', async () 
   assertEquals(await count(w.g, 's1'), before)
 })
 
+// A tree whose step `z` was left blocked, its holder started by `parent`, or by
+// nobody.
+let left = [
+  { entity: { eid: 'gone' }, session: { task: 'z', ended: true }, native: {} },
+]
+let LEFT = await image(native, OUTSIDE, left, [
+  { entity: { eid: 'parent' }, session: { id: 'parent' } },
+  { entity: { eid: 's1' }, spawned: { parent: 'parent' } },
+])
+let LEFT_ALONE = await image(native, OUTSIDE, left)
+
+// The holder takes its turn on what it was last told, and settles.
+let answer = async (g: ReturnType<typeof graph>) => {
+  let through = (await newest(g, 's1')).entity.eid
+  await g.apply([{
+    entity: { eid: `${through}:out` },
+    entry: { session: 's1' },
+    content: { body: 'I leave it blocked' },
+    ask: { through },
+    attempt: { by: null },
+    output: {},
+  }], { trusted: true })
+}
+
+test('a step its holder was told of and left blocked is told to its starter, once', async () => {
+  let { g } = LEFT
+  let start = () => Promise.resolve()
+  let knocks = () => g.read('.knock.target=parent&?content')
+  await rouse(g, 's1', {}, start)
+  // Told, but its turn not taken yet.
+  await rouse(g, 's1', {}, start)
+  assertEquals(await knocks(), [])
+  await answer(g)
+  await rouse(g, 's1', {}, start)
+  await rouse(g, 's1', {}, start)
+  let [notice, ...more] = await knocks()
+  assertEquals(more, [])
+  assertEquals((notice.knock as Comp).about, 'z')
+  let said = textOf(notice)
+  assert(said.includes('left it blocked on: vendor'), said)
+  assert(!said.includes('yours to decide'), said)
+  // Blocked on something else, it is the holder's to decide again first.
+  await g.apply([{ entity: { eid: 'z' }, blocked: { on: 'customs' } }], {
+    trusted: true,
+  })
+  await rouse(g, 's1', {}, start)
+  assertEquals((await knocks()).length, 1)
+  assert(textOf(await newest(g, 's1')).includes('customs'))
+  await answer(g)
+  await rouse(g, 's1', {}, start)
+  assertEquals((await knocks()).length, 2)
+})
+
+test('a holder nobody started is not knocked about a step it left', async () => {
+  let { g } = LEFT_ALONE
+  let start = () => Promise.resolve()
+  await rouse(g, 's1', {}, start)
+  await answer(g)
+  await rouse(g, 's1', {}, start)
+  assertEquals(await g.read('.knock'), [])
+})
+
 test('the write that touches a held tree starts its ready step as a helper holding it', async () => {
   await TREE_LIVE.finish('y')
   let [child] = await TREE_LIVE.g.read(
