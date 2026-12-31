@@ -208,6 +208,8 @@ export let ESCALATING: Record<
   // Who may see the app, who may take a seat in it without an invitation,
   // and whether an installed copy is let out of its wall to the space;
   // clearing the join policy and walling a copy in narrow, so they run.
+  // Turning chat on spends the space's budget, so it always waits for a yes:
+  // no page offers it (T-12955).
   app_set: (a) => {
     let acts = [
       a.access != null && ((it: string) => `make ${it} ${a.access}`),
@@ -225,7 +227,9 @@ export let ESCALATING: Record<
     ].filter((act) => !!act)
     let said = acts.map((act, i) => act(i ? 'it' : `the app ${a.app}`))
       .join(' and ')
-    return said ? capital(said) : undefined
+    if (!said) return
+    let say = capital(said)
+    return a.chat != null && a.chat != 'off' ? { say, always: true } : say
   },
   app_update: (a, _, connections) =>
     connections.length

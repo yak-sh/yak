@@ -70,3 +70,33 @@ test('a call that waits asks its account holder on anyone else’s words', async
 test('once approved, the call goes out with its yes', async () => {
   equal(await agreed(api).run({ start: true }), 'sent with a yes')
 })
+
+test('turning an app’s chat on waits for a yes even on the owner’s own words; turning it off runs', async () => {
+  let asked: string[] = []
+  let [set, request] = confirming(
+    [{
+      name: 'app_set',
+      description: 'Set an app',
+      parameters: { type: 'object' },
+      run: () => 'ran',
+    }],
+    (act) => (asked.push(act.say), Promise.resolve('asked')),
+    { known: () => Promise.resolve(true), person: ann, role: 'owner' },
+    () => undefined,
+  )
+  let own = {
+    entries: () => Promise.resolve(said(ann)),
+  } as unknown as ToolContext
+  let on = { app: 'notes', chat: 'signed-in' }
+  equal(await set.run(on, own), 'asked')
+  equal(
+    await request.run({ tool: 'app_set', args: on, say: 'Turn it on' }, own),
+    'asked',
+  )
+  let say =
+    'Let signed-in people chat in the app notes using the space’s model budget'
+  equal(asked, [say, say])
+  equal(await set.run({ app: 'notes', chat: 'off' }, own), 'ran')
+  equal(await set.run({ app: 'notes', access: 'public' }, own), 'ran')
+  equal(asked.length, 2)
+})
