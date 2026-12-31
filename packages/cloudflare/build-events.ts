@@ -9,7 +9,9 @@
 // Its UUID identifies the occurrence on redelivery. The failing step and
 // diagnostic group builds by cause, or the report says why the log is unread.
 //
-// A push's first failure also starts a rebuild of main. The host's receipt
+// One queue can hear of several Workers' builds, and each failure is reported.
+// A push's first failure of the host's own Worker also starts a rebuild of
+// main, since the deploy hook builds that Worker alone. The host's receipt
 // gives each commit one rebuild. Deploy hook events omit the commit, so they
 // only report their failure. The log's checkout or the host's retry note
 // names their commit when available. A build that uploaded the Worker handling
@@ -271,7 +273,9 @@ export let builds = async (
   for (let m of batch.messages) {
     let event = broke(m.body)
     if (event) {
-      let recovery = event.commit
+      // The deploy hook builds this Worker, whichever Worker's build failed.
+      let own = event.tags.worker == (env.WORKER_NAME ?? 'yak')
+      let recovery = own && event.commit
         ? retryPush(env, rows, event, event.commit)
         : undefined
       try {

@@ -134,6 +134,10 @@ crons = []
 #   wrangler queues create yak-builds
 #   wrangler queues subscription create yak-builds --source \
 #     workersBuilds.worker --events build.failed,build.succeeded --worker-name yak
+# Each other Worker that Workers Builds deploys has a subscription of its own to
+# the same queue, for its failures:
+#   wrangler queues subscription create yak-builds --source \
+#     workersBuilds.worker --events build.failed --worker-name yak-tracker
 # Production only: staging's builds are the same builds.
 # Platform defects and triggered Store traces go to the independent tracker
 # (workers/tracker), with bounded repeat counts.

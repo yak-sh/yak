@@ -6,10 +6,27 @@ import { operatorOf } from '@yaks/session'
 
 import { minuteRate } from '@yaks/tracker'
 
-export let rate = (row: Bundle, now: number): number =>
-  minuteRate((row.bug as Comp | undefined)?.minutes, now)
+// The rate an incident starts at.
+let INCIDENT = 10
 
-export let urgent = (rate: number): boolean => rate >= 10
+/// failedBuild({ entity: { eid: 'b' }, bug: { fault: 'build failed:yak:build command: E1' } }) -> 'yak'
+/// failedBuild({ entity: { eid: 'b' }, bug: { fault: 'the build failed' } }) -> undefined
+/** The Worker whose failed production build a bug is, by the fault
+ * @yaks/cloudflare/build-events files it under. */
+export let failedBuild = (row: Bundle): string | undefined =>
+  /^build failed:([\w-]+):/.exec(
+    String((row.bug as Comp | undefined)?.fault ?? ''),
+  )?.[1]
+
+/** Hits a minute. A failed production build is an incident from its first
+ * report: it is reported once a push, and nothing deploys until it is fixed. */
+export let rate = (row: Bundle, now: number): number =>
+  Math.max(
+    minuteRate((row.bug as Comp | undefined)?.minutes, now),
+    failedBuild(row) ? INCIDENT : 0,
+  )
+
+export let urgent = (rate: number): boolean => rate >= INCIDENT
 export let priority = (rate: number): number =>
   urgent(rate) ? 0 : rate >= 5 ? 0.5 : 1
 
@@ -70,6 +87,7 @@ export let incidentKnock = async (
   // The document is the receipt, independent of delivery marks or routing.
   if ((await g.get([eid], ['doc'])).some((row) => row.doc)) return []
   let target = await operatorOf(g, project) ?? project
+  let worker = failedBuild(bug)
   return [{
     entity: { eid },
     $was: { doc: { title: null } },
@@ -77,10 +95,12 @@ export let incidentKnock = async (
     ...(g.vocab.comp('routine') ? { routine: null } : {}),
     doc: {
       title: '',
-      body:
-        `Unattended bug ${short(bug.entity.eid)}: ${
-          Math.round(pace)
-        } capped hits/min over the last five minutes.\n\n` +
+      body: `Unattended bug ${short(bug.entity.eid)}: ${
+        worker
+          ? `the production build of ${worker} failed, so what lands on ` +
+            'main may not deploy until it is fixed.'
+          : `${Math.round(pace)} capped hits/min over the last five minutes.`
+      }\n\n` +
         `Work: ${human(g.vocab)(task)}. Read the bug with \`${read}\`.`,
     },
   }]

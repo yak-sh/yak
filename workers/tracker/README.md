@@ -335,7 +335,9 @@ for a fixer.
 
 Workers Builds: repository root, deploy command `sh bin/build-tracker`, with
 build command empty. The wrapper installs Deno and the pinned npm dependencies.
-Watch `workers/tracker`, `packages` and `bin/build-tracker`.
+Watch `workers/tracker`, `packages` and `bin/build-tracker`. The kernel hears of
+a failed build through the `yak-builds` queue (workers/yak/wrangler.toml) and
+files it as a bug.
 
 Intake preserves an already scheduled earlier alarm. Repeated queue deliveries
 must not move grouping's return later; otherwise continuous intake can admit

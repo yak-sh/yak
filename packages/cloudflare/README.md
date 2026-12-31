@@ -485,8 +485,9 @@ what is shaped like a credential. `logsOf` is the three together.
 
 `./build-events`: `builds(batch, env, {rows, started})` consumes the queue a
 Workers Builds event subscription writes to. A failed build of main is reported
-to the tracker with its failing step, and a commit's first failure is built
-again through the deploy hook, `BUILD_HOOK`. The host lends the `rows` that
+to the tracker with its failing step, whichever Worker the subscription names. A
+commit's first failure of the host's own Worker (`WORKER_NAME`) is built again
+through that Worker's deploy hook, `BUILD_HOOK`. The host lends the `rows` that
 receipt is kept in, and `started`, which runs when a build uploaded the Worker
 hearing of it.
 

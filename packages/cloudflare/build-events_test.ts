@@ -378,6 +378,12 @@ test('builds: a first failure is filed and rebuilt once', async () => {
   assertEquals(await consumed([[event('failed')], [event('failed')]]), once)
 })
 
+test("builds: another Worker's failure is filed and starts no rebuild", async () => {
+  let other = event('failed')
+  other.source!.workerName = 'yak-tracker'
+  assertEquals(await consumed([[other]]), { asked: 0, filed: 1 })
+})
+
 test('builds: a pending rebuild still leaves the failed build in the tracker', async () => {
   let pending = { success: true, result: { already_exists: true } }
   assertEquals(

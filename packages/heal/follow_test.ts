@@ -3667,6 +3667,25 @@ test('an unattended store incident knocks the operator once when subscriptions h
   }
 })
 
+let failedBuilds = await incident(false)
+test('a failed build knocks the operator at its first report when no fixer can start', async () => {
+  let f = failedBuilds
+  try {
+    await f.record(1, 'build failed:yak:build command: ERR_PNPM_TARBALL')
+    await f.run()
+    await f.run()
+    let task = await f.task()
+    equal(comp(task, 'filed').priority, 0)
+    let alerts = await f.alerts()
+    equal(alerts.map((row) => comp(row, 'knock')), [
+      { target: f.operator, about: task.entity.eid },
+    ])
+    ok(String(comp(alerts[0], 'doc').body).includes('production build of yak'))
+  } finally {
+    f.close()
+  }
+})
+
 let incidentQueue = await incident(true)
 test('the fastest incident gets the one extra slot and the other knocks the operator', async () => {
   let f = incidentQueue

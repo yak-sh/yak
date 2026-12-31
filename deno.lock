@@ -26,13 +26,9 @@
     "npm:@jsquash/webp@1.5.0": "1.5.0",
     "npm:@jsr/luca__esbuild-deno-loader@0.11.1": "0.11.1",
     "npm:@jsr/std__assert@1": "1.0.19",
-    "npm:@jsr/std__csv@1.0.6": "1.0.6",
     "npm:@jsr/std__encoding@1.0.10": "1.0.10",
-    "npm:@jsr/std__fs@1.0.19": "1.0.19",
-    "npm:@jsr/std__media-types@1.1.0": "1.1.0",
     "npm:@jsr/std__path@1.1.2": "1.1.2",
     "npm:@jsr/std__testing@1": "1.0.21",
-    "npm:@jsr/std__toml@1.0.10": "1.0.10",
     "npm:@jsr/std__yaml@1.2.0": "1.2.0",
     "npm:@modelcontextprotocol/client@2.2.0": "2.2.0",
     "npm:@modelcontextprotocol/core@2.2.0": "2.2.0",
@@ -833,17 +829,6 @@
       "integrity": "sha512-St6yKggjFGhxS52IFLJWvkchRFbAKg2Xh8UxA4S1EGz7GJ2Ui+ssDDldj/w2c8vCxvl6qgR0HaYbKeFJNqujmA==",
       "tarball": "https://npm.jsr.io/~/11/@jsr/std__bytes/1.0.6.tgz"
     },
-    "@jsr/std__collections@1.4.0": {
-      "integrity": "sha512-Px3STXCAB/zjWh2xpV0C1vyTVlJe8IVmzktBP+9WZFAJ6ihE9jG4mz0+stRdFC8ksf5bHP2b/dc2qADD9jJTKg==",
-      "tarball": "https://npm.jsr.io/~/11/@jsr/std__collections/1.4.0.tgz"
-    },
-    "@jsr/std__csv@1.0.6": {
-      "integrity": "sha512-9n/SZzjolPQ907gUPksQU3EFURwRl4GA9V6MylA8hpSkpxhcj6J98zDpn9EmDqgE2A4L9MnlUvFhRpeWl+Y/ZQ==",
-      "dependencies": [
-        "@jsr/std__streams"
-      ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/std__csv/1.0.6.tgz"
-    },
     "@jsr/std__data-structures@1.1.3": {
       "integrity": "sha512-crPd/DvrElv0WDxCuDIlA4PDLvBgVbo+Ry3/XgOFKQTnWTNnpi/XC4znW6awQQZ0nbJLpWoo9AYc/+CxTYfUpQ==",
       "dependencies": [
@@ -854,14 +839,6 @@
     "@jsr/std__encoding@1.0.10": {
       "integrity": "sha512-WK2njnDTyKefroRNk2Ooq7GStp6Y0ccAvr4To+Z/zecRAGe7+OSvH9DbiaHpAKwEi2KQbmpWMOYsdNt+TsdmSw==",
       "tarball": "https://npm.jsr.io/~/11/@jsr/std__encoding/1.0.10.tgz"
-    },
-    "@jsr/std__fs@1.0.19": {
-      "integrity": "sha512-TEjyE8g+46jPlu7dJHLrwc8NMGl8zfG+JjWxyNQyDbxP0RtqZ4JmYZfR9vy4RWYWJQbLpw6Kbt2n+K/2zAO/JA==",
-      "dependencies": [
-        "@jsr/std__internal",
-        "@jsr/std__path@1.1.6"
-      ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/std__fs/1.0.19.tgz"
     },
     "@jsr/std__fs@1.0.24": {
       "integrity": "sha512-UunW2Rg++9sA74NJnYMGTsMVQgoFRAwPP02wRRohL0PQBNorbyxHiyCMRaxYQCtLepTLkC4nUyMtcwrGKqTR6g==",
@@ -874,10 +851,6 @@
     "@jsr/std__internal@1.0.14": {
       "integrity": "sha512-JT8b/t40WcR9q0GDwRZUooY7aXeXnFal8iidE/5TckdAFtvpVAsaJ71/Xgf1SfoChs41s6CZkuCYM8toaNgdvA==",
       "tarball": "https://npm.jsr.io/~/11/@jsr/std__internal/1.0.14.tgz"
-    },
-    "@jsr/std__media-types@1.1.0": {
-      "integrity": "sha512-dHvaxHL7ENWnltgL653uo3KnKFse3ZbopZop2gqsT7yrscx7irZEClu5Cba7gMPPRk4Lg1FbriNcaBViM2RSBw==",
-      "tarball": "https://npm.jsr.io/~/11/@jsr/std__media-types/1.1.0.tgz"
     },
     "@jsr/std__path@1.1.2": {
       "integrity": "sha512-5hkOR1s5M7am02Bn9KS+SNMNwUSivz7t7/w2HBhFIfO7Eh8+mWilaZ+1tdanV9aaSHr4c99Zo4Da+cCSuzUOdA==",
@@ -893,13 +866,6 @@
       ],
       "tarball": "https://npm.jsr.io/~/11/@jsr/std__path/1.1.6.tgz"
     },
-    "@jsr/std__streams@1.1.2": {
-      "integrity": "sha512-TNg+Mr/vE2Wg+JDdZpVj9umEyzcmSAOtcp0ildlyVCjHy0/fJ2BJZgO8PQXA/SwJOchvKLaMafZzfFkm9PO13A==",
-      "dependencies": [
-        "@jsr/std__bytes"
-      ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/std__streams/1.1.2.tgz"
-    },
     "@jsr/std__testing@1.0.21": {
       "integrity": "sha512-co+fpkfJIthVk8XP9tJOrkOIBjKac2ubY7FtCOM9zWj53OxXhP7XiOb6pRQZKWVcdH3byf9+kMAKYe+Ar9YaVQ==",
       "dependencies": [
@@ -911,13 +877,6 @@
         "@jsr/std__path@1.1.6"
       ],
       "tarball": "https://npm.jsr.io/~/11/@jsr/std__testing/1.0.21.tgz"
-    },
-    "@jsr/std__toml@1.0.10": {
-      "integrity": "sha512-knKM6tIfTwH1LRpTr64GuShUZZdLCzt3z3PgEovxqTeXyShvgmLKCS13KBxIHWqEYxxWBAj6vydXUdhIJ8b37A==",
-      "dependencies": [
-        "@jsr/std__collections"
-      ],
-      "tarball": "https://npm.jsr.io/~/11/@jsr/std__toml/1.0.10.tgz"
     },
     "@jsr/std__yaml@1.2.0": {
       "integrity": "sha512-fTUHQaAs2fOsPnuHHztJfp3WcmwDBvbbtpRZoNcpuUnRGPpCS+jN5UPXHDB+R/R1bvna6Ih0iUjWH6PryjKZPA==",
@@ -3458,13 +3417,9 @@
         "npm:@jsquash/webp@1.5.0",
         "npm:@jsr/luca__esbuild-deno-loader@0.11.1",
         "npm:@jsr/std__assert@1",
-        "npm:@jsr/std__csv@1.0.6",
         "npm:@jsr/std__encoding@1.0.10",
-        "npm:@jsr/std__fs@1.0.19",
-        "npm:@jsr/std__media-types@1.1.0",
         "npm:@jsr/std__path@1.1.2",
         "npm:@jsr/std__testing@1",
-        "npm:@jsr/std__toml@1.0.10",
         "npm:@jsr/std__yaml@1.2.0",
         "npm:@modelcontextprotocol/client@2.2.0",
         "npm:@modelcontextprotocol/core@2.2.0",

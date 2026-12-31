@@ -20,6 +20,32 @@ allowBuilds:
   sharp: true
   onnxruntime-node: false
   workerd: true
+# JSR can rebuild a published version under a new tarball address and hash, and
+# pnpm then refuses the address in our lockfile, which stopped every deploy on
+# 2026-12-31. Each JSR package is named here by its tarball, which JSR keeps
+# serving after a rebuild, so its registry's listing is never asked. The lockfile
+# still holds each tarball's hash, and other bytes are still refused. To update
+# one, or add one, name its new tarball here (`dist.tarball` in
+# https://npm.jsr.io/@jsr/std__path). First the names our manifests use, then
+# the packages those depend on.
+overrides:
+  '@luca/esbuild-deno-loader': https://npm.jsr.io/~/11/@jsr/luca__esbuild-deno-loader/0.11.1.tgz
+  '@std/assert': https://npm.jsr.io/~/11/@jsr/std__assert/1.0.19.tgz
+  '@std/encoding': https://npm.jsr.io/~/11/@jsr/std__encoding/1.0.10.tgz
+  '@std/path': https://npm.jsr.io/~/11/@jsr/std__path/1.1.2.tgz
+  '@std/testing': https://npm.jsr.io/~/11/@jsr/std__testing/1.0.21.tgz
+  '@std/yaml': https://npm.jsr.io/~/11/@jsr/std__yaml/1.2.0.tgz
+  '@jsr/std__assert@1.0.19': https://npm.jsr.io/~/11/@jsr/std__assert/1.0.19.tgz
+  '@jsr/std__async@1.5.1': https://npm.jsr.io/~/11/@jsr/std__async/1.5.1.tgz
+  '@jsr/std__bytes@1.0.6': https://npm.jsr.io/~/11/@jsr/std__bytes/1.0.6.tgz
+  '@jsr/std__data-structures@1.1.3': https://npm.jsr.io/~/11/@jsr/std__data-structures/1.1.3.tgz
+  '@jsr/std__encoding@1.0.10': https://npm.jsr.io/~/11/@jsr/std__encoding/1.0.10.tgz
+  '@jsr/std__fs@1.0.24': https://npm.jsr.io/~/11/@jsr/std__fs/1.0.24.tgz
+  '@jsr/std__internal@1.0.14': https://npm.jsr.io/~/11/@jsr/std__internal/1.0.14.tgz
+  '@jsr/std__path@1.1.2': https://npm.jsr.io/~/11/@jsr/std__path/1.1.2.tgz
+  '@jsr/std__path@1.1.6': https://npm.jsr.io/~/11/@jsr/std__path/1.1.6.tgz
+# Lets a dependency's own dependency be one of the tarballs above.
+blockExoticSubdeps: false
 # linkedom calls a listener an event bubbles to with the event's target as
 # `this`, where Preact looks for its handler; the patch calls it with the
 # element listening (`currentTarget`), as a browser does. A node's properties

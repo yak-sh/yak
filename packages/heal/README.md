@@ -224,13 +224,14 @@ Four gates precede the request; a gate refusing it still leaves the task filed:
 Heal measures the rate over five UTC minute buckets, counting at most twenty
 hits in each. One burst cannot raise priority or take the extra fixer slot. At
 five capped hits per minute Heal raises the task priority to `0.5`; at ten it
-raises it to `0`. It never lowers a task's urgency. Incidents go ahead of
-routine bugs, fastest first, and can use one extra fixer slot. A person waiting
-on a bug still goes first. The extra slot does not bypass subscription pace,
-`nofix`, cooldown, or task ownership. If nobody is working on an incident and
-Heal cannot start a fixer, it knocks the operator once per opening. With no
-operator session to tell, it leaves the knock at the home project for the next
-operator, not its routine helper.
+raises it to `0`. A failed production build (@yaks/cloudflare/build-events) is
+an incident from its first report. It never lowers a task's urgency. Incidents
+go ahead of routine bugs, fastest first, and can use one extra fixer slot. A
+person waiting on a bug still goes first. The extra slot does not bypass
+subscription pace, `nofix`, cooldown, or task ownership. If nobody is working on
+an incident and Heal cannot start a fixer, it knocks the operator once per
+opening. With no operator session to tell, it leaves the knock at the home
+project for the next operator, not its routine helper.
 
 An app bug that identifies its platform mirror shares the task, fixer and
 incident knock with that mirror. Heal uses the highest rate, not the sum of both
