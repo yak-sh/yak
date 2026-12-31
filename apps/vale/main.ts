@@ -165,7 +165,6 @@ let drawing = () => {
 let base = new URL('api/', document.baseURI)
 let words = vocabulary(base)
 let identity = fetch(new URL('me', base)).catch(() => null)
-void dressVale().catch(reportError)
 let renderer = drawing() ?? await new Promise<never>(() => {})
 // Its depth fits each level's fog as the level is shown (cam.ts `depth`).
 let camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight)
@@ -281,6 +280,8 @@ w.focus.set(homeX, 0, homeZ)
 let firstGround = w.near().then(() =>
   performance.mark('mossvale:spawn-terrain')
 )
+// Give the store and the first ground request a head start over kit CSS.
+let stylesReady = dressVale().catch(reportError)
 
 let talk = conversations(net)
 let deal = deals(net, talk)
@@ -556,7 +557,7 @@ let begin = async (
   card.entering(true)
   try {
     net.choose(eid)
-    await net.settle()
+    await Promise.all([net.settle(), stylesReady])
     if (stored) g.resume(stored)
     stage.prepare(eid, lookOf(eid), g.sheet())
     if (preview) w.scene.remove(preview.root)
