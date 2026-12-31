@@ -148,7 +148,9 @@ let yourConnection = (n: Pick<Named, 'service' | 'account'>) =>
 // Why an act is wanted, as the purpose its question ends with: "to save your
 // reading plan to a sheet".
 let purpose = (why: unknown) => {
+  // It goes on from the middle of a sentence, so a capital it opened with goes.
   let said = String(why ?? '').trim().replace(/[.?!]+$/, '')
+    .replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())
   return !said || /^(to|for|so)\b/i.test(said) ? said : `to ${said}`
 }
 

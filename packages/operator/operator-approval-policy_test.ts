@@ -140,6 +140,9 @@ test('letting an Operator into another space asks even on the owner’s own word
   let ask =
     'Let Hazel, Bakery’s Operator, make changes in Catering to fix the spring menu'
   equal(await admit(false, { why }), ['asked', [ask]])
+  for (let said of ['Fix the spring menu', 'To fix the spring menu']) {
+    equal(await admit(false, { why: said }), ['asked', [ask]])
+  }
   equal(await admit(true, { why }), ['asked', [
     `${ask}, whenever anyone who can edit Bakery asks`,
   ]])
