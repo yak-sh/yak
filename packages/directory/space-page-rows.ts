@@ -1,3 +1,4 @@
+import type { Dns } from '@yaks/domains/dns'
 /**
  * What a space's Settings, Domains and Trash pages draw and write
  * (@yaks/dashboard/space-pages), behind the page graph's door: each line read
@@ -300,6 +301,36 @@ export let offersFor = async (
   }
 }
 
+// A page form names exactly the same records as the tool.
+let dnsArgs = (f: Record<string, string> = {}): Record<string, unknown> => {
+  let record = (k: string) => ({
+    type: f[`${k}_type`],
+    name: f[`${k}_name`],
+    content: f[`${k}_content`],
+    ...f[`${k}_priority`] ? { priority: Number(f[`${k}_priority`]) } : {},
+    ...f[`${k}_ttl`] ? { ttl: Number(f[`${k}_ttl`]) } : {},
+  })
+  if (f.op == 'undo') return { undo: f.undo }
+  if (f.op == 'remove') {
+    try {
+      return { remove: [JSON.parse(f.record)] }
+    } catch {
+      throw new CallError(
+        'arguments',
+        'List the current records and choose one to remove.',
+      )
+    }
+  }
+  return f.op == 'add'
+    ? {
+      add: [record('add')],
+      ...f.old_type || f.old_name || f.old_content
+        ? { remove: [record('old')] }
+        : {},
+    }
+    : {}
+}
+
 // A refusal of what was asked, said as a sentence.
 let refused = (e: unknown): never => {
   if (e instanceof Stale) {
@@ -517,6 +548,33 @@ export let spaceApply = async (
       await pointDomain(env, dir, space, as, name, destination).catch(refused)
       moved.add('domains')
       done(b, 'pointDomain', 'Saved.')
+    } else if (b.editDomainDns) {
+      let { name, input } = b.editDomainDns as {
+        name: string
+        input: Record<string, string>
+      }
+      let result = await pageTool(env, dir, person)('domain_dns', {
+        space: space.slug,
+        hostname: name,
+        ...dnsArgs(input),
+      }) as { value?: Dns }
+      if (!result.value) {
+        throw new CallError('unavailable', 'DNS records could not be read.')
+      }
+      let ids = result.value.changes.flatMap((c) => c.by ? [c.by] : [])
+      let writers = ids.length ? Object.fromEntries(await dir.writers(ids)) : {}
+      let said = result.value.preview
+        ? 'No records changed. Review the exact changes below.'
+        : ''
+      answered.push({
+        ...b,
+        editDomainDns: {
+          space: eid,
+          name,
+          said,
+          dns: { ...result.value, writers },
+        },
+      })
     } else if (b.emailDomain) {
       let { name, use, on } = b.emailDomain as {
         name: string

@@ -171,6 +171,12 @@
           "type": "string",
           "description": "the DNS provider that holds the zone, by name; absent for Cloudflare"
         },
+        "manual_sites": {
+          "$id": "urn:uuid:cc5c4539-ddbc-493b-92e3-67be9d3ba597",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Site names whose records an owner edited in DNS; automatic setup leaves them alone."
+        },
         "records": {
           "$id": "urn:uuid:3a440fe7-9cfb-4af0-b16c-0dfebbd38d57",
           "type": "array",
@@ -542,6 +548,175 @@
           "description": "the full domain, as it will be typed into a browser: herbusiness.com, or www.herbusiness.com. No scheme and no path"
         }
       }
+    },
+    "domain_dns_change": {
+      "$id": "urn:uuid:4d12eee3-a93d-40f3-8225-9b099f4384a7",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "The exact DNS records an owner can review, with the records it was based on and any earlier change it reverses.",
+      "properties": {
+        "zone": {
+          "$id": "urn:uuid:da54bd0b-9b3b-42ba-92cf-2b3381bfa971",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep"
+        },
+        "add": {
+          "$id": "urn:uuid:b76957ba-6178-475f-aadd-eb588c8705cc",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "drop": {
+          "$id": "urn:uuid:24bb7da2-1321-4ab1-8a5c-16c411d0a83a",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "basis": {
+          "$id": "urn:uuid:62b9c4da-06b3-46be-8fc3-776f211ca948",
+          "type": "string"
+        },
+        "inverse": {
+          "$id": "urn:uuid:3483142f-fa6d-4c0e-bfe7-2d0ba47d3039",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep"
+        }
+      }
+    },
+    "domain_dns_busy": {
+      "$id": "urn:uuid:1e22717c-f449-466d-a60b-006bd2cd9002",
+      "component": true,
+      "wire": false,
+      "type": "object",
+      "journal": false,
+      "description": "A short lease held while a confirmed DNS edit contacts the provider.",
+      "properties": {
+        "attempt": {
+          "$id": "urn:uuid:7292c112-81f0-4043-83ed-f00048190519",
+          "type": "string"
+        },
+        "until": {
+          "$id": "urn:uuid:060612f2-f2da-493d-aed4-7247b411100a",
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "dns_applied": {
+      "$id": "urn:uuid:48d128f0-3d54-45dd-8028-be4d97dd0195",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "The owner applied this DNS change.",
+      "properties": {
+        "after": {
+          "$id": "urn:uuid:e505327a-cf85-4767-b723-3d787cf4909f",
+          "type": "string",
+          "description": "Version of the DNS records immediately after this change."
+        },
+        "at": {
+          "$id": "urn:uuid:b760ba70-afae-4caa-92f6-75af778c00b0",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        },
+        "by": {
+          "$id": "urn:uuid:c764a21a-ed76-413e-bf25-984a584bcfe3",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true
+        },
+        "via": {
+          "$id": "urn:uuid:55d1efe3-e76a-4891-95e0-5f84340b8e2f",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true
+        }
+      }
+    },
+    "domain_dns": {
+      "tool": true,
+      "role": "owner",
+      "title": "List or review DNS records",
+      "description": "List a domain’s DNS records and recent changes, or prepare an exact preview to add, replace (remove the old record and add the new one), remove, or undo DNS records. Give hostname and no other arguments to list. Use the record values the person’s service gives them. Show the warnings and send the owner the review link; only the signed-in owner can apply the preview. If DNS is elsewhere, give the manual instructions instead. This does not register, renew or transfer domains.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "add": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "priority": {
+                "type": "integer"
+              },
+              "ttl": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "content"
+            ]
+          }
+        },
+        "remove": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "priority": {
+                "type": "integer"
+              },
+              "ttl": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "content"
+            ]
+          }
+        },
+        "undo": {
+          "type": "string",
+          "description": "ID of an applied DNS change to reverse"
+        }
+      },
+      "required": [
+        "hostname"
+      ]
     },
     "domain_mail": {
       "tool": true,

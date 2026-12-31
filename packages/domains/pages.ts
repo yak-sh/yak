@@ -14,6 +14,7 @@ import {
   Stack,
 } from '@yaks/ui/parts'
 import { Answer } from '@yaks/ux'
+import { type DnsView, dnsView } from './dns-view.ts'
 import { emailChoices } from './email-view.ts'
 import { foundWords, MAIL_TOO, type MailUse } from './setup.ts'
 import { copyable, type PageSection, section } from '@yaks/ui/page-section'
@@ -116,7 +117,7 @@ export type DomainOffer = {
 export type DomainApp = { eid: string; title: string; slug: string }
 
 /** What came of a press on the page, said where it was pressed. */
-export type Note = { words: string; refused?: boolean }
+export type Note = { words: string; refused?: boolean; dns?: DnsView }
 
 /** What came of each press, by the form it was in: `point:<name>`,
  * `transfer:<name>`, `choose:<name>`, `email:<name>`, and `search` for the search and its
@@ -409,6 +410,7 @@ export let ownedDomain = (
       Rows.Detail,
       { mod: 'plain' },
       byHand(domain),
+      dnsView(path, domain.name, notes[`dns:${domain.name}`]),
       email(path, domain, notes[`email:${domain.name}`]),
       domain.renewal && h(Rows.Meta, null, domain.renewal),
       domain.chosen && h(Rows.Meta, null, 'Included domain'),

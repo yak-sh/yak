@@ -10,6 +10,7 @@ export type Kind<T, E> = {
   /** The name its door and ticket carry. */
   kind: string
   /** Whether this press keeps the target recoverable in the trash. */
+  change?: boolean
   reversible?: boolean
   /** The target, if this space or its authenticated owner still holds it. */
   find: (
@@ -53,6 +54,7 @@ export type Held = {
 export type Asking = {
   action: string
   title: string
+  change?: boolean
   reversible?: boolean
   until: string
   typed: string
@@ -98,6 +100,7 @@ export let confirmDoor = async <T, E extends Host>(
     open: (token: string) => Promise<Held | null>
   },
 ): Promise<Door<T>> => {
+  if (!['GET', 'HEAD', 'POST'].includes(method)) return { to: 'lost' }
   if (!person) return { to: 'sign_in' }
   let space = await dir.space(slug)
   if (!kind || !space || (await dir.role(space, person)) != 'owner') {
@@ -112,6 +115,7 @@ export let confirmDoor = async <T, E extends Host>(
     action: `/space/${slug}/confirm/${kind.kind}/${target}`,
     title: kind.title(t),
     reversible: kind.reversible,
+    change: kind.change,
     until: kind.until(t),
     typed: kind.typed(t),
     press: kind.press(t),

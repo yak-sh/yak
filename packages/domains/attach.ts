@@ -204,6 +204,8 @@ export type Opened<
   taken: (host: string) => Promise<boolean>
   /** write as the caller */
   apply: (bundles: Bundle[]) => Promise<void>
+  /** Write private DNS audit records as this caller. */
+  dnsApply?: (bundles: Bundle[]) => Promise<unknown>
   /** `host` is in the trash: what to tell the caller */
   trash: (row: R) => Promise<string>
   /** an owner's confirmation page to release `row` for good */

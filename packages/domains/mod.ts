@@ -82,6 +82,7 @@ export type Rec = {
   content: string
   priority?: number
   proxied?: boolean
+  ttl?: number
 }
 
 /** What the core reaches outside through, filled by its host. */

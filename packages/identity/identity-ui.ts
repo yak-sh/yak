@@ -580,7 +580,9 @@ let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
         title: at.title,
         lead: at.stop ?? at.why ??
           `${
-              at.reversible
+              at.change
+                ? ''
+                : at.reversible
                 ? 'It goes to the trash, where you can restore it.'
                 : 'Permanent erasure cannot be undone.'
             } ${at.until} Nothing changes until you press ` +
@@ -591,7 +593,9 @@ let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
         ? h(
           Card,
           {
-            title: at.reversible
+            title: at.change
+              ? 'DNS changes'
+              : at.reversible
               ? 'What stops until restored'
               : 'What goes, for good',
           },
@@ -1001,6 +1005,7 @@ export type IdentityPages = {
     until: string
     typed: string
     press: string
+    change?: boolean
     reversible?: boolean
     lines: string[]
     token?: string | null

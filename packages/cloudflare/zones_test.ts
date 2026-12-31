@@ -236,7 +236,7 @@ test('a service and a certificate record are written in parts and listed as DNS 
     { priority: 0, weight: 5, port: 2080, target: 'dav.example.net' },
     { flags: 0, tag: 'issue', value: 'pki.goog' },
   ])
-  assertEquals(await list(id), recs)
+  assertEquals(await list(id), recs.map((r) => ({ ...r, ttl: 1 })))
   await write(id, recs)
   assertEquals(cf.records.size, 2)
   await unwrite(id, recs)
@@ -351,6 +351,7 @@ let connect = async (
     reachable: () => {},
     apply: () => Promise.resolve(),
     mail: { place: () => Promise.resolve({ name: 'ada.com', via: 'resend' }) },
+    their: () => Promise.resolve(null),
     zones: () => provider(cf.account, () => Promise.resolve()),
     their: () => Promise.resolve(null),
     resolve: () => Promise.resolve({ Status: 0, Answer: [] }),

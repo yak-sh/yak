@@ -1,6 +1,7 @@
 // What the domain tools (@yaks/domains/tools) reach for one caller: the
 // directory's hostnames, the custom hostname at Cloudflare, the mail provider
 // and the registrar.
+import { stamp } from './directory.ts'
 import type { Custom } from '@yaks/cloudflare/hostnames'
 import { find as findDomains } from '@yaks/domains'
 import { leaveBe, reading } from '@yaks/domains/setup'
@@ -57,6 +58,10 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
       apply: async (entities) => {
         await ctx.dir.apply({ entities }, vouched(who))
       },
+      dnsApply: (entities) =>
+        stamp(ctx.env, { entities }, {
+          actor: { by: who.actor ?? who.person!, via: who.via },
+        }),
       trash: (row) => binnedDomain(ctx.dir, row, who),
       purge: async (row) => {
         let k = trashedDomain

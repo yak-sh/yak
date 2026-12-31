@@ -114,7 +114,7 @@ let DOMAIN_WRITES: [
   string,
   string,
   string,
-  (form: Record<string, string>) => Record<string, string | boolean>,
+  (form: Record<string, string>) => Record<string, unknown>,
 ][] = [
   ['point_domain', 'pointDomain', 'point', (f) => ({
     destination: f.destination ?? '',
@@ -123,6 +123,7 @@ let DOMAIN_WRITES: [
     use: f.use,
     on: f.on == 'true',
   })],
+  ['dns_domain', 'editDomainDns', 'dns', (f) => ({ input: f })],
   ['choose_domain', 'chooseDomain', 'choose', () => ({})],
   ['transfer_domain', 'offerDomain', 'transfer', (f) => ({
     to: (f.receiving_space ?? '').trim().toLowerCase(),
@@ -198,7 +199,10 @@ export let bindSpace = (
     shown(root)
   }
   let say = (key: string, words: string, refused = false) => {
-    state.notes = { ...state.notes, [key]: { words, refused } }
+    state.notes = {
+      ...state.notes,
+      [key]: { ...state.notes[key], words, refused },
+    }
     draw()
   }
   let unsay = (key: string) => {
@@ -230,11 +234,19 @@ export let bindSpace = (
   }
   // An act on the page, said where it was pressed under `key`.
   let act = async (key: string, bundle: Bundle, word: string) => {
-    unsay(key)
+    if (word != 'editDomainDns') unsay(key)
     let [done] = await write(
       [bundle],
       'The request could not be completed. Try again.',
     )
+    if (word == 'editDomainDns' && done?.[word]) {
+      let { said, dns } = done[word] as {
+        said: string
+        dns: NonNullable<Notes[string]['dns']>
+      }
+      state.notes = { ...state.notes, [key]: { words: said, dns } }
+      return draw()
+    }
     let said = (done?.[word] as { said?: string } | undefined)?.said
     say(key, said ?? 'Saved.')
   }

@@ -936,3 +936,60 @@ test('the domains of a connected Porkbun account are listed for the space’s ow
     }])
     equal(await listed(them), [])
   }))
+test('a DNS preview from Domains is applied only by the signed-in owner and can be undone', async () => {
+  let reply = await spaceAct(k, owner, eids[slug], {
+    editDomainDns: {
+      name: domain,
+      input: {
+        op: 'add',
+        add_name: 'shop',
+        add_type: 'CNAME',
+        add_content: 'shops.example.net',
+      },
+    },
+  })
+  equal(reply.status, 200)
+  let json = await reply.json() as {
+    editDomainDns?: { dns: { review: string } }
+  }[]
+  let link = json.find((b) => b.editDomainDns)?.editDomainDns?.dns.review
+  ok(link, JSON.stringify(json))
+  let path = new URL(link!).pathname
+  let press = (method: string, cookie: string) =>
+    k.at(k.host, path, {
+      method,
+      redirect: 'manual',
+      headers: {
+        cookie,
+        origin: `https://${k.host}`,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: method == 'POST'
+        ? new URLSearchParams({ confirm: domain })
+        : undefined,
+    })
+  let contains = () =>
+    k.cloudflare.records().some((r) => r.includes(`shop.${domain}`))
+  equal(contains(), false)
+  let here = await press('GET', cookie)
+  equal(here.status, 200)
+  ok((await here.text()).includes('shops.example.net'))
+  equal(contains(), false)
+  await press('POST', '')
+  equal(contains(), false)
+  let applied = await press('POST', cookie)
+  equal(applied.status, 200)
+  ok(contains(), await applied.text())
+  let listed = await agent.answer('domain_dns', {
+    space: slug,
+    hostname: domain,
+  })
+  let changes = listed.value?.changes as { id: string; by: string }[]
+  equal(changes[0].by, owner.person)
+  let reverse = await agent.answer('domain_dns', {
+    space: slug,
+    hostname: domain,
+    undo: changes[0].id,
+  })
+  ok(reverse.value?.review)
+})

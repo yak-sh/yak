@@ -300,6 +300,7 @@ let WRITES = [
   'restoreBinned',
   'pointDomain',
   'emailDomain',
+  'editDomainDns',
   'chooseDomain',
   'offerDomain',
   'attachDomain',

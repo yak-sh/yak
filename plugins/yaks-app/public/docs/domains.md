@@ -619,3 +619,23 @@ Permanently erasing an app leaves every domain that opened it with the space,
 serving nothing. `domain_connect` points a connected one at another app,
 `domain_attach` a name attached by its records, and the Domains page any of
 them. Each can be released.
+
+### Managing DNS records
+
+Space owners can open **DNS records** on a domain’s row in **Domains**, or ask
+its Operator to list, add, replace or remove records with `domain_dns`. Paste
+the record type, name, value, and any required MX priority or TTL supplied by
+the service. Use `@` for the domain itself. To replace a record, include the
+current record as well as its replacement.
+
+For a DNS zone that yaks.app can manage, the Operator returns a preview link.
+The preview shows exactly what will be removed and added and warns of possible
+website or email disruption. A signed-in owner must confirm the preview before
+any DNS record changes. Domains lists applied changes and offers **Review
+undo**. Undo is another DNS change and needs a new confirmation. If DNS has
+changed since that edit, review the current records and prepare a new change.
+
+For a domain whose DNS is managed elsewhere, the Operator and Domains show
+public DNS lookups, not an inventory of the zone, and give the exact records to
+change at the DNS provider. DNS record changes do not buy, renew or transfer a
+domain or change the nameservers at its registrar.

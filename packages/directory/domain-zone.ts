@@ -1,3 +1,13 @@
+import type { Kind } from '@yaks/dashboard/confirm-kind'
+import {
+  type Audit,
+  dnsApply,
+  dnsAudit,
+  dnsLines,
+  dnsWarnings,
+} from '@yaks/domains/dns'
+import { dnsZone } from '@yaks/domains/dns-tool'
+import { managePath } from '@yaks/platform/routes'
 // A domain connected by its nameservers (@yaks/domains/zone), wired to this
 // platform: new customer zones are isolated in Cloudflare tenant accounts,
 // with the account recorded on the directory claim. The platform account
@@ -147,7 +157,7 @@ let porkbunAt = (
         (act as (...args: unknown[]) => Promise<unknown>)(...args)
           .catch(plainly),
     ]),
-  ) as Porkbun
+  ) as unknown as Porkbun
 }
 
 /** A domain's zone in its owner's own Porkbun account, held to what they agree
@@ -185,6 +195,7 @@ let theirZones = (
         theirs: true,
       }
     },
+    editor: account,
     redirects: () => Promise.resolve(redirects),
   }
 }
@@ -397,6 +408,17 @@ export let zonesOf = (
       return await zones.make(name)
     },
     remove: async (id) => (await ready()).remove(id),
+    editor: {
+      list: async (id) => (await ready()).list(id),
+      write: async (id, records) => {
+        let z = await ready()
+        await (z.editor ?? z).write(id, records)
+      },
+      unwrite: async (id, records) => {
+        let z = await ready()
+        await (z.editor ?? z).unwrite(id, records)
+      },
+    },
     scan: async (id) => (await ready()).scan(id),
     list: async (id) => (await ready()).list(id),
     write: async (id, records) => (await ready()).write(id, records),
@@ -751,4 +773,59 @@ export let zonedOf = async (
       return [domain, glance] as const
     })),
   )
+}
+
+/** An exact DNS preview on the owner-only confirmation page. */
+export let reviewedDns: Kind<ReviewedDns, DomainsHost> = {
+  kind: 'dns',
+  change: true,
+  find: async (_dir, space, target, env) => {
+    if (space.trashed) return null
+    let graph = graphOf(env)
+    let [row] = await graph.read(line`.entity.eid=${target}&.domain_dns_change`)
+    let zone = idOf(
+      (row?.domain_dns_change as { zone?: unknown } | undefined)?.zone,
+    )
+    if (!zone) return null
+    let [kept] = await graph.read(
+      line`.entity.eid=${zone}&?domain_zone&?domain_order`,
+    )
+    let name = ((kept?.domain_zone ?? kept?.domain_order) as
+      | { name?: string }
+      | undefined)?.name
+    if (typeof name != 'string') return null
+    let at = await dnsZone(
+      graph,
+      (d) => zonesOf(env, space.eid, d, graph),
+      space.eid,
+      name,
+    )
+    if (!at || at.zone != zone) return null
+    let entry = await dnsAudit(graph, zone, target)
+    return entry && { at, entry } || null
+  },
+  typed: ({ at }) => at.domain,
+  title: ({ at }) => `Apply DNS changes for ${at.domain}?`,
+  until: () => 'The records shown below will be changed.',
+  stop: ({ entry }) => entry.done ? 'This DNS change was already applied.' : '',
+  lines: (
+    _space,
+    { entry },
+  ) => [...dnsLines(entry.change), ...dnsWarnings(entry.change)],
+  press: () => 'Apply DNS changes',
+  act: async (env, _dir, space, { at, entry }, who) => {
+    await dnsApply({
+      ...at,
+      apply: (rows) =>
+        env.stamp({ entities: rows }, { actor: { by: who.person! } }),
+    }, entry.id)
+    return `DNS changes applied to ${at.domain}. [Return to Domains](${
+      managePath('domains', space.slug)
+    }).`
+  },
+}
+
+type ReviewedDns = {
+  at: NonNullable<Awaited<ReturnType<typeof dnsZone>>>
+  entry: Audit
 }

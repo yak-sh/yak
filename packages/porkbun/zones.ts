@@ -41,6 +41,7 @@ export type Row = {
   name: string
   type: string
   content: string
+  ttl?: string | number | null
   prio?: string | null
 }
 
@@ -50,6 +51,7 @@ export type Made = {
   type: string
   content: string
   prio?: number
+  ttl?: number
 }
 
 /** A domain of the account: whether its API Access switch is on, and whether
@@ -108,6 +110,7 @@ export let madeOf = (r: Rec, domain: string): Made => {
   let at = {
     name: full == domain ? '' : full.slice(0, -domain.length - 1),
     type: r.type,
+    ...r.ttl != null ? { ttl: r.ttl } : {},
   }
   if (r.type == 'TXT') return { ...at, content: unquoted(r.content) }
   if (r.type == 'CAA') return { ...at, content: r.content.trim() }
@@ -127,13 +130,15 @@ export let recOf = (row: Row): Rec => {
   let { type } = row
   let name = plain(row.name)
   let prio = Number(row.prio ?? 0)
+  let ttl = row.ttl == null ? {} : { ttl: Number(row.ttl) }
   return type == 'TXT'
-    ? { type, name, content: quoted(unquoted(row.content)) }
+    ? { ...ttl, type, name, content: quoted(unquoted(row.content)) }
     : type == 'CAA'
-    ? { type, name, content: row.content }
+    ? { ...ttl, type, name, content: row.content }
     : type == 'SRV'
-    ? { type, name, content: `${prio} ${plain(row.content)}` }
+    ? { ...ttl, type, name, content: `${prio} ${plain(row.content)}` }
     : {
+      ...ttl,
       type,
       name,
       content: plain(row.content),
@@ -141,7 +146,7 @@ export let recOf = (row: Row): Rec => {
     }
 }
 
-// One record is another whatever their TTL, and an MX whatever its priority.
+// TTL is metadata, but an MX priority is part of its DNS value.
 let key = (r: Rec): string =>
   [
     r.type,
@@ -151,6 +156,7 @@ let key = (r: Rec): string =>
       : r.type == 'CAA'
       ? r.content.trim()
       : plain(r.content),
+    ...r.type == 'MX' ? [r.priority ?? 0] : [],
   ].join(' ')
 
 /** Whether every nameserver in `ns` is Porkbun's. */

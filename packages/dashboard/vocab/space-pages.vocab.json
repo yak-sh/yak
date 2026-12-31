@@ -341,6 +341,35 @@
         "name"
       ]
     },
+    "editDomainDns": {
+      "$id": "urn:uuid:6e7f1c53-f389-4570-a4f4-ec0be8067181",
+      "component": true,
+      "type": "object",
+      "durable": "0s",
+      "description": "List or preview DNS records as the owner using the Domains page.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:f4b51d75-c521-4192-aae5-d7b19691ade1",
+          "type": "string"
+        },
+        "name": {
+          "$id": "urn:uuid:3a5a2c6b-6ba9-4eb4-9867-000f65fbe58d",
+          "type": "string"
+        },
+        "input": {
+          "$id": "urn:uuid:692ef27c-240b-4b30-b176-a652b5137ff4",
+          "type": "object"
+        },
+        "said": {
+          "$id": "urn:uuid:26d0e363-4a2a-4677-9caa-c15f78ba623e",
+          "type": "string"
+        },
+        "dns": {
+          "$id": "urn:uuid:03267d60-42f2-4188-a4a4-e4ab5fd2eca1",
+          "type": "object"
+        }
+      }
+    },
     "emailDomain": {
       "$id": "urn:uuid:d3c19dc7-92a4-4ccc-b248-2868a3c7b98e",
       "component": true,

@@ -56,7 +56,7 @@ test('a zone of a longer name is not this domain, and one another account has is
   equal(await zones.make('bea.com'), { held: true })
 })
 
-let records: Rec[] = [
+let records: Rec[] = ([
   { type: 'A', name: 'ada.com', content: '203.0.113.7' },
   { type: 'MX', name: 'ada.com', content: 'mx.example.net', priority: 10 },
   { type: 'TXT', name: 'ada.com', content: '"v=spf1 -all"' },
@@ -68,7 +68,7 @@ let records: Rec[] = [
     name: '_caldavs._tcp.ada.com',
     content: '0 5 2080 dav.example.net',
   },
-]
+] as Rec[]).map((r) => ({ ttl: 300, ...r }))
 
 test('each type of record is listed as DNS answers it, and written once', async () => {
   let { api, zones } = account()

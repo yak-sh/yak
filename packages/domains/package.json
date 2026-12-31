@@ -10,6 +10,8 @@
     "./tools": "./tools.ts",
     "./sweep": "./sweep.ts",
     "./setup": "./setup.ts",
+    "./dns": "./dns.ts",
+    "./dns-tool": "./dns-tool.ts",
     "./doh": "./doh.ts",
     "./zone": "./zone.ts",
     "./theirs": "./theirs.ts",

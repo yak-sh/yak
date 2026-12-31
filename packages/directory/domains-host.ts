@@ -63,7 +63,10 @@ export type DomainsHost = DomainSettings & {
   /** read the directory as the platform */
   read: (q: Line) => Promise<Bundle[]>
   /** write the directory as the platform */
-  stamp: (mutation: { entities: Bundle[] }) => Promise<Bundle[]>
+  stamp: (
+    mutation: { entities: Bundle[] },
+    opts?: { actor?: import('@yaks/graph').Actor },
+  ) => Promise<Bundle[]>
   directory: () => Directory
   /** the key of the Bunny account zones are made in */
   bunnyKey: () => Promise<string | undefined>

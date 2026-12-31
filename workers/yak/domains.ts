@@ -20,7 +20,7 @@ import { excluding, finished, meta } from './speaks.ts'
 // What this Worker lends beside its settings.
 let lent = (env: Env): Omit<DomainsHost, keyof DomainSettings> => ({
   read: (q) => meta(env).query(q),
-  stamp: (mutation) => stamp(env, mutation),
+  stamp: (mutation, opts) => stamp(env, mutation, opts),
   directory: () => directory(bound(env.DIRECTORY, fetch, env)),
   bunnyKey: async () => (await keyed(env)).BUNNY_DNS_KEY,
   accounts: async (space, integration) =>
@@ -79,4 +79,14 @@ export let trashedDomain: Kind<trash.Releasing, Env> = {
   find: (dir, space, target, env) =>
     trash.trashedDomain.find(dir, space, target, domainsAt(env)),
   act: (env, ...rest) => trash.trashedDomain.act(domainsAt(env), ...rest),
+}
+
+export let reviewedDns: Kind<
+  NonNullable<Awaited<ReturnType<typeof zone.reviewedDns.find>>>,
+  Env
+> = {
+  ...zone.reviewedDns,
+  find: (dir, space, target, env) =>
+    zone.reviewedDns.find(dir, space, target, domainsAt(env)),
+  act: (env, ...rest) => zone.reviewedDns.act(domainsAt(env), ...rest),
 }

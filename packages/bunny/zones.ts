@@ -37,6 +37,7 @@ export type Account =
 /** A record as Bunny holds it, its `Name` relative to the zone. */
 export type Row = {
   Id: number
+  Ttl?: number
   Type: number
   Name: string
   Value: string
@@ -72,9 +73,14 @@ let TYPES: Record<string, number> = {
   CNAME: 2,
   TXT: 3,
   MX: 4,
+  ALIAS: 6,
   SRV: 8,
   CAA: 9,
+  PTR: 10,
   NS: 12,
+  SVCB: 13,
+  HTTPS: 14,
+  TLSA: 15,
 }
 let NAMES = new Map(Object.entries(TYPES).map(([name, n]) => [n, name]))
 
@@ -85,6 +91,7 @@ export let rowOf = (r: Rec, domain: string): Omit<Row, 'Id'> => {
   let name = plain(r.name)
   let base = {
     Type: TYPES[r.type],
+    ...r.ttl != null ? { Ttl: r.ttl } : {},
     Name: name == domain ? '' : name.slice(0, -domain.length - 1),
   }
   if (base.Type == null || name != domain && !name.endsWith(`.${domain}`)) {
@@ -111,7 +118,12 @@ export let rowOf = (r: Rec, domain: string): Omit<Row, 'Id'> => {
     if (!tag) throw new Error(`bunny: not a CAA record: ${r.content}`)
     return { ...base, Value: value, Flags: Number(flags), Tag: tag }
   }
-  return { ...base, Value: plain(r.content) }
+  return {
+    ...base,
+    Value: ['SVCB', 'HTTPS', 'TLSA'].includes(r.type)
+      ? r.content
+      : plain(r.content),
+  }
 }
 
 /** A record of the zone of `domain` as DNS answers it, or undefined for a type
@@ -126,16 +138,19 @@ export let recOf = (row: Row, domain: string): Rec | undefined => {
     ? `${row.Priority} ${row.Weight} ${row.Port} ${plain(row.Value)}`
     : type == 'CAA'
     ? `${row.Flags} ${row.Tag} "${row.Value}"`
+    : ['SVCB', 'HTTPS', 'TLSA'].includes(type)
+    ? row.Value
     : plain(row.Value)
   return {
     type,
     name,
     content,
     ...type == 'MX' ? { priority: row.Priority ?? 0 } : {},
+    ...row.Ttl != null ? { ttl: row.Ttl } : {},
   }
 }
 
-// One record is another whatever their TTL, and an MX whatever its priority.
+// TTL is metadata, but SRV and MX priorities are DNS record data.
 let same = (a: Omit<Row, 'Id'>, b: Omit<Row, 'Id'>): boolean => {
   let of = (r: Omit<Row, 'Id'>) =>
     [
@@ -143,6 +158,7 @@ let same = (a: Omit<Row, 'Id'>, b: Omit<Row, 'Id'>): boolean => {
       plain(r.Name),
       r.Type == TYPES.TXT || r.Type == TYPES.CAA ? r.Value : plain(r.Value),
       ...r.Type == TYPES.SRV ? [r.Priority, r.Weight, r.Port] : [],
+      ...r.Type == TYPES.MX ? [r.Priority ?? 0] : [],
       ...r.Type == TYPES.CAA ? [r.Flags, r.Tag] : [],
     ].join(' ')
   return of(a) == of(b)

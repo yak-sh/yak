@@ -31,6 +31,7 @@ import {
   ready,
   type Their,
 } from './attach.ts'
+import { dnsText, dnsTool } from './dns-tool.ts'
 import { offerLine, type Rec } from './mod.ts'
 import { type Turned, turned } from './mail.ts'
 import {
@@ -572,6 +573,12 @@ export let runs = <
   _host: unknown,
   { reach }: { reach: Reach<S, A, K, R> },
 ): Runs => ({
+  domain_dns: async (call) => {
+    let args = argsOf(call)
+    let p = await reach.domains(args, 'owner', false)
+    let result = await dnsTool(p, args)
+    return saying(dnsText(result), result)
+  },
   domain_connect: async (call) => {
     let args = argsOf(call)
     let typed = hostname(args.hostname)

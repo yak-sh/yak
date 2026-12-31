@@ -52,6 +52,7 @@ export type ZoneRecord = {
   content: string
   priority?: number
   proxied?: boolean
+  ttl?: number
 }
 
 /** A record as Cloudflare lists it: its id there, and whatever else it says
@@ -308,7 +309,9 @@ let parted = (r: ZoneRecord): Record<string, unknown> => {
   return r
 }
 let same = (a: ZoneRecord, b: ZoneRecord) =>
-  a.type == b.type && bare(a.name) == bare(b.name) && content(a) == content(b)
+  a.type == b.type && bare(a.name) == bare(b.name) &&
+  content(a) == content(b) &&
+  (a.type != 'MX' || (a.priority ?? 0) == (b.priority ?? 0))
 
 // The records of one type at one name.
 let at = async (z: Zone, r: ZoneRecord) =>
@@ -402,6 +405,8 @@ export let provider = (
         type: r.type,
         name: r.name,
         content: whole(r),
+        ...r.ttl != null ? { ttl: r.ttl } : {},
+        ...r.proxied ? { proxied: true } : {},
         ...r.priority == null || r.type == 'SRV'
           ? {}
           : { priority: r.priority },

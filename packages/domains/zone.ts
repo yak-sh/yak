@@ -79,6 +79,8 @@ export type Zones = {
   /** take what was written for `name` out of a zone that is its owner's, and
    * put back what it replaced */
   leave?: (id: string, name: string) => Promise<void>
+  /** An owner’s edits, kept apart from records installed for an attachment. */
+  editor?: Pick<Zones, 'list' | 'write' | 'unwrite'>
 }
 
 // The DNS type number an answer of each type carries.
@@ -113,6 +115,17 @@ let read = (reply: Reply, name: string, type: Type): Rec[] =>
       let named = ['CNAME', 'NS', 'SRV'].includes(type)
       return { type, name, content: named ? plain(a.data) : a.data }
     })
+
+/** Common record types at one name. Public DNS cannot enumerate a zone. */
+export let publicRecords = async (
+  resolve: Resolve,
+  name: string,
+): Promise<Rec[]> =>
+  (await Promise.all(
+    (Object.keys(NUMBER) as Type[]).map(async (type) =>
+      read(await resolve(name, type), name, type)
+    ),
+  )).flat()
 
 // Names below the domain that people, mail programs and phones use: the site,
 // mail servers, webmail, Google's calendar and drive, Microsoft 365's sign-in.
@@ -403,6 +416,7 @@ export let sentence = (words: string): string =>
 
 // What a domain's claim keeps of how far its setup has come.
 type Claim = {
+  manual_sites?: string[]
   records?: Rec[]
   placed?: string | null
   switched?: string | null
@@ -794,7 +808,9 @@ export let settled = async (
   { name, space }: { name: string; space: string },
   zone: Standing,
   records: Rec[],
+  manual: string[] = [],
 ): Promise<boolean> => {
+  let names = new Set(manual)
   let hosts = (await p.hosts(plain(name), space)).filter((h) => h.serves)
     .sort((a, b) => Number(!!a.to) - Number(!!b.to))
   let ours = (r: Rec, host: string) =>
@@ -808,6 +824,7 @@ export let settled = async (
   let addresses = await p.zones.redirects?.() ?? []
   let waits = false
   for (let h of hosts) {
+    if (names.has(h.name)) continue
     if (h.to && addresses.length) {
       let site = sentTo(h.name, addresses)
       let ours = new Set(site.map(same))
@@ -865,9 +882,13 @@ let placing = async (
   claim: Claim,
 ): Promise<boolean> => {
   if (!zone.active) return false
-  if (!zone.theirs) return await settled(p, of, zone, records)
+  if (!zone.theirs) {
+    return await settled(p, of, zone, records, claim.manual_sites)
+  }
   if (claim.placed) return true
-  if (!claim.confirmed || !await settled(p, of, zone, records)) return false
+  if (
+    !claim.confirmed || !await settled(p, of, zone, records, claim.manual_sites)
+  ) return false
   let [row] = await p.graph.read(line`.domain_zone.name=${plain(of.name)}`)
   if (row) {
     await p.graph.apply([{

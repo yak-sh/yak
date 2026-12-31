@@ -9,7 +9,7 @@ import { installVersion } from '@yaks/serving/install-icons'
 import { asking, withAuth } from './asking.ts'
 import { woken } from './build-door.ts'
 import * as dirPart from './directory.ts'
-import { trashedDomain } from './domains.ts'
+import { reviewedDns, trashedDomain } from './domains.ts'
 import { retiredStorage } from './durable-retirement.ts'
 import { bound, type Env } from './env.ts'
 import {
@@ -64,6 +64,7 @@ let { closing, confirming, choose } = closingOf<Env>({
     heldNumber,
     trashedNumber,
     trashedDomain,
+    reviewedDns,
     trashedCredential,
     retiredStorage,
     trashedTunnel,
