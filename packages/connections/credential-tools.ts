@@ -1,6 +1,7 @@
 // `platform_connection_import`: a provider key the host itself spends from,
 // moved from the host's own binding, or issued by the provider, into the
-// connection that serves it (./platform-credentials.ts).
+// connection that serves it (./platform-credentials.ts), and
+// `platform_connection_request`: a call the host makes through one.
 import type { Ctx } from './mod.ts'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
@@ -63,5 +64,18 @@ export let runs = (_host: unknown, { reach }: { reach: Reach }): Runs => ({
       `${value.binding} is serving from its platform connection.`,
       value,
     )
+  },
+
+  platform_connection_request: async (call) => {
+    let args = argsOf(call)
+    let { acting } = await reach.platform()
+    let { platformRequest } = await import('./platform-credentials.ts')
+    let binding = text(args.binding, 'binding')
+    let value = await platformRequest(acting, binding, {
+      url: text(args.url, 'url'),
+      ...args.method == null ? {} : { method: String(args.method) },
+      ...args.body == null ? {} : { body: args.body },
+    })
+    return saying(`${binding} answered ${value.status}.`, value)
   },
 })

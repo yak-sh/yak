@@ -124,6 +124,7 @@ import { among, outside, permitted, waits, WITHHELD } from './mint.ts'
 import { callsOf, reachOf, recordGiven, renewsAt } from './limits.ts'
 import { pasted } from './paste.ts'
 import { type Why, whyOf } from './why.ts'
+import { signedHeaders } from './signs.ts'
 import { headersOf, loginFields, namesOf, sendable, valuesOf } from './field.ts'
 import { clientOf } from './clients.ts'
 import { type Broker, BrokerError, brokerOf, type Grant } from './brokers.ts'
@@ -2653,7 +2654,7 @@ let sent = async (
 ): Promise<Response> => {
   let connection = b.entity.eid
   let fields = fieldsOf(keyed(i) ? i : undefined)
-  if (!sendable(fields)) {
+  if (!i.signs && !sendable(fields)) {
     throw new CallError(
       'access',
       `${i.name} is kept as several fields, and none says which header it ` +
@@ -2661,14 +2662,16 @@ let sent = async (
     )
   }
   let token = keyed(i) ? undefined : await credential(c, connection)
-  let place = headersOf(
-    fields,
-    keyed(i)
-      ? await keyFields(c, b, fields)
-      : token
-      ? { [fields[0].name]: token }
-      : undefined,
-  )
+  let place = i.signs
+    ? await signedHeaders(i.signs, await keyFields(c, b, fields), c.now?.())
+    : headersOf(
+      fields,
+      keyed(i)
+        ? await keyFields(c, b, fields)
+        : token
+        ? { [fields[0].name]: token }
+        : undefined,
+    )
   if (!place) {
     throw new CallError('missing', `${i.name} holds no credential yet`)
   }

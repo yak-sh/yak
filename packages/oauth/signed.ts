@@ -37,15 +37,24 @@ let part = (o: object) =>
  * })
  * ```
  */
-export let signedSecret = async (
+export let signedSecret = (
   client: string,
   key: Key,
   audience: string,
   now: number = Date.now(),
+): Promise<string> => signedToken(key, { sub: client, aud: audience }, now)
+
+/** An ES256 JWT of `claims`, issued and signed by `key`, standing for five
+ * minutes from `now`: what an API that takes a signed token in place of a key
+ * is sent (App Store Connect's). */
+export let signedToken = async (
+  key: Key,
+  claims: Record<string, unknown>,
+  now: number = Date.now(),
 ): Promise<string> => {
   let iat = Math.floor(now / 1000)
   let body = `${part({ alg: 'ES256', kid: key.id, typ: 'JWT' })}.${
-    part({ iss: key.issuer, sub: client, aud: audience, iat, exp: iat + LIFE })
+    part({ iss: key.issuer, ...claims, iat, exp: iat + LIFE })
   }`
   let der = fromBase64(key.pem.replace(/-----[^-]+-----|\s/g, ''))
   let signer = await crypto.subtle.importKey(

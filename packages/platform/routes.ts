@@ -2033,7 +2033,7 @@ export let LISTINGS: Map<string, Listing> = new Map<string, Listing>([
     commerceRestricted: true,
     viewless: true,
     omits: new RegExp(
-      `^(?:${EXECUTORS}|(app_)?secret_set|platform_connection_import|grant|browser_(start|act)|face_.+|space_sell|domain_search|number_(find|buy|verify))$`,
+      `^(?:${EXECUTORS}|(app_)?secret_set|platform_connection_(import|request)|grant|browser_(start|act)|face_.+|space_sell|domain_search|number_(find|buy|verify))$`,
     ),
     unsaid:
       /free month|gives their month|monthly plan|page selling|what a copy costs|buyer pays|keeps the price|paid plan whose|A priced app is paid for first|come back from paying|plan-settings URL|Signing in opens plan settings/,

@@ -11,6 +11,8 @@ import {
   need,
   USES,
 } from './mod.ts'
+import { permitted } from './mint.ts'
+import { type Answer, request } from './requests.ts'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
@@ -187,4 +189,74 @@ export let importCredential = (
       }
     },
   )
+}
+
+// The calls the platform admin may send through each binding, and no others:
+// what registers an app's identifier, makes its signing files and sends a
+// build to TestFlight.
+let APPLE = 'https://api.appstoreconnect.apple.com/v1'
+let requests: Record<string, string[]> = {
+  APP_STORE_CONNECT: [
+    'GET /apps',
+    'GET /apps/{id}/buildUploads',
+    'GET /apps/{id}/betaGroups',
+    'GET /builds',
+    'GET /buildUploads/{id}',
+    'GET /buildUploadFiles/{id}',
+    'GET /bundleIds',
+    'GET /bundleIds/{id}/bundleIdCapabilities',
+    'GET /certificates',
+    'GET /profiles',
+    'POST /bundleIds',
+    'POST /bundleIdCapabilities',
+    'POST /certificates',
+    'POST /profiles',
+    'POST /buildUploads',
+    'POST /buildUploadFiles',
+    'PATCH /buildUploadFiles/{id}',
+  ].map((call) => call.replace(' ', ` ${APPLE}`)),
+}
+
+/** Send one request through the platform's own connection for `binding`, where
+ * it is one of the calls the platform makes with it. */
+export let platformRequest = async (
+  c: Ctx,
+  binding: string,
+  args: { url: string; method?: string; body?: unknown },
+): Promise<Answer> => {
+  let calls = Object.hasOwn(requests, binding) ? requests[binding] : undefined
+  if (!calls) {
+    throw new CallError(
+      'binding',
+      `Choose a platform binding that takes requests: ${
+        Object.keys(requests).join(', ')
+      }`,
+    )
+  }
+  let method = (args.method ?? 'GET').toUpperCase()
+  if (
+    !URL.canParse(args.url) ||
+    !permitted(calls, new Request(args.url, { method }))
+  ) {
+    throw new CallError(
+      'access',
+      `${binding} takes only these calls: ${calls.join(', ')}`,
+    )
+  }
+  let [app] = await c.graph.read(line`.app.store=${PLATFORM_STORE}&*`)
+  let [link, ...more] = app
+    ? await c.graph.read(
+      line`.edge.from=${app.entity.eid}&.${USES}.binding=${binding}&*`,
+    )
+    : []
+  if (!link || more.length) {
+    throw new CallError('binding', `The platform has no one ${binding}`)
+  }
+  let { value } = await request(c, {
+    at: `connection:${comp(link, 'edge').to}`,
+    owners: [String(comp(app, 'app').space)],
+    name: 'request',
+    args: { ...args, method },
+  })
+  return value
 }

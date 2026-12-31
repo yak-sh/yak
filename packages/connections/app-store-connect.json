@@ -1,0 +1,44 @@
+{
+  "name": "app-store-connect",
+  "title": "App Store Connect key",
+  "tagline": "Send iOS builds to TestFlight and the App Store",
+  "site": "https://appstoreconnect.apple.com",
+  "visitors": "never",
+  "testing": true,
+  "hosts": [
+    "api.appstoreconnect.apple.com"
+  ],
+  "api": {
+    "base": "https://api.appstoreconnect.apple.com/v1",
+    "docs": "https://developer.apple.com/documentation/appstoreconnectapi"
+  },
+  "check": "GET https://api.appstoreconnect.apple.com/v1/apps?limit=1",
+  "fields": [
+    {
+      "name": "key_id",
+      "label": "Key ID",
+      "shown": true
+    },
+    {
+      "name": "issuer_id",
+      "label": "Issuer ID",
+      "shown": true
+    },
+    {
+      "name": "team_id",
+      "label": "Team ID",
+      "shown": true
+    },
+    {
+      "name": "private_key",
+      "label": "Private key (all the text of the .p8 file)"
+    }
+  ],
+  "signs": {
+    "id": "key_id",
+    "issuer": "issuer_id",
+    "key": "private_key",
+    "audience": "appstoreconnect-v1"
+  },
+  "instructions": "In App Store Connect, open **Users and Access**, **Integrations**, **App Store Connect API**, **Team Keys**. Create a key with the App Manager role and paste its Key ID and Issuer ID, the Team ID (from [Membership details](https://developer.apple.com/account)), and all the text of its `.p8` file. The box may put the key on one line; that is fine."
+}

@@ -30,7 +30,9 @@ import { type Field, fieldsOf, KEY, loginFields } from './field.ts'
 
 export { type Field, fieldsOf, KEY }
 import { type Mint, withheldOf } from './mint.ts'
+import type { Signs } from './signs.ts'
 import anthropic from './anthropic.json' with { type: 'json' }
+import appStoreConnect from './app-store-connect.json' with { type: 'json' }
 import backblazeB2 from './backblaze-b2.json' with { type: 'json' }
 import cloudflare from './cloudflare.json' with { type: 'json' }
 import canva from './canva.json' with { type: 'json' }
@@ -168,6 +170,10 @@ export type Integration = {
   /** what a person gives to connect a pasted-key one, when it is more than
    * one key; none is one key */
   fields?: Field[]
+  /** how a request through it is signed, for a service that takes a
+   * short-lived token in place of its key (./signs.ts); only the host writes
+   * it */
+  signs?: Signs
   /** how the service signs the webhooks it sends */
   signature?: Scheme
   /** still in the service's testing mode, where only the people it lists may
@@ -218,6 +224,7 @@ export type Read = Reads<Bundle[] | Promise<Bundle[]>, []>
 // is.
 let SEEDS: Integration[] = [
   anthropic,
+  appStoreConnect,
   backblazeB2,
   canva,
   { ...cloudflare, mint: cloudflare.mint as Mint },

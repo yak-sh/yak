@@ -724,6 +724,15 @@ already serves, the command preserves it. A Worker secret can be removed once
 the command confirms `workerMatches: true`. Tool arguments and results carry
 binding names, project IDs and status only.
 
+Call a provider that only the platform admin uses, such as App Store Connect,
+through its connection. The key stays in the vault, and each binding takes only
+the calls listed for it (@yaks/connections/platform-credentials).
+
+```sh
+yak command platform_connection_request --binding APP_STORE_CONNECT \
+  --url 'https://api.appstoreconnect.apple.com/v1/apps' --as admin
+```
+
 Order photos use the same `OPENAI_API_KEY` and `OPENAI_MODELS_KEY` as customer
 image and model calls. Before enabling uploads, confirm data sharing is off for
 both projects in

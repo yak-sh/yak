@@ -317,6 +317,31 @@
           },
           "description": "what a person gives to connect a pasted-key integration, each asked for by its label: S3's access key ID, secret key and region. Kept together as the connection's secret, each with its own sentinel. None is one key; it is set when the integration is made and never changes"
         },
+        "signs": {
+          "$id": "urn:uuid:3f1d4dad-43e3-470f-924b-1879eada88d0",
+          "type": "object",
+          "stamped": true,
+          "required": ["id", "issuer", "key", "audience"],
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "the field holding the key's id"
+            },
+            "issuer": {
+              "type": "string",
+              "description": "the field holding who issues the token"
+            },
+            "key": {
+              "type": "string",
+              "description": "the field holding the PKCS #8 private key"
+            },
+            "audience": {
+              "type": "string",
+              "description": "the audience the service takes a token for"
+            }
+          },
+          "description": "how a request through a connection is signed, for a service that takes a short-lived ES256 token in place of its key: which fields the token is made of. The key itself is never sent. Only the host writes it"
+        },
         "signature": {
           "$id": "urn:uuid:0f1e787a-b9c9-41cd-bced-0104e58d6c12",
           "type": [
