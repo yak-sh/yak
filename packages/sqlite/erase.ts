@@ -380,6 +380,7 @@ export let eraseTrash = async (
     rows = 1000,
     window = 50,
     rest = (ms) => Math.max(5, ms),
+    room,
   }: {
     before: string
     goes: (
@@ -394,6 +395,8 @@ export let eraseTrash = async (
     window?: number
     /** how long to rest after a transaction that took so many milliseconds */
     rest?: (ms: number) => number
+    /** waited for before each window that writes, with no lock held */
+    room?: () => void | Promise<void>
   },
 ): Promise<{ read: number; rows: number; size: number }> => {
   let { driver, vocab, opts } = o
@@ -430,6 +433,8 @@ export let eraseTrash = async (
       going.push({ id: Number(r.entity), eid: row.entity.eid, row })
     }
     for (let i = 0; i < going.length && !signal?.aborted; i += window) {
+      if (!check) await room?.()
+      if (signal?.aborted) break
       let some = going.slice(i, i + window), since = performance.now()
       let count: Mark = (sizes, row) => {
         did.rows++
@@ -536,6 +541,7 @@ export let sweep = async (
     behind = 1000,
     also = [],
     rest = (ms) => Math.max(10, ms),
+    room,
     signal,
   }: {
     rows?: number
@@ -547,6 +553,9 @@ export let sweep = async (
     also?: Keeper[]
     /** how long to rest after a transaction that took so many milliseconds */
     rest?: (ms: number) => number
+    /** waited for before each window, with no lock held: until the WAL has been
+     * cut back, say. It bounds its own wait. */
+    room?: () => void | Promise<void>
     signal?: AbortSignal
   } = {},
 ): Promise<{ read: number; freed: number } | undefined> => {
@@ -594,6 +603,8 @@ export let sweep = async (
   }
   let freed = 0
   for (let i = 0; i < shas.length && !signal?.aborted; i += window) {
+    await room?.()
+    if (signal?.aborted) break
     let mine = shas.slice(i, i + window)
     // Where to look from is read first, so a write during a look is seen by
     // the next one.

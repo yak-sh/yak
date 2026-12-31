@@ -309,6 +309,26 @@ test('a write during a sweep is asked about once, not again each window', () => 
   equal(many.looks.length, 2)
 })
 
+let roomy = await make()
+await roomy.expire(['a', 'b', 'd'])
+let waits: { locked: boolean; texts: number }[] = []
+let roomySwept = await sweep(roomy.driver, holders, {
+  window: 1,
+  room: async () => {
+    await Promise.resolve()
+    waits.push({
+      locked: !!roomy.driver.inTransaction?.(),
+      texts: roomy.addresses().length,
+    })
+  },
+})
+test('a sweep waits for room before each window, holding no lock', () => {
+  equal(waits.length, roomySwept?.read)
+  equal(waits.some((w) => w.locked), false)
+  equal(waits[0].texts - roomy.addresses().length, 3)
+  equal(roomySwept?.freed, 3)
+})
+
 // A keeper that says what it gained since a look. It gains the old text, and a
 // row is written, while the sweep first asks it about everything.
 let gaining = await make()
@@ -346,6 +366,24 @@ let journal: Keeper = { erase: () => [], naming: () => [address(own)] }
 test('a text another keeper names stays', async () => {
   equal((await sweep(kept.driver, holders, { also: [journal] }))?.freed, 0)
   equal(kept.addresses().includes(address(own)), true)
+})
+
+let roomyTrash = await make()
+test('erasing saved deletions waits for room before it writes, holding no lock', async () => {
+  let locked: boolean[] = []
+  let walk = (check: boolean) =>
+    eraseTrash(roomyTrash.o, {
+      before: '2026-12-01',
+      check,
+      goes: (saved) => !!saved.answer && !saved.gone,
+      fields,
+      mark: (sizes) => ({ gone: { size: Math.max(...Object.values(sizes)) } }),
+      room: () => void locked.push(!!roomyTrash.driver.inTransaction?.()),
+    })
+  equal((await walk(true)).rows, 1)
+  equal(locked, [])
+  equal((await walk(false)).rows, 1)
+  equal(locked, [false])
 })
 
 let trashed = await make()

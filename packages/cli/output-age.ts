@@ -9,6 +9,7 @@ import { eraseFiles } from '@yaks/sqlite/erase-files'
 import type { Holder } from '@yaks/sqlite/archive'
 import type { Blobs } from '@yaks/blob'
 import { line } from '@yaks/query'
+import { drained } from '@yaks/sqlite/owe'
 import { unit } from '@yaks/sqlite/unit'
 import { CUT } from '@yaks/fts'
 import {
@@ -49,6 +50,9 @@ export type OutputAge = {
    * the write that clears them; false when none is left */
   shed?: (eids: string[]) => boolean
   turn?: Turn
+  /** whether the WAL holds more than it is kept to; each window waits for it
+   * to be cut back (@yaks/sqlite/owe `drained`) */
+  full?: () => boolean
   now?: () => number
 }
 
@@ -81,6 +85,7 @@ export let expireOutput = async (
   let on = { driver, vocab: g.vocab, opts: o.opts, also }
   let mark = marking(days, new Date(now).toISOString())
   let marked = (sizes: Record<string, number>) => ({ expired: mark(sizes) })
+  let room = () => drained(o.full, { signal })
   let live = await expire({
     graph: g,
     days,
@@ -94,6 +99,7 @@ export let expireOutput = async (
         if (!unit(driver, () => o.shed!(long))) break
         await sleep(resting(performance.now() - since), signal)
       }
+      await room()
       if (signal?.aborted) return 0
       warm(
         on,
@@ -119,6 +125,7 @@ export let expireOutput = async (
     fields: outputFields(g.vocab),
     mark: marked,
     rest: resting,
+    room,
     signal,
     check,
   })
@@ -156,7 +163,7 @@ export let expireOutput = async (
   let turn = o.turn ?? ((body) => body())
   while (!check && !signal?.aborted) {
     let did = await turn(() =>
-      sweep(driver, o.holders, { also, rest: resting, signal })
+      sweep(driver, o.holders, { also, rest: resting, room, signal })
     )
     if (!did) break
     freed += did.freed

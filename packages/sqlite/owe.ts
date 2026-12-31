@@ -53,6 +53,7 @@ import {
   table,
   val,
 } from '@yaks/sql/core'
+import { sleep } from '@yaks/fp'
 import type { Filler } from '@yaks/fts'
 import {
   analyzed,
@@ -871,17 +872,18 @@ export let forgo = (driver: Driver, kept: Set<string>): void => {
   }
 }
 
-let sleep = (ms: number, signal: AbortSignal) =>
-  new Promise<void>((done) => {
-    if (signal.aborted) return done()
-    let at = setTimeout(stop, ms)
-    function stop() {
-      clearTimeout(at)
-      signal.removeEventListener('abort', stop)
-      done()
-    }
-    signal.addEventListener('abort', stop)
-  })
+/** Wait while `full` says the WAL holds more than it is kept to (./db.ts
+ * `Opened`), but no longer than `idle` milliseconds, since a long read
+ * elsewhere can hold it. Call it with no lock held, before a window of work. */
+export let drained = async (
+  full: (() => boolean) | undefined,
+  { idle = 60_000, signal }: { idle?: number; signal?: AbortSignal } = {},
+): Promise<void> => {
+  let until = performance.now() + idle
+  while (full?.() && !signal?.aborted && performance.now() < until) {
+    await sleep(Math.min(250, idle / 4), signal)
+  }
+}
 
 /**
  * Work off what this file owes, and do its upkeep, until `signal` aborts: a
@@ -934,14 +936,6 @@ export let tend = async (
   ]
   let going = chores.filter((c) => !c.waits)
   let bare = going.filter((c) => !c.rests)
-  let drained = async () => {
-    let until = performance.now() + idle
-    while (
-      opts.full?.() && !opts.signal.aborted && performance.now() < until
-    ) {
-      await sleep(Math.min(250, idle / 4), opts.signal)
-    }
-  }
   // One window, and how long its last try took.
   let window = async (): Promise<{ did?: Worked; held: number }> => {
     let last: { did?: Worked; held: number } = { held: 0 }
@@ -968,7 +962,7 @@ export let tend = async (
     return last
   }
   while (!opts.signal.aborted) {
-    await drained()
+    await drained(opts.full, opts)
     if (opts.signal.aborted) return
     let { did, held } = await window()
     if (did && 'error' in did) {

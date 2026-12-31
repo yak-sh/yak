@@ -1409,6 +1409,7 @@ let composed = async (
             files: artifacts,
             shed: (eids) => unpiece(sql, text, eids),
             turn,
+            full: sql.full,
           }, { signal, report }),
         ])
       }
