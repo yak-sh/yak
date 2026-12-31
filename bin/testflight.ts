@@ -52,7 +52,12 @@ export let signingFor = async (
   let id = ids.find((b) => b.attributes.identifier == bundle) ??
     await apple<Row>('POST', '/bundleIds', {
       type: 'bundleIds',
-      attributes: { identifier: bundle, name, platform: 'IOS' },
+      attributes: {
+        identifier: bundle,
+        // Apple takes only letters, digits and spaces here.
+        name: name.replace(/[^A-Za-z0-9]+/g, ' ').trim(),
+        platform: 'IOS',
+      },
     })
   let can = await apple('GET', `/bundleIds/${id.id}/bundleIdCapabilities`)
   if (!can.some((c) => c.attributes.capabilityType == 'PUSH_NOTIFICATIONS')) {

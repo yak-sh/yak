@@ -9,6 +9,12 @@ let store = (rows: Record<string, unknown[]>) => {
     if (method == 'GET') return Promise.resolve(rows[name] ?? [])
     wrote.push(`${method} ${path}`)
     if (method == 'PATCH') return Promise.resolve(data)
+    let { name: label } = (data as unknown as { attributes: { name?: string } })
+      .attributes
+    // As Apple refuses an identifier's name.
+    if (name == 'bundleIds' && !/^[A-Za-z0-9 ]+$/.test(label ?? '')) {
+      return Promise.reject(Error(`not a valid name: ${label}`))
+    }
     let made = {
       id: `new-${name}`,
       ...data,
