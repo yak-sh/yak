@@ -355,27 +355,38 @@ let chatMe: Me | undefined
 let chatLoading: Promise<ReturnType<typeof chatbox> | undefined> | undefined
 let chatClosed = false
 let chatTriggers = new AbortController()
-let loadChat = () => chatLoading ??= import('./chatbox.ts').then(({ chatbox }) => {
-  if (chatClosed) return
-  chat = chatbox(glass, h.orbs.chat, net, marks, folk,
-    (cmd, submit) => net.command(cmd.name, cmd.args, submit))
-  chatTriggers.abort()
-  if (chatMe) chat.me(chatMe)
-  return chat
-}).catch((error) => {
-  chatLoading = undefined
-  reportError(error)
-  return undefined
-})
+let loadChat = () =>
+  chatLoading ??= import('./chatbox.ts').then(({ chatbox }) => {
+    if (chatClosed) return
+    chat = chatbox(
+      glass,
+      h.orbs.chat,
+      net,
+      marks,
+      folk,
+      (cmd, submit) => net.command(cmd.name, cmd.args, submit),
+    )
+    chatTriggers.abort()
+    if (chatMe) chat.me(chatMe)
+    return chat
+  }).catch((error) => {
+    chatLoading = undefined
+    reportError(error)
+    return undefined
+  })
 let converse = (slash = false) => {
   if (chat) chat.converse(slash)
   else void loadChat().then((box) => box?.converse(slash))
 }
-h.orbs.chat.button.addEventListener('click', () => converse(), { signal: chatTriggers.signal })
+h.orbs.chat.button.addEventListener('click', () => converse(), {
+  signal: chatTriggers.signal,
+})
 addEventListener('keydown', (e) => {
   if (glass.hidden || (e.key != 'Enter' && e.key != '/')) return
-  if (e.target instanceof HTMLElement && (e.target.isContentEditable ||
-    ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName))) return
+  if (
+    e.target instanceof HTMLElement && (e.target.isContentEditable ||
+      ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName))
+  ) return
   if (e.key == '/' && (e.altKey || e.ctrlKey || e.metaKey)) return
   e.preventDefault()
   converse(e.key == '/')
