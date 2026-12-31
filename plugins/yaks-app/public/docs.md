@@ -521,15 +521,21 @@ shape of the checkout endpoint, what an order contains, and who can read one.
 
 ## Custom Domains
 
-# A space, or one app of it, can also answer at a domain the person already owns, with the `.yaks.app` address still working. For a customer domain, use `domain_attach` to get the records to add at the current DNS provider: an ownership TXT record and a site record pointing at `origin.saas.yaks.app`. Use `domain_status` to check which records have arrived. Keep the nameservers as they are. If their DNS provider cannot take a site record at the bare domain, `domain_attach` saves the setup step but does not provision the bare web address. Serve the site at `www` to keep the current DNS. A name that already shows a site keeps its record until `domain_status` lists the site record. Attaching sets up the website only; `domain_mail` turns sending from the domain
-
+A space, or one app of it, can also answer at a domain the person already owns,
+with the `.yaks.app` address still working. For a customer domain, use
+`domain_attach` to get the records to add at the current DNS provider: an
+ownership TXT record and a site record pointing at `origin.saas.yaks.app`. Use
+`domain_status` to check which records have arrived. Keep the nameservers as
+they are. If their DNS provider cannot take a site record at the bare domain,
+`domain_attach` saves the setup step but does not provision the bare web
+address. Serve the site at `www` to keep the current DNS. A name that already
+shows a site keeps its record until `domain_status` lists the site record.
+Attaching sets up the website only; `domain_mail` turns sending from the domain
 or receiving at it on or off. Custom domains need a paid plan. For a customer
 domain whose DNS is at Porkbun, use `domain_connect` instead: yaks.app adds the
 records in the person's own Porkbun account once they agree to them. Otherwise
 `domain_connect` is the nameserver path for domains yaks.app owns in its own
 spaces.
-
->>>>>>> nothing to copy, and a connected key names its account)
 
 Deeper: <https://yaks.app/docs/domains.md> — the site and ownership records,
 email at the domain, and how to check that a domain is live.
