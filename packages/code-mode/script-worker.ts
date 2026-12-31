@@ -41,6 +41,7 @@ type Bridge = Parameters<Evaluate>[1]
 /** The bridge as a script's Worker calls it. */
 export type ScriptBridge = {
   call(set: string, name: string, args: string): Promise<Result>
+  until(): Promise<string>
   read(id: string): Promise<unknown>
   file(app: string, args: string): Promise<Result>
   mount(app: string, paths: string[]): ReturnType<NonNullable<Bridge['mount']>>
@@ -61,6 +62,9 @@ export let bridging =
     return new class extends Target {
       call(set: string, name: string, args: string) {
         return within(() => bridge.call(set, name, args))
+      }
+      until() {
+        return within(() => bridge.until?.() ?? new Promise<string>(() => {}))
       }
       read(id: string) {
         return within(() => bridge.read(id))

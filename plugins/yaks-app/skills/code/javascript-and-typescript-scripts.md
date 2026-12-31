@@ -57,6 +57,14 @@ return { checked }
   return value and receipts for the calls the script started. If the connector
   returns a `result_handle` after 40 seconds, pass it to `result_wait` for the
   answer. Script execution spends from the space budget.
+- A browser walkthrough that reaches the wall-clock deadline reports its page
+  addresses (without preview tokens, queries or fragments), pending browser
+  operations, and unfinished requests. Before a wait, call
+  `browser.checkpoint('waiting for the picker', { heroId })` to name the step
+  and save a JSON value. The report includes recent `console.log(...)` and
+  `browser.log(...)` lines. If navigation invalidates a browser operation, the
+  error says the page changed; reacquire element handles before continuing.
+  Actions are not replayed automatically.
 - A space runs 4 scripts at once on the Free plan, 8 on the Plus plan and 16 on
   the Pro plan, shared by its members and their Operator conversations. One
   `app_test` counts as one script, however many test files it runs. A script

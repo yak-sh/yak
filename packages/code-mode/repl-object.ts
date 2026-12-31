@@ -80,12 +80,11 @@ export class Repl<Bill extends ScriptBill = ScriptBill> {
   ): Promise<string> {
     using call = this.#loader.load(workerCode(modules, this.#lend, running))
       .getEntrypoint().run(bridge)
-    // A caller that was reset can't ask for the stop, so the run's own time
-    // limit ends it too. A caller still listening can hear this before its
-    // own timer fires, so the answer says which it was.
+    // Orphan cleanup, not the execution deadline: a live caller delivers
+    // that deadline through the bridge, then lets the Worker answer.
     // Leaving disposes the call, which ends the script.
     let cancel = this.#clock.after(
-      HOSTED_LIMITS.wallMs,
+      HOSTED_LIMITS.wallMs + 3000,
       () => this.#end('timeout', timedOut(HOSTED_LIMITS.wallMs)),
     )
     try {

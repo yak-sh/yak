@@ -22,6 +22,10 @@ declare const fs: {
 export let browserDeclarations = `
 /** A puppeteer Browser (@cloudflare/puppeteer) on Cloudflare's headless Chrome. */
 declare const browser: {
+  /** Name the current walkthrough step and optionally save a JSON value for a timeout report. */
+  checkpoint(step: string, value?: unknown): void
+  /** Keep a line for the timeout report. */
+  log(...values: unknown[]): void
   /** lab: true opens the browser that draws WebGL, on the CPU; the ordinary one answers null for a WebGL context. */
   launch(options?: { keep_alive?: number; protocolTimeout?: number; lab?: boolean }): Promise<import('@cloudflare/puppeteer').Browser>
 }`

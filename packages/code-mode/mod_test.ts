@@ -1,14 +1,14 @@
 // `code_mode`'s own answer is heard when a call its script made answered words
 // nobody here wrote.
-import { equal, match, test } from '@yaks/testing'
+import { clock, equal, match, test } from '@yaks/testing'
 import { type Bundle, graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { registry, runner, toolEid, toolsDoc } from '@yaks/tools'
 import { spineDoc } from '@yaks/kernel/vocab'
 import { provenanceDoc } from '@yaks/provenance/vocab'
-import { execute, tool } from './mod.ts'
-import { evaluate, repl } from './testing.ts'
+import { execute, LIMITS, tool } from './mod.ts'
+import { evaluate, evaluating, repl } from './testing.ts'
 
 let answering = (name: string, more: Record<string, unknown>) => ({
   name,
@@ -145,4 +145,97 @@ test('a restored REPL function can launch the browser without naming it in the n
   equal(reads, 2)
   equal((await cell('function pair() { return 2 }; return pair()')).value, 2)
   equal(reads, 2)
+})
+
+let walkthrough = `export default { launch: async (endpoint) => {
+  let handlers = {};
+  let page = {
+    on: (event, fn) => handlers[event] = fn,
+    url: () => 'https://checks.yaks.app/demo/~secret/next?key=k1#part',
+    async waitForSelector() {
+      handlers.request({ url: () => 'https://checks.yaks.app/data?k=k1', method: () => 'GET', response: () => null });
+      endpoint.ready();
+      return await new Promise(() => {});
+    },
+    async evaluate() { throw new Error('Cannot find context with specified id'); },
+  };
+  return {
+    newPage() { return this._createPageInContext(); },
+    target: () => ({createCDPSession: async () => ({send: async () => ({targetId: 't'})})}),
+    waitForTarget: async () => ({page: async () => page}),
+    close: () => endpoint.close(),
+  };
+}}`
+
+let lab = (script: string, BROWSER: object, time = clock()) =>
+  execute(
+    script,
+    tools,
+    runner(g, { tools }),
+    { entity: { eid: mint() } },
+    evaluating({ BROWSER }),
+    (_, text) => text,
+    {
+      browser: () => Promise.resolve(walkthrough),
+      clock: time,
+      limits: { ...LIMITS, wallMs: 1000 },
+    },
+  )
+
+test('the host deadline returns a walkthrough’s checkpoint, page, wait and open request', async () => {
+  let { promise, resolve } = Promise.withResolvers<void>()
+  let time = clock(), closed = 0
+  let run = lab(
+    `
+    let page = await (await browser.launch()).newPage();
+    browser.checkpoint('select hero', {id: 7});
+    console.info('picker shown');
+    browser.log('found hero', 7);
+    await page.waitForSelector('#hero');
+  `,
+    { ready: resolve, close: () => closed++ },
+    time,
+  )
+  await promise
+  await time.advance(1000)
+  let answer = await run
+  equal(answer.error, 'execution exceeded 1 seconds')
+  equal(answer.diagnostics, {
+    step: 'select hero',
+    checkpoint: { id: 7 },
+    logs: ['picker shown', 'found hero 7'],
+    pages: [{
+      url: 'https://checks.yaks.app/demo/~token/next',
+      waiting: ['waitForSelector #hero'],
+      requests: ['GET https://checks.yaks.app/data (0 s, no response)'],
+    }],
+  })
+  equal(closed, 1)
+})
+
+test('navigation context loss says which page changed without replaying the action', async () => {
+  let answer = await lab(
+    `return await (await (await browser.launch()).newPage()).evaluate('read()')`,
+    { close: () => {} },
+  )
+  match(
+    answer.error!,
+    /The page changed during evaluate: https:\/\/checks.yaks.app\/demo\/~token\/next/,
+  )
+})
+
+test('the deadline preserves a value the script returned before browser cleanup stalled', async () => {
+  let { promise, resolve } = Promise.withResolvers<void>()
+  let time = clock()
+  let run = lab(`await browser.launch(); return {reached: true}`, {
+    close: () => {
+      resolve()
+      return new Promise(() => {})
+    },
+  }, time)
+  await promise
+  await time.advance(1000)
+  let answer = await run
+  equal(answer.value, { reached: true })
+  equal(answer.error, 'execution exceeded 1 seconds')
 })

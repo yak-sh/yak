@@ -346,9 +346,10 @@ A Dynamic Worker computes on the thread of whatever loaded it, which stands
 still meanwhile. A run passed `apart` is loaded by a new object of that class
 instead (its `once`), so its caller keeps answering. Nothing of it is kept.
 Aborting the run calls the object's `stop`, which ends the script there, and the
-object ends it itself at `HOSTED_LIMITS.wallMs` if its caller is gone. A caller
-still listening then hears that it timed out. A host with no REPL objects loads
-it as any other script.
+object has a later orphan cleanup if its caller is gone. The host sends the
+execution deadline to the script over its bridge so the script can return its
+report before the host disposes the call. A host with no REPL objects loads it
+as any other script.
 
 ```ts
 import { type Carried, cells, described } from '@yaks/code-mode/repl'

@@ -1,3 +1,4 @@
+import { browserReport } from './browser-source.ts'
 import type { Strip } from './mod.ts'
 import type { Entry } from './types.ts'
 import { fileModule } from './files.ts'
@@ -68,7 +69,7 @@ export let VALUES = '$repl:values'
 // The signature user code runs in, and a cell's two more: its storage and
 // what it carries from the cells before it.
 let signature = (cell?: boolean) =>
-  `export default async function execute(tools, results, fs, browser${
+  `export default async function execute(tools, results, fs, browser, console${
     cell ? ', storage, $carried' : ''
   }) {`
 /** Where ./repl.ts `carry` declares what a cell carries, before its code. */
@@ -88,7 +89,7 @@ export let source = async (
   ...browser ? withBrowser({}, browser) : browserInCell
     ? {
       'browser.js':
-        'export const launching = () => undefined; export const describe = (message) => message;',
+        'export const launching = () => undefined; export const describe = (message) => message; export const snapshot = () => [];',
     }
     : {},
   'user.js': cell
@@ -102,7 +103,7 @@ export let source = async (
 ${files ? "import { filesystem } from './files.js';" : ''}
 ${
     browser || browserInCell
-      ? "import { launching, describe } from './browser.js';"
+      ? "import { launching, describe, snapshot } from './browser.js';"
       : ''
   }
 const wait = scheduler.wait.bind(scheduler);
@@ -110,6 +111,12 @@ const race = Promise.race.bind(Promise);
 const stringify = JSON.stringify.bind(JSON);
 const encode = new TextEncoder().encode.bind(new TextEncoder());
 const Controller = AbortController;
+const nativeConsole = globalThis.console;
+const recordedConsole = (log) => Object.assign(Object.create(nativeConsole),
+  Object.fromEntries(['log', 'info', 'debug', 'warn', 'error'].map(name => [name, (...args) => {
+    log(...args);
+    nativeConsole[name](...args);
+  }])));
 ${cell ? keeping : ''}
 ${
     cell
@@ -119,9 +126,27 @@ ${
   async run(bridge) {
     let timer = new Controller();
     let cancel = timer.abort.bind(timer);
-    let deadline = wait(${wallMs}, {signal:timer.signal}).then(() => ({error:${
-    JSON.stringify(timedOut(wallMs))
-  }}));
+    let deadline = bridge.until?.().then(error => ({error, expired: true}));
+    let expired = false;
+    let step, checkpoint, logs = [];
+    let progress = (label, value) => {
+      if (expired) return;
+      step = String(label).slice(0, 240);
+      checkpoint = undefined;
+      try {
+        let text = stringify(value);
+        if (text !== undefined && encode(text).length <= 8192) checkpoint = JSON.parse(text);
+      } catch {}
+    };
+    let log = (...values) => {
+      if (expired) return;
+      let text = values.map(value => {
+        try { return typeof value == 'string' ? value : stringify(value) ?? String(value); }
+        catch { return '[not JSON]'; }
+      }).join(' ').slice(0, 1024);
+      if (logs.length == 12) logs.shift();
+      logs.push(text);
+    };
     let launched = [];
     let pages = [];${
     cell
@@ -132,6 +157,10 @@ ${
       }) ?? {}, capture: null};`
       : ''
   }
+    let diagnostics = () => ({step, checkpoint, logs, pages: ${
+    browser || browserInCell ? 'snapshot(pages)' : '[]'
+  }});
+    let answer;
     try {
       let tools = Object.create(null);
       for (let [set, name] of ${JSON.stringify(entries.map((e) => e.path))}) {
@@ -165,29 +194,51 @@ ${
       : 'undefined'
   }, ${
     browser || browserInCell
-      ? `launching(this.env, launched, pages, ${wallMs}, ${commandMs(wallMs)})`
+      ? `launching(this.env, launched, pages, ${wallMs}, ${
+        commandMs(wallMs)
+      }, progress, log, () => expired)`
       : 'undefined'
-  }${cell ? ', {sql: this.ctx.storage.sql, kv}, carried' : ''});
+  }, recordedConsole(log)${
+    cell ? ', {sql: this.ctx.storage.sql, kv}, carried' : ''
+  });
         return {value: value === undefined ? null : value};
       };
-      let answer = await race([work(), deadline]);${
-    cell ? '\n      Object.assign(answer, keep(kv, carried));' : ''
-  }
-      let text = stringify(answer);
-      if (encode(text).length > ${most}) throw new Error(${
-    JSON.stringify(TOO.system)
-  });
-      return text;
+      answer = await (deadline ? race([work(), deadline]) : work());
+      expired = !!answer.expired;
+      if (expired) {
+        delete answer.expired;
+        answer.diagnostics = diagnostics();
+      }
+      ${cell ? '\n      Object.assign(answer, keep(kv, carried));' : ''}
     } catch (error) {
-      return stringify({error: ${
+      answer = {error: ${
     browser || browserInCell
       ? '(await describe(String(error?.message ?? error), pages, timer.signal, wait, race))'
       : 'String(error?.message ?? error)'
-  }.slice(0,1024)${cell ? ', ...keep(kv, carried)' : ''}});
+  }.slice(0,1024)${cell ? ', ...keep(kv, carried)' : ''}};
     } finally {
       cancel();
-      await Promise.allSettled(launched.map((opened) => opened.close()));
+      let closing = Promise.allSettled(launched.map(async (opened) => opened.close()));
+      if (expired) {
+        let cleanup = new Controller();
+        try { await race([closing, wait(500, {signal: cleanup.signal})]); }
+        finally { cleanup.abort(); }
+      } else if (deadline) {
+        let end = await race([closing, deadline]);
+        if (end?.expired) {
+          expired = true;
+          // A completed return still belongs to the caller, even if closing stalls.
+          answer = {...answer, error: end.error, diagnostics: diagnostics()};
+        }
+      } else await closing;
     }
+    let text;
+    try { text = stringify(answer); }
+    catch (error) { return stringify({error: String(error?.message ?? error).slice(0,1024)}); }
+    if (encode(text).length > ${most}) return stringify({error: ${
+    JSON.stringify(TOO.system)
+  }});
+    return text;
   }
 }`,
 })
@@ -200,7 +251,7 @@ export let withBrowser = (
   ...modules,
   'puppeteer.js': puppeteer,
   'browser.js': `import puppeteer from './puppeteer.js';
-export let launching = (env, launched, pages, wallMs, commandMs) => ({launch: async (options) => {
+export let launching = (env, launched, pages, wallMs, commandMs, checkpoint, log, expired) => ({ checkpoint, log, launch: async (options) => {
   // Cloudflare closes a browser after 60 seconds without a DevTools
   // message, and a script awaiting the page sends none. Puppeteer
   // waits 180 seconds for a command to answer, longer than the run,
@@ -211,6 +262,10 @@ export let launching = (env, launched, pages, wallMs, commandMs) => ({launch: as
     keep_alive: Math.max(options?.keep_alive ?? 0, wallMs),
     protocolTimeout: Math.min(options?.protocolTimeout ?? Infinity, commandMs),
   });
+  if (expired()) {
+    await opened.close();
+    throw new Error('The execution has ended');
+  }
   launched.push(opened);
   let session = await opened.target().createCDPSession();
   // Chrome draws only a window's front tab: a page behind another
@@ -225,44 +280,10 @@ export let launching = (env, launched, pages, wallMs, commandMs) => ({launch: as
   };
   return opened;
 }});
-${explaining}`,
+${browserReport}`,
 })
 
-// Puppeteer says only which DevTools command went unanswered, and to raise a
-// limit the run caps. A run that ends on one also hears, for each page it
-// opened, whether the page still answers and which requests it had open. An
-// address goes without its query, which may hold a key.
-let explaining = `let plain = (url) => url.split(/[?#]/)[0].slice(0, 120);
-function watch(page) {
-  let open = new Map();
-  page.on('request', (r) => open.set(r, Date.now()));
-  for (let ended of ['requestfinished', 'requestfailed']) {
-    page.on(ended, (r) => open.delete(r));
-  }
-  return {page, open};
-}
-export async function describe(message, pages, signal, wait, race) {
-  let [, method] = /^(\\S+) timed out\\. /.exec(message) ?? [];
-  if (!method) return message;
-  let now = Date.now();
-  let said = await Promise.all(pages.filter(({page}) => !page.isClosed()).map(async ({page, open}) => {
-    let asked = [...open].map(([r, at]) => {
-      let status = r.response()?.status();
-      return r.method() + ' ' + plain(r.url()) + ' (' + Math.round((now - at) / 1000) + ' s, ' +
-        (status ? 'status ' + status + ', body unfinished' : 'no response') + ')';
-    });
-    let answers = await race([page.evaluate('1').then(() => true, () => false), wait(2000, {signal}).then(() => false)]);
-    return ' The page ' + plain(page.url()) + (answers
-      ? ' still answers other commands'
-      : ' answers no other command: its own code may be busy, or a dialog open') +
-      (asked.length
-        ? '. Its open requests: ' + asked.slice(0, 3).join('; ') + (asked.length > 3 ? '; and ' + (asked.length - 3) + ' more' : '')
-        : ', and has no request open') + '.';
-  }));
-  return method + ' timed out: the browser did not answer it within the limit for one command.' + said.join('');
-}`
-
-// The body of the function `strip` read, between its signature's line and
+// The body of a stripped cell, between the generated signature and
 // its closing brace.
 let body = (stripped: string) =>
   stripped.slice(stripped.indexOf('{\n') + 2, stripped.lastIndexOf('}'))

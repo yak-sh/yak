@@ -71,9 +71,16 @@ export type Receipt = {
   /** the tool or `Options.hears` marked the answer `heard` */
   heard?: true
 }
+export type Diagnostics = {
+  step?: string
+  checkpoint?: unknown
+  logs?: string[]
+  pages?: { url: string; waiting: string[]; requests: string[] }[]
+}
 export type Answer = {
   value: unknown
   calls: Receipt[]
+  diagnostics?: Diagnostics
   error?: string
   /** the REPL the cell ran in */
   repl?: string
@@ -111,6 +118,8 @@ export type Evaluate = (
   bridge: {
     call(set: string, name: string, args: string): Promise<Result>
     read(id: string): Promise<unknown>
+    /** Resolves at the host's execution deadline, not a fresh limit in the Worker. */
+    until?(): Promise<string>
     file?(app: string, args: string): Promise<Result>
     /** where paths under one /apps/<app> lead, for a script given `fs` */
     mount?(app: string, paths: string[]): Promise<Mounted[]>
@@ -133,7 +142,7 @@ let finished = (
   value: unknown,
   calls: Receipt[],
   error?: string,
-  more: Pick<Answer, 'repl' | 'dropped'> = {},
+  more: Pick<Answer, 'repl' | 'dropped' | 'diagnostics'> = {},
 ): Answer => {
   if (bytes(value) > LIMITS.systemBytes) {
     throw new CallError('limit', TOO.system)
@@ -475,25 +484,29 @@ export let execute = async (
       bridged.leave()
     }
   }
-  let cancel = () => {}
-  let cutOff = new Promise<never>((_, reject) => {
-    let end = (error: CallError) => {
-      active = false
-      controller.abort()
-      reject(error)
-    }
-    let stop = () => end(new CallError('stopped', STOPPED))
-    let timer = clock.after(
-      limits.wallMs,
-      () => end(new CallError('timeout', timedOut(limits.wallMs))),
-    )
-    opts.signal?.addEventListener('abort', stop, { once: true })
-    cancel = () => {
-      timer()
-      opts.signal?.removeEventListener('abort', stop)
-    }
-    if (opts.signal?.aborted) stop()
+  let deadline = Promise.withResolvers<string>()
+  let cut = Promise.withResolvers<never>()
+  let over: string | undefined
+  let rescue = () => {}
+  let end = (error: CallError) => {
+    active = false
+    controller.abort()
+    cut.reject(error)
+  }
+  let stop = () => end(new CallError('stopped', STOPPED))
+  let timer = clock.after(limits.wallMs, () => {
+    active = false
+    over = timedOut(limits.wallMs)
+    deadline.resolve(over)
+    let fail = () => end(new CallError('timeout', over!))
+    // The deadline ends the work. Only delivery of its answer gets time
+    // after it, so a stuck or disconnected evaluator cannot hold the caller.
+    if (evaluating == null) fail()
+    else if (!done) rescue = clock.after(2000, fail)
   })
+  let done = false
+  opts.signal?.addEventListener('abort', stop, { once: true })
+  if (opts.signal?.aborted) stop()
   let compiling = now()
   let browses = false, evaluated = 0, beside = 0
   let evaluating: number | undefined
@@ -513,11 +526,13 @@ export let execute = async (
         .then((modules) => {
           opts.timed?.stage('compile', now() - compiling)
           controller.signal.throwIfAborted()
+          if (over) throw new CallError('timeout', over)
           browses = 'puppeteer.js' in modules
           evaluating = now()
           return evaluate(modules, {
             call: (set, name, args) => call(set, name, args),
             read,
+            until: () => deadline.promise,
             browses: () => {
               browses = true
             },
@@ -536,16 +551,23 @@ export let execute = async (
               }
               : {},
           }, controller.signal).finally(() => {
+            done = true
             evaluated = now()
             beside = bridged.total()
           })
         }),
-      cutOff,
+      cut.promise,
     ])
     active = false
     settling.enter()
     try {
-      await Promise.race([Promise.allSettled([...pending]), cutOff])
+      if (!over) {
+        await Promise.race([
+          Promise.allSettled([...pending]),
+          deadline.promise,
+          cut.promise,
+        ])
+      }
     } finally {
       settling.leave()
     }
@@ -556,24 +578,28 @@ export let execute = async (
     let answer = JSON.parse(text)
     let error = typeof answer.unkept == 'string'
       ? `the cell's values could not be kept: ${answer.unkept}`
-      : answer.error
+      : over ?? answer.error
     return await finished(
       answer.value ?? null,
       calls,
       typeof error == 'string' ? error.slice(0, 1024) : undefined,
       {
         ...repl,
+        ...answer.diagnostics ? { diagnostics: answer.diagnostics } : {},
         ...Array.isArray(answer.dropped) && answer.dropped.length
           ? { dropped: answer.dropped.map(String) }
           : {},
       },
     )
   } catch (e) {
-    return await finished(null, calls, message(e), repl)
+    return await finished(null, calls, over ?? message(e), repl)
   } finally {
     active = false
     controller.abort()
-    cancel()
+    timer()
+    rescue()
+    deadline.resolve(STOPPED)
+    opts.signal?.removeEventListener('abort', stop)
     opts.timed?.stage('reach', reaching.total())
     opts.timed?.stage('ready', readying.total())
     opts.timed?.stage('calls', running.total())
@@ -650,6 +676,7 @@ let fields = {
       value: {},
       calls: { type: 'array', items: { type: 'object' } },
       error: { type: 'string' },
+      diagnostics: { type: 'object' },
       declarations: { type: 'string' },
       tools: { type: 'array', items: { type: 'object' } },
       limits: { type: 'object' },
@@ -682,7 +709,7 @@ export let definition = (
           ? "Use await browser.launch() for a puppeteer Browser on Cloudflare's headless Chrome; it closes when the run ends, and a DevTools command it leaves unanswered for " +
             `${
               commandMs((opts.limits ?? LIMITS).wallMs) / 1000
-            }s throws, naming the command; uncaught, the error also names each page's open requests. For a page that draws WebGL, such as a 3D game, use browser.launch({lab: true}), which draws it on the CPU. `
+            }s throws, naming the command; uncaught, the error also names each page's open requests. A walkthrough timeout includes page addresses and pending commands and requests. Use browser.checkpoint(step, value) and browser.log(...values) to include your own progress. For WebGL, use browser.launch({lab: true}), which draws it on the CPU. `
           : '')
       : 'Use this for bulk reads, imports, reconciles and writes: keep source data and whole tool results inside a short JS/TS function body with return and await. ') +
     pathsOf(providers) +

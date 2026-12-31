@@ -75,6 +75,7 @@ export let main = async (
     let bridge = {
       call: ask('call'),
       read: ask('read'),
+      until: ask('until'),
       file: ask('file'),
       mount: ask('mount'),
     }
@@ -185,6 +186,7 @@ type Asked =
   & { id: number }
   & (
     | { op: 'call'; args: [set: string, name: string, args: string] }
+    | { op: 'until'; args: [] }
     | { op: 'read'; args: [id: string] }
     | { op: 'file'; args: [app: string, args: string] }
     | { op: 'mount'; args: [app: string, paths: string[]] }
@@ -209,7 +211,10 @@ async (
   let answer = async (asked: Asked) => {
     let { id } = asked
     try {
-      let value = asked.op == 'read'
+      if (asked.op == 'until' && !bridge.until) return
+      let value = asked.op == 'until'
+        ? await bridge.until!()
+        : asked.op == 'read'
         ? await bridge.read(...asked.args)
         : asked.op == 'file'
         ? await bridge.file!(...asked.args)
