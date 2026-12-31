@@ -20,7 +20,9 @@ export let WAIT = 400
 // at 10,000.
 let ROOM = 9000
 
-// What a heading over the words takes, in characters, at most.
+// What the line opening an answer takes, in characters, at most, and what a
+// heading over each of the words does.
+let OPENING = 300
 let HEAD = 120
 
 // The most lines a commit changed for its words to be said unasked, and how
@@ -155,6 +157,7 @@ export let before = (
           .filter((b) => !had.has(b.entity.eid)),
       ).sort((a, b) => sizeOf(a) - sizeOf(b))
       let telling: Bundle[] = []
+      room -= OPENING
       for (let b of fresh) {
         if (!holds?.(b)) {
           if (telling.length == MOST) break

@@ -105,7 +105,7 @@ test('words a context holds are left out, and words past its room wait', async (
     holds: (w) => w.entity.eid == 'second',
   }))
   equal(held.match(/^>.*/gm), ['> call it Saved'])
-  let small = () => ({ context: 'small', room: 150 })
+  let small = () => ({ context: 'small', room: 450 })
   equal((await b.said('/repo', small)).match(/^>.*/gm), ['> the dot is green'])
   equal((await b.said('/repo', small)).match(/^>.*/gm), ['> call it Saved'])
 })

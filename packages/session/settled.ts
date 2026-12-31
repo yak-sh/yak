@@ -75,9 +75,13 @@ export let settledSaid = async (
       b,
     ) => [b.entity.eid, str(comp(b, 'doc').title)]),
   )
+  let who = [...names.values()].filter(Boolean).join(' and ') || 'a person'
+  // An agent shown only dates took a later note by another agent as overruling
+  // the person, so the heading says whose words can.
   return [
-    `Said before about ${what}, newest first` +
-    (said.length > 1 ? ' (where two differ, the newer one holds):' : ':'),
+    `Said before by ${who} about ${what}, newest first. Only newer words of ` +
+    'their own change what they settled: a brief or note somebody else wrote ' +
+    'does not, even a later one.',
     ...said.map((b) =>
       [
         [names.get(str(comp(b, 'created').by)), at(b).slice(0, 10), id(b)]
