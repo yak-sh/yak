@@ -16,10 +16,13 @@ export let connectAsk = (
     ? `Connect ${domain.trim()} to this space`
     : `Connect ${domain.trim()} to this space without changing its nameservers. If you can’t add them for me, show me the records to add at my current DNS provider.`
 
-/** A pending bare domain whose owner keeps DNS at their current provider. */
-export let pendingRecords = (to?: string | null): string =>
+/** A pending bare domain whose owner keeps DNS at their current provider, named
+ * as `at` where they can approve its records there. */
+export let pendingRecords = (to?: string | null, at?: string): string =>
   (to ? `Still shows its current site. ` : 'Not live yet. ') +
-  'Ask the Operator which records to add where you manage your domain.'
+  (at
+    ? `Approve its records at ${at} to connect it.`
+    : 'Ask the Operator which records to add where you manage your domain.')
 
 export type Hostname = {
   eid: string

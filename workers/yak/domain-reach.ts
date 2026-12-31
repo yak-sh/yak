@@ -33,6 +33,7 @@ import {
   refresh,
   registryOf,
 } from '@yaks/directory/domains'
+import { linksOf } from '@yaks/directory/domain-links'
 import { domainsAt, trashedDomain } from './domains.ts'
 import { vouched } from '@yaks/platform/caller'
 import { owner } from '@yaks/platform/tool-reach'
@@ -87,6 +88,7 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
           .some((o) => o.order.name == name && !o.refused),
       platform: platformHost(env),
       bareType: (name, to) => bareType(env, name, to),
+      links: (domain, listed) => linksOf(env, domain, listed),
       custom: (host) => customOf(env, host),
       provision: async (host) =>
         provision(env, host, await methodFor(env, host)),

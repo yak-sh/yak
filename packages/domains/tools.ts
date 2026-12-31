@@ -31,6 +31,7 @@ import {
   ready,
   type Their,
 } from './attach.ts'
+import type { Listed } from './connect.ts'
 import { dnsText, dnsTool } from './dns-tool.ts'
 import { offerLine, type Rec } from './mod.ts'
 import { type Turned, turned } from './mail.ts'
@@ -247,6 +248,43 @@ let byHandText = ({ records = [], hint }: ReturnType<typeof toAdd>) => {
     ...sent.length ? [MAIL_TOO, ...sent.map(listed)] : [],
   ].join('\n')
 }
+
+// The links that have the domain's own DNS provider add the records just listed,
+// once the person approves them there.
+let approving = async (
+  p: Pick<Opened<Named, Named, unknown>, 'links'>,
+  domain: string,
+  listed: Listed,
+): Promise<string[]> => {
+  let found = await p.links(domain, listed)
+  if (!found) return []
+  let { title, urls } = found
+  let adds = {
+    website: 'Add the website records',
+    send: 'Add the records for sending email',
+    receive: 'Add the records for receiving email',
+  }
+  return [
+    `${title} can add these records for ${domain} itself. Give the person the ` +
+    'link: they sign in there and approve, and copy nothing.\n' +
+    Object.entries(urls).map(([choice, url]) =>
+      `- [${adds[choice as keyof typeof adds]} at ${title}](${url})`
+    ).join('\n'),
+  ]
+}
+
+// What a look found of a name's web and mail, as `approving` takes it.
+let listedOf = (
+  web: (Line & { found?: boolean })[],
+  mail: MailDomain | null,
+  m: Mail | null,
+): Listed => ({
+  records: [
+    ...web.map(({ found, ...r }) => ({ ...r, arrived: !!found })),
+    ...m && !ready(m) ? m.records.map((r) => ({ ...r, mail: true })) : [],
+  ],
+  mail,
+})
 
 // A failure at the provider is the host's to look into: its tracker hears the
 // provider's words, and the caller only that it did not work. A refusal of the
@@ -871,6 +909,9 @@ export let runs = <
         mailLine(name, mail, space, app, await p.apps()),
         ...bought || live ? [] : [bareWay(name, !!view?.web)],
         ...listed ? [listed] : [],
+        ...view?.records
+          ? await approving(p, name, { records: view.records, mail })
+          : [],
         ...view && mail && m && !ready(m) && !m.records.length
           ? [unready(name, mail.name, m)]
           : [],
@@ -1026,6 +1067,8 @@ export let runs = <
           : 'Its records are not ready yet; domain_status lists them once ' +
             'they are.') +
         '\n\n' +
+        (await approving(p, bareOf(name) ?? name, listedOf(recs, null, null)))
+          .map((s) => `${s}\n\n`).join('') +
         `${read}\n\n${
           mailOff(name)
         }\n\nDNS usually takes minutes and can take a ` +
@@ -1107,6 +1150,9 @@ export let runs = <
         (listed ? '' : '\n' + m.records.map(arrival).join('\n') + policy)
     }
     let lines = []
+    // The records listed for each domain, its bare name's and its www's
+    // together, since one link adds both.
+    let listing = new Map<string, Listed>()
     // The domains of this space whose DNS is ours are read as one, the
     // bare name and its www together.
     let zoned = new Set(
@@ -1181,7 +1227,7 @@ export let runs = <
       let bare = apex(row.name)
       let ours = bare && await p.bought(row.name)
       let reached = live && await reaches(row.to)
-      let m = bare && !ours && row.mail ? await p.mail.read(row.mail) : null
+      let m = !ours && row.mail ? await p.mail.read(row.mail) : null
       let view = bare && !ours
         ? await byHand(p, row.name, {
           to: row.to,
@@ -1192,6 +1238,17 @@ export let runs = <
         })
         : null
       let listed = view && (view.records || view.hint) ? byHandText(view) : null
+      if (!ours) {
+        let at = bareOf(row.name) ?? row.name
+        let had = listing.get(at)
+        let more = bare
+          ? { records: view?.records ?? [], mail: row.mail }
+          : listedOf(live ? [] : now?.records ?? [], row.mail, m)
+        listing.set(at, {
+          records: [...had?.records ?? [], ...more.records],
+          mail: had?.mail ?? more.mail,
+        })
+      }
       let stands = bare && !live && !ours && !view?.web && row.to
         ? unpointed(row.name, row.to)
         : (bare ? bareServing : serving)(row.name, app, row.to, live, reached)
@@ -1217,7 +1274,10 @@ export let runs = <
         ].join('\n'),
       )
     }
-    return saying(lines.join('\n\n'))
+    let approvals = await Promise.all(
+      [...listing].map(([at, listed]) => approving(p, at, listed)),
+    )
+    return saying([...lines, ...approvals.flat()].join('\n\n'))
   },
   domain_mail: async (call) => {
     let args = argsOf(call)
@@ -1271,7 +1331,13 @@ export let runs = <
           'few minutes.',
       )
     })
-    return saying(mailText(p.platform, name, t))
+    return saying([
+      mailText(p.platform, name, t),
+      ...t.ours ? [] : await approving(p, name, {
+        records: t.added.map((r) => ({ ...r, mail: true })),
+        mail: t.mail,
+      }),
+    ].join('\n\n'))
   },
   domain_detach: async (call) => {
     let args = argsOf(call)

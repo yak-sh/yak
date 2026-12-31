@@ -420,7 +420,8 @@ grouped approximately by function, **not** by dependency order.
   checkout, `fulfil()` registering it at a registry and attaching it with every
   DNS record written, or refunding it once where it can't be, and `renew()`
   keeping renewal beside the space's plan. A registry is a port;
-  @yaks/cloudflare/registrar is one.
+  @yaks/cloudflare/registrar is one. `./connect` builds the Domain Connect link
+  where a person approves records at their own DNS provider.
 - **[@yaks/dashboard](./dashboard)** — the signed-in app around a person's work:
   the places an app offers in its sidebar, the Updates that wait on them, and
   yaks.app's signed-in pages: a space's Dashboard, Apps, Settings and Domains,

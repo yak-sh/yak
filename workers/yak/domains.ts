@@ -23,6 +23,7 @@ let lent = (env: Env): Omit<DomainsHost, keyof DomainSettings> => ({
   stamp: (mutation, opts) => stamp(env, mutation, opts),
   directory: () => directory(bound(env.DIRECTORY, fetch, env)),
   bunnyKey: async () => (await keyed(env)).BUNNY_DNS_KEY,
+  domainConnectKey: async () => (await keyed(env)).DOMAIN_CONNECT_KEY,
   accounts: async (space, integration) =>
     (await (await import('./connections.ts')).ctxOf(env).graph.read(
       line`.connection.owner=${space}&.connection.integration=${integration}&.secret.value&?refused`,

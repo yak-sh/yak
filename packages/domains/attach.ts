@@ -6,6 +6,7 @@
 // call, so nothing here names a provider or a store.
 import type { Bundle } from '@yaks/graph'
 import { refuse, text } from '@yaks/tools/arguments'
+import type { Links, Listed } from './connect.ts'
 import type { Resolve } from './doh.ts'
 import type { MailReach } from './mail.ts'
 import type { Offer } from './mod.ts'
@@ -234,6 +235,9 @@ export type Opened<
    * `A` is one sent on to its www (`to`) by the host's own redirect host, which
    * needs no custom hostname */
   bareType: (name: string, to?: string | null) => Promise<string | undefined>
+  /** where the owner of `domain` approves the records `listed` for it, at a DNS
+   * provider that can add them itself (./connect.ts) */
+  links: (domain: string, listed: Listed) => Promise<Links | undefined>
   custom: (host: string) => Promise<K | null>
   provision: (host: string) => Promise<K>
   /** the ownership challenge `k` was given */

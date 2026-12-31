@@ -137,11 +137,12 @@ the company you bought it from. yaks.app then writes the records and serves it
 over HTTPS, and your email keeps working. Sending email from the domain and
 receiving it on yaks.app are separate choices, both off until you turn them on.
 
-Or keep your own DNS and set the records listed on the **Domains** page. If the
-name already shows a site, leave its record alone until that page lists the new
-one. Your assistant can report whether each record is found and whether the
-domain is live. For a bare domain such as `ourbookclub.com`, change its
-nameservers.
+Or keep your own DNS and set the records listed on the **Domains** page. Where
+your DNS provider can add them itself, that page has a button that takes you
+there to approve them. If the name already shows a site, leave its record alone
+until that page lists the new one. Your assistant can report whether each record
+is found and whether the domain is live. A bare domain such as `ourbookclub.com`
+works this way at any DNS provider.
 
 ## Limits
 

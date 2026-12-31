@@ -326,6 +326,9 @@ export type Env = AdSettings & AiBindings & {
   // addresses of the redirect host, which fetches its list with REDIRECT_KEY.
   DOMAIN_DNS?: string
   BUNNY_DNS_KEY?: string
+  // Signs the links that have a customer's DNS provider add our records
+  // (@yaks/domains/connect).
+  DOMAIN_CONNECT_KEY?: string
   BUNNY_API?: string
   DNS_NAMESERVERS?: string
   DNS_CONTACT?: string

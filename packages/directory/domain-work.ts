@@ -47,6 +47,7 @@ import {
   renewingAt,
 } from './domains.ts'
 import { attachOwned, graphOf, zonePorts } from './domain-zone.ts'
+import { publishKey } from './domain-links.ts'
 import { standby } from './standby.ts'
 import { sweeping, type Swept } from '@yaks/domains/sweep'
 import { kept } from '@yaks/domains/zone'
@@ -254,6 +255,11 @@ let working = (env: DomainsHost): Work => {
     // with the hostnames its setup wrote, its space's owners told.
     // The copy of the platform's own zone (./standby.ts) is kept beside them.
     keep_domain_zones: async () => {
+      try {
+        await publishKey(env)
+      } catch (error) {
+        caught(error, { request: 'publish the domain connect key' })
+      }
       try {
         await standby(env)
       } catch (error) {

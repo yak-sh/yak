@@ -14,6 +14,7 @@ import {
   Stack,
 } from '@yaks/ui/parts'
 import { Answer } from '@yaks/ux'
+import type { Choice, Links } from './connect.ts'
 import { type DnsView, dnsView } from './dns-view.ts'
 import { emailChoices } from './email-view.ts'
 import { foundWords, MAIL_TOO, type MailUse } from './setup.ts'
@@ -89,6 +90,9 @@ export type Domain = {
   mail?: string
   /** Sending from it and receiving at it, each turned on by itself. */
   email?: MailUse[]
+  /** Where its owner approves the records left to add, at a DNS provider that
+   * can add them itself (./connect.ts). */
+  connect?: Links
 }
 
 /** One DNS record to add or change, and whether it has arrived. */
@@ -315,6 +319,40 @@ let setup = (domain: Domain) => [
   web(domain).length > 0 && dnsRecords(web(domain)),
 ]
 
+// The links that have a domain's DNS provider add the records of `choices`, once
+// its owner approves them there.
+let ADDS: Record<Choice, string> = {
+  website: 'Add records',
+  send: 'Add sending records',
+  receive: 'Add receiving records',
+}
+let approve = ({ name, connect }: Domain, choices: Choice[]) => {
+  let can = choices.filter((c) => connect?.urls[c])
+  return can.length > 0 && h(
+    Stack,
+    { 'data-domain-approve': '' },
+    h(
+      Rows.Meta,
+      { mod: 'wrap' },
+      `Sign in at ${connect!.title} and approve the records. ${
+        connect!.title
+      } adds them for you.`,
+    ),
+    h(
+      Form.Line,
+      null,
+      can.map((c) =>
+        h(Button, {
+          key: c,
+          href: connect!.urls[c],
+          mod: 'go',
+          'aria-label': `${ADDS[c]} for ${name} at ${connect!.title}`,
+        }, ADDS[c])
+      ),
+    ),
+  )
+}
+
 // The email choices of a domain, folded under how each stands, and the records
 // the ones turned on still wait for.
 let email = (path: string, domain: Domain, note?: Note) => {
@@ -339,6 +377,7 @@ let email = (path: string, domain: Domain, note?: Note) => {
       uses.length > 0 &&
         emailChoices({ name: domain.name, email: uses, action: path, note }),
       mailed(domain).length > 0 && h(Rows.Meta, null, MAIL_TOO),
+      approve(domain, ['send', 'receive']),
       mailed(domain).length > 0 && dnsRecords(mailed(domain)),
       domain.mail && h(Rows.Meta, { 'data-domain-mail': '' }, domain.mail),
     ),
@@ -409,6 +448,7 @@ export let ownedDomain = (
     h(
       Rows.Detail,
       { mod: 'plain' },
+      approve(domain, ['website']),
       byHand(domain),
       dnsView(
         at,

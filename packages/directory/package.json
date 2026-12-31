@@ -61,6 +61,7 @@
     "./domain-trash": "./domain-trash.ts",
     "./domain-work": "./domain-work.ts",
     "./domain-zone": "./domain-zone.ts",
+    "./domain-links": "./domain-links.ts",
     "./redirects": "./redirects.ts",
     "./domains-effects": "./domains-effects.ts",
     "./preview-lift": "./preview-lift.ts",

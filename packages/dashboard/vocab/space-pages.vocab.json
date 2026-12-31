@@ -166,6 +166,11 @@
             "type": "object"
           },
           "description": "sending from the domain and receiving at it, each {use, at, on, waiting, does, blocked} (@yaks/domains/setup MailUse)"
+        },
+        "connect": {
+          "$id": "urn:uuid:99024cf9-69e4-4022-9467-3b5431cbfdd6",
+          "type": "object",
+          "description": "where its owner approves the records left to add at their DNS provider, {title, urls} (@yaks/domains/connect Links)"
         }
       },
       "required": [

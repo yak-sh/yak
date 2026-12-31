@@ -151,6 +151,7 @@ let opened = (
     bought: () => Promise.resolve(false),
     platform: 'yaks.app',
     bareType: () => Promise.resolve(undefined),
+    links: () => Promise.resolve(undefined),
     custom: () => Promise.resolve(null),
     provision: () => Promise.resolve({ id: 'c' }),
     challenge: () => ({}),

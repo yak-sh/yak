@@ -430,6 +430,41 @@ naming the second's nameservers at the registrar brings the domain back. Once
 the domain uses the copy it is never written, and an empty list of records is
 refused rather than emptying it. yaks.app keeps its own zone this way.
 
+## Approving records at a DNS provider (`./connect`)
+
+[Domain Connect](https://www.domainconnect.org) lets a person who keeps their
+DNS approve our records at their own DNS provider, which then writes them. Each
+provider holds copies of our templates, in `templates/`, and offers the ones it
+has accepted. There is one for each choice: `website`, `sending` and
+`receiving`. `website-cname` is the website at a name that takes a `CNAME`.
+
+- `offers(ports, zone)`: the zone's provider and which templates it offers, or
+  null. The `_domainconnect` record names the host asked. It is the customer's
+  to write, so only a plain host with an optional path is asked, over https.
+- `links(offers, key, zone, domain, listed)`: a signed link for each choice. A
+  link is made only when the template writes exactly the listed records that
+  have not arrived. Otherwise the person copies them.
+- `signingKey(pem)`: the key links are signed with. `keyRecords(pem, domain)` is
+  its public half as the TXT records at `_dcpubkeyv1` under the templates'
+  `syncPubKeyDomain`.
+
+```ts
+import { equal } from '@yaks/testing'
+import { filled, TEMPLATES } from '@yaks/domains/connect'
+
+let origin = 'origin.saas.yaks.app'
+let www = { type: 'CNAME', name: 'www.ada.com', value: origin }
+equal(filled(TEMPLATES.website[0], 'ada.com', [www]), {
+  groupId: 'www',
+  vars: {},
+})
+equal(filled(TEMPLATES.send[0], 'ada.com', [www]), undefined)
+```
+
+A link says nothing of what was written: the records are still looked for in
+DNS. The asynchronous (OAuth) flow is not implemented, and a link names no page
+to return to.
+
 ## Connecting a domain by its nameservers (`./zone`)
 
 A domain someone already owns is connected the way a bought one is: yaks.app

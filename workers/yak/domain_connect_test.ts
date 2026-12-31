@@ -1151,3 +1151,69 @@ test('a DNS preview from Domains is applied only by the signed-in owner and can 
   equal((await press('POST', cookie, undoPath)).status, 200)
   equal(contains(), false)
 })
+
+test('a DNS provider that offers our template is where the owner approves the records', async () => {
+  let { privateKey } = await crypto.subtle.generateKey(
+    {
+      name: 'RSASSA-PKCS1-v1_5',
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: 'SHA-256',
+    },
+    true,
+    ['sign', 'verify'],
+  ) as CryptoKeyPair
+  let der = new Uint8Array(await crypto.subtle.exportKey('pkcs8', privateKey))
+  let name = `${unique('approves')}.com`, www = `www.${name}`
+  let was = env.SITE_FETCH
+  env.DOMAIN_CONNECT_KEY = `-----BEGIN PRIVATE KEY-----\n${
+    btoa(String.fromCharCode(...der))
+  }\n-----END PRIVATE KEY-----`
+  env.SITE_FETCH = ((url: string) =>
+    Promise.resolve(
+      url == `https://dc.dns.test/v2/${name}/settings`
+        ? Response.json({
+          providerId: 'dns.test',
+          providerName: 'Dns Test',
+          urlSyncUX: 'https://approve.dns.test',
+          urlAPI: 'https://dc.dns.test',
+        })
+        : new Response(null, {
+          status: url.endsWith('/services/website') ? 200 : 404,
+        }),
+    )) as typeof fetch
+  try {
+    k.dns.ns(name, 'ns1.dns.test.')
+    k.dns.txt(`_domainconnect.${name}`, 'dc.dns.test')
+    let link =
+      'https://approve.dns.test/v2/domainTemplates/providers/yaks.app/services/website/apply?domain=' +
+      name
+    let said = await agent.tool('domain_attach', { space: slug, hostname: www })
+    ok(said.includes(link), said)
+    let status = await agent.tool('domain_status', {
+      space: slug,
+      hostname: www,
+    })
+    ok(status.includes(link), status)
+    let row = (await pages()).domains.find((d) => d.name == www)!
+    equal(row.connect?.title, 'Dns Test')
+    ok(row.connect?.urls.website?.startsWith(link))
+    ok(row.records?.length)
+    // The hourly look publishes the key a provider checks the link with.
+    await stamp(env, {
+      entities: [{
+        entity: { eid: derivedEid('domain zone sweep') },
+        sweep: { kind: 'domain_zones' },
+        fired: { at: new Date(Date.now() + 1000).toISOString() },
+      }],
+    })
+    await k.settled()
+    let published = k.cloudflare.records().filter((r) =>
+      r.includes('_dcpubkeyv1.')
+    )
+    ok(published.length > 1, published.join('\n'))
+  } finally {
+    delete env.DOMAIN_CONNECT_KEY
+    env.SITE_FETCH = was
+  }
+})

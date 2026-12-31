@@ -9,6 +9,7 @@
     "./attach": "./attach.ts",
     "./tools": "./tools.ts",
     "./sweep": "./sweep.ts",
+    "./connect": "./connect.ts",
     "./setup": "./setup.ts",
     "./dns": "./dns.ts",
     "./dns-tool": "./dns-tool.ts",

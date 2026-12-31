@@ -72,6 +72,9 @@ export type DomainsHost = DomainSettings & {
   directory: () => Directory
   /** the key of the Bunny account zones are made in */
   bunnyKey: () => Promise<string | undefined>
+  /** the private key links to a DNS provider are signed with
+   * (@yaks/domains/connect), as PKCS #8 text */
+  domainConnectKey: () => Promise<string | undefined>
   /** the accounts a space connected at a service, ones it refused last */
   accounts: (space: string, integration: string) => Promise<string[]>
   /** send a request through a connection of `space`'s own */

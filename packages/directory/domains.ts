@@ -24,6 +24,7 @@ import {
   type Zone,
 } from '@yaks/cloudflare/hostnames'
 import type { DomainsHost, Resolving } from './domains-host.ts'
+import { linksOf } from './domain-links.ts'
 import {
   apex,
   attaching,
@@ -1072,7 +1073,7 @@ export let ownedDomains = async (
     dir.domainOrders(walkTo(space.slug, space.eid)),
   ])
   let terms = await choiceOf(creditingAt(env), space, orders)
-  return await Promise.all(
+  let domains = await Promise.all(
     listings(hosts, orders)
       // A connected domain is one row: its `www` says nothing its bare name
       // does not.
@@ -1095,6 +1096,44 @@ export let ownedDomains = async (
         )
       ),
   )
+  return await approvable(env, hosts, domains, recall)
+}
+
+// `domains`, each with where its owner approves the records it lists. A bare
+// name and its `www` are two rows, and either's link adds both their records.
+let approvable = async (
+  env: DomainsHost,
+  hosts: Hostname[],
+  domains: Domain[],
+  recall: Recall,
+): Promise<Domain[]> => {
+  let groups = Map.groupBy(domains, (d) => domainOf(d.name))
+  let found = new Map(
+    await Promise.all([...groups].map(async ([domain, of]) =>
+      [
+        domain,
+        await linksOf(env, domain, {
+          records: of.flatMap((d) => d.records ?? []),
+          mail: hosts.find((h) => h.name == domain && !h.trashed)?.mail,
+        }, recall),
+      ] as const
+    )),
+  )
+  return domains.map((d) => {
+    let connect = d.records?.length ? found.get(domainOf(d.name)) : undefined
+    if (!connect) return d
+    let to = hosts.find((h) => h.name == d.name)?.to
+    let { website: _, ...mail } = connect.urls
+    return {
+      ...d,
+      connect: d.records!.some((r) => !r.mail)
+        ? connect
+        : { ...connect, urls: mail },
+      ...connect.urls.website && d.status == pendingRecords(to)
+        ? { status: pendingRecords(to, connect.title) }
+        : {},
+    }
+  })
 }
 
 export let billedDomains = async (
