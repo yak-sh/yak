@@ -837,6 +837,7 @@ let drawn = async (
   let row = await look.row(name)
   assertEquals(card.querySelector('.Reason'), null)
   row.querySelector('[data-domain-self]')?.remove()
+  row.querySelector('[data-domain-dns]')?.remove()
   let words = card.textContent! + row.textContent
   assert(
     !/DNS|ownership|certificate|zone|apex|CNAME|flatten|ALIAS|ANAME|Cloudflare|Resend/

@@ -308,10 +308,10 @@ let parted = (r: ZoneRecord): Record<string, unknown> => {
   }
   return r
 }
-let same = (a: ZoneRecord, b: ZoneRecord) =>
+let same = (a: ZoneRecord, b: ZoneRecord, exact: boolean) =>
   a.type == b.type && bare(a.name) == bare(b.name) &&
   content(a) == content(b) &&
-  (a.type != 'MX' || (a.priority ?? 0) == (b.priority ?? 0))
+  (!exact || a.type != 'MX' || (a.priority ?? 0) == (b.priority ?? 0))
 
 // The records of one type at one name.
 let at = async (z: Zone, r: ZoneRecord) =>
@@ -325,8 +325,13 @@ let at = async (z: Zone, r: ZoneRecord) =>
 
 /** Write each record that is not already in the zone. One another call wrote
  * between the look and the write is there, which is all that was asked. */
-export let written = async (z: Zone, recs: ZoneRecord[]): Promise<void> => {
-  let there = async (r: ZoneRecord) => (await at(z, r)).some((h) => same(h, r))
+export let written = async (
+  z: Zone,
+  recs: ZoneRecord[],
+  exact = false,
+): Promise<void> => {
+  let there = async (r: ZoneRecord) =>
+    (await at(z, r)).some((h) => same(h, r, exact))
   for (let r of recs) {
     if (await there(r)) continue
     try {
@@ -342,9 +347,13 @@ export let written = async (z: Zone, recs: ZoneRecord[]): Promise<void> => {
 }
 
 /** Remove each record that is in the zone. */
-export let unwritten = async (z: Zone, recs: ZoneRecord[]): Promise<void> => {
+export let unwritten = async (
+  z: Zone,
+  recs: ZoneRecord[],
+  exact = false,
+): Promise<void> => {
   for (let r of recs) {
-    for (let h of (await at(z, r)).filter((h) => same(h, r))) {
+    for (let h of (await at(z, r)).filter((h) => same(h, r, exact))) {
       await call(z, records(z.zone, `/${encodeURIComponent(h.id)}`), {
         method: 'DELETE',
       })
@@ -383,6 +392,15 @@ export let provider = (
       }
       : undefined
   }
+  let read = async (id: string): Promise<Rec[]> =>
+    (await listed(a, id)).map((r): Rec => ({
+      type: r.type,
+      name: r.name,
+      content: whole(r),
+      ...r.ttl != null ? { ttl: r.ttl } : {},
+      ...r.proxied ? { proxied: true } : {},
+      ...r.priority == null || r.type == 'SRV' ? {} : { priority: r.priority },
+    }))
   return {
     standing: stood,
     make: async (name): Promise<Stood | Held> => {
@@ -400,17 +418,12 @@ export let provider = (
     },
     remove: async (id) => void await removed(a, id),
     scan: async (id) => void await scanned(a, id, wait),
-    list: async (id) =>
-      (await listed(a, id)).map((r): Rec => ({
-        type: r.type,
-        name: r.name,
-        content: whole(r),
-        ...r.ttl != null ? { ttl: r.ttl } : {},
-        ...r.proxied ? { proxied: true } : {},
-        ...r.priority == null || r.type == 'SRV'
-          ? {}
-          : { priority: r.priority },
-      })),
+    list: read,
+    editor: {
+      list: read,
+      write: (id, records) => written({ ...a, zone: id }, records, true),
+      unwrite: (id, records) => unwritten({ ...a, zone: id }, records, true),
+    },
     write: (id, records) => written({ ...a, zone: id }, records),
     unwrite: (id, records) => unwritten({ ...a, zone: id }, records),
   }

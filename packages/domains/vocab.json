@@ -643,6 +643,7 @@
     },
     "domain_dns": {
       "tool": true,
+      "destructive": false,
       "role": "owner",
       "title": "List or review DNS records",
       "description": "List a domain’s DNS records and recent changes, or prepare an exact preview to add, replace (remove the old record and add the new one), remove, or undo DNS records. Give hostname and no other arguments to list. Use the record values the person’s service gives them. Show the warnings and send the owner the review link; only the signed-in owner can apply the preview. If DNS is elsewhere, give the manual instructions instead. This does not register, renew or transfer domains.",
