@@ -1217,12 +1217,14 @@ An interrupt winds a command down (`@yaks/process/wind`, wired in
 [`yak.ts`](./yak.ts)): a SIGTERM, SIGINT or SIGHUP, or Ctrl-C in a terminal app.
 The first stops every graph the command opened, so `yak serve` stops taking
 requests, answers the ones in flight and returns, and the command closes the way
-it always does once its effects have finished. Nothing here puts a deadline on
-that for interactive commands. A web that has answered every request it admitted
-waits five seconds more to write its own closing records, then exits without
-them, naming whoever holds the graph's write lock; the next process to bury the
-dead writes its ending. A second interrupt ends their duty thread where it
-stands, closes with the interrupt's code (143, 130, 129) and exits.
+it always does once its effects have finished, exiting with the interrupt's code
+(143, 130, 129) rather than its own. A supervisor can then tell a signalled
+process from one that left for its replacement, which exits 0. Nothing here puts
+a deadline on that for interactive commands. A web that has answered every
+request it admitted waits five seconds more to write its own closing records,
+then exits without them, naming whoever holds the graph's write lock; the next
+process to bury the dead writes its ending. A second interrupt ends their duty
+thread where it stands, closes with that interrupt's code and exits.
 
 `yak work` gives in-flight session steps five minutes to finish after shutdown
 starts, while its replacement takes new work: a step cut off is asked again from
@@ -1848,8 +1850,10 @@ before the role's last ready unit drains; a web's peer shares its port. After an
 in-place restart, the peer drains once the restarted unit is ready: a worker or
 a web given `--ready` leaves once a newer instance of its role is ready
 (./lifetime.ts). One that leaves exits 0, so the drop-in sets
-`Restart=on-failure`: restarted, it would supersede the unit it left to. The
-hook skips replacement when the user manager is shutting down.
+`Restart=on-failure`: restarted, it would supersede the unit it left to. A unit
+sent SIGTERM by anything but systemd exits 143, so its template needs
+`RestartForceExitStatus=143` to bring it back. The hook skips replacement when
+the user manager is shutting down.
 
 Install `yak-unit-worker.conf` as `worker.conf` in `yak-work@.service.d` and
 `yak-mail@.service.d`. Every `yak work` gives itself up to 350 seconds to stop

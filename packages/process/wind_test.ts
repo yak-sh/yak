@@ -23,9 +23,12 @@ let held = () => {
 
 test('a first interrupt drains every hold, and is done when they finish', async () => {
   let { w, said, finish } = held()
+  assertEquals(w.code, undefined)
   w.interrupt(143)
   await Promise.resolve()
   assertEquals([w.draining, said], [true, ['drain a', 'drain b']])
+  // Known while it drains: a command that returns first ends with it too.
+  assertEquals(w.code, 143)
   finish()
   assertEquals(await w.done, 143)
   assertEquals(said, ['drain a', 'drain b'])
@@ -36,7 +39,7 @@ test('a second interrupt forces each hold once, waiting on no drain', async () =
   w.interrupt(143)
   w.interrupt(130)
   w.interrupt(130)
-  assertEquals(await w.done, 130)
+  assertEquals([await w.done, w.code], [130, 130])
   assertEquals(said.filter((s) => s.startsWith('force')), [
     'force a',
     'force b',

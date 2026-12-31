@@ -53,7 +53,8 @@ export let steady = async (
 // takes no new request, no new effect and no new step, and the command
 // finishes what it started and closes the way it always does, for as long as
 // that takes. A command with nothing open has nothing to finish, and ends at
-// once. A second interrupt ends its duty threads where they stand (./held.ts
+// once. Either way the process exits with the interrupt's code. A second
+// interrupt ends its duty threads where they stand (./held.ts
 // `cut`), closes with the interrupt's code, and exits.
 export let start = async (argv: string[]): Promise<void> => {
   let root = new URL('../../', import.meta.url)
@@ -135,9 +136,13 @@ export let start = async (argv: string[]): Promise<void> => {
     await forget()
     system.exit(code)
   })
+  // An interrupted command returns 0 once it has drained, often before the
+  // wind is done. The interrupt's code still ends the process: a supervisor
+  // reads 0 as a unit that left on purpose and never starts it again
+  // (./yak-unit-handoff.conf).
   ran.then(async (code) => {
     await forget()
-    system.exit(code)
+    system.exit(wind.code ?? code)
   })
 }
 

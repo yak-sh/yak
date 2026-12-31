@@ -1,4 +1,5 @@
 import * as system from '@yaks/process/system'
+import { wind } from '@yaks/process/wind'
 import * as disk from '@yaks/file/io'
 // The graph this process opens. `yak --config yak.json task list` reads that
 // config file, imports the plugins it names over the SQLite file it names,
@@ -151,7 +152,7 @@ let leaving = (config: Config) =>
             who ?? 'unknown'
           }`,
       )
-    ).finally(() => system.exit(0))
+    ).finally(() => system.exit(wind.code ?? 0))
   })
 
 let parted = (host: Served, leave: ReturnType<typeof parting>) => {

@@ -35,6 +35,9 @@ export type Wind = {
   interrupt: (code: number) => void
   /** whether an interrupt has come */
   readonly draining: boolean
+  /** the code of the newest interrupt heeded, which the process ends with
+   * however it gets there; undefined until one comes */
+  readonly code: number | undefined
   /** settles with the code once every hold has drained, or been forced */
   done: Promise<number>
 }
@@ -57,6 +60,7 @@ export let winding = (): Wind => {
   let holds = new Set<Hold>()
   let state: 'open' | 'draining' | 'forced' | 'done' = 'open'
   let end = resolvers<number>()
+  let said: number | undefined
   // Every hold asked at once; one that throws has still answered.
   let each = (ask: (h: Hold) => unknown) =>
     Promise.allSettled([...holds].map(async (h) => await ask(h)))
@@ -68,9 +72,13 @@ export let winding = (): Wind => {
     get draining() {
       return state != 'open'
     },
+    get code() {
+      return said
+    },
     done: end.promise,
     interrupt: (code) => {
       if (state == 'open') {
+        said = code
         state = 'draining'
         each((h) => h.drain()).then(() => {
           if (state != 'draining') return
@@ -78,6 +86,7 @@ export let winding = (): Wind => {
           end.resolve(code)
         })
       } else if (state == 'draining') {
+        said = code
         state = 'forced'
         each((h) => h.force?.()).then(() => end.resolve(code))
       }
