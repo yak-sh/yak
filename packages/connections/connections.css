@@ -22,11 +22,24 @@
   .Connection_Section > .Section_Title {
     font-size: 1rem;
   }
-  .Connection_Section > .Card_Sub {
-    margin: 0;
+  /* The first part of a dialog is ruled off by the head already. */
+  .Connection_Section:first-of-type {
+    padding-block-start: 0;
+    margin-block-start: 0;
   }
-  .Connection_Section > .Connection_Attach {
-    margin-block-start: var(--half-gap);
+  .Connection_Section:first-of-type::before {
+    content: none;
+  }
+  .Connection_Section ul {
+    margin: 0;
+    padding-inline-start: 1.2em;
+  }
+  /* Each fact stands apart from the next where its name is over it. */
+  .Connection_Section .Pairs-nested {
+    gap: var(--half-gap);
+  }
+  .Connection_Steps > :first-child {
+    margin-block-start: 0;
   }
   .Connection_Trash {
     padding-block-start: var(--half-gap);

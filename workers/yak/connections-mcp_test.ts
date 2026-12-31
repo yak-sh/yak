@@ -346,7 +346,7 @@ test('a saved legacy Canva server offers no sign-in even before it is removed', 
   await at.apply([{ entity: { eid }, trashed: {} }], KERNEL)
 })
 
-test('adding a server asks only for its address, with the rest behind Advanced', async () => {
+test('adding a server asks only for its address', async () => {
   let html = await (await desk({
     space: 'ada',
     apps: [],
@@ -363,7 +363,6 @@ test('adding a server asks only for its address, with the rest behind Advanced',
   })).text()
   let form = parseHTML(html).document.querySelector('input[value="mcp-add"]')!
     .closest('form')!
-  let advanced = form.querySelector('details')!
   assertEquals(
     [...form.querySelectorAll('input[required]')].map((input) =>
       input.getAttribute('name')
@@ -371,9 +370,9 @@ test('adding a server asks only for its address, with the rest behind Advanced',
     ['url'],
   )
   for (let name of ['name', 'client_id', 'key', 'header', 'machine']) {
-    assert(advanced.querySelector(`[name="${name}"]`), name)
+    assertEquals(form.querySelector(`[name="${name}"]`), null, name)
   }
-  assert(!advanced.hasAttribute('open'))
+  assertEquals(form.querySelector('details'), null)
 })
 
 test('a person’s connector reaches a server of a space of theirs by naming it, and lists none unnamed', async () => {

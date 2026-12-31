@@ -103,7 +103,7 @@ export let restoreCredential = (
         },
       }],
     }, vouched(who))
-    return `${one.integration}'s saved credential is restored. Its connection is available on this page; choose which apps use it.`
+    return `${one.integration}'s saved credential is restored. Its connection is available on this page.`
   })
 
 /** Purge one saved version, and its connection's history once nothing of it is

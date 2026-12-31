@@ -7,7 +7,7 @@ import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { brokerKey, envOf, need, USES } from '@yaks/connections'
-import { link } from '@yaks/edge'
+import { edgeEid, link } from '@yaks/edge'
 import { type Bundle } from '@yaks/graph'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
@@ -407,7 +407,10 @@ test(
         `Basic ${btoa('reader:sk-hub')}`,
       )
       // Opened to anyone, a stranger calls out through it too.
-      await s.post({ do: 'open', connection: eid, app: app.eid })
+      await s.at.apply([{
+        entity: { eid: edgeEid(app.eid, USES, eid) },
+        uses: { anyone: true },
+      }], KERNEL)
       assertEquals((await out(null)).status, 200)
     })
   },

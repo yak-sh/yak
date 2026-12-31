@@ -41,7 +41,6 @@ import { CallError } from '@yaks/tools/errors'
 import { showError } from '@yaks/ui/ErrorNotice'
 import { DRAW, type Drawing, leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { actionFailure, tell } from '@yaks/dashboard/page-feedback'
-import { bindConnectionIcon } from './connection-icon-browser.ts'
 import { drawn, pageGraph } from '@yaks/dashboard/page-graph'
 import { leaveTo, leaveWords } from './leave.ts'
 import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
@@ -219,22 +218,6 @@ export let bindConnections = (
   // What the page was drawn from last.
   let drew: { c: Connections; ask: string } | undefined
   let off = () => {}
-  let icons = new Map<HTMLElement, () => void>()
-  let icon = () => {
-    for (let [mark, close] of icons) {
-      if (root.contains(mark)) continue
-      close()
-      icons.delete(mark)
-    }
-    let mark = root.querySelector<HTMLElement>(
-      'dialog[open] .Modal_Body:not([hidden]) [data-connection-icon]',
-    )
-    if (!mark || !mark.closest('details')?.open || icons.has(mark)) return
-    icons.set(
-      mark,
-      bindConnectionIcon(mark, view.person, win.location.pathname),
-    )
-  }
   let asking = (next: string) => {
     if (watch && next == ask) return
     ask = next
@@ -317,7 +300,6 @@ export let bindConnections = (
         : '',
     )
     if (refused?.at != null) showError(notice(refused.at), refused.words)
-    icon()
     // Settings without a credential use the graph's write door. The key
     // form posts directly so the page graph never queues the pasted value.
     for (let form of root.querySelectorAll<SavingForm>('form[data-save]')) {
@@ -543,7 +525,6 @@ export let bindConnections = (
   find?.addEventListener('input', typed)
   find?.addEventListener('submit', submit)
   root.addEventListener('submit', sent)
-  root.addEventListener('toggle', icon, true)
   win.addEventListener('popstate', moved)
   asking(base)
   draw()
@@ -555,8 +536,6 @@ export let bindConnections = (
     find?.removeEventListener('input', typed)
     find?.removeEventListener('submit', submit)
     root.removeEventListener('submit', sent)
-    root.removeEventListener('toggle', icon, true)
-    for (let close of icons.values()) close()
     win.removeEventListener?.('popstate', moved)
     nav.stop()
     root.ownerDocument.removeEventListener(DRAW, drawing)

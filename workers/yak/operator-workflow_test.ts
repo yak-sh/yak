@@ -192,7 +192,11 @@ let plan: [string, object][] = [
     app: 'church',
     message: 'Release the requested church changes.',
   }],
-  ['connection_need', { app: 'church', integration: integration.name }],
+  ['connection_need', {
+    app: 'church',
+    integration: integration.name,
+    why: { does: 'Copies new posts to the News page.' },
+  }],
   ['wake_new', {
     every: '0 9 * * 6 America/Detroit',
     tool: 'code_mode',

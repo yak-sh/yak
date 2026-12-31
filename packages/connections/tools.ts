@@ -67,9 +67,10 @@ export type Lent = {
  * with a caller's `reach`, those across their spaces. */
 export let runs = (host: Host = {}, options: Partial<Lent> = {}): Runs => ({
   ...options.reach ? across({ reach: options.reach }) : {},
-  connection_need: (call, graph) => {
+  connection_need: async (call, graph) => {
     let args = argsOf(call)
-    return need(graph.read, {
+    let why = whyFrom(args.why)
+    let asked = await need(graph.read, {
       app: args.app == null ? undefined : str(args.app),
       owner: str(args.owner),
       integration: str(args.integration),
@@ -80,12 +81,22 @@ export let runs = (host: Host = {}, options: Partial<Lent> = {}): Runs => ({
       binding: args.binding == null ? undefined : str(args.binding),
       separate: args.separate == true,
       direct: args.direct == null ? undefined : args.direct == true,
-      why: whyFrom(args.why),
+      why,
       task: args.task == null ? undefined : str(args.task),
       keep: Array.isArray(args.keep) ? args.keep : undefined,
       ...about(args),
       image: args.image == null ? undefined : str(args.image),
     }, true)
+    // Whoever is asked to connect it reads what wants it; a task says that
+    // itself, and one already asked for keeps the reason it has.
+    if (asked[0].secret && !why?.does && args.task == null) {
+      throw new CallError(
+        'why',
+        'Say in why.does what it is for, as the person asked to connect it ' +
+          'will read it: "Copies new posts to your News page."',
+      )
+    }
+    return asked
   },
 
   connection_mint: async (call, graph) => {

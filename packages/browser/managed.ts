@@ -51,6 +51,8 @@ type BrowserDeps = {
   interrupted?(error: unknown): boolean
   allows(lease: Lease): Promise<boolean>
   credential(lease: Lease): Promise<Credential | undefined>
+  /** hears whether the website took the saved credential, or why not */
+  tried?(lease: Lease, took: boolean, reason?: string): Promise<void>
   remembered(lease: Lease): Promise<SignInState | undefined>
   remember(lease: Lease, state: SignInState): Promise<number | undefined>
   forget(revision: string): Promise<void>
@@ -400,6 +402,9 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
     }, {
       credential: () => deps.credential(record),
       remember: (cookies) => remember(record, cookies),
+      tried: async (took, reason) => {
+        await deps.tried?.(record, took, reason)
+      },
       time,
       resumed: !!checkpoint,
       interrupted,

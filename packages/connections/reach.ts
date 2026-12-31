@@ -93,6 +93,9 @@ export type Reach = {
     keeps: boolean
     /** whose space each app is in */
     owners: Owners
+    /** the call is an Operator's, which runs what widens a connection's use
+     * only once its person approved it */
+    approved: boolean
     /** the caller's own connected connection through an integration, theirs or
      * a space's they own */
     own: (space: SpaceAt, integration: string) => Promise<Bundle | undefined>

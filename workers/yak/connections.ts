@@ -76,6 +76,13 @@ export let { connectionsAsked, connectionsOf, connectionsRow } = connectionRows<
   directory: (env) => dirOf(env),
   services: async (env, person, dir, readOnly) =>
     (await import('./identity.ts')).services(env, person, dir, readOnly),
+  requests: async (env, dir, who, space) => {
+    let { updatesDesk } = await import('./updates.ts')
+    let { updates } = await updatesDesk(env, dir).read(space, who, {})
+    return updates.flatMap((u) =>
+      u.needs && u.names ? [{ eid: u.eid, say: u.words, names: u.names }] : []
+    )
+  },
   mcpPage: async (env, dir, who, space, asked) =>
     (await import('./connected-mcp.ts')).mcpPage(env, dir, who, space, asked),
 })
@@ -143,6 +150,18 @@ export let { connecting, ended } = connectionActs<Env>({
   lined: async (env, integration, connection) =>
     (await import('./operator-line.ts')).lined(env, integration, connection),
   erasures: (env) => erasuresOf(env, dirOf(env)),
+  trying: async (env, space, who, connection) =>
+    await (await import('./managed-browser.ts')).trySignIn(
+      env,
+      { space: space.eid, person: who.person! },
+      connection,
+    ),
+  answering: async (env, space, who, request, approve) =>
+    await (await import('./updates.ts')).updatesDesk(env).act(space, who, {
+      update: request,
+      act: 'choose',
+      choice: approve ? 'Approve' : 'Decline',
+    }),
   unlining: async (env, connection) =>
     (await import('./operator-line.ts')).unlining(env, connection),
   quieting: async (env, connection) => {

@@ -44,6 +44,7 @@ import { refuse } from '@yaks/tools/arguments'
 import { type Approval, SETTLED } from './operator-approval-card.ts'
 import { entryStatus, topOf } from '@yaks/session'
 import type { OperatorStore } from './operator-store.ts'
+import { integrationNamed } from '@yaks/session/conversation-data'
 import type { Ask } from './operator-attachments.ts'
 import { rootAt } from './operator-root.ts'
 import { replyPreview } from './operator-replies.ts'
@@ -110,6 +111,7 @@ let updateOf = (
   about?: Bundle,
   rank?: number,
   quote?: string,
+  names?: string,
 ): Update => {
   let decision = comp(row, 'decision')
   let note = comp(row, 'notification')
@@ -131,6 +133,7 @@ let updateOf = (
     ...t.resurfaced ? { resurfaced: true } : {},
     ...wordsOf(row),
     ...quote ? { quote } : {},
+    ...names ? { names } : {},
     ...note?.about ? { about: String(note.about) } : {},
     ...aboutKind ? { aboutKind } : {},
     ...doc ? { doc } : {},
@@ -145,6 +148,26 @@ let updateOf = (
       }
       : {},
   }
+}
+
+// The connection or integration each approval among `rows` acts on, by the
+// row asking it: the approval's own, or the decision asking somebody else.
+let actsOn = async (store: Store, rows: (Bundle | undefined)[]) => {
+  let asks = rows.flatMap((b) => {
+    let of = b?.operator_approval
+      ? b.entity.eid
+      : comp(b, 'approval_ask')?.approval
+    return b && of ? [[b.entity.eid, String(of)] as const] : []
+  })
+  let held = new Map(
+    (asks.length
+      ? await store.g.get([...new Set(asks.map(([, of]) => of))])
+      : [])
+      .map((b) => [b.entity.eid, b.operator_approval as Approval | undefined]),
+  )
+  return new Map(
+    asks.map(([eid, of]) => [eid, integrationNamed(held.get(of)?.args)]),
+  )
 }
 
 /** What each decision's choices show (@yaks/task `showing`): the `shows`
@@ -498,8 +521,9 @@ export let updatesOf = async (
     : await keptOf(store, person, space, filter)
   let shown = kept.slice(0, most)
   let held = shown.map((s) => s.row)
-  let [shows, quotes, places] = await Promise.all([
+  let [shows, acts, quotes, places] = await Promise.all([
     shownOf(store, held),
+    actsOn(store, held),
     quotesOf(store, held, person, space),
     rootAt(store, space, person).then((root) =>
       placesOf(store, held, abouts, root)
@@ -516,6 +540,7 @@ export let updatesOf = async (
         abouts.get(String(comp(row, 'notification')?.about)),
         rank,
         quotes[i],
+        acts.get(t.eid),
       )
     ),
     waiting: waitingIn(kept),

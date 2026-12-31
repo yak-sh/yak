@@ -7,9 +7,8 @@
 //   which finishes it. The attempt waits in this process under its `state`,
 //   so a return naming none it began connects nothing.
 // - `POST /connections/page` reads the Connections page (./served.ts) and does
-//   what is pressed on it, `POST /connections` takes an icon's file, and
-//   `/connections/logo/*` draws each service's logo. @yaks/connections/views
-//   puts the page in a browsing app.
+//   what is pressed on it, and `/connections/logo/*` draws each service's
+//   logo. @yaks/connections/views puts the page in a browsing app.
 // - `/connections/hooks/<connection>` keeps a webhook the service sends
 //   (./webhook.ts) in this graph, where @yaks/hook is composed too.
 //
@@ -160,12 +159,6 @@ export let routes = (host: Hosting): Route[] => {
       return Response.json({ view, rows, acted }, { headers: PRIVATE })
     })
   }
-  let icon: Handler = async (request) => {
-    await host.who?.(request)
-    let origin = posting(request)
-    let form = await request.formData()
-    return await heard(async () => (await served()).sent(origin, form))
-  }
   let logo: Handler = (request) =>
     heard(async () =>
       await (await served()).logo(new URL(request.url).pathname) ??
@@ -254,7 +247,6 @@ export let routes = (host: Hosting): Route[] => {
   return [
     { method: 'POST', path: '/connections/authorize', handle: begin },
     { method: 'POST', path: '/connections/page', handle: page },
-    { method: 'POST', path: CONNECTIONS, handle: icon },
     { method: 'GET', path: '/connections/logo/*', handle: logo },
     { method: 'GET', path: CALLBACK, sensitive: true, handle: back },
     ...host.vocab.comp('hook')

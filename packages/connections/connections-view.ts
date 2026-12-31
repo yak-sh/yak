@@ -39,12 +39,11 @@ import { Logo } from '@yaks/ui/Logo'
 import { Modal } from '@yaks/ui/Modal'
 import { More } from '@yaks/ui/More'
 import { Notice } from '@yaks/ui/Notice'
-import { Reason } from '@yaks/ui/Reason'
 import { Rows } from '@yaks/ui/Rows'
 import { Search } from '@yaks/ui/Search'
-import { type Making, Section, Select, Stack } from '@yaks/ui/parts'
+import { type Making, Pairs, Section, Select, Stack } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
-import { reasonFor } from './why.ts'
+import type { Why } from './why.ts'
 import { Answer, Save, SENT } from '@yaks/ux'
 import { matches } from '@yaks/ux/search'
 import {
@@ -58,7 +57,7 @@ import {
 } from '@yaks/ux/context-menu'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { FRIENDS_ACCESS } from '@yaks/member/app-friend-permissions'
-import { enabling, integrationLogo } from '@yaks/platform/routes'
+import { enabling } from '@yaks/platform/routes'
 import { count } from '@yaks/text/money'
 import { aiUse, connectionsFull } from '@yaks/platform/plan-words'
 import {
@@ -73,7 +72,7 @@ import { choice } from '@yaks/dashboard/side-parts'
 import type { Picked } from '@yaks/dashboard/side-rows'
 import {
   availableSection,
-  fieldsOf,
+  dialog,
   held,
   labeled,
   said as told,
@@ -83,15 +82,11 @@ import {
 import {
   credentialHelp,
   credentialLabel,
-  detail,
-  howTo,
   keyBox,
   logo,
-  overview,
-  resources,
+  raw,
   signingIn,
   siteLogin,
-  technical,
 } from './connect-parts.ts'
 import {
   connectionsPath,
@@ -104,6 +99,7 @@ import {
   serviceKey,
 } from './connections-page.ts'
 import type {
+  Asked,
   Borrowed,
   CatalogEntry,
   Connections,
@@ -114,7 +110,6 @@ import type {
   Recovery,
   Service,
   Shown,
-  Using,
 } from './connections-page.ts'
 
 /** What the page says beside its row: whose and which space's it is, where
@@ -216,7 +211,6 @@ let full = (
 }
 
 // The integration directory, which lists services others added.
-let DIRECTORY = '/integrations'
 
 /** Choose the space that will use a provider's completed installation. */
 export let installChoice = (
@@ -275,13 +269,6 @@ export let approveConnect = ({ pathname, search }: URL): Kids =>
     ),
   )
 
-// A label for what may be left empty.
-let optional = (label: Kids) => [
-  label,
-  ' ',
-  h(Form.Optional, null, '(optional)'),
-]
-
 // What the page says of something, as a notice; a refusal where `no`.
 let noticed = (say?: string, no?: boolean) =>
   say
@@ -291,17 +278,27 @@ let noticed = (say?: string, no?: boolean) =>
 // How a connection stands, as its card and its head say it: from what its
 // service last said of its credential (@yaks/connections `standing`).
 let STANDING: Record<
-  Shown['standing']['state'],
-  [string, ('positive' | 'negative')?]
+  'connected' | 'connecting' | 'untried',
+  [string, 'positive'?]
 > = {
   connected: ['Connected', 'positive'],
-  connecting: ['Connecting…'],
-  untried: ['Saved', 'positive'],
-  unconnected: ['Not Connected', 'negative'],
+  connecting: ['Checking…'],
+  untried: ['Saved, not tried yet'],
 }
 
-let standsAs = (c: Pick<Shown, 'standing'>) =>
-  status(...STANDING[c.standing.state])
+let standsAs = (c: Shown) => {
+  let { state } = c.standing
+  if (state != 'unconnected') return status(...STANDING[state])
+  if (!c.held) return status('Waiting for you')
+  return status(
+    !c.keyed
+      ? 'Needs you to sign in again'
+      : siteLogin(c.face)
+      ? 'Needs your new password'
+      : `Needs a new ${credentialLabel(c.face)}`,
+    'negative',
+  )
+}
 
 // A connection holding a credential its service has not refused.
 let usable = (c: Pick<Shown, 'held' | 'standing'>) =>
@@ -312,53 +309,68 @@ let usable = (c: Pick<Shown, 'held' | 'standing'>) =>
 let press = (value: string, label: string, quiet = true) =>
   h(Button, { mod: !quiet && 'go', type: 'submit', name: 'do', value }, label)
 
-let appAccess = (a: Using, credential: string, personal: boolean) =>
-  h(
-    Section.Sub,
-    null,
-    personal
-      ? 'Only you can use this connection in the app.'
-      : a.anyone
-      ? `Anyone who can open the app can make requests using ${credential}.`
-      : `Only app members can make requests using ${credential}.`,
-  )
+// A dialog's part, under its own heading and ruled off from the part above.
+let section = (title: string, ...kids: Kids[]) =>
+  kids.some(Boolean)
+    ? h(
+      Section,
+      { key: title, className: 'Connection_Section' },
+      h(Section.Title, { as: 'h3' }, title),
+      ...kids,
+    )
+    : null
 
-let visitorAccess = (
-  a: Using,
-  credential: string,
-  form: (kids: Kids) => Kids,
-  named = false,
-) =>
-  h(
-    More,
-    { 'data-key': `access-${a.app}-${a.anyone}`, 'data-save-fold': '' },
-    h(
-      More.Summary,
-      null,
-      named ? `Visitor access for ${a.title}` : 'Visitor access',
-    ),
-    h(
-      More.Body,
-      null,
-      h(
-        Form.Hint,
-        null,
-        a.anyone
-          ? `Only app members will be able to make requests using ${credential}.`
-          : `Anyone who can open ${a.title}, including people who aren’t members, could use ${credential} through the app. They may be able to access account data, use up quota, or incur charges.`,
+// What is known of something, each fact beside its name; a fact with nothing
+// to say is left out.
+let facts = (...all: [string, Kids][]) => {
+  let said = all.filter(([, value]) => value)
+  return said.length
+    ? h(
+      Pairs,
+      { mod: 'nested' },
+      said.map(([label, value], i) =>
+        h(
+          Pairs.Row,
+          { key: i },
+          h(Pairs.Key, null, label),
+          h(Pairs.Value, null, value),
+        )
       ),
-      form(h(
+    )
+    : null
+}
+
+// How to get what is asked for, where it is given: written by an agent or the
+// service's integration, for the person to read.
+let steps = (face: Face) =>
+  face.instructions
+    ? h('div', { className: 'Connection_Steps' }, raw(face.instructions))
+    : null
+
+// Something lost by a press, asked about first: a dialog `opens` shows over
+// this one.
+let asksFirst = (
+  id: string,
+  title: string,
+  said: string,
+  label: string,
+  action: string,
+  fields: Kids,
+) =>
+  dialog(id, title, said, (cancel) =>
+    h(
+      ConnectionForm,
+      { method: 'post', action },
+      fields,
+      h(
         Form.Actions,
         null,
-        a.anyone
-          ? press('close', 'Limit to members')
-          : press('open', 'Allow visitors'),
-      )),
-    ),
-  )
+        h(Button, { ...cancel, autofocus: true }, 'Cancel'),
+        h(Button, { type: 'submit', mod: 'danger' }, label),
+      ),
+    ))
 
-let accessCredential = (c: Pick<Shown, 'face' | 'keyed'>) =>
-  c.keyed ? credentialLabel(c.face) : 'connected account'
+let confirmId = (key: string) => `confirm-${encodeURIComponent(key)}`
 
 let credentialFields = (face: Face, id: string, more: Kids = null) => [
   h(Form.Hint, null, credentialHelp(face)),
@@ -402,32 +414,6 @@ let byApproval = (i: Offer, action: string, pasting: Kids): Kids =>
       ),
     )
     : pasting
-
-// The calls a connection may be sent on, one a line.
-let callsBox = (id: string, host = '', calls: string[] = []) =>
-  labeled(
-    id,
-    optional('Allowed calls'),
-    h(Field, {
-      lines: true,
-      id,
-      name: 'calls',
-      spellcheck: 'false',
-      autocomplete: 'off',
-      placeholder: `GET https://${host || 'api.example.com'}/items/{id}`,
-      value: calls.join('\n'),
-    }),
-    'Limit what can be done with this connection: one call per line, a method and an address, with {braces} around a part that varies. Leave empty to allow any call.',
-  )
-
-// The same, folded in the form a new credential is given in.
-let callsFold = (id: string, host?: string) =>
-  h(
-    More,
-    null,
-    h(More.Summary, null, 'Limit what it can be used for'),
-    h(More.Body, null, callsBox(id, host)),
-  )
 
 let APP_NAMES = once(() => new Intl.ListFormat('en', { type: 'conjunction' }))
 
@@ -514,12 +500,11 @@ export let connectionActions = (
       ? acting(key, 'reconnect', is.needs ? 'Reconnect' : 'Sign in again')
       : undefined,
     disconnect: !is.ask && !is.waiting
-      ? acting(
-        key,
-        'disconnect',
-        c.held ? 'Disconnect' : 'Remove',
-        { danger: true },
-      )
+      ? {
+        label: c.held ? 'Disconnect…' : 'Remove…',
+        opens: confirmId(c.eid),
+        danger: true,
+      }
       : undefined,
   }
 }
@@ -582,15 +567,91 @@ export let retainedActions = (
   },
 })
 
-// The credential, the apps using it, and the connection's advanced settings.
-// For an app that asks each person to connect their own, the space's side
-// shows only the request.
+// Who uses a connection, in one sentence from the links there are.
+let usedBy = (c: Shown, env: Host): Kids => {
+  if (c.each && !c.own) {
+    return `Each person who uses ${
+      APP_NAMES().format(c.apps.map((a) => a.title))
+    } connects their own account, from the app.`
+  }
+  let names = [
+    ...c.apps.map((a) =>
+      a.borrower == null ? a.title : `${a.borrower}’s copy of ${a.title}`
+    ),
+    ...c.machine ? ['your linked machine'] : [],
+  ]
+  let open = c.apps.filter((a) => a.anyone && a.borrower == null)
+    .map((a) => a.title)
+  return names.length
+    ? [
+      `${APP_NAMES().format(names)}.`,
+      open.length
+        ? ` Anyone who can open ${APP_NAMES().format(open)} uses it too.`
+        : null,
+    ]
+    : solo(env)
+    ? 'No app yet.'
+    : 'No app. The Operator can use it for you.'
+}
+
+// What a limited connection may still do, for whoever reads no addresses.
+let limitedTo = (c: Shown): Kids =>
+  !c.calls
+    ? null
+    : !c.calls.length
+    ? 'It can’t be used for anything right now.'
+    : c.calls.every((call) => /^(GET|HEAD) /.test(call))
+    ? `It can only read from ${c.face.title}, and only part of what is there.`
+    : `It can only do part of what ${c.face.title} allows.`
+
+// Who asked for something and when.
+let askedBy = (a?: Asked): Kids =>
+  a ? [`By ${a.by}, `, h(Time, { key: 'at', at: a.at, written: true })] : null
+
+// Why a connection is wanted: each app's own reason, or the Operator's.
+let wantedFor = (c: Shown) => {
+  let asks = c.apps.filter((a) => a.borrower == null)
+  let all: { by: string; why?: Why; asked: Kids }[] = asks.length
+    ? asks.map((a) => ({ by: a.title, why: a.why, asked: askedBy(a.asked) }))
+    : c.asked
+    ? [{
+      by: c.asked.by,
+      why: c.asked.why,
+      asked: h(Time, { at: c.asked.at, written: true }),
+    }]
+    : []
+  return section(
+    'Why it’s needed',
+    ...all.map(({ by, why, asked }) =>
+      facts(
+        ['Wanted by', by],
+        ['What for', why?.does],
+        ['Who connects it', why?.who],
+        ['If you skip it', why?.skipped],
+        ['Asked', asked],
+      )
+    ),
+    c.keyed || !c.access.length ? null : facts([
+      'It could',
+      h('ul', null, c.access.map((a) => h('li', { key: a }, a))),
+    ]),
+  )
+}
+
+// What a service is, in a line: written for this connection where the space
+// made its integration, else true of the service whoever connects it.
+let aboutOf = (face: Face): [string, Kids] => [
+  face.theirs ? 'What it’s for' : `About ${face.title}`,
+  face.tagline,
+]
+
+// One connection: what waits on the person first, then what it is and who uses
+// it, then the one thing done to it now and then. The rest is in the head's ⋯.
 let connection = (
   c: Shown,
   on: boolean,
   action: string,
   close: Record<string, unknown>,
-  context: Kids,
   env: Host,
   actions: Actions,
   menu: string,
@@ -598,576 +659,185 @@ let connection = (
 ) => {
   let is = standing(c)
   let { ask } = is
+  let { title } = c.face
   let id = (what: string) => `${what}-${c.eid}`
   let form = (kids: Kids, at: Record<string, unknown> = {}) =>
     h(
       ConnectionForm,
-      {
-        method: 'post',
-        action,
-        ...at,
-        'data-key': at['data-save'],
-      },
+      { method: 'post', action, ...at, 'data-key': at['data-save'] },
       held('connection', c.eid),
       kids,
     )
-  let editing = (do_: string, kids: Kids) =>
-    form([held('do', do_), kids], { 'data-save': id(do_) })
   // An action's own form, its button in it where the dialog shows one, else
   // empty and hidden, for the menu to send.
   let sending = (a: Action | undefined, shown: boolean, quiet = true) =>
     a?.submits
-      ? form(shown ? pressed(a, quiet) : null, {
+      ? form(shown ? h(Form.Actions, null, pressed(a, quiet)) : null, {
         id: a.submits,
-        class: 'Card_Form',
         hidden: !shown || undefined,
         // Only a sign-in leaves for the service.
         ...SIGNING.includes(a.sends?.[1] ?? '') ? away(c.face) : {},
       })
       : null
   let { signin, reconnect, disconnect, mailbox, unmailbox } = actions
-  let as = c.title || c.account
-  let mailing = c.mailbox || mailbox
-    ? h(
-      Section,
-      { className: 'Connection_Section', 'aria-labelledby': id('mailbox') },
-      h(
-        Section.Title,
-        { as: 'h3', id: id('mailbox') },
-        `${space}’s mailbox`,
-      ),
-      h(
-        Section.Sub,
-        null,
-        c.mailbox?.ready
-          ? `Letters from ${space}’s Operator and apps are sent from ${c.mailbox.address}, and email to it arrives in ${
-            c.mailbox.app || 'the space'
-          }.`
-          : c.mailbox
-          ? `Chosen as ${space}’s mailbox. Connect as ${c.mailbox.address} so the Operator and apps can send and receive email as it.`
-          : `Use ${as} as ${space}’s mailbox: letters from the Operator and apps are sent from it, and email to it is received here.`,
-      ),
-      sending(mailbox, true),
-      sending(unmailbox, true),
-    )
-    : null
-  let open = !usable(c) || !!c.failed
-  // A key is pasted here for a keyed connection this deploy can keep one for.
-  let keying = !ask && on && c.keyed
   let login = siteLogin(c.face)
   let credential = credentialLabel(c.face)
-  // A connection signed in to again only now and then keeps that, and its
-  // disconnecting, in its head's ⋯; one needing it says so in its body.
-  let tucked = is.again && !is.needs
-  let more = tucked
-    ? h(Offered, {
-      more: true,
-      id: `${menu}-in`,
-      entity: { eid: c.eid, title: c.face.title },
-      label: `More for ${c.face.title}`,
-      actions: { reconnect, disconnect },
-    })
-    : null
-  let { connecting } = is
-  let needsReconnect = is.needs
-  // Why the apps waiting on it ask, over what connects it.
-  let waited = open && !ask ? c.apps.filter((a) => a.borrower == null) : []
-  let why = waited.length
-    ? h(Reason, {
-      of: waited.map((a) =>
-        reasonFor(a.why, {
-          app: a.title,
-          service: c.face.title,
-          account: as,
-          fields: c.keyed ? c.face.fields : undefined,
-          each: c.each,
-        })
-      ),
-      access: c.access,
-    })
-    : null
-  let purpose = why
-    ? null
-    : c.own
-    ? `Sign in to ${c.face.title} to use your own account.`
-    : `Connect ${c.face.title} so you can grant apps access.`
-  let prompt = connecting
-    ? purpose
-    : usable(c) && c.lacking.length
-    ? widerAccess(c)
-    : 'Sign in again to restore this connection.'
-  let connect = connecting || needsReconnect
-    ? h(
-      Form.Line,
-      null,
-      prompt ? h(Section.Sub, null, prompt) : null,
-      sending(connecting ? signin : reconnect, true, false),
+  let broken = !usable(c) || !!c.failed
+  // A key is pasted here for a keyed connection this deploy can keep one for.
+  let keying = !ask && on && c.keyed
+  let fixing = is.connecting || is.needs
+  let fields = keying
+    ? form(
+      [held('do', 'key'), credentialFields(c.face, id('key'))],
+      { 'data-save': id('key'), 'data-save-reset': '' },
     )
     : null
-  let stands = ask ? status('Each person connects their own') : login
-    ? status(
-      !c.held
-        ? 'Needs sign-in details'
-        : usable(c)
-        ? 'Sign-in details saved'
-        : 'Needs new sign-in details',
-      usable(c) ? 'positive' : 'negative',
-    )
-    : standsAs(c)
+  let giving = login
+    ? `Sign in to ${title}`
+    : `${c.held ? 'Replace' : 'Add'} the ${credential}`
   let notice = c.failed
     ? noticed(
-      `We couldn’t save the new ${credential} for ${c.face.title}. Enter ${
+      `We couldn’t save the new ${credential} for ${title}. Enter ${
         credential == 'API key' ? 'it' : 'them'
       } again to retry.`,
       true,
     )
     : c.standing.reason
-    ? noticed(`${c.face.title} said: ${c.standing.reason}`, true)
+    ? noticed(`${title} said: ${c.standing.reason}`, true)
     : c.saving
     ? noticed(sentence(c.saving))
     : null
-  let fields = keying
-    ? form(
-      [
-        held('do', 'key'),
-        credentialFields(
-          c.face,
-          id('key'),
-          c.held || c.calls || !c.hosts.length
-            ? null
-            : callsFold(id('key-calls'), c.hosts[0]),
-        ),
-      ],
-      { 'data-save': id('key'), 'data-save-reset': '' },
-    )
-    : null
-  let pasting = keying && h(
-    More,
-    { open, 'data-save-fold': '' },
-    h(
-      More.Summary,
-      null,
-      login
-        ? open ? `Sign in to ${c.face.title}` : 'Replace sign-in details'
-        : open
-        ? `Enter your ${credential}`
-        : `Replace the ${credential}`,
-    ),
-    h(More.Body, null, fields),
-  )
-  let paste = pasting && open && c.face.approves
-    ? h(
-      Fragment,
-      null,
-      form([
-        approveHint(c.face),
-        h(
-          Form.Actions,
-          { key: 'approve' },
-          signingIn(c.face, `Approve on ${c.face.title}`, 'signin'),
-        ),
-      ]),
-      pasting,
-    )
-    : pasting
-  let forApp = (a: Using, kids: Kids, at: Record<string, unknown> = {}) =>
-    form([held('app', a.app), kids], at)
-  let using = (a: Using, only: boolean) =>
-    a.borrower != null
-      ? h(
-        Rows.Item,
-        { as: 'li' },
-        h(
-          Rows.Main,
-          null,
-          h(Rows.Name, null, a.borrower),
-          h(
-            Rows.Meta,
-            null,
-            `Their copy of ${a.title} borrows this connection.`,
-          ),
-        ),
-        c.each ? null : h(
-          Rows.Actions,
-          null,
-          forApp(a, press('recall', 'Recall')),
-        ),
-      )
-      : h(
-        Rows.Item,
-        { as: 'li' },
-        only ? null : h(Rows.Main, null, h(Rows.Name, null, a.title)),
-        h(
-          Rows.Detail,
-          { mod: 'plain' },
-          appAccess(a, `your ${accessCredential(c)}`, c.each),
-        ),
-      )
-  // The space's own apps first, then the copies borrowing it.
-  let rows = [...c.apps].sort((a, b) =>
-    Number(a.borrower != null) - Number(b.borrower != null)
-  )
-  let only = rows.length == 1 && rows[0].borrower == null && !c.machine
-    ? rows[0]
-    : null
-  let apps = ask
-    ? c.apps.length
-      ? h(
-        Card.Sub,
-        null,
-        `Each person who uses ${
-          c.apps.map((a) => a.title).join(', ')
-        } connects their own account, from the app.`,
-      )
-      : null
-    : rows.length
-    ? h(
-      Rows,
-      { as: 'ul' },
-      rows.map((a) => using(a, !!only)),
-    )
-    : c.machine
-    ? null
-    : h(Card.Sub, null, 'No apps use the connection yet.')
-  let machine = c.machine
-    ? h(
-      Rows,
-      { as: 'ul' },
-      h(
-        Rows.Item,
-        { as: 'li' },
-        h(
-          Rows.Main,
-          null,
-          h(Rows.Name, null, 'Linked machine'),
-          h(
-            Rows.Meta,
-            null,
-            `Can make requests using your ${accessCredential(c)}.`,
-          ),
-        ),
-        h(Rows.Actions, null, form(press('take', 'Remove'))),
-      ),
-    )
-    : null
-  let attaching = usable(c) && !c.own && c.available.length > 0
-  let offersMachine = c.available.some((a) => a.machine)
-  let attach = attaching
-    ? form(
-      labeled(
-        id('attach'),
-        offersMachine ? 'Grant access' : 'Grant app access',
-        h(
-          Form.Line,
-          null,
-          h(
-            Select,
-            { id: id('attach'), name: 'app', required: true },
-            h(
-              'option',
-              { value: '' },
-              offersMachine
-                ? 'Choose an app or the linked machine'
-                : 'Choose an app',
-            ),
-            c.available.map((a) => h('option', { value: a.app }, a.title)),
-          ),
-          press('attach', 'Attach', false),
-        ),
-        c.face.visitors == 'on'
-          ? 'App visitors can use this connection by default.'
-          : 'Only app members can use this connection by default.',
-      ),
-      { class: 'Connection_Attach' },
-    )
-    : null
-  // Whether a service this space added is in the integration directory, for
-  // anyone to add with their own key: its owner lists it or takes it out.
-  let listing = c.about
-    ? h(
-      Form.Field,
-      null,
-      h(Form.Label, { as: 'span' }, 'Public listing'),
-      h(
-        Form.Hint,
-        null,
-        c.listed
-          ? [
-            'Listed in the ',
-            h('a', {
-              href: `${DIRECTORY}#${encodeURIComponent(c.integration)}`,
-            }, 'public directory'),
-            `, for anyone to connect with their own ${credential}.`,
-          ]
-          : `Once listed, anyone could connect it with their own ${credential}.`,
-      ),
-      form(
-        h(
-          Form.Actions,
-          null,
-          c.listed ? press('unlist', 'Unlist') : press('list', 'List publicly'),
-        ),
-      ),
-    )
-    : null
-  // What is said about a service this space added, its owner's to change.
-  let told = c.about
-    ? h(
-      More,
-      { 'data-save-fold': '' },
-      h(More.Summary, null, `About ${c.face.title}`),
-      h(
-        More.Body,
-        null,
-        editing('about', [
-          (
-            [
-              ['title', 'Name', c.face.title],
-              ['tagline', 'Description', 'Short description'],
-              ['site', 'Website', 'https://…'],
-              ...c.face.fields.length == 1
-                ? [['secret_label', 'Credential name', 'API key'] as const]
-                : [],
-              ...credential == 'API key'
-                ? [
-                  [
-                    'example',
-                    'API key format',
-                    'rk_live_••••••••',
-                  ] as const,
-                ]
-                : [],
-            ] as const
-          ).map(([k, label, hint]) =>
-            labeled(
-              id(k),
-              label,
-              h(Field, {
-                id: id(k),
-                name: k,
-                value: c.about![k] ?? '',
-                placeholder: hint,
-                ...k == 'site' && { type: 'url', pattern: 'https://.*' },
-              }),
-            )
-          ),
-          labeled(
-            id('instructions'),
-            login ? 'Sign-in instructions' : `How to get the ${credential}`,
-            h(Field, {
-              lines: true,
-              id: id('instructions'),
-              name: 'instructions',
-              rows: 6,
-              placeholder: login
-                ? 'Where to sign in and which account to use'
-                : `Where to find the ${credential}`,
-              value: c.about.instructions ?? '',
-            }),
-            'Written for whoever connects it and the agent helping them, in Markdown.',
-          ),
-          h(Save.Slot, { label: 'Save' }),
-        ]),
-      ),
-    )
-    : null
-  let icon = c.about
-    ? h(
-      Form.Field,
-      null,
-      h(Form.Label, { as: 'span' }, 'Icon'),
-      h('div', {
-        'data-key': id('icon'),
-        'data-kept': '',
-        'data-connection-icon': c.eid,
-        'data-icon-src': integrationLogo(c.face, env),
-      }, logo(c.face, env)),
-    )
-    : null
-  // Lending it to the copies people install of an app here: the calls a
-  // month each copy may make, saved again to change it, and the button that
-  // stops lending and takes every loan back. Only a shared sentinel the app
-  // holds is lent, never the key itself.
-  let lendable = usable(c) && !c.own && !c.each
-  let lend = (a: Using) => {
-    let field = `${id('lend')}-${a.app}`
-    let stop = `${field}-stop`
-    return [
-      forApp(
-        a,
-        [
-          a.lends == null ? null : held('do', 'lend'),
-          labeled(
-            field,
-            `Lend to copies of ${a.title}`,
-            h(
-              Form.Line,
-              null,
-              h(Field, {
-                id: field,
-                name: 'cap',
-                type: 'number',
-                min: 1,
-                step: 1,
-                inputmode: 'numeric',
-                value: a.lends ?? 100,
-                placeholder: 'e.g. 100',
-                required: true,
-              }),
-              a.lends == null ? press('lend', 'Lend') : null,
-              a.lends == null ? null : h(
-                Button,
-                { type: 'submit', form: stop, name: 'do', value: 'lend' },
-                'Stop lending',
-              ),
-            ),
-            `How many calls each installed copy may make each month. A copy can connect with its own ${credential} instead.`,
-          ),
-          a.lends == null ? null : h(Save.Slot, { label: 'Save' }),
-        ],
-        a.lends == null ? {} : { 'data-save': field },
-      ),
-      a.lends == null ? null : forApp(a, null, { id: stop, hidden: true }),
-    ]
-  }
-  let lent = lendable
-    ? c.apps.filter((a) => a.borrower == null && !a.direct).map(lend)
-    : []
-  // The calls its owner limits it to. An app handed the credential itself is
-  // handed a sentinel while a limit stands, so one that signs with it stops.
-  let bare = c.apps.filter((a) => a.direct).map((a) => a.title)
-  let limit = !ask && on && (c.held || c.calls) && c.hosts.length
-    ? editing('limit', [
-      callsBox(id('calls'), c.hosts[0], c.calls ?? []),
-      bare.length
-        ? h(
-          Form.Hint,
-          null,
-          `${APP_NAMES().format(bare)} ${
-            bare.length == 1 ? 'reads' : 'read'
-          } the ${credential} itself, which a limit prevents. Anything signed with it there will stop working.`,
-        )
+  let fix = fixing
+    ? section(
+      is.connecting ? `Connect ${title}` : 'Sign in again',
+      usable(c) && c.lacking.length
+        ? h(Section.Sub, null, widerAccess(c))
         : null,
-      h(Save.Slot, { label: 'Save' }),
-    ])
+      steps(c.face),
+      sending(is.connecting ? signin : reconnect, true, false),
+    )
+    : keying && broken
+    ? section(
+      giving,
+      c.face.approves
+        ? form([
+          approveHint(c.face),
+          h(
+            Form.Actions,
+            { key: 'approve' },
+            signingIn(c.face, `Approve on ${title}`, 'signin'),
+          ),
+        ])
+        : null,
+      steps(c.face),
+      fields,
+    )
     : null
-  let folded = [
-    c.scopes.length
-      ? h(Section.Sub, null, 'Scopes ', h('code', null, c.scopes.join(', ')))
-      : null,
-    ...rows.filter((app) => !c.each && app.binding && app.borrower == null).map(
-      (app) =>
+  let wanted = broken && !ask
+  // What it is for is said once: by whoever wants it, where they are shown.
+  let told = wanted && c.face.theirs &&
+    (!!c.asked?.why?.does || c.apps.some((a) => a.why?.does))
+  let requests = c.requests?.length
+    ? section(
+      'Waiting for your approval',
+      ...c.requests.map((r) =>
         h(
-          Section.Sub,
-          { key: app.app },
-          `${app.title} reads this connection as `,
-          h('code', null, `env.${app.binding}`),
-          '.',
-        ),
-    ),
-    c.machine?.binding
-      ? h(
-        Section.Sub,
-        null,
-        'The linked machine reads this connection as ',
-        h('code', null, c.machine.binding),
-        '.',
-      )
-      : null,
-    ...c.each || c.face.visitors == 'never' ? [] : rows
-      .filter((app) => app.borrower == null)
-      .map((app) =>
-        visitorAccess(
-          app,
-          `your ${accessCredential(c)}`,
-          (kids) => forApp(app, kids),
-          !only,
+          ConnectionForm,
+          { key: r.eid, method: 'post', action },
+          held('connection', c.eid),
+          held('request', r.eid),
+          h('p', null, r.say),
+          h(
+            Form.Actions,
+            null,
+            press('approve', 'Approve', false),
+            press('decline', 'Decline'),
+          ),
         )
       ),
-    keying && open ? null : howTo(c.face, false),
-    technical(c.face),
-    limit,
-    ...lent,
-    listing,
-    told,
-    icon,
-    tucked ? null : sending(disconnect, true),
-  ]
-  let usage = h(
-    Section,
-    { className: 'Connection_Section', 'aria-labelledby': id('apps') },
-    h(
-      Section.Title,
-      { as: 'h3', id: id('apps') },
-      only
-        ? `Used by ${only.title}`
-        : c.machine
-        ? 'What uses this connection'
-        : 'Apps using this connection',
-    ),
-    apps,
-    machine,
-    attach,
-    context,
-  )
+    )
+    : null
+  let keep = fix || ask ? null : keying
+    ? h(
+      Section,
+      { className: 'Connection_Section' },
+      h(
+        More,
+        { 'data-save-fold': '' },
+        h(
+          More.Summary,
+          null,
+          login ? 'Update password' : `Replace the ${credential}`,
+        ),
+        h(More.Body, null, steps(c.face), fields),
+      ),
+    )
+    : reconnect
+    ? h(
+      Section,
+      { className: 'Connection_Section' },
+      sending(reconnect, true),
+    )
+    : null
   return h(
     Modal.Body,
     { 'data-connection': c.eid },
     h(Modal.Head, {
-      title: c.face.title,
+      title,
       mark: logo(c.face, env),
-      status: stands,
-      actions: more,
+      status: ask ? status('Each person connects their own') : standsAs(c),
+      actions: h(Offered, {
+        more: true,
+        id: `${menu}-in`,
+        entity: { eid: c.eid, title },
+        label: `More for ${title}`,
+        actions: { mailbox, unmailbox, disconnect },
+      }),
       close,
     }),
     h(
       Modal.Main,
       null,
       // What came of a press of its ⋯, whose forms are out of sight.
-      tucked ? h(ErrorNotice, { 'data-connections-status': '' }) : null,
-      tucked ? sending(reconnect, false) : null,
-      tucked ? sending(disconnect, false) : null,
-      ...overview(c.face),
-      resources(c.face),
-      why,
-      connect,
+      h(ErrorNotice, { 'data-connections-status': '' }),
+      sending(mailbox, false),
+      sending(unmailbox, false),
+      requests,
+      wanted ? wantedFor(c) : null,
       notice,
-      as && usable(c)
-        ? h(Section.Sub, null, 'Connected as ', h('strong', null, as))
-        : null,
-      c.calls
-        ? h(
-          Section.Sub,
-          null,
-          c.calls.length
-            ? 'Used only for these calls:'
-            : 'Limited, with no calls allowed. Set them under Advanced.',
-        )
-        : null,
-      ...(c.calls ?? []).map((call) =>
-        h(Section.Sub, { key: call }, h('code', null, call))
+      fix,
+      section(
+        'Details',
+        facts(
+          ...told ? [] : [aboutOf(c.face)],
+          ['Account', c.title || c.account],
+          ['Used by', c.held || ask ? usedBy(c, env) : null],
+          ['Limited', limitedTo(c)],
+          ['Mailbox', c.mailbox && mailboxLine(c, space)],
+        ),
       ),
-      mailing,
-      keying && open ? howTo(c.face, true) : null,
-      paste,
-      usage,
-      folded.some(Boolean)
-        ? h(
-          More,
-          { className: 'Connection_Section', 'data-save-fold': '' },
-          h(More.Summary, null, 'Advanced'),
-          h(More.Body, null, folded),
-        )
-        : null,
+      keep,
     ),
+    disconnect
+      ? asksFirst(
+        confirmId(c.eid),
+        `${c.held ? 'Disconnect' : 'Remove'} ${title}?`,
+        c.apps.length
+          ? `${
+            APP_NAMES().format(c.apps.map((a) => a.title))
+          } will stop being able to use it.`
+          : 'You can connect it again later.',
+        c.held ? 'Disconnect' : 'Remove',
+        action,
+        [held('do', 'disconnect'), held('connection', c.eid)],
+      )
+      : null,
   )
 }
 
-// A connection an app here borrows from the space that lent it with the app,
-// as a card: its head says whose it is, its row what the app has spent of the
-// cap it was lent under and who may call out through it, which is this space's
-// to say, and what replaces it is the space's own: a
-// connection it holds already, a sign-in, or a key pasted under the fold.
+// A connection an app here borrows from the space that lent it with the app:
+// whose it is, which app, and what replaces it: a connection the space holds
+// already, a sign-in, or a key pasted under the fold.
 let borrowing = (
   b: Borrowed,
   env: Host,
@@ -1177,53 +847,40 @@ let borrowing = (
   actions: Actions,
   mine?: Shown,
 ) => {
+  let id = `own-${b.eid}-${b.app.app}`
   let form = (
     kids: Kids,
     connection = b.eid,
-    edit = false,
-    part = '',
     at: Record<string, unknown> = {},
   ) =>
     h(
       ConnectionForm,
-      {
-        className: part,
-        method: 'post',
-        action,
-        ...at,
-        ...edit
-          ? {
-            'data-save': `own-${b.eid}-${b.app.app}`,
-            'data-save-reset': '',
-          }
-          : {},
-      },
-      edit ? held('do', 'own') : null,
+      { method: 'post', action, ...at },
       held('connection', connection),
       held('app', b.app.app),
       kids,
     )
-  let { own: owning } = actions
-  let ownership = owning
+  let { own } = actions
+  let replace = own
     ? form(
-      pressed(owning, !!mine),
+      h(Form.Actions, null, pressed(own)),
       mine?.eid ?? b.eid,
-      false,
-      'Card_Form',
-      { id: owning.submits, ...mine ? {} : away(b.face) },
+      { id: own.submits, ...mine ? {} : away(b.face) },
     )
-    : null
-  let id = `own-${b.eid}-${b.app.app}`
-  let credential = credentialLabel(b.face)
-  let own = on && b.keyed && !mine
+    : on && b.keyed && !mine
     ? h(
       More,
-      null,
-      h(More.Summary, null, `Use your own ${credential}`),
+      { 'data-save-fold': '' },
+      h(More.Summary, null, `Use your own ${credentialLabel(b.face)}`),
       h(
         More.Body,
         null,
-        form(credentialFields(b.face, id), b.eid, true),
+        steps(b.face),
+        form(
+          [held('do', 'own'), credentialFields(b.face, id)],
+          b.eid,
+          { 'data-save': id, 'data-save-reset': '' },
+        ),
       ),
     )
     : null
@@ -1236,34 +893,26 @@ let borrowing = (
       status: status(`Borrowed from ${b.lender}`, 'positive'),
       close,
     }),
-    ...overview(b.face),
-    resources(b.face),
-    ownership ? h(Card.Actions, null, ownership) : null,
-    own,
     h(
-      Section,
-      { className: 'Connection_Section', 'aria-labelledby': id },
-      h(Section.Title, { as: 'h3', id }, `Used by ${b.app.title}`),
-      appAccess(b.app, `${b.lender}’s ${accessCredential(b)}`, false),
-    ),
-    h(
-      More,
-      { className: 'Connection_Section', 'data-save-fold': '' },
-      h(More.Summary, null, 'Advanced'),
-      h(
-        More.Body,
-        null,
-        b.app.cap == null ? null : h(
-          Form.Hint,
-          null,
-          `This app can make up to ${b.app.cap} requests per month with this connection.`,
+      Modal.Main,
+      null,
+      section(
+        'Details',
+        facts(
+          aboutOf(b.face),
+          ['Shared by', b.lender],
+          ['Used by', [
+            `${b.app.title}.`,
+            b.app.anyone ? ' Anyone who can open the app uses it too.' : null,
+          ]],
+          [
+            'Limited',
+            b.app.cap == null ? null : `${count(b.app.cap)} uses a month.`,
+          ],
         ),
-        b.face.visitors == 'never'
-          ? null
-          : visitorAccess(b.app, `${b.lender}’s ${accessCredential(b)}`, form),
-        howTo(b.face, false),
-        technical(b.face),
       ),
+      replace &&
+        h(Section, { className: 'Connection_Section' }, replace),
     ),
   )
 }
@@ -1326,7 +975,10 @@ let card = (
       id: menuId(key),
       label: face.title,
       entity: face.eid ? { eid: face.eid, title: face.title } : undefined,
-      actions,
+      // What loses something is pressed in its dialog, which asks first.
+      actions: Object.fromEntries(
+        Object.entries(actions).filter(([, a]) => !a?.danger || !!a.href),
+      ),
     }),
   )
 
@@ -1604,7 +1256,6 @@ let mcpCredential = (
   s: McpPage['servers'][number],
   on: boolean,
   action: string,
-  redirect?: string,
 ) => {
   if (s.status != 'needed' && s.status != 'broken') return null
   if (s.keyed) {
@@ -1613,17 +1264,7 @@ let mcpCredential = (
         ConnectionForm,
         { method: 'post', action },
         held('server', s.id),
-        labeled(
-          `mcp-header-${s.id}`,
-          'Header',
-          h(Field, {
-            id: `mcp-header-${s.id}`,
-            name: 'header',
-            value: s.header ?? '',
-            placeholder: 'Authorization',
-          }),
-          'The header its key goes in, such as X-API-Key. Left empty, it is sent as a bearer token.',
-        ),
+        s.header ? held('header', s.header) : null,
         keyBox(`mcp-key-${s.id}`, 'Its key', press('mcp-key', 'Save', false)),
       )
       : h(Card.Sub, null, 'Saving connection keys is currently unavailable.')
@@ -1640,22 +1281,18 @@ let mcpCredential = (
           press('signin', `Sign in to ${s.service?.title ?? s.name}`, false),
         ),
       ),
-      on ? mcpClient(s, action, redirect) : null,
+      on && s.client ? mcpClient(s, action) : null,
     ]
     : null
 }
 
-// A box for the OAuth client a server signs in as, for a server that takes
-// only clients it knows: one made in its developer portal.
-let mcpClient = (
-  s: McpPage['servers'][number],
-  action: string,
-  redirect?: string,
-) =>
+// The secret of the OAuth client an agent named for a server, which only the
+// person can get, from the server's own site.
+let mcpClient = (s: McpPage['servers'][number], action: string) =>
   h(
     More,
-    null,
-    h(More.Summary, null, 'Sign in with your own OAuth client'),
+    { key: 'client' },
+    h(More.Summary, null, 'Paste the client secret'),
     h(
       More.Body,
       null,
@@ -1663,27 +1300,18 @@ let mcpClient = (
         ConnectionForm,
         { method: 'post', action },
         held('server', s.id),
-        labeled(
-          `mcp-client-${s.id}`,
-          'Client id',
-          h(Field, {
-            id: `mcp-client-${s.id}`,
-            placeholder: 'Paste the ID from your provider',
-            name: 'client_id',
-            required: true,
-          }),
-        ),
+        held('client_id', s.client),
         labeled(
           `mcp-client-secret-${s.id}`,
           'Client secret',
           h(Field, {
             id: `mcp-client-secret-${s.id}`,
-            placeholder: 'Paste the secret from your provider',
+            placeholder: 'Paste the secret from the service’s site',
             name: 'client_secret',
             type: 'password',
             autocomplete: 'off',
+            required: true,
           }),
-          `Its redirect URI is ${redirect}. The secret is kept in the vault and never shown again.`,
         ),
         h(Form.Actions, null, press('mcp-client', 'Save', false)),
       ),
@@ -1734,7 +1362,12 @@ let mcpDetails = (
   let form = (kids: Kids, part?: string) => mcpForm(action, s.id, kids, part)
   // An action's own form, which its menu sends too.
   let sending = (a: Action | undefined, kids: Kids, part?: string) =>
-    a?.submits ? mcpForm(action, s.id, kids, part, { id: a.submits }) : null
+    a?.submits
+      ? mcpForm(action, s.id, kids, part, {
+        id: a.submits,
+        hidden: kids == null || undefined,
+      })
+      : null
   let { power, share, remove, restore } = actions
   let tools = () => {
     let t = m.tools?.server == s.id ? m.tools : undefined
@@ -1793,80 +1426,96 @@ let mcpDetails = (
       ),
     )
   }
+  let some = s.allow?.length
+  let picking = m.tools?.server == s.id
   return h(
     Modal.Body,
     null,
-    head,
+    h(Modal.Head, {
+      title: face.title,
+      mark: logo(face, env),
+      status: mcpStatus(s),
+      actions: h(Offered, {
+        more: true,
+        id: `server-${s.id}-in`,
+        label: `More for ${face.title}`,
+        actions: {
+          power,
+          share,
+          tools: some != null && s.enabled && !s.alternative
+            ? { label: 'Choose what it can do', href: chooseTools }
+            : undefined,
+          remove: remove && {
+            label: `${remove.label}…`,
+            opens: confirmId(s.id),
+            danger: true,
+          },
+        },
+      }),
+      close,
+    }),
     h(
       Modal.Main,
       null,
-      h(
-        Modal.Actions,
-        { 'aria-label': 'Actions' },
-        power ? sending(power, pressed(power), 'Card_Form') : null,
-        remove ? sending(remove, pressed(remove), 'Card_Form') : null,
-      ),
-      h(Card.Sub, null, mcpLine(s)),
-      s.machine || solo(env) ? null : [
-        h(
-          Card.Sub,
-          null,
-          s.everyone
-            ? `The space Operator can use ${face.title} with everyone in the space.`
-            : `The space Operator can use ${face.title} only with you.`,
-        ),
-        sending(share, share && pressed(share), 'Card_Form'),
-      ],
-      s.header
-        ? h(Card.Sub, null, `Its key goes in the ${s.header} header.`)
-        : null,
-      mcpCredential(s, on, action, m.redirect),
+      h(ErrorNotice, { 'data-connections-status': '' }),
+      sending(power, null),
+      sending(share, null),
       s.alternative
         ? h(
           Notice,
           null,
-          `This MCP server cannot sign in through ${
+          `${face.title} can’t be signed in to from ${
             solo(env) ? 'this page' : 'yaks.app'
           }. `,
           alternative
             ? h('a', { href: alternative }, `Open ${s.alternative.title}`)
             : null,
         )
-        : s.enabled
-        ? tools()
-        : null,
-      s.service ? null : h(
-        More,
-        null,
-        h(More.Summary, null, 'Rename'),
-        h(
-          More.Body,
-          null,
-          form(
-            h(
-              Form.Line,
-              null,
-              h(Field, {
-                name: 'name',
-                value: s.name,
-                required: true,
-                'aria-label': 'Name',
-                placeholder: 'e.g. Calendar tools',
-              }),
-              press('mcp-name', 'Rename', false),
-            ),
-          ),
+        : mcpCredential(s, on, action),
+      section(
+        'Details',
+        facts(
+          [
+            s.service ? `About ${face.title}` : 'Address',
+            mcpLine(s),
+          ],
+          ['Used by', [
+            solo(env)
+              ? 'Your agents.'
+              : s.machine || !s.everyone
+              ? 'The Operator, only when it works with you.'
+              : 'The Operator, with everyone in the space.',
+            s.apps.length
+              ? ` ${APP_NAMES().format(s.apps.map((a) => a.title))} too.`
+              : null,
+          ]],
+          [
+            'Limited',
+            some == null ? null : 'It can only do some of what it offers.',
+          ],
         ),
       ),
+      picking ? section('What it can do', tools()) : null,
       s.apps.map((a) =>
-        h(
-          Card.Sub,
-          null,
-          `Used by ${a.title} `,
-          granting(action, a, `mcp:${s.id}`, 'source-revoke', 'Stop'),
+        granting(
+          action,
+          a,
+          `mcp:${s.id}`,
+          'source-revoke',
+          `Stop ${a.title} using it`,
         )
       ),
     ),
+    remove
+      ? asksFirst(
+        confirmId(s.id),
+        `${remove.label} ${face.title}?`,
+        'You can bring it back from the trash.',
+        remove.label,
+        action,
+        [held('do', 'mcp-remove'), held('server', s.id)],
+      )
+      : null,
   )
 }
 
@@ -1919,9 +1568,7 @@ let whoUses = (env: Host, at: string, title?: string) =>
 
 let addMcp = (
   env: Host,
-  on: boolean,
   action: string,
-  redirect?: string,
 ) =>
   h(
     ConnectionForm,
@@ -1945,88 +1592,6 @@ let addMcp = (
     ),
     whoUses(env, 'mcp'),
     h(
-      More,
-      null,
-      h(More.Summary, null, 'Advanced'),
-      h(
-        More.Body,
-        null,
-        labeled(
-          'mcp-name',
-          'Name',
-          h(Field, {
-            id: 'mcp-name',
-            name: 'name',
-            placeholder: 'e.g. Calendar tools',
-          }),
-          'Leave blank to use the server’s name or hostname.',
-        ),
-        labeled(
-          'mcp-client',
-          'OAuth client id',
-          h(Field, {
-            id: 'mcp-client',
-            name: 'client_id',
-            placeholder: 'Paste the ID from your provider',
-          }),
-          `For a server you sign in to that registers no client for ${
-            solo(env) ? 'this page' : 'yaks.app'
-          }: one made in its developer portal, with the redirect URI ${redirect}.`,
-        ),
-        on
-          ? labeled(
-            'mcp-client-secret',
-            'OAuth client secret',
-            h(Field, {
-              id: 'mcp-client-secret',
-              placeholder: 'Paste the secret from your provider',
-              name: 'client_secret',
-              type: 'password',
-              autocomplete: 'off',
-            }),
-            'Kept in the vault and never shown again.',
-          )
-          : null,
-        on
-          ? labeled(
-            'mcp-key',
-            'Key',
-            h(Field, {
-              id: 'mcp-key',
-              placeholder: 'Paste the server’s access key',
-              name: 'key',
-              type: 'password',
-              autocomplete: 'off',
-            }),
-            `Enter the header for the server’s key. Leave blank to let ${
-              solo(env) ? 'this page' : 'yaks.app'
-            } check whether the server requires a key.`,
-          )
-          : null,
-        labeled(
-          'mcp-header',
-          'Header',
-          h(Field, {
-            id: 'mcp-header',
-            name: 'header',
-            placeholder: 'Authorization',
-          }),
-          'The header its key goes in, such as X-API-Key. Left empty, a key is sent as a bearer token.',
-        ),
-        h(
-          Check,
-          null,
-          h(Check.Input, {
-            type: 'checkbox',
-            name: 'machine',
-            id: 'mcp-machine',
-            value: 'here',
-          }),
-          'Connect to a server on the space’s machine through the tunnel. Enter the server path, such as /mcp. Only you can use the connection, and no key is required.',
-        ),
-      ),
-    ),
-    h(
       Form.Actions,
       null,
       h(Button, { type: 'submit', mod: 'go' }, 'Add'),
@@ -2034,13 +1599,12 @@ let addMcp = (
   )
 
 let NEW_MCP = 'new:mcp'
-let CUSTOM_CONNECTION = 'new:custom'
 
 /** Whether `c` holds what `opened` names, or was read for it: a dialog the
  * page draws without asking the server again. */
 export let holds = (c: Connections, opened: string): boolean => {
   let name = c.standIns?.[opened] ?? opened
-  return name == NEW_MCP || name == CUSTOM_CONNECTION || c.open == opened ||
+  return name == NEW_MCP || c.open == opened ||
     name == RECOVERY && !!c.recovery ||
     c.list.some((one) => one.eid == name || one.integration == name) ||
     c.borrowed.some((b) => b.eid == name) ||
@@ -2097,8 +1661,6 @@ export let chosen = (
       ? `Connect ${offered.face.title}`
       : key == NEW_MCP
       ? 'Add an MCP server'
-      : key == CUSTOM_CONNECTION
-      ? 'Add an API key'
       : key == RECOVERY
       ? 'Recovery keys'
       : 'Manage connection',
@@ -2170,7 +1732,6 @@ export let connectionsView = (
   let at = { space: view.space.slug, spaces: view.spaces }
   let current = at.spaces?.find((s) => s.slug == at.space)
   let spaceName = view.space.title || current?.title || at.space
-  let host = spaceHost(env, at.space)
   let context = connectionPath(view, c)
   let asked = new URLSearchParams(view.ask)
   let q = connectionWords(asked).trim()
@@ -2205,12 +1766,11 @@ export let connectionsView = (
         mark: logo(i.face, env),
         close,
       }),
-      detail(i.face, i.keyed),
-      to(
-        true,
-        inspection ? undefined : addTo(i.name),
-        !!i.face.mcp && !i.keyed,
+      section(
+        `About ${i.face.title}`,
+        i.face.tagline ? h('p', null, i.face.tagline) : null,
       ),
+      inspection ? null : spacePicked(addTo(i.name)),
       i.available === false
         ? [
           h(
@@ -2222,7 +1782,7 @@ export let connectionsView = (
         ]
         // One signed in to only at its own MCP server has that form alone.
         : i.face.mcp && !i.keyed
-        ? howTo(i.face, true)
+        ? steps(i.face)
         : byApproval(
           i,
           action,
@@ -2238,15 +1798,11 @@ export let connectionsView = (
               },
             },
             held('integration', i.name),
-            howTo(i.face, true),
+            steps(i.face),
             i.keyed
               ? [
                 held('do', 'add'),
-                credentialFields(
-                  i.face,
-                  `add-${i.name}`,
-                  callsFold(`add-calls-${i.name}`),
-                ),
+                credentialFields(i.face, `add-${i.name}`),
               ]
               : h(Form.Actions, null, signingIn(i.face, 'Connect', 'add')),
           ),
@@ -2279,68 +1835,6 @@ export let connectionsView = (
         : null,
     ])
   }
-  let add = h(
-    ConnectionForm,
-    {
-      method: 'post',
-      action,
-      'data-key': 'new-api-key',
-      'data-save': 'new-api-key',
-      'data-save-reset': '',
-    },
-    held('do', 'add'),
-    fieldsOf(
-      labeled(
-        'new-name',
-        'Name',
-        h(Field, {
-          id: 'new-name',
-          name: 'integration',
-          maxlength: 60,
-          placeholder: 'Weather API',
-          required: true,
-        }),
-      ),
-      labeled(
-        'new-hosts',
-        'API addresses',
-        h(Field, {
-          id: 'new-hosts',
-          name: 'hosts',
-          autocomplete: 'off',
-          spellcheck: 'false',
-          placeholder: 'api.example.com',
-          required: true,
-        }),
-        'Enter the addresses from the API documentation. The API key is sent only to these addresses.',
-      ),
-      labeled(
-        'new-key',
-        'API key',
-        h(Field, {
-          id: 'new-key',
-          placeholder: 'Paste your API key',
-          name: 'key',
-          type: 'password',
-          autocomplete: 'off',
-          spellcheck: 'false',
-          required: true,
-        }),
-      ),
-      labeled(
-        'new-instructions',
-        optional('How to get an API key'),
-        h(Field, {
-          lines: true,
-          id: 'new-instructions',
-          name: 'instructions',
-          placeholder: 'Where to find the API key',
-        }),
-      ),
-      callsFold('new-calls'),
-      h(Save.Slot, { label: 'Save' }),
-    ),
-  )
   // What the space holds already that could replace a loan: a connected
   // connection through the same service.
   let mine = (b: Borrowed) =>
@@ -2364,16 +1858,14 @@ export let connectionsView = (
       ...one.apps.map((a) => a.title),
     )
   )
-  // What agents asked for and nobody connected: an app's ask, never the
-  // space's side of an ask each person answers with their own.
   let working = (one: Shown) =>
     !one.failed && one.standing.state != 'unconnected'
-  let started = (one: Shown) => !one.held && !one.own && !one.each
-  let asks = matching.filter((one) => started(one) && one.apps.length)
-  let pending = matching.filter((one) => started(one) && !one.apps.length)
-  // Within a group, one that needs reconnecting comes before the connected.
-  let rest = matching.filter((one) => !started(one))
-    .toSorted((a, b) => +working(a) - +working(b))
+  // What waits on the person: a key, a sign-in or an approval. The space's
+  // side of an ask each person answers with their own waits on nobody here.
+  let waits = (one: Shown) =>
+    !!one.requests?.length || !working(one) && !(one.each && !one.own)
+  let waiting = matching.filter(waits)
+  let rest = matching.filter((one) => !waits(one))
   let keyOf = (one: Shown) => keyIn(integrations, one)
   let manage = (key: string) => opening(action, key)
   // What can be done with each item, declared once beside what it is: its
@@ -2393,7 +1885,9 @@ export let connectionsView = (
     card(
       env,
       { ...one.face, eid: one.eid },
-      one.each && !one.own
+      one.requests?.length
+        ? one.requests[0].say
+        : one.each && !one.own
         ? one.apps.length
           ? `For ${one.apps.map((a) => a.title).join(', ')}`
           : one.face.tagline
@@ -2410,6 +1904,8 @@ export let connectionsView = (
       ofConnection(one),
       one.failed
         ? status('Not saved', 'negative')
+        : one.requests?.length
+        ? status('Waiting for your approval')
         : one.each && !one.own
         ? status('Each person connects their own')
         : standsAs(one),
@@ -2474,7 +1970,9 @@ export let connectionsView = (
           { key: 'title' },
           `No available connections match “${cat.q}”`,
         ),
-        c.on ? h('p', { key: 'add' }, 'You can add an API key below.') : null,
+        c.on && !solo(env)
+          ? h('p', { key: 'add' }, 'Ask the Operator to connect it for you.')
+          : null,
       ],
       loading: 'Searching…',
       name: 'connection-search',
@@ -2504,38 +2002,26 @@ export let connectionsView = (
       ),
     ]
     : null
-  // The selected service says which space it goes to, in the space switcher
-  // that offers the others.
+  // Which space a service goes to, for somebody who owns several.
   let owned = (at.spaces ?? []).filter((s) => s.owner)
-  let to = (
-    pending: boolean,
-    other?: (slug: string) => string,
-    server = false,
-  ) => [
-    solo(env) ? null : h(
-      Card.Sub,
-      null,
-      server
-        ? `Available through the Operator of ${spaceName} once connected. An app uses the tools only where the person using the app allows it.`
-        : pending
-        ? `Available to apps in ${spaceName} once connected.`
-        : `Connected for apps in ${spaceName}.`,
-    ),
-    other && current && owned.length > 1
-      ? h(
-        'div',
-        { className: 'Connect_Space' },
-        choice(
-          current,
-          owned,
-          (s) => other(s.slug),
-          [],
-          undefined,
-          'Space for the connection',
+  let spacePicked = (other: (slug: string) => string) =>
+    current && owned.length > 1
+      ? facts([
+        'Space',
+        h(
+          'div',
+          { className: 'Connect_Space' },
+          choice(
+            current,
+            owned,
+            (s) => other(s.slug),
+            [],
+            undefined,
+            'Space for the connection',
+          ),
         ),
-      )
-      : null,
-  ]
+      ])
+      : null
   let addTo = (name: string) => (slug: string) =>
     openedOn(connectionsPath(env, slug), name)
   let contents = (one: Shown) =>
@@ -2544,7 +2030,6 @@ export let connectionsView = (
       c.on,
       action,
       close,
-      one.own ? null : to(!one.held),
       env,
       ofConnection(one),
       menuId(keyOf(one)),
@@ -2588,16 +2073,7 @@ export let connectionsView = (
           Modal.Body,
           null,
           h(Modal.Head, { title: 'Add an MCP server', close }),
-          h(Modal.Main, null, addMcp(env, c.on, action, c.mcp?.redirect)),
-        ),
-      ],
-      [
-        CUSTOM_CONNECTION,
-        h(
-          Modal.Body,
-          null,
-          h(Modal.Head, { title: 'Add an API key', close }),
-          h(Modal.Main, null, add),
+          h(Modal.Main, null, addMcp(env, action)),
         ),
       ],
     ]
@@ -2747,13 +2223,6 @@ export let connectionsView = (
             NEW_MCP,
             opens('Add', opening(action, NEW_MCP)),
           ),
-          card(
-            env,
-            serviceFace('API key'),
-            'For a service that isn’t listed',
-            CUSTOM_CONNECTION,
-            opens('Add', opening(action, CUSTOM_CONNECTION)),
-          ),
         ]),
       )
       : null,
@@ -2822,13 +2291,9 @@ export let connectionsView = (
       ),
       // What needs connecting leads, so nobody scrolls past what is
       // connected to find it.
-      group('Requested by agents', grid(asks.map(shown))),
-      group('Finish connecting', grid(pending.map(shown))),
+      group('Waiting for you', grid(waiting.map(shown))),
       group('Yours', grid(yours)),
-      group(
-        yours.length ? `Connected for ${host}` : 'Connected',
-        grid(connected),
-      ),
+      group('Connected', grid(connected)),
       group(
         'MCP servers',
         grid(liveServers.filter((s) => !s.service).map(serverTile)),

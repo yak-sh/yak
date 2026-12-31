@@ -302,37 +302,15 @@ for (let [why, end] of endings) {
   })
 }
 
-test('the connections page offers a linked machine, names it apart from the apps, and takes it away', async () => {
+test('the connections page names a linked machine using a connection apart from its apps', async () => {
   let s = await setup()
-  let press = (fields: Record<string, string>) => {
-    let form = new FormData()
-    for (let [k, v] of Object.entries(fields)) form.set(k, v)
-    return connecting(
-      new Request('https://yaks.app/manage/connections?space=ada'),
-      s.p.env,
-      s.space,
-      { person: s.ada, role: 'owner' },
-      form,
-    )
-  }
-  assertEquals((await s.connection()).available, [])
-  let { token } = (await s.owner({ do: 'link' })).body
-  let { eid, available: [box] } = await s.connection()
-  assertEquals([box.title, box.machine], ['Linked machine', true])
-  assertEquals(await press({ do: 'attach', connection: eid, app: box.app }), {
-    say: 'The linked machine can now use Weather.',
-    no: false,
-  })
+  await s.owner({ do: 'link' })
+  let { eid } = await s.connection()
+  await s.owner({ do: 'give', connection: eid })
   let one = await s.connection()
-  assertEquals(
-    [one.machine, one.apps, one.available],
-    [{ binding: 'WEATHER' }, [], []],
-  )
-  assertEquals(await press({ do: 'take', connection: eid }), {
-    say: 'The linked machine can no longer use Weather.',
-    no: false,
-  })
-  assertEquals((await (await s.ask(token)).json()).connections, {})
+  assertEquals([one.machine, one.apps], [{ binding: 'WEATHER' }, []])
+  await s.owner({ do: 'take', connection: eid })
+  assertEquals((await s.connection()).machine, undefined)
 })
 
 test('yak links the machine into its vault, gives and takes a connection by name, and unlinks it', async () => {

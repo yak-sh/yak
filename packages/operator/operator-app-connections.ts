@@ -38,12 +38,12 @@ export let appConnectionsOf = <C extends ConnectionsCtx>(
     return host.outsiders(ctx.env, at.space, connection, at.app.eid, anyone)
   },
   named: async (args) => {
-    let [{ app }, named] = await Promise.all([
-      host.inApp({ ...ctx }, { ...args }),
+    let [at, named] = await Promise.all([
+      args.app == null ? undefined : host.inApp({ ...ctx }, { ...args }),
       host.connectionNamed(ctx.env, String(args.connection)),
     ])
     return {
-      app: app.title || app.slug,
+      ...at ? { app: at.app.title || at.app.slug } : {},
       ...named ?? { service: String(args.connection) },
     }
   },

@@ -248,6 +248,7 @@ export let reachOf = (
     ctx: ctxOf(ctx.env),
     keeps: vaulted(ctx.env),
     owners: ownersOf(ctx.env),
+    approved: ctx.surface == 'operator',
     own: (space, integration) =>
       ownConnection(ctx.env, ctx, space, integration),
     adding: (space, integration) => addingAt(ctx.env, space.slug, integration),

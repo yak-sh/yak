@@ -8,7 +8,16 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { line } from '@yaks/query'
 import { EID, refuse, text } from '@yaks/tools/arguments'
-import { attach, connect, lend, need, used, using } from './connections.ts'
+import {
+  attach,
+  connect,
+  lend,
+  need,
+  recall,
+  used,
+  using,
+} from './connections.ts'
+import { callable, callsOf, limitCalls, unlimitCalls } from './limits.ts'
 import { barred, holdOf } from './hold.ts'
 import { CONNECTION, INTEGRATION, USES } from './identity.ts'
 import {
@@ -54,9 +63,46 @@ export let linkRuns = (reach: Reach): Runs => ({
     let [b] = EID.test(connection)
       ? await graph.read(line`.entity.eid=${connection}&.${CONNECTION}`)
       : []
+    // Giving an app a connection, or opening one to visitors, is its owner's
+    // yes, which the space's Operator asks for. Renaming a link or closing it
+    // to visitors gives nobody more.
+    let approved = async () => {
+      if (reach.connections.approved) return
+      let [had] = await graph.read(
+        line`.entity.eid=${edgeEid(app.eid, USES, connection)}&.${USES}`,
+      )
+      if (had && (args.anyone !== true || comp(had, USES).anyone === true)) {
+        return
+      }
+      throw refuse(
+        'approval',
+        "Letting an app use a connection waits for its owner's yes: ask the " +
+          "space's Operator, which asks them to approve it.",
+      )
+    }
+    // A copy's borrowed link is its own space's to open or close to visitors,
+    // though the connection is the lender's.
+    let [borrowed] = b && args.anyone != null
+      ? await graph.read(
+        line`.entity.eid=${edgeEid(app.eid, USES, connection)}&.${USES}.lender`,
+      )
+      : []
+    if (borrowed) {
+      await allow('open', at, b)
+      await approved()
+      let i = await known(graph.read, String(comp(b, CONNECTION).integration))
+      let anyone = visitorsAllowed(visitorPolicy(i), args.anyone === true)
+      await graph.apply([{ entity: borrowed.entity, [USES]: { anyone } }])
+      return saying(
+        `${named(at)}: ${
+          anyone ? 'anyone who can open the app' : 'only app members'
+        } can call out through the connection it borrows, within its cap.`,
+      )
+    }
     // Attaching makes the link, so who may call out through it is this
     // space's to say once the attach itself is allowed.
     await allow('attach', at, b)
+    await approved()
     let bundles = await attach(graph.read, {
       owner: space.eid,
       app: app.eid,
@@ -82,6 +128,47 @@ export let linkRuns = (reach: Reach): Runs => ({
     )
   },
 
+  connection_limit: async (call) => {
+    let args = argsOf(call)
+    let { space, who, acting: { graph } } = await reach.space(args, true)
+    if (who.role != 'owner') {
+      throw refuse('access', 'Only an owner of the space limits a connection')
+    }
+    let connection = text(args.connection, 'connection')
+    let [b] = EID.test(connection)
+      ? await graph.read(line`.entity.eid=${connection}&.${CONNECTION}&*`)
+      : []
+    let { owner, integration } = comp(b, CONNECTION)
+    if (!b || owner != space.eid) {
+      throw refuse('missing', `${space.slug} keeps no such connection`)
+    }
+    let host = reach.connections.ctx
+    let had = await callsOf(host.vault, b)
+    let i = await known(graph.read, String(integration))
+    let calls = args.calls === null
+      ? undefined
+      : callable(args.calls, i?.hosts ?? [])
+    // Only a list within the one that stands narrows it.
+    let narrows = !!calls && (!had || calls.every((c) => had.includes(c)))
+    if (!narrows && !reach.connections.approved) {
+      throw refuse(
+        'approval',
+        "Letting a connection do more waits for its owner's yes: ask the " +
+          "space's Operator, which asks them to approve it.",
+      )
+    }
+    if (calls) await limitCalls(host, connection, calls)
+    else await unlimitCalls(host, connection)
+    return saying(
+      calls
+        ? `Connection ${connection} is now used only for: ${
+          calls.join('; ')
+        }. ` +
+          'Every other call through it is refused.'
+        : `Connection ${connection} can now be used for any call.`,
+    )
+  },
+
   connection_lend: async (call) => {
     let args = argsOf(call)
     let at = await reach.app(args)
@@ -104,6 +191,37 @@ export let linkRuns = (reach: Reach): Runs => ({
       )
     }
     let cap = args.cap as number | null
+    if (args.copy != null) {
+      let slug = text(args.copy, 'copy')
+      if (cap != null || !connection) {
+        throw refuse(
+          'arguments',
+          'Give copy with cap: null, to recall one copy',
+        )
+      }
+      let [there] = await graph.read(line`.space.slug=${slug}`)
+      let loans = await graph.read(
+        line`.edge.to=${connection.entity.eid}&.${USES}.lender=${at.app.eid}&*`,
+      )
+      let homes = await owners(loans.map((l) => String(comp(l, 'edge').from)))
+      let copies = loans.map((l) => String(comp(l, 'edge').from))
+        .filter((app) => there && homes[app] == there.entity.eid)
+      if (!copies.length) {
+        throw refuse('missing', `No copy in ${slug} borrows this connection`)
+      }
+      for (let app of copies) {
+        await graph.apply(
+          await recall(
+            graph.read,
+            { connection: connection.entity.eid, app },
+            owners,
+          ),
+        )
+      }
+      return saying(
+        `The copy in ${slug} no longer borrows ${integration}; it needs its own connection now.`,
+      )
+    }
     await graph.apply(
       await lend(
         graph.read,

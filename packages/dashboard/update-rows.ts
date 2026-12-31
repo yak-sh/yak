@@ -52,6 +52,9 @@ export type Update = {
   about?: string
   /** The related Operator entity a reader can open over this update. */
   aboutKind?: 'task' | 'decision' | 'memory'
+  /** The connection or integration an approval acts on, as its call named
+   * it, for the page of that connection to ask it too. */
+  names?: string
   /** The doc it points to, which the Operator made off the chat, such as a
    * call's notes. */
   doc?: { title: string; body: string }

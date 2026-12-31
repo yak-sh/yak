@@ -11,7 +11,6 @@
 import { createElement as h, type ReactNode as Kids } from 'react'
 import { raw } from '@yaks/html/raw'
 import { Button } from '@yaks/ui/Button'
-import { Card } from '@yaks/ui/Card'
 import { Logo } from '@yaks/ui/Logo'
 import { More } from '@yaks/ui/More'
 import type { Host } from '@yaks/platform/host'
@@ -57,13 +56,6 @@ export let credentialHelp = (face: Face): Kids => {
   return `Enter the ${credentialLabel(face)}.`
 }
 
-/** What a person needs to know about the integration before connecting. */
-export let overview = (face: Face): Kids[] =>
-  [
-    face.tagline ? h(Card.Sub, null, face.tagline) : null,
-    ...paragraphs(face.description),
-  ].filter(Boolean)
-
 /** The developer details of what an integration reaches. */
 export let technical = (face: Face): Kids =>
   face.details
@@ -74,43 +66,6 @@ export let technical = (face: Face): Kids =>
       paragraphs(face.details),
     )
     : null
-
-/** The service's overview followed by its developer details. */
-export let about = (face: Face): Kids[] =>
-  [...overview(face), technical(face)].filter(Boolean)
-
-/** The website and documentation links on their own line. */
-export let resources = (face: Face): Kids => {
-  let to = links(face)
-  return to.length
-    ? h('p', null, to.flatMap((a, n) => [n ? ' · ' : null, a]))
-    : null
-}
-
-/** How it connects: by signing in or with a key, directly or through a
- * broker. */
-export let connects = (face: Face, keyed: boolean): string => {
-  if (siteLogin(face)) return 'Connects with a username and password.'
-  let provider = face.broker
-    ? face.broker.charAt(0).toUpperCase() + face.broker.slice(1)
-    : null
-  if (face.connects == 'key' || keyed) {
-    return `Connects ${
-      provider ? `through ${provider}` : 'directly'
-    } using the ${credentialLabel(face)}.`
-  }
-  let how = face.connects == 'client' ? 'OAuth with your own client' : 'OAuth'
-  return `Connects with ${how}${
-    provider ? ` through ${provider}` : ' directly'
-  }.`
-}
-
-/** The service's pitch, integration access and limits, and the way it connects. */
-export let detail = (face: Face, keyed: boolean): Kids[] => [
-  about(face),
-  h(Card.Sub, null, connects(face, keyed)),
-  resources(face),
-]
 
 /** Markup we made ourselves (a service's instructions, drawn from its
  * Markdown) put into a tree as it is. Never what a person typed. */

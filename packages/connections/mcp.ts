@@ -1586,6 +1586,7 @@ export let remoteCommands = (
             everyone: c.everyone === true,
             ...allow ? { allow } : {},
             ...c.header ? { header: String(c.header) } : {},
+            ...c.client_id ? { client: String(c.client_id) } : {},
             trashed: !!row.trashed,
             status: c.machine
               ? 'machine'

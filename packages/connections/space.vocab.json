@@ -49,6 +49,49 @@
         "connection"
       ]
     },
+    "connection_limit": {
+      "tool": true,
+      "asks": [
+        "Our delivery service key should only ever be able to look up parcels. Restrict it to that."
+      ],
+      "role": "owner",
+      "destructive": false,
+      "idempotent": true,
+      "title": "Limit what a connection is used for",
+      "step": {
+        "doing": "Limiting a connection…",
+        "done": "Limited a connection",
+        "icon": "edit"
+      },
+      "description": "Limit a connection the space keeps to the calls it is for, so no app or agent can use the service's other calls through it. Only an owner of the space may do this. The list replaces the one that stands. Narrowing it runs at once; adding a call, or calls: null to take the limit off, waits for the owner's approval, which the space's Operator asks for. Say in why what the change is for. The person sees on the Connections page that the connection is limited. Find the connection id with store_connection_list. Documentation: https://yaks.app/docs/code.",
+      "input": {
+        "space": {
+          "type": "string"
+        },
+        "connection": {
+          "type": "string",
+          "description": "the id of a connection this space owns, from store_connection_list"
+        },
+        "calls": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "the only calls allowed, each a method and an https address on one of the connection's hosts, with a {slot} for each part of the path that varies: GET https://api.example.com/items/{id}; null allows any call"
+        },
+        "why": {
+          "type": "string",
+          "description": "what the change is for, as the person reads it when asked to approve: \"to look up parcels\""
+        }
+      },
+      "required": [
+        "connection",
+        "calls"
+      ]
+    },
     "connection_lend": {
       "tool": true,
       "asks": [
@@ -86,6 +129,10 @@
           ],
           "minimum": 1,
           "description": "the calls per month each installed copy may make; null stops lending and recalls outstanding loans from this app"
+        },
+        "copy": {
+          "type": "string",
+          "description": "with cap: null, the slug of the one space whose copy stops borrowing; the others keep it"
         }
       },
       "required": [

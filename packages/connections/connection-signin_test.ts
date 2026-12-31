@@ -4,6 +4,7 @@ import { line } from '@yaks/query'
 import { type Bundle, mint } from '@yaks/graph'
 import { within } from '@yaks/workerd/defects'
 import { test } from '@yaks/testing'
+import { holds } from './answers.ts'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import {
   brokerKey,
@@ -752,8 +753,12 @@ let approving = async () => {
       query: `status=${status}&requestToken=req-1`,
       ...more,
     })
-  let one = async () =>
-    (await s.shown()).list.find((c) => c.integration == 'porkbun')!
+  // Off the row: one begun and not finished is not on the page.
+  let one = async () => {
+    let [b] = await s.at.query('.connection.integration=porkbun&*')
+    let { account = '' } = b.connection as { account?: string }
+    return { eid: b.entity.eid, held: holds(b as Bundle), account }
+  }
   return { s, site, begin, back, one, asked: () => asked }
 }
 let PAGE = 'https://yaks.app/manage/ada/connections'

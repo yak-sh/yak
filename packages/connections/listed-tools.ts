@@ -114,7 +114,7 @@ export let runs = (_host: unknown, { reach }: { reach: Reach }): Runs => ({
           ? ''
           : policy == 'never'
           ? ' Only app members may use this integration.'
-          : ' Only app members may use this connection until its owner allows visitors under Advanced.') +
+          : ' Only app members may use this connection until its owner approves visitors: connection_attach with anyone: true.') +
         reason + (connected ? '' : how),
     )
   },

@@ -12,6 +12,7 @@ import {
   connectionsOf,
   connectionsRow,
   posted,
+  run,
   setup,
 } from './desk_fixture_test.ts'
 
@@ -24,9 +25,12 @@ test('a limit outlives disconnecting: restored, the connection still has and sho
     integration: 'Weather',
     hosts: 'api.weather.test',
     key: 'k',
-    calls: `GET ${WEATHER}/days`,
   })
   let [one] = (await s.shown()).list
+  await run(s, s.person, 'connection_limit', {
+    connection: one.eid,
+    calls: [`GET ${WEATHER}/days`],
+  })
   await s.post({ do: 'disconnect', connection: one.eid })
   let [saved] = await retainedCredentials(s.p.env, s.dir, s.space)
   await s.post({ do: 'restore-credential', retained: saved.id })
@@ -59,7 +63,7 @@ test('the Connections page restores a chosen old key after its connection was re
     await s.post({ do: 'restore-credential', retained: recoveredVersion.id }),
     {
       say:
-        "Weather's saved credential is restored. Its connection is available on this page; choose which apps use it.",
+        "Weather's saved credential is restored. Its connection is available on this page.",
       no: false,
     },
   )

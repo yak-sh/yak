@@ -41,6 +41,7 @@ let fixture = (
     await held
   }
   let statuses: string[] = []
+  let tries: [boolean, string?][] = []
   let lease: Lease = {
     id: 'run',
     connection: 'connection',
@@ -83,6 +84,10 @@ let fixture = (
       },
       allows: () => Promise.resolve(true),
       credential: () => Promise.resolve(undefined),
+      tried: (_, took, reason) => {
+        tries.push([took, reason])
+        return Promise.resolve()
+      },
       remembered: () => Promise.resolve(undefined),
       remember: () =>
         Promise.resolve(savedFor == null ? undefined : time.now() + savedFor),
@@ -157,6 +162,7 @@ let fixture = (
     billed,
     emit,
     statuses,
+    tries,
     driver,
     reservations,
   }
@@ -420,4 +426,19 @@ test('the alarm drops expired sign-in after its browser has already closed', asy
   await time.advance(60_000)
   await fresh().alarm()
   equal(forgotten, [lease.revision])
+})
+
+test('whether the website took the saved sign-in is told, and nothing while it waits for a code', async () => {
+  let took = fixture()
+  await took.start()
+  equal(took.tries, [[true, undefined]])
+  let refused = fixture()
+  refused.driver.signIn = () =>
+    Promise.resolve({ failed: 'Refused.', next: 'connection', refused: true })
+  await throws(() => refused.start(), 'Refused.')
+  equal(refused.tries, [[false, 'Refused.']])
+  let waits = fixture()
+  waits.driver.signIn = () => Promise.resolve('challenge')
+  await waits.start()
+  equal(waits.tries, [])
 })

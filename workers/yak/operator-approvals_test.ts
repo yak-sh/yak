@@ -314,7 +314,7 @@ test('app_set waits when it opens the app to joining or lets it out of its sandb
   for (let [t, args, said] of cases) equal(await asked(t, args), said)
 })
 
-test('connection_attach runs with a connection the space keeps for an app only the space reaches, and waits where it reaches further', async () => {
+test('connection_attach always waits for a yes, and its question names who outside the space it reaches', async () => {
   // Who outside the space each app lets call out, for the connection the
   // space keeps; any other connection is not the space's.
   let reach: Record<string, string[]> = {
@@ -346,8 +346,14 @@ test('connection_attach runs with a connection the space keeps for an app only t
   }
   let why = "to show the day's reading"
   let cases: [Record<string, unknown>, string][] = [
-    [{ app: 'a', connection: 'esv' }, 'ran'],
-    [{ app: 'a', connection: 'esv', anyone: false }, 'ran'],
+    [
+      { app: 'a', connection: 'esv', why },
+      "Let A app use your ESV connection to show the day's reading",
+    ],
+    [
+      { app: 'a', connection: 'esv', anyone: false, why },
+      "Let A app use your ESV connection to show the day's reading",
+    ],
     [
       { app: 'a', connection: 'esv', anyone: true, why },
       "Let A app use your ESV connection to show the day's reading, so anyone who opens the app can call out through it",
@@ -1113,9 +1119,14 @@ test('a privileged act asks for the tap only when someone else asked for it', as
   }
 })
 
-test('a connection the owner gives an app runs unasked, and its answer notes who outside the space it reaches', async () => {
-  let [attach] = confirming(
-    [tool('connection_attach')],
+test('giving an app a connection, limiting one or listing one publicly asks even at the owner’s own word', async () => {
+  let [attach, limit, set, publish] = confirming(
+    [
+      tool('connection_attach'),
+      tool('connection_limit'),
+      tool('integration_set'),
+      tool('integration_publish'),
+    ],
     (act) => Promise.resolve(`asked: ${act.say}`),
     {
       known,
@@ -1129,14 +1140,37 @@ test('a connection the owner gives an app runs unasked, and its answer notes who
     entry: { session, seq: 1 },
     content: { body: 'Use ESV in the Bible app' },
   }]
+  let own = {
+    session,
+    call: entries[0],
+    entries: () => Promise.resolve(entries),
+  }
+  let why = "to show the day's reading"
+  let asked = async (t: typeof attach, args: Record<string, unknown>) =>
+    String(await t.run(args, own))
   equal(
-    await attach.run({ app: 'bible', connection: 'esv' }, {
-      session,
-      call: entries[0],
-      entries: () => Promise.resolve(entries),
-    }),
-    'ran\n\nNote: People invited to this app alone can now call out through the connection esv from bible.',
+    await asked(attach, { app: 'bible', connection: 'esv', why }),
+    "asked: Let bible use the connection esv to show the day's reading, so people invited to this app alone can call out through it",
   )
+  let read = ['GET https://api.esv.org/v3/passage/text/']
+  equal(
+    await asked(limit, { connection: 'esv', calls: read }),
+    'asked: Limit the connection esv to reading only part of what is there',
+  )
+  equal(
+    await asked(limit, { connection: 'esv', calls: null, why }),
+    "asked: Let the connection esv be used for anything its service allows to show the day's reading",
+  )
+  equal(
+    [
+      await asked(set, { integration: 'ESV', listed: true }),
+      await asked(publish, { app: 'bible', listed: true }),
+    ].map((said) => said.startsWith('asked: List ')),
+    [true, true],
+  )
+  // Taking one out of the directory, or rewording it, is asked of nobody.
+  equal(await asked(set, { integration: 'ESV', listed: false }), 'ran')
+  equal(await asked(set, { integration: 'ESV', title: 'Bible' }), 'ran')
 })
 
 test("an act widening an app names the space's connections it uses: asked, in its question; run at the owner's word, in its answer", async () => {

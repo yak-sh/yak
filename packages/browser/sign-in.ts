@@ -144,6 +144,8 @@ let failed = (
     return {
       failed: 'The website refused the saved sign-in.',
       next: 'connection',
+      // A 403 may be the site turning the browser away, not the password.
+      ...reply.status == 403 ? {} : { refused: true },
     }
   }
   report(

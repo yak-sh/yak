@@ -1,6 +1,5 @@
 // What a press on the connections page does: a key pasted, a sign-in begun, a
 // connection given to an app, lent, or ended.
-import { discoverIcon, suppliedIcon } from './connection-icons.ts'
 import { credentialAt, restoreCredential } from './credential-trash.ts'
 import { line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
@@ -8,10 +7,8 @@ import { type Confirming, UNCONFIRMED } from './connections-page.ts'
 import * as recovery from './recovery.ts'
 import type { Letter } from '@yaks/mail/directory-letter'
 import {
-  ABOUT,
   attach,
   BrokerError,
-  callable,
   callsOf,
   catalogued,
   connect,
@@ -20,35 +17,25 @@ import {
   disconnect,
   fieldsOf,
   type Given,
-  integrationEid,
   keyed,
   known,
-  lend,
-  limitCalls,
   LIMITED,
   need,
   type Read,
-  recall,
-  set,
   signsInWith,
-  unlimitCalls,
   USES,
-  visitorPolicy,
-  visitorsAllowed,
 } from './mod.ts'
 import { barred, type Hold, holdOf as heldOf } from './hold.ts'
 import { edgeEid } from '@yaks/edge'
-import { integrationLogo } from '@yaks/platform/routes'
 import type { Bundle } from '@yaks/graph'
 import { givenOf, loginFields } from './form.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import { giving, machineOf, taking } from './machine.ts'
 import { comp, integrationOf, pageOf } from './connection-reads.ts'
 import { vouched, type Who } from '@yaks/platform/caller'
 import { KERNEL } from '@yaks/store/store-waking'
 import { strs } from './connections-rows.ts'
 import { enabling } from '@yaks/platform/routes'
-import { caught, caughtAs } from '@yaks/workerd/defects'
+import { background, caught, caughtAs } from '@yaks/workerd/defects'
 import { EID } from '@yaks/tools/arguments'
 import { type Recording, vaulted, vaultOf } from './vault.ts'
 import { adopting, offersOf } from './connection-catalog.ts'
@@ -69,7 +56,6 @@ import type { GmailMailbox } from './gmail-mailbox.ts'
 export type Said = {
   say: string
   no: boolean
-  upload?: import('@yaks/blob/browser').Uploaded
   /** the occurrence a failure of ours was filed as (@yaks/operator/manage-answers `refusal`) */
   filed?: string
   /** the passkey request that must sign the act first */
@@ -88,27 +74,7 @@ export let no = (say: string, filed?: string): Said => ({
 let hostsOf = (text: string): string[] =>
   text.toLowerCase().split(/[\s,]+/).filter(Boolean)
 
-// The calls a connection may be sent on, as a person typed them: one a line,
-// the method in either case.
-let callsIn = (text: string): string[] =>
-  text.split('\n').map((l) =>
-    l.trim().replace(/^[a-z]+/i, (m) => m.toUpperCase())
-  )
-    .filter(Boolean)
-
 let HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
-
-// Those calls checked against the hosts, a refusal said as a sentence.
-let limited = (calls: string[], hosts: readonly string[]) => {
-  try {
-    return callable(calls, hosts)
-  } catch (e) {
-    if (e instanceof CallError) {
-      throw new CallError('calls', `${e.message}.`)
-    }
-    throw e
-  }
-}
 
 // Whether a connection is an app's ask that each person answers with their
 // own, which is nobody's to connect.
@@ -181,6 +147,23 @@ export type Acts<E extends ActsEnv> =
     ) => Promise<Told | undefined>
     /** where a credential erased for good is recorded for backups */
     erasures: (env: E) => Recording | undefined
+    /** answer an approval waiting on the person, as their Updates would, on
+     * a host whose Operator asks for them; a refusal is a `CallError` */
+    answering?: (
+      env: E,
+      space: Space,
+      who: Who,
+      request: string,
+      approve: boolean,
+    ) => Promise<unknown>
+    /** sign in once with a website's details just saved, to learn whether they
+     * work, on a host with a browser to do it in */
+    trying?: (
+      env: E,
+      space: Space,
+      who: Who,
+      connection: string,
+    ) => Promise<unknown>
     /** what takes a phone connection's callbacks off, once it has ended */
     unlining: (
       env: E,
@@ -225,6 +208,8 @@ export let connectionActs = <E extends ActsEnv>({
   chooseMailbox,
   lined,
   erasures,
+  answering,
+  trying,
   unlining,
   quieting,
 }: Acts<E>): ConnectionActs<E> => {
@@ -243,24 +228,6 @@ export let connectionActs = <E extends ActsEnv>({
         .catch((e) => caught(e, { request: 'chat quiet', connection: eid }))
     }
     return callbacks ? await callbacks() : 'Disconnected.'
-  }
-
-  // A lend changes host-owned caps in other spaces. Ownership is checked by
-  // its caller; only the resulting bundles are applied as the host.
-  let lending = async (
-    env: E,
-    app: string,
-    integration: string,
-    cap: number | null,
-    binding?: string,
-  ) => {
-    let c = ctxOf(env)
-    let bundles = await lend(
-      c.graph.read,
-      { app, integration, cap, binding },
-      ownersOf(env),
-    )
-    await c.graph.apply(bundles)
   }
 
   // What the person acting for `space` holds of connection `b` and of the link
@@ -307,7 +274,6 @@ export let connectionActs = <E extends ActsEnv>({
       read: c.graph.read,
       apply: (rows) => meta(env).apply(rows, { ...vouched(who), ...KERNEL }),
     })
-    let calls = callsIn(field('calls'))
     // What was typed into the key box, for a connection through `integration`.
     let pasted = async (integration: string) =>
       givenOf(form, fieldsOf(await known(c.graph.read, integration)))
@@ -315,10 +281,28 @@ export let connectionActs = <E extends ActsEnv>({
     if (who.role != 'owner') {
       return no('Only an owner of this space can change its connections.')
     }
-    // Whoever sets a limit can widen it, so it is the person's own act: never
-    // an agent holding their credential, nor a page rendered for one.
-    if ((act == 'limit' || calls.length) && (who.agent || who.render)) {
-      return no('Only an owner signed in to yaks.app can limit a connection.')
+    if (act == 'approve' || act == 'decline') {
+      if (who.agent || who.render) {
+        return no('Only an owner signed in to yaks.app can answer an approval.')
+      }
+      if (!answering) return no('Nothing here waits for an approval.')
+      try {
+        await answering(env, space, who, field('request'), act == 'approve')
+        return {
+          say: act == 'approve'
+            ? 'Approved. The change is on its way.'
+            : 'Declined. Nothing was changed.',
+          no: false,
+        }
+      } catch (e) {
+        if (e instanceof CallError) return no(e.message)
+        return no(UNCONFIRMED, caughtAs(e, pressOf(form)))
+      }
+    }
+    // An app is given a connection by an agent only once its person approved
+    // it (./link-tools.ts), so an agent never presses for them here.
+    if (act == 'attach' && (who.agent || who.render)) {
+      return no('Only an owner signed in to yaks.app can choose this here.')
     }
     // Whoever chooses a recovery key can read every key of the space.
     if (act.startsWith('recovery-') && (who.agent || who.render)) {
@@ -327,7 +311,7 @@ export let connectionActs = <E extends ActsEnv>({
     if (act == 'mcp-tools' && (who.agent || who.render)) {
       return no('Only a person signed in to yaks.app can choose these tools.')
     }
-    if (['key', 'add', 'own', 'limit'].includes(act) && !vaulted(env)) {
+    if (['key', 'add', 'own'].includes(act) && !vaulted(env)) {
       return no('Saving credentials is currently unavailable.')
     }
     if (act.startsWith('mcp-') || act.startsWith('source-')) {
@@ -466,9 +450,6 @@ export let connectionActs = <E extends ActsEnv>({
           )
           i = await known(c.graph.read, name)
         }
-        // Refused before anything is made, so a key is never kept without the
-        // limit given with it.
-        if (calls.length) limited(calls, hosts.length ? hosts : i?.hosts ?? [])
         // A person's own account says who they are, so it is theirs wherever
         // they connect it: a space's would stand for whichever of its owners
         // there is, and for nobody once it has two. One the space's plan has
@@ -505,24 +486,6 @@ export let connectionActs = <E extends ActsEnv>({
         : []
       let owner = comp(b, CONNECTION).owner
       let app = field('app')
-      // The space's linked machine is offered beside its apps, and its link is
-      // no app's: @yaks/serving/machine-link says what it may be given.
-      if (act == 'attach' && app && app == machineOf(space)) {
-        await host.graph.apply(
-          await giving(c.graph.read, space, eid, field('binding')),
-        )
-        return {
-          say: `The linked machine can now use ${integrationOf(b)}.`,
-          no: false,
-        }
-      }
-      if (act == 'take') {
-        await host.graph.apply(await taking(c.graph.read, space, eid))
-        return {
-          say: `The linked machine can no longer use ${integrationOf(b)}.`,
-          no: false,
-        }
-      }
       let refused = barred(act, await holdOf(env, space, who, b, app))
       if (refused) return no(refused)
       if (act == 'own') {
@@ -580,113 +543,6 @@ export let connectionActs = <E extends ActsEnv>({
         await attached(env, who, space, app, own, binding)
         return { say: 'The app uses your own connection now.', no: false }
       }
-      // What is said about a custom integration is its owner's to change: for
-      // a space's, the space's owner (@yaks/connections `set`). Where its key
-      // goes never changes.
-      if (act == 'icon') {
-        let file = form.get('icon')
-        if (!(file instanceof File) || !file.size) {
-          return no('Choose an icon.')
-        }
-        let integration = integrationOf(b)
-        let image = await suppliedIcon(
-          env.BLOBS,
-          meta(env),
-          integration,
-          String(owner),
-          file,
-        )
-        let bundles = await set(c.graph.read, {
-          owner: String(owner),
-          integration,
-          image,
-        })
-        await c.graph.apply(bundles)
-        return {
-          say: 'Icon saved.',
-          no: false,
-          upload: {
-            eid: image,
-            attachment: integrationEid(integration),
-            url: integrationLogo({ name: integration, image }, env)!,
-            mime: file.type,
-            bytes: file.size,
-          },
-        }
-      }
-      if (act == 'about' || act == 'list' || act == 'unlist') {
-        let before = act == 'about'
-          ? await known(c.graph.read, integrationOf(b))
-          : undefined
-        let bundles = await set(c.graph.read, {
-          ...act == 'about'
-            ? Object.fromEntries(ABOUT.map((k) => [k, field(k)]))
-            : { listed: act == 'list' },
-          owner: String(owner),
-          integration: integrationOf(b),
-        })
-        if (bundles.length) await c.graph.apply(bundles)
-        if (act == 'about' && field('site') && field('site') != before?.site) {
-          let current = await known(c.graph.read, integrationOf(b))
-          if (current) await discoverIcon(env.BLOBS, meta(env), current)
-        }
-        return {
-          say: act == 'about'
-            ? `Saved what ${integrationOf(b)} says.`
-            : act == 'list'
-            ? `${integrationOf(b)} is listed in the integration directory, ` +
-              'for anyone to add to a space of theirs with their own key. The ' +
-              'page shows it within half a minute.'
-            : `${integrationOf(b)} is out of the integration directory.`,
-          no: false,
-        }
-      }
-      if (act == 'limit') {
-        if (!calls.length) {
-          await unlimitCalls(host, eid)
-          return { say: 'This connection can be used for any call.', no: false }
-        }
-        let i = await known(c.graph.read, integrationOf(b))
-        await limitCalls(host, eid, limited(calls, i?.hosts ?? []))
-        return {
-          say: 'Only the calls listed can use this connection.',
-          no: false,
-        }
-      }
-      if (act == 'lend') {
-        let cap = field('cap') == '' ? null : Number(field('cap'))
-        let [l] = await c.graph.read(
-          line`.entity.eid=${edgeEid(app, USES, eid)}&.${USES}`,
-        )
-        let binding = comp(l, USES).binding
-        await lending(
-          env,
-          app,
-          integrationOf(b),
-          cap,
-          typeof binding == 'string' ? binding : undefined,
-        )
-        return {
-          say: cap == null
-            ? 'Stopped lending to installed copies.'
-            : `Installed copies may each make ${cap} calls per month.`,
-          no: false,
-        }
-      }
-      if (act == 'recall') {
-        let host = ctxOf(env)
-        await host.graph.apply(
-          await recall(
-            host.graph.read,
-            { connection: eid, app },
-            ownersOf(env),
-          ),
-        )
-        return {
-          say: 'Stopped lending to that copy; it needs its own connection now.',
-          no: false,
-        }
-      }
       if (act == 'attach') {
         let bundles = await attach(c.graph.read, {
           owner: space.eid,
@@ -698,23 +554,6 @@ export let connectionActs = <E extends ActsEnv>({
         let at = (await directory(env).appAt(app))!.app
         return {
           say: `${at.title || at.slug} can now use ${integrationOf(b)}.`,
-          no: false,
-        }
-      }
-      // Opening a connection to anyone using an app, or closing it to its
-      // members again, is the person's act on one link (@yaks/member
-      // `callsOut`); what the app's code reads does not move.
-      if (act == 'open' || act == 'close') {
-        let i = await known(c.graph.read, integrationOf(b))
-        let anyone = visitorsAllowed(visitorPolicy(i), act == 'open')
-        await c.graph.apply([{
-          entity: { eid: edgeEid(app, USES, eid) },
-          [USES]: { anyone },
-        }])
-        return {
-          say: anyone
-            ? 'Anyone who can open the app can now use this connection.'
-            : 'Only app members can use this connection now.',
           no: false,
         }
       }
@@ -762,10 +601,6 @@ export let connectionActs = <E extends ActsEnv>({
       let given = givenOf(form, fields)
       let login = !!i?.owner && loginFields(fields)
       if (typeof given == 'string') return no(given)
-      // Before the key arrives, so it is never held without its limit.
-      if (calls.length) {
-        await limitCalls(host, eid, limited(calls, i?.hosts ?? []))
-      }
       await timing.time('connection_write', () =>
         connect(
           {
@@ -800,6 +635,18 @@ export let connectionActs = <E extends ActsEnv>({
           : [],
       ])
       if (number) return number
+      if (login && trying) {
+        background(
+          trying(env, space, who, eid).then(
+            () => {},
+            (error) =>
+              caught(error, {
+                request: 'try sign-in details',
+                connection: eid,
+              }),
+          ),
+        )
+      }
       return {
         say: login
           ? 'Sign-in details saved.'

@@ -138,6 +138,13 @@ export let integrationRuns = (reach: Reach): Runs => ({
     if (who.role != 'owner') {
       throw refuse('access', 'Only an owner publishes a service')
     }
+    if (args.listed === true && !reach.connections.approved) {
+      throw refuse(
+        'approval',
+        "Listing a service publicly waits for its owner's yes: ask the " +
+          "space's Operator, which asks them to approve it.",
+      )
+    }
     if (args.listed && !await at.offersService()) {
       throw refuse(
         'arguments',
@@ -170,6 +177,13 @@ export let integrationRuns = (reach: Reach): Runs => ({
       throw refuse(
         'access',
         `only an owner of ${space.slug} changes what its integrations say`,
+      )
+    }
+    if (args.listed === true && !reach.connections.approved) {
+      throw refuse(
+        'approval',
+        "Listing an integration publicly waits for its owner's yes: ask the " +
+          "space's Operator, which asks them to approve it.",
       )
     }
     let { icons, page } = reach.integrations

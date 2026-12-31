@@ -8,7 +8,6 @@ import {
   pageAsked,
 } from './connections-page.ts'
 import { holds } from './connections-view.ts'
-import type { Shown } from './connections-page.ts'
 import {
   connections,
   connectionsViewOf,
@@ -22,7 +21,7 @@ import {
 // What the dialog shows of `page`: its key, and the body's heading.
 let dialog = (root: HTMLElement) => {
   let d = root.querySelector('dialog')!
-  let body = d.querySelector('.Modal_Body:not([hidden])')
+  let body = [...d.children].find((b) => b.matches('.Modal_Body:not([hidden])'))
   return {
     open: d.hasAttribute('open'),
     key: d.getAttribute('data-modal-key'),
@@ -34,7 +33,7 @@ let dialog = (root: HTMLElement) => {
 test('the dialog shows what the page was opened on, keeping every other body hidden in it', () => {
   let shut = page()
   equal(dialog(shut), { open: false, key: null, title: null, said: null })
-  equal(shut.querySelectorAll('dialog .Modal_Body[hidden]').length, 4)
+  equal(shut.querySelectorAll('dialog .Modal_Body[hidden]').length, 3)
   equal(
     dialog(page(undefined, connections({ open: 'c-weather' }))).title,
     'weather',
@@ -222,26 +221,26 @@ test('each card’s menu offers what can be done with its item, a press sending 
   )
   equal(offers(root, 'weather'), [
     'Open: /manage/ada/connections#weather',
-    'Disconnect: form disconnect',
   ])
   equal(offers(root, 'cal'), [
     'Open: /manage/ada/connections#cal',
     'Reconnect: form reconnect',
-    'Disconnect: form disconnect',
   ])
   equal(offers(root, 'Notes'), [
     'Open: /manage/ada/connections#mcp%3Am',
     'Turn off: form mcp-off',
     'Share with everyone: form mcp-everyone',
-    'Remove: form mcp-remove',
   ])
   equal(offers(root, 'Old'), [
     'Open: /manage/ada/connections#mcp%3At',
     'Restore: form mcp-restore',
   ])
-  let sends = (at: string) =>
-    [...root.querySelectorAll(`${at} [value=mcp-off]`)]
-      .map((b) => b.getAttribute('form'))
+  let sends = (at: string) => [
+    ...new Set(
+      [...root.querySelectorAll(`${at} [value=mcp-off]`)]
+        .map((b) => b.getAttribute('form')),
+    ),
+  ]
   equal(sends('dialog'), sends('.Menu[role=menu]'))
 })
 
@@ -255,7 +254,7 @@ test('a connected account names the additional permission on its card and in its
   let state = connections({ list: [calendar], open: calendar.integration })
   let root = page(undefined, state)
   let hint = 'Reconnect so apps can manage your tasks.'
-  for (let selector of ['.Cards .Card', 'dialog .Modal_Body:not([hidden])']) {
+  for (let selector of ['.Cards .Card', 'dialog > .Modal_Body:not([hidden])']) {
     equal(root.querySelector(selector)?.textContent?.includes(hint), true)
   }
   calendar.lacking = []
@@ -363,13 +362,15 @@ test('a card says Connected only once a call through it worked, and the service�
     )?.querySelector('.State')?.textContent
   equal(list.map((one) => state(one.integration)), [
     'Connected',
-    'Connecting…',
-    'Saved',
-    'Not Connected',
-    'Not Connected',
+    'Checking…',
+    'Saved, not tried yet',
+    'Needs a new API key',
+    'Waiting for you',
   ])
   equal(
-    root.querySelector('dialog .Modal_Body:not([hidden]) [role=alert]')
+    root.querySelector(
+      'dialog > .Modal_Body:not([hidden]) [role=alert]:not(:empty)',
+    )
       ?.textContent,
     'turned said: Invalid token.',
   )
@@ -404,7 +405,6 @@ test('a missing section is distinguished from an empty one while connection upda
 test('a custom credential is named throughout its paste box', async () => {
   let { faceOf } = await import('./connections-rows.ts')
   let { accessOf } = await import('./why.ts')
-  let { connects } = await import('./connect-parts.ts')
   let i = {
     name: 'webhook',
     title: 'Webhook signing secret',
@@ -422,10 +422,9 @@ test('a custom credential is named throughout its paste box', async () => {
     }),
   )
   let text = root.textContent ?? ''
-  equal(text.includes('Enter your signing secret'), true)
-  equal(text.includes('How to get the signing secret'), true)
+  equal(text.includes('Add the signing secret'), true)
+  equal(text.includes('Find the signing secret.'), true)
   equal(accessOf(i, []), ['A signing secret'])
-  equal(connects(face, true), 'Connects directly using the signing secret.')
   equal(text.includes('Copy an API key from your'), false)
   equal(
     root.querySelector('label[for*="key"]')?.textContent?.toLowerCase()
@@ -434,22 +433,56 @@ test('a custom credential is named throughout its paste box', async () => {
   )
 })
 
-test('a limited connection lists its calls and offers them for editing, and one with no key can be given them with it', () => {
-  let calls = ['GET https://api.weather.test/days/{day}']
-  let drawn = (c: Shown) =>
-    page(undefined, connections({ open: 'weather', list: [c] }))
-  let box = (root: ReturnType<typeof drawn>, act: string) =>
-    root.querySelector(`form:has(input[name="do"][value="${act}"])`)
-      ?.querySelector('textarea[name="calls"]')
-  let held = drawn({ ...shown('weather'), calls })
+test('a limited connection says so in a sentence, with no address and nothing to edit', () => {
+  let said = (calls: string[]) => {
+    let root = page(
+      undefined,
+      connections({ open: 'weather', list: [{ ...shown('weather'), calls }] }),
+    )
+    let body = root.querySelector('dialog > .Modal_Body:not([hidden])')!
+    equal(body.querySelector('code, textarea'), null)
+    equal(body.textContent!.includes('api.weather.test'), false)
+    return [...body.querySelectorAll('.Pairs_Row')]
+      .find((r) => r.querySelector('.Pairs_Key')?.textContent == 'Limited')
+      ?.querySelector('.Pairs_Value')?.textContent
+  }
+  let read = 'GET https://api.weather.test/days/{day}'
   equal(
-    [...held.querySelectorAll('code')].map((c) => c.textContent)
-      .includes(calls[0]),
-    true,
+    said([read]),
+    'It can only read from weather, and only part of what is there.',
   )
-  equal(box(held, 'limit')?.textContent, calls[0])
-  equal(!!box(held, 'key'), false)
-  equal(!!box(drawn(shown('weather', 'unheld')), 'key'), true)
+  equal(
+    said([read, 'POST https://api.weather.test/alerts']),
+    'It can only do part of what weather allows.',
+  )
+})
+
+test('a key an app keeps for itself is on no card', () => {
+  let app = {
+    app: 'w',
+    title: 'Wedding',
+    slug: 'wedding',
+    binding: 'RSVP_SESSION_KEY',
+    direct: true,
+    anyone: false,
+    each: false,
+    calls: 0,
+    cap: null,
+    lends: null,
+    borrower: null,
+  }
+  let key = shown('RSVP_SESSION_KEY')
+  let own = {
+    ...key,
+    face: { ...key.face, theirs: true },
+    hosts: [],
+    apps: [app],
+  }
+  equal(
+    page(undefined, connections({ list: [own] })).textContent!
+      .includes('RSVP_SESSION_KEY'),
+    false,
+  )
 })
 
 test('a service reached only through its own server offers that sign-in alone', () => {
@@ -506,13 +539,16 @@ test('a built service’s catalog link opens its saved connection by name, with 
     title: 'X Ads',
     said: '',
   })
-  let body = root.querySelector('dialog .Modal_Body:not([hidden])')!
+  let body = root.querySelector('dialog > .Modal_Body:not([hidden])')!
   equal(body.querySelector('.State')?.textContent, 'Connected')
   equal(
     body.querySelector('[value=mcp-everyone]')?.textContent,
     'Share with everyone',
   )
-  equal(body.querySelector('[value=mcp-remove]')?.textContent, 'Disconnect')
+  equal(
+    [...body.querySelectorAll('[role=menuitem]')].at(-1)?.textContent,
+    'Disconnect…',
+  )
   equal(body.querySelector('[value=mcp-add], [value=signin]'), null)
   equal(group('Available connections'), undefined)
 })

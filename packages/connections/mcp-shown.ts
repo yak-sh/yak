@@ -18,6 +18,8 @@ export type Shown = {
   enabled: boolean
   allow?: string[]
   header?: string
+  /** the OAuth client it is signed in to as, where one was named for it */
+  client?: string
   trashed: boolean
   /** whether it serves everyone the space's Operator works with */
   everyone: boolean

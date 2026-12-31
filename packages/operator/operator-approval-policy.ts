@@ -127,10 +127,13 @@ type Escalation = string | {
   note?: string
   /** what the call must say before it can be asked, refused where it is */
   lacking?: string
+  /** it waits for the person's yes whoever's words led to it: an agent
+   * chooses it on the way to something else they asked for */
+  always?: boolean
 }
 
 /** An app and a connection as a person knows them. */
-export type Named = { app: string; service: string; account?: string }
+export type Named = { app?: string; service: string; account?: string }
 
 // A connection as a person knows it: "your Google Sheets account
 // ada@example.com", "your ESV connection".
@@ -234,20 +237,17 @@ export let ESCALATING: Record<
     `Let the screen showing ${a.code} show your drafts as you write them, ` +
     'in every space',
   service_connect: (a) => `Connect the service ${a.service} to ${a.app}`,
-  // A connection the space keeps is the space's to use: attaching it to
-  // another of its apps keeps the key in the vault and the calls to the app's
-  // members. A person's own connection is privileged, as is a link anyone
-  // outside the space would call out through: anyone who opens the app,
-  // where the act or the integration's default opens it, its guests and
-  // joiners, or a sandboxed copy's publisher's code, which its answer names
-  // when the person asked for it.
+  // An app is given a connection only on the person's yes (T-12937): the
+  // agent building it asks, and no page offers it. Where people outside the
+  // space would call out through it too, the question names them: anyone who
+  // opens the app, where the act or the integration's default opens it, its
+  // guests and joiners, or a sandboxed copy's publisher's code.
   // It is said by the app's title and the connection's service and account,
   // never a slug or an id, with why the app wants it.
   connection_attach: async (a, { ours, named }) => {
     let anyone = typeof a.anyone == 'boolean' ? a.anyone : undefined
     let outside = await ours?.(String(a.connection), String(a.app), anyone) ??
       (anyone ? ['anyone who opens the app'] : null)
-    if (outside?.length === 0) return
     let n = await named?.(a)
     let app = n?.app ?? String(a.app)
     let connection = n ? yourConnection(n) : `the connection ${a.connection}`
@@ -257,6 +257,7 @@ export let ESCALATING: Record<
       say: outside?.length
         ? `${say}, so ${listed(outside)} can call out through it`
         : say,
+      always: true,
       ...outside?.length
         ? {
           note: capital(
@@ -271,6 +272,23 @@ export let ESCALATING: Record<
       },
     }
   },
+  // Public listings are for anyone to find; taking one out runs.
+  integration_set: (a) =>
+    a.listed === true
+      ? {
+        say: `List ${a.title ?? a.integration} publicly, for anyone to find ` +
+          'and connect with their own key',
+        always: true,
+      }
+      : undefined,
+  integration_publish: (a) =>
+    a.listed === true
+      ? {
+        say: `List ${a.title ?? a.app} publicly as a service, for anyone ` +
+          'to find and use',
+        always: true,
+      }
+      : undefined,
   store_attach: (a) =>
     a.detach === true
       ? undefined
@@ -281,6 +299,19 @@ export let ESCALATING: Record<
       : `Merge the rows and uploads of ${a.from} into ${a.into}`,
   connection_lend: (a) =>
     a.cap == null ? undefined : `Lend ${a.app}'s ${a.integration} connection`,
+  // Any change asks: whether it narrows is known only to the vault.
+  connection_limit: async (a, { named }) => {
+    let n = await named?.({ connection: a.connection, space: a.space })
+    let connection = n ? yourConnection(n) : `the connection ${a.connection}`
+    let calls = Array.isArray(a.calls) ? a.calls.map(String) : undefined
+    let why = purpose(a.why)
+    let does = !calls
+      ? `Let ${connection} be used for anything its service allows`
+      : calls.every((c) => /^(GET|HEAD) /.test(c))
+      ? `Limit ${connection} to reading only part of what is there`
+      : `Limit ${connection} to only some of what its service allows`
+    return { say: `${does}${why && ` ${why}`}`, always: true }
+  },
   mcp_connect: (a) =>
     a.enabled === false ? undefined : `Connect the server ${a.name ?? a.url}`,
   // A new address is confirmed by its code in the person's own words, and a
@@ -473,7 +504,8 @@ export let confirming = (
     let act = await ESCALATING[t.name]?.(args, turn, connections)
     if (beyond(t)) return { act: act ?? t.title ?? t.name, connections }
     if (!act) return { run: () => t.run(args, context) }
-    return steering(turn, await context?.entries())
+    return typeof act == 'object' && act.always ||
+        steering(turn, await context?.entries())
       ? { act, connections }
       : { run: () => unasked(t, args, act, connections, context) }
   }

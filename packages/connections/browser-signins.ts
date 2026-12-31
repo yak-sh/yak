@@ -21,6 +21,8 @@ import {
   type ConnectionReads,
 } from './connection-reads.ts'
 import { pasted } from './form.ts'
+import { refusedFor } from './answers.ts'
+import { ANSWERED, REFUSED } from './identity.ts'
 import {
   holds,
   type Integration,
@@ -64,6 +66,14 @@ export type BrowserSignIns<E> = {
    * sign-in under a revision. Its new vault entry is verified before the row
    * is retired. */
   migrateBrowserSignIns: (env: E, space: string) => Promise<void>
+  /** Mark on a connection whether its website took the saved sign-in, as a
+   * call through it would (./answers.ts). */
+  browserTried: (
+    env: E,
+    connection: string,
+    took: boolean,
+    reason?: string,
+  ) => Promise<void>
   browserVault: (env: E) => BrowserVault
 }
 
@@ -283,6 +293,24 @@ export let browserSignIns = <E extends ConnectionEnv>(
       return await loginCredential(c, login.row)
     }
   }
+  let browserTried: BrowserSignIns<E>['browserTried'] = async (
+    env,
+    connection,
+    took,
+    reason,
+  ) => {
+    let [b] = await meta(env).query(
+      line`.entity.eid=${connection}&.connection&?${ANSWERED}&?${REFUSED}`,
+      { live: true },
+    )
+    if (!b) return
+    let marks = !took
+      ? refusedFor(b, reason ?? '')
+      : b[ANSWERED] && !b[REFUSED]
+      ? undefined
+      : { entity: { eid: connection }, [ANSWERED]: {}, [REFUSED]: null }
+    if (marks) await stamp(env, { entities: [marks] })
+  }
   let browserVault = (env: E): BrowserVault => ({
     read: (id) => fromVault(env, id),
     keep: (id, name, data, how) => keep(env, id, name, data, how),
@@ -294,6 +322,7 @@ export let browserSignIns = <E extends ConnectionEnv>(
     browserLogins,
     browserCredential,
     migrateBrowserSignIns,
+    browserTried,
     browserVault,
   }
 }

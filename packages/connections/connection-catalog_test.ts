@@ -179,11 +179,7 @@ test('the catalog offers what its broker lists, a search finds it, and Connect m
     let help = (
       connections: Awaited<ReturnType<typeof connectionsOf>>,
     ) => {
-      let fold = [...drawn(undefined, connections).querySelectorAll('details')]
-        .find((d) =>
-          d.querySelector('summary')?.textContent?.startsWith('How to get')
-        )!
-      return fold.querySelector('.More_Body')!
+      return drawn(undefined, connections).querySelector('.Connection_Steps')!
     }
     let link = (
       connections: Awaited<ReturnType<typeof connectionsOf>>,

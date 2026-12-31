@@ -791,6 +791,7 @@ let asked = async (
       {
         entity: { eid: standing.entity.eid },
         [CONNECTION]: { integration: name },
+        ...a.app ? {} : worn(a.why),
       },
       ...retold,
       ...a.app ? [linked(a.app, standing.entity.eid, u)] : [],
@@ -801,7 +802,7 @@ let asked = async (
     Object.entries(about).filter(([, v]) => v != null),
   )
   return [
-    made,
+    a.app ? made : { ...made, ...worn(a.why) },
     ...i ? retold : [{
       entity: { eid: integrationEid(name) },
       [INTEGRATION]: {

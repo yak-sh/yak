@@ -315,14 +315,13 @@ mark Nango lists under its name. Gmail keeps no SVG: its `image` is Nango's
 google-mail logo, which yaks.app fetches once and serves itself. For a custom
 integration, yaks.app looks for an icon at its `site` and keeps the bytes in its
 blob store. The integration's `image` holds their content address. The owner can
-supply an HTTPS image URL to either connection tool or upload a replacement
-under Advanced on the Connections page. `anthropic` is built: a pasted API key,
-sent to `api.anthropic.com` alone. `backblaze-b2` is built: a B2 key pair,
-`key_id` and `application_key`, sent to `api.backblazeb2.com` alone. It has no
-`check`, since B2 takes the pair as Basic and a check sends a bearer token;
-`authorize` in @yaks/backup/b2 tests one. `porkbun` is built: an API key and a
-secret key (`api_key`, `secret_key`), sent to `api.porkbun.com` alone in its
-`X-API-Key` and `X-Secret-API-Key` headers. Its `check` reads the account's
+supply an HTTPS image URL to either connection tool. `anthropic` is built: a
+pasted API key, sent to `api.anthropic.com` alone. `backblaze-b2` is built: a B2
+key pair, `key_id` and `application_key`, sent to `api.backblazeb2.com` alone.
+It has no `check`, since B2 takes the pair as Basic and a check sends a bearer
+token; `authorize` in @yaks/backup/b2 tests one. `porkbun` is built: an API key
+and a secret key (`api_key`, `secret_key`), sent to `api.porkbun.com` alone in
+its `X-API-Key` and `X-Secret-API-Key` headers. Its `check` reads the account's
 balance, which Porkbun refuses without a key, where its `/ping` answers anyone;
 `/ping` is its `userinfo`, which names the `account` a key opens. Its
 `key_request` lets the account's owner approve a key on Porkbun's site instead
@@ -1251,6 +1250,7 @@ let args = {
   owner: mint(),
   integration: 'texts',
   hosts: ['api.texts.example'],
+  why: { does: 'Sends your reminders as texts.' },
 }
 let call = { entity: { eid: mint() }, call: { args } }
 let asked = await runs().connection_need(call, host.graph)
@@ -1278,8 +1278,8 @@ its configured person. It needs a vault.
   address, and its return URL is pasted by hand. A sign-in under way is kept in
   memory, and a restart forgets it.
 - `POST /connections/page` reads the Connections page and does what is pressed
-  on it, for a page of the same host only. `POST /connections` takes an icon's
-  file, and `/connections/logo/*` draws each service's logo.
+  on it, for a page of the same host only. `/connections/logo/*` draws each
+  service's logo.
 - `POST /connections/hooks/<connection>` keeps a webhook as a `hook` in this
   graph, where @yaks/hook is composed too. An integration that names a
   `signature` has each request checked against the connection's key, and one
@@ -1699,11 +1699,12 @@ pass to what it mints. In code, `limitCalls(ctx, connection, calls)` sets a
 limit and `unlimitCalls(ctx, connection)` takes it off. Both are the owner's
 act, as `allowMinting` is: a host calls them only once it knows it is them.
 
-On yaks.app the owner writes the calls on the Connections page, one a line, as
-they paste a key or later under Advanced, where they can be changed or cleared.
-The page refuses them from an agent holding the owner's credential. Every app
-using the connection is bound again, so a `direct` one holds a sentinel while
-the limit stands.
+On yaks.app `connection_limit` sets the calls. Narrowing them runs at once.
+Allowing more, or taking the limit off, runs only from the space's Operator,
+which asks the owner to approve it first. The Connections page says in a
+sentence that a connection is limited and has no control for it. Every app using
+the connection is bound again, so a `direct` one holds a sentinel while the
+limit stands.
 
 ## Terminal sign-in
 

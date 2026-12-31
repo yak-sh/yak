@@ -49,7 +49,8 @@ export type SignIn =
   | 'signed-in'
   | 'challenge'
   | 'failed'
-  | { failed: string; next?: BrowserNext }
+  /** `refused` where the website said the credential itself is wrong */
+  | { failed: string; next?: BrowserNext; refused?: true }
 export type Frame = { jpeg: Uint8Array; width: number; height: number }
 
 export type Driver = {
@@ -124,6 +125,7 @@ export let browserRun = (
   driver: Driver,
   {
     credential,
+    tried,
     remember,
     report,
     time = system,
@@ -137,6 +139,8 @@ export let browserRun = (
     time?: Clock
     reconnect?: number
     resumed?: boolean
+    /** hears whether the website took the saved credential, or why not */
+    tried?: (took: boolean, reason?: string) => Promise<void>
     interrupted?: (error: unknown) => boolean
   },
 ): Run => {
@@ -289,6 +293,10 @@ export let browserRun = (
           async () => {
             await change('signing-in')
             let result = await driver.signIn(credential)
+            if (result == 'signed-in') await tried?.(true)
+            if (typeof result == 'object' && result.refused) {
+              await tried?.(false, result.failed)
+            }
             if (typeof result == 'object') {
               await failedClose()
               throw new BrowserActionError(result.failed, result.next)
@@ -315,6 +323,7 @@ export let browserRun = (
           async () => {
             await change('signing-in')
             let result = await driver.verify(code)
+            if (result == 'signed-in') await tried?.(true)
             if (typeof result == 'object') {
               await change('challenge')
               throw new BrowserActionError(result.failed, result.next)

@@ -415,8 +415,8 @@ grants one the space already has. What app builders read is the guide's
 - A machine linked to a space calls out the same way with no app between, at
   `/api/machine/fetch?url=…` (@yaks/serving/machine-link), its link's token in
   `x-yak-link`. The space's owner links it with `yak machine link <space>`,
-  which keeps the token in the machine's vault, and gives it each connection on
-  the Connections page or with `yak machine give`. Each request sent is a
+  which keeps the token in the machine's vault, and gives it each connection with
+`yak machine give`. Each request sent is a
   `sent{link, connection, method, url, status}` row in the directory. Deleting
   the link, or disconnecting the tunnel, stops it at its next request.
 - `direct: true` hands the worker the key itself, for a key it must sign with
@@ -523,10 +523,10 @@ can hand out another credential. Its owner limits it as they give it, `yak auth
 and the egress refuse every other method and path. The vault keeps the list, so
 no graph write widens it; the connection's `limited{calls}` is a copy to read.
 Query and body are not checked, so this does not narrow a GraphQL service
-(packages/connections/README.md, "Limits"). On yaks.app the owner writes the
-calls on the space's Connections page, as they paste the key or later under
-Advanced (@yaks/connections/connection-acts, `limit`). No tool sets them, since
-whoever sets the list can widen it: ask the owner, naming the calls. Trusted
+(packages/connections/README.md, "Limits"). On yaks.app `connection_limit` sets the
+calls: the space's Operator asks its owner to approve each change,
+and another assistant can only narrow the list. The Connections page only says the connection is
+limited. Trusted
 code that reads a key whole (`keysOf`, `credential`) is not held by a limit.
 
 ## Minting a Cloudflare token

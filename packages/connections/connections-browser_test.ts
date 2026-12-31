@@ -15,7 +15,6 @@ import {
   pageRow,
 } from './connections-page.ts'
 import { graph } from '../dashboard/page-graph_fixture_test.ts'
-import { SAVE_THROUGH, type SavingForm } from '@yaks/dashboard/page-parts'
 import {
   connections,
   connectionsViewOf,
@@ -142,16 +141,8 @@ let bound = (
   bindConnections(root, g, win, time.after, asks)
   let doc = root.ownerDocument
   let shownBody = () =>
-    root.querySelector('dialog .Modal_Body:not([hidden]) h2')?.textContent ??
+    root.querySelector('dialog > .Modal_Body:not([hidden]) h2')?.textContent ??
       null
-  // A press of the Save bar of the weather connection's key form.
-  let press = (fields: Record<string, string>) => {
-    let body = new FormData()
-    for (let [k, v] of Object.entries(fields)) body.set(k, v)
-    return root.querySelector<SavingForm>(
-      '[data-connection="c-weather"] form[data-save]:not([data-save-reset])',
-    )![SAVE_THROUGH]!(body)
-  }
   let click = (link: Element) =>
     link.dispatchEvent(
       Object.assign(
@@ -176,11 +167,43 @@ let bound = (
     win,
     entries,
     shownBody,
-    press,
     click,
     fromFrame,
     time,
   }
+}
+// `by` pressed as a browser sends it, its form out of sight where `hidden`:
+// linkedom's forms have no method and no FormData.
+let send = async (root: HTMLElement, by: Element, hidden = false) => {
+  let form = by.closest('form') ??
+    root.ownerDocument.getElementById(by.getAttribute('form')!)!
+  Object.assign(form, { method: 'post', checkVisibility: () => !hidden })
+  let native = globalThis.FormData
+  globalThis.FormData = class extends native {
+    constructor(form?: HTMLFormElement, by?: HTMLElement | null) {
+      super()
+      for (let field of form?.querySelectorAll('input[name]') ?? []) {
+        this.set(
+          field.getAttribute('name')!,
+          field.getAttribute('value') ?? '',
+        )
+      }
+      if (by?.getAttribute('name')) {
+        this.set(by.getAttribute('name')!, by.getAttribute('value')!)
+      }
+    }
+  } as typeof FormData
+  let submit = new (root.ownerDocument.defaultView!.Event)('submit', {
+    bubbles: true,
+    cancelable: true,
+  })
+  try {
+    form.dispatchEvent(Object.assign(submit, { submitter: by }))
+  } finally {
+    globalThis.FormData = native
+  }
+  await new Promise((done) => setTimeout(done))
+  return { form, prevented: submit.defaultPrevented }
 }
 let ok = (b: Bundle[]) =>
   Promise.resolve([actedRow(b[0].entity.eid, { say: 'Saved.' })])
@@ -190,7 +213,7 @@ test('a connection changed elsewhere is drawn again as its row moves', () => {
     c: connections({ list: [shown('weather', 'refused')] }),
   })
   let state = () => root.querySelector('.Card .State')?.textContent ?? null
-  equal(state(), 'Not Connected')
+  equal(state(), 'Needs a new API key')
   held('', connections())
   equal(state(), 'Connected')
 })
@@ -294,9 +317,9 @@ test('a press shows a body already drawn, as drawing the page opened on it would
   equal(markup(root), drawnOn(c, null))
 })
 
-test('an unavailable custom key form leaves the page usable', () => {
+test('an unavailable form leaves the page usable', () => {
   let { root, shownBody } = bound({
-    at: '#new%3Acustom',
+    at: '#new%3Amcp',
     c: connections({ on: false }),
   })
   equal(shownBody(), null)
@@ -318,45 +341,20 @@ test('a dialog keeps its very fields when it closes and opens again, so what is 
   )
 })
 
-let custom = () =>
-  connections({
-    list: [{ ...shown('weather'), about: {} }],
+test('an approval waiting for the person is answered on its connection, at the page’s address', async () => {
+  let request = { eid: 'r', say: 'Let Notes use weather?', names: 'c-weather' }
+  let { root, g } = bound({
+    at: '?enable=cal#weather',
+    c: connections({ list: [{ ...shown('weather'), requests: [request] }] }),
   })
-
-test('a press is written as an act at the page’s address, and says what the door said of it', async () => {
-  let { g, press } = bound({ at: '?enable=cal#weather', c: custom() })
-  let form = { do: 'about', connection: 'c-weather', tagline: 'A forecast' }
-  equal(await press(form), 'Saved.')
+  let body = root.querySelector('dialog > .Modal_Body:not([hidden])')!
+  equal(body.textContent!.includes(request.say), true)
+  await send(root, body.querySelector('button[value=approve]')!)
   equal(g.wrote.map((b) => b.map((one) => one.connectionAct)), [[{
     space: SPACE,
     page: '/manage/ada/connections?enable=cal',
-    form,
+    form: { connection: 'c-weather', request: 'r', do: 'approve' },
   }]])
-})
-
-test('a refusal is said where the press was made, and a sign-in goes to the service', async () => {
-  let refused = (b: Bundle[]) =>
-    Promise.reject(
-      new WriteRefused(b, {
-        error: 'arguments',
-        message: 'Enter the API key.',
-      } as never),
-    )
-  let no = bound({ c: custom(), at: '#weather', answer: refused })
-  equal(
-    await no.press({ do: 'about' }).catch((e) => e.message),
-    'Enter the API key.',
-  )
-  let away = bound({
-    c: custom(),
-    at: '#weather',
-    answer: (b) =>
-      Promise.resolve([
-        actedRow(b[0].entity.eid, { go: 'https://service.test/authorize' }),
-      ]),
-  })
-  await away.press({ do: 'signin' })
-  equal(away.went, ['https://service.test/authorize'])
 })
 
 test('a sign-in that leaves in a tab of its own opens it at the press, and a refusal closes it and is said beside the button', async () => {
@@ -392,31 +390,12 @@ test('a sign-in that leaves in a tab of its own opens it at the press, and a ref
       }),
     })
     let by = b.root.querySelector(
-      'dialog .Modal_Body:not([hidden]) button[name=do][value=signin]',
+      'dialog > .Modal_Body:not([hidden]) button[name=do][value=signin]',
     )!
-    let form = by.closest('form')!
-    equal(form.getAttribute('target'), '_blank')
-    Object.assign(form, { method: 'post' })
-    let native = globalThis.FormData
-    globalThis.FormData = class extends native {
-      constructor() {
-        super()
-        this.set('do', 'signin')
-      }
-    } as typeof FormData
-    let submit = new (b.root.ownerDocument.defaultView!.Event)('submit', {
-      bubbles: true,
-      cancelable: true,
-    })
-    try {
-      form.dispatchEvent(Object.assign(submit, { submitter: by }))
-    } finally {
-      globalThis.FormData = native
-    }
-    await new Promise((done) => setTimeout(done))
-    let said = form.closest('.Modal_Body')!
-      .querySelector('[data-error-text]')?.textContent ?? ''
-    return { tab, went: b.went, said, prevented: submit.defaultPrevented }
+    equal(by.closest('form')!.getAttribute('target'), '_blank')
+    let { form, prevented } = await send(b.root, by)
+    let said = form.querySelector('[data-error-text]')?.textContent ?? ''
+    return { tab, went: b.went, said, prevented }
   }
   let left = await connect(gone)
   equal(left.prevented, true)
@@ -439,46 +418,26 @@ test('a refusal of a press from a menu is said where the person is looking, and 
         message: 'Weather is still in use.',
       } as never),
     )
-  let c = connections({ list: [{ ...shown('weather'), keyed: false }] })
+  let c = connections({ list: [{ ...shown('weather'), mailable: true }] })
   type Bound = ReturnType<typeof bound>
-  // The menu sends the disconnect form, out of sight in its dialog's body, as
-  // a browser would: linkedom's forms have no method and no FormData.
-  let send = async ({ root }: Bound) => {
-    let item = root.querySelector('.Menu [role=menuitem][value=disconnect]')!
-    let form = root.ownerDocument.getElementById(item.getAttribute('form')!)!
-    Object.assign(form, { method: 'post', checkVisibility: () => false })
-    let native = globalThis.FormData
-    globalThis.FormData = class extends native {
-      constructor(form?: HTMLFormElement, by?: HTMLElement | null) {
-        super()
-        for (let field of form?.querySelectorAll('input[name]') ?? []) {
-          this.set(field.getAttribute('name')!, field.getAttribute('value')!)
-        }
-        if (by) this.set(by.getAttribute('name')!, by.getAttribute('value')!)
-      }
-    } as typeof FormData
-    let submit = new (root.ownerDocument.defaultView!.Event)('submit', {
-      bubbles: true,
-      cancelable: true,
-    })
-    try {
-      form.dispatchEvent(Object.assign(submit, { submitter: item }))
-    } finally {
-      globalThis.FormData = native
-    }
-    await new Promise((done) => setTimeout(done))
-  }
+  // The menu sends a form that is out of sight in its dialog's body.
+  let choose = ({ root }: Bound) =>
+    send(
+      root,
+      root.querySelector('.Menu [role=menuitem][value=mailbox]')!,
+      true,
+    )
   let said = (at: ParentNode | null) =>
     at?.querySelector('[data-connections-status] [data-error-text]')
       ?.textContent ?? null
   let head = (b: Bound) => said(b.root.querySelector('[data-connections]'))
   let dialog = (b: Bound) =>
-    said(b.root.querySelector('dialog .Modal_Body:not([hidden])'))
+    said(b.root.querySelector('dialog > .Modal_Body:not([hidden])'))
 
   // From a card's menu, the dialog closed: at the page's head, kept as the
   // page is drawn again, until it is dismissed.
   let card = bound({ c, answer: refused })
-  await send(card)
+  await choose(card)
   equal(head(card), 'Weather is still in use.')
   card.held('', { ...c })
   equal(head(card), 'Weather is still in use.')
@@ -488,7 +447,7 @@ test('a refusal of a press from a menu is said where the person is looking, and 
 
   // From the open dialog's ⋯: in the dialog, not behind it.
   let open = bound({ c, answer: refused, at: '#weather' })
-  await send(open)
+  await choose(open)
   equal([dialog(open), head(open)], ['Weather is still in use.', ''])
   open.held('', { ...c })
   equal(dialog(open), 'Weather is still in use.')
@@ -527,7 +486,7 @@ test('search narrows existing cards immediately and adds catalog matches when th
   equal(field().value, '')
 })
 
-test('MCP and unlisted API key cards open their own dialogs and preserve catalog search', () => {
+test('the MCP server card opens its own dialog and preserves catalog search', () => {
   let { click, root, shownBody, win } = bound({ at: '?q=crm', seeded: true })
   let dialog = root.querySelector('dialog')!
   equal(dialog.hasAttribute('open'), false)
@@ -540,17 +499,6 @@ test('MCP and unlisted API key cards open their own dialogs and preserve catalog
   click(root.querySelector('#find a[href$="#new%3Amcp"]')!)
   equal(shownBody(), 'Add an MCP server')
   equal(dialog.querySelector('[name=url]')?.hasAttribute('required'), true)
-  win.history.back()
-  equal(shownBody(), null)
-  click(root.querySelector('#find a[href$="#new%3Acustom"]')!)
-  equal(root.querySelector('dialog'), dialog)
-  equal(shownBody(), 'Add an API key')
-  equal(
-    dialog.querySelector(
-      '.Modal_Body:not([hidden]) form[data-save-reset] [name=key]',
-    )?.getAttribute('type'),
-    'password',
-  )
   click(dialog.querySelector('.Modal_Body:not([hidden]) [data-modal-close]')!)
   equal([shownBody(), win.location.search], [null, '?q=crm'])
 })
@@ -584,34 +532,34 @@ test('Trash follows the URL when opened, closed before the read answers, and reo
 
 test('a card opens the dialog on one entry of its own: Back closes it, and closing takes the entry back so Forward never reopens it', () => {
   let { click, root, shownBody, win, entries } = bound({
-    at: '?q=crm',
+    at: '?q=weather',
     seeded: true,
   })
   let card = () => root.querySelector('#find a[href$="#new%3Amcp"]')!
   let close = () =>
     click(
       root.querySelector(
-        'dialog .Modal_Body:not([hidden]) [data-modal-close]',
+        'dialog > .Modal_Body:not([hidden]) [data-modal-close]',
       )!,
     )
   click(card())
   equal([shownBody(), entries()], [
     'Add an MCP server',
-    ['?q=crm', '?q=crm#new%3Amcp'],
+    ['?q=weather', '?q=weather#new%3Amcp'],
   ])
-  click(root.querySelector('#find a[href$="#new%3Acustom"]')!)
+  click(root.querySelector('a[href$="#weather"]')!)
   equal([shownBody(), entries()], [
-    'Add an API key',
-    ['?q=crm', '?q=crm#new%3Acustom'],
+    'weather',
+    ['?q=weather', '?q=weather#weather'],
   ])
   close()
-  equal([shownBody(), entries()], [null, ['?q=crm']])
+  equal([shownBody(), entries()], [null, ['?q=weather']])
   win.history.forward()
-  equal([shownBody(), entries()], [null, ['?q=crm', '?q=crm']])
+  equal([shownBody(), entries()], [null, ['?q=weather', '?q=weather']])
   win.history.back()
   click(card())
   win.history.back()
-  equal([shownBody(), entries()], [null, ['?q=crm']])
+  equal([shownBody(), entries()], [null, ['?q=weather']])
 })
 
 test('a dialog opened by detail clears its URL and stays closed as the row moves', () => {
@@ -622,7 +570,7 @@ test('a dialog opened by detail clears its URL and stays closed as the row moves
   equal(b.shownBody(), 'Connect HubSpot')
   b.click(
     b.root.querySelector(
-      'dialog .Modal_Body:not([hidden]) [data-modal-close]',
+      'dialog > .Modal_Body:not([hidden]) [data-modal-close]',
     )!,
   )
   equal(b.shownBody(), null)
@@ -648,6 +596,7 @@ test('an MCP card opens the shared dialog, where tools can be loaded and closed'
         connection: 'c-slides',
         status: 'needed',
         enabled: true,
+        allow: ['find'],
         everyone: true,
         trashed: false,
         apps: [],
@@ -664,25 +613,16 @@ test('an MCP card opens the shared dialog, where tools can be loaded and closed'
   b.click(tile)
   equal(b.shownBody(), 'Slides')
   let body = () =>
-    b.root.querySelector('dialog[open] .Modal_Body:not([hidden])')!
+    b.root.querySelector('dialog[open] > .Modal_Body:not([hidden])')!
   let acted = (name: string) => body().querySelector(`button[value="${name}"]`)
-  for (
-    let name of [
-      'signin',
-      'mcp-mine',
-      'mcp-off',
-      'mcp-remove',
-      'mcp-name',
-      'mcp-client',
-    ]
-  ) {
+  for (let name of ['signin', 'mcp-mine', 'mcp-off']) {
     equal(!!acted(name), true)
   }
+  equal(!!body().querySelector('[role=dialog] [value=mcp-remove]'), true)
   equal(
     body().querySelector('[name=connection]')?.getAttribute('value'),
     'c-slides',
   )
-  equal(body().textContent?.includes('https://yaks.test/return'), true)
   b.click(body().querySelector('a[href*="mcp=slides"]')!)
   equal(b.asked.at(-1), connectionsPage(SPACE, 'mcp=slides'))
   equal(b.shownBody(), 'Slides')
@@ -704,10 +644,12 @@ test('an MCP card opens the shared dialog, where tools can be loaded and closed'
 
 test('closing a dialog takes back the entry its card pushed, so Back never reopens it', () => {
   let { click, root, shownBody, win } = bound({ at: '?q=crm', seeded: true })
-  click(root.querySelector('#find a[href$="#new%3Acustom"]')!)
-  equal(shownBody(), 'Add an API key')
+  click(root.querySelector('#find a[href$="#new%3Amcp"]')!)
+  equal(shownBody(), 'Add an MCP server')
   click(
-    root.querySelector('dialog .Modal_Body:not([hidden]) [data-modal-close]')!,
+    root.querySelector(
+      'dialog > .Modal_Body:not([hidden]) [data-modal-close]',
+    )!,
   )
   equal([shownBody(), win.location.search, win.location.hash], [
     null,

@@ -9,6 +9,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import {
+  call,
   CONNECTION,
   envOf,
   integrationEid,
@@ -18,7 +19,6 @@ import {
 import { edgeEid, link } from '@yaks/edge'
 import { type Comp, mint } from '@yaks/graph'
 import { comp } from './connection-reads.ts'
-import { page } from './connections_fixture_test.ts'
 import {
   connectionNamed,
   ctxOf,
@@ -44,7 +44,10 @@ let modeFixture = async () => {
   ])
   let as = (person: string, name: string, args: Record<string, unknown>) =>
     run(s, person, name, { app: app.slug, ...args })
-  await as(s.person, 'connection_need', { integration: 'TEST_KEY' })
+  await as(s.person, 'connection_need', {
+    integration: 'TEST_KEY',
+    why: { does: 'Shows the forecast.' },
+  })
   let [connection] = await s.at.query('.connection.integration=TEST_KEY')
   await s.post({
     do: 'key',
@@ -83,21 +86,21 @@ test('an app handed the key itself gets a sentinel while the connection is limit
     integration: 'Weather',
     hosts: ['api.weather.test'],
     direct: true,
+    why: { does: 'Shows the forecast.' },
   })
   let one = (await s.shown()).list.find((c) => c.integration == 'Weather')!
   await s.post({ do: 'key', connection: one.eid, key: 'weather-key' })
   let read = async () => (await envOf(ctxOf(s.p.env), s.app.eid)).WEATHER
   assertEquals(await read(), 'weather-key')
-  await s.post({
-    do: 'limit',
+  await s.run(s.person, 'connection_limit', {
     connection: one.eid,
-    calls: `GET ${WEATHER}/days`,
+    calls: [`GET ${WEATHER}/days`],
   })
   let limited = await read()
   assert(limited && limited != 'weather-key')
 })
 
-test('the owner can attach a connected space key to a live app from the page', async () => {
+test('an app given a connected space key reads it by the name it asked for', async () => {
   let s = await setup()
   let key = 'private-weather-key'
   await s.post({
@@ -118,24 +121,10 @@ test('the owner can attach a connected space key to a live app from the page', a
   )
   let before = await s.shown()
   let connected = before.list.find((c) => c.held)!
-  assertEquals(connected.available, [{ app: app.eid, title: 'Notes' }])
-  let drawn = page(undefined, { ...before, open: connected.eid }).innerHTML
-  assertStringIncludes(drawn, 'Grant app access')
-  assertStringIncludes(
-    drawn,
-    'Only app members can use this connection by default.',
-  )
-  assertEquals(
-    await s.post({
-      do: 'attach',
-      connection: connected.eid,
-      app: app.eid,
-    }),
-    {
-      say: 'Notes can now use Weather.',
-      no: false,
-    },
-  )
+  await run(s, s.person, 'connection_attach', {
+    app: 'notes',
+    connection: connected.eid,
+  })
   let after = await s.shown()
   assertEquals(after.list.length, 1)
   assertEquals(
@@ -147,7 +136,7 @@ test('the owner can attach a connected space key to a live app from the page', a
   assert(!(await s.dump()).includes(key))
 })
 
-test('the Connections page attaches a key under its default binding', async () => {
+test('an app given a key it never asked for reads it by its default binding', async () => {
   let s = await setup()
   await s.post({
     do: 'add',
@@ -157,19 +146,10 @@ test('the Connections page attaches a key under its default binding', async () =
   })
   let app = await liveApp(s)
   let [esv] = (await s.shown()).list
-  let html = page(undefined, { ...await s.shown(), open: esv.eid }).innerHTML
-  assert(!html.includes('name="binding"'))
-  assertEquals(
-    await s.post({
-      do: 'attach',
-      connection: esv.eid,
-      app: app.eid,
-    }),
-    {
-      say: 'Notes can now use ESV API.',
-      no: false,
-    },
-  )
+  await run(s, s.person, 'connection_attach', {
+    app: 'notes',
+    connection: esv.eid,
+  })
   assertEquals(Object.keys(await envOf(ctxOf(s.p.env), app.eid)), ['ESV_API'])
 })
 
@@ -341,3 +321,69 @@ for (let prefix of ['', 'app_']) {
     assertEquals((await ctxOf(s.p.env).graph.read('.connection')).length, 1)
   })
 }
+
+test('a call no person approved gives an app no connection, and may still close or rename its link', async () => {
+  let s = await setup()
+  await s.post({
+    do: 'add',
+    integration: 'Weather',
+    hosts: 'api.weather.test',
+    key: 'private-key',
+  })
+  let app = await liveApp(s)
+  let connection = (await s.shown()).list[0].eid
+  let attach = (more: Comp, approved = false) =>
+    run(
+      s,
+      s.person,
+      'connection_attach',
+      { app: 'notes', connection, ...more },
+      approved,
+    )
+  let waits = (more: Comp) => assertRejects(() => attach(more), Error, 'yes')
+  await waits({})
+  assertEquals(await envOf(ctxOf(s.p.env), app.eid), {})
+  await attach({}, true)
+  await waits({ anyone: true })
+  await attach({ binding: 'SKY' })
+  await attach({ anyone: false })
+  assertEquals(Object.keys(await envOf(ctxOf(s.p.env), app.eid)), ['SKY'])
+})
+
+test('a limit is narrowed at once, and widened only once its owner approved', async () => {
+  let s = await setup()
+  await s.post({
+    do: 'add',
+    integration: 'Weather',
+    hosts: 'api.weather.test',
+    key: 'private-key',
+  })
+  let connection = (await s.shown()).list[0].eid
+  let limit = (calls: string[] | null, approved = false, person = s.person) =>
+    run(s, person, 'connection_limit', { connection, calls }, approved)
+  let ask = (path: string) =>
+    call(
+      { ...ctxOf(s.p.env), fetch: () => Promise.resolve(new Response('ok')) },
+      connection,
+      new Request(WEATHER + path),
+    )
+  let [days, keys] = [`GET ${WEATHER}/days/{day}`, `GET ${WEATHER}/keys`]
+  await assertRejects(() => limit(['GET https://evil.test/x']), Error, 'host')
+  await limit([days, keys])
+  await limit([days])
+  assertEquals((await s.shown()).list[0].calls, [days])
+  await ask('/days/1')
+  await assertRejects(() => ask('/keys'), Error, 'limited')
+  await assertRejects(() => limit([keys]), Error, 'yes')
+  await assertRejects(() => limit(null), Error, 'yes')
+  await assertRejects(() => limit([days], true, mint()), Error, 'owner')
+  // Nor does a write of the person's own through the directory.
+  await s.at.apply([{ entity: { eid: connection }, limited: null }], {
+    'x-yak-person': s.person,
+    'x-yak-role': 'owner',
+  }).catch(() => {})
+  await assertRejects(() => ask('/keys'), Error, 'limited')
+  await limit(null, true)
+  assertEquals((await s.shown()).list[0].calls, undefined)
+  await ask('/keys')
+})

@@ -138,8 +138,6 @@ export type ServedPage = {
   rows: (origin: string, ask: string) => Promise<Bundle[]>
   /** a press on the page → what came of it */
   act: (origin: string, act: Act) => Promise<Acted>
-  /** a press sent as a form of its own, an icon's file among its fields */
-  sent: (origin: string, form: FormData) => Promise<Response>
   /** the return from a service's sign-in, or null for one not begun here */
   returned: (request: Request) => Promise<boolean | null>
   logo: (path: string) => Promise<Response | null>
@@ -383,12 +381,6 @@ export let servedPage = (
       return said instanceof Response
         ? { go: said.headers.get('location') ?? `${origin}${PAGE}` }
         : { say: said.say, ...said.no ? { no: true } : {} }
-    },
-    sent: async (origin, form) => {
-      let said = await press(origin, PAGE, form)
-      return said instanceof Response
-        ? said
-        : Response.json(said, { status: said.no ? 422 : 200 })
     },
     returned: async (request) => {
       let { search, searchParams } = new URL(request.url)

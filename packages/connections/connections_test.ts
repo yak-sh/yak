@@ -1695,6 +1695,7 @@ test(
         owner: 'space',
         integration: 'weather',
         hosts: ['h'],
+        why: { does: 'Shows the forecast.' },
       }),
       g,
     )
@@ -1722,6 +1723,7 @@ test(
           integration: 'website',
           hosts: ['website.example'],
           fields,
+          why: { does: 'Reads your saved records.' },
         }),
         g,
       ),

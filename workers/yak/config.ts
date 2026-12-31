@@ -538,6 +538,7 @@ export let connector: Config = {
       words: [
         'connection_attach',
         'connection_lend',
+        'connection_limit',
         'secret_set',
         'secret_list',
         'secret_remove',

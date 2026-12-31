@@ -1,20 +1,13 @@
 // What a press on Connections saves, refuses and says.
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
-import {
-  assert,
-  assertEquals,
-  assertRejects,
-  assertStringIncludes,
-} from '@std/assert'
-import { call, integrationEid, registration } from '@yaks/connections'
+import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { integrationEid, registration } from '@yaks/connections'
 
 import { type Said } from '@yaks/connections/connection-acts'
 
 import { KERNEL } from '@yaks/store/meta'
-import { connecting, ctxOf, setup } from './desk_fixture_test.ts'
-
-let WEATHER = 'https://api.weather.test'
+import { setup } from './desk_fixture_test.ts'
 
 test('a free space connects three services, refuses a fourth and keeps more it held before', async () => {
   let s = await setup()
@@ -145,88 +138,5 @@ test('a connection elsewhere is not this page to change', async () => {
       say: 'The requested connection is no longer available in the space.',
       no: true,
     },
-  )
-})
-
-test('a key added with its calls is limited to them, and its owner changes them and takes them off', async () => {
-  let s = await setup()
-  let add = (calls: string) =>
-    s.post({
-      do: 'add',
-      integration: 'Weather',
-      hosts: 'api.weather.test',
-      key: 'k',
-      calls,
-    })
-  // A call elsewhere is refused before anything is kept.
-  assertEquals(((await add('GET https://evil.test/x')) as Said).no, true)
-  assertEquals((await s.shown()).list, [])
-  assertEquals(
-    ((await add(`get ${WEATHER}/days/{day}\n\n`)) as Said).no,
-    false,
-  )
-  let [one] = (await s.shown()).list
-  assertEquals(one.calls, [`GET ${WEATHER}/days/{day}`])
-  let sent: string[] = []
-  let c = {
-    ...ctxOf(s.p.env),
-    fetch: (r: Request | URL | string) => {
-      sent.push(new URL(new Request(r).url).pathname)
-      return Promise.resolve(new Response('ok'))
-    },
-  }
-  let ask = (path: string) => call(c, one.eid, new Request(WEATHER + path))
-  let limit = (calls: string) =>
-    s.post({ do: 'limit', connection: one.eid, calls })
-  await ask('/days/1')
-  await assertRejects(() => ask('/keys'), Error, 'limited')
-  assertEquals(((await limit(`GET ${WEATHER}/keys`)) as Said).no, false)
-  await ask('/keys')
-  await assertRejects(() => ask('/days/1'), Error, 'limited')
-  assertEquals(((await limit('')) as Said).no, false)
-  assertEquals((await s.shown()).list[0].calls, undefined)
-  await ask('/days/1')
-  assertEquals(sent, ['/days/1', '/keys', '/days/1'])
-})
-
-test('only the owner at their own browser changes a limit', async () => {
-  let s = await setup()
-  await s.post({
-    do: 'add',
-    integration: 'Weather',
-    hosts: 'api.weather.test',
-    key: 'k',
-    calls: `GET ${WEATHER}/days`,
-  })
-  let [one] = (await s.shown()).list
-  for (
-    let who of [
-      { role: 'editor' as const },
-      { role: 'owner' as const, agent: 'Claude' },
-      { role: 'owner' as const, render: true as const },
-    ]
-  ) {
-    let form = new FormData()
-    form.set('do', 'limit')
-    form.set('connection', one.eid)
-    form.set('calls', '')
-    let said = await connecting(
-      new Request('https://yaks.app/manage/connections?space=ada'),
-      s.p.env,
-      s.space,
-      { person: s.person, ...who },
-      form,
-    )
-    assertEquals((said as Said).no, true)
-  }
-  // Nor does a write of the person's own through the directory.
-  await s.at.apply([{ entity: { eid: one.eid }, limited: null }], {
-    'x-yak-person': s.person,
-    'x-yak-role': 'owner',
-  }).catch(() => {})
-  await assertRejects(
-    () => call(ctxOf(s.p.env), one.eid, new Request(`${WEATHER}/keys`)),
-    Error,
-    'limited',
   )
 })

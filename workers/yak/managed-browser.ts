@@ -28,6 +28,7 @@ export let {
   browserLogin,
   browserLogins,
   browserCredential,
+  browserTried,
   browserVault,
   migrateBrowserSignIns,
 } = browserSignIns<Env>({
@@ -37,11 +38,14 @@ export let {
   erasures: (env) => erasuresOf(env, dirOf(env)),
 })
 
-export let { browserObject, managedDoor, pilotDoor } = managedHost<Env>({
+export let { browserObject, managedDoor, pilotDoor, trySignIn } = managedHost<
+  Env
+>({
   directory: dirOf,
   machines: spaceMachines,
   login: browserLogin,
   credential: browserCredential,
+  tried: browserTried,
   vault: browserVault,
   keeps: vaulted,
   stands: async (env, via, person, id) =>

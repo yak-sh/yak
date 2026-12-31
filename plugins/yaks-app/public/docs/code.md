@@ -854,21 +854,19 @@ That machine can also call outside services through the space's connections
 without holding a key. On the machine, an owner of the space runs
 `yak machine link <space>`, which keeps the link's token in that machine's vault
 as `YAK_LINK` without showing it. The owner then lets the machine use a
-connection from the space's Connections page, under Grant access, or with
-`yak machine give <connection>`; the page's Remove button or
-`yak machine take <connection>` withdraws it. `yak machine show` lists what the
-machine may use. These commands come with the `@yaks/tunnel` plugin in the
-machine's `yak.json`. The machine sends the token as `x-yak-link`:
-`GET /api/machine` answers a sentinel for each connection by name, and a request
-to `/api/machine/fetch?url=<address>` goes on to that address with the key in
-the sentinel's place, under the same rules as `./api/fetch`. A redirect's
-address comes back as `x-yak-location`. `GET /api/machine/export` answers the
-space's export, a copy of its keys that only the owners' recovery keys open; the
-plugin fetches it once a day and keeps it as `vault.age` beside the machine's
-database. `yak machine unlink`, or disconnecting the tunnel, stops the machine
-at its next request. On a paid plan the same token lets the machine's `yak` run
-its agents in the space's sandboxes
-([Sandbox](https://yaks.app/docs/sandbox.md)).
+connection with `yak machine give <connection>`, and withdraws it with
+`yak machine take <connection>`. `yak machine show` lists what the machine may
+use. These commands come with the `@yaks/tunnel` plugin in the machine's
+`yak.json`. The machine sends the token as `x-yak-link`: `GET /api/machine`
+answers a sentinel for each connection by name, and a request to
+`/api/machine/fetch?url=<address>` goes on to that address with the key in the
+sentinel's place, under the same rules as `./api/fetch`. A redirect's address
+comes back as `x-yak-location`. `GET /api/machine/export` answers the space's
+export, a copy of its keys that only the owners' recovery keys open; the plugin
+fetches it once a day and keeps it as `vault.age` beside the machine's database.
+`yak machine unlink`, or disconnecting the tunnel, stops the machine at its next
+request. On a paid plan the same token lets the machine's `yak` run its agents
+in the space's sandboxes ([Sandbox](https://yaks.app/docs/sandbox.md)).
 
 `ai` gives the worker the AI models the space may spend on:
 `"ai": { "binding": "AI" }` gives the worker `env.AI`, and
@@ -965,29 +963,29 @@ connect it and with which account, by name where you know it; and `skipped`,
 what happens if nobody does. What access a sign-in asks for is added by
 yaks.app, read off the scopes requested, so ask only for scopes the app uses.
 
-The person can also do all of it on that page without you: **Add a key** with
-the service's name and the hosts it may be sent to, then, under the connection,
-choose the app and the binding name its code reads, and click **Attach to app**.
-Use this when `store_connection_need` is not among your tools: tell the person
-the binding name the code reads and the hosts, and they do the rest. A
-connection the space already has is attached the same way, or with
-`connection_attach`. Attaching gives the app a sentinel. The integration's
-visitor policy determines who can use the shared connection. Account
-integrations such as Facebook and Gmail are available only to app members. Most
-API keys start with visitor access off. Some public-data integrations, including
-maps and weather, start with it on. An owner can change visitor access where the
-integration permits it, under **Advanced** in the connection dialog. Use a
-per-person connection when each person needs their own account.
+Asking for an app is also what gives it access: once the person connects, that
+app can use the connection. An app is given a connection the space already has
+with `connection_attach`. The space's Operator asks the person to approve it
+first, in their Updates and on the connection itself, so say in `why` what the
+app needs it for. The page has no control for giving an app access. Attaching
+gives the app a sentinel. The integration's visitor policy determines who can
+use the shared connection. Account integrations such as Facebook and Gmail are
+available only to app members. Most API keys start with visitor access off. Some
+public-data integrations, including maps and weather, start with it on. Visitor
+access is changed with `connection_attach` and `anyone`, where the integration
+permits it. Use a per-person connection when each person needs their own
+account.
 
-An owner can limit a connection to some calls on the connections page, as they
-paste the key or later under **Advanced**: one call per line, a method and an
+`connection_limit` limits a connection to some calls, each a method and an
 address such as `GET https://api.example.com/items/{id}`, with braces around a
 path segment that varies. Every other call through it is refused, for each app
 using it. The query and body are not checked. While a limit stands, a `direct`
 connection hands the app a sentinel instead of the key, so a worker that signs
-with the key stops working. Only the owner sets a limit, on that page; no tool
-does. If a call is refused as outside the limit, tell the owner which method and
-address the app needs.
+with the key stops working. The space's Operator asks the owner to approve each
+change first. Another assistant can narrow a limit at once, and is refused a
+change that allows more, `calls: null` included. The connections page says in a
+sentence that a connection is limited. If a call is refused as outside the
+limit, ask to add the method and address the app needs.
 
 An owner can keep a copy of the space's saved credentials outside yaks.app:
 **Recovery keys** on the connections page makes a key in their browser, shown
@@ -1074,11 +1072,11 @@ connection it uses: anything else bounces.
 [yaks.app/integrations](/integrations) lists every integration built into
 yaks.app, and every one a space created and listed, each with instructions for
 getting its key and a button that adds it to one of the reader's own spaces.
-`integration_list` searches it, signed in or not. An owner of the space that
-created an integration lists it with `integration_set(listed: true)` or from its
-card on the connections page, and removes it with `listed: false`. Anyone who
-adds it connects their own key; the integration carries no credential, only its
-instructions and its hosts.
+`integration_list` searches it, signed in or not. The Operator of the space that
+created an integration lists it with `integration_set(listed: true)` once an
+owner approves, and removes it with `listed: false`. Anyone who adds it connects
+their own key; the integration carries no credential, only its instructions and
+its hosts.
 
 ### Using a key from a page
 
@@ -1113,16 +1111,17 @@ the person where they will see it, and how to fix it:
     if (!env.ESV) {
       document.querySelector('#status').textContent =
         'The ESV key is not connected to this app yet: add it at ' +
-        'yaks.app/manage/connections and attach it to this app as ESV.'
+        'yaks.app/manage/connections.'
     }
 
 Only someone with a role on the app may make calls through its connection. For a
-page that serves everybody (a public page showing the weather), the person must
-open the connection to anyone, on the connections page; until then a signed-out
-visitor's call returns `403` from yaks.app, with a message saying so. The
-connections page shows how many calls each app made through a connection this
-month, and when a connection has a monthly cap, a call over it also returns
-`403`, saying whose limit it is and where to connect their own key.
+page that serves everybody (a public page showing the weather), the connection
+must be opened to anyone, with `connection_attach` and `anyone: true`, which its
+owner approves; until then a signed-out visitor's call returns `403` from
+yaks.app, with a message saying so. `store_connection_list` says how many calls
+each app made through a connection this month, and when a connection has a
+monthly cap, a call over it also returns `403`, saying whose limit it is and
+where to connect their own key.
 
 The same connection is also a source of tools for the app's code,
 `connection:<connection>`, whose `request` command sends the key as a bearer

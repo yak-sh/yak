@@ -314,6 +314,7 @@ test('four OpenAI project keys can be requested and pasted separately, each over
         integration: 'openai-api',
         binding,
         separate: true,
+        why: { does: 'Runs the platform.' },
       },
     )
     let connection = made.find((b) => b.connection)!
@@ -401,6 +402,7 @@ test('platform credential import fills existing requests and serves all four key
         integration: 'openai-api',
         binding,
         separate: true,
+        why: { does: 'Runs the platform.' },
       },
     )
     let connection = made.find((b) => b.connection)!.entity.eid

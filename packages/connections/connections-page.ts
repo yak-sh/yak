@@ -89,6 +89,18 @@ export type About = {
   secret_label?: string
 }
 
+/** Who asked for something, as the person knows them, and when. */
+export type Asked = { by: string; at: string }
+
+/** An approval waiting on the person for a connection: what it would do, as
+ * its Update says it. */
+export type Request = {
+  eid: string
+  say: string
+  /** the connection's eid, or the name of its integration */
+  names: string
+}
+
 /** One app calling out through a connection, as the page shows it. */
 export type Using = {
   /** the app's eid */
@@ -107,6 +119,7 @@ export type Using = {
   each: boolean
   /** why it asks, in the asker's words */
   why?: Why
+  asked?: Asked
   /** the calls it made through it this month (@yaks/egress `calls`) */
   calls: number
   /** the most calls a month it may make, or null for no limit */
@@ -160,6 +173,10 @@ export type Shown = {
   /** the scopes its integration now asks for that it lacks: signing in again
    * would give it them */
   lacking: string[]
+  /** who asked for it for no app, and why */
+  asked?: Asked & { why?: Why }
+  /** the approvals about it that wait on the person */
+  requests?: Request[]
   /** the apps that call out through it */
   apps: Using[]
   /** the space's linked machine sends through it (@yaks/serving/machine-link), reading
@@ -290,6 +307,7 @@ export type Section =
   | 'borrowed connections'
   | 'saved credentials in the trash'
   | 'app updates'
+  | 'the approvals waiting for you'
   | 'recovery keys'
 
 /** Optional reads fail independently. A failed section has no data to draw
@@ -583,5 +601,11 @@ export let serverOf = (
   c.mcp?.servers.find((s) =>
     s.connection == one.eid || mcpKey(s) == one.integration
   )
+// A key an app keeps for itself (`secret_set`), sent to no service: the app's
+// code reads it, and nobody has anything to do with it here.
+let internal = (one: Shown) =>
+  one.held && one.face.theirs && !one.hosts.length && !!one.apps.length &&
+  one.apps.every((a) => a.direct)
+
 export let integrationsOf = (c: Connections): Shown[] =>
-  c.list.filter((one) => !serverOf(c, one))
+  c.list.filter((one) => !serverOf(c, one) && !internal(one))

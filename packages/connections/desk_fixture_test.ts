@@ -112,7 +112,7 @@ let meta = (env: any) => env.at as Meta
 let directory = (env: any) => directoryRows(env.rows) as unknown as Directory
 
 let reads = connectionReads<any>({ meta, directory })
-export let { ctxOf, connectionNamed, outsiders, spaceKeeps } = reads
+export let { ctxOf, connectionNamed, outsiders, ownersOf, spaceKeeps } = reads
 let letters = platformLetters<any>({
   reply: () => 'hello@yaks.app',
   apply: (env, sent) => env.at.apply(sent),
@@ -278,7 +278,7 @@ export type Desk = Awaited<ReturnType<typeof setup>>
 
 // What a host lends `person`'s tools: an app of the space they call, and a
 // store's own tools run as them.
-let reachOf = (s: Desk, person: string): Reach => {
+let reachOf = (s: Desk, person: string, approved: boolean): Reach => {
   let { env } = s.p
   let space = { eid: s.space.eid, slug: s.space.slug }
   let as = async () => ({
@@ -286,6 +286,10 @@ let reachOf = (s: Desk, person: string): Reach => {
     role: await s.dir.role(s.space, person),
   })
   return {
+    space: async () => {
+      let who = await as()
+      return { space, who, acting: ctxOf(env, who) }
+    },
     app: async (args: Comp) => {
       let app = await s.dir.app(s.space, String(args.app))
       let who = await as()
@@ -305,6 +309,8 @@ let reachOf = (s: Desk, person: string): Reach => {
     connections: {
       ctx: ctxOf(env),
       keeps: true,
+      approved,
+      owners: ownersOf(env),
       page: () => 'https://yaks.app/manage/ada/connections',
       each: () => 'https://ada.yaks.app/notes/api/connections',
     },
@@ -312,14 +318,16 @@ let reachOf = (s: Desk, person: string): Reach => {
   } as unknown as Reach
 }
 
-/** Run one of the connection tools as `person`, and answer its words. */
+/** Run one of the connection tools as `person`, and answer its words: as the
+ * space's Operator, whose person approved it, unless `approved` is false. */
 export let run = async (
   s: Desk,
   person: string,
   name: string,
   args: Comp,
+  approved = true,
 ): Promise<string> => {
-  let reach = reachOf(s, person)
+  let reach = reachOf(s, person, approved)
   let tools = { ...linkRuns(reach), ...listedRuns(null, { reach }) }
   let call = {
     entity: { eid: mint() },

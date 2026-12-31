@@ -165,7 +165,7 @@ type ApprovalTurn = {
   ) => Promise<string[] | null>
   named?: (
     args: Record<string, unknown>,
-  ) => Promise<{ app: string; service: string; account?: string }>
+  ) => Promise<{ app?: string; service: string; account?: string }>
   connections?: (
     args: Record<string, unknown>,
     tool: 'member_add' | 'app_set' | 'app_update',

@@ -73,6 +73,7 @@ await tools.run('app_new', { slug: 'videos', title: 'Videos' })
 await tools.run('connection_need', {
   app: 'videos',
   integration: integration.name,
+  why: { does: 'Lists your videos.' },
 })
 let connections = await tools.run('connection_list', {})
 let page = await connectionsOf(env, space, person)
@@ -141,7 +142,11 @@ test('store_connection_need reuses an owner ask and links the named app with the
     { name: 'username', label: 'Username', shown: true },
     { name: 'password', label: 'Password' },
   ]
-  await tools.run('store_connection_need', { integration, fields })
+  await tools.run('store_connection_need', {
+    integration,
+    fields,
+    why: { does: 'Lists your videos.' },
+  })
   let matching = async () =>
     (await connectionsOf(env, space, person)).list
       .filter((c) => c.integration == integration)
@@ -167,7 +172,7 @@ test('asking for a built integration uses its catalog entry even with custom met
   let read = ctxOf(env).graph.read
   let before = await known(read, integration)
   assertEquals(before?.built, true)
-  let args = { integration, app: 'videos' }
+  let args = { integration, app: 'videos', why: { does: 'Lists your videos.' } }
   await tools.run('store_connection_need', args)
   let matching = async () =>
     (await connectionsOf(env, space, person)).list

@@ -721,6 +721,7 @@ export let runtime = <
     'store_attach',
     'store_merge',
     'connection_lend',
+    'connection_limit',
     'connection_need',
     'connection_list',
     'service_connect',

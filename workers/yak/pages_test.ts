@@ -70,17 +70,6 @@ let drawn = {
   line: 'Your calendar. cal.test',
   site: 'https://cal.test/',
 }
-// How a card says to get its service's key: whether it stands open, and what
-// it says.
-let how = (card: Element) => {
-  let fold = [...card.querySelectorAll('details.More')].find((d) =>
-    d.querySelector('summary')?.textContent?.startsWith('How to get')
-  )
-  return fold && {
-    open: fold.hasAttribute('open'),
-    says: fold.querySelector('.More_Body')!.innerHTML,
-  }
-}
 let page: DeskPage = { space: 'ada', apps: [] }
 
 let staged = async (response: Response, contains: string[]) => {
@@ -258,7 +247,7 @@ test('connections: the space’s ask of each person offers nothing to connect, a
   assertEquals(ask.querySelector('[value="disconnect"]'), null)
   let own = await card(true)
   assert(own.querySelector('[name="key"]'))
-  assertEquals(pressed(own, 'disconnect'), 'Remove')
+  assertEquals(confirms(own), 'Remove')
   assertEquals(own.textContent!.includes('env.WEATHER'), false)
   assertEquals(own.textContent!.includes('calls this month'), false)
   assertEquals(own.querySelector('button[value="open"]'), null)
@@ -322,10 +311,9 @@ test('connections: first a grid of cards, theirs on their own space and then the
   )
   let groups = [...document.querySelectorAll('.Group')]
   assertEquals(groups.map((g) => g.textContent), [
-    'Requested by agents',
-    'Finish connecting',
+    'Waiting for you',
     'Yours',
-    'Connected for ada.yaks.fyi',
+    'Connected',
     'Other connections',
   ])
   // Each group's cards, and the one link each card's button follows.
@@ -335,16 +323,14 @@ test('connections: first a grid of cards, theirs on their own space and then the
       c.getAttribute('href'),
     ])
   assertEquals(under(groups[0]), [
+    ['Fax', '/manage/ada/connections#Fax'],
     ['Maps', '/manage/ada/connections#Maps'],
-  ])
-  assertEquals(under(groups[1]), [
     ['Discord', '/manage/ada/connections#Discord'],
   ])
-  assertEquals(under(groups[2]), [
+  assertEquals(under(groups[1]), [
     ['Mail', '/manage/ada/connections#Mail'],
   ])
-  assertEquals(under(groups[3]), [
-    ['Fax', '/manage/ada/connections#Fax'],
+  assertEquals(under(groups[2]), [
     ['Weather', '/manage/ada/connections#Weather'],
   ])
   assertEquals(document.querySelector('[data-found] .Card'), null)
@@ -365,8 +351,7 @@ test('connections: first a grid of cards, theirs on their own space and then the
   assertEquals(
     [...other.querySelectorAll('.Group')].map((g) => g.textContent),
     [
-      'Requested by agents',
-      'Finish connecting',
+      'Waiting for you',
       'Connected',
       'Other connections',
     ],
@@ -375,7 +360,6 @@ test('connections: first a grid of cards, theirs on their own space and then the
   // connected for, and every form there posts to the page it is on.
   let opened = parseHTML(await drawn(undefined, true, 'Weather')).document
   let top = opened.querySelector('#connect')!
-  assertStringIncludes(top.textContent!, 'Connected for apps in ada.')
   assert(top.querySelector('[data-connection="Weather"]'))
   assert(top.querySelector('.Card_Mark.Logo_Mark-none'))
   let actions = [...opened.querySelectorAll('form')].filter((f) =>
@@ -455,84 +439,50 @@ let listing = (
   }, env).text()
 
 // The page as a document, its service connected, and listed or not.
-let listed = async (listed = false) =>
-  parseHTML(await listing('held', listed)).document
 // What the button a form sends with `value` says.
 let pressed = (root: ParentNode, value: string) =>
   root.querySelector(`button[value="${value}"]`)?.textContent
+
+// What the dialog that asks before a connection is ended says to press.
+let confirms = (root: ParentNode) =>
+  root.querySelector('input[name="do"][value="disconnect"]')?.closest('form')
+    ?.querySelector('button[type="submit"]')?.textContent
 
 let fold = (within: ParentNode, title: string) =>
   [...within.querySelectorAll('details')].find((d) =>
     d.firstElementChild?.textContent == title
   )!
 
-test('connections: the key instructions and fields are visible before app access', async () => {
+test('connections: a wanted key shows its instructions and its box, and a kept one folds them', async () => {
   let card = async (held: Held) =>
     parseHTML(await listing(held)).document
       .querySelector('[data-connection="w"]')!
   let needed = await card('unheld')
-  let fields = fold(needed, 'Enter your API key')
-  assert(fields.hasAttribute('open'))
+  let key = needed.querySelector('[name=key]')!
+  assertEquals(key.getAttribute('type'), 'password')
+  assertEquals(key.closest('details'), null)
   assertEquals(
-    fields.querySelector('[name=key]')?.getAttribute('type'),
-    'password',
-  )
-  assertEquals(
-    fields.querySelector('form')?.lastElementChild?.getAttribute(
-      'data-save-label',
-    ),
+    key.closest('form')!.lastElementChild?.getAttribute('data-save-label'),
     'Save',
   )
-  let advanced = fold(needed, 'Advanced')
-  assert(!advanced.hasAttribute('open'))
-  assertEquals(how(needed), { open: true, says: HOW })
-  assertEquals(how(advanced), undefined)
-  assertEquals(advanced.textContent!.includes('api.weather.test'), false)
+  assertEquals(needed.querySelector('.Connection_Steps')?.innerHTML, HOW)
+  assertEquals(needed.textContent!.includes('api.weather.test'), false)
   assert(
     !fold(await card('held'), 'Replace the API key').hasAttribute('open'),
   )
 })
 
-test('connections: a service the space added can be changed there, all but where its key goes', async () => {
-  let told = fold(fold(await listed(), 'Advanced'), 'About Weather')
-  assertEquals(told.querySelectorAll('form').length, 1)
-  assertEquals(
-    told.querySelector('[name="title"]')?.getAttribute('value'),
-    'Weather',
-  )
-  // What the box holds, read as a browser reads it (linkedom leaves a
-  // textarea's entities as they were written).
-  let typed = told.ownerDocument.createElement('p')
-  typed.innerHTML = told.querySelector('textarea[name="instructions"]')!
-    .innerHTML
-  assertEquals(
-    typed.textContent,
-    'Sign up at [weather.test](https://weather.test) & <b>.',
-  )
-  assertEquals(
-    told.querySelector('form[data-save] [name=do]')?.getAttribute('value'),
-    'about',
-  )
-  assertEquals(told.querySelector('[name="hosts"]'), null)
-  assertEquals(
-    told.querySelector('form')?.lastElementChild?.getAttribute(
-      'data-save-label',
-    ),
-    'Save',
-  )
-})
-
-test('connections: a service the space added is listed in the integration directory from there, or taken out', async () => {
-  assertEquals(
-    pressed(await listed(), 'list'),
-    'List publicly',
-  )
-  let out = await listed(true)
-  assertEquals(
-    out.querySelector('a[href="/integrations#Weather"]')?.textContent,
-    'public directory',
-  )
-  assertEquals(pressed(out, 'unlist'), 'Unlist')
+test('connections: what an agent wrote of a service is read, never a field, and nothing lists it publicly', async () => {
+  for (let held of ['held', 'unheld'] as const) {
+    let card = parseHTML(await listing(held)).document
+      .querySelector('[data-connection="w"]')!
+    for (let name of ['title', 'tagline', 'site', 'instructions', 'calls']) {
+      assertEquals(card.querySelector(`[name="${name}"]`), null, name)
+    }
+    for (let act of ['list', 'limit', 'attach', 'open', 'lend']) {
+      assertEquals(pressed(card, act), undefined, act)
+    }
+  }
 })
 
 test('connections: a page opened to add one from the directory offers it first, saying how to get its key', async () => {
@@ -549,17 +499,7 @@ test('connections: a page opened to add one from the directory offers it first, 
   let top = parseHTML(html).document.querySelector('#connect')!
   let card = top.querySelector('.Card')!
   assertEquals(card.querySelector('h2')?.textContent, 'Connect ESV API')
-  assertStringIncludes(
-    top.textContent!,
-    'Available to apps in ada once connected.',
-  )
-  assertEquals(how(card), { open: true, says: HOW })
-  // Its site is its maker's word, linked as theirs.
-  let site = card.querySelector('a[href="https://api.esv.org"]')!
-  assertEquals(
-    [site.getAttribute('href'), site.getAttribute('rel'), site.textContent],
-    ['https://api.esv.org', 'nofollow ugc', 'Website'],
-  )
+  assertEquals(card.querySelector('.Connection_Steps')?.innerHTML, HOW)
   assertEquals(
     card.querySelector<HTMLInputElement>('[name=integration]')!.value,
     'ESV',
@@ -628,7 +568,7 @@ let buttons = async (
   }
 }
 
-test('connections: a site login can be saved and stays available only to app members', async () => {
+test('connections: a site login is saved in its own boxes, and one sentence says who uses it', async () => {
   let { card } = await buttons('data-connection=', {
     list: [{
       ...added('unheld'),
@@ -644,26 +584,15 @@ test('connections: a site login can be saved and stays available only to app mem
       apps: [used({ calls: 3 })],
     }],
   }, 'w')
-  let credentials = fold(card, 'Sign in to Archive')
   assertEquals(
-    [...credentials.querySelectorAll('input[name^="key."]')]
+    [...card.querySelectorAll('input[name^="key."]')]
       .map((field) => [field.getAttribute('name'), field.getAttribute('type')]),
     [['key.username', 'text'], ['key.password', 'password']],
   )
-  let save = credentials.querySelector('[data-save-slot]')!
+  let save = card.querySelector('[data-save-slot]')!
   assertEquals(save.getAttribute('data-save-label'), 'Save')
-  assertEquals(save.nextElementSibling, null)
-
-  let apps = credentials.nextElementSibling!
-  assertEquals(apps.querySelector('h3')?.textContent, 'Used by Notes')
-  assertStringIncludes(apps.textContent!, 'Only app members can make requests')
-  assertEquals(card.querySelector('button[value="open"]'), null)
-  assertEquals(apps.querySelector('code'), null)
-  let advanced = fold(card, 'Advanced')
-  assert(!advanced.hasAttribute('open'))
-  assertStringIncludes(advanced.textContent!, 'env.WEATHER')
-  assertEquals(advanced.textContent!.includes('calls this month'), false)
-  assertEquals(advanced.querySelector('[name=binding]'), null)
+  assertStringIncludes(card.textContent!, 'Wanted byNotes')
+  assertEquals(card.textContent!.includes('env.WEATHER'), false)
 })
 
 test('connections: retained credentials offer restore and a separate confirmation page', async () => {
@@ -699,7 +628,7 @@ test('connections: retained credentials offer restore and a separate confirmatio
   )
 })
 
-test('connections: a lent connection names each copy borrowing it, recalls one, and changes or stops the lend', async () => {
+test('connections: a lent connection names each copy borrowing it, and offers nothing to change of the loan', async () => {
   let { text, pressed } = await buttons('data-connection=', {
     list: [{
       ...added('held'),
@@ -709,14 +638,10 @@ test('connections: a lent connection names each copy borrowing it, recalls one, 
       ],
     }],
   }, 'w')
-  assertStringIncludes(text, 'Their copy of Notes borrows this connection.')
+  assertStringIncludes(text, 'Sam’s copy of Notes and Notes.')
   assertEquals(
     pressed.filter(([, does]) => does == 'recall' || does == 'lend'),
-    [
-      ['Recall', 'recall', 'copy', undefined],
-      ['Stop lending', 'lend', 'notes', undefined],
-      ['Save', 'lend', 'notes', '5'],
-    ],
+    [],
   )
 })
 
@@ -736,25 +661,16 @@ test('connections: a borrowed connection says whose it is, and gives way to a ke
       list,
     }, 'lent')
     assertStringIncludes(text, 'Borrowed from Jeff')
-    assertStringIncludes(
-      text,
-      'Only app members can make requests',
-    )
     return pressed
   }
-  // Who may call out through it is the borrowing space's to say.
-  let open = ['Allow visitors', 'open', 'copy', undefined]
   assertEquals(await replaced(lent), [
     ['Save', 'own', 'copy', undefined],
-    open,
   ])
   assertEquals(await replaced({ ...lent, keyed: false }), [
     ['Connect your own', 'own', 'copy', undefined],
-    open,
   ])
   assertEquals(await replaced(lent, [added('held')]), [
     ['Use your own', 'attach', 'copy', undefined],
-    open,
   ])
 })
 
@@ -796,7 +712,13 @@ test('connection dialogs have one card with the title and close in its head', as
     let { document } = parseHTML(html)
     let modal = document.querySelector('dialog[open]')!
     let body = modal.querySelector('.Modal_Body.Card:not([hidden])')!
-    assertEquals(body.querySelectorAll('.Card').length, 0)
+    // The one asking before it is ended is a dialog of its own.
+    assertEquals(
+      [...body.querySelectorAll('.Card')].filter((c) =>
+        c.closest('.Modal') == modal
+      ).length,
+      0,
+    )
     let head = body.firstElementChild!
     assert(head.matches('.Card_Head'))
     assertEquals(
@@ -806,8 +728,7 @@ test('connection dialogs have one card with the title and close in its head', as
     assert(head.querySelector('.Card_Mark'))
     if (!over.asked) assert(head.querySelector('.State'))
     if (over.list?.[0].held) {
-      let acts = fold(body, 'Advanced')
-      assertEquals(pressed(acts, 'disconnect'), 'Disconnect')
+      assertEquals(confirms(body), 'Disconnect')
       assertEquals(pressed(head, 'disconnect'), undefined)
     }
     let close = head.querySelector('.Modal_Close[data-modal-close]')!
@@ -859,20 +780,17 @@ test('an OAuth card opens its dialog for maintenance or a needed reconnect', asy
     return { dialog, tile, button }
   }
   let full = await drawn({})
-  let menu = full.dialog.querySelector('.Menu')
-  assert(menu)
-  assertEquals(full.button(menu)?.textContent, 'Sign in again')
-  assertEquals(
-    menu.querySelector('button[value="disconnect"]')?.textContent,
-    'Disconnect',
-  )
-  assertEquals(full.dialog.querySelector('.Modal_Actions'), null)
+  let menu = full.dialog.querySelector('.Menu')!
+  assertStringIncludes(menu.textContent!, 'Disconnect…')
+  assertEquals(full.button(menu), null)
+  assertEquals(full.button(full.dialog)?.textContent, 'Sign in again')
+  assertEquals(confirms(full.dialog), 'Disconnect')
   assertEquals(
     full.tile.getAttribute('href'),
     '/manage/ada/connections#Weather',
   )
   assertEquals(full.tile.querySelector('.State')?.textContent, 'Connected')
-  assertStringIncludes(full.dialog.textContent!, 'Connected as Yak Barn')
+  assertStringIncludes(full.dialog.textContent!, 'AccountYak Barn')
   assert(!full.dialog.textContent!.includes('81384788765712384'))
   assert(!full.dialog.textContent!.includes('Reconnect to grant full access'))
 
@@ -896,34 +814,22 @@ test('an OAuth card opens its dialog for maintenance or a needed reconnect', asy
 
   let needed = await drawn({
     ...stands('unheld'),
-    apps: [used({ title: 'Ada Website' })],
+    apps: [used({
+      title: 'Ada Website',
+      why: { does: 'Shows the forecast.' },
+    })],
   })
   let connect = needed.dialog.querySelector('button[value="signin"]')!
-  let reason = connect.closest('.Form_Line')!.previousElementSibling!
-  assertStringIncludes(reason.textContent!, 'Lets Ada Website use Weather.')
-  assertEquals(needed.dialog.querySelector('.Modal_Actions'), null)
-  let main = needed.dialog.querySelector('.Modal_Main')!
-  let advanced = fold(main, 'Advanced')
-  assertStringIncludes(main.firstElementChild!.textContent!, 'Local forecasts')
-  assertStringIncludes(
-    reason.previousElementSibling!.textContent!,
-    'Website · Documentation',
-  )
-  assertStringIncludes(
-    advanced.textContent!,
-    'Uses the regional forecast API.',
-  )
-  assert(!advanced.textContent!.includes('Look up the forecast for a place.'))
-  assert(!advanced.querySelector('a[href="https://weather.example/docs"]'))
+  assertEquals(connect.textContent, 'Connect')
+  // Why comes first, then the way to connect it, then what the service is.
   assertEquals(
-    fold(advanced, 'Visitor access').querySelector('button[value="open"]')
-      ?.textContent,
-    'Allow visitors',
+    [...needed.dialog.querySelectorAll('h3')].map((t) => t.textContent),
+    ['Why it’s needed', 'Connect Weather', 'Details'],
   )
-  assertStringIncludes(
-    needed.dialog.textContent!,
-    'Available to apps in Ada Studio once connected.',
-  )
+  let said = needed.dialog.textContent!
+  assertStringIncludes(said, 'Wanted byAda WebsiteWhat forShows the forecast.')
+  assertStringIncludes(said, 'About WeatherLocal forecasts')
+  assert(!said.includes('regional forecast API'))
 
   // A key is replaced, not signed in to again.
   let keyed = await drawn({ keyed: true })
@@ -1077,7 +983,7 @@ test('askConnect: whether yours is held and refused says how it stands, and how 
   ])
 })
 
-test('connections: a built integration is offered by its face, and a site is linked only at https', async () => {
+test('connections: a built integration is offered by its face', async () => {
   let offered = (site: string, asked = false) => {
     let cal = { name: 'cal', keyed: false, face: { ...CAL, site } }
     return desk({
@@ -1120,14 +1026,6 @@ test('connections: a built integration is offered by its face, and a site is lin
     card.querySelector('img.Card_Mark')!.getAttribute('src'),
     drawn.logo,
   )
-  assertEquals(
-    card.querySelector('a[href="https://cal.test/"]')?.textContent,
-    'Website',
-  )
-  let unsafe = parseHTML(await offered('javascript:alert(1)', true)).document
-    .querySelector('#connect .Card')!
-  assertEquals(unsafe.querySelector('a[href^="javascript:"]'), null)
-  assertEquals(unsafe.textContent.includes('Website'), false)
 })
 
 test('connections: a service with its own MCP server offers signing in there beside its key', async () => {
@@ -1192,7 +1090,7 @@ test('connections: a service reached only through its MCP server offers that one
   assert(card.textContent.includes('Who can use Cal through'))
 })
 
-test('a service detail URL is a server-open modal with its pitch, access, provider, space and Connect form', async () => {
+test('a service detail URL is a server-open modal with its pitch and Connect form', async () => {
   for (let keyed of [false, true]) {
     let face = {
       ...CAL,
@@ -1232,24 +1130,11 @@ test('a service detail URL is a server-open modal with its pitch, access, provid
     for (
       let text of [
         face.tagline,
-        face.description,
-        face.details,
-        keyed
-          ? 'Connects through Nango using the API key.'
-          : 'Connects with OAuth through Nango.',
-        'Available to apps in ada once connected.',
       ]
     ) {
       assertStringIncludes(modal.textContent!, text)
     }
-    assertEquals(
-      modal.querySelector('a[href="https://cal.test/"]')?.textContent,
-      'Website',
-    )
-    assertEquals(
-      modal.querySelector('a[href="https://cal.test/docs"]')?.textContent,
-      'Documentation',
-    )
+    assertEquals(modal.textContent!.includes('Nango'), false)
     let form = modal.querySelector('form')!
     assertEquals(form.getAttribute('method'), 'post')
     assertEquals(
@@ -1319,9 +1204,7 @@ test('a catalog service without a connectable host still opens its details', asy
     })],
   }, env).text()
   let modal = parseHTML(html).document.querySelector('dialog[open]')!
-  assertStringIncludes(modal.textContent!, 'A calendar service.')
-  assertStringIncludes(modal.textContent!, 'does not expose an API host')
-  assert(modal.querySelector('a[href="https://cal.test/docs"]'))
+  assertStringIncludes(modal.textContent!, 'currently unavailable')
   assertEquals(modal.querySelector('button[disabled]')?.textContent, 'Connect')
   assertEquals(modal.querySelector('.Modal_Body:not([hidden]) form'), null)
 })

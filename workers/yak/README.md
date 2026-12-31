@@ -1621,20 +1621,22 @@ do: only its address is needed. Unnamed, it is called what its `serverInfo`
 says, or by its host where it says nothing before a sign-in. Its tools are then
 listed, and a 401 naming protected-resource metadata registers this host as its
 OAuth client (`discover`), so the page goes straight to its sign-in; `configure`
-answers `needs: 'sign-in' | 'key'`. The page's Advanced settings (closed) take a
-name, an OAuth client id and secret, a key and its header, and this space's
-machine. A server a built integration names (`integration.mcp`) with a `client`
-of ours signs in as that client: X Ads, whose client is `oauth_client x-ads`.
-Any other server that takes only clients it knows signs in as the person's own
-client, made in its developer portal with this host's callback as its redirect
-URI: `signsInAs` keeps its id and secret in the vault as
-`oauth_client
-mcp:<eid>` (@yaks/connections `registration`), named by the
-integration's `client`, and each server's card takes one too. A server can
-refuse even that: mcp.canva.com answers 500 at its authorize page to a client
-from Canva's Developer Portal. @yaks/connections `begin` opens a server's
-sign-in page once before sending the person there, and a 5xx is said on the page
-in words, naming a built integration for the same service where there is one
+answers `needs: 'sign-in' | 'key'`. The page asks only for the address;
+`mcp_connect` takes a name, an OAuth client id, the header a key goes in, and
+this space's machine. A client's secret is pasted on the server's dialog, which
+asks for it only where a client id was named. A server a built integration names
+(`integration.mcp`) with a `client` of ours signs in as that client: X Ads,
+whose client is `oauth_client x-ads`. Any other server that takes only clients
+it knows signs in as the person's own client, made in its developer portal with
+this host's callback as its redirect URI: `signsInAs` keeps its id and secret in
+the vault as `oauth_client
+mcp:<eid>` (@yaks/connections `registration`), named
+by the integration's `client`. `mcp_connect` names the client's id, and the
+server's dialog then asks the person for its secret alone. A server can refuse
+even that: mcp.canva.com answers 500 at its authorize page to a client from
+Canva's Developer Portal. @yaks/connections `begin` opens a server's sign-in
+page once before sending the person there, and a 5xx is said on the page in
+words, naming a built integration for the same service where there is one
 (Canva's, which signs in through Canva's REST API; @yaks/canva).
 
 A server that answers 401 and names no sign-in takes a key: its integration
@@ -1642,10 +1644,11 @@ A server that answers 401 and names no sign-in takes a key: its integration
 page, sent as `Authorization: Bearer` or in the header `mcp_server.header` names
 (`mcp_connect` takes the header, never the key). Each space's connections page
 lists the person's servers there (connected-mcp.ts `mcpPage`): each server's
-state, a box for its key, which of its tools are offered (`mcp_server.allow`),
-turning it off, and removing it. A removed server wears `trashed{}` and is
-served to nobody; the page's trash restores it, and `mcp_connect` with the same
-address brings it back too.
+state, a box for its key where it takes one, who uses it, and in its ⋯ menu
+turning it off, sharing it and removing it. Where `mcp_server.allow` narrows its
+tools, the menu opens the list to choose from. A removed server wears
+`trashed{}` and is served to nobody; the page's trash restores it, and
+`mcp_connect` with the same address brings it back too.
 
 Every tool outside an app is one pool, each source named by an address
 (@yaks/connections `addressed`): `mcp:<server>`, `connection:<connection>` and

@@ -19,6 +19,7 @@ import { MACHINE_BROWSER_PATH } from './machine-wire.ts'
 import { type ManagedBrowser, managedBrowser } from './managed.ts'
 import {
   browserId,
+  browserRevision,
   checkpointId,
   extensionLogin,
   extensionRun,
@@ -84,6 +85,13 @@ export type ManagedHost<E> = {
     who: Member,
   ) => Promise<BrowserLogin | undefined>
   credential: (env: E, login: BrowserLogin) => Promise<Credential | undefined>
+  /** mark on a connection whether its website took the saved sign-in */
+  tried: (
+    env: E,
+    connection: string,
+    took: boolean,
+    reason?: string,
+  ) => Promise<unknown>
   vault: (env: E) => BrowserVault
   /** whether this host has a vault to keep sign-ins in */
   keeps: (env: E) => boolean
@@ -125,6 +133,10 @@ type State = Parameters<typeof managedBrowser>[0]['storage'] extends
   : never
 
 export type Managed<E> = {
+  /** Sign in once with the details just saved for `connection`, and close, so
+   * its page says whether they work. Nothing where the hosted browser has no
+   * sign-in for its website, or is busy there already. */
+  trySignIn: (env: E, who: Member, connection: string) => Promise<void>
   browserObject: (
     state: State,
     env: E,
@@ -308,6 +320,15 @@ export let managedHost = <E extends ManagedEnv>(
         let login = await authorized(env, lease)
         return login && await host.credential(env, login)
       },
+      // What the page says of the connection is no reason to end the run.
+      tried: async (lease, took, reason) => {
+        if (lease.integration == EXTENSION_ID) return
+        try {
+          await host.tried(env, lease.connection, took, reason)
+        } catch (error) {
+          report(lease, 'recording how the sign-in went', error)
+        }
+      },
       remembered: (lease) => saved().remembered(lease.revision),
       remember: (lease, state) =>
         saved().remember(
@@ -345,14 +366,17 @@ export let managedHost = <E extends ManagedEnv>(
           : host.spend.settle(env, lease.id, increment, dollars),
       finish: async (lease, usage) => {
         await host.vault(env).erase([checkpointId(lease.id)])
-        state.waitUntil(
-          host.viewer(env, lease.person, lease.call).catch((error) =>
-            caught(error, {
-              request: 'detach managed browser viewer',
-              space: lease.space,
-            })
-          ),
-        )
+        // A run no conversation asked for (`trySignIn`) is shown in none.
+        if (lease.call) {
+          state.waitUntil(
+            host.viewer(env, lease.person, lease.call).catch((error) =>
+              caught(error, {
+                request: 'detach managed browser viewer',
+                space: lease.space,
+              })
+            ),
+          )
+        }
         await host.record(env, [{
           entity: { eid: lease.id },
           browser_run: {
@@ -419,6 +443,42 @@ export let managedHost = <E extends ManagedEnv>(
       forget: browser.forget,
       alarm: browser.alarm,
     }
+  }
+
+  let trySignIn: Managed<E>['trySignIn'] = async (env, who, connection) => {
+    if (!env.MANAGED_BROWSER || !env.SESSION_SECRET) return
+    let login = await host.login(env, connection, who)
+    if (!login?.site.login) return
+    let dir = host.directory(env)
+    let space = await dir.at(who.space)
+    if (!space) return
+    let id = mint()
+    let principal = {
+      person: who.person,
+      space: who.space,
+      agent: `operator:${who.space}`,
+      conversation: `saved:${id}`,
+    }
+    let lease: Lease = {
+      ...principal,
+      id,
+      connection,
+      revision: browserRevision(connection, who),
+      integration: login.name,
+      call: '',
+      machine: await machineOf(env, dir, space),
+    }
+    let { value } = await callBrowser(
+      env,
+      connection,
+      (browser) => browser.start(lease, login.site, false),
+    )
+    if (!value) return
+    await callBrowser(
+      env,
+      connection,
+      (browser) => browser.act(principal, id, { kind: 'close' }),
+    )
   }
 
   let view = async (req: Request, env: E) => {
@@ -568,5 +628,5 @@ export let managedHost = <E extends ManagedEnv>(
     })
   }
 
-  return { browserObject, managedDoor, pilotDoor }
+  return { trySignIn, browserObject, managedDoor, pilotDoor }
 }

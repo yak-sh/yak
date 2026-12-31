@@ -54,7 +54,7 @@
         },
         "client_id": {
           "type": "string",
-          "description": "An existing public OAuth client id, when the server does not support registration."
+          "description": "An existing OAuth client id, when the server does not support registration. The client is made in the service's developer portal with this site's /connections/callback as its redirect URI; the person pastes its secret, if it has one, on their connections page."
         },
         "header": {
           "type": "string",

@@ -2,7 +2,8 @@
 // its connections and the apps that use each, what its apps borrow, and what
 // the catalog offers. The host lends the services holding a grant from the
 // person and the page of their MCP servers.
-import { accessOf, whyOf } from './why.ts'
+import { accessOf, type Why, whyOf } from './why.ts'
+import { writerName } from '@yaks/dashboard/stamps'
 import { personalSpace, retainedCredentials } from './credential-trash.ts'
 import { recoveryAt, recoveryLine, recoveryOf } from './recovery.ts'
 import { type Built, line, sub } from '@yaks/query'
@@ -21,6 +22,7 @@ import {
   type McpPage,
   type Offered,
   pageRow,
+  type Request,
   type Section,
   type Service,
   SHOWN,
@@ -138,6 +140,36 @@ let spaceNames = async (read: Read, here: Space, spaces: string[]) => {
   ])
 }
 
+// Who wrote a row, by eid.
+let writerOf = (b: Bundle) => String(comp(b, 'created').by ?? '')
+
+// Who wrote `rows`, as the person knows them, and whether each is an agent.
+let askersOf = async (read: Read, rows: Bundle[]) => {
+  let ids = [...new Set(rows.map(writerOf).filter(Boolean))]
+  let found = ids.length ? await read(line`.entity.eid=${ids}&*`) : []
+  return new Map(
+    found.map((
+      r,
+    ) => [r.entity.eid, {
+      name: writerName(r),
+      agent: !!(r.acts_for || r.space),
+    }]),
+  )
+}
+
+// Who asked for what `b` says is wanted, and when.
+let askedOf = (
+  b: Bundle,
+  askers: Awaited<ReturnType<typeof askersOf>>,
+  why?: Why,
+) => {
+  let by = askers.get(writerOf(b))?.name
+  let at = comp(b, 'created').at
+  return by && at
+    ? { asked: { by, at: String(at), ...why ? { why } : {} } }
+    : {}
+}
+
 /** Who is asking for a space's connections, and about what. */
 export type Asked = {
   trash?: boolean
@@ -227,6 +259,8 @@ export type Drawing = Asked & {
   /** the page of the person's MCP servers, drawn from their rows read
    * with the rest */
   mcp?: (rows: McpRows) => Promise<McpPage>
+  /** the approvals waiting on the person that act on a connection */
+  requests?: () => Promise<Request[]>
   enable?: string[]
 }
 
@@ -246,6 +280,14 @@ export type DrawsRows<E extends RowsEnv, D extends Directory = Directory> =
       dir: D,
       readOnly: boolean,
     ) => Promise<Service[]>
+    /** the approvals in a space waiting on a person that act on a connection,
+     * on a host whose Operator asks for them */
+    requests?: (
+      env: E,
+      dir: D,
+      who: Who & { person: string },
+      space: Space,
+    ) => Promise<Request[]>
     /** the page of the MCP servers a person keeps in a space */
     mcpPage: (
       env: E,
@@ -294,7 +336,7 @@ export let connectionRows = <
   E extends RowsEnv,
   D extends Directory = Directory,
 >(
-  { ctxOf, settled, directory, services, mcpPage }: DrawsRows<E, D>,
+  { ctxOf, settled, directory, services, requests, mcpPage }: DrawsRows<E, D>,
 ): ConnectionRows<E, D> => {
   /** What a connections page is drawn from (`connectionsOf`), asked by the
    * space and the person all at once, so it travels as one trip
@@ -379,6 +421,8 @@ export let connectionRows = <
     let { enable = [], dir = directory(env) } = at
     let unavailable = new Set<Section>()
     let optional = parts(unavailable)
+    let requesting = at.requests &&
+      optional('the approvals waiting for you', at.requests)
     let services = at.services &&
       optional('authorized services', () => at.services!)
     let read = readOn(dir)
@@ -461,8 +505,35 @@ export let connectionRows = <
         return await connectionsOf(env, here, person, { ...at, by: undefined })
       }
     }
+    // Who asked for each connection still waiting on somebody, and for each
+    // app's use of one: said beside it, so its person knows what wants it.
+    let linkedTo = new Set(
+      all.filter((b) => b[USES]).map((l) => String(comp(l, 'edge').to)),
+    )
+    let waitingOn = new Set(
+      all.filter((b) => b[CONNECTION] && (!holds(b) || b[REFUSED]))
+        .map((b) => b.entity.eid),
+    )
+    let askers = await askersOf(
+      read,
+      all.filter((b) =>
+        waitingOn.has(b.entity.eid) ||
+        b[USES] && waitingOn.has(String(comp(b, 'edge').to))
+      ),
+    )
+    // A connection its person began and never finished, which nothing asks
+    // for, is offered in the catalog again rather than shown as waiting.
+    let left = new Set(
+      at.catalog === false
+        ? []
+        : all.filter((b) =>
+          b[CONNECTION] && !holds(b) && !linkedTo.has(b.entity.eid) &&
+          !b[PROVISIONAL] && !waitsOn(b) && !b.failed && !b.exception &&
+          b.entity.eid != at.open && askers.get(writerOf(b))?.agent === false
+        ).map((b) => b.entity.eid),
+    )
     let taken = new Set(
-      all.filter((b) => b[CONNECTION])
+      all.filter((b) => b[CONNECTION] && !left.has(b.entity.eid))
         .map((b) => String(comp(b, CONNECTION).integration)),
     )
     let vault = vaulted(env) ? vaultOf(env) : null
@@ -591,6 +662,7 @@ export let connectionRows = <
         anyone: visitorsAllowed(visitorPolicy(i), u.anyone),
         each: u.each == true,
         why: whyOf(l),
+        ...askedOf(l, askers),
         calls: spent(l, month),
         cap: capOf(l),
         lends: typeof u.lends == 'number' ? u.lends : null,
@@ -603,7 +675,9 @@ export let connectionRows = <
       boxes.find((b) => gmailMailboxOf(b)?.space == here.eid),
     )
     let shown = await Promise.all(
-      all.filter((b) => b[CONNECTION]).map(async (b): Promise<Shown> => {
+      all.filter((b) => b[CONNECTION] && !left.has(b.entity.eid)).map(async (
+        b,
+      ): Promise<Shown> => {
         let c = comp(b, CONNECTION)
         let i = knownIn(all, String(c.integration))
         let instructions = await instructionsOf(env, i)
@@ -635,6 +709,7 @@ export let connectionRows = <
           scopes: strs(c.scopes).length ? strs(c.scopes) : i?.scopes ?? [],
           access: accessOf(i, strs(c.scopes)),
           lacking: i && holds(b) ? lacking(i, strs(c.scopes)) : [],
+          ...askedOf(b, askers, whyOf(b)),
           apps: to.map((link) => usingOf(link, i)),
           ...given
             ? { machine: { binding: String(comp(given, USES).binding ?? '') } }
@@ -666,6 +741,13 @@ export let connectionRows = <
         }
       }),
     )
+    let asking = await requesting ?? []
+    for (let one of shown) {
+      let mine = asking.filter((r) =>
+        r.names == one.eid || r.names == one.integration
+      )
+      if (mine.length) one.requests = mine
+    }
     // A credential no call has tried yet is tried as its card is shown: its
     // card says Connecting… until the service answers.
     if (!at.readOnly) {
@@ -806,6 +888,9 @@ export let connectionRows = <
       own: personalSpace(dir, space, person),
       // Asked beside the directory's reads, and kept only on their own.
       services: services(env, person, dir, readOnly),
+      ...catalog && requests
+        ? { requests: () => requests(env, dir, who, space) }
+        : {},
       mcp: async ({ servers: kept, permissions }) =>
         await mcpPage(
           env,
