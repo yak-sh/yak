@@ -6,6 +6,7 @@ import { namer } from '@yaks/session/conversation-data'
 import {
   type Helper,
   lines,
+  type Offers,
   type Seen,
   type Thread,
   wire,
@@ -66,17 +67,46 @@ type See = Omit<Seen, 'helpers' | 'threads'> & {
   threads?: Record<string, ThreadPicture>
 }
 
-/** Inputs to the transcript renderers, as JSON (including the two maps). */
+/** Inputs to the transcript renderers, as JSON (including the two maps).
+ * Asks are offered mostly the same tools, so each distinct tool is sent once,
+ * in `offered`, and an offer lists its tools by their places there. An object
+ * deployed before `offered` sends each offer's tools whole. */
 export type SeenPicture = Omit<See, 'offers' | 'instructions'> & {
-  offers?: Record<string, Tool[]>
+  offered?: Tool[]
+  offers?: Record<string, number[] | Tool[]>
   instructions?: Record<string, string>
 }
+
+type Offered = Pick<SeenPicture, 'offered' | 'offers'>
+
+let packed = (offers: Offers): Offered => {
+  let places = new Map<string, number>()
+  let offered: Tool[] = []
+  let place = (tool: Tool) => {
+    let key = JSON.stringify(tool)
+    let at = places.get(key) ?? offered.push(tool) - 1
+    places.set(key, at)
+    return at
+  }
+  let lists = [...offers].map(([sha, tools]) =>
+    [sha, tools.map(place)] as const
+  )
+  return { offered, offers: Object.fromEntries(lists) }
+}
+
+let unpacked = ({ offered, offers = {} }: Offered): Offers =>
+  new Map(
+    Object.entries(offers).map(([sha, tools]) => [
+      sha,
+      offered ? (tools as number[]).map((at) => offered[at]) : tools as Tool[],
+    ]),
+  )
 
 export let seePicture = (
   { offers, instructions, ...seen }: See,
 ): SeenPicture => ({
   ...seen,
-  ...offers?.size ? { offers: Object.fromEntries(offers) } : {},
+  ...offers?.size ? packed(offers) : {},
   ...instructions?.size
     ? { instructions: Object.fromEntries(instructions) }
     : {},
@@ -119,7 +149,7 @@ let toolWork = (h: Helper, names: ReturnType<typeof namer>): Helper => {
 }
 
 export let drawSeen = (
-  { helpers, threads, offers, instructions, ...seen }: SeenPicture,
+  { helpers, threads, offered, offers, instructions, ...seen }: SeenPicture,
 ): Seen => ({
   ...seen,
   ...helpers
@@ -141,7 +171,7 @@ export let drawSeen = (
       ),
     }
     : {},
-  ...offers ? { offers: new Map(Object.entries(offers)) } : {},
+  ...offers ? { offers: unpacked({ offered, offers }) } : {},
   ...instructions
     ? { instructions: new Map(Object.entries(instructions)) }
     : {},

@@ -8,6 +8,10 @@ import { drawSteps, type Paint, type StepPicture } from './operator-picture.ts'
 
 type Door = { fetch: (req: Request) => Promise<Response> }
 let PATH = '/_operator-render/'
+// Pictures whose offers list their tools by place (operator-picture.ts
+// `SeenPicture`). A kernel from before them answers 400 here, rather than
+// drawing places as tools.
+let PACKED = 'packed/'
 
 /** This door is mounted only on the kernel's private ObjectAssets binding. */
 export let operatorRender = (req: Request): Promise<Response> | undefined => {
@@ -15,7 +19,7 @@ export let operatorRender = (req: Request): Promise<Response> | undefined => {
   let path = new URL(req.url).pathname
   if (!path.startsWith(PATH)) return
   return req.json().then((picture) => {
-    switch (path.slice(PATH.length)) {
+    switch (path.slice(PATH.length).replace(PACKED, '')) {
       case 'conversation':
         return Response.json(
           conversationDrawing(picture as ConversationPicture),
@@ -31,8 +35,9 @@ export let operatorRender = (req: Request): Promise<Response> | undefined => {
 }
 
 /** Object hosts deploy before the kernel. While its predecessor lacks the
- * private door, draw locally for that first rollout (or a kernel rollback).
- * Once the door is present, a failed render is never replaced by old code. */
+ * private door, or this form of picture, draw locally for that rollout (or a
+ * kernel rollback). Once the kernel knows both, a failed render is never
+ * replaced by old code. */
 export let paintWith = (door: Door): Paint =>
 async <T>(
   path: string,
@@ -42,11 +47,11 @@ async <T>(
   let answer = await elapsed('operator_render', () =>
     door.fetch(
       new Request(
-        'https://kernel' + PATH + path,
+        'https://kernel' + PATH + PACKED + path,
         { method: 'POST', body: JSON.stringify(input) },
       ),
     ), path)
-  if (answer.status == 404 || answer.status == 405) {
+  if ([400, 404, 405].includes(answer.status)) {
     await answer.body?.cancel()
     return draw()
   }
