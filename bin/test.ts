@@ -120,6 +120,35 @@ export let ROOTS = [
   'workers',
 ]
 
+/// appOnly("test('a', async ({ as }) => {})") -> true
+/// appOnly("Deno.test('a', async ({ store }) => {})") -> true
+/// appOnly("Deno.test('a', () => {})") -> false
+/// appOnly("import { test } from '@yaks/testing'\ntest('a', () => {})") -> false
+/** Whether an app's test, by its source, runs only in the app's own runner
+ * (@yaks/release `testProgram`): it calls the `test` global, or its callback
+ * takes the app's branch or made-up people. A test written on the platform and
+ * carried into git can be one. Every deploy of the app runs it. */
+export let appOnly = (source: string): boolean =>
+  !/\bfrom\s*['"]@yaks\/testing['"/]/.test(source) &&
+  (/^test\(/m.test(source) && !/\bimport\b[^'"]*\btest\b/.test(source) ||
+    /\btest\(\s*(['"`])(?:\\.|(?!\1)[^\\])*\1,\s*(?:async\s*)?\(\{[^}]*\b(?:store|as|mail|role)\b/
+      .test(source))
+
+/** The tests and pages under the paths that this suite runs: all but the
+ * tests only an app's runner can (`appOnly`). */
+export let suite = async (
+  paths: string[],
+  store?: string,
+): ReturnType<typeof discover> => {
+  let found = await discover(paths, store)
+  return {
+    ...found,
+    tests: found.tests.filter((f) =>
+      !/(^|\/)apps\//.test(f) || !appOnly(Deno.readTextFileSync(f))
+    ),
+  }
+}
+
 /** The module cache this process runs on: DENO_DIR where the environment
  * pins it, and Deno's own default for the platform otherwise. The run pins
  * it for every process it starts, so a test that moves HOME still hands its
@@ -748,7 +777,7 @@ export let prepare = async (
     listed,
     edits: import.meta.main && owns(args) ? editsApart() : edits,
     format,
-    find: (paths: string[]) => discover(paths, PAGES),
+    find: (paths: string[]) => suite(paths, PAGES),
     chosen,
     made: async () => {
       let { generate } = await import('./workspace-dependencies.ts')

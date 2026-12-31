@@ -83,7 +83,12 @@ test('a villager offer appears as a quest card with both choices', () => {
   })
   let body = document.querySelector('.Talk_Body')!.textContent
   assertStringIncludes(body, 'Bring 2 Boar tusk')
-  assertStringIncludes(body, 'Reward: 5 Coins')
+  assertEquals(
+    [...document.querySelectorAll('.Talk_Reward > span')].map((s) =>
+      s.textContent
+    ),
+    ['Reward:', '5 Coins'],
+  )
   assertEquals(
     [...document.querySelectorAll('.Talk_Acts button')].map((b) =>
       b.getAttribute('data-do')

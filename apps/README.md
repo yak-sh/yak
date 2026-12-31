@@ -18,6 +18,9 @@ version (`app_deploy`). The app's slug is the directory's name unless `--app`
 names another, and `--space` picks the space when the account has several. Tests
 that import `@yaks/testing` or a file outside the app's directory run in this
 repository's suite and are not pushed; every deploy runs the tests an app holds.
+A test that calls the app runner's `test` global, or takes its `store`, `as`,
+`mail` or `role`, runs only there; this repository's suite leaves it out
+(`bin/test.ts` `appOnly`).
 
 A change made to an app on the platform is carried into git, never pushed over:
 its space's Operator fixing it, or its `copy.json` (@yaks/copy) edited on the
