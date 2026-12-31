@@ -1164,7 +1164,10 @@ export let packFor = async (
  * ```
  */
 export let packsFor = async (
-  modules: { store: Kept; bundle?: Modules['bundle'] },
+  modules: {
+    store: Kept & { has?: (key: string) => Promise<boolean> }
+    bundle?: Modules['bundle']
+  },
   pages: string[][],
   assets: Assets,
   time: Staged = (_, work) => work(),
@@ -1222,10 +1225,12 @@ export let packsFor = async (
         Promise.all(
           Object.entries(packed.files).map(async ([file, text]) => {
             let name = await addressOf(text)
-            await modules.store.put(
-              `${APP_MODULES}${name}.js`,
-              new TextEncoder().encode(text),
-            )
+            let key = `${APP_MODULES}${name}.js`
+            // Named by its text, so one kept already is this one: an edit
+            // leaves most of a pack's files as they were.
+            if (!await modules.store.has?.(key)) {
+              await modules.store.put(key, new TextEncoder().encode(text))
+            }
             return [file, name] as const
           }),
         )),

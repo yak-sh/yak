@@ -91,6 +91,7 @@ test('a page packed again after an edit reads its package modules in one read', 
     kept.set(`app-modules/${name}.js`, new TextEncoder().encode(name))
   }
   let reads: string[] = []
+  let puts: string[] = []
   let packages: (Record<string, string> | undefined)[] = []
   let pack = async (module: string) => {
     reads.length = 0
@@ -100,7 +101,11 @@ test('a page packed again after an edit reads its package modules in one read', 
           read: (
             key,
           ) => (reads.push(key), Promise.resolve(kept.get(key) ?? null)),
-          put: (key, bytes) => Promise.resolve(void kept.set(key, bytes)),
+          has: (key) => Promise.resolve(kept.has(key)),
+          put: (key, bytes) => {
+            puts.push(key)
+            return Promise.resolve(void kept.set(key, bytes))
+          },
         },
         bundle: (job) => (packages.push(job.packages), bundle(job)),
       },
@@ -116,6 +121,8 @@ test('a page packed again after an edit reads its package modules in one read', 
     return reads.filter((key) => key.startsWith(MODULES)).length
   }
   equal([await pack('m'), await pack('n')], [2, 0])
+  // Both packs made the same file, which is written once.
+  equal(puts.filter((key) => key.startsWith('app-modules/')).length, 1)
   equal(packages[1], packages[0])
   equal(packages[0], {
     [`/__m/${file('a')}`]: `// ${file('a')}`,
